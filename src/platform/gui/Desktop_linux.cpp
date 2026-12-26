@@ -66,17 +66,12 @@ void zoom(QWidget * /*window*/) {}
 
 void bringAllToFront() {}
 
-// Not looked up: the page opens instead.
-bool systemIsDark()
-{
-    return false;
-}
-
 bool wantsLessMotion()
 {
     return false;
 }
 
+// Not looked up: the page opens instead.
 bool hasProgramFor(const QString & /*scheme*/)
 {
     return false;

@@ -103,6 +103,8 @@ struct CachedSession {
         friend bool operator==(const OpenTurn &, const OpenTurn &) = default;
     };
     std::optional<OpenTurn> openTurn;
+    // When something happened that I may not have seen, the oldest first (SelectedSessions).
+    QList<Time> news;
     QList<CiWait> waits;
     TaskList tasks;
     bool tasksChanged = false; // since the collector was told of them
@@ -115,6 +117,7 @@ struct CachedSession {
     QList<Repository> repositories; // the most recently touched first
     SessionTokens tokens;
     QString model;
+    QString effort; // of that model
     qint64 window = 0;
     QString title;             // as Agent::titleOf() has it
     bool titleChanged = false; // since the collector was told of it

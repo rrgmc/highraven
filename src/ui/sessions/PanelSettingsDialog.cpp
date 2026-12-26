@@ -91,14 +91,14 @@ void PanelSettingsDialog::addLayout(CardForm *form)
     connect(m_layout, &QComboBox::currentIndexChanged, this, &PanelSettingsDialog::showPreview);
     showLayouts(m_settings.layout);
     auto *edit = new QPushButton(tr("Edit..."), choice);
-    edit->setObjectName(u"editLayouts"_s);
+    edit->setObjectName(u"editLayout"_s);
     edit->setAutoDefault(false);
-    edit->setToolTip(tr("Change the layouts, or add one"));
+    edit->setToolTip(tr("Change this layout, in every list that uses it"));
     connect(edit, &QPushButton::clicked, this, [this] {
         const QString chosen = m_layout->currentData().toString();
-        const QString made = SessionLayoutsDialog::edit(*m_layouts, m_collector.looks(),
-                                                        m_layouts->set().used(chosen).id, this);
-        showLayouts(made.isEmpty() ? chosen : made);
+        SessionLayoutsDialog::editOne(*m_layouts, m_collector.looks(),
+                                      m_layouts->set().used(chosen).id, this);
+        showLayouts(chosen);
     });
     auto *row = new QHBoxLayout(choice);
     row->setContentsMargins(0, 0, 0, 0);
@@ -295,7 +295,9 @@ void PanelSettingsDialog::addColors()
     m_detailsBeside = addSwitch(form, tr("One click shows the details beside the list"),
                                 u"detailsBeside"_s, m_settings.detailsBeside);
     m_detailsBeside->setToolTip(tr("They open at the right, inside of this panel. A double "
-                                   "click opens them in a window of their own either way."));
+                                   "click opens them in a window of their own either way. While "
+                                   "a panel with the session details goes by this list, they "
+                                   "show there instead."));
     column->addWidget(form);
     column->addStretch(1);
 }

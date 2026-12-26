@@ -1,8 +1,10 @@
 package com.rangelreale.highraven.meaning
 
+import com.rangelreale.highraven.live.SAMPLE_IMAGE
 import com.rangelreale.highraven.meaning.PillLook.Shows
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -41,6 +43,29 @@ class PillLookTest {
         assertEquals(3, looks.toJson().objects("looks").size)
         assertEquals(looks, PillLooks.fromJson(looks.toJson()))
         assertEquals(PillLooks(), PillLooks.fromJson(json("""{"looks": "none"}""")))
+    }
+
+    @Test
+    fun readsAnImage() {
+        val id = "image:1c85ebe09688381734e6e621487ea5a0"
+        fun looks(icon: String, image: String) =
+            PillLooks.fromJson(json("""{"looks": [{"field": "project", "value": "example/shop", "icon": "$icon", "shows": "name", "image": "$image"}]}"""))
+        val looks = looks(id, SAMPLE_IMAGE)
+        assertEquals(PillLook(id), looks.of("project", "example/shop"))
+        assertEquals(400, checkNotNull(looks.imageOf(id)).png.size)
+        assertEquals("the last copy has it", looks, PillLooks.fromJson(looks.toJson()))
+        assertTrue(PillImage.isId(id))
+        // The collector knows it by its ID.
+        assertFalse("image" in ChosenLook("project", "example/shop", PillLook(id)).toJson())
+        // Changing another look keeps it.
+        assertEquals(looks.imageOf(id), looks.with(ChosenLook("machine", "laptop", PillLook("lucide:laptop"))).imageOf(id))
+
+        assertNull(looks.imageOf(""))
+        val wrong = "image:" + "0".repeat(32)
+        assertNull("another image than the ID says", looks(wrong, SAMPLE_IMAGE).imageOf(wrong))
+        assertEquals("the look is kept without it", PillLook(wrong), looks(wrong, SAMPLE_IMAGE).of("project", "example/shop"))
+        for (other in listOf("", "no base64!", "R0lGODlhAQABAAAAACw=", SAMPLE_IMAGE.take(40))) assertNull(other, looks(id, other).imageOf(id))
+        assertNull("of the icon set", looks("lucide:laptop", SAMPLE_IMAGE).imageOf("lucide:laptop"))
     }
 
     @Test

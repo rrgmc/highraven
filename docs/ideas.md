@@ -2,18 +2,6 @@
 
 What could be worth building one day, and is not planned. Each idea says what it is, why it waits, and what to decide or check first. When one is chosen, it becomes a milestone in [milestones.md](milestones.md) and leaves this list.
 
-## Subagents in the details window
-
-The [details window](design.md#session-details) says how many subagents run ("2 subagents"), and not which. A section **Subagents** could list them, each under the one that started it, with its type, its state and how long it has worked. Those that ended could stay for some minutes, grayed.
-
-Seen in [ClaudeSessionMonitor](https://github.com/avatorl/ClaudeSessionMonitor), which lists each one with its task, its type, its current step and its state: running, silent for 15 minutes, failed, stopped or finished.
-
-- **What is there already:** the collector keeps the type, the start and the last event of each subagent that runs. The API gives only their number.
-- **A first version** could show the type and the times alone. Then nothing new leaves the machine.
-- **To decide:** whether the task may leave the machine too. It is one line that the session wrote for its subagent, such as "Find all product filters", and says far more than the type. The list in [Security and privacy](design.md#security-and-privacy) would change with it.
-- **To check:** where the task and the parent come from. Claude Code writes them in `<session id>/subagents/agent-<id>.meta.json` (`description`, `agentType`, `toolUseId`, `spawnDepth`, and `parentAgentId` for some of those that another subagent started, 51 of 4,061 files on one Mac). The file is not documented. Seen with 2.1.355.
-- **Why it waits:** it helps only when many subagents run at once.
-
 ## A narrow strip that stays on top
 
 A small window over all others, at the top of the screen: a count for each state in its color, and a button for the session that needs me, which goes to it. A click on the rest opens the main window. It is for a computer with one screen, where a dashboard is not in sight.
@@ -88,41 +76,6 @@ Seen in [claudeMon](https://github.com/todddube/claudeMon), a terminal dashboard
 - **To decide:** whether to show one estimate or a range, and whether it comes before or with the notice of [M13](milestones.md#later) for a limit that is nearly used up.
 - **Why it waits:** M13 needs its day of use with real accounts first.
 
-## When a session's cache goes cold
-
-Claude Code keeps a session's context in a cache, which goes cold when the session is not used for some time. The next prompt then writes the whole context again, which counts for more than reading it. A session could say until when its cache is warm, and how many tokens a later prompt would write.
-
-Seen in claudeMon too, with the time left for each session.
-
-- **How often it happens:** on one Mac, in 7 days of December 2026, main sessions had 61 such rewrites of more than 20,000 tokens. They came to 8.4 million tokens, 11% of all that these sessions wrote to the cache. The middle one was 109,000 tokens. 24 of them came less than an hour after the cache went cold.
-- **What is there already:** the watcher reads the lines of the transcript that say it. `message.usage.cache_creation` has the tokens written for an hour (`ephemeral_1h_input_tokens`) and for 5 minutes (`ephemeral_5m_input_tokens`). There, nearly all replies of main sessions wrote for an hour, and those of subagents for 5 minutes. The time counts from the last reply, and the size is the context's.
-- **To decide:** where it shows. The details window and the tooltip of the context size need no room on the line. No notification: there are enough of them.
-- **To decide:** the time when the cache goes cold would leave the machine, so the list in [Security and privacy](design.md#security-and-privacy) would change.
-- **To check:** whether other agents say how long their cache lasts. Without that they show nothing.
-- **To keep in mind:** a warm cache is no reason to send a prompt that is not needed.
-
-## The effort beside the model
-
-A session shows its model, and not the effort that it runs with, such as `medium` or `high`. Both decide how fast it uses up a plan, and a wrong effort is easy to miss.
-
-Seen in claudeMon too. Its plans have a warning for a subagent that runs with a higher effort than its session.
-
-- **What is there already:** each reply in Claude Code's transcript has it, in `effort` beside `message`. The field is not documented. Seen in December 2026.
-- **A first version** could show it after the model in the tooltip and in the details window. The list of [subagents](#subagents-in-the-details-window) could show it for each of them.
-- **No warning:** on one Mac, in 7 days, 28 of 416 subagents ran with a higher effort than their session, all of them `high` under `medium`.
-- **To decide:** it is one more word that leaves the machine, so the list in [Security and privacy](design.md#security-and-privacy) would change.
-- **To check:** whether a hook's input has it, which would be better than the transcript, and what the other agents say.
-
-## Seen and unseen
-
-A session counts as unseen from the moment it starts to need me, finishes its turn or fails, until I open it, click its notice or prompt it. A mark on its line shows it. The collector already knows which [notices were handled](collector.md#handled-on-one-device), on any device. So I can tell what is new since I last looked, which matters more as the board fills up.
-
-Coral has a dot on each finished run of its automations that was not opened yet. Opening the run on one device clears the dot on all of them.
-
-- **To decide:** what counts as opening it: the details window, the session's own app, or also selecting its line.
-- **To keep in mind:** the collector has to keep it, so that what I saw on one computer is seen on all.
-- **To keep in mind:** it says what is new, and never whose move it is. The status and the counts do not change with it.
-
 ## Where merged work is now
 
 A session whose pull requests are all merged reads "Merged", and that is the last that its line says. In a repository where work goes through an integration branch, it may still wait for its promotion and its release. The pull request could say how far it came: merged into `next`, on `master`, or in `v1.3.1`.
@@ -146,18 +99,6 @@ Coral has [notes, tags and a search](https://github.com/subgentic/coral/blob/mai
 - **To decide:** whether a note is a [mark](protocol.md#marks), which a secondary trades with its primary, as the archive and the category are.
 - **To keep in mind:** the collector can search only what it has. Prompts, replies and transcripts stay on their machine, so Coral's search in the text of the conversations is not possible here.
 
-## Failed tool calls as a sign of life
-
-A Claude Code session whose commands fail one after the other sends nothing, and after 20 minutes reads "Possibly stuck". A hook for a failed call would keep it "Working".
-
-Seen in [ActraDeck](https://github.com/actradeck/actradeck), a local web dashboard for Claude Code and Codex, which installs `PostToolUseFailure` beside `PostToolUse`.
-
-- **What is there already:** the watcher installs only [`PostToolUse`](claude-code.md#events-used), which comes for a call that succeeded. By the [documentation](https://code.claude.com/docs/en/hooks), read in December 2026, `PostToolUseFailure` comes after one that failed.
-- **A first version** could send it as a `tool.end`, under the same [throttle](watcher.md#the-heartbeat-throttle). Then the protocol stays as it is, and nothing new leaves the machine.
-- **It would also end a wait sooner:** an approval that I gave, for a command that then fails, without asking Claude Code's [list of sessions](watcher.md#an-approval-that-was-given).
-- **To check:** whether a shell command that ends with an error comes as a failure, and what comes when I interrupt a call: the input has `is_interrupt`.
-- **To keep in mind:** a hook that is new needs the hooks installed again in every config folder.
-
 ## Local checks that passed, and changes since
 
 A session could say that its tests passed, and take it back once the code changed: "Tests passed", then "Changed since the tests". It would help most where a pull request runs no CI, as in our own branch `next`.
@@ -165,22 +106,23 @@ A session could say that its tests passed, and take it back once the code change
 Seen in ActraDeck too. It knows test, lint, type check, build and format commands, and compares the state of the repository after the check with the one now. Its [design record](https://github.com/actradeck/actradeck/blob/main/docs/adr/0015-evidence-based-completion.md) has the rules.
 
 - **What is there already:** the watcher sees the command line of each call that succeeded, and reads each repository's branch and commit without running git.
-- **It needs** the [failed calls](#failed-tool-calls-as-a-sign-of-life) first, or a check that failed is not seen and an older "passed" stays.
+- **A check that failed** has to count too, or an older "passed" stays. The watcher hears of a [call that failed](claude-code.md#a-call-that-failed), but reads only its tool so far, and not its command.
 - **To decide:** how a change is noticed. A new commit and an edit with the agent's own tools are seen now. A file that a shell command changed is not, unless git is asked.
 - **To decide:** which commands count. Known programs such as `ctest` and `pytest` are simple. `task test` or `npm test` is a guess from a name, so a list of my own for each project may be better.
 - **To decide:** the kind of check, its result and its time would leave the machine, so the list in [Security and privacy](design.md#security-and-privacy) would change. The command would stay.
 - **To keep in mind:** it is easy to say "passed" wrongly: `pytest | tee log`, `npm test || true` and a command in the background all end well after a failure. When in doubt it has to say nothing.
 - **To keep in mind:** it says what ran, and not that the work is right.
 
-## Why a session is possibly stuck
+## Two sessions in one checkout
 
-"Possibly stuck" means 20 minutes without an event, and one long command looks the same as a crash. The session could say what is still seen of it: "Claude Code runs, its transcript grew 2 min ago".
+Two sessions that change the same checkout can overwrite each other's work, and nothing on the board says so. Each could name the other: "Also changed by: Fix the login page".
 
-Seen in ActraDeck too, which lists the signs of life of a session, each with its age, and never says that it has stopped.
+Seen in [agent-supervisor](https://github.com/mkh01/agent-supervisor), a local web dashboard for Claude Code. It compares the files that the sessions of one folder edited in the last 2 hours, and the tasks of their subagents.
 
-- **What is there already:** the watcher knows [the agent's process](watcher.md#when-the-process-ends) of most sessions, and where the transcript is. For a guessed wait, the [details window](design.md#session-details) already says what the guess is made from.
-- **A first version** could show the signs in the details window alone.
-- **It could also save notifications:** a session with a new sign of life could wait longer before it counts as stuck.
-- **To check:** whether the transcript grows during a long command, and whether `claude agents --json` still says `busy` then. If neither tells a long command from a hang, only the text is worth having.
-- **To decide:** how the signs reach the collector, as a silent session sends no events. The watcher would have to look at it by itself shortly before the limit.
-- **To decide:** that the process runs and when the transcript grew would leave the machine, so the list in [Security and privacy](design.md#security-and-privacy) would change.
+- **What is there already:** each session's [repositories](watcher.md#repositories), with the branch, whether it is a worktree, and when the session last changed something there (`changed_at`). A first version could compare these in the collector, and nothing new would leave the machine.
+- **One checkout can be told from another** by the machine, the repository, the branch and whether it is a worktree, as git does not check out one branch in two worktrees unless it is forced to. Only two clones of one repository on the same branch look the same.
+- **To keep in mind:** `changed_at` also counts a push and a merge. Sessions with worktrees of their own do both in the main checkout, so it would be named all the time. Either only worktrees count, or the watcher has to tell an edit and a commit from the rest.
+- **To keep in mind:** files that a shell command changed are not seen before the commit, so a warning often comes late, and comparing the files says little. Nor is it known whether a session that has ended left changes that are not committed.
+- **To decide:** how recent a change has to be. Two hours is a good start.
+- **To keep in mind:** sessions that each have a worktree are the usual case here, and must never show it.
+- **Why it waits:** it is rare, and much of it would be missed. On one Mac, the transcripts of Claude Code from 12 to 26 December 2026 had 13 pairs of sessions that changed the same worktree within 2 hours. In 9 of them one session followed the other, and in 4 they took turns. The main checkouts had 307 such pairs, all of them from pushes and merges. From 18 December on there were about 50 edits with the agent's own tool, beside some 2,700 git commands that change something.

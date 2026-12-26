@@ -103,9 +103,12 @@ internal fun FieldPill(
         // It grows with the text.
         val size = Modifier.size(with(LocalDensity.current) { 12.sp.toDp() })
         val tint = lerp(field.color, ink, if (isDark) 0.45f else 0.25f)
-        // Until the set is read, and for one that only a newer version has, the field's own.
-        val chosen = iconLibrary(look.icon.isNotEmpty())?.find(look.icon)
-        if (chosen != null) {
+        // Until the set is read, and for one that is not known here, the field's own.
+        val picture = LocalPillLooks.current.imageOf(look.icon)?.let(::pictureOf)
+        val chosen = iconLibrary(look.icon.isNotEmpty() && picture == null)?.find(look.icon)
+        if (picture != null) {
+            PillPicture(picture, size)
+        } else if (chosen != null) {
             PillIcon(chosen, colorOf(chosen, tint, fill.compositeOver(MaterialTheme.colorScheme.surface)), size)
         } else {
             Icon(painterResource(field.iconOf(text)), contentDescription = null, size, tint = tint)

@@ -2,6 +2,7 @@
 // time that the test moves.
 #include "QueueFixture.h"
 #include "platform/core/SteadyClock.h"
+#include "support/TestGuard.h"
 #include "support/VirtualTime.h"
 #include "support/Wait.h"
 #include "watcher/AgentFolders.h"
@@ -55,6 +56,7 @@ public:
 private slots:
     void init()
     {
+        testing::guardPrograms();
         cleanup();
         m_fixture = std::make_unique<QueueFixture>();
         QVERIFY(QDir().mkpath(m_fixture->paths.dataFolder(App::Watcher)));

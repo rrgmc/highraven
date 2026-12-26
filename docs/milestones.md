@@ -30,6 +30,7 @@ The order of work for the first version of [the design](design.md). Tick a miles
 | [x] | [M23 Session layouts](#m23-session-layouts) | M6 |
 | [x] | [M24 Session layouts on phones and tablets](#m24-session-layouts-on-phones-and-tablets) | M12 (V3, V4), M23 |
 | [x] | [M25 Attention and ongoing sessions](#m25-attention-and-ongoing-sessions) | M15, M19, M20; M12 (V3, V4) for the phones |
+| [x] | [M26 Seen and unseen](#m26-seen-and-unseen) | M15, M25; M12 (V3, V4) for the phones |
 
 No milestone is tested on a Linux desktop ([decision](design.md#decisions)): there, code only has to build. The headless collector is tested on Linux, in a container.
 
@@ -125,7 +126,7 @@ Headless.
 1. Build, and copy the programs out of the build folder, with the Qt files beside them, to a folder of their own: `<programs>`. The hooks point there, and a build cannot replace programs that run.
 2. Start `highraven-collector run` in a terminal, and leave it open. Without a `config.json` it listens on every address, so Windows may ask about the network; `{"listen": "localhost"}` in `~/.highraven/collector/config.json` keeps it to this computer.
 3. The watcher pairs with a collector on the same computer by itself. To try automatic summaries, which use the account's allowance, write `{"summaries": {"automatic": true}}` to `~/.highraven/watcher/config.json`.
-4. For each Claude account, **Coding Agents** in the settings of the collector's icon, or: `highraven-collector install --dir <config folder>`, and for `/highraven-summary` and `/highraven-progress` also `highraven-collector skill --dir <config folder>`. Other hooks in the file stay, and the old file is kept beside it.
+4. For each Claude account, **Coding Agents** in the settings of the collector's icon, or: `highraven-collector install --dir <config folder>`. Other hooks in the file stay, and the old file is kept beside it.
 5. `highraven-collector start`, then work in new sessions. `highraven-collector status --dir <config folder>` shows the queue, the last error and the hooks.
 6. See the states in the UI, `highraven`. Stop and start each program now and then, and let the machine sleep.
 7. To undo it: `highraven-collector uninstall --dir <config folder>` for each account, then `highraven-collector stop`, and delete `highraven-summary` and `highraven-progress` in `<config folder>/skills`.
@@ -591,7 +592,7 @@ A session is **at work** while its state is `working`, or `background` with a su
   - `background: true` when a task that is not a subagent is `running`, as before.
   - `running_subagents`: how many subagents are `running`, when the agent gives `background_tasks`. Left out when it does not, and by other agents.
   - Nothing else of the list leaves the machine: no command, and no description.
-- **A turn that leaves only such tasks** is `background`, and at work, until the session's own next event that says what it does, as today. **After 20 minutes without a word** (`background_stuck`) it is idle from then, not possibly stuck: a server that was left running never ends, and a wait that lasts longer wakes the session by itself. Possibly stuck would say that it needs me, which is not so. The feed says that its work in the background went quiet, as it says that a CI wait reached its cap.
+- **A turn that leaves only such tasks** is `background`, and at work, until the session's own next event that says what it does, as today. **After 20 minutes without a word** (`background_stuck`, [45 minutes](protocol.md#background) since 2026-12-26) it is idle from then, not possibly stuck: a server that was left running never ends, and a wait that lasts longer wakes the session by itself. Possibly stuck would say that it needs me, which is not so. The feed says that its work in the background went quiet, as it says that a CI wait reached its cap.
 - **With a subagent,** 20 minutes of silence still make it possibly stuck, as today. So does a question that can wait still become `needs_input` after them.
 - **`running_subagents` corrects the collector's list** at the turn's end, the one moment that the agent says what runs. When the collector knows more than the agent says, those silent longest are dropped: their ends were lost. When it knows fewer, the rest count as subagents whose start was not seen, and keep the session `background`. A `subagent.end` of one that it does not know takes one of them away. The session's next turn, a turn's end that says fewer, its end, or a new process ends them all.
 - **When the work ends and the agent goes on by itself,** its next event makes it `working`. If step 1 shows that this comes as a prompt, the watcher tells it from mine by how it begins: it is no title, and it clears no CI wait.
@@ -747,7 +748,7 @@ The keys and values are [the desktop's](design.md#the-file), with one value more
 
 - **One line** is the line of today: one repository with one pull request, and "+2" for the others. It is saved as `"repositories": "one_line"`, which the desktop does not know and shows as in its Full.
 - **With "at most",** those with a problem come first, and the last line says how many more there are, as on the desktop.
-- **Not offered:** the place of the title, which always has a line of its own; the place of the pills, which are at the left; the working time, which is in the details; the bar of the context size; and all branches, as one session could then fill the screen. A layout of a file that has them shows what comes nearest: the context as a number, and at most five branches for "all" or for a larger number.
+- **Not offered:** the place of the title, which always has a line of its own; the place of the state, as a row has one mark for the state and the status; the place of the pills, which are at the left; the working time, which is in the details; the bar of the context size; and all branches, as one session could then fill the screen. A layout of a file that has them shows what comes nearest: the context as a number, and at most five branches for "all" or for a larger number.
 - **Always there,** as on the desktop: the title, a question that waits for me, why a session failed, the badges such as "possibly stuck", and the colored edge of a row.
 - **A symbol, an icon and what is hidden** have no tooltip here. TalkBack and VoiceOver say the full name of a symbol or an icon, and the details have everything.
 - **Without the state and the status,** what is left of the first line stays there. When nothing is left, the line goes.
@@ -892,3 +893,81 @@ Each step is a pull request with its tests, and brings the documents that it cha
 **Left out:** an end at a date, as the age already shows a forgotten hold; "Done", as archiving does that; and a session pinned to the top, which is about the order.
 
 Done when a session on hold with a blocked pull request notifies nothing, and tells once when that pull request is ready to merge; when a muted one that asks something is in no count and on no phone until I prompt it; when an ongoing one is still on the board after a quiet week and reads "Idle" after my next prompt; when a priority one tells once that its turn finished and is Normal again; and when a level that only the collector has shows, counts and can be chosen in an app that does not know it.
+
+## M26 Seen and unseen
+
+What is new since I last looked? A session is **unseen** from the moment it needs me, fails or finishes a turn, until I look at it. Its line shows that, on every device. Decided on 2026-12-26.
+
+In the events of one Mac from 19 to 26 December 2026, 598 of 2,378 finished turns (25%) had no new prompt within 15 minutes. For those the board cannot say whether I have looked. Whether a notice was [handled](collector.md#handled-on-one-device) does not tell: a finished turn has no notice, unless the session has the level Priority.
+
+**It says what is new, and never whose move it is.** The status, the state, the counts, the order and the notifications do not change with it.
+
+### What makes a session unseen
+
+| What happens | Unseen? |
+|---|---|
+| It needs me (`needs_input`, `may_need_input`) | yes, as long as it waits. Once the wait is over, that is no news any more |
+| A turn failed (`error`) | yes |
+| A turn finished, by [the rules of `turn_finished`](collector.md#a-finished-turn), and stays so for 15 seconds | yes. It stays unseen when the agent goes on by itself |
+| I broke the turn off | no, I was there |
+| The turn only gave a summary or the progress (`for_report`) | no |
+| The session is possibly stuck, or a pull request of it changed | no: the first is a guess from the clock, and the second has its own notifications |
+
+A session that is Muted or archived shows no mark. One that was on the board before the update counts as seen.
+
+### What makes it seen
+
+| What I do | Seen? |
+|---|---|
+| I prompt it, answer it or break it off | yes |
+| I click or tap its notification | yes |
+| I open its details, its page or its terminal | yes |
+| I select it in a list that a panel **Session details** goes by, or that shows the details beside it | yes, once they have shown it for a second. Its notices are handled then too |
+| I select it in any other list | no |
+| I close its notification | no |
+| I select it in Claude's desktop app | yes, for what happened before that |
+| It is selected there already while something new happens, or when I come back to the app | no: [nothing tells it](claude-code.md#when-the-desktop-app-had-a-session-in-front) |
+| Its details are open already while something new happens | no: an open window does not say that somebody looks |
+
+### How it looks
+
+The title is bold, as in a mail program, in every session layout and on the phones. The tooltip, the details and the screen readers say it in words: "New since you last looked". The state's dot stays as it is, since a second dot beside it would say two things in one form.
+
+### On the wire
+
+- **A session has `unseen_since`,** the time of the oldest news that I have not seen, and none when there is nothing new. The collector works it out, so that all apps agree.
+- **Opening a session needs no new request.** The apps send `POST /notices/handled` with the session [already](protocol.md#handling-a-notice), also when it has no notice. A viewer may send it too.
+- **A new event `seen`** comes from the watcher, for what I read in Claude's app. It has `until`, the time of the last event of the session that I have seen. As with `details`, it is no sign of life and changes no state.
+- **A new kind of mark,** `seen` with `until`, goes between a primary and its secondary. The later `until` counts.
+
+### In the collector
+
+It keeps one time for each session, `seen_until`: how far the session had come when I last looked, by the clock of the session's computer, as `known_until` of [a level](protocol.md#a-level-as-a-mark) does. News from after it is unseen. It only ever moves forward. So a late event, a restart or a clock that is wrong brings no old news back.
+
+### In the watcher
+
+Claude's desktop app keeps a file for each session with the time `lastFocusedAt`, when I last selected it ([what is known](claude-code.md#when-the-desktop-app-had-a-session-in-front)). What happened before that time is seen, and `until` is the session's last event before it. The watcher looks at it only while a session of that app has news that was not seen, with growing pauses and an end. It reads that time and the session's ID, and nothing else of the file.
+
+**What leaves the machine:** that a session was seen, up to which of its events. Not when I selected it. The collector still learns roughly when, as the event arrives soon after. The list in [Security and privacy](design.md#security-and-privacy) gets this.
+
+The file is not documented. When it is missing, or has no such time, the session just stays unseen until I do one of the other things. Sessions in a terminal, in VS Code and of other agents have only those.
+
+### Steps of M26
+
+Each step is a pull request with its tests, and brings the documents that it changes up to date.
+
+1. [x] **When `lastFocusedAt` changes.** Tried on 2026-12-26: only when I select the session ([the table](claude-code.md#when-the-desktop-app-had-a-session-in-front)). So a selection after the news shows that I have seen it. A turn that ends while its session is selected cannot be told, whether I watch or am away, and neither can coming back to it. Not tried: a second window, a prompt from a phone, and the ID after a `/clear`.
+2. [x] **The collector:** `seen_until`, `unseen_since`, the event `seen`, and the request that marks a session as seen. Tests: each row of the two tables, news that comes at the same moment as the look, a late event, a clock that is ahead, a restart, a viewer, and a database from before. As built ([collector.md](collector.md#seen-and-unseen)): setting a session aside, and On Hold while it waits for me, count as seen too, as they say that I have read the question. An answer counts until the question, since the events do not say when I gave it. The event `seen` is not kept in the log.
+3. [x] **The desktop app:** the bold title, the words, and the panel **Session details**. Tests: every built-in layout, narrow and wide, a session that is seen on another device, going through a list quickly with the arrow keys, and pictures in both themes. As built ([design.md](design.md#a-sessions-line)): all titles were semi-bold before, so those of seen sessions are plain now. The words give the time of the news too. The details beside a list go by the same second as the panel. The cases for all apps are in `tests/cases`: `unseen.json`, `unseen` in `text.json`, and `unseen_since` in `session.json`.
+4. [x] **Between a primary and its secondary.** Tests: the later of two looks, and a look at a session that the primary does not know yet. As built ([protocol.md](protocol.md#a-look-as-a-mark)): only looks made by hand on a collector are marks, since my prompts and the event `seen` reach both by themselves. Looks go together, 10 s after the first. What I have seen also goes to a new primary, and one that steps down still gives the marks made on it.
+5. [x] **The watcher,** for Claude's desktop app. Tests with invented files: no file, no time, a time from before the news, news on both sides of the time, a file that is being written, two sessions in the app with one ID, and that nothing is read once all is seen. As built ([watcher.md](watcher.md#a-session-that-i-read-in-the-desktop-app)): a file is found by the app's ID, which is its name, and not by the ID inside, as hundreds of files of half a megabyte would have to be read for that. So two files with one ID count only when they have the same name, in two folders. It looks for 7 days at most.
+6. [x] **Android,** from cases in `tests/cases`. Tests: the row, the page, and what TalkBack is given to say. As built ([mobile.md](mobile.md#a-sessions-row)): titles had a medium weight before, so those of seen sessions are plain now. A bold title never gets a line more than a plain one. **Open in Claude** counts as a look too, for news that came while the page was open.
+7. [x] **iOS:** the same, with VoiceOver. As built ([mobile.md](mobile.md#a-sessions-row)): the titles were semi-bold here too, so those of seen sessions are plain now. A bold title is cut where it would need one more line than a plain one. **Open in Claude** counts as a look here too. The other ways to open a session told the collector already.
+
+**To see on real sessions:** whether bold titles are still rare enough to help. If most of the board is bold after a day, finished turns are too much news.
+
+**Left out, decided on 2026-12-26:** to count the selected session as seen while Claude's app is in front and I use the keyboard or mouse. It would cover the cases that the app's file does not tell, but it needs code for each system that looks at which app is in front. Until then such a title stays bold until I select the session again, prompt it or open it here: too much is marked, and never too little.
+
+**Later, if I miss them:** a filter and a quick filter for what is unseen, and a command that makes a session unseen again.
+
+Done when a turn that finished while I was away is bold on the computer and on the phone, and opening it on one of them makes it plain on both; when a session that I select in Claude's app after its turn ended is plain too, without a prompt; and when no notification, count or order is another one than before. On 2026-12-26 the tests of each part show this. Nobody had yet seen it with real sessions, a real phone and Claude's app together.

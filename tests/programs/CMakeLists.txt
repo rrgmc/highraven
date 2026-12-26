@@ -17,6 +17,9 @@ highraven_add_test(tst_severalcollectors PACE 10 LABELS slow
 # The slowest one, in seconds. A new build folder has no times yet, so ctest would start it among the
 # last ones, and then wait for it alone.
 set_tests_properties(tst_severalcollectors PROPERTIES COST 40)
+highraven_add_test(tst_killedtest LABELS slow
+    SOURCES tst_killedtest.cpp CollectorPrograms.h
+    LIBRARIES highraven_test_support highraven_watcher_core highraven_secure Qt6::Sql)
 # With a Watcher as the real program, which waits for a collector that is back by its own timers.
 foreach(test tst_laptopaway tst_othersoff)
     highraven_add_test(${test} PACE 10 LABELS slow

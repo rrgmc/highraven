@@ -100,18 +100,26 @@ extension DrawnIcon {
     @MainActor
     var menuImage: Image {
         let side = 20.0
-        let scale = CGAffineTransform(scaleX: side / box, y: side / box)
-        let picture = UIGraphicsImageRenderer(size: CGSize(width: side, height: side)).image { context in
-            let canvas = context.cgContext
-            canvas.setLineWidth(pen * side / box)
-            canvas.setLineCap(.round)
-            canvas.setLineJoin(.round)
-            canvas.addPath(fill.applying(scale).cgPath)
-            canvas.fillPath(using: isEvenOdd ? .evenOdd : .winding)
-            canvas.addPath(lines.applying(scale).cgPath)
-            canvas.strokePath()
+        let place = CGRect(x: 0, y: 0, width: side, height: side)
+        let picture = UIGraphicsImageRenderer(size: place.size).image { context in
+            draw(in: context.cgContext, place, UIColor.black.cgColor)
         }
         return Image(uiImage: picture).renderingMode(.template)
+    }
+
+    /// In a square place of a canvas that counts from the top.
+    func draw(in canvas: CGContext, _ place: CGRect, _ color: CGColor) {
+        let scale = place.width / box
+        let shape = CGAffineTransform(translationX: place.minX, y: place.minY).scaledBy(x: scale, y: scale)
+        canvas.setFillColor(color)
+        canvas.setStrokeColor(color)
+        canvas.setLineWidth(pen * scale)
+        canvas.setLineCap(.round)
+        canvas.setLineJoin(.round)
+        canvas.addPath(fill.applying(shape).cgPath)
+        canvas.fillPath(using: isEvenOdd ? .evenOdd : .winding)
+        canvas.addPath(lines.applying(shape).cgPath)
+        canvas.strokePath()
     }
 }
 
@@ -147,6 +155,27 @@ struct IconPicture: View {
     }
 }
 
+/// An image in its own colors. It says nothing by itself, as an `IconPicture`.
+struct ImagePicture: View {
+    let image: UIImage
+    /// It grows with the text.
+    @ScaledMetric(relativeTo: .caption) private var side = 12.0
+
+    init(_ image: UIImage, size: Double) {
+        self.image = image
+        _side = ScaledMetric(wrappedValue: size, relativeTo: .caption)
+    }
+
+    var body: some View {
+        Image(uiImage: image)
+            .resizable()
+            .interpolation(.high)
+            .frame(width: side, height: side)
+            .clipShape(.rect(cornerRadius: side * 0.2))
+            .accessibilityHidden(true)
+    }
+}
+
 /// The icon set of the app, read once, and only when the first pill needs an icon of it.
 @MainActor
 @Observable
@@ -160,8 +189,10 @@ final class PillIcons {
 
     /// Nil until it is read, which takes a moment.
     private(set) var library: IconLibrary?
-    @ObservationIgnored private var isReading = false
+    @ObservationIgnored private var reading: Task<IconLibrary?, Never>?
     @ObservationIgnored private var drawn: [String: Chosen] = [:]
+    // An ID is always of the same image.
+    @ObservationIgnored private let pictures = NSCache<NSString, UIImage>()
 
     /// Nil until the set is read, for one that only a newer version has, and for none.
     func icon(_ id: String) -> Chosen? {
@@ -174,11 +205,23 @@ final class PillIcons {
         return chosen
     }
 
+    /// Nil for none, and for one that cannot be read.
+    func picture(_ image: PillImage?) -> UIImage? {
+        guard let image else { return nil }
+        if let known = pictures.object(forKey: image.id as NSString) { return known }
+        guard let read = UIImage(data: image.png) else { return nil }
+        pictures.setObject(read, forKey: image.id as NSString)
+        return read
+    }
+
+    /// The set is there after it, unless it cannot be read.
     func read() async {
-        guard library == nil, !isReading else { return }
-        isReading = true
-        library = await Self.readFile()
-        isReading = false
+        if library != nil { return }
+        let reading = self.reading ?? Task { await Self.readFile() }
+        self.reading = reading
+        let read = await reading.value
+        if library == nil { library = read }
+        self.reading = nil
     }
 
     @concurrent

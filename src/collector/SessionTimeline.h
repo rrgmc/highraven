@@ -10,6 +10,7 @@
 #include <QMap>
 #include <QStringList>
 
+#include <algorithm>
 #include <vector>
 
 namespace highraven
@@ -105,6 +106,18 @@ public:
     // the latest ones are kept.
     std::optional<Finish> pastFinish(Time known, std::chrono::milliseconds held) const;
 
+    // What is news to me (docs/collector.md, "Seen and unseen"), by the clock of the session's
+    // computer. That it needs me is some only while it waits. That a turn failed, or finished as
+    // finish() says, stays so when the agent goes on by itself.
+
+    // The oldest from after both `seen` and what I last did in the session, as of `now`. A finished
+    // turn is news once nothing went on for `held`. kNoTime for none.
+    Time newsSince(Time seen, Time now, std::chrono::milliseconds held) const;
+    // When the turn that finished last becomes news, should nothing go on; kNoTime when it cannot.
+    Time nextNews(Time seen, std::chrono::milliseconds held) const;
+    // How far the session has come: what it has said or done, or the clock made of it.
+    Time cameUntil() const { return std::max(m_session.lastEventAt, m_session.stateSince); }
+
     // Within [from, to), where `to` is at most the time of the last advance().
     WorkTimes timesIn(Time from, Time to) const;
     // Of the same, in seconds, what `count` counts: working time, without the background when it
@@ -136,8 +149,7 @@ private:
     };
 
     struct Subagent {
-        QString type;
-        Time startedAt;
+        SubagentRun run;
         Time lastAt;
     };
 
@@ -170,7 +182,10 @@ private:
     void describe(const Event &event);
     void link(const Event &event);
     void follow(const Event &event, const Rules &rules); // the subagents
+    void open(const Event &event, Time startedAt);
     void count(int running, Time time);
+    void listSubagents();
+    void addDetails(const Event &event);
     void watch(const Event &event, const Rules &rules); // the silent tools
     void rememberTurn(const Event &event);
     void followTurn(const Event &event); // to its finish, once the state is that after the event
@@ -179,6 +194,15 @@ private:
         Time until; // when the next turn began
     };
     void nothingGoesOn(Time time, const QString &eventId);
+    // Remembers the question that is open when a turn for a report begins, and forgets it once
+    // something else than that turn goes on. Before the event changes the state.
+    void holdQuestion(const Event &event);
+    // Whether the turn for a report ended with that question again.
+    bool asksTheSame(const Event &event) const;
+    // What the event says that I did, once the state is that after it. `before` is the state
+    // before, `needs` what the session needed me for then.
+    void noteMyPart(const Event &event, SessionState before, bool wasGuessed,
+                    const std::optional<Needs> &needs, Time askedAt);
     void guessAWait(Time time);
     void dueQuestion(Time time); // the open question has waited for long enough
     // Only tasks of its own go on, and were silent for long enough: such as a server, which never
@@ -198,11 +222,26 @@ private:
     QString m_askEventId;
     Time m_askedAt{};
     QHash<QString, Subagent> m_subagents; // the running ones
+    QList<SubagentRun> m_endedSubagents;  // of the last minutes, the newest last
+    // Details of subagents whose start did not come yet: they overlap.
+    QHash<QString, SubagentRun> m_earlyDetails;
     // Running ones that the agent counts at a turn's end, and whose start was not seen here.
     int m_unseenSubagents = 0;
     Time m_unseenAt{}; // when it counted them
     // By subagent, with an empty ID for the session's own agent: one tool each, the last.
     QMap<QString, Call> m_calls;
+    // The question that a turn for a report interrupted: when that turn asks it again, the same
+    // wait goes on (docs/collector.md, "Notifications").
+    struct HeldQuestion {
+        SessionState state; // NeedsInput, or Background for one that can wait
+        Time since;
+        QString stateEventId;
+        QString askEventId;
+        Time askedAt;
+        QString reason;
+        QString message;
+    };
+    std::optional<HeldQuestion> m_held;
     std::optional<SessionState> m_guessedFrom; // the state that a guessed wait took the place of
     QString m_turn;                            // the ID of the latest turn, when the agent has one
     bool m_turnEnded = false;
@@ -213,8 +252,16 @@ private:
     bool m_isUncounted = false;
     Finish m_finish; // of the last turn, unless another one goes on; not set for none
     QList<PastFinish> m_pastFinishes; // of the turns before, the newest last
-    Event m_last;                     // only what isNext() compares
-    Time m_derivedUntil{};            // the last change that advance() made
+    // A failed or finished turn from after I last did something in the session.
+    struct News {
+        Time at;
+        std::optional<Time> until; // when another turn began after one that finished
+    };
+    QList<News> m_news; // the newest last, without m_finish
+    // What was until then, I have seen: I prompted the session, answered it or broke it off.
+    Time m_actedAt{};
+    Event m_last;          // only what isNext() compares
+    Time m_derivedUntil{}; // the last change that advance() made
     std::vector<Entry> m_entries;
     quint32 m_nextNumber = 0;
     std::vector<Stretch> m_stretches;

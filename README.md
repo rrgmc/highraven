@@ -22,7 +22,7 @@ The [website](https://rrgmc.github.io/highraven/) gives a short tour.
 
 The picture above has the layout **Full**, which shows almost every part of a session at once. You start with it, but you do not have to keep it. This is the same kind of list with the layout **Calm**:
 
-![A session list with the layout Calm: each session has a colored dot, its title and at most a line or two](docs/images/layout-calm.png)
+![A session list with the layout Calm: each session has a colored dot, its status, its title and at most a line or two](docs/images/layout-calm.png)
 
 To change it, open the menu of the session list (**⋮**), and choose another one under **Session Layout**:
 
@@ -30,7 +30,7 @@ To change it, open the menu of the session list (**⋮**), and choose another on
 |---|---|
 | **Full** | almost every part |
 | **Compact** | the most in the fewest lines |
-| **Calm** | a title and one line with the summary |
+| **Calm** | the status, the title and one line with the summary |
 | **Pull requests** | the branches and checks, those with a problem first |
 
 You can also change these four, or make layouts of your own, in **View > Session Layouts…**. Each part of a session can be shown, shortened or hidden, and a preview follows each choice:

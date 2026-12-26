@@ -1,6 +1,6 @@
 # Running sessions in High Raven
 
-Status: research, written 2026-12-25. **Not planned, and not to be built in the short term.** Nothing here was tried: it comes from the documentation, the terms and the source code of others, read on that day.
+Status: research, written 2026-12-25, with [answering from the board](#answering-from-the-board) extended on 2026-12-26. **Not planned, and not to be built in the short term.** Nothing here was tried: it comes from the documentation, the terms and the source code of others, read on those days.
 
 The question: what would it take for High Raven to run full sessions, with all their output, my prompts, the approvals and the answers to questions, and without a terminal window? Would it need private interfaces, and is it allowed?
 
@@ -41,11 +41,44 @@ The question: what would it take for High Raven to run full sessions, with all t
 
 ### Answering from the board
 
-A smaller step, without running any session: a question or an approval is answered in High Raven, through the hook that already tells of it. Claude Code [lets a hook](https://code.claude.com/docs/en/hooks) allow or deny a request, and answer `AskUserQuestion`.
+A smaller step, without running any session: I answer a question or an approval in High Raven, send the session a message, or stop its turn. For Claude Code there are two ways into a session that already runs:
 
-- **It breaks two rules of the hook.** Today it never writes to stdout, and it never holds a session up. Here it would have to wait for me: Claude Code gives a command hook 600 s by default, and then goes on without its answer.
-- **To check:** whether the terminal shows its own dialog while the hook waits. If not, a question could not be answered in the terminal until the hook ends.
-- **To keep in mind:** a wrong or forged answer would run a command. So it needs the same care as [below](#what-it-would-take).
+| | Our [hook](claude-code.md#events-used) | A [mod](claude-code.md#mods) |
+|---|---|---|
+| Allow or deny an approval | [yes](https://code.claude.com/docs/en/hooks) | yes |
+| Answer `AskUserQuestion` | yes | yes |
+| Send a message | no: it runs only when the session does something | yes, at any time |
+| Stop a turn | no | yes |
+| Needs | nothing new | a mod in each config folder, Claude Code 2.1.287 or newer |
+
+**With the hook** this breaks two of its rules. Today it never writes to stdout, and it never holds a session up. Here it would have to wait for me: Claude Code gives a command hook 600 s by default, and then goes on without its answer.
+
+**With a mod** it is done today by [agent-supervisor](https://github.com/mkh01/agent-supervisor) (MIT), whose [module](https://github.com/mkh01/agent-supervisor/blob/c910490a4127cd0c757766f412985e26f6f31c2d/mod/hooks/register.ts) was read on 2026-12-26 and not run. The calls are in [Mods](claude-code.md#acting-on-a-session).
+
+- **An approval or a question** is held open. The mod asks its server for the answer, which replies "wait" after 20 s, and the mod asks again. The answer goes back to Claude Code as if a hook had decided.
+- **Nobody answers:** the server gives the request back after 35 s, and a question after 3 minutes, so that it can be answered in the terminal. It holds one only while its page is open on that session. A session without a window is held for as long as the page is open.
+- **It leaves some out:** plans to approve, and any request with more than 16,000 characters.
+- **A message or a stop** goes the other way. The mod asks its server every 1.2 s whether there is something to do. A stop names the turn that I saw, so it cannot end a later one.
+
+#### What High Raven would need
+
+- **A way back.** Today what a session does goes one way, from the watcher to the collector. An answer would go from the UI to the collector, to the right watcher, and into the session.
+- **An answer for one request only.** It names the session and the request, counts once, and is refused when the request is over, such as when it was answered in the terminal.
+- **The whole request on the screen.** Today only a tool's name, one line of a question and the names of its answers leave the machine. Nobody can approve a command that they do not see, so the command or the change would have to leave it too. That changes the list in [Security and privacy](design.md#security-and-privacy). Answering only on the computer that runs the session would avoid it.
+- **A safe end for every failure.** With no answer, no network or a stopped watcher, Claude Code asks in its own window, as it does now. Nothing is ever allowed by itself.
+- **A time limit** for holding a request, since [a session is never slowed down by being watched](design.md). It should be held only when I asked for that, such as by a switch for the session.
+
+#### What has to be decided first
+
+- **Who may answer.** A forged answer or message runs a command on the computer. Today a paired device can only see the board and change marks and settings, so this needs a permission of its own for each device, off at first, and the [security review](security-review.md) again.
+- **What to begin with.** To deny, to stop a turn and to choose one of the answers that a question offers risk the least. To allow a command and to send free text risk the most.
+- **The other agents.** Codex can be answered through its [app-server](#the-interfaces). For Antigravity nothing was looked up.
+
+#### To check
+
+- Whether the terminal, the desktop app and VS Code show their own dialog while a hook or a mod holds the request. That agent-supervisor gives it back "to the terminal" suggests that they do not.
+- What the session shows when it is answered from outside, and whether `session.state` still says `waiting`.
+- Whether a message that a mod sends as mine counts as mine for auto mode. By the API's description only one that answers my own press or command in that session does.
 
 ## Is it allowed?
 

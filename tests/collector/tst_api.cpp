@@ -5,6 +5,7 @@
 #include "platform/core/PrivateFiles.h"
 #include "protocol/CollectorSettings.h"
 #include "protocol/Json.h"
+#include "protocol/PillLook.h"
 #include "secure/MachinePairing.h"
 #include "secure/PrivateStore.h"
 
@@ -77,6 +78,7 @@ private slots:
     void editsCategories();
     void namesAccounts();
     void keepsTheLooksOfPills();
+    void keepsTheImageOfALook();
     void keepsTheUsageOfAccounts();
     void refusesWrongReadings_data();
     void refusesWrongReadings();
@@ -86,6 +88,7 @@ private slots:
     void asksNobodyWhenAllShowThem();
     void claimsSayWhetherPhonesGetIt();
     void takesWhatWasHandled();
+    void takesWhatWasSeen();
     void setsASessionAside();
     void setsALevel();
     void setsSwitches();
@@ -496,6 +499,49 @@ void ApiTest::archives()
     QCOMPARE(server.send("PUT", path, {{"archived"_L1, 1}}).status, 400);
     QCOMPARE(server.send("PUT", u"/sessions/claude:x/archived"_s, {{"archived"_L1, true}}).status,
              404);
+}
+
+// The collector looks only at the beginning of an image.
+QJsonObject lookWithImage(const QString &project, const QByteArray &rest)
+{
+    const QByteArray image =
+        QByteArray::fromHex("89504e470d0a1a0a0000000d494844520000008000000080") + rest;
+    return ChosenLook{
+        u"project"_s, project, {PillLook::imageId(image), PillLook::Shows::Name, {}, image}}
+        .toJson();
+}
+
+void ApiTest::keepsTheImageOfALook()
+{
+    TestServer server;
+    const auto looks = [&server] { return server.get(u"/looks"_s).json["looks"_L1].toArray(); };
+    const QJsonObject shop = lookWithImage(u"example/shop"_s, "one");
+    QCOMPARE(server.send("PUT", u"/looks"_s, shop).status, 204);
+    QCOMPARE(looks(), QJsonArray{shop});
+    QCOMPARE(server.board.store().looks(), server.board->looks());
+
+    // A phone knows only the ID, and changes the text.
+    QJsonObject text = shop;
+    text.remove("image"_L1);
+    text.insert("shows"_L1, "text"_L1);
+    text.insert("text"_L1, "Shop"_L1);
+    QCOMPARE(server.send("PUT", u"/looks"_s, text).status, 204);
+    text.insert("image"_L1, shop.value("image"_L1));
+    QCOMPARE(looks(), QJsonArray{text});
+    // Of an image that nobody has sent there is nothing to show.
+    text.remove("image"_L1);
+    text.insert("icon"_L1, "image:0a1b"_L1);
+    QCOMPARE(server.send("PUT", u"/looks"_s, text).status, 400);
+
+    // Not without end: they are always sent whole.
+    int taken = 1;
+    while (taken < 100 &&
+           server.send("PUT", u"/looks"_s,
+                       lookWithImage(u"example/%1"_s.arg(taken), QByteArray(70 * 1024, 'x')))
+                   .status == 204)
+        ++taken;
+    QVERIFY(taken > 20 && taken < 100);
+    QVERIFY(server.board->looks().imageBytes() <= PillLooks::kMostImages);
 }
 
 void ApiTest::keepsTheLooksOfPills()
@@ -1921,6 +1967,50 @@ void ApiTest::takesWhatWasHandled()
     QCOMPARE(handled.count(), 0);
 }
 
+// docs/protocol.md, "Seen and unseen".
+void ApiTest::takesWhatWasSeen()
+{
+    TestServer server;
+    server.machines.add(viewer(u"phone"_s, kViewerToken));
+    Script s(u"s1"_s);
+    const auto since = [&server] {
+        const QJsonValue session = server.get(u"/sessions"_s).json["sessions"_L1][0];
+        return session["unseen_since"_L1].toString();
+    };
+    // `until` in the look that the watcher sends, and what became of the event.
+    const auto look = [&](Time until) {
+        Event event = s.event(EventType::Seen, server.board.time());
+        event.seenUntil = until;
+        const auto answer =
+            server.send("POST", u"/events"_s, {{"events"_L1, QJsonArray{event.toJson()}}});
+        return std::pair(answer.status, answer.json["refused"_L1].toArray().size());
+    };
+    const std::pair taken(200, qsizetype(0));
+    QCOMPARE(look(kNoon), taken); // before the collector knows the session
+    QVERIFY(server.get(u"/sessions?archived=1"_s).json["sessions"_L1].toArray().isEmpty());
+
+    server.board.setTime(kNoon + 5min);
+    server.board->apply({s.turn(kNoon), s.ask(kNoon + 1min, u"May I?"_s)});
+    QCOMPARE(since(), timeToText(kNoon + 1min));
+    QCOMPARE(server.get(u"/sessions/claude:s1"_s).json["unseen_since"_L1].toString(), since());
+    QCOMPARE(look(kNoon), taken);
+    QCOMPARE(since(), timeToText(kNoon + 1min));
+    QCOMPARE(look(kNoon + 24h), std::pair(200, qsizetype(1)));
+    QCOMPARE(since(), timeToText(kNoon + 1min));
+    QCOMPARE(look(kNoon + 1min), taken);
+    QCOMPARE(since(), QString());
+    QVERIFY(!server.get(u"/sessions/claude:s1"_s).json.contains("unseen_since"_L1));
+
+    // The phone opens the session, which has no notice.
+    server.board->apply({s.tool(kNoon + 2min), s.ask(kNoon + 3min, u"And this?"_s)});
+    QCOMPARE(since(), timeToText(kNoon + 3min));
+    QCOMPARE(server.board->newestNoticeId(), 0);
+    QCOMPARE(ask(server, "POST", u"/notices/handled"_s, kViewerToken, R"({"session": "claude:s1"})")
+                 .status,
+             204);
+    QCOMPARE(since(), QString());
+}
+
 // docs/protocol.md, "Setting a session aside".
 void ApiTest::setsASessionAside()
 {
@@ -2640,6 +2730,7 @@ void ApiTest::tradesMarksWithASecondary()
                                        {"category"_L1, QJsonValue()},
                                        {"attention"_L1, onHold},
                                        {"switch"_L1, newer},
+                                       {"seen"_L1, QJsonObject{{"until"_L1, timeToText(kNoon)}}},
                                        {"at"_L1, timeToText(kNoon + 2min)}},
                            QJsonObject{{"session"_L1, "claude:s1"_L1},
                                        {"archived"_L1, false},
@@ -2684,12 +2775,29 @@ void ApiTest::tradesMarksWithASecondary()
                                  {"at"_L1, timeToText(kNoon)}}),
           QJsonValue(QJsonObject{{"session"_L1, "claude:s2"_L1},
                                  {"switch"_L1, QJsonObject{{"id"_L1, "ongoing"_L1}}},
-                                 {"at"_L1, timeToText(kNoon)}})}) {
+                                 {"at"_L1, timeToText(kNoon)}}),
+          QJsonValue(QJsonObject{{"session"_L1, "claude:s2"_L1},
+                                 {"seen"_L1, QJsonObject()},
+                                 {"at"_L1, timeToText(kNoon)}}),
+          QJsonValue(QJsonObject{{"session"_L1, "claude:s2"_L1},
+                                 {"seen"_L1, QJsonObject{{"until"_L1, timeToText(kNoon)}}}})}) {
         answer = asSecondary("POST", u"/marks"_s, {{"marks"_L1, QJsonArray{marks.at(0), wrong}}});
         QCOMPARE(answer.status, 400);
     }
     QCOMPARE(asSecondary("POST", u"/marks"_s, {{"marks"_L1, 1}}).status, 400);
     QCOMPARE(asSecondary("GET", u"/marks?since=0"_s, {}).json["newest"_L1].toInteger(), newest);
+
+    // How far I have seen a session: one that is opened here is given, and not what was taken.
+    Event failed = desk.event(EventType::TurnError, kNoon + 1min);
+    failed.machine = u"desk"_s;
+    server.board->apply({failed});
+    QCOMPARE(server.send("POST", u"/notices/handled"_s, {{"session"_L1, "claude:s2"_L1}}).status,
+             204);
+    answer = asSecondary("GET", u"/marks?since=%1"_s.arg(newest), {});
+    const QJsonObject look{{"session"_L1, "claude:s2"_L1},
+                           {"seen"_L1, QJsonObject{{"until"_L1, timeToText(kNoon + 1min)}}},
+                           {"at"_L1, timeToText(kNoon + 1min)}};
+    QCOMPARE(answer.json, (QJsonObject{{"marks"_L1, QJsonArray{look}}, {"newest"_L1, newest + 1}}));
 }
 
 // docs/protocol.md, "Moving to a new primary": the secondaries for every computer, the machines for

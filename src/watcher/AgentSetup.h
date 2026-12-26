@@ -5,8 +5,7 @@
 
 #include <QList>
 #include <QString>
-
-#include <optional>
+#include <QStringList>
 
 namespace highraven
 {
@@ -14,15 +13,16 @@ namespace highraven
 class AppPaths;
 
 // The agents' config folders on this computer, one for each account, and what they have of ours:
-// the hooks, and the skill where the agent takes it. For the commands and for the dialog, which do
-// the same. All of it reads and writes files, and none of it needs an event loop. Every AgentFolder
-// given here has to name an agent that is known.
+// the hooks, and with them the skills and the mod where the agent takes them. For the commands and
+// for the dialog, which do the same. All of it reads and writes files, and none of it needs an
+// event loop. Every AgentFolder given here has to name an agent that is known.
 
 struct AgentAccount {
     AgentFolder folder;
-    AgentHooks::State hooks = AgentHooks::State::Absent; // Outdated also when the skill is
-    QString error;                                       // why it is Unreadable
-    bool hasSkill = false;
+    // Outdated also when a part beside them is, or is missing though it could be there.
+    AgentHooks::State hooks = AgentHooks::State::Absent;
+    QString error;         // why it is Unreadable
+    bool hasParts = false; // skills or the mod, with the hooks or without
 };
 
 // The agents' usual folders, the ones beside them that they have used, and those that have had our
@@ -37,31 +37,23 @@ bool isChosenFolder(const AppPaths &paths, const AgentFolder &folder);
 
 // Our hooks in a folder, to look at or to change.
 AgentHooks hooksIn(const AppPaths &paths, const AgentFolder &folder);
-// Whether what goes beside them (Agent::installBeside) is not as it should be.
-bool isBesideOutdated(const AppPaths &paths, const AgentFolder &folder);
 
-// What was done with the hooks, and with what goes beside them. An error of the second leaves the
-// hooks as they were changed.
-struct HooksChange {
-    bool changed = false;
+// What was done with the hooks and the rest. An error of what comes later leaves what was done.
+struct AgentChange {
+    bool changed = false; // the hooks, or what the agent needs beside them
     QString error;
     QStringList backups;
+    QStringList notes; // a sentence for each part that is not in, while the hooks are
 };
 
-// Puts the hooks in, or right. The first start of a new program takes long on macOS, and an agent
+// Puts everything in, or right: the hooks, the skills, the mod, and the agent's own setting for
+// its list of tasks. What the agent does not take is left out. A file that someone else wrote
+// stays, and a note says so. The first start of a new program takes long on macOS, and an agent
 // could end the hook before it runs, so this starts it once.
-HooksChange installAgentHooks(const AppPaths &paths, const AgentFolder &folder);
-// Takes them out.
-HooksChange uninstallAgentHooks(const AppPaths &paths, const AgentFolder &folder);
+AgentChange setUpAgentFolder(const AppPaths &paths, const AgentFolder &folder);
 
-// The hooks, and the skill with them or without. `keepTasks` is for an agent with a setting for
-// that, and without a value leaves it as it is. On failure gives false and says why in `error`.
-bool setUpAgentFolder(const AppPaths &paths, const AgentFolder &folder, bool withSkill,
-                      std::optional<bool> keepTasks, QString *error);
-
-// Takes the hooks and the skill out. `changed` says whether there were hooks.
-bool clearAgentFolder(const AppPaths &paths, const AgentFolder &folder, QString *error,
-                      bool *changed = nullptr);
+// Takes the hooks, the mod and the skills out. The agent's own setting stays.
+AgentChange clearAgentFolder(const AppPaths &paths, const AgentFolder &folder);
 
 // Whether the user should look at them: nobody has chosen any yet, or those that were chosen have
 // hooks of another version, or of a copy that has moved.

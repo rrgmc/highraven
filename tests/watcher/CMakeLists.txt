@@ -1,5 +1,5 @@
 foreach(test tst_antigravityadapter tst_antigravitytranscript
-        tst_claudeadapter tst_claudehooks tst_codexadapter tst_codextranscript tst_formats
+        tst_claudeadapter tst_claudehooks tst_claudemod tst_codexadapter tst_codextranscript tst_formats
         tst_hooklistener tst_intake tst_progresstext tst_pullrequests tst_pushedtags tst_watcher tst_watcherconfig
         tst_repositories tst_sendqueue tst_sessioncache tst_sessionprocess
         tst_sessionqueues tst_sessiontext tst_tasklist tst_throttle tst_transcript
@@ -46,6 +46,10 @@ highraven_add_test(tst_antigravitystatusline
 highraven_add_test(tst_collectorsender
     SOURCES tst_collectorsender.cpp FakeCollector.h
     LIBRARIES highraven_watcher_core highraven_secure_test_support)
+# What is selected in the desktop app, with a time that the test moves.
+highraven_add_test(tst_selectedsessions
+    SOURCES tst_selectedsessions.cpp FakeCollector.h
+    LIBRARIES highraven_watcher_core highraven_secure_test_support highraven_virtual_time)
 # The account's usage, with programs in the place of claude, codex and agy.
 highraven_add_test(tst_usagewatch LABELS slow
     SOURCES tst_usagewatch.cpp

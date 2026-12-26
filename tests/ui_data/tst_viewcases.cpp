@@ -4,6 +4,7 @@
 #include "protocol/Json.h"
 #include "protocol/NoticeText.h"
 #include "support/SharedCases.h"
+#include "support/TimeZoneOf.h"
 #include "ui/data/ActivityModel.h"
 #include "ui/data/HoursModel.h"
 #include "ui/data/PanelSettings.h"
@@ -12,8 +13,6 @@
 #include "ui/data/TimelineModel.h"
 
 #include <QTest>
-
-#include <optional>
 
 using namespace highraven;
 using namespace highraven::testing;
@@ -135,30 +134,6 @@ QJsonObject told(const TimelineRow &row, Time now)
     }
     return {{"moment"_L1, row.entry.cursor}, {"text"_L1, texts::activity(row.entry)}};
 }
-
-// "+05:30", which is the time here for as long as this lives. Qt looks at TZ each time.
-class TimeZoneOf
-{
-public:
-    explicit TimeZoneOf(const QString &offset)
-        : m_before(qEnvironmentVariableIsSet("TZ") ? std::optional(qgetenv("TZ")) : std::nullopt)
-    {
-        // TZ counts the other way: what is added to the time here to get UTC.
-        const QByteArray sign = offset.startsWith(u'-') ? "+" : "-";
-        qputenv("TZ", "HRT" + sign + offset.sliced(1).toLatin1() + ":00");
-    }
-    ~TimeZoneOf()
-    {
-        if (m_before)
-            qputenv("TZ", *m_before);
-        else
-            qunsetenv("TZ");
-    }
-    Q_DISABLE_COPY_MOVE(TimeZoneOf)
-
-private:
-    const std::optional<QByteArray> m_before;
-};
 
 } // namespace
 
@@ -379,6 +354,7 @@ void ViewCasesTest::writesShortTexts_data()
                     {u"asked"_s, {u"reason"_s, u"question"_s}},
                     {u"agent"_s, {u"agent"_s}},
                     {u"app"_s, {u"agent"_s}},
+                    {u"unseen"_s, {u"since"_s, u"now"_s, u"utc_offset"_s}},
                     {u"counted"_s, {u"count"_s}}});
 }
 
@@ -446,6 +422,9 @@ void ViewCasesTest::writesShortTexts()
         written = texts::agent(text("agent"_L1));
     } else if (what == "app"_L1) {
         written = texts::app(text("agent"_L1));
+    } else if (what == "unseen"_L1) {
+        const TimeZoneOf here(text("utc_offset"_L1));
+        written = texts::unseen(time("since"_L1), time("now"_L1));
     } else if (what == "counted"_L1) {
         written = texts::counted(HoursCount::fromJson(input.value("count"_L1).toObject()));
     } else {

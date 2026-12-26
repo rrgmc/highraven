@@ -138,10 +138,8 @@ struct SessionRow: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(session.shownTitle)
-                        .font(.subheadline.weight(.semibold))
+                    RowTitle(session: session)
                         .foregroundStyle(isFaded ? .secondary : .primary)
-                        .atMost(2)
                     if let notice { NoticeBell(notice: notice, moment: moment) }
                 }
                 Doing(session: session, look: look, moment: moment)
@@ -169,6 +167,50 @@ struct SessionRow: View {
         if session.status.kind == .pullBlocked { return true }
         // Not while a failed check waits beside the work: the session may fix it.
         return session.forge.hasFailingChecks && session.statusAfterWork?.kind != .pullBlocked
+    }
+}
+
+/// Bold while the session has news that I have not seen, which `unseen_since` alone says (docs/design.md, "A
+/// session's line"). All others are plain, so that the bold ones stand out.
+private struct RowTitle: View {
+    let session: Session
+
+    var body: some View {
+        let title = Text(session.shownTitle).font(.subheadline)
+        if session.isUnseen {
+            AsHighAsPlain {
+                title.hidden()
+                // Closer letters before a cut.
+                title.fontWeight(.bold).allowsTightening(true)
+            }
+            .atMost(2)
+            .accessibilityElement()
+            .accessibilityLabel("\(session.shownTitle), \(Texts.unseen)")
+        } else {
+            title.atMost(2)
+        }
+    }
+}
+
+/// The second view with the height of the first one. Bold letters are wider, so a title could need one more line
+/// only for being bold, and all rows below would move once it is seen.
+private struct AsHighAsPlain: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let plain = subviews[0].sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+        let bold = subviews[1].sizeThatFits(ProposedViewSize(width: proposal.width, height: plain.height))
+        return CGSize(width: max(plain.width, bold.width), height: plain.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for one in subviews { one.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size)) }
+    }
+
+    /// The bell stands beside the first line.
+    func explicitAlignment(
+        of guide: VerticalAlignment, in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews,
+        cache: inout ()
+    ) -> CGFloat? {
+        subviews[0].dimensions(in: ProposedViewSize(bounds.size))[guide]
     }
 }
 

@@ -39,6 +39,7 @@ import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionHistory
 import com.rangelreale.highraven.meaning.SessionLook
 import com.rangelreale.highraven.meaning.SessionState
+import com.rangelreale.highraven.meaning.Texts
 import com.rangelreale.highraven.meaning.Timeline
 import com.rangelreale.highraven.meaning.View
 import com.rangelreale.highraven.meaning.Views
@@ -46,6 +47,7 @@ import com.rangelreale.highraven.meaning.jsonObjectOf
 import com.rangelreale.highraven.store.BoardData
 import com.rangelreale.highraven.store.ViewList
 import java.time.Instant
+import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -346,15 +348,16 @@ class ScreensTest {
             }
         }
         check("Merged", "Working", "PR blocked")
+        // A status that is a label is in words, also one that says the same as the state.
         look = SessionLook(state = SessionLook.Mark.Symbol)
-        check("Merged", "PR blocked")
+        check("Merged", "Working", "PR blocked")
         look = look.copy(status = SessionLook.Mark.Symbol)
         check()
     }
 
-    /** Which would else read as its status. Alone, its circle is enough. */
+    /** Before a trouble, which would else read as its status, and alone. */
     @Test
-    fun oneThatNeedsMeIsInWordsBesideATroubleThatIs() {
+    fun oneThatNeedsMeIsInWordsWhereTheStatusIs() {
         val asks = session(
             """
             {"id": "claude:1", "title": "One", "state": "needs_input", "status": {"kind": "needs_you"},
@@ -365,16 +368,12 @@ class ScreensTest {
         var look by mutableStateOf(SessionLook(state = SessionLook.Mark.Symbol))
         show { SessionRow(shown, ListLook(look), Instant.EPOCH, {}) }
         fun left(of: String) = text(of).fetchSemanticsNode().boundsInRoot.left
-        fun checkSymbol() {
-            compose.onAllNodesWithText("Needs input", useUnmergedTree = true).assertCountEquals(0)
-            compose.onNodeWithContentDescription("Needs input", useUnmergedTree = true).assertIsDisplayed()
-        }
         assertTrue(left("Needs input") < left("PR blocked"))
-        look = look.copy(status = SessionLook.Mark.Symbol)
-        checkSymbol()
-        look = look.copy(status = SessionLook.Mark.Label)
         shown = asks.copy(statusAfterWork = null)
-        checkSymbol()
+        text("Needs input").assertIsDisplayed()
+        look = look.copy(status = SessionLook.Mark.Symbol)
+        compose.onAllNodesWithText("Needs input", useUnmergedTree = true).assertCountEquals(0)
+        compose.onNodeWithContentDescription("Needs input", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test
@@ -442,6 +441,36 @@ class ScreensTest {
         scrollTo("Worked 50 s")
         text("Worked 50 s").performClick()
         text("was needs input").assertDoesNotExist()
+    }
+
+    /** It goes soon after the page was opened, and nothing may move then. */
+    @Test
+    fun theDetailsSayWhatIsNewAndKeepItsPlace() {
+        // The same day and the same words, in whatever zone the computer is.
+        val since = SampleBoard.now.minusSeconds(60)
+        val words = Texts.unseen(since, SampleBoard.now, ZoneId.systemDefault())
+        val seen = full.copy(cwd = "/home/me/shop")
+        var shown by mutableStateOf(seen.copy(unseenSince = since))
+        show { SessionScreen(board, OpenSession(SessionTarget("claude:1"), Found.Here, shown, SampleBoard.now, null), "Office", SessionActions()) }
+        scrollTo("Timeline")
+        for (said in listOf(words, "News")) compose.onNodeWithText(said, substring = true).assertExists()
+        fun places() = listOf("Folder", "Timeline").map { text(it).fetchSemanticsNode().boundsInRoot.top }
+        val before = places()
+        shown = seen
+        // As TalkBack has it: what is left is only a place without a content.
+        for (gone in listOf(words, "News")) compose.onNodeWithText(gone, substring = true).assertDoesNotExist()
+        assertEquals(before, places())
+        shown = seen.copy(unseenSince = since)
+        compose.onNodeWithText(words, substring = true).assertExists()
+        assertEquals(before, places())
+    }
+
+    @Test
+    fun theDetailsOfASeenSessionHaveNoNews() {
+        details(full)
+        scrollTo("Timeline")
+        text("News").assertDoesNotExist()
+        text(Texts.UNSEEN).assertDoesNotExist()
     }
 
     /** What another computer sent is opened only when it is a plain page. */

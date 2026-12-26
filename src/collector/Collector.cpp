@@ -492,14 +492,14 @@ void Collector::tick()
 
 void Collector::awaitNextMoment()
 {
-    const auto guess = m_board->untilNextGuess();
-    const auto wait = m_board->untilNextWait();
-    if (!guess && !wait) {
+    constexpr auto kNever = std::chrono::milliseconds::max();
+    const auto next = std::min({m_board->untilNextGuess().value_or(kNever),
+                                m_board->untilNextWait().value_or(kNever),
+                                m_board->untilNextNews().value_or(kNever)});
+    if (next == kNever) {
         m_moment.stop();
         return;
     }
-    const auto next = std::min(guess.value_or(std::chrono::milliseconds::max()),
-                               wait.value_or(std::chrono::milliseconds::max()));
     m_moment.start(std::clamp<std::chrono::milliseconds>(next, kMomentStep, kMomentLimit));
 }
 

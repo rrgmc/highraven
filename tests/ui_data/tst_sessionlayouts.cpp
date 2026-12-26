@@ -27,6 +27,7 @@ std::vector<std::pair<QString, SessionLook>> eachChoice()
             {"status", {.status = Mark::Symbol}},
             {"status", {.status = Mark::Hidden}},
             {"title", {.title = SessionLook::Title::Below}},
+            {"state_place", {.statePlace = SessionLook::StatePlace::Title}},
             {"project", {.project = Field::Always}},
             {"project", {.project = Field::Icon}},
             {"project", {.project = Field::Hidden}},

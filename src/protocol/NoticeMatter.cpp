@@ -38,7 +38,8 @@ bool isMatterSettled(const QString &kind, const Session *session)
     if (session->isSetAside() && (isQuestion(kind) || kind == "error"_L1 || kind == "stuck"_L1))
         return true;
     if (isQuestion(kind))
-        return session->state != SessionState::NeedsInput && !session->asksMeanwhile();
+        return session->state != SessionState::NeedsInput && !session->asksMeanwhile() &&
+               !session->stillAsks;
     if (kind == "error"_L1)
         return session->state != SessionState::Error;
     if (kind == "stuck"_L1)

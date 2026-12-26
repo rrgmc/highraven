@@ -1,1 +1,0 @@
-- windows: the two skills of Codex, typed in its terminal on Windows, and the command line in them that links a pull request.

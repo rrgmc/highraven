@@ -130,6 +130,7 @@
           "tasks_at": "2026-12-18T10:27:00.000Z",
           "tasks_since": "2026-12-18T10:20:00.000Z",
           "compacted_at": "2026-12-18T10:26:00.000Z",
+          "unseen_since": "2026-12-18T10:28:00.000Z",
           "unreadable": ["tokens"],
           "status": {"kind": "needs_you"},
           "status_after_work": {"kind": "pr_blocked", "reason": "checks_failed", "pull": "https://github.com/example/shop/pull/4"},
@@ -264,6 +265,7 @@
         "tasks_at": "2026-12-18T10:27:00.000Z",
         "tasks_since": "2026-12-18T10:20:00.000Z",
         "compacted_at": "2026-12-18T10:26:00.000Z",
+        "unseen_since": "2026-12-18T10:28:00.000Z",
         "unreadable": ["tokens"],
         "status": {"kind": "needs_you"},
         "status_after_work": {"kind": "pr_blocked", "reason": "checks_failed", "pull": "https://github.com/example/shop/pull/4"},
@@ -281,6 +283,16 @@
       "name": "what it needs me for",
       "input": {"session": {"id": "claude:s1", "state": "needs_input", "wait": "e1"}},
       "expected": {"state": "needs_input", "wait": "e1"}
+    },
+    {
+      "name": "there is news that I have not seen",
+      "input": {"session": {"id": "claude:s1", "state": "working", "unseen_since": "2026-12-18T10:26:00.000Z"}},
+      "expected": {"state": "working", "unseen_since": "2026-12-18T10:26:00.000Z"}
+    },
+    {
+      "name": "there is none",
+      "input": {"session": {"id": "claude:s1", "state": "needs_input"}},
+      "expected": {"state": "needs_input", "unseen_since": null}
     },
     {
       "name": "it needs me for nothing",
@@ -430,6 +442,11 @@
         "tasks": [{"text": "Build", "status": "pending"}],
         "category": {"id": 3, "name": "Work", "colour": "#0d6efd", "source": "none"}
       }
+    },
+    {
+      "name": "a report leaves its question open",
+      "input": {"session": {"id": "claude:s1", "state": "working", "still_asks": true}},
+      "expected": {"state": "working", "needs": null, "still_asks": true}
     },
     {
       "name": "a wait without a reason has another one",

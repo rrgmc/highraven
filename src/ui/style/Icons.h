@@ -43,6 +43,7 @@ enum class Icon {
     Pin, // a group kept at the top
     // Panel types
     Sessions,
+    SessionDetails,
     Activity,
     Notifications,
     Hours,

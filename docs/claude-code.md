@@ -22,15 +22,18 @@ Every hook gets JSON on stdin with `session_id`, `transcript_path`, `cwd`, `hook
 | `PermissionRequest` | `tool_name`, `tool_input`; comes before the dialog shows |
 | `Notification` | `notification_type`, `message` |
 | `PostToolUse` | `tool_name`, `tool_input`, `tool_response`; only for a tool that succeeded |
+| `PostToolUseFailure` | `tool_name`; a call that ran and failed ([below](#a-call-that-failed)) |
 | `Stop` | `last_assistant_message`, `model`, `context_window.context_window_size`, [`background_tasks`](#work-in-the-background) |
 | `StopFailure` | the turn ended with an error; `error` says which ([below](#a-turn-that-failed)) |
+| `Interrupt` | a turn that was stopped, in place of `Stop` ([below](#a-turn-that-is-broken-off)); since 2.1.335 |
 | `SubagentStart`, `SubagentStop` | `agent_id`, `agent_type`; on stop also `agent_transcript_path`, `model` and the window, and no `last_assistant_message` |
 | `SessionEnd` | `reason`: `clear`, `resume`, `logout`, `prompt_input_exit`, `other` |
 
 - Every hook that runs inside a subagent carries its `agent_id`.
+- **`effort.level`** is beside `model` in `PreToolUse`, `PostToolUse`, `Stop` and `SubagentStop`, a subagent's own inside of one. `SessionStart`, `UserPromptSubmit`, `SubagentStart` and `SessionEnd` have none. Seen with 2.1.358. By the changelog it came with 2.1.133, and up to 2.1.332 a subagent could have the session's effort in it after its model was replaced by another.
 - **Notification types that mean a wait:** `permission_prompt`, `elicitation_dialog`, `elicitation_url_dialog`, `agent_needs_input`. `idle_prompt` comes about 60 s after a turn ends with nothing typed since. The rest (`auth_success`, `quota_*`, …) say nothing about the state.
 - `permission_prompt` comes about six seconds after the dialog; `PermissionRequest` is the earlier signal. Use both.
-- **We have no hook for an interrupted turn.** Claude Code has one, `Interrupt`, by its [documentation](https://code.claude.com/docs/en/hooks) since 2.1.335; before, it was no hook event, and Claude Code warned about it. The transcript says it with every version ([below](#a-turn-that-is-broken-off)).
+- **A settings file that names a hook unknown to it** makes Claude Code 2.1.331 and older open a dialog at the start, by its changelog. `Interrupt` is such a hook there, so High Raven asks for [2.1.332 or newer](install.md#the-hooks). Not tried.
 - **`session_title` is there only for custom titles** (`--name`, `/rename`). Titles the app makes itself never reach hooks, so the first prompt is the fallback.
 - Prompts can start with Claude Code's own tags. For a title, take out `<pasted_content …>` and `<command-name>` but keep the text they wrap, and skip whole blocks of `<system-reminder>` and `<local-command-caveat>`.
 - **A clear in the Desktop app ends one session and starts another** (app 19.39161.4, Claude Code 2.1.353, Windows 11, seen once): `SessionEnd` with `reason` `other`, not `clear`, then 6 s later a new session ID whose `SessionStart` has `source` `startup`. The app's own ID and link stay the same, and so does its custom title: the first prompt after the clear came without `session_title`, and every later one had the old title. So nothing tells the clear apart from closing a session and starting another, and the new session shows under the old title.
@@ -214,8 +217,21 @@ Seen in 22 breaks in the transcripts of one Mac, 17 of the Desktop app and 5 of 
 - **The line** is of the type `user`, with one text: `[Request interrupted by user]`, or `[Request interrupted by user for tool use]` when a tool ran or waited for an approval. It has a `timestamp`. It is not documented.
 - **It is not the last line.** Others follow at once: `queue-operation`, `last-prompt`, `custom-title`, `bridge-session`, `system` and more. They took at most 4 KB up to the next line of the conversation, or to the end of the file.
 - **What came next** in the conversation was a line of mine in 15 of them, one with the tag `<task-notification>`, and nothing in 7.
-- **Tried with `claude -p`** and its stream of JSON (2.1.356, macOS): 0.03 s after the request to interrupt, the transcript had the part of the reply so far and then the line. `Interrupt` ran in the same second, with `source` `user`, `reason` `stop` and `via` `client`, and `Stop` did not run. The hook would be faster than looking at the transcript. It is not used, since an older Claude Code may not take a settings file that names it, and since every computer would have to write its hooks again.
+- **Tried with `claude -p`** and its stream of JSON (2.1.356, macOS): 0.03 s after the request to interrupt, the transcript had the part of the reply so far and then the line. `Interrupt` ran in the same second, with `source` `user`, `reason` `stop` and `via` `client`, and `Stop` did not run.
+- **The hook `Interrupt`** is faster than looking at the transcript, and is used since December 2026. The transcript is still looked at, for the breaks that no hook tells of:
+  - **When the process ends right after the break,** Claude Code ends the hook too. Three sessions of `claude -p` that ended 0.6 s after it lost the event of a slow test hook; one that stayed open for 4 s did not (2.1.358, macOS). It does not run while Claude Code exits, by the [documentation](https://code.claude.com/docs/en/hooks).
+  - **Not for a subagent,** and not when queued messages are sent with Ctrl+Enter, by the same page.
+  - `source` can also be `session` (Claude in another session) or `system`, and `reason` `permission_denied`, `rewind` or `other`. All count as a stop.
+- **A call that runs when the turn is stopped** gives no `PostToolUseFailure`.
 - `~/.claude/sessions/<pid>.json` ([below](#links-to-a-session-in-the-desktop-app)) has a `status` too, `busy` or `idle`. It is not used: what a break writes there was not seen.
+
+### A call that failed
+
+`PostToolUseFailure`, seen with `claude -p` (2.1.358, macOS):
+
+- **It comes for** a shell command that ended with an error, and for a file that `Read` did not find. `error` then has the command's output, and `is_interrupt` was false.
+- **It does not come for** a call that was refused, nor for a pipe whose last command succeeded, such as `false | cat`: that is a `PostToolUse`.
+- **Only the tool's name is read.** The command did not do what it was meant to, so it adds no repository, pull request or tag, and `error` stays on the machine.
 
 ### A turn that failed
 
@@ -358,6 +374,30 @@ Tried on Windows with app 19.39161.1 and Claude Code 2.1.353, unless it says oth
 - **`claude://resume?session=<Claude Code's id>`** goes to a session that is already in the app, with no duplicate. **Do not use it for a terminal session.** The app takes the session over even while the terminal has it open, both when idle and when waiting on a question. The question stays in the terminal, and both can then write to one transcript. From the app's code, it refuses only while Claude is working.
 - `~/.claude/sessions/<pid>.json` has `entrypoint`, `status`, `hostSessionId` (the app's ID) and `bridgeSessionId` (the Remote Control ID) of each running session, in terminal and Desktop alike. It is not documented.
 
+### When the desktop app had a session in front
+
+The app keeps a file for each of its sessions, `claude-code-sessions/…/*.json` in its data folder. Seen on a Mac on 2026-12-26 with app 19.56994.1, by reading alone. It is not documented.
+
+- **`cliSessionId`** is the ID that the hooks have, and **`lastFocusedAt`** a time in milliseconds. 906 of 988 files had one.
+- **The file is named after the app's ID of the session,** `<account>/<organization>/local_….json`: it was the same as `sessionId` inside in all 762 session files looked at. Each has half a megabyte, 300 MB together, so [the watcher](watcher.md#a-session-that-i-read-in-the-desktop-app) finds one by its name and reads no other. In the environment of a session of the app, which its hooks inherit, `CLAUDE_CODE_HOST_SESSION_ID` was that name, and the `cliSessionId` inside was the session's: seen in one session on macOS, 12/2026.
+- **It is when the session was last selected in the app,** and nothing else moves it. Tried on 2026-12-26 with a recorder and a person at the Mac. The file was written about a second later.
+
+| What happened | Did the time change? |
+|---|---|
+| another session was selected | yes, for the one that was selected; the one that was left kept its time |
+| a new session was started with a prompt | yes |
+| the session stayed in front | no |
+| the app went behind another one, or came back to the front | no |
+| a turn ended while the session was selected, with the app in front or not | no |
+| I came back to the app after such a turn, with the session still selected | no |
+| I sent a prompt in the selected session | no |
+
+- **So a time after a turn's end says that I went to the session after it.** A time from before says nothing: I may have watched the turn end, or be away still. Of 177 sessions whose last word was a finished turn, 131 had a time after that turn's end, half of them within 1.4 minutes.
+- **Not tried:** a second window, a prompt from the phone, and which ID the file has after a `/clear`. Nor was Windows: there, the app's data can be in [a private folder](platforms.md#the-desktop-apps-private-folders).
+- **A second copy of the app** with a data folder of its own keeps its files there. On a Mac those are beside the usual one, as `Claude-<name>`. With a model of [another provider](https://claude.com/docs/third-party/claude-desktop/data-storage) the app uses `Claude-3p`.
+- **On Windows, not seen here:** the watcher looks below `%APPDATA%`, `%LOCALAPPDATA%`, and the `LocalCache\Roaming` and `LocalCache\Local` of `%LOCALAPPDATA%\Packages\Claude_<hash>`. By reports of its users, the packaged app keeps `Claude\claude-code-sessions` in that `Roaming`. The page above names that `Local` and `%LOCALAPPDATA%` for `Claude-3p`.
+- **`isArchived`** says whether the session is archived in the app, which [no hook tells](#writing-the-hook-into-the-settings).
+
 ## The list of this computer's sessions
 
 `claude agents --json` prints the sessions that run on this computer, without a terminal and without a model ([documentation](https://code.claude.com/docs/en/agent-view)). Tried on 2026-12-25 with 2.1.358 on macOS. The watcher asks it [while an approval is open](watcher.md#an-approval-that-was-given).
@@ -366,6 +406,48 @@ Tried on Windows with app 19.39161.1 and Claude Code 2.1.353, unless it says oth
 - `status` is `busy`, `waiting` or `idle`. The documentation also names the waits `input needed`, `sandbox request`, `worker request` and `dialog open`; they were not seen.
 - **Sessions of the desktop app are in it too,** as `interactive`, with the `sessionId` that the hooks have. One that was driven as the app does it (`--permission-prompt-tool stdio`) was `waiting` for as long as its request was open. In the app itself no approval was seen yet.
 - It took 0.07 s. It lists only the sessions of its own config folder, so each account's folder has to be asked with `CLAUDE_CONFIG_DIR`.
+
+## Mods
+
+A mod is a plugin with a module of hooks that runs inside the session. High Raven has [one](watcher.md#the-mod). Before it, one that only logs to a port on loopback was tried on 2026-12-26 with 2.1.358 on macOS, in sessions of `claude -p`, and in one session each in a terminal, in the desktop app and in VS Code. By Claude Code's changelog, mods came with 2.1.287, and `session.state` and `promptCache` with 2.1.333.
+
+- **It loads in all four.** `--plugin-dir` names the mod's folder in a terminal and for `claude -p`. For VS Code the variable `CLAUDE_CODE_PLUGIN_DIRS` did, in the environment that VS Code was started with. In the desktop app the mod was in the folder for mods that a session writes itself, and loaded when the turn ended.
+- **Where a session runs:** `$.session.surface()` was `terminal` and `desktop` there, and null in VS Code and `claude -p`. Only the terminal called itself interactive (`isInteractive`).
+- **`session.state` says when an approval is open and when it is given.** In the terminal it was `waiting`, with `permission prompt`, 34 ms after the tool's call began. When I approved, it was `busy` about 3 ms after the command started, by Claude Code's log, and 9.3 s before the command ended. In `claude -p`, where a program refused two requests, it was `busy` again about 10 ms after each answer.
+- **A question is a wait too:** `waiting`, with `input needed`, about 10 ms after the call of `AskUserQuestion` began, and `busy` when I had answered, in the terminal and in the desktop app.
+- **It stays `busy` while a subagent works in the background,** also after the turn that started it has ended.
+- **A turn that is stopped:** `session.stop`, with `source` `user`, came 8 ms after Esc in the terminal and 10 ms after the stop in VS Code, by their logs, and 3 ms after a program's request in `claude -p`. `idle` and `turn.complete` with the reason `aborted` followed within 20 ms, in either order.
+- **The end of a session** by `/exit` is `session.end` with the reason `prompt_input_exit`.
+- **`session.measure` has the plan's limits** as numbers, with the time of the reset in UTC, from the first reply on. That account had only `seven_day` at the time.
+- **It has the prompt cache** after each turn: whether it is warm, when it goes cold, for how long it lasts (`1h`), and how many tokens would be written again. After a subagent's requests, `$.session.usage()` still had the time of the session's own cache.
+- **`turn.step` has the model and the effort** of each request, a subagent's too. `$.agent.list()` has each subagent's type, state and task, and with `parentId` the subagent that started it. One that has ended is no longer in it.
+- **`agent.spawn` has the task** (`description`), the type and `parentAgentId`, and its result has the new subagent's ID, which its hooks carry as `agent_id`. `next()` answers when the subagent starts, not when it ends. Seen with a subagent of a subagent in `claude -p`.
+- **`tool.call` hears a call that failed,** with `isError`. A call that was refused has it too, so the two look the same there.
+- **A hook that fails is skipped.** With one that failed at every event, sessions took as long as without a mod, about 3 s. So they did with nothing listening on the port, and then the events were lost.
+- **A listener that takes the connection and never answers holds up the end.** Three sessions of `claude -p` ended about 31 to 35 s late, though the mod waited for its requests only in `session.end`. With a limit on each request (`timeoutMs`) it was 0.4 s for 200 ms and 0.1 s for 50 ms: the middle of four sessions each, run one at a time, from the end of the turn to the end of the process. Not waiting in `session.end` saved half of the 0.4 s.
+- **A mod can start a program,** with `$.process.run`, and it is a child of Claude Code as a hook is. The end of `claude -p` waits for one that still runs: 0.73 s from the end of the turn to the end of the process with one that ended at once, 0.69 s without a mod, and 1.70 s with one that slept for 5 s and had a `timeoutMs` of 1,000. These are the middle of three sessions each.
+- **A folder in the config folder's `skills`** with a `.claude-plugin/plugin.json` is loaded as a plugin, called `<name>@skills-dir`, with no question and no command. Seen with `claude -p`.
+- **`session.measure` names no limit for one model.** By the types, `kind` is `five_hour`, `seven_day` or a gateway's `spend_limit`, while `/usage` also has a week for a single model.
+- **Not tried:** a mod from the `skills` folder in an interactive session, an approval and a stop in the desktop app, an approval in VS Code, the JetBrains plugin, and Windows.
+
+### Acting on a session
+
+A mod can also answer, send and stop. High Raven does none of it; [Answering from the board](running-sessions.md#answering-from-the-board) says what it would take. This is from the types that come with 2.1.358 and from the module of [agent-supervisor](https://github.com/mkh01/agent-supervisor), read on 2026-12-26. Nothing of it was tried.
+
+| To | In a mod |
+|---|---|
+| allow or deny an approval | a hook on `classic.PermissionRequest` that returns `decision` with `behavior` `allow`, or `deny` and a `message` for the model |
+| answer a question | a hook on `classic.PreToolUse` for `AskUserQuestion` that returns `allow` and `updatedInput` with the `questions` and `answers`, an object with the answer for each question's text |
+| send a message | `$.prompt.submit({ text })`, which waits until the session is idle |
+| send one into the turn that runs | the same with `wait: false` (2.1.333): it enters after the tool calls under way |
+| write to a subagent | `$.session.send({ to: { agentId }, text })` |
+| stop a turn | `$.turn.abort({ turnId })`, with the ID from `turn.start` |
+
+- **`tool.check` cannot answer a question or approve a plan.** Its `allow` does not take the dialog away, since 2.1.292.
+- **A message is framed** as sent by the plugin. With `asUser: true` the model reads it bare, and the transcript still names the plugin.
+- **A message is not my word** for what Claude Code asks a person: only one with `consent`, sent in answer to my own press or command in that session, starts a turn that counts as mine (2.1.333).
+- **A request ends after 30 s** by default (`timeoutMs`, ten minutes at most). To wait longer, agent-supervisor asks again and again. A hook may hold a question for 20 minutes in all.
+- **A hook that fails is skipped,** so Claude Code then asks as usual.
 
 ## Sessions on other machines and in the cloud
 

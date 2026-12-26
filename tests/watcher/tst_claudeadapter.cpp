@@ -1,5 +1,7 @@
 #include "HookEvents.h"
+#include "watcher/Agent.h"
 #include "watcher/AgentEvent.h"
+#include "watcher/ClaudeMod.h"
 #include "watcher/SessionCommand.h"
 
 #include <QJsonArray>
@@ -26,6 +28,9 @@ private slots:
     void titles();
     void questions();
     void theTurnsEnd();
+    void aStoppedTurn();
+    void aFailedCall_data();
+    void aFailedCall();
     void whatRunsAfterTheTurn();
     void theAgentsOwnPrompt_data();
     void theAgentsOwnPrompt();
@@ -33,6 +38,9 @@ private slots:
     void ourSkill_data();
     void ourSkill();
     void commands();
+    void theModsState();
+    void theModsDetails();
+    void theEffort();
 };
 
 void ClaudeAdapterTest::types_data()
@@ -55,8 +63,10 @@ void ClaudeAdapterTest::types_data()
     row("UserPromptSubmit", {}, "turn.start");
     row("PermissionRequest", {}, "input.required");
     row("PostToolUse", {}, "tool.end");
+    row("PostToolUseFailure", {}, "tool.end");
     row("Stop", {}, "turn.end");
     row("StopFailure", {}, "turn.error");
+    row("Interrupt", {}, "turn.end");
     row("SubagentStart", {}, "subagent.start");
     row("SubagentStop", {}, "subagent.end");
     row("PreCompact", {}, "context.compact");
@@ -90,6 +100,10 @@ void ClaudeAdapterTest::whatSaysNothing_data()
     QTest::newRow("another notification")
         << hook(1, u"Notification"_s, {{"notification_type"_L1, "auth_success"_L1}});
     QTest::newRow("a hook of the future") << hook(1, u"Telepathy"_s);
+    QTest::newRow("a call that ends with its turn") << hook(
+        1, u"PostToolUseFailure"_s, {{"tool_name"_L1, "Bash"_L1}, {"is_interrupt"_L1, true}});
+    QTest::newRow("a subagent that is stopped")
+        << hook(1, u"Interrupt"_s, {{"agent_id"_L1, "a1"_L1}});
     QTest::newRow("no session") << hook(1, u"Stop"_s, {}, QString());
     HandOver stranger = hook(1, u"Stop"_s);
     stranger.agent = u"somebody"_s;
@@ -346,6 +360,54 @@ void ClaudeAdapterTest::theTurnsEnd()
 }
 
 // M20: what still runs at a turn's end, as Claude Code's documents give `background_tasks`.
+void ClaudeAdapterTest::aStoppedTurn()
+{
+    // As 2.1.358 sends it.
+    const auto read = readAgentEvent(
+        hook(1, u"Interrupt"_s,
+             {{"source"_L1, "user"_L1}, {"reason"_L1, "stop"_L1}, {"via"_L1, "client"_L1}}));
+    QCOMPARE(read->event.stopReason, kStopCanceled);
+    QVERIFY(!read->event.runningSubagents); // it says nothing of them
+    QVERIFY(!read->leavesWork);
+    QVERIFY(read->reply.isEmpty());
+}
+
+void ClaudeAdapterTest::aFailedCall_data()
+{
+    QTest::addColumn<QString>("tool");
+    QTest::addColumn<QJsonObject>("input");
+    QTest::newRow("a command") << u"Bash"_s << QJsonObject{{"command"_L1, "git push --tags"_L1}};
+    QTest::newRow("an edit") << u"Edit"_s << QJsonObject{{"file_path"_L1, "/work/shop/a.cpp"_L1}};
+    QTest::newRow("our skill") << u"Skill"_s << QJsonObject{{"skill"_L1, "highraven-summary"_L1}};
+    QTest::newRow("a question") << u"mcp__ccd_turn__wrap_up"_s
+                                << QJsonObject{{"ask"_L1, "Merge it?"_L1}};
+    // Such input is why a call fails, and no sign that the format has changed.
+    QTest::newRow("a list that cannot be read")
+        << u"mcp__ccd_turn__update_plan"_s << QJsonObject{{"items"_L1, "none"_L1}};
+}
+
+// It shows that the session works, and nothing that it would have done counts.
+void ClaudeAdapterTest::aFailedCall()
+{
+    QFETCH(QString, tool);
+    QFETCH(QJsonObject, input);
+    const auto read = readAgentEvent(hook(1, u"PostToolUseFailure"_s,
+                                          {{"tool_name"_L1, tool},
+                                           {"tool_input"_L1, input},
+                                           {"error"_L1, "Exit code 1\nsecret"_L1},
+                                           {"is_interrupt"_L1, false}}));
+    QVERIFY(read);
+    QCOMPARE(read->event.tool, tool);
+    QVERIFY(read->check.results().isEmpty());
+    QVERIFY(!read->question);
+    QVERIFY(read->report == Report::None);
+    QVERIFY(read->call->command.isEmpty());
+    QVERIFY(read->call->paths.isEmpty());
+    QVERIFY(!read->call->isWork);
+    QVERIFY(!read->call->tasks);
+    QVERIFY(!QJsonDocument(read->event.toJson()).toJson().contains("secret"));
+}
+
 void ClaudeAdapterTest::whatRunsAfterTheTurn()
 {
     const auto stop = [](const QJsonArray &tasks) {
@@ -514,6 +576,62 @@ void ClaudeAdapterTest::commands()
     read = readAgentEvent(command.handOver());
     QCOMPARE(read->event.type, EventType::PullRequestLink);
     QCOMPARE(read->event.prUrls, command.pullRequests);
+}
+
+// What our mod says is no event, only what the session does now.
+void ClaudeAdapterTest::theModsState()
+{
+    const auto state = [](const char *status) {
+        const auto read =
+            readAgentEvent(hook(1, kModState, {{"status"_L1, QLatin1StringView(status)}}));
+        return read ? read->sessionState : std::nullopt;
+    };
+    QVERIFY(state("busy") == ListedSession::Works);
+    QVERIFY(state("waiting") == ListedSession::Waits);
+    QVERIFY(state("idle") == ListedSession::Other);
+    QVERIFY(state("a word of the future") == ListedSession::Other);
+    QVERIFY(!readAgentEvent(hook(1, u"Stop"_s))->sessionState);
+}
+
+void ClaudeAdapterTest::theModsDetails()
+{
+    const auto details = [](const QJsonObject &input) {
+        return readAgentEvent(hook(1, kModDetails, input));
+    };
+    auto read = details(
+        {{"cache"_L1, QJsonObject{{"until"_L1, qint64(1798284772439)}, {"tokens"_L1, 40656}}}});
+    QVERIFY(read);
+    QCOMPARE(read->event.type, EventType::Details);
+    QCOMPARE(read->event.sessionKey(), u"claude:s1"_s);
+    QCOMPARE(read->event.cache->until.time_since_epoch().count(), 1798284772439);
+    QCOMPARE(read->event.cache->tokens, 40656);
+    QVERIFY(!details({}));
+    QVERIFY(!details({{"cache"_L1, QJsonObject{{"tokens"_L1, 5}}}}));
+
+    // What Claude wrote of the task may name a file or hold a key, as any other text.
+    read = details({{"agent_id"_L1, "a2"_L1},
+                    {"task"_L1, "Read /Users/me/shop/cart.ts\nwith API_KEY=abcdefgh12345678"_L1},
+                    {"parent_id"_L1, "a1"_L1}});
+    QVERIFY(read);
+    QCOMPARE(read->event.subagentId, u"a2"_s);
+    QCOMPARE(read->event.subagentParent, u"a1"_s);
+    QVERIFY2(read->event.subagentTask.startsWith("Read cart.ts"_L1),
+             qPrintable(read->event.subagentTask));
+    QVERIFY(!read->event.subagentTask.contains("abcdefgh"_L1));
+    QVERIFY(!details({{"agent_id"_L1, "a2"_L1}}));
+}
+
+// Beside the model in the hooks of tools and at the end of a turn.
+void ClaudeAdapterTest::theEffort()
+{
+    QJsonObject input{{"model"_L1, "claude-opus-5-6"_L1},
+                      {"effort"_L1, QJsonObject{{"level"_L1, "high"_L1}}}};
+    auto read = readAgentEvent(hook(1, u"Stop"_s, input));
+    QCOMPARE(read->effort, u"high"_s);
+    QVERIFY(read->event.subagentEffort.isEmpty());
+    input.insert("agent_id"_L1, "a1"_L1);
+    read = readAgentEvent(hook(1, u"SubagentStop"_s, input));
+    QCOMPARE(read->event.subagentEffort, u"high"_s);
 }
 
 QTEST_GUILESS_MAIN(ClaudeAdapterTest)

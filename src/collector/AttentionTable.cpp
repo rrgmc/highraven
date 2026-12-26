@@ -101,6 +101,7 @@ AttentionTable AttentionTable::builtIn()
          .open = Open::LeftOut,
          .isDimmed = true,
          .isKept = true,
+         .hidesNews = true,
          .ends = Ends::Prompt},
     };
     table.switches = {

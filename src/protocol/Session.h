@@ -48,6 +48,25 @@ struct PullLink {
     bool operator==(const PullLink &) const = default;
 };
 
+// How long a subagent that ended is still listed, and how many are at most.
+inline constexpr std::chrono::minutes kEndedSubagentStays{5};
+inline constexpr qsizetype kMaxSubagentRuns = 30;
+
+// One subagent that runs, or that ended a short time ago. What is empty is not known.
+struct SubagentRun {
+    QString id;
+    QString type;     // "Explore"
+    QString task;     // what it was started for, in a few words
+    QString parentId; // the subagent that started it; empty for the session itself
+    QString effort;   // as Tokens has it
+    Time startedAt{};
+    Time endedAt{}; // not set while it runs
+
+    QJsonObject toJson() const;
+    static SubagentRun fromJson(const QJsonObject &json);
+    bool operator==(const SubagentRun &) const = default;
+};
+
 // One session, as GET /sessions and the live stream give it.
 struct Session {
     QString id; // "claude:<the agent's ID>"; treat it as opaque
@@ -74,13 +93,17 @@ struct Session {
     Time stateEventAt{};
     // While the state is NeedsInput, and for a question that can wait also in Background.
     std::optional<Needs> needs;
+    // It works only on a report, and the question that it waited with is still open.
+    bool stillAsks = false;
     std::optional<Failure> failure; // while the state is Error: why, when it is known
     // Why the last turn ended, when it was not simply done: "cancelled" when I broke it off. Until
     // the session goes on.
     QString stopReason;
-    int subagents = 0;              // running now
-    QString waitPr;                 // the CI wait: an address, kWaitOnCi, kWaitOnRun, or empty
-    bool background = false;        // something else that the last turn started goes on
+    int subagents = 0; // running now
+    // Those that are known one by one, by their start: fewer than run when a start was not seen.
+    QList<SubagentRun> subagentRuns;
+    QString waitPr;          // the CI wait: an address, kWaitOnCi, kWaitOnRun, or empty
+    bool background = false; // something else that the last turn started goes on
     Time waitSince{};
 
     // Not set for a session that is known only from a summary.
@@ -102,6 +125,7 @@ struct Session {
     QList<PullLink> pulls; // most recently linked first
     QList<TagLink> tags;   // most recently pushed first
     std::optional<Tokens> tokens;
+    std::optional<ContextCache> cache; // as of its last turn's end
     OpenLinks open;
     QList<Task> tasks;       // the list that the agent keeps of its work
     Time tasksAt{};          // when the agent last changed it
@@ -123,6 +147,10 @@ struct Session {
     QString wait;
     // The level that I gave it by hand. None for the default one, and once it has ended.
     std::optional<SessionAttention> attention;
+    // When the oldest news was that I have not seen: that it needs me, failed or finished a turn
+    // (docs/collector.md, "Seen and unseen"). Not set while there is none, nor for a session that
+    // is archived or whose level hides its news.
+    Time unseenSince{};
     QStringList switches; // the IDs of those that I turned on
     bool stuck = false;   // possibly
     bool stale = false;
@@ -145,6 +173,8 @@ struct Session {
     // Its level keeps it out of my way: dimmed, and with nothing that counts. It goes after the
     // others then (docs/protocol.md, "Attention").
     bool isApart() const { return attention && attention->dimmed && !attention->counts; }
+    // It has news from after I last looked. It says nothing of whose move it is.
+    bool isUnseen() const { return isSet(unseenSince); }
     // The session was asked something after its summary was written.
     bool isSummaryOutdated() const { return !summary.isEmpty() && summaryAt < lastPromptAt; }
     // The agent may have lost its list of tasks with its context: a step goes on in it, and the

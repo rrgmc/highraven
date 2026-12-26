@@ -1,0 +1,1 @@
+- On iPhone and iPad, the title of a session is bold in the session lists when something is new since you last looked: it needs you, failed or finished a turn. VoiceOver says so too, and the details of the session say since when. Opening the session on any device makes the title plain again. The titles of all other sessions are no longer semi-bold.

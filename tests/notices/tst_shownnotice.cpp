@@ -56,6 +56,9 @@ private slots:
             Session meanwhile = session(SessionState::Background);
             meanwhile.needs.emplace();
             QVERIFY(!isSettled(kind, meanwhile));
+            Session reports = session(SessionState::Working);
+            reports.stillAsks = true;
+            QVERIFY(!isSettled(kind, reports));
             QVERIFY(isSettled(kind, session(SessionState::Working)));
             QVERIFY(isSettled(kind, session(SessionState::Ended)));
         }

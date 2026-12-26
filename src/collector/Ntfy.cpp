@@ -58,9 +58,15 @@ bool Ntfy::isToken(const QString &text)
 
 QJsonObject Ntfy::message(const Notice &notice, const QString &topic, Tap tap)
 {
+    // The project first, as in the apps. Never the question, nor what a status is about.
+    QStringList lines{projectShortName(notice.project),
+                      notice.title.isEmpty() ? u"a session"_s : notice.title,
+                      noticeHeading(notice.kind)};
+    lines.removeAll(QString());
+    const QString title = lines.takeFirst();
     QJsonObject message{{"topic"_L1, topic},
-                        {"title"_L1, noticeTitle(notice)},
-                        {"message"_L1, noticePlace(notice)},
+                        {"title"_L1, title},
+                        {"message"_L1, lines.join(u'\n')},
                         {"tags"_L1, QJsonArray{notice.kind}},
                         {"priority"_L1, notice.kind == "needs_input"_L1 ? 4 : 3}};
     if (tap == Tap::OpensTheSession && !notice.sessionId.isEmpty()) {

@@ -22,6 +22,9 @@ struct HookOptions {
     // The input is what an agent gives its status line, not an event: of it only the state goes to
     // Watcher, and only when that runs (docs/antigravity.md, "The status line").
     bool statusLine = false;
+    // The event says how things are at this moment, so it goes to Watcher only when that runs, and
+    // is never spooled.
+    bool liveOnly = false;
     // --hand-over-ms: the milliseconds that a test copy gives Watcher, in place of 200. For a test
     // on a machine so busy that a process can wait longer than that for a processor.
     std::int64_t handOverMilliseconds = 0;

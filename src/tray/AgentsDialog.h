@@ -6,9 +6,9 @@
 
 #include <QDialog>
 
+#include <functional>
 #include <optional>
 
-class QCheckBox;
 class QLabel;
 class QPushButton;
 class QTreeWidget;
@@ -16,8 +16,9 @@ class QTreeWidget;
 namespace highraven
 {
 
-// "Coding Agents…": the agents' config folders, one for each account, and our hooks and the skill
-// in each. Nothing is written before the user presses a button for that folder.
+// "Coding Agents…": the agents' config folders, one for each account, and our hooks in
+// each. One button puts in everything that the agent takes: hooks, skills, mod, list of tasks.
+// Nothing is written before the user presses a button for that folder.
 class AgentsDialog : public QDialog
 {
     Q_OBJECT
@@ -39,9 +40,9 @@ private:
     void choose();
     void setUp();
     void clear();
-    // Runs `work` outside the event loop, then shows what is there now and what it says.
+    // Runs `work` outside the event loop, then shows what is there now and what went wrong.
     void change(const QString &busy, const QString &doneText,
-                const std::function<bool(const AppPaths &, QString *)> &work);
+                const std::function<AgentChange(const AppPaths &)> &work);
     void say(const QString &text);
 
     AppPaths m_paths;
@@ -56,8 +57,6 @@ private:
 
     QTreeWidget *m_list = nullptr;
     QLabel *m_hint = nullptr;
-    QCheckBox *m_skill = nullptr;
-    QCheckBox *m_tasks = nullptr;
     QPushButton *m_setUp = nullptr;
     QPushButton *m_remove = nullptr;
     QPushButton *m_add = nullptr;

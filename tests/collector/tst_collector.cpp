@@ -844,7 +844,7 @@ void CollectorTest::sendsToNtfyOnlyWhenAway()
     QCOMPARE(claim(tell(collector, u"at the desk"_s), 1000), 200);
     QTRY_VERIFY(isDecided());
     QCOMPARE(claim(tell(collector, u"away"_s), 600'000), 200);
-    QTRY_COMPARE(phone.titles, QStringList{u"Needs input: away"_s});
+    QTRY_COMPARE(phone.titles, QStringList{u"away"_s});
 }
 
 void CollectorTest::sendsToNtfyWhatARestartLeftUndecided()
@@ -859,7 +859,7 @@ void CollectorTest::sendsToNtfyWhatARestartLeftUndecided()
         QVERIFY(collector.board().phoneNoticesAfter(0).isEmpty());
     }
     QCOMPARE(phone.titles, QStringList());
-    const QStringList both{u"Needs input: first"_s, u"Needs input: second"_s};
+    const QStringList both{u"first"_s, u"second"_s};
     {
         Collector collector(*m_paths, options(kNever, kNever));
         QCOMPARE(collector.start(), InstanceLock::Result::Taken);
@@ -869,7 +869,7 @@ void CollectorTest::sendsToNtfyWhatARestartLeftUndecided()
     Collector collector(*m_paths, options(kSoon, kNever));
     QCOMPARE(collector.start(), InstanceLock::Result::Taken);
     tell(collector, u"third"_s);
-    QTRY_COMPARE(phone.titles, both + QStringList{u"Needs input: third"_s});
+    QTRY_COMPARE(phone.titles, both + QStringList{u"third"_s});
 }
 
 // docs/collector.md, "ntfy": without the app, a tap opens ntfy as it always did.
@@ -883,7 +883,7 @@ void CollectorTest::linksForNtfyOnlyWhileAViewerIsPaired()
     machines.add({u"desk"_s, TokenHash::of("hrr_desk"), TokenHash::of("hru_desk"), false});
     tell(collector, u"no phone"_s);
     QTRY_COMPARE(phone.links, QStringList{QString()});
-    QCOMPARE(phone.titles, QStringList{u"Needs input: no phone"_s}); // at once, by default
+    QCOMPARE(phone.titles, QStringList{u"no phone"_s}); // at once, by default
 
     PairedMachine viewer;
     viewer.name = u"phone"_s;

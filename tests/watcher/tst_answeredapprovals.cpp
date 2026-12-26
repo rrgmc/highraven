@@ -1,10 +1,12 @@
 // The approvals that I gave, which no hook tells, with a program in the place of claude.
 #include "QueueFixture.h"
 #include "collector/SessionTimeline.h"
+#include "support/TestGuard.h"
 #include "support/Wait.h"
 #include "watcher/Agent.h"
 #include "watcher/AnsweredApprovals.h"
 #include "watcher/ClaudeAdapter.h"
+#include "watcher/ClaudeMod.h"
 #include "watcher/SessionQueues.h"
 
 #include <QCoreApplication>
@@ -40,6 +42,12 @@ private slots:
     void asksOnlyDuringAnApproval();
     void aListThatCannotBeRead();
     void asksForTheSessionsFolder();
+    void theSessionSaysIt_data();
+    void theSessionSaysIt();
+    void betweenTwoThatItSays();
+    void whereNobodyMayAsk();
+    void whatItSaidGotLost();
+    void whatItSaidBefore();
 
 private:
     void watch(AnsweredApprovals::Options options = {});
@@ -49,6 +57,11 @@ private:
                               kMorning.addSecs(second));
         event.configDir = folder;
         m_queues->take(event);
+    }
+    // What our mod in the session says.
+    void tell(int second, const char *status)
+    {
+        take(second, "HighRavenState", {{"status"_L1, QLatin1StringView(status)}});
     }
     void ask(const QJsonObject &more = {})
     {
@@ -114,6 +127,7 @@ private:
 
 void AnsweredApprovalsTest::init()
 {
+    testing::guardPrograms();
     cleanup();
     m_fixture = std::make_unique<QueueFixture>();
     m_fixture->write(u"claude/answer"_s, R"({"loggedIn": false, "authMethod": "none"})");
@@ -149,10 +163,12 @@ void AnsweredApprovalsTest::watch(AnsweredApprovals::Options options)
     QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
     environment.insert(u"FAKE_CLAUDE_FOLDER"_s, m_fixture->at(u"claude"_s));
     options.environment = environment;
-    options.first = 1ms;
-    options.least = 10ms;
-    options.most = 10ms;
-    options.settle = 10ms;
+    if (options.most == AnsweredApprovals::Options().most) {
+        options.first = 1ms;
+        options.least = 10ms;
+        options.most = 10ms;
+        options.settle = 10ms;
+    }
     options.limit = 30s;
     m_approvals = std::make_unique<AnsweredApprovals>(
         m_fixture->paths, m_fixture->config, m_fixture->cache, *m_queues, *m_accounts, options);
@@ -352,6 +368,95 @@ void AnsweredApprovalsTest::asksForTheSessionsFolder()
     QTRY_COMPARE(sent(), u"input.required"_s);
     QTest::qWait(100);
     QCOMPARE(calls().size(), 0);
+}
+
+void AnsweredApprovalsTest::theSessionSaysIt_data()
+{
+    QTest::addColumn<bool>("beforeTheHook");
+    QTest::newRow("after the hook") << false;
+    QTest::newRow("before the hook") << true;
+}
+
+// Then the list is not asked for.
+void AnsweredApprovalsTest::theSessionSaysIt()
+{
+    QFETCH(const bool, beforeTheHook);
+    AnsweredApprovals::Options options;
+    options.first = 1h;
+    options.most = 1h;
+    options.settle = 10ms;
+    watch(options);
+    tell(1, "busy");
+    if (beforeTheHook)
+        tell(2, "waiting");
+    ask();
+    if (!beforeTheHook)
+        tell(3, "waiting");
+    QCOMPARE(sent(), u"turn.start input.required"_s);
+    tell(9, "busy");
+    QTRY_COMPARE(sent(), u"turn.start input.required tool.end"_s);
+    QCOMPARE(state(), u"working"_s);
+    QVERIFY(last().origin == EventOrigin::Protocol);
+    QCOMPARE(last().time.time_since_epoch().count(), kMorning.addSecs(9).toMSecsSinceEpoch());
+    QCOMPARE(calls().size(), 0);
+    QTRY_VERIFY(m_queues->isIdle());
+}
+
+// The next dialog comes before it has worked for long enough.
+void AnsweredApprovalsTest::betweenTwoThatItSays()
+{
+    AnsweredApprovals::Options options;
+    options.first = 1h;
+    options.most = 1h;
+    options.settle = 300ms;
+    watch(options);
+    ask();
+    tell(3, "waiting");
+    tell(4, "busy");
+    tell(4, "waiting");
+    QTest::qWait(500);
+    QCOMPARE(sent(), u"turn.start input.required"_s);
+    QCOMPARE(state(), u"needs_input"_s);
+}
+
+// What the session says needs no program to be run for its folder.
+void AnsweredApprovalsTest::whereNobodyMayAsk()
+{
+    const QString folder = m_fixture->at(u"elsewhere"_s);
+    QVERIFY(QDir().mkpath(folder));
+    watch();
+    take(1, "UserPromptSubmit", {{"prompt"_L1, "Fix it"_L1}}, folder);
+    take(2, "PermissionRequest", {{"tool_name"_L1, "Bash"_L1}}, folder);
+    QTRY_COMPARE(sent(), u"turn.start input.required"_s);
+    tell(3, "waiting");
+    tell(9, "busy");
+    QTRY_COMPARE(sent(), u"turn.start input.required tool.end"_s);
+    QCOMPARE(state(), u"working"_s);
+    QCOMPARE(calls().size(), 0);
+}
+
+// The list still tells of it, only later.
+void AnsweredApprovalsTest::whatItSaidGotLost()
+{
+    list("waiting", "permission prompt");
+    watch();
+    ask();
+    tell(3, "waiting");
+    list("busy");
+    QTRY_COMPARE(sent(), u"turn.start input.required tool.end"_s);
+    QCOMPARE(state(), u"working"_s);
+}
+
+// That it worked before it waited says nothing of the approval.
+void AnsweredApprovalsTest::whatItSaidBefore()
+{
+    list("idle");
+    watch();
+    ask();
+    tell(1, "busy");
+    letItLook();
+    QCOMPARE(sent(), u"turn.start input.required"_s);
+    QCOMPARE(state(), u"needs_input"_s);
 }
 
 QTEST_GUILESS_MAIN(AnsweredApprovalsTest)

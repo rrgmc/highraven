@@ -29,8 +29,24 @@ public:
     bool hasSession(const QString &session) const override { return m_model->letsIn(session); }
     void showSession(const QString &session) override;
 
+    // The session that is selected, or empty for none. While several are, the one from before.
+    const QString &selectedSession() const { return m_selectedSession; }
+    // A panel with the details that goes by this list. While there is one, the details do not open
+    // beside the list.
+    void addDetailsPanel();
+    void removeDetailsPanel() { --m_detailsPanels; }
+
     // The context menu of a row, or of the empty area.
     void fillMenu(QMenu *menu, const QModelIndex &index);
+
+signals:
+    void selectedSessionChanged();
+    // The user clicked a row, or a notification led to one, also when it was selected already.
+    void selectedSessionPicked();
+    // The user has selected this session, by the mouse, the keys or a command, and no other with
+    // it. Also when it was selected already. Not when the rows changed under a selection. After the
+    // two above.
+    void selectedByUser(const QString &session);
 
 protected:
     SessionFilter filter() const override { return m_model->settings().filter; }
@@ -54,6 +70,9 @@ private:
     // The details beside the list, or over it where there is no room for both.
     void showBeside(const QString &session);
     void placeSide();
+    bool showsBeside() const { return m_model->settings().detailsBeside && m_detailsPanels == 0; }
+    void takeSelection();
+    void tellSelectedByUser();
     bool isNarrow() const;
     QList<SessionPointer> selected() const;
 
@@ -64,6 +83,9 @@ private:
     QShortcut *m_closeSide = nullptr;
     QTimer m_besideSoon; // a click that can still become a double click
     QString m_clicked;
+    QString m_selectedSession;
+    int m_detailsPanels = 0;
+    bool m_areRowsChanging = false;
     bool m_hasClickOpenedSide = false; // the last one
 };
 

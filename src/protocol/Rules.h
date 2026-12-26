@@ -14,7 +14,9 @@ struct Rules {
     using Duration = std::chrono::milliseconds;
 
     Duration stuck = std::chrono::minutes(20);
-    Duration backgroundStuck = std::chrono::minutes(20);
+    // Longer, since the agent wakes by itself when its work in the background is over. A question
+    // that waits beside that work is not held back for it (SessionTimeline::stuckLimit()).
+    Duration backgroundStuck = std::chrono::minutes(45);
     Duration subagentQuiet = std::chrono::hours(1);
     Duration ciWait = std::chrono::hours(2);
     // How long a tool may be silent before it counts as waiting for my approval, where the agent

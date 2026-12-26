@@ -59,6 +59,7 @@ class TextCasesTest(private val case: SharedCase) {
                 val session = Session.fromJson(it.obj("session"))
                 Texts.attention(AttentionChoices.fromJson(it.obj("attention")), checkNotNull(session.attention), it.now())
             },
+            "unseen" to Text("since", "now", "utc_offset") { Texts.unseen(it.time("since"), it.now(), it.zone()) },
             "counted" to Text("count") { Texts.counted(HoursCount.fromJson(it.obj("count"))) },
         )
 

@@ -1,17 +1,23 @@
 #include "ui/rows/FieldPills.h"
+#include "ui/sessions/FoundIconsDialog.h"
 #include "ui/sessions/IconPicker.h"
 #include "ui/sessions/PillLookEditor.h"
 #include "ui/style/IconLibrary.h"
+#include "ui/style/ImageIcon.h"
 
 #include <QDialogButtonBox>
+#include <QDir>
+#include <QFile>
 #include <QImage>
 #include <QLineEdit>
 #include <QListView>
+#include <QListWidget>
 #include <QPainter>
 #include <QPushButton>
 #include <QRadioButton>
 #include <QSet>
 #include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QTest>
 
 #include <algorithm>
@@ -74,6 +80,9 @@ private slots:
     void thePickerGivesTheChosenIcon();
     void theEditorGivesTheLook();
     void aShortTextThatSaysNothingIsTheFullName();
+    void anImageKeepsItsShape();
+    void theEditorTakesAnImage();
+    void theEditorFindsAnIconInAFolder();
 };
 
 // The shapes of an icon are joined into one path, where a wrong move sends the next one off.
@@ -222,6 +231,84 @@ void PillLooksTest::aShortTextThatSaysNothingIsTheFullName()
     QCOMPARE(editor.look(), PillLook());
     QTest::keyClicks(editor.findChild<QLineEdit *>(u"text"_s), u" My  lap "_s);
     QCOMPARE(editor.look(), (PillLook{{}, PillLook::Shows::Text, u"My lap"_s}));
+}
+
+void PillLooksTest::anImageKeepsItsShape()
+{
+    const QTemporaryDir dir;
+    const QString path = dir.filePath(u"wide.png"_s);
+    QImage wide(400, 200, QImage::Format_ARGB32);
+    wide.fill(Qt::red);
+    QVERIFY(wide.save(path));
+    const QImage icon = QImage::fromData(imageicon::toPng(path), "PNG");
+    QCOMPARE(icon.size(), QSize(PillLook::kImageSide, PillLook::kImageSide));
+    QCOMPARE(icon.pixelColor(64, 64), QColor(Qt::red));
+    QCOMPARE(icon.pixelColor(64, 10).alpha(), 0); // a bar over it
+    QVERIFY(imageicon::toPng(dir.filePath(u"missing.png"_s)).isEmpty());
+
+    // An SVG is drawn at that size, and noise is the largest that a PNG can be.
+    const QString drawing = dir.filePath(u"logo.svg"_s);
+    QFile svg(drawing);
+    QVERIFY(svg.open(QIODevice::WriteOnly));
+    svg.write("<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8'>"
+              "<rect width='4' height='8' fill='#0000ff'/></svg>");
+    svg.close();
+    const QImage drawn = imageicon::read(drawing, 128);
+    QCOMPARE(drawn.pixelColor(62, 64), QColor(Qt::blue));
+    QCOMPARE(drawn.pixelColor(66, 64).alpha(), 0);
+    QImage noise(128, 128, QImage::Format_ARGB32);
+    uint value = 1;
+    for (int y = 0; y < noise.height(); ++y)
+        for (int x = 0; x < noise.width(); ++x)
+            noise.setPixel(x, y, 0xff000000 | (value = value * 1664525 + 1013904223) >> 8);
+    QVERIFY(noise.save(path));
+    QVERIFY(!imageicon::toPng(path).isEmpty());
+}
+
+void PillLooksTest::theEditorTakesAnImage()
+{
+    const QTemporaryDir dir;
+    const QString path = dir.filePath(u"shop.png"_s);
+    QImage image(256, 256, QImage::Format_ARGB32);
+    image.fill(QColor(0x12, 0x80, 0x40));
+    QVERIFY(image.save(path));
+    PillLookEditor editor;
+    QSignalSpy changed(&editor, &PillLookEditor::changed);
+    editor.useFile(path);
+    QCOMPARE(changed.size(), 1);
+    const PillLook look = editor.look();
+    QCOMPARE(look.icon, PillLook::imageId(look.image));
+    // It is painted at once, in its own color.
+    QCOMPARE(inkOf(drawn(look.icon, Qt::black, Qt::white)), QColor(0x12, 0x80, 0x40));
+    // It stays through another look and back, and goes with another icon.
+    editor.setLook({});
+    editor.setLook(look);
+    QCOMPARE(editor.look(), look);
+    editor.findChild<QPushButton *>(u"ownIcon"_s)->click();
+    QCOMPARE(editor.look(), PillLook());
+}
+
+void PillLooksTest::theEditorFindsAnIconInAFolder()
+{
+    const QTemporaryDir dir;
+    QImage image(128, 128, QImage::Format_ARGB32);
+    image.fill(Qt::darkCyan);
+    QVERIFY(QDir(dir.path()).mkpath(u"assets"_s));
+    QVERIFY(image.save(dir.filePath(u"assets/logo.png"_s)));
+    QVERIFY(image.save(dir.filePath(u"photo.png"_s)));
+    image.fill(Qt::darkRed);
+    QVERIFY(image.save(dir.filePath(u"icon.png"_s)));
+    PillLookEditor editor;
+    editor.findIn(dir.path());
+    auto *found = editor.findChild<FoundIconsDialog *>();
+    QVERIFY(found);
+    auto *list = found->findChild<QListWidget *>(u"icons"_s);
+    QCOMPARE(list->count(), 2);
+    QCOMPARE(list->item(0)->text(), u"icon.png"_s);
+    QCOMPARE(list->item(1)->text(), QDir::toNativeSeparators(u"assets/logo.png"_s));
+    list->setCurrentRow(1);
+    found->accept();
+    QCOMPARE(inkOf(drawn(editor.look().icon, Qt::black, Qt::white)), QColor(Qt::darkCyan));
 }
 
 QTEST_MAIN(PillLooksTest)

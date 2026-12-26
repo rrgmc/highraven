@@ -1,1 +1,0 @@
-- sanitizers: did not run, and `Desktop_mac.mm` changed (`HighravenLevelKeeper`, `task sanitize`). No automatic test covers it: the tests run without a real `NSWindow`.

@@ -84,6 +84,10 @@ SessionListPanel::SessionListPanel(const PanelServices &services, QWidget *paren
         if (QGuiApplication::keyboardModifiers() == Qt::NoModifier)
             click(index);
     });
+    connect(m_view, &QListView::clicked, this, [this] {
+        emit selectedSessionPicked();
+        tellSelectedByUser();
+    });
     connect(m_view, &RowListView::rowOpened, this, &SessionListPanel::open);
     connect(m_view, &RowListView::middleClicked, this,
             [this](const QModelIndex &index, Qt::KeyboardModifiers modifiers) {
@@ -108,6 +112,14 @@ SessionListPanel::SessionListPanel(const PanelServices &services, QWidget *paren
         QMenu menu(this);
         fillMenu(&menu, m_view->indexAt(position));
         menu.exec(m_view->viewport()->mapToGlobal(position));
+    });
+    connect(m_view->selectionModel(), &QItemSelectionModel::selectionChanged, this,
+            &SessionListPanel::takeSelection);
+    // When the model starts again, a selected row that is gone tells nothing.
+    connect(m_model, &RowModel::aboutToUpdate, this, [this] { m_areRowsChanging = true; });
+    connect(m_model, &RowModel::updated, this, [this] {
+        takeSelection();
+        m_areRowsChanging = false;
     });
     connect(m_model, &SessionListModel::countsChanged, this, &PanelWidget::countsChanged);
     connect(m_model, &RowModel::updated, this, &SessionListPanel::updateState);
@@ -239,7 +251,7 @@ void SessionListPanel::click(const QModelIndex &index)
 {
     toggle(index);
     const SessionRow *row = m_model->at(index);
-    if (!row || !row->session || !m_model->settings().detailsBeside || m_view->isOnLink())
+    if (!row || !row->session || !showsBeside() || m_view->isOnLink())
         return;
     // Over the list they would take the second click of a double click.
     m_clicked = row->session->session.id;
@@ -309,7 +321,9 @@ void SessionListPanel::showSession(const QString &session)
     m_view->selectionModel()->setCurrentIndex(index, QItemSelectionModel::ClearAndSelect);
     m_view->scrollTo(index);
     m_view->setFocus();
-    if (m_model->settings().detailsBeside)
+    emit selectedSessionPicked();
+    tellSelectedByUser();
+    if (showsBeside())
         showBeside(session);
 }
 
@@ -330,6 +344,33 @@ QList<SessionPointer> SessionListPanel::selected() const
             sessions << row->session;
     }
     return sessions;
+}
+
+void SessionListPanel::takeSelection()
+{
+    const QList<SessionPointer> sessions = selected();
+    if (sessions.size() > 1)
+        return;
+    const QString session = sessions.isEmpty() ? QString() : sessions.first()->session.id;
+    if (session == m_selectedSession)
+        return;
+    m_selectedSession = session;
+    emit selectedSessionChanged();
+    if (!m_areRowsChanging)
+        tellSelectedByUser();
+}
+
+void SessionListPanel::tellSelectedByUser()
+{
+    if (!m_selectedSession.isEmpty() && selected().size() == 1)
+        emit selectedByUser(m_selectedSession);
+}
+
+void SessionListPanel::addDetailsPanel()
+{
+    ++m_detailsPanels;
+    m_besideSoon.stop();
+    m_side->close();
 }
 
 void SessionListPanel::fillMenu(QMenu *menu, const QModelIndex &index)

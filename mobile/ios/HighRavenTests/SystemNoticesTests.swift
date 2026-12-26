@@ -2,6 +2,7 @@ import Board
 import Foundation
 import Meaning
 import Testing
+import UIKit
 import UserNotifications
 
 @testable import HighRaven
@@ -13,14 +14,16 @@ import UserNotifications
     private func notice(_ session: String, _ kind: String = "needs_input") -> CollectorNotice {
         var notice = Notice(id: 1, kind: kind, sessionId: session)
         notice.title = "Fix the tray icon"
+        notice.project = "example/shop"
         notice.question = "Should I merge it?"
         return CollectorNotice(collector: home, notice: notice)
     }
 
     @Test func aNoticeHasTheTextsOfTheDesktop() {
         let content = SystemNotices.content(of: notice("claude:1"))
-        #expect(content.title == "Needs input: Fix the tray icon")
-        #expect(content.body == "Should I merge it?")
+        #expect(content.title == "shop")
+        #expect(content.subtitle == "Fix the tray icon")
+        #expect(content.body == "Needs input: Should I merge it?", "no picture says it")
         #expect(content.categoryIdentifier == "needs_input")
         #expect(content.badge == nil)
         // What waits for me and what a pull request needs are apart in the list of the system.
@@ -29,6 +32,28 @@ import UserNotifications
         }
         #expect(threads == ["waits", "waits", "pulls", "pulls"])
         #expect(SystemNotices.content(of: notice("claude:1", "later")).categoryIdentifier == "other")
+    }
+
+    @Test func aNoticeHasThePictureOfItsProject() async throws {
+        await PillIcons.shared.read()
+        func drawn(_ kind: String, _ icon: String = "", of project: String = "example/shop") -> UIImage {
+            var notice = Notice(id: 1, kind: kind, sessionId: "claude:1")
+            notice.project = project
+            var looks = PillLooks()
+            looks.choose(ChosenLook(field: "project", value: "example/shop", look: PillLook(icon: icon)))
+            return NoticePicture.draw(notice, looks: looks)
+        }
+        let kinds = NoticeText.kinds + ["later"]
+        #expect(Set(kinds.map { drawn($0).pngData() }).count == kinds.count, "each has its own badge")
+        #expect(drawn("error", "lucide:none").pngData() == drawn("error").pngData())
+        #expect(drawn("error", "lucide:bird").pngData() != drawn("error").pngData())
+        #expect(drawn("error", of: "").pngData() != drawn("error").pngData())
+
+        let picture = try #require(SystemNotices.attachment(drawn("needs_input")))
+        let content = SystemNotices.content(of: notice("claude:1"), picture)
+        #expect(content.attachments == [picture])
+        #expect(content.body == "Should I merge it?")
+        try FileManager.default.removeItem(at: picture.url)
     }
 
     @Test func aTapOpensTheSessionOfItsNotification() {

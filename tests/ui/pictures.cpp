@@ -41,6 +41,7 @@
 #include "ui/CollectorButton.h"
 #include "ui/MainWindow.h"
 #include "ui/NotificationsButton.h"
+#include "ui/ReleaseNotesView.h"
 #include "ui/SettingsDialog.h"
 #include "ui/UpdateNotifier.h"
 #include "ui/WindowColor.h"
@@ -59,7 +60,7 @@
 #include "ui/panels/PanelRegistry.h"
 #include "ui/panels/SessionListPanel.h"
 #include "ui/rows/FieldPills.h"
-#include "ui/rows/NoticeStrip.h"
+#include "ui/rows/NoticePicture.h"
 #include "ui/rows/RowDelegate.h"
 #include "ui/rows/RowListView.h"
 #include "ui/rows/SessionParts.h"
@@ -110,6 +111,7 @@
 #include <algorithm>
 #include <functional>
 #include <memory>
+#include <source_location>
 #include <utility>
 
 using namespace highraven;
@@ -213,56 +215,73 @@ void drawAppIcons(const QString &file, bool dark)
         qWarning("cannot write %s", qPrintable(file));
 }
 
-// The strips of the notifications, on toasts of both themes: light, then dark.
-void drawNoticeStrips(const QString &file)
+// The square pictures of the notifications on macOS and Windows: large, and as small as they show
+// there.
+void drawNoticePictures(const QString &file)
 {
-    const auto notice = [](const char *kind, SessionStatus::Kind status, const char *project) {
-        Notice notice;
-        notice.id = qHash(QByteArray(kind));
-        notice.kind = QLatin1String(kind);
-        notice.status.kind = status;
-        notice.project = QLatin1String(project);
-        notice.machine = QStringLiteral("laptop");
-        return notice;
+    PillLooks looks;
+    looks.set(QStringLiteral("project"), QStringLiteral("example/bird"),
+              {QStringLiteral("lucide:bird"), PillLook::Shows::Name, {}});
+    looks.set(QStringLiteral("project"), QStringLiteral("example/claude"),
+              {QStringLiteral("brand:claude"), PillLook::Shows::Name, {}});
+    const std::vector<std::pair<const char *, const char *>> samples{
+        {"needs_input", "example/bird"},       {"may_need_input", "example/bird"},
+        {"stuck", "example/claude"},           {"error", "example/shop"},
+        {"ci_failed", "example/web-shop"},     {"pr_blocked", "example/data-loader"},
+        {"ready_to_merge", "example/website"}, {"turn_finished", "example/tools"},
+        {"pr_merged", "example/phone-app"},    {"all_merged", "example/notes"},
+        {"not_landed", "example/music"},       {"main_away", ""},
     };
-    using Kind = SessionStatus::Kind;
-    const std::vector<Notice> notices{
-        notice("needs_input", Kind::NeedsYou, "example/shop"),
-        notice("may_need_input", Kind::NeedsYou, "example/shop"),
-        notice("ci_failed", Kind::PullBlocked, "example/web"),
-        notice("ready_to_merge", Kind::ReadyToMerge, "example/web"),
-        notice("pr_merged", Kind::Merged, "example/a-project-with-a-long-name"),
-        notice("not_landed", Kind::NotLanded, "example/shop"),
-        notice("turn_finished", Kind::Unknown, "example/shop"),
-        notice("main_away", Kind::Unknown, ""),
-    };
-    NoticeStrip::Look look;
-    look.font = QApplication::font();
-    look.scale = 2;
-    const int rowHeight = 40;
-    QImage sheet(2 * (look.width + 24), 12 + int(notices.size()) * rowHeight,
-                 QImage::Format_ARGB32_Premultiplied);
+    constexpr int cell = 150;
+    QImage sheet(6 * cell, 4 * cell, QImage::Format_ARGB32_Premultiplied);
     QPainter painter(&sheet);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform);
     for (const bool dark : {false, true}) {
-        look.dark = dark;
-        const int left = dark ? look.width + 24 : 0;
-        painter.fillRect(left, 0, look.width + 24, sheet.height(),
-                         dark ? QColor(0x2c, 0x2c, 0x2c) : QColor(0xf9, 0xf9, 0xf9));
-        int y = 12;
-        for (const Notice &one : notices) {
-            const QImage strip = NoticeStrip::draw(one, look);
-            painter.drawImage(QRect(left + 12, y, look.width, strip.height() / 2), strip);
-            y += rowHeight;
-            // As the UI writes them, to try in a real notification.
-            const QString folder =
-                QFileInfo(file).dir().filePath(dark ? "notices-dark" : "notices-light");
-            NoticeStrip::write(folder, one, look);
+        const int top = dark ? 2 * cell : 0;
+        painter.fillRect(0, top, sheet.width(), 2 * cell, QColor(dark ? 0x3a3a3a : 0xe4e4e4));
+        for (int i = 0; i < int(samples.size()); ++i) {
+            Notice notice;
+            notice.kind = QLatin1String(samples[size_t(i)].first);
+            notice.project = QLatin1String(samples[size_t(i)].second);
+            const QImage picture = NoticePicture::draw(notice, looks);
+            const QPoint at(i % 6 * cell + 10, top + i / 6 * cell + 10);
+            const auto draw = [&](const QPoint &place, int side) {
+                painter.drawImage(place, picture.scaled(side, side, Qt::KeepAspectRatio,
+                                                        Qt::SmoothTransformation));
+            };
+            draw(at, 80);
+            draw(at + QPoint(90, 40), 40);
         }
     }
     painter.end();
     if (!sheet.save(file))
         qWarning("cannot write %s", qPrintable(file));
 }
+
+// The user has looked at some of the sample sessions since their news, so that plain and bold
+// titles are side by side.
+void lookAtSome(Board &board)
+{
+    for (const auto *id :
+         {"claude:prices", "claude:search", "claude:backup", "claude:old", "codex:import"})
+        board.handleNoticesOf(QLatin1String(id));
+}
+
+// macOS gives scroll bars a lane of their own while a mouse is connected. The pictures show them
+// over the content, as without a mouse, so that they look the same on every Mac.
+class PictureStyle : public AppStyle
+{
+public:
+    int styleHint(StyleHint hint, const QStyleOption *option, const QWidget *widget,
+                  QStyleHintReturn *returnData) const override
+    {
+#ifdef Q_OS_MACOS
+        if (hint == SH_ScrollBar_Transient)
+            return 1;
+#endif
+        return AppStyle::styleHint(hint, option, widget, returnData);
+    }
+};
 
 struct Pictures {
     QDir folder;
@@ -285,8 +304,7 @@ struct Pictures {
     void trays() const
     {
         drawAppIcons(folder.filePath(theme + "-app-icons.png"), theme == "dark");
-        if (theme == "light")
-            drawNoticeStrips(folder.filePath("notice-strips.png"));
+        drawNoticePictures(folder.filePath("notice-pictures.png"));
         drawTrayIcons(folder.filePath(theme + "-tray-icons.png"), theme == "dark");
         Tray::Program program;
         program.app = App::Watcher;
@@ -398,19 +416,20 @@ struct Pictures {
             UpdateNotifier updates({.file = data.filePath("updates.json"),
                                     .isOn = [] { return true; },
                                     .manifest = QUrl::fromLocalFile(manifest),
+                                    .changelog = QUrl::fromLocalFile(HIGHRAVEN_CHANGELOG),
                                     .platform = shared::update_check::Platform{"macos", "aarch64"}},
                                    &window);
             updates.checkNow();
-            QMessageBox *notice = nullptr;
-            while (!(notice = window.findChild<QMessageBox *>("updateNotice")))
+            QDialog *notice = nullptr;
+            while (!(notice = window.findChild<QDialog *>("updateNotice")))
                 QCoreApplication::processEvents(QEventLoop::WaitForMoreEvents);
             take(*notice, "update");
-            const auto buttons = notice->buttons();
-            for (QAbstractButton *button : buttons) {
-                if (notice->buttonRole(button) == QMessageBox::ActionRole)
-                    button->click();
-            }
-            take(*notice, "update-notes");
+            updates.showChangelog();
+            auto *history = window.findChild<QDialog *>("changelogDialog");
+            while (history->findChild<ReleaseNotesView *>()->text().isEmpty())
+                QCoreApplication::processEvents(QEventLoop::WaitForMoreEvents);
+            take(*history, "changelog");
+            history->close();
             notice->close();
         }
 
@@ -540,6 +559,7 @@ struct Pictures {
             server.board->setAccountName(account, account);
         server.board->setSessionCategory("claude:site", 2);
         server.board->tick();
+        lookAtSome(*server.board);
 
         const QTemporaryDir data;
         testing::RealPanels panels(server.place(), testing::kToken,
@@ -702,8 +722,8 @@ struct Pictures {
 
         for (const auto &[agent, id] :
              {std::pair{"claude", "checkout"}, std::pair{"claude", "release"},
-              std::pair{"claude", "nobody"}, std::pair{"codex", "import"},
-              std::pair{"antigravity", "tides"}}) {
+              std::pair{"claude", "feeds"}, std::pair{"claude", "nobody"},
+              std::pair{"codex", "import"}, std::pair{"antigravity", "tides"}}) {
             SessionDetails *details =
                 panels.windows.open(QLatin1String(agent) + QLatin1Char(':') + QLatin1String(id));
             auto *timeline = details->findChild<RowListView *>("timeline");
@@ -1026,10 +1046,35 @@ struct Pictures {
         take(window, "sessions-details-beside");
         window.resize(900, 700);
         take(window, "sessions-details-over");
+        window.resize(1700, 950);
+        detailsPanel(window);
         testing::useLook(panels.data, {});
         panel->setSettings(original);
         window.resize(size);
         settle();
+    }
+
+    // The details in a panel of their own, for one session and for none.
+    void detailsPanel(MainWindow &window) const
+    {
+        const QString before = window.current();
+        const auto cell = [](const QString &id, const QString &type) {
+            LayoutNode node;
+            node.panel = Panel{id, type, QString(), {}};
+            return node;
+        };
+        Dashboard dashboard;
+        dashboard.name = "Details";
+        dashboard.layout.kind = LayoutNode::Kind::Split;
+        dashboard.layout.children = {cell("list", "sessions"), cell("details", "details")};
+        dashboard.layout.sizes = {1, 1};
+        const QString id = window.store().add(dashboard);
+        window.openDashboard(id);
+        take(window, "details-panel-empty");
+        window.selectSession("claude:checkout");
+        take(window, "details-panel");
+        window.openDashboard(before);
+        window.store().remove(id);
     }
 
     void tasks(MainWindow &window, testing::RealPanels &panels) const
@@ -1108,7 +1153,15 @@ struct Pictures {
         take(window, "sessions-second-status-state-symbols");
         testing::useLook(panels.data, {.title = SessionLook::Title::Below, .summary = false});
         take(window, "sessions-title-below");
+        const SessionLook byTitle{.state = Mark::Symbol,
+                                  .title = SessionLook::Title::Below,
+                                  .statePlace = SessionLook::StatePlace::Title,
+                                  .summary = false};
+        testing::useLook(panels.data, byTitle);
+        take(window, "sessions-state-by-title");
         window.resize(560, 800);
+        take(window, "sessions-state-by-title-narrow");
+        testing::useLook(panels.data, {.title = SessionLook::Title::Below, .summary = false});
         take(window, "sessions-title-below-narrow");
         SessionLook left = testing::everyPart();
         left.title = SessionLook::Title::Below;
@@ -1176,6 +1229,7 @@ struct Pictures {
         for (const QString &account : samples::kAccounts)
             server.board->setAccountName(account, account);
         server.board->tick();
+        lookAtSome(*server.board);
         testing::RealPanels panels(server.place(), testing::kToken,
                                    testing::TestServer::identity().fingerprint());
         panels.data.start();
@@ -1283,6 +1337,7 @@ struct Pictures {
         for (const QString &account : samples::kAccounts)
             server.board->setAccountName(account, account);
         server.board->tick();
+        lookAtSome(*server.board);
         testing::RealPanels panels(server.place(), testing::kToken,
                                    testing::TestServer::identity().fingerprint());
         panels.data.start();
@@ -1525,7 +1580,8 @@ struct Pictures {
         }
     }
 
-    static void wait(const std::function<bool()> &until)
+    static void wait(const std::function<bool()> &until,
+                     const std::source_location &place = std::source_location::current())
     {
         QElapsedTimer timer;
         timer.start();
@@ -1534,7 +1590,7 @@ struct Pictures {
             QThread::msleep(1);
         }
         if (!until())
-            qWarning("gave up waiting");
+            qWarning("gave up waiting in line %u", unsigned(place.line()));
         settle();
     }
 
@@ -1562,11 +1618,13 @@ struct Pictures {
             qWarning("no stand-in for Codex");
         QDir().mkpath(home + "/.gemini/config");
         QDir().mkpath(home + "/.gemini/antigravity");
-        QString error;
-        if (!setUpAgentFolder(paths, {"claude", main}, true, {}, &error) ||
-            !setUpAgentFolder(paths, {"codex", home + "/.codex"}, false, {}, &error) ||
-            !setUpAgentFolder(paths, {"antigravity", home + "/.gemini/config"}, false, {}, &error))
-            qWarning("%s", qPrintable(error));
+        for (const AgentFolder &one :
+             {AgentFolder{"claude", main}, AgentFolder{"codex", home + "/.codex"},
+              AgentFolder{"antigravity", home + "/.gemini/config"}}) {
+            const AgentChange made = setUpAgentFolder(paths, one);
+            if (!made.error.isEmpty() || !made.notes.isEmpty())
+                qWarning("%s", qPrintable(made.error + made.notes.join(QLatin1Char(' '))));
+        }
         AgentHooks(claudeHooks(), work,
                    {.hook = home + "/highraven-hook", .dataOption = paths.arguments()})
             .install();
@@ -1581,9 +1639,6 @@ struct Pictures {
                                 "codex-installed",  "codex-new",     "antigravity-installed"};
         for (int row = 0; row < list->topLevelItemCount(); ++row) {
             list->setCurrentItem(list->topLevelItem(row));
-            auto *tasks = dialog.findChild<QCheckBox *>("tasks");
-            if (tasks->isVisible())
-                wait([&] { return tasks->isEnabled(); }); // Codex has said
             take(dialog, names.value(row));
         }
         const QString fresh = home + "/new";
@@ -1858,7 +1913,7 @@ int main(int argc, char *argv[])
     }
     if (!useSystemTls())
         qWarning("no TLS, so no collector");
-    QApplication::setStyle(new AppStyle);
+    QApplication::setStyle(new PictureStyle);
     QApplication::setQuitOnLastWindowClosed(false);
     OffScreen offScreen;
     application.installEventFilter(&offScreen);

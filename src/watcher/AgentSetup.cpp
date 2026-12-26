@@ -55,13 +55,40 @@ AgentHooks::Setup hookSetup(const AppPaths &paths)
     return {.hook = programFile(u"highraven-hook"_s), .dataOption = paths.arguments()};
 }
 
-void add(HooksChange &all, const FileChange &one)
+void add(AgentChange &all, const FileChange &one)
 {
     all.changed = all.changed || one.changed;
     if (!one.backup.isEmpty())
         all.backups.append(one.backup);
     if (!one.error.isEmpty())
         all.error = one.error;
+}
+
+QString absolute(const AgentFolder &folder)
+{
+    return QFileInfo(folder.path).absoluteFilePath();
+}
+
+// Whether installing would change something beside the hooks. Not for what cannot be put in: a file
+// of someone else, or skills whose command cannot be written.
+bool arePartsDue(const AppPaths &paths, const AgentFolder &folder)
+{
+    using State = AgentHooks::State;
+    const Agent &agent = agentOf(folder);
+    const AgentHooks::Setup setup = hookSetup(paths);
+    if (agent.isBesideOutdated(absolute(folder), setup))
+        return true;
+    if (agent.takesMod()) {
+        const State mod = agent.modState(absolute(folder), setup);
+        if (mod == State::Absent || mod == State::Outdated)
+            return true;
+    }
+    if (!agent.takesSkill())
+        return false;
+    const SkillSetup skill = skillFor(paths, folder);
+    const SkillState state = skillState(folder.path, skill);
+    return (state == SkillState::Absent || state == SkillState::Outdated) &&
+           !skillText(kSummarySkill, skill, nullptr).isEmpty();
 }
 
 } // namespace
@@ -111,105 +138,74 @@ AgentHooks hooksIn(const AppPaths &paths, const AgentFolder &folder)
                       hookSetup(paths));
 }
 
-bool isBesideOutdated(const AppPaths &paths, const AgentFolder &folder)
-{
-    return agentOf(folder).isBesideOutdated(QFileInfo(folder.path).absoluteFilePath(),
-                                            hookSetup(paths));
-}
-
 AgentAccount lookAtAgentFolder(const AppPaths &paths, const AgentFolder &folder)
 {
+    using State = AgentHooks::State;
     AgentAccount found;
     found.folder = folder;
     found.hooks = hooksIn(paths, folder).state(&found.error);
-    if (found.hooks == AgentHooks::State::Installed && isBesideOutdated(paths, folder))
-        found.hooks = AgentHooks::State::Outdated;
-    if (!agentOf(folder).takesSkill())
-        return found;
-    const SkillState skill = skillState(folder.path, skillFor(paths, folder));
-    found.hasSkill = skill != SkillState::Absent;
-    if (skill == SkillState::Outdated && found.hooks == AgentHooks::State::Installed)
-        found.hooks = AgentHooks::State::Outdated;
+    if (found.hooks == State::Installed && arePartsDue(paths, folder))
+        found.hooks = State::Outdated;
+    const State mod = agentOf(folder).modState(absolute(folder), hookSetup(paths));
+    const SkillState skill = agentOf(folder).takesSkill()
+                                 ? skillState(folder.path, skillFor(paths, folder))
+                                 : SkillState::Absent;
+    found.hasParts = mod == State::Installed || mod == State::Outdated ||
+                     skill == SkillState::Installed || skill == SkillState::Outdated;
     return found;
 }
 
-HooksChange installAgentHooks(const AppPaths &paths, const AgentFolder &folder)
+AgentChange setUpAgentFolder(const AppPaths &paths, const AgentFolder &folder)
 {
-    HooksChange result;
-    const QString hook = programFile(u"highraven-hook"_s);
-    if (!QFileInfo(hook).isExecutable()) {
-        result.error = u"the hook is missing: %1"_s.arg(QDir::toNativeSeparators(hook));
+    AgentChange result;
+    const Agent &agent = agentOf(folder);
+    const AgentHooks::Setup setup = hookSetup(paths);
+    if (!QFileInfo(setup.hook).isExecutable()) {
+        result.error = u"the hook is missing: %1"_s.arg(QDir::toNativeSeparators(setup.hook));
         return result;
     }
     // First, so that none is forgotten.
     if (!noteAgentFolder(paths, folder, &result.error))
         return result;
     add(result, hooksIn(paths, folder).install());
-    if (result.error.isEmpty()) {
-        ChildCommand first;
-        first.program = hook;
-        first.arguments = {u"--version"_s};
-        first.limit = 10s;
-        runChild(first); // whether this works changes nothing
-        const Agent &agent = agentOf(folder);
-        const FileChange beside =
-            agent.installBeside(QFileInfo(folder.path).absoluteFilePath(), hookSetup(paths));
-        add(result, beside);
-        if (!beside.error.isEmpty())
-            result.error =
-                u"The hooks are in, but %1 cannot say when an approval is open: %2"_s.arg(
-                    agent.title(), beside.error);
+    if (!result.error.isEmpty())
+        return result;
+    ChildCommand first;
+    first.program = setup.hook;
+    first.arguments = {u"--version"_s};
+    first.limit = 10s;
+    runChild(first); // whether this works changes nothing
+    const FileChange beside = agent.installBeside(absolute(folder), setup);
+    add(result, beside);
+    if (!beside.error.isEmpty()) {
+        result.error = u"The hooks are in, but %1 cannot say when an approval is open: %2"_s.arg(
+            agent.title(), beside.error);
+        return result;
     }
+    if (const FileChange mod = agent.installMod(absolute(folder), setup); !mod.error.isEmpty())
+        result.notes.append(u"The hooks are in, but the mod is not: %1."_s.arg(mod.error));
+    if (QString why;
+        agent.takesSkill() && !writeSkills(folder.path, skillFor(paths, folder), false, &why))
+        result.notes.append(
+            u"The hooks are in, but the commands for sessions are not: %1."_s.arg(why));
+    if (QString why; agent.hasTaskSetting() && !agent.setKeepsTasks(folder.path, true, &why))
+        result.notes.append(
+            u"The hooks are in, but %1 did not take the setting for its list of tasks: %2."_s.arg(
+                agent.title(), why));
     return result;
 }
 
-HooksChange uninstallAgentHooks(const AppPaths &paths, const AgentFolder &folder)
+AgentChange clearAgentFolder(const AppPaths &paths, const AgentFolder &folder)
 {
-    HooksChange result;
+    AgentChange result;
+    const Agent &agent = agentOf(folder);
     add(result, hooksIn(paths, folder).uninstall());
     // Also when the hooks could not be taken out: the program may be about to go.
-    add(result, agentOf(folder).uninstallBeside(QFileInfo(folder.path).absoluteFilePath(),
-                                                hookSetup(paths)));
+    add(result, agent.uninstallBeside(absolute(folder), hookSetup(paths)));
+    add(result, agent.uninstallMod(absolute(folder), hookSetup(paths)));
+    if (QString why; agent.takesSkill() && !removeSkills(folder.path, &why))
+        result.error = why;
     return result;
-}
-
-bool setUpAgentFolder(const AppPaths &paths, const AgentFolder &folder, bool withSkill,
-                      std::optional<bool> keepTasks, QString *error)
-{
-    const SkillSetup skill = skillFor(paths, folder);
-    // Before anything is written: a path that the skill cannot have stops all of it.
-    if (withSkill && skillText(kSummarySkill, skill, error).isEmpty())
-        return false;
-    const HooksChange result = installAgentHooks(paths, folder);
-    if (!result.error.isEmpty()) {
-        *error = result.error;
-        return false;
-    }
-    const Agent &agent = agentOf(folder);
-    if (QString why; keepTasks && agent.hasTaskSetting() &&
-                     !agent.setKeepsTasks(folder.path, *keepTasks, &why)) {
-        *error =
-            u"The hooks are in, but %1 did not take the setting for its list of tasks: %2"_s.arg(
-                agent.title(), why);
-        return false;
-    }
-    if (!agent.takesSkill())
-        return true;
-    return withSkill ? writeSkills(folder.path, skill, false, error)
-                     : removeSkills(folder.path, error);
-}
-
-bool clearAgentFolder(const AppPaths &paths, const AgentFolder &folder, QString *error,
-                      bool *changed)
-{
-    const HooksChange result = uninstallAgentHooks(paths, folder);
-    if (changed)
-        *changed = result.changed;
-    if (!result.error.isEmpty()) {
-        *error = result.error;
-        return false;
-    }
-    return !agentOf(folder).takesSkill() || removeSkills(folder.path, error);
 }
 
 bool agentFoldersNeedALook(const AppPaths &paths, const QString &home)

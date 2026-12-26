@@ -109,6 +109,23 @@ UNNotificationCategory *category(NSString *identifier, NSArray<UNNotificationAct
                        options:UNNotificationCategoryOptionCustomDismissAction];
 }
 
+// Null without a file, or when macOS does not take it. macOS moves the file to a place of its own.
+UNNotificationAttachment *attachment(const QString &file)
+{
+    if (file.isEmpty())
+        return nil;
+    NSError *error = nil;
+    UNNotificationAttachment *made =
+        [UNNotificationAttachment attachmentWithIdentifier:@"picture"
+                                                       URL:[NSURL fileURLWithPath:file.toNSString()]
+                                                   options:nil
+                                                     error:&error];
+    if (!made)
+        qWarning("macOS did not take the picture of a notification: %s",
+                 error.localizedDescription.UTF8String);
+    return made;
+}
+
 // The categories that macOS knows of us. An action belongs to a category, with its text, so each
 // text has one of its own. Those of an earlier run stay, as its notifications may still show.
 class Categories
@@ -196,8 +213,14 @@ public:
               QString *) override
     {
         UNMutableNotificationContent *content = [UNMutableNotificationContent new];
-        content.title = noticeTitle(notice).toNSString();
-        content.body = noticeBody(notice).toNSString();
+        UNNotificationAttachment *shown = attachment(picture(notice));
+        if (shown)
+            content.attachments = @[ shown ];
+        const NoticeLines lines = noticeLines(notice, shown != nil);
+        content.title = lines.title.toNSString();
+        content.subtitle = lines.subtitle.toNSString();
+        content.body = lines.text.toNSString();
+        content.threadIdentifier = notice.sessionId.toNSString(); // one stack for each session
         content.categoryIdentifier = m_categories->of(action);
         content.userInfo =
             @{@"session" : notice.sessionId.toNSString(), @"link" : action.link.toNSString()};

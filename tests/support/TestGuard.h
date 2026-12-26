@@ -18,7 +18,8 @@ namespace highraven::testing
 {
 
 // Before the test starts a program, and before it copies its environment for one. Program and
-// TestStarter do it. More than once does no harm.
+// TestStarter do it; a test that starts one in another way, as with ChildProcess, calls it. More
+// than once does no harm.
 void guardPrograms();
 
 // One that somebody else started for the test, by its id. Only Windows needs it: a program that

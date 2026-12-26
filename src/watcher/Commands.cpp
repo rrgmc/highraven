@@ -328,7 +328,7 @@ QString aboutTasks(const Agent &agent, const QString &folder)
     const bool isUsual = QFileInfo(folder) == QFileInfo(agent.usualFolder());
     const QString place = isUsual ? QString() : u" --dir \"%1\""_s.arg(native(folder));
     return u"%1 keeps no list of its tasks, so the dashboards have none to show. This turns it on: "
-           "install --agent %2%3 --task-list"_s.arg(agent.title(), agent.name(), place);
+           "install --agent %2%3"_s.arg(agent.title(), agent.name(), place);
 }
 
 int status(Command &command)
@@ -357,12 +357,9 @@ int status(Command &command)
     }
     for (const QString &folder : std::as_const(folders)) {
         const AgentFolder place = folderOf(command, folder);
-        const AgentHooks hooks = hooksIn(command.paths(), place);
-        QString error;
+        const AgentAccount account = lookAtAgentFolder(command.paths(), place);
+        const AgentHooks::State found = account.hooks;
         QString state;
-        AgentHooks::State found = hooks.state(&error);
-        if (found == AgentHooks::State::Installed && isBesideOutdated(command.paths(), place))
-            found = AgentHooks::State::Outdated;
         switch (found) {
         case AgentHooks::State::Absent:
             state = u"not installed"_s;
@@ -374,14 +371,14 @@ int status(Command &command)
             state = u"installed"_s;
             break;
         case AgentHooks::State::Unreadable:
-            state = error;
+            state = account.error;
             break;
         }
         printLine(u"hooks in %1: %2"_s.arg(native(folder), state));
         if (found != AgentHooks::State::Installed && found != AgentHooks::State::Outdated)
             continue;
         const Agent &agent = *agentNamed(place.agent);
-        if (const QString trust = agent.trust(hooks); !trust.isEmpty())
+        if (const QString trust = agent.trust(hooksIn(command.paths(), place)); !trust.isEmpty())
             printLine(u"  "_s + trust);
         if (const QString tasks = aboutTasks(agent, place.path); !tasks.isEmpty())
             printLine(u"  "_s + tasks);
@@ -401,14 +398,13 @@ int uninstallEverywhere(const Command &command)
         const QString &folder = known.path;
         if (!agentNamed(known.agent) || !QFileInfo(folder).isDir())
             continue;
-        bool changed = false;
-        QString error;
-        if (clearAgentFolder(command.paths(), known, &error, &changed)) {
-            printLine(changed ? u"hooks removed from %1"_s.arg(native(folder))
-                              : u"%1 has none of our hooks"_s.arg(native(folder)));
+        const AgentChange result = clearAgentFolder(command.paths(), known);
+        if (result.error.isEmpty()) {
+            printLine(result.changed ? u"hooks removed from %1"_s.arg(native(folder))
+                                     : u"%1 has none of our hooks"_s.arg(native(folder)));
             continue;
         }
-        command.failed(u"%1: %2"_s.arg(native(folder), error));
+        command.failed(u"%1: %2"_s.arg(native(folder), result.error));
         isDone = false;
     }
     if (folders.isEmpty())
@@ -420,8 +416,6 @@ int changeHooks(Command &command, bool install)
 {
     command.option(u"dir"_s, u"config folder"_s);
     command.option(u"agent"_s, agentNames(u"|"_s));
-    if (install)
-        command.option(u"task-list"_s);
     if (!command.parse())
         return command.wrong();
     if (!isAgentKnown(command))
@@ -437,11 +431,8 @@ int changeHooks(Command &command, bool install)
         return command.failed(u"%1 is no folder"_s.arg(native(folder)));
     const AgentFolder place = folderOf(command, folder);
     const Agent &agent = *agentNamed(place.agent);
-    const bool keepTasks = install && command.isSet(u"task-list"_s);
-    if (keepTasks && !agent.hasTaskSetting())
-        return command.wrong(u"%1 has no setting for its list of tasks"_s.arg(agent.title()));
-    const HooksChange result = install ? installAgentHooks(command.paths(), place)
-                                       : uninstallAgentHooks(command.paths(), place);
+    const AgentChange result = install ? setUpAgentFolder(command.paths(), place)
+                                       : clearAgentFolder(command.paths(), place);
     if (!result.error.isEmpty())
         return command.failed(result.error);
     const QString settings = native(place.path + u'/' + agent.hooks().file);
@@ -455,17 +446,11 @@ int changeHooks(Command &command, bool install)
                           : u"%1 has none of our hooks"_s.arg(settings));
     if (!install)
         return kDone;
+    for (const QString &note : result.notes)
+        printLine(note);
     if (const QString next = agent.afterInstall(); result.changed && !next.isEmpty())
         printLine(next);
-    if (!keepTasks) {
-        if (const QString tasks = aboutTasks(agent, place.path); !tasks.isEmpty())
-            printLine(tasks);
-        return kDone;
-    }
-    if (QString error; !agent.setKeepsTasks(place.path, true, &error))
-        return command.failed(
-            u"%1 did not take the setting for its list of tasks: %2"_s.arg(agent.title(), error));
-    return Command::done(u"%1 keeps a list of its tasks now, in new sessions"_s.arg(agent.title()));
+    return kDone;
 }
 
 int skill(Command &command)

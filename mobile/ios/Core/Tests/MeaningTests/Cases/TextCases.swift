@@ -52,6 +52,9 @@ import Testing
                 AttentionChoices(json: $0.object("attention")),
                 try #require(Session(json: $0.object("session")).attention), now: try now($0))
         },
+        "unseen": Text("since", "now", "utc_offset") {
+            Texts.unseen($0.time("since"), now: try now($0), in: zone($0.text("utc_offset")))
+        },
         "counted": Text("count") { Texts.counted(HoursCount(json: $0.object("count"))) },
     ]
 

@@ -53,17 +53,17 @@ bool registerApp(UserRegistry &registry, const QString &uiProgram, QString *erro
                             u"\"%1\" \"%2\""_s.arg(program, u"%1"_s), error);
 }
 
-QString xml(const Notice &notice, const NoticeAction &action, const QString &strip)
+QString xml(const Notice &notice, const NoticeAction &action, const QString &picture)
 {
-    QString parts = u"<text>%1</text>"_s.arg(escaped(noticeTitle(notice)));
-    if (const QString about = noticeAbout(notice); !about.isEmpty())
-        parts += u"<text>%1</text>"_s.arg(escaped(about));
-    if (!strip.isEmpty()) {
-        // Below the text, as wide as the toast. Its pills name the place.
-        parts += u"<image src=\"%1\"/>"_s.arg(
-            QUrl::fromLocalFile(strip).toString(QUrl::FullyEncoded).toHtmlEscaped());
-    } else if (const QString place = noticePlace(notice); !place.isEmpty()) {
-        parts += u"<text placement=\"attribution\">%1</text>"_s.arg(escaped(place));
+    const NoticeLines lines = noticeLines(notice, !picture.isEmpty());
+    QString parts;
+    for (const QString &line : {lines.title, lines.subtitle, lines.text}) {
+        if (!line.isEmpty())
+            parts += u"<text>%1</text>"_s.arg(escaped(line));
+    }
+    if (!picture.isEmpty()) {
+        parts += u"<image placement=\"appLogoOverride\" src=\"%1\"/>"_s.arg(
+            QUrl::fromLocalFile(picture).toString(QUrl::FullyEncoded).toHtmlEscaped());
     }
     QString actions;
     if (!action.isEmpty()) {

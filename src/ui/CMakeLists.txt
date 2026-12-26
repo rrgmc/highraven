@@ -4,6 +4,7 @@ highraven_add_library(highraven_ui
     AppToolBar.cpp AppToolBar.h
     AppTray.cpp AppTray.h
     Banner.cpp Banner.h
+    ChangelogDialog.cpp ChangelogDialog.h
     CollectorButton.cpp CollectorButton.h
     CollectorCommands.cpp CollectorCommands.h
     DockCounts.cpp DockCounts.h
@@ -15,9 +16,11 @@ highraven_add_library(highraven_ui
     PageLimits.h
     PanelPopup.cpp PanelPopup.h
     QuickFilters.cpp QuickFilters.h
+    ReleaseNotesView.cpp ReleaseNotesView.h
     SettingsDialog.cpp SettingsDialog.h
     SettledNotices.cpp SettledNotices.h
     UiSettings.cpp UiSettings.h
+    UpdateDialog.cpp UpdateDialog.h
     UpdateNotifier.cpp UpdateNotifier.h
     UsagePopup.cpp UsagePopup.h
     WindowColor.cpp WindowColor.h
@@ -62,6 +65,7 @@ highraven_add_library(highraven_ui
     panels/PanelLookForm.cpp panels/PanelLookForm.h
     panels/PanelRegistry.cpp panels/PanelRegistry.h
     panels/PanelType.cpp panels/PanelType.h
+    panels/SessionDetailsPanel.cpp panels/SessionDetailsPanel.h
     panels/SessionListPanel.cpp panels/SessionListPanel.h
     panels/UnknownPanel.cpp panels/UnknownPanel.h
     panels/UsagePanel.cpp panels/UsagePanel.h
@@ -70,7 +74,7 @@ highraven_add_library(highraven_ui
     rows/FieldColumns.cpp rows/FieldColumns.h
     rows/FieldPills.cpp rows/FieldPills.h
     rows/HoursDelegate.cpp rows/HoursDelegate.h
-    rows/NoticeStrip.cpp rows/NoticeStrip.h
+    rows/NoticePicture.cpp rows/NoticePicture.h
     rows/PartsWidget.cpp rows/PartsWidget.h
     rows/RowDelegate.cpp rows/RowDelegate.h
     rows/RowDrawing.cpp rows/RowDrawing.h
@@ -85,6 +89,7 @@ highraven_add_library(highraven_ui
     sessions/FilterDialog.cpp sessions/FilterDialog.h
     sessions/FilterForm.cpp sessions/FilterForm.h
     sessions/GroupEditor.cpp sessions/GroupEditor.h
+    sessions/FoundIconsDialog.cpp sessions/FoundIconsDialog.h
     sessions/IconPicker.cpp sessions/IconPicker.h
     sessions/LayoutPreview.cpp sessions/LayoutPreview.h
     sessions/NextSession.cpp sessions/NextSession.h
@@ -93,6 +98,7 @@ highraven_add_library(highraven_ui
     sessions/PillLookEditor.cpp sessions/PillLookEditor.h
     sessions/PillsDialog.cpp sessions/PillsDialog.h
     sessions/PreviewSessions.cpp sessions/PreviewSessions.h
+    sessions/SelectionSeen.cpp sessions/SelectionSeen.h
     sessions/SessionCommands.cpp sessions/SessionCommands.h
     sessions/SessionDetails.cpp sessions/SessionDetails.h
     sessions/SessionLayoutDialog.cpp sessions/SessionLayoutDialog.h
@@ -103,12 +109,15 @@ highraven_add_library(highraven_ui
     sessions/TerminalShower.cpp sessions/TerminalShower.h
     sessions/UsageSettingsDialog.cpp sessions/UsageSettingsDialog.h
     sessions/ValueChip.cpp sessions/ValueChip.h
+    style/AndroidIcon.cpp style/AndroidIcon.h
     style/Card.cpp style/Card.h
     style/Colors.h
     style/CommandButton.cpp style/CommandButton.h
     style/FlowLayout.cpp style/FlowLayout.h
+    style/IconFinder.cpp style/IconFinder.h
     style/IconLibrary.cpp style/IconLibrary.h
     style/Icons.cpp style/Icons.h
+    style/ImageIcon.cpp style/ImageIcon.h
     style/MessageView.cpp style/MessageView.h
     style/NoteBar.cpp style/NoteBar.h
     style/PopupFrame.cpp style/PopupFrame.h

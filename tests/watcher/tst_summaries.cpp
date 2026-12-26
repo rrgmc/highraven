@@ -1,4 +1,5 @@
 #include "QueueFixture.h"
+#include "support/TestGuard.h"
 #include "support/Wait.h"
 #include "watcher/AgentEvent.h"
 #include "watcher/AgentFolders.h"
@@ -75,6 +76,7 @@ private:
 
 void SummariesTest::init()
 {
+    testing::guardPrograms();
     m_summaries.reset();
     m_fixture = std::make_unique<QueueFixture>();
     tell(u"answer"_s, "The cart works.\n");

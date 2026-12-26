@@ -28,6 +28,7 @@ import androidx.compose.ui.test.performTouchInput
 import com.rangelreale.highraven.SessionMarks
 import com.rangelreale.highraven.live.Link
 import com.rangelreale.highraven.live.LookAnswer
+import com.rangelreale.highraven.live.SAMPLE_IMAGE
 import com.rangelreale.highraven.live.SampleBoard
 import com.rangelreale.highraven.live.Trouble
 import com.rangelreale.highraven.meaning.ChosenLook
@@ -35,6 +36,7 @@ import com.rangelreale.highraven.meaning.PillLook
 import com.rangelreale.highraven.meaning.PillLook.Shows
 import com.rangelreale.highraven.meaning.PillLooks
 import com.rangelreale.highraven.meaning.Views
+import com.rangelreale.highraven.meaning.jsonObjectOf
 import com.rangelreale.highraven.store.ViewList
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -124,6 +126,22 @@ class PillPageTest {
         compose.onNode(hasSetTextAction()).performScrollTo().performTextInput("Cl")
         compose.onNodeWithText("Save").performClick()
         assertEquals(ChosenLook("agent", "claude", PillLook(shows = Shows.Text, text = "Cl")), asked.last())
+    }
+
+    @Test
+    fun anImageStaysWhileTheTextIsChanged() {
+        val id = "image:1c85ebe09688381734e6e621487ea5a0"
+        val json = """{"looks": [{"field": "machine", "value": "laptop", "icon": "$id", "image": "$SAMPLE_IMAGE"}]}"""
+        having(PillLooks.fromJson(checkNotNull(jsonObjectOf(json))))
+        answer(LookAnswer.Done)
+        show()
+        openMachine()
+        text("An image, chosen on a computer").assertIsDisplayed()
+        choose("Short text")
+        compose.onNode(hasSetTextAction()).performScrollTo().performTextInput("Lap")
+        compose.onNodeWithText("Save").performClick()
+        assertEquals(listOf(ChosenLook("machine", "laptop", PillLook(id, Shows.Text, "Lap"))), asked)
+        text("Lap").assertIsDisplayed()
     }
 
     @Test

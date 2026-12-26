@@ -144,7 +144,8 @@ public:
     // The marks made by hand, between a primary and its secondary (docs/protocol.md, "Marks"). Only
     // those of the sessions of one computer, by its `machine` name, as it was paired: what the
     // clocks archive and what new events bring back are no marks, and never go anywhere. Of each
-    // kind of mark of a session the latest counts, and a tie goes to the primary's.
+    // kind of mark of a session the latest counts, and a tie goes to the primary's. How far I have
+    // seen a session only ever moves forward on both, so there the later time counts.
 
     // How long a secondary's mark waits for its session to reach the primary.
     static constexpr std::chrono::days kMarkWait{30};
@@ -191,8 +192,8 @@ public:
     // its own that it was given by hand where the primary has the same one: by its ID when these
     // are from that primary already, else by its name. Any other goes, as when it is deleted, and
     // the session follows its project's default again. From another primary, the `since` of GET
-    // /marks starts again. `inTransaction` runs before the end of the transaction, and undoes all
-    // of it when it throws.
+    // /marks starts again, and what I have seen is to be sent. `inTransaction` runs before the end
+    // of the transaction, and undoes all of it when it throws.
     void takeCopy(const Categories &categories, const QHash<QString, QString> &accountNames,
                   const PillLooks &looks, const QString &from,
                   const std::function<void()> &inTransaction);
@@ -201,7 +202,8 @@ public:
     // `from` with their IDs, so those that are of `from` here count as those of `to`: its first
     // copy keeps a session's category by its ID, and the marks may go there before it. The `since`
     // of the next GET /marks is of `from`, and goes. The marks that `from` had not taken go to
-    // `to`, as they are of the same sessions.
+    // `to`, as they are of the same sessions. So does what I have seen of those on the board, which
+    // `to` can have from their computer, without my looks at them.
     void followCopy(const QString &from, const QString &to);
     // A secondary that was made the primary (docs/one-app.md, "When the primary is gone for good")
     // forgets what it kept for the one that it copied from: whose category IDs these are, as they
@@ -253,7 +255,8 @@ public:
 
     // The user has dealt with these notices on one device, or with all that a session has, so the
     // others take them away (docs/collector.md, "Handled on one device"). Nothing for a notice that
-    // is not there any more. It changes nothing of the session.
+    // is not there any more. It changes nothing of the session, but that all of its news is seen
+    // when it is about the session, also when it has no notice.
     void handleNotices(const QList<qint64> &ids);
     void handleNoticesOf(const QString &sessionId);
     bool isNoticeHandled(qint64 id) const { return m_store.isNoticeHandled(id); }
@@ -288,6 +291,8 @@ public:
     std::optional<std::chrono::milliseconds> untilNextGuess() const;
     // The same until the next wait is told. One that is due already is told at the next tick.
     std::optional<std::chrono::milliseconds> untilNextWait() const;
+    // The same until the next finished turn is news (Session::unseenSince).
+    std::optional<std::chrono::milliseconds> untilNextNews() const;
     // Deletes some of what the log keeps no longer, then some of the sessions that are too old
     // (Rules::keepSessions). True while there is more to delete.
     bool prune();
@@ -306,6 +311,9 @@ signals:
     // A mark made by hand here, such as by setArchived() or setAttention(), after
     // sessionsChanged().
     void markMade();
+    // The same for a look at a session that said more than the one before, and came with no other
+    // mark: such as by handleNoticesOf(). There are many of them.
+    void lookMade();
 
 private:
     using AttentionRows = QMap<QString, Store::Attention>; // by their name
@@ -328,8 +336,10 @@ private:
         bool isOtherComputers = false;               // had an event from another computer's token
         qint64 owner = 0;                            // the machine that it belongs to; 0 for none
         QString asideWait;                           // what it needed me for when I set it aside
+        Store::Seen seen;                            // how far it had come when I last looked
         AttentionRows attention;                     // what I said of it
         bool stale = false;                          // as it was last told
+        Time unseenSince{};                          // the same
         QHash<QString, Time> told;                   // by kind, when the last wait told of began
         std::vector<SessionTimeline::Entry> notices; // for the feed
         std::optional<Standing> standing;
@@ -374,9 +384,10 @@ private:
     bool isLeftOut(const Member &member, const QString &wait) const;
     // What it waits for now depends on me.
     bool counts(const Member &member, Time now) const;
-    // `at` is when I said it, which is earlier than now for a mark from another collector.
+    // `at` is when I said it, which is earlier than now for a mark from another collector. With
+    // `seenUntil` I have seen the session until then.
     void changeAttention(const QString &id, Member &found, const AttentionRows &next, Time now,
-                         Time at);
+                         Time at, Time seenUntil = kNoTime);
     // Whether the rules of the archive are due, by the last sign of life or bringing back.
     bool isToArchive(const Member &member, Time now) const;
     bool pruneEvents();
@@ -400,6 +411,17 @@ private:
     // With what is not the timeline's to know, and a filter asks for.
     Session labeled(const Member &member) const;
     bool isStale(const Member &member, Time now) const;
+    // Session::unseenSince.
+    Time unseenSince(const Member &member, Time now) const;
+    // Whether what the clock changes differs from what was last told, which is this from now on.
+    bool noteClock(Member &member, Time now) const;
+    // What Member::seen is once I have seen the session until `until` too: `before` when that is
+    // not later, as it never goes back. Else stored, within a transaction. A look `isMine` when I
+    // made it here, which makes it a mark for the other collector.
+    Store::Seen storeSeen(const QString &id, const Store::Seen &before, Time until, Time at,
+                          bool isMine);
+    // For another primary than before: Member::seen of the sessions on the board, to be sent.
+    std::map<QString, Store::Seen> seenToSendAnew() const;
     ActivityPage pageOf(QList<Place> &places, const QString &before, int limit) const;
     Hour hour(Time start, Time end, Time now, const SessionFilter &filter,
               const HoursCount &count) const;
@@ -414,6 +436,7 @@ private:
     static bool isOf(const Member &member, const QString &machine);
     static QList<SessionMark> marksOf(const QString &id, const Member &member, int kinds);
     static SessionMark markOf(const QString &id, const QString &name, const Store::Attention &said);
+    static SessionMark markOf(const QString &id, const Store::Seen &seen);
     bool knowsCategory(qint64 id) const;
     void requireCategory(qint64 id) const;
     QString cleanCategoryName(const QString &name, qint64 ownId) const;

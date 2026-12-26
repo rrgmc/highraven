@@ -124,6 +124,15 @@ QTabWidget *SessionLayoutDialog::makeChoices()
     const auto hasMarks = [](const SessionLook &look) { return look.hasMarks(); };
     onlyWhen(place, hasMarks);
     onlyWhen(m_form->labelForField(place), hasMarks);
+    QComboBox *statePlace = addBox<SessionLook::StatePlace>(
+        tr("Place of the state"), u"statePlace"_s, &SessionLook::statePlace,
+        {{tr("Before the status"), SessionLook::StatePlace::Status},
+         {tr("Before the title"), SessionLook::StatePlace::Title}});
+    statePlace->setToolTip(tr("For a title on a line of its own, with both the state and the "
+                              "status shown."));
+    const auto hasStatePlace = [](const SessionLook &look) { return look.hasStatePlace(); };
+    onlyWhen(statePlace, hasStatePlace);
+    onlyWhen(m_form->labelForField(statePlace), hasStatePlace);
     addGroup(tr("Rows"));
     addBox<SessionLook::Spacing>(tr("Space"), u"spacing"_s, &SessionLook::spacing,
                                  {{tr("Small"), SessionLook::Spacing::Tight},

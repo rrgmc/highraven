@@ -9,6 +9,7 @@
 #include <QHash>
 #include <QObject>
 #include <QProcessEnvironment>
+#include <QSet>
 #include <QString>
 #include <QTimer>
 
@@ -23,11 +24,13 @@ namespace highraven
 class AccountIds;
 class SessionCache;
 class SessionQueues;
+enum class ListedSession;
 struct WatcherConfig;
 
 // Says that a session works again once I approved its tool, where the agent's hooks say nothing
 // until that tool has ended, and its program lists what its sessions do (docs/watcher.md, "An
-// approval that was given"). It asks only while an approval is open, and ever less often.
+// approval that was given"). It asks only while an approval is open, and ever less often. A session
+// with our mod in it says it by itself, and then the list is only for news that got lost.
 class AnsweredApprovals : public QObject
 {
     Q_OBJECT
@@ -67,9 +70,12 @@ private:
         QString subagentId;
         qint64 since = 0;
         qint64 next = 0;
+        bool mayLook = false; // else only the session itself can tell
         bool wasListed = false;
         std::optional<QDateTime> worksSince;
-        int failures = 0; // in a row
+        std::optional<QDateTime> toldWorksSince; // the same, by the session itself
+        qint64 told = -1;                        // when it last said something, or -1
+        int failures = 0;                        // in a row
     };
     struct Call {
         std::unique_ptr<ChildProcess> process;
@@ -78,6 +84,7 @@ private:
 
     void follow(const Event &event);
     void refresh(const QString &key);
+    void hear(const QString &key, ListedSession state, const QDateTime &at);
     void lookAtAll();
     bool look(const Place &place);
     void looked(const Place &place, const ChildResult &result);
@@ -90,6 +97,7 @@ private:
     AccountIds &m_accounts;
     Options m_options;
     QHash<QString, Wait> m_waits; // by the session's key
+    QSet<QString> m_toldToWait;   // the sessions that last said so: that can come before the hook
     std::map<Place, Call> m_calls;
     QElapsedTimer m_clock;
     QTimer m_timer;

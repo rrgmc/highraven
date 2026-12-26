@@ -132,6 +132,7 @@ Session asking(Time now)
     Session session = base(u"question"_s, u"shop"_s, tr("air"),
                            tr("Fix the login button on phones"), now - 3h, now - 4min);
     session.state = SessionState::NeedsInput;
+    session.unseenSince = session.stateSince; // the others have plain titles
     Needs needs;
     needs.reason = u"question"_s;
     needs.message = tr("The print view has the old button too. Should I change it?");

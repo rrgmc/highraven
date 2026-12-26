@@ -63,6 +63,18 @@ public:
         bool operator==(const Attention &) const = default;
     };
 
+    // How far a session had come when I last looked at it (docs/collector.md, "Seen and unseen").
+    struct Seen {
+        Time until{}; // by the clock of the session's computer; kNoTime for never
+        Time at{};    // when I looked, or when this collector heard of it
+        // As a mark (docs/protocol.md, "A look as a mark"), like those of Marks. The number stays
+        // for what the other collector has already.
+        qint64 changed = 0;
+        bool isUnsent = false;
+
+        bool operator==(const Seen &) const = default;
+    };
+
     // What is stored of a session besides its events.
     struct StoredSession {
         QString id;
@@ -77,6 +89,8 @@ public:
         qint64 owner = 0;                   // see setOwner()
         QString asideWait;                  // see setAside()
         QMap<QString, Attention> attention; // by its name
+        // Nothing for a session from before that was kept.
+        std::optional<Seen> seen;
     };
 
     // Several changes that are made together or not at all. Without commit() they are undone.
@@ -109,6 +123,7 @@ public:
     void setMarks(const QString &id, const Marks &marks);
     // What the session needed me for when I set it aside (Session::wait); empty for nothing.
     void setAside(const QString &id, const QString &wait);
+    void setSeen(const QString &id, const Seen &seen);
     void setAttention(const QString &id, const QString &name, const Attention &attention);
     // The session had an event from another computer's token, not from the collector's own
     // computer. It stays so.

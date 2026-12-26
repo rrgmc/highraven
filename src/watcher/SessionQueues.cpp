@@ -78,6 +78,13 @@ bool isReport(const Event &event)
     return event.type == EventType::Summary || event.type == EventType::ProgressReport;
 }
 
+// What is no event of the session's own: it takes along none of what the collector is told once.
+bool isBeside(const Event &event)
+{
+    return isReport(event) || event.type == EventType::PullRequestLink ||
+           event.type == EventType::Details;
+}
+
 // The report that the reply of a turn is, since our skill has the session reply with that and
 // nothing else. Nothing when it holds none.
 std::optional<Event> reportFrom(const Event &end, Report report, const QString &reply)
@@ -182,6 +189,11 @@ void SessionQueues::take(const HandOver &handOver)
     }
     if (!read) {
         m_handled(handOver.id); // it says nothing that anyone needs
+        return;
+    }
+    if (read->sessionState) {
+        emit stateTold(read->event.sessionKey(), *read->sessionState, handOver.at);
+        m_handled(handOver.id);
         return;
     }
     // A hook names its transcript, and could name any file. It is where the agent keeps its own.
@@ -342,6 +354,26 @@ void SessionQueues::approvalGiven(const QString &key, const QString &lastEventId
     advance(key);
 }
 
+bool SessionQueues::sendSeen(const QString &key, Time until, Time at)
+{
+    const CachedSession *session = m_cache.find(key);
+    if (!session)
+        return false;
+    Event event;
+    event.type = EventType::Seen;
+    event.agent = session->agent;
+    event.machine = m_config.machine;
+    event.sessionId = session->id;
+    event.time = at;
+    event.seenUntil = until;
+    const QString what = key + u'\n' + QString::number(until.time_since_epoch().count());
+    event.id =
+        QString::fromLatin1(
+            QCryptographicHash::hash(what.toUtf8(), QCryptographicHash::Sha256).toHex().first(32)) +
+        u"-seen"_s;
+    return m_sink.send(event);
+}
+
 bool SessionQueues::isIdle() const
 {
     return count() == 0;
@@ -450,7 +482,8 @@ bool SessionQueues::isSuperfluous(const Queue &queue)
     return first.type == EventType::ToolStart &&
            std::any_of(queue.waiting.cbegin() + 1, queue.waiting.cend(),
                        [&first](const Waiting &waiting) {
-                           return waiting.read.event.subagentId == first.subagentId;
+                           return waiting.read.event.subagentId == first.subagentId &&
+                                  waiting.read.event.type != EventType::Details;
                        });
 }
 
@@ -565,7 +598,13 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
     }
     const bool isCommand =
         event.type == EventType::Summary || event.type == EventType::PullRequestLink;
-    addAccount(read, !isCommand && work->brokenOffAfter.isEmpty() && work->approvedAfter.isEmpty());
+    const bool isDetails = event.type == EventType::Details;
+    if (isDetails && !m_cache.contains(work->key)) {
+        end(work, true); // without a hook of the session nothing is known of it
+        return;
+    }
+    addAccount(read, !isCommand && !isDetails && work->brokenOffAfter.isEmpty() &&
+                         work->approvedAfter.isEmpty());
 
     if (event.type == EventType::SessionEnd) {
         if (isAlreadyEnded(read)) {
@@ -581,6 +620,10 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
     }
     if (read.failureInTranscript && !m_cache.find(work->key)) {
         end(work, true); // it came after the session's end, which says more
+        return;
+    }
+    if (isDetails) {
+        askForNames(work);
         return;
     }
     CachedSession *session = isCommand ? m_cache.find(work->key) : &m_cache.at(work->key);
@@ -1122,6 +1165,7 @@ void SessionQueues::readTokensAgain(const WorkPointer &work, const QElapsedTimer
             const TokenUse total = session->tokens.total();
             work->read.event.tokens =
                 Tokens{.model = session->model.isEmpty() ? session->tokens.model() : session->model,
+                       .effort = session->effort,
                        .context = session->tokens.context(),
                        .window = session->window > 0 ? session->window : session->tokens.window(),
                        .input = total.input,
@@ -1138,8 +1182,7 @@ void SessionQueues::addCapabilities(Event &event, CachedSession *session)
 {
     const Agent *agent = agentNamed(event.agent);
     const auto now = agent ? agent->capabilities() : std::nullopt;
-    if (!now || isReport(event) || event.type == EventType::PullRequestLink ||
-        (session && session->capabilities == now))
+    if (!now || isBeside(event) || (session && session->capabilities == now))
         return;
     event.capabilities = now;
     if (!session)
@@ -1164,8 +1207,7 @@ void SessionQueues::noteFormats(const QString &agent, const FormatCheck &check)
 bool SessionQueues::send(Event &event, CachedSession *session)
 {
     addCapabilities(event, session);
-    const bool isOwn = !isReport(event) && event.type != EventType::PullRequestLink &&
-                       event.type != EventType::SessionEnd;
+    const bool isOwn = !isBeside(event) && event.type != EventType::SessionEnd;
     if (isOwn && session && session->unreadableChanged)
         event.unreadable = session->unreadable;
     const bool hasTitle = isOwn && session && session->titleChanged;

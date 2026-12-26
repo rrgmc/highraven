@@ -40,9 +40,9 @@ QFont scaled(const QFont &font, qreal factor)
     return result;
 }
 
-QFont strong(QFont font)
+QFont weighted(QFont font, QFont::Weight weight)
 {
-    font.setWeight(QFont::DemiBold);
+    font.setWeight(weight);
     return font;
 }
 
@@ -52,10 +52,12 @@ RowStyle::RowStyle(const QFont &font, const QPalette &palette)
     : m_asked(font),
       m_palette(palette),
       m_font(font),
-      m_strong(strong(font)),
+      m_strong(weighted(font, QFont::DemiBold)),
+      m_bold(weighted(font, QFont::Bold)),
       m_small(scaled(font, 0.9)),
       m_metrics(m_font),
       m_strongMetrics(m_strong),
+      m_boldMetrics(m_bold),
       m_smallMetrics(m_small),
       m_lineHeight(m_metrics.height() + 4),
       m_smallLineHeight(m_smallMetrics.height() + 4)
@@ -77,6 +79,8 @@ const QFont &RowStyle::font(Look look) const
     switch (look) {
     case Look::Strong:
         return m_strong;
+    case Look::Bold:
+        return m_bold;
     case Look::Small:
     case Look::SmallDim:
     case Look::SmallFaint:
@@ -91,7 +95,10 @@ const QFont &RowStyle::font(Look look) const
 const QFontMetrics &RowStyle::metrics(Look look) const
 {
     const QFont &its = font(look);
-    return &its == &m_strong ? m_strongMetrics : &its == &m_small ? m_smallMetrics : m_metrics;
+    return &its == &m_strong  ? m_strongMetrics
+           : &its == &m_bold  ? m_boldMetrics
+           : &its == &m_small ? m_smallMetrics
+                              : m_metrics;
 }
 
 QColor RowStyle::color(Look look) const
@@ -106,6 +113,7 @@ QColor RowStyle::color(Look look) const
         return colors::mix(base, text, 0.5);
     case Look::Plain:
     case Look::Strong:
+    case Look::Bold:
     case Look::Small:
         break;
     }

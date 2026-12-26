@@ -418,6 +418,46 @@ private slots:
         QVERIFY(!part("progressSteps")->isVisible());
     }
 
+    // Which subagents run, under the one that started them, and when the cache goes cold.
+    void subagents()
+    {
+        QVERIFY(live->connect());
+        SessionDetails *details = live->windows.open("claude:feeds");
+        QVERIFY(waitForWindowExposed(details));
+        const auto part = [&](const char *name) { return details->findChild<QWidget *>(name); };
+        const auto text = [&](const char *name) {
+            return qobject_cast<QLabel *>(part(name))->text();
+        };
+        QTRY_VERIFY(part("subagents")->isVisible());
+        QCOMPARE(part("subagents")->accessibleDescription(),
+                 QStringLiteral("Read how the feed is written: running; "
+                                "Find the posts without a date: ended; "
+                                "Compare the feed with the list of posts: running"));
+        QVERIFY(!part("subagentsNote")->isVisible());
+        QVERIFY2(text("cacheNote").startsWith("The cache stays warm until "),
+                 qPrintable(text("cacheNote")));
+
+        Script script("feeds");
+        Event cold = script.event(EventType::Details, live->now());
+        cold.id = "a-cold-cache";
+        cold.cache = ContextCache{.until = live->now() - 1min, .tokens = 40000};
+        Event asks = script.ask(live->now(), "May I read it?", "b");
+        asks.id = "a-subagent-asks";
+        live->board().apply({cold, asks});
+        QTRY_VERIFY(part("subagents")->accessibleDescription().endsWith("posts: waits for you"));
+        QVERIFY2(text("cacheNote").endsWith("The next prompt writes about 40k tokens to it again."),
+                 qPrintable(text("cacheNote")));
+
+        // Nothing of either once it works on, and has no subagent any more.
+        Event turn = script.event(EventType::TurnStart, live->now());
+        turn.id = "another-turn";
+        Event end = script.end(live->now());
+        end.id = "the-end";
+        live->board().apply({turn, end});
+        QTRY_VERIFY(!part("subagents")->isVisible());
+        QVERIFY(!part("cacheNote")->isVisible());
+    }
+
     void details()
     {
         QVERIFY(live->connect());
@@ -439,7 +479,9 @@ private slots:
         QVERIFY(text("context").contains("of 200k tokens"));
         QVERIFY(text("contextShare").endsWith('%'));
         QVERIFY(text("tokensNote").isEmpty());
-        QVERIFY(factsOf(*details).contains("claude-opus-5-5"));
+        QVERIFY(factsOf(*details).contains("claude-opus-5-5, high effort"));
+        QVERIFY(!details->findChild<QWidget *>("subagents")->isVisible());
+        QVERIFY(text("cacheNote").isEmpty());
         for (const char *name : {"timeWorking", "timeWaiting", "timeIdle"})
             QVERIFY2(!text(name).isEmpty(), name);
         auto *timeline = details->findChild<RowListView *>("timeline");

@@ -1,6 +1,8 @@
 #include "watcher/ClaudeAdapter.h"
 
+#include "watcher/ClaudeDesktop.h"
 #include "watcher/ClaudeHooks.h"
+#include "watcher/ClaudeMod.h"
 #include "watcher/ClaudeProgram.h"
 #include "watcher/ClaudeTools.h"
 #include "watcher/ClaudeTranscript.h"
@@ -35,8 +37,10 @@ constexpr HookName kHooks[] = {
     {"UserPromptSubmit"_L1, EventType::TurnStart},
     {"PermissionRequest"_L1, EventType::InputRequired},
     {"PostToolUse"_L1, EventType::ToolEnd},
+    {"PostToolUseFailure"_L1, EventType::ToolEnd},
     {"Stop"_L1, EventType::TurnEnd},
     {"StopFailure"_L1, EventType::TurnError},
+    {"Interrupt"_L1, EventType::TurnEnd},
     {"SubagentStart"_L1, EventType::SubagentStart},
     {"SubagentStop"_L1, EventType::SubagentEnd},
     {"PreCompact"_L1, EventType::ContextCompact},
@@ -125,12 +129,11 @@ int readTasks(const QJsonArray &tasks, QList<CiWait> &watches, bool &leaves)
 // The desktop app's own link to a session that runs in it.
 QString localLink(const QString &appSession, FormatCheck &check)
 {
-    static const QRegularExpression known(
-        QRegularExpression::anchoredPattern(u"local_[A-Za-z0-9-]+"_s));
-    if (appSession.isEmpty() || !check.expect(Reading::AppLink, known.match(appSession).hasMatch(),
-                                              u"the app's ID of the session is not local_..."_s))
-        return {};
-    return u"claude://claude.ai/epitaxy/"_s + appSession;
+    const QString link = claudeAppLink(appSession);
+    if (!appSession.isEmpty())
+        check.expect(Reading::AppLink, !link.isEmpty(),
+                     u"the app's ID of the session is not local_..."_s);
+    return link;
 }
 
 // The program, also while an update has given it another name on Windows, and by its versions'
@@ -203,6 +206,19 @@ public:
         return {};
     }
     const HooksFormat &hooks() const override { return claudeHooks(); }
+    bool takesMod() const override { return true; }
+    AgentHooks::State modState(const QString &folder, const AgentHooks::Setup &setup) const override
+    {
+        return claudeModState(folder, setup);
+    }
+    FileChange installMod(const QString &folder, const AgentHooks::Setup &setup) const override
+    {
+        return installClaudeMod(folder, setup);
+    }
+    FileChange uninstallMod(const QString &folder, const AgentHooks::Setup &setup) const override
+    {
+        return uninstallClaudeMod(folder, setup);
+    }
     QStringList foldersIn(const QString &home) const override
     {
         QStringList folders{home + u"/.claude"_s};
@@ -240,6 +256,16 @@ public:
     {
         return claudeUsageIn(output, now);
     }
+    bool notesSelections() const override { return true; }
+    QStringList appPlaces() const override { return claudeAppPlaces(); }
+    QStringList selectionFiles(const QStringList &places, const QString &localLink) const override
+    {
+        return claudeAppFiles(places, localLink);
+    }
+    std::optional<Selection> selectionIn(const QByteArray &text) const override
+    {
+        return claudeSelectionIn(text);
+    }
     bool listsSessions() const override { return true; }
     std::optional<ChildCommand> sessionsCommand(const UsageCall &call,
                                                 QString *error) const override
@@ -251,6 +277,38 @@ public:
         return claudeSessionsIn(output);
     }
 };
+
+// What our mod says beside the session's state (docs/watcher.md, "The mod").
+std::optional<AgentEvent> readModDetails(const HandOver &handOver)
+{
+    const QJsonObject &input = handOver.input;
+    AgentEvent read;
+    Event &event = read.event;
+    event.type = EventType::Details;
+    event.id = eventId(handOver, "event");
+    event.nativeEvent = kModDetails;
+    event.origin = EventOrigin::Protocol;
+    event.confidence = Confidence::Announced;
+    event.agent = handOver.agent;
+    event.sessionId = input.value("session_id"_L1).toString();
+    event.time = Time(std::chrono::milliseconds(handOver.at.toMSecsSinceEpoch()));
+    event.subagentId = input.value("agent_id"_L1).toString();
+    if (event.sessionId.isEmpty())
+        return std::nullopt;
+    if (!event.subagentId.isEmpty()) {
+        event.subagentTask = lineToSend(input.value("task"_L1).toString(), kMaxSubagentTask);
+        event.subagentParent = input.value("parent_id"_L1).toString();
+        return event.subagentTask.isEmpty() && event.subagentParent.isEmpty() ? std::nullopt
+                                                                              : std::optional(read);
+    }
+    const QJsonObject cache = input.value("cache"_L1).toObject();
+    const Time until(std::chrono::milliseconds(cache.value("until"_L1).toInteger()));
+    if (!isSet(until))
+        return std::nullopt;
+    event.cache = ContextCache{.until = until,
+                               .tokens = qMax<qint64>(0, cache.value("tokens"_L1).toInteger())};
+    return read;
+}
 
 } // namespace
 
@@ -292,6 +350,17 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
     AgentEvent read;
     Event &event = read.event;
     event.nativeEvent = hook;
+    if (hook == kModState) {
+        event.agent = handOver.agent;
+        event.sessionId = input.value("session_id"_L1).toString();
+        event.time = Time(std::chrono::milliseconds(handOver.at.toMSecsSinceEpoch()));
+        if (event.sessionId.isEmpty())
+            return std::nullopt;
+        read.sessionState = claudeSessionState(input.value("status"_L1).toString());
+        return read;
+    }
+    if (hook == kModDetails)
+        return readModDetails(handOver);
     Needs needs;
     if (hook == "Notification"_L1) {
         const QString type = input.value("notification_type"_L1).toString();
@@ -343,19 +412,27 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
     readAppAccount(handOver, read);
     read.transcript = input.value("transcript_path"_L1).toString();
     read.model = input.value("model"_L1).toString();
+    read.effort = input.value("effort"_L1).toObject().value("level"_L1).toString();
+    if (!event.subagentId.isEmpty())
+        event.subagentEffort = read.effort;
     read.window =
         input.value("context_window"_L1).toObject().value("context_window_size"_L1).toInteger();
 
-    const ToolCall call =
-        claudeCall(input.value("tool_name"_L1).toString(), input.value("tool_input"_L1).toObject(),
-                   input.value("tool_response"_L1));
+    // A call that failed did nothing that counts, and its input can be what was wrong with it. So
+    // only its tool is read, and its error stays here.
+    const bool failed = hook == "PostToolUseFailure"_L1;
+    const QString tool = input.value("tool_name"_L1).toString();
+    const ToolCall call = failed ? ToolCall{.tool = tool}
+                                 : claudeCall(tool, input.value("tool_input"_L1).toObject(),
+                                              input.value("tool_response"_L1));
     read.check.add(call.check);
     switch (event.type) {
     case EventType::SessionStart:
         event.source = input.value("source"_L1).toString();
         break;
     case EventType::TurnStart:
-        // No hook says that a turn was broken off, so its transcript is looked at (BrokenTurns).
+        // `Interrupt` does not come from every version, nor when the process ends at once, so the
+        // transcript is looked at too (BrokenTurns).
         read.knownSteps = handOver.at.toMSecsSinceEpoch();
         read.prompt = input.value("prompt"_L1).toString();
         if (const OurSkill skill = ourSkillIn(read.prompt); skill.isOurs) {
@@ -387,8 +464,13 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
         event.needs = needs;
         break;
     case EventType::ToolEnd:
+        // The turn ends with it, and this would set the session working again.
+        if (failed && input.value("is_interrupt"_L1).toBool())
+            return std::nullopt;
         event.tool = call.tool;
         read.call = call;
+        if (failed)
+            break;
         if (call.tool == "Skill"_L1) {
             const QJsonObject skill = input.value("tool_input"_L1).toObject();
             read.report =
@@ -404,6 +486,12 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
         }
         break;
     case EventType::TurnEnd:
+        if (hook == "Interrupt"_L1) {
+            if (!event.subagentId.isEmpty())
+                return std::nullopt; // a subagent has an end of its own
+            event.stopReason = kStopCanceled;
+            break;
+        }
         event.stopReason = u"end_turn"_s;
         read.reply = input.value("last_assistant_message"_L1).toString();
         // Absent when its list of tasks cannot be reached: then nothing is said of what runs.

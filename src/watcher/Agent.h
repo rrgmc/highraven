@@ -86,6 +86,16 @@ public:
     {
         return {};
     }
+    // Whether a part of ours can run inside its sessions, for what its hooks do not say
+    // (docs/watcher.md, "The mod"). Then the others look at it, put it in or right, and take it
+    // out. Unreadable is one that is not ours.
+    virtual bool takesMod() const { return false; }
+    virtual AgentHooks::State modState(const QString &, const AgentHooks::Setup &) const
+    {
+        return AgentHooks::State::Absent;
+    }
+    virtual FileChange installMod(const QString &, const AgentHooks::Setup &) const { return {}; }
+    virtual FileChange uninstallMod(const QString &, const AgentHooks::Setup &) const { return {}; }
     // Its usual config folder below `home`, whether it is there or not, and the others beside it
     // that it has used, for other accounts.
     virtual QStringList foldersIn(const QString &home) const = 0;
@@ -131,6 +141,18 @@ public:
     // is not. That one reads files, and may be called in any thread.
     virtual bool notesArchives() const { return false; }
     virtual QDateTime archivedAt(const QString &) const { return {}; }
+    // Whether its desktop app notes in a file of each session when I last selected it there, while
+    // its hooks say nothing of that. Then the others give the folders in which such an app has its
+    // data, the files there that can be a session's, by its link in the app, and what one of them
+    // says: nothing when it is no such file. They may be called in any thread.
+    struct Selection {
+        QString session; // the agent's ID
+        Time at{};
+    };
+    virtual bool notesSelections() const { return false; }
+    virtual QStringList appPlaces() const { return {}; }
+    virtual QStringList selectionFiles(const QStringList &, const QString &) const { return {}; }
+    virtual std::optional<Selection> selectionIn(const QByteArray &) const { return std::nullopt; }
     // The title that the agent itself shows for a session, where only a file of its own has it.
     // Asked in another thread. Empty while there is none.
     virtual QString titleOf(const QString &) const { return {}; }

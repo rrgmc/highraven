@@ -42,6 +42,7 @@ private slots:
     void installsForCodex();
     void turnsOnTheTaskList();
     void installsForAntigravity();
+    void installsTheMod();
     void writesTheSkill();
     void theSkillsCommandLine_data();
     void theSkillsCommandLine();
@@ -252,9 +253,8 @@ void WatcherCommandsTest::uninstallsEverywhere()
         QVERIFY(QDir().mkpath(folder));
         QCOMPARE(run({u"install"_s, u"--dir"_s, folder}).code, 0);
     }
-    QCOMPARE(run({u"skill"_s, u"--dir"_s, two}).code, 0);
-    QFile other(one + u"/skills/highraven-summary/SKILL.md"_s); // someone's own
-    QVERIFY(QDir().mkpath(one + u"/skills/highraven-summary"_s));
+    QVERIFY(QFile::exists(skillFile(two, kSummarySkill)));
+    QFile other(one + u"/skills/highraven-summary/SKILL.md"_s); // someone's own by now
     QVERIFY(other.open(QIODevice::WriteOnly));
     other.write("mine");
     other.close();
@@ -297,7 +297,6 @@ void WatcherCommandsTest::installsForCodex()
     QVERIFY2(said.output.contains("is not known: codex was not found"_L1), qPrintable(said.output));
 #endif
 
-    QCOMPARE(run({u"skill"_s, u"--dir"_s, folder}).code, 0); // the folder's agent is known
     for (const QString &one : ourSkills()) {
         QFile file(skillFile(folder, one));
         QVERIFY(file.open(QIODevice::ReadOnly));
@@ -328,24 +327,63 @@ void WatcherCommandsTest::turnsOnTheTaskList()
     QVERIFY(highraven::testing::putFakeCodex(at(u"codex"_s), unused));
     m_hasCodex = true;
     const QStringList install{u"install"_s, u"--agent"_s, u"codex"_s};
+    const auto setting = [this] {
+        QFile file(at(u"codex/tasks"_s));
+        return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
     Said said = run(install);
     QVERIFY2(said.code == 0, qPrintable(said.error));
-    QVERIFY2(said.output.contains("--task-list"_L1), qPrintable(said.output));
-    said = run({u"status"_s, u"--agent"_s, u"codex"_s});
-    QVERIFY2(said.output.contains("install --agent codex --task-list"_L1), qPrintable(said.output));
+    QCOMPARE(setting(), QByteArray("true"));
+    const QStringList status{u"status"_s, u"--agent"_s, u"codex"_s};
+    said = run(status);
+    QVERIFY2(!said.output.contains("This turns it on"_L1), qPrintable(said.output));
+
+    QVERIFY(QFile::remove(at(u"codex/tasks"_s))); // off, as it is without a word
+    said = run(status);
+    QVERIFY2(said.output.contains("This turns it on: install --agent codex"_L1),
+             qPrintable(said.output));
     const QString other = at(u"codex two"_s); // of another account, which the command then names
     QVERIFY(QDir().mkpath(other + u"/sessions"_s));
-    said = run(install + QStringList{u"--dir"_s, other});
-    QVERIFY2(said.output.contains("codex two\" --task-list"_L1), qPrintable(said.output));
-    said = run(install + QStringList{u"--task-list"_s}); // the hooks are there already
-    QVERIFY2(said.code == 0, qPrintable(said.error));
-    QVERIFY2(said.output.contains("keeps a list"_L1), qPrintable(said.output));
-    said = run({u"status"_s, u"--agent"_s, u"codex"_s});
-    QVERIFY2(!said.output.contains("--task-list"_L1), qPrintable(said.output));
+    said = run(status + QStringList{u"--dir"_s, other});
+    QVERIFY2(said.output.contains(": not installed"_L1), qPrintable(said.output));
 
-    said = run({u"install"_s, u"--agent"_s, u"claude"_s, u"--dir"_s, folder, u"--task-list"_s});
-    QCOMPARE(said.code, 2);
-    QVERIFY2(said.error.contains("no setting"_L1), qPrintable(said.error));
+    // One that refuses it has its hooks all the same.
+    QFile refuse(at(u"codex/refuse"_s));
+    QVERIFY(refuse.open(QIODevice::WriteOnly));
+    refuse.close();
+    said = run(install + QStringList{u"--dir"_s, other});
+    QVERIFY2(said.code == 0, qPrintable(said.error));
+    QVERIFY2(said.output.contains("did not take the setting"_L1), qPrintable(said.output));
+}
+
+void WatcherCommandsTest::installsTheMod()
+{
+    const QString folder = at(u"config"_s);
+    QVERIFY(QDir().mkpath(folder));
+    QFile module(folder + u"/skills/highraven/hooks/register.ts"_s);
+    const QStringList install{u"install"_s, u"--dir"_s, folder};
+    const QStringList status{u"status"_s, u"--dir"_s, folder};
+    QCOMPARE(run(install).code, 0);
+    QVERIFY(module.open(QIODevice::ReadOnly));
+    const QByteArray text = module.readAll();
+    module.close();
+    QVERIFY(text.contains("highraven-hook") && text.contains("--live-only"));
+    Said said = run(status);
+    QVERIFY2(said.output.contains(": installed"_L1), qPrintable(said.output));
+
+    QVERIFY(module.open(QIODevice::WriteOnly));
+    module.write("// Written by highraven-collector install, some time ago\n");
+    module.close();
+    said = run(status);
+    QVERIFY2(said.output.contains("not as `install`"_L1), qPrintable(said.output));
+    QCOMPARE(run(install).code, 0);
+    QVERIFY(module.open(QIODevice::ReadOnly));
+    QCOMPARE(module.readAll(), text);
+    module.close();
+
+    QCOMPARE(run({u"uninstall"_s, u"--dir"_s, folder}).code, 0);
+    QVERIFY(!QFileInfo::exists(folder + u"/skills/highraven"_s));
+    QVERIFY(!QFileInfo::exists(skillFile(folder, kSummarySkill)));
 }
 
 void WatcherCommandsTest::installsForAntigravity()
@@ -385,7 +423,6 @@ void WatcherCommandsTest::installsForAntigravity()
     QVERIFY2(said.output.contains(": installed"_L1), qPrintable(said.output));
 
     // Its skills name no tools of Claude Code, and no interval that nothing would keep.
-    QCOMPARE(run({u"skill"_s, u"--dir"_s, folder}).code, 0); // the folder's agent is known
     for (const QString &one : ourSkills()) {
         QFile file(skillFile(folder, one));
         QVERIFY(file.open(QIODevice::ReadOnly));

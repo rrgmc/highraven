@@ -3,7 +3,9 @@ name: Cache prune
 # Deletes master's compiler caches that a newer one replaced. Each run on master saves one under a
 # new key (ccache-<name>-<time or run>), and the newest is the only one that a run looks for. The
 # Windows one alone is about 450 MB: kept, they filled the repository's 10 GB and pushed the
-# sanitizers' caches out. CI runs on master only by hand, so that is when this runs too. To see them: gh cache list --ref refs/heads/master --key ccache-
+# sanitizers' caches out. Only runs by hand on master save one, so that is when this runs too: a push
+# to master runs Sanitizers only for its Qt, which is no compiler cache. To see them:
+# gh cache list --ref refs/heads/master --key ccache-
 run-name: >-
   ${{ github.event_name == 'workflow_run'
   && format('Cache prune after {0}: {1}', github.event.workflow_run.name, github.event.workflow_run.display_title)
@@ -26,6 +28,7 @@ concurrency:
 jobs:
   prune:
     name: Prune compiler caches
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.event != 'push'
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:

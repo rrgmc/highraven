@@ -1,6 +1,7 @@
 // Our hooks in a hooks.json of Codex, always in a scratch folder: never in a real one. What is the
 // same for every agent is in tst_claudehooks.
 #include "support/FakeCodex.h"
+#include "support/TestGuard.h"
 #include "watcher/CodexHooks.h"
 #include "watcher/CodexServer.h"
 
@@ -107,6 +108,7 @@ private:
 
 void CodexHooksTest::init()
 {
+    testing::guardPrograms();
     m_folder = std::make_unique<QTemporaryDir>();
     m_environment = QProcessEnvironment::systemEnvironment();
     QVERIFY(highraven::testing::putFakeCodex(m_folder->path(), m_environment));

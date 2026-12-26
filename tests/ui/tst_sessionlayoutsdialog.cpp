@@ -68,6 +68,9 @@ private slots:
             choose("statusLook", &SessionLook::status, Mark::Label, Mark::Symbol, Mark::Hidden));
         using Title = SessionLook::Title;
         QVERIFY(choose("titlePlace", &SessionLook::title, Title::Beside, Title::Below));
+        using StatePlace = SessionLook::StatePlace;
+        QVERIFY(
+            choose("statePlace", &SessionLook::statePlace, StatePlace::Status, StatePlace::Title));
         using Field = SessionLook::Field;
         for (const auto &[name, field] : {std::pair{"projectField", &SessionLook::project},
                                           std::pair{"accountField", &SessionLook::account},
@@ -266,8 +269,12 @@ private slots:
         dialog->resize(1800, 1400); // room for every number
         find<QRadioButton>(isWide ? "previewWide" : "previewNarrow")->click();
         const auto boxes = choices()->findChildren<QComboBox *>();
-        QCOMPARE(boxes.size(), 14);
+        QCOMPARE(boxes.size(), 15);
         for (QComboBox *box : boxes) {
+            // The state has two places only where the title has its own line.
+            const bool isStatePlace = box->objectName() == "statePlace";
+            if (isStatePlace)
+                find<QComboBox>("titlePlace")->setCurrentIndex(1);
             QStringList seen;
             for (int i = 0; i < box->count(); ++i) {
                 box->setCurrentIndex(i);
@@ -282,6 +289,8 @@ private slots:
             const int same = !isWide && box->objectName() == "pillsPlace" ? 1 : 0;
             QVERIFY2(seen.removeDuplicates() == same, qPrintable(box->objectName()));
             box->setCurrentIndex(0);
+            if (isStatePlace)
+                find<QComboBox>("titlePlace")->setCurrentIndex(0);
         }
         const auto switches = choices()->findChildren<QCheckBox *>();
         QCOMPARE(switches.size(), 6);
@@ -377,8 +386,18 @@ private slots:
         QVERIFY(!checks->isEnabled());
         pulls->setCurrentIndex(pulls->findText("Only with a problem"));
         QVERIFY(checks->isEnabled());
-        // Without the state and the status the title is alone.
+        // The state can go to a title that has a line of its own, and leaves the status there.
         auto *title = find<QComboBox>("titlePlace");
+        auto *statePlace = find<QComboBox>("statePlace");
+        QVERIFY(!statePlace->isEnabled());
+        title->setCurrentIndex(1);
+        for (const char *name : {"stateLook", "statusLook"}) {
+            QVERIFY(statePlace->isEnabled());
+            find<QComboBox>(name)->setCurrentIndex(2);
+            QVERIFY(!statePlace->isEnabled());
+            find<QComboBox>(name)->setCurrentIndex(0);
+        }
+        // Without the state and the status the title is alone.
         for (const char *name : {"stateLook", "statusLook"}) {
             QVERIFY(title->isEnabled());
             find<QComboBox>(name)->setCurrentIndex(2);

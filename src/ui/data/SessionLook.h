@@ -13,6 +13,9 @@ namespace highraven
 struct SessionLook {
     enum class Mark { Label, Symbol, Hidden }; // a badge, or only its colored shape
     enum class Title { Beside, Below };
+    // The line of the state, of those that a title below the status makes: before the status, or
+    // before the title.
+    enum class StatePlace { Status, Title };
     // Of what it belongs to: always, unless the list is grouped by it (the account: and only when
     // the collector has several), or the same without its name whatever the accounts.
     enum class Field { Always, UnlessGrouped, Icon, Hidden };
@@ -31,6 +34,7 @@ struct SessionLook {
     Mark status = Mark::Label;
     // The status, or on a line of its own under it. With neither state nor status, it is alone.
     Title title = Title::Beside;
+    StatePlace statePlace = StatePlace::Status;
     Field project = Field::UnlessGrouped;
     Field account = Field::UnlessGrouped;
     Field agent = Field::UnlessGrouped;
@@ -55,6 +59,12 @@ struct SessionLook {
 
     bool hasMarks() const { return state != Mark::Hidden || status != Mark::Hidden; }
     bool isTitleBelow() const { return title == Title::Below && hasMarks(); }
+    // Without a status, the line above the title is the state's.
+    bool hasStatePlace() const
+    {
+        return title == Title::Below && state != Mark::Hidden && status != Mark::Hidden;
+    }
+    bool isStateByTitle() const { return statePlace == StatePlace::Title && hasStatePlace(); }
 
     static SessionLook fromJson(const QJsonObject &json);
     // Over `stored`, whose other keys and values stay.

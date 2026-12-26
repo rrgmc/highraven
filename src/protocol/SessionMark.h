@@ -15,9 +15,10 @@ namespace highraven
 
 // A session's mark made by hand, such as its archive or its category, with when it was made, as
 // /marks carries it between a primary and its secondary (docs/protocol.md, "Marks"). Of each kind
-// the latest one counts, and of each switch for itself.
+// the latest one counts, and of each switch for itself. Of Kind::Seen the later `seenUntil` counts,
+// whatever `at` says.
 struct SessionMark {
-    enum class Kind { Archived, Category, Attention, Switch };
+    enum class Kind { Archived, Category, Attention, Switch, Seen };
 
     QString session; // its ID, as Session::id
     Kind kind = Kind::Archived;
@@ -34,6 +35,8 @@ struct SessionMark {
     Time since{};
     QString wait{};
     Time knownUntil{};
+    // Of Kind::Seen: how far the session had come when I looked, by the clock of its computer.
+    Time seenUntil{};
 
     // One entry of the list, with the one kind that it is of.
     QJsonObject toJson() const;

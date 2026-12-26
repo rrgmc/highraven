@@ -55,6 +55,9 @@ private slots:
     void leavesAQuickAnswerAlone();
     void countsFromTheFirstEventOfTheWait();
     void comingBackIsANewWait();
+    void aReportAsksNothingAnew_data();
+    void aReportAsksNothingAnew();
+    void aReportRepeatsNoQuestionThatCanWait();
     void lateEventsThatAreOverStayQuiet_data();
     void lateEventsThatAreOverStayQuiet();
     void aLateWaitThatIsStillOpenIsToldAtOnce();
@@ -76,7 +79,6 @@ private slots:
     void readsItsSettings();
     void refusesWrongSettings_data();
     void refusesWrongSettings();
-    void writesTheSimpleStyle();
 };
 
 void NoticesTest::tellsOfAWaitOnce()
@@ -120,8 +122,8 @@ void NoticesTest::saysThatAPlanWaits()
     const QList<Notice> notices = board->noticesAfter(0);
     QCOMPARE(notices.size(), 1);
     QCOMPARE(notices.first().question, QString());
-    QCOMPARE(noticeBody(notices.first()), u"Plan to approve (example/shop, laptop)"_s);
-    QCOMPARE(noticeBody(Notice::fromJson(notices.first().toJson())), noticeBody(notices.first()));
+    QCOMPARE(noticeAbout(notices.first()), u"Plan to approve"_s);
+    QCOMPARE(noticeAbout(Notice::fromJson(notices.first().toJson())), u"Plan to approve"_s);
     // And in the feed, which is all that the Notifications panel has.
     const QList<Activity> entries = board->activity({}, 100).entries;
     const auto told = std::ranges::find(entries, ActivityKind::Notice, &Activity::kind);
@@ -188,6 +190,75 @@ void NoticesTest::comingBackIsANewWait()
     QCOMPARE(told(board), 2);
     const QList<Notice> notices = board->noticesAfter(0);
     QVERIFY(notices.at(0).waitEventId != notices.at(1).waitEventId);
+}
+
+void NoticesTest::aReportAsksNothingAnew_data()
+{
+    QTest::addColumn<QString>("second"); // what the turn ends with, or nothing
+    QTest::addColumn<bool>("isReport");
+    QTest::addColumn<int>("expected");
+    QTest::newRow("the same") << u"Which one?"_s << true << 1;
+    QTest::newRow("another one") << u"When?"_s << true << 2;
+    QTest::newRow("none") << QString() << true << 1;
+    QTest::newRow("the same after a prompt") << u"Which one?"_s << false << 2;
+}
+
+void NoticesTest::aReportAsksNothingAnew()
+{
+    QFETCH(QString, second);
+    QFETCH(bool, isReport);
+    QFETCH(int, expected);
+    TestBoard board;
+    Script s(u"s1"_s);
+    board->apply({s.turn(kNoon), s.question(kNoon + 1min, u"Which one?"_s)});
+    tickAt(board, kNoon + 10min);
+    QCOMPARE(told(board), 1);
+    const QString wait = board->session(s.key()).wait;
+    // At an interval, and the collector starts anew in the middle of each.
+    for (const Time time : {kNoon + 15min, kNoon + 30min}) {
+        board->apply({isReport ? s.reportTurn(time) : s.turn(time)});
+        tickAt(board, time + 10s);
+        QCOMPARE(board->session(s.key()).state, SessionState::Working);
+        QCOMPARE(board->session(s.key()).stillAsks, isReport);
+        QCOMPARE(board->waitingSessions().meanwhile.contains(s.key()), isReport);
+        QCOMPARE(board->session(s.key()).unseenSince, isReport ? kNoon + 1min : kNoTime);
+        board.reopen();
+        board->apply({second.isEmpty() ? s.turnEnd(time + 1min) : s.question(time + 1min, second)});
+        tickAt(board, time + 5min);
+        QCOMPARE(told(board), expected);
+        QVERIFY(!board->session(s.key()).stillAsks);
+        QCOMPARE(board->session(s.key()).wait == wait, expected == 1 && !second.isEmpty());
+        if (expected != 1 || second.isEmpty())
+            return;
+        QCOMPARE(board->session(s.key()).stateSince, kNoon + 1min);
+    }
+}
+
+// It has waited for long enough already, so the report does not send it back to the background.
+void NoticesTest::aReportRepeatsNoQuestionThatCanWait()
+{
+    const auto asks = [](Script &script, Time time) {
+        Event made = script.questionMeanwhile(time, u"Which one?"_s);
+        made.background = true; // such as a server
+        return made;
+    };
+    TestBoard board;
+    Script s(u"s1"_s);
+    board->apply({s.turn(kNoon), asks(s, kNoon + 1min)});
+    // While it goes on without the answer, nothing is told yet.
+    board->apply({s.reportTurn(kNoon + 5min), asks(s, kNoon + 6min)});
+    tickAt(board, kNoon + 10min);
+    QVERIFY(board->session(s.key()).asksMeanwhile());
+    QCOMPARE(board->session(s.key()).stateSince, kNoon + 1min);
+    QCOMPARE(told(board), 0);
+    tickAt(board, kNoon + 40min);
+    QCOMPARE(board->session(s.key()).state, SessionState::NeedsInput);
+    QCOMPARE(told(board), 1);
+    board->apply({s.reportTurn(kNoon + 45min), asks(s, kNoon + 46min)});
+    tickAt(board, kNoon + 47min);
+    QCOMPARE(board->session(s.key()).state, SessionState::NeedsInput);
+    tickAt(board, kNoon + 90min);
+    QCOMPARE(told(board), 1);
 }
 
 void NoticesTest::lateEventsThatAreOverStayQuiet_data()
@@ -424,7 +495,7 @@ void NoticesTest::anErrorSaysWhy()
     const QList<Notice> notices = board->noticesAfter(0);
     QCOMPARE(notices.size(), 1);
     QCOMPARE(notices.first().failure, failed.failure);
-    QVERIFY(noticeBody(notices.first()).startsWith("5-hour limit, resets "_L1));
+    QVERIFY(noticeAbout(notices.first()).startsWith("5-hour limit, resets "_L1));
     const ActivityPage page = board->activity({}, 10, {}, ActivityKind::Notice);
     QCOMPARE(page.entries.size(), 1);
     QCOMPARE(page.entries.first().failure, failed.failure);
@@ -625,28 +696,6 @@ void NoticesTest::refusesWrongSettings()
     QString error;
     QVERIFY(!NoticeRules::fromJson(json, error));
     QVERIFY2(error.contains(named), qPrintable(error));
-}
-
-void NoticesTest::writesTheSimpleStyle()
-{
-    Notice notice;
-    notice.kind = u"needs_input"_s;
-    notice.title = u"Fix the tray icon"_s;
-    notice.project = u"example/shop"_s;
-    notice.machine = u"laptop"_s;
-    notice.question = u"Should I merge it?"_s;
-    QCOMPARE(noticeTitle(notice), u"Needs input: Fix the tray icon"_s);
-    QCOMPARE(noticeBody(notice), u"Should I merge it? (example/shop, laptop)"_s);
-    notice.question.clear();
-    QCOMPARE(noticeBody(notice), u"example/shop, laptop"_s);
-    notice.kind = u"may_need_input"_s;
-    QCOMPARE(noticeTitle(notice), u"May need input: Fix the tray icon"_s);
-    notice.kind = u"turn_finished"_s;
-    QCOMPARE(noticeTitle(notice), u"Turn finished: Fix the tray icon"_s);
-    notice.project.clear();
-    QCOMPARE(noticeBody(notice), u"laptop"_s);
-    notice.kind = u"from_the_future"_s;
-    QCOMPARE(noticeTitle(notice), u"Fix the tray icon"_s);
 }
 
 QTEST_GUILESS_MAIN(NoticesTest)

@@ -1,0 +1,1 @@
+- **Customize Pills…** can take an icon from an image file, such as a project's logo. **Find in Folder…** looks for one in a folder, and lists the images that look like its icon. Every computer shows the image, in the pills and in the notifications. The phone apps show it in the pills too, but it can only be chosen on a computer.

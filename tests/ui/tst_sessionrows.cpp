@@ -500,7 +500,8 @@ private slots:
             });
         };
         const auto contextToolTip = [&](const QString &key) {
-            return SessionParts::tokensToolTip(live->data().find(key)->session);
+            return SessionParts::tokensToolTip(live->data().find(key)->session,
+                                               live->data().asOf());
         };
         const auto workedToolTip = [&](const QString &key) {
             return SessionParts::timesToolTip(
@@ -1467,6 +1468,7 @@ private slots:
         looks.push_back(
             {.state = Mark::Hidden, .status = Mark::Hidden, .title = SessionLook::Title::Below});
         change(&SessionLook::title);
+        change(&SessionLook::statePlace, SessionLook::StatePlace::Title);
         for (const auto field : {&SessionLook::project, &SessionLook::account, &SessionLook::agent,
                                  &SessionLook::machine})
             change(field, Field::UnlessGrouped, Field::Icon);
@@ -1512,7 +1514,10 @@ private slots:
                         const int middle = part.rect.center().y();
                         return middle >= top && middle < bottom;
                     });
-                    QVERIFY(count > 0);
+                    // With the state by the title and all else hidden, the line above keeps its
+                    // place without a status that says the same.
+                    QVERIFY(count > 0 ||
+                            (line.kind == SessionLine::Kind::Status && look.isStateByTitle()));
                     inLines += size_t(count);
                     top = bottom;
                 }

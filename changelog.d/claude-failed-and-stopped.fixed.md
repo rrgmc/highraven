@@ -1,0 +1,1 @@
+- A Claude Code session whose commands fail one after the other no longer shows "Possibly stuck", and an approved command that fails ends "Needs input".

@@ -24,10 +24,11 @@
 #include "ui/data/PairedChoice.h"
 #include "ui/panels/DataPanelTypes.h"
 #include "ui/panels/PanelRegistry.h"
-#include "ui/rows/NoticeStrip.h"
+#include "ui/rows/NoticePicture.h"
 #include "ui/sessions/NextSession.h"
 #include "ui/sessions/SessionCommands.h"
 #include "ui/sessions/SessionWindows.h"
+#include "ui/style/IconLibrary.h"
 #ifdef HIGHRAVEN_WEB
 #include "web/SessionPages.h"
 #endif
@@ -35,7 +36,7 @@
 #include <QApplication>
 #include <QDeadlineTimer>
 #include <QMessageBox>
-#include <QScreen>
+#include <QMutex>
 #include <QTimer>
 
 #include <memory>
@@ -56,6 +57,26 @@ int fail(const QString &message)
     QMessageBox::critical(nullptr, QApplication::applicationDisplayName(), message);
     return 1;
 }
+
+// The looks of the pills, set in the main thread and read in the one that shows the notifications.
+class SharedLooks
+{
+public:
+    void set(const PillLooks &looks)
+    {
+        const QMutexLocker lock(&m_mutex);
+        m_looks = looks;
+    }
+    PillLooks get() const
+    {
+        const QMutexLocker lock(&m_mutex);
+        return m_looks;
+    }
+
+private:
+    mutable QMutex m_mutex;
+    PillLooks m_looks;
+};
 
 // Makes this the one UI of its user and data folder, or sends the one that runs `request`: then
 // gives the exit code. Without a request (as with --hidden), a running one is left alone. The
@@ -158,22 +179,20 @@ int main(int argc, char *argv[])
     // and is told at once.
     QString whyNone;
     auto notifier = systemNotifier(paths, &whyNone);
-    const auto looks = std::make_shared<PillLooks>(); // of the collector that the windows show
+    const auto looks = std::make_shared<SharedLooks>(); // of the collector that the windows show
     if (notifier) {
-        NoticeStrip::Look look;
-        look.font = QApplication::font();
-        look.scale = QApplication::primaryScreen()->devicePixelRatio();
         notifier->setPicture([folder = paths.cacheFolder(App::Ui) + QStringLiteral("/notices"),
-                              look, looks](const Notice &notice) mutable {
-            look.looks = *looks;
-            look.dark = desktop::systemIsDark();
-            return NoticeStrip::write(folder, notice, look);
+                              looks](const Notice &notice) {
+            return NoticePicture::write(folder, notice, looks->get());
         });
     }
     Notices notices(paths, *choice.watch(), std::move(notifier), whyNone, Notices::Options());
     CollectorData data(choice);
-    QObject::connect(&data, &CollectorData::looksChanged, &data,
-                     [&data, looks] { *looks = data.looks(); });
+    QObject::connect(&data, &CollectorData::looksChanged, &data, [&data, looks] {
+        // First of all who listen, as they paint with them.
+        iconlibrary::addImages(data.looks());
+        looks->set(data.looks());
+    });
     const SettledNotices settled(data, notices);
     SessionWindows sessions(data);
     PanelRegistry registry;
@@ -243,6 +262,8 @@ int main(int argc, char *argv[])
                            &window);
     QObject::connect(&window, &MainWindow::checkForUpdatesRequested, &updates,
                      &UpdateNotifier::checkNow);
+    QObject::connect(&window, &MainWindow::changelogRequested, &updates,
+                     &UpdateNotifier::showChangelog);
     if (maySetUpSystem()) // a test never asks GitHub
         updates.start();
     window.start(startHidden);

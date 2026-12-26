@@ -21,7 +21,7 @@ On macOS, `brew install ccache` makes builds in a new worktree or build folder m
 
 The first configure also downloads what `cmake/HighRavenEcAppLog.cmake` and `cmake/HighRavenShared.cmake` name, so it needs a network.
 
-To try the [update check](design.md#updates) without a release, set `HIGHRAVEN_UPDATE_URL` to the address or the path of an `update.json` with a higher version, and choose **Help > Check for Updates…**.
+To try the [update check](design.md#updates) without a release, set `HIGHRAVEN_UPDATE_URL` to the address or the path of an `update.json` with a higher version, and choose **Help > Check for Updates…**. `HIGHRAVEN_CHANGELOG_URL` does the same for the changelog that the notice and **Help > Changelog…** show.
 
 ## The Android app
 

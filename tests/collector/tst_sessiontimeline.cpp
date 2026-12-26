@@ -57,6 +57,9 @@ private slots:
     void goesStuckAndMovesAgain();
     void waitsWithoutGettingStuck();
     void subagentsKeepItInTheBackground();
+    void listsTheSubagents();
+    void subagentsThatAreManyOrUnseen();
+    void theCacheIsThatOfTheLastTurn();
     void aLostSubagentIsForgotten();
     void aNewProcessHasNoSubagents();
     void anEndBeforeItsStartLeavesNoneOpen();
@@ -178,11 +181,126 @@ void SessionTimelineTest::subagentsKeepItInTheBackground()
     QCOMPARE(timeline.session().state, State::Background);
     // One that is still running and silent is possibly stuck.
     SessionTimeline silent = timeline;
-    QVERIFY(silent.advance(kNoon + 23min, {}));
+    QVERIFY(!silent.advance(kNoon + 48min - 1ms, {}));
+    QVERIFY(silent.advance(kNoon + 48min, {}));
     QVERIFY(silent.session().stuck);
     timeline.apply(s.subagent(EventType::SubagentEnd, kNoon + 4min, u"a2"_s), {});
     QCOMPARE(timeline.session().state, State::Finished);
     QCOMPARE(timeline.session().subagents, 0);
+}
+
+// With what they were started for, and those that ended for some minutes more.
+void SessionTimelineTest::listsTheSubagents()
+{
+    Script s(u"s1"_s);
+    const auto details = [&s](Time time, const QString &id, const QString &task,
+                              const QString &parent = {}) {
+        Event event = s.event(EventType::Details, time);
+        event.subagentId = id;
+        event.subagentTask = task;
+        event.subagentParent = parent;
+        return event;
+    };
+    // The details of one come before its start, as the two overlap.
+    SessionTimeline timeline =
+        after({s.turn(kNoon), s.subagent(EventType::SubagentStart, kNoon + 1min, u"a1"_s),
+               details(kNoon + 1min, u"a1"_s, u"Look around"_s),
+               details(kNoon + 2min, u"a2"_s, u"Count"_s, u"a1"_s),
+               s.subagent(EventType::SubagentStart, kNoon + 2min + 1s, u"a2"_s)});
+    QCOMPARE(timeline.session().lastEventAt, kNoon + 2min + 1s);
+    QCOMPARE(timeline.session().state, State::Working);
+    QList<SubagentRun> runs = timeline.session().subagentRuns;
+    QCOMPARE(runs.size(), 2);
+    QCOMPARE(runs[0], (SubagentRun{.id = u"a1"_s,
+                                   .type = u"Explore"_s,
+                                   .task = u"Look around"_s,
+                                   .parentId = {},
+                                   .effort = {},
+                                   .startedAt = kNoon + 1min,
+                                   .endedAt = {}}));
+    QCOMPARE(runs[1].task, u"Count"_s);
+    QCOMPARE(runs[1].parentId, u"a1"_s);
+
+    // The effort comes with what it does.
+    Event tool = s.tool(kNoon + 3min, u"a2"_s);
+    tool.subagentEffort = u"high"_s;
+    timeline.apply(tool, {});
+    QCOMPARE(timeline.session().subagentRuns[1].effort, u"high"_s);
+    timeline.apply(s.subagent(EventType::SubagentEnd, kNoon + 4min, u"a2"_s), {});
+    QCOMPARE(timeline.session().subagents, 1);
+    timeline = SessionTimeline::fromBase(timeline.toBase());
+    timeline.apply(details(kNoon + 5min, u"a3"_s, u"Not started"_s), {});
+    runs = timeline.session().subagentRuns;
+    QCOMPARE(runs.size(), 2);
+    QCOMPARE(runs[1].endedAt, kNoon + 4min);
+    QCOMPARE(runs[1].effort, u"high"_s);
+
+    // It gets more work, and nobody says again what it is for.
+    timeline.apply(s.subagent(EventType::SubagentStart, kNoon + 6min, u"a2"_s), {});
+    runs = timeline.session().subagentRuns;
+    QCOMPARE(runs.size(), 2);
+    QCOMPARE(runs[1].task, u"Count"_s);
+    QCOMPARE(runs[1].startedAt, kNoon + 6min);
+    QVERIFY(!isSet(runs[1].endedAt));
+
+    timeline.apply(s.subagent(EventType::SubagentEnd, kNoon + 7min, u"a2"_s), {});
+    timeline.apply(s.tool(kNoon + 7min + kEndedSubagentStays, {}), {});
+    QCOMPARE(timeline.session().subagentRuns.size(), 2);
+    timeline.apply(s.tool(kNoon + 8min + kEndedSubagentStays, {}), {});
+    QCOMPARE(timeline.session().subagentRuns.size(), 1);
+    timeline.apply(s.end(kNoon + 20min), {});
+    QVERIFY(timeline.session().subagentRuns.isEmpty());
+}
+
+void SessionTimelineTest::subagentsThatAreManyOrUnseen()
+{
+    Script s(u"s1"_s);
+    // One whose start was not seen is not said to have begun when it was first heard of.
+    Event end = s.turnEnd(kNoon + 1min);
+    end.runningSubagents = 2;
+    SessionTimeline timeline = after({s.turn(kNoon), end});
+    QVERIFY(timeline.session().subagentRuns.isEmpty());
+    timeline.apply(s.tool(kNoon + 2min, u"x1"_s), {});
+    QCOMPARE(timeline.session().subagents, 2);
+    QCOMPARE(timeline.session().subagentRuns.size(), 1);
+    QVERIFY(!isSet(timeline.session().subagentRuns[0].startedAt));
+
+    // Those that run take the place of those that ended.
+    QList<Event> events{s.turn(kNoon)};
+    for (int i = 0; i < 40; ++i)
+        events << s.subagent(EventType::SubagentStart, kNoon + std::chrono::seconds(i + 1),
+                             u"a%1"_s.arg(i));
+    for (int i = 0; i < 20; ++i)
+        events << s.subagent(EventType::SubagentEnd, kNoon + 1min + std::chrono::seconds(i),
+                             u"a%1"_s.arg(i));
+    timeline = after(events);
+    QCOMPARE(timeline.session().subagents, 20);
+    const QList<SubagentRun> runs = timeline.session().subagentRuns;
+    QCOMPARE(runs.size(), kMaxSubagentRuns);
+    QCOMPARE(runs.first().id, u"a10"_s); // the newest ten of those that ended
+    QCOMPARE(std::ranges::count_if(runs, [](const auto &run) { return !isSet(run.endedAt); }), 20);
+}
+
+void SessionTimelineTest::theCacheIsThatOfTheLastTurn()
+{
+    Script s(u"s1"_s);
+    const auto cache = [&s](Time time) {
+        Event event = s.event(EventType::Details, time);
+        event.cache = ContextCache{.until = time + 1h, .tokens = 40000};
+        return event;
+    };
+    SessionTimeline timeline =
+        after({s.turn(kNoon), s.turnEnd(kNoon + 1min), cache(kNoon + 1min + 10ms)});
+    QCOMPARE(timeline.session().state, State::Finished);
+    QCOMPARE(timeline.session().lastEventAt, kNoon + 1min);
+    QCOMPARE(timeline.session().cache->tokens, 40000);
+    QCOMPARE(SessionTimeline::fromBase(timeline.toBase()).session().cache,
+             timeline.session().cache);
+    SessionTimeline compacted = timeline;
+    compacted.apply(s.event(EventType::ContextCompact, kNoon + 2min), {});
+    QVERIFY(!compacted.session().cache);
+    timeline.apply(s.turn(kNoon + 2min), {});
+    QVERIFY(!timeline.session().cache);
 }
 
 void SessionTimelineTest::aLostSubagentIsForgotten()
@@ -325,17 +443,28 @@ void SessionTimelineTest::aQuestionWaitsOnlySoLong()
     asks.background = true;
     SessionTimeline timeline = after({s.turn(kNoon - 1min), asks});
     const Rules rules;
-    QVERIFY(!timeline.advance(kNoon + rules.backgroundStuck - 1ms, rules));
+    QVERIFY(rules.stuck < rules.backgroundStuck); // the shorter one counts
+    QVERIFY(!timeline.advance(kNoon + rules.stuck - 1ms, rules));
     QVERIFY(timeline.session().asksMeanwhile());
-    QVERIFY(timeline.advance(kNoon + rules.backgroundStuck, rules));
+    QVERIFY(timeline.advance(kNoon + rules.stuck, rules));
     QCOMPARE(timeline.session().state, State::NeedsInput);
     QVERIFY(!timeline.session().stuck);
-    QVERIFY(timeline.session().stateSince == kNoon + rules.backgroundStuck);
+    QVERIFY(timeline.session().stateSince == kNoon + rules.stuck);
     QCOMPARE(timeline.session().needs->message, u"Which one?"_s);
+
+    const QList<Event> events{s.turn(kNoon - 1min), asks};
+    Rules other;
+    other.stuck = 0ms;
+    QVERIFY(after(events, kNoon + other.backgroundStuck - 1ms, other).session().asksMeanwhile());
+    QCOMPARE(after(events, kNoon + other.backgroundStuck, other).session().state,
+             State::NeedsInput);
+    other = {};
+    other.backgroundStuck = 0ms;
+    QVERIFY(after(events, kNoon + 5h, other).session().asksMeanwhile());
 }
 
 // M20: a server left running never ends, and a longer wait wakes the session by itself, so after
-// 20 minutes without a word it is idle, not possibly stuck.
+// 45 minutes without a word it is idle, not possibly stuck.
 void SessionTimelineTest::otherWorkGoesQuiet()
 {
     Script s(u"s1"_s);
@@ -348,12 +477,12 @@ void SessionTimelineTest::otherWorkGoesQuiet()
     QCOMPARE(timeline.session().state, State::Finished);
     QVERIFY(!timeline.session().stuck);
     QVERIFY(!timeline.session().background);
-    QVERIFY(timeline.session().stateSince == kNoon + 21min);
+    QVERIFY(timeline.session().stateSince == kNoon + 46min);
     QCOMPARE(told(timeline), u"state working<unknown; state background<working; "
                              "state finished<background (quiet)"_s);
-    QVERIFY(!after(events, kNoon + 22min).session().stuck);
+    QVERIFY(!after(events, kNoon + 47min).session().stuck);
     // The time in the background counts, up to the limit.
-    QCOMPARE(timeline.timesIn(kNoon, kNoon + 1h).worked, 21 * 60);
+    QCOMPARE(timeline.timesIn(kNoon, kNoon + 1h).worked, 46 * 60);
     // The base keeps it.
     QCOMPARE(SessionTimeline::fromBase(timeline.toBase()).session().state, State::Finished);
     // A limit of none keeps it at work.
@@ -369,8 +498,8 @@ void SessionTimelineTest::otherWorkWithASubagentCanBeStuck()
     Event end = s.turnEndAtWork(kNoon + 1min);
     const QList<Event> events{s.turn(kNoon),
                               s.subagent(EventType::SubagentStart, kNoon + 30s, u"a1"_s), end};
-    QVERIFY(!after(events, kNoon + 20min).session().stuck);
-    const SessionTimeline timeline = after(events, kNoon + 22min);
+    QVERIFY(!after(events, kNoon + 45min).session().stuck);
+    const SessionTimeline timeline = after(events, kNoon + 47min);
     QVERIFY(timeline.session().stuck);
     QCOMPARE(timeline.session().state, State::Background);
 }

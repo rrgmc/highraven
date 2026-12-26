@@ -60,10 +60,21 @@ extension SampleBoard {
                         {"id": 2, "name": "Tools", "colour": "#0ea5e9"}], "projects": {"example/shop": 1}}
         """
 
+    /// An orange disk on a teal tile, as a PNG.
+    nonisolated static let sampleImage =
+        "iVBORw0KGgoAAAANSUhEUgAAAIAAAACAAgMAAAC+UIlYAAAACVBMVEUAAAAPdm75cxaVjRlxAAAAAXRSTlMAQObYZgAAATVJREFU"
+        + "eNrtmE0SgyAMhXHRI3Afj+BCXHAE7+MRWJhTtuMfoCGvFMd22r4t3yRhBpM8lZplDlKhtGHU+vObYdVsgEkIBPAhdApYqqhMUrWc"
+        + "Yc2h00Ar3mG9RyUBtVzCXAQEtAS0oMapSgRUMlBj4CYDzQmAloH2SwADlAtYIicBj/M9EQEdTRqSQD8DYwpYAsQh1DFAHCIEaBMP"
+        + "dB4YWMB6wLEAEZdDcRnCHBmADQHHAH0IjAxAxFap2BKCIp4HbAy4fKCPgTEfIOLveR7Q7YHhesDuAfcH3gV8wnu44Nmf8G2W94fy"
+        + "HgXbIG6ksBWXd3s4UPBIgkMNjkU8WOFohsMdrwdwwcAryktb0I+sixcs3uXuoNyhYBNU7rOglYNmENtJaEihpYWmGNtqaMyxtYc/"
+        + "B6TfC3csFTxBPPRkhwAAAABJRU5ErkJggg=="
+
     private nonisolated static let busyLooks = """
         {"looks": [{"field": "machine", "value": "laptop", "icon": "lucide:laptop", "shows": "icon"},
                    {"field": "account", "value": "me@example.com", "icon": "brand:claude", "shows": "text",
                     "text": "mine"},
+                   {"field": "project", "value": "example/shop", "icon": "image:1c85ebe09688381734e6e621487ea5a0",
+                    "image": "\(sampleImage)"},
                    {"field": "project", "value": "example/docs", "icon": "lucide:book-open"}]}
         """
 
@@ -89,6 +100,7 @@ extension SampleBoard {
            "account": "me@example.com", "project": "example/shop", "cwd": "/home/me/projects/shop",
            "title": "Add a search field to the order list", "state": "needs_input",
            "state_since": "2026-12-01T11:52:00Z", "wait": "e1",
+           "unseen_since": "2026-12-01T11:52:00Z",
            "status": {"kind": "needs_you"},
            "status_after_work": {"kind": "pr_blocked", "reason": "checks_failed",
              "pull": "https://github.com/example/shop/pull/42"},
@@ -181,6 +193,7 @@ extension SampleBoard {
            "tokens": {"context": 61000, "window": 200000}},
           {"id": "claude:style", "agent": "claude", "machine": "laptop", "project": "example/docs",
            "title": "Use the same words everywhere", "state": "finished", "state_since": "2026-12-01T11:31:00Z",
+           "unseen_since": "2026-12-01T11:31:00Z",
            "status": {"kind": "waiting", "reason": "checks", "pull": "https://github.com/example/docs/pull/7"},
            "last_event_at": "2026-12-01T11:31:00Z",
            "repos": [{"dir": ".", "repo": "github.com/example/docs", "branch": "same-words",
@@ -202,6 +215,7 @@ extension SampleBoard {
            "tasks": [{"text": "Collect", "status": "completed"}, {"text": "Choose", "status": "pending"}]},
           {"id": "claude:export", "agent": "claude", "machine": "studio", "project": "example/map",
            "title": "Export a map as a picture", "state": "error", "state_since": "2026-12-01T11:36:00Z",
+           "unseen_since": "2026-12-01T11:36:00Z",
            "failure": {"reason": "limit", "limit": "five_hours", "until": "2026-12-01T13:30:00Z"},
            "status": {"kind": "needs_you"}, "last_event_at": "2026-12-01T11:36:00Z"},
           {"id": "claude:draft", "agent": "claude", "machine": "desk", "project": "example/map",

@@ -36,6 +36,8 @@ enum class EventType {
     Summary,
     PullRequestLink,
     ProgressReport,
+    Details,  // more of the session or of a subagent, which changes no state
+    Seen,     // I looked at the session outside High Raven, which changes no state either
     CiWaitEnd // the collector's own: it takes none from a Watcher
 };
 
@@ -117,6 +119,7 @@ struct Repo {
 // A session's context size and its token use so far, its subagents' included.
 struct Tokens {
     QString model;
+    QString effort;     // how hard the model thinks, in the agent's own word; empty when not known
     qint64 context = 0; // of the last reply
     qint64 window = 0;  // of the model; 0 when not known
     qint64 input = 0;
@@ -128,6 +131,21 @@ struct Tokens {
     static Tokens fromJson(const QJsonObject &json);
     bool operator==(const Tokens &) const = default;
 };
+
+// The cache that an agent's service keeps of a session's context, so that the next prompt need not
+// write all of it again.
+struct ContextCache {
+    Time until{};      // when it goes cold, unless something is asked before
+    qint64 tokens = 0; // that a prompt after that writes again; 0 when not known
+
+    QJsonObject toJson() const;
+    // Nothing without the time.
+    static std::optional<ContextCache> fromJson(const QJsonObject &json);
+    bool operator==(const ContextCache &) const = default;
+};
+
+// The longest text of what a subagent was started for, in characters.
+inline constexpr qsizetype kMaxSubagentTask = 160;
 
 // Event::waitPr when the turn waits on CI for a pull request that is not known.
 inline constexpr char kWaitOnCi[] = "ci";
@@ -158,9 +176,14 @@ struct Event {
     // where that account is signed in on this one, for people. The collector has its name.
     QString accountId;
     QString accountPlace;
-    QString sessionId;    // the agent's own
-    QString subagentId;   // for events from inside a subagent, and its start and end
-    QString subagentType; // on its start and end
+    QString sessionId;      // the agent's own
+    QString subagentId;     // for events from inside a subagent, and its start and end
+    QString subagentType;   // on its start and end
+    QString subagentEffort; // how hard its model thinks, as Tokens has it for the session
+    // Details of a subagent: what it was started for, in a few words, and the subagent that started
+    // it; empty for the session itself.
+    QString subagentTask;
+    QString subagentParent;
     QString turnId;
     Time time{};
     QString cwd;
@@ -201,6 +224,9 @@ struct Event {
     // collector's list, whose starts or ends can be lost.
     std::optional<int> runningSubagents;
     std::optional<Tokens> tokens;
+    std::optional<ContextCache> cache; // Details of the session
+    // Seen: the time of the last event of the session that I have seen, never after `time`.
+    Time seenUntil{};
     QString summary;
     SummarySource summarySource = SummarySource::None;
     std::optional<Progress> progress; // ProgressReport

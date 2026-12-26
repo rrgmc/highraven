@@ -1,9 +1,19 @@
-/// A notice as text, as the desktop has it (docs/collector.md, "Notifications"):
+import CryptoKit
+import Foundation
+
+/// What a notification says, as on the desktop (docs/design.md, "What a notification looks like"):
 ///
-///     Needs input: Fix the tray icon
-///     Should I merge it? (example/shop, laptop)
-///
-/// On Android it is in the package `notices`.
+///     shop
+///     Fix the tray icon
+///     Should I merge it?
+public struct NoticeLines: Hashable, Sendable {
+    public var title: String
+    /// Empty without a project.
+    public var subtitle: String
+    public var text: String
+}
+
+/// A notice as text. On Android it is in the package `notices`.
 public enum NoticeText {
     /// Those with a heading.
     public static let kinds = [
@@ -35,17 +45,59 @@ public enum NoticeText {
         return heading.isEmpty ? "Notified" : heading
     }
 
-    public static func title(_ notice: Notice) -> String {
-        [heading(kind: notice.kind), notice.title.isEmpty ? "a session" : notice.title]
-            .filter { !$0.isEmpty }.joined(separator: ": ")
-    }
-
-    public static func body(_ notice: Notice) -> String {
-        let place = [notice.project, notice.machine].filter { !$0.isEmpty }.joined(separator: ", ")
+    /// The project goes without its owner, and the computer is left out. `showsStatus` is whether a picture
+    /// beside the text shows the status. Only then a question goes without its "Needs input".
+    public static func lines(_ notice: Notice, showsStatus: Bool) -> NoticeLines {
+        func joined(_ parts: String...) -> String { parts.filter { !$0.isEmpty }.joined(separator: ": ") }
+        let heading = heading(kind: notice.kind)
+        let title = notice.title.isEmpty ? "a session" : notice.title
         let asked = Texts.asked(reason: notice.reason, question: notice.question)
         let about = asked.isEmpty ? Texts.reason(notice.status) : asked
-        if about.isEmpty { return place }
-        return place.isEmpty ? about : "\(about) (\(place))"
+        if notice.project.isEmpty { return NoticeLines(title: joined(heading, title), subtitle: "", text: about) }
+        let isQuestion = notice.kind == "needs_input" && !about.isEmpty
+        return NoticeLines(
+            title: shortName(of: notice.project), subtitle: title,
+            text: joined(isQuestion && showsStatus ? "" : heading, about))
+    }
+
+    /// "shop" of "example/shop".
+    static func shortName(of project: String) -> String {
+        project.split(separator: "/").last.map(String.init) ?? project
+    }
+}
+
+/// What the picture of a notification has for a project without an icon of its own.
+public enum ProjectSign {
+    /// "PA" of "example/personal-assistant", "SH" of "example/shop".
+    public static func initials(of project: String) -> String {
+        let words = NoticeText.shortName(of: project).unicodeScalars.split { !isPartOfWord($0) }
+        func first(_ word: Substring.UnicodeScalarView, _ count: Int) -> String {
+            String(String.UnicodeScalarView(word.prefix(count)))
+        }
+        guard let word = words.first else { return "?" }
+        return (words.count > 1 ? first(word, 1) + first(words[1], 1) : first(word, 2)).uppercased()
+    }
+
+    private static func isPartOfWord(_ character: Unicode.Scalar) -> Bool {
+        switch character.properties.generalCategory {
+        case .uppercaseLetter, .lowercaseLetter, .titlecaseLetter, .modifierLetter, .otherLetter, .decimalNumber,
+            .letterNumber, .otherNumber:
+            true
+        default: false
+        }
+    }
+
+    // Dark enough for white letters. Never changed, and the same as on the desktop: a project keeps the one
+    // that it has.
+    private static let colors = [
+        "#3730a3", "#0f766e", "#9d174d", "#1d4ed8", "#4d7c0f", "#6b21a8", "#9a3412", "#155e75", "#334155",
+        "#166534", "#a21caf", "#713f12",
+    ]
+
+    /// Always the same for one name, on every device: "#6b21a8".
+    public static func color(of project: String) -> String {
+        let first = SHA256.hash(data: Data(project.lowercased().utf8)).first { _ in true } ?? 0
+        return colors[Int(first) % colors.count]
     }
 }
 
@@ -75,7 +127,8 @@ public func isSettled(_ kind: String, _ session: Session?) -> Bool {
     // something else.
     if session.isLeftOut && ["needs_input", "may_need_input", "error", "stuck"].contains(kind) { return true }
     return switch kind {
-    case "needs_input", "may_need_input": session.state != .needsInput && !session.asksMeanwhile
+    case "needs_input", "may_need_input":
+        session.state != .needsInput && !session.asksMeanwhile && !session.stillAsks
     case "error": session.state != .error
     case "stuck": !session.isStuck
     case "ci_failed", "pr_blocked": isNoMore(.pullBlocked)

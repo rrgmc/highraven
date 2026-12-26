@@ -21,6 +21,11 @@ highraven_add_test(tst_branchcases
     SOURCES tst_branchcases.cpp
     LIBRARIES highraven_ui highraven_shared_cases)
 
+# The cases of news that I have not seen, which they share too.
+highraven_add_test(tst_unseencases
+    SOURCES tst_unseencases.cpp
+    LIBRARIES highraven_ui highraven_shared_cases)
+
 # The registry, and the real panels of the hours over the real collector library.
 highraven_add_test(tst_panels
     SOURCES tst_panels.cpp FakePanels.h LivePanels.h PanelTestHelpers.h RealPanels.h UrlSink.h
@@ -47,7 +52,15 @@ highraven_add_test(tst_updatenotifier
 
 highraven_add_test(tst_pilllooks COST 40 SOURCES tst_pilllooks.cpp LIBRARIES highraven_ui)
 
-highraven_add_test(tst_noticestrip SOURCES tst_noticestrip.cpp LIBRARIES highraven_ui)
+# What finds and reads the icons of a folder, copied with its tests.
+foreach(test tst_androidicon tst_iconfinder)
+    highraven_add_test(${test} SOURCES ${test}.cpp LIBRARIES highraven_ui)
+endforeach()
+
+highraven_add_test(tst_noticepicture SOURCES tst_noticepicture.cpp LIBRARIES highraven_ui)
+highraven_add_test(tst_noticecases
+    SOURCES tst_noticecases.cpp
+    LIBRARIES highraven_ui highraven_shared_cases)
 
 highraven_add_test(tst_hiding
     SOURCES tst_hiding.cpp FakePanels.h ../platform_gui/FakeHotkey.h ../tray/FakeTrayPlace.h
@@ -73,7 +86,7 @@ highraven_add_test(tst_mainwindow
 highraven_add_test(tst_manysessions COST 60 LABELS slow
     SOURCES tst_manysessions.cpp InMemoryPanels.h PanelTestHelpers.h UrlSink.h
     LIBRARIES highraven_ui highraven_collector_core highraven_test_samples)
-foreach(test tst_nextsession tst_outerfilters tst_selectsession tst_sessionwindows)
+foreach(test tst_detailspanel tst_nextsession tst_outerfilters tst_selectsession tst_sessionwindows)
     highraven_add_test(${test}
         SOURCES ${test}.cpp InMemoryPanels.h PanelTestHelpers.h UrlSink.h
         LIBRARIES highraven_ui highraven_collector_core highraven_test_samples)
@@ -100,7 +113,7 @@ foreach(test tst_applinks tst_attentionpanel tst_dockcounts tst_paneldialogs tst
         LIBRARIES highraven_ui highraven_collector_core highraven_test_samples)
 endforeach()
 
-foreach(test tst_detailsbeside tst_listcolors tst_noticebell)
+foreach(test tst_detailsbeside tst_listcolors tst_noticebell tst_unseen)
     highraven_add_test(${test}
         SOURCES ${test}.cpp InMemorySessionPanelFixture.h InMemoryPanels.h PanelTestHelpers.h
             UrlSink.h
@@ -115,4 +128,6 @@ highraven_add_program(highraven_pictures
             highraven_watcher_tray_core
             highraven_test_samples highraven_test_support)
 add_dependencies(highraven_pictures fake_codex)
+target_compile_definitions(highraven_pictures PRIVATE
+    HIGHRAVEN_CHANGELOG="${PROJECT_SOURCE_DIR}/CHANGELOG.md")
 set_target_properties(highraven_pictures PROPERTIES EXCLUDE_FROM_ALL TRUE)

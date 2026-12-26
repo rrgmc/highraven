@@ -28,6 +28,7 @@ private slots:
     void knowsAnEventAgain();
     void undoesAnUnfinishedTransaction();
     void refusesADatabaseOfAnotherVersion();
+    void upgradesTheVersionBefore();
     void refusesAFileThatIsNoDatabase();
     void neverUsesANoticesIdAgain();
     void givesViewersATokenOfTheirOwn();
@@ -79,6 +80,7 @@ void StoreTest::keepsEverything()
     Event event = s.question(kNoon, u"Which one?"_s);
     const Store::Attention held{u"on_hold"_s, u"The vendor"_s, kNoon, kNoon + 1h, u"e1"_s};
     const Store::Attention pinned{Store::Attention::kOn, {}, kNoon + 1h, kNoon + 1h, {}};
+    const Store::Seen looked{kNoon + 3h, kNoon + 4h, 2, true};
     qint64 work = 0;
     qint64 home = 0;
     {
@@ -105,6 +107,7 @@ void StoreTest::keepsEverything()
         store.setAttention(s.key(), u"pinned"_s, pinned);
         store.setLogStart(kNoon - 1h);
         store.setOwner(s.key(), 3);
+        store.setSeen(s.key(), looked);
         store.addSession(u"claude:s2"_s, false);
     }
     const Store store(file());
@@ -113,6 +116,8 @@ void StoreTest::keepsEverything()
     QCOMPARE(sessions.first().id, s.key());
     QCOMPARE(sessions.first().owner, 3);
     QCOMPARE(sessions.last().owner, 0);
+    QCOMPARE(sessions.first().seen, looked);
+    QCOMPARE(sessions.last().seen, Store::Seen()); // never, and not "from before"
     QVERIFY(sessions.first().archived);
     QVERIFY(sessions.first().unarchivedAt == kNoon + 1h);
     QCOMPARE(sessions.first().asideWait, u"e1"_s);
@@ -167,7 +172,7 @@ void StoreTest::refusesADatabaseOfAnotherVersion()
     {
         Store store(file());
     }
-    for (const int version : {kSchemaVersion + 1, kSchemaVersion - 1}) {
+    for (const int version : {kSchemaVersion + 1, kOldestSchemaVersion - 1}) {
         run(u"PRAGMA user_version = %1"_s.arg(version));
         try {
             Store store(file());
@@ -176,6 +181,32 @@ void StoreTest::refusesADatabaseOfAnotherVersion()
             QVERIFY2(error.message().contains("another version"_L1), qPrintable(error.message()));
         }
     }
+}
+
+// The migration to version 21 leaves open what I have seen of the sessions from before.
+void StoreTest::upgradesTheVersionBefore()
+{
+    const Store::Seen looked{kNoon, kNoon + 1h, 1, true};
+    {
+        Store store(file());
+        store.addSession(u"claude:s1"_s, false);
+        store.setAside(u"claude:s1"_s, u"e1"_s);
+    }
+    for (const QString &column : {u"until"_s, u"at"_s, u"changed"_s, u"unsent"_s})
+        run(u"ALTER TABLE sessions DROP COLUMN seen_%1"_s.arg(column));
+    run(u"PRAGMA user_version = 20"_s);
+    {
+        Store store(file());
+        store.addSession(u"claude:s2"_s, false);
+        const QList<Store::StoredSession> sessions = store.sessions();
+        QCOMPARE(sessions.size(), 2);
+        QCOMPARE(sessions.first().asideWait, u"e1"_s);
+        QVERIFY(!sessions.first().seen);
+        QCOMPARE(sessions.last().seen, Store::Seen());
+        store.setSeen(u"claude:s1"_s, looked);
+    }
+    const Store store(file()); // once
+    QCOMPARE(store.sessions().first().seen, looked);
 }
 
 void StoreTest::refusesAFileThatIsNoDatabase()

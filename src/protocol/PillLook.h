@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QByteArray>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QList>
@@ -21,10 +22,22 @@ struct PillLook {
     };
     static constexpr int kMostText = 24;
     static constexpr int kMostIcon = 64;
+    static constexpr int kImageSide = 128;
+    // Above what a PNG of that size can take.
+    static constexpr qsizetype kMostImage = 80 * 1024;
 
-    QString icon; // of the icon set; empty for the field's own
+    // Of the icon set, or imageId() of `image`; empty for the field's own.
+    QString icon;
     Shows shows = Shows::Name;
     QString text; // the short one
+    // An icon that the user took from a file: a PNG of kImageSide by kImageSide pixels.
+    QByteArray image = {};
+
+    // What stands for this image as `icon`: "image:" and the start of its hash.
+    static QString imageId(const QByteArray &image);
+    static bool isImageId(const QString &icon);
+    // By its first bytes and its size. The rest is not read, as that takes Qt Gui.
+    static bool isImage(const QByteArray &image);
 
     // Whether it changes nothing.
     bool isPlain() const { return icon.isEmpty() && shows == Shows::Name; }
@@ -58,6 +71,12 @@ public:
     bool isEmpty() const { return m_looks.isEmpty(); }
     qsizetype size() const { return m_looks.size(); }
     QList<ChosenLook> all() const;
+
+    // The image that one of them has under this ID, or nothing.
+    QByteArray imageOf(const QString &id) const;
+    // Of all of them together, as they are always sent whole.
+    qsizetype imageBytes() const;
+    static constexpr qsizetype kMostImages = 2 * 1024 * 1024;
 
     // More than anybody has machines, accounts and projects, and few enough to send whole.
     static constexpr int kMost = 1000;

@@ -300,6 +300,8 @@ data class Session(
     val stateEventAt: Instant? = null,
     /** While it needs input, and in the background for a question that can wait. */
     val needs: Needs? = null,
+    /** It works only on a report, and the question that it waited with is still open. */
+    val stillAsks: Boolean = false,
     /** Why its last turn failed, while the state is an error and its agent says why. */
     val failure: Failure? = null,
     /** Running now. */
@@ -339,6 +341,8 @@ data class Session(
     val tasksSince: Instant? = null,
     /** When the context of its own agent was last compacted. */
     val compactedAt: Instant? = null,
+    /** The oldest news of it that I have not seen. Null when there is none (docs/protocol.md, "Seen and unseen"). */
+    val unseenSince: Instant? = null,
     /** What the collector's watcher cannot read of it. */
     val unreadable: List<String> = emptyList(),
     /** Whose move it is. Worked out from the state when its kind is not known here. */
@@ -360,6 +364,8 @@ data class Session(
 ) {
     /** It may wait for me: a guess, where the agent does not say so. */
     val mayNeedInput: Boolean get() = state == SessionState.NeedsInput && stateConfidence == Confidence.Inferred
+
+    val isUnseen: Boolean get() = unseenSince != null
 
     /** It asked something, and goes on without the answer for now. */
     val asksMeanwhile: Boolean get() = state == SessionState.Background && needs != null
@@ -444,6 +450,7 @@ data class Session(
         say("state_confidence", stateConfidence.wire)
         say("state_event_at", stateEventAt)
         if (needs != null) put("needs", needs.toJson())
+        say("still_asks", stillAsks)
         if (failure != null) put("failure", failure.toJson())
         say("subagents", subagents)
         say("wait_pr", waitPr)
@@ -468,6 +475,7 @@ data class Session(
         say("tasks_at", tasksAt)
         say("tasks_since", tasksSince)
         say("compacted_at", compactedAt)
+        say("unseen_since", unseenSince)
         say("unreadable", jsonTexts(unreadable))
         if (status.kind != StatusKind.Unknown) put("status", status.toJson())
         if (statusAfterWork != null) put("status_after_work", statusAfterWork.toJson())
@@ -507,6 +515,7 @@ data class Session(
                 stateConfidence = named<Confidence>(json.text("state_confidence")) ?: Confidence.NotSaid,
                 stateEventAt = json.time("state_event_at"),
                 needs = json.objectOrNull("needs")?.let(Needs::fromJson),
+                stillAsks = json.flag("still_asks"),
                 failure = json.objectOrNull("failure")?.let(Failure::fromJson),
                 subagents = json.int("subagents"),
                 waitPr = json.text("wait_pr"),
@@ -531,6 +540,7 @@ data class Session(
                 tasksAt = if (tasks.isEmpty()) null else json.time("tasks_at"),
                 tasksSince = if (tasks.isEmpty()) null else json.time("tasks_since"),
                 compactedAt = json.time("compacted_at"),
+                unseenSince = json.time("unseen_since"),
                 unreadable = json.texts("unreadable"),
                 status = SessionStatus.fromJson(json.obj("status")),
                 statusAfterWork = SessionStatus.fromJson(json.obj("status_after_work"))

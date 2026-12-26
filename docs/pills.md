@@ -7,7 +7,7 @@ The agent, project, machine and account of a session are [pills](design.md#a-ses
 | Part | Values |
 |---|---|
 | what it is for | a field (`agent`, `project`, `machine`, `account`) and its value as the filters have it: `claude`, `example/shop`, `laptop`, `work` |
-| `icon` | an ID of the [icon set](#the-icon-set), or none for the field's own icon |
+| `icon` | an ID of the [icon set](#the-icon-set), that of [an image](#an-icon-from-a-file), or none for the field's own icon |
 | `shows` | `name` (the full name), `text` (a short text of at most 24 characters) or `icon` (the icon alone) |
 | `text` | the short text |
 
@@ -32,7 +32,7 @@ The agent, project, machine and account of a session are [pills](design.md#a-ses
 - **It lists** what the sessions have, the archived ones too, and what has a look but no session any more, so that the look can be taken away.
 - **OK saves what I changed,** one request for each pill. When some fail, the window stays open, says why, and keeps those marked as changed. Cancel drops the changes, and so does going on to another collector, which has looks of its own.
 - **On a secondary** the window only shows the looks, and says where they are changed.
-- **The pills of a notification** (`NoticeStrip`, on Windows) have the looks of the collector that the windows show, also when another collector sent it.
+- **A notification** has the looks of the collector that the windows show, also when another collector sent it, for [the picture of its project](design.md#what-a-notification-looks-like) (`NoticePicture`). So it is on the phones, with the looks of the collector that the app shows.
 
 **On Android,** the project, machine, account and agent have their looks too. The agent's pill shows where a [session layout](mobile.md#session-layouts) has it.
 
@@ -42,6 +42,20 @@ The agent, project, machine and account of a session are [pills](design.md#a-ses
 - **The icon set is the same file,** which the app's build copies. It is read when the first pill needs an icon, and the search finds what the desktop's does.
 
 **On iOS** it is as on Android, in `UI/PillPage.swift`, with **Customize Pills…** in the menu of a session. It offers the agent's look too, as a layout can show that pill.
+
+## An icon from a file
+
+The icon of a pill can be an image of my own, such as a project's logo. **Customize Pills…** has two buttons for it, beside the one for the icon set:
+
+- **Image File…** takes any image: PNG, SVG, ICO, ICNS, WebP, JPEG, GIF, BMP, and Android's vector drawables and adaptive icons.
+- **Find in Folder…** asks for a folder and lists the images in it that look like its icon, the likeliest first. It has favdir's rules (`ui/style/IconFinder.h`): files named like `icon`, `logo`, `favicon` or the folder, files in folders named that way, and an Android app's `ic_launcher`. It goes a few levels deep, and skips hidden folders and those of builds and dependencies.
+
+For a project with a session on this computer, both begin in its folder.
+
+- **The UI converts it once,** into a PNG of 128 by 128 pixels, with clear bars where it is not square. The file is not needed any more, and its path is not kept.
+- **It is a part of the look** (`image`), so it goes wherever the looks go: to every window, and to a secondary. `icon` is then `image:` and the start of its hash.
+- **The collector only looks at its first bytes and its size,** as it has no code for images. All images together may have 2 MB, since the looks are always sent whole. That is over 100 icons.
+- **The phones show it too** (`PillImage`, in both apps), and check that it is what its ID says. An image can only be chosen on a computer. A look that is changed on a phone keeps its image: the phone sends the ID alone, as the collector knows the image by it.
 
 ## The icon set
 

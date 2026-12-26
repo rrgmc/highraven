@@ -1,5 +1,6 @@
 // Runs this same program as the child, with one of the words below.
 #include "platform/core/ChildProcess.h"
+#include "support/TestGuard.h"
 #include "support/Wait.h"
 
 #include <QCoreApplication>
@@ -380,6 +381,7 @@ int main(int argc, char *argv[])
     if (argc > 1 && std::strcmp(argv[1], "--child") == 0)
         runAsChild(argc, argv);
     QCoreApplication application(argc, argv);
+    testing::guardPrograms();
     ChildProcessTest test;
     return QTest::qExec(&test, argc, argv);
 }

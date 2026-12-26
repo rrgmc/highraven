@@ -32,6 +32,14 @@ namespace
 constexpr int kListWidth = 220;
 constexpr QSize kSize{1100, 560}; // where the screen has the room
 
+// How many panels use it, with those that follow the default.
+int panelsWith(const SessionLayouts &layouts, const QString &id)
+{
+    const QStringList lists = layouts.chosenByLists();
+    return int(std::ranges::count_if(
+        lists, [&](const QString &chosen) { return layouts.set().used(chosen).id == id; }));
+}
+
 } // namespace
 
 SessionLayoutsDialog::SessionLayoutsDialog(SessionLayouts &layouts, const QString &selected,
@@ -125,17 +133,8 @@ void SessionLayoutsDialog::add()
 
 void SessionLayoutsDialog::editSelected()
 {
-    const SessionLayout *layout = current();
-    if (!layout)
-        return;
-    const QString id = layout->id;
-    SessionLayoutDialog dialog(*layout, m_looks, panelsWith(id), this);
-    if (dialog.exec() != QDialog::Accepted)
-        return;
-    SessionLayoutSet set = m_layouts.set();
-    set.rename(id, dialog.layoutName());
-    set.setLook(id, dialog.look());
-    m_layouts.change(set);
+    const QString id = selected();
+    editOne(m_layouts, m_looks, id, this);
     showList(id);
 }
 
@@ -176,7 +175,7 @@ void SessionLayoutsDialog::remove()
     const SessionLayout *layout = current();
     if (!layout || layout->isBuiltIn)
         return;
-    const int panels = panelsWith(layout->id);
+    const int panels = panelsWith(m_layouts, layout->id);
     if (!confirm(tr("Delete layout"),
                  tr("Delete the layout \"%1\"? This cannot be undone.").arg(layout->name),
                  panels == 0 ? QString()
@@ -199,7 +198,7 @@ void SessionLayoutsDialog::reset()
     if (!layout || !layout->isChanged())
         return;
     const QString id = layout->id;
-    const int panels = panelsWith(id);
+    const int panels = panelsWith(m_layouts, id);
     if (!confirm(
             tr("Reset layout"),
             tr("Reset the layout \"%1\" to how it came? This cannot be undone.").arg(layout->name),
@@ -234,13 +233,6 @@ const SessionLayout *SessionLayoutsDialog::current() const
     return m_layouts.set().find(selected());
 }
 
-int SessionLayoutsDialog::panelsWith(const QString &id) const
-{
-    const QStringList lists = m_layouts.chosenByLists();
-    return int(std::ranges::count_if(
-        lists, [&](const QString &chosen) { return m_layouts.set().used(chosen).id == id; }));
-}
-
 void SessionLayoutsDialog::showList(const QString &selected)
 {
     {
@@ -266,7 +258,7 @@ void SessionLayoutsDialog::showSelected()
     const SessionLayout *layout = current();
     if (!layout)
         return;
-    const int panels = panelsWith(layout->id);
+    const int panels = panelsWith(m_layouts, layout->id);
     QString use = panels == 0   ? tr("No panel uses this layout.")
                   : panels == 1 ? tr("1 panel uses this layout.")
                                 : tr("%1 panels use this layout.").arg(panels);
@@ -303,6 +295,21 @@ QString SessionLayoutsDialog::edit(SessionLayouts &layouts, const PillLooks &loo
     dialog.exec();
     const QString last = dialog.selected();
     return before.find(last) ? QString() : last;
+}
+
+void SessionLayoutsDialog::editOne(SessionLayouts &layouts, const PillLooks &looks,
+                                   const QString &id, QWidget *parent)
+{
+    const SessionLayout *layout = layouts.set().find(id);
+    if (!layout)
+        return;
+    SessionLayoutDialog dialog(*layout, looks, panelsWith(layouts, id), parent);
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    SessionLayoutSet set = layouts.set();
+    set.rename(id, dialog.layoutName());
+    set.setLook(id, dialog.look());
+    layouts.change(set);
 }
 
 } // namespace highraven
