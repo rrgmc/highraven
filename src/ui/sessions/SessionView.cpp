@@ -840,6 +840,12 @@ void SessionView::show(const SessionPointer &known)
             SessionParts::addTag(line, tag);
         if (of.category.id != 0)
             SessionParts::addTag(line, SessionParts::categoryTag(of.category));
+        // At the end, as it goes once the session counts as seen, which is soon.
+        if (of.isUnseen()) {
+            const QString news = texts::unseen(of.unseenSince, now);
+            if (RowPart *text = line.text(news, Look::Small))
+                text->toolTip = news;
+        }
         return drawing;
     });
     showAttention();
@@ -952,6 +958,9 @@ void SessionView::show(const SessionPointer &known)
         add(tr("Started"), texts::fullMoment(session.startedAt));
     if (isSet(session.lastEventAt))
         add(tr("Last activity"), texts::fullMoment(session.lastEventAt));
+    // Whole, and for a screen reader. The last one, so that no other moves when it goes.
+    if (session.isUnseen())
+        add(tr("News"), texts::unseen(session.unseenSince, now));
     showNote();
 }
 

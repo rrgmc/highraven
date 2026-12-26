@@ -1,5 +1,7 @@
 #pragma once
 
+#include "ui/sessions/SelectionSeen.h"
+
 #include <QString>
 #include <QWidget>
 
@@ -21,6 +23,7 @@ class SessionSide : public QWidget
 public:
     explicit SessionSide(CollectorData &data, QWidget *parent = nullptr);
 
+    // Because the user selected it, also when it shows already: after a while it counts as seen.
     void show(const QString &session);
     void close();
 
@@ -38,6 +41,7 @@ private:
     CollectorData &m_data;
     QVBoxLayout *m_column = nullptr;
     SessionView *m_view = nullptr;
+    SelectionSeen m_seen;
 };
 
 } // namespace highraven

@@ -428,7 +428,7 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
         // columns.
         const Widest &all = widest(line, style);
         const int letters = (isBelow ? kStatusLetters : kTitleLetters) *
-                            style.metrics(Look::Strong).averageCharWidth();
+                            style.metrics(Look::Bold).averageCharWidth(); // the widest
         const int forRight = line.room() - (isAfterStatus ? start : letters);
         columns.fitInto(forRight - FieldPills::width(all.fields) - RowLine::kGap,
                         all.isContextHigh);
@@ -510,9 +510,13 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
         tags.pop_back();
     }
     const QString title = session.title.isEmpty() ? tr("(no title)") : session.title;
-    if (RowPart *text =
-            titled.text(title, Look::Strong, std::max(titled.room() / 3, titled.room() - needed)))
+    // As in a mail program. Nothing else in the row of a session is as bold.
+    if (RowPart *text = titled.text(title, session.isUnseen() ? Look::Bold : Look::Plain,
+                                    std::max(titled.room() / 3, titled.room() - needed))) {
         text->toolTip = title;
+        if (session.isUnseen())
+            text->toolTip += u'\n' + texts::unseen(session.unseenSince, now);
+    }
     if (notice)
         SessionParts::addNotice(titled, *notice);
     SessionParts::addAttention(titled, session, m_context.attention(), now);

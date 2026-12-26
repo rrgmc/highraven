@@ -21,6 +21,11 @@ highraven_add_test(tst_branchcases
     SOURCES tst_branchcases.cpp
     LIBRARIES highraven_ui highraven_shared_cases)
 
+# The cases of news that I have not seen, which they share too.
+highraven_add_test(tst_unseencases
+    SOURCES tst_unseencases.cpp
+    LIBRARIES highraven_ui highraven_shared_cases)
+
 # The registry, and the real panels of the hours over the real collector library.
 highraven_add_test(tst_panels
     SOURCES tst_panels.cpp FakePanels.h LivePanels.h PanelTestHelpers.h RealPanels.h UrlSink.h
@@ -105,7 +110,7 @@ foreach(test tst_applinks tst_attentionpanel tst_dockcounts tst_paneldialogs tst
         LIBRARIES highraven_ui highraven_collector_core highraven_test_samples)
 endforeach()
 
-foreach(test tst_detailsbeside tst_listcolors tst_noticebell)
+foreach(test tst_detailsbeside tst_listcolors tst_noticebell tst_unseen)
     highraven_add_test(${test}
         SOURCES ${test}.cpp InMemorySessionPanelFixture.h InMemoryPanels.h PanelTestHelpers.h
             UrlSink.h

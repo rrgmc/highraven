@@ -1,0 +1,3 @@
+- windows: not run. The weights of a session's title come from the system's font there. Look at `tst_unseen`, and `tst_unseencases`, which sets `TZ` as `tst_viewcases` does.
+- linux: not run. A font with no bold weight of its own is made bold by Qt, and may have other widths. Look at `tst_unseen`.
+- sanitizers: did not run. `SelectionSeen` is a timer in the panel **Session details** and in the details beside a list. Look at `tst_unseen`, `tst_detailspanel` and `tst_detailsbeside`.

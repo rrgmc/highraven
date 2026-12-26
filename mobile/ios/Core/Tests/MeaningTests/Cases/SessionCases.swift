@@ -127,3 +127,23 @@ import Testing
         one.expect(.text(Texts.failure(session, now: now, in: zone(one.input.text("utc_offset")))))
     }
 }
+
+/// Only what the line is made from: the line itself does not show it yet (docs/milestones.md, M26).
+@Suite struct UnseenCases: CasesSuite {
+    static let file = "unseen.json"
+
+    static func cases() throws -> [SharedCase] { try SharedCases.of(file, keys: ["session", "now", "utc_offset"]) }
+
+    @Test(arguments: try cases())
+    func saysWhatIsNew(_ one: SharedCase) throws {
+        let session = Session(json: one.input.object("session"))
+        let now = try #require(one.input.time("now"))
+        let words = Texts.unseen(session.unseenSince, now: now, in: zone(one.input.text("utc_offset")))
+        one.expect(
+            .object([
+                "bold": .bool(session.isUnseen),
+                "tooltip": session.isUnseen ? .text(words) : .null,
+                "said": session.isUnseen ? .text(Texts.unseen) : .null,
+            ]))
+    }
+}

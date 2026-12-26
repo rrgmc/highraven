@@ -16,7 +16,8 @@ namespace highraven
 
 using namespace Qt::StringLiterals;
 
-SessionSide::SessionSide(CollectorData &data, QWidget *parent) : QWidget(parent), m_data(data)
+SessionSide::SessionSide(CollectorData &data, QWidget *parent)
+    : QWidget(parent), m_data(data), m_seen(data, *this)
 {
     setObjectName(u"sessionSide"_s);
     m_column = new QVBoxLayout(this);
@@ -62,13 +63,14 @@ QString SessionSide::session() const
 
 void SessionSide::show(const QString &session)
 {
-    if (session == this->session())
-        return;
-    delete std::exchange(m_view, nullptr);
-    m_view = new SessionView(m_data, session, this);
-    m_column->addWidget(m_view, 1);
-    m_view->setVisible(true);
-    setVisible(true);
+    if (session != this->session()) {
+        delete std::exchange(m_view, nullptr);
+        m_view = new SessionView(m_data, session, this);
+        m_column->addWidget(m_view, 1);
+        m_view->setVisible(true);
+        setVisible(true);
+    }
+    m_seen.begin(session);
 }
 
 void SessionSide::close()

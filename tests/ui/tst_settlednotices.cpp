@@ -30,6 +30,7 @@ private slots:
     void anAnswerWhileThisProgramWasClosed();
     void aSessionPutAway();
     void aSessionThatIsOpened();
+    void aFinishedTurnThatIsOpened();
     void offersToOpenTheSession();
 
 public slots:
@@ -192,6 +193,19 @@ void SettledNoticesTest::aSessionThatIsOpened()
     emit m_data->terminalWanted(second.key());
     QTRY_COMPARE(m_collector->board->handledNotices().size(), 2);
     QTRY_COMPARE(m_shown.stillThere().size(), 0);
+}
+
+// It has no notice, and is told all the same: its title is bold until then.
+void SettledNoticesTest::aFinishedTurnThatIsOpened()
+{
+    Script session(u"s1"_s);
+    m_collector->board->apply({session.turn(kNoon), session.turnEnd(kNoon + 1min)});
+    m_collector->board.setTime(kNoon + 2min);
+    m_collector->board->tick();
+    QTRY_VERIFY(m_data->find(session.key()) && m_data->find(session.key())->session.isUnseen());
+    QVERIFY(m_shown.notices().isEmpty());
+    emit m_data->sessionOpened(session.key());
+    QTRY_VERIFY(!m_data->find(session.key())->session.isUnseen());
 }
 
 // By what the button in the details opens. A page needs no program of the computer.

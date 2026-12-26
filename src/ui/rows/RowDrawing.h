@@ -28,6 +28,7 @@ namespace highraven
 enum class Look {
     Plain,
     Strong,
+    Bold, // of a title with news, beside a plain one
     Dim,
     Small,
     SmallDim,
@@ -48,7 +49,7 @@ public:
     QColor color(Look look) const;
     int width(const QString &text, Look look) const;
 
-    int lineHeight() const { return m_lineHeight; }           // of Plain and Strong
+    int lineHeight() const { return m_lineHeight; }           // of Plain, Strong and Bold
     int smallLineHeight() const { return m_smallLineHeight; } // of the small ones
     int clockWidth() const { return m_clockWidth; }           // of any "00:00" in a small look
 
@@ -63,9 +64,11 @@ private:
     QPalette m_palette;
     QFont m_font;
     QFont m_strong;
+    QFont m_bold;
     QFont m_small;
     QFontMetrics m_metrics;
     QFontMetrics m_strongMetrics;
+    QFontMetrics m_boldMetrics;
     QFontMetrics m_smallMetrics;
     int m_lineHeight = 0;
     int m_smallLineHeight = 0;
