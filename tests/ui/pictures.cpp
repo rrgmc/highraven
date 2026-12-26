@@ -308,6 +308,15 @@ void drawNoticePictures(const QString &file)
         qWarning("cannot write %s", qPrintable(file));
 }
 
+// The user has looked at some of the sample sessions since their news, so that plain and bold
+// titles are side by side.
+void lookAtSome(Board &board)
+{
+    for (const auto *id :
+         {"claude:prices", "claude:search", "claude:backup", "claude:old", "codex:import"})
+        board.handleNoticesOf(QLatin1String(id));
+}
+
 struct Pictures {
     QDir folder;
     QString theme;
@@ -586,6 +595,7 @@ struct Pictures {
             server.board->setAccountName(account, account);
         server.board->setSessionCategory("claude:site", 2);
         server.board->tick();
+        lookAtSome(*server.board);
 
         const QTemporaryDir data;
         testing::RealPanels panels(server.place(), testing::kToken,
@@ -1255,6 +1265,7 @@ struct Pictures {
         for (const QString &account : samples::kAccounts)
             server.board->setAccountName(account, account);
         server.board->tick();
+        lookAtSome(*server.board);
         testing::RealPanels panels(server.place(), testing::kToken,
                                    testing::TestServer::identity().fingerprint());
         panels.data.start();
@@ -1362,6 +1373,7 @@ struct Pictures {
         for (const QString &account : samples::kAccounts)
             server.board->setAccountName(account, account);
         server.board->tick();
+        lookAtSome(*server.board);
         testing::RealPanels panels(server.place(), testing::kToken,
                                    testing::TestServer::identity().fingerprint());
         panels.data.start();
