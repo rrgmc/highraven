@@ -276,9 +276,11 @@
 
         /// Files of its own, gone at the next start.
         @MainActor
-        func parts(_ state: BoardState) -> BoardParts {
+        func parts(_ state: BoardState) -> BoardParts { parts(SampleBoard(state)) }
+
+        @MainActor
+        func parts(_ board: SampleBoard) -> BoardParts {
             let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
-            let board = SampleBoard(state)
             board.histories = { _, before in SampleBoard.history(before: before) }
             board.feeds = { query, before, limit in SampleBoard.feed(query, before: before, limit: limit) }
             let layouts = LayoutList(file: folder.appending(path: "layouts.json"))

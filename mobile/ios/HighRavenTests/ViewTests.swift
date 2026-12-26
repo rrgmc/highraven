@@ -94,7 +94,7 @@ import Testing
         #expect(SessionOrder.start.direction(reversed: false) == "Newest first")
     }
 
-    /// A tap on a notice comes while the form is open.
+    /// A tap on a notice comes while the form or the settings of the board are open.
     @Test func aPageMakesRoomForASession() {
         let parts = parts()
         #expect(!parts.hasPage)
@@ -102,6 +102,10 @@ import Testing
         #expect(parts.hasPage)
         parts.open(SessionTarget("claude:search"))
         #expect(!parts.hasPage && parts.viewDesk.page == nil)
+        parts.look.showsScreenSettings = true
+        #expect(parts.hasPage)
+        parts.open(SessionTarget("claude:search"))
+        #expect(!parts.hasPage && !parts.look.showsScreenSettings)
         parts.viewDesk.askToDelete("by-project")
         #expect(parts.hasPage)
         parts.closePages()

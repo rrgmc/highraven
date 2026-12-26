@@ -85,11 +85,10 @@ struct AppModelTests {
         #expect(model.sheet == nil)
         #expect(model.collectors.state == shown)
 
-        for bad in ["highraven:session/", "highraven:session/a%0Ab", "highraven:session/..", "highraven:archive/a"] {
-            try open(bad, in: model)
-            #expect(model.parts.desk.open?.target.sessionId == "claude:7")
-            #expect(model.message == nil)
-        }
+        // Which links are none is tested with `OpenedLink`.
+        try open("highraven:archive/a", in: model)
+        #expect(model.parts.desk.open?.target.sessionId == "claude:7")
+        #expect(model.message == nil)
         model.parts.desk.close()
     }
 
