@@ -1,4 +1,4 @@
-// The session list as a widget, over the real collector: its groups, menus, clicks and dragging,
+// The session list as a widget, over a board in memory: its groups, menus, clicks and dragging,
 // and how it keeps its place.
 #include "InMemorySessionPanelFixture.h"
 #include "UrlSink.h"

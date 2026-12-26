@@ -1,4 +1,4 @@
-// The panel with the usage of the accounts, over the real collector.
+// The panel with the usage of the accounts, over a board in memory.
 #include "InMemoryPanels.h"
 #include "support/VirtualTime.h"
 #include "ui/data/Texts.h"

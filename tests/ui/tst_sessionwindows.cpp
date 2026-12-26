@@ -1,4 +1,4 @@
-// Activity, Hours, the details windows and the button of the collector, over the real collector.
+// Activity, Hours, the details windows and the button of the collector, over a board in memory.
 #include "../collector/FakeForges.h"
 #include "InMemoryPanels.h"
 #include "UrlSink.h"
