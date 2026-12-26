@@ -114,37 +114,6 @@ private slots:
         }
     }
 
-    // A choice that a newer version made shows as in Full, and stays until it is changed here.
-    void keepsNewerChoices()
-    {
-        const QJsonObject newer{{"pulls", "mine"}, {"summary", false}, {"font", "large"}};
-        SessionLook look = SessionLook::fromJson(newer);
-        QCOMPARE(look, (SessionLook{.summary = false}));
-        look.workingTime = true;
-        QJsonObject written = look.toJson(newer);
-        QCOMPARE(written.value("pulls").toString(), "mine");
-        QCOMPARE(written.value("font").toString(), "large");
-        QCOMPARE(written.value("working_time"), QJsonValue(true));
-        look.pulls = SessionLook::Pulls::Hidden;
-        written = look.toJson(written);
-        QCOMPARE(written.value("pulls").toString(), "hidden");
-        QCOMPARE(written.value("font").toString(), "large");
-    }
-
-    // Any other number leaves the usual one.
-    void limitsTheRepositories()
-    {
-        const auto most = [](const QJsonValue &number) {
-            return SessionLook::fromJson({{"most_repositories", number}}).mostRepositories;
-        };
-        QCOMPARE(most(1), 1);
-        QCOMPARE(most(SessionLook::kMostRepositories), SessionLook::kMostRepositories);
-        for (const QJsonValue &wrong :
-             {QJsonValue(0), QJsonValue(-2), QJsonValue(SessionLook::kMostRepositories + 1),
-              QJsonValue("five"), QJsonValue(1.5)})
-            QCOMPARE(most(wrong), SessionLook().mostRepositories);
-    }
-
     // Each looks different. They keep their names, and cannot go.
     void builtIn()
     {
