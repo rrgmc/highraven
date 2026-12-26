@@ -156,7 +156,9 @@ Two sessions that change the same checkout can overwrite each other's work, and 
 Seen in agent-supervisor too. It compares the files that the sessions of one folder edited in the last 2 hours, and the tasks of their subagents.
 
 - **What is there already:** each session's [repositories](watcher.md#repositories), with the branch, whether it is a worktree, and when the session last changed something there (`changed_at`). A first version could compare these in the collector, and nothing new would leave the machine.
-- **To check:** whether that is enough to tell one checkout from another. `dir` is relative to the session's folder, so two clones of one repository on the same branch look the same. If it is not, the watcher could compare, as it knows the whole paths of its computer's sessions.
-- **To decide:** whether to compare files too. Two sessions in one checkout often work on different ones. Only the watcher could do it, since paths stay on the machine.
-- **To decide:** how recent a change has to be, and whether a session that has ended with changes not committed still counts.
+- **One checkout can be told from another** by the machine, the repository, the branch and whether it is a worktree, as git does not check out one branch in two worktrees unless it is forced to. Only two clones of one repository on the same branch look the same.
+- **To keep in mind:** `changed_at` also counts a push and a merge. Sessions with worktrees of their own do both in the main checkout, so it would be named all the time. Either only worktrees count, or the watcher has to tell an edit and a commit from the rest.
+- **To keep in mind:** files that a shell command changed are not seen before the commit, so a warning often comes late, and comparing the files says little. Nor is it known whether a session that has ended left changes that are not committed.
+- **To decide:** how recent a change has to be. Two hours is a good start.
 - **To keep in mind:** sessions that each have a worktree are the usual case here, and must never show it.
+- **Why it waits:** it is rare, and much of it would be missed. On one Mac, the transcripts of Claude Code from 12 to 26 December 2026 had 13 pairs of sessions that changed the same worktree within 2 hours. In 9 of them one session followed the other, and in 4 they took turns. The main checkouts had 307 such pairs, all of them from pushes and merges. From 18 December on there were about 50 edits with the agent's own tool, beside some 2,700 git commands that change something.
