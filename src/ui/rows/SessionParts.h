@@ -24,9 +24,9 @@ class SessionParts
 public:
     // Which of a session's repositories. Active are the ones that it worked in since its last
     // prompt, else the one that it worked in last, and those with a pull request that is not over.
-    // The main checkout is not, while the session works in a worktree of it. Active leaves out the
-    // pull requests that are old news: over for a day, or not known of for three, since the session
-    // last linked them.
+    // One that it only looked at is not, while it changes another, nor is the main checkout, while
+    // it works in a worktree of it. Active leaves out the pull requests that are old news: over for
+    // a day, or not known of for three, since the session last linked them.
     enum class Repos { Active, All };
     // What shows of them. Without the healthy pull requests, or any, only the repositories that it
     // works in have a line, and those with a problem while that shows.

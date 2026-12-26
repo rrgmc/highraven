@@ -847,6 +847,15 @@ private slots:
         QCOMPARE(parts(1).at(1).kind, RowPart::Kind::Badge);
         QCOMPARE(parts(1).at(1).color, rowcolors::good);
         QVERIFY(parts(2).front().toolTip.contains("Last changed: "));
+
+        // One only looked at leaves the list once another is changed, with and without the forges.
+        session.lastPromptAt = prompt;
+        QCOMPARE(lines(Repos::Active), (QStringList{"now", "before", "old"}));
+        session.repos[1].changedAt = prompt + std::chrono::minutes(5);
+        QCOMPARE(lines(Repos::Active), (QStringList{"before", "old"}));
+        session.forge.clear();
+        QCOMPARE(lines(Repos::Active), QStringList{"before"});
+        QCOMPARE(lines(Repos::All), (QStringList{"before", "now", "changed", "old"}));
     }
 
     // A session that goes on for weeks would fill its row with pull requests: the list leaves out

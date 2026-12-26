@@ -104,14 +104,14 @@ extension Session {
         }.map(\.element)
     }
 
-    /// Those that the session works in now, and those with a pull request that is not over. Without the
+    /// Those that the session is busy with now, and those with a pull request that is not over. Without the
     /// pull requests that are old news, or a session that goes on for weeks fills its row with them.
     public func activeRepoLines(now: Instant) -> [RepoLine] {
         repoLines.map { line in
             var line = line
             line.pulls.removeAll { isOldNews($0, now: now) }
             return line
-        }.filter { $0.isActive || $0.isLive }
+        }.filter { !$0.isFaded || $0.isLive }
     }
 
     /// Whether a row leaves it out: over for a day since the session last linked it, or for three days when
@@ -134,7 +134,7 @@ extension Session {
     /// when nothing of it is left: a branch whose checks all passed is no news without its name.
     public func repoBrief(repositories: Bool, pulls: Bool, now: Instant) -> RepoBrief? {
         if repositories && pulls { return repoBrief(now: now) }
-        if repositories { return repoLines.first(where: \.isActive).map { RepoBrief(line: $0) } }
+        if repositories { return repoLines.first { !$0.isFaded }.map { RepoBrief(line: $0) } }
         guard pulls else { return nil }
         if let brief = repoBrief(now: now), brief.pull != nil { return brief }
         return activeRepoLines(now: now).first { line in

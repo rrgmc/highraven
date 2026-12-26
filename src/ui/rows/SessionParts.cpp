@@ -33,7 +33,7 @@ struct RepoLine {
     bool isStartingPoint = false;
     bool isChanged = false; // since the last prompt
     Time changedAt{};       // when the session last edited or committed there
-    QString whyFaded;       // empty for one that the session is busy with
+    QString whyFaded{};     // empty for one that the session is busy with
 };
 
 // The main checkout, while the session works in a worktree of the same repository: it is only where
@@ -240,7 +240,7 @@ std::vector<RepoLine> linesOf(const Session &session, const SessionParts::RepoLo
             const bool hasNews = look.pulls == Pulls::All        ? hasLivePull(line)
                                  : look.pulls == Pulls::Problems ? line.hasProblem
                                                                  : false;
-            return !line.isActive && !hasNews;
+            return !line.whyFaded.isEmpty() && !hasNews;
         });
     }
     return lines;
@@ -623,10 +623,15 @@ int SessionParts::repoLines(const Session &session, const RepoLook &look, Time n
     if (session.forge.isEmpty() && session.pulls.isEmpty()) {
         if (look.which == Repos::All)
             return int(session.repos.size());
-        int count = 0;
-        for (qsizetype i = 0; i < session.repos.size(); ++i)
-            count += isActive(session, i) ? 1 : 0;
-        return count;
+        int active = 0;
+        int changed = 0;
+        for (qsizetype i = 0; i < session.repos.size(); ++i) {
+            if (!isActive(session, i))
+                continue;
+            ++active;
+            changed += isChangedIn(session, i) ? 1 : 0;
+        }
+        return changed > 0 ? changed : active;
     }
     return int(linesOf(session, look, now).size());
 }

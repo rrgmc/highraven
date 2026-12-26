@@ -940,7 +940,7 @@
       "expected": {"lines": [{"name": "shop", "branch": "search", "pulls": [1]}], "more": 0, "problems": 0}
     },
     {
-      "name": "the last one changed comes first, and one only looked at is faded",
+      "name": "the last one changed comes first, and one only looked at has no line",
       "why": "The session read the docs a moment ago, and changed the API and the shop before that.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
@@ -975,18 +975,13 @@
         }
       },
       "expected": {
-        "lines": [
-          {"name": "api", "branch": "limits"},
-          {"name": "shop", "branch": "search"},
-          {"name": "site", "branch": "home", "faded": true},
-          {"name": "docs", "branch": "guide", "faded": true}
-        ],
+        "lines": [{"name": "api", "branch": "limits"}, {"name": "shop", "branch": "search"}],
         "more": 0,
         "problems": 0
       }
     },
     {
-      "name": "nothing changed since the prompt fades nothing",
+      "name": "without a change since the prompt, those looked at have a line",
       "why": "The one that was changed before the prompt still comes first.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",

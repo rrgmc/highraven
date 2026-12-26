@@ -91,11 +91,11 @@ val Session.repoLines: List<RepoLine>
     }
 
 /**
- * Those that the session works in now, and those with a pull request that is not over. Without the
+ * Those that the session is busy with now, and those with a pull request that is not over. Without the
  * pull requests that are old news, or a session that goes on for weeks fills its row with them.
  */
 fun Session.activeRepoLines(now: Instant): List<RepoLine> =
-    repoLines.map { line -> line.copy(pulls = line.pulls.filterNot { isOldNews(it, now) }) }.filter { it.isActive || it.isLive }
+    repoLines.map { line -> line.copy(pulls = line.pulls.filterNot { isOldNews(it, now) }) }.filter { !it.isFaded || it.isLive }
 
 /** How long a row shows a pull request after the session last linked it. */
 private val showOver = Duration.ofHours(24)
@@ -127,7 +127,7 @@ fun Session.repoBrief(now: Instant): RepoBrief? {
  */
 fun Session.repoBrief(repositories: Boolean, pulls: Boolean, now: Instant): RepoBrief? = when {
     repositories && pulls -> repoBrief(now)
-    repositories -> repoLines.find { it.isActive }?.let { RepoBrief(it, null, 0) }
+    repositories -> repoLines.find { !it.isFaded }?.let { RepoBrief(it, null, 0) }
     pulls -> repoBrief(now)?.takeIf { it.pull != null }
         ?: activeRepoLines(now).find { line -> line.status?.commit?.checks?.let { it.isRunning || it.failed > 0 } == true }
             ?.let { RepoBrief(it, null, 0) }
