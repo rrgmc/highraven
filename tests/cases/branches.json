@@ -694,10 +694,17 @@
               "touched_at": "2026-12-18T11:30:00.000Z",
               "worktree": true
             }
+          ],
+          "forge": [
+            {
+              "dir": "wt/search",
+              "repo": "github.com/example/shop",
+              "pulls": [{"url": "https://github.com/example/shop/pull/1", "number": 1, "state": "open"}]
+            }
           ]
         }
       },
-      "expected": {"lines": [{"name": "shop", "branch": "fix"}, {"name": "shop", "branch": "search"}], "more": 0, "problems": 0}
+      "expected": {"lines": [{"name": "shop", "branch": "fix"}, {"name": "shop", "branch": "search", "pulls": [1]}], "more": 0, "problems": 0}
     },
     {
       "name": "checks always",
