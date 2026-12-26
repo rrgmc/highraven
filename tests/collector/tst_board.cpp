@@ -370,6 +370,8 @@ void BoardTest::endsTheGraceByTheClock()
     forges.statuses.clear();
     board.setTime(kNoon + 5min);
     board->apply({s.turn(kNoon + 4min), s.turnEnd(kNoon + 5min)});
+    board.setTime(kNoon + 5min + 15s);
+    board->tick(); // news again
     sessions.clear();
     board.setTime(kNoon + 7min);
     board->tick();
