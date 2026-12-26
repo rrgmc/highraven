@@ -158,6 +158,19 @@ Seen in [ActraDeck](https://github.com/actradeck/actradeck), a local web dashboa
 - **To check:** whether a shell command that ends with an error comes as a failure, and what comes when I interrupt a call: the input has `is_interrupt`.
 - **To keep in mind:** a hook that is new needs the hooks installed again in every config folder.
 
+## Repeated failures
+
+A session whose commands fail again and again reads "Working", as one that gets on does. Its line could say "3 failures in a row", so that I look before it has used up much of the plan.
+
+Seen in [agent-supervisor](https://github.com/mkh01/agent-supervisor), a local web dashboard for Claude Code. It warns when the same action failed three times in 5 minutes, or when the last three actions all failed.
+
+- **It needs** the [failed calls](#failed-tool-calls-as-a-sign-of-life) first.
+- **A first version** could count in the watcher, which sees every call, and send only the number. The command and its error would stay on the machine.
+- **To decide:** what counts as the same action. The same command line is simple, and an agent that changes one flag each time escapes it. Three failures in a row, whatever they were, need no such rule.
+- **To decide:** the number would leave the machine, so the list in [Security and privacy](design.md#security-and-privacy) would change.
+- **To check:** how often it would be wrong. A search that finds nothing and a test that is meant to fail end with an error too.
+- **No notification:** there are enough of them. It would show on the line and in the details window.
+
 ## Local checks that passed, and changes since
 
 A session could say that its tests passed, and take it back once the code changed: "Tests passed", then "Changed since the tests". It would help most where a pull request runs no CI, as in our own branch `next`.
@@ -184,3 +197,40 @@ Seen in ActraDeck too, which lists the signs of life of a session, each with its
 - **To check:** whether the transcript grows during a long command, and whether `claude agents --json` still says `busy` then. If neither tells a long command from a hang, only the text is worth having.
 - **To decide:** how the signs reach the collector, as a silent session sends no events. The watcher would have to look at it by itself shortly before the limit.
 - **To decide:** that the process runs and when the transcript grew would leave the machine, so the list in [Security and privacy](design.md#security-and-privacy) would change.
+
+## Two sessions in one checkout
+
+Two sessions that change the same checkout can overwrite each other's work, and nothing on the board says so. Each could name the other: "Also changed by: Fix the login page".
+
+Seen in agent-supervisor too. It compares the files that the sessions of one folder edited in the last 2 hours, and the tasks of their subagents.
+
+- **What is there already:** each session's [repositories](watcher.md#repositories), with the branch, whether it is a worktree, and when the session last changed something there (`changed_at`). A first version could compare these in the collector, and nothing new would leave the machine.
+- **To check:** whether that is enough to tell one checkout from another. `dir` is relative to the session's folder, so two clones of one repository on the same branch look the same. If it is not, the watcher could compare, as it knows the whole paths of its computer's sessions.
+- **To decide:** whether to compare files too. Two sessions in one checkout often work on different ones. Only the watcher could do it, since paths stay on the machine.
+- **To decide:** how recent a change has to be, and whether a session that has ended with changes not committed still counts.
+- **To keep in mind:** sessions that each have a worktree are the usual case here, and must never show it.
+
+## A Claude Code mod as a source
+
+A mod is a plugin whose module runs inside the session, unlike a hook, which is a program started for each event. It could tell the watcher what it now has to guess, to ask for or to read from the transcript.
+
+Seen in agent-supervisor too, which connects to its sessions through one.
+
+What follows is from the types that come with Claude Code 2.1.358, read in December 2026. Nothing was tried.
+
+| The mod's event or call | What it says | What it would help |
+|---|---|---|
+| `session.state` | `busy`, `waiting` with what it waits for, or `idle`, at each change | [an approval that was given](watcher.md#an-approval-that-was-given), for which the watcher asks `claude agents --json` |
+| `session.stop`, `turn.complete` | that I pressed Stop, and why a turn ended | [a turn that is broken off](claude-code.md#a-turn-that-is-broken-off), which is read from the transcript |
+| `session.measure` | how much of each limit is used, and when it starts again | [account usage](watcher.md#account-usage), which is read from the text of `/usage` |
+| the same, `promptCache` | when the cache goes cold, and how many tokens would be written again | [the idea about the cache](#when-a-sessions-cache-goes-cold) |
+| `$.agent.list()` | each subagent's task, type, state and parent | [the idea about subagents](#subagents-in-the-details-window) |
+| `turn.step` | the model and the effort of each request | [the idea about the effort](#the-effort-beside-the-model) |
+
+- **Beside the hooks, not in their place:** other agents have no mods, and an older Claude Code may not either.
+- **To check:** from which version on mods load, and whether they do in the desktop app, in the IDE extensions and in `claude -p`.
+- **To check:** whether a mod can slow down or break a session. By the types, a hook that fails is skipped, and nothing waits for `session.state`. The first request of a subagent waits for `turn.start`, for 3 seconds at most.
+- **To check:** how it reaches the watcher. agent-supervisor posts to a port on loopback, with a key from a file. With nothing listening, the event would be lost or need the spool.
+- **To decide:** how it is installed. A mod is a plugin, so each config folder needs it, and the user would see it in their list of plugins.
+- **To decide:** a subagent's task, the effort and the time of the cache would leave the machine, as in the ideas above.
+- **To keep in mind:** it only watches. A mod can also answer approvals and send prompts, which is [answering from the board](running-sessions.md#answering-from-the-board) and a decision of its own.
