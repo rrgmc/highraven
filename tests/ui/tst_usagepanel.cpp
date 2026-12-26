@@ -65,8 +65,9 @@ private slots:
     {
         open();
         take({claude(), codex()});
-        QCOMPARE(titles(), (QStringList{u"work"_s, u"5 hours"_s, u"Week"_s, u"Week \u00B7 Fable"_s,
-                                        u"~/.codex \u00B7 laptop"_s, u"30 days"_s}));
+        QCOMPARE(titles(),
+                 (QStringList{u"work"_s, u"5 hours"_s, u"Week"_s, u"Week \u00B7 Fable"_s,
+                              u"~/.codex \u00B7 laptop"_s, u"30 days"_s}));
         const UsageModel &rows = model();
         QCOMPARE(rows.at(0)->sessions, 2);
         QCOMPARE(rows.at(4)->sessions, 1);
