@@ -33,7 +33,6 @@ private slots:
     void givesViewersATokenOfTheirOwn();
     void keepsWhatIsDecidedForPhones();
     void remembersWhatWasHandled();
-    void keepsTheOwnerOfASession();
     void keepsWhatTheForgesSaid();
 
 private:
@@ -105,11 +104,15 @@ void StoreTest::keepsEverything()
         store.setAttention(s.key(), Store::Attention::kLevel, held);
         store.setAttention(s.key(), u"pinned"_s, pinned);
         store.setLogStart(kNoon - 1h);
+        store.setOwner(s.key(), 3);
+        store.addSession(u"claude:s2"_s, false);
     }
     const Store store(file());
     const QList<Store::StoredSession> sessions = store.sessions();
-    QCOMPARE(sessions.size(), 1);
+    QCOMPARE(sessions.size(), 2);
     QCOMPARE(sessions.first().id, s.key());
+    QCOMPARE(sessions.first().owner, 3);
+    QCOMPARE(sessions.last().owner, 0);
     QVERIFY(sessions.first().archived);
     QVERIFY(sessions.first().unarchivedAt == kNoon + 1h);
     QCOMPARE(sessions.first().asideWait, u"e1"_s);
@@ -220,19 +223,6 @@ void StoreTest::givesViewersATokenOfTheirOwn()
     phone.viewerToken = TokenHash::of("v3");
     QVERIFY_THROWS_EXCEPTION(StoreError, machines.add(phone));
     QVERIFY_THROWS_EXCEPTION(StoreError, machines.add({0, u"no tokens"_s, {}, {}}));
-}
-
-void StoreTest::keepsTheOwnerOfASession()
-{
-    {
-        Store store(file());
-        store.addSession(u"claude:s1"_s, false);
-        store.setOwner(u"claude:s1"_s, 3);
-        store.addSession(u"claude:s2"_s, false);
-    }
-    const Store store(file());
-    QCOMPARE(store.sessions().at(0).owner, 3);
-    QCOMPARE(store.sessions().at(1).owner, 0);
 }
 
 void StoreTest::keepsWhatIsDecidedForPhones()
