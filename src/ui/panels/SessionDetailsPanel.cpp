@@ -147,9 +147,8 @@ void SessionDetailsPanel::showEvent(QShowEvent *event)
 
 void SessionDetailsPanel::showSelected()
 {
-    const auto found = std::ranges::find_if(m_followed, [](const auto &list) {
-        return list && !list->selectedSession().isEmpty();
-    });
+    const auto found = std::ranges::find_if(
+        m_followed, [](const auto &list) { return list && !list->selectedSession().isEmpty(); });
     const QString session = found != m_followed.cend() ? (*found)->selectedSession() : QString();
     // While nobody sees it, it asks the collector for nothing. showEvent() makes up for it.
     if (!session.isEmpty() && !isVisible())
