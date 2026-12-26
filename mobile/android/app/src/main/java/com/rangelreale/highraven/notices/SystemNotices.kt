@@ -8,13 +8,18 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Icon
+import android.graphics.Typeface
 import android.os.Bundle
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.StyleSpan
 import android.Manifest
 import com.rangelreale.highraven.MainActivity
 import com.rangelreale.highraven.R
 import com.rangelreale.highraven.meaning.Fingerprint
 import com.rangelreale.highraven.meaning.isAboutPulls
 import com.rangelreale.highraven.meaning.Notice
+import com.rangelreale.highraven.meaning.PillLooks
 import com.rangelreale.highraven.meaning.Texts
 import java.time.Instant
 import java.time.ZoneId
@@ -40,7 +45,12 @@ data class ShownNotice(
 )
 
 /** The notifications as Android has them. From any thread. */
-class SystemNotices(private val context: Context) {
+class SystemNotices(
+    private val context: Context,
+    /** Those of the collector that the app shows. */
+    private val looks: () -> PillLooks = { PillLooks() },
+) {
+    private val pictures = NoticePicture(context.assets)
     private val manager = context.getSystemService(NotificationManager::class.java)
 
     /** Also after a change of the language, which gives them their new names. */
@@ -70,19 +80,21 @@ class SystemNotices(private val context: Context) {
     /** In the place of the one that the session had. */
     fun show(collector: Fingerprint, notice: Notice) {
         val channel = if (isAboutPulls(notice.kind)) PULLS else WAITS
-        val body = NoticeText.body(notice)
+        val lines = NoticeText.lines(notice, showsStatus = true)
         val open = if (notice.sessionId.isEmpty()) toApp() else MainActivity.openSession(context, collector, notice.sessionId)
         val notification = basic(channel)
-            .setContentTitle(NoticeText.title(notice))
-            .setContentText(body)
-            .setStyle(Notification.BigTextStyle().bigText(body))
+            .setContentTitle(lines.title)
+            // There is one line for both until the user opens it.
+            .setContentText(bodyOf(lines, " · "))
+            .setStyle(Notification.BigTextStyle().bigText(bodyOf(lines, "\n")))
+            .setLargeIcon(pictures.draw(notice, looks()))
             // When it was, which is not now when the device could not hear of it before.
             .setWhen((notice.time ?: Instant.now()).toEpochMilli())
             .setShowWhen(true)
             .setAutoCancel(true)
             .setContentIntent(activity(open))
             .setDeleteIntent(NoticeCleared.of(context, collector, notice))
-            // What a lock screen shows that hides what is sensitive: neither the title nor the question.
+            // What a lock screen shows that hides what is sensitive: neither the project, the title nor the question.
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setPublicVersion(
                 basic(channel)
@@ -178,6 +190,13 @@ class SystemNotices(private val context: Context) {
             context.getString(R.string.service_away, state.name, Texts.moment(state.since, Instant.now(), ZoneId.systemDefault()))
         is WatchState.NoPermission -> context.getString(R.string.service_no_permission, state.name)
         is WatchState.NeedsPairing -> context.getString(R.string.service_needs_pairing, state.name)
+    }
+
+    /** The session's title, which stands out, and what there is to say of it. */
+    private fun bodyOf(lines: NoticeLines, between: String): CharSequence = SpannableStringBuilder(lines.subtitle).apply {
+        setSpan(StyleSpan(Typeface.BOLD), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        if (isNotEmpty() && lines.text.isNotEmpty()) append(between)
+        append(lines.text)
     }
 
     private fun basic(channel: String) = Notification.Builder(context, channel).setSmallIcon(R.drawable.ic_notice)

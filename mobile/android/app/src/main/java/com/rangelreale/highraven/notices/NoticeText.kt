@@ -2,13 +2,23 @@ package com.rangelreale.highraven.notices
 
 import com.rangelreale.highraven.meaning.Notice
 import com.rangelreale.highraven.meaning.Texts
+import java.security.MessageDigest
 
 /**
- * A notice as text, as the desktop has it (docs/collector.md, "Notifications"):
+ * What a notification says, as on the desktop (docs/design.md, "What a notification looks like"):
  *
- *     Needs input: Fix the tray icon
- *     Should I merge it? (example/shop, laptop)
+ *     shop
+ *     Fix the tray icon
+ *     Should I merge it?
  */
+data class NoticeLines(
+    val title: String,
+    /** Empty without a project. */
+    val subtitle: String,
+    val text: String,
+)
+
+/** A notice as text. */
 object NoticeText {
     /** Empty for a kind that this version does not know. */
     fun heading(kind: String): String = when (kind) {
@@ -29,16 +39,51 @@ object NoticeText {
     /** Of a line among the notifications: there is always one. */
     fun state(kind: String): String = heading(kind).ifEmpty { "Notified" }
 
-    fun title(notice: Notice): String =
-        listOf(heading(notice.kind), notice.title.ifEmpty { "a session" }).filter { it.isNotEmpty() }.joinToString(": ")
-
-    fun body(notice: Notice): String {
-        val place = listOf(notice.project, notice.machine).filter { it.isNotEmpty() }.joinToString(", ")
+    /**
+     * The project goes without its owner, and the computer is left out. [showsStatus] is whether a picture beside
+     * the text shows the status. Only then a question goes without its "Needs input".
+     */
+    fun lines(notice: Notice, showsStatus: Boolean): NoticeLines {
+        val heading = heading(notice.kind)
+        val title = notice.title.ifEmpty { "a session" }
         val about = Texts.asked(notice.reason, notice.question).ifEmpty { Texts.reason(notice.status) }
-        return when {
-            about.isEmpty() -> place
-            place.isEmpty() -> about
-            else -> "$about ($place)"
-        }
+        if (notice.project.isEmpty()) return NoticeLines(joined(heading, title), "", about)
+        val isQuestion = notice.kind == "needs_input" && about.isNotEmpty()
+        return NoticeLines(shortName(notice.project), title, joined(if (isQuestion && showsStatus) "" else heading, about))
+    }
+
+    /** "shop" of "example/shop". */
+    fun shortName(project: String): String = project.trimEnd('/').substringAfterLast('/').ifEmpty { project }
+
+    private fun joined(vararg parts: String) = parts.filter { it.isNotEmpty() }.joinToString(": ")
+}
+
+/** What the picture of a notification has for a project without an icon of its own. */
+object ProjectSign {
+    private val BETWEEN = Regex("[^\\p{L}\\p{N}]+")
+
+    /** "PA" of "example/personal-assistant", "SH" of "example/shop". */
+    fun initialsOf(project: String): String {
+        val words = NoticeText.shortName(project).split(BETWEEN).filter { it.isNotEmpty() }
+        // Whole characters, also those outside of the basic plane.
+        fun first(word: String, count: Int) = word.substring(0, word.offsetByCodePoints(0, minOf(count, word.codePointCount(0, word.length))))
+        return when (words.size) {
+            0 -> "?"
+            1 -> first(words[0], 2)
+            else -> first(words[0], 1) + first(words[1], 1)
+        }.uppercase()
+    }
+
+    // Dark enough for white letters. Never changed, and the same as on the desktop: a project keeps the one that
+    // it has.
+    private val COLORS = listOf(
+        "#3730a3", "#0f766e", "#9d174d", "#1d4ed8", "#4d7c0f", "#6b21a8", "#9a3412", "#155e75", "#334155", "#166534", "#a21caf",
+        "#713f12",
+    )
+
+    /** Always the same for one name, on every device. */
+    fun colorOf(project: String): String {
+        val hash = MessageDigest.getInstance("SHA-256").digest(project.lowercase().toByteArray())
+        return COLORS[hash[0].toUByte().toInt() % COLORS.size]
     }
 }
