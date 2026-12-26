@@ -302,13 +302,16 @@ void OldSessionsTest::answersThePrimaryDoesNotKnowIt()
 
     secondary->setArchived(s.key(), false);
     const QList<SessionMark> made = secondary->pendingMarks(kLaptop);
-    QCOMPARE(made.size(), 1);
+    QCOMPARE(made.size(), 2); // that it is back, and that I have seen it
     const QStringList unknown = primary->takeSecondaryMarks(made, kLaptop);
     QCOMPARE(unknown, QStringList{s.key()});
     QVERIFY(!isThere(primary, s));
     secondary->acknowledgeMarks(made, unknown);
     QCOMPARE(secondary->pendingMarks(kLaptop), made);
+    // The look goes once more all the same (docs/protocol.md, "Marks").
     secondary.setTime(later + Board::kMarkWait + 1h);
+    QCOMPARE(secondary->pendingMarks(kLaptop), made.last(1));
+    secondary->acknowledgeMarks(made.last(1), unknown);
     QVERIFY(secondary->pendingMarks(kLaptop).isEmpty());
     QVERIFY(isThere(secondary, s));
 }
