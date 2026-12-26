@@ -2,7 +2,8 @@
 // collectors as the real programs, on loopback and in folders of the test, from the hook on: its
 // Watcher sends its sessions to the primary and to the laptop's own collector, a secondary, which
 // goes on with the copied settings while the primary is stopped, and takes marks. Back, the primary
-// has the marks and the events that waited for it, nothing twice.
+// has the marks and the events that waited for it, nothing twice, and the laptop the marks made on
+// the primary. At last the primary takes the secondary's token back.
 #include "SecondaryPrograms.h"
 #include "secure/Tls.h"
 
@@ -64,7 +65,7 @@ void LaptopAwayTest::laptopAwayFromHome()
         return;
 
     CollectorProgram secondary(u"Laptop"_s, laptop.data());
-    const QString error = makeSecondary(secondary, laptop, home, u"Home"_s, false);
+    QString error = makeSecondary(secondary, laptop, home, u"Home"_s, false);
     QVERIFY2(error.isEmpty(), qPrintable(error));
     WAIT_UNTIL(secondary.status()["copy"_L1]["state"_L1] == "copied"_L1, 60000);
     QCOMPARE(categoriesOf(secondary), categoriesOf(home));
@@ -113,16 +114,21 @@ void LaptopAwayTest::laptopAwayFromHome()
     WAIT_UNTIL(isArchived(home, u"one"_s), 120000);
     WAIT_UNTIL(home.events() == all, 120000);
     step("the primary is back, with the events that waited");
+    // One made on the primary comes with the same round.
+    QCOMPARE(mark(home, u"two"_s, "attention",
+                  {{"level"_L1, "on_hold"_L1}, {"note"_L1, "The vendor"_L1}}),
+             204);
     QCOMPARE(mark(secondary, u"two"_s, "category", {{"category"_L1, garden}}), 204);
     WAIT_UNTIL(categoryOf(home, u"three"_s) == work && categoryOf(home, u"two"_s) == garden, 60000);
     WAIT_UNTIL(!secondary.status()["marks"_L1]["synced_at"_L1].toString().isEmpty() &&
                    secondary.status()["marks"_L1]["error"_L1].toString().isEmpty(),
                60000);
+    WAIT_UNTIL(sessionOf(secondary, u"two"_s)["attention"_L1]["note"_L1] == "The vendor"_L1, 60000);
     WAIT_UNTIL(secondary.status()["copy"_L1]["state"_L1] == "copied"_L1, 60000);
     WAIT_UNTIL(laptop.collector(u"Home"_s)["queued"_L1].toInt() == 0 &&
                    laptop.collector(u"Laptop"_s)["queued"_L1].toInt() == 0,
                30000);
-    step("the primary has the marks");
+    step("each has the other's marks");
 
     // Nothing doubled: not the events, the sessions, the categories, nor the marks.
     QCOMPARE(home.events(), all);
@@ -133,6 +139,14 @@ void LaptopAwayTest::laptopAwayFromHome()
     QCOMPARE(categoriesOf(home).size(), 2);
     QVERIFY(!isArchived(home, u"two"_s) && !isArchived(home, u"three"_s));
     QCOMPARE(home.machines().size(), 1);
+
+    // Taken back: the copied tokens go from the disk, and the rest stays.
+    error = allowSecondary(home, u"laptop"_s, false);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    WAIT_UNTIL(secondary.status()["copy"_L1]["state"_L1] == "revoked"_L1, 60000);
+    QVERIFY(!fileOf(secondary).contains("forges"_L1));
+    QCOMPARE(categoriesOf(secondary).size(), 2);
+    step("the token is taken back");
 
     QVERIFY(watcher->stop());
     QVERIFY(secondary.stop());
