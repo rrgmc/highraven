@@ -48,6 +48,9 @@ DashboardActions::DashboardActions(const DashboardServices &services, QWidget *w
     m_edit = add(tr("Edit Layout"), QKeySequence(Qt::Key_F2), &DashboardActions::toggleEditing);
     m_edit->setCheckable(true);
     m_edit->setIcon(icons::icon(icons::Icon::Edit));
+    //: A button's name and its key
+    m_edit->setToolTip(
+        tr("%1 (%2)").arg(m_edit->text(), m_edit->shortcut().toString(QKeySequence::NativeText)));
     m_addPanel = add(tr("Add Panel"), {}, &DashboardActions::chooseNewPanel);
     m_addPanel->setIcon(icons::icon(icons::Icon::AddPanel));
     m_undo = add(tr("Undo Layout Change"), QKeySequence::Undo, &DashboardActions::undo);
@@ -178,11 +181,8 @@ void DashboardActions::update()
 {
     const QString dashboard = m_page ? m_page->dashboard() : QString();
     const bool unlocked = m_page && m_services.locks.isUnlocked(dashboard);
-    const QString key = m_edit->shortcut().toString(QKeySequence::NativeText);
     m_edit->setEnabled(m_page);
     m_edit->setChecked(unlocked);
-    m_edit->setToolTip(unlocked ? tr("Finish editing the layout (%1)").arg(key)
-                                : tr("Edit the layout (%1)").arg(key));
     m_addPanel->setEnabled(unlocked);
     m_layouts->setEnabled(unlocked);
     m_layouts->menuAction()->setEnabled(unlocked);
@@ -197,9 +197,9 @@ void DashboardActions::update()
     m_filter->setIcon(icons::icon(filter.isEmpty() ? icons::Icon::Filter : icons::Icon::FilterOn));
     m_filter->setToolTip(
         filter.isEmpty()
-            ? tr("Filter every panel of this dashboard")
+            ? tr("Dashboard Filter")
             : dialogs::plainToolTip(
-                  tr("Filter of this dashboard: %1")
+                  tr("Dashboard Filter: %1")
                       .arg(texts::filter(filter, m_services.data ? m_services.data->attention()
                                                                  : AttentionChoices()))));
     m_details->setEnabled(m_page);

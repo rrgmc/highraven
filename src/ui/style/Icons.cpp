@@ -234,6 +234,12 @@ void draw(QPainter *p, Icon which)
         p->drawLine(QPointF(7.4, 6.2), QPointF(11.6, 6.2));
         p->drawLine(QPointF(4.4, 10), QPointF(9.4, 10));
         break;
+    case Icon::Pills: // two, each with its icon
+        for (const auto &[y, width] : {std::pair(2.4, 12.4), std::pair(9.0, 8.6)}) {
+            p->drawRoundedRect(QRectF(1.8, y, width, 4.6), 2.3, 2.3);
+            dot(p, QPointF(4.4, y + 2.3), 0.9);
+        }
+        break;
     case Icon::Sessions:
         for (const qreal y : {3.8, 8.0, 12.2}) {
             dot(p, QPointF(3.4, y), 1.15);

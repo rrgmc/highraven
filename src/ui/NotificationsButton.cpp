@@ -31,8 +31,8 @@ NotificationsButton::NotificationsButton(const PanelRegistry &registry, QWidget 
     setIconSize(QSize(18, 18));
     setAutoRaise(true);
     setFocusPolicy(Qt::TabFocus);
-    setToolTip(tr("The last notifications"));
-    setAccessibleName(tr("Notifications"));
+    setToolTip(tr("Notifications"));
+    setAccessibleName(toolTip());
     connect(this, &QToolButton::clicked, this, &NotificationsButton::open);
 }
 

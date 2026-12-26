@@ -30,7 +30,6 @@ DetachedWindow::DetachedWindow(const DashboardServices &services, DashboardPage 
     auto *putBack = new QAction(tr("Put Back"), this);
     putBack->setIcon(icons::icon(icons::Icon::PutBack));
     putBack->setIconVisibleInMenu(false);
-    putBack->setToolTip(tr("Put this dashboard back in the main window"));
     putBack->setShortcut(QKeySequence::Close);
     connect(putBack, &QAction::triggered, this, &QWidget::close);
     m_putBack = putBack;
