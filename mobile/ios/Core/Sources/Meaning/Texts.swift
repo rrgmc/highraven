@@ -6,6 +6,8 @@ public enum Texts {
     public static let uncategorized = "Uncategorized"
     /// The work status of an archived session.
     public static let hidden = "Hidden"
+    /// Of a session with news, as a screen reader says it.
+    public static let unseen = "New since you last looked"
     private static let mayNeedYou = "May need you"
 
     public static func state(_ state: SessionState) -> String {
@@ -341,6 +343,11 @@ public enum Texts {
         let day = LocalDate(time, in: zone)
         let clock = clock(time, in: zone)
         return day == LocalDate(now, in: zone) ? clock : "\(shortDay(day)) \(clock)"
+    }
+
+    /// The same with the time of the oldest news: "New since you last looked (news from 14:02)".
+    public static func unseen(_ since: Instant?, now: Instant, in zone: TimeZone) -> String {
+        "\(unseen) (news from \(moment(since, now: now, in: zone)))"
     }
 
     /// "Sep 7"

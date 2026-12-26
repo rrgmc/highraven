@@ -60,6 +60,11 @@ QString readAgo(Time then, Time now);               // "read 4 min ago"
 // "No answer"
 QString usageTrouble(UsageReading::Trouble trouble, const QString &agent);
 
+// Of a session with news: "New since you last looked".
+QString unseen();
+// The same with the time of the oldest of it: "New since you last looked (news from 14:02)".
+QString unseen(Time since, Time now);
+
 // What I say of a session by hand, in the words of the collector's list.
 // The name of a level; "" is the default one. One that is not in the list has its ID as words.
 QString level(const AttentionChoices &choices, const QString &id);

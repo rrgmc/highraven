@@ -1,0 +1,97 @@
+{
+  "about": "What the line of a session shows of news that I have not seen, from the session alone.",
+  "cases": [
+    {
+      "name": "a finished turn that I have not seen",
+      "input": {
+        "session": {"id": "claude:s1", "title": "Fix the login", "state": "finished", "unseen_since": "2026-12-18T10:26:00.000Z"},
+        "now": "2026-12-18T12:00:00.000Z",
+        "utc_offset": "+01:00"
+      },
+      "expected": {"bold": true, "tooltip": "New since you last looked (news from 11:26)", "said": "New since you last looked"}
+    },
+    {
+      "name": "a finished turn that I have seen",
+      "input": {
+        "session": {"id": "claude:s1", "title": "Fix the login", "state": "finished"},
+        "now": "2026-12-18T12:00:00.000Z",
+        "utc_offset": "+01:00"
+      },
+      "expected": {"bold": false, "tooltip": null, "said": null}
+    },
+    {
+      "name": "it needs me, and I have not seen it",
+      "input": {
+        "session": {"id": "claude:s1", "title": "Fix the login", "state": "needs_input", "needs": {"reason": "question"}, "unseen_since": "2026-12-18T10:26:00.000Z"},
+        "now": "2026-12-18T12:00:00.000Z",
+        "utc_offset": "+01:00"
+      },
+      "expected": {"bold": true, "tooltip": "New since you last looked (news from 11:26)", "said": "New since you last looked"}
+    },
+    {
+      "name": "it needs me, and I have seen it",
+      "why": "The status says that it needs me, and the title only what is new.",
+      "input": {
+        "session": {"id": "claude:s1", "title": "Fix the login", "state": "needs_input", "needs": {"reason": "question"}},
+        "now": "2026-12-18T12:00:00.000Z",
+        "utc_offset": "+01:00"
+      },
+      "expected": {"bold": false, "tooltip": null, "said": null}
+    },
+    {
+      "name": "it is at work again since the news",
+      "input": {
+        "session": {"id": "claude:s1", "title": "Fix the login", "state": "working", "unseen_since": "2026-12-18T10:26:00.000Z"},
+        "now": "2026-12-18T12:00:00.000Z",
+        "utc_offset": "+01:00"
+      },
+      "expected": {"bold": true, "tooltip": "New since you last looked (news from 11:26)", "said": "New since you last looked"}
+    },
+    {
+      "name": "the news is from another day",
+      "input": {
+        "session": {"id": "claude:s1", "title": "Fix the login", "state": "idle", "unseen_since": "2026-12-17T22:59:00.000Z"},
+        "now": "2026-12-18T12:00:00.000Z",
+        "utc_offset": "+01:00"
+      },
+      "expected": {"bold": true, "tooltip": "New since you last looked (news from Dec 17 23:59)", "said": "New since you last looked"}
+    },
+    {
+      "name": "a stale session",
+      "input": {
+        "session": {"id": "claude:s1", "title": "Fix the login", "state": "idle", "stale": true, "unseen_since": "2026-12-17T10:00:00.000Z"},
+        "now": "2026-12-18T12:00:00.000Z",
+        "utc_offset": "+01:00"
+      },
+      "expected": {"bold": true, "tooltip": "New since you last looked (news from Dec 17 11:00)", "said": "New since you last looked"}
+    },
+    {
+      "name": "an ended session",
+      "input": {
+        "session": {"id": "claude:s1", "title": "Fix the login", "state": "ended", "unseen_since": "2026-12-18T10:26:00.000Z"},
+        "now": "2026-12-18T12:00:00.000Z",
+        "utc_offset": "+01:00"
+      },
+      "expected": {"bold": true, "tooltip": "New since you last looked (news from 11:26)", "said": "New since you last looked"}
+    },
+    {
+      "name": "a muted session with news",
+      "why": "The collector gives a level its news or not. An app goes by the field alone.",
+      "input": {
+        "session": {"id": "claude:s1", "title": "Fix the login", "state": "idle", "attention": {"level": "muted", "since": "2026-12-18T09:00:00.000Z", "counts": false, "dimmed": true}, "unseen_since": "2026-12-18T10:26:00.000Z"},
+        "now": "2026-12-18T12:00:00.000Z",
+        "utc_offset": "+01:00"
+      },
+      "expected": {"bold": true, "tooltip": "New since you last looked (news from 11:26)", "said": "New since you last looked"}
+    },
+    {
+      "name": "a muted session",
+      "input": {
+        "session": {"id": "claude:s1", "title": "Fix the login", "state": "idle", "attention": {"level": "muted", "since": "2026-12-18T09:00:00.000Z", "counts": false, "dimmed": true}},
+        "now": "2026-12-18T12:00:00.000Z",
+        "utc_offset": "+01:00"
+      },
+      "expected": {"bold": false, "tooltip": null, "said": null}
+    }
+  ]
+}

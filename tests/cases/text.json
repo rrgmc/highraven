@@ -573,6 +573,16 @@
       "input": {"text": "asked", "reason": "approval", "question": ""},
       "expected": ""
     },
+    {
+      "name": "unseen: news of today",
+      "input": {"text": "unseen", "since": "2026-12-18T10:26:00.000Z", "now": "2026-12-18T12:00:00.000Z", "utc_offset": "+00:00"},
+      "expected": "New since you last looked (news from 10:26)"
+    },
+    {
+      "name": "unseen: news of another day here",
+      "input": {"text": "unseen", "since": "2026-12-18T01:30:00.000Z", "now": "2026-12-18T12:00:00.000Z", "utc_offset": "-03:00"},
+      "expected": "New since you last looked (news from Dec 17 22:30)"
+    },
     {"name": "counted: the default", "input": {"text": "counted", "count": {}}, "expected": "Working,"},
     {"name": "counted: and waiting", "input": {"text": "counted", "count": {"waiting": true}}, "expected": "Working and waiting for my answer, a wait for 30 min at most,"},
     {"name": "counted: a wait without a limit", "input": {"text": "counted", "count": {"waiting": true, "longest_wait_seconds": 0}}, "expected": "Working and waiting for my answer,"},

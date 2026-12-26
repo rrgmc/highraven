@@ -382,6 +382,17 @@ QString switchName(const AttentionChoices &choices, const QString &id)
     return known && !known->name.isEmpty() ? known->name : asWords(id);
 }
 
+QString unseen()
+{
+    return tr("New since you last looked");
+}
+
+// Not "at 14:02", which would read as the time when I looked.
+QString unseen(Time since, Time now)
+{
+    return tr("%1 (news from %2)").arg(unseen(), moment(since, now));
+}
+
 QString lasting(Time since, Time now)
 {
     if (!isSet(since))
