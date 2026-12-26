@@ -60,8 +60,7 @@ private slots:
     void endsTheGraceByTheClock();
     void archivesAndBringsBack();
     void hidesWhatEndedEmpty();
-    void aRepeatBringsNothingBack();
-    void aSummaryLeavesTheArchiveAlone();
+    void onlyWhatIsNewBringsItBack();
     void aPlaceholderStaysOutOfSight();
     void goesStale();
     void endsAWaitOnCi();
@@ -376,7 +375,7 @@ void BoardTest::endsTheGraceByTheClock()
     board->setForges(nullptr);
 }
 
-void BoardTest::aRepeatBringsNothingBack()
+void BoardTest::onlyWhatIsNewBringsItBack()
 {
     TestBoard board;
     Script s(u"s1"_s);
@@ -388,8 +387,11 @@ void BoardTest::aRepeatBringsNothingBack()
     board->apply({s.turn(kNoon), ended(kNoon + 1min)});
     board->setArchived(s.key(), true);
     board.setTime(kNoon + 2h);
-    board->apply({ended(kNoon + 2h)});
+    board->apply({ended(kNoon + 2h)}); // which it said before
     QVERIFY(board->session(s.key()).archived);
+    board->apply({s.summary(kNoon + 2h, u"Adding a cart"_s)});
+    QVERIFY(board->session(s.key()).archived);
+    QCOMPARE(board->session(s.key()).summary, u"Adding a cart"_s);
     board->apply({s.turn(kNoon + 2h)});
     QVERIFY(!board->session(s.key()).archived);
 }
@@ -462,17 +464,6 @@ void BoardTest::hidesWhatEndedEmpty()
     QVERIFY(!board->session(lone.key()).archived);
     board->tick();
     QVERIFY(!board->session(lone.key()).archived);
-}
-
-void BoardTest::aSummaryLeavesTheArchiveAlone()
-{
-    Script s(u"s1"_s);
-    TestBoard board;
-    board->apply({s.turn(kNoon)});
-    board->setArchived(s.key(), true);
-    board->apply({s.summary(kNoon + 1min, u"Adding a cart"_s)});
-    QVERIFY(board->session(s.key()).archived);
-    QCOMPARE(board->session(s.key()).summary, u"Adding a cart"_s);
 }
 
 void BoardTest::aPlaceholderStaysOutOfSight()
