@@ -32,7 +32,7 @@ The agent, project, machine and account of a session are [pills](design.md#a-ses
 - **It lists** what the sessions have, the archived ones too, and what has a look but no session any more, so that the look can be taken away.
 - **OK saves what I changed,** one request for each pill. When some fail, the window stays open, says why, and keeps those marked as changed. Cancel drops the changes, and so does going on to another collector, which has looks of its own.
 - **On a secondary** the window only shows the looks, and says where they are changed.
-- **A notification** has the looks of the collector that the windows show, also when another collector sent it, for the picture of its project on macOS and Windows (`NoticePicture`).
+- **A notification** has the looks of the collector that the windows show, also when another collector sent it, for [the picture of its project](design.md#what-a-notification-looks-like) (`NoticePicture`). So it is on the phones, with the looks of the collector that the app shows.
 
 **On Android,** the project, machine, account and agent have their looks too. The agent's pill shows where a [session layout](mobile.md#session-layouts) has it.
 

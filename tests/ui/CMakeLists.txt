@@ -53,6 +53,9 @@ foreach(test tst_androidicon tst_iconfinder)
 endforeach()
 
 highraven_add_test(tst_noticepicture SOURCES tst_noticepicture.cpp LIBRARIES highraven_ui)
+highraven_add_test(tst_noticecases
+    SOURCES tst_noticecases.cpp
+    LIBRARIES highraven_ui highraven_shared_cases)
 
 highraven_add_test(tst_hiding
     SOURCES tst_hiding.cpp FakePanels.h ../platform_gui/FakeHotkey.h ../tray/FakeTrayPlace.h

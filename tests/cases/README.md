@@ -41,6 +41,7 @@ Sessions, settings, states and the other words are those of the [protocol](../..
 | `hours_settings.json` | `settings` of a view of the hours | what it asks the collector for: `filter` and `count`, whole; and its `columns` | `tst_viewcases` |
 | `hours.json` | `answer`, what the collector gives for a day | `counted_seconds` of the day, and its `hours` | `tst_viewcases` |
 | `text.json` | `text`, which one it is; the rest depends on it | the text | `tst_viewcases` |
+| `notice.json` | `notice`, as the collector sends it; `shows_status`, whether a picture with the badge of its status is beside the text | the `title`, `subtitle` and `text` of its [notification](../../docs/design.md#what-a-notification-looks-like); with a project also what its picture has without a chosen icon: the `initials`, and their `color` | `tst_noticecases` |
 | `look.json` | `choices` of a [session layout](../../docs/design.md#the-file), as a file has them; a `change` of some of them, when it matters | what is `shown`, and what is `written` back | `tst_lookcases` |
 | `pills.json` | `sessions`, in any order; `settings` of the view; `choices` of its layout; `now`; the `accounts` of the collector, when they matter | the pills of each session that has a row | `tst_lookcases` |
 | `branches.json` | `session`; `choices` of the layout, with `at_most` branches; `now` | the `lines` of its branches, how many `more` there are, and how many of those have `problems` | `tst_branchcases` |

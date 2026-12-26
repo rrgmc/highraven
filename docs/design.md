@@ -744,21 +744,32 @@ The first version shows simple notifications, in one fixed look for each system.
 - a notice stays data (kind, session, reason, project, question, times) until the code that shows it, and is never passed around as finished text;
 - each system's native code sits behind one small interface.
 
-#### The notifications of macOS and Windows
+#### What a notification looks like
 
-A notification of these two has three lines and a small picture, at the right on macOS and at the left on Windows (`noticeLines()`, `NoticePicture`):
+The same on every computer and on the phones: three lines and a small picture (`noticeLines()`, `NoticePicture`):
 
 > **shop**<br>
 > **Fix the tray icon**<br>
 > Should I merge it?
 
 - **The project comes first,** without its owner, as it is what I look for. Then the session's title. The computer is left out.
-- **The picture is the project's too:** [the icon chosen for its pill](pills.md), or else its initials on a color. That color is made of the project's full name, so it is always the same, on every computer. Twelve colors are few, so two projects can have the same one.
+- **The picture is the project's too:** [the icon chosen for its pill](pills.md), or else its initials on a color. That color is made of the project's full name, so it is always the same, on every device. Twelve colors are few, so two projects can have the same one.
 - **The status is a badge** at a corner of the picture. A question goes without "Needs input", as the badge says it. Everything else begins with its status in words: "CI failed: #8: a check failed", "Turn finished", "May need input". So does a question when there is no picture.
-- **Without a project,** as when the main collector is away, the text is in the simple style and the picture is the status alone.
-- **The notifications of one session are one stack** on macOS, where the system groups them.
+- **Without a project,** as when the main collector is away, the title is the status and the session's title: "Needs input: Fix the tray icon". The picture is the status alone.
+- **The three languages have the same rules,** and the [shared cases](../tests/cases/README.md) `notice.json` check the lines, the initials and the colors. Each draws the picture itself, with the same measures.
 
-Linux and the phones keep the simple style, without a picture. *Why no pills on Windows:* it had [a row of them](platforms.md#windows) below the text until December 2026, which would now say the status and the project twice.
+Where the systems differ:
+
+| | Picture | Lines |
+|---|---|---|
+| **macOS** | at the right | A title, a subtitle and a text. The notifications of one session are one stack, where the system groups them |
+| **Windows** | at the left | three texts |
+| **Linux** | where the desktop puts it | The session's title is the first line of the body |
+| **iOS** | at the right, and large when opened | as on macOS |
+| **Android** | at the right | The session's title is bold in the text. Until the notification is opened, both share one line: "**Fix the tray icon** · Should I merge it?" |
+| **[ntfy](collector.md#ntfy)** | none | The status in words, and never the question |
+
+*Why no pills on Windows:* it had [a row of them](platforms.md#windows) below the text until December 2026, which would now say the status and the project twice.
 
 ### Opening a session in its own app
 

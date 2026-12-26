@@ -111,6 +111,8 @@ freedesktop.org's Desktop Notifications over D-Bus. As its specification says, a
 - `Notify` answers with a number, and `CloseNotification` with that number takes the notification away.
 - **The actions** are pairs of a name and a text. The one named `default` is the click, and `ActionInvoked` says which one it was. Each desktop shows the others in its own way.
 - **The numbers count only while the program runs:** a server that starts again gives them anew. So one of an earlier run is left alone.
+- **The picture** is the hint `image-path`, an address that begins with `file://`. Where the desktop shows it, and how large, is its own choice.
+- **The body** may have line breaks. Some desktops show one line of it until the notification is opened.
 - `NotificationClosed` comes when one expires too. A desktop that then still lists it keeps it there. Its reason says which it was: 1 expired, 2 closed by the user, 3 taken away by `CloseNotification`.
 
 ## Starting at logon

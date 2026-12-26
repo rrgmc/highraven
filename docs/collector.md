@@ -291,12 +291,13 @@ The delay is there for what is over without a notice. So it is short where the s
 
 A wait is told at its moment by a timer of its own, and what a forge says at the next tick.
 
-A notice carries its ID, the session, the kind, the time, the title, project and machine, the question when there is one, the reason of the wait (`plan` reads "Plan to approve"), [why the turn failed](protocol.md#why-a-turn-failed), or the status that it tells of, and the ID of the event that began the wait. The notice is sent as these separate fields, never as finished text, so that each machine can show it [in its own style](design.md#notifications). The simple style reads:
+A notice carries its ID, the session, the kind, the time, the title, project and machine, the question when there is one, the reason of the wait (`plan` reads "Plan to approve"), [why the turn failed](protocol.md#why-a-turn-failed), or the status that it tells of, and the ID of the event that began the wait. The notice is sent as these separate fields, never as finished text, so that each machine can show it [in its own way](design.md#notifications). It reads:
 
-> **Needs input: Fix the tray icon**
-> Should I merge it? (example/shop, laptop)
+> **shop**<br>
+> **Fix the tray icon**<br>
+> Should I merge it?
 
-A guess reads "May need input: …" instead. Never a prompt, a reply or a summary. macOS and Windows have [another style](design.md#the-notifications-of-macos-and-windows), which leads with the project.
+A guess reads "May need input: …" instead. Never a prompt, a reply or a summary. [What a notification looks like](design.md#what-a-notification-looks-like) has the rest, with its picture.
 
 ### The computer in use
 
@@ -371,6 +372,7 @@ For the phone. Off until an address is set, and meant for a server of my own on 
 - Set in `config.json`: `"ntfy": {"address": "http://ntfy.example/topic", "token": "…"}`. The token may be left out, and one with a space or an odd character in it is not sent. With an empty address the token stays for later, and nothing is sent.
 - Publish as JSON to the server's root, with the topic in the body, so titles need no header encoding. No redirect is followed, and no proxy used.
 - The priority is high for needs input, but not for a guess. The question is never sent.
+- The title is the project without its owner. The message has the session's title and, on the next line, the status in words, such as "Needs input". Without a project, the title is the session's, and the message is the status.
 - While a viewer (a phone or tablet with [the app](mobile.md)) is paired with this collector, a notice about a session has `click`, which a tap on the notification opens: `highraven:session/<id>`, with the session's ID as [the API](protocol.md#api) has it, percent-encoded but for its `:`. With no viewer paired there is no `click`, and a tap opens ntfy: without the app, nothing would open the link. It counts from the next notice after pairing or removing one. A phone that gets ntfy but has no app also gets the link while another is paired.
 - With [`"phones": "away"`](#phones-only-when-away) it gets only what is sent while no computer is in use.
 - A failed post is logged and dropped. One goes out at a time, with 10 s each.

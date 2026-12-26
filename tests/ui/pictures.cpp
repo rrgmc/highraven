@@ -214,7 +214,8 @@ void drawAppIcons(const QString &file, bool dark)
         qWarning("cannot write %s", qPrintable(file));
 }
 
-// The square pictures of the notifications on macOS and Windows: large, and as small as they show there.
+// The square pictures of the notifications on macOS and Windows: large, and as small as they show
+// there.
 void drawNoticePictures(const QString &file)
 {
     PillLooks looks;
