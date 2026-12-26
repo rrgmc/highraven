@@ -25,6 +25,10 @@ bool isElsewhere(const QString &path, const QStringList &places);
 // Opens `file` to read it, when it is a file: a pipe or a device could be read without end.
 bool openFile(QFile &file, QIODevice::OpenMode how = QIODevice::ReadOnly);
 
+// The same for a file that another program may replace or delete while it is read. On Windows an
+// open file is in the way of that, unless whoever opens it allows it. One file for each system.
+bool openShared(QFile &file);
+
 // The server of a drive that is connected to one. One file for each system.
 QString serverOfDrive(const QString &path);
 

@@ -46,6 +46,10 @@ highraven_add_test(tst_antigravitystatusline
 highraven_add_test(tst_collectorsender
     SOURCES tst_collectorsender.cpp FakeCollector.h
     LIBRARIES highraven_watcher_core highraven_secure_test_support)
+# What is selected in the desktop app, with a time that the test moves.
+highraven_add_test(tst_selectedsessions
+    SOURCES tst_selectedsessions.cpp FakeCollector.h
+    LIBRARIES highraven_watcher_core highraven_secure_test_support highraven_virtual_time)
 # The account's usage, with programs in the place of claude, codex and agy.
 highraven_add_test(tst_usagewatch LABELS slow
     SOURCES tst_usagewatch.cpp
