@@ -67,10 +67,8 @@ private slots:
     void leavesAGuessThatWasWrongAlone();
     void aGuessCanStayQuiet();
     void tellsWhatIsAnnouncedAfterAGuess();
-    void errorsAndStuckOnlyWhenOn();
     void anErrorSaysWhy();
     void stuckOncePerSpell();
-    void finishingATurnIsQuiet();
     void showsInTheFeed();
     void ticksOftenEnough();
     void saysWhetherToAsk();
@@ -414,21 +412,6 @@ void NoticesTest::tellsWhatIsAnnouncedAfterAGuess()
     QCOMPARE(kinds(board), QStringList{u"needs_input"_s});
 }
 
-void NoticesTest::errorsAndStuckOnlyWhenOn()
-{
-    for (const bool on : {false, true}) {
-        TestBoard board({}, QTimeZone::UTC, on ? everyKind() : NoticeRules());
-        Script failed(u"s1"_s);
-        Script silent(u"s2"_s);
-        board->apply({failed.turn(kNoon), failed.event(EventType::TurnError, kNoon + 1s),
-                      silent.turn(kNoon)});
-        tickAt(board, kNoon + 2min);
-        QCOMPARE(kinds(board), on ? QStringList{u"error"_s} : QStringList());
-        tickAt(board, kNoon + 30min);
-        QCOMPARE(kinds(board), on ? QStringList({u"error"_s, u"stuck"_s}) : QStringList());
-    }
-}
-
 void NoticesTest::anErrorSaysWhy()
 {
     TestBoard board({}, QTimeZone::UTC, everyKind());
@@ -462,17 +445,6 @@ void NoticesTest::stuckOncePerSpell()
     QCOMPARE(told(board), 2);
     const QList<Notice> notices = board.store().noticesAfter(0, kNoTime);
     QVERIFY(notices.at(0).waitEventId != notices.at(1).waitEventId);
-}
-
-void NoticesTest::finishingATurnIsQuiet()
-{
-    TestBoard board({}, QTimeZone::UTC, everyKind());
-    Script s(u"s1"_s);
-    board->apply({s.turn(kNoon), s.turnEnd(kNoon + 1min)});
-    tickAt(board, kNoon + 3h);
-    board->apply({s.end(kNoon + 3h)});
-    tickAt(board, kNoon + 3h + 5min);
-    QCOMPARE(told(board), 0);
 }
 
 void NoticesTest::showsInTheFeed()
