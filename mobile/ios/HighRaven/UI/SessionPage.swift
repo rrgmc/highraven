@@ -411,6 +411,7 @@ private struct Repositories: View {
             let place = joined(line.repo, line.dir, line.branch, access(line.status?.status))
             if !place.isEmpty { Text(place).quiet(lines: 4).textSelection(.enabled) }
         }
+        .faded(line.isFaded)
         ForEach(line.pulls.indices, id: \.self) { pull(line.pulls[$0]) }
         let tags = line.status?.tags ?? []
         ForEach(tags.indices, id: \.self) { tag(tags[$0]) }

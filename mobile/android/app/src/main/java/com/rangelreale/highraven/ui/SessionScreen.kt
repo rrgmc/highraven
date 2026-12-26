@@ -401,7 +401,7 @@ private fun Repositories(repos: List<RepoLine>, now: Instant) = Section(stringRe
 
 @Composable
 private fun Repository(line: RepoLine, now: Instant) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(Modifier.fadedIf(line.isFaded), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(line.name, style = MaterialTheme.typography.titleSmall)
         val status = when (line.status?.status) {
             "not_pushed" -> stringResource(R.string.not_pushed)
