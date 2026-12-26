@@ -4,6 +4,7 @@ highraven_add_library(highraven_ui
     AppToolBar.cpp AppToolBar.h
     AppTray.cpp AppTray.h
     Banner.cpp Banner.h
+    ChangelogDialog.cpp ChangelogDialog.h
     CollectorButton.cpp CollectorButton.h
     CollectorCommands.cpp CollectorCommands.h
     DockCounts.cpp DockCounts.h
@@ -15,9 +16,11 @@ highraven_add_library(highraven_ui
     PageLimits.h
     PanelPopup.cpp PanelPopup.h
     QuickFilters.cpp QuickFilters.h
+    ReleaseNotesView.cpp ReleaseNotesView.h
     SettingsDialog.cpp SettingsDialog.h
     SettledNotices.cpp SettledNotices.h
     UiSettings.cpp UiSettings.h
+    UpdateDialog.cpp UpdateDialog.h
     UpdateNotifier.cpp UpdateNotifier.h
     UsagePopup.cpp UsagePopup.h
     WindowColor.cpp WindowColor.h

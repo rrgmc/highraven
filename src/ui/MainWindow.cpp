@@ -510,6 +510,10 @@ void MainWindow::Private::buildMenus()
     updates->setObjectName(QStringLiteral("checkForUpdates"));
     updates->setMenuRole(QAction::ApplicationSpecificRole); // on macOS below About
     help->addAction(updates);
+    QAction *changelog =
+        action(MainWindow::tr("Changelog..."), {}, [this] { emit q->changelogRequested(); });
+    changelog->setObjectName(QStringLiteral("changelog"));
+    help->addAction(changelog);
     aboutAction = action(MainWindow::tr("About High Raven"), {}, [this] { about(); });
     aboutAction->setMenuRole(QAction::AboutRole);
     help->addAction(aboutAction);

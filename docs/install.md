@@ -13,7 +13,7 @@ Windows 10 (version 1809) or newer, 64 bits.
 
 It installs for your user alone, in `%LOCALAPPDATA%\Programs\HighRaven`, and needs no administrator. Start it from Explorer or from a terminal of your own, not from a session of the Claude Desktop app, whose programs [see folders and a registry of their own](platforms.md).
 
-High Raven tells you when a newer version is out, and **Help > Check for Updates…** looks at once. To upgrade, start the setup of the new version. It stops what runs, keeps your choices, and starts it again. Sessions go on, and their events wait until then. The window opens again when you press **Finish** with **Start High Raven** ticked.
+High Raven tells you when a newer version is out, and **Help > Check for Updates…** looks at once. The notice says what changed since your version, and **Help > Changelog…** has every version. To upgrade, start the setup of the new version. It stops what runs, keeps your choices, and starts it again. Sessions go on, and their events wait until then. The window opens again when you press **Finish** with **Start High Raven** ticked.
 
 The collector can also run as a [Windows service](#the-collector-as-a-windows-service), with nobody signed in.
 
