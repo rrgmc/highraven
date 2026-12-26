@@ -45,8 +45,10 @@ const HooksFormat &claudeHooks()
                                                {u"PermissionRequest"_s},
                                                {u"Notification"_s},
                                                {u"PostToolUse"_s},
+                                               {u"PostToolUseFailure"_s},
                                                {u"Stop"_s},
                                                {u"StopFailure"_s},
+                                               {u"Interrupt"_s},
                                                {u"SubagentStart"_s},
                                                {u"SubagentStop"_s},
                                                // A second and a half for all of its hooks.

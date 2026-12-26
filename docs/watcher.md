@@ -142,7 +142,7 @@ Claude's Desktop app needs none of this: archiving a session there [ends it](cla
 Some agents say nothing when I break a turn off, and the session would seem to work, or to wait for me, until its next event. Their transcripts do say it, so the watcher looks there (`src/watcher/BrokenTurns`):
 
 - **Antigravity:** I cancel a turn, or decline an approval over ACP.
-- **Claude Code:** I press Esc, stop the session in the app, or decline an approval without a word ([what it writes](claude-code.md#a-turn-that-is-broken-off)).
+- **Claude Code:** I press Esc, stop the session in the app, or decline an approval without a word ([what it writes](claude-code.md#a-turn-that-is-broken-off)). Its hook `Interrupt` says so at once, and then nothing is looked for. The transcript is for an older version, and for a session that ends before the hook has run.
 
 How it looks:
 
@@ -154,7 +154,7 @@ How it looks:
 
 ### An approval that was given
 
-Claude Code's hooks say that an approval is asked for, and then nothing until the tool has ended. So a session would show "Needs input" for as long as an approved command runs. Its program lists what its sessions do, so the watcher asks that (`src/watcher/AnsweredApprovals`, [the list](claude-code.md#the-list-of-this-computers-sessions)):
+Claude Code's hooks say that an approval is asked for, and then nothing until the tool has ended, well or with an error. So a session would show "Needs input" for as long as an approved command runs. Its program lists what its sessions do, so the watcher asks that (`src/watcher/AnsweredApprovals`, [the list](claude-code.md#the-list-of-this-computers-sessions)):
 
 - **Only while an approval is open.** The first look is 0.3 s after it was asked for, and the next ones each after a tenth of the wait so far, between 1 s and 15 s. A look takes 0.07 s, and has a limit of 5 s. Sessions of one config folder share it.
 - **The list must have shown the session as `waiting`,** and then as `busy` twice, half a second apart: between two approvals it can be `busy` for a moment. A version that never says `waiting` changes nothing, and after a minute it is asked no more.
@@ -195,7 +195,7 @@ An agent that is killed or crashes says nothing, and some never do. So the watch
 
 ### The heartbeat throttle
 
-`PostToolUse` comes with every tool call. Send at most one per session every 30 s (a setting), except:
+`PostToolUse` comes with every tool call, or `PostToolUseFailure` when it failed. Send at most one per session every 30 s (a setting), except:
 
 - the first after any state but `working`, so that approving a permission clears the wait at once;
 - one that carries a pull request link, or a changed list of repositories, branches or tasks;

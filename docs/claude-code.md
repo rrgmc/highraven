@@ -22,15 +22,17 @@ Every hook gets JSON on stdin with `session_id`, `transcript_path`, `cwd`, `hook
 | `PermissionRequest` | `tool_name`, `tool_input`; comes before the dialog shows |
 | `Notification` | `notification_type`, `message` |
 | `PostToolUse` | `tool_name`, `tool_input`, `tool_response`; only for a tool that succeeded |
+| `PostToolUseFailure` | `tool_name`; a call that ran and failed ([below](#a-call-that-failed)) |
 | `Stop` | `last_assistant_message`, `model`, `context_window.context_window_size`, [`background_tasks`](#work-in-the-background) |
 | `StopFailure` | the turn ended with an error; `error` says which ([below](#a-turn-that-failed)) |
+| `Interrupt` | a turn that was stopped, in place of `Stop` ([below](#a-turn-that-is-broken-off)); since 2.1.335 |
 | `SubagentStart`, `SubagentStop` | `agent_id`, `agent_type`; on stop also `agent_transcript_path`, `model` and the window, and no `last_assistant_message` |
 | `SessionEnd` | `reason`: `clear`, `resume`, `logout`, `prompt_input_exit`, `other` |
 
 - Every hook that runs inside a subagent carries its `agent_id`.
 - **Notification types that mean a wait:** `permission_prompt`, `elicitation_dialog`, `elicitation_url_dialog`, `agent_needs_input`. `idle_prompt` comes about 60 s after a turn ends with nothing typed since. The rest (`auth_success`, `quota_*`, …) say nothing about the state.
 - `permission_prompt` comes about six seconds after the dialog; `PermissionRequest` is the earlier signal. Use both.
-- **We have no hook for an interrupted turn.** Claude Code has one, `Interrupt`, by its [documentation](https://code.claude.com/docs/en/hooks) since 2.1.335; before, it was no hook event, and Claude Code warned about it. The transcript says it with every version ([below](#a-turn-that-is-broken-off)).
+- **A settings file that names a hook unknown to it** makes Claude Code 2.1.331 and older open a dialog at the start, by its changelog. `Interrupt` is such a hook there, so High Raven asks for [2.1.332 or newer](install.md#the-hooks). Not tried.
 - **`session_title` is there only for custom titles** (`--name`, `/rename`). Titles the app makes itself never reach hooks, so the first prompt is the fallback.
 - Prompts can start with Claude Code's own tags. For a title, take out `<pasted_content …>` and `<command-name>` but keep the text they wrap, and skip whole blocks of `<system-reminder>` and `<local-command-caveat>`.
 - **A clear in the Desktop app ends one session and starts another** (app 19.39161.4, Claude Code 2.1.353, Windows 11, seen once): `SessionEnd` with `reason` `other`, not `clear`, then 6 s later a new session ID whose `SessionStart` has `source` `startup`. The app's own ID and link stay the same, and so does its custom title: the first prompt after the clear came without `session_title`, and every later one had the old title. So nothing tells the clear apart from closing a session and starting another, and the new session shows under the old title.
@@ -214,8 +216,21 @@ Seen in 22 breaks in the transcripts of one Mac, 17 of the Desktop app and 5 of 
 - **The line** is of the type `user`, with one text: `[Request interrupted by user]`, or `[Request interrupted by user for tool use]` when a tool ran or waited for an approval. It has a `timestamp`. It is not documented.
 - **It is not the last line.** Others follow at once: `queue-operation`, `last-prompt`, `custom-title`, `bridge-session`, `system` and more. They took at most 4 KB up to the next line of the conversation, or to the end of the file.
 - **What came next** in the conversation was a line of mine in 15 of them, one with the tag `<task-notification>`, and nothing in 7.
-- **Tried with `claude -p`** and its stream of JSON (2.1.356, macOS): 0.03 s after the request to interrupt, the transcript had the part of the reply so far and then the line. `Interrupt` ran in the same second, with `source` `user`, `reason` `stop` and `via` `client`, and `Stop` did not run. The hook would be faster than looking at the transcript. It is not used, since an older Claude Code may not take a settings file that names it, and since every computer would have to write its hooks again.
+- **Tried with `claude -p`** and its stream of JSON (2.1.356, macOS): 0.03 s after the request to interrupt, the transcript had the part of the reply so far and then the line. `Interrupt` ran in the same second, with `source` `user`, `reason` `stop` and `via` `client`, and `Stop` did not run.
+- **The hook `Interrupt`** is faster than looking at the transcript, and is used since December 2026. The transcript is still looked at, for the breaks that no hook tells of:
+  - **When the process ends right after the break,** Claude Code ends the hook too. Three sessions of `claude -p` that ended 0.6 s after it lost the event of a slow test hook; one that stayed open for 4 s did not (2.1.358, macOS). It does not run while Claude Code exits, by the [documentation](https://code.claude.com/docs/en/hooks).
+  - **Not for a subagent,** and not when queued messages are sent with Ctrl+Enter, by the same page.
+  - `source` can also be `session` (Claude in another session) or `system`, and `reason` `permission_denied`, `rewind` or `other`. All count as a stop.
+- **A call that runs when the turn is stopped** gives no `PostToolUseFailure`.
 - `~/.claude/sessions/<pid>.json` ([below](#links-to-a-session-in-the-desktop-app)) has a `status` too, `busy` or `idle`. It is not used: what a break writes there was not seen.
+
+### A call that failed
+
+`PostToolUseFailure`, seen with `claude -p` (2.1.358, macOS):
+
+- **It comes for** a shell command that ended with an error, and for a file that `Read` did not find. `error` then has the command's output, and `is_interrupt` was false.
+- **It does not come for** a call that was refused, nor for a pipe whose last command succeeded, such as `false | cat`: that is a `PostToolUse`.
+- **Only the tool's name is read.** The command did not do what it was meant to, so it adds no repository, pull request or tag, and `error` stays on the machine.
 
 ### A turn that failed
 

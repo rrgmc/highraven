@@ -35,8 +35,10 @@ constexpr HookName kHooks[] = {
     {"UserPromptSubmit"_L1, EventType::TurnStart},
     {"PermissionRequest"_L1, EventType::InputRequired},
     {"PostToolUse"_L1, EventType::ToolEnd},
+    {"PostToolUseFailure"_L1, EventType::ToolEnd},
     {"Stop"_L1, EventType::TurnEnd},
     {"StopFailure"_L1, EventType::TurnError},
+    {"Interrupt"_L1, EventType::TurnEnd},
     {"SubagentStart"_L1, EventType::SubagentStart},
     {"SubagentStop"_L1, EventType::SubagentEnd},
     {"PreCompact"_L1, EventType::ContextCompact},
@@ -346,16 +348,21 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
     read.window =
         input.value("context_window"_L1).toObject().value("context_window_size"_L1).toInteger();
 
-    const ToolCall call =
-        claudeCall(input.value("tool_name"_L1).toString(), input.value("tool_input"_L1).toObject(),
-                   input.value("tool_response"_L1));
+    // A call that failed did nothing that counts, and its input can be what was wrong with it. So
+    // only its tool is read, and its error stays here.
+    const bool failed = hook == "PostToolUseFailure"_L1;
+    const QString tool = input.value("tool_name"_L1).toString();
+    const ToolCall call = failed ? ToolCall{.tool = tool}
+                                 : claudeCall(tool, input.value("tool_input"_L1).toObject(),
+                                              input.value("tool_response"_L1));
     read.check.add(call.check);
     switch (event.type) {
     case EventType::SessionStart:
         event.source = input.value("source"_L1).toString();
         break;
     case EventType::TurnStart:
-        // No hook says that a turn was broken off, so its transcript is looked at (BrokenTurns).
+        // `Interrupt` does not come from every version, nor when the process ends at once, so the
+        // transcript is looked at too (BrokenTurns).
         read.knownSteps = handOver.at.toMSecsSinceEpoch();
         read.prompt = input.value("prompt"_L1).toString();
         if (const OurSkill skill = ourSkillIn(read.prompt); skill.isOurs) {
@@ -387,8 +394,13 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
         event.needs = needs;
         break;
     case EventType::ToolEnd:
+        // The turn ends with it, and this would set the session working again.
+        if (failed && input.value("is_interrupt"_L1).toBool())
+            return std::nullopt;
         event.tool = call.tool;
         read.call = call;
+        if (failed)
+            break;
         if (call.tool == "Skill"_L1) {
             const QJsonObject skill = input.value("tool_input"_L1).toObject();
             read.report =
@@ -404,6 +416,12 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
         }
         break;
     case EventType::TurnEnd:
+        if (hook == "Interrupt"_L1) {
+            if (!event.subagentId.isEmpty())
+                return std::nullopt; // a subagent has an end of its own
+            event.stopReason = kStopCanceled;
+            break;
+        }
         event.stopReason = u"end_turn"_s;
         read.reply = input.value("last_assistant_message"_L1).toString();
         // Absent when its list of tasks cannot be reached: then nothing is said of what runs.

@@ -26,6 +26,9 @@ private slots:
     void titles();
     void questions();
     void theTurnsEnd();
+    void aStoppedTurn();
+    void aFailedCall_data();
+    void aFailedCall();
     void whatRunsAfterTheTurn();
     void theAgentsOwnPrompt_data();
     void theAgentsOwnPrompt();
@@ -55,8 +58,10 @@ void ClaudeAdapterTest::types_data()
     row("UserPromptSubmit", {}, "turn.start");
     row("PermissionRequest", {}, "input.required");
     row("PostToolUse", {}, "tool.end");
+    row("PostToolUseFailure", {}, "tool.end");
     row("Stop", {}, "turn.end");
     row("StopFailure", {}, "turn.error");
+    row("Interrupt", {}, "turn.end");
     row("SubagentStart", {}, "subagent.start");
     row("SubagentStop", {}, "subagent.end");
     row("PreCompact", {}, "context.compact");
@@ -90,6 +95,10 @@ void ClaudeAdapterTest::whatSaysNothing_data()
     QTest::newRow("another notification")
         << hook(1, u"Notification"_s, {{"notification_type"_L1, "auth_success"_L1}});
     QTest::newRow("a hook of the future") << hook(1, u"Telepathy"_s);
+    QTest::newRow("a call that ends with its turn") << hook(
+        1, u"PostToolUseFailure"_s, {{"tool_name"_L1, "Bash"_L1}, {"is_interrupt"_L1, true}});
+    QTest::newRow("a subagent that is stopped")
+        << hook(1, u"Interrupt"_s, {{"agent_id"_L1, "a1"_L1}});
     QTest::newRow("no session") << hook(1, u"Stop"_s, {}, QString());
     HandOver stranger = hook(1, u"Stop"_s);
     stranger.agent = u"somebody"_s;
@@ -346,6 +355,54 @@ void ClaudeAdapterTest::theTurnsEnd()
 }
 
 // M20: what still runs at a turn's end, as Claude Code's documents give `background_tasks`.
+void ClaudeAdapterTest::aStoppedTurn()
+{
+    // As 2.1.358 sends it.
+    const auto read = readAgentEvent(
+        hook(1, u"Interrupt"_s,
+             {{"source"_L1, "user"_L1}, {"reason"_L1, "stop"_L1}, {"via"_L1, "client"_L1}}));
+    QCOMPARE(read->event.stopReason, kStopCanceled);
+    QVERIFY(!read->event.runningSubagents); // it says nothing of them
+    QVERIFY(!read->leavesWork);
+    QVERIFY(read->reply.isEmpty());
+}
+
+void ClaudeAdapterTest::aFailedCall_data()
+{
+    QTest::addColumn<QString>("tool");
+    QTest::addColumn<QJsonObject>("input");
+    QTest::newRow("a command") << u"Bash"_s << QJsonObject{{"command"_L1, "git push --tags"_L1}};
+    QTest::newRow("an edit") << u"Edit"_s << QJsonObject{{"file_path"_L1, "/work/shop/a.cpp"_L1}};
+    QTest::newRow("our skill") << u"Skill"_s << QJsonObject{{"skill"_L1, "highraven-summary"_L1}};
+    QTest::newRow("a question") << u"mcp__ccd_turn__wrap_up"_s
+                                << QJsonObject{{"ask"_L1, "Merge it?"_L1}};
+    // Such input is why a call fails, and no sign that the format has changed.
+    QTest::newRow("a list that cannot be read")
+        << u"mcp__ccd_turn__update_plan"_s << QJsonObject{{"items"_L1, "none"_L1}};
+}
+
+// It shows that the session works, and nothing that it would have done counts.
+void ClaudeAdapterTest::aFailedCall()
+{
+    QFETCH(QString, tool);
+    QFETCH(QJsonObject, input);
+    const auto read = readAgentEvent(hook(1, u"PostToolUseFailure"_s,
+                                          {{"tool_name"_L1, tool},
+                                           {"tool_input"_L1, input},
+                                           {"error"_L1, "Exit code 1\nsecret"_L1},
+                                           {"is_interrupt"_L1, false}}));
+    QVERIFY(read);
+    QCOMPARE(read->event.tool, tool);
+    QVERIFY(read->check.results().isEmpty());
+    QVERIFY(!read->question);
+    QVERIFY(read->report == Report::None);
+    QVERIFY(read->call->command.isEmpty());
+    QVERIFY(read->call->paths.isEmpty());
+    QVERIFY(!read->call->isWork);
+    QVERIFY(!read->call->tasks);
+    QVERIFY(!QJsonDocument(read->event.toJson()).toJson().contains("secret"));
+}
+
 void ClaudeAdapterTest::whatRunsAfterTheTurn()
 {
     const auto stop = [](const QJsonArray &tasks) {
