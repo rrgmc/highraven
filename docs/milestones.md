@@ -30,6 +30,7 @@ The order of work for the first version of [the design](design.md). Tick a miles
 | [x] | [M23 Session layouts](#m23-session-layouts) | M6 |
 | [x] | [M24 Session layouts on phones and tablets](#m24-session-layouts-on-phones-and-tablets) | M12 (V3, V4), M23 |
 | [x] | [M25 Attention and ongoing sessions](#m25-attention-and-ongoing-sessions) | M15, M19, M20; M12 (V3, V4) for the phones |
+| [ ] | [M26 Seen and unseen](#m26-seen-and-unseen) | M15, M25; M12 (V3, V4) for the phones |
 
 No milestone is tested on a Linux desktop ([decision](design.md#decisions)): there, code only has to build. The headless collector is tested on Linux, in a container.
 
@@ -892,3 +893,78 @@ Each step is a pull request with its tests, and brings the documents that it cha
 **Left out:** an end at a date, as the age already shows a forgotten hold; "Done", as archiving does that; and a session pinned to the top, which is about the order.
 
 Done when a session on hold with a blocked pull request notifies nothing, and tells once when that pull request is ready to merge; when a muted one that asks something is in no count and on no phone until I prompt it; when an ongoing one is still on the board after a quiet week and reads "Idle" after my next prompt; when a priority one tells once that its turn finished and is Normal again; and when a level that only the collector has shows, counts and can be chosen in an app that does not know it.
+
+## M26 Seen and unseen
+
+What is new since I last looked? A session is **unseen** from the moment it needs me, fails or finishes a turn, until I look at it. Its line shows that, on every device. Decided on 2026-12-26.
+
+In the events of one Mac from 19 to 26 December 2026, 598 of 2,378 finished turns (25%) had no new prompt within 15 minutes. For those the board cannot say whether I have looked. Whether a notice was [handled](collector.md#handled-on-one-device) does not tell: a finished turn has no notice, unless the session has the level Priority.
+
+**It says what is new, and never whose move it is.** The status, the state, the counts, the order and the notifications do not change with it.
+
+### What makes a session unseen
+
+| What happens | Unseen? |
+|---|---|
+| It needs me (`needs_input`, `may_need_input`) | yes, as long as it waits. Once the wait is over, that is no news any more |
+| A turn failed (`error`) | yes |
+| A turn finished, by [the rules of `turn_finished`](collector.md#a-finished-turn), and stays so for 15 seconds | yes. It stays unseen when the agent goes on by itself |
+| I broke the turn off | no, I was there |
+| The turn only gave a summary or the progress (`for_report`) | no |
+| The session is possibly stuck, or a pull request of it changed | no: the first is a guess from the clock, and the second has its own notifications |
+
+A session that is Muted or archived shows no mark. One that was on the board before the update counts as seen.
+
+### What makes it seen
+
+| What I do | Seen? |
+|---|---|
+| I prompt it, answer it or break it off | yes |
+| I click or tap its notification | yes |
+| I open its details, its page or its terminal | yes |
+| I select it in a list that a panel **Session details** goes by | yes, once the panel has shown it for a second. Its notices are handled then too |
+| I select it in any other list | no |
+| I close its notification | no |
+| I have it in front in Claude's desktop app | yes, if [step 1](#steps-of-m26) shows that this can be told |
+| Its details are open already while something new happens | no: an open window does not say that somebody looks |
+
+### How it looks
+
+The title is bold, as in a mail program, in every session layout and on the phones. The tooltip, the details and the screen readers say it in words: "New since you last looked". The state's dot stays as it is, since a second dot beside it would say two things in one form.
+
+### On the wire
+
+- **A session has `unseen_since`,** the time of the oldest news that I have not seen, and none when there is nothing new. The collector works it out, so that all apps agree.
+- **Opening a session needs no new request.** The apps send `POST /notices/handled` with the session [already](protocol.md#handling-a-notice), also when it has no notice. A viewer may send it too.
+- **A new event `seen`** comes from the watcher, for what I read in Claude's app. It has `until`, the time of the last event of the session that I have seen. As with `details`, it is no sign of life and changes no state.
+- **A new kind of mark,** `seen` with `until`, goes between a primary and its secondary. The later `until` counts.
+
+### In the collector
+
+It keeps one time for each session, `seen_until`: how far the session had come when I last looked, by the clock of the session's computer, as `known_until` of [a level](protocol.md#a-level-as-a-mark) does. News from after it is unseen. It only ever moves forward. So a late event, a restart or a clock that is wrong brings no old news back.
+
+### In the watcher
+
+Claude's desktop app keeps a file for each session with the time `lastFocusedAt` ([what is known](claude-code.md#when-the-desktop-app-had-a-session-in-front)). The watcher looks at it only while a session of that app has news that was not seen, with growing pauses and an end. It reads that time and the session's ID, and nothing else of the file.
+
+**What leaves the machine:** that a session was seen, up to which of its events. Not when Claude's app was in front. The collector still learns roughly when, as the event arrives soon after. The list in [Security and privacy](design.md#security-and-privacy) gets this.
+
+The file is not documented. When it is missing, or has no such time, the session just stays unseen until I do one of the other things. Sessions in a terminal, in VS Code and of other agents have only those.
+
+### Steps of M26
+
+Each step is a pull request with its tests, and brings the documents that it changes up to date.
+
+1. [ ] **When `lastFocusedAt` changes,** with me at the Mac: when I select a session, when the app comes to the front with it, while it stays in front, when I leave it, in a second window, and when I prompt it from a phone. Also how soon the file is written, and which ID the file has after a `/clear`. **The question that decides:** can a turn that finishes while I watch it be told from one that finishes while the session is selected and I am away? If the time does not tell, step 5 is left out and the rest goes on.
+2. [ ] **The collector:** `seen_until`, `unseen_since`, the event `seen`, and the request that marks a session as seen. Tests: each row of the two tables, news that comes at the same moment as the look, a late event, a clock that is ahead, a restart, a viewer, and a database from before.
+3. [ ] **The desktop app:** the bold title, the words, and the panel **Session details**. Tests: every built-in layout, narrow and wide, a session that is seen on another device, going through a list quickly with the arrow keys, and pictures in both themes.
+4. [ ] **Between a primary and its secondary.** Tests: the later of two looks, and a look at a session that the primary does not know yet.
+5. [ ] **The watcher,** for Claude's desktop app. Tests with invented files: no file, no time, a time from before the news, a file that is being written, two sessions in the app with one ID, and that nothing is read once all is seen.
+6. [ ] **Android,** from cases in `tests/cases`. Tests: the row, the page, and what TalkBack is given to say.
+7. [ ] **iOS:** the same, with VoiceOver.
+
+**To see on real sessions:** whether bold titles are still rare enough to help. If most of the board is bold after a day, finished turns are too much news.
+
+**Later, if I miss them:** a filter and a quick filter for what is unseen, and a command that makes a session unseen again.
+
+Done when a turn that finished while I was away is bold on the computer and on the phone, and opening it on one of them makes it plain on both; when a session that I read in Claude's app without a prompt is plain too, if step 1 allows it; and when no notification, count or order is another one than before.

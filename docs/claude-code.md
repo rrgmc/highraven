@@ -374,6 +374,16 @@ Tried on Windows with app 19.39161.1 and Claude Code 2.1.353, unless it says oth
 - **`claude://resume?session=<Claude Code's id>`** goes to a session that is already in the app, with no duplicate. **Do not use it for a terminal session.** The app takes the session over even while the terminal has it open, both when idle and when waiting on a question. The question stays in the terminal, and both can then write to one transcript. From the app's code, it refuses only while Claude is working.
 - `~/.claude/sessions/<pid>.json` has `entrypoint`, `status`, `hostSessionId` (the app's ID) and `bridgeSessionId` (the Remote Control ID) of each running session, in terminal and Desktop alike. It is not documented.
 
+### When the desktop app had a session in front
+
+The app keeps a file for each of its sessions, `claude-code-sessions/…/*.json` in its data folder. Seen on a Mac on 2026-12-26 with app 19.56994.1, by reading alone. It is not documented.
+
+- **`cliSessionId`** is the ID that the hooks have, and **`lastFocusedAt`** a time in milliseconds. 906 of 988 files had one.
+- **It seems to be when the session was last in front.** Of 177 sessions whose last word was a finished turn, 131 had a time after that turn's end, half of them within 1.4 minutes, and 45 had one from before it.
+- **Not known:** what sets it, and whether it moves on while a session stays in front. The first step of [M26](milestones.md#m26-seen-and-unseen) looks at that. Windows was not looked at: there, the app's data can be in [a private folder](platforms.md#the-desktop-apps-private-folders).
+- **A second copy of the app** with a data folder of its own keeps its files there.
+- **`isArchived`** says whether the session is archived in the app, which [no hook tells](#writing-the-hook-into-the-settings).
+
 ## The list of this computer's sessions
 
 `claude agents --json` prints the sessions that run on this computer, without a terminal and without a model ([documentation](https://code.claude.com/docs/en/agent-view)). Tried on 2026-12-25 with 2.1.358 on macOS. The watcher asks it [while an approval is open](watcher.md#an-approval-that-was-given).

@@ -76,16 +76,6 @@ Seen in [claudeMon](https://github.com/todddube/claudeMon), a terminal dashboard
 - **To decide:** whether to show one estimate or a range, and whether it comes before or with the notice of [M13](milestones.md#later) for a limit that is nearly used up.
 - **Why it waits:** M13 needs its day of use with real accounts first.
 
-## Seen and unseen
-
-A session counts as unseen from the moment it starts to need me, finishes its turn or fails, until I open it, click its notice or prompt it. A mark on its line shows it. The collector already knows which [notices were handled](collector.md#handled-on-one-device), on any device. So I can tell what is new since I last looked, which matters more as the board fills up.
-
-Coral has a dot on each finished run of its automations that was not opened yet. Opening the run on one device clears the dot on all of them.
-
-- **To decide:** what counts as opening it: the details window, the session's own app, or also selecting its line.
-- **To keep in mind:** the collector has to keep it, so that what I saw on one computer is seen on all.
-- **To keep in mind:** it says what is new, and never whose move it is. The status and the counts do not change with it.
-
 ## Where merged work is now
 
 A session whose pull requests are all merged reads "Merged", and that is the last that its line says. In a repository where work goes through an integration branch, it may still wait for its promotion and its release. The pull request could say how far it came: merged into `next`, on `master`, or in `v1.3.1`.
@@ -109,19 +99,6 @@ Coral has [notes, tags and a search](https://github.com/subgentic/coral/blob/mai
 - **To decide:** whether a note is a [mark](protocol.md#marks), which a secondary trades with its primary, as the archive and the category are.
 - **To keep in mind:** the collector can search only what it has. Prompts, replies and transcripts stay on their machine, so Coral's search in the text of the conversations is not possible here.
 
-## Repeated failures
-
-A session whose commands fail again and again reads "Working", as one that gets on does. Its line could say "3 failures in a row", so that I look before it has used up much of the plan.
-
-Seen in [agent-supervisor](https://github.com/mkh01/agent-supervisor), a local web dashboard for Claude Code. It warns when the same action failed three times in 5 minutes, or when the last three actions all failed.
-
-- **What is there already:** the watcher hears of each [call that failed](claude-code.md#a-call-that-failed), and sends it as the end of any other call.
-- **A first version** could count in the watcher, which sees every call, and send only the number. The command and its error would stay on the machine.
-- **To decide:** what counts as the same action. The same command line is simple, and an agent that changes one flag each time escapes it. Three failures in a row, whatever they were, need no such rule.
-- **To decide:** the number would leave the machine, so the list in [Security and privacy](design.md#security-and-privacy) would change.
-- **To check:** how often it would be wrong. A search that finds nothing and a test that is meant to fail end with an error too.
-- **No notification:** there are enough of them. It would show on the line and in the details window.
-
 ## Local checks that passed, and changes since
 
 A session could say that its tests passed, and take it back once the code changed: "Tests passed", then "Changed since the tests". It would help most where a pull request runs no CI, as in our own branch `next`.
@@ -136,27 +113,16 @@ Seen in ActraDeck too. It knows test, lint, type check, build and format command
 - **To keep in mind:** it is easy to say "passed" wrongly: `pytest | tee log`, `npm test || true` and a command in the background all end well after a failure. When in doubt it has to say nothing.
 - **To keep in mind:** it says what ran, and not that the work is right.
 
-## Why a session is possibly stuck
-
-"Possibly stuck" means 20 minutes without an event, and one long command looks the same as a crash. The session could say what is still seen of it: "Claude Code runs, its transcript grew 2 min ago".
-
-Seen in ActraDeck too, which lists the signs of life of a session, each with its age, and never says that it has stopped.
-
-- **What is there already:** the watcher knows [the agent's process](watcher.md#when-the-process-ends) of most sessions, and where the transcript is. For a guessed wait, the [details window](design.md#session-details) already says what the guess is made from.
-- **A first version** could show the signs in the details window alone.
-- **It could also save notifications:** a session with a new sign of life could wait longer before it counts as stuck.
-- **To check:** whether the transcript grows during a long command, and whether `claude agents --json` still says `busy` then. If neither tells a long command from a hang, only the text is worth having.
-- **To decide:** how the signs reach the collector, as a silent session sends no events. The watcher would have to look at it by itself shortly before the limit.
-- **To decide:** that the process runs and when the transcript grew would leave the machine, so the list in [Security and privacy](design.md#security-and-privacy) would change.
-
 ## Two sessions in one checkout
 
 Two sessions that change the same checkout can overwrite each other's work, and nothing on the board says so. Each could name the other: "Also changed by: Fix the login page".
 
-Seen in agent-supervisor too. It compares the files that the sessions of one folder edited in the last 2 hours, and the tasks of their subagents.
+Seen in [agent-supervisor](https://github.com/mkh01/agent-supervisor), a local web dashboard for Claude Code. It compares the files that the sessions of one folder edited in the last 2 hours, and the tasks of their subagents.
 
 - **What is there already:** each session's [repositories](watcher.md#repositories), with the branch, whether it is a worktree, and when the session last changed something there (`changed_at`). A first version could compare these in the collector, and nothing new would leave the machine.
-- **To check:** whether that is enough to tell one checkout from another. `dir` is relative to the session's folder, so two clones of one repository on the same branch look the same. If it is not, the watcher could compare, as it knows the whole paths of its computer's sessions.
-- **To decide:** whether to compare files too. Two sessions in one checkout often work on different ones. Only the watcher could do it, since paths stay on the machine.
-- **To decide:** how recent a change has to be, and whether a session that has ended with changes not committed still counts.
+- **One checkout can be told from another** by the machine, the repository, the branch and whether it is a worktree, as git does not check out one branch in two worktrees unless it is forced to. Only two clones of one repository on the same branch look the same.
+- **To keep in mind:** `changed_at` also counts a push and a merge. Sessions with worktrees of their own do both in the main checkout, so it would be named all the time. Either only worktrees count, or the watcher has to tell an edit and a commit from the rest.
+- **To keep in mind:** files that a shell command changed are not seen before the commit, so a warning often comes late, and comparing the files says little. Nor is it known whether a session that has ended left changes that are not committed.
+- **To decide:** how recent a change has to be. Two hours is a good start.
 - **To keep in mind:** sessions that each have a worktree are the usual case here, and must never show it.
+- **Why it waits:** it is rare, and much of it would be missed. On one Mac, the transcripts of Claude Code from 12 to 26 December 2026 had 13 pairs of sessions that changed the same worktree within 2 hours. In 9 of them one session followed the other, and in 4 they took turns. The main checkouts had 307 such pairs, all of them from pushes and merges. From 18 December on there were about 50 edits with the agent's own tool, beside some 2,700 git commands that change something.
