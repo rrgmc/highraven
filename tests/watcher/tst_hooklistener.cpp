@@ -250,6 +250,9 @@ void HookListenerTest::keepsWhatItWrites()
     event.remoteSession = QStringLiteral("session_01AB");
     event.appSession = QStringLiteral("local_1a-2b");
     event.version = QStringLiteral("1.2.3");
+    event.processes = {{100, QStringLiteral("134253720000000000"), QStringLiteral("C:\\x\\a.exe")},
+                       {7, QStringLiteral("1@b"), QStringLiteral("sh")}};
+    event.processPlace = QStringLiteral("m pid:[1]");
     event.input = {{QStringLiteral("prompt"), QStringLiteral("hi")}};
     const auto read = HandOver::fromJson(event.toJson());
     QVERIFY(read);
@@ -262,6 +265,8 @@ void HookListenerTest::keepsWhatItWrites()
     QCOMPARE(read->remoteSession, event.remoteSession);
     QCOMPARE(read->appSession, event.appSession);
     QCOMPARE(read->version, event.version);
+    QCOMPARE(read->processes, event.processes);
+    QCOMPARE(read->processPlace, event.processPlace);
     QCOMPARE(read->input, event.input);
 }
 

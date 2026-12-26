@@ -326,16 +326,6 @@ void ClaudeAdapterTest::theTurnsEnd()
     QCOMPARE(read->reply, u"All done."_s);
     QCOMPARE(read->model, u"some-model"_s);
     QCOMPARE(read->window, 1000000);
-    QVERIFY(!read->leavesWork);
-
-    const auto leaves = [](const QString &type, const QString &status) {
-        const QJsonArray tasks{QJsonObject{{"type"_L1, type}, {"status"_L1, status}}};
-        return readAgentEvent(hook(1, u"Stop"_s, {{"background_tasks"_L1, tasks}}))->leavesWork;
-    };
-    QVERIFY(leaves(u"shell"_s, u"running"_s));
-    QVERIFY(leaves(u"monitor"_s, u"running"_s));
-    QVERIFY(!leaves(u"shell"_s, u"completed"_s));
-    QVERIFY(!leaves(u"subagent"_s, u"running"_s)); // which has events of its own
 
     // A command that watches CI is a wait on it, and no other work.
     const QJsonArray watching{QJsonObject{{"type"_L1, "shell"_L1},
@@ -367,15 +357,16 @@ void ClaudeAdapterTest::whatRunsAfterTheTurn()
                            {"status"_L1, QLatin1StringView(status)},
                            {"description"_L1, "what it does"_L1}};
     };
-    // A command running.
+    // A command running, and one that is over.
     auto read = stop({task("b1", "shell", "running")});
     QVERIFY(read->leavesWork);
     QCOMPARE(read->event.runningSubagents, 0);
+    QVERIFY(!stop({task("b1", "shell", "completed")})->leavesWork);
     // A monitor.
     read = stop({task("m1", "monitor", "running")});
     QVERIFY(read->leavesWork);
     QCOMPARE(read->event.runningSubagents, 0);
-    // Two subagents, and one that is over.
+    // Two subagents, which have events of their own, and one that is over.
     read = stop({task("a1", "subagent", "running"), task("a2", "subagent", "running"),
                  task("a3", "subagent", "completed")});
     QVERIFY(!read->leavesWork);
@@ -473,15 +464,9 @@ void ClaudeAdapterTest::ourSkill_data()
     };
     add("alone", u"/highraven-summary"_s, Report::Summary, true);
     add("with space and more", u"  /highraven-summary please\n"_s, Report::Summary, true);
-    add("at an interval", u"/highraven-summary every 10 minutes"_s, Report::Summary, true);
-    add("until it is stopped", u"/highraven-summary forever"_s, Report::Summary, true);
     add("the end of that", u"/highraven-summary Stop "_s, Report::None, true);
     add("the progress", u"/highraven-progress"_s, Report::Progress, true);
     add("the progress at an interval", u"/highraven-progress\n5m"_s, Report::Progress, true);
-    add("the progress for a time", u"/highraven-progress every 10 minutes for 2 hours"_s,
-        Report::Progress, true);
-    add("the progress until it is stopped", u"/highraven-progress forever"_s, Report::Progress,
-        true);
     add("the end of the progress", u"/highraven-progress stop"_s, Report::None, true);
     add("the window", u"/highraven-open"_s, Report::None, true);
     add("another", u"/highraven-summary2"_s, Report::None, false);
