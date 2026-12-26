@@ -1,0 +1,1 @@
+- linux: `tst_sessionpages` now waits until no file of a web folder is open, with `/dev/fd`. Look at `theFolderOfAnAccountKeepsItsSignIn`.
