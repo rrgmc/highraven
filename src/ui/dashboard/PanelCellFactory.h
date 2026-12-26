@@ -2,7 +2,9 @@
 
 #include "ui/layout/CellFactory.h"
 
+#include <QHash>
 #include <QObject>
+#include <QPointer>
 #include <QString>
 
 namespace highraven
@@ -29,6 +31,8 @@ public:
 
     QWidget *createCell(const std::optional<Panel> &panel, QWidget *parent) override;
     void updateCell(QWidget *cell, const Panel &panel) override;
+    // Tells every panel which ones there are. For after the view has taken a layout.
+    void tellPanels();
 
 signals:
     // From the list in an empty cell.
@@ -47,6 +51,7 @@ private:
     const PanelRegistry &m_registry;
     const CollectorData *m_data;
     QString m_dashboard;
+    QHash<QString, QPointer<PanelWidget>> m_widgets; // by the ID of the panel
 };
 
 } // namespace highraven

@@ -29,8 +29,18 @@ public:
     bool hasSession(const QString &session) const override { return m_model->letsIn(session); }
     void showSession(const QString &session) override;
 
+    // The session that is selected, or empty for none. While several are, the one from before.
+    const QString &selectedSession() const { return m_selectedSession; }
+    // A panel with the details that goes by this list. While there is one, the details do not open
+    // beside the list.
+    void addDetailsPanel();
+    void removeDetailsPanel() { --m_detailsPanels; }
+
     // The context menu of a row, or of the empty area.
     void fillMenu(QMenu *menu, const QModelIndex &index);
+
+signals:
+    void selectedSessionChanged();
 
 protected:
     SessionFilter filter() const override { return m_model->settings().filter; }
@@ -54,6 +64,8 @@ private:
     // The details beside the list, or over it where there is no room for both.
     void showBeside(const QString &session);
     void placeSide();
+    bool showsBeside() const { return m_model->settings().detailsBeside && m_detailsPanels == 0; }
+    void takeSelection();
     bool isNarrow() const;
     QList<SessionPointer> selected() const;
 
@@ -64,6 +76,8 @@ private:
     QShortcut *m_closeSide = nullptr;
     QTimer m_besideSoon; // a click that can still become a double click
     QString m_clicked;
+    QString m_selectedSession;
+    int m_detailsPanels = 0;
     bool m_hasClickOpenedSide = false; // the last one
 };
 

@@ -62,6 +62,7 @@ highraven_add_library(highraven_ui
     panels/PanelLookForm.cpp panels/PanelLookForm.h
     panels/PanelRegistry.cpp panels/PanelRegistry.h
     panels/PanelType.cpp panels/PanelType.h
+    panels/SessionDetailsPanel.cpp panels/SessionDetailsPanel.h
     panels/SessionListPanel.cpp panels/SessionListPanel.h
     panels/UnknownPanel.cpp panels/UnknownPanel.h
     panels/UsagePanel.cpp panels/UsagePanel.h

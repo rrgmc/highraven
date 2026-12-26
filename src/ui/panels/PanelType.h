@@ -4,6 +4,7 @@
 
 #include <QIcon>
 #include <QJsonObject>
+#include <QList>
 #include <QString>
 #include <QWidget>
 
@@ -31,6 +32,15 @@ namespace highraven
 // The settings of a panel are one JSON object, kept in the dashboard's file. Only the type and its
 // widget know what is in it. Keep the keys that you do not know: a later version put them there.
 // What the user changes is saved at once.
+
+class PanelWidget;
+
+// One of the panels of a dashboard, for another one that goes by it.
+struct DashboardPanel {
+    QString id;
+    QString name; // its title, or the name of its type
+    PanelWidget *widget = nullptr;
+};
 
 // The content of a cell. The header above it, with the type, the title, the counts and the menu, is
 // the cell's.
@@ -60,6 +70,10 @@ public:
     virtual void setOuterFilters(const QJsonObject & /*dashboard*/, const QJsonObject & /*quick*/)
     {
     }
+
+    // All panels of its dashboard, itself too, in the order of the layout. Called once they are all
+    // made, and when one came, went or has another name. Keep a widget only in a QPointer.
+    virtual void setDashboardPanels(const QList<DashboardPanel> & /*panels*/) {}
 
     // A few words for the header, such as "3 running". Empty for none.
     virtual QString counts() const { return {}; }

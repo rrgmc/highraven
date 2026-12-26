@@ -73,7 +73,7 @@ highraven_add_test(tst_mainwindow
 highraven_add_test(tst_manysessions COST 60 LABELS slow
     SOURCES tst_manysessions.cpp InMemoryPanels.h PanelTestHelpers.h UrlSink.h
     LIBRARIES highraven_ui highraven_collector_core highraven_test_samples)
-foreach(test tst_nextsession tst_outerfilters tst_selectsession tst_sessionwindows)
+foreach(test tst_detailspanel tst_nextsession tst_outerfilters tst_selectsession tst_sessionwindows)
     highraven_add_test(${test}
         SOURCES ${test}.cpp InMemoryPanels.h PanelTestHelpers.h UrlSink.h
         LIBRARIES highraven_ui highraven_collector_core highraven_test_samples)

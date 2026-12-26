@@ -1026,10 +1026,35 @@ struct Pictures {
         take(window, "sessions-details-beside");
         window.resize(900, 700);
         take(window, "sessions-details-over");
+        window.resize(1700, 950);
+        detailsPanel(window);
         testing::useLook(panels.data, {});
         panel->setSettings(original);
         window.resize(size);
         settle();
+    }
+
+    // The details in a panel of their own, for one session and for none.
+    void detailsPanel(MainWindow &window) const
+    {
+        const QString before = window.current();
+        const auto cell = [](const QString &id, const QString &type) {
+            LayoutNode node;
+            node.panel = Panel{id, type, QString(), {}};
+            return node;
+        };
+        Dashboard dashboard;
+        dashboard.name = "Details";
+        dashboard.layout.kind = LayoutNode::Kind::Split;
+        dashboard.layout.children = {cell("list", "sessions"), cell("details", "details")};
+        dashboard.layout.sizes = {1, 1};
+        const QString id = window.store().add(dashboard);
+        window.openDashboard(id);
+        take(window, "details-panel-empty");
+        window.selectSession("claude:checkout");
+        take(window, "details-panel");
+        window.openDashboard(before);
+        window.store().remove(id);
     }
 
     void tasks(MainWindow &window, testing::RealPanels &panels) const

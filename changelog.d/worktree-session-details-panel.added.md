@@ -1,0 +1,1 @@
+- A panel **Session details** for the dashboards. It goes by one session list of the same dashboard: one click on a session there shows its details in the panel, and with no session selected the panel is empty.

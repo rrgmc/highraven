@@ -1,10 +1,15 @@
 #include "ui/dashboard/Dashboard.h"
 
+#include "ui/data/PanelSettings.h"
+
 #include <QColor>
 #include <QCoreApplication>
+#include <QHash>
 #include <QJsonDocument>
 #include <QRandomGenerator>
 #include <QSet>
+
+#include <utility>
 
 namespace highraven
 {
@@ -99,7 +104,17 @@ std::optional<Dashboard> dashboardFromJson(const QByteArray &json, QString *erro
 Dashboard withNewIds(Dashboard dashboard)
 {
     dashboard.id = newId();
-    layout::forEachPanel(dashboard.layout, [](Panel &panel) { panel.id = newId(); });
+    QHash<QString, QString> given;
+    layout::forEachPanel(dashboard.layout, [&given](Panel &panel) {
+        const QString id = newId();
+        given.insert(std::exchange(panel.id, id), id);
+    });
+    // Those that go by another panel go by its copy.
+    layout::forEachPanel(dashboard.layout, [&given](Panel &panel) {
+        const auto list = given.constFind(panel.settings.value(kListKey).toString());
+        if (panel.type == kSessionDetailsType && list != given.cend())
+            panel.settings.insert(kListKey, *list);
+    });
     return dashboard;
 }
 

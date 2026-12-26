@@ -27,7 +27,8 @@ class PartsWidget;
 
 // Everything about one session: what it is, its summary, repositories, pull requests, tokens and
 // working time, and its timeline. It follows the collector, also to another one. It is in a window
-// of its own (SessionDetails), or beside a session list (SessionSide).
+// of its own (SessionDetails), beside a session list (SessionSide), or in a panel
+// (SessionDetailsPanel).
 class SessionView : public QWidget
 {
     Q_OBJECT

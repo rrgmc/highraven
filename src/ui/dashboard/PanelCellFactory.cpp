@@ -14,6 +14,8 @@
 #include <QStackedWidget>
 #include <QVBoxLayout>
 
+#include <utility>
+
 namespace highraven
 {
 
@@ -37,6 +39,7 @@ QWidget *PanelCellFactory::createCell(const std::optional<Panel> &panel, QWidget
     PanelWidget *widget = type.createWidget(frame);
     widget->setSettings(panel->settings);
     setFilters(widget);
+    m_widgets.insert(panel->id, widget);
     frame->setBody(widget);
     frame->setHeaderWidget(widget->headerWidget());
     frame->setCounts(widget->counts());
@@ -85,6 +88,23 @@ void PanelCellFactory::updateCell(QWidget *cell, const Panel &panel)
     if (widget->settings() != panel.settings)
         widget->setSettings(panel.settings);
     showLook(frame, widget, panel);
+}
+
+void PanelCellFactory::tellPanels()
+{
+    m_widgets.removeIf([](const auto &entry) { return !entry.value(); });
+    const LayoutNode *tree = m_store.layout(m_dashboard);
+    if (!tree)
+        return;
+    QList<DashboardPanel> panels;
+    layout::forEachPanel(*tree, [&](const Panel &panel) {
+        if (PanelWidget *widget = m_widgets.value(panel.id))
+            panels.append({panel.id,
+                           panel.title.isEmpty() ? m_registry.type(panel.type).name() : panel.title,
+                           widget});
+    });
+    for (const DashboardPanel &panel : std::as_const(panels))
+        panel.widget->setDashboardPanels(panels);
 }
 
 void PanelCellFactory::setFilters(PanelWidget *widget) const

@@ -86,7 +86,8 @@ private slots:
             QVERIFY(!type->name().isEmpty());
             QVERIFY(!type->icon().isNull());
         }
-        QCOMPARE(ids, (QStringList{"sessions", "activity", "notifications", "hours", "usage"}));
+        QCOMPARE(ids, (QStringList{"sessions", "details", "activity", "notifications", "hours",
+                                   "usage"}));
     }
 
     // Two Hours panels side by side count the same day, each as it says. What each setting counts

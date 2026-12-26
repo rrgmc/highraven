@@ -295,7 +295,9 @@ void PanelSettingsDialog::addColors()
     m_detailsBeside = addSwitch(form, tr("One click shows the details beside the list"),
                                 u"detailsBeside"_s, m_settings.detailsBeside);
     m_detailsBeside->setToolTip(tr("They open at the right, inside of this panel. A double "
-                                   "click opens them in a window of their own either way."));
+                                   "click opens them in a window of their own either way. While "
+                                   "a panel with the session details goes by this list, they "
+                                   "show there instead."));
     column->addWidget(form);
     column->addStretch(1);
 }
