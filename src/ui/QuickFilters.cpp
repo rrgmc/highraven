@@ -167,10 +167,8 @@ public:
             fontMetrics().elidedText(shown, Qt::ElideRight, kWidestText).replace(u'&', "&&"_L1));
         setAccessibleName(isChosen() ? QuickFilters::tr("Quick filter, %1: %2").arg(name, chosen)
                                      : QuickFilters::tr("Quick filter, %1").arg(name));
-        setToolTip(dialogs::plainToolTip(
-            accessibleName() + u'\n' +
-            QuickFilters::tr("In every panel, until High Raven closes. The panels' own "
-                             "filters stay as they are.")));
+        setToolTip(dialogs::plainToolTip(isChosen() ? QuickFilters::tr("%1: %2").arg(name, chosen)
+                                                    : name));
         update();
     }
 

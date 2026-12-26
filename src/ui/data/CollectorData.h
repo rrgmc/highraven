@@ -163,7 +163,7 @@ public:
 
     // For the client, and for pictures of what no collector says yet.
     void put(const Session &session);
-    void setLooks(const PillLooks &looks);
+    void setLooks(const PillLooks &looks, bool areLoaded = true);
     void setAccounts(const QList<Account> &accounts);
     void setAttentionChoices(const AttentionChoices &choices);
     void setUsage(UsageState state, const QList<UsageReading> &usage = {});

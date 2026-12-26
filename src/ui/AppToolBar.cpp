@@ -96,34 +96,32 @@ AppToolBar::AppToolBar(CollectorData &data, const PanelRegistry &registry, QMain
     connect(&data, &CollectorData::stateChanged, pause, showPause);
 
     m_accounts = command(tr("Accounts..."), u"toolbarAccounts"_s, icons::Icon::Account);
-    m_accounts->setToolTip(tr("Name the accounts"));
     connect(m_accounts, &QAction::triggered, this,
             [this] { SessionCommands::manageAccounts(m_data, this->window()); });
 
     if (UsagePopup::isPossible(registry)) {
         m_usageAction = command(tr("Usage"), u"toolbarUsage"_s, icons::Icon::Usage);
-        m_usageAction->setToolTip(tr("How much of each account's plan is used"));
         connect(m_usageAction, &QAction::triggered, this, &AppToolBar::showUsage);
     }
 
     QAction *layouts =
         command(tr("Session Layouts"), u"toolbarSessionLayouts"_s, icons::Icon::SessionLayout);
-    layouts->setToolTip(tr("Choose what the lines of the sessions show"));
     connect(layouts, &QAction::triggered, this, [this] {
         SessionLayoutsDialog::edit(m_data.layouts(), m_data.looks(),
                                    m_data.layouts().set().standard().id, this->window());
     });
 
+    m_pills = command(tr("Customize Pills..."), u"toolbarCustomizePills"_s, icons::Icon::Pills);
+    const auto showPills = [this] { m_pills->setEnabled(m_data.hasLooks()); };
+    showPills();
+    connect(m_pills, &QAction::triggered, this,
+            [this] { SessionCommands::customizePills(m_data, this->window()); });
+    connect(&data, &CollectorData::looksChanged, m_pills, showPills);
+
     m_switches = addSeparator();
     m_fold = command(tr("Fold Branches"), u"toolbarFoldBranches"_s, icons::Icon::Branch);
     m_fold->setCheckable(true);
-    const auto showFold = [this] {
-        m_fold->setChecked(m_data.foldsBranches());
-        m_fold->setToolTip(m_data.foldsBranches()
-                               ? tr("Show the lines of the repositories and branches again")
-                               : tr("Hide the lines of the repositories and branches in every "
-                                    "session list. Pull requests go beside the titles."));
-    };
+    const auto showFold = [this] { m_fold->setChecked(m_data.foldsBranches()); };
     showFold();
     connect(m_fold, &QAction::triggered, this, [this](bool on) { m_data.setFoldsBranches(on); });
     connect(&data, &CollectorData::foldsBranchesChanged, m_fold, showFold);
@@ -286,6 +284,7 @@ void AppToolBar::fit()
     layout()->activate(); // now, so that nothing is painted in between
 }
 
+// Without a tooltip of its own, a button has its name as the tooltip.
 QAction *AppToolBar::command(const QString &text, const QString &name, icons::Icon icon)
 {
     auto *action = new QAction(icons::icon(icon), text, this);
