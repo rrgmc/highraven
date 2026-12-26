@@ -1,1 +1,0 @@
-- **Help > Changelog…** in the desktop app shows what changed in each version, and marks the one you have.

@@ -1,2 +1,0 @@
-- windows: did not run. The change is in shared code: look at `tst_claudehooks`, `tst_claudeadapter` and `tst_claudesessions`.
-- sanitizers: did not run. No thread or wait has changed.

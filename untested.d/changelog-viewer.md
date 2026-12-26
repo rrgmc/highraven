@@ -1,2 +1,0 @@
-- windows: did not run. Look at `tst_updatenotifier`, whose changelog is a local file, and at `UpdateDialog.cpp`, `ChangelogDialog.cpp` and `ReleaseNotesView.cpp`, which only a Mac compiled.
-- sanitizers: did not run. `ChangelogDialog` deletes the page whose **Try Again** button was pressed. Look at `tst_updatenotifier`.
