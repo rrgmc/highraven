@@ -298,6 +298,8 @@ The collector hears of the sessions once its hooks are in the agent's settings. 
 
 Sessions that already run take the hooks at their next start.
 
+Claude Code has to be version 2.1.332 or newer. An older one does not know the hook `Interrupt`, and opens a dialog about it at the start.
+
 `/highraven-open` opens the High Raven window on the computer where the session runs, with that session selected. The agent runs a command for it, so it can ask you to allow that.
 
 In Claude Code, the other two can go on by themselves, in the session where you type them and while it is open:

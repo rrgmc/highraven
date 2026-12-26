@@ -23,8 +23,9 @@ const QString kHook = QStringLiteral("/opt/high raven/highraven-hook");
 #endif
 
 const QStringList kEvents{
-    "SessionStart", "UserPromptSubmit", "PermissionRequest", "Notification", "PostToolUse",
-    "Stop",         "StopFailure",      "SubagentStart",     "SubagentStop", "SessionEnd"};
+    "SessionStart", "UserPromptSubmit",   "PermissionRequest", "Notification",
+    "PostToolUse",  "PostToolUseFailure", "Stop",              "StopFailure",
+    "Interrupt",    "SubagentStart",      "SubagentStop",      "SessionEnd"};
 
 // How people keep theirs: an order of their own, other hooks, and things we know nothing of.
 const QByteArray kTheirs = R"json({

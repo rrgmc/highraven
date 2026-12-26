@@ -146,25 +146,13 @@ Coral has [notes, tags and a search](https://github.com/subgentic/coral/blob/mai
 - **To decide:** whether a note is a [mark](protocol.md#marks), which a secondary trades with its primary, as the archive and the category are.
 - **To keep in mind:** the collector can search only what it has. Prompts, replies and transcripts stay on their machine, so Coral's search in the text of the conversations is not possible here.
 
-## Failed tool calls as a sign of life
-
-A Claude Code session whose commands fail one after the other sends nothing, and after 20 minutes reads "Possibly stuck". A hook for a failed call would keep it "Working".
-
-Seen in [ActraDeck](https://github.com/actradeck/actradeck), a local web dashboard for Claude Code and Codex, which installs `PostToolUseFailure` beside `PostToolUse`.
-
-- **What is there already:** the watcher installs only [`PostToolUse`](claude-code.md#events-used), which comes for a call that succeeded. By the [documentation](https://code.claude.com/docs/en/hooks), read in December 2026, `PostToolUseFailure` comes after one that failed.
-- **A first version** could send it as a `tool.end`, under the same [throttle](watcher.md#the-heartbeat-throttle). Then the protocol stays as it is, and nothing new leaves the machine.
-- **It would also end a wait sooner:** an approval that I gave, for a command that then fails, without asking Claude Code's [list of sessions](watcher.md#an-approval-that-was-given).
-- **To check:** whether a shell command that ends with an error comes as a failure, and what comes when I interrupt a call: the input has `is_interrupt`.
-- **To keep in mind:** a hook that is new needs the hooks installed again in every config folder.
-
 ## Repeated failures
 
 A session whose commands fail again and again reads "Working", as one that gets on does. Its line could say "3 failures in a row", so that I look before it has used up much of the plan.
 
 Seen in [agent-supervisor](https://github.com/mkh01/agent-supervisor), a local web dashboard for Claude Code. It warns when the same action failed three times in 5 minutes, or when the last three actions all failed.
 
-- **It needs** the [failed calls](#failed-tool-calls-as-a-sign-of-life) first.
+- **What is there already:** the watcher hears of each [call that failed](claude-code.md#a-call-that-failed), and sends it as the end of any other call.
 - **A first version** could count in the watcher, which sees every call, and send only the number. The command and its error would stay on the machine.
 - **To decide:** what counts as the same action. The same command line is simple, and an agent that changes one flag each time escapes it. Three failures in a row, whatever they were, need no such rule.
 - **To decide:** the number would leave the machine, so the list in [Security and privacy](design.md#security-and-privacy) would change.
@@ -178,7 +166,7 @@ A session could say that its tests passed, and take it back once the code change
 Seen in ActraDeck too. It knows test, lint, type check, build and format commands, and compares the state of the repository after the check with the one now. Its [design record](https://github.com/actradeck/actradeck/blob/main/docs/adr/0015-evidence-based-completion.md) has the rules.
 
 - **What is there already:** the watcher sees the command line of each call that succeeded, and reads each repository's branch and commit without running git.
-- **It needs** the [failed calls](#failed-tool-calls-as-a-sign-of-life) first, or a check that failed is not seen and an older "passed" stays.
+- **A check that failed** has to count too, or an older "passed" stays. The watcher hears of a [call that failed](claude-code.md#a-call-that-failed), but reads only its tool so far, and not its command.
 - **To decide:** how a change is noticed. A new commit and an edit with the agent's own tools are seen now. A file that a shell command changed is not, unless git is asked.
 - **To decide:** which commands count. Known programs such as `ctest` and `pytest` are simple. `task test` or `npm test` is a guess from a name, so a list of my own for each project may be better.
 - **To decide:** the kind of check, its result and its time would leave the machine, so the list in [Security and privacy](design.md#security-and-privacy) would change. The command would stay.

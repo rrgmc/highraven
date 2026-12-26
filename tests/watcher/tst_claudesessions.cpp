@@ -60,6 +60,8 @@ class ClaudeSessionsTest : public QObject
 private slots:
     void init();
     void aTurnBrokenOff();
+    void theHookOfAStop();
+    void aFailedCallEndsAWait();
     void aDeclinedApproval();
     void theTurnBefore();
     void whatIsNoBreak_data();
@@ -153,6 +155,32 @@ void ClaudeSessionsTest::aTurnBrokenOff()
     // It goes on as any other.
     prompt(9);
     QTRY_COMPARE(sent(), u"turn.start turn.end turn.start"_s);
+    QCOMPARE(state(), u"working"_s);
+}
+
+// The hook is there before the transcript is looked at, and then the line in it is no second end.
+void ClaudeSessionsTest::theHookOfAStop()
+{
+    watch();
+    prompt(1);
+    take(5, "Interrupt", {{"source"_L1, "user"_L1}, {"reason"_L1, "stop"_L1}});
+    transcript(brokenOff(5) + others());
+    QTRY_COMPARE(sent(), u"turn.start turn.end"_s);
+    QCOMPARE(last().stopReason, u"cancelled"_s);
+    QVERIFY(last().origin == EventOrigin::Hook);
+    QCOMPARE(state(), u"finished"_s);
+    QTest::qWait(60);
+    QCOMPARE(sent(), u"turn.start turn.end"_s);
+}
+
+void ClaudeSessionsTest::aFailedCallEndsAWait()
+{
+    prompt(1);
+    take(2, "PermissionRequest", {{"tool_name"_L1, "Bash"_L1}});
+    QTRY_COMPARE(sent(), u"turn.start input.required"_s);
+    QCOMPARE(state(), u"needs_input"_s);
+    take(5, "PostToolUseFailure", {{"tool_name"_L1, "Bash"_L1}, {"error"_L1, "Exit code 1"_L1}});
+    QTRY_COMPARE(sent(), u"turn.start input.required tool.end"_s);
     QCOMPARE(state(), u"working"_s);
 }
 
