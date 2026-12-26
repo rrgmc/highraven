@@ -152,7 +152,7 @@ QList<Store::StoredSession> Store::sessions() const
     QSqlQuery query =
         run(u"SELECT id, archived, unarchived_at, category_manual, category_id, base, "
             "archived_mark, archived_at, category_at, marks_changed, marks_unsent, "
-            "other_computer, owner, aside_wait FROM sessions ORDER BY id"_s);
+            "other_computer, owner, aside_wait, seen_until FROM sessions ORDER BY id"_s);
     while (query.next()) {
         StoredSession session;
         session.id = query.value(0).toString();
@@ -169,6 +169,8 @@ QList<Store::StoredSession> Store::sessions() const
         session.isOtherComputers = query.value(11).toBool();
         session.owner = query.value(12).toLongLong();
         session.asideWait = query.value(13).toString();
+        if (!query.isNull(14))
+            session.seenUntil = timeFromText(query.value(14).toString());
         all.append(session);
     }
     QHash<QString, QHash<QString, Time>> told;
@@ -232,6 +234,11 @@ void Store::setAside(const QString &id, const QString &wait)
 {
     // Never null, which the column does not take.
     run(u"UPDATE sessions SET aside_wait = ? WHERE id = ?"_s, {wait.isEmpty() ? u""_s : wait, id});
+}
+
+void Store::setSeenUntil(const QString &id, Time until)
+{
+    run(u"UPDATE sessions SET seen_until = ? WHERE id = ?"_s, {timeToText(until), id});
 }
 
 void Store::setAttention(const QString &id, const QString &name, const Attention &attention)

@@ -31,6 +31,9 @@ highraven_add_test(tst_marks
 highraven_add_test(tst_aside
     SOURCES tst_aside.cpp Events.h TestBoard.h
     LIBRARIES highraven_collector_core)
+highraven_add_test(tst_seen
+    SOURCES tst_seen.cpp Events.h TestBoard.h
+    LIBRARIES highraven_collector_core)
 highraven_add_test(tst_attention
     SOURCES tst_attention.cpp Events.h ForgeRig.h TestBoard.h
     LIBRARIES highraven_collector_core highraven_fake_forges)

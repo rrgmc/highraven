@@ -88,6 +88,7 @@ private slots:
     void asksNobodyWhenAllShowThem();
     void claimsSayWhetherPhonesGetIt();
     void takesWhatWasHandled();
+    void takesWhatWasSeen();
     void setsASessionAside();
     void setsALevel();
     void setsSwitches();
@@ -1964,6 +1965,50 @@ void ApiTest::takesWhatWasHandled()
         many.append(id);
     QCOMPARE(post({{"notices"_L1, many}}), 400);
     QCOMPARE(handled.count(), 0);
+}
+
+// docs/protocol.md, "Seen and unseen".
+void ApiTest::takesWhatWasSeen()
+{
+    TestServer server;
+    server.machines.add(viewer(u"phone"_s, kViewerToken));
+    Script s(u"s1"_s);
+    const auto since = [&server] {
+        const QJsonValue session = server.get(u"/sessions"_s).json["sessions"_L1][0];
+        return session["unseen_since"_L1].toString();
+    };
+    // `until` in the look that the watcher sends, and what became of the event.
+    const auto look = [&](Time until) {
+        Event event = s.event(EventType::Seen, server.board.time());
+        event.seenUntil = until;
+        const auto answer =
+            server.send("POST", u"/events"_s, {{"events"_L1, QJsonArray{event.toJson()}}});
+        return std::pair(answer.status, answer.json["refused"_L1].toArray().size());
+    };
+    const std::pair taken(200, qsizetype(0));
+    QCOMPARE(look(kNoon), taken); // before the collector knows the session
+    QVERIFY(server.get(u"/sessions?archived=1"_s).json["sessions"_L1].toArray().isEmpty());
+
+    server.board.setTime(kNoon + 5min);
+    server.board->apply({s.turn(kNoon), s.ask(kNoon + 1min, u"May I?"_s)});
+    QCOMPARE(since(), timeToText(kNoon + 1min));
+    QCOMPARE(server.get(u"/sessions/claude:s1"_s).json["unseen_since"_L1].toString(), since());
+    QCOMPARE(look(kNoon), taken);
+    QCOMPARE(since(), timeToText(kNoon + 1min));
+    QCOMPARE(look(kNoon + 24h), std::pair(200, qsizetype(1)));
+    QCOMPARE(since(), timeToText(kNoon + 1min));
+    QCOMPARE(look(kNoon + 1min), taken);
+    QCOMPARE(since(), QString());
+    QVERIFY(!server.get(u"/sessions/claude:s1"_s).json.contains("unseen_since"_L1));
+
+    // The phone opens the session, which has no notice.
+    server.board->apply({s.tool(kNoon + 2min), s.ask(kNoon + 3min, u"And this?"_s)});
+    QCOMPARE(since(), timeToText(kNoon + 3min));
+    QCOMPARE(server.board->newestNoticeId(), 0);
+    QCOMPARE(ask(server, "POST", u"/notices/handled"_s, kViewerToken, R"({"session": "claude:s1"})")
+                 .status,
+             204);
+    QCOMPARE(since(), QString());
 }
 
 // docs/protocol.md, "Setting a session aside".
