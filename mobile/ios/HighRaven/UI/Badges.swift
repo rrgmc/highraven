@@ -50,8 +50,8 @@ extension Session {
 }
 
 /// What a session's status is, as a label or a symbol, as `look` has them. Where the status is hidden, it is
-/// the state. A status that says the same as the state shows as that, or in its place where the state is hidden.
-/// One that needs me is in words beside a trouble that is, which would else read as the status.
+/// the state. A status that says the same as the state is a label where either of them is one, and shows in the
+/// place of a state that is hidden.
 struct StatusBadge: View {
     let session: Session
     var look = SessionLook()
@@ -64,12 +64,9 @@ struct StatusBadge: View {
                 mark(look.state, Texts.state(session), stateTone)
             }
         } else {
+            let isInWords = look.status == .label
             mark(look.state == .hidden || isInWords ? look.status : look.state, Texts.badge(session), Tone(session))
         }
-    }
-
-    private var isInWords: Bool {
-        session.status.kind == .needsYou && session.statusAfterWork != nil && look.status == .label
     }
 
     /// What it asked does not stand out once it is set aside, or left out by its level.

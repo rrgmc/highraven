@@ -100,8 +100,8 @@ internal val Session.isStatusItsOwn: Boolean get() = Texts.badge(this) != Texts.
 
 /**
  * What a session's status is, as a label or a symbol, as [look] has them. Where the status is hidden, it is
- * the state. A status that says the same as the state shows as that, or in its place where the state is
- * hidden. One that needs me is in words beside a trouble that is, which would else read as the status.
+ * the state. A status that says the same as the state is a label where either of them is one, and shows in
+ * the place of a state that is hidden.
  */
 @Composable
 internal fun StatusBadge(session: Session, look: SessionLook = SessionLook()) {
@@ -113,7 +113,7 @@ internal fun StatusBadge(session: Session, look: SessionLook = SessionLook()) {
         Mark.Symbol -> SymbolAlone(word, tone, isSquare, form)
         Mark.Hidden -> Unit
     }
-    val isInWords = session.status.kind == StatusKind.NeedsYou && session.statusAfterWork != null && look.status == Mark.Label
+    val isInWords = look.status == Mark.Label
     when {
         !session.isStatusItsOwn ->
             Shown(if (look.state == Mark.Hidden || isInWords) look.status else look.state, Texts.badge(session), toneOf(session))

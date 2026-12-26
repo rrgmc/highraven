@@ -1,0 +1,1 @@
+- A session list whose layout has the agent state as a circle and the work status as a label now always shows the work status, also when it says the same as the state, such as "Idle" or "Working". This includes the built-in layout **Calm**. With both as symbols, there is still one circle where they say the same. The Android and iOS apps follow the same rule.

@@ -977,10 +977,9 @@ void SessionParts::addStatus(RowLine &line, const Session &session, Time now, Ag
     const QString toolTip = statusToolTip(session, now);
     const Symbol symbol = statusSymbol(session);
     using Mark = SessionLook::Mark;
-    // What needs me is in words beside a trouble that is, which would else read as the status.
-    const bool isAlsoInWords = session.status.kind == SessionStatus::Kind::NeedsYou &&
-                               session.statusAfterWork && state == AgentState::Badge &&
-                               look.state == Mark::Symbol && look.status == Mark::Label;
+    // A circle alone does not say the status, so a label of it shows also when it says the same.
+    const bool isAlsoInWords =
+        symbol == Symbol::Circle && look.state == Mark::Symbol && look.status == Mark::Label;
     // Than the state, which then shows too.
     const bool saysMore = symbol != Symbol::Circle || isAlsoInWords;
     const bool hidesState = look.state == Mark::Hidden;
