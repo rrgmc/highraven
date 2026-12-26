@@ -196,7 +196,6 @@ void Watcher::stop()
     m_brokenTurns.reset();
     m_archivedSessions.reset();
     m_answeredApprovals.reset();
-    m_selectedSessions.reset();
     m_intake->stopTaking(m_onPurpose ? Intake::Stop::OnPurpose : Intake::Stop::Ending);
     // What the intake gave before that is still on its way here.
     QCoreApplication::sendPostedEvents(m_intake.get());
@@ -206,6 +205,7 @@ void Watcher::stop()
         QTimer::singleShot(kStopTime, &loop, &QEventLoop::quit);
         loop.exec();
     }
+    m_selectedSessions.reset(); // it notes for the next start what was new in the last events
     const int left = m_queues->count();
     m_intake->stop(); // spools them
     m_channel->close();
