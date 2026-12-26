@@ -31,7 +31,6 @@ class SeveralCollectorsTest : public QObject
 private slots:
     void init() { m_since.start(); }
     void pairsAndFollows();
-    void refusedByHand();
     void findsOneThatHasMoved();
     void pairsAPhoneInATerminal();
 
@@ -43,18 +42,9 @@ private:
         std::fprintf(stderr, "%6.1f s: %s\n", static_cast<double>(m_since.elapsed()) / 1000, what);
         std::fflush(stderr);
     }
-    // Both commands, each with its user. `first` is what the machine's user types to choose.
-    void pair(const Machine &machine, const CollectorProgram &collector,
-              const QStringList &arguments, const QByteArray &choice = {}, bool agree = true);
 
     QElapsedTimer m_since;
 };
-
-void SeveralCollectorsTest::pair(const Machine &machine, const CollectorProgram &collector,
-                                 const QStringList &arguments, const QByteArray &choice, bool agree)
-{
-    pairWith(machine, collector, arguments, choice, agree);
-}
 
 void SeveralCollectorsTest::pairsAndFollows()
 {
@@ -63,10 +53,15 @@ void SeveralCollectorsTest::pairsAndFollows()
     QVERIFY(home.start());
     QVERIFY(office.start());
     const Machine laptop(u"laptop"_s);
-    pair(laptop, home, {home.place()});
+    pairWith(laptop, home, {home.place()}, {}, false); // refused by hand
     if (QTest::currentTestFailed())
         return;
-    pair(laptop, office, {office.place()});
+    QCOMPARE(home.machines().size(), 0);
+    QVERIFY(laptop.say({u"collectors"_s}).contains("no collector is paired"_L1));
+    pairWith(laptop, home, {home.place()});
+    if (QTest::currentTestFailed())
+        return;
+    pairWith(laptop, office, {office.place()});
     if (QTest::currentTestFailed())
         return;
     step("both are paired");
@@ -181,7 +176,7 @@ void SeveralCollectorsTest::pairsAndFollows()
     QVERIFY2(said.contains("removed from the collector"_L1), qPrintable(said));
 
     // Paired again, it gets what came since, and the laptop is one machine there.
-    pair(laptop, office, {office.place()});
+    pairWith(laptop, office, {office.place()});
     if (QTest::currentTestFailed())
         return;
     WAIT_UNTIL(office.events().size() == 5, 60000);
@@ -203,19 +198,6 @@ void SeveralCollectorsTest::pairsAndFollows()
     QCOMPARE(office.events().size(), 5);
 }
 
-void SeveralCollectorsTest::refusedByHand()
-{
-    CollectorProgram home(u"Home"_s);
-    QVERIFY(home.start());
-    const Machine laptop(u"laptop"_s);
-    pair(laptop, home, {home.place()}, {}, false);
-    if (QTest::currentTestFailed())
-        return;
-    QCOMPARE(home.machines().size(), 0);
-    QVERIFY(laptop.say({u"collectors"_s}).contains("no collector is paired"_L1));
-    QVERIFY(home.stop());
-}
-
 // With the discovery port of one folder, as test copies have: so the collector shares the laptop's.
 // Without its pairing.json it is a stranger's computer all the same.
 void SeveralCollectorsTest::findsOneThatHasMoved()
@@ -223,7 +205,7 @@ void SeveralCollectorsTest::findsOneThatHasMoved()
     const Machine laptop(u"laptop"_s);
     CollectorProgram home(u"Home"_s, laptop.data());
     QVERIFY(home.start());
-    pair(laptop, home, {}, "1\n"); // chosen from what discovery found
+    pairWith(laptop, home, {}, "1\n"); // chosen from what discovery found
     if (QTest::currentTestFailed())
         return;
     const quint16 before = home.port();
