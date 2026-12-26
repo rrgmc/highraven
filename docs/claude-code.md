@@ -379,8 +379,20 @@ Tried on Windows with app 19.39161.1 and Claude Code 2.1.353, unless it says oth
 The app keeps a file for each of its sessions, `claude-code-sessions/…/*.json` in its data folder. Seen on a Mac on 2026-12-26 with app 19.56994.1, by reading alone. It is not documented.
 
 - **`cliSessionId`** is the ID that the hooks have, and **`lastFocusedAt`** a time in milliseconds. 906 of 988 files had one.
-- **It seems to be when the session was last in front.** Of 177 sessions whose last word was a finished turn, 131 had a time after that turn's end, half of them within 1.4 minutes, and 45 had one from before it.
-- **Not known:** what sets it, and whether it moves on while a session stays in front. The first step of [M26](milestones.md#m26-seen-and-unseen) looks at that. Windows was not looked at: there, the app's data can be in [a private folder](platforms.md#the-desktop-apps-private-folders).
+- **It is when the session was last selected in the app,** and nothing else moves it. Tried on 2026-12-26 with a recorder and a person at the Mac. The file was written about a second later.
+
+| What happened | Did the time change? |
+|---|---|
+| another session was selected | yes, for the one that was selected; the one that was left kept its time |
+| a new session was started with a prompt | yes |
+| the session stayed in front | no |
+| the app went behind another one, or came back to the front | no |
+| a turn ended while the session was selected, with the app in front or not | no |
+| I came back to the app after such a turn, with the session still selected | no |
+| I sent a prompt in the selected session | no |
+
+- **So a time after a turn's end says that I went to the session after it.** A time from before says nothing: I may have watched the turn end, or be away still. Of 177 sessions whose last word was a finished turn, 131 had a time after that turn's end, half of them within 1.4 minutes.
+- **Not tried:** a second window, a prompt from the phone, and which ID the file has after a `/clear`. Nor was Windows: there, the app's data can be in [a private folder](platforms.md#the-desktop-apps-private-folders).
 - **A second copy of the app** with a data folder of its own keeps its files there.
 - **`isArchived`** says whether the session is archived in the app, which [no hook tells](#writing-the-hook-into-the-settings).
 
