@@ -69,7 +69,7 @@ highraven_add_test(tst_mainwindow
     LIBRARIES highraven_ui)
 
 # The real panels, over the in-memory synchronous Board backend (no loopback HTTPS/TLS server).
-# With the thread sanitizer it is the longest of all tests: 120 s.
+# The first is slow with the thread sanitizer.
 highraven_add_test(tst_manysessions COST 60 LABELS slow
     SOURCES tst_manysessions.cpp InMemoryPanels.h PanelTestHelpers.h UrlSink.h
     LIBRARIES highraven_ui highraven_collector_core highraven_test_samples)

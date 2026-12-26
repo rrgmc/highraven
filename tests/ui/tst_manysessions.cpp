@@ -1,5 +1,6 @@
 // Several hundred sessions in ten panels must stay quick. The times themselves are printed, to be
-// read in a quiet run of this test alone; timing assertions run only with HIGHRAVEN_CHECK_TIMINGS=1.
+// read in a quiet run of this test alone with HIGHRAVEN_CHECK_TIMINGS=1, which also has their
+// limits.
 #include "InMemoryPanels.h"
 #include "samples/SampleSessions.h"
 
@@ -20,6 +21,12 @@ constexpr int kPanels = 10;
 bool checkTimings()
 {
     return qEnvironmentVariableIntValue("HIGHRAVEN_CHECK_TIMINGS") != 0;
+}
+
+// A regular run only sees that all of it works, and needs few.
+int rounds()
+{
+    return checkTimings() ? 50 : 5;
 }
 
 bool isWithin(qint64 ms, qint64 limit)
@@ -76,8 +83,8 @@ private slots:
             QVERIFY(isWithin(fill, 10000));
 
         // What a working agent does: one session changes, several times a second.
-        constexpr int changes = 50;
-        const qint64 one = time([this] {
+        const int changes = rounds();
+        const qint64 one = time([&] {
             for (int i = 0; i < changes; ++i) {
                 Session &session = sessions[i * 7 % kSessions];
                 session.lastEventAt = currentTime();
@@ -94,7 +101,7 @@ private slots:
         // The same with nothing to paint: what the models and the views do.
         for (const auto &panel : panels)
             panel->setUpdatesEnabled(false);
-        const qint64 unpainted = time([this] {
+        const qint64 unpainted = time([&] {
             for (int i = 0; i < changes; ++i) {
                 Session &session = sessions[i * 7 % kSessions];
                 session.lastEventAt = currentTime();
@@ -108,7 +115,7 @@ private slots:
         qInfo("the same, not painted: %.1f ms", double(unpainted) / changes);
 
         RowListView *view = list(*panels.front());
-        constexpr int steps = 50;
+        const int steps = rounds();
         const qint64 scroll = time([&] {
             for (int i = 0; i < steps; ++i) {
                 view->verticalScrollBar()->setValue(view->verticalScrollBar()->maximum() * i /
@@ -133,7 +140,7 @@ private slots:
 
         const qint64 resize = time([&] {
             for (int i = 0; i < steps; ++i) {
-                panels.front()->resize(500 + i * 5, 900);
+                panels.front()->resize(500 + i * 250 / steps, 900);
                 settle();
             }
         });
