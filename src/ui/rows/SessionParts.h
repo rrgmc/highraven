@@ -39,7 +39,8 @@ public:
         SessionLook::Checks checks = SessionLook::Checks::Always;
         bool problemsFirst = false; // among the pull requests of a line
     };
-    // How many lines its repositories take.
+    // How many lines its repositories take. The most important one is first (docs/design.md, "The
+    // order of repositories").
     static int repoLines(const Session &session, const RepoLook &look, Time now);
     // With at most so many lines: those that show, with the ones that have a problem first, and
     // those that are only counted.
@@ -49,7 +50,8 @@ public:
     };
     static RepoPick pickRepos(const Session &session, const RepoLook &look, int most, Time now);
     // One of them: `shop · fix-login`, then each pull request's chip, its review, and the bar of
-    // its checks. Then "+5 more" for the `rest`, which says so when one of them has a problem.
+    // its checks. The name is faint for one that the session is not busy with. Then "+5 more" for
+    // the `rest`, which says so when one of them has a problem.
     static void addRepoLine(RowLine &line, const Session &session, const RepoLook &look, int index,
                             Time now, const std::vector<int> &rest = {});
 

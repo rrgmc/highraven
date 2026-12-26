@@ -1,0 +1,1 @@
+- The repositories of a session are in the order of their importance, in the list, in the details and on phones and tablets: first those that it works in, with the one that it changed last at the top, then those with an open pull request, then the rest. The names of those that it is not busy with are faded.

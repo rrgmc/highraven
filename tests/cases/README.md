@@ -125,6 +125,7 @@ Each of the `lines` has, when it has them:
 | Key | |
 |---|---|
 | `name`, `branch` | of the repository, and what is checked out there |
+| `faded` | `true` when its name is faded, as the session is not busy with it |
 | `pulls`, `tags` | the numbers and the names of those that show, in order |
 | `bars` | what has a bar of its checks: a pull request (`#3`), a tag by its name, or the `commit` of the branch |
 

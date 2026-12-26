@@ -510,7 +510,7 @@
           ]
         }
       },
-      "expected": {"lines": [{"name": "shop", "branch": "search"}, {"name": "docs", "pulls": [2]}], "more": 0, "problems": 0}
+      "expected": {"lines": [{"name": "shop", "branch": "search"}, {"name": "docs", "faded": true, "pulls": [2]}], "more": 0, "problems": 0}
     },
     {
       "name": "the same with only the problems",
@@ -545,7 +545,7 @@
           ]
         }
       },
-      "expected": {"lines": [{"name": "docs", "pulls": [2]}, {"name": "shop", "branch": "search"}], "more": 0, "problems": 0}
+      "expected": {"lines": [{"name": "docs", "faded": true, "pulls": [2]}, {"name": "shop", "branch": "search"}], "more": 0, "problems": 0}
     },
     {
       "name": "the same without pull requests",
@@ -631,7 +631,7 @@
           "pulls": [{"url": "https://github.com/example/docs/pull/7", "repo": "github.com/example/docs", "number": 7}]
         }
       },
-      "expected": {"lines": [{"name": "shop", "branch": "search"}, {"name": "docs", "pulls": [7]}], "more": 0, "problems": 0}
+      "expected": {"lines": [{"name": "shop", "branch": "search"}, {"name": "docs", "faded": true, "pulls": [7]}], "more": 0, "problems": 0}
     },
     {
       "name": "an old pull request that is merged",
@@ -938,6 +938,113 @@
         }
       },
       "expected": {"lines": [{"name": "shop", "branch": "search", "pulls": [1]}], "more": 0, "problems": 0}
+    },
+    {
+      "name": "the last one changed comes first, and one only looked at is faded",
+      "why": "The session read the docs a moment ago, and changed the API and the shop before that.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "choices": {"repositories": "at_most", "most_repositories": 5},
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "repos": [
+            {"dir": "../docs", "repo": "github.com/example/docs", "branch": "guide", "touched_at": "2026-12-18T11:50:00.000Z"},
+            {
+              "dir": "../shop",
+              "repo": "github.com/example/shop",
+              "branch": "search",
+              "touched_at": "2026-12-18T11:40:00.000Z",
+              "changed_at": "2026-12-18T11:20:00.000Z"
+            },
+            {
+              "dir": "../api",
+              "repo": "github.com/example/api",
+              "branch": "limits",
+              "touched_at": "2026-12-18T11:30:00.000Z",
+              "changed_at": "2026-12-18T11:30:00.000Z"
+            },
+            {
+              "dir": "../site",
+              "repo": "github.com/example/site",
+              "branch": "home",
+              "touched_at": "2026-12-18T11:20:00.000Z",
+              "changed_at": "2026-12-18T10:00:00.000Z"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "lines": [
+          {"name": "api", "branch": "limits"},
+          {"name": "shop", "branch": "search"},
+          {"name": "site", "branch": "home", "faded": true},
+          {"name": "docs", "branch": "guide", "faded": true}
+        ],
+        "more": 0,
+        "problems": 0
+      }
+    },
+    {
+      "name": "nothing changed since the prompt fades nothing",
+      "why": "The one that was changed before the prompt still comes first.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "choices": {"repositories": "at_most", "most_repositories": 5},
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "repos": [
+            {"dir": "../docs", "repo": "github.com/example/docs", "branch": "guide", "touched_at": "2026-12-18T11:50:00.000Z"},
+            {
+              "dir": "../shop",
+              "repo": "github.com/example/shop",
+              "branch": "search",
+              "touched_at": "2026-12-18T11:40:00.000Z",
+              "changed_at": "2026-12-18T10:20:00.000Z"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "lines": [{"name": "shop", "branch": "search"}, {"name": "docs", "branch": "guide"}],
+        "more": 0,
+        "problems": 0
+      }
+    },
+    {
+      "name": "one left with an open pull request comes after those worked in",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "choices": {"repositories": "at_most", "most_repositories": 5},
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "repos": [
+            {"dir": "../docs", "repo": "github.com/example/docs", "branch": "guide", "touched_at": "2026-12-18T11:50:00.000Z"},
+            {
+              "dir": "../shop",
+              "repo": "github.com/example/shop",
+              "branch": "search",
+              "touched_at": "2026-12-18T10:00:00.000Z",
+              "changed_at": "2026-12-18T10:00:00.000Z"
+            },
+            {"dir": "../api", "repo": "github.com/example/api", "branch": "limits", "touched_at": "2026-12-18T09:00:00.000Z"}
+          ],
+          "forge": [
+            {
+              "dir": "../shop",
+              "repo": "github.com/example/shop",
+              "pulls": [{"url": "https://github.com/example/shop/pull/1", "number": 1, "state": "open"}]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "lines": [{"name": "docs", "branch": "guide"}, {"name": "shop", "branch": "search", "faded": true, "pulls": [1]}],
+        "more": 0,
+        "problems": 0
+      }
     }
   ]
 }
