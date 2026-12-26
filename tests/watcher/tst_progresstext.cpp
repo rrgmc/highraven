@@ -23,7 +23,7 @@ private slots:
                                          "- [ ] Notifications page\n"_s);
         QVERIFY(progress);
         QCOMPARE(progress->percent.value_or(-1), 65);
-        QVERIFY(!progress->isGuess);
+        QVERIFY(progress->isGuess);
         QCOMPARE(progress->done, 13);
         QCOMPARE(progress->total, 20);
         QCOMPARE(progress->goal, u"Move the settings pages"_s);
@@ -47,8 +47,10 @@ private slots:
         QTest::newRow("in words") << u"Progress: 60 percent."_s << 60 << true << u"0/0"_s;
         QTest::newRow("no share") << u"Progress: 3 pages"_s << -1 << false << QString();
         QTest::newRow("too much") << u"Progress: 250%"_s << 100 << true << u"0/0"_s;
-        QTest::newRow("the count goes first")
-            << u"Progress: 90%\nSteps: 1 of 3"_s << 33 << false << u"1/3"_s;
+        QTest::newRow("its guess goes before the count")
+            << u"Progress: 90%\nSteps: 1 of 3"_s << 90 << true << u"1/3"_s;
+        QTest::newRow("its guess goes before the list")
+            << u"Progress: 77%\nSteps: 1/2\n- [x] a (1)\n- [~] b (3)"_s << 77 << true << u"1/2"_s;
         QTest::newRow("a count alone") << u"Steps: 20/20"_s << 100 << false << u"20/20"_s;
         QTest::newRow("a count that cannot be")
             << u"Progress: 40%\nSteps: 5/3"_s << 40 << true << u"0/0"_s;
@@ -56,7 +58,11 @@ private slots:
             << u"Progress: 40%\nSteps: 0/0"_s << 40 << true << u"0/0"_s;
         // 2 of 2, and half of 3, of 6.
         QTest::newRow("the list by its sizes")
-            << u"Progress: 90%\n- [X] a (2)\n* [~] b (3)\n[ ] c"_s << 58 << false << u"1/3"_s;
+            << u"- [X] a (2)\n* [~] b (3)\n[ ] c"_s << 58 << false << u"1/3"_s;
+        QTest::newRow("the list goes before the count")
+            << u"Steps: 1/3\n- [x] a (2)\n- [~] b (3)\n- [ ] c"_s << 58 << false << u"1/3"_s;
+        QTest::newRow("a list of only some steps")
+            << u"Steps: 3/4\n- [~] c\n- [ ] d"_s << 75 << false << u"3/4"_s;
         QTest::newRow("a list without sizes")
             << u"- [x] a\n- [ ] b (4)"_s << 50 << false << u"1/2"_s;
         QTest::newRow("in a block") << u"```\nProgress: 5%\n```"_s << 5 << true << u"0/0"_s;
