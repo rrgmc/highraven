@@ -83,13 +83,12 @@ data class Feed(
 
     private fun bounded() = if (entries.size <= MOST) this else entries.take(MOST).let { copy(entries = it, more = it.last().cursor) }
 
-    fun rows(zone: ZoneId, onlyNotices: Boolean): List<Row> = buildList {
+    fun rows(zone: ZoneId): List<Row> = buildList {
         val turns = turnsOf(entries)
         val days = mutableSetOf<LocalDate>()
         var day: LocalDate? = null
         entries.forEachIndexed { at, entry ->
-            // A collector from before notices could be asked for alone gives everything.
-            if (turns[at].isOver || (onlyNotices && entry.kind != ActivityKind.Notice)) return@forEachIndexed
+            if (turns[at].isOver) return@forEachIndexed
             val its = entry.time?.atZone(zone)?.toLocalDate()
             if (its != null && its != day) {
                 day = its

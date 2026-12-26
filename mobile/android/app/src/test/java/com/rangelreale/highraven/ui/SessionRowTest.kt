@@ -275,7 +275,7 @@ class SessionRowTest {
         // The default level says nothing, and one that is not in the list goes by its ID.
         hasNot(said(sample("claude:keys"), ListLook()), "Attention:", "Marked as")
         has(said(one.copy(attention = SessionAttention("next_week"), switches = listOf("very_old")), ListLook()), "Attention: Next week", "Marked as Very old")
-        // Before the list is loaded, as from an older copy.
+        // Before the list is loaded.
         attention = AttentionChoices()
         has(said(one, ListLook()), "Attention: Held for 2 hours", "Marked as Endless")
     }

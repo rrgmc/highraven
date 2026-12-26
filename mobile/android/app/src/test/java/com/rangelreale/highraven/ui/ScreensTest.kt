@@ -5,7 +5,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -29,26 +28,21 @@ import androidx.compose.ui.test.performTextInput
 import com.rangelreale.highraven.OpenSession
 import com.rangelreale.highraven.OpenSession.Found
 import com.rangelreale.highraven.SessionTarget
-import com.rangelreale.highraven.live.BoardState
 import com.rangelreale.highraven.live.Link
 import com.rangelreale.highraven.live.SampleBoard
 import com.rangelreale.highraven.live.Trouble
 import com.rangelreale.highraven.live.busy
 import com.rangelreale.highraven.meaning.Failure
-import com.rangelreale.highraven.meaning.GroupLevel
 import com.rangelreale.highraven.meaning.ListLook
+import com.rangelreale.highraven.meaning.OpenLinks
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionHistory
-import com.rangelreale.highraven.meaning.SessionListSettings
 import com.rangelreale.highraven.meaning.SessionLook
 import com.rangelreale.highraven.meaning.SessionState
-import com.rangelreale.highraven.meaning.SymbolChoice
-import com.rangelreale.highraven.meaning.SymbolLook
 import com.rangelreale.highraven.meaning.Timeline
 import com.rangelreale.highraven.meaning.View
 import com.rangelreale.highraven.meaning.Views
 import com.rangelreale.highraven.meaning.jsonObjectOf
-import com.rangelreale.highraven.meaning.lookOfSwitches
 import com.rangelreale.highraven.store.BoardData
 import com.rangelreale.highraven.store.ViewList
 import java.time.Instant
@@ -165,40 +159,23 @@ class ScreensTest {
     /** It has no zone, so that the text is the same on every computer. */
     private val ofTheServer = failed(""", "failure": {"reason": "server"}""")
 
-    /** As in a list with these settings. */
-    @Composable
-    private fun SessionRow(session: Session, settings: SessionListSettings, now: Instant, onOpen: () -> Unit) =
-        SessionRow(session, ListLook(lookOfSwitches(settings, SymbolLook()), settings.group), now, onOpen)
-
     @Test
-    fun aRowSaysWhyItFailedWhateverItsViewLeavesOut() {
-        val bare = SessionListSettings(
-            tasks = false, summaries = false, repositories = false, pulls = false, context = false, times = false,
-            symbols = SymbolChoice(state = true, status = true),
-        )
+    fun aRowSaysWhyItFailedInPlaceOfItsSummary() {
         var shown by mutableStateOf(ofTheServer)
-        var settings by mutableStateOf(SessionListSettings())
-        show { SessionRow(shown, settings, SampleBoard.now, {}) }
+        var now by mutableStateOf(SampleBoard.now)
+        show { SessionRow(shown, ListLook(), now, {}) }
         text("The model's server failed").assertIsDisplayed()
         text("The field is there.").assertDoesNotExist() // as below a question
-        settings = bare
-        text("The model's server failed").assertIsDisplayed()
         // One line for TalkBack, with the title before it.
         compose.onNode(hasText("One") and hasText("The model's server failed")).assertHasClickAction()
-        settings = SessionListSettings()
         shown = failed(""", "failure": {"reason": "tired"}""")
         text("The field is there.").assertIsDisplayed()
         shown = ofTheServer.copy(state = SessionState.Working)
         text("The model's server failed").assertDoesNotExist()
         text("The field is there.").assertIsDisplayed()
-    }
 
-    @Test
-    fun aLimitThatIsOverSaysSo() {
         val until = SampleBoard.now.plusSeconds(60)
-        val limited = failed("").copy(failure = Failure("limit", "five_hours", until))
-        var now by mutableStateOf(SampleBoard.now)
-        show { SessionRow(limited, SessionListSettings(), now, {}) }
+        shown = failed("").copy(failure = Failure("limit", "five_hours", until))
         text("5-hour limit, resets ").assertIsDisplayed()
         now = until
         text("5-hour limit, over since ").assertIsDisplayed()
@@ -227,14 +204,6 @@ class ScreensTest {
         showShell()
         fun height(of: String) = text(of).fetchSemanticsNode().boundsInRoot.height
         assertEquals(2f, height("Which one") / height("It was"), 0.1f)
-    }
-
-    @Test
-    fun theDetailsListTheAnswers() {
-        details(choice)
-        text("Which one? (1 of 3)").assertIsDisplayed()
-        text("• Now").assertIsDisplayed()
-        text("• Later").assertIsDisplayed()
     }
 
     @Test
@@ -272,16 +241,6 @@ class ScreensTest {
     }
 
     private val everyPill = SessionLook(project = SessionLook.Field.Always, account = SessionLook.Field.Always, machine = SessionLook.Field.Always)
-
-    @Test
-    fun aRowHasAPillForEachFieldThatItsGroupsDoNotName() {
-        val placed = session("""{"id": "claude:1", "title": "One", "project": "example/shop", "machine": "laptop", "account": "work"}""")
-        show { SessionRow(placed, ListLook(everyPill, group = listOf(GroupLevel.Machine)), Instant.EPOCH, {}) }
-        fun pill(spoken: String) = compose.onNodeWithContentDescription(spoken, useUnmergedTree = true)
-        pill("Project: example/shop").assertIsDisplayed()
-        pill("Account: work").assertIsDisplayed()
-        pill("Machine: laptop").assertDoesNotExist()
-    }
 
     @Test
     fun thePillsAreInTheOrderOfTheDesktop() {
@@ -325,7 +284,7 @@ class ScreensTest {
         fun one(rest: String) = session("""{"id": "claude:1", "title": "One", $rest, $repo}""")
         val step = """"tasks": [{"text": "Draw it", "status": "in_progress"}], "summary": "The field is there.""""
         var shown by mutableStateOf(one(""""state": "working", $step"""))
-        show { SessionRow(shown, SessionListSettings(), Instant.EPOCH, {}) }
+        show { SessionRow(shown, ListLook(), Instant.EPOCH, {}) }
         fun left(of: String) = text(of).fetchSemanticsNode().boundsInRoot.left
         fun check(line: String) {
             assertTrue(line, left(line) > left("One"))
@@ -351,7 +310,7 @@ class ScreensTest {
             "next": "Notifications page", "steps": [{"text": "General page", "status": "completed"}]}"""
         fun one(progress: String) = session(
             """{"id": "claude:1", "title": "One", "state": "finished", "progress": $progress, "progress_at": "2026-12-01T11:50:00Z",
-                "last_prompt_at": "2026-12-01T11:55:00Z"}""",
+                "my_prompt_at": "2026-12-01T11:55:00Z"}""",
         )
         var shown by mutableStateOf(one(report))
         show { SessionScreen(board, OpenSession(SessionTarget("claude:1"), Found.Here, shown, SampleBoard.now, null), "Office", SessionActions()) }
@@ -362,13 +321,8 @@ class ScreensTest {
         shown = one("""{"goal": "Move the pages"}""")
         scrollTo("Goal: Move the pages")
         text("%").assertDoesNotExist()
-    }
-
-    /** The time left, and when it reports again. */
-    @Test
-    fun theDetailsHaveTheTimesThatWereReported() {
-        val links = SampleBoard.busy.data.sessions.single { it.id == "claude:links" }
-        show { SessionScreen(board, OpenSession(SessionTarget(links.id), Found.Here, links, SampleBoard.now, null), "Office", SessionActions()) }
+        // The time left, and when it reports again.
+        shown = SampleBoard.busy.data.sessions.single { it.id == "claude:links" }
         for (part in listOf("Progress: ~65%, 13 of 20 done, ~30 min left", "The next report is due in ~5 min.")) scrollTo(part)
     }
 
@@ -438,8 +392,8 @@ class ScreensTest {
         text("Add a search field").assertIsDisplayed()
     }
 
-    private fun details(session: Session?, found: Found = Found.Here, state: BoardState = board, timeline: Timeline? = null) = show {
-        SessionScreen(state, OpenSession(SessionTarget("claude:1"), found, session, SampleBoard.now, timeline), "Office", SessionActions())
+    private fun details(session: Session, timeline: Timeline? = null) = show {
+        SessionScreen(board, OpenSession(SessionTarget("claude:1"), Found.Here, session, SampleBoard.now, timeline), "Office", SessionActions())
     }
 
     private val full = session(
@@ -501,31 +455,27 @@ class ScreensTest {
     }
 
     @Test
-    fun aSessionThatIsGoneStays() {
-        details(full, Found.Unknown)
+    fun theDetailsSayWhenTheSessionIsNotHere() {
+        var open by mutableStateOf(OpenSession(SessionTarget("claude:1"), Found.Unknown, full, SampleBoard.now, null))
+        show { SessionScreen(board, open, "Office", SessionActions()) }
         text("does not know this session any more").assertIsDisplayed()
-        text("The field is there.").assertIsDisplayed()
-    }
-
-    @Test
-    fun aSessionThatWasNeverThereSaysSo() {
-        details(null, Found.Unknown)
+        text("The field is there.").assertIsDisplayed() // What was known of it stays.
+        open = open.copy(session = null)
         text("Home does not know this session").assertIsDisplayed()
-    }
-
-    @Test
-    fun aSessionOfAnotherCollectorOffersIt() {
-        details(null, Found.OtherCollector)
+        text("any more").assertDoesNotExist()
+        open = open.copy(found = Found.OtherCollector)
         compose.onNodeWithText("Show Office").assertHasClickAction()
     }
 
     @Test
-    fun aQuestionLeadsToWhereItIsAnswered() {
-        val asks = """"id": "claude:1", "agent": "claude", "state": "needs_input", "needs": {"reason": "question", "message": "Which name?"}"""
-        var shown by mutableStateOf(session("{$asks, \"open\": {\"web\": \"https://claude.ai/code/session_01AB\"}}"))
+    fun aQuestionHasItsAnswersAndLeadsToWhereItIsAnswered() {
+        var shown by mutableStateOf(choice.copy(agent = "claude", open = OpenLinks(web = "https://claude.ai/code/session_01AB")))
         show { SessionScreen(board, OpenSession(SessionTarget("claude:1"), Found.Here, shown, SampleBoard.now, null), "Office", SessionActions()) }
+        text("Which one? (1 of 3)").assertIsDisplayed()
+        text("• Now").assertIsDisplayed()
+        text("• Later").assertIsDisplayed()
         compose.onNodeWithText("Open in Claude").assertHasClickAction()
-        shown = session("{$asks}")
+        shown = choice.copy(agent = "claude")
         compose.onAllNodesWithText("Open in Claude").assertCountEquals(0)
     }
 

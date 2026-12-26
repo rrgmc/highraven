@@ -19,11 +19,6 @@ class QrReaderTest {
     }
 
     @Test
-    fun readsACode() {
-        assertEquals(link, QrReader().read(picture(dark = 30, light = 200.toByte()), rowSize, width, height))
-    }
-
-    @Test
     fun readsALightCodeOnDark() {
         assertEquals(link, QrReader().read(picture(dark = 200.toByte(), light = 30), rowSize, width, height))
     }

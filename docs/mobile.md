@@ -338,8 +338,8 @@ A setting in the app, off at first. A foreground service keeps [a stream of the 
 On Android, with the background service on. No app can draw on its own icon there: the launcher makes its badge from the app's notifications. Samsung's shows a number when the user chose that in the system's settings, and Android's own shows a dot.
 
 - **It counts the notifications of the sessions:** one for each that needs input, has an error or may be stuck. One that was wiped away or tapped counts no more, also when its session still waits. Nor does one whose session was [set aside](design.md#setting-a-session-aside), since that closes it.
-- **Neither a pull request, nor the lasting notification, nor a lost connection counts.** Whether a category counts is fixed when it is made, so the one of the pull requests has a new ID after 1.3.1, and takes over what the user had set.
-- **Up to 1.4.0 the lasting notification had the number of the sessions without one of their own,** and said "2 sessions need input". For that it moved between two categories. It looked like a second notification of the same question, and with its usual category turned off Android refused the way back and left it on the screen.
+- **Neither a pull request, nor the lasting notification, nor a lost connection counts.** Whether a category counts is fixed when it is made.
+- **The lasting notification has no number of its own.** An earlier version gave it that of the sessions without a notification, and moved it between two categories for that. It looked like a second notification of the same question, and with its usual category turned off Android refused the way back and left it on the screen.
 - **Samsung's launcher counts like this,** [seen on a phone](platforms.md#android). A question of a collector that the app showed before stays in the number until its notification goes.
 
 ### ntfy

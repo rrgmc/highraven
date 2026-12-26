@@ -36,7 +36,6 @@ import com.rangelreale.highraven.connection.Address
 import com.rangelreale.highraven.connection.PairingTarget
 import com.rangelreale.highraven.meaning.LinkKind
 import com.rangelreale.highraven.meaning.PairingLink
-import com.rangelreale.highraven.meaning.PillLooks
 import com.rangelreale.highraven.meaning.ReadLink
 import com.rangelreale.highraven.meaning.SessionLayouts
 import com.rangelreale.highraven.meaning.Views
@@ -273,7 +272,7 @@ fun App(
         Over.Notices -> NoticesPage(app.notices, onBack = { over = Over.Collectors })
         Over.AgentNotices -> AgentNoticesPage(app.agentNotices, onBack = { over = Over.Collectors })
         // The preview has the looks of the pills that were chosen for the collector that shows.
-        Over.Layouts -> CompositionLocalProvider(LocalPillLooks provides (board.data.looks ?: PillLooks())) {
+        Over.Layouts -> CompositionLocalProvider(LocalPillLooks provides board.data.looks) {
             LayoutsScreen(
                 shownLayouts.all,
                 views ?: Views(),

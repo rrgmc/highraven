@@ -28,35 +28,20 @@ class ListLookTest {
     }
 
     @Test
-    fun aPlainLookHasNone() = assertEquals("", grounds("123|45", SessionLook()))
-
-    @Test
-    fun theStripesStartAgainInEachGroup() {
-        assertEquals("b=d=", grounds("1234", striped))
-        assertEquals("b=e=", grounds("123|45|6", striped))
-    }
-
-    @Test
-    fun eachGroupHasItsLastActiveOne() {
-        assertEquals("b*", grounds("132", latest))
-        assertEquals("b*e*", grounds("132|45", latest))
-        assertEquals("b*", grounds("-1", latest))
-    }
-
-    @Test
-    fun theFirstOfTwoAsLateIsTheOne() = assertEquals("b*", grounds("1221", latest))
-
-    @Test
-    fun oneAloneOrInAListByLastActivityIsNotMarked() {
-        assertEquals("", grounds("1|2", latest))
-        assertEquals("", grounds("321", latest, SessionOrder.LastActivity))
-    }
-
-    @Test
-    fun theLastActiveOneGoesBeforeAStripe() {
+    fun theLastActiveOneAndEachSecondRowStandOut() {
         val both = striped.copy(highlightsLatest = true)
-        assertEquals("b=d*", grounds("1324", both))
-        assertEquals("a=b=", grounds("1324", both, SessionOrder.LastActivity))
+        val byActivity = SessionOrder.LastActivity
+        assertEquals("a plain look", "", grounds("123|45", SessionLook()))
+        assertEquals("every second one is striped", "b=d=", grounds("1234", striped))
+        assertEquals("the stripes start again in each group", "b=e=", grounds("123|45|6", striped))
+        assertEquals("the last active one", "b*", grounds("132", latest))
+        assertEquals("the last active one of each group", "b*e*", grounds("132|45", latest))
+        assertEquals("one without a time", "b*", grounds("-1", latest))
+        assertEquals("the first of two as late", "b*", grounds("1221", latest))
+        assertEquals("one alone in its group", "", grounds("1|2", latest))
+        assertEquals("in a list by last activity it is the first", "", grounds("321", latest, byActivity))
+        assertEquals("the last active one goes before a stripe", "b=d*", grounds("1324", both))
+        assertEquals("only stripes by last activity", "a=b=", grounds("1324", both, byActivity))
     }
 
     @Test

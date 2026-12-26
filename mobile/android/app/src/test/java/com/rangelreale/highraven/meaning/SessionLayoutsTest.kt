@@ -3,7 +3,6 @@ package com.rangelreale.highraven.meaning
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -70,9 +69,6 @@ class SessionLayoutsTest {
             .duplicated("a", "b")
             .withLook("b", SessionLook(stripes = true))
         assertEquals(listOf(noSummary, SessionLook(stripes = true)), layouts.own.map { it.look })
-        assertEquals(listOf("a", "b"), listOf(noSummary, SessionLook(stripes = true)).map { layouts.findByLook(it)?.id })
-        assertEquals("full", layouts.findByLook(SessionLook())?.id)
-        assertNull(layouts.findByLook(SessionLook(lastActivity = false)))
     }
 
     @Test
@@ -91,16 +87,13 @@ class SessionLayoutsTest {
     fun whatIsNotKnownIsKept() {
         val stored = json(
             """
-            {"version": 1, "default": "loud", "converted": true, "later": 2, "layouts": [
+            {"version": 1, "default": "loud", "later": 2, "layouts": [
               {"id": "a", "name": "Mine", "later": [1], "choices": {"title": "below", "pulls": "mine", "summary": false}}]}
             """,
         )
         val layouts = SessionLayouts.fromJson(stored)
-        assertTrue(layouts.isConverted)
         assertEquals("full", layouts.standard.id)
         assertEquals(noSummary, layouts["a"]?.look)
-        // It looks otherwise in a newer version, so another view does not get it.
-        assertNull(layouts.findByLook(noSummary))
         val same = layouts.toJson()
         assertEquals(stored - "layouts", same - "layouts")
 
@@ -128,8 +121,6 @@ class SessionLayoutsTest {
         )
         assertEquals(listOf("a" to "Calm 2", "b" to "Layout"), layouts.own.map { it.id to it.name })
         assertEquals("full", layouts.defaultId)
-        assertFalse(layouts.isConverted)
-        assertTrue(SessionLayouts.fromJson(layouts.converted().toJson()).isConverted)
         assertEquals(json("""{"version": 1, "default": "full", "layouts": []}"""), SessionLayouts().toJson())
     }
 }

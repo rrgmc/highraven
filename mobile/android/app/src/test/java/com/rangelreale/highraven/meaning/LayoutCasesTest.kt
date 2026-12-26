@@ -2,7 +2,6 @@ package com.rangelreale.highraven.meaning
 
 import com.rangelreale.highraven.SharedCase
 import com.rangelreale.highraven.SharedCases
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -22,8 +21,7 @@ class LayoutCasesTest(private val case: SharedCase) {
         "choices" -> case.expectChoices()
         "branches" -> case.expectBranches()
         "one_line" -> showsOneLine()
-        "built_in" -> isBuiltIn()
-        else -> convertsTheSwitches()
+        else -> isBuiltIn()
     }
 
     private fun showsOneLine() {
@@ -52,41 +50,6 @@ class LayoutCasesTest(private val case: SharedCase) {
         })
     }
 
-    private fun convertsTheSwitches() {
-        val views = Views.fromJson(input)
-        val symbols = SymbolLook(input.obj("symbols").flag("state"), input.obj("symbols").flag("status"))
-        var made = 0
-        fun convert(views: Views, layouts: SessionLayouts) = convertedLooks(views, symbols, layouts) { "new-${++made}" }
-        val (layouts, converted) = convert(views, SessionLayouts.fromJson(input.obj("layouts")))
-        case.expect(
-            buildJsonObject {
-                put("default", JsonPrimitive(layouts.standard.id))
-                put(
-                    "layouts",
-                    JsonArray(
-                        layouts.own.map {
-                            buildJsonObject {
-                                put("id", JsonPrimitive(it.id))
-                                put("name", JsonPrimitive(it.name))
-                                put("choices", unlikeFull(it.look))
-                            }
-                        },
-                    ),
-                )
-                put("views", JsonObject(converted.views.associate { it.id to (it.settings["layout"] ?: JsonNull) }))
-            },
-        )
-        // The old switches stay, for an older version.
-        for ((before, after) in views.views.zip(converted.views)) {
-            val named = before.settings.filterKeys { it == "layout" }
-            assertEquals(before, after.copy(settings = JsonObject(after.settings - "layout" + named)))
-        }
-        // Again, also from what was written, it changes nothing.
-        assertEquals(ConvertedLooks(layouts, converted), convert(converted, layouts))
-        val read = SessionLayouts.fromJson(layouts.toJson())
-        assertEquals(layouts.toJson(), convert(Views.fromJson(converted.toJson()), read).layouts.toJson())
-    }
-
     private fun unlikeFull(look: SessionLook): JsonObject {
         val full = SessionLook().toJson()
         return JsonObject(look.toJson().filter { (key, value) -> full[key] != value })
@@ -103,7 +66,6 @@ class LayoutCasesTest(private val case: SharedCase) {
                 "branches" to setOf("now", "choices", "session"),
                 "one_line" to setOf("now", "choices", "session"),
                 "built_in" to setOf("id"),
-                "conversion" to setOf("symbols", "layouts", "views"),
             ),
         )
     }
