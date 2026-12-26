@@ -14,8 +14,9 @@ namespace highraven
 class SessionListPanel;
 class SessionView;
 
-// The details of the session that is selected in one session list of the same dashboard. The list
-// is in the settings: {"list": "<the panel's ID>"}. With nothing selected there, it is empty.
+// The details of the session that is selected in a session list of the same dashboard. It goes by
+// all lists there, and shows the session that was selected last. The settings can name one list in
+// their place: {"list": "<the panel's ID>"}. With nothing selected, it is empty.
 class SessionDetailsPanel : public PanelWidget
 {
     Q_OBJECT
@@ -30,8 +31,7 @@ public:
     QWidget *headerWidget() override; // opens the details in a window
     void edit() override;
 
-    SessionListPanel *list() const { return m_list; } // null without one
-    QString session() const;                          // empty while none shows
+    QString session() const; // empty while none shows
 
     // The panel can be narrower than the details would like.
     QSize minimumSizeHint() const override { return {60, 40}; }
@@ -46,9 +46,13 @@ private:
         QPointer<SessionListPanel> panel;
     };
 
-    // The list that it goes by: the chosen one, or the only one there is. Null for none.
-    const List *wanted() const;
-    void follow(); // that list
+    // The list that was chosen. Null when it goes by all of them: none was, or it is gone, which
+    // Undo can bring back.
+    const List *chosen() const;
+    void follow(); // that list, or all
+    void unfollow(SessionListPanel *list);
+    // Its session goes before those of the other lists.
+    void putFirst(SessionListPanel *list);
     void showSelected();
     void showMessage();
     void setContent(QWidget *content);
@@ -56,7 +60,8 @@ private:
     PanelServices m_services;
     QJsonObject m_settings;
     QList<List> m_lists; // those on the dashboard
-    QPointer<SessionListPanel> m_list;
+    // Those that it goes by. The one where a session was selected last is the first.
+    QList<QPointer<SessionListPanel>> m_followed;
     QVBoxLayout *m_column = nullptr;
     QWidget *m_content = nullptr;  // m_view, or a text in its place
     SessionView *m_view = nullptr; // null while no session shows
