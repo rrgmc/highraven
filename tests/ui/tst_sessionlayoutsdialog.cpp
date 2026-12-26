@@ -269,8 +269,12 @@ private slots:
         dialog->resize(1800, 1400); // room for every number
         find<QRadioButton>(isWide ? "previewWide" : "previewNarrow")->click();
         const auto boxes = choices()->findChildren<QComboBox *>();
-        QCOMPARE(boxes.size(), 14);
+        QCOMPARE(boxes.size(), 15);
         for (QComboBox *box : boxes) {
+            // The state has two places only where the title has its own line.
+            const bool isStatePlace = box->objectName() == "statePlace";
+            if (isStatePlace)
+                find<QComboBox>("titlePlace")->setCurrentIndex(1);
             QStringList seen;
             for (int i = 0; i < box->count(); ++i) {
                 box->setCurrentIndex(i);
@@ -285,6 +289,8 @@ private slots:
             const int same = !isWide && box->objectName() == "pillsPlace" ? 1 : 0;
             QVERIFY2(seen.removeDuplicates() == same, qPrintable(box->objectName()));
             box->setCurrentIndex(0);
+            if (isStatePlace)
+                find<QComboBox>("titlePlace")->setCurrentIndex(0);
         }
         const auto switches = choices()->findChildren<QCheckBox *>();
         QCOMPARE(switches.size(), 6);

@@ -1513,7 +1513,10 @@ private slots:
                         const int middle = part.rect.center().y();
                         return middle >= top && middle < bottom;
                     });
-                    QVERIFY(count > 0);
+                    // With the state by the title and all else hidden, the line above keeps its
+                    // place without a status that says the same.
+                    QVERIFY(count > 0 ||
+                            (line.kind == SessionLine::Kind::Status && look.isStateByTitle()));
                     inLines += size_t(count);
                     top = bottom;
                 }

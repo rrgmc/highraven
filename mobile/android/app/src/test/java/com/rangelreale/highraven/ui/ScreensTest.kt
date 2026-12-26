@@ -346,15 +346,16 @@ class ScreensTest {
             }
         }
         check("Merged", "Working", "PR blocked")
+        // A status that is a label is in words, also one that says the same as the state.
         look = SessionLook(state = SessionLook.Mark.Symbol)
-        check("Merged", "PR blocked")
+        check("Merged", "Working", "PR blocked")
         look = look.copy(status = SessionLook.Mark.Symbol)
         check()
     }
 
-    /** Which would else read as its status. Alone, its circle is enough. */
+    /** Before a trouble, which would else read as its status, and alone. */
     @Test
-    fun oneThatNeedsMeIsInWordsBesideATroubleThatIs() {
+    fun oneThatNeedsMeIsInWordsWhereTheStatusIs() {
         val asks = session(
             """
             {"id": "claude:1", "title": "One", "state": "needs_input", "status": {"kind": "needs_you"},
@@ -365,16 +366,12 @@ class ScreensTest {
         var look by mutableStateOf(SessionLook(state = SessionLook.Mark.Symbol))
         show { SessionRow(shown, ListLook(look), Instant.EPOCH, {}) }
         fun left(of: String) = text(of).fetchSemanticsNode().boundsInRoot.left
-        fun checkSymbol() {
-            compose.onAllNodesWithText("Needs input", useUnmergedTree = true).assertCountEquals(0)
-            compose.onNodeWithContentDescription("Needs input", useUnmergedTree = true).assertIsDisplayed()
-        }
         assertTrue(left("Needs input") < left("PR blocked"))
-        look = look.copy(status = SessionLook.Mark.Symbol)
-        checkSymbol()
-        look = look.copy(status = SessionLook.Mark.Label)
         shown = asks.copy(statusAfterWork = null)
-        checkSymbol()
+        text("Needs input").assertIsDisplayed()
+        look = look.copy(status = SessionLook.Mark.Symbol)
+        compose.onAllNodesWithText("Needs input", useUnmergedTree = true).assertCountEquals(0)
+        compose.onNodeWithContentDescription("Needs input", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test
