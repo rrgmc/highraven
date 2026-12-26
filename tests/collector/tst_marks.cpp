@@ -362,7 +362,10 @@ void MarksTest::sendsAgainWhatChangedMeanwhile()
     secondary.setTime(kNoon + 1s);
     secondary->setArchived(s.key(), false);
     secondary->acknowledgeMarks(sent, {});
-    QCOMPARE(secondary->pendingMarks(kLaptop), QList{archive(s, false, kNoon + 1s)});
+    // Who brings it back has seen it, which is a mark too (tst_seenmarks).
+    SessionMark look{s.key(), Kind::Seen, false, std::nullopt, kNoon + 1s};
+    look.seenUntil = kNoon;
+    QCOMPARE(secondary->pendingMarks(kLaptop), (QList{archive(s, false, kNoon + 1s), look}));
     secondary->acknowledgeMarks(secondary->pendingMarks(kLaptop), {});
     QVERIFY(secondary->pendingMarks(kLaptop).isEmpty());
 }

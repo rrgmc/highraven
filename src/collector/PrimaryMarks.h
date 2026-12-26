@@ -27,16 +27,17 @@ struct PinnedAnswer;
 // primary (docs/one-app.md, "Sessions' marks"; docs/protocol.md, "Marks"), over the connection that
 // the settings are copied on. Each round sends the marks made here that the primary has not taken
 // yet with POST /marks, in batches, keeps those of the sessions that it does not know yet, and then
-// takes the primary's with GET /marks?since. The answer to that says which kinds the primary takes,
-// so the first round of each connection begins with it, and the marks of other kinds wait until the
-// primary is updated.
+// takes the primary's with GET /marks?since.
 //
 // A round begins when the settings were asked for at the start of a stream, so that the categories
 // are the primary's first; a little after each mark made here, so that a few clicks go together;
+// some seconds after a look at a session, for all looks until then, as I go through many of them;
 // and now and then while the stream is open, for the marks made on the primary, which its stream
-// does not tell. Only while the categories are those of this primary: before its first copy a
-// category's ID would name another one there. Every request has a limit, and a round that fails
-// leaves the marks as they were, for the next one.
+// does not tell. When its stream says "successors", as when it stepped down, a round only takes the
+// primary's: it gives them until this computer has moved, and takes none then. Only while the
+// categories are those of this primary: before its first copy a category's ID would name another
+// one there. Every request has a limit, and a round that fails leaves the marks as they were, for
+// the next one.
 class PrimaryMarks : public QObject
 {
     Q_OBJECT
@@ -45,6 +46,8 @@ public:
     struct Timing {
         // After a mark made here, for the next ones of the same few clicks.
         std::chrono::milliseconds afterMark = paced(std::chrono::seconds(2));
+        // After a look at a session, unless a round is due sooner.
+        std::chrono::milliseconds afterLook = paced(std::chrono::seconds(10));
         // While the stream is open, for the marks made on the primary.
         std::chrono::milliseconds every = std::chrono::minutes(5);
         // Of each request, connecting included.
@@ -72,7 +75,8 @@ signals:
 
 private:
     void connectionChanged();
-    void send(); // what the primary has not taken yet, of the kinds that it takes
+    // A round, or one more once the one that runs has ended. One that does not send only takes.
+    void begin(bool isToSend);
     void sendNext();
     void sent(const PinnedAnswer &answer);
     void fetch();
@@ -95,6 +99,7 @@ private:
     QPointer<PinnedReply> m_reply;
     bool m_isRunning = false;
     bool m_again = false;         // something asked for a round while one ran
+    bool m_takeAgain = false;     // the same, for one that does not send
     QList<SessionMark> m_toSend;  // of this round, after the batch that is on its way
     QList<SessionMark> m_sending; // that batch
     qsizetype m_sent = 0;         // in this round
