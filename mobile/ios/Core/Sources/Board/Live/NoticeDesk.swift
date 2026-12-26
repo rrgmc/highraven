@@ -16,10 +16,10 @@ public struct ShownNotice: Hashable, Sendable {
     /// Empty for one that is about no session.
     public var sessionId: String
     public var kind: String
-    /// The ID of the notice. 0 for one that an older version of this app has shown.
+    /// The ID of the notice.
     public var noticeId: Int
 
-    public init(collector: Fingerprint, sessionId: String, kind: String, noticeId: Int = 0) {
+    public init(collector: Fingerprint, sessionId: String, kind: String, noticeId: Int) {
         self.collector = collector
         self.sessionId = sessionId
         self.kind = kind

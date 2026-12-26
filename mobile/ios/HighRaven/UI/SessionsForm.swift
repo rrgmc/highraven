@@ -27,9 +27,9 @@ struct SessionsForm: View {
     /// A row for each level, and one more for the next.
     private var groups: some View {
         Section {
-            ForEach(0..<settings.group.levelsOffered(state.data.attention), id: \.self) { depth in
+            ForEach(0..<settings.group.levelsOffered, id: \.self) { depth in
                 Picker(depth == 0 ? "Group by" : "Level \(depth + 1) of the groups", selection: level(at: depth)) {
-                    ForEach([nil] + settings.group.choices(at: depth, state.data.attention), id: \.self) { level in
+                    ForEach([nil] + settings.group.choices(at: depth), id: \.self) { level in
                         Text(GroupLevel.text(level, at: depth)).tag(level)
                     }
                 }

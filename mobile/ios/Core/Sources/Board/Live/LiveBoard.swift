@@ -221,8 +221,6 @@ public final class LiveBoard: SessionBoard {
         switch await ask("PUT", ["looks"], body: chosen.json, of: collector) {
         case .ok: .done
         case .refused(_, let refusal) where refusal.code == "read_only": .readOnly
-        // 403 is one that has looks, and lets only computers change them.
-        case .refused(status: 403, _), .refused(status: 404, _): .tooOld
         case .refused: .refused
         default: .noAnswer
         }

@@ -3,7 +3,6 @@ import Foundation
 import Meaning
 import SwiftUI
 import Testing
-import UIKit
 
 @testable import HighRaven
 
@@ -49,25 +48,8 @@ extension WindowTests {
         }
 
         private func show(_ parts: BoardParts, width: Double = 380, _ look: () async throws -> Void) async throws {
-            let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-            let window = UIWindow(windowScene: scene)
-            window.frame = CGRect(x: 0, y: 0, width: width, height: 700)
-            let host = UIHostingController(
-                rootView: Shell(parts: parts).environment(\.fixedNow, SampleBoard.now).environment(\.timeZone, .gmt))
-            host.traitOverrides.horizontalSizeClass = width < 600 ? .compact : .regular
-            window.rootViewController = host
-            window.isHidden = false
-            window.layoutIfNeeded()
-            defer {
-                window.isHidden = true
-                window.rootViewController = nil
-            }
-            try await look()
-        }
-
-        private func waitUntil(_ what: Comment, _ isSo: () -> Bool) async throws {
-            for _ in 0..<1500 where !isSo() { try await Task.sleep(for: .milliseconds(20)) }
-            try #require(isSo(), what)
+            let shell = Shell(parts: parts).environment(\.fixedNow, SampleBoard.now).environment(\.timeZone, .gmt)
+            try await inWindow(shell, width: width) { _ in try await look() }
         }
 
         private func staysFalse(for looks: Int = 15, _ isSo: () -> Bool) async throws -> Bool {
@@ -97,9 +79,10 @@ extension WindowTests {
             }
         }
 
-        @Test(arguments: [380.0, 1024]) func theHoursAreFollowedOnlyWhileTheyShow(_ width: Double) async throws {
+        /// In the wide layout it would be as with the feed.
+        @Test func theHoursAreFollowedOnlyWhileTheyShow() async throws {
             let (parts, board) = try parts(.hours)
-            try await show(parts, width: width) {
+            try await show(parts) {
                 try await waitUntil("they are asked for") { log.days == 1 }
                 parts.look.view = "now"
                 _ = try await staysFalse(for: 60) { false }

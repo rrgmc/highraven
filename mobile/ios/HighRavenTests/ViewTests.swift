@@ -14,7 +14,7 @@ import Testing
     private func parts(_ said: Said = Said()) -> BoardParts {
         BoardParts(
             board: SampleBoard(SampleBoard.busy),
-            views: ViewList(file: folder.appending(path: "views.json"), nowName: "Now", byProjectName: "By project"),
+            views: ViewList(file: folder.appending(path: "views.json"), first: Sample.firstViews),
             layouts: LayoutList(file: folder.appending(path: "layouts.json")),
             settings: AppSettings(file: folder.appending(path: "settings.json"))
         ) { said.messages.append($0) }
@@ -47,7 +47,7 @@ import Testing
     @Test func eachChangeOfTheFormStartsFromWhatIsStored() throws {
         let parts = parts()
         let settings = try shown(parts).settings(SessionListSettings.self)
-        settings.wrappedValue.tasks = false
+        settings.wrappedValue.needsInputFirst = false
         settings.filter.wrappedValue.choose(.project, "example/shop", .only)
         parts.viewDesk.change {
             $0.change("by-project") { (other: inout SessionListSettings) in other.setCollapsed("project=a", true) }
@@ -59,10 +59,10 @@ import Testing
         #expect(settings.wrappedValue.archivedChoice == .any)
         settings.archivedChoice.wrappedValue = settings.archivedChoice.wrappedValue.next
 
-        let again = ViewList(file: folder.appending(path: "views.json"), nowName: "none", byProjectName: "none")
+        let again = ViewList(file: folder.appending(path: "views.json"), first: [ViewList.nowView("none")])
         again.load()
         let read = SessionListSettings(json: try #require(again.views["by-project"]).settings)
-        #expect(!read.tasks && read.filter.project.include == ["example/shop"])
+        #expect(!read.needsInputFirst && read.filter.project.include == ["example/shop"])
         #expect(read.filter.state.exclude == ["ended"], "what it had")
         #expect(read.collapsed == ["project=a"] && read.layout == "calm" && read.group == [.machine])
         #expect(read.archived && read.onlyArchived)
@@ -94,7 +94,7 @@ import Testing
         #expect(SessionOrder.start.direction(reversed: false) == "Newest first")
     }
 
-    /// A tap on a notice comes while the form is open.
+    /// A tap on a notice comes while the form or the settings of the board are open.
     @Test func aPageMakesRoomForASession() {
         let parts = parts()
         #expect(!parts.hasPage)
@@ -102,6 +102,10 @@ import Testing
         #expect(parts.hasPage)
         parts.open(SessionTarget("claude:search"))
         #expect(!parts.hasPage && parts.viewDesk.page == nil)
+        parts.look.showsScreenSettings = true
+        #expect(parts.hasPage)
+        parts.open(SessionTarget("claude:search"))
+        #expect(!parts.hasPage && !parts.look.showsScreenSettings)
         parts.viewDesk.askToDelete("by-project")
         #expect(parts.hasPage)
         parts.closePages()

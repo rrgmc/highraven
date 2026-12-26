@@ -41,7 +41,7 @@ The envelope uses [CloudEvents](https://cloudevents.io/) attribute names, withou
 
 - **The session's key** is the pair (agent, the agent's own session ID), written `claude:<id>` in the API, which treats it as opaque. The machine and the account are attributes for grouping, not part of the key.
 - **The time** is the machine's own. One that is more than 10 minutes ahead of the collector's clock is wrong, and the event then [counts with the time it arrived](collector.md#late-events). None is refused for its time.
-- **The account** is [an ID that the watcher makes](watcher.md#accounts), opaque to everyone else and the same for one account on every machine. It can be missing: then what the session had counts. An event may have `account` in its place, a label, from a watcher of 0.3 or older. In a session and in the feed `account` is the name that the collector shows, left out while there is none, and a session has `account_id` and `account_place` too.
+- **The account** is [an ID that the watcher makes](watcher.md#accounts), opaque to everyone else and the same for one account on every machine. It can be missing: then what the session had counts. In a session and in the feed `account` is the name that the collector shows, left out while there is none, and a session has `account_id` and `account_place` too.
 - **The title** is the custom one when the session has it (`title_source` `custom`), which I gave it or [the agent's app shows](antigravity.md#the-title), else the first line of its first prompt (`prompt`), at most 80 characters. A custom title always wins; a prompt title is used only while the session has none.
 
 ### Whose a session is
@@ -140,7 +140,7 @@ The other agents' events are in [other-agents.md](other-agents.md#events). `tool
 | `unreadable` | any of the session's own | what the watcher [cannot read](watcher.md#when-a-format-changes) of this session, since the agent writes it in another way than it did: below. It is sent when that changed, and `[]` says that all is well again |
 | `progress` | `progress` | [below](#progress) |
 | `for_report` | `turn.start` | `true` when the prompt only asks for a summary or for the progress, by hand or [at an interval](watcher.md#on-demand), or to open the window. The session works, but it was asked nothing new: what it reported before is not out of date for it |
-| `own` | `turn.start` | `true` when the prompt is [the agent's own](watcher.md#a-turns-end) and not mine, such as the one with which it goes on after work in the background, or a message of another session. Left out otherwise, and by a watcher from before M25: then the prompt counts as mine |
+| `own` | `turn.start` | `true` when the prompt is [the agent's own](watcher.md#a-turns-end) and not mine, such as the one with which it goes on after work in the background, or a message of another session. Left out otherwise: then the prompt counts as mine |
 | `summary`, `summary_source` | `summary` | one line of at most 300 characters; `auto` or `manual` |
 
 "The session's own" are all but `summary`, `progress`, `pr.link` and `session.end`. `GET /sessions` gives `tasks` and `unreadable` as they are, and leaves out empty ones, with [how old the list is](#how-old-a-list-of-tasks-is).
@@ -476,7 +476,7 @@ What a session says of how far it is, when it is asked with [`/highraven-progres
 
 A session has the last one as `progress`, with `progress_at`:
 
-- **It is out of date** when I asked the session something after it (`my_prompt_at`), other than a report (`for_report`). A prompt of the agent's own, such as the one after work in the background, goes on with the same work. Without `my_prompt_at`, as from a collector from before M25, `last_prompt_at` counts.
+- **It is out of date** when I asked the session something after it (`my_prompt_at`), other than a report (`for_report`). A prompt of the agent's own, such as the one after work in the background, goes on with the same work.
 - **At an interval** a newer report is about to come, so it is out of date only once one was left out: two intervals after it. A scheduled prompt can come late by half the interval, and later while a turn goes on. The UI says when the next one is due.
 - **The time left** is `eta_seconds`, less the time since the report. It goes down while the session works, or while work goes on in the background. While the session is stopped (`finished`, `idle`, `needs_input` or `error`), it stands still at what it was at `state_since`, since the work that is left stays as much. The UI writes "~45 min", as for the checks of a pull request.
 - **No time left** shows when it has run out, when the report is out of date, at 100%, and once the session ended. An app or a collector that does not know the two fields leaves them out, and shows the rest.
@@ -505,7 +505,7 @@ A session's `forge` holds what [GitHub and GitLab say](collector.md#pull-request
 
 #### When it was merged
 
-`merged_at` of a pull request is the forge's own time of the merge, not that of the poll that found it. It is left out for one that is open or was closed without a merge. **A `merged` one without it was merged at a time that is not known:** the forge did not say, the collector is older than the field, or it stored the pull request before it read that time and [has not asked about it again](collector.md#what-is-polled). So a missing time never means "just now".
+`merged_at` of a pull request is the forge's own time of the merge, not that of the poll that found it. It is left out for one that is open or was closed without a merge. **A `merged` one without it was merged at a time that is not known:** the forge did not say, or the collector stored the pull request before it read that time and [has not asked about it again](collector.md#what-is-polled). So a missing time never means "just now".
 
 `merge_seen_at` is when a poll of this collector first found it merged, by the collector's own clock. It is left out for one that is not merged. With both, the collector tells [whether a merge is news](collector.md#ongoing).
 
@@ -954,7 +954,7 @@ Every message is a `POST /pair` with a JSON object, over HTTPS and with no token
 | 426 | `protocol_version` | another version of pairing; `version` is the collector's |
 | 500 | `store` | the machine could not be stored, so it gets no tokens |
 
-**A caller without `kind` is a machine.** The collector's question says when a viewer asks, and the number and the two yeses are the same. The number does not cover the kind, and need not: a program in between that changes it has a key of its own, so the numbers differ already, and what the owner allows is the kind that the question named. A collector from before viewers ignores `kind` and gives a machine's two tokens, so a viewer that gets those removes itself with one of them (`DELETE /machines/this`), keeps neither, and says that the collector needs an upgrade.
+**A caller without `kind` is a machine.** The collector's question says when a viewer asks, and the number and the two yeses are the same. The number does not cover the kind, and need not: a program in between that changes it has a key of its own, so the numbers differ already, and what the owner allows is the kind that the question named.
 
 ### Why it is like this
 

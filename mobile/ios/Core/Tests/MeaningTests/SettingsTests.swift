@@ -4,11 +4,7 @@ import Testing
 
 /// What is written back of a view's settings.
 @Suite struct SettingsTests {
-    private let defaultSwitches = json(
-        """
-        {"tasks": true, "summaries": true, "repositories": true, "pulls": true, "context": true, "times": true,
-         "archived": false, "needs_input_first": false}
-        """)
+    private let defaultSwitches = json(#"{"archived": false, "needs_input_first": false}"#)
 
     @Test func whatIsNotKnownIsKept() {
         let stored = json(
@@ -26,15 +22,14 @@ import Testing
             $0.filter.project.include = ["shop"]
             $0.reversed = false
             $0.setCollapsed("project=shop", false)
-            $0.context = false
+            $0.archived = true
         }
         #expect(
             changedOne.json
                 == json(
                     """
                     {"filter": {"mood": {"include": ["calm"]}, "project": {"include": ["shop"]}}, "group": ["project"],
-                     "order": "title", "size": {"rows": 3, "of": [1.5, null, "x"]}, "tasks": true, "summaries": true,
-                     "repositories": true, "pulls": true, "context": false, "times": true, "archived": false,
+                     "order": "title", "size": {"rows": 3, "of": [1.5, null, "x"]}, "archived": true,
                      "needs_input_first": false}
                     """))
     }
@@ -48,12 +43,8 @@ import Testing
             } + GroupLevel.allCases.map { level in { $0.group = $0.group.with(level, at: 1) } }
             + SessionOrder.allCases.map { order in { $0.order = order } } + [
                 { $0.filter.maxAge = .seconds(4 * 3600) }, { $0.filter = SessionFilter() }, { $0.group = [] },
-                { $0.needsInputFirst.toggle() }, { $0.reversed.toggle() }, { $0.tasks.toggle() },
-                { $0.summaries.toggle() }, { $0.repositories.toggle() }, { $0.pulls.toggle() },
-                { $0.context.toggle() }, { $0.times.toggle() }, { $0.archived.toggle() },
-                { $0.archivedChoice = .only },
-                { $0.symbols.state = true }, { $0.symbols.state = false }, { $0.symbols.status = true },
-                { $0.symbols.status = false }, { $0.layout = "calm" },
+                { $0.needsInputFirst.toggle() }, { $0.reversed.toggle() }, { $0.archived.toggle() },
+                { $0.archivedChoice = .only }, { $0.layout = "calm" },
             ]
         for stored in [
             #"{"title_below": true, "dashboard_filter": false, "size": [1]}"#,
@@ -68,15 +59,14 @@ import Testing
                 let read = SessionListSettings(json: settings)
                 #expect(read.json == wanted.json, "\(number)")
                 #expect((read.filter, read.group, read.order) == (wanted.filter, wanted.group, wanted.order))
-                #expect(read.symbols == wanted.symbols && read.layout == wanted.layout)
-                #expect(read.archivedChoice == wanted.archivedChoice)
+                #expect(read.layout == wanted.layout && read.archivedChoice == wanted.archivedChoice)
                 for key in ["title_below", "dashboard_filter", "size"] { #expect(settings[key] == stored[key]) }
                 #expect(settings.object("filter")["mood"] == stored.object("filter")["mood"])
             }
         }
     }
 
-    /// As the desktop writes it, so that an older version shows them with the others.
+    /// As the desktop writes it.
     @Test func onlyTheArchivedOnesIsAKeyBesideTheirs() {
         let both = SessionListSettings(json: json(#"{"archived": true, "archived_only": true, "size": 3}"#))
         #expect(both.archivedChoice == .only && both.json["archived_only"] == .bool(true))
@@ -120,47 +110,17 @@ import Testing
         #expect(!off.needsInputFirst && off.order == .lastActivity && off.isReversed)
     }
 
-    /// One saved before the pull requests had a switch keeps its look.
-    @Test func thePullRequestsFollowTheRepositoriesUntilTheyAreSaid() {
-        func pulls(_ stored: String) -> Bool { SessionListSettings(json: json(stored)).pulls }
-        #expect(pulls("{}"))
-        #expect(!pulls(#"{"repositories": false}"#))
-        #expect(pulls(#"{"repositories": false, "pulls": true}"#))
-    }
-
-    /// The keys are those of the desktop, and none means as in the whole app.
-    @Test func aViewSaysHowTheStateAndTheStatusShowOnlyWhereItDiffers() {
-        let settings = SessionListSettings(json: json(#"{"state_as_circle": false, "status_as_square": "later"}"#))
-        #expect(settings.symbols == SymbolChoice(state: false))
-        #expect(settings.symbols.over(SymbolLook(state: true, status: true)) == SymbolLook(state: false, status: true))
-        #expect(settings.json["state_as_circle"] == .bool(false))
-        let other = changed(settings) { $0.symbols = SymbolChoice(status: true) }.json
-        #expect(other["state_as_circle"] == nil)
-        #expect(SessionListSettings(json: other).symbols == SymbolChoice(status: true))
-    }
-
     @Test func aViewNamesItsLayoutOnlyWhenItHasOne() {
         func read(_ stored: String) -> SessionListSettings { SessionListSettings(json: json(stored)) }
         #expect(read("{}").layout.isEmpty && read("{}").json["layout"] == nil)
         let calm = read(#"{"layout": "calm"}"#)
-        #expect(calm.layout == "calm" && changed(calm) { $0.tasks = false }.json["layout"] == .text("calm"))
+        #expect(calm.layout == "calm" && changed(calm) { $0.reversed = true }.json["layout"] == .text("calm"))
         #expect(changed(calm) { $0.layout = "full" }.json["layout"] == .text("full"))
         #expect(changed(calm) { $0.layout = "" }.json["layout"] == nil)
         // Of a newer version, until another one is chosen.
         let newer = read(#"{"layout": {"of": 2}}"#)
         #expect(newer.layout.isEmpty && newer.json["layout"] == .object(["of": .integer(2)]))
         #expect(changed(newer) { $0.layout = "calm" }.json["layout"] == .text("calm"))
-    }
-
-    @Test func theSwitchForTheEndedOnesIsInTheFilterNow() {
-        func settings(_ stored: String) -> SessionListSettings { SessionListSettings(json: json(stored)) }
-        #expect(settings(#"{"ended": true}"#).filter.state.exclude.isEmpty)
-        let hidden = settings(#"{"ended": false, "filter": {"state": {"exclude": ["idle"]}}}"#)
-        #expect(hidden.filter.state.exclude == ["idle", "ended"])
-        #expect(hidden.json["ended"] == nil)
-        #expect(SessionListSettings(json: hidden.json).filter == hidden.filter)
-        let both = settings(#"{"ended": false, "filter": {"state": {"exclude": ["ended"]}}}"#)
-        #expect(both.filter.state.exclude == ["ended"])
     }
 
     @Test func anEmptyFilterIsLeftOut() {

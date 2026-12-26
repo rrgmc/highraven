@@ -63,7 +63,7 @@ A **view** is a tab with one panel: a name, a [panel type](design.md#panel-types
 }
 ```
 
-- **The first start makes three:** [Now](#the-view-now), "By project", without the ended sessions, and "Activity". An app that was there before "Activity" keeps the tabs that it has: `+` adds one. On iOS, one that has a collector already counts as such an app.
+- **The first start makes three:** [Now](#the-view-now), "By project", without the ended sessions, and "Activity".
 - Views are added, renamed, reordered, duplicated and deleted. The last one cannot be deleted.
 - The filter, grouping and order mean exactly what they do on the [desktop](design.md#panel-settings), with the same form: a tap goes from "any" to "only this" to "not this".
 - **A new view** has the desktop's default settings and its type's name, unless one writes another, and its form opens. Now and "By project" do not come back by themselves after they were deleted.

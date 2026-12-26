@@ -97,7 +97,7 @@ extension Session {
 
     /// I asked it something after it reported its progress. A prompt of its own goes on with the same work.
     public var wasAskedSinceReport: Bool {
-        progress != nil && progressAt.orOldest < (myPromptAt ?? lastPromptAt).orOldest
+        progress != nil && progressAt.orOldest < myPromptAt.orOldest
     }
 
     /// And no newer report is about to come: one that reports at an interval may leave out one.

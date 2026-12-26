@@ -42,12 +42,4 @@ import Testing
         #expect(entry[kSecAttrSynchronizable] as? Bool != true)
         try keychain.removeAll(but: [])
     }
-
-    /// What an app that was deleted left behind.
-    @Test func aNewInstallationBeginsWithoutTokens() throws {
-        try keychain.keep(Token("old"), of: home)
-        let file = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
-        CollectorList(file: file, tokens: keychain).load()
-        #expect(keychain.token(of: home) == nil)
-    }
 }

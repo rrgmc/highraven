@@ -52,8 +52,6 @@ public enum LookAnswer: Hashable, Sendable {
     case done
     /// A secondary copies the looks from its primary, where they are changed.
     case readOnly
-    /// The collector has no looks, or takes none from a phone yet.
-    case tooOld
     /// It answered with another error.
     case refused
     /// Whether it was made is not known when the connection broke after it was sent.

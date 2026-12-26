@@ -32,20 +32,7 @@ import Testing
                     """))
         let list = changed(settings) { $0.count.list = .summaryOrWorked }
         #expect(list.json.object("count").text("list") == "summary")
-    }
-
-    @Test func aNewOneHasTheDefaultsOfTheDesktop() {
-        #expect(
-            HoursSettings().json
-                == json(
-                    """
-                    {"count": {"waiting": false, "background": true, "longest_wait_seconds": 1800, "least_seconds": 60,
-                      "list": "worked"}}
-                    """))
-        let shows = changed(HoursSettings()) { $0.showsMachine = true }
-        #expect(shows.showsMachine)
-        #expect(shows.json.texts("columns") == ["machine"])
-        #expect(changed(shows) { $0.showsMachine = false }.json["columns"] == nil)
+        #expect(changed(HoursSettings()) { $0.showsMachine = true }.json.texts("columns") == ["machine"])
     }
 
     @Test func whatIsAskedFor() {

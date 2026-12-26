@@ -57,7 +57,6 @@ import Testing
             keys: [
                 "choices": ["choices"], "branches": ["now", "choices", "session"],
                 "one_line": ["now", "choices", "session"], "built_in": ["id"],
-                "conversion": ["symbols", "layouts", "views"],
             ])
     }
 
@@ -67,8 +66,7 @@ import Testing
         case "choices": one.expectChoices()
         case "branches": try one.expectBranches()
         case "one_line": try showsOneLine(one)
-        case "built_in": try isBuiltIn(one)
-        default: convertsTheSwitches(one)
+        default: try isBuiltIn(one)
         }
     }
 
@@ -88,43 +86,6 @@ import Testing
         let layout = try #require(SessionLayouts()[one.input.text("id")])
         #expect(layout.isBuiltIn)
         one.expect(.object(["name": .text(layout.name), "choices": unlikeFull(layout.look)]))
-    }
-
-    private func convertsTheSwitches(_ one: SharedCase) {
-        let symbols = one.input.object("symbols")
-        let inAll = SymbolLook(state: symbols.flag("state"), status: symbols.flag("status"))
-        var made = 0
-        func convert(_ views: inout SavedViews, _ layouts: inout SessionLayouts) {
-            convertLooks(&views, &layouts, inAll: inAll) {
-                made += 1
-                return "new-\(made)"
-            }
-        }
-        let before = SavedViews(json: one.input)
-        var (views, layouts) = (before, SessionLayouts(json: one.input.object("layouts")))
-        convert(&views, &layouts)
-        one.expect(
-            .object([
-                "default": .text(layouts.standard.id),
-                "layouts": .list(
-                    layouts.own.map {
-                        .object(["id": .text($0.id), "name": .text($0.name), "choices": unlikeFull($0.look)])
-                    }),
-                "views": .object(
-                    JSONObject(uniqueKeysWithValues: views.views.map { ($0.id, $0.settings["layout"] ?? .null) })),
-            ]))
-        // The old switches stay, for an older version.
-        for (old, new) in zip(before.views, views.views) {
-            let kept = changed(new) { $0.settings["layout"] = old.settings["layout"] }
-            #expect(kept == old)
-        }
-        // Again, also from what was written, it changes nothing.
-        let written = (views, layouts)
-        convert(&views, &layouts)
-        #expect(views == written.0 && layouts == written.1)
-        var (readViews, readLayouts) = (SavedViews(json: views.json), SessionLayouts(json: layouts.json))
-        convert(&readViews, &readLayouts)
-        #expect(readViews.json == views.json && readLayouts.json == layouts.json)
     }
 
     private func unlikeFull(_ look: SessionLook) -> JSON {

@@ -35,26 +35,18 @@ enum Spoken {
         _ view: some View, width: Double, height: Double, _ read: (UIWindow) -> [String]
     ) async throws -> [String] {
         #expect(isOn)
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: width, height: height)
-        let host = UIHostingController(rootView: view)
-        host.traitOverrides.horizontalSizeClass = width < 600 ? .compact : .regular
-        host.traitOverrides.verticalSizeClass = height < 500 ? .compact : .regular
-        window.rootViewController = host
-        window.isHidden = false
-        defer { window.isHidden = true }
-        window.layoutIfNeeded()
-        // A form fills its rows one after the other, so it is read once nothing more comes.
-        var (last, same) = ([String](), 0)
-        for _ in 0..<250 {
-            let text = read(window)
-            same = text == last ? same + 1 : 0
-            if !text.isEmpty && same == 5 { break }
-            last = text
-            try await Task.sleep(for: .milliseconds(20))
+        return try await inWindow(view, width: width, height: height) { window in
+            // A form fills its rows one after the other, so it is read once nothing more comes.
+            var (last, same) = ([String](), 0)
+            for _ in 0..<250 {
+                let text = read(window)
+                same = text == last ? same + 1 : 0
+                if !text.isEmpty && same == 5 { break }
+                last = text
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            return last
         }
-        return last
     }
 
     private static func elements(_ element: NSObject) -> [NSObject] {
