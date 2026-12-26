@@ -181,6 +181,11 @@ private:
         Time until; // when the next turn began
     };
     void nothingGoesOn(Time time, const QString &eventId);
+    // Remembers the question that is open when a turn for a report begins, and forgets it once
+    // something else than that turn goes on. Before the event changes the state.
+    void holdQuestion(const Event &event);
+    // Whether the turn for a report ended with that question again.
+    bool asksTheSame(const Event &event) const;
     void guessAWait(Time time);
     void dueQuestion(Time time); // the open question has waited for long enough
     // Only tasks of its own go on, and were silent for long enough: such as a server, which never
@@ -208,6 +213,18 @@ private:
     Time m_unseenAt{}; // when it counted them
     // By subagent, with an empty ID for the session's own agent: one tool each, the last.
     QMap<QString, Call> m_calls;
+    // The question that a turn for a report interrupted: when that turn asks it again, the same
+    // wait goes on (docs/collector.md, "Notifications").
+    struct HeldQuestion {
+        SessionState state; // NeedsInput, or Background for one that can wait
+        Time since;
+        QString stateEventId;
+        QString askEventId;
+        Time askedAt;
+        QString reason;
+        QString message;
+    };
+    std::optional<HeldQuestion> m_held;
     std::optional<SessionState> m_guessedFrom; // the state that a guessed wait took the place of
     QString m_turn;                            // the ID of the latest turn, when the agent has one
     bool m_turnEnded = false;

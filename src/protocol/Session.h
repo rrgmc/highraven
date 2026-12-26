@@ -93,6 +93,8 @@ struct Session {
     Time stateEventAt{};
     // While the state is NeedsInput, and for a question that can wait also in Background.
     std::optional<Needs> needs;
+    // It works only on a report, and the question that it waited with is still open.
+    bool stillAsks = false;
     std::optional<Failure> failure; // while the state is Error: why, when it is known
     // Why the last turn ended, when it was not simply done: "cancelled" when I broke it off. Until
     // the session goes on.

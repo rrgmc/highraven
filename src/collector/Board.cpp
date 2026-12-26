@@ -718,7 +718,8 @@ Board::WaitingSessions Board::waitingSessions()
     for (const auto &[id, member] : m_members) {
         const Session &session = member.timeline.session();
         const bool needsInput = session.state == SessionState::NeedsInput;
-        if ((!needsInput && !session.asksMeanwhile()) || isArchived(member))
+        const bool isOpen = needsInput || session.asksMeanwhile() || session.stillAsks;
+        if (!isOpen || isArchived(member))
             continue;
         // One that goes on without the answer does not count anyway, but its notice may be open.
         const bool isOut = needsInput ? !counts(member, time)

@@ -274,6 +274,8 @@ A session is **at work** while its state is `working`, or `background` with a su
 
 Only an event newer than the one that set the state can change it.
 
+**`still_asks`** is `true` in a session that is `working` only on a report (`for_report`), when a question was open before it. That question was not answered, so its notification stays. When the report's turn ends with the same question, `state_since` and `wait` are again [what they were](collector.md#notifications).
+
 ### Questions
 
 - `turn.idle` leaves a session that waits on a question as it is. It comes about a minute after the turn ended, and must not turn the wait into `finished`.

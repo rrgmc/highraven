@@ -44,6 +44,13 @@ public:
         return made;
     }
     Event turn(Time time) { return event(EventType::TurnStart, time); }
+    // One that only asks for a summary or for the progress.
+    Event reportTurn(Time time)
+    {
+        Event made = turn(time);
+        made.forReport = true;
+        return made;
+    }
     Event tool(Time time, const QString &subagent = {})
     {
         Event made = event(EventType::ToolEnd, time);
