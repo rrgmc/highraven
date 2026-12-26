@@ -221,10 +221,11 @@ void ClaudeHooksTest::makesABackup()
 
 void ClaudeHooksTest::putsWrongOnesRight()
 {
-    // Moved, with a label, twice, for some tools only, and for an event that is not used.
+    // Moved, with an argument of another event, twice, for some tools only, and for an event that
+    // is not used.
     write(R"({
   "hooks": {
-    "SessionStart": [{ "hooks": [{ "type": "command", "command": "/old/highraven-hook", "args": ["--account", "home"] }] }],
+    "SessionStart": [{ "hooks": [{ "type": "command", "command": "/old/highraven-hook", "args": ["--spool-first"] }] }],
     "Stop": [
       { "hooks": [{ "type": "command", "command": "say done" }, { "type": "command", "command": "/old/highraven-hook" }] },
       { "hooks": [{ "type": "command", "command": "/old/highraven-hook" }] }
@@ -267,7 +268,7 @@ void ClaudeHooksTest::leavesATestCopyAlone()
 void ClaudeHooksTest::readsTheOtherForm()
 {
     write(
-        R"({"hooks":{"Stop":[{"hooks":[{"type":"command","command":"\"C:\\High Raven\\highraven-hook.exe\" --account home"}]}]}})");
+        R"({"hooks":{"Stop":[{"hooks":[{"type":"command","command":"\"C:\\High Raven\\highraven-hook.exe\" --agent claude"}]}]}})");
     QCOMPARE(hooks().state(), State::Outdated);
     QVERIFY(hooks().install().changed);
     QCOMPARE(ours(read(), "Stop").size(), 1);

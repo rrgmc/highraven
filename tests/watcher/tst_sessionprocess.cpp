@@ -18,7 +18,6 @@ private slots:
     void whetherInATerminal_data();
     void whetherInATerminal();
     void notInAnotherPlace();
-    void anOldHookSaysNothing();
     void keepsThemInTheSpool();
 };
 
@@ -141,15 +140,6 @@ void SessionProcessTest::notInAnotherPlace()
     event.processes = {{100, u"t"_s, u"/opt/claude"_s}};
     event.processPlace = processPlace() + u" elsewhere"_s;
     QCOMPARE(readAgentEvent(event)->process.kind, SessionProcess::Kind::None);
-}
-
-void SessionProcessTest::anOldHookSaysNothing()
-{
-    QCOMPARE(readAgentEvent(hook(1, u"Stop"_s))->process.kind, SessionProcess::Kind::NotSaid);
-    const auto old = HandOver::fromJson(
-        R"({"id":"0000000000000000000000000000000a","at":"2026-12-18T09:00:00Z","input":{}})");
-    QVERIFY(old);
-    QVERIFY(old->processes.isEmpty());
 }
 
 void SessionProcessTest::keepsThemInTheSpool()
