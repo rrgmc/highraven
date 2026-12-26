@@ -113,19 +113,6 @@ Seen in ActraDeck too. It knows test, lint, type check, build and format command
 - **To keep in mind:** it is easy to say "passed" wrongly: `pytest | tee log`, `npm test || true` and a command in the background all end well after a failure. When in doubt it has to say nothing.
 - **To keep in mind:** it says what ran, and not that the work is right.
 
-## Why a session is possibly stuck
-
-"Possibly stuck" means 20 minutes without an event, and one long command looks the same as a crash. The session could say what is still seen of it: "Claude Code runs, its transcript grew 2 min ago".
-
-Seen in ActraDeck too, which lists the signs of life of a session, each with its age, and never says that it has stopped.
-
-- **What is there already:** the watcher knows [the agent's process](watcher.md#when-the-process-ends) of most sessions, and where the transcript is. For a guessed wait, the [details window](design.md#session-details) already says what the guess is made from.
-- **A first version** could show the signs in the details window alone.
-- **It could also save notifications:** a session with a new sign of life could wait longer before it counts as stuck.
-- **To check:** whether the transcript grows during a long command, and whether `claude agents --json` still says `busy` then. If neither tells a long command from a hang, only the text is worth having.
-- **To decide:** how the signs reach the collector, as a silent session sends no events. The watcher would have to look at it by itself shortly before the limit.
-- **To decide:** that the process runs and when the transcript grew would leave the machine, so the list in [Security and privacy](design.md#security-and-privacy) would change.
-
 ## Two sessions in one checkout
 
 Two sessions that change the same checkout can overwrite each other's work, and nothing on the board says so. Each could name the other: "Also changed by: Fix the login page".
