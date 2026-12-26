@@ -89,6 +89,11 @@ public:
     void approvalGiven(const QString &key, const QString &lastEventId, const QString &subagentId,
                        const QDateTime &at);
 
+    // I looked at the session in its agent's app, when its last event was that of `until`. It goes
+    // out `at` once, behind what it is about, and changes nothing here: it is no sign of life.
+    // False when it could not be queued.
+    bool sendSeen(const QString &key, Time until, Time at);
+
     // What could not be read of what the agents write.
     const FormatWatch &formats() const { return m_formats; }
     // The same of what was asked beside the events.

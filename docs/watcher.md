@@ -157,6 +157,23 @@ Antigravity's app has no hook for a conversation that I archive, and its process
 
 Claude's Desktop app needs none of this: archiving a session there [ends it](claude-code.md#hooks).
 
+### A session that I read in the desktop app
+
+No hook tells that I look at a session. Claude's desktop app notes in a file of each session [when I last selected it](claude-code.md#when-the-desktop-app-had-a-session-in-front), and the watcher looks there (`src/watcher/SelectedSessions`). When that was after something new, the event [`seen`](protocol.md#seen-and-unseen) goes out, and the session is no longer [unseen](collector.md#seen-and-unseen).
+
+- **Only while a session of that app has something new:** its turn ended or failed, it asks me something, or a subagent ended that the turn had left. My next prompt ends the looking. So does breaking the turn off, an answer to what it asked, or its end. A turn that only reports is not new, and the agent's own prompt ends nothing.
+- **`until` is the time of the session's last event before the selection.** What came after it is still new, and is looked for further. With nothing new left, nothing more is read. A selection from before the news says nothing, since I may have been away when it came.
+- **When:** first 3 s after the news, then each time after a twentieth of the time since, between 3 s and 5 min: some 100 looks in the first hour, and 12 in each one after. So a selection within the first minute is told within about 5 s, as the app takes a second to write its file.
+- **It ends 7 days after the last news,** or when the watcher forgets the session ([the cache](#the-session-cache)). The times of the news are in the cache, so a restart goes on with them.
+- **Only one file:** the app's ID of the session, which the hook brings, is the file's name. It is looked for in all data folders of the app when something new happens, and again only while there is none. A look asks for its time and size, and reads it only when they have changed. The others are never read: they are half a megabyte each. The same name in two folders is two files, and the later time counts.
+- **Two values are used,** the session's ID and the time, and nothing else is kept. The ID has to be the session's own, as a `claude -p` that a session runs brings the app's ID of that one.
+- **What it cannot use says nothing:** no folder, no file, no time, half a file, a list, or a time that is still to come. The session then stays unseen, nothing is logged, and the next look tries again. A look has 2 s, in a thread of its own, and holds up no event. Nothing is written to the app's folders, and on Windows an open file is not in the way of the app replacing it.
+- **What leaves the machine** is only the event, with the time at which it is sent and not that of the selection.
+- **It is no sign of life:** it goes to the queue of every collector, behind what it is about, past the throttle, and counts neither as the session's last event nor as use of its account. An event that cannot be queued is tried again with the next look.
+- **Not in a test copy, nor while tracking is [paused](#pausing).** There is no such app on Linux.
+
+**What it does not tell:** news that comes from the clock alone has no event, so a selection before it does not cover it, and one after it only tells of the last event. That is a turn that left work in the background, [when that work goes quiet](protocol.md#background), and a question that waited for such work.
+
 ### Turns that end without a word
 
 Some agents say nothing when I break a turn off, and the session would seem to work, or to wait for me, until its next event. Their transcripts do say it, so the watcher looks there (`src/watcher/BrokenTurns`):
@@ -232,6 +249,7 @@ Per session, in a file readable by its owner only, and **never sent**:
 - the last 5 prompts (2,000 characters each) and the last reply (4,000), for the summaries and [how far it is](#how-far-it-is-automatically);
 - whether either changed since the last summary, and when summaries were tried and sent, and the same for how far it is, with the last report;
 - the open question, and the CI waits;
+- when something happened that I may [not have seen](#a-session-that-i-read-in-the-desktop-app), for a session of the desktop app;
 - the list of tasks with when it began, what cannot be read, and whether the collector was told of both;
 - the repositories, the transcript positions, the token totals, the ID of Remote Control, and the title that the agent's app shows, where [only its file has it](antigravity.md#the-title);
 - the process that runs it, whether that is in a terminal, the time of its newest event, and its link in the agent's own app;

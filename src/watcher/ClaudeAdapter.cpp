@@ -1,5 +1,6 @@
 #include "watcher/ClaudeAdapter.h"
 
+#include "watcher/ClaudeDesktop.h"
 #include "watcher/ClaudeHooks.h"
 #include "watcher/ClaudeMod.h"
 #include "watcher/ClaudeProgram.h"
@@ -128,12 +129,11 @@ int readTasks(const QJsonArray &tasks, QList<CiWait> &watches, bool &leaves)
 // The desktop app's own link to a session that runs in it.
 QString localLink(const QString &appSession, FormatCheck &check)
 {
-    static const QRegularExpression known(
-        QRegularExpression::anchoredPattern(u"local_[A-Za-z0-9-]+"_s));
-    if (appSession.isEmpty() || !check.expect(Reading::AppLink, known.match(appSession).hasMatch(),
-                                              u"the app's ID of the session is not local_..."_s))
-        return {};
-    return u"claude://claude.ai/epitaxy/"_s + appSession;
+    const QString link = claudeAppLink(appSession);
+    if (!appSession.isEmpty())
+        check.expect(Reading::AppLink, !link.isEmpty(),
+                     u"the app's ID of the session is not local_..."_s);
+    return link;
 }
 
 // The program, also while an update has given it another name on Windows, and by its versions'
@@ -255,6 +255,16 @@ public:
     UsageAnswer usageIn(const QByteArray &output, Time now) const override
     {
         return claudeUsageIn(output, now);
+    }
+    bool notesSelections() const override { return true; }
+    QStringList appPlaces() const override { return claudeAppPlaces(); }
+    QStringList selectionFiles(const QStringList &places, const QString &localLink) const override
+    {
+        return claudeAppFiles(places, localLink);
+    }
+    std::optional<Selection> selectionIn(const QByteArray &text) const override
+    {
+        return claudeSelectionIn(text);
     }
     bool listsSessions() const override { return true; }
     std::optional<ChildCommand> sessionsCommand(const UsageCall &call,

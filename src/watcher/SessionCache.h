@@ -103,6 +103,8 @@ struct CachedSession {
         friend bool operator==(const OpenTurn &, const OpenTurn &) = default;
     };
     std::optional<OpenTurn> openTurn;
+    // When something happened that I may not have seen, the oldest first (SelectedSessions).
+    QList<Time> news;
     QList<CiWait> waits;
     TaskList tasks;
     bool tasksChanged = false; // since the collector was told of them
