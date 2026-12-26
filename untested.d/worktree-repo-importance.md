@@ -1,0 +1,1 @@
+- windows: `ToolPaths.cpp` was changed: `tst_repositories`, for paths on other servers. The new sort in `SessionParts.cpp` was not compiled with MSVC.
