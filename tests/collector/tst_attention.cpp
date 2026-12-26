@@ -127,8 +127,7 @@ class AttentionTest : public QObject
     Q_OBJECT
 
 private slots:
-    void offersTheLevels();
-    void saysWhatEachDoesInShort();
+    void offersTheLevelsAndTheSwitch();
     void isSaidOfTheSession();
     void keepsAndChangesTheNote();
     void refusesWhatItDoesNotKnow();
@@ -167,30 +166,25 @@ private slots:
     void aSwitchBringsUpNothingOld();
 };
 
-void AttentionTest::offersTheLevels()
+void AttentionTest::offersTheLevelsAndTheSwitch()
 {
+    // The menu of iOS cuts what is longer than three lines.
+    constexpr qsizetype kLongest = 65;
     const AttentionTable table = AttentionTable::builtIn();
     const AttentionChoices choices = table.choices();
     QStringList names;
-    for (const AttentionChoice &one : choices.levels) {
+    for (const AttentionChoice &one : choices.levels + choices.switches) {
         names.append(one.name);
-        QVERIFY(!one.id.isEmpty() && one.about.endsWith(u'.') && one.icon.startsWith("lucide:"_L1));
+        QVERIFY2(!one.id.isEmpty() && one.about.endsWith(u'.') && one.about.size() <= kLongest &&
+                     one.icon.startsWith("lucide:"_L1),
+                 qPrintable(one.name));
     }
-    QCOMPARE(names, (QStringList{u"Priority"_s, u"Normal"_s, u"On Hold"_s, u"Muted"_s}));
-    QCOMPARE(choices.switches.size(), 1); // tst_ongoing
+    QCOMPARE(names,
+             (QStringList{u"Priority"_s, u"Normal"_s, u"On Hold"_s, u"Muted"_s, u"Ongoing"_s}));
     QCOMPARE(table.defaultLevel().choice.id, kNormal);
     QCOMPARE(
         std::ranges::count_if(table.levels, [](const auto &one) { return one.choice.isDefault; }),
         1);
-}
-
-void AttentionTest::saysWhatEachDoesInShort()
-{
-    // The menu of iOS cuts what is longer than three lines.
-    constexpr qsizetype kLongest = 65;
-    const AttentionChoices choices = AttentionTable::builtIn().choices();
-    for (const AttentionChoice &one : choices.levels + choices.switches)
-        QVERIFY2(one.about.size() <= kLongest, qPrintable(one.name));
 }
 
 void AttentionTest::isSaidOfTheSession()

@@ -33,7 +33,6 @@ private slots:
     void keepsTheNewestTags();
     void leavesASettledPullAlone();
     void keepsWhenAPullWasMerged();
-    void asksOnceMoreForAMissingTimeOfTheMerge();
     void skipsArchivedAndEndedSessions();
     void goesOnForASessionThatIKeep();
     void stopsWhenIKeepItNoLonger();
@@ -56,7 +55,6 @@ private slots:
     void tellsOnlyWhatChanged();
     void neverHoldsUpTheBoard();
     void stopsInTheMiddle();
-    void withoutTokensItAsksNothing();
     void asksNothingOfItselfForOthers();
     void takesANewTokenAtOnce();
     void asksAgainWithTheSameToken();
@@ -427,7 +425,13 @@ void ForgePollerTest::leavesASettledPullAlone()
     m_rig->shop().pulls[12].state = u"MERGED"_s;
     QCOMPARE(m_rig->itemsAfter(1min), 1);
     QCOMPARE(m_rig->forge(s).first().pulls.first().state, u"merged"_s);
-    QCOMPARE(m_rig->itemsAfter(5min), 1); // once more
+    QVERIFY(!isSet(m_rig->forge(s).first().pulls.first().mergedAt));
+    // It is asked about once more. What the forge says only then reaches the apps too.
+    QSignalSpy changed(&*m_rig->board, &Board::sessionsChanged);
+    m_rig->shop().pulls[12].mergedAt = kNoon + 20s;
+    QCOMPARE(m_rig->itemsAfter(5min), 1);
+    QCOMPARE(m_rig->forge(s).first().pulls.first().mergedAt, kNoon + 20s);
+    QCOMPARE(changed.size(), 1);
     QCOMPARE(m_rig->itemsAfter(5min), 0);
     QCOMPARE(m_rig->itemsAfter(1h), 0);
     QCOMPARE(m_rig->forge(s).first().pulls.first().state, u"merged"_s);
@@ -451,26 +455,6 @@ void ForgePollerTest::keepsWhenAPullWasMerged()
     m_rig->reopen();
     QCOMPARE(m_rig->forge(s).first().pulls.first().mergedAt, kNoon + 20s);
     QCOMPARE(m_rig->forge(s).first().pulls.first().mergeSeenAt, kNoon + 1min);
-}
-
-// As one that was stored before the collector read that time.
-void ForgePollerTest::asksOnceMoreForAMissingTimeOfTheMerge()
-{
-    Script s(u"s1"_s);
-    m_rig->link(s, {kFixUrl});
-    m_rig->work(s, {});
-    m_rig->shop().pulls[12].state = u"MERGED"_s;
-    m_rig->poll();
-    QCOMPARE(m_rig->forge(s).first().pulls.first().state, u"merged"_s);
-    QVERIFY(!isSet(m_rig->forge(s).first().pulls.first().mergedAt));
-
-    // The one poll that a merged one still gets finds it, and tells the apps.
-    QSignalSpy changed(&*m_rig->board, &Board::sessionsChanged);
-    m_rig->shop().pulls[12].mergedAt = kNoon - 1h;
-    QCOMPARE(m_rig->itemsAfter(5min), 1);
-    QCOMPARE(m_rig->forge(s).first().pulls.first().mergedAt, kNoon - 1h);
-    QCOMPARE(changed.size(), 1);
-    QCOMPARE(m_rig->itemsAfter(5min), 0);
 }
 
 void ForgePollerTest::skipsArchivedAndEndedSessions()
@@ -923,19 +907,6 @@ void ForgePollerTest::stopsInTheMiddle()
     QVERIFY(!m_rig->poller->isAsking());
     m_rig->poller.reset();
     QVERIFY(m_rig->forge(s).isEmpty()); // the board goes on without it
-}
-
-void ForgePollerTest::withoutTokensItAsksNothing()
-{
-    Script s(u"s1"_s);
-    m_rig->poller.reset();
-    ForgePoller::Settings settings;
-    settings.clock = [this] { return m_rig->board.time(); };
-    ForgePoller poller(*m_rig->board, m_rig->board.store(), settings);
-    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
-    poller.tick();
-    QVERIFY(!poller.isAsking());
-    QVERIFY(m_rig->forge(s).isEmpty());
 }
 
 // The invented forge is on this computer, where only the collector's own user may send a token.

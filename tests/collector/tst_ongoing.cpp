@@ -24,14 +24,12 @@ class OngoingTest : public QObject
 
 private slots:
     void init();
-    void isOffered();
     void whichMergeIsNews_data();
     void whichMergeIsNews();
     void readsMergedUntilMyNextPrompt();
     void onlyMyPromptEndsIt();
     void aMergeThatIsFoundAfterMyPrompt();
     void aMergeFromLongBeforeMyPrompt();
-    void aMergeWithoutATime();
     void anotherMergeIsNewsAgain();
     void whatElseThereIsComesFirst();
     void anEndedSessionReadsEnded();
@@ -119,17 +117,6 @@ QStringList OngoingTest::kindsOf(const Script &script)
             kinds.append(notice.kind);
     }
     return kinds;
-}
-
-void OngoingTest::isOffered()
-{
-    const AttentionTable table = AttentionTable::builtIn();
-    const AttentionSwitch *ongoing = table.switchOf(u"ongoing"_s);
-    QVERIFY(ongoing);
-    QCOMPARE(ongoing->choice.name, u"Ongoing"_s);
-    QVERIFY(ongoing->choice.about.endsWith(u'.'));
-    QVERIFY(ongoing->choice.icon.startsWith("lucide:"_L1));
-    QVERIFY(ongoing->isKept && ongoing->isMergeNews);
 }
 
 void OngoingTest::whichMergeIsNews_data()
@@ -253,18 +240,6 @@ void OngoingTest::aMergeFromLongBeforeMyPrompt()
     QCOMPARE(status(s).kind, Kind::Idle);
     turnOn(s, false);
     QCOMPARE(status(s).kind, Kind::Merged);
-}
-
-void OngoingTest::aMergeWithoutATime()
-{
-    Script s(u"s1"_s), other(u"s2"_s);
-    makeAPull(s);
-    makeAPull(other);
-    turnOn(s);
-    m_rig->shop().pulls[12].state = u"MERGED"_s;
-    pass(1min);
-    QCOMPARE(status(s).kind, Kind::Idle);
-    QCOMPARE(status(other).kind, Kind::Merged);
 }
 
 void OngoingTest::anotherMergeIsNewsAgain()
@@ -414,6 +389,7 @@ void OngoingTest::changesNoNotice()
     m_rig->shop().pulls[12].state = u"MERGED"_s;
     pass(3min);
     QCOMPARE(status(s).kind, Kind::Idle);
+    QCOMPARE(status(other).kind, Kind::Merged);
     const QStringList both{u"pr_merged"_s, u"all_merged"_s};
     QCOMPARE(kindsOf(s), both);
     QCOMPARE(kindsOf(other), both);

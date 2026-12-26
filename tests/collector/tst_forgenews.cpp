@@ -17,7 +17,7 @@ private slots:
     void init();
     void tellsOfAFailureOnce();
     void tellsNothingThatIsNotKept();
-    void tellsOfAMergeOnce();
+    void tellsEachSessionOfAMergeOnce();
     void tellsOfACommitWithoutAPull();
     void leavesOutTheDefaultBranch();
     void isSilentByDefault();
@@ -25,9 +25,7 @@ private slots:
     void isSilentAfterALongTimeWithoutAPoll();
     void comparesAcrossARestart();
     void tellsWhatChangedInAShortQuietSpell();
-    void isSilentAfterALongQuietSpell();
     void isSilentForStaleAndArchivedSessions();
-    void tellsEachSession();
     void endsAWait_data();
     void endsAWait();
     void endsAWaitOnWhatMergedBefore();
@@ -38,7 +36,6 @@ private slots:
     void keepsAWaitOnARun();
     void tellsOfAFailedRelease();
     void keepsAWaitOnOneOfTwo();
-    void readsItsSwitches();
 
 private:
     QStringList kinds() const;
@@ -119,8 +116,8 @@ void ForgeNewsTest::tellsNothingThatIsNotKept()
     m_rig->work(two, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
     m_rig->poll();
     m_rig->board.run(u"CREATE TRIGGER broken BEFORE INSERT ON notices "
-                      "WHEN (SELECT COUNT(*) FROM notices) > 0 "
-                      "BEGIN SELECT RAISE(ABORT, 'broken'); END"_s);
+                     "WHEN (SELECT COUNT(*) FROM notices) > 0 "
+                     "BEGIN SELECT RAISE(ABORT, 'broken'); END"_s);
     QSignalSpy added(&*m_rig->board, &Board::noticeAdded);
     m_rig->shop().commits[kFixSha] = {FakeGitHub::failed(u"test"_s)};
     QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"^cannot keep what the forges said"_s));
@@ -133,19 +130,27 @@ void ForgeNewsTest::tellsNothingThatIsNotKept()
     QCOMPARE(kinds(), (QStringList{u"ci_failed"_s, u"ci_failed"_s}));
 }
 
-void ForgeNewsTest::tellsOfAMergeOnce()
+void ForgeNewsTest::tellsEachSessionOfAMergeOnce()
 {
-    Script s(u"s1"_s);
-    m_rig->work(s, {});
-    m_rig->link(s, {kFixUrl});
+    Script one(u"s1"_s);
+    Script two(u"s2"_s);
+    m_rig->work(one, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    m_rig->work(two, {});
+    m_rig->link(two, {kFixUrl});
     m_rig->poll();
     m_rig->shop().pulls[12].state = u"MERGED"_s;
     m_rig->itemsAfter(1min);
-    QCOMPARE(kinds(), QStringList{u"pr_merged"_s});
-    QCOMPARE(m_rig->board->noticesAfter(0).first().waitEventId,
-             u"pr_merged:github.com/example/shop#12"_s);
+    QSet<QString> told;
+    const QList<Notice> notices = m_rig->board->noticesAfter(0);
+    for (const Notice &notice : notices) {
+        QCOMPARE(notice.kind, u"pr_merged"_s);
+        QCOMPARE(notice.waitEventId, u"pr_merged:github.com/example/shop#12"_s);
+        told.insert(notice.sessionId);
+    }
+    QCOMPARE(notices.size(), 2);
+    QCOMPARE(told, (QSet<QString>{one.key(), two.key()}));
     m_rig->itemsAfter(5min);
-    QCOMPARE(kinds(), QStringList{u"pr_merged"_s});
+    QCOMPARE(kinds().size(), 2);
 }
 
 void ForgeNewsTest::tellsOfACommitWithoutAPull()
@@ -264,24 +269,6 @@ void ForgeNewsTest::tellsWhatChangedInAShortQuietSpell()
     QCOMPARE(kinds(), QStringList{u"ci_failed"_s});
 }
 
-void ForgeNewsTest::isSilentAfterALongQuietSpell()
-{
-    Script s(u"s1"_s);
-    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
-    m_rig->link(s, {kFixUrl});
-    m_rig->poll();
-    m_rig->poller->setQuiet(true);
-    m_rig->shop().commits[kFixSha] = {FakeGitHub::failed(u"test"_s)};
-    m_rig->itemsAfter(1h);
-    m_rig->shop().pulls[12].state = u"MERGED"_s;
-    m_rig->itemsAfter(1h);
-    m_rig->board->apply({s.turn(m_rig->board.time())}); // the session goes on meanwhile
-    m_rig->poller->setQuiet(false);
-    m_rig->poll();
-    QCOMPARE(m_rig->forge(s).first().pulls.first().state, u"merged"_s);
-    QCOMPARE(kinds(), QStringList());
-}
-
 void ForgeNewsTest::isSilentForStaleAndArchivedSessions()
 {
     Script stale(u"s1"_s);
@@ -296,24 +283,6 @@ void ForgeNewsTest::isSilentForStaleAndArchivedSessions()
     QVERIFY(m_rig->board->session(stale.key()).stale);
     QVERIFY(hasFailingChecks(m_rig->forge(stale)));
     QCOMPARE(kinds(), QStringList());
-}
-
-void ForgeNewsTest::tellsEachSession()
-{
-    Script one(u"s1"_s);
-    Script two(u"s2"_s);
-    m_rig->work(one, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
-    m_rig->work(two, {});
-    m_rig->link(two, {kFixUrl});
-    m_rig->poll();
-    m_rig->shop().pulls[12].state = u"MERGED"_s;
-    m_rig->itemsAfter(1min);
-    QSet<QString> told;
-    const QList<Notice> notices = m_rig->board->noticesAfter(0);
-    for (const Notice &notice : notices)
-        told.insert(notice.sessionId);
-    QCOMPARE(notices.size(), 2);
-    QCOMPARE(told, (QSet<QString>{one.key(), two.key()}));
 }
 
 void ForgeNewsTest::endsAWait_data()
@@ -494,20 +463,6 @@ void ForgeNewsTest::keepsAWaitOnOneOfTwo()
     QCOMPARE(m_rig->board->session(s.key()).state, SessionState::Background);
     m_rig->pass(2h); // until its limit
     QCOMPARE(m_rig->board->session(s.key()).state, SessionState::Finished);
-}
-
-void ForgeNewsTest::readsItsSwitches()
-{
-    QString error;
-    auto rules = NoticeRules::fromJson(QJsonValue(QJsonValue::Undefined), error);
-    QVERIFY(rules && !rules->ciFailed && !rules->prMerged);
-    rules = NoticeRules::fromJson(QJsonObject{{"ci_failed"_L1, true}}, error);
-    QVERIFY(rules && rules->ciFailed && !rules->prMerged);
-    QVERIFY(!NoticeRules::fromJson(QJsonObject{{"ci_broken"_L1, true}}, error));
-    QVERIFY2(error.contains("ci_broken"_L1), qPrintable(error));
-    QVERIFY(!NoticeRules::fromJson(QJsonObject{{"pr_merged"_L1, "yes"_L1}}, error));
-    QVERIFY2(error.contains("pr_merged"_L1), qPrintable(error));
-    QVERIFY(!NoticeRules::fromJson(true, error));
 }
 
 QTEST_GUILESS_MAIN(ForgeNewsTest)

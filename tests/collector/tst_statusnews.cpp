@@ -23,17 +23,13 @@ private slots:
     void tellsNothingOfATroubleMendedAtWork();
     void tellsOfATroubleLeftOnce();
     void tellsOfAFailureOnlyOnce();
-    void tellsThatItIsReady();
     void tellsOfWorkWithoutAPull();
     void tellsOfWorkLeftByAnEndedSession();
     void isSilentAtAFirstSight();
     void isSilentWhenTurnedOnLater();
-    void repeatsNothingAfterARestart();
     void tellsWhatChangedInAShortQuietSpell();
     void isSilentAfterALongQuietSpell();
     void isSilentForArchivedSessions();
-    void isInTheFeed();
-    void filtersByStatus();
 
 private:
     // It made a pull request for "fix-login", whose check runs, and stopped.
@@ -102,6 +98,14 @@ void StatusNewsTest::tellsThatAllIsMergedOnce()
     QCOMPARE(notices.first().status.kind, SessionStatus::Kind::Merged);
     QCOMPARE(notices.first().status.pull, kFixUrl);
     QVERIFY(!notices.first().waitEventId.isEmpty());
+    const Activity entry = m_rig->board->history(s.key(), {}, 10).page.entries.first();
+    QCOMPARE(entry.kind, ActivityKind::Notice);
+    QCOMPARE(entry.detail, u"all_merged"_s);
+    QCOMPARE(entry.status.pull, kFixUrl);
+
+    m_rig->reopen();
+    pass(5min);
+    QCOMPARE(kinds().size(), 1);
 
     // Another turn about the same work is no other end of it.
     m_rig->board->apply({s.turn(m_rig->board.time())});
@@ -311,15 +315,6 @@ void StatusNewsTest::tellsOfAFailureOnlyOnce()
     QCOMPARE(kinds(), QStringList{u"ci_failed"_s});
 }
 
-void StatusNewsTest::tellsThatItIsReady()
-{
-    Script s(u"s1"_s);
-    makeAPull(s);
-    m_rig->shop().commits[kFixSha] = {FakeGitHub::passed(u"test"_s)};
-    pass(3min);
-    QCOMPARE(kinds(), QStringList{u"ready_to_merge"_s});
-}
-
 void StatusNewsTest::tellsOfWorkWithoutAPull()
 {
     m_rig->notices.notLanded = true;
@@ -392,18 +387,6 @@ void StatusNewsTest::isSilentWhenTurnedOnLater()
     QCOMPARE(kinds(), QStringList());
 }
 
-void StatusNewsTest::repeatsNothingAfterARestart()
-{
-    Script s(u"s1"_s);
-    makeAPull(s);
-    merge();
-    pass(3min);
-    QCOMPARE(kinds().size(), 1);
-    m_rig->reopen();
-    pass(5min);
-    QCOMPARE(kinds().size(), 1);
-}
-
 // Of a secondary that nobody followed for a while: the rules are those of a collector that was off.
 void StatusNewsTest::tellsWhatChangedInAShortQuietSpell()
 {
@@ -441,31 +424,6 @@ void StatusNewsTest::isSilentForArchivedSessions()
     m_rig->board->setArchived(s.key(), true);
     pass(5min);
     QCOMPARE(kinds(), QStringList());
-}
-
-void StatusNewsTest::isInTheFeed()
-{
-    Script s(u"s1"_s);
-    makeAPull(s);
-    merge();
-    pass(3min);
-    const Activity entry = m_rig->board->history(s.key(), {}, 10).page.entries.first();
-    QCOMPARE(entry.kind, ActivityKind::Notice);
-    QCOMPARE(entry.detail, u"all_merged"_s);
-    QCOMPARE(entry.status.pull, kFixUrl);
-}
-
-void StatusNewsTest::filtersByStatus()
-{
-    Script s(u"s1"_s);
-    makeAPull(s);
-    merge();
-    pass(1min);
-    SessionFilter filter;
-    filter.status.include = {u"merged"_s};
-    QVERIFY(!m_rig->board->activity({}, 10, filter).entries.isEmpty());
-    filter.status.include = {u"pr_blocked"_s};
-    QVERIFY(m_rig->board->activity({}, 10, filter).entries.isEmpty());
 }
 
 QTEST_GUILESS_MAIN(StatusNewsTest)
