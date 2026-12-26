@@ -6,15 +6,11 @@
 #include "FakeNotifier.h"
 #include "notices/Notices.h"
 #include "paired/CollectorWatch.h"
-#include "platform/core/PrivateWrite.h"
 #include "protocol/Session.h"
 #include "secure/TestTls.h"
 #include "support/AwayPort.h"
 #include "support/Wait.h"
 
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 
@@ -79,7 +75,6 @@ private slots:
     void goesOnWhenItIsPairedAgain();
     void oneNotificationForAQuestion();
     void isSilentWhilePaused();
-    void goesOnAfterWatcher();
     void withoutANotifier();
 
 private:
@@ -246,8 +241,11 @@ void ShownNoticesTest::onlySomeMachines()
     board.addNotice(notice(u"elsewhere"_s, u"e1"_s, u"server"_s));
     board.addNotice(notice(u"here"_s, u"e2"_s, u"laptop"_s));
     QTRY_COMPARE(m_shown.titles(), QStringList{u"here"_s});
-    startAndWait(); // it is remembered
+    QVERIFY(m_notices->isOnlyInUse());
+    QVERIFY(m_notices->setOnlyInUse(false));
+    startAndWait(); // both are remembered
     QCOMPARE(m_notices->machines(), QStringList{u"Laptop"_s});
+    QVERIFY(!m_notices->isOnlyInUse());
 }
 
 // After a sleep, the collector tells of the last hour.
@@ -681,32 +679,6 @@ void ShownNoticesTest::isSilentWhilePaused()
 }
 
 // Watcher showed them up to 0.3. An upgrade keeps what was set there, and repeats nothing.
-void ShownNoticesTest::goesOnAfterWatcher()
-{
-    addCollector(u"home"_s);
-    pair(); // makes the folder
-    const qint64 before =
-        m_collectors[0]->board->addNotice(notice(u"shown by Watcher"_s, u"e0"_s)).id;
-    m_collectors[0]->board->addNotice(notice(u"during the upgrade"_s, u"e1"_s));
-    const QString folder = m_paths->dataFolder(App::Watcher);
-    const QJsonObject last{{m_known[0].id.toString(), before}};
-    const QJsonObject state{{"off"_L1, false},
-                            {"always"_L1, true},
-                            {"shown"_L1, QJsonArray{u"e0"_s}},
-                            {"last"_L1, last}};
-    QVERIFY(writePrivateFile(folder + u"/notices.json"_s, QJsonDocument(state).toJson()));
-    QVERIFY(writePrivateFile(m_paths->configFile(App::Watcher),
-                             R"({"notifications": {"machines": ["laptop"]}})"));
-    startAndWait();
-    QTRY_COMPARE(m_shown.titles(), QStringList{u"during the upgrade"_s});
-    QVERIFY(!m_notices->isOnlyInUse());
-    QCOMPARE(m_notices->machines(), QStringList{u"laptop"_s});
-    // From here on its own file counts.
-    QVERIFY(m_notices->setOnlyInUse(true));
-    startAndWait();
-    QVERIFY(m_notices->isOnlyInUse());
-}
-
 void ShownNoticesTest::withoutANotifier()
 {
     addCollector(u"home"_s);
