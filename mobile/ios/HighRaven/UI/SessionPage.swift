@@ -423,14 +423,17 @@ private struct Repositories: View {
             if !place.isEmpty { Text(place).quiet(lines: 4).textSelection(.enabled) }
         }
         .faded(line.isFaded)
-        ForEach(line.pulls.indices, id: \.self) { pull(line.pulls[$0]) }
-        let tags = line.status?.tags ?? []
-        ForEach(tags.indices, id: \.self) { tag(tags[$0]) }
-        // A tag of the same commit has said it.
-        if let commit = line.status?.commit, let checks = commit.checks, !tags.contains(where: { $0.sha == commit.sha })
-        {
-            Text("Checks of the last commit").quiet()
-            ChecksInFull(checks: checks, polledAt: commit.polledAt, now: now)
+        let items = line.items()
+        ForEach(items.indices, id: \.self) { at in
+            switch items[at] {
+            case .pull(let one): pull(one)
+            case .tag(let one): tag(one)
+            case .commit(let commit):
+                if let checks = commit.checks {
+                    Text("Checks of the last commit").quiet()
+                    ChecksInFull(checks: checks, polledAt: commit.polledAt, now: now)
+                }
+            }
         }
     }
 

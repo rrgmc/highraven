@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rangelreale.highraven.R
 import com.rangelreale.highraven.meaning.Checks
+import com.rangelreale.highraven.meaning.ForgeItem
 import com.rangelreale.highraven.meaning.GroupLevel
 import com.rangelreale.highraven.meaning.ListLook
 import com.rangelreale.highraven.meaning.Notice
@@ -54,7 +55,6 @@ import com.rangelreale.highraven.meaning.PullProblem
 import com.rangelreale.highraven.meaning.PullStatus
 import com.rangelreale.highraven.meaning.RepoBrief
 import com.rangelreale.highraven.meaning.RepoLine
-import com.rangelreale.highraven.meaning.RepoStatus
 import com.rangelreale.highraven.meaning.RowGround
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionAttention
@@ -69,6 +69,7 @@ import com.rangelreale.highraven.meaning.current
 import com.rangelreale.highraven.meaning.hasFailingChecks
 import com.rangelreale.highraven.meaning.isApart
 import com.rangelreale.highraven.meaning.isLeftOut
+import com.rangelreale.highraven.meaning.items
 import com.rangelreale.highraven.meaning.problem
 import com.rangelreale.highraven.meaning.repoBrief
 import com.rangelreale.highraven.meaning.secondsLeft
@@ -480,8 +481,7 @@ private fun BranchLines(session: Session, look: SessionLook, now: Instant) {
     branches.lines.forEachIndexed { at, line ->
         BranchIconLine {
             BranchName(line)
-            for (pull in line.pulls) PullWithChecks(pull, look, now)
-            line.status?.let { Forge(it, look, now) }
+            Forge(line, look, now)
             if (at == branches.lines.lastIndex && branches.more > 0) MoreBranches(branches.more, branches.problems)
         }
     }
@@ -542,14 +542,19 @@ private fun PullWithChecks(pull: PullStatus, look: SessionLook, now: Instant) {
     if (checks != null) ChecksBrief(checks, pull.polledAt, now)
 }
 
-/** The tags and the commit of a branch. */
+/** The pull requests, the tags and the commit of a branch. */
 @Composable
-private fun Forge(status: RepoStatus, look: SessionLook, now: Instant) {
-    for (tag in status.tags) {
-        Badge(tag.name, toneOf(tag))
-        tag.checks?.takeIf { look.shows(it) }?.let { ChecksBrief(it, tag.polledAt, now) }
+private fun Forge(line: RepoLine, look: SessionLook, now: Instant) {
+    for (item in line.items(look)) {
+        when (item) {
+            is ForgeItem.Pull -> PullWithChecks(item.pull, look, now)
+            is ForgeItem.Tag -> {
+                Badge(item.tag.name, toneOf(item.tag))
+                item.tag.checks?.takeIf { look.shows(it) }?.let { ChecksBrief(it, item.tag.polledAt, now) }
+            }
+            is ForgeItem.Commit -> item.commit.checks?.takeIf { look.shows(it) }?.let { ChecksBrief(it, item.commit.polledAt, now) }
+        }
     }
-    status.commit?.let { commit -> commit.checks?.takeIf { look.shows(it) }?.let { ChecksBrief(it, commit.polledAt, now) } }
 }
 
 /** "shop · search  #12 open  3 passed  +2", or only one half of it. */
@@ -564,7 +569,7 @@ private fun BriefLine(brief: RepoBrief, look: SessionLook, now: Instant) {
         if (hasName) BranchName(brief.line)
         when (look.pulls) {
             SessionLook.Pulls.Hidden -> return@BranchIconLine
-            SessionLook.Pulls.Problems -> if (pull != null) PullWithChecks(pull, look, now) else status?.let { Forge(it, look, now) }
+            SessionLook.Pulls.Problems -> if (pull != null) PullWithChecks(pull, look, now) else Forge(brief.line, look, now)
             SessionLook.Pulls.All -> if (pull != null) {
                 PullBadge(pull)
                 pull.checks?.takeIf { pull.isOpen && look.shows(it) }?.let { ChecksBrief(it, pull.polledAt, now) }

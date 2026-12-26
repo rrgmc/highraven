@@ -11,6 +11,7 @@
 #include <chrono>
 #include <numeric>
 #include <utility>
+#include <variant>
 
 namespace highraven
 {
@@ -292,9 +293,6 @@ std::vector<RepoLine> linesOf(const Session &session, const SessionParts::RepoLo
         else if (look.which == SessionParts::Repos::Active)
             line.pulls.removeIf(
                 [&](const PullStatus &pull) { return isOldNews(pull, session, now); });
-        if (look.problemsFirst)
-            std::ranges::stable_partition(line.pulls,
-                                          [](const PullStatus &pull) { return isProblem(pull); });
     }
     if (look.which == SessionParts::Repos::Active) {
         std::erase_if(lines, [&look](const RepoLine &line) {
@@ -467,42 +465,55 @@ QString toolTipWithChecks(const PullStatus &pull)
                : toolTip;
 }
 
-// The first `most` of them, as far as they fit, and how many more there are.
-void addChips(RowLine &line, const QList<PullStatus> &pulls, qsizetype most,
-              const SessionParts::RepoLook &look, Time now)
+// What the forges say of a line. A commit has only the bar of its checks.
+using ForgeItem = std::variant<const PullStatus *, const TagStatus *, const CommitStatus *>;
+
+bool isRunning(const ForgeItem &item)
 {
-    for (qsizetype i = 0; i < pulls.size(); ++i) {
-        const PullStatus &pull = pulls.at(i);
-        const QString number = "#"_L1 + QString::number(pull.number);
-        const QString rest = u"+%1"_s.arg(pulls.size() - i);
-        // When not all fit, the last thing in the line says how many do not.
-        const int forRest = i + 1 < pulls.size() ? line.badgeWidth(u"+99"_s) + RowLine::kGap : 0;
-        if (i >= most || line.room() < line.badgeWidth(number) + forRest) {
-            if (RowPart *more = line.text(rest, Look::SmallDim)) {
-                QStringList left;
-                for (const PullStatus &other : pulls.sliced(i))
-                    left << toolTipOf(other);
-                more->toolTip = left.join(u'\n');
-                if (look.pulls == SessionLook::Pulls::Problems)
-                    more->color = rowcolors::bad;
-            }
-            break;
-        }
-        line.reserve(forRest);
-        if (RowPart *chip = line.badge(number, colorOf(pull))) {
-            chip->toolTip = look.checks == SessionLook::Checks::Hidden ? toolTipWithChecks(pull)
-                                                                       : toolTipOf(pull);
-            chip->link = linkTo(pull.url);
-        }
-        const QList<Chip> notes = notesOf(pull);
-        for (const Chip &note : notes) {
-            if (RowPart *text = line.text(note.text, Look::Small))
-                text->color = note.color;
-        }
-        if (pull.isOpen())
-            addChecks(line, pull.checks, look.checks, pull.polledAt, now);
-        line.reserve(-forRest);
+    if (const auto *const *pull = std::get_if<const PullStatus *>(&item))
+        return (*pull)->isOpen() && isRunning((*pull)->checks);
+    return std::visit([](const auto *one) { return isRunning(one->checks); }, item);
+}
+
+// In the order they show: those whose checks run, unless the look hides checks, then the pull
+// requests, the tags and the commits. With `problemsFirst`, the pull requests with a problem are
+// before all of them.
+std::vector<ForgeItem> itemsOf(const QList<PullStatus> &pulls, const QList<const TagStatus *> &tags,
+                               const QList<const CommitStatus *> &commits,
+                               const SessionParts::RepoLook &look)
+{
+    std::vector<ForgeItem> items;
+    items.reserve(size_t(pulls.size() + tags.size() + commits.size()));
+    for (const PullStatus &pull : pulls)
+        items.emplace_back(&pull);
+    items.insert(items.end(), tags.begin(), tags.end());
+    items.insert(items.end(), commits.begin(), commits.end());
+    if (look.checks != SessionLook::Checks::Hidden)
+        std::ranges::stable_partition(items, [](const ForgeItem &item) { return isRunning(item); });
+    if (look.problemsFirst) {
+        std::ranges::stable_partition(items, [](const ForgeItem &item) {
+            const auto *const *pull = std::get_if<const PullStatus *>(&item);
+            return pull && isProblem(**pull);
+        });
     }
+    return items;
+}
+
+void addPullChip(RowLine &line, const PullStatus &pull, const SessionParts::RepoLook &look,
+                 Time now)
+{
+    if (RowPart *chip = line.badge("#"_L1 + QString::number(pull.number), colorOf(pull))) {
+        chip->toolTip = look.checks == SessionLook::Checks::Hidden ? toolTipWithChecks(pull)
+                                                                   : toolTipOf(pull);
+        chip->link = linkTo(pull.url);
+    }
+    const QList<Chip> notes = notesOf(pull);
+    for (const Chip &note : notes) {
+        if (RowPart *text = line.text(note.text, Look::Small))
+            text->color = note.color;
+    }
+    if (pull.isOpen())
+        addChecks(line, pull.checks, look.checks, pull.polledAt, now);
 }
 
 void addTagChip(RowLine &line, const TagStatus &tag, SessionLook::Checks checks, Time now)
@@ -512,6 +523,55 @@ void addTagChip(RowLine &line, const TagStatus &tag, SessionLook::Checks checks,
         chip->link = tagLinkTo(tag.url);
     }
     addChecks(line, tag.checks, checks, tag.polledAt, now);
+}
+
+// As far as they fit: the first `most` pull requests, and how many more there are.
+void addItems(RowLine &line, const std::vector<ForgeItem> &items, qsizetype most,
+              const SessionParts::RepoLook &look, Time now)
+{
+    QList<const PullStatus *> pulls; // that are still to come
+    for (const ForgeItem &item : items) {
+        if (const auto *const *pull = std::get_if<const PullStatus *>(&item))
+            pulls << *pull;
+    }
+    // When not all fit, the last thing after them says how many do not.
+    const int moreWidth = line.badgeWidth(u"+99"_s) + RowLine::kGap;
+    for (const ForgeItem &item : items) {
+        if (const auto *const *tag = std::get_if<const TagStatus *>(&item)) {
+            const int forRest = pulls.isEmpty() ? 0 : moreWidth;
+            if (line.room() < line.badgeWidth((*tag)->name) + forRest)
+                continue;
+            line.reserve(forRest);
+            addTagChip(line, **tag, look.checks, now);
+            line.reserve(-forRest);
+        } else if (const auto *const *commit = std::get_if<const CommitStatus *>(&item)) {
+            const int forRest = pulls.isEmpty() ? 0 : moreWidth;
+            line.reserve(forRest);
+            addChecks(line, (*commit)->checks, look.checks, (*commit)->polledAt, now);
+            line.reserve(-forRest);
+        } else if (!pulls.isEmpty()) {
+            const PullStatus &pull = *pulls.constFirst();
+            const int forRest = pulls.size() > 1 ? moreWidth : 0;
+            const QString number = "#"_L1 + QString::number(pull.number);
+            if (most <= 0 || line.room() < line.badgeWidth(number) + forRest) {
+                if (RowPart *more = line.text(u"+%1"_s.arg(pulls.size()), Look::SmallDim)) {
+                    QStringList left;
+                    for (const PullStatus *other : std::as_const(pulls))
+                        left << toolTipOf(*other);
+                    more->toolTip = left.join(u'\n');
+                    if (look.pulls == SessionLook::Pulls::Problems)
+                        more->color = rowcolors::bad;
+                }
+                pulls.clear(); // all are counted
+                continue;
+            }
+            line.reserve(forRest);
+            addPullChip(line, pull, look, now);
+            line.reserve(-forRest);
+            pulls.removeFirst();
+            --most;
+        }
+    }
 }
 
 // Whether a tag of the session names that commit, so that both have the same checks.
@@ -575,22 +635,17 @@ bool showsCommit(const RepoStatus &status, SessionLook::Pulls pulls)
 // What the forges say of a repository, after its name.
 void addForge(RowLine &line, const RepoLine &repo, const SessionParts::RepoLook &look, Time now)
 {
-    addChips(line, repo.pulls, repo.pulls.size(), look, now);
-    if (!repo.status) {
-        addRepoState(line, repo);
-        return;
+    QList<const TagStatus *> tags; // of releases, with the checks that they set off
+    QList<const CommitStatus *> commits;
+    if (repo.status) {
+        for (const TagStatus &tag : repo.status->tags) {
+            if (showsTag(tag, look.pulls))
+                tags << &tag;
+        }
+        if (showsCommit(*repo.status, look.pulls))
+            commits << &*repo.status->commit;
     }
-    // A release's tag, with the checks that it set off.
-    for (const TagStatus &tag : repo.status->tags) {
-        if (!showsTag(tag, look.pulls))
-            continue;
-        if (line.room() < line.badgeWidth(tag.name))
-            break;
-        addTagChip(line, tag, look.checks, now);
-    }
-    if (showsCommit(*repo.status, look.pulls))
-        addChecks(line, repo.status->commit->checks, look.checks, repo.status->commit->polledAt,
-                  now);
+    addItems(line, itemsOf(repo.pulls, tags, commits, look), repo.pulls.size(), look, now);
     addRepoState(line, repo);
 }
 
@@ -814,13 +869,8 @@ void SessionParts::addRepoLine(RowLine &line, const Session &session, const Repo
 void SessionParts::addPulls(RowLine &line, const Session &session, const RepoLook &look, Time now)
 {
     const PullsBeside beside = pullsBeside(session, look, now);
-    addChips(line, beside.pulls, beside.most, look, now);
-    for (const TagStatus *tag : beside.tags) {
-        if (line.room() >= line.badgeWidth(tag->name))
-            addTagChip(line, *tag, look.checks, now);
-    }
-    for (const CommitStatus *commit : beside.commits)
-        addChecks(line, commit->checks, look.checks, commit->polledAt, now);
+    addItems(line, itemsOf(beside.pulls, beside.tags, beside.commits, look), beside.most, look,
+             now);
 }
 
 bool SessionParts::hasPulls(const Session &session, const RepoLook &look, Time now)

@@ -1,0 +1,1 @@
+- A session's row puts what CI runs now, such as a release, before its other pull requests and tags. The phone apps do the same.

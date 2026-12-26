@@ -417,10 +417,7 @@ private struct BranchLine: View {
         IconLine(icon: .branch, tint: .secondary) {
             Flow {
                 BranchName(line: line)
-                ForEach(line.pulls.indices, id: \.self) {
-                    PullWithChecks(pull: line.pulls[$0], look: look, now: moment.now)
-                }
-                Forge(status: line.status, look: look, now: moment.now)
+                Forge(line: line, look: look, now: moment.now)
                 if more > 0 {
                     let text = "+\(more) more" + (problems > 0 ? ", \(problems) with a problem" : "")
                     (problems > 0 ? Text(text).foregroundStyle(Tone.bad.mark) : Text(text))
@@ -447,23 +444,27 @@ private struct PullWithChecks: View {
     }
 }
 
-/// The tags and the commit of a branch.
+/// The pull requests, the tags and the commit of a branch.
 private struct Forge: View {
-    let status: RepoStatus?
+    let line: RepoLine
     let look: SessionLook
     let now: Instant
 
     var body: some View {
-        if let status {
-            ForEach(status.tags.indices, id: \.self) { at in
-                let tag = status.tags[at]
+        let items = line.items(look)
+        ForEach(items.indices, id: \.self) { at in
+            switch items[at] {
+            case .pull(let pull):
+                PullWithChecks(pull: pull, look: look, now: now)
+            case .tag(let tag):
                 Badge(tag.name, Tone(tag))
                 if look.shows(tag.checks), let checks = tag.checks {
                     ChecksBrief(checks: checks, polledAt: tag.polledAt, now: now)
                 }
-            }
-            if let commit = status.commit, look.shows(commit.checks), let checks = commit.checks {
-                ChecksBrief(checks: checks, polledAt: commit.polledAt, now: now)
+            case .commit(let commit):
+                if look.shows(commit.checks), let checks = commit.checks {
+                    ChecksBrief(checks: checks, polledAt: commit.polledAt, now: now)
+                }
             }
         }
     }
@@ -519,7 +520,7 @@ private struct BriefLine: View {
         if let pull = brief.pull {
             PullWithChecks(pull: pull, look: look, now: moment.now)
         } else {
-            Forge(status: brief.line.status, look: look, now: moment.now)
+            Forge(line: brief.line, look: look, now: moment.now)
         }
         others
     }

@@ -23,15 +23,19 @@ internal fun SharedCase.expectBranches() {
 }
 
 private fun jsonOf(line: RepoLine, look: SessionLook) = buildJsonObject {
-    val tags = line.status?.tags.orEmpty()
+    val items = line.items(look)
     put("name", JsonPrimitive(line.name))
     say("branch", line.branch)
     say("faded", line.isFaded)
-    say("pulls", line.pulls.map { JsonPrimitive(it.number) })
-    say("tags", jsonTexts(tags.map { it.name }))
-    val bars = line.pulls.filter { it.isOpen && look.shows(it.checks) }.map { "#${it.number}" } +
-        tags.filter { look.shows(it.checks) }.map { it.name } +
-        listOfNotNull("commit".takeIf { look.shows(line.status?.commit?.checks) })
+    say("pulls", items.filterIsInstance<ForgeItem.Pull>().map { JsonPrimitive(it.pull.number) })
+    say("tags", jsonTexts(items.filterIsInstance<ForgeItem.Tag>().map { it.tag.name }))
+    val bars = items.mapNotNull { item ->
+        when (item) {
+            is ForgeItem.Pull -> "#${item.pull.number}".takeIf { item.pull.isOpen && look.shows(item.pull.checks) }
+            is ForgeItem.Tag -> item.tag.name.takeIf { look.shows(item.tag.checks) }
+            is ForgeItem.Commit -> "commit".takeIf { look.shows(item.commit.checks) }
+        }
+    }
     say("bars", jsonTexts(bars))
 }
 

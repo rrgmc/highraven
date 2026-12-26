@@ -122,17 +122,22 @@ extension SharedCase {
     }
 
     private func json(of line: RepoLine, _ look: SessionLook) -> JSONObject {
-        let tags = line.status?.tags ?? []
+        let items = line.items(look)
+        let pulls = items.compactMap { if case .pull(let pull) = $0 { pull.number } else { nil } }
+        let tags = items.compactMap { if case .tag(let tag) = $0 { tag.name } else { nil } }
+        let bars = items.compactMap { item -> String? in
+            switch item {
+            case .pull(let pull): pull.isOpen && look.shows(pull.checks) ? "#\(pull.number)" : nil
+            case .tag(let tag): look.shows(tag.checks) ? tag.name : nil
+            case .commit(let commit): look.shows(commit.checks) ? "commit" : nil
+            }
+        }
         var json: JSONObject = ["name": .text(line.name)]
         json.say("branch", line.branch)
         json.say("faded", line.isFaded)
-        if !line.pulls.isEmpty { json["pulls"] = .list(line.pulls.map { .integer($0.number) }) }
-        json.say("tags", tags.map(\.name))
-        json.say(
-            "bars",
-            line.pulls.filter { $0.isOpen && look.shows($0.checks) }.map { "#\($0.number)" }
-                + tags.filter { look.shows($0.checks) }.map(\.name)
-                + (look.shows(line.status?.commit?.checks) ? ["commit"] : []))
+        if !pulls.isEmpty { json["pulls"] = .list(pulls.map { .integer($0) }) }
+        json.say("tags", tags)
+        json.say("bars", bars)
         return json
     }
 }
