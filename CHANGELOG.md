@@ -4,6 +4,22 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.8.0] - 2026-12-26
+
+### Changed
+
+- In a session layout, the choice "When the sessions differ" of the project, agent and machine is now "Unless grouped by it". The pill shows unless the list is grouped by it, also when all sessions have the same one. This applies to the desktop, Android and iOS apps, and to the built-in layouts too.
+- In a session layout, "Always" now shows a pill also in a list that is grouped by it. Before, no choice did.
+- In the session lists of the desktop app, the branches of a repository that have no pull request, tag or checks to show share one line, such as "highraven · 6 branches, not pushed". Its tooltip names them, and the details still have a line for each.
+- The repositories of a session are in the order of their importance, in the list, in the details and on phones and tablets: first those that it works in, with the one that it changed last at the top, then those with an open pull request, then the rest.
+- The list leaves out a repository that the session only looked at while it changed another, unless it has an open pull request. The details still have it, with a faded name, as all that the session is not busy with.
+
+### Removed
+
+- High Raven no longer works together with versions before 1.7.0, on computers and phones, and does not take over their data. Install 1.7.0 or newer on every device, and start it once, before this version.
+- `highraven-collector renew` is gone. Only the upgrade from a version before 0.6.0 needed it.
+- On phones and tablets, a view that hid the ended sessions with the old switch, and was not changed since, shows them again. Leave them out in its filter.
+
 ## [1.7.0] - 2026-12-25
 
 ### Added
