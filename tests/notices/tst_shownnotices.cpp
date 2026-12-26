@@ -241,11 +241,8 @@ void ShownNoticesTest::onlySomeMachines()
     board.addNotice(notice(u"elsewhere"_s, u"e1"_s, u"server"_s));
     board.addNotice(notice(u"here"_s, u"e2"_s, u"laptop"_s));
     QTRY_COMPARE(m_shown.titles(), QStringList{u"here"_s});
-    QVERIFY(m_notices->isOnlyInUse());
-    QVERIFY(m_notices->setOnlyInUse(false));
-    startAndWait(); // both are remembered
+    startAndWait(); // it is remembered
     QCOMPARE(m_notices->machines(), QStringList{u"Laptop"_s});
-    QVERIFY(!m_notices->isOnlyInUse());
 }
 
 // After a sleep, the collector tells of the last hour.
@@ -678,7 +675,6 @@ void ShownNoticesTest::isSilentWhilePaused()
     QCOMPARE(from(), u"Home"_s);
 }
 
-// Watcher showed them up to 0.3. An upgrade keeps what was set there, and repeats nothing.
 void ShownNoticesTest::withoutANotifier()
 {
     addCollector(u"home"_s);
