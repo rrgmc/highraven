@@ -78,12 +78,6 @@
       "expected": {"status": {"kind": "merged", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}
     },
     {
-      "name": "your_turn of an older collector",
-      "why": "Until its M19 it said so of every finished turn.",
-      "input": {"session": {"id": "claude:s1", "state": "finished", "status": {"kind": "your_turn"}}},
-      "expected": {"status": {"kind": "your_turn"}, "depends_on_me": false}
-    },
-    {
       "name": "a reason of a newer collector is none",
       "input": {
         "session": {
@@ -241,44 +235,6 @@
     {
       "name": "a second status of an unknown kind is none",
       "input": {"session": {"id": "claude:s1", "state": "working", "status": {"kind": "working"}, "status_after_work": {"kind": "dreaming"}}},
-      "expected": {"status": {"kind": "working"}, "depends_on_me": false}
-    },
-    {
-      "name": "a second status is not worked out here",
-      "why": "An older collector sends none.",
-      "input": {
-        "session": {
-          "id": "claude:s1",
-          "state": "working",
-          "last_prompt_at": "2026-12-18T11:30:00.000Z",
-          "repos": [
-            {
-              "dir": ".",
-              "repo": "github.com/example/shop",
-              "branch": "cart",
-              "head_sha": "b1",
-              "touched_at": "2026-12-18T11:30:00.000Z",
-              "worktree": true,
-              "first_sha": "a1"
-            }
-          ],
-          "forge": [
-            {
-              "dir": ".",
-              "repo": "github.com/example/shop",
-              "pulls": [
-                {
-                  "url": "https://github.com/example/shop/pull/8",
-                  "number": 8,
-                  "state": "open",
-                  "mergeable": "conflicting",
-                  "checks": {"state": "passed", "total": 3, "passed": 3}
-                }
-              ]
-            }
-          ]
-        }
-      },
       "expected": {"status": {"kind": "working"}, "depends_on_me": false}
     },
     {

@@ -2846,7 +2846,7 @@
     },
     {
       "name": "filter: finished takes one without a prompt too",
-      "why": "Settings saved before both became one still say it.",
+      "why": "Both read as one state.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": [], "order": "last_activity", "filter": {"state": {"include": ["finished"]}}},
@@ -3045,7 +3045,7 @@
     },
     {
       "name": "filter: needs you and others, with what is set aside",
-      "why": "A filter from before there was this status still has it.",
+      "why": "What is set aside stays in the lists that it was in.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": [], "order": "last_activity", "needs_input_first": false, "filter": {"status": {"include": ["needs_you", "working"]}}},
@@ -3468,34 +3468,6 @@
         ]
       },
       "expected": {"count": 2, "needs_input": 0, "list": ["a", "b"]}
-    },
-    {
-      "name": "filter: the switch for the ended ones, which older versions saved",
-      "input": {
-        "now": "2026-12-18T12:00:00.000Z",
-        "settings": {"group": [], "order": "last_activity", "ended": false},
-        "sessions": [
-          {"id": "a", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
-          {"id": "b", "state": "ended", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
-          {
-            "id": "c",
-            "state": "working",
-            "project": "example/shop",
-            "machine": "laptop",
-            "last_event_at": "2026-12-18T11:55:00.000Z",
-            "archived": true
-          },
-          {
-            "id": "d",
-            "state": "ended",
-            "project": "example/shop",
-            "machine": "laptop",
-            "last_event_at": "2026-12-18T11:55:00.000Z",
-            "archived": true
-          }
-        ]
-      },
-      "expected": {"count": 1, "needs_input": 0, "list": ["a"]}
     },
     {
       "name": "filter: the switch for the archived ones",

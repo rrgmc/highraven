@@ -34,7 +34,7 @@ Sessions, settings, states and the other words are those of the [protocol](../..
 | `pairing.json` | the names, and the 32 bytes of the others in hexadecimal | `machine_key`, `commitment`, and `number`, the six digits as a text | `tst_pairingcases` |
 | `pairing_link.json` | `link`, the text of a QR code | `hosts`, `port`, `name` and `key`, or `refused` with why ([its rules](../../docs/protocol.md#the-pairing-link)) | `tst_pairinglinkcases` |
 | `view.json` | `sessions`, in any order; `settings` of the view; `now`; `categories` in my order, when it matters | `count` and `needs_input`, over all that show, and the `list` | `tst_viewcases` |
-| `feed.json` | `entries` of the activity, newest first; what `shows`, `activity` or `notifications`; `utc_offset` of the place | the lines, from the top | `tst_viewcases` |
+| `feed.json` | `entries` of the activity, newest first; `utc_offset` of the place | the lines, from the top | `tst_viewcases` |
 | `timeline.json` | `entries` of one session's [timeline](../../docs/design.md#the-timeline) with its details, newest first; `now`; `utc_offset` of the place; `is_complete`, whether nothing older can be loaded, which is so when it is missing; `open`, the cursors of the first entries of the turns that are open | its rows, from the top ([below](#timelinejson)) | `tst_viewcases` |
 | `search.json` | `search`, as it was typed; `session` | whether it is found | `tst_viewcases` |
 | `times.json` | `session`, when it was received (`received_at`), `now` | the seconds of its life until now: `worked`, `waiting`, `idle`, and `background`, which is a part of `worked` | `tst_viewcases` |
@@ -72,7 +72,7 @@ The status is read from the session. Without one, or with a kind that is not kno
 
 ### view.json
 
-`settings` is that of a [sessions panel](../../docs/design.md#storage): `filter`, `group`, `order`, `reversed`, `archived`, `collapsed`, `pinned`, and `ended`, which only older versions wrote: `false` leaves out the ended ones, as the filter does. `list` has, in order, a session's ID, or a group:
+`settings` is that of a [sessions panel](../../docs/design.md#storage): `filter`, `group`, `order`, `reversed`, `archived`, `collapsed` and `pinned`. `list` has, in order, a session's ID, or a group:
 
 | Key | |
 |---|---|
@@ -140,11 +140,9 @@ What the desktop does in another way, or not at all ([M24](../../docs/milestones
 | `branches` | `session`, `choices`, `now`, as in `branches.json` | as there: "all", and more than a phone offers |
 | `one_line` | the same, for one line or for hidden branches | `name`, `branch`, the number of the `pull` or null, and how many `others`; or null for no line |
 | `built_in` | `id` of a built-in layout | its `name`, and its `choices` |
-| `conversion` | `views`, as in their file; `symbols`, whether the app shows the `state` and the `status` as symbols; `layouts`, the file that is there | the `default`, the `layouts` but the built-in ones, and of each of the `views` the layout that it names, or null |
 
 - **`choices` in `expected`** are only those unlike Full, for the last two rules. The case "nothing is said" has those of Full.
 - **The IDs of new layouts** are `new-1`, `new-2` and so on, as the test gives them.
-- **A conversion** runs a second time in the test, and must change nothing. The old switches must be as they were.
 
 ### timeline.json
 
