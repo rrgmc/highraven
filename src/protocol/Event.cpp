@@ -224,6 +224,7 @@ QJsonObject Repo::toJson() const
     put(json, "branch"_L1, branch);
     put(json, "head_sha"_L1, headSha);
     put(json, "touched_at"_L1, touchedAt);
+    put(json, "changed_at"_L1, changedAt);
     if (isWorktree)
         json.insert("worktree"_L1, true);
     put(json, "first_sha"_L1, firstSha);
@@ -238,6 +239,7 @@ Repo Repo::fromJson(const QJsonObject &json)
     repo.branch = text(json, "branch"_L1, kMaxRepoName);
     repo.headSha = text(json, "head_sha"_L1, kMaxSha);
     repo.touchedAt = timeAt(json, "touched_at"_L1);
+    repo.changedAt = timeAt(json, "changed_at"_L1);
     repo.isWorktree = json.value("worktree"_L1).toBool();
     repo.firstSha = text(json, "first_sha"_L1, kMaxSha);
     return repo;

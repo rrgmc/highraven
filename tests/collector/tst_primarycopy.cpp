@@ -301,10 +301,9 @@ private slots:
     void initTestCase() { TestServer::identity(); }
     void copiesFromItsPrimary();
     void changesNothingWithAMistake();
-    void waitsForAToken();
     void sendsAndTakesMarks();
+    void saysThatItsPrimaryIsASecondary_data();
     void saysThatItsPrimaryIsASecondary();
-    void saysThatItsPrimaryIsASecondaryThatTakesOthers();
     void followsItsComputerToANewPrimary();
     void keepsItsCopyWhileItsComputerHasNotMoved();
     void followsAtItsNextStart();
@@ -395,8 +394,11 @@ void PrimaryCopyTest::changesNothingWithAMistake()
     FakePrimary primary;
     primary.settings = goodSet();
     primary.settings.insert("rules"_L1, QJsonObject{{"stuck"_L1, "soon"_L1}});
-    Secondary laptop(primary.id(), primary.port(), "hrc_token");
+    Secondary laptop(primary.id(), primary.port(), {});
     laptop.start();
+    WAIT_FOR(laptop.state() == "no_token"_L1);
+    QCOMPARE(primary.asked, 0);
+    QVERIFY(laptop.giveToken("hrc_token"));
     WAIT_FOR(laptop.state() == "failed"_L1);
     const QString error = laptop.copy()["error"_L1].toString();
     QVERIFY2(error.contains("\"Home\""_L1) && error.contains("stuck"_L1), qPrintable(error));
@@ -410,18 +412,6 @@ void PrimaryCopyTest::changesNothingWithAMistake()
     WAIT_FOR(laptop.state() == "copied"_L1);
     QCOMPARE(laptop.categories().size(), 1);
     QCOMPARE(laptop.categories().first().id, qint64(4));
-}
-
-void PrimaryCopyTest::waitsForAToken()
-{
-    FakePrimary primary;
-    primary.settings = goodSet();
-    Secondary laptop(primary.id(), primary.port(), {});
-    laptop.start();
-    WAIT_FOR(laptop.state() == "no_token"_L1);
-    QCOMPARE(primary.asked, 0);
-    QVERIFY(laptop.giveToken("hrc_token"));
-    WAIT_FOR(laptop.state() == "copied"_L1);
 }
 
 // docs/protocol.md, "Marks": the secondary sends its own, in batches, and takes the primary's.
@@ -497,30 +487,24 @@ void PrimaryCopyTest::sendsAndTakesMarks()
     QCOMPARE(primary.board->sessions(true).size(), 3);
 }
 
-// A "primary" that is a secondary itself, which takes no other computers (docs/one-app.md, "A
-// secondary for other computers"): it answers 503 others_off, which says as much as read_only.
-void PrimaryCopyTest::saysThatItsPrimaryIsASecondary()
+void PrimaryCopyTest::saysThatItsPrimaryIsASecondary_data()
 {
-    TestServer primary(TestServer::secondary({}, false));
-    QVERIFY(primary.machines.allowSecondary(1, true));
-    const auto allowed = primary.machines.askSecondary(1);
-    QVERIFY(allowed && allowed->isAllowed);
-    Secondary laptop(TestServer::identity().fingerprint(), primary.server.port(), allowed->token);
-    laptop.start();
-    WAIT_FOR(laptop.state() == "failed"_L1);
-    const QString error = laptop.copy()["error"_L1].toString();
-    QVERIFY2(error.contains("is a secondary itself"_L1), qPrintable(error));
-    QVERIFY2(laptop.copy()["connection_error"_L1].toString().contains("no other computers"_L1),
-             qPrintable(laptop.copy()["connection_error"_L1].toString()));
-    QVERIFY(laptop.categories().isEmpty());
+    QTest::addColumn<bool>("takesOthers");
+    QTest::addColumn<QString>("connectionError");
+    // It answers 503 others_off (docs/one-app.md, "A secondary for other computers"), which says as
+    // much as read_only.
+    QTest::newRow("takes no other computers") << false << u"no other computers"_s;
+    // It answers this computer's token, and its secondary's token 409 read_only, on the stream too
+    // (docs/protocol.md, "A secondary's token").
+    QTest::newRow("takes other computers") << true << u"secondary itself"_s;
 }
 
-// One that takes other computers answers this computer's token, and its secondary's token 409
-// read_only, on the stream too (docs/protocol.md, "A secondary's token"). The token is from when
-// it was a primary.
-void PrimaryCopyTest::saysThatItsPrimaryIsASecondaryThatTakesOthers()
+// A "primary" that is a secondary itself: the token is from when it was a primary.
+void PrimaryCopyTest::saysThatItsPrimaryIsASecondary()
 {
-    TestServer primary(TestServer::secondary());
+    QFETCH(const bool, takesOthers);
+    QFETCH(const QString, connectionError);
+    TestServer primary(TestServer::secondary({}, takesOthers));
     QVERIFY(primary.machines.allowSecondary(1, true));
     const auto allowed = primary.machines.askSecondary(1);
     QVERIFY(allowed && allowed->isAllowed);
@@ -529,7 +513,7 @@ void PrimaryCopyTest::saysThatItsPrimaryIsASecondaryThatTakesOthers()
     WAIT_FOR(laptop.state() == "failed"_L1);
     const QString error = laptop.copy()["error"_L1].toString();
     QVERIFY2(error.contains("is a secondary itself"_L1), qPrintable(error));
-    QVERIFY2(laptop.copy()["connection_error"_L1].toString().contains("secondary itself"_L1),
+    QVERIFY2(laptop.copy()["connection_error"_L1].toString().contains(connectionError),
              qPrintable(laptop.copy()["connection_error"_L1].toString()));
     QVERIFY(laptop.categories().isEmpty());
 }

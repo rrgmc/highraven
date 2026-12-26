@@ -35,7 +35,7 @@ data class ShownNotice(
     val collector: String,
     val session: String,
     val kind: String,
-    /** The notice's ID. 0 for one that an older version of this app has shown. */
+    /** The notice's ID. */
     val id: Long,
 )
 
@@ -48,33 +48,18 @@ class SystemNotices(private val context: Context) {
         fun channel(id: String, name: Int, about: Int, importance: Int) =
             NotificationChannel(id, context.getString(name), importance).apply { description = context.getString(about) }
 
-        // Not in the number on the app's icon, which only a new channel can say. It takes over what the
-        // user set for the old one. A channel that is there keeps its own, but for a lower importance.
-        fun pulls(): NotificationChannel {
-            val before = manager.getNotificationChannel(PULLS) ?: manager.getNotificationChannel(OLD_PULLS)
-            val importance = before?.importance ?: NotificationManager.IMPORTANCE_DEFAULT
-            return channel(PULLS, R.string.channel_pulls, R.string.channel_pulls_about, importance).apply {
-                setShowBadge(false)
-                if (before == null) return@apply
-                setSound(before.sound, before.audioAttributes)
-                vibrationPattern = before.vibrationPattern // before the switch, which it turns on
-                enableVibration(before.shouldVibrate())
-                enableLights(before.shouldShowLights())
-                lockscreenVisibility = before.lockscreenVisibility
-            }
-        }
+        // A channel that is there keeps what the user set, but the system can take over a lower importance.
+        val ofPulls = manager.getNotificationChannel(PULLS)?.importance ?: NotificationManager.IMPORTANCE_DEFAULT
         manager.createNotificationChannels(
             listOf(
                 channel(WAITS, R.string.channel_waits, R.string.channel_waits_about, NotificationManager.IMPORTANCE_HIGH),
-                pulls(),
+                channel(PULLS, R.string.channel_pulls, R.string.channel_pulls_about, ofPulls).apply { setShowBadge(false) },
                 channel(LOST, R.string.channel_lost, R.string.channel_lost_about, NotificationManager.IMPORTANCE_LOW)
                     .apply { setShowBadge(false) },
                 channel(SERVICE, R.string.channel_service, R.string.channel_service_about, NotificationManager.IMPORTANCE_LOW)
                     .apply { setShowBadge(false) },
             ),
         )
-        manager.deleteNotificationChannel(OLD_PULLS)
-        manager.deleteNotificationChannel(OLD_COUNT)
     }
 
     fun mayShow(): Boolean = manager.areNotificationsEnabled()
@@ -231,12 +216,6 @@ class SystemNotices(private val context: Context) {
 
         /** Of the lasting notification alone, so that who turns it off misses nothing else. */
         const val SERVICE = "service"
-
-        /** Up to 1.3.1. */
-        private const val OLD_PULLS = "pulls"
-
-        /** Up to 1.4.0. */
-        private const val OLD_COUNT = "count"
 
         private const val COLLECTOR = "highraven.collector"
         private const val SESSION = "highraven.session"

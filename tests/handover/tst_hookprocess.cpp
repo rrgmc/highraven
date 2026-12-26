@@ -109,12 +109,10 @@ void HookProcessTest::handsOver()
     QString error;
     QVERIFY(intake.start(&error));
     const QDateTime before = QDateTime::currentDateTimeUtc();
-    // The label is of an older installation, and means nothing. On a busy machine Watcher's thread
-    // can wait more than 200 ms for a processor, and the hook then spools the event as it must
-    // (givesUpAfter200Ms()). Here the hand-over itself is under test, so it has time.
-    ChildCommand hook = command(copy,
-                                {QStringLiteral("--account"), QStringLiteral("my work"),
-                                 QStringLiteral("--hand-over-ms"), QStringLiteral("10000")},
+    // On a busy machine Watcher's thread can wait more than 200 ms for a processor, and the hook
+    // then spools the event as it must (givesUpAfter200Ms()). Here the hand-over itself is under
+    // test, so it has time.
+    ChildCommand hook = command(copy, {QStringLiteral("--hand-over-ms"), QStringLiteral("10000")},
                                 hookInput(1, 200000));
     set(hook, "CLAUDE_CONFIG_DIR", "somewhere");
     const ChildResult result = runChild(hook);

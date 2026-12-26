@@ -139,6 +139,8 @@ data class Repo(
     val branch: String = "",
     val headSha: String = "",
     val touchedAt: Instant? = null,
+    /** When the session last edited a file or committed there, not only looked. */
+    val changedAt: Instant? = null,
     /** Not the main checkout, as far as is known. */
     val isWorktree: Boolean = false,
     /** Where the head was at first: while it is still there, the session has committed nothing. */
@@ -150,6 +152,7 @@ data class Repo(
         say("branch", branch)
         say("head_sha", headSha)
         say("touched_at", touchedAt)
+        say("changed_at", changedAt)
         say("worktree", isWorktree)
         say("first_sha", firstSha)
     }
@@ -161,6 +164,7 @@ data class Repo(
             cleanName(json.text("branch"), MAX_REPO),
             cleanName(json.text("head_sha"), MAX_SHA),
             json.time("touched_at"),
+            json.time("changed_at"),
             json.flag("worktree"),
             cleanName(json.text("first_sha"), MAX_SHA),
         )
@@ -309,7 +313,7 @@ data class Session(
     val startedAt: Instant? = null,
     val lastEventAt: Instant? = null,
     val lastPromptAt: Instant? = null,
-    /** The last one of mine: the other can be one of its own. Not known from a collector from before M25. */
+    /** The last one of mine: the other can be one of its own. */
     val myPromptAt: Instant? = null,
     val summary: String = "",
     val summaryAt: Instant? = null,
@@ -337,11 +341,11 @@ data class Session(
     val compactedAt: Instant? = null,
     /** What the collector's watcher cannot read of it. */
     val unreadable: List<String> = emptyList(),
-    /** Whose move it is. Worked out here when the collector does not say. */
+    /** Whose move it is. Worked out from the state when its kind is not known here. */
     val status: SessionStatus = SessionStatus(),
-    /** What its pull requests or branch wait for, beside the status. Only a collector says it. */
+    /** What its pull requests or branch wait for, beside the status. */
     val statusAfterWork: SessionStatus? = null,
-    /** The ID of what it needs me for. Empty when it does not, or when the collector is too old to say it. */
+    /** The ID of what it needs me for. Empty when it does not. */
     val wait: String = "",
     /** Possibly. */
     val isStuck: Boolean = false,
@@ -365,7 +369,7 @@ data class Session(
 
     /** I asked it something after it reported its progress. A prompt of its own goes on with the same work. */
     val wasAskedSinceReport: Boolean
-        get() = progress != null && progressAt.orOldest() < (myPromptAt ?: lastPromptAt).orOldest()
+        get() = progress != null && progressAt.orOldest() < myPromptAt.orOldest()
 
     /** And no newer report is about to come: one that reports at an interval may leave out one. */
     fun isProgressOutdated(now: Instant): Boolean =
@@ -540,8 +544,8 @@ data class Session(
                 switches = json.texts("switches").filter { it.isNotEmpty() }.distinct(),
                 times = WorkTimes.fromJson(json),
             )
-            // An older collector does not tell it, and a newer one may tell one that is not known here.
-            return if (session.status.kind == StatusKind.Unknown) session.copy(status = statusOf(session)) else session
+            // A newer collector may tell one that is not known here.
+            return if (session.status.kind == StatusKind.Unknown) session.copy(status = SessionStatus(statusOf(session.state))) else session
         }
     }
 }

@@ -104,6 +104,7 @@ void ThrottleTest::repositories()
     QVERIFY(throttle.passes(toolIn(kStart + 4s, u"fix"_s, u"abc"_s)));
     Event touched = toolIn(kStart + 5s, u"fix"_s, u"abc"_s);
     touched.repos->first().touchedAt = kStart + 5s; // nor when it was last touched
+    touched.repos->first().changedAt = kStart + 5s; // or changed
     QVERIFY(!throttle.passes(touched));
 }
 
@@ -116,8 +117,6 @@ void ThrottleTest::pullRequests()
     QVERIFY(throttle.passes(linked));
 }
 
-// The question ends only with the same subagent's next event (docs/protocol.md, "Questions"), so
-// the others' tools must not use up the one that passes.
 void ThrottleTest::tasks()
 {
     Throttle throttle(30s);
@@ -128,6 +127,8 @@ void ThrottleTest::tasks()
     QVERIFY(!throttle.passes(tool(kStart + 2s)));
 }
 
+// The question ends only with the same subagent's next event (docs/protocol.md, "Questions"), so
+// the others' tools must not use up the one that passes.
 void ThrottleTest::aSubagentsQuestion()
 {
     Throttle throttle(30s);

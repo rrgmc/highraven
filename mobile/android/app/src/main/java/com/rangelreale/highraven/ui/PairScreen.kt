@@ -261,8 +261,6 @@ private fun textOf(why: PairingFailure): Int = when (why) {
     PairingFailure.Busy -> R.string.failed_busy
     PairingFailure.CollectorTooOld -> R.string.failed_collector_too_old
     PairingFailure.AppTooOld -> R.string.failed_app_too_old
-    PairingFailure.DoesNotKnowPhones -> R.string.failed_does_not_know_phones
-    PairingFailure.DoesNotKnowPhonesAndLists -> R.string.failed_does_not_know_phones_and_lists
     PairingFailure.Refused -> R.string.failed_refused
     PairingFailure.Expired -> R.string.failed_expired
     PairingFailure.NumbersDiffer -> R.string.failed_numbers_differ

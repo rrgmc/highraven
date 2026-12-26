@@ -9,9 +9,9 @@
         "shown": {
           "state": "label",
           "status": "label",
-          "project": "when_different",
-          "account": "when_different",
-          "machine": "when_different",
+          "project": "unless_grouped",
+          "account": "unless_grouped",
+          "machine": "unless_grouped",
           "progress": "bar",
           "summary": true,
           "most_repositories": 3,
@@ -23,9 +23,9 @@
         "written": {
           "state": "label",
           "status": "label",
-          "project": "when_different",
-          "account": "when_different",
-          "machine": "when_different",
+          "project": "unless_grouped",
+          "account": "unless_grouped",
+          "machine": "unless_grouped",
           "progress": "bar",
           "summary": true,
           "most_repositories": 3,
@@ -53,18 +53,18 @@
     },
     {
       "name": "each field another way",
-      "input": {"choices": {"project": "always", "account": "when_different", "agent": "icon", "machine": "hidden"}},
+      "input": {"choices": {"project": "always", "account": "unless_grouped", "agent": "icon", "machine": "hidden"}},
       "expected": {
-        "shown": {"project": "always", "account": "when_different", "agent": "icon", "machine": "hidden"},
-        "written": {"project": "always", "account": "when_different", "agent": "icon", "machine": "hidden"}
+        "shown": {"project": "always", "account": "unless_grouped", "agent": "icon", "machine": "hidden"},
+        "written": {"project": "always", "account": "unless_grouped", "agent": "icon", "machine": "hidden"}
       }
     },
     {
       "name": "each field another way, turned round",
-      "input": {"choices": {"project": "hidden", "account": "icon", "agent": "when_different", "machine": "always"}},
+      "input": {"choices": {"project": "hidden", "account": "icon", "agent": "unless_grouped", "machine": "always"}},
       "expected": {
-        "shown": {"project": "hidden", "account": "icon", "agent": "when_different", "machine": "always"},
-        "written": {"project": "hidden", "account": "icon", "agent": "when_different", "machine": "always"}
+        "shown": {"project": "hidden", "account": "icon", "agent": "unless_grouped", "machine": "always"},
+        "written": {"project": "hidden", "account": "icon", "agent": "unless_grouped", "machine": "always"}
       }
     },
     {
@@ -167,7 +167,7 @@
       "why": "It shows as in Full, and is written back.",
       "input": {"choices": {"state": "picture", "project": "short", "pulls": "mine", "spacing": "none"}},
       "expected": {
-        "shown": {"state": "label", "project": "when_different", "pulls": "all", "spacing": "tight"},
+        "shown": {"state": "label", "project": "unless_grouped", "pulls": "all", "spacing": "tight"},
         "written": {"state": "picture", "project": "short", "pulls": "mine", "spacing": "none"}
       }
     },

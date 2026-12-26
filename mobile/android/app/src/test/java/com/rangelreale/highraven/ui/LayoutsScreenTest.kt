@@ -198,7 +198,7 @@ class LayoutsScreenTest {
         all("Agent state", SessionLook.Mark.entries.zip(listOf("Label", "Colored circle", "Hidden")).map { (it, text) -> text to full.copy(state = it) })
         all("Work status", SessionLook.Mark.entries.zip(listOf("Label", "Colored square", "Hidden")).map { (it, text) -> text to full.copy(status = it) })
         all("Space between the rows", SessionLook.Spacing.entries.zip(listOf("Small", "Medium", "Large")).map { (it, text) -> text to full.copy(spacing = it) })
-        val fields = SessionLook.Field.entries.zip(listOf("Always", "When the sessions differ", "As an icon", "Hidden"))
+        val fields = SessionLook.Field.entries.zip(listOf("Always", "Unless grouped by it", "As an icon", "Hidden"))
         all("Project", fields.map { (it, text) -> text to full.copy(project = it) })
         val ofAccount = SessionLook.Field.entries.zip(listOf("Always", "With more than one account", "As an icon", "Hidden"))
         all("Account", ofAccount.map { (it, text) -> text to full.copy(account = it) })
@@ -265,6 +265,7 @@ class LayoutsScreenTest {
         has(atWork, "Use them in the code examples", "50%")
         has(branches, "All seven repositories", "shop · tax-rates", "+6")
         has(failed, "5-hour limit, resets")
+        compose.onNodeWithText("The title, a question and the reason of a failure always show.", substring = true).assertExists()
 
         choose("Agent state", "Colored circle")
         choose("Work status", "Colored square")
@@ -279,23 +280,6 @@ class LayoutsScreenTest {
         // At the last choices the first session is still at the top.
         row("Checks").assertIsDisplayed()
         compose.onNode(hasText(asking)).assertIsDisplayed()
-    }
-
-    /** Nothing that a layout chooses hides why a session waits or failed. */
-    @Test
-    fun theWordsThatMatterAlwaysShow() {
-        layouts = layouts.withLook(
-            "mine",
-            SessionLook(
-                state = SessionLook.Mark.Hidden, status = SessionLook.Mark.Hidden, progress = SessionLook.Progress.Hidden, summary = false,
-                repositories = SessionLook.Repositories.Hidden, pulls = SessionLook.Pulls.Hidden,
-            ),
-        )
-        show()
-        open("Mine")
-        assertTrue("Should I change it?" in sample(asking))
-        assertTrue("5-hour limit" in sample(failed))
-        compose.onNodeWithText("The title, a question and the reason of a failure always show.", substring = true).assertExists()
     }
 
     private fun previewScrollsWithTheChoices() {

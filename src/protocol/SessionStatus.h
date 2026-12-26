@@ -95,5 +95,7 @@ bool dependsOnMe(const Session &session);
 // Whether the session works in that one of its repositories: since its last prompt, or else last of
 // all.
 bool isWorkedIn(const Session &session, qsizetype repo);
+// Whether it edited a file or committed there since its last prompt. Never when that is not known.
+bool isChangedIn(const Session &session, qsizetype repo);
 
 } // namespace highraven

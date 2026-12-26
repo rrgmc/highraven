@@ -159,12 +159,12 @@ private val SPACINGS = listOf(
     SessionLook.Spacing.Wide to R.string.layout_large,
 )
 
-private val FIELDS = fieldsWith(R.string.layout_when_different)
+private val FIELDS = fieldsWith(R.string.layout_unless_grouped)
 private val ACCOUNT_FIELDS = fieldsWith(R.string.layout_with_several_accounts)
 
-private fun fieldsWith(whenDifferent: Int) = listOf(
+private fun fieldsWith(unlessGrouped: Int) = listOf(
     SessionLook.Field.Always to R.string.layout_always_shown,
-    SessionLook.Field.WhenDifferent to whenDifferent,
+    SessionLook.Field.UnlessGrouped to unlessGrouped,
     SessionLook.Field.Icon to R.string.layout_as_icon,
     SessionLook.Field.Hidden to R.string.layout_hidden,
 )

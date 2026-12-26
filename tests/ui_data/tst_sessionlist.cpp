@@ -90,16 +90,13 @@ private slots:
     {
         using Field = SessionLook::Field;
         SessionLayoutSet layouts;
-        layouts.setLook(SessionLayoutSet::kFull, {.project = Field::Always,
-                                                  .account = Field::Always,
-                                                  .agent = Field::Always,
-                                                  .machine = Field::Always});
+        layouts.setLook(SessionLayoutSet::kFull, {.account = Field::Icon});
         data->layouts().change(layouts);
         put(madeSession("a"));
         show(groupedBy({GroupLevel::Machine}));
         using Fields = std::vector<SessionField>;
         QCOMPARE(model->rows()[1].fields, (Fields{{GroupLevel::Project, "example/shop"},
-                                                  {GroupLevel::Account, "work"},
+                                                  {GroupLevel::Account, "work", {}, true},
                                                   {GroupLevel::Agent, "claude"}}));
         QVERIFY(model->rows()[1].showsCategory);
         show(groupedBy({GroupLevel::Category, GroupLevel::Project, GroupLevel::Account}));
@@ -107,8 +104,13 @@ private slots:
                  (Fields{{GroupLevel::Agent, "claude"}, {GroupLevel::Machine, "laptop"}}));
         QVERIFY(!model->rows()[3].showsCategory);
         show(groupedBy({GroupLevel::Agent, GroupLevel::Project}));
+        QCOMPARE(model->rows()[2].fields, (Fields{{GroupLevel::Account, "work", {}, true},
+                                                  {GroupLevel::Machine, "laptop"}}));
+        layouts.setLook(SessionLayoutSet::kFull,
+                        {.account = Field::Hidden, .agent = Field::Always});
+        data->layouts().change(layouts);
         QCOMPARE(model->rows()[2].fields,
-                 (Fields{{GroupLevel::Account, "work"}, {GroupLevel::Machine, "laptop"}}));
+                 (Fields{{GroupLevel::Agent, "claude"}, {GroupLevel::Machine, "laptop"}}));
     }
 
     void collapses()

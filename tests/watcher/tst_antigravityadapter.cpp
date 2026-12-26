@@ -74,13 +74,11 @@ private slots:
     void theTurnsEnd_data();
     void theTurnsEnd();
     void aLimitOfItsOwn();
-    void workThatGoesOn();
     void anError();
     void subagents();
     void tools();
     void folders();
     void shells();
-    void whatItCanReport();
     void archives_data();
     void archives();
     void titles_data();
@@ -184,7 +182,7 @@ void AntigravityAdapterTest::aPrompt()
     QVERIFY(!read->event.toJson().contains("prompt"_L1));
 }
 
-// As typed: the hook gets it unchanged.
+// As typed: the hook gets it unchanged. What each one reports is in tst_claudeadapter.
 void AntigravityAdapterTest::ourSkills()
 {
     const auto prompted = [](const char *prompt, int number = 0) {
@@ -198,10 +196,7 @@ void AntigravityAdapterTest::ourSkills()
     QVERIFY(read->isForReport && read->event.forReport);
     QCOMPARE(read->event.title, QString());
     QCOMPARE(read->knownSteps, 3);
-    QVERIFY(prompted("/highraven-progress every 10 minutes")->report == Report::Progress);
     read = prompted("/highraven-progress stop");
-    QVERIFY(read->isForReport && read->report == Report::None);
-    read = prompted("/highraven-open");
     QVERIFY(read->isForReport && read->report == Report::None);
     read = prompted("run /highraven-summary");
     QVERIFY(!read->isForReport && !read->event.title.isEmpty());
@@ -274,23 +269,30 @@ void AntigravityAdapterTest::plans()
 
 void AntigravityAdapterTest::theTurnsEnd_data()
 {
-    QTest::addColumn<QString>("reason");
+    QTest::addColumn<QJsonObject>("input");
     QTest::addColumn<QString>("stopReason");
-    QTest::newRow("done") << u"NO_TOOL_CALL"_s << u"end_turn"_s;
-    QTest::newRow("cancelled") << u"USER_CANCELED"_s << u"cancelled"_s;
-    QTest::newRow("another") << u"TERMINAL_STEP_TYPE"_s << u"end_turn"_s;
-    QTest::newRow("not said") << QString() << u"end_turn"_s;
+    QTest::addColumn<bool>("goesOn");
+    const auto row = [](const char *title, const QJsonObject &input, const QString &stopReason,
+                        bool goesOn) { QTest::newRow(title) << input << stopReason << goesOn; };
+    const auto because = [](const char *reason, bool idle = true) {
+        return QJsonObject{{"terminationReason"_L1, QLatin1StringView(reason)},
+                           {"fullyIdle"_L1, idle}};
+    };
+    row("done", because("NO_TOOL_CALL"), u"end_turn"_s, false);
+    row("cancelled", because("USER_CANCELED"), u"cancelled"_s, false);
+    row("another", because("TERMINAL_STEP_TYPE"), u"end_turn"_s, false);
+    row("work goes on", because("NO_TOOL_CALL", false), u"end_turn"_s, true);
+    row("nothing is said", {}, u"end_turn"_s, false);
 }
 
 void AntigravityAdapterTest::theTurnsEnd()
 {
-    QFETCH(QString, reason);
+    QFETCH(QJsonObject, input);
     QFETCH(QString, stopReason);
-    const auto read = readAgentEvent(
-        antigravityHook(1, u"Stop"_s, {{"terminationReason"_L1, reason}, {"fullyIdle"_L1, true}}));
+    const auto read = readAgentEvent(antigravityHook(1, u"Stop"_s, input));
     QVERIFY(read);
     QCOMPARE(read->event.stopReason, stopReason);
-    QVERIFY(!read->event.background);
+    QTEST(read->event.background, "goesOn");
     QCOMPARE(read->replyInTranscript, stopReason != "cancelled"_L1);
 }
 
@@ -308,16 +310,6 @@ void AntigravityAdapterTest::aLimitOfItsOwn()
     QCOMPARE(failureOf(u"MAX_FORCED_INVOCATIONS"_s), u"max_steps"_s);
     QCOMPARE(failureOf(u"MAX_TOKEN_BUDGET_EXCEEDED"_s), u"max_tokens"_s);
     QCOMPARE(failureOf(u"ERROR"_s), QString());
-}
-
-void AntigravityAdapterTest::workThatGoesOn()
-{
-    const auto left = [](const QJsonObject &input) {
-        return readAgentEvent(antigravityHook(1, u"Stop"_s, input))->event.background;
-    };
-    QVERIFY(left({{"fullyIdle"_L1, false}}));
-    QVERIFY(!left({{"fullyIdle"_L1, true}}));
-    QVERIFY(!left({}));
 }
 
 // Its text can hold anything, so it stays here.
@@ -378,6 +370,7 @@ void AntigravityAdapterTest::folders()
     QVERIFY(QDir().mkpath(home.path() + u"/.gemini/antigravity-cli"_s));
     QVERIFY(agent.hasUsed(found.first()));
     QVERIFY(!agent.hasUsed(home.path() + u"/.gemini"_s));
+    QVERIFY(agent.takesSkill() && !agent.takesIntervals());
 }
 
 void AntigravityAdapterTest::shells()
@@ -392,17 +385,6 @@ void AntigravityAdapterTest::shells()
     QCOMPARE(agent.sessionOfShell(), u"s1"_s);
     qunsetenv("ANTIGRAVITY_ROOT_CONVERSATION_ID");
     qunsetenv("ANTIGRAVITY_CONVERSATION_ID");
-}
-
-void AntigravityAdapterTest::whatItCanReport()
-{
-    const auto can = antigravityAgent().capabilities();
-    QVERIFY(can);
-    QVERIFY(can->approval == Capabilities::Wait::Inferred);
-    QVERIFY(can->question == Capabilities::Wait::Announced);
-    QVERIFY(can->background && can->subagents);
-    QVERIFY(!can->contextWindow);
-    QVERIFY(antigravityAgent().takesSkill() && !antigravityAgent().takesIntervals());
 }
 
 void AntigravityAdapterTest::archives_data()

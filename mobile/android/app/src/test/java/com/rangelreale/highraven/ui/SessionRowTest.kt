@@ -77,9 +77,7 @@ class SessionRowTest {
 
     private fun sample(id: String): Session = SampleBoard.busy.data.sessions.single { it.id == id }
 
-    /** The busy sample is alike in none of these. */
-    private fun differing(look: SessionLook) =
-        ListLook(look, differing = setOf(GroupLevel.Project, GroupLevel.Account, GroupLevel.Agent, GroupLevel.Machine))
+    private fun withAccounts(look: SessionLook) = ListLook(look, hasSeveralAccounts = true)
 
     private fun show(one: Session, how: ListLook) {
         session = one
@@ -106,10 +104,10 @@ class SessionRowTest {
             .joinToString("; ")
     }
 
-    private fun said(id: String, look: SessionLook) = said(sample(id), differing(look))
+    private fun said(id: String, look: SessionLook) = said(sample(id), withAccounts(look))
 
     private fun height(one: Session, look: SessionLook): Float {
-        show(one, differing(look))
+        show(one, withAccounts(look))
         return compose.onNode(hasClickAction()).fetchSemanticsNode().boundsInRoot.height
     }
 
@@ -134,19 +132,17 @@ class SessionRowTest {
     }
 
     @Test
-    fun aPillIsThereAlwaysWhenItDiffersAsAnIconOrNever() {
-        for (look in listOf(Field.Always, Field.WhenDifferent, Field.Icon)) {
-            has(
-                said("codex:docs", SessionLook(project = look, agent = look, machine = look)),
-                "Project: example/docs", "Agent: Codex", "Machine: desk",
-            )
+    fun aPillIsThereAlwaysUnlessGroupedAsAnIconOrNever() {
+        val pills = arrayOf("Project: example/docs", "Agent: Codex", "Machine: desk")
+        val groups = listOf(GroupLevel.Project, GroupLevel.Agent, GroupLevel.Machine)
+        for (field in Field.entries) {
+            val look = ListLook(SessionLook(project = field, agent = field, machine = field))
+            val text = said(sample("codex:docs"), look)
+            if (field == Field.Hidden) hasNot(text, *pills) else has(text, *pills)
+            // The groups name them already.
+            val grouped = said(sample("codex:docs"), look.copy(group = groups))
+            if (field == Field.Always) has(grouped, *pills) else hasNot(grouped, *pills)
         }
-        val alike = ListLook(SessionLook(project = Field.WhenDifferent, agent = Field.Hidden, machine = Field.Always))
-        val text = said(sample("codex:docs"), alike)
-        hasNot(text, "Project:", "Agent:")
-        has(text, "Machine: desk")
-        // The groups name it already.
-        hasNot(said(sample("codex:docs"), alike.copy(group = listOf(GroupLevel.Machine))), "Machine:")
     }
 
     @Test
@@ -275,7 +271,7 @@ class SessionRowTest {
         // The default level says nothing, and one that is not in the list goes by its ID.
         hasNot(said(sample("claude:keys"), ListLook()), "Attention:", "Marked as")
         has(said(one.copy(attention = SessionAttention("next_week"), switches = listOf("very_old")), ListLook()), "Attention: Next week", "Marked as Very old")
-        // Before the list is loaded, as from an older copy.
+        // Before the list is loaded.
         attention = AttentionChoices()
         has(said(one, ListLook()), "Attention: Held for 2 hours", "Marked as Endless")
     }

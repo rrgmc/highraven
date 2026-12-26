@@ -4,9 +4,6 @@ import Testing
 
 /// What is behind the rows of a list.
 @Suite struct ListLookTests {
-    private let latest = changed(SessionLook()) { $0.highlightsLatest = true }
-    private let striped = changed(SessionLook()) { $0.stripes = true }
-
     /// Each session has the hour in which it was active last, and "|" begins another group.
     private func grounds(_ hours: String, _ look: SessionLook, by order: SessionOrder = .title) -> String {
         var sessions: [Session] = []
@@ -32,30 +29,39 @@ import Testing
             .map { $0.key + ($0.value.isLatest ? "*" : "=") }.joined()
     }
 
-    @Test func aPlainLookHasNone() { #expect(grounds("123|45", SessionLook()) == "") }
+    private struct Case: CustomTestStringConvertible {
+        let testDescription: String
+        let hours: String
+        var stripes = false
+        var latest = false
+        var order = SessionOrder.title
+        let expected: String
 
-    @Test func theStripesStartAgainInEachGroup() {
-        #expect(grounds("1234", striped) == "b=d=")
-        #expect(grounds("123|45|6", striped) == "b=e=")
+        init(
+            _ name: String, _ hours: String, stripes: Bool = false, latest: Bool = false,
+            by order: SessionOrder = .title, _ expected: String
+        ) {
+            (testDescription, self.hours, self.stripes, self.latest) = (name, hours, stripes, latest)
+            (self.order, self.expected) = (order, expected)
+        }
     }
 
-    @Test func eachGroupHasItsLastActiveOne() {
-        #expect(grounds("132", latest) == "b*")
-        #expect(grounds("132|45", latest) == "b*e*")
-        #expect(grounds("-1", latest) == "b*")
-    }
-
-    @Test func theFirstOfTwoAsLateIsTheOne() { #expect(grounds("1221", latest) == "b*") }
-
-    @Test func oneAloneOrInAListByLastActivityIsNotMarked() {
-        #expect(grounds("1|2", latest) == "")
-        #expect(grounds("321", latest, by: .lastActivity) == "")
-    }
-
-    @Test func theLastActiveOneGoesBeforeAStripe() {
-        let both = changed(striped) { $0.highlightsLatest = true }
-        #expect(grounds("1324", both) == "b=d*")
-        #expect(grounds("1324", both, by: .lastActivity) == "a=b=")
+    @Test(arguments: [
+        Case("a plain look", "123|45", ""),
+        Case("every second one", "1234", stripes: true, "b=d="),
+        Case("the stripes start again in each group", "123|45|6", stripes: true, "b=e="),
+        Case("the last active one", "132", latest: true, "b*"),
+        Case("that of each group", "132|45", latest: true, "b*e*"),
+        Case("one without a time", "-1", latest: true, "b*"),
+        Case("the first of two as late", "1221", latest: true, "b*"),
+        Case("one alone", "1|2", latest: true, ""),
+        Case("by last activity it is the first anyway", "321", latest: true, by: .lastActivity, ""),
+        Case("the last active one goes before a stripe", "1324", stripes: true, latest: true, "b=d*"),
+        Case("both by last activity", "1324", stripes: true, latest: true, by: .lastActivity, "a=b="),
+    ])
+    private func whatIsBehindARow(_ one: Case) {
+        let look = changed(SessionLook()) { ($0.stripes, $0.highlightsLatest) = (one.stripes, one.latest) }
+        #expect(grounds(one.hours, look, by: one.order) == one.expected)
     }
 
     @Test func theHighlightStaysAndThenFades() {

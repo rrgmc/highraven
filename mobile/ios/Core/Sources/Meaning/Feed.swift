@@ -93,13 +93,12 @@ public struct Feed: Hashable, Sendable {
             logStart: page.logStart ?? logStart)
     }
 
-    public func rows(in zone: TimeZone, onlyNotices: Bool) -> [Row] {
+    public func rows(in zone: TimeZone) -> [Row] {
         let turns = turns(of: entries)
         var rows: [Row] = []
         var headings = DayHeadings(zone: zone)
         for (entry, turn) in zip(entries, turns) {
-            // A collector from before notices could be asked for alone gives everything.
-            if turn.isOver || (onlyNotices && entry.kind != .notice) { continue }
+            if turn.isOver { continue }
             if let (day, key) = headings.heading(before: entry) { rows.append(.day(day, key: key)) }
             rows.append(.entry(entry, worked: turn.worked))
         }

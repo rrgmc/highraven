@@ -3,7 +3,6 @@
 #include "TestServer.h"
 #include "protocol/Json.h"
 
-#include <QFile>
 #include <QJsonArray>
 #include <QSignalSpy>
 #include <QTest>
@@ -18,15 +17,6 @@ namespace
 
 const Fingerprint kLaptopKey = Fingerprint::ofPublicKey("laptop's collector");
 const Fingerprint kDeskKey = Fingerprint::ofPublicKey("desk's collector");
-
-TestServer::Answer withToken(TestServer &server, const QByteArray &token, const QByteArray &method,
-                             const QString &path, const QJsonObject &body = {})
-{
-    QNetworkRequest request = server.request(path);
-    request.setRawHeader("Authorization", token.isEmpty() ? QByteArray() : "Bearer " + token);
-    return server.send(method, request,
-                       body.isEmpty() ? QByteArray() : QJsonDocument(body).toJson());
-}
 
 // Makes the machine a secondary whose collector has named itself, and gives its token.
 QByteArray secondary(TestServer &server, qint64 machine, const QString &name,
@@ -55,7 +45,7 @@ QJsonObject asked(const QJsonValue &since = QJsonValue::Null)
 QJsonObject owner(TestServer &server, const QByteArray &method, const QString &path,
                   const QJsonObject &body = {}, int *status = nullptr)
 {
-    const auto answer = withToken(server, kOwnerToken.toUtf8(), method, path, body);
+    const auto answer = asOwner(server, method, path, body);
     if (status)
         *status = answer.status;
     return answer.json;
@@ -69,13 +59,6 @@ QString stepDownOf(TestServer &server, qint64 machine)
             return one["step_down"_L1].toString();
     }
     return u"no such machine"_s;
-}
-
-QJsonObject configOf(const TestServer &server)
-{
-    QFile file(server.paths.configFile(App::Collector));
-    return file.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(file.readAll()).object()
-                                          : QJsonObject();
 }
 
 int answer(TestServer &server, qint64 machine, const QJsonObject &body)
@@ -151,7 +134,7 @@ void StepDownTest::asksItsOwnerAndStepsDown()
     QCOMPARE(server.stepDown.status()["then"_L1].toString(), u"secondary"_s);
 
     // In its config.json: who took its place, and that it is that one's secondary.
-    const QJsonObject file = configOf(server);
+    const QJsonObject file = fileOf(server);
     QCOMPARE(file["replaced_by"_L1]["name"_L1].toString(), u"Laptop"_s);
     QCOMPARE(file["replaced_by"_L1]["fingerprint"_L1].toString(), kLaptopKey.toString());
     QCOMPARE(timeFromText(file["replaced_by"_L1]["since"_L1].toString()), server.board.time());
@@ -201,18 +184,23 @@ void StepDownTest::tellsItsMachinesThatItMoved()
 {
     TestServer server;
     addItsOwnComputer(server);
+    PairedMachine phone;
+    phone.name = u"phone"_s;
+    phone.viewerToken = TokenHash::of("hrv_phone");
+    server.machines.add(phone);
     const QByteArray laptop = secondary(server, 1, u"Laptop"_s, kLaptopKey);
     QCOMPARE(withToken(server, laptop, "POST", u"/machines/this/primary"_s, asked()).status, 200);
     QCOMPARE(answer(server, 1, kOffThen), 200);
-    QCOMPARE(configOf(server)["role"_L1].toString(), u"off"_s);
-    QVERIFY(!configOf(server).contains("primary"_L1));
+    QCOMPARE(fileOf(server)["role"_L1].toString(), u"off"_s);
+    QVERIFY(!fileOf(server).contains("primary"_L1));
 
     for (const QByteArray &token : {kToken.toUtf8(), kWatcherToken.toUtf8(), QByteArray("hrr_home"),
-                                    QByteArray("hru_home")}) {
+                                    QByteArray("hru_home"), QByteArray("hrv_phone")}) {
         for (const auto &[method, path] :
              {std::pair{"GET", u"/sessions"_s}, std::pair{"GET", u"/healthz"_s},
               std::pair{"POST", u"/events"_s}, std::pair{"GET", u"/notices"_s},
-              std::pair{"GET", u"/stream"_s}, std::pair{"GET", u"/successors"_s}}) {
+              std::pair{"GET", u"/stream"_s}, std::pair{"GET", u"/successors"_s},
+              std::pair{"GET", u"/forges/access"_s}}) {
             const auto heard = withToken(
                 server, token, method, path,
                 method == "POST"_L1 ? QJsonObject{{"events"_L1, QJsonArray()}} : QJsonObject());
@@ -279,7 +267,7 @@ void StepDownTest::staysWhenItsOwnerSaysNo()
                  .toString(),
              u"asked"_s);
     QVERIFY(!server.stepDown.isSteppedDown());
-    QVERIFY(!configOf(server).contains("replaced_by"_L1));
+    QVERIFY(!fileOf(server).contains("replaced_by"_L1));
     QCOMPARE(withToken(server, kToken.toUtf8(), "GET", u"/sessions"_s).status, 200);
 }
 
@@ -309,9 +297,9 @@ void StepDownTest::isOnlyTurnedOffWithoutItsOwnComputer()
     QCOMPARE(withToken(server, laptop, "POST", u"/machines/this/primary"_s, asked()).status, 200);
     QVERIFY(!server.stepDown.status()["may_be_secondary"_L1].toBool());
     QCOMPARE(answer(server, 1, kSecondaryThen), 409);
-    QVERIFY(!configOf(server).contains("replaced_by"_L1));
+    QVERIFY(!fileOf(server).contains("replaced_by"_L1));
     QCOMPARE(answer(server, 1, kOffThen), 200);
-    QCOMPARE(configOf(server)["role"_L1].toString(), u"off"_s);
+    QCOMPARE(fileOf(server)["role"_L1].toString(), u"off"_s);
     QCOMPARE(server.stepDown.status()["then"_L1].toString(), u"off"_s);
 }
 
@@ -352,7 +340,7 @@ void StepDownTest::isToldThatAnotherTookItsPlace()
     // There is no third answer.
     QCOMPARE(answer(server, 1, {{"allow"_L1, false}}), 409);
     QCOMPARE(answer(server, 1, kSecondaryThen), 200);
-    QCOMPARE(timeFromText(configOf(server)["replaced_by"_L1]["since"_L1].toString()), since);
+    QCOMPARE(timeFromText(fileOf(server)["replaced_by"_L1]["since"_L1].toString()), since);
     QCOMPARE(withToken(server, kWatcherToken.toUtf8(), "GET", u"/notices"_s).status, 401);
 }
 
@@ -398,7 +386,7 @@ void StepDownTest::namesTheFirstOfTwoThatTookItsPlace()
     const QString first = kLaptopKey.toString() < kDeskKey.toString() ? u"Laptop"_s : u"Desk"_s;
     QCOMPARE(server.stepDown.takesItsPlace()->name, first);
     QCOMPARE(answer(server, first == "Laptop"_L1 ? 1 : 3, kOffThen), 200);
-    QCOMPARE(configOf(server)["replaced_by"_L1]["name"_L1].toString(), first);
+    QCOMPARE(fileOf(server)["replaced_by"_L1]["name"_L1].toString(), first);
 }
 
 // After a restart, what config.json says.

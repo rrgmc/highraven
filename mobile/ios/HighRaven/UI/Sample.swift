@@ -272,19 +272,21 @@
             return state
         }()
 
+        static let firstViews = [ViewList.nowView("Now"), ViewList.byProjectView("By project")]
+
         /// Files of its own, gone at the next start.
         @MainActor
-        func parts(_ state: BoardState) -> BoardParts {
+        func parts(_ state: BoardState) -> BoardParts { parts(SampleBoard(state)) }
+
+        @MainActor
+        func parts(_ board: SampleBoard) -> BoardParts {
             let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
-            let board = SampleBoard(state)
             board.histories = { _, before in SampleBoard.history(before: before) }
             board.feeds = { query, before, limit in SampleBoard.feed(query, before: before, limit: limit) }
             let layouts = LayoutList(file: folder.appending(path: "layouts.json"))
             Self.setLayout(layouts)
             return BoardParts(
-                board: board,
-                views: ViewList(
-                    file: folder.appending(path: "views.json"), nowName: "Now", byProjectName: "By project"),
+                board: board, views: ViewList(file: folder.appending(path: "views.json"), first: Self.firstViews),
                 layouts: layouts, settings: AppSettings(file: folder.appending(path: "settings.json")))
         }
 
@@ -392,8 +394,7 @@
         private func layouts(_ opened: String? = nil, leaving: String? = nil) -> some View {
             let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
             let list = LayoutList(file: folder.appending(path: "layouts.json"))
-            let views = ViewList(
-                file: folder.appending(path: "views.json"), nowName: "Now", byProjectName: "By project")
+            let views = ViewList(file: folder.appending(path: "views.json"), first: Self.firstViews)
             list.change {
                 $0.add(Self.ownLayout, name: "Beside the desk", look: Self.ownLook)
                 $0.add("other", name: "On the train", look: SessionLook())

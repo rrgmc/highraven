@@ -169,6 +169,7 @@ private slots:
         session.stateConfidence = Confidence::NotSaid;
         QVERIFY(partsOf(RowPart::Kind::Badge).front().toolTip.contains("Nothing has said yet"));
         QCOMPARE(agentPill().icon, icons::Icon::Agent);
+        useLook(live->data(), {});
         panel->setSettings({{"group", QJsonArray{"agent"}}});
         QCoreApplication::processEvents();
         for (const RowPart &pill : partsOf(RowPart::Kind::Pill))
@@ -453,6 +454,8 @@ private slots:
 
         panel->setSettings({{"group", QJsonArray{"agent", "project", "machine", "account"}}});
         QCoreApplication::processEvents();
+        QCOMPARE(pillsAt(1400).size(), size_t(4)); // always
+        useLook(live->data(), {});
         QVERIFY(pillsAt(1400).empty());
     }
 
@@ -826,6 +829,36 @@ private slots:
         session.forge[0].pulls[0].state = "merged";
         QCOMPARE(lines(Repos::Active), QStringList{"now"});
         QCOMPARE(lines(Repos::All), all);
+
+        // The details window has them in the order of importance too: the one that the session
+        // works in, one with an open pull request, and the rest by when they were last changed.
+        session.forge[0].pulls[0].state = "open";
+        add("changed", prompt - std::chrono::hours(2));
+        session.repos.last().changedAt = prompt - std::chrono::hours(2);
+        QCOMPARE(lines(Repos::All), (QStringList{"now", "old", "changed", "before"}));
+        // Its name is faint, and says why. The pull request beside it is as clear as ever.
+        const auto parts = [&](int index) {
+            const RowStyle style{QFont(), QPalette()};
+            RowDrawing drawing;
+            RowLine line(drawing, style, 0, 600, 0, 20);
+            SessionParts::addRepoLine(line, session, Repos::All, index, prompt);
+            return drawing.parts;
+        };
+        QCOMPARE(parts(0).front().look, Look::SmallDim);
+        QCOMPARE(parts(1).front().look, Look::SmallFaint);
+        QVERIFY(parts(1).front().toolTip.contains("Not worked in since the last prompt"));
+        QCOMPARE(parts(1).at(1).kind, RowPart::Kind::Badge);
+        QCOMPARE(parts(1).at(1).color, rowcolors::good);
+        QVERIFY(parts(2).front().toolTip.contains("Last changed: "));
+
+        // One only looked at leaves the list once another is changed, with and without the forges.
+        session.lastPromptAt = prompt;
+        QCOMPARE(lines(Repos::Active), (QStringList{"now", "before", "old"}));
+        session.repos[1].changedAt = prompt + std::chrono::minutes(5);
+        QCOMPARE(lines(Repos::Active), (QStringList{"before", "old"}));
+        session.forge.clear();
+        QCOMPARE(lines(Repos::Active), QStringList{"before"});
+        QCOMPARE(lines(Repos::All), (QStringList{"before", "now", "changed", "old"}));
     }
 
     // A session that goes on for weeks would fill its row with pull requests: the list leaves out
@@ -1454,7 +1487,7 @@ private slots:
         change(&SessionLook::title);
         for (const auto field : {&SessionLook::project, &SessionLook::account, &SessionLook::agent,
                                  &SessionLook::machine})
-            change(field, Field::WhenDifferent, Field::Icon);
+            change(field, Field::UnlessGrouped, Field::Icon);
         change(&SessionLook::pills, SessionLook::Pills::Left);
         change(&SessionLook::progress, SessionLook::Progress::Count);
         change(&SessionLook::summary);

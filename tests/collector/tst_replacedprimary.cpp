@@ -120,7 +120,6 @@ class ReplacedPrimaryTest : public QObject
 
 private slots:
     void tellsTheOldPrimaryWhenItIsBack();
-    void waitsForAToken();
     void hearsThatAnotherOneIsFirst();
     void endsWhenItsTokenIsTakenBack();
     void looksNoMoreAfterThirtyDays();
@@ -132,10 +131,13 @@ void ReplacedPrimaryTest::tellsTheOldPrimaryWhenItIsBack()
     home.machines.add({u"home"_s, TokenHash::of("hrr_home"), TokenHash::of("hru_home"), true});
     const QByteArray token = secondaryToken(home);
     QVERIFY(!token.isEmpty());
-    Laptop laptop(home, token);
+    Laptop laptop(home, {});
     const Time since = home.board.time() - std::chrono::days(2);
     auto replaced = laptop.replacing(since, home.board.time());
     replaced->start();
+    QTRY_COMPARE_WITH_TIMEOUT(replaced->state(), ReplacedPrimary::State::NoToken, kLongMs);
+    QVERIFY(home.stepDown.status().isEmpty());
+    QVERIFY(laptop.giveToken(token));
     QTRY_COMPARE_WITH_TIMEOUT(replaced->state(), ReplacedPrimary::State::Asked, kLongMs);
     QCOMPARE(stepDownOf(home, 1), u"took_place"_s);
     QCOMPARE(home.stepDown.status()["questions"_L1][0]["since"_L1].toString(), timeToText(since));
@@ -145,19 +147,6 @@ void ReplacedPrimaryTest::tellsTheOldPrimaryWhenItIsBack()
     home.stepDown.answer(1, true, StepDown::Then::Secondary);
     QTRY_COMPARE_WITH_TIMEOUT(replaced->state(), ReplacedPrimary::State::Told, kLongMs);
     QCOMPARE(replaced->status()["state"_L1].toString(), u"told"_s);
-}
-
-void ReplacedPrimaryTest::waitsForAToken()
-{
-    TestServer home;
-    const QByteArray token = secondaryToken(home);
-    Laptop laptop(home, {});
-    auto replaced = laptop.replacing(home.board.time() - 1h, home.board.time());
-    replaced->start();
-    QTRY_COMPARE_WITH_TIMEOUT(replaced->state(), ReplacedPrimary::State::NoToken, kLongMs);
-    QVERIFY(home.stepDown.status().isEmpty());
-    QVERIFY(laptop.giveToken(token));
-    QTRY_COMPARE_WITH_TIMEOUT(replaced->state(), ReplacedPrimary::State::Asked, kLongMs);
 }
 
 // docs/protocol.md, "Two secondaries that both became the primary".

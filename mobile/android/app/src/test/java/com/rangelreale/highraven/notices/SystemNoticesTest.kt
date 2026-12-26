@@ -173,32 +173,17 @@ class SystemNoticesTest {
     }
 }
 
-/** The first start of a version with other channels than the one before. */
+/** The first start of the app, where the channel of the pull requests can be there with what the user set. */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class)
-class OldChannelsTest {
+class ChannelsTest {
     private val manager get() = RuntimeEnvironment.getApplication().getSystemService(NotificationManager::class.java)
-    private val notices by lazy { SystemNotices(RuntimeEnvironment.getApplication()) }
 
     @Test
-    fun theChannelOfTheNumberIsGone() {
-        manager.createNotificationChannel(NotificationChannel("count", "Old", NotificationManager.IMPORTANCE_LOW))
-        notices.makeChannels()
+    fun theOneOfThePullsKeepsItsImportance() {
+        manager.createNotificationChannel(NotificationChannel("pull_requests", "Pulls", NotificationManager.IMPORTANCE_HIGH))
+        SystemNotices(RuntimeEnvironment.getApplication()).makeChannels()
+        assertEquals(NotificationManager.IMPORTANCE_HIGH, manager.getNotificationChannel("pull_requests").importance)
         assertEquals(setOf("waits", "pull_requests", "lost", "service"), manager.notificationChannels.map { it.id }.toSet())
-    }
-
-    @Test
-    fun theOldChannelOfThePullsLeavesWhatTheUserSet() {
-        manager.createNotificationChannel(
-            NotificationChannel("pulls", "Old", NotificationManager.IMPORTANCE_HIGH).apply { enableVibration(true) },
-        )
-        repeat(2) { // each start of the app
-            notices.makeChannels()
-            assertNull(manager.getNotificationChannel("pulls"))
-            val pulls = manager.getNotificationChannel("pull_requests")
-            assertEquals(NotificationManager.IMPORTANCE_HIGH, pulls.importance)
-            assertTrue(pulls.shouldVibrate())
-            assertFalse(pulls.canShowBadge())
-        }
     }
 }

@@ -56,7 +56,6 @@ private slots:
     void tooLate();
     void theNextOneWhenTheWinnerIsGone();
     void aLateOneWhenNobodyHasWon();
-    void theWinnerCanAskAgain();
     void eachNoticeOnItsOwn();
     void keepsOnlySoMany();
 
@@ -149,8 +148,12 @@ void ClaimDeskTest::theWinnerKeepsItsYes()
 {
     ask(kLaptop, 1s);
     ask(kDesktop, 60s);
+    // Its Watcher started again and does not know that it has asked.
+    QVERIFY(hasToWait(ask(kLaptop, 1s)));
+    QCOMPARE(m_desk->claimants(kNotice), 2);
     m_now += 1500ms;
     QVERIFY(isToShow(ask(kLaptop, 1s)));
+    QCOMPARE(m_desk->claimants(kNotice), 0);
     QVERIFY(isNotToShow(m_desk->claim(kNotice, {kServer, std::nullopt, true})));
     QVERIFY(isToShow(ask(kLaptop, 1s))); // the first answer was lost
     QVERIFY(isNotToShow(ask(kDesktop, 60s)));
@@ -188,18 +191,6 @@ void ClaimDeskTest::aLateOneWhenNobodyHasWon()
     m_now += 1min;
     QVERIFY(isToShow(ask(kDesktop, 1h)));
     QVERIFY(isNotToShow(ask(kServer, 0s)));
-}
-
-// Its Watcher started again and does not know that it has asked.
-void ClaimDeskTest::theWinnerCanAskAgain()
-{
-    ask(kLaptop, 1s);
-    QVERIFY(hasToWait(ask(kLaptop, 1s)));
-    QCOMPARE(m_desk->claimants(kNotice), 1);
-    m_now += 1500ms;
-    QVERIFY(isToShow(ask(kLaptop, 1s)));
-    QCOMPARE(m_desk->claimants(kNotice), 0);
-    QVERIFY(isToShow(ask(kLaptop, 1s)));
 }
 
 void ClaimDeskTest::eachNoticeOnItsOwn()

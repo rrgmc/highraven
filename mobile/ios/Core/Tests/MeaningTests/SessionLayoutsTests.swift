@@ -73,9 +73,6 @@ import Testing
         layouts.duplicate("a", newId: "b")
         layouts.setLook("b", striped)
         #expect(layouts.own.map(\.look) == [noSummary, striped])
-        #expect(layouts.first(with: noSummary)?.id == "a" && layouts.first(with: striped)?.id == "b")
-        #expect(layouts.first(with: SessionLook())?.id == "full")
-        #expect(layouts.first(with: changed(SessionLook()) { $0.lastActivity = false }) == nil)
     }
 
     @Test func aViewWithoutALayoutFollowsTheDefault() {
@@ -115,14 +112,12 @@ import Testing
     @Test func whatIsNotKnownIsKept() throws {
         let stored = json(
             """
-            {"version": 1, "default": "loud", "converted": true, "later": 2, "layouts": [
+            {"version": 1, "default": "loud", "later": 2, "layouts": [
               {"id": "a", "name": "Mine", "later": [1], "choices": {"title": "below", "pulls": "mine", "summary": false}}]}
             """)
         func others(_ json: JSONObject) -> JSONObject { changed(json) { $0["layouts"] = nil } }
         var layouts = SessionLayouts(json: stored)
-        #expect(layouts.isConverted && layouts.standard.id == "full" && layouts["a"]?.look == noSummary)
-        // It looks otherwise in a newer version, so another view does not get it.
-        #expect(layouts.first(with: noSummary) == nil)
+        #expect(layouts.standard.id == "full" && layouts["a"]?.look == noSummary)
         #expect(others(layouts.json) == others(stored))
         // And so does a copy.
         #expect(changed(layouts) { $0.duplicate("a", newId: "b") }["b"]?.choices["pulls"] == .text("mine"))
@@ -138,15 +133,13 @@ import Testing
     }
 
     @Test func aFileCanHaveWhatCannotBeUsed() {
-        var layouts = SessionLayouts(
+        let layouts = SessionLayouts(
             json: json(
                 """
                 {"layouts": [{"name": "No ID"}, 3, {"id": "full", "name": "Mine"}, {"id": "a", "name": "Calm"},
                   {"id": "a", "name": "Again"}, {"id": "b"}]}
                 """))
         #expect(layouts.own.map(\.id) == ["a", "b"] && names(layouts) == ["Calm 2", "Layout"])
-        #expect(layouts.defaultId == "full" && !layouts.isConverted)
-        layouts.isConverted = true
-        #expect(SessionLayouts(json: layouts.json).isConverted)
+        #expect(layouts.defaultId == "full")
     }
 }

@@ -75,7 +75,7 @@ private:
     void fill()
     {
         SessionRows built = rowsOf(m_sessions, {}, m_settings, {}, m_now);
-        takeFields(built, m_look);
+        takeFields(built, m_look, m_settings.group, {});
         setRows(std::move(built.rows));
     }
 

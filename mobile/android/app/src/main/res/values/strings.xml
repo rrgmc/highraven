@@ -166,7 +166,6 @@
     <string name="pill_icon_search">Search</string>
     <string name="pill_icon_none">No icon has this name.</string>
     <string name="pill_read_only">%s copies the pills from its primary. Change them there.</string>
-    <string name="pill_too_old">%s takes no pills from a phone yet. Update High Raven on that computer.</string>
 
     <!-- Views -->
     <string name="view_now">Now</string>
@@ -547,8 +546,6 @@
     <string name="failed_busy">The collector is pairing another device now. Try again when that is done.</string>
     <string name="failed_collector_too_old">The collector is older than this app. Update the collector.</string>
     <string name="failed_app_too_old">The collector is newer than this app. Update High Raven on this device.</string>
-    <string name="failed_does_not_know_phones">This collector is too old for phones and tablets. Update it, then pair again. It has already forgotten this device.</string>
-    <string name="failed_does_not_know_phones_and_lists">This collector is too old for phones and tablets. Remove this device there under Paired Machines…, update it, then pair again.</string>
     <string name="failed_refused">The request was refused on the computer.</string>
     <string name="failed_expired">Nobody said yes in time. Open pairing again on the computer, then try again.</string>
     <string name="failed_numbers_differ">You said that the numbers differ, so nothing was paired. Something between the two may have answered in the collector\'s place. Try again only on a network that you trust.</string>
@@ -684,7 +681,7 @@
     <string name="layout_stripes">Shade every other row</string>
     <string name="layout_pills">Pills and numbers</string>
     <string name="layout_always_shown">Always</string>
-    <string name="layout_when_different">When the sessions differ</string>
+    <string name="layout_unless_grouped">Unless grouped by it</string>
     <string name="layout_with_several_accounts">With more than one account</string>
     <string name="layout_as_icon">As an icon</string>
     <string name="layout_context">Context size</string>

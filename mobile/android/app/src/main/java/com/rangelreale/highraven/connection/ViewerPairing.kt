@@ -3,7 +3,6 @@ package com.rangelreale.highraven.connection
 import com.rangelreale.highraven.meaning.Fingerprint
 import com.rangelreale.highraven.meaning.PAIRING_SIZE
 import com.rangelreale.highraven.meaning.PAIRING_VERSION
-import com.rangelreale.highraven.meaning.PairingCollected
 import com.rangelreale.highraven.meaning.PairingStarted
 import com.rangelreale.highraven.meaning.Refusal
 import com.rangelreale.highraven.meaning.isPairingAllowed
@@ -12,6 +11,7 @@ import com.rangelreale.highraven.meaning.pairingCommitment
 import com.rangelreale.highraven.meaning.pairingNumber
 import com.rangelreale.highraven.meaning.toHex
 import com.rangelreale.highraven.meaning.toShownName
+import com.rangelreale.highraven.meaning.viewerTokenOf
 import java.security.SecureRandom
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -83,12 +83,6 @@ enum class PairingFailure {
     /** The collector speaks an older version of pairing than this app, or a newer one. */
     CollectorTooOld,
     AppTooOld,
-
-    /** The collector took this device for a computer. It was removed again, and has no token. */
-    DoesNotKnowPhones,
-
-    /** The same, but the collector has not confirmed the removal, so it may still list this device. */
-    DoesNotKnowPhonesAndLists,
 
     /** The collector's user said no. */
     Refused,
@@ -261,37 +255,24 @@ class ViewerPairing(
             answer = ask(address, collect)
         }
         if (answer !is Answer.Ok) return failed(failureOf(answer))
-        return when (val collected = PairingCollected.fromJson(answer.json)) {
-            is PairingCollected.Viewer -> {
-                val token = Token(collected.token)
-                try {
-                    keep(NewlyPaired(key, started.collectorName, addresses, token))
-                    PairingEnd.Paired(key, started.collectorName)
-                } catch (_: Exception) { // of the disk or of the Keystore, whose own are of many kinds
-                    removeThisDevice(key, address, token)
-                    failed(PairingFailure.NotStoredHere)
-                }
-            }
-            is PairingCollected.TooOld -> failed(
-                if (removeThisDevice(key, address, Token(collected.uiToken))) {
-                    PairingFailure.DoesNotKnowPhones
-                } else {
-                    PairingFailure.DoesNotKnowPhonesAndLists
-                },
-            )
-            null -> failed(PairingFailure.Failed)
+        val token = viewerTokenOf(answer.json)?.let(::Token) ?: return failed(PairingFailure.Failed)
+        return try {
+            keep(NewlyPaired(key, started.collectorName, addresses, token))
+            PairingEnd.Paired(key, started.collectorName)
+        } catch (_: Exception) { // of the disk or of the Keystore, whose own are of many kinds
+            removeThisDevice(key, address, token)
+            failed(PairingFailure.NotStoredHere)
         }
     }
 
     // With a client that knows the key: both users have confirmed it by now.
-    private suspend fun removeThisDevice(key: Fingerprint, address: Address, token: Token): Boolean {
+    private suspend fun removeThisDevice(key: Fingerprint, address: Address, token: Token) {
         val client = PinnedClient(key)
         try {
             repeat(MOST_SILENCES) {
                 if (it > 0) delay(timing.poll)
-                if (client.removeThisDevice(address, token, timing.answer)) return true
+                if (client.removeThisDevice(address, token, timing.answer)) return
             }
-            return false
         } finally {
             client.close()
         }

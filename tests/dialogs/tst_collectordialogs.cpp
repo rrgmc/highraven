@@ -378,8 +378,6 @@ void CollectorDialogsTest::saysThatAViewerAsks()
     QVERIFY2(question->contains("revoke them there"_L1), qPrintable(*question));
 }
 
-// "Work without it too" (docs/one-app.md, "Becoming a secondary"), where this computer's collector
-// can be a secondary.
 // For the app of a phone or tablet: there while pairing is open, and gone when it is not.
 void CollectorDialogsTest::showsTheCode()
 {
@@ -435,6 +433,8 @@ void CollectorDialogsTest::showsTheCode()
     QVERIFY(code->pixmap().isNull());
 }
 
+// "Work without it too" (docs/one-app.md, "Becoming a secondary"), where this computer's collector
+// can be a secondary.
 void CollectorDialogsTest::offersASecondary()
 {
     RunningCollector collector(folder(u"elsewhere"_s), u"Home"_s);

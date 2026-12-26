@@ -96,7 +96,6 @@ private slots:
     void stillThereAfterARestart();
     void anEndThatCannotBeQueued();
     void theSameEndTwice();
-    void keepsTheLocalLink();
 
 private:
     // As at a start of Watcher, with what the cache has on disk.
@@ -392,13 +391,19 @@ void LivenessTest::resumedWhileWatcherWasAway()
 
 void LivenessTest::stillThereAfterARestart()
 {
-    take(from(10, 1, u"UserPromptSubmit"_s));
+    HandOver event = from(10, 1, u"UserPromptSubmit"_s);
+    event.appSession = u"local_1a"_s;
+    event.remoteSession = u"session_01AB"_s;
+    take(event);
     QTRY_VERIFY(m_queues->isIdle());
     start();
     QCOMPARE(m_watch->watched, QSet{process(10)});
     end(10, 60);
     QTRY_COMPARE(types(), u"turn.start session.end"_s);
     QVERIFY(!isSet(m_fixture->sink.events.last().lastSeenAt));
+    // The agent's app still has a session that ended, and nothing connects to it.
+    QCOMPARE(m_fixture->sink.events.last().open,
+             (OpenLinks{{}, {}, u"claude://claude.ai/epitaxy/local_1a"_s}));
 }
 
 void LivenessTest::anEndThatCannotBeQueued()
@@ -435,21 +440,6 @@ void LivenessTest::theSameEndTwice()
     start();
     QTRY_COMPARE(types(), u"turn.start session.end session.end"_s);
     QCOMPARE(m_fixture->sink.events[1].id, m_fixture->sink.events[2].id); // so it counts once
-}
-
-// The agent's app still has a session that ended, and nothing connects to it.
-void LivenessTest::keepsTheLocalLink()
-{
-    HandOver event = from(10, 1, u"UserPromptSubmit"_s);
-    event.appSession = u"local_1a"_s;
-    event.remoteSession = u"session_01AB"_s;
-    take(event);
-    QTRY_VERIFY(m_queues->isIdle());
-    start();
-    end(10, 60);
-    QTRY_COMPARE(types(), u"turn.start session.end"_s);
-    QCOMPARE(m_fixture->sink.events.last().open,
-             (OpenLinks{{}, {}, u"claude://claude.ai/epitaxy/local_1a"_s}));
 }
 
 QTEST_GUILESS_MAIN(LivenessTest)

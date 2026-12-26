@@ -21,7 +21,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * This device's views, in one file, for whichever collector shows. A tap shows at once and is
@@ -29,13 +28,9 @@ import kotlinx.serialization.json.JsonPrimitive
  * a file that is no JSON at all is set aside.
  */
 class ViewList(
-    private val file: File,
-    /** The first of all, as [nowView]. One that had views before gets it too, once: later it is a view as any other. */
-    private val now: View,
-    /** Beside it at the first start, as [byProjectView]. */
-    private val first: View,
-    /** Of the first start of an installation that has nothing yet. Null for one that had an earlier version. */
-    private val alsoFirst: () -> View? = { null },
+    file: File,
+    /** Those of the first start, and of a file that cannot be used. */
+    private val first: List<View>,
 ) {
     private val mutex = Mutex()
 
@@ -48,37 +43,17 @@ class ViewList(
     /** Null until the file was read. Never without a view, and each has an ID of its own. */
     val state: StateFlow<Views?> = told.asStateFlow()
 
-    /**
-     * Nothing shows before [convert] has seen the views, which can give them back changed: see
-     * [LayoutList.convert]. It is not asked about a file that is damaged or newer, and null is that it
-     * could not. Returns whether what it gave is in the file.
-     */
-    suspend fun load(convert: suspend (Views) -> Views? = { null }): Boolean = withContext(Dispatchers.IO) {
-        mutex.withLock {
-            val views = kept.read()?.let(Views::fromJson)
-            val also = if (file.exists()) null else alsoFirst()
-            val getsNow = views != null && views.stored[HAS_NOW] == null
-            val loaded = when {
-                views == null -> Views(listOfNotNull(now, first, also))
-                getsNow -> views.copy(views = listOf(now) + views.views)
-                else -> views
-            }.let { it.copy(stored = JsonObject(it.stored + (HAS_NOW to JsonPrimitive(true)))) }.withOwnIds()
-            val converted = if (kept.isOurs) convert(loaded) else null
-            told.value = converted ?: loaded
-            // The next start is no first one, and would not make them again.
-            val isChanged = also != null || getsNow || (converted != null && converted != loaded)
-            val isKept = !isChanged || write()
-            converted != null && isKept
-        }
+    suspend fun load() = withContext(Dispatchers.IO) {
+        mutex.withLock { told.value = (kept.read()?.let(Views::fromJson) ?: Views(first)).withOwnIds() }
     }
-
-    private fun write(): Boolean = told.value?.let { kept.write(it.toJson()) } == true
 
     /** False when it could not be written: it stays for as long as the app runs. */
     suspend fun change(how: (Views) -> Views): Boolean {
         told.update { views -> views?.let(how)?.takeIf { it.views.isNotEmpty() } ?: views }
         // Also when the screen that asked for it goes meanwhile.
-        return withContext(NonCancellable + Dispatchers.IO) { mutex.withLock { write() } }
+        return withContext(NonCancellable + Dispatchers.IO) {
+            mutex.withLock { told.value?.let { kept.write(it.toJson()) } == true }
+        }
     }
 
     private fun Views.withOwnIds(): Views {
@@ -88,9 +63,6 @@ class ViewList(
 
     companion object {
         private const val VERSION = 1L
-
-        /** In the file once [now] was among the views, so that it does not come back after it was deleted. */
-        private const val HAS_NOW = "has_now"
 
         fun newId(): String = UUID.randomUUID().toString()
 

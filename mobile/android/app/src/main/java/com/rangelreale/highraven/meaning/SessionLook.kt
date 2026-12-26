@@ -14,10 +14,10 @@ import kotlinx.serialization.json.JsonPrimitive
 data class SessionLook(
     val state: Mark = Mark.Label,
     val status: Mark = Mark.Label,
-    val project: Field = Field.WhenDifferent,
-    val account: Field = Field.WhenDifferent,
+    val project: Field = Field.UnlessGrouped,
+    val account: Field = Field.UnlessGrouped,
     val agent: Field = Field.Hidden,
-    val machine: Field = Field.WhenDifferent,
+    val machine: Field = Field.UnlessGrouped,
     val progress: Progress = Progress.Bar,
     val summary: Boolean = true,
     val repositories: Repositories = Repositories.OneLine,
@@ -48,10 +48,10 @@ data class SessionLook(
     enum class Field(override val wire: String) : Named {
         Always("always"),
 
-        /** Only when the sessions of the list differ in it. */
-        WhenDifferent("when_different"),
+        /** The account: and only when the collector has several. */
+        UnlessGrouped("unless_grouped"),
 
-        /** Without its name. */
+        /** Without its name, and unless the list is grouped by it. */
         Icon("icon"),
         Hidden("hidden"),
     }

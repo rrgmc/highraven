@@ -14,10 +14,8 @@ import org.junit.runners.Parameterized
 class FeedCasesTest(private val case: SharedCase) {
     @Test
     fun folds() {
-        val shows = case.input.text("shows")
-        check(shows == "activity" || shows == "notifications") { shows }
         val feed = Feed().withNewest(ActivityPage.fromJson(case.input))
-        val rows = feed.rows(ZoneOffset.of(case.input.text("utc_offset")), onlyNotices = shows == "notifications")
+        val rows = feed.rows(ZoneOffset.of(case.input.text("utc_offset")))
         case.expect(
             JsonArray(
                 rows.map { row ->
@@ -38,6 +36,6 @@ class FeedCasesTest(private val case: SharedCase) {
     companion object {
         @JvmStatic
         @Parameterized.Parameters(name = "{0}")
-        fun cases() = SharedCases.of("feed.json", setOf("entries", "shows", "utc_offset"))
+        fun cases() = SharedCases.of("feed.json", setOf("entries", "utc_offset"))
     }
 }

@@ -1,6 +1,5 @@
 import Foundation
 import Meaning
-import TestSupport
 import Testing
 
 @Suite struct IconPathTests {
@@ -19,9 +18,7 @@ import Testing
     private func isClose(_ a: PathPoint, _ b: PathPoint) -> Bool { abs(a.x - b.x) < 1e-9 && abs(a.y - b.y) < 1e-9 }
 
     @Test func everyIconCanBeDrawn() throws {
-        let library = IconLibrary(
-            tsv: try Data(contentsOf: Repository.folder.appending(path: "resources/icons/icons.tsv")))
-        #expect(library.all.count > 5000)
+        let library = try IconLibraryTests.library.get()
         let box = -0.5...24.5
         for icon in library.all {
             for shape in [icon.lines, icon.fill] where !shape.isEmpty {
@@ -114,8 +111,7 @@ import Testing
     }
 
     @Test func aLogoKeepsItsColorWhereItShows() throws {
-        let library = IconLibrary(
-            tsv: try Data(contentsOf: Repository.folder.appending(path: "resources/icons/icons.tsv")))
+        let library = try IconLibraryTests.library.get()
         let (ink, white, black) = (RGB(0x123456), RGB(0xFFFFFF), RGB(0))
         #expect(try #require(library.icon("brand:claude")).color(ink: ink, ground: white) == RGB(0xD97757))
         #expect(try #require(library.icon("brand:openai")).color(ink: ink, ground: black) == ink, "black on black")

@@ -99,14 +99,12 @@ private slots:
     void aToolThatWaits();
     void anApproval();
     void noGuessWhereItIsSaid();
-    void aQuestionIsNoApproval();
     void whatSaysNothingOfAnApproval();
     void aDeclinedApprovalThatWasSaid();
     void aToolBesideASubagents();
     void aQuestion();
     void aPlanToReview();
     void aQuestionInTheReply();
-    void aPlanWinsOverTheReply();
     void aSlowCommand();
     void aNewPromptBesideWork();
     void aPromptIntoATurn();
@@ -269,6 +267,8 @@ void AntigravitySessionsTest::aWholeTurn()
     QCOMPARE(session.title, u"Fix it"_s);
     QVERIFY(session.capabilities);
     QVERIFY(session.capabilities->approval == Capabilities::Wait::Inferred);
+    QVERIFY(session.capabilities->question == Capabilities::Wait::Announced);
+    QVERIFY(!session.capabilities->contextWindow);
 }
 
 void AntigravitySessionsTest::shortToolsHaveNoStart()
@@ -361,17 +361,6 @@ void AntigravitySessionsTest::noGuessWhereItIsSaid()
     QTRY_COMPARE(sent(), u"turn.start tool.start turn.end turn.start tool.start"_s);
 }
 
-void AntigravitySessionsTest::aQuestionIsNoApproval()
-{
-    take(1, "PreInvocation", model(0, 1));
-    take(2, "PreToolUse", question());
-    line(3, true);
-    line(4, false);
-    QTRY_VERIFY(m_queues->isIdle());
-    QCOMPARE(sent(), u"turn.start input.required"_s);
-    QCOMPARE(asksMe(), u"Red or blue?"_s);
-}
-
 void AntigravitySessionsTest::whatSaysNothingOfAnApproval()
 {
     m_options.startHold = kNever; // however slow the computer is, each start is overtaken
@@ -435,7 +424,12 @@ void AntigravitySessionsTest::aQuestion()
     QTRY_VERIFY(m_queues->isIdle());
     QCOMPARE(sent(), u"turn.start input.required"_s);
     QCOMPARE(asksMe(), u"Red or blue?"_s);
-    take(3, "PostToolUse", question());
+    line(3, true); // which is no approval
+    line(4, false);
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start input.required"_s);
+    QCOMPARE(asksMe(), u"Red or blue?"_s);
+    take(5, "PostToolUse", question());
     QTRY_VERIFY(m_queues->isIdle());
     QCOMPARE(sent(), u"turn.start input.required tool.end"_s);
     QCOMPARE(state(), u"working"_s);
@@ -452,10 +446,11 @@ void AntigravitySessionsTest::aPlanToReview()
     take(4, "PreInvocation", model(1, 3));
     QTRY_VERIFY(m_queues->isIdle());
     QCOMPARE(state(), u"working"_s);
-    transcript(reply(3, "I wrote a plan."));
+    transcript(reply(3, "Is the plan fine?"));
     take(5, "Stop", stop());
     QTRY_VERIFY(m_queues->isIdle());
     QCOMPARE(asksMe(), u"Please review plan.md"_s);
+    QVERIFY(!timeline().session().mayNeedInput()); // what the agent says itself is no guess
     take(6, "PreInvocation", model(0, 5, "Go ahead"));
     transcript(reply(5, "Done."));
     take(7, "Stop", stop());
@@ -491,22 +486,6 @@ void AntigravitySessionsTest::aQuestionInTheReply()
     QTRY_VERIFY(m_queues->isIdle());
     QCOMPARE(state(), u"working"_s);
     QVERIFY(!timeline().session().needs);
-}
-
-// What the agent says itself is no guess.
-void AntigravitySessionsTest::aPlanWinsOverTheReply()
-{
-    const QJsonObject plan =
-        tool("write_file", {{"Path"_L1, "/brain/s1/plan.md"_L1},
-                            {"ArtifactMetadata"_L1, QJsonObject{{"RequestFeedback"_L1, true}}}});
-    take(1, "PreInvocation", model(0, 1));
-    take(2, "PreToolUse", plan);
-    take(3, "PostToolUse", plan);
-    transcript(reply(3, "Is the plan fine?"));
-    take(4, "Stop", stop());
-    QTRY_VERIFY(m_queues->isIdle());
-    QCOMPARE(asksMe(), u"Please review plan.md"_s);
-    QVERIFY(!timeline().session().mayNeedInput());
 }
 
 // The command goes on after WaitMsBeforeAsync, the turn ends, and the agent wakes up by itself once

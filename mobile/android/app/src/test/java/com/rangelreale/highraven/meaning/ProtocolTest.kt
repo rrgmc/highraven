@@ -169,11 +169,9 @@ class ProtocolTest {
         assertFalse(isPairingAllowed(json("""{"state": "waiting"}""")))
 
         val viewer = "hrv_" + "a".repeat(43)
-        val ui = "hru_" + "a".repeat(43)
-        assertEquals(PairingCollected.Viewer(viewer), PairingCollected.fromJson(json("""{"viewer_token": "$viewer"}""")))
-        assertEquals(PairingCollected.TooOld(ui), PairingCollected.fromJson(json("""{"ui_token": "$ui", "reporter_token": "x"}""")))
-        assertNull(PairingCollected.fromJson(json("""{"viewer_token": "$ui"}""")))
-        assertFalse(viewer in PairingCollected.Viewer(viewer).toString())
+        assertEquals(viewer, viewerTokenOf(json("""{"viewer_token": "$viewer"}""")))
+        // That of a computer's window is none for a phone.
+        assertNull(viewerTokenOf(json("""{"viewer_token": "hru_${"a".repeat(43)}"}""")))
     }
 
     @Test

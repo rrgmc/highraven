@@ -33,10 +33,8 @@ class HandledWord(
     private val limit: Duration = 8.seconds,
 ) {
     /** One notice. [collector] is the text of a fingerprint. */
-    suspend fun cleared(collector: String, id: Long) {
-        // One that an older version has shown does not say which it is.
-        if (id > 0) tell(collector, JsonObject(mapOf("notices" to JsonArray(listOf(JsonPrimitive(id))))))
-    }
+    suspend fun cleared(collector: String, id: Long) =
+        tell(collector, JsonObject(mapOf("notices" to JsonArray(listOf(JsonPrimitive(id))))))
 
     /** Every notice of a session. Null is the collector that shows. */
     suspend fun opened(collector: String?, sessionId: String) {

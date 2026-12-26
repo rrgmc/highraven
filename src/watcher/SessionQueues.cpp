@@ -131,7 +131,8 @@ struct SessionQueues::Work {
 struct SessionQueues::Found {
     QString nearest; // the one that holds the session's folder
     QStringList touched;
-    QStringList gone; // known ones that were deleted
+    QStringList changed; // of those
+    QStringList gone;    // known ones that were deleted
     QHash<QString, GitHead> heads;
     QSet<QString> worktrees;
 };
@@ -512,6 +513,7 @@ void SessionQueues::findRepositories(const WorkPointer &work)
         Found found;
         found.nearest = repositoryOf(folder);
         found.touched = touchedRepositories(call, folder, isStart ? QStringList() : known);
+        found.changed = changedRepositories(call, folder);
         for (const QString &repository : known) {
             if (!isRepository(repository))
                 found.gone.append(repository);
@@ -636,7 +638,7 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
     }
     if (found) {
         session->forget(found->gone);
-        session->touch(found->touched, toDateTime(event.time));
+        session->touch(found->touched, toDateTime(event.time), found->changed);
         event.repos.emplace();
         for (const CachedSession::Repository &repository : std::as_const(session->repositories)) {
             const GitHead head = found->heads.value(repository.folder);
@@ -646,6 +648,7 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
                  .branch = head.branch,
                  .headSha = head.commit,
                  .touchedAt = toTime(repository.touched),
+                 .changedAt = repository.changed.isValid() ? toTime(repository.changed) : kNoTime,
                  .isWorktree = found->worktrees.contains(repository.folder)});
             work->repositories.append(repository.folder);
         }

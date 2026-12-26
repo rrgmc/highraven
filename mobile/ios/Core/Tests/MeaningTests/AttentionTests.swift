@@ -49,15 +49,8 @@ import Testing
         #expect(one.switches == ["starred", "for_the_team"], "each once")
         #expect(one.dependsOnMe && !one.isLeftOut)
         #expect(Session(json: one.json) == one)
-    }
-
-    /// From a collector that is too old, or in a copy that an older app has kept.
-    @Test func aSessionWithoutThemIsAsBefore() {
-        let one = session(#"{"id": "claude:1", "state": "error", "status": {"kind": "needs_you"}}"#)
-        #expect(one.attention == nil && one.level == "" && one.switches.isEmpty)
-        #expect(one.dependsOnMe && !one.isLeftOut && !one.isApart)
-        #expect(one.json["attention"] == nil && one.json["switches"] == nil)
-        #expect(session(#"{"id": "claude:1", "attention": "loud", "switches": "starred"}"#).attention == nil)
+        let none = session(#"{"id": "claude:1", "attention": "loud", "switches": "starred"}"#)
+        #expect(none.attention == nil && none.switches.isEmpty)
     }
 
     /// What it means comes from the collector, whatever the level is called.
@@ -103,24 +96,5 @@ import Testing
         let family = "\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}"
         #expect(SessionAttention.fitting(String(repeating: "x", count: 197) + family).count == 197)
         #expect(SessionAttention.fitting(String(repeating: "x", count: 195) + family).hasSuffix(family))
-    }
-
-    /// Those of the desktop.
-    @Test func aViewKeepsItsFilterAndItsGroups() {
-        let stored = json(
-            """
-            {"filter": {"attention": {"include": ["", "later_on"]}, "switches": {"exclude": ["starred"]}},
-             "group": ["attention", "project"]}
-            """)
-        let settings = SessionListSettings(json: stored)
-        #expect(settings.filter.attention.include == ["", "later_on"])
-        #expect(settings.filter.switches.exclude == ["starred"])
-        #expect(settings.group == [.attention, .project])
-        let again = SessionListSettings(json: settings.json)
-        #expect(again.filter == settings.filter && again.group == settings.group)
-        // One from before there were any.
-        let older = SessionListSettings(json: json(#"{"filter": {"state": {"exclude": ["ended"]}}, "group": []}"#))
-        #expect(older.filter.attention == SessionFilter.Field() && older.filter.switches == SessionFilter.Field())
-        #expect(older.filter.state.exclude == ["ended"] && older.group.isEmpty)
     }
 }

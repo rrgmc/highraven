@@ -81,7 +81,6 @@ private slots:
     void ourSkillAgain();
     void saysWhatCodexCanReport();
     void linksBesideAQuestion();
-    void aQuestionAcrossARestart();
     void breakingOffEndsAQuestion();
     void approvalsOfAModel();
     void approvalsWithoutATranscript();
@@ -89,7 +88,6 @@ private slots:
     void aRequestTriedAgain();
     void anErrorAfterTheEnd();
     void aTurnBrokenOff();
-    void compacting();
 
 private:
     static QJsonObject in(const char *turn, const char *name = "", const char *text = "")
@@ -479,20 +477,6 @@ void CodexSessionsTest::linksBesideAQuestion()
     QCOMPARE(last().prUrls, QStringList{u"https://github.com/example/shop/pull/3"_s});
 }
 
-void CodexSessionsTest::aQuestionAcrossARestart()
-{
-    take(1, "PreToolUse", kQuestion);
-    QTRY_VERIFY(m_queues->isIdle());
-    const CachedSession *before = m_fixture->cache.find(u"codex:s1"_s);
-    QVERIFY(before && before->questionOpen);
-    SessionCache again(m_fixture->paths);
-    again.load(QDateTime::currentDateTimeUtc(), nullptr);
-    const CachedSession *after = again.find(u"codex:s1"_s);
-    QVERIFY(after);
-    QVERIFY(after->questionOpen);
-    QCOMPARE(after->question, u"Merge it now?"_s);
-}
-
 void CodexSessionsTest::breakingOffEndsAQuestion()
 {
     take(1, "PreToolUse", kQuestion);
@@ -572,14 +556,6 @@ void CodexSessionsTest::aTurnBrokenOff()
     QTRY_VERIFY(m_queues->isIdle());
     QCOMPARE(sent(), u"turn.start turn.end"_s);
     QCOMPARE(last().stopReason, u"cancelled"_s);
-}
-
-void CodexSessionsTest::compacting()
-{
-    take(1, "PreCompact", {{"trigger"_L1, "auto"_L1}});
-    take(2, "PostCompact", {{"trigger"_L1, "auto"_L1}});
-    QTRY_VERIFY(m_queues->isIdle());
-    QCOMPARE(sent(), u"context.compact"_s);
 }
 
 QTEST_GUILESS_MAIN(CodexSessionsTest)

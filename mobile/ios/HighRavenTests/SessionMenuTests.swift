@@ -16,23 +16,7 @@ extension WindowTests {
             session = try #require(SampleBoard.busy.data.session("claude:search"))
         }
 
-        private func parts() -> BoardParts {
-            let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
-            return BoardParts(
-                board: board,
-                views: ViewList(
-                    file: folder.appending(path: "views.json"), nowName: "Now", byProjectName: "By project"),
-                layouts: LayoutList(file: folder.appending(path: "layouts.json")),
-                settings: AppSettings(file: folder.appending(path: "settings.json")))
-        }
-
-        private func waitUntil(_ what: Comment, _ isIt: () -> Bool) async throws {
-            let end = ContinuousClock.now + .seconds(30)
-            while !isIt() {
-                try #require(ContinuousClock.now < end, what)
-                try await Task.sleep(for: .milliseconds(10))
-            }
-        }
+        private func parts() -> BoardParts { Sample.now.parts(board) }
 
         // MARK: Texts
 
@@ -41,22 +25,29 @@ extension WindowTests {
         {
             board.changes = { _, _ in answer }
             // The board shows at once what was asked for.
-            board.state.data.sessions = []
+            board.state.data.sessions = change == .archive(false) ? [session] : []
+            board.state.data.attention = levels
             let marks = SessionMarks(board)
             var asked = session
             if let title { asked.title = title }
             marks.change(asked, change)
             try await waitUntil("it has ended") { marks.state.result != nil }
-            return try #require(marks.state.result).text(SampleBoard.busy.data)
+            return try #require(marks.state.result).text(board.state.data)
         }
 
         @Test func saysHowAChangeEnded() async throws {
-            #expect(try await text(.archive(true)) == "Hidden: Add a search field to the order list")
-            #expect(try await text(.setCategory(2)) == "Category Tools: Add a search field to the order list")
-            #expect(try await text(.setCategory(0)) == "No category: Add a search field to the order list")
-            #expect(try await text(.setCategory(nil)) == "The project’s category: Add a search field to the order list")
-            #expect(try await text(.setAside("e1")) == "Set aside: Add a search field to the order list")
-            #expect(try await text(.setAside(nil)) == "Taken back: Add a search field to the order list")
+            let ends: [(SessionChange, String)] = [
+                (.archive(true), "Hidden"), (.archive(false), "No longer hidden"), (.setCategory(2), "Category Tools"),
+                (.setCategory(0), "No category"), (.setCategory(nil), "The project’s category"),
+                (.setAside("e1"), "Set aside"), (.setAside(nil), "Taken back"), (.setLevel("asleep"), "Asleep"),
+                (.setLevel("usual"), "Usual"), (.setLevel("later_on"), "Later on"),
+                (.setLevel("asleep", note: "The vendor"), "Note saved"),
+                (.setLevel("asleep", note: ""), "Note removed"), (.setSwitch("starred", true), "Marked as Starred"),
+                (.setSwitch("starred", false), "No longer marked as Starred"),
+            ]
+            for (change, end) in ends {
+                #expect(try await text(change) == "\(end): Add a search field to the order list")
+            }
             #expect(try await text(.archive(true), title: "") == "Hidden: (no title)")
             let long = try await text(.archive(true), title: String(repeating: "word ", count: 30))
             #expect(long.hasSuffix("word…") && long.count < 75)
@@ -77,7 +68,7 @@ extension WindowTests {
                     == "Home does not know this session or this category any more.")
             #expect(LookAnswer.done.trouble("Home") == nil)
             #expect(LookAnswer.readOnly.trouble("Home") == "Home copies the pills from its primary. Change them there.")
-            for answer in [LookAnswer.tooOld, .refused, .noAnswer] {
+            for answer in [LookAnswer.refused, .noAnswer] {
                 #expect(answer.trouble("Home")?.hasPrefix("Home ") == true)
             }
         }
@@ -87,9 +78,6 @@ extension WindowTests {
             var aside = session
             aside.status = SessionStatus(.setAside)
             #expect(aside.asideChange == .setAside(nil))
-            var tooOld = session  // its collector
-            tooOld.wait = ""
-            #expect(tooOld.asideChange == nil)
             #expect(try #require(SampleBoard.busy.data.session("claude:tests")).asideChange == nil)
         }
 
@@ -117,31 +105,6 @@ extension WindowTests {
             board.state.data.attention = levels
             board.state.data.sessions = [session]
             return session
-        }
-
-        @Test func saysHowALevelASwitchOrANoteEnded() async throws {
-            board.state.data.attention = levels
-            let title = "Add a search field to the order list"
-            func said(_ change: SessionChange, _ answer: ChangeAnswer = .done) async throws -> String {
-                board.changes = { _, _ in answer }
-                board.state.data.sessions = []
-                let marks = SessionMarks(board)
-                marks.change(session, change)
-                try await waitUntil("it has ended") { marks.state.result != nil }
-                return try #require(marks.state.result).text(board.state.data)
-            }
-            #expect(try await said(.setLevel("asleep")) == "Asleep: \(title)")
-            #expect(try await said(.setLevel("usual")) == "Usual: \(title)")
-            #expect(try await said(.setLevel("later_on")) == "Later on: \(title)")
-            #expect(try await said(.setLevel("asleep", note: "The vendor")) == "Note saved: \(title)")
-            #expect(try await said(.setLevel("asleep", note: "")) == "Note removed: \(title)")
-            #expect(try await said(.setSwitch("starred", true)) == "Marked as Starred: \(title)")
-            #expect(try await said(.setSwitch("starred", false)) == "No longer marked as Starred: \(title)")
-            #expect(try await said(.setLevel("asleep"), .refused) == "Home did not take the change.")
-            #expect(try await said(.setLevel("asleep"), .unknown) == "Home does not know this session any more.")
-            #expect(
-                try await said(.setSwitch("starred", true), .noAnswer)
-                    == "Home did not answer, so the change may not have been made.")
         }
 
         /// What is in the menu, on a page, as the system shows a menu apart from the app.
@@ -178,13 +141,6 @@ extension WindowTests {
             let text = try await Spoken.text(of: Items(session: starred, parts: parts()))
             for part in ["Attention", "Usual", "Starred", "I like it."] { #expect(text.contains(part), "\(text)") }
             #expect(text.components(separatedBy: ", ").contains("1"), "\(text)")
-        }
-
-        @Test func anOlderCollectorHasNoneOfIt() async throws {
-            _ = board { _ in }
-            board.state.data.attention = AttentionChoices()
-            let text = try await Spoken.text(of: Items(session: session, parts: parts()))
-            #expect(text.contains("Hide") && !text.contains("Attention") && !text.contains("Starred"), "\(text)")
         }
 
         // MARK: The note
@@ -287,21 +243,18 @@ extension WindowTests {
 
         /// Where `TouchWatch` looks for it: around the list, not in it.
         @Test func theMenusOfAListAreAroundIt() async throws {
-            let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-            let window = UIWindow(windowScene: scene)
-            window.rootViewController = UIHostingController(rootView: Shell(parts: parts()))
-            window.isHidden = false
-            window.layoutIfNeeded()
-            defer { window.isHidden = true }
             func views(in view: UIView) -> [UIView] { [view] + view.subviews.flatMap(views(in:)) }
             func hasMenus(_ view: UIView) -> Bool { view.interactions.contains { $0 is UIContextMenuInteraction } }
-            func list() -> UIView? {
+            func list(in window: UIWindow) -> UIView? {
                 views(in: window).first { $0.gestureRecognizers?.contains { $0 is TouchWatch.Recognizer } == true }
             }
-            try await waitUntil("the list is there") { list() != nil }
-            let around = sequence(first: try #require(list()), next: \.superview)
-            try await waitUntil("it has menus") { around.contains(where: hasMenus) }
-            #expect(!views(in: try #require(list())).dropFirst().contains(where: hasMenus))
+            try await inWindow(Shell(parts: parts())) { window in
+                try await waitUntil("the list is there") { list(in: window) != nil }
+                let shown = try #require(list(in: window))
+                let around = sequence(first: shown, next: \.superview)
+                try await waitUntil("it has menus") { around.contains(where: hasMenus) }
+                #expect(!views(in: shown).dropFirst().contains(where: hasMenus))
+            }
         }
     }
 }

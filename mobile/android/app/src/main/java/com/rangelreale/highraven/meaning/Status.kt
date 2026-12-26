@@ -97,97 +97,16 @@ val Session.dependsOnMe: Boolean
 /** It still waits, and does not count as one that needs me until it asks something new. */
 val Session.isSetAside: Boolean get() = status.kind == StatusKind.SetAside
 
-/** Whether it needs me, and its collector knows how to set it aside. */
+/** Whether it needs me, for something that the collector can set aside. */
 val Session.canBeSetAside: Boolean get() = wait.isNotEmpty() && dependsOnMe
 
-/**
- * The status of a session whose collector says none, from its state and from what the forges say.
- * Without the minute after the work and the second status, which only a collector knows.
- */
-internal fun statusOf(session: Session): SessionStatus = when (session.state) {
-    SessionState.NeedsInput, SessionState.Error -> SessionStatus(StatusKind.NeedsYou)
-    SessionState.Working -> SessionStatus(StatusKind.Working)
-    SessionState.Unknown -> SessionStatus()
-    SessionState.Background ->
-        // A wait on CI alone is nobody's work: the forge's.
-        if (session.subagents > 0 || session.background || session.waitPr.isEmpty()) {
-            SessionStatus(StatusKind.Working)
-        } else {
-            val work = statusOfWork(session)
-            when (work?.kind) {
-                StatusKind.PullBlocked -> SessionStatus(StatusKind.Waiting, StatusReason.Checks, work.pull)
-                null -> SessionStatus(StatusKind.Idle)
-                else -> work
-            }
-        }
-    SessionState.Ended -> statusOfWork(session) ?: SessionStatus(StatusKind.Ended)
-    SessionState.Finished, SessionState.Idle -> statusOfWork(session) ?: SessionStatus(StatusKind.Idle)
-}
-
-/** What the forges say of a session that does nothing itself. */
-private fun statusOfWork(session: Session): SessionStatus? {
-    val pulls = session.forge.flatMap { it.pulls }
-    // What is mine to do comes before what goes on by itself, and of two alike the first.
-    val first = pulls.filter { it.isOpen }.map(::statusOf).minByOrNull {
-        when (it.kind) {
-            StatusKind.PullBlocked -> 0
-            StatusKind.ReadyToMerge -> 1
-            StatusKind.YourTurn -> 2
-            else -> 3
-        }
-    }
-    if (session.waitPr.isNotEmpty()) {
-        // It armed the merge itself, and only a trouble can stop that.
-        return first?.takeIf { it.kind == StatusKind.PullBlocked || it.kind == StatusKind.Waiting }
-            ?: SessionStatus(StatusKind.Waiting, StatusReason.Checks, first?.pull.orEmpty())
-    }
-    if (first != null) return first
-    notLanded(session)?.let { return it }
-    val merged = pulls.find { it.state == "merged" } ?: return null
-    val known = pulls.map { it.url }.toSet()
-    val isAllKnown = pulls.all { it.state == "merged" || it.state == "closed" } && session.pulls.all { it.url in known }
-    return if (isAllKnown) SessionStatus(StatusKind.Merged, pull = merged.url) else null
-}
-
-/** Where one open pull request stands. */
-private fun statusOf(pull: PullStatus): SessionStatus {
-    fun being(kind: StatusKind, reason: StatusReason = StatusReason.None) = SessionStatus(kind, reason, pull.url)
-    val checks = pull.checks ?: Checks()
-    return when {
-        // A queue takes only what can be merged, so a check that failed there was not required.
-        pull.mergeQueue > 0 -> being(StatusKind.Waiting, StatusReason.Queue)
-        checks.failed > 0 -> being(StatusKind.PullBlocked, StatusReason.ChecksFailed)
-        pull.mergeable == "conflicting" -> being(StatusKind.PullBlocked, StatusReason.Conflict)
-        pull.review == "changes_requested" -> being(StatusKind.PullBlocked, StatusReason.ChangesRequested)
-        checks.running > 0 || checks.queued > 0 -> being(StatusKind.Waiting, StatusReason.Checks)
-        pull.isDraft -> being(StatusKind.YourTurn, StatusReason.Draft)
-        pull.review == "review_required" -> being(StatusKind.Waiting, StatusReason.Review)
-        // Right after a push there are none yet, so without any it is never called ready.
-        pull.mayGetChecks -> being(StatusKind.Waiting, StatusReason.Checks)
-        checks.passed == 0 -> being(StatusKind.YourTurn, StatusReason.Open)
-        pull.mergeable != "mergeable" -> being(StatusKind.Waiting, StatusReason.Forge)
-        else -> being(StatusKind.ReadyToMerge)
-    }
-}
-
-/** Work that no pull request has: on a branch of its own that the session worked in. */
-private fun notLanded(session: Session): SessionStatus? {
-    session.repos.forEachIndexed { index, repo ->
-        // The forge speaks of a commit only when no pull request covers it.
-        val commit = session.forge.find { it.dir == repo.dir && it.repo == repo.repo }?.commit
-        val isNotPushed = commit?.status == "not_pushed"
-        val counts = commit != null && !commit.isOnDefaultBranch && commit.status != "no_access" &&
-            repo.branch.isNotEmpty() &&
-            // A worktree is made for work. Any other checkout may only have been read.
-            (repo.isWorktree || isWorkedIn(session, index)) &&
-            // A branch that was only made, such as by a worktree for a question, holds no work.
-            (isNotPushed || repo.headSha != repo.firstSha)
-        if (counts) {
-            val reason = if (isNotPushed) StatusReason.NotPushed else StatusReason.NoPull
-            return SessionStatus(StatusKind.NotLanded, reason, branch = repo.branch)
-        }
-    }
-    return null
+/** The status of a session whose own is missing, or of a kind that is not known here. */
+internal fun statusOf(state: SessionState): StatusKind = when (state) {
+    SessionState.NeedsInput, SessionState.Error -> StatusKind.NeedsYou
+    SessionState.Working, SessionState.Background -> StatusKind.Working
+    SessionState.Finished, SessionState.Idle -> StatusKind.Idle
+    SessionState.Ended -> StatusKind.Ended
+    SessionState.Unknown -> StatusKind.Unknown
 }
 
 /**
@@ -197,6 +116,12 @@ private fun notLanded(session: Session): SessionStatus? {
 internal fun isWorkedIn(session: Session, repo: Int): Boolean =
     repo == 0 || (session.lastPromptAt != null &&
         session.repos[repo].touchedAt.orOldest() + TouchAgain > session.lastPromptAt)
+
+/** Whether it edited a file or committed there since its last prompt. Never when that is not known. */
+internal fun isChangedIn(session: Session, repo: Int): Boolean {
+    val changedAt = session.repos[repo].changedAt ?: return false
+    return session.lastPromptAt != null && changedAt + TouchAgain > session.lastPromptAt
+}
 
 /** A touch is told again only after this long, so the last one can be up to this much later. */
 private val TouchAgain = Duration.ofMinutes(10)

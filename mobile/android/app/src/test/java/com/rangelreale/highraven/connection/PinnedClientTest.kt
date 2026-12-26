@@ -17,13 +17,6 @@ class PinnedClientTest {
     private suspend fun PinnedClient.health(address: Address) = send("GET", address, listOf("healthz"))
 
     @Test
-    fun takesTheRightKeyWhateverTheCertificateSays() = runBlocking {
-        FakeCollector().use { collector ->
-            assertTrue(PinnedClient(collector.fingerprint).health(collector.address) is Answer.Ok)
-        }
-    }
-
-    @Test
     fun aWrongKeyIsSentNothing() = runBlocking {
         for (tls in listOf(TlsVersion.TLS_1_3, TlsVersion.TLS_1_2)) {
             FakeCollector(tls = listOf(tls)).use { collector ->

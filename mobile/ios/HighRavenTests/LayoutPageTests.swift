@@ -107,7 +107,6 @@ extension WindowTests {
             for part in ["Layout, Default (Full)", "Session layouts", "Preview", "Fix the login button on phones"] {
                 #expect(followed.contains(part), "\(part) in \(followed)")
             }
-            #expect(!followed.contains("Show summaries"))
             parts.viewDesk.choose(layout: mine, for: "now")
             #expect(try await form().contains("Layout, Mine"))
             // The one that it names is gone.

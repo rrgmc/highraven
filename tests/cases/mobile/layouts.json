@@ -19,10 +19,10 @@
         "shown": {
           "state": "label",
           "status": "label",
-          "project": "when_different",
-          "account": "when_different",
+          "project": "unless_grouped",
+          "account": "unless_grouped",
           "agent": "hidden",
-          "machine": "when_different",
+          "machine": "unless_grouped",
           "progress": "bar",
           "summary": true,
           "repositories": "one_line",
@@ -39,10 +39,10 @@
         "written": {
           "state": "label",
           "status": "label",
-          "project": "when_different",
-          "account": "when_different",
+          "project": "unless_grouped",
+          "account": "unless_grouped",
           "agent": "hidden",
-          "machine": "when_different",
+          "machine": "unless_grouped",
           "progress": "bar",
           "summary": true,
           "repositories": "one_line",
@@ -388,7 +388,7 @@
     },
     {
       "name": "only the pull request",
-      "why": "Without its branches a layout can still show the pull requests, as the old switches could.",
+      "why": "Without its branches a layout can still show the pull requests.",
       "input": {
         "rule": "one_line",
         "now": "2026-12-18T12:00:00.000Z",

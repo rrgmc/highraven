@@ -30,6 +30,10 @@ struct RepoLine {
     const RepoStatus *status = nullptr;
     bool isActive = false;   // the session works in it
     bool hasProblem = false; // one of its pull requests, or a check of its branch or a tag
+    bool isStartingPoint = false;
+    bool isChanged = false; // since the last prompt
+    Time changedAt{};       // when the session last edited or committed there
+    QString whyFaded{};     // empty for one that the session is busy with
 };
 
 // The main checkout, while the session works in a worktree of the same repository: it is only where
@@ -117,6 +121,42 @@ bool hasProblem(const RepoLine &line)
                             (line.status->commit && isProblem(*line.status->commit))));
 }
 
+// What matters most comes first: where the session works, then an open pull request or a release
+// that goes on, then the rest. Of each, what it changed last, then what it looked at last, which is
+// the order they come in.
+void sortByImportance(std::vector<RepoLine> &lines)
+{
+    const auto rankOf = [](const RepoLine &line) {
+        const bool isOpen =
+            std::ranges::any_of(line.pulls, &PullStatus::isOpen) ||
+            (line.status && std::ranges::any_of(line.status->tags, [](const TagStatus &tag) {
+                 return isRunning(tag.checks);
+             }));
+        return line.isActive ? 0 : isOpen ? 1 : 2;
+    };
+    std::ranges::stable_sort(lines, [&rankOf](const RepoLine &one, const RepoLine &other) {
+        const int rank = rankOf(one);
+        const int otherRank = rankOf(other);
+        return rank != otherRank ? rank < otherRank : one.changedAt > other.changedAt;
+    });
+}
+
+// The name of a repository is faded when the session does not work in it, or only looks at it while
+// it changes another.
+void fadeQuietOnes(std::vector<RepoLine> &lines)
+{
+    const bool changesOne = std::ranges::any_of(
+        lines, [](const RepoLine &line) { return line.isActive && line.isChanged; });
+    for (RepoLine &line : lines) {
+        if (line.isStartingPoint)
+            line.whyFaded = SessionParts::tr("The session works in a worktree of it");
+        else if (!line.isActive)
+            line.whyFaded = SessionParts::tr("Not worked in since the last prompt");
+        else if (changesOne && !line.isChanged)
+            line.whyFaded = SessionParts::tr("Nothing changed in it since the last prompt");
+    }
+}
+
 QString shortName(const QString &repo)
 {
     return repo.section(u'/', -1);
@@ -140,6 +180,9 @@ std::vector<RepoLine> linesOf(const Session &session, const SessionParts::RepoLo
         const Repo &repo = session.repos.at(i);
         RepoLine line;
         line.isActive = isActive(session, i);
+        line.changedAt = repo.changedAt;
+        line.isStartingPoint = isStartingPoint(session, i);
+        line.isChanged = isChangedIn(session, i);
         line.name = !repo.repo.isEmpty() ? shortName(repo.repo)
                     : repo.dir != "."_L1 ? shortName(repo.dir)
                                          : session.project.section(u'/', -1);
@@ -178,6 +221,8 @@ std::vector<RepoLine> linesOf(const Session &session, const SessionParts::RepoLo
         }
         line->pulls.append(linkOnly(link));
     }
+    fadeQuietOnes(lines);
+    sortByImportance(lines);
     using Pulls = SessionLook::Pulls;
     for (RepoLine &line : lines) {
         line.hasProblem = hasProblem(line);
@@ -195,7 +240,7 @@ std::vector<RepoLine> linesOf(const Session &session, const SessionParts::RepoLo
             const bool hasNews = look.pulls == Pulls::All        ? hasLivePull(line)
                                  : look.pulls == Pulls::Problems ? line.hasProblem
                                                                  : false;
-            return !line.isActive && !hasNews;
+            return !line.whyFaded.isEmpty() && !hasNews;
         });
     }
     return lines;
@@ -578,10 +623,15 @@ int SessionParts::repoLines(const Session &session, const RepoLook &look, Time n
     if (session.forge.isEmpty() && session.pulls.isEmpty()) {
         if (look.which == Repos::All)
             return int(session.repos.size());
-        int count = 0;
-        for (qsizetype i = 0; i < session.repos.size(); ++i)
-            count += isActive(session, i) ? 1 : 0;
-        return count;
+        int active = 0;
+        int changed = 0;
+        for (qsizetype i = 0; i < session.repos.size(); ++i) {
+            if (!isActive(session, i))
+                continue;
+            ++active;
+            changed += isChangedIn(session, i) ? 1 : 0;
+        }
+        return changed > 0 ? changed : active;
     }
     return int(linesOf(session, look, now).size());
 }
@@ -617,8 +667,14 @@ void SessionParts::addRepoLine(RowLine &line, const Session &session, const Repo
     const bool showsPulls = look.pulls != SessionLook::Pulls::Hidden;
     const bool isAlone = !showsPulls || (repo.pulls.isEmpty() && !hasTags(repo));
     const int nameRoom = std::max(80, line.room() * 2 / 5);
-    if (RowPart *name = line.text(titleOf(repo), Look::SmallDim, isAlone ? -1 : nameRoom))
-        name->toolTip = repo.branch.isEmpty() ? repo.toolTip : repo.toolTip + "\n"_L1 + repo.branch;
+    const Look nameLook = repo.whyFaded.isEmpty() ? Look::SmallDim : Look::SmallFaint;
+    if (RowPart *name = line.text(titleOf(repo), nameLook, isAlone ? -1 : nameRoom)) {
+        QStringList about{repo.toolTip, repo.branch, repo.whyFaded};
+        if (isSet(repo.changedAt))
+            about << tr("Last changed: %1").arg(texts::moment(repo.changedAt, now));
+        about.removeAll(QString());
+        name->toolTip = about.join(u'\n');
+    }
 
     if (showsPulls)
         addForge(line, repo, look, now);

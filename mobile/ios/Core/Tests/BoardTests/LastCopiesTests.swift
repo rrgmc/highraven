@@ -64,19 +64,6 @@ import Testing
         #expect(await copies.read(fingerprint("2")) == nil)
     }
 
-    /// After the update of the app, until the collector answers.
-    @Test func aCopyOfAnOlderAppHasNoLevels() async throws {
-        let older = """
-            {"at": "2026-12-01T12:00:00Z", "accounts": [], "troubles": [], "categories": {},
-             "sessions": [{"id": "claude:1", "title": "One", "state": "needs_input"}]}
-            """
-        try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
-        try Data(older.utf8).write(to: place.appending(path: "\(fingerprint("1").text).json"))
-        let data = try #require(await copies.read(fingerprint("1"))).data
-        #expect(data.sessions.map(\.title) == ["One"] && data.attention.isEmpty)
-        #expect(data.sessions[0].attention == nil && data.sessions[0].dependsOnMe)
-    }
-
     @Test func theArchivedOnesAreNotOnDisk() async {
         let data = BoardData(archived: Session.list(from: json(#"{"sessions": [{"id": "claude:1"}]}"#)))
         await copies.write(LastCopy(at: at, data: data), of: fingerprint("1"))

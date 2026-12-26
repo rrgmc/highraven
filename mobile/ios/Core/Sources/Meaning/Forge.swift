@@ -67,9 +67,6 @@ public struct Checks: Hashable, Sendable {
     }
 }
 
-/// How long the checks of a new commit can take to show, in seconds.
-private let checksStart = 120
-
 /// A pull or merge request, as it was polled.
 public struct PullStatus: Hashable, Sendable {
     public var url = ""
@@ -80,8 +77,6 @@ public struct PullStatus: Hashable, Sendable {
     public var isDraft = false
     public var headBranch = ""
     public var headSha = ""
-    /// The first poll that found it at that commit.
-    public var headSince: Instant?
     /// "approved", "changes_requested" or "review_required"
     public var review = ""
     /// "mergeable", "conflicting" or "unknown"
@@ -103,7 +98,6 @@ public struct PullStatus: Hashable, Sendable {
         isDraft = json.flag("draft")
         headBranch = json.text("head_branch")
         headSha = json.text("head_sha")
-        headSince = json.time("head_since")
         review = json.text("review")
         mergeable = json.text("mergeable")
         mergeQueue = json.count("merge_queue")
@@ -114,13 +108,6 @@ public struct PullStatus: Hashable, Sendable {
 
     public var isOpen: Bool { state == "open" }
 
-    /// Whether its commit was so new at the last poll that its checks may not have been there yet.
-    public var mayGetChecks: Bool {
-        guard isOpen, let headSince, let polledAt else { return false }
-        let counted = checks.map { $0.passed + $0.failed + $0.running + $0.queued } ?? 0
-        return counted == 0 && polledAt < headSince.adding(seconds: checksStart)
-    }
-
     public var json: JSONObject {
         var json: JSONObject = [:]
         json.say("url", url)
@@ -130,7 +117,6 @@ public struct PullStatus: Hashable, Sendable {
         json.say("draft", isDraft)
         json.say("head_branch", headBranch)
         json.say("head_sha", headSha)
-        json.say("head_since", headSince)
         json.say("review", review)
         json.say("mergeable", mergeable)
         json.say("merge_queue", mergeQueue)

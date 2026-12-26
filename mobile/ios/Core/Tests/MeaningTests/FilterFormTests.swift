@@ -126,27 +126,16 @@ import Testing
 
     @Test func eachLevelOffersWhatTheOuterOnesDoNotHave() {
         let outer: [GroupLevel] = [.category, .project, .machine]
-        #expect(outer.choices(at: 0, levels) == GroupLevel.allCases)
-        #expect(outer.choices(at: 1, levels) == [.project, .machine, .account, .status, .state, .attention, .agent])
+        #expect(outer.choices(at: 0) == GroupLevel.allCases)
+        #expect(outer.choices(at: 1) == [.project, .machine, .account, .status, .state, .attention, .agent])
         #expect(outer.with(.machine, at: 0) == [.machine, .project], "one from further in comes out")
         #expect(outer.with(.state, at: 3) == [.category, .project, .machine, .state])
         #expect(outer.with(.project, at: 1) == outer, "the same one again changes nothing")
         #expect(outer.with(nil, at: 1) == [.category])
         #expect(outer.with(nil, at: 0) == [])
         #expect(outer.level(at: 2) == .machine && outer.level(at: 3) == nil)
-        #expect([GroupLevel]().levelsOffered(levels) == 1 && outer.levelsOffered(levels) == 4)
-        #expect(GroupLevel.allCases.levelsOffered(levels) == GroupLevel.allCases.count)
-    }
-
-    /// A collector that is too old has no levels.
-    @Test func theAttentionIsNoGroupWithoutLevels() {
-        let none = AttentionChoices()
-        let without = GroupLevel.allCases.filter { $0 != .attention }
-        #expect([GroupLevel]().choices(at: 0, none) == without)
-        #expect(without.levelsOffered(none) == without.count)
-        #expect(without.levelsOffered(levels) == without.count + 1)
-        // Chosen before, such as with another collector.
-        #expect([GroupLevel.attention].choices(at: 0, none) == GroupLevel.allCases)
+        #expect([GroupLevel]().levelsOffered == 1 && outer.levelsOffered == 4)
+        #expect(GroupLevel.allCases.levelsOffered == GroupLevel.allCases.count)
     }
 
     @Test func theAttentionIsOfferedAsTheCollectorHasIt() {

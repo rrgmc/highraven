@@ -7,9 +7,9 @@ public struct MenuOffer: Hashable, Sendable {
     public var collector: ShownCollector?
     /// Nothing can be changed with an old copy.
     public var isLive: Bool
-    /// A collector that is too old for the looks of pills sends none.
+    /// Whether the looks of pills are loaded.
     public var hasLooks: Bool
-    /// The levels and the switches. None from a collector that is too old for them.
+    /// The levels and the switches. None until they are loaded.
     public var attention: AttentionChoices
 
     public init(_ board: BoardState = BoardState()) {

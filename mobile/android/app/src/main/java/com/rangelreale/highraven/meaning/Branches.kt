@@ -43,11 +43,11 @@ fun Session.repoBrief(look: SessionLook, now: Instant): RepoBrief? {
     return line.showing(look.pulls).let { RepoBrief(it, it.pulls.firstOrNull(), others.coerceAtLeast(0)) }
 }
 
-/** Those that the session works in, and the others only for what shows of them. */
+/** Those that the session is busy with, and the others only for what shows of them. */
 private fun Session.linesFor(pulls: SessionLook.Pulls, now: Instant): List<RepoLine> = when (pulls) {
     SessionLook.Pulls.All -> activeRepoLines(now)
-    SessionLook.Pulls.Problems -> repoLines.filter { it.isActive || it.hasProblem }
-    SessionLook.Pulls.Hidden -> repoLines.filter { it.isActive }
+    SessionLook.Pulls.Problems -> repoLines.filter { !it.isFaded || it.hasProblem }
+    SessionLook.Pulls.Hidden -> repoLines.filter { !it.isFaded }
 }
 
 private fun RepoLine.showing(shown: SessionLook.Pulls): RepoLine {

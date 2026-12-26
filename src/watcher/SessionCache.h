@@ -31,6 +31,7 @@ struct CachedSession {
     struct Repository {
         QString folder;
         QDateTime touched;
+        QDateTime changed{}; // edited or committed in; not valid when it only looked
         friend bool operator==(const Repository &, const Repository &) = default;
     };
 
@@ -136,8 +137,9 @@ struct CachedSession {
     // Whether one of our skills was typed into a turn that works on something else, so that its
     // reply is that work's.
     bool isInOtherTurn(const AgentEvent &event) const;
-    // The session worked in these repositories, the most important one first.
-    void touch(const QStringList &touched, const QDateTime &at);
+    // The session worked in these repositories, the most important one first. Of those, it edited
+    // or committed in `changed`.
+    void touch(const QStringList &touched, const QDateTime &at, const QStringList &changed = {});
     // These repositories are no longer there.
     void forget(const QStringList &gone);
 

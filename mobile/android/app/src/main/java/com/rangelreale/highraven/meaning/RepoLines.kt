@@ -20,20 +20,36 @@ data class RepoLine(
     val status: RepoStatus? = null,
     /** The session works in it. */
     val isActive: Boolean = false,
+    /** When the session last edited or committed there. */
+    val changedAt: Instant? = null,
+    /** The session does not work in it, or only looks at it while it changes another. */
+    val isFaded: Boolean = false,
 ) {
+    /** What matters most is first: where the session works, then an open pull request or a release that goes on. */
+    internal val rank: Int
+        get() = when {
+            isActive -> 0
+            pulls.any { it.isOpen } || hasRunningTag -> 1
+            else -> 2
+        }
+
+    private val hasRunningTag: Boolean get() = status?.tags.orEmpty().any { it.checks?.isRunning == true }
+
     /** One that is not merged or closed, or a tag whose checks run: a release that goes on. */
     internal val isLive: Boolean
-        get() = pulls.any { it.state != "merged" && it.state != "closed" } ||
-            status?.tags.orEmpty().any { it.checks?.isRunning == true }
+        get() = pulls.any { it.state != "merged" && it.state != "closed" } || hasRunningTag
 }
 
 /**
- * Every one, the most recently touched first. Without the forges, a pull request that the session
- * linked is known by its number only.
+ * Every one, the most important first ([RepoLine.rank]). Those of one rank go by when the session
+ * last changed them, then by when it last looked. Without the forges, a pull request that the
+ * session linked is known by its number only.
  */
 val Session.repoLines: List<RepoLine>
     get() {
         val placed = mutableSetOf<Int>()
+        val active = repos.indices.filter { isWorkedIn(this, it) && !isStartingPoint(this, it) }
+        val changesOne = active.any { isChangedIn(this, it) }
         val lines = repos.mapIndexed { index, repo ->
             val at = forge.indexOfFirst { it.dir == repo.dir && it.repo == repo.repo }
             if (at >= 0) placed += at
@@ -49,11 +65,15 @@ val Session.repoLines: List<RepoLine>
                 branch = repo.branch.ifEmpty { repo.headSha.take(7) },
                 pulls = status?.pulls.orEmpty(),
                 status = status,
-                isActive = isWorkedIn(this, index) && !isStartingPoint(this, index),
+                isActive = index in active,
+                changedAt = repo.changedAt,
+                isFaded = index !in active || (changesOne && !isChangedIn(this, index)),
             )
         }.toMutableList()
         forge.forEachIndexed { index, status ->
-            if (index !in placed) lines += RepoLine(shortName(status.repo), status.repo, pulls = status.pulls, status = status)
+            if (index !in placed) {
+                lines += RepoLine(shortName(status.repo), status.repo, pulls = status.pulls, status = status, isFaded = true)
+            }
         }
         val shown = lines.flatMap { line -> line.pulls.map { it.url } }.toMutableSet()
         for (link in pulls) {
@@ -61,21 +81,21 @@ val Session.repoLines: List<RepoLine>
             var at = lines.indexOfFirst { it.repo == link.repo }
             if (at < 0) at = lines.indexOfFirst { it.name == shortName(link.repo) }
             if (at < 0) {
-                lines += RepoLine(shortName(link.repo), link.repo)
+                lines += RepoLine(shortName(link.repo), link.repo, isFaded = true)
                 at = lines.lastIndex
             }
             lines[at] = lines[at].let { it.copy(pulls = it.pulls + PullStatus(url = link.url, number = link.number)) }
             shown += link.url
         }
-        return lines
+        return lines.sortedWith(compareBy<RepoLine> { it.rank }.thenByDescending { it.changedAt.orOldest() })
     }
 
 /**
- * Those that the session works in now, and those with a pull request that is not over. Without the
+ * Those that the session is busy with now, and those with a pull request that is not over. Without the
  * pull requests that are old news, or a session that goes on for weeks fills its row with them.
  */
 fun Session.activeRepoLines(now: Instant): List<RepoLine> =
-    repoLines.map { line -> line.copy(pulls = line.pulls.filterNot { isOldNews(it, now) }) }.filter { it.isActive || it.isLive }
+    repoLines.map { line -> line.copy(pulls = line.pulls.filterNot { isOldNews(it, now) }) }.filter { !it.isFaded || it.isLive }
 
 /** How long a row shows a pull request after the session last linked it. */
 private val showOver = Duration.ofHours(24)
@@ -94,7 +114,7 @@ private fun Session.isOldNews(pull: PullStatus, now: Instant): Boolean {
 /** What a row has room for: one repository's first pull request, and how many others there are. */
 data class RepoBrief(val line: RepoLine, val pull: PullStatus?, val others: Int)
 
-/** Of the most recent repository that has a pull request, else of the most recent one. */
+/** Of the most important repository that has a pull request, else of the most important one. */
 fun Session.repoBrief(now: Instant): RepoBrief? {
     val lines = activeRepoLines(now)
     val line = lines.find { it.pulls.isNotEmpty() } ?: lines.firstOrNull() ?: return null
@@ -102,12 +122,12 @@ fun Session.repoBrief(now: Instant): RepoBrief? {
 }
 
 /**
- * With only the pull requests and checks, or only the repositories, as the view's switches say. Null
+ * With only the pull requests and checks, or only the repositories, as the layout says. Null
  * when nothing of it is left: a branch whose checks all passed is no news without its name.
  */
 fun Session.repoBrief(repositories: Boolean, pulls: Boolean, now: Instant): RepoBrief? = when {
     repositories && pulls -> repoBrief(now)
-    repositories -> repoLines.find { it.isActive }?.let { RepoBrief(it, null, 0) }
+    repositories -> repoLines.find { !it.isFaded }?.let { RepoBrief(it, null, 0) }
     pulls -> repoBrief(now)?.takeIf { it.pull != null }
         ?: activeRepoLines(now).find { line -> line.status?.commit?.checks?.let { it.isRunning || it.failed > 0 } == true }
             ?.let { RepoBrief(it, null, 0) }
