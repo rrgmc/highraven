@@ -145,11 +145,24 @@ def split(text):
     return ["\n".join(part) for part in parts]
 
 
-def hides_member(part):
-    """Whether a variable has the name of a member of its class: MSVC's C4458, an error in our build
-    for Windows. MSVC accepts the other names that GCC calls hidden, such as the parameters of a
-    constructor, which stand on a line without a semicolon."""
-    return bool(re.search(r"declaration of .* shadows a member of .*\n\s*\d+ \|.*;", part))
+def hides_member(part, function):
+    """Whether a variable or a parameter has the name of a member of its class: MSVC's C4458, an
+    error in our build for Windows. MSVC accepts the other names that GCC calls hidden, such as the
+    parameters of a constructor, which stand on a line without a semicolon."""
+    found = re.search(r"declaration of .* shadows a member of .*\n\s*\d+ \|(.*)", part)
+    return bool(found) and (";" in found[1] or "In constructor" not in function)
+
+
+def refusals(parts):
+    """The messages that count. GCC names the function only above the first message in it."""
+    kept = []
+    function = ""
+    for part in parts:
+        named = re.findall(r"^.*: In .*:$", part, re.MULTILINE)
+        function = named[-1] if named else function
+        if "[-Wshadow]" not in part or hides_member(part, function):
+            kept.append(part)
+    return kept
 
 
 def main():
@@ -184,7 +197,7 @@ def main():
         run = subprocess.run(for_gcc(commands[source], gcc, times), cwd=build, text=True,
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         parts = split(run.stdout.replace(ROOT + os.sep, ""))
-        kept = [part for part in parts if "[-Wshadow]" not in part or hides_member(part)]
+        kept = refusals(parts)
         return source, "\n".join(kept if kept or not run.returncode else parts)
 
     refused = 0
