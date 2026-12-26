@@ -133,7 +133,7 @@ public struct Hour: Hashable, Sendable {
         needsInput = json.int("needs_input")
         stuck = json.int("stuck")
         ended = json.int("ended")
-        counted = json.integerOrNil("counted_seconds") ?? json.integer("worked_seconds")
+        counted = json.integer("counted_seconds")
 
         var places: [String: Int] = [:]
         func change(_ json: JSONObject, _ how: (inout HourSession) -> Void) {
@@ -156,8 +156,7 @@ public struct Hour: Hashable, Sendable {
         for one in json.objects("sessions") {
             change(one) {
                 $0.times = WorkTimes(json: one)
-                // An older collector counts working time alone, and does not say so.
-                $0.counted = one.integerOrNil("counted_seconds") ?? $0.times.worked
+                $0.counted = one.integer("counted_seconds")
             }
         }
     }

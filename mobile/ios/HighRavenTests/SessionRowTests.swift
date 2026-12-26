@@ -305,8 +305,7 @@ extension WindowTests {
             let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
             let parts = BoardParts(
                 board: board,
-                views: ViewList(
-                    file: folder.appending(path: "views.json"), nowName: "Now", byProjectName: "By project"),
+                views: ViewList(file: folder.appending(path: "views.json"), first: Sample.firstViews),
                 layouts: LayoutList(file: folder.appending(path: "layouts.json")),
                 settings: AppSettings(file: folder.appending(path: "settings.json")))
             func actions(_ session: Session, _ state: BoardState) async throws -> [String] {

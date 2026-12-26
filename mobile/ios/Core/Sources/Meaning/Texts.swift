@@ -51,7 +51,6 @@ public enum Texts {
         switch (status.kind, status.reason) {
         case (.yourTurn, .draft): "Draft PR"
         case (.yourTurn, .open): "PR has no checks"
-        case (.yourTurn, _): state(.idle)  // a finished turn, as an older collector says it
         default: self.status(status.kind)
         }
     }

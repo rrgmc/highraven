@@ -184,14 +184,11 @@ import Testing
 
         let viewer = "hrv_" + String(repeating: "a", count: 43)
         let ui = "hru_" + String(repeating: "a", count: 43)
-        let collected = try #require(PairingCollected(json: json(#"{"viewer_token": "\#(viewer)"}"#)))
-        #expect(collected == .viewer(token: viewer))
-        #expect(
-            PairingCollected(json: json(#"{"ui_token": "\#(ui)", "reporter_token": "x"}"#)) == .tooOld(uiToken: ui))
-        #expect(PairingCollected(json: json(#"{"viewer_token": "\#(ui)"}"#)) == nil)
-        var dumped = "\(collected) \(String(reflecting: [collected]))"
-        dump([collected], to: &dumped)
-        #expect(!dumped.contains(viewer))
+        #expect(viewerToken(json(#"{"viewer_token": "\#(viewer)"}"#)) == viewer)
+        // That of a computer can do more.
+        for wrong in [ui, viewer + "a", String(viewer.dropLast()), viewer.dropLast() + "é", ""] {
+            #expect(viewerToken(json(#"{"viewer_token": "\#(wrong)", "ui_token": "\#(ui)"}"#)) == nil, "\(wrong)")
+        }
     }
 
     @Test(arguments: [

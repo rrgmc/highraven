@@ -58,13 +58,6 @@ import Testing
         #expect(stored.columns(of: all) == ["d", "a", "b"])
     }
 
-    /// Now was a page of the app once, and is a view since.
-    @Test func aColumnWithNowShowsTheViewOfThatName() {
-        let stored = BoardChoice(json: json(#"{"columns": ["view:a", "now"]}"#))
-        #expect(stored.columns(of: views("now", "a", "b")) == ["a", "now"])
-        #expect(stored.columns(of: views("a", "b")) == ["a"], "it was deleted")
-    }
-
     @Test func columnsAreAddedAndRemoved() {
         let all = views("a", "b", "c")
         var choice = BoardChoice()

@@ -223,14 +223,6 @@ import Testing
         await collector.close()
     }
 
-    @Test func aCollectorThatDoesNotKnowPhonesForgetsThisOne() async throws {
-        collector.knowsViewers = false
-        collector.isAllowed = true
-        expect(.doesNotKnowPhones, try await end { $0.confirm() })
-        #expect(collector.removals == 1)
-        await collector.close()
-    }
-
     @Test func whatCannotBeKeptIsTakenBack() async throws {
         kept.isFull = true
         collector.isAllowed = true

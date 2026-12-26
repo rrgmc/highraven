@@ -61,45 +61,9 @@ struct AppModelTests {
         #expect(AppModel().parts.desk.open == nil)
     }
 
-    /// The app that has a collector keeps the views that it has.
-    @Test func onlyANewInstallationHasTheActivityToo() throws {
-        let file = try storageFolder().appending(path: "views.json")
-        try? FileManager.default.removeItem(at: file)
-        defer { try? FileManager.default.removeItem(at: file) }
-        #expect(AppModel().parts.views.views.views.map(\.type) == ["sessions", "sessions", "activity"])
-        try FileManager.default.removeItem(at: file)
-
-        let model = AppModel()
-        // It may have written them already.
-        try? FileManager.default.removeItem(at: file)
-        let home = NewlyPaired(
-            fingerprint: SampleBoard.home.fingerprint, name: "Home",
-            addresses: [Address(host: "192.0.2.10", port: 47611)], token: Token("hrv_sample"))
-        try model.collectors.add(home)
-        defer { try? model.collectors.remove(home.fingerprint) }
-        #expect(AppModel().parts.views.views.views.map(\.type) == ["sessions", "sessions"])
-    }
-
-    /// The first start after an update. The files are those of the app that this runs in.
-    @Test func theSwitchesOfAnOlderVersionBecomeLayouts() throws {
-        let folder = try storageFolder()
-        let names = ["views.json", "settings.json", "layouts.json"]
-        func removeAll() { for name in names { try? FileManager.default.removeItem(at: folder.appending(path: name)) } }
-        removeAll()
-        defer { removeAll() }
-        try Data(
-            #"""
-            {"version": 1, "has_now": true, "views": [
-              {"id": "a", "name": "Short", "type": "sessions", "settings": {"summaries": false}}]}
-            """#.utf8
-        ).write(to: folder.appending(path: "views.json"))
-        try Data(#"{"version": 1, "status_as_square": true}"#.utf8).write(to: folder.appending(path: "settings.json"))
-        for _ in 1...2 {
-            let layouts = AppModel().parts.layouts
-            #expect(layouts.layouts.own.map(\.name) == ["Short", "From Settings"])
-            #expect(layouts.layouts.standard.look.status == .symbol && layouts.layouts.standard.look.summary)
-            #expect(layouts.uses(of: layouts.layouts.own[0].id) == 1)
-        }
+    @Test func aNewInstallationHasThreeViews() throws {
+        try? FileManager.default.removeItem(at: try storageFolder().appending(path: "views.json"))
+        #expect(AppModel().parts.views.views.views.map(\.name) == ["Now", "By project", "Activity"])
     }
 
     private func open(_ link: String, in model: AppModel) throws { model.open(try #require(URL(string: link))) }

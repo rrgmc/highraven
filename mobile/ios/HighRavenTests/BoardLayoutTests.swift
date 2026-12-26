@@ -17,8 +17,7 @@ extension WindowTests {
             let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
             let parts = BoardParts(
                 board: board,
-                views: ViewList(
-                    file: folder.appending(path: "views.json"), nowName: "Now", byProjectName: "By project"),
+                views: ViewList(file: folder.appending(path: "views.json"), first: Sample.firstViews),
                 layouts: LayoutList(file: folder.appending(path: "layouts.json")),
                 settings: AppSettings(file: folder.appending(path: "settings.json")))
             parts.viewDesk.change { $0.add(SavedView(id: "2", name: "All", type: SavedView.sessions)) }

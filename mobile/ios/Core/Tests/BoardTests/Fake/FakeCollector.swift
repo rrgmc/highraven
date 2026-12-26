@@ -32,7 +32,6 @@ final class FakeCollector {
     var health = #"{"app": "highraven-collector", "name": "Home", "protocol": 1}"#
     var isOpen = true
     var isAllowed = false
-    var knowsViewers = true
     /// Of a step of pairing. Nil for the usual answer.
     var pairs: (_ step: String) -> Reply? = { _ in nil }
     /// Of everything that needs a token.
@@ -45,13 +44,11 @@ final class FakeCollector {
     var followingAnswers: [Reply] = []
     /// Of a change.
     var changed: Reply = .text(204, "")
-    /// Nil for a collector that keeps them from phones, as older ones do.
-    var notices: String? = #"{"notices": [], "newest": 0}"#
-    /// Nil for a collector that is too old for them.
-    var looks: String? =
+    var notices = #"{"notices": [], "newest": 0}"#
+    var looks =
         #"{"looks": [{"field": "machine", "value": "laptop", "icon": "lucide:laptop", "shows": "icon"}]}"#
 
-    /// The levels and the switches. Refused with 404 by a collector that is too old for them.
+    /// The levels and the switches.
     var attention: Reply = .text(200, FakeCollector.levels)
     /// Of names that no app knows.
     static let levels = """
@@ -138,8 +135,8 @@ final class FakeCollector {
         case (_, "/accounts"):
             return .text(200, #"{"accounts": [{"id": "a1", "agent": "claude", "name": "work", "places": []}]}"#)
         case (_, "/attention"): return attention
-        case (_, "/looks"): return looks.map { .text(200, $0) } ?? refusal(404, "not_found")
-        case (_, "/notices"): return notices.map { .text(200, $0) } ?? refusal(403, "forbidden")
+        case (_, "/looks"): return .text(200, looks)
+        case (_, "/notices"): return .text(200, notices)
         case (_, "/forges"):
             return .text(200, #"{"troubles": [{"host": "github.com", "kind": "github", "trouble": "rejected"}]}"#)
         default: return refusal(404, "not_found")
@@ -169,11 +166,8 @@ final class FakeCollector {
             guard let proof = fromHex(message.text("proof")),
                 toHex(machineKey(proof: proof)) == start.text("machine_key")
             else { return over("failed") }
-            if knowsViewers && start.text("kind") == "viewer" {
-                return .text(200, #"{"viewer_token": "\#(viewerToken)"}"#)
-            }
-            func token(_ kind: String) -> String { kind + "_" + String(repeating: "r", count: 43) }
-            return .text(200, #"{"reporter_token": "\#(token("hrr"))", "ui_token": "\#(token("hru"))"}"#)
+            guard start.text("kind") == "viewer" else { return refusal(400, "bad_request") }
+            return .text(200, #"{"viewer_token": "\#(viewerToken)"}"#)
         default: return .text(200, "{}")
         }
     }
@@ -232,6 +226,8 @@ func staysFalse(for time: Duration = .milliseconds(300), _ isIt: () -> Bool) asy
     }
     return !isIt()
 }
+
+let firstViews = [ViewList.nowView("Now"), ViewList.byProjectView("By project")]
 
 /// A folder of its own for one test, which goes with this.
 final class TestFolder {

@@ -285,15 +285,14 @@ import os
         #expect(await board.setLook(chosen, of: collector.fingerprint) == .done)
         #expect(collector.changes == ["looks \(chosen.json.jsonText)"])
         let answers: [(Reply, LookAnswer)] = [
-            (refusal(409, "read_only"), .readOnly), (refusal(403, "forbidden"), .tooOld),
-            (refusal(400, "malformed"), .refused),
+            (refusal(409, "read_only"), .readOnly), (refusal(400, "malformed"), .refused),
         ]
         for (answer, expected) in answers {
             collector.changed = answer
             #expect(await board.setLook(chosen, of: collector.fingerprint) == expected)
         }
         #expect(await board.setLook(chosen, of: fingerprint("9")) == .noAnswer)
-        #expect(collector.changes.count == 4)
+        #expect(collector.changes.count == 3)
         await end(board)
     }
 
@@ -322,31 +321,6 @@ import os
         stream.event("reset")
         try await shows(board, "Three")
         #expect(board.state.data.attention.levels.map(\.name) == ["New"])
-        await end(board)
-    }
-
-    @Test func aCollectorWithoutLevelsIsFollowedToo() async throws {
-        try pair()
-        collector.attention = refusal(404, "not_found")
-        collector.sessions = list(session(1, "One"))
-        // What a newer one, or this one before, has left in the copy.
-        let known = BoardData(attention: AttentionChoices(json: json(FakeCollector.levels)))
-        await copies.write(LastCopy(at: time("2026-12-01T12:00:00Z"), data: known), of: collector.fingerprint)
-        let board = board()
-        board.setLookedAt(true)
-        try await connected(board)
-        try await shows(board, "One")
-        #expect(board.state.data.attention.isEmpty)
-        await end(board)
-    }
-
-    @Test func aCollectorWithoutLooksIsFollowedToo() async throws {
-        try pair()
-        collector.looks = nil
-        let board = board()
-        board.setLookedAt(true)
-        try await connected(board)
-        #expect(board.state.data.looks == nil)
         await end(board)
     }
 
@@ -559,12 +533,6 @@ import os
         collector.notices = #"{"notices": [\#(notice(5, 3))], "newest": 5}"#
         stream.end()
         try await waitUntil("the connection is lost") { !board.state.isLive }
-        let next = try await connected(board)
-        try await marked(3)
-        // An older collector: what is known stays.
-        collector.notices = nil
-        next.end()
-        try await waitUntil("the connection is lost again") { !board.state.isLive }
         try await connected(board)
         try await marked(3)
         await end(board)

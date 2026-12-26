@@ -63,7 +63,7 @@ A **view** is a tab with one panel: a name, a [panel type](design.md#panel-types
 }
 ```
 
-- **The first start makes three:** [Now](#the-view-now), "By project", without the ended sessions, and "Activity". An app that was there before "Activity" keeps the tabs that it has: `+` adds one. On iOS, one that has a collector already counts as such an app.
+- **The first start makes three:** [Now](#the-view-now), "By project", without the ended sessions, and "Activity". An app that was there before "Activity" keeps the tabs that it has: `+` adds one.
 - Views are added, renamed, reordered, duplicated and deleted. The last one cannot be deleted.
 - The filter, grouping and order mean exactly what they do on the [desktop](design.md#panel-settings), with the same form: a tap goes from "any" to "only this" to "not this".
 - **A new view** has the desktop's default settings and its type's name, unless one writes another, and its form opens. Now and "By project" do not come back by themselves after they were deleted.
@@ -109,7 +109,7 @@ What needs me first, for a quick look. It is an ordinary view of the sessions, w
 
 - **The filter** leaves out the merged and the ended sessions.
 - **The groups** are the statuses, in the [desktop's order](design.md#panel-settings): what needs me is at the top. **Idle** is folded.
-- **An app that had views before** gets it once, as its first tab. `"has_now": true` in `views.json` says that it did, so a deleted one stays away. On iOS, a column of the [board](#tablet-board) that had the page Now has this view.
+- **An app that had views before** gets it once, as its first tab. `"has_now": true` in `views.json` says that it did, so a deleted one stays away.
 
 ## Screens
 
@@ -557,7 +557,6 @@ Done when every shared case passes; when Now and "By project" show on the iPad w
    **Built** (December 2026): [as described above](#views), with the names, choices and defaults of the desktop. For every shared case of a view, a test begins with a new view and taps its way through the form's rules to the same list. Left out are the two cases that both ask for a value and leave it out, which the desktop's form cannot make either. The app's tests draw the pages in both layouts, and they were looked at in the simulator. On a real iPad with iPadOS 17, the user found that renaming, moving, duplicating and deleting a view work, and turning the iPad with the form open. So does a swipe to the next view in split screen that begins on a session.
    - **`ViewDesk`,** in `Core`, makes every change of the views and has the page that is open, so it stays when the layout changes. After the view that shows was deleted, the one that takes its place shows, or the one before it.
    - **Session layouts** came later, with [M24](milestones.md#m24-session-layouts-on-phones-and-tablets) (December 2026). `LayoutList` reads and writes `layouts.json`, in the same way as `views.json` (`KeptFile`). `LayoutDesk` makes every change, and the pages are in `UI/LayoutsPage.swift`.
-     - **The conversion** is `loadChoices`, when the app starts. It writes the layouts, then the views, then the flag `converted`. When the app is stopped in between, the next start does it again, and finds the layouts that are there already by their choices. It writes nothing when one of the two files is damaged or of a newer version.
      - **The preview stands beside the choices** when the page has 640 points or more, which it has on an iPad. A sheet is narrower since iPadOS 18, so there the page asks for a wide one.
      - **"All" branches,** which only the desktop offers, shows as "At most" with 5. It is kept until another choice is made.
      - **With VoiceOver** the actions of a view's tab have one **Layout…**, which opens the form at that row.

@@ -12,22 +12,19 @@ public struct BoardChoice: Hashable, Sendable {
     /// The IDs of the views. Nil until one is chosen. It can name views that are gone.
     private var chosen: [String]?
 
-    /// Before each stored ID, from when a column could show something that was no view.
+    /// Before each stored ID. A column with something else is not known here.
     private static let start = "view:"
-    /// That one is a view now, with this ID.
-    private static let oldNow = "now"
 
     public init() {}
 
     init(json: JSONObject) {
         isOn = json.flag("on")
         keepsScreenOn = json.flag("keep_screen_on")
-        if case .list = json["columns"] { chosen = json.texts("columns").compactMap(Self.view(of:)) }
-    }
-
-    private static func view(of column: String) -> String? {
-        if column == oldNow { return column }
-        return column.hasPrefix(start) ? String(column.dropFirst(start.count)) : nil
+        if case .list = json["columns"] {
+            chosen = json.texts("columns").filter { $0.hasPrefix(Self.start) }.map {
+                String($0.dropFirst(Self.start.count))
+            }
+        }
     }
 
     /// What only a newer version knows of it stays.

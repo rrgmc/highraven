@@ -20,8 +20,7 @@ extension WindowTests {
             let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
             return BoardParts(
                 board: board,
-                views: ViewList(
-                    file: folder.appending(path: "views.json"), nowName: "Now", byProjectName: "By project"),
+                views: ViewList(file: folder.appending(path: "views.json"), first: Sample.firstViews),
                 layouts: LayoutList(file: folder.appending(path: "layouts.json")),
                 settings: AppSettings(file: folder.appending(path: "settings.json")))
         }
@@ -77,7 +76,7 @@ extension WindowTests {
                     == "Home does not know this session or this category any more.")
             #expect(LookAnswer.done.trouble("Home") == nil)
             #expect(LookAnswer.readOnly.trouble("Home") == "Home copies the pills from its primary. Change them there.")
-            for answer in [LookAnswer.tooOld, .refused, .noAnswer] {
+            for answer in [LookAnswer.refused, .noAnswer] {
                 #expect(answer.trouble("Home")?.hasPrefix("Home ") == true)
             }
         }
@@ -87,9 +86,6 @@ extension WindowTests {
             var aside = session
             aside.status = SessionStatus(.setAside)
             #expect(aside.asideChange == .setAside(nil))
-            var tooOld = session  // its collector
-            tooOld.wait = ""
-            #expect(tooOld.asideChange == nil)
             #expect(try #require(SampleBoard.busy.data.session("claude:tests")).asideChange == nil)
         }
 
@@ -178,13 +174,6 @@ extension WindowTests {
             let text = try await Spoken.text(of: Items(session: starred, parts: parts()))
             for part in ["Attention", "Usual", "Starred", "I like it."] { #expect(text.contains(part), "\(text)") }
             #expect(text.components(separatedBy: ", ").contains("1"), "\(text)")
-        }
-
-        @Test func anOlderCollectorHasNoneOfIt() async throws {
-            _ = board { _ in }
-            board.state.data.attention = AttentionChoices()
-            let text = try await Spoken.text(of: Items(session: session, parts: parts()))
-            #expect(text.contains("Hide") && !text.contains("Attention") && !text.contains("Starred"), "\(text)")
         }
 
         // MARK: The note
