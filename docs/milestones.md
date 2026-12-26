@@ -925,7 +925,8 @@ A session that is Muted or archived shows no mark. One that was on the board bef
 | I select it in a list that a panel **Session details** goes by | yes, once the panel has shown it for a second. Its notices are handled then too |
 | I select it in any other list | no |
 | I close its notification | no |
-| I have it in front in Claude's desktop app | yes, if [step 1](#steps-of-m26) shows that this can be told |
+| I select it in Claude's desktop app | yes, for what happened before that |
+| It is selected there already while something new happens, or when I come back to the app | no: [nothing tells it](claude-code.md#when-the-desktop-app-had-a-session-in-front) |
 | Its details are open already while something new happens | no: an open window does not say that somebody looks |
 
 ### How it looks
@@ -945,9 +946,9 @@ It keeps one time for each session, `seen_until`: how far the session had come w
 
 ### In the watcher
 
-Claude's desktop app keeps a file for each session with the time `lastFocusedAt` ([what is known](claude-code.md#when-the-desktop-app-had-a-session-in-front)). The watcher looks at it only while a session of that app has news that was not seen, with growing pauses and an end. It reads that time and the session's ID, and nothing else of the file.
+Claude's desktop app keeps a file for each session with the time `lastFocusedAt`, when I last selected it ([what is known](claude-code.md#when-the-desktop-app-had-a-session-in-front)). What happened before that time is seen, and `until` is the session's last event before it. The watcher looks at it only while a session of that app has news that was not seen, with growing pauses and an end. It reads that time and the session's ID, and nothing else of the file.
 
-**What leaves the machine:** that a session was seen, up to which of its events. Not when Claude's app was in front. The collector still learns roughly when, as the event arrives soon after. The list in [Security and privacy](design.md#security-and-privacy) gets this.
+**What leaves the machine:** that a session was seen, up to which of its events. Not when I selected it. The collector still learns roughly when, as the event arrives soon after. The list in [Security and privacy](design.md#security-and-privacy) gets this.
 
 The file is not documented. When it is missing, or has no such time, the session just stays unseen until I do one of the other things. Sessions in a terminal, in VS Code and of other agents have only those.
 
@@ -959,12 +960,14 @@ Each step is a pull request with its tests, and brings the documents that it cha
 2. [ ] **The collector:** `seen_until`, `unseen_since`, the event `seen`, and the request that marks a session as seen. Tests: each row of the two tables, news that comes at the same moment as the look, a late event, a clock that is ahead, a restart, a viewer, and a database from before.
 3. [ ] **The desktop app:** the bold title, the words, and the panel **Session details**. Tests: every built-in layout, narrow and wide, a session that is seen on another device, going through a list quickly with the arrow keys, and pictures in both themes.
 4. [ ] **Between a primary and its secondary.** Tests: the later of two looks, and a look at a session that the primary does not know yet.
-5. [ ] **The watcher,** for Claude's desktop app. Tests with invented files: no file, no time, a time from before the news, a file that is being written, two sessions in the app with one ID, and that nothing is read once all is seen.
+5. [ ] **The watcher,** for Claude's desktop app. Tests with invented files: no file, no time, a time from before the news, news on both sides of the time, a file that is being written, two sessions in the app with one ID, and that nothing is read once all is seen.
 6. [ ] **Android,** from cases in `tests/cases`. Tests: the row, the page, and what TalkBack is given to say.
 7. [ ] **iOS:** the same, with VoiceOver.
 
 **To see on real sessions:** whether bold titles are still rare enough to help. If most of the board is bold after a day, finished turns are too much news.
 
+**Left out, decided on 2026-12-26:** to count the selected session as seen while Claude's app is in front and I use the keyboard or mouse. It would cover the cases that the app's file does not tell, but it needs code for each system that looks at which app is in front. Until then such a title stays bold until I select the session again, prompt it or open it here: too much is marked, and never too little.
+
 **Later, if I miss them:** a filter and a quick filter for what is unseen, and a command that makes a session unseen again.
 
-Done when a turn that finished while I was away is bold on the computer and on the phone, and opening it on one of them makes it plain on both; when a session that I read in Claude's app without a prompt is plain too, if step 1 allows it; and when no notification, count or order is another one than before.
+Done when a turn that finished while I was away is bold on the computer and on the phone, and opening it on one of them makes it plain on both; when a session that I select in Claude's app after its turn ended is plain too, without a prompt; and when no notification, count or order is another one than before.
