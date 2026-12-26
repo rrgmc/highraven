@@ -60,33 +60,24 @@ class TestPresets : public QObject
     Q_OBJECT
 
 private slots:
-    void names()
-    {
-        QCOMPARE(presets::names(),
-                 (QStringList{QStringLiteral("Full"), QStringLiteral("Two side by side"),
-                              QStringLiteral("Two stacked"), QStringLiteral("Grid of four"),
-                              QStringLiteral("One large on top, two below"),
-                              QStringLiteral("One large on the left, two stacked on the right"),
-                              QStringLiteral("Tabs")}));
-    }
-
     void cellCounts_data()
     {
         QTest::addColumn<int>("index");
         QTest::addColumn<int>("cells");
-        QTest::newRow("full") << 0 << 1;
-        QTest::newRow("side by side") << 1 << 2;
-        QTest::newRow("stacked") << 2 << 2;
-        QTest::newRow("grid") << 3 << 4;
-        QTest::newRow("large on top") << 4 << 3;
-        QTest::newRow("large on the left") << 5 << 3;
-        QTest::newRow("tabs") << 6 << 1;
+        QTest::newRow("Full") << 0 << 1;
+        QTest::newRow("Two side by side") << 1 << 2;
+        QTest::newRow("Two stacked") << 2 << 2;
+        QTest::newRow("Grid of four") << 3 << 4;
+        QTest::newRow("One large on top, two below") << 4 << 3;
+        QTest::newRow("One large on the left, two stacked on the right") << 5 << 3;
+        QTest::newRow("Tabs") << 6 << 1;
     }
 
     void cellCounts()
     {
         QFETCH(int, index);
         QFETCH(int, cells);
+        QCOMPARE(presets::names().value(index), QString::fromLatin1(QTest::currentDataTag()));
 
         const LayoutNode empty = presets::build(index);
         QCOMPARE(int(layout::cellPaths(empty).size()), cells);
