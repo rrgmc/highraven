@@ -1,6 +1,8 @@
 #include "ui/UpdateNotifier.h"
 
 #include "platform/core/PrivateFiles.h"
+#include "ui/ChangelogDialog.h"
+#include "ui/UpdateDialog.h"
 
 #include <highraven/Version.h>
 
@@ -12,12 +14,9 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMessageBox>
-#include <QPushButton>
-#include <QRegularExpression>
 #include <QSaveFile>
 #include <QWidget>
 
-#include <array>
 #include <utility>
 
 namespace highraven
@@ -31,6 +30,8 @@ namespace
 
 const QString LastCheckKey = u"lastCheck"_s;
 const QString SkippedKey = u"skippedVersion"_s;
+constexpr QStringView Owner = u"rrgmc";
+constexpr QStringView Repository = u"highraven";
 
 QJsonObject read(const QString &file)
 {
@@ -55,15 +56,31 @@ void write(const QString &file, const QString &key, const QString &value)
         qWarning("updates: %s", qPrintable(output.errorString()));
 }
 
+// An address or a file from the environment, for trying it.
+QUrl chosenUrl(const char *variable, const QUrl &standard)
+{
+    const QString other = qEnvironmentVariable(variable);
+    return other.isEmpty() ? standard
+                           : QUrl::fromUserInput(other, QDir::currentPath(), QUrl::AssumeLocalFile);
+}
+
+UpdateNotifier::Options withBrowser(UpdateNotifier::Options options)
+{
+    if (!options.openUrl)
+        options.openUrl = [](const QUrl &url) { QDesktopServices::openUrl(url); };
+    return options;
+}
+
 } // namespace
 
 UpdateNotifier::UpdateNotifier(Options options, QWidget *window, QObject *parent)
-    : QObject(parent), m_options(std::move(options)), m_window(window)
+    : QObject(parent), m_options(withBrowser(std::move(options))), m_window(window)
 {
     uc::Checker::Options checker;
     checker.appName = u"highraven"_s;
     checker.currentVersion = QString::fromLatin1(kVersion);
     checker.manifestUrl = m_options.manifest;
+    checker.changelogUrl = m_options.changelog;
     checker.platform = m_options.platform;
     m_checker = new uc::Checker(std::move(checker), this);
     connect(m_checker, &uc::Checker::finished, this, &UpdateNotifier::finished);
@@ -74,26 +91,12 @@ UpdateNotifier::UpdateNotifier(Options options, QWidget *window, QObject *parent
 
 QUrl UpdateNotifier::manifestUrl()
 {
-    const QString other = qEnvironmentVariable("HIGHRAVEN_UPDATE_URL");
-    return other.isEmpty() ? uc::manifestUrl(u"rrgmc", u"highraven")
-                           : QUrl::fromUserInput(other, QDir::currentPath(), QUrl::AssumeLocalFile);
+    return chosenUrl("HIGHRAVEN_UPDATE_URL", uc::manifestUrl(Owner, Repository));
 }
 
-// As the Android app does it (updates/Release.kt). QTextDocument would lose the marks of the lists.
-QString UpdateNotifier::plainNotes(const QString &markdown)
+QUrl UpdateNotifier::changelogUrl()
 {
-    static const std::array<std::pair<QRegularExpression, QString>, 5> marks{{
-        {QRegularExpression(u"^ {0,3}#{1,6} +"_s, QRegularExpression::MultilineOption), {}},
-        {QRegularExpression(u"^( *)[-*+] +"_s, QRegularExpression::MultilineOption), u"\\1• "_s},
-        {QRegularExpression(u"!?\\[([^\\]]*)\\]\\([^)]*\\)"_s), u"\\1"_s},
-        {QRegularExpression(u"\\*\\*([^*]+)\\*\\*"_s), u"\\1"_s},
-        {QRegularExpression(u"`([^`]*)`"_s), u"\\1"_s},
-    }};
-    QString text = markdown;
-    text.replace("\r\n"_L1, "\n"_L1);
-    for (const auto &[mark, by] : marks)
-        text.replace(mark, by);
-    return text.trimmed();
+    return chosenUrl("HIGHRAVEN_CHANGELOG_URL", uc::changelogUrl(Owner, Repository));
 }
 
 void UpdateNotifier::start()
@@ -109,6 +112,19 @@ void UpdateNotifier::checkNow()
         m_askNext = !m_isAsked;
     else
         check(uc::Trigger::Manual);
+}
+
+void UpdateNotifier::showChangelog()
+{
+    if (!m_changelog) {
+        const QUrl page(u"https://github.com/%1/%2/releases"_s.arg(Owner, Repository));
+        m_changelog = new ChangelogDialog(m_options.changelog, page, m_options.openUrl, m_window);
+        m_changelog->setAttribute(Qt::WA_DeleteOnClose);
+        m_changelog->setWindowModality(Qt::NonModal);
+        m_changelog->show();
+    }
+    m_changelog->raise();
+    m_changelog->activateWindow();
 }
 
 void UpdateNotifier::check(uc::Trigger trigger)
@@ -154,7 +170,7 @@ bool UpdateNotifier::canShow() const
     return m_window->isVisible() && !m_window->isMinimized();
 }
 
-void UpdateNotifier::put(QMessageBox *box)
+void UpdateNotifier::put(QDialog *box)
 {
     if (m_box)
         m_box->close();
@@ -162,7 +178,6 @@ void UpdateNotifier::put(QMessageBox *box)
     // Not modal: the user can go on, and answer later.
     box->setAttribute(Qt::WA_DeleteOnClose);
     box->setWindowModality(Qt::NonModal);
-    box->setTextFormat(Qt::PlainText);
     box->show();
 }
 
@@ -171,6 +186,7 @@ void UpdateNotifier::showAnswer(bool isWarning, const QString &text)
     auto *box = new QMessageBox(isWarning ? QMessageBox::Warning : QMessageBox::Information,
                                 tr("Check for Updates"), text, QMessageBox::Ok, m_window);
     box->setObjectName(u"updateAnswer"_s);
+    box->setTextFormat(Qt::PlainText);
     m_shown.clear();
     put(box);
 }
@@ -182,36 +198,12 @@ void UpdateNotifier::showUpdate(const uc::Update &update)
         m_box->raise();
         return;
     }
-    auto *box = new QMessageBox(m_window);
-    box->setObjectName(u"updateNotice"_s);
-    box->setIcon(QMessageBox::Information);
-    box->setWindowTitle(tr("Update Available"));
-    box->setText(tr("High Raven %1 is available. You have %2.")
-                     .arg(update.version, QLatin1String(kVersion)));
-    box->setInformativeText(update.asset ? tr("Download the new version now?")
-                                         : tr("Open the page of the release now?"));
-    if (const QString notes = plainNotes(update.notes); !notes.isEmpty())
-        box->setDetailedText(notes);
-    QPushButton *download =
-        box->addButton(update.asset ? tr("&Download") : tr("&Open"), QMessageBox::AcceptRole);
-    download->setObjectName(u"updateDownload"_s);
-    QPushButton *skip = box->addButton(tr("&Skip This Version"), QMessageBox::DestructiveRole);
-    skip->setObjectName(u"updateSkip"_s);
-    QPushButton *later = box->addButton(tr("&Later"), QMessageBox::RejectRole);
-    later->setObjectName(u"updateLater"_s);
-    box->setDefaultButton(download);
-    box->setEscapeButton(later);
-
-    connect(box, &QMessageBox::buttonClicked, this,
-            [this, download, skip, version = update.version,
-             url = update.asset ? update.asset->url : update.url](const QAbstractButton *button) {
-                if (button == skip)
-                    write(m_options.file, SkippedKey, version);
-                else if (button == download && m_options.openUrl)
-                    m_options.openUrl(url);
-                else if (button == download)
-                    QDesktopServices::openUrl(url);
-            });
+    auto *box = new UpdateDialog(update, m_options.openUrl, m_window);
+    connect(
+        box, &UpdateDialog::downloadChosen, this,
+        [this, url = update.asset ? update.asset->url : update.url] { m_options.openUrl(url); });
+    connect(box, &UpdateDialog::skipChosen, this,
+            [this, version = update.version] { write(m_options.file, SkippedKey, version); });
     m_shown = update.version;
     put(box);
 }

@@ -243,6 +243,8 @@ int main(int argc, char *argv[])
                            &window);
     QObject::connect(&window, &MainWindow::checkForUpdatesRequested, &updates,
                      &UpdateNotifier::checkNow);
+    QObject::connect(&window, &MainWindow::changelogRequested, &updates,
+                     &UpdateNotifier::showChangelog);
     if (maySetUpSystem()) // a test never asks GitHub
         updates.start();
     window.start(startHidden);

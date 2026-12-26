@@ -389,6 +389,9 @@ private slots:
         QSignalSpy asked(window.get(), &MainWindow::checkForUpdatesRequested);
         window->findChild<QAction *>("checkForUpdates")->trigger();
         QCOMPARE(asked.count(), 1);
+        QSignalSpy changelog(window.get(), &MainWindow::changelogRequested);
+        window->findChild<QAction *>("changelog")->trigger();
+        QCOMPARE(changelog.count(), 1);
     }
 
     void startAtSignInSetting()
