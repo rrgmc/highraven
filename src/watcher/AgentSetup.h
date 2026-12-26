@@ -59,11 +59,6 @@ HooksChange uninstallAgentHooks(const AppPaths &paths, const AgentFolder &folder
 bool setUpAgentFolder(const AppPaths &paths, const AgentFolder &folder, bool withSkill,
                       std::optional<bool> keepTasks, QString *error);
 
-// Puts what is there right, in the folders that have had our hooks, after our programs moved: the
-// hooks that name an old path, and the skill. Adds neither where the user has none. Gives what went
-// wrong.
-QStringList renewAgentFolders(const AppPaths &paths);
-
 // Takes the hooks and the skill out. `changed` says whether there were hooks.
 bool clearAgentFolder(const AppPaths &paths, const AgentFolder &folder, QString *error,
                       bool *changed = nullptr);

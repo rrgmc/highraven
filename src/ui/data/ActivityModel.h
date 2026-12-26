@@ -60,6 +60,6 @@ private:
 };
 
 // The lines of the feed for these entries, newest first (tests/cases/feed.json).
-std::vector<ActivityRow> feedRows(const QList<Activity> &entries, ActivityModel::Shows shows);
+std::vector<ActivityRow> feedRows(const QList<Activity> &entries);
 
 } // namespace highraven

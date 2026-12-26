@@ -66,6 +66,7 @@ private slots:
     void theAgentGoesOnByItself();
     void theSkillsTurnIsNoWork();
     void repositories();
+    void changedRepositories();
     void whenASummaryIsDue();
     void whenItsProgressIsDue();
     void survivesARestart();
@@ -203,6 +204,29 @@ void SessionCacheTest::repositories()
     QCOMPARE(folders(session), QStringList{u"/r1"_s} + many.sliced(3, 7));
 }
 
+// A look at a repository says nothing of when it was changed.
+void SessionCacheTest::changedRepositories()
+{
+    CachedSession session;
+    const QStringList both{u"/shop"_s, u"/tools"_s};
+    session.touch(both, kMorning);
+    QVERIFY(!session.repositories[0].changed.isValid());
+    // The first change counts, however short after the last look.
+    session.touch(both, kMorning.addSecs(60), {u"/tools"_s});
+    QCOMPARE(folders(session), both);
+    QVERIFY(!session.repositories[0].changed.isValid());
+    QCOMPARE(session.repositories[1].changed, kMorning.addSecs(60));
+    // The next one only a while after it, as with a look.
+    session.touch(both, kMorning.addSecs(120), {u"/tools"_s});
+    QCOMPARE(session.repositories[1].changed, kMorning.addSecs(60));
+    session.touch({u"/tools"_s}, kMorning.addSecs(600));
+    QCOMPARE(session.repositories[0].folder, u"/tools"_s);
+    QCOMPARE(session.repositories[0].changed, kMorning.addSecs(60));
+    session.touch({u"/tools"_s}, kMorning.addSecs(660), {u"/tools"_s});
+    QCOMPARE(session.repositories[0].changed, kMorning.addSecs(660));
+    QCOMPARE(CachedSession::fromJson(session.toJson()).repositories, session.repositories);
+}
+
 void SessionCacheTest::whenItsProgressIsDue()
 {
     CachedSession session;
@@ -274,6 +298,8 @@ void SessionCacheTest::survivesARestart()
         session.questions = 3;
         session.record(autoMerge(true), 5);
         session.record(stop(u"built"_s), 5);
+        session.questionOpen = true;
+        session.openTurn = CachedSession::OpenTurn{u"t.jsonl"_s, 5, 6};
         session.touch({u"/shop"_s}, kMorning);
         session.summaryTried = session.summarySent = session.summaryByHand = kMorning;
         session.progressTried = session.progressSent = kMorning;
@@ -305,6 +331,8 @@ void SessionCacheTest::survivesARestart()
     QCOMPARE(session->question, u"Merge it?"_s);
     QCOMPARE(session->options, (QStringList{u"Yes"_s, u"Not now"_s}));
     QCOMPARE(session->questions, 3);
+    QVERIFY(session->questionOpen);
+    QVERIFY(session->openTurn == (CachedSession::OpenTurn{u"t.jsonl"_s, 5, 6}));
     QCOMPARE(session->waits.size(), 1);
     QCOMPARE(session->repositories, (QList<CachedSession::Repository>{{u"/shop"_s, kMorning}}));
     QCOMPARE(session->summaryByHand, kMorning);

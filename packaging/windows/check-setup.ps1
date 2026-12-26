@@ -315,56 +315,6 @@ try {
     Test-That "gives up when a file stays in use (exit code $code)" ($code -eq 3)
     Test-That 'and starts again what it stopped' (Wait-Until { (Get-RunningNames) -eq $all })
 
-    # ---- From before 0.6.0, with Reporter and its app (docs/one-app.md, "From before 0.6.0"). Copies
-    # of today's programs stand in for the old ones: the setup stops either with the same command.
-    function Stop-Everything {
-        $null = Invoke-Program (Join-Path $folder 'highraven.exe') 'quit'
-        $null = Invoke-Program $collector 'stop'
-        Wait-Until { -not (Get-Running) }
-    }
-    $oldReporter = Join-Path $folder 'highraven-reporter.exe'
-    $oldTray = Join-Path $folder 'highraven-reporter-tray.exe'
-    $newTray = Join-Path $folder 'highraven-collector-tray.exe'
-    $oldLink = Join-Path $menu 'High Raven Reporter.lnk'
-    Test-That 'from 0.5.0: nothing runs' (Stop-Everything)
-    Copy-Item $collector $oldReporter
-    Move-Item $newTray $oldTray
-    'a shortcut' | Set-Content $oldLink
-    Start-Process $oldTray -WindowStyle Hidden
-    Test-That "from 0.5.0: Reporter's app runs" (Wait-Until { (Invoke-Program $oldReporter 'status watching') -eq 0 })
-    Test-That 'from 0.5.0: upgrades' ((Install-Copy) -eq 0)
-    Test-That "from 0.5.0: today's app runs in its place: $(Get-RunningNames)" (Wait-Until { (Get-RunningNames) -eq $withoutWindow })
-    Test-That 'the old programs are gone' (-not (Test-Path $oldReporter) -and -not (Test-Path $oldTray))
-    Test-That 'with their entry in the start menu' (-not (Test-Path $oldLink))
-    Test-That 'and it goes on with what it had' (Wait-Until { (& $collector status watching) -match 'reached, followed' })
-
-    # The folder and the hooks of before, as a version that is not started leaves them.
-    Test-That 'the old folder: nothing runs' (Stop-Everything)
-    Move-Item (Join-Path $data 'watcher') (Join-Path $data 'reporter')
-    $hooksNow = Get-Settings
-    $hooksNow.Replace('highraven-hook', 'elsewhere/highraven-hook') |
-        Set-Content (Join-Path $claude 'settings.json') -Encoding ascii
-    Test-That 'renews' ((Invoke-Program $collector 'renew') -eq 0)
-    Test-That 'the folder is moved' ((Test-Path (Join-Path $data 'watcher\collectors.json')) -and -not (Test-Path (Join-Path $data 'reporter')))
-    Test-That 'the hooks name the program that is there' ((Get-Settings) -notmatch 'elsewhere' -and (Get-Settings) -match 'highraven-hook')
-
-    # ---- From 0.4.0, whose collector had an app of its own that ran, while Reporter ran without its
-    # app (docs/one-app.md, "From the two apps of today").
-    $identity = Join-Path $data 'collector\identity.pem'
-    $keyHash = (Get-FileHash $identity).Hash
-    '{"listen": "127.0.0.1", "port": 0}' | Set-Content $config -Encoding ascii # no role yet
-    Copy-Item $collector $oldReporter
-    Copy-Item $collector $newTray -Force # stands in for the collector's own app
-    Start-Process $newTray -ArgumentList 'run storing' -WindowStyle Hidden
-    Test-That "0.4.0: the collector's app runs" (Wait-Until { (Invoke-Program $collector 'status storing') -eq 0 })
-    Start-Process $oldReporter -ArgumentList 'run watching' -WindowStyle Hidden
-    Test-That '0.4.0: and Reporter' (Wait-Until { (Invoke-Program $collector 'status watching') -eq 0 })
-    Test-That 'from 0.4.0: upgrades' ((Install-Copy) -eq 0)
-    Test-That "from 0.4.0: today's app runs in place of both: $(Get-RunningNames)" (Wait-Until { (Get-RunningNames) -eq $withoutWindow })
-    Test-That 'this computer is the primary' (Wait-Until { (Get-Content $config -Raw) -match '"role": "primary"' })
-    Test-That 'with the same key' ((Get-FileHash $identity).Hash -eq $keyHash)
-    Test-That 'and is found' (Wait-Until { (& $collector status watching) -match 'reached, followed' })
-
     # ---- Removing
     $null = Wait-Until { (Invoke-Program $collector 'status watching') -eq 0 }
     $null = Invoke-Program (Join-Path $folder 'uninstall.exe') '/S /TEST'

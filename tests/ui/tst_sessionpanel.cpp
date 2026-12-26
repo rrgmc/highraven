@@ -1,4 +1,4 @@
-// The session list as a widget, over the real collector: its groups, menus, clicks and dragging,
+// The session list as a widget, over a board in memory: its groups, menus, clicks and dragging,
 // and how it keeps its place.
 #include "InMemorySessionPanelFixture.h"
 #include "UrlSink.h"
@@ -140,10 +140,14 @@ private slots:
         }
 
         // With a second account, it says which one the app must show.
+        Event here = one->tool(live->now());
+        here.accountId = "work";
         Script other("other");
-        Event start = other.start(live->now());
-        start.account = "home";
-        live->board().apply({start});
+        Event there = other.start(live->now());
+        there.accountId = "home";
+        live->board().apply({here, there});
+        for (const char *account : {"work", "home"})
+            live->board().setAccountName(account, account);
         QCOMPARE(menuOf("First")->findChild<QAction *>("openInApp")->text(),
                  QStringLiteral("Open in Claude (work)"));
     }

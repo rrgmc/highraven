@@ -229,8 +229,6 @@ The watcher says which account a session runs under, and the collector has [its 
 - **A session of the Desktop app** runs under the app's own sign-in. Its hooks have it in `app_account`, which counts only when the app's program is directly above the session's `claude`: a session started from inside it has the same variables, but the account of its folder. With no processes to see, the session keeps what was known of it, else it is the folder's.
 - **A test copy** runs no `claude` that its config does not name, so there every folder stands for its account.
 
-Older versions put a label into the hooks and the skill (`--account work`). It is still accepted and means nothing now. Hooks that have it are out of date, so the window for them opens once after the update; until then they work as they are.
-
 ## Project
 
 - A project is the last two segments of the git remote (`example/shop`), so one repository is one project on every machine. Without a remote it is the main repository's folder name, then the folder's own.
@@ -246,6 +244,7 @@ A session can work in several, such as one started in a folder that holds many.
 - **Only where it works.** Sessions look into each other's worktrees: for a build, a diff, a test's log. So another worktree of a repository that the session already works in counts only once the session starts there, moves there (`EnterWorktree`), edits a file there with a tool, or runs `git commit`, `push`, `merge`, `rebase`, `cherry-pick`, `revert` or `am` there. `cwd` alone does not say so, since it [follows `cd`](claude-code.md#events-used). Files that only a shell command changed are not seen until they are committed. Once it counts, a look is enough to keep it.
 - **Not on other servers.** On Windows, only looking at `\\server\share` signs in to that server, and one that is not there takes seconds. So such a path counts only when the session itself works on that server. The same goes for what the `.git` file and `commondir` of a repository lead to, which may be a stranger's: git is not asked there either. A drive that is connected to a server counts as being on it.
 - **Reading one,** with no git process: a `.git` file leads to the worktree's git folder, and its `commondir` to the main one; that is also how a worktree is told from a main checkout, which a submodule is too. `HEAD` holds a branch or a commit. The commit of a branch is in its loose file, else in `packed-refs`. What cannot be read is sent with no branch. Only files are read, never a pipe or a device, and of `packed-refs` the first 64 MB.
+- **Looked at or changed.** The time of the last touch counts any of these. The time of the last change counts only an edit with a tool, or one of those `git` commands: the UIs [put the changed ones first](design.md#the-order-of-repositories). Both are renewed at most every 10 minutes.
 - **Remembering them.** At most 10 per session, the most recently touched first, each dropped after a day untouched, or at the next event once its folder is gone, as a worktree's is after the merge. One that is there but cannot be read stays. Branches are read again for every event, since they change under a session.
 - **On the wire,** `dir` is relative to `cwd`: `.` for the nearest repository holding it, a relative path inside it, and only the folder's name for one outside, such as the main checkout around a worktree, so no other absolute path is sent.
 - `SessionEnd` sends none.
@@ -351,7 +350,7 @@ The watcher can also write [how far a session is](protocol.md#progress), so that
 - **The time left and the interval** are sent as [seconds](protocol.md#progress). `ETA` is asked for only when a rough figure comes to mind. A range, `30-45m`, counts as its middle. One without a unit, one that is not understood as a whole (`1h30`, `14:30`) and one of more than 7 days are left out, and the rest of the reply counts. `Every` is written only while a scheduled task runs the skill.
 - **It runs no command for that:** the text would be part of a command line, where a quote in it ends the argument and the rest is run. Only linking a pull request does, with an address.
 - `highraven-collector summary --text '…'` is for scripts and other agents. It finds the session in `CLAUDE_CODE_SESSION_ID`, Codex's `CODEX_SESSION_ID`, or Antigravity's `ANTIGRAVITY_CONVERSATION_ID`.
-- The command, and the one for a link, clear the mark, so a turn never sends two. The skill of older versions still runs the first one.
+- The command, and the one for a link, clear the mark, so a turn never sends two.
 - That turn is not cached and starts no automatic summary.
 - **A third skill opens the window:** `/highraven-open` has the agent run `highraven-collector open`, which has the UI on that computer [select the session](design.md#a-click-on-a-notification) as a clicked notification does, and starts the UI when none runs. The reply is only the line that the command printed. Its turn has [`for_report`](protocol.md#fields-by-type) too, but sends no report. The window is on the computer where the session runs, so for a session over SSH it is the other one.
 
@@ -396,7 +395,6 @@ These are those about the watcher. `highraven-collector` has [the storing part's
 | `open` | show the session that runs it in the UI on this computer, which it starts when none runs. `--session <id>`, with `--agent` when it is not Claude Code's, names another one. The collector need not run |
 | `summarize --session <id> [--progress] [--dry-run]` | the automatic summary, or how far the session is, once, by hand |
 | `terminal --session <id>` | bring the terminal of a running session [to the front](design.md#showing-the-terminal). The UI runs it. It can take the front only when the program that starts it has it |
-| `renew` | for the installers: the hooks, the skills and the entry at sign-in name the programs that are there |
 | `skill` | write the skills into a config folder (`--dir`), or print one (`--name highraven-progress`, else the one for the summary). `--agent claude\|codex\|antigravity` says whose, else it is the agent whose hooks the folder has had, or Claude Code; a file someone else wrote is kept, unless `--force` |
 
 The exit code is 0 when the command did its work, 1 when it could not, and 2 when the command line is wrong. `terminal` gives 3 when the window is in front, but maybe with another tab, and says why on stderr. `stop`, `status`, `summarize`, `terminal` and `autostart` reach the running watcher by a local socket that only its user can open. `summary` and `link` go the hooks' way, spool included.
@@ -453,7 +451,7 @@ The app, `highraven-collector-tray`, has one icon for the watcher and for [this 
 ### The collector beside it
 
 - **It starts again when it ends by itself,** after 5 s, then 1 min, then every 5 min, as [the Windows service](collector.md#the-windows-service) does. Meanwhile the icon shows trouble, and the menu the collector's last words.
-- **One that runs already is used as it is,** such as one started in a terminal, or by the app before it crashed: the lock says so. One that the app finds running at its first start after the upgrade from 0.4.0 is taken over the same way. When the app crashes, the collector goes on, and the next start finds it.
+- **One that runs already is used as it is,** such as one started in a terminal, or by the app before it crashed: the lock says so. When the app crashes, the collector goes on, and the next start finds it.
 - **Stopping the app stops both,** from the menu (**Stop Collector**) or with `highraven-collector stop`. With other computers that report to this one, the menu asks first and says how many.
 - **At the end of the session the app stops the collector** before it ends itself, asking it again until it answers, for 5 s at most, and never with a question. On Windows nothing else tells the collector of a sign-out ([why](platforms.md#ending-with-the-app-and-at-a-sign-out-windows)). On macOS an ordinary quit arrives the same way. Past the limit, one that the app started is ended the hard way, which loses nothing. When the app still runs a minute later, the sign-out was canceled, and it starts the collector again.
 - **A collector that runs as a Windows service** is shown, and left alone, and the app starts none of its own.

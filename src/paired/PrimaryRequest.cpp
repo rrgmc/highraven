@@ -95,10 +95,6 @@ void PrimaryRequest::take(const PinnedAnswer &answer)
                               .arg(name));
         return;
     }
-    if (answer.status == 404) {
-        emit failed(tr("\"%1\" is too old to step down.").arg(name));
-        return;
-    }
     if ((answer.status == 409 && code == "read_only"_L1) ||
         (answer.status == 503 && code == "others_off"_L1)) {
         emit failed(tr("\"%1\" is a secondary itself now.").arg(name));

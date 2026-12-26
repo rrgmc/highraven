@@ -71,7 +71,6 @@ void PrimaryMarks::connectionChanged()
     }
     m_every.stop();
     m_soon.stop();
-    m_kinds.reset(); // it can come back as another version
     if (m_isRunning) {
         stop();
         finish(u"the connection to \"%1\" ended"_s.arg(m_name));
@@ -97,36 +96,22 @@ void PrimaryMarks::syncNow()
         return;
     }
     m_isRunning = true;
-    m_isFetched = false;
     m_sent = 0;
     m_unknown = 0;
     m_taken = 0;
-    if (m_kinds)
-        send();
-    else
-        fetch();
-}
-
-void PrimaryMarks::send()
-{
     try {
-        m_toSend = m_board.pendingMarks(m_machine, *m_kinds);
+        m_toSend = m_board.pendingMarks(m_machine);
     } catch (const StoreError &error) {
         finish(error.message());
         return;
     }
-    if (!m_toSend.isEmpty())
-        m_isFetched = false;
     sendNext();
 }
 
 void PrimaryMarks::sendNext()
 {
     if (m_toSend.isEmpty()) {
-        if (m_isFetched)
-            finishWell();
-        else
-            fetch();
+        fetch();
         return;
     }
     PinnedClient *client = m_connection.client();
@@ -177,11 +162,8 @@ void PrimaryMarks::fetch()
         finish(error.message());
         return;
     }
-    // It leaves out the kinds that are not named.
-    static const QByteArray kinds =
-        SessionMark::namesOf(SessionMark::allKinds()).join(u',').toLatin1();
-    m_reply = client->send("GET", "/marks?since=" + QByteArray::number(since) + "&kinds=" + kinds,
-                           {}, m_timing.limit, kMaxAnswer);
+    m_reply = client->send("GET", "/marks?since=" + QByteArray::number(since), {}, m_timing.limit,
+                           kMaxAnswer);
     connect(m_reply, &PinnedReply::finished, this, &PrimaryMarks::fetched);
 }
 
@@ -213,14 +195,7 @@ void PrimaryMarks::fetched(const PinnedAnswer &answer)
         finish(error.message());
         return;
     }
-    m_isFetched = true;
     m_taken += marks.size();
-    if (!m_kinds) {
-        const QStringList kinds = textsAt(json, "kinds"_L1);
-        m_kinds = kinds.isEmpty() ? SessionMark::firstKinds() : SessionMark::kindsOf(kinds);
-        send();
-        return;
-    }
     finishWell();
 }
 
@@ -249,8 +224,6 @@ bool PrimaryMarks::isGood(const PinnedAnswer &answer)
     if (answer.status == 401) {
         m_connection.lookNow(); // it learns whether the token was taken back
         finish(u"\"%1\" refused the token"_s.arg(m_name));
-    } else if (answer.status == 404) {
-        finish(u"\"%1\" is too old to take marks: it needs an upgrade"_s.arg(m_name));
     } else if (answer.status == 409 && json && json->value("error"_L1) == "read_only"_L1) {
         finish(u"\"%1\" is a secondary itself, and takes no marks"_s.arg(m_name));
     } else {

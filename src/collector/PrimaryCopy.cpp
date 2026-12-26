@@ -19,7 +19,6 @@ namespace
 const QString kWaiting = u"waiting"_s;
 const QString kCopied = u"copied"_s;
 const QString kFailed = u"failed"_s;
-const QString kUpgrade = u"upgrade"_s;
 const QString kNoToken = u"no_token"_s;
 const QString kRevoked = u"revoked"_s;
 
@@ -96,8 +95,8 @@ void PrimaryCopy::connectionChanged()
             setState(kFailed, isASecondary());
             return;
         }
-        // A set with a mistake, or a primary to upgrade, is still the last word of it.
-        if (m_state.state != kFailed && m_state.state != kUpgrade)
+        // A set with a mistake is still the last word of it.
+        if (m_state.state != kFailed)
             setState(kWaiting);
         return;
     case PrimaryConnection::State::NoToken:
@@ -159,9 +158,6 @@ void PrimaryCopy::heard(const PinnedAnswer &answer)
         } else {
             setState(kFailed, u"the settings of \"%1\" were not copied: %2"_s.arg(m_name, error));
         }
-    } else if (answer.status == 404) {
-        setState(kUpgrade,
-                 u"\"%1\" is too old to be copied from: it needs an upgrade"_s.arg(m_name));
     } else if (answer.status == 401) {
         m_connection.lookNow(); // it learns whether it was taken back
     } else if ((answer.status == 409 && json && json->value("error"_L1) == "read_only"_L1) ||

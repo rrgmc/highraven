@@ -98,43 +98,11 @@ public struct PairingStarted: Hashable, Sendable {
 /// Whether the answer to `reveal` or `status` says that the collector's user clicked Allow.
 public func isPairingAllowed(_ answer: JSONObject) -> Bool { answer.text("state") == "allowed" }
 
-/// The collector's answer to `collect`.
-public enum PairingCollected: Hashable, Sendable {
-    /// This device's one token.
-    case viewer(token: String)
-    /// From a collector that does not know viewers and took this device for a computer. The token is
-    /// good for one thing: to remove itself again, with `DELETE /machines/this`.
-    case tooOld(uiToken: String)
-
-    /// Nil when it has neither.
-    public init?(json: JSONObject) {
-        let viewer = json.text("viewer_token")
-        let ui = json.text("ui_token")
-        if isToken(viewer, "hrv_") {
-            self = .viewer(token: viewer)
-        } else if isToken(ui, "hru_") {
-            self = .tooOld(uiToken: ui)
-        } else {
-            return nil
-        }
-    }
-}
-
-/// Never the token, in a log or anywhere else.
-extension PairingCollected: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
-    public var description: String {
-        switch self {
-        case .viewer: "viewer"
-        case .tooOld: "tooOld"
-        }
-    }
-
-    public var debugDescription: String { description }
-
-    public var customMirror: Mirror { Mirror(self, children: []) }
-}
-
-private func isToken(_ text: String, _ start: String) -> Bool {
-    text.utf8.count == 47 && text.utf8.starts(with: start.utf8)
-        && text.utf8.dropFirst(4).allSatisfy { isLetter($0) || isDigit($0) || "_-".utf8.contains($0) }
+/// This device's one token, from the collector's answer to `collect`. Nil when it has none.
+public func viewerToken(_ answer: JSONObject) -> String? {
+    let token = answer.text("viewer_token")
+    let isOne =
+        token.utf8.count == 47 && token.utf8.starts(with: "hrv_".utf8)
+        && token.utf8.dropFirst(4).allSatisfy { isLetter($0) || isDigit($0) || "_-".utf8.contains($0) }
+    return isOne ? token : nil
 }

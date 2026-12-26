@@ -7,9 +7,6 @@ import Observation
 @MainActor
 @Observable
 public final class AppSettings {
-    /// Of every list of sessions, from before there were session layouts. Only `LayoutList.convert` reads them,
-    /// and they stay in the file for an older version.
-    public private(set) var symbols = SymbolLook()
     public private(set) var board = BoardChoice()
 
     /// Since when the user has paused the app, on disk as the system ends the app when it likes. Only the
@@ -27,12 +24,9 @@ public final class AppSettings {
     /// Once, before anything shows.
     public func load() {
         if case .text(let text) = StoredText(file) { stored = jsonObject(of: text) ?? [:] }
-        symbols = SymbolChoice(json: stored).over(SymbolLook())
         board = BoardChoice(json: stored.object("board"))
         pausedSince = stored.time("paused_since")
     }
-
-    var isStored: Bool { FileManager.default.fileExists(atPath: file.path) }
 
     /// False when it could not be written: it stays for as long as the app runs.
     @discardableResult

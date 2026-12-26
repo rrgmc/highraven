@@ -113,8 +113,8 @@ bool FilterForm::has(SessionFilter::Field SessionFilter::*member) const
     return m_part == Part::All || isState == (m_part == Part::State);
 }
 
-// What there is to choose is the collector's to say. Without any, as with an older one, a field
-// shows only while the filter has it.
+// What there is to choose is the collector's to say. Until it has, a field shows only while the
+// filter has it.
 void FilterForm::addAttention(const AttentionChoices &choices)
 {
     QList<Value> levels;

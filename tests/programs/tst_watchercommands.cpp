@@ -37,22 +37,18 @@ private slots:
     void wrongUse();
     void startsAndStops();
     void aConfigThatIsWrong();
-    void statusWithoutWatcher();
     void installsAndUninstalls();
     void uninstallsEverywhere();
     void installsForCodex();
     void turnsOnTheTaskList();
     void installsForAntigravity();
-    void installsNowhereElse();
     void writesTheSkill();
     void theSkillsCommandLine_data();
     void theSkillsCommandLine();
     void summaryWithWatcher();
-    void summaryWithoutWatcher();
+    void keepsReportsWithoutWatcher();
     void pausesAndResumes();
-    void links();
-    void summarizesNothing();
-    void showsNoTerminal();
+    void sessionsThatNobodyKnows();
     void opensTheSession();
 
 private:
@@ -165,7 +161,15 @@ void WatcherCommandsTest::wrongUse()
 
 void WatcherCommandsTest::startsAndStops()
 {
-    Said said = run({u"start"_s});
+    Said said = run({u"status"_s});
+    QCOMPARE(said.code, 1);
+    QVERIFY2(said.output.startsWith("not running"_L1), qPrintable(said.output));
+    QCOMPARE(run({u"stop"_s}).code, 0); // it stays stopped
+    said = run({u"status"_s});
+    QCOMPARE(said.code, 1);
+    QVERIFY2(said.output.startsWith("stopped on purpose"_L1), qPrintable(said.output));
+
+    said = run({u"start"_s}); // from there too
     QVERIFY2(said.code == 0, qPrintable(said.error));
     QVERIFY2(said.output.startsWith("started"_L1), qPrintable(said.output));
     QVERIFY(isWatcherRunning());
@@ -185,9 +189,6 @@ void WatcherCommandsTest::startsAndStops()
     said = run({u"status"_s});
     QCOMPARE(said.code, 1);
     QVERIFY2(said.output.startsWith("stopped on purpose"_L1), qPrintable(said.output));
-    // And again, from there.
-    QCOMPARE(run({u"start"_s}).code, 0);
-    QCOMPARE(run({u"status"_s}).code, 0);
 }
 
 void WatcherCommandsTest::aConfigThatIsWrong()
@@ -202,16 +203,6 @@ void WatcherCommandsTest::aConfigThatIsWrong()
         QCOMPARE(said.code, 1);
         QVERIFY2(said.error.contains("heartbeat_seconds"_L1), qPrintable(said.error));
     }
-}
-
-void WatcherCommandsTest::statusWithoutWatcher()
-{
-    Said said = run({u"status"_s});
-    QCOMPARE(said.code, 1);
-    QVERIFY2(said.output.startsWith("not running"_L1), qPrintable(said.output));
-    QCOMPARE(run({u"stop"_s}).code, 0); // it stays stopped
-    said = run({u"status"_s});
-    QVERIFY2(said.output.startsWith("stopped on purpose"_L1), qPrintable(said.output));
 }
 
 void WatcherCommandsTest::installsAndUninstalls()
@@ -289,6 +280,7 @@ void WatcherCommandsTest::installsForCodex()
     Said said = run({u"install"_s, u"--agent"_s, u"codex"_s});
     QCOMPARE(said.code, 1);
     QVERIFY2(said.error.contains("is no folder"_L1), qPrintable(said.error));
+    QVERIFY(!QFile::exists(folder)); // nor is one made for a typing error
     QVERIFY(QDir().mkpath(folder));
     said = run({u"install"_s, u"--agent"_s, u"codex"_s});
     QVERIFY2(said.code == 0, qPrintable(said.error));
@@ -414,13 +406,6 @@ void WatcherCommandsTest::installsForAntigravity()
         QVERIFY(!QFile::exists(skillFile(folder, one)));
 }
 
-void WatcherCommandsTest::installsNowhereElse()
-{
-    const Said said = run({u"install"_s, u"--dir"_s, at(u"typing-error"_s)});
-    QCOMPARE(said.code, 1);
-    QVERIFY(!QFile::exists(at(u"typing-error"_s)));
-}
-
 void WatcherCommandsTest::writesTheSkill()
 {
     const QString folder = at(u"config"_s);
@@ -524,16 +509,16 @@ void WatcherCommandsTest::summaryWithWatcher()
     QVERIFY(watcher.stop());
 }
 
-// Watcher was stopped on purpose, so the summary waits, and Watcher is not started.
-void WatcherCommandsTest::summaryWithoutWatcher()
+// Watcher was stopped on purpose, so what a session says of itself waits, and Watcher is not
+// started.
+void WatcherCommandsTest::keepsReportsWithoutWatcher()
 {
     QCOMPARE(run({u"stop"_s}).code, 0);
     QVERIFY(run({u"summary"_s, u"--text"_s, u"x"_s}).error.contains("no session"_L1));
     QCOMPARE(spooled().size(), 0);
-    // With a label, as the skill of an older version has it.
-    const Said said = run({u"summary"_s, u"--account"_s, u"work"_s, u"--text"_s,
-                           u"The cart works;\n tests are in /home/someone/shop"_s},
-                          u"s1"_s);
+    Said said =
+        run({u"summary"_s, u"--text"_s, u"The cart works;\n tests are in /home/someone/shop"_s},
+            u"s1"_s);
     QVERIFY2(said.code == 0, qPrintable(said.error));
     QCOMPARE(said.output, u"summary kept until the collector runs"_s);
     const QList<Spool::File> files = spooled();
@@ -541,6 +526,13 @@ void WatcherCommandsTest::summaryWithoutWatcher()
     const QByteArray kept = *Spool::read(files.first());
     QVERIFY(kept.contains("tests are in shop"));
     QVERIFY(!kept.contains("someone/shop"));
+
+    said = run({u"link"_s, u"--session"_s, u"s1"_s, u"--pr"_s,
+                u"https://github.com/example/shop/pull/3"_s, u"--pr"_s,
+                u"https://github.com/example/shop/pull/4"_s});
+    QVERIFY2(said.code == 0, qPrintable(said.error));
+    QCOMPARE(said.output, u"links to 2 pull requests kept until the collector runs"_s);
+    QCOMPARE(spooled().size(), 2);
     // One that was started takes a moment to have its lock.
     QVERIFY(highraven::testing::staysFalse([this] { return isWatcherRunning(); }, 1s));
 }
@@ -559,39 +551,25 @@ void WatcherCommandsTest::pausesAndResumes()
     QVERIFY(!run({u"status"_s}).output.contains("paused"_L1));
 }
 
-void WatcherCommandsTest::links()
+void WatcherCommandsTest::sessionsThatNobodyKnows()
 {
+    const QStringList session{u"--session"_s, u"s1"_s};
+    const QStringList terminal = QStringList{u"terminal"_s} + session;
+    const QStringList summarize = QStringList{u"summarize"_s} + session;
     QCOMPARE(run({u"stop"_s}).code, 0);
-    const Said said = run({u"link"_s, u"--session"_s, u"s1"_s, u"--pr"_s,
-                           u"https://github.com/example/shop/pull/3"_s, u"--pr"_s,
-                           u"https://github.com/example/shop/pull/4"_s});
-    QVERIFY2(said.code == 0, qPrintable(said.error));
-    QCOMPARE(said.output, u"links to 2 pull requests kept until the collector runs"_s);
-    QCOMPARE(spooled().size(), 1);
-}
+    for (const QStringList &command : {terminal, summarize}) {
+        const Said said = run(command);
+        QCOMPARE(said.code, 1);
+        QVERIFY2(said.error.contains("does not run"_L1), qPrintable(said.error));
+    }
 
-void WatcherCommandsTest::summarizesNothing()
-{
-    QCOMPARE(run({u"stop"_s}).code, 0);
-    Said said = run({u"summarize"_s, u"--session"_s, u"s1"_s});
-    QCOMPARE(said.code, 1);
-    QVERIFY2(said.error.contains("does not run"_L1), qPrintable(said.error));
     QCOMPARE(run({u"start"_s}).code, 0);
-    said = run({u"summarize"_s, u"--session"_s, u"s1"_s, u"--progress"_s, u"--dry-run"_s});
-    QCOMPARE(said.code, 1);
-    QVERIFY2(said.error.contains("nothing is known"_L1), qPrintable(said.error));
-}
-
-void WatcherCommandsTest::showsNoTerminal()
-{
-    QCOMPARE(run({u"stop"_s}).code, 0);
-    Said said = run({u"terminal"_s, u"--session"_s, u"s1"_s});
-    QCOMPARE(said.code, 1);
-    QVERIFY2(said.error.contains("does not run"_L1), qPrintable(said.error));
-    QCOMPARE(run({u"start"_s}).code, 0);
-    said = run({u"terminal"_s, u"--session"_s, u"s1"_s});
+    Said said = run(terminal);
     QCOMPARE(said.code, 1);
     QVERIFY2(said.error.contains("no such session"_L1), qPrintable(said.error));
+    said = run(summarize + QStringList{u"--progress"_s, u"--dry-run"_s});
+    QCOMPARE(said.code, 1);
+    QVERIFY2(said.error.contains("nothing is known"_L1), qPrintable(said.error));
 }
 
 // The UI of this folder is asked, whether a collector runs or not. None is started here.

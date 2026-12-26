@@ -52,7 +52,6 @@ private:
         QPointer<PinnedReply> reply;
         QTimer retry;
         bool wasAnswering = false;
-        bool isTooOld = false; // it knows no readings
     };
 
     void follow();

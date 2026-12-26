@@ -64,7 +64,6 @@ extension LookAnswer {
         switch self {
         case .done: nil
         case .readOnly: "\(collector) copies the pills from its primary. Change them there."
-        case .tooOld: "\(collector) takes no pills from a phone yet. Update High Raven on that computer."
         case .refused: "\(collector) did not take the change."
         case .noAnswer: "\(collector) did not answer, so the change may not have been made."
         }

@@ -100,7 +100,6 @@ private slots:
     void leadsTo();
     void followsTheWaitOnCi();
     void followsOtherWork();
-    void followsWorkAfterTheTurn();
     void readsRules();
     void refusesOddRules();
     void looksOftenEnough();
@@ -262,33 +261,18 @@ void StateRulesTest::followsOtherWork()
     QVERIFY(!hasOtherWorkAfter(end, false));
     end.needs->canWait = true;
     QVERIFY(hasOtherWorkAfter(end, false));
+    // A count of subagents alone says nothing of other work.
+    Event counted = an(EventType::TurnEnd);
+    counted.runningSubagents = 2;
+    QVERIFY(!hasOtherWorkAfter(counted, false));
 
     Situation atWork;
     atWork.state = SessionState::Background;
     atWork.hasOtherWork = true;
     QCOMPARE(stateAfter(an(EventType::TurnEnd), atWork), SessionState::Background);
     QCOMPARE(stateAfter(an(EventType::SubagentEnd, u"a1"_s), atWork), std::nullopt);
-}
-
-// M20: a turn that leaves a command running, and the agent that goes on by itself when it ends.
-void StateRulesTest::followsWorkAfterTheTurn()
-{
-    Event end = an(EventType::TurnEnd);
-    end.background = true;
-    Situation working;
-    working.state = SessionState::Working;
-    working.hasOtherWork = hasOtherWorkAfter(end, false);
-    QCOMPARE(stateAfter(end, working), SessionState::Background);
-    // Its own prompt, when the work ends, is a turn's start as any other.
-    Situation left;
-    left.state = SessionState::Background;
-    left.hasOtherWork = true;
-    QCOMPARE(stateAfter(an(EventType::TurnStart), left), SessionState::Working);
-    QVERIFY(!hasOtherWorkAfter(an(EventType::TurnStart), true));
-    // A count of subagents alone says nothing of other work.
-    Event counted = an(EventType::TurnEnd);
-    counted.runningSubagents = 2;
-    QVERIFY(!hasOtherWorkAfter(counted, false));
+    // The agent's own prompt, when the work ends, is a turn's start as any other.
+    QCOMPARE(stateAfter(an(EventType::TurnStart), atWork), SessionState::Working);
 }
 
 void StateRulesTest::readsRules()

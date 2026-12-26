@@ -12,8 +12,6 @@ Status: written 2026-12-20, and built in December 2026: [M14](milestones.md#m14-
 - **the watcher** follows this computer's agents: `src/watcher`, the folder `watcher/`;
 - **the collector**, beside the watcher, is the part that stores the board: `src/collector`, the folder `collector/`. The role **Sends only**, `off` in its file, is written Off here.
 
-Up to version 0.5 the watcher was called Reporter, also for users, with programs of that name ([what an upgrade does](#from-before-060)).
-
 ## Decisions
 
 | Topic | Decision | |
@@ -56,12 +54,12 @@ A server that stores the board may have no agents, and a computer with agents ma
 - **`role`** says what runs. `role primary` and `role off` set the storing, as the page **Role** does. `pause` and `resume` set the watching.
 - **`run`, `start`, `stop` and `status` take a part,** `watching` or `storing`, and then mean only that one, whatever the role says.
 - **With both,** `run` watches in its own process and keeps a second one for the storing, as the app does.
-- **No role stated** keeps a server and a container of before as they are: `run` stores there.
+- **No role stated** is right for a server and a container: `run` stores there.
 
 ### The app and the collector
 
 - **The app starts the collector when its role is not Off,** and starts it again when it ends by itself: after 5 s, then 1 min, then every 5 min, as [the Windows service](collector.md#the-windows-service) does. The icon then shows trouble, and the menu the reason.
-- **One that runs already is used as it is,** such as one started in a terminal: the lock says so. When the app crashes, the collector goes on, and the next start finds it. One that the app finds running in its own folder at its first start, as when the 0.4.0 app still ran, is taken over, and stopped when the app stops.
+- **One that runs already is used as it is,** such as one started in a terminal: the lock says so. When the app crashes, the collector goes on, and the next start finds it. One that the app finds running at [its first start](#the-first-start) makes this computer the primary.
 - **The app speaks to it as any program beside it does:** over the local socket for its state, and over HTTPS with [the owner's token](protocol.md#the-collectors-own-machine) for the rest. It links nothing of the collector.
 - **A headless watcher starts the storing part too,** when [both are wanted](#the-two-parts). When the hook started it first, the app [takes over](design.md#the-watcher), and starts the collector then.
 - **Stopping the app stops both.** With computers that report to this one, it asks first and says how many.
@@ -91,32 +89,17 @@ The categories, the names of accounts and the tokens keep [the requests they hav
 
 *As built:* the role does not go through the API. An Off collector is not running to answer, so the role is kept as `role` in the collector's own `config.json`, which the app reads and writes itself, and it knows the role while no collector runs. It changes only the keys of the role, and leaves the rest of the file as it is. `PUT /settings/own` takes only the role there is, or `primary` on a collector that is not a secondary.
 
-### From the two apps of today
+### The first start
 
-At the first start after the upgrade, while the collector's `config.json` has no `role`. *As built,* with two rows more than planned:
+The app writes the role when the collector's `config.json` has none:
 
-| Before | Then |
+| Beside it | Then |
 |---|---|
-| the old app's entry at sign-in is on | Primary. Its entry goes, and the app is put at sign-in, unless its own entry is there or was turned off in the system's settings |
-| the collector runs, as when the 0.4.0 app still runs | Primary. The one that runs is taken over |
-| the entry was turned off in the system's settings | Off. The entry goes |
-| it is installed but does not start by itself | Off. Its data stays, and the page **Role** says that it is there |
+| a collector runs that is no service, such as one started by hand | Primary. The one that runs is used as it is |
 | there is a Windows service | Off here, and the service goes on |
-| no collector | Off |
+| no collector runs | Off. The data of one stays, and the page **Role** says that it is there |
 
-The role is then written, and the file made when there is none. When it cannot be written, the role counts for this run only and the entry stays, so the next start tries again. Its folder, its key and its port stay, so every paired computer stays paired. The headless collector takes a `config.json` without a role for a primary's, which keeps servers and containers as they are.
-
-*As built,* the headless collector refuses the 0.4.0 app's request to give way, so that app ends during an upgrade instead of taking the collector over. The installers start today's app where the old collector app ran or started at sign-in, so the first start happens at once.
-
-### From before 0.6.0
-
-The watcher was Reporter: `highraven-reporter`, `highraven-reporter-tray`, "High Raven Reporter", the folder `reporter/`. Whichever program of ours starts first puts it right (`src/platform/core/OldNames`):
-
-- **The folder** `reporter/` becomes `watcher/`, and so does the one of the cache. While a program of the old version still runs it waits, 15 s at most, and then says so and ends: two versions must not write one list of collectors. The hook reads the old folder until the new one is there.
-- **The hooks and the skill** of every folder that has them name the new program. This happens once, when the watcher starts, or by `highraven-collector renew`, which the installers run, so that no session shows an error for a hook whose program is gone. On macOS the hook was inside the old app.
-- **The entry at sign-in** is made anew under the new name, unless the user had turned it off in the system's settings: then there is none.
-- **The app of 0.4.0 has today's name.** "High Raven Collector" at sign-in, beside data of a collector and no role, is that app's, and counts as [above](#from-the-two-apps-of-today). An installer knows it by the Reporter beside it.
-- **What stays:** the token's name in the protocol, `reporter_token`, and its beginning, `hrr_`, so versions can be mixed.
+The file is made when there is none. When it cannot be written, the role counts for this run only, and the next start tries again. The headless collector takes a `config.json` without a role for a primary's, so a server and a container need none.
 
 ## Primary and secondary
 
@@ -154,7 +137,7 @@ The wire is in [protocol.md](protocol.md#how-a-secondary-copies).
 - Its own categories go at its first copy. A session given one by hand keeps it where the primary has one of the same name, and otherwise follows its project's default again.
 - Without the primary it goes on with the last copy, for as long as that takes.
 - It is written to the collector's own files, with the tokens readable by the owner only, as today.
-- A primary that is too old to know `/settings` answers 404: the secondary says that it needs an upgrade. Keys that the secondary is too old to know are kept and not used.
+- Keys that the secondary does not know are kept and not used.
 
 ### Sessions' marks
 
@@ -165,9 +148,7 @@ Archiving a session, giving it a category, or saying [how much it may disturb me
 - A mark for a session that the primary does not know yet waits until its events have arrived, 30 days at most.
 - What the clocks archive is never sent: each collector does that by itself. Nor is it sent that a level ended, which each works out from the session's prompts.
 - A level does on the other collector what it does where I set it: [what it silences goes away there too](protocol.md#a-level-as-a-mark).
-- An older primary takes fewer kinds of marks. The others wait on the secondary [until it is updated](protocol.md#which-kinds-of-marks-a-collector-takes).
 - They go over the connection that it copies on: when the stream opens, after the settings, 2 s after a mark made on the secondary, and every 5 minutes.
-- A category given by hand before there were marks has the time of the session's last event. An archive from before is no mark, as it cannot be told from one of the clocks.
 
 | Request, on the primary, for a secondary only | What |
 |---|---|
@@ -184,7 +165,7 @@ The wire, and what a secondary keeps for it, are in [protocol.md](protocol.md#ma
 
 - **The yes is the primary's owner's alone,** as for pairing. The UI's token of a paired machine does everything else, and gets the tokens for GitHub and GitLab from a primary, but not from a secondary. Where there is no screen, `highraven-collector machines allow-secondary <number or name>` gives it.
 - **Without the yes,** a computer that asked when pairing is paired all the same, and the dialog says so and where to ask again. From the page **Role**, **OK** asks every 3 s, with the window open and saying that it waits for the yes; Cancel stops asking, and the question stays on the primary.
-- **What cannot be copied from is grayed:** **Copies from:** asks each collector `GET /settings`, and grays a secondary, one too old for `/settings`, and one that refuses this computer, with the reason.
+- **What cannot be copied from is grayed:** **Copies from:** asks each collector `GET /settings`, and grays a secondary, and one that refuses this computer, with the reason.
 - **A collector that was used before** has settings of its own. The question says that the primary's take their place. Sessions keep their category where the primary has one of the same name.
 - **Taking it back,** or removing the machine: the owner of the primary chooses **Take Back Secondary…** in **Paired Machines…**, or gives `machines deny-secondary`. The secondary is told, deletes the copied tokens, and keeps the rest. **One that is lost or offline keeps them,** so the question on the primary says to revoke them at GitHub and GitLab too.
 - **Taken back, it stays a secondary,** with its settings read-only, and copies nothing more until its computer has a new token. The page **Collector** and the icon's menu say why, and that Off or **Make This the Primary…** is what can be done. It also deletes [the list of the primary's machines](protocol.md#what-the-old-primary-prepares).

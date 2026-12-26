@@ -70,8 +70,8 @@ class EcAppLogTest : public QObject
     Q_OBJECT
 
 private slots:
-    void offByDefault();
-    void parsesValidForms();
+    void parses_data();
+    void parses();
     void rejectsMalformed_data();
     void rejectsMalformed();
     void loadsFromFile();
@@ -79,69 +79,48 @@ private slots:
     void sendsBannerAndLogsOverTcp();
 };
 
-void EcAppLogTest::offByDefault()
+void EcAppLogTest::parses_data()
 {
-    QString error;
-    for (const QJsonValue &value : {QJsonValue(QJsonValue::Undefined), QJsonValue(QJsonValue::Null),
-                                    QJsonValue(false), QJsonValue(QJsonObject{})}) {
-        const auto settings = EcAppLogSettings::fromJson(value, error);
-        QVERIFY2(settings, qPrintable(error));
-        QVERIFY(!settings->enabled);
-        QCOMPARE(settings->address, u"127.0.0.1"_s);
-        QCOMPARE(settings->port, EcAppLogSettings::kDefaultPort);
-        QVERIFY(settings->appName.isEmpty());
-    }
+    QTest::addColumn<QJsonValue>("json");
+    QTest::addColumn<EcAppLogSettings>("expected");
+    const auto row = [](const char *name, const QJsonValue &json, bool enabled,
+                        const QString &address, int port, const QString &app = {}) {
+        EcAppLogSettings settings;
+        settings.enabled = enabled;
+        settings.address = address;
+        settings.port = quint16(port);
+        settings.appName = app;
+        QTest::newRow(name) << json << settings;
+    };
+    const QString here = u"127.0.0.1"_s;
+    row("not said", QJsonValue(QJsonValue::Undefined), false, here, 13991);
+    row("null", QJsonValue(), false, here, 13991);
+    row("off", false, false, here, 13991);
+    row("an empty object", QJsonObject(), false, here, 13991);
+    row("on", true, true, here, 13991);
+    row("a host", u"192.0.2.5"_s, true, u"192.0.2.5"_s, 13991);
+    row("a host and a port", u"192.0.2.5:14000"_s, true, u"192.0.2.5"_s, 14000);
+    row("IPv6 and a port", u"[::1]:14001"_s, true, u"::1"_s, 14001);
+    row("IPv6", u"::1"_s, true, u"::1"_s, 13991);
+    row("an object that is off",
+        parseValue(R"({"enabled": false, "address": "192.0.2.5", "port": 14002})"), false,
+        u"192.0.2.5"_s, 14002);
+    row("an object with all",
+        parseValue(R"({"enabled": true, "address": "192.0.2.5", "port": 14002, "app": "My App"})"),
+        true, u"192.0.2.5"_s, 14002, u"My App"_s);
 }
 
-void EcAppLogTest::parsesValidForms()
+void EcAppLogTest::parses()
 {
+    QFETCH(QJsonValue, json);
+    QFETCH(EcAppLogSettings, expected);
     QString error;
-
-    const auto on = EcAppLogSettings::fromJson(QJsonValue(true), error);
-    QVERIFY2(on, qPrintable(error));
-    QVERIFY(on->enabled);
-    QCOMPARE(on->address, u"127.0.0.1"_s);
-    QCOMPARE(on->port, quint16(13991));
-
-    const auto hostOnly = EcAppLogSettings::fromJson(parseValue(R"("192.168.1.5")"), error);
-    QVERIFY2(hostOnly, qPrintable(error));
-    QVERIFY(hostOnly->enabled);
-    QCOMPARE(hostOnly->address, u"192.168.1.5"_s);
-    QCOMPARE(hostOnly->port, quint16(13991));
-
-    const auto hostPort = EcAppLogSettings::fromJson(parseValue(R"("192.168.1.5:14000")"), error);
-    QVERIFY2(hostPort, qPrintable(error));
-    QVERIFY(hostPort->enabled);
-    QCOMPARE(hostPort->address, u"192.168.1.5"_s);
-    QCOMPARE(hostPort->port, quint16(14000));
-
-    const auto ipv6Port = EcAppLogSettings::fromJson(parseValue(R"("[::1]:14001")"), error);
-    QVERIFY2(ipv6Port, qPrintable(error));
-    QVERIFY(ipv6Port->enabled);
-    QCOMPARE(ipv6Port->address, u"::1"_s);
-    QCOMPARE(ipv6Port->port, quint16(14001));
-
-    const auto ipv6Bare = EcAppLogSettings::fromJson(parseValue(R"("::1")"), error);
-    QVERIFY2(ipv6Bare, qPrintable(error));
-    QVERIFY(ipv6Bare->enabled);
-    QCOMPARE(ipv6Bare->address, u"::1"_s);
-    QCOMPARE(ipv6Bare->port, quint16(13991));
-
-    const auto objOff = EcAppLogSettings::fromJson(
-        parseValue(R"({"enabled": false, "address": "10.0.0.2", "port": 14002})"), error);
-    QVERIFY2(objOff, qPrintable(error));
-    QVERIFY(!objOff->enabled);
-    QCOMPARE(objOff->address, u"10.0.0.2"_s);
-    QCOMPARE(objOff->port, quint16(14002));
-
-    const auto objOn = EcAppLogSettings::fromJson(
-        parseValue(R"({"enabled": true, "address": "10.0.0.2", "port": 14002, "app": "My App"})"),
-        error);
-    QVERIFY2(objOn, qPrintable(error));
-    QVERIFY(objOn->enabled);
-    QCOMPARE(objOn->address, u"10.0.0.2"_s);
-    QCOMPARE(objOn->port, quint16(14002));
-    QCOMPARE(objOn->appName, u"My App"_s);
+    const auto settings = EcAppLogSettings::fromJson(json, error);
+    QVERIFY2(settings, qPrintable(error));
+    QCOMPARE(settings->enabled, expected.enabled);
+    QCOMPARE(settings->address, expected.address);
+    QCOMPARE(settings->port, expected.port);
+    QCOMPARE(settings->appName, expected.appName);
 }
 
 void EcAppLogTest::rejectsMalformed_data()

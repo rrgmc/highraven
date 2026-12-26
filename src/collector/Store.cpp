@@ -1,6 +1,6 @@
 #include "collector/Store.h"
 
-#include "collector/Migrations.h"
+#include "collector/Schema.h"
 #include "platform/core/SystemChanges.h"
 
 #include <QJsonArray>
@@ -47,7 +47,7 @@ const QString kMarksChanged = u"marks_changed"_s;
 const QString kMarksFetched = u"marks_fetched"_s;
 const QString kLooks = u"pill_looks"_s;
 
-// notices.phones (collector/Migrations.cpp, 13).
+// notices.phones (collector/Schema.cpp).
 const QString kPhonesGet = u""_s;
 const QString kPhonesWait = u"waiting"_s;
 const QString kPhonesHeld = u"held"_s;
@@ -109,7 +109,7 @@ Store::Store(const QString &file)
         // a database for each function.
         run(maySetUpSystem() ? u"PRAGMA synchronous = NORMAL"_s : u"PRAGMA synchronous = OFF"_s);
         run(u"PRAGMA foreign_keys = ON"_s);
-        migrate(m_database);
+        setUpSchema(m_database);
     } catch (const StoreError &error) {
         close();
         throw StoreError(u"%1: %2"_s.arg(file, error.message()));

@@ -12,9 +12,9 @@ public struct BoardData: Hashable, Sendable {
     /// The archived ones, which are not in `sessions`. Nil while they are not loaded: they are many,
     /// so they are only asked for while something shows them, and are never on disk.
     public var archived: [Session]?
-    /// How pills look. Nil for a collector that is too old for them.
+    /// How pills look. Nil until they are loaded.
     public var looks: PillLooks?
-    /// The levels and the switches that a session can have. None from a collector that is too old for them.
+    /// The levels and the switches that a session can have. None until they are loaded.
     public var attention: AttentionChoices
 
     public init(
@@ -79,7 +79,6 @@ public actor LastCopies {
                 sessions: Session.list(from: json), categories: Categories(json: json.object("categories")),
                 accounts: Account.list(from: json), forgeTroubles: ForgeTrouble.list(from: json),
                 looks: json["looks"] == nil ? nil : PillLooks(json: json),
-                // None in a copy that is older than they are.
                 attention: AttentionChoices(json: json.object("attention"))))
     }
 

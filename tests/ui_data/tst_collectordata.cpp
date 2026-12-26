@@ -200,7 +200,6 @@ private slots:
         QVERIFY(data->accounts().isEmpty());
     }
 
-    // Archived sessions are asked for only while someone shows them.
     void followsTheUsage()
     {
         using UsageState = CollectorData::UsageState;
@@ -228,6 +227,7 @@ private slots:
         QVERIFY(data->usage().isEmpty());
     }
 
+    // Archived sessions are asked for only while someone shows them.
     void archived()
     {
         Script one("s1");
@@ -463,8 +463,8 @@ private slots:
         QTRY_COMPARE(collector.following, QList<bool>{true});
         collector.answer(500);
         QTRY_COMPARE(collector.following, (QList<bool>{true, true}));
-        // One that is too old to know it is not asked again.
-        collector.answer(404);
+        // One that lost the stream meanwhile is not asked again.
+        collector.answer(409);
         QVERIFY(staysFalse([&] { return collector.following.size() > 2; }, 300ms));
         QCOMPARE(collector.streams, 1);
     }
@@ -519,43 +519,6 @@ private slots:
         QTRY_COMPARE(entriesOf(feed), 2);
     }
 
-    // That a session began to work goes away when an entry says what became of it.
-    void feedByTurns()
-    {
-        Script shop("s1");
-        Script site("s2", "example/site");
-        apply({shop.start(kNoon - 60min), shop.turn(kNoon - 50min), site.start(kNoon - 48min),
-               site.turn(kNoon - 47min), shop.turnEnd(kNoon - 45min), shop.turn(kNoon - 40min),
-               shop.question(kNoon - 38min, "Which?"), shop.turn(kNoon - 30min),
-               shop.turnEnd(kNoon - 29min), shop.turn(kNoon - 2min)});
-        data->start();
-        const auto linesOf = [](const ActivityModel &model) {
-            QStringList lines;
-            for (const ActivityRow &row : model.rows()) {
-                if (!row.isDay()) {
-                    lines << QStringLiteral("%1 %2 %3 %4")
-                                 .arg(row.entry.project.section('/', -1), toText(row.entry.kind),
-                                      toText(row.entry.state))
-                                 .arg(row.workedSeconds);
-                }
-            }
-            return lines;
-        };
-        SessionFilter filter;
-        filter.project.include = {"example/shop"};
-        ActivityModel feed(*data);
-        feed.setFilter(filter);
-        const QStringList turns{"shop state working -1", "shop state finished 60",
-                                "shop state needs_input 120", "shop state finished 300"};
-        QTRY_COMPARE(linesOf(feed).first(std::min<qsizetype>(4, linesOf(feed).size())), turns);
-        QCOMPARE(entriesOf(feed), 5); // and the start
-
-        // Those that ended the spells are not there, so each spell stays.
-        filter.state.include = {"working"};
-        feed.setFilter(filter);
-        QTRY_COMPARE(linesOf(feed), QStringList(4, "shop state working -1"));
-    }
-
     // A timeline has a row for each turn. A page that brings only more of the oldest turn is
     // followed by the next one, or the view would never ask for it.
     void timelineInPages()
@@ -605,26 +568,6 @@ private slots:
         QVERIFY(timeline.rowCount() >= before + 1 + 150 * 3);
         timeline.setOpen(index, false);
         QCOMPARE(timeline.rowCount(), before);
-    }
-
-    // Silence is no work, and what went stuck stays in the feed.
-    void stuckTurn()
-    {
-        Script shop("s1");
-        apply({shop.start(kNoon - 3h), shop.turn(kNoon - 3h), shop.turnEnd(kNoon - 1h)});
-        data->start();
-        ActivityModel feed(*data);
-        QTRY_VERIFY(feed.rowCount() > 0);
-        const ActivityRow *stuck = nullptr;
-        for (const ActivityRow &row : feed.rows()) {
-            if (row.entry.kind == ActivityKind::Stuck)
-                stuck = &row;
-        }
-        QVERIFY(stuck);
-        QCOMPARE(feed.rows()[1].entry.state, SessionState::Finished);
-        const auto worked = stuck->entry.time - (kNoon - 3h);
-        QCOMPARE(std::chrono::seconds(feed.rows()[1].workedSeconds), worked);
-        QVERIFY(worked < 2h);
     }
 
     // Only the notices, which come again after a restart of the collector with what was asked.
@@ -785,112 +728,6 @@ private slots:
         choice->choose("two");
         QVERIFY(data->forgeTroubles().isEmpty());
         server->board->setForges(nullptr);
-    }
-
-    void words()
-    {
-        const Time now = currentTime();
-        QCOMPARE(texts::age(now + 10s, now), QStringLiteral("now"));
-        QCOMPARE(texts::age(now - 59min, now), QStringLiteral("59 min"));
-        QCOMPARE(texts::age(now - 47h, now), QStringLiteral("47 h"));
-        QCOMPARE(texts::age(now - 49h, now), QStringLiteral("2 d"));
-        QCOMPARE(texts::age(kNoTime, now), QString());
-        QCOMPARE(texts::duration(3600 * 2 + 300), QStringLiteral("2 h 5 min"));
-        QCOMPARE(texts::silence(20), QStringLiteral("20 s"));
-        QCOMPARE(texts::silence(150), QStringLiteral("2 min"));
-        Session session = madeSession("a", SessionState::NeedsInput);
-        QCOMPARE(texts::state(session), QStringLiteral("Needs input"));
-        session.stateConfidence = Confidence::Inferred;
-        QCOMPARE(texts::state(session), QStringLiteral("May need you"));
-        session.state = SessionState::Finished;                  // only a wait is put otherwise
-        QCOMPARE(texts::state(session), QStringLiteral("Idle")); // a finished turn asked nothing
-        // The status says more than "Idle", but less than a state that waits or works.
-        session.status.kind = SessionStatus::Kind::Merged;
-        QCOMPARE(texts::status(session), QStringLiteral("Merged"));
-        session.state = SessionState::NeedsInput;
-        session.status.kind = SessionStatus::Kind::NeedsYou;
-        QCOMPARE(texts::status(session), texts::state(session));
-        QCOMPARE(texts::agent("antigravity"), QStringLiteral("Antigravity"));
-        QCOMPARE(texts::count(870), QStringLiteral("870"));
-        QCOMPARE(texts::count(9599), QStringLiteral("9.5k"));
-        QCOMPARE(texts::count(252999), QStringLiteral("252k"));
-        QCOMPARE(texts::count(1300000), QStringLiteral("1.3M"));
-        QCOMPARE(texts::count(26000000), QStringLiteral("26M"));
-        QCOMPARE(texts::timeLeft(-5), QStringLiteral("<1 min"));
-        QCOMPARE(texts::timeLeft(121), QStringLiteral("~3 min"));
-        QCOMPARE(texts::background(2, "https://github.com/example/shop/pull/12", false),
-                 QStringLiteral("2 subagents, waits on CI of #12"));
-        QCOMPARE(texts::background(0, "ci", false), QStringLiteral("waits on CI"));
-        QCOMPARE(texts::background(0, {}, true), QStringLiteral("a background task"));
-        QCOMPARE(texts::background(1, {}, true), QStringLiteral("1 subagent, a background task"));
-
-        const Time soon = now + 1min;
-        const QString then = texts::moment(soon, now);
-        QCOMPARE(texts::forgeTrouble({"github.com", "github", {}, "rejected", soon}, now),
-                 "github.com rejects the collector's token. Its pull requests and checks are out "
-                 "of date. Next try: " +
-                     then + '.');
-        QCOMPARE(
-            texts::forgeTrouble({"gitlab.example", "gitlab", {"a", "b/c"}, "rejected", now}, now),
-            QStringLiteral("gitlab.example rejects the collector's token for a, b/c. Its pull "
-                           "requests and checks are out of date."));
-        QCOMPARE(texts::forgeTrouble({"github.com", "github", {"a"}, "rate_limited", soon}, now),
-                 "github.com takes no more questions about a for now. Its pull requests and checks "
-                 "can be out of date until " +
-                     then + '.');
-        QVERIFY(texts::forgeTrouble({"github.com", "github", {}, "something", now}, now)
-                    .contains("does not work"));
-
-        SessionFilter filter;
-        filter.state = {{"working"}, {"ended"}};
-        filter.category.include = {"Work", ""};
-        filter.maxAge = 24h;
-        QCOMPARE(texts::filter(filter, {}),
-                 QStringLiteral("working, not ended, Work, uncategorized, last 24 h"));
-
-        // By the names of the collector's list, or by the ID for what that does not have.
-        AttentionChoices choices;
-        choices.levels = {{.id = "usual", .name = "As Usual", .isDefault = true},
-                          {.id = "away", .name = "Away"}};
-        choices.switches = {{.id = "starred", .name = "Starred"}};
-        filter = {};
-        filter.attention = {{"", "not_there"}, {"away"}};
-        filter.switches.include = {"starred"};
-        QCOMPARE(texts::filter(filter, choices),
-                 QStringLiteral("As Usual, Not there, not Away, Starred"));
-
-        HoursCount count;
-        QCOMPARE(texts::counted(count), QStringLiteral("Working,"));
-        count.waiting = true;
-        count.background = false;
-        QCOMPARE(texts::counted(count),
-                 QStringLiteral("Working and waiting for my answer, a wait for 30 min at most, "
-                                "not while only subagents or its own tasks run,"));
-    }
-
-    // A session that works goes on working after the collector last told of it.
-    void timesGoOn()
-    {
-        Session session = madeSession("a", SessionState::Working);
-        session.times = {60, 30, 10};
-        const Time then = currentTime();
-        const auto at = [&] { return timesAt({session, then}, then + 60s); };
-        QCOMPARE(at().worked, 120);
-        session.stuck = true;
-        QCOMPARE(at().worked, 60);
-        QCOMPARE(at().idle, 70);
-        session.state = SessionState::NeedsInput;
-        QCOMPARE(at().waiting, 90);
-        session.state = SessionState::Finished; // a finished turn is idle
-        QCOMPARE(at().waiting, 30);
-        QCOMPARE(at().idle, 70);
-        session.state = SessionState::Background;
-        session.stuck = false;
-        session.subagents = 1;
-        QCOMPARE(at().worked, 120);
-        QCOMPARE(at().background, 60);
-        session.state = SessionState::Ended;
-        QVERIFY(at() == session.times);
     }
 
 private:

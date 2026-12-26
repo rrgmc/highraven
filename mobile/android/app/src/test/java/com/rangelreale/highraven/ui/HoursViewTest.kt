@@ -151,14 +151,6 @@ class HoursViewTest {
     }
 
     @Test
-    fun aSessionThatTheBoardDoesNotHaveOpensToo() {
-        answer = { HoursAnswer.Here(day("2026-12-01")) }
-        show()
-        compose.onNodeWithText("On 2026-12-01").performClick()
-        assertEquals(listOf("old:1"), opened)
-    }
-
-    @Test
     fun theTimesOfAnHourSayWhatCounts() {
         show(HoursSettings(count = HoursCount(background = false)))
         val heading = compose.onNode(hasText("1 h 15 min") and hasClickAction())
@@ -184,6 +176,9 @@ class HoursViewTest {
     fun oneGoesFromDayToDay() {
         answer = { HoursAnswer.Here(day("${it.day ?: "2026-12-01"}")) }
         show()
+        // The board does not have this one, and it opens all the same.
+        compose.onNodeWithText("On 2026-12-01").performClick()
+        assertEquals(listOf("old:1"), opened)
         button("The day after").assertIsNotEnabled()
         button("The day before").performClick()
         compose.onNodeWithText("Yesterday").assertIsDisplayed()

@@ -1,22 +1,18 @@
 // A computer moving to a new primary, with every program as the real one, on loopback and in
-// folders of the test (docs/protocol.md, "A computer moving"): Home is lost for good, the laptop's
-// secondary is made the primary, and the desk moves there after one yes, with what waited for Home.
+// folders of the test (docs/protocol.md, "A computer moving" and "The secondaries move"): Home is
+// lost for good, the laptop's secondary is made the primary, and the desk, whose collector is a
+// secondary of Home too, moves there after one yes, with what waited for Home. Its collector then
+// copies from the laptop's, and the mark made on the desk while it moved reaches the laptop's once.
 // Home then comes back within the 30 days, is told by the new primary (docs/protocol.md, "Stepping
 // down"), and does not stay a second root.
-#include "CollectorPrograms.h"
-#include "paired/PairedList.h"
-#include "protocol/ProtocolVersion.h"
-#include "secure/PinnedClient.h"
+#include "SecondaryPrograms.h"
+#include "collector/Events.h"
 #include "secure/Tls.h"
-#include "support/Wait.h"
 #include "tray/CollectorRole.h"
 
 #include <QDateTime>
 #include <QElapsedTimer>
-#include <QEventLoop>
-#include <QFile>
 #include <QJsonArray>
-#include <QJsonDocument>
 #include <QJsonObject>
 
 #include <algorithm>
@@ -25,83 +21,10 @@
 
 using namespace highraven;
 using namespace highraven::testing;
-using namespace std::chrono_literals;
 using namespace Qt::StringLiterals;
 
 namespace
 {
-
-// What the laptop's app does to let its collector be a secondary (docs/protocol.md, "A
-// secondary's token").
-QString askForToken(const Machine &laptop, const CollectorProgram &primary)
-{
-    QString error;
-    const PairedList list(laptop.paths());
-    const auto content = list.load(&error);
-    if (!content || content->collectors.size() != 1)
-        return u"no list: "_s + error;
-    const KnownCollector known = content->collectors.first();
-    PinnedClient client(known.id);
-    client.setAddress(u"127.0.0.1"_s, primary.port());
-    client.setToken(known.uiToken);
-    client.setHeader(kProtocolHeader, QByteArray::number(protocolVersion()));
-    PinnedAnswer answer;
-    QEventLoop loop;
-    QObject::connect(client.send("POST", "/machines/this/secondary", {}, 30s),
-                     &PinnedReply::finished, &loop, [&](const PinnedAnswer &given) {
-                         answer = given;
-                         loop.quit();
-                     });
-    loop.exec();
-    const QByteArray token =
-        answer.json().value_or(QJsonObject())["collector_token"_L1].toString().toLatin1();
-    if (token.isEmpty())
-        return u"no token: %1 %2"_s.arg(answer.status).arg(QString::fromUtf8(answer.body));
-    const bool kept = list.change(
-        [&](PairedList::Content &now) {
-            if (KnownCollector *found = now.find(known.id))
-                found->collectorToken = token;
-        },
-        &error);
-    return kept ? QString() : error;
-}
-
-// What a collector answers to `GET /healthz` with a token of a machine, as that machine would ask.
-PinnedAnswer healthOf(const CollectorProgram &collector, const KnownCollector &known)
-{
-    PinnedClient client(known.id);
-    client.setAddress(u"127.0.0.1"_s, collector.port());
-    client.setToken(known.watcherToken);
-    client.setHeader(kProtocolHeader, QByteArray::number(protocolVersion()));
-    PinnedAnswer answer;
-    QEventLoop loop;
-    QObject::connect(client.send("GET", "/healthz", {}, 30s), &PinnedReply::finished, &loop,
-                     [&](const PinnedAnswer &given) {
-                         answer = given;
-                         loop.quit();
-                     });
-    loop.exec();
-    return answer;
-}
-
-// Its config.json with the port that it has now, so that it is started again where the desk's list
-// says it is.
-bool keepPort(const CollectorProgram &collector)
-{
-    QFile file(collector.paths().configFile(App::Collector));
-    if (!file.open(QIODevice::ReadOnly))
-        return false;
-    QJsonObject config = QJsonDocument::fromJson(file.readAll()).object();
-    file.close();
-    config.insert("port"_L1, collector.port());
-    return write(file.fileName(), config);
-}
-
-PairedList::Content listOf(const Machine &machine)
-{
-    QString error;
-    return PairedList(machine.paths()).load(&error).value_or(PairedList::Content());
-}
 
 QStringList namesIn(const QJsonArray &machines)
 {
@@ -114,10 +37,14 @@ QStringList namesIn(const QJsonArray &machines)
 
 } // namespace
 
-// Waits with support/Wait.h's QTRY_*, and once the limit is over says why, with what the desk's
-// Watcher says of itself and has logged.
+// Once the limit is over it says why, with what the desk's Watcher says of itself and has logged.
 #define WAIT_UNTIL(condition, limit)                                                               \
-    QTRY_VERIFY2_WITH_TIMEOUT(condition, ("in vain\n" + storyOf(desk)).constData(), limit)
+    do {                                                                                           \
+        if (!waitUntil([&] { return condition; }, limit)) {                                        \
+            step(("in vain: " #condition "\n" + storyOf(desk)).constData());                       \
+            QFAIL("waited in vain for " #condition);                                               \
+        }                                                                                          \
+    } while (false)
 
 class MoveComputerTest : public QObject
 {
@@ -129,6 +56,7 @@ private slots:
     void movesAfterOneYes();
 
 private:
+    // At once, unlike the messages of Qt Test, which come when a test function has ended.
     void step(const char *what) const
     {
         std::fprintf(stderr, "%6.1f s: %s\n", static_cast<double>(m_since.elapsed()) / 1000, what);
@@ -142,6 +70,10 @@ void MoveComputerTest::movesAfterOneYes()
 {
     CollectorProgram home(u"Home"_s);
     QVERIFY(home.start());
+    const qint64 work =
+        home.ask("POST", "/categories", {{"name"_L1, "Work"_L1}})["id"_L1].toInteger();
+    QVERIFY(work > 0);
+    QVERIFY(home.ask("POST", "/forges/tokens", kGitHub).contains("tokens"_L1));
     const Machine machine(u"laptop"_s);
     const Machine desk(u"desk"_s);
     pairWith(machine, home, {home.place()});
@@ -150,56 +82,81 @@ void MoveComputerTest::movesAfterOneYes()
     pairWith(desk, home, {home.place()});
     if (QTest::currentTestFailed())
         return;
-    Program allow(u"highraven-collector"_s,
-                  home.command({u"machines"_s, u"allow-secondary"_s, u"laptop"_s}));
-    QVERIFY(allow.run());
-    QVERIFY2(allow.process().exitCode() == 0, allow.errorOutput().constData());
-    const QString asked = askForToken(machine, home);
-    QVERIFY2(asked.isEmpty(), qPrintable(asked));
-    const Fingerprint homeId = listOf(machine).collectors.first().id;
+    const auto deskAtHome = knownOf(desk, u"Home"_s);
+    QVERIFY(deskAtHome);
 
-    // The laptop's collector, a secondary of Home, which Home names as one that may take its
-    // place.
+    // Both collectors are secondaries of Home, which names both as ones that may take its place.
     CollectorProgram laptop(u"Laptop"_s, machine.data());
-    laptop.extra = {
-        {"role"_L1, "secondary"_L1},
-        {"primary"_L1, QJsonObject{{"name"_L1, "Home"_L1}, {"fingerprint"_L1, homeId.toString()}}}};
-    QVERIFY(laptop.start());
-    WAIT_UNTIL(home.ask("GET", "/successors")["successors"_L1].toArray().size() == 1, 60000);
-    step("a secondary that Home names");
-
-    // The desk's Watcher, which hears of it from Home.
-    QVERIFY(desk.command({u"start"_s})->run());
-    desk.work(u"one"_s);
-    WAIT_UNTIL(home.events() == QStringList{u"one"_s}, 30000);
-    WAIT_UNTIL(!listOf(desk).collectors.isEmpty() &&
-                   listOf(desk).collectors.first().successors.successors.size() == 1,
+    QString error = makeSecondary(laptop, machine, home, u"Home"_s, false);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    CollectorProgram secondary(u"Desk"_s, desk.data());
+    error = makeSecondary(secondary, desk, home, u"Home"_s, false);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    WAIT_UNTIL(secondary.status()["copy"_L1]["state"_L1] == "copied"_L1, 60000);
+    WAIT_UNTIL(home.ask("GET", "/successors")["successors"_L1].toArray().size() == 2, 60000);
+    // The laptop's collector has the list in which the desk may be a secondary.
+    const qint64 revision = home.ask("GET", "/successors")["revision"_L1].toInteger();
+    WAIT_UNTIL(laptop.status()["copy"_L1]["machines"_L1]["revision"_L1].toInteger() == revision,
                60000);
-    step("the desk knows Home's successor");
+    step("both collectors are secondaries of Home");
+
+    // A session of the laptop's own, as its Watcher would send it to both collectors.
+    Script own(u"own"_s);
+    const QJsonObject started{
+        {"events"_L1, QJsonArray{own.start(std::chrono::time_point_cast<std::chrono::milliseconds>(
+                                               std::chrono::system_clock::now()))
+                                     .toJson()}}};
+    QCOMPARE(askCollector(home.paths(), "POST", "/events", started).status, 200);
+    QCOMPARE(askCollector(laptop.paths(), "POST", "/events", started).status, 200);
+
+    // The desk's Watcher, which pairs with its own collector, and hears of the successors.
+    const auto watcher = runWatcher(desk);
+    // Before the first event: one that came before it paired with its own collector goes to Home
+    // alone.
+    WAIT_UNTIL(!desk.collector(u"Desk"_s).isEmpty() &&
+                   desk.collector(u"Desk"_s)["reached"_L1].toBool() &&
+                   desk.collector(u"Home"_s)["reached"_L1].toBool(),
+               60000);
+    desk.work(u"one"_s);
+    WAIT_UNTIL(home.events() == (QStringList{u"own"_s, u"one"_s}), 60000);
+    WAIT_UNTIL(secondary.events() == QStringList{u"one"_s}, 60000);
+    WAIT_UNTIL(knownOf(desk, u"Home"_s) &&
+                   knownOf(desk, u"Home"_s)->successors.successors.size() == 2,
+               60000);
+    step("the desk knows Home's successors");
 
     // Home is lost for good, and the laptop's collector is made the primary, as Make This the
-    // Primary does it.
+    // Primary does it. It keeps what it copied, copies no more, and has no mark for Home left.
     const quint16 homePort = home.port();
     QVERIFY(home.stop());
+    WAIT_UNTIL(laptop.status()["copy"_L1]["state"_L1] == "waiting"_L1, 60000);
+    QCOMPARE(mark(laptop, u"own"_s, "archived", {{"archived"_L1, true}}), 204);
     QVERIFY(laptop.stop());
-    QString error;
     QVERIFY2(writePrimaryRole(laptop.paths(), QDateTime::currentDateTimeUtc(), &error),
              qPrintable(error));
     QVERIFY(laptop.startAsItIs());
     QCOMPARE(laptop.ask("GET", "/healthz")["replaces"_L1]["fingerprint"_L1].toString(),
-             homeId.toString());
+             deskAtHome->id.toString());
     QCOMPARE(namesIn(laptop.ask("GET", "/machines")["waiting"_L1].toArray()),
              (QStringList{u"desk"_s, u"laptop"_s}));
+    QVERIFY(!laptop.status().contains("copy"_L1) && !laptop.status().contains("marks"_L1));
+    QCOMPARE(fileOf(laptop)["forges"_L1].toArray(), QJsonArray{kGitHub});
+    QVERIFY(isArchived(laptop, u"own"_s));
     step("the laptop's collector is the primary");
 
-    // What the desk does meanwhile waits for Home.
+    // What the desk does meanwhile waits for Home, and its collector goes on with its copy. A mark
+    // made there waits for Home too.
     desk.work(u"two"_s);
     WAIT_UNTIL(desk.collector(u"Home"_s)["queued"_L1].toInteger() == 1, 30000);
+    WAIT_UNTIL(secondary.events() == (QStringList{u"one"_s, u"two"_s}), 30000);
+    WAIT_UNTIL(secondary.status()["copy"_L1]["state"_L1] == "waiting"_L1, 60000);
+    QCOMPARE(mark(secondary, u"two"_s, "archived", {{"archived"_L1, true}}), 204);
+    QCOMPARE(fileOf(secondary)["primary"_L1]["name"_L1].toString(), u"Home"_s);
+
     // Where the laptop is, as discovery does not find it in a test.
     desk.say({u"move"_s, laptop.place()});
     WAIT_UNTIL(desk.status()["moves"_L1]["offers"_L1].toArray().size() == 1, 120000);
     step("the desk offers the move");
-
     const auto move = desk.command({u"move"_s});
     move->start();
     QVERIFY2(move->waitForOutput("(y/n)"), move->errorOutput().constData());
@@ -209,32 +166,61 @@ void MoveComputerTest::movesAfterOneYes()
     QVERIFY(move->process().state() == QProcess::NotRunning || move->process().waitForFinished());
     QVERIFY2(move->process().exitCode() == 0, (move->output() + move->errorOutput()).constData());
     QVERIFY(move->output().contains("This computer uses Laptop now"));
+    const auto laptopKnown = knownOf(desk, u"Laptop"_s);
+    QVERIFY(laptopKnown && !laptopKnown->collectorToken.isEmpty());
+    const PairedList::Content list = listOf(desk);
+    QCOMPARE(list.collectors.size(), 2); // with its own
+    QCOMPARE(list.moved.size(), 1);
+    QVERIFY(list.moved.first().collector.id == deskAtHome->id);
+    QVERIFY(list.moving.isEmpty());
     step("moved");
 
-    // What waited for Home reaches the laptop, and what comes next, each once.
-    WAIT_UNTIL(laptop.events() == QStringList{u"two"_s}, 60000);
+    // The desk's collector copies from the laptop's now.
+    WAIT_UNTIL(secondary.status()["copy"_L1]["primary"_L1] == "Laptop"_L1 &&
+                   secondary.status()["copy"_L1]["state"_L1] == "copied"_L1,
+               60000);
+    QCOMPARE(fileOf(secondary)["primary"_L1]["fingerprint"_L1].toString(),
+             laptopKnown->id.toString());
+    // A change on the laptop reaches it, by the category's ID.
+    QVERIFY(laptop.ask("PATCH", "/categories/" + QByteArray::number(work), {{"name"_L1, "Job"_L1}})
+                .contains("id"_L1));
+    WAIT_UNTIL(categoriesOf(secondary) == categoriesOf(laptop), 60000);
+    QCOMPARE(categoriesOf(secondary).first()["name"_L1].toString(), u"Job"_s);
+    QCOMPARE(secondary.ask("POST", "/categories", {{"name"_L1, "Mine"_L1}})["error"_L1].toString(),
+             u"read_only"_s);
+    step("the desk's collector copies from the laptop's");
+
+    // What waited for Home reaches the laptop, and the mark with it, each once. A mark of a session
+    // that the laptop did not have yet waits for the next round, which another mark begins at once.
+    WAIT_UNTIL(laptop.events() == (QStringList{u"own"_s, u"two"_s}), 60000);
     desk.work(u"three"_s);
-    WAIT_UNTIL(laptop.events() == (QStringList{u"two"_s, u"three"_s}), 60000);
-    const PairedList::Content list = listOf(desk);
-    QCOMPARE(list.collectors.size(), 1);
-    QCOMPARE(list.collectors.first().name, u"Laptop"_s);
-    QCOMPARE(list.moved.size(), 1);
-    QVERIFY(list.moved.first().collector.id == homeId);
-    QVERIFY(list.moving.isEmpty());
-    QCOMPARE(desk.status()["collectors"_L1].toArray().size(), 1);
-    // Under the name that Home knew it by; the laptop has not moved yet.
+    WAIT_UNTIL(laptop.events() == (QStringList{u"own"_s, u"two"_s, u"three"_s}), 60000);
+    WAIT_UNTIL(secondary.events() == (QStringList{u"one"_s, u"two"_s, u"three"_s}), 60000);
+    QCOMPARE(mark(secondary, u"three"_s, "category", {{"category"_L1, work}}), 204);
+    WAIT_UNTIL(isArchived(laptop, u"two"_s) && categoryOf(laptop, u"three"_s) == work, 60000);
+    WAIT_UNTIL(!secondary.status()["marks"_L1]["synced_at"_L1].toString().isEmpty() &&
+                   secondary.status()["marks"_L1]["error"_L1].toString().isEmpty(),
+               60000);
+    const auto marks = askAs(*laptopKnown, laptopKnown->collectorToken, laptop, "GET", "/marks");
+    QVERIFY2(marks.status == 200, marks.body.constData());
+    const QJsonArray all = (*marks.json())["marks"_L1].toArray();
+    QCOMPARE(std::ranges::count_if(all,
+                                   [](const QJsonValue &one) {
+                                       return one["session"_L1] == "claude:two"_L1 &&
+                                              one.toObject().contains("archived"_L1);
+                                   }),
+             1);
+    // The desk is there under the name that Home knew it by; the laptop has not moved yet.
     QVERIFY(namesIn(laptop.machines()).contains(u"desk"_s));
     QCOMPARE(namesIn(laptop.ask("GET", "/machines")["waiting"_L1].toArray()),
              QStringList{u"laptop"_s});
+    step("the laptop has the desk's events and marks");
 
-    // Home comes back within the 30 days, with its key and its folder. The laptop's collector
-    // looks for it once a minute; started again, as after a restart, it looks at once.
-    const KnownCollector deskAtHome = list.moved.first().collector;
-    // At its port of before, where the laptop's list says it is.
+    // Home comes back within the 30 days, with its key and its folder, at its port of before, where
+    // the laptop's list says it is. The laptop's collector looks for it once a minute; started
+    // again, as after a restart, it looks at once.
     QVERIFY(home.startAt(homePort));
-    QVERIFY(laptop.stop());
-    QVERIFY(keepPort(laptop));
-    QVERIFY(laptop.startAsItIs());
+    QVERIFY(restart(laptop));
     WAIT_UNTIL(!home.status()["step_down"_L1]["questions"_L1].toArray().isEmpty(), 60000);
     const QJsonObject question = home.status()["step_down"_L1]["questions"_L1][0].toObject();
     QCOMPARE(question["name"_L1].toString(), u"Laptop"_s);
@@ -254,20 +240,25 @@ void MoveComputerTest::movesAfterOneYes()
              (answer.output() + answer.errorOutput()).constData());
     QCOMPARE(home.status()["step_down"_L1]["replaced_by"_L1]["name"_L1].toString(), u"Laptop"_s);
     // Its machines are told where it went, the desk's old token too.
-    const PinnedAnswer moved = healthOf(home, deskAtHome);
+    const PinnedAnswer moved =
+        askAs(*deskAtHome, deskAtHome->watcherToken, home, "GET", "/healthz");
     QCOMPARE(moved.status, 401);
     QCOMPARE(moved.json().value_or(QJsonObject())["error"_L1].toString(), u"moved"_s);
     step("Home has stepped down");
 
-    // The desk's events go on to the laptop alone.
+    // The desk's events go on to the laptop alone, and the mark made on the laptop before it was
+    // the primary never reached Home.
     desk.work(u"four"_s);
-    WAIT_UNTIL(laptop.events() == (QStringList{u"two"_s, u"three"_s, u"four"_s}), 60000);
-    QCOMPARE(home.events(), QStringList{u"one"_s});
-    QCOMPARE(listOf(desk).collectors.size(), 1);
-    QVERIFY(home.stop());
+    const QStringList atLaptop{u"own"_s, u"two"_s, u"three"_s, u"four"_s};
+    WAIT_UNTIL(laptop.events() == atLaptop, 60000);
+    QCOMPARE(home.events(), (QStringList{u"own"_s, u"one"_s}));
+    QVERIFY(!isArchived(home, u"own"_s));
+    QCOMPARE(listOf(desk).collectors.size(), 2);
 
-    QVERIFY(desk.command({u"stop"_s})->run());
-    QCOMPARE(laptop.events(), (QStringList{u"two"_s, u"three"_s, u"four"_s}));
+    QVERIFY(home.stop());
+    QVERIFY(watcher->stop());
+    QCOMPARE(laptop.events(), atLaptop);
+    QVERIFY(secondary.stop());
     QVERIFY(laptop.stop());
 }
 

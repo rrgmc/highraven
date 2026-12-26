@@ -24,7 +24,7 @@ struct HandOver {
     // Who is signed in to that app. Private: only a hash of it leaves the machine (AccountIds.h).
     QString appEmail;
     QString appOrganization;
-    // What ran the hook, its parent first; empty when an older hook did not say, or could not.
+    // What ran the hook, its parent first; empty when the hook could not say.
     struct Process {
         qint64 id = 0;
         QString started;

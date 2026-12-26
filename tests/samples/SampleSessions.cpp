@@ -24,7 +24,8 @@ public:
         m_base.sessionId = id;
         m_base.project = project;
         m_base.machine = machine;
-        m_base.account = account;
+        m_base.accountId = account;
+        m_base.accountPlace = u"~/.claude-"_s + account;
         m_base.cwd = u"/projects/"_s + project.section(u'/', -1);
         m_base.title = title;
         m_base.titleSource = TitleSource::Custom;
@@ -447,7 +448,7 @@ QList<Session> many(int count, Time now)
         session.id = u"claude:many-%1"_s.arg(i);
         session.agent = u"claude"_s;
         session.machine = u"machine-%1"_s.arg(i % 4);
-        session.account = u"account-%1"_s.arg(i % 3);
+        session.accountId = session.account = u"account-%1"_s.arg(i % 3);
         session.project = u"example/project-%1"_s.arg(i % 24);
         session.title = u"Session number %1, which does something with a longer title"_s.arg(i);
         session.titleSource = TitleSource::Custom;

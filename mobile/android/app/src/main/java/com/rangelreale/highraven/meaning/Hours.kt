@@ -138,11 +138,8 @@ data class Hour(
                 )
             }
             for (one in json.objects("sessions")) {
-                val times = WorkTimes.fromJson(one)
-                // An older collector counts working time alone, and does not say so.
-                val counted = one.longOrNull("counted_seconds") ?: times.worked
                 val known = sessions[one.text("session")] ?: HourSession.named(one)
-                sessions[known.id] = known.copy(times = times, counted = counted)
+                sessions[known.id] = known.copy(times = WorkTimes.fromJson(one), counted = one.long("counted_seconds"))
             }
             return Hour(
                 json.time("start"),
@@ -151,7 +148,7 @@ data class Hour(
                 json.int("needs_input"),
                 json.int("stuck"),
                 json.int("ended"),
-                json.longOrNull("counted_seconds") ?: json.long("worked_seconds"),
+                json.long("counted_seconds"),
                 sessions.values.toList(),
             )
         }

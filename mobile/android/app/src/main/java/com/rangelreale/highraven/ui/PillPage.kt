@@ -70,7 +70,7 @@ internal data class PillOwner(val field: Field, val name: String) : Serializable
 /** Gives one project, account, agent or machine another icon, and a short text or none (docs/pills.md). */
 @Composable
 internal fun PillPage(owner: PillOwner, board: BoardState, onSave: suspend (ChosenLook) -> LookAnswer, onBack: () -> Unit) {
-    val before = remember(owner) { board.data.looks?.of(owner.field.wire, owner.name) ?: PillLook() }
+    val before = remember(owner) { board.data.looks.of(owner.field.wire, owner.name) }
     var icon by rememberSaveable(owner) { mutableStateOf(before.icon) }
     var shows by rememberSaveable(owner) { mutableStateOf(before.shows) }
     var text by rememberSaveable(owner) { mutableStateOf(before.text) }
@@ -150,7 +150,6 @@ internal fun PillPage(owner: PillOwner, board: BoardState, onSave: suspend (Chos
 
 private fun textOf(failure: LookAnswer): Int = when (failure) {
     LookAnswer.ReadOnly -> R.string.pill_read_only
-    LookAnswer.TooOld -> R.string.pill_too_old
     LookAnswer.NoAnswer -> R.string.change_no_answer
     LookAnswer.Refused, LookAnswer.Done -> R.string.change_refused
 }

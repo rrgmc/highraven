@@ -1,7 +1,6 @@
 #pragma once
 
 #include "platform/core/AppPaths.h"
-#include "platform/core/Autostart.h"
 #include "tray/CollectorRole.h"
 #include "tray/CollectorStarter.h"
 #include "tray/TrayView.h"
@@ -10,8 +9,6 @@
 #include <QTimer>
 
 #include <chrono>
-#include <functional>
-#include <memory>
 #include <optional>
 
 namespace highraven
@@ -21,10 +18,8 @@ namespace highraven
 // its role, and while that is not Off, the headless collector that the app keeps running. A
 // collector that runs as a service is shown, and left alone.
 //
-// Its first start, while config.json has no role, gives the collector of 0.4.0 its role
-// (roleFromBefore()) and writes it, so that this happens once. The entry at sign-in of the
-// collector's own app is the app's own now. Its folder, key and port stay, so every
-// paired computer stays paired.
+// Its first start, while config.json has no role, writes one, so that this happens once: Primary
+// for a collector that runs already, started by hand, and Off for every other computer.
 class OwnCollector : public QObject
 {
     Q_OBJECT
@@ -37,13 +32,6 @@ public:
         // After the system said that the session ends, it starts again if the app still runs then:
         // the sign-out was canceled.
         std::chrono::milliseconds afterCanceledEnd = std::chrono::minutes(1);
-        // The entry at sign-in of the collector's own app of 0.4.0, for the first start. Empty for
-        // the system's, which is none for a copy that stays off the system (SystemChanges.h).
-        std::function<std::unique_ptr<Autostart>()> oldSignIn;
-        // Puts the app itself at sign-in, unless it is there already or was turned off in the
-        // system's settings: for a collector that started at sign-in. Empty for none. On failure
-        // gives false and says why in `error`.
-        std::function<bool(QString *error)> appToSignIn;
         // After the collector stepped down for another one (docs/protocol.md, "Stepping down"), it
         // goes on for this long, so that the new primary learns the answer, and then starts again
         // as that one's secondary, or stops for Off.

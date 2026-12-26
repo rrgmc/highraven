@@ -8,6 +8,7 @@ foreach(test tst_hookprocess tst_nothinglost)
         LIBRARIES highraven_test_support highraven_watcher_core)
     add_dependencies(${test} handover_recorder)
 endforeach()
+set_tests_properties(tst_nothinglost PROPERTIES COST 30)
 # Measures the hand-over. Run by hand, on a quiet machine: `task bench-hook`.
 highraven_add_program(hook_bench
     SOURCES hook_bench.cpp HookCopy.cpp HookCopy.h

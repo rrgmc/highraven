@@ -69,8 +69,7 @@ void ForgeDesk::load()
     m_reply = m_client.get(u"/forges/access"_s, {}, this, [this](const auto &answer) {
         m_reply = nullptr;
         if (!answer.ok()) {
-            // One that is too old for it, or that gives this computer none.
-            if (answer.isNotFound() || answer.status == 403)
+            if (answer.status == 403) // it gives this computer none
                 take({});
             else
                 qWarning("cannot load the access to GitHub and GitLab: %s",

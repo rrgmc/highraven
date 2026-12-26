@@ -9,7 +9,7 @@ namespace highraven
 struct ToolCall;
 
 // Which folders and files a tool's call works on. Every path given here is absolute and clean, with
-// forward slashes. Nothing here asks the file system, except touchedRepositories().
+// forward slashes. Nothing here asks the file system, except the last two.
 
 // `path` as the system writes it. On Windows, where a tool can run in Git Bash, /x/folder is a
 // drive and a path that starts with one slash is on the drive of `base`. One file for each system.
@@ -39,5 +39,8 @@ QStringList toolPaths(const ToolCall &call, const QString &folder);
 // to look there moves the folder too.
 QStringList touchedRepositories(const ToolCall &call, const QString &folder,
                                 const QStringList &known = {});
+
+// Those of them that the call edits a file or commits in, each once.
+QStringList changedRepositories(const ToolCall &call, const QString &folder);
 
 } // namespace highraven

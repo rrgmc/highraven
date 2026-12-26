@@ -39,13 +39,6 @@ enum StoredText {
 /// A file of the user's own work, which is never lost. One that only a newer version understands is not written
 /// over, and a damaged one is set aside at the first change.
 struct KeptFile {
-    enum Found {
-        case json(JSONObject)
-        case nothing
-        /// It is there, and of no use here.
-        case useless
-    }
-
     private enum Stored {
         case good
         case damaged
@@ -57,21 +50,17 @@ struct KeptFile {
 
     init(_ url: URL) { self.url = url }
 
-    var isThere: Bool { FileManager.default.fileExists(atPath: url.path) }
-    var isGood: Bool { stored == .good }
-    var isDamaged: Bool { stored == .damaged }
-
-    /// `version` is the newest one that is known here.
-    mutating func read(version: Int, isUsable: (JSONObject) -> Bool) -> Found {
+    /// Nil when it is not there, or of no use here. `version` is the newest one that is known here.
+    mutating func read(version: Int, isUsable: (JSONObject) -> Bool) -> JSONObject? {
         switch StoredText(url) {
-        case .nothing: return .nothing
+        case .nothing: break
         case .unreadable: stored = .notForUs
         case .text(let data):
             let json = jsonObject(of: data)
-            if let json, isUsable(json) { return .json(json) }
+            if let json, isUsable(json) { return json }
             stored = (json?.integer("version") ?? 0) > version ? .notForUs : .damaged
         }
-        return .useless
+        return nil
     }
 
     /// False when it could not be written.

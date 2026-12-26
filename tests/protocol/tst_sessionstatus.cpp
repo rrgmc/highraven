@@ -34,7 +34,7 @@ Session stopped(const QList<PullStatus> &pulls = {})
     Session session;
     session.state = SessionState::Finished;
     session.lastPromptAt = kPrompt;
-    session.repos = {{u"."_s, kShop, u"cart"_s, u"b1"_s, kPrompt, true, u"a1"_s}};
+    session.repos = {{u"."_s, kShop, u"cart"_s, u"b1"_s, kPrompt, {}, true, u"a1"_s}};
     if (!pulls.isEmpty())
         session.forge = {{u"."_s, kShop, {}, pulls, {}, {}}};
     return session;
@@ -71,7 +71,6 @@ private slots:
     void waitsBesideTheWork();
     void aMergeItArmedHidesNothing();
     void goesOverTheWire();
-    void isMadeHereForAnOlderCollector();
     void dependsOnMeOrNot();
     void saysWhy_data();
     void saysWhy();
@@ -160,7 +159,15 @@ void SessionStatusTest::comesFromAPull_data()
     add("not worked out yet", Kind::Waiting, Reason::Forge,
         [](PullStatus &of) { of.mergeable = u"unknown"_s; });
     add("a draft", Kind::YourTurn, Reason::Draft, [](PullStatus &of) { of.draft = true; });
+    add("a draft whose checks run", Kind::Waiting, Reason::Checks, [](PullStatus &of) {
+        of.draft = true;
+        of.checks->running = 1;
+    });
+    add("not said whether it can be merged", Kind::Waiting, Reason::Forge,
+        [](PullStatus &of) { of.mergeable.clear(); });
     add("no checks", Kind::YourTurn, Reason::Open, [](PullStatus &of) { of.checks.reset(); });
+    add("all checks skipped", Kind::YourTurn, Reason::Open,
+        [](PullStatus &of) { of.checks->passed = 0; });
     add("no checks yet", Kind::Waiting, Reason::Checks, [](PullStatus &of) {
         of.checks.reset();
         of.headSince = kPrompt;
@@ -194,6 +201,7 @@ void SessionStatusTest::takesWhatIsMineToDo()
     QCOMPARE(status.kind, Kind::PullBlocked);
     QCOMPARE(status.pull, blocked.url);
     QCOMPARE(statusOf(stopped({waits, pull(7)})).kind, Kind::ReadyToMerge);
+    QCOMPARE(statusOf(stopped({pull(7), pull(8)})).pull, pull(7).url); // of two alike the first
 }
 
 void SessionStatusTest::needsAllToBeMerged()
@@ -235,6 +243,10 @@ void SessionStatusTest::knowsWorkWithoutAPull()
     QCOMPARE(statusOf(session).kind, Kind::Idle);
 
     session = withoutPull();
+    session.repos.first().branch.clear(); // a detached head
+    QCOMPARE(statusOf(session).kind, Kind::Idle);
+
+    session = withoutPull();
     session.forge.first().commit->isOnDefaultBranch = true;
     QCOMPARE(statusOf(session).kind, Kind::Idle);
 
@@ -242,9 +254,11 @@ void SessionStatusTest::knowsWorkWithoutAPull()
     session = withoutPull();
     session.repos.first().isWorktree = false;
     session.repos.first().touchedAt = kPrompt - 1h;
-    session.repos.prepend({u"other"_s, kShop, u"main"_s, u"a1"_s, kPrompt, false, {}});
+    session.repos.prepend({u"other"_s, kShop, u"main"_s, u"a1"_s, kPrompt, {}, false, {}});
     QCOMPARE(statusOf(session).kind, Kind::Idle);
-    session.repos.last().touchedAt = kPrompt + 1min;
+    session.repos.last().touchedAt = kPrompt - 10min; // a touch is told again only after that
+    QCOMPARE(statusOf(session).kind, Kind::Idle);
+    session.repos.last().touchedAt = kPrompt - 9min;
     QCOMPARE(statusOf(session).kind, Kind::NotLanded);
 }
 
@@ -385,24 +399,13 @@ void SessionStatusTest::goesOverTheWire()
     const Session read = Session::fromJson(json);
     QCOMPARE(read.statusAfterWork, session.statusAfterWork);
 
-    // An older collector sends the trouble as the status, and no second one.
-    QJsonObject older = json;
-    older.remove("status_after_work"_L1);
-    older.insert("status"_L1, QJsonObject{{"kind"_L1, "pr_blocked"_L1}});
-    QVERIFY(!Session::fromJson(older).statusAfterWork);
-    QCOMPARE(Session::fromJson(older).status.kind, Kind::PullBlocked);
-    // One that only a newer collector knows is none.
-    older.insert("status_after_work"_L1, QJsonObject{{"kind"_L1, "dreaming"_L1}});
-    QVERIFY(!Session::fromJson(older).statusAfterWork);
-}
-
-void SessionStatusTest::isMadeHereForAnOlderCollector()
-{
-    QJsonObject json = stopped({pull(8)}).toJson();
-    QVERIFY(!json.contains("status"_L1));
-    QCOMPARE(Session::fromJson(json).status.kind, Kind::ReadyToMerge);
-    json.insert("status"_L1, QJsonObject{{"kind"_L1, "waiting"_L1}});
-    QCOMPARE(Session::fromJson(json).status.kind, Kind::Waiting);
+    // One that only a newer collector knows is none, and the rules here say the first one.
+    QJsonObject newer = json;
+    newer.insert("status_after_work"_L1, QJsonObject{{"kind"_L1, "dreaming"_L1}});
+    QVERIFY(!Session::fromJson(newer).statusAfterWork);
+    newer = stopped({pull(8)}).toJson();
+    newer.insert("status"_L1, QJsonObject{{"kind"_L1, "dreaming"_L1}});
+    QCOMPARE(Session::fromJson(newer).status.kind, Kind::ReadyToMerge);
 }
 
 // docs/milestones.md, "Depends on me, or not".

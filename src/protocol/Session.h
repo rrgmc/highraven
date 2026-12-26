@@ -88,7 +88,7 @@ struct Session {
     Time lastEventAt{};
     Time lastPromptAt{}; // also one of the agent's own, but none for a report
     // My own last prompt about the work: neither one of the agent's own nor one for a report. Not
-    // set while there is none, and from a collector that does not tell them apart.
+    // set while there is none.
     Time myPromptAt{};
 
     QString summary;
@@ -115,11 +115,11 @@ struct Session {
     // Worked out by the collector when it answers.
     SessionStatus status; // statusesOf() it
     // What its pull requests or branch wait for, beside the status while it is at work, and for a
-    // minute after. Only from a collector that knows it.
+    // minute after.
     std::optional<SessionStatus> statusAfterWork;
     // What it waits for me for, as long as it does: the ID of the event that asked, or that it
     // failed with, or of its silence. PUT /sessions/{id}/aside names it. Empty while it does not
-    // need me, and from a collector that is too old to set a session aside.
+    // need me.
     QString wait;
     // The level that I gave it by hand. None for the default one, and once it has ended.
     std::optional<SessionAttention> attention;
@@ -156,11 +156,8 @@ struct Session {
     }
 
     // I asked it something after it reported its progress. A prompt of its own goes on with the
-    // same work, but a collector from before M25 does not tell the two apart.
-    bool wasAskedSinceReport() const
-    {
-        return progress && progressAt < (isSet(myPromptAt) ? myPromptAt : lastPromptAt);
-    }
+    // same work.
+    bool wasAskedSinceReport() const { return progress && progressAt < myPromptAt; }
     // And no newer report is about to come: one that reports at an interval may leave out one.
     bool isProgressOutdated(Time now) const;
     // How long it may still need, by what it reported (docs/protocol.md, "Progress"). Nothing when

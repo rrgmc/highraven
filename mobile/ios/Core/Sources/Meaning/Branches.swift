@@ -38,12 +38,12 @@ extension Session {
         return RepoBrief(line: line, pull: line.pulls.first, others: max(0, count - 1))
     }
 
-    /// Those that the session works in, and the others only for what shows of them.
+    /// Those that the session is busy with, and the others only for what shows of them.
     private func lines(for pulls: SessionLook.Pulls, now: Instant) -> [RepoLine] {
         switch pulls {
         case .all: activeRepoLines(now: now)
-        case .problems: repoLines.filter { $0.isActive || $0.hasProblem }
-        case .hidden: repoLines.filter(\.isActive)
+        case .problems: repoLines.filter { !$0.isFaded || $0.hasProblem }
+        case .hidden: repoLines.filter { !$0.isFaded }
         }
     }
 }

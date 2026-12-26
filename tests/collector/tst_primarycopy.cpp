@@ -223,42 +223,7 @@ public:
     // The first message of each stream.
     QByteArray first = "event: settings\ndata:\n\n";
 
-    // It takes marks, and refuses each request with a kind that is not among these.
-    bool takesMarks = false;
-    QStringList kinds{u"archived"_s, u"category"_s};
-    bool saysKinds = false;    // as one does that takes more than the first two
-    QList<QStringList> posted; // the kinds in each POST /marks
-    int refused = 0;
-    bool isFetched = false; // since the last POST: then the secondary has seen its answer
-    // As after an update: its streams end, and it takes these from now on.
-    void restart(const QStringList &takes)
-    {
-        kinds = takes;
-        saysKinds = true;
-        for (QHttpServerResponder &stream : m_streams)
-            stream.writeEndChunked({});
-        m_streams.clear();
-    }
-
 private:
-    QJsonObject takeMarks(const QJsonArray &marks)
-    {
-        QStringList given;
-        for (const QJsonValue &mark : marks) {
-            for (const QString &key : mark.toObject().keys()) {
-                if (key != "session"_L1 && key != "at"_L1)
-                    given.append(key);
-            }
-        }
-        posted.append(given);
-        for (const QString &kind : std::as_const(given)) {
-            if (!kinds.contains(kind)) {
-                ++refused;
-                return {};
-            }
-        }
-        return {{"unknown"_L1, QJsonArray()}};
-    }
     void answer(const QHttpServerRequest &request, QHttpServerResponder &&responder)
     {
         const QString path = request.url().path();
@@ -275,21 +240,7 @@ private:
                 QHttpServerResponder::StatusCode(status));
             return;
         }
-        if (path == "/marks"_L1 && takesMarks) {
-            QJsonObject json{{"marks"_L1, QJsonArray()}, {"newest"_L1, 0}};
-            if (saysKinds)
-                json.insert("kinds"_L1, QJsonArray::fromStringList(kinds));
-            isFetched = request.method() == QHttpServerRequest::Method::Get;
-            if (request.method() == QHttpServerRequest::Method::Post) {
-                json = takeMarks(QJsonDocument::fromJson(request.body())["marks"_L1].toArray());
-            }
-            responder.write(QJsonDocument(json), json.isEmpty()
-                                                     ? QHttpServerResponder::StatusCode::BadRequest
-                                                     : QHttpServerResponder::StatusCode::Ok);
-            return;
-        }
         if (path != "/healthz"_L1) {
-            // An older one, which knows nothing of successors.
             responder.write(QJsonDocument(QJsonObject{{"error"_L1, "not_found"_L1}}),
                             QHttpServerResponder::StatusCode::NotFound);
             return;
@@ -350,12 +301,9 @@ private slots:
     void initTestCase() { TestServer::identity(); }
     void copiesFromItsPrimary();
     void changesNothingWithAMistake();
-    void saysThatAnOlderPrimaryNeedsAnUpgrade();
-    void waitsForAToken();
     void sendsAndTakesMarks();
-    void keepsTheMarksThatItsPrimaryDoesNotTake();
+    void saysThatItsPrimaryIsASecondary_data();
     void saysThatItsPrimaryIsASecondary();
-    void saysThatItsPrimaryIsASecondaryThatTakesOthers();
     void followsItsComputerToANewPrimary();
     void keepsItsCopyWhileItsComputerHasNotMoved();
     void followsAtItsNextStart();
@@ -446,8 +394,11 @@ void PrimaryCopyTest::changesNothingWithAMistake()
     FakePrimary primary;
     primary.settings = goodSet();
     primary.settings.insert("rules"_L1, QJsonObject{{"stuck"_L1, "soon"_L1}});
-    Secondary laptop(primary.id(), primary.port(), "hrc_token");
+    Secondary laptop(primary.id(), primary.port(), {});
     laptop.start();
+    WAIT_FOR(laptop.state() == "no_token"_L1);
+    QCOMPARE(primary.asked, 0);
+    QVERIFY(laptop.giveToken("hrc_token"));
     WAIT_FOR(laptop.state() == "failed"_L1);
     const QString error = laptop.copy()["error"_L1].toString();
     QVERIFY2(error.contains("\"Home\""_L1) && error.contains("stuck"_L1), qPrintable(error));
@@ -461,33 +412,6 @@ void PrimaryCopyTest::changesNothingWithAMistake()
     WAIT_FOR(laptop.state() == "copied"_L1);
     QCOMPARE(laptop.categories().size(), 1);
     QCOMPARE(laptop.categories().first().id, qint64(4));
-}
-
-// docs/one-app.md, "Copying": one too old to know /settings answers 404.
-void PrimaryCopyTest::saysThatAnOlderPrimaryNeedsAnUpgrade()
-{
-    FakePrimary primary;
-    primary.status = 404;
-    primary.first = "event: reset\ndata:\n\n";
-    Secondary laptop(primary.id(), primary.port(), "hrc_token");
-    laptop.start();
-    WAIT_FOR(laptop.state() == "upgrade"_L1);
-    QVERIFY2(laptop.copy()["error"_L1].toString().contains("upgrade"_L1),
-             qPrintable(laptop.copy()["error"_L1].toString()));
-    QCOMPARE(primary.asked, 1);
-    QVERIFY(laptop.categories().isEmpty());
-}
-
-void PrimaryCopyTest::waitsForAToken()
-{
-    FakePrimary primary;
-    primary.settings = goodSet();
-    Secondary laptop(primary.id(), primary.port(), {});
-    laptop.start();
-    WAIT_FOR(laptop.state() == "no_token"_L1);
-    QCOMPARE(primary.asked, 0);
-    QVERIFY(laptop.giveToken("hrc_token"));
-    WAIT_FOR(laptop.state() == "copied"_L1);
 }
 
 // docs/protocol.md, "Marks": the secondary sends its own, in batches, and takes the primary's.
@@ -563,47 +487,24 @@ void PrimaryCopyTest::sendsAndTakesMarks()
     QCOMPARE(primary.board->sessions(true).size(), 3);
 }
 
-// docs/protocol.md, "Marks": an older primary refuses a whole request with a kind that it does not
-// know. The secondary asks first, sends the others, and the rest once the primary is updated.
-void PrimaryCopyTest::keepsTheMarksThatItsPrimaryDoesNotTake()
+void PrimaryCopyTest::saysThatItsPrimaryIsASecondary_data()
 {
-    FakePrimary primary;
-    primary.settings = goodSet();
-    primary.takesMarks = true;
-    Secondary laptop(primary.id(), primary.port(), "collector-token");
-    laptop.start();
-    Script one(u"one"_s);
-    QCOMPARE(laptop.send("POST", "/events", {{"events"_L1, QJsonArray{one.turn(now()).toJson()}}}),
-             200);
-    // Before it could ask what the primary takes.
-    QCOMPARE(laptop.send("PUT", "/sessions/claude:one/attention", {{"level"_L1, "on_hold"_L1}}),
-             204);
-    WAIT_FOR(laptop.state() == "copied"_L1);
-    QCOMPARE(laptop.send("PUT", "/sessions/claude:one/category", {{"category"_L1, 4}}), 204);
-    WAIT_FOR(!primary.posted.isEmpty());
-    // And after it had.
-    QCOMPARE(laptop.send("PUT", "/sessions/claude:one/attention", {{"level"_L1, "muted"_L1}}), 204);
-    QCOMPARE(laptop.send("PUT", "/sessions/claude:one/archived", {{"archived"_L1, true}}), 204);
-    WAIT_FOR(primary.posted.size() == 2 && primary.isFetched);
-    QCOMPARE(primary.posted, (QList<QStringList>{{u"category"_s}, {u"archived"_s}}));
-    WAIT_FOR(!laptop.marks()["synced_at"_L1].toString().isEmpty());
-    QCOMPARE(laptop.marks()["error"_L1].toString(), QString());
-
-    // The secondary was started again meanwhile.
-    laptop.stop();
-    laptop.start();
-    primary.restart({u"archived"_s, u"category"_s, u"attention"_s});
-    WAIT_FOR(primary.posted.size() == 3 && primary.isFetched);
-    QCOMPARE(primary.posted.last(), QStringList{u"attention"_s});
-    QCOMPARE(primary.refused, 0);
-    QCOMPARE(laptop.session(one.key())["attention"_L1]["level"_L1].toString(), u"muted"_s);
+    QTest::addColumn<bool>("takesOthers");
+    QTest::addColumn<QString>("connectionError");
+    // It answers 503 others_off (docs/one-app.md, "A secondary for other computers"), which says as
+    // much as read_only.
+    QTest::newRow("takes no other computers") << false << u"no other computers"_s;
+    // It answers this computer's token, and its secondary's token 409 read_only, on the stream too
+    // (docs/protocol.md, "A secondary's token").
+    QTest::newRow("takes other computers") << true << u"secondary itself"_s;
 }
 
-// A "primary" that is a secondary itself, which takes no other computers (docs/one-app.md, "A
-// secondary for other computers"): it answers 503 others_off, which says as much as read_only.
+// A "primary" that is a secondary itself: the token is from when it was a primary.
 void PrimaryCopyTest::saysThatItsPrimaryIsASecondary()
 {
-    TestServer primary(TestServer::secondary({}, false));
+    QFETCH(const bool, takesOthers);
+    QFETCH(const QString, connectionError);
+    TestServer primary(TestServer::secondary({}, takesOthers));
     QVERIFY(primary.machines.allowSecondary(1, true));
     const auto allowed = primary.machines.askSecondary(1);
     QVERIFY(allowed && allowed->isAllowed);
@@ -612,26 +513,7 @@ void PrimaryCopyTest::saysThatItsPrimaryIsASecondary()
     WAIT_FOR(laptop.state() == "failed"_L1);
     const QString error = laptop.copy()["error"_L1].toString();
     QVERIFY2(error.contains("is a secondary itself"_L1), qPrintable(error));
-    QVERIFY2(laptop.copy()["connection_error"_L1].toString().contains("no other computers"_L1),
-             qPrintable(laptop.copy()["connection_error"_L1].toString()));
-    QVERIFY(laptop.categories().isEmpty());
-}
-
-// One that takes other computers answers this computer's token, and its secondary's token 409
-// read_only, on the stream too (docs/protocol.md, "A secondary's token"). The token is from when
-// it was a primary.
-void PrimaryCopyTest::saysThatItsPrimaryIsASecondaryThatTakesOthers()
-{
-    TestServer primary(TestServer::secondary());
-    QVERIFY(primary.machines.allowSecondary(1, true));
-    const auto allowed = primary.machines.askSecondary(1);
-    QVERIFY(allowed && allowed->isAllowed);
-    Secondary laptop(TestServer::identity().fingerprint(), primary.server.port(), allowed->token);
-    laptop.start();
-    WAIT_FOR(laptop.state() == "failed"_L1);
-    const QString error = laptop.copy()["error"_L1].toString();
-    QVERIFY2(error.contains("is a secondary itself"_L1), qPrintable(error));
-    QVERIFY2(laptop.copy()["connection_error"_L1].toString().contains("secondary itself"_L1),
+    QVERIFY2(laptop.copy()["connection_error"_L1].toString().contains(connectionError),
              qPrintable(laptop.copy()["connection_error"_L1].toString()));
     QVERIFY(laptop.categories().isEmpty());
 }

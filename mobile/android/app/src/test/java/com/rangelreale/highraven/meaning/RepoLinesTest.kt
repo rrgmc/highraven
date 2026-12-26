@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
+/** What the shared cases do not have: tests/cases/branches.json and mobile/layouts.json. */
 class RepoLinesTest {
     private val noon = Instant.parse("2026-12-01T12:00:00Z")
 
@@ -38,64 +39,31 @@ class RepoLinesTest {
         assertEquals(listOf("shop search [3, 9]", "docs 0123456 [7]", "old main []", "api [1]"), shown(several.repoLines))
     }
 
+    /** Worked in, then an open pull request, then the rest: of each, the one that was changed last. */
+    @Test
+    fun theMostImportantComesFirstAndTheOthersAreFaded() {
+        val lines = session(
+            """
+            {"id": "a", "last_prompt_at": "2026-12-01T12:00:00Z", "repos": [
+              {"dir": "../docs", "repo": "github.com/example/docs", "touched_at": "2026-12-01T12:30:00Z"},
+              {"dir": "../shop", "repo": "github.com/example/shop", "touched_at": "2026-12-01T12:20:00Z",
+               "changed_at": "2026-12-01T12:20:00Z"},
+              {"dir": "../old", "repo": "github.com/example/old", "touched_at": "2026-12-01T10:00:00Z"},
+              {"dir": "../tools", "repo": "github.com/example/tools", "touched_at": "2026-12-01T09:00:00Z",
+               "changed_at": "2026-12-01T09:00:00Z"},
+              {"dir": "../api", "repo": "github.com/example/api", "touched_at": "2026-12-01T08:00:00Z"}],
+             "forge": [{"dir": "../api", "repo": "github.com/example/api", "pulls": [
+               {"url": "https://github.com/example/api/pull/1", "number": 1, "state": "open"}]}]}
+            """,
+        ).repoLines
+        assertEquals(listOf("shop", "docs", "api", "tools", "old"), lines.map { it.name })
+        assertEquals(listOf("shop"), lines.filterNot { it.isFaded }.map { it.name })
+    }
+
     /** One that was not worked in since the prompt shows only for a pull request that is not over. */
     @Test
     fun theActiveOnesAreWorkedInOrHaveAnOpenPullRequest() {
         assertEquals(listOf("shop search [3, 9]", "docs 0123456 [7]", "api [1]"), shown(several.activeRepoLines(noon)))
-    }
-
-    @Test
-    fun aRowHasTheFirstPullRequestAndCountsTheOthers() {
-        val brief = checkNotNull(several.repoBrief(noon))
-        assertEquals("shop", brief.line.name)
-        assertEquals(3, brief.pull?.number)
-        assertEquals(3, brief.others)
-        assertNull(session("""{"id": "a"}""").repoBrief(noon))
-    }
-
-    @Test
-    fun aRowCanHaveOnlyTheRepositoryOrOnlyThePullRequest() {
-        assertEquals(several.repoBrief(noon), several.repoBrief(repositories = true, pulls = true, now = noon))
-        assertNull(several.repoBrief(repositories = false, pulls = false, now = noon))
-        assertEquals(3, several.repoBrief(repositories = false, pulls = true, now = noon)?.pull?.number)
-        val place = checkNotNull(several.repoBrief(repositories = true, pulls = false, now = noon))
-        assertEquals(Triple("shop", null, 0), Triple(place.line.name, place.pull, place.others))
-
-        // A branch without a pull request: its checks only while they run or when they failed.
-        fun branch(checks: String) = session(
-            """
-            {"id": "a", "repos": [{"dir": ".", "repo": "github.com/example/shop", "branch": "main"}],
-             "forge": [{"dir": ".", "repo": "github.com/example/shop", "commit": {"sha": "a", "checks": $checks}}]}
-            """,
-        ).repoBrief(repositories = false, pulls = true, now = noon)
-        assertEquals("shop", branch("""{"total": 2, "passed": 1, "running": 1}""")?.line?.name)
-        assertEquals("shop", branch("""{"total": 2, "passed": 1, "failed": 1}""")?.line?.name)
-        assertNull(branch("""{"total": 2, "passed": 2}"""))
-    }
-
-    @Test
-    fun aRepositoryWithoutAPullRequestGivesWayToOneThatHasIt() {
-        val session = session(
-            """
-            {"id": "a", "repos": [{"dir": "docs", "repo": "github.com/example/docs", "branch": "main"}],
-             "pulls": [{"url": "https://github.com/example/shop/pull/3", "repo": "github.com/example/shop", "number": 3}]}
-            """,
-        )
-        assertEquals("shop", session.repoBrief(noon)?.line?.name)
-        assertEquals(0, session.repoBrief(noon)?.others)
-    }
-
-    @Test
-    fun theMainCheckoutIsLeftOutWhileAWorktreeOfItIsWorkedIn() {
-        val session = session(
-            """
-            {"id": "a", "last_prompt_at": "2026-12-01T12:00:00Z", "repos": [
-              {"dir": ".", "repo": "github.com/example/shop", "branch": "main", "touched_at": "2026-12-01T12:05:00Z"},
-              {"dir": "wt", "repo": "github.com/example/shop", "branch": "fix", "worktree": true, "touched_at": "2026-12-01T12:04:00Z"}]}
-            """,
-        )
-        assertEquals(listOf("shop fix []"), shown(session.activeRepoLines(noon)))
-        assertEquals(2, session.repoLines.size)
     }
 
     /** A session that goes on for weeks would fill its row with them. */
@@ -127,16 +95,6 @@ class RepoLinesTest {
         val left = session("""{"id": "a", "pulls": [${link(4, at)}]}""")
         assertEquals(1, left.activeRepoLines(noon.plusSeconds(71 * 3600)).size)
         assertEquals(0, left.activeRepoLines(noon.plusSeconds(72 * 3600)).size)
-    }
-
-    /** The collector says when it was merged, which this app does not show. */
-    @Test
-    fun theTimeOfTheMergeChangesNothing() {
-        fun pulls(more: String) = session(
-            """{"id": "a", "forge": [{"dir": ".", "pulls": [{"number": 4, "state": "merged"$more}]}]}""",
-        ).forge.single().pulls
-        assertEquals("merged", pulls("").single().state)
-        assertEquals(pulls(""), pulls(""", "merged_at": "2026-12-01T12:00:00.000Z""""))
     }
 
     @Test

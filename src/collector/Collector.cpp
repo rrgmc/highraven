@@ -545,8 +545,6 @@ QJsonObject Collector::answer(const QJsonObject &request)
         QTimer::singleShot(50ms, this, [] { QCoreApplication::quit(); });
         return {{"ok"_L1, true}};
     }
-    // "giveWay", from the collector's own app of 0.4.0 (platform/channel/TakeOver.h), is unknown:
-    // so that app ends, and leaves the collector that the one app keeps running.
     return {{"ok"_L1, false}, {"error"_L1, u"unknown"_s}};
 }
 

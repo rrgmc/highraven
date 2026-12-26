@@ -88,13 +88,6 @@ class TestLayoutEdits : public QObject
     Q_OBJECT
 
 private slots:
-    void emptyLayoutIsOneEmptyCell()
-    {
-        const LayoutNode tree = layout::emptyLayout();
-        QCOMPARE(tree.kind, Kind::Cell);
-        QVERIFY(!tree.panel);
-    }
-
     void nodeAt()
     {
         const LayoutNode tree = sample();

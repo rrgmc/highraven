@@ -50,7 +50,7 @@ private struct FeedList: View {
             if !shown.search.isEmpty { Remark("The search does not reach this list. It shows everything.") }
             AtMoment(state: shown.state) { moment in
                 let rows = newest(Key(feed: desk.loaded.feed, zone: moment.zone)) {
-                    desk.loaded.feed?.rows(in: moment.zone, onlyNotices: onlyNotices) ?? []
+                    desk.loaded.feed?.rows(in: moment.zone) ?? []
                 }
                 // By the real clock, also of an old list: "Today" is no age.
                 let today = LocalDate(fixedNow ?? .now, in: moment.zone)

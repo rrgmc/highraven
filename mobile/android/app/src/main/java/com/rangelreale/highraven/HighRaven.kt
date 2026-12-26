@@ -18,7 +18,6 @@ import com.rangelreale.highraven.store.LayoutList
 import com.rangelreale.highraven.store.Pause
 import com.rangelreale.highraven.store.TokenSeal
 import com.rangelreale.highraven.store.ViewList
-import com.rangelreale.highraven.store.loadViews
 import com.rangelreale.highraven.system.AgentNotices
 import com.rangelreale.highraven.system.LocalNetwork
 import com.rangelreale.highraven.system.hasNetwork
@@ -95,20 +94,21 @@ class HighRaven : Application() {
         agentNotices = AgentNotices(this)
         views = ViewList(
             folder.resolve("views.json"),
-            now = ViewList.nowView(getString(R.string.view_now)),
-            first = ViewList.byProjectView(getString(R.string.view_by_project)),
-        ) {
-            // Who has paired before has an app of their own by now, so a new tab would be in their way.
-            if (folder.resolve("collectors.json").exists()) null else ViewList.activityView(getString(R.string.type_activity))
-        }
-        // Of an older version, which had the symbols of every list there.
-        val settings = folder.resolve("settings.json")
-        layouts = LayoutList(folder.resolve("layouts.json")) { !folder.resolve("views.json").exists() && !settings.exists() }
+            listOf(
+                ViewList.nowView(getString(R.string.view_now)),
+                ViewList.byProjectView(getString(R.string.view_by_project)),
+                ViewList.activityView(getString(R.string.type_activity)),
+            ),
+        )
+        layouts = LayoutList(folder.resolve("layouts.json"))
         val version = packageManager.getPackageInfo(packageName, 0).versionName ?: Updates.UNVERSIONED
         updates = Updates(scope, folder.resolve("updates.json"), version, fetch = ManifestSource(version)::fetch)
         session = SessionDesk(scope, board)
         marks = SessionMarks(scope, board, session::tryAgain)
-        scope.launch { loadViews(settings, layouts, views) }
+        scope.launch {
+            layouts.load()
+            views.load()
+        }
         scope.launch {
             withContext(Dispatchers.IO) { pause.load() }
             collectors.load()

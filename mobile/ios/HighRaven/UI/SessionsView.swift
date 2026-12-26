@@ -34,7 +34,7 @@ struct SessionsView: View {
             ) {
                 SessionList(
                     sessions, categories: state.data.categories, attention: state.data.attention, settings: settings,
-                    now: moment.now, search: search, accounts: state.data.accounts)
+                    now: moment.now, search: search)
             }
             let shown = held.take(newest, isHeld: touch.isOn)
             let rowLook = parts?.layouts.layouts.used(settings.layout).look ?? SessionLook()
@@ -44,7 +44,9 @@ struct SessionsView: View {
                 } else {
                     if isWithoutArchived { ArchivedMissing().id("h:archived") }
                     SessionRows(
-                        rows: shown.rows, look: ListLook(rowLook, group: settings.group, differing: shown.differing),
+                        rows: shown.rows,
+                        look: ListLook(
+                            rowLook, group: settings.group, hasSeveralAccounts: state.data.accounts.areSeveral),
                         order: settings.order, moment: moment, isLive: state.isLive, notices: state.notices,
                         selected: selected, change: change, foldAll: { foldAll($0, now: moment.now) })
                 }

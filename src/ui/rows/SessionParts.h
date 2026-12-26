@@ -24,9 +24,9 @@ class SessionParts
 public:
     // Which of a session's repositories. Active are the ones that it worked in since its last
     // prompt, else the one that it worked in last, and those with a pull request that is not over.
-    // The main checkout is not, while the session works in a worktree of it. Active leaves out the
-    // pull requests that are old news: over for a day, or not known of for three, since the session
-    // last linked them.
+    // One that it only looked at is not, while it changes another, nor is the main checkout, while
+    // it works in a worktree of it. Active leaves out the pull requests that are old news: over for
+    // a day, or not known of for three, since the session last linked them.
     enum class Repos { Active, All };
     // What shows of them. Without the healthy pull requests, or any, only the repositories that it
     // works in have a line, and those with a problem while that shows.
@@ -38,8 +38,12 @@ public:
         SessionLook::Pulls pulls = SessionLook::Pulls::All;
         SessionLook::Checks checks = SessionLook::Checks::Always;
         bool problemsFirst = false; // among the pull requests of a line
+        // The branches of a repository that have nothing to show but their names share a line,
+        // `shop · 5 branches`. Only a list does this.
+        bool foldsQuiet = false;
     };
-    // How many lines its repositories take.
+    // How many lines its repositories take. The most important one is first (docs/design.md, "The
+    // order of repositories").
     static int repoLines(const Session &session, const RepoLook &look, Time now);
     // With at most so many lines: those that show, with the ones that have a problem first, and
     // those that are only counted.
@@ -49,7 +53,8 @@ public:
     };
     static RepoPick pickRepos(const Session &session, const RepoLook &look, int most, Time now);
     // One of them: `shop · fix-login`, then each pull request's chip, its review, and the bar of
-    // its checks. Then "+5 more" for the `rest`, which says so when one of them has a problem.
+    // its checks. The name is faint for one that the session is not busy with. Then "+5 more" for
+    // the `rest`, which says so when one of them has a problem. Folded branches count one by one.
     static void addRepoLine(RowLine &line, const Session &session, const RepoLook &look, int index,
                             Time now, const std::vector<int> &rest = {});
 

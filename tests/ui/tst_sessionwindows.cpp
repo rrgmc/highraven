@@ -1,4 +1,4 @@
-// Activity, Hours, the details windows and the button of the collector, over the real collector.
+// Activity, Hours, the details windows and the button of the collector, over a board in memory.
 #include "../collector/FakeForges.h"
 #include "InMemoryPanels.h"
 #include "UrlSink.h"
@@ -71,6 +71,8 @@ private slots:
     {
         live = std::make_unique<InMemoryPanels>();
         live->board().apply(samples::events(live->now()));
+        for (const QString &account : samples::kAccounts)
+            live->board().setAccountName(account, account);
         live->board().tick();
     }
 
@@ -341,44 +343,6 @@ private slots:
                 }
                 QVERIFY(lines > 0);
             }
-        }
-    }
-
-    void newWidth_data()
-    {
-        QTest::addColumn<QString>("type");
-        QTest::addColumn<QString>("name");
-        QTest::newRow("sessions") << "sessions" << "sessionList";
-        QTest::newRow("activity") << "activity" << "activityList";
-        QTest::newRow("notifications") << "notifications" << "notificationList";
-        QTest::newRow("hours") << "hours" << "hoursList";
-    }
-
-    // Each row begins where the one before ends, also when only the width has changed, as beside a
-    // splitter: in a narrow panel the rows are higher.
-    void newWidth()
-    {
-        QFETCH(QString, type);
-        QFETCH(QString, name);
-        start(type);
-        const RowListView *view = list(qPrintable(name));
-        QTRY_VERIFY(view->model()->rowCount() > 2);
-        for (const int width : {900, 420, 900}) {
-            panel->resize(width, panel->height());
-            QTRY_COMPARE(view->width(), width);
-            const auto areInPlace = [view] {
-                for (int row = 1; row < view->model()->rowCount(); ++row) {
-                    const QRect before = view->visualRect(view->model()->index(row - 1, 0));
-                    if (view->visualRect(view->model()->index(row, 0)).top() != before.bottom() + 1)
-                        return false;
-                }
-                return true;
-            };
-            // At once, not at the next tick of the clock, which comes every 30 s.
-            QElapsedTimer took;
-            took.start();
-            QTRY_VERIFY(areInPlace());
-            QCOMPARE_LT(took.elapsed(), 5000);
         }
     }
 

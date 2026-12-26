@@ -104,66 +104,18 @@ extension Session {
     /// that counts again is among the others until I have answered.
     public var isApart: Bool { attention.map { $0.isDimmed && !$0.counts } ?? false }
 
-    /// Whether it needs me, and its collector knows how to set it aside.
+    /// Whether it waits for something that needs me.
     public var canBeSetAside: Bool { !wait.isEmpty && dependsOnMe }
 
-    /// The status of a session whose collector says none, from its state and from what the forges say.
-    /// Without the minute after the work and the second status, which only a collector knows.
+    /// Its status when the collector says none, or one that is not known here.
     var statusFromState: SessionStatus {
         switch state {
-        case .needsInput, .error: return SessionStatus(.needsYou)
-        case .working: return SessionStatus(.working)
-        case .unknown: return SessionStatus()
-        case .background:
-            // A wait on CI alone is nobody's work: the forge's.
-            if subagents > 0 || background || waitPr.isEmpty { return SessionStatus(.working) }
-            guard let work = statusOfWork else { return SessionStatus(.idle) }
-            return work.kind == .pullBlocked ? SessionStatus(.waiting, .checks, pull: work.pull) : work
-        case .ended: return statusOfWork ?? SessionStatus(.ended)
-        case .finished, .idle: return statusOfWork ?? SessionStatus(.idle)
+        case .needsInput, .error: SessionStatus(.needsYou)
+        case .working, .background: SessionStatus(.working)
+        case .finished, .idle: SessionStatus(.idle)
+        case .ended: SessionStatus(.ended)
+        case .unknown: SessionStatus()
         }
-    }
-
-    /// What the forges say of a session that does nothing itself.
-    private var statusOfWork: SessionStatus? {
-        let pulls = forge.flatMap(\.pulls)
-        // What is mine to do comes before what goes on by itself, and of two alike the first.
-        let open = pulls.filter(\.isOpen).map(\.standing)
-        let mine = [.pullBlocked, .readyToMerge, .yourTurn].lazy.compactMap { (kind: StatusKind) in
-            open.first { $0.kind == kind }
-        }
-        let first = mine.first ?? open.first
-        if !waitPr.isEmpty {
-            // It armed the merge itself, and only a trouble can stop that.
-            if let first, first.kind == .pullBlocked || first.kind == .waiting { return first }
-            return SessionStatus(.waiting, .checks, pull: first?.pull ?? "")
-        }
-        if let status = first ?? notLanded { return status }
-        guard let merged = pulls.first(where: { $0.state == "merged" }) else { return nil }
-        let known = Set(pulls.map(\.url))
-        let isAllKnown =
-            pulls.allSatisfy { $0.state == "merged" || $0.state == "closed" }
-            && self.pulls.allSatisfy { known.contains($0.url) }
-        return isAllKnown ? SessionStatus(.merged, pull: merged.url) : nil
-    }
-
-    /// Work that no pull request has: on a branch of its own that the session worked in.
-    private var notLanded: SessionStatus? {
-        for (index, repo) in repos.enumerated() {
-            // The forge speaks of a commit only when no pull request covers it.
-            let known = forge.first { $0.dir == repo.dir && $0.repo == repo.repo }
-            guard let commit = known?.commit, !commit.isOnDefaultBranch, commit.status != "no_access",
-                !repo.branch.isEmpty,
-                // A worktree is made for work. Any other checkout may only have been read.
-                repo.isWorktree || isWorkedIn(index)
-            else { continue }
-            let isNotPushed = commit.status == "not_pushed"
-            // A branch that was only made, such as by a worktree for a question, holds no work.
-            if isNotPushed || repo.headSha != repo.firstSha {
-                return SessionStatus(.notLanded, isNotPushed ? .notPushed : .noPull, branch: repo.branch)
-            }
-        }
-        return nil
     }
 
     /// Whether the session works in that one of its repositories: since its last prompt, or else last of
@@ -173,28 +125,10 @@ extension Session {
         guard let lastPromptAt else { return false }
         return repos[repo].touchedAt.orOldest.adding(seconds: touchAgain) > lastPromptAt
     }
-}
 
-extension PullStatus {
-    /// Where an open one stands.
-    fileprivate var standing: SessionStatus {
-        let (kind, reason) = kindAndReason
-        return SessionStatus(kind, reason, pull: url)
-    }
-
-    private var kindAndReason: (StatusKind, StatusReason) {
-        let checks = checks ?? Checks()
-        // A queue takes only what can be merged, so a check that failed there was not required.
-        if mergeQueue > 0 { return (.waiting, .queue) }
-        if checks.failed > 0 { return (.pullBlocked, .checksFailed) }
-        if mergeable == "conflicting" { return (.pullBlocked, .conflict) }
-        if review == "changes_requested" { return (.pullBlocked, .changesRequested) }
-        if checks.isRunning { return (.waiting, .checks) }
-        if isDraft { return (.yourTurn, .draft) }
-        if review == "review_required" { return (.waiting, .review) }
-        // Right after a push there are none yet, so without any it is never called ready.
-        if mayGetChecks { return (.waiting, .checks) }
-        if checks.passed == 0 { return (.yourTurn, .open) }
-        return mergeable == "mergeable" ? (.readyToMerge, .notSaid) : (.waiting, .forge)
+    /// Whether it edited a file or committed there since its last prompt. Never when that is not known.
+    func isChangedIn(_ repo: Int) -> Bool {
+        guard let lastPromptAt, let changedAt = repos[repo].changedAt else { return false }
+        return changedAt.adding(seconds: touchAgain) > lastPromptAt
     }
 }

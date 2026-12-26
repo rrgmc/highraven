@@ -49,7 +49,7 @@
     {
       "name": "a wait on CI is idle",
       "input": {
-        "session": {"id": "claude:a", "started_at": "2026-12-18T08:00:00Z", "worked_seconds": 60, "waiting_seconds": 30, "idle_seconds": 10, "background_seconds": 5, "state": "background", "wait_pr": "ci"},
+        "session": {"id": "claude:a", "started_at": "2026-12-18T08:00:00Z", "worked_seconds": 60, "waiting_seconds": 30, "idle_seconds": 10, "background_seconds": 5, "state": "background", "status": {"kind": "waiting", "reason": "checks"}, "wait_pr": "ci"},
         "received_at": "2026-12-18T10:00:00Z",
         "now": "2026-12-18T10:01:00Z"
       },

@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -486,8 +487,13 @@ private fun BranchIconLine(content: @Composable () -> Unit) =
 @Composable
 private fun BranchName(line: RepoLine) = SmallText(
     listOf(line.name, line.branch).filter { it.isNotEmpty() }.joinToString(" · "),
-    Modifier.heightIn(min = badgeHeight()).wrapContentHeight(),
+    Modifier.heightIn(min = badgeHeight()).wrapContentHeight().fadedIf(line.isFaded),
 )
+
+/** The name of a repository that the session is not busy with. What the forges say of it is not faded. */
+internal fun Modifier.fadedIf(isFaded: Boolean): Modifier = if (isFaded) alpha(FADED) else this
+
+private const val FADED = 0.6f
 
 /** What hinders it is in its badge, as it is why its line comes first. */
 @Composable

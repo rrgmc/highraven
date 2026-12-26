@@ -21,7 +21,7 @@ namespace
 {
 
 // A line of the list: one of the session's repositories, with what the forges say of it, or pull
-// requests of another repository.
+// requests of another repository. Or several branches of one repository that say nothing else.
 struct RepoLine {
     QString name; // "shop"
     QString toolTip;
@@ -30,6 +30,13 @@ struct RepoLine {
     const RepoStatus *status = nullptr;
     bool isActive = false;   // the session works in it
     bool hasProblem = false; // one of its pull requests, or a check of its branch or a tag
+    bool isStartingPoint = false;
+    bool isChanged = false;         // since the last prompt
+    Time changedAt{};               // when the session last edited or committed there
+    QString whyFaded{};             // empty for one that the session is busy with
+    QString repo{};                 // "github.com/example/shop"
+    std::vector<RepoLine> folded{}; // the branches that share this line, at least two
+    bool hasOthersAbove = false;    // of folded ones: a branch of the repository has its own line
 };
 
 // The main checkout, while the session works in a worktree of the same repository: it is only where
@@ -117,6 +124,42 @@ bool hasProblem(const RepoLine &line)
                             (line.status->commit && isProblem(*line.status->commit))));
 }
 
+// What matters most comes first: where the session works, then an open pull request or a release
+// that goes on, then the rest. Of each, what it changed last, then what it looked at last, which is
+// the order they come in.
+void sortByImportance(std::vector<RepoLine> &lines)
+{
+    const auto rankOf = [](const RepoLine &line) {
+        const bool isOpen =
+            std::ranges::any_of(line.pulls, &PullStatus::isOpen) ||
+            (line.status && std::ranges::any_of(line.status->tags, [](const TagStatus &tag) {
+                 return isRunning(tag.checks);
+             }));
+        return line.isActive ? 0 : isOpen ? 1 : 2;
+    };
+    std::ranges::stable_sort(lines, [&rankOf](const RepoLine &one, const RepoLine &other) {
+        const int rank = rankOf(one);
+        const int otherRank = rankOf(other);
+        return rank != otherRank ? rank < otherRank : one.changedAt > other.changedAt;
+    });
+}
+
+// The name of a repository is faded when the session does not work in it, or only looks at it while
+// it changes another.
+void fadeQuietOnes(std::vector<RepoLine> &lines)
+{
+    const bool changesOne = std::ranges::any_of(
+        lines, [](const RepoLine &line) { return line.isActive && line.isChanged; });
+    for (RepoLine &line : lines) {
+        if (line.isStartingPoint)
+            line.whyFaded = SessionParts::tr("The session works in a worktree of it");
+        else if (!line.isActive)
+            line.whyFaded = SessionParts::tr("Not worked in since the last prompt");
+        else if (changesOne && !line.isChanged)
+            line.whyFaded = SessionParts::tr("Nothing changed in it since the last prompt");
+    }
+}
+
 QString shortName(const QString &repo)
 {
     return repo.section(u'/', -1);
@@ -130,6 +173,62 @@ PullStatus linkOnly(const PullLink &link)
     return pull;
 }
 
+bool hasBar(const std::optional<Checks> &checks, SessionLook::Checks choice);
+bool showsTag(const TagStatus &tag, SessionLook::Pulls pulls);
+bool showsCommit(const RepoStatus &status, SessionLook::Pulls pulls);
+
+// Whether its line has only its name and whether it is pushed.
+bool isQuiet(const RepoLine &line, const SessionParts::RepoLook &look)
+{
+    if (line.hasProblem)
+        return false;
+    if (look.pulls == SessionLook::Pulls::Hidden)
+        return true;
+    if (!line.pulls.isEmpty())
+        return false;
+    return !line.status ||
+           (std::ranges::none_of(line.status->tags,
+                                 [&](const TagStatus &tag) { return showsTag(tag, look.pulls); }) &&
+            !(showsCommit(*line.status, look.pulls) &&
+              hasBar(line.status->commit->checks, look.checks)));
+}
+
+// A session with many subagents has a branch for each. Those of a repository with nothing to say
+// share the line of the first one.
+std::vector<RepoLine> foldQuietOnes(std::vector<RepoLine> lines, const SessionParts::RepoLook &look)
+{
+    std::vector<RepoLine> result;
+    result.reserve(lines.size());
+    QHash<QString, size_t> firsts; // where the first quiet one of a repository is
+    QSet<QString> withOwnLine;
+    for (RepoLine &line : lines) {
+        const QString repo = line.repo;
+        if (repo.isEmpty() || !isQuiet(line, look)) {
+            withOwnLine.insert(repo);
+            result.push_back(std::move(line));
+            continue;
+        }
+        const auto first = firsts.constFind(repo);
+        if (first == firsts.cend()) {
+            line.hasOthersAbove = withOwnLine.contains(repo);
+            firsts.insert(repo, result.size());
+            result.push_back(std::move(line));
+            continue;
+        }
+        RepoLine &shared = result[*first];
+        if (shared.folded.empty()) {
+            RepoLine one = shared;
+            shared.folded.push_back(std::move(one));
+            shared.toolTip = repo;
+            shared.branch.clear();
+            shared.status = nullptr;
+        }
+        shared.changedAt = std::max(shared.changedAt, line.changedAt);
+        shared.folded.push_back(std::move(line));
+    }
+    return result;
+}
+
 // Without the forges, a pull request that the session linked is known by its number only.
 std::vector<RepoLine> linesOf(const Session &session, const SessionParts::RepoLook &look, Time now)
 {
@@ -140,10 +239,13 @@ std::vector<RepoLine> linesOf(const Session &session, const SessionParts::RepoLo
         const Repo &repo = session.repos.at(i);
         RepoLine line;
         line.isActive = isActive(session, i);
+        line.changedAt = repo.changedAt;
+        line.isStartingPoint = isStartingPoint(session, i);
+        line.isChanged = isChangedIn(session, i);
         line.name = !repo.repo.isEmpty() ? shortName(repo.repo)
                     : repo.dir != "."_L1 ? shortName(repo.dir)
                                          : session.project.section(u'/', -1);
-        line.toolTip = repo.repo;
+        line.repo = line.toolTip = repo.repo;
         if (!repo.dir.isEmpty() && repo.dir != "."_L1)
             line.toolTip += (line.toolTip.isEmpty() ? ""_L1 : "\n"_L1) + repo.dir;
         line.branch = !repo.branch.isEmpty() ? repo.branch : repo.headSha.left(7);
@@ -165,6 +267,7 @@ std::vector<RepoLine> linesOf(const Session &session, const SessionParts::RepoLo
         for (const PullStatus &pull : status.pulls)
             shown.insert(pull.url);
         lines.push_back({shortName(status.repo), status.repo, {}, status.pulls, &status});
+        lines.back().repo = status.repo;
     }
     for (const PullLink &link : session.pulls) {
         if (shown.contains(link.url))
@@ -175,9 +278,12 @@ std::vector<RepoLine> linesOf(const Session &session, const SessionParts::RepoLo
         if (line == lines.end()) {
             lines.push_back({shortName(link.repo), link.repo, {}, {}, nullptr});
             line = lines.end() - 1;
+            line->repo = link.repo;
         }
         line->pulls.append(linkOnly(link));
     }
+    fadeQuietOnes(lines);
+    sortByImportance(lines);
     using Pulls = SessionLook::Pulls;
     for (RepoLine &line : lines) {
         line.hasProblem = hasProblem(line);
@@ -195,10 +301,10 @@ std::vector<RepoLine> linesOf(const Session &session, const SessionParts::RepoLo
             const bool hasNews = look.pulls == Pulls::All        ? hasLivePull(line)
                                  : look.pulls == Pulls::Problems ? line.hasProblem
                                                                  : false;
-            return !line.isActive && !hasNews;
+            return !line.whyFaded.isEmpty() && !hasNews;
         });
     }
-    return lines;
+    return look.foldsQuiet ? foldQuietOnes(std::move(lines), look) : lines;
 }
 
 struct Chip {
@@ -312,6 +418,13 @@ bool showsChecks(const std::optional<Checks> &checks, SessionLook::Checks choice
            (choice == SessionLook::Checks::Always || isRunning(checks) || hasFailed(checks));
 }
 
+// Skipped checks have no part in it.
+bool hasBar(const std::optional<Checks> &checks, SessionLook::Checks choice)
+{
+    return showsChecks(checks, choice) &&
+           checks->passed + checks->failed + checks->running + checks->queued > 0;
+}
+
 // The bar, and the time left. Skipped checks get no segment, and a bar of nothing but them none.
 void addChecks(RowLine &line, const std::optional<Checks> &checks, SessionLook::Checks choice,
                Time polledAt, Time now)
@@ -409,17 +522,42 @@ bool isTagged(const RepoStatus &status)
            });
 }
 
-void addRepoState(RowLine &line, const RepoLine &repo)
+// Why the forge says nothing of it, or empty.
+QString stateOf(const RepoLine &repo)
 {
     if (!repo.status)
-        return;
+        return {};
     const QString &status = repo.status->status;
     if (status == "not_pushed"_L1)
-        line.text(SessionParts::tr("not pushed"), Look::SmallFaint);
-    else if (status == "no_access"_L1)
-        line.text(SessionParts::tr("no access"), Look::SmallFaint);
-    else if (status == "token_failing"_L1)
-        line.text(SessionParts::tr("token rejected"), Look::SmallFaint);
+        return SessionParts::tr("not pushed");
+    if (status == "no_access"_L1)
+        return SessionParts::tr("no access");
+    if (status == "token_failing"_L1)
+        return SessionParts::tr("token rejected");
+    return {};
+}
+
+// Of branches that share a line, "not pushed" when all are, else "3 not pushed".
+void addRepoState(RowLine &line, const RepoLine &repo)
+{
+    if (repo.folded.empty()) {
+        line.text(stateOf(repo), Look::SmallFaint);
+        return;
+    }
+    std::vector<std::pair<QString, size_t>> counts;
+    for (const RepoLine &one : repo.folded) {
+        const QString state = stateOf(one);
+        if (state.isEmpty())
+            continue;
+        const auto known = std::ranges::find(counts, state, &std::pair<QString, size_t>::first);
+        if (known == counts.end())
+            counts.emplace_back(state, 1);
+        else
+            ++known->second;
+    }
+    for (const auto &[state, count] : counts)
+        line.text(count == repo.folded.size() ? state : QString::number(count) + u' ' + state,
+                  Look::SmallFaint);
 }
 
 bool showsTag(const TagStatus &tag, SessionLook::Pulls pulls)
@@ -438,8 +576,10 @@ bool showsCommit(const RepoStatus &status, SessionLook::Pulls pulls)
 void addForge(RowLine &line, const RepoLine &repo, const SessionParts::RepoLook &look, Time now)
 {
     addChips(line, repo.pulls, repo.pulls.size(), look, now);
-    if (!repo.status)
+    if (!repo.status) {
+        addRepoState(line, repo);
         return;
+    }
     // A release's tag, with the checks that it set off.
     for (const TagStatus &tag : repo.status->tags) {
         if (!showsTag(tag, look.pulls))
@@ -494,6 +634,12 @@ PullsBeside pullsBeside(const Session &session, const SessionParts::RepoLook &lo
 
 QString titleOf(const RepoLine &repo)
 {
+    if (!repo.folded.empty()) {
+        const QString count = QString::number(repo.folded.size());
+        return repo.name + u" · "_s +
+               (repo.hasOthersAbove ? SessionParts::tr("%1 more branches").arg(count)
+                                    : SessionParts::tr("%1 branches").arg(count));
+    }
     return repo.branch.isEmpty() ? repo.name : repo.name + u" · "_s + repo.branch;
 }
 
@@ -527,6 +673,18 @@ QString describe(const RepoLine &repo)
     return titleOf(repo) + u": "_s + problems.join(u"; "_s);
 }
 
+// The branches that share its line: "fix-login: not pushed".
+QStringList foldedNames(const RepoLine &repo)
+{
+    QStringList names;
+    for (const RepoLine &one : repo.folded) {
+        const QString state = stateOf(one);
+        const QString name = one.branch.isEmpty() ? one.toolTip.section(u'\n', -1) : one.branch;
+        names << (state.isEmpty() ? name : name + u": "_s + state);
+    }
+    return names;
+}
+
 // "+5 more", in the longest form that leaves room for the line itself.
 struct MoreRepos {
     QString text;
@@ -544,12 +702,15 @@ MoreRepos moreOf(const std::vector<RepoLine> &lines, const std::vector<int> &res
     int problems = 0;
     for (const int index : rest) {
         const RepoLine &repo = lines.at(size_t(index));
-        names << describe(repo);
         problems += repo.hasProblem ? 1 : 0;
+        if (repo.folded.empty())
+            names << describe(repo);
+        for (const RepoLine &one : repo.folded)
+            names << describe(one);
     }
     more.toolTip = names.join(u'\n');
     more.hasProblem = problems > 0;
-    const QString count = QString::number(rest.size());
+    const QString count = QString::number(names.size());
     QStringList forms{SessionParts::tr("+%1 more").arg(count), u'+' + count};
     if (more.hasProblem)
         forms.prepend(
@@ -568,7 +729,8 @@ SessionParts::RepoLook::RepoLook(const SessionLook &look)
     : which(Repos::Active),
       pulls(look.pulls),
       checks(look.checks),
-      problemsFirst(look.repositories == SessionLook::Repositories::AtMost)
+      problemsFirst(look.repositories == SessionLook::Repositories::AtMost),
+      foldsQuiet(true)
 {
 }
 
@@ -578,10 +740,19 @@ int SessionParts::repoLines(const Session &session, const RepoLook &look, Time n
     if (session.forge.isEmpty() && session.pulls.isEmpty()) {
         if (look.which == Repos::All)
             return int(session.repos.size());
-        int count = 0;
-        for (qsizetype i = 0; i < session.repos.size(); ++i)
-            count += isActive(session, i) ? 1 : 0;
-        return count;
+        QSet<QString> active; // the repositories, when their branches share a line
+        QSet<QString> changed;
+        for (qsizetype i = 0; i < session.repos.size(); ++i) {
+            if (!isActive(session, i))
+                continue;
+            const QString &repo = session.repos.at(i).repo;
+            const QString line =
+                look.foldsQuiet && !repo.isEmpty() ? repo : u'\n' + QString::number(i);
+            active.insert(line);
+            if (isChangedIn(session, i))
+                changed.insert(line);
+        }
+        return int(changed.isEmpty() ? active.size() : changed.size());
     }
     return int(linesOf(session, look, now).size());
 }
@@ -617,8 +788,15 @@ void SessionParts::addRepoLine(RowLine &line, const Session &session, const Repo
     const bool showsPulls = look.pulls != SessionLook::Pulls::Hidden;
     const bool isAlone = !showsPulls || (repo.pulls.isEmpty() && !hasTags(repo));
     const int nameRoom = std::max(80, line.room() * 2 / 5);
-    if (RowPart *name = line.text(titleOf(repo), Look::SmallDim, isAlone ? -1 : nameRoom))
-        name->toolTip = repo.branch.isEmpty() ? repo.toolTip : repo.toolTip + "\n"_L1 + repo.branch;
+    const Look nameLook = repo.whyFaded.isEmpty() ? Look::SmallDim : Look::SmallFaint;
+    if (RowPart *name = line.text(titleOf(repo), nameLook, isAlone ? -1 : nameRoom)) {
+        QStringList about{repo.toolTip, repo.branch, repo.whyFaded};
+        about += foldedNames(repo);
+        if (isSet(repo.changedAt))
+            about << tr("Last changed: %1").arg(texts::moment(repo.changedAt, now));
+        about.removeAll(QString());
+        name->toolTip = about.join(u'\n');
+    }
 
     if (showsPulls)
         addForge(line, repo, look, now);

@@ -20,11 +20,6 @@ has_user() { [ -n "$USER_ID" ] && [ "$USER_ID" != 0 ]; }
 # Without the installer's TMPDIR: a command finds the running program by a socket in the user's own.
 as_user() { launchctl asuser "$USER_ID" sudo -u "$USER_NAME" -H env -u TMPDIR "$@"; }
 
-# The user's home folder, where the entries at sign-in are.
-user_home() {
-    dscl . -read "/Users/$USER_NAME" NFSHomeDirectory 2> /dev/null | sed 's/^NFSHomeDirectory: *//'
-}
-
 # The programs of an app, by the path that they were started with, or those whose name begins so. A
 # test copy is elsewhere.
 is_running() { # <app without .app> [<beginning of the program's name>]

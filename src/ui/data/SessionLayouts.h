@@ -63,8 +63,6 @@ public:
     void remove(const QString &id);                      // when it was the default, Full is that
     void setDefault(const QString &id);
 
-    // The one that has this look, or a new one of that name. Gives its ID.
-    QString withLook(const SessionLook &look, const QString &name);
     // Of an exported dashboard: gives the ID that the layout has here. It is added unless it is
     // here already. A built-in one that was changed on neither computer is the same, also when
     // their versions differ in it. Empty for one that cannot be read.
@@ -112,10 +110,6 @@ public:
     void setLists(Lists lists) { m_lists = std::move(lists); }
     QStringList chosenByLists() const { return m_lists ? m_lists() : QStringList(); }
 
-    // Whether the lists from before there were layouts have got theirs (listlayouts::convert).
-    bool isConverted() const { return m_isConverted; }
-    void setConverted();
-
 signals:
     void changed();
     void failed(const QString &message);
@@ -127,7 +121,6 @@ private:
     Lists m_lists;
     QString m_file;
     QString m_unusable; // why the file is left alone
-    bool m_isConverted = false;
 };
 
 } // namespace highraven

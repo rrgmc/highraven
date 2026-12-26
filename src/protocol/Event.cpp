@@ -224,6 +224,7 @@ QJsonObject Repo::toJson() const
     put(json, "branch"_L1, branch);
     put(json, "head_sha"_L1, headSha);
     put(json, "touched_at"_L1, touchedAt);
+    put(json, "changed_at"_L1, changedAt);
     if (isWorktree)
         json.insert("worktree"_L1, true);
     put(json, "first_sha"_L1, firstSha);
@@ -238,6 +239,7 @@ Repo Repo::fromJson(const QJsonObject &json)
     repo.branch = text(json, "branch"_L1, kMaxRepoName);
     repo.headSha = text(json, "head_sha"_L1, kMaxSha);
     repo.touchedAt = timeAt(json, "touched_at"_L1);
+    repo.changedAt = timeAt(json, "changed_at"_L1);
     repo.isWorktree = json.value("worktree"_L1).toBool();
     repo.firstSha = text(json, "first_sha"_L1, kMaxSha);
     return repo;
@@ -290,7 +292,6 @@ QJsonObject Event::toJson() const
     put(json, "machine"_L1, machine);
     put(json, "account_id"_L1, accountId);
     put(json, "account_place"_L1, accountPlace);
-    put(json, "account"_L1, account);
     put(json, "session_id"_L1, sessionId);
     put(json, "subagent_id"_L1, subagentId);
     put(json, "subagent_type"_L1, subagentType);
@@ -372,7 +373,6 @@ std::optional<Event> Event::fromJson(const QJsonObject &json, QString *error)
     event.confidence = confidenceFromText(json.value("confidence"_L1).toString());
     event.accountId = text(json, "account_id"_L1, kMaxWord);
     event.accountPlace = text(json, "account_place"_L1, kMaxPath);
-    event.account = text(json, "account"_L1, kMaxWord);
     event.subagentId = text(json, "subagent_id"_L1, kMaxId);
     event.turnId = text(json, "turn_id"_L1, kMaxId);
     event.cwd = text(json, "cwd"_L1, kMaxPath);

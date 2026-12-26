@@ -70,9 +70,6 @@ enum class LookAnswer {
     /** A secondary copies the looks from its primary, where they are changed. */
     ReadOnly,
 
-    /** The collector has no looks, or takes none from a phone yet. */
-    TooOld,
-
     /** It answered with another error. */
     Refused,
 

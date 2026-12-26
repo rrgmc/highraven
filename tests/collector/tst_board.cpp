@@ -50,8 +50,7 @@ class BoardTest : public QObject
 private slots:
     void theSameEventTwiceChangesNothing();
     void aKnownEventMakesNoSession();
-    void goesOnFromAnEmptySession();
-    void theFirstMachineGetsAnOldSession();
+    void theFirstMachineGetsASessionOfNone();
     void aClockAheadCountsAsNow();
     void keepsTheOrderOfAClockAhead();
     void lateEventsTakeTheirPlace();
@@ -61,8 +60,7 @@ private slots:
     void endsTheGraceByTheClock();
     void archivesAndBringsBack();
     void hidesWhatEndedEmpty();
-    void aRepeatBringsNothingBack();
-    void aSummaryLeavesTheArchiveAlone();
+    void onlyWhatIsNewBringsItBack();
     void aPlaceholderStaysOutOfSight();
     void goesStale();
     void endsAWaitOnCi();
@@ -79,7 +77,6 @@ private slots:
     void categorizes();
     void refusesOddCategories();
     void namesAccounts();
-    void anOlderWatchersLabel();
     void deletingACategoryFollowsTheProjectAgain();
     void prunesWithoutChangingTheSessions();
     void keepsMyLastPromptWithoutTheLog();
@@ -130,32 +127,8 @@ void BoardTest::aKnownEventMakesNoSession()
     QCOMPARE(everything(board), before);
 }
 
-// A database in which an older version left the row of such a session.
-void BoardTest::goesOnFromAnEmptySession()
-{
-    Script s(u"s1"_s);
-    TestBoard board;
-    board.run(u"INSERT INTO sessions (id, archived) VALUES ('claude:s1', 1)"_s);
-    // While the board that left it still runs, and after a restart.
-    for (int i = 0; i < 2; ++i) {
-        QVERIFY(board->sessions(true).isEmpty());
-        QVERIFY_THROWS_EXCEPTION(RequestError, board->session(s.key()));
-        if (i == 0)
-            board.reopen();
-    }
-    board->apply({s.turn(kNoon)});
-    QCOMPARE(ids(board->sessions(false)), QStringList{s.key()});
-    board.reopen();
-    QCOMPARE(board->session(s.key()).state, State::Working);
-
-    TestBoard running;
-    running.run(u"INSERT INTO sessions (id, archived) VALUES ('claude:s1', 1)"_s);
-    running->apply({s.turn(kNoon)});
-    QCOMPARE(ids(running->sessions(false)), QStringList{s.key()});
-}
-
-// One from before sessions had an owner.
-void BoardTest::theFirstMachineGetsAnOldSession()
+// Such as one whose machine was removed.
+void BoardTest::theFirstMachineGetsASessionOfNone()
 {
     Script s(u"s1"_s);
     TestBoard board;
@@ -402,7 +375,7 @@ void BoardTest::endsTheGraceByTheClock()
     board->setForges(nullptr);
 }
 
-void BoardTest::aRepeatBringsNothingBack()
+void BoardTest::onlyWhatIsNewBringsItBack()
 {
     TestBoard board;
     Script s(u"s1"_s);
@@ -414,8 +387,11 @@ void BoardTest::aRepeatBringsNothingBack()
     board->apply({s.turn(kNoon), ended(kNoon + 1min)});
     board->setArchived(s.key(), true);
     board.setTime(kNoon + 2h);
-    board->apply({ended(kNoon + 2h)});
+    board->apply({ended(kNoon + 2h)}); // which it said before
     QVERIFY(board->session(s.key()).archived);
+    board->apply({s.summary(kNoon + 2h, u"Adding a cart"_s)});
+    QVERIFY(board->session(s.key()).archived);
+    QCOMPARE(board->session(s.key()).summary, u"Adding a cart"_s);
     board->apply({s.turn(kNoon + 2h)});
     QVERIFY(!board->session(s.key()).archived);
 }
@@ -488,17 +464,6 @@ void BoardTest::hidesWhatEndedEmpty()
     QVERIFY(!board->session(lone.key()).archived);
     board->tick();
     QVERIFY(!board->session(lone.key()).archived);
-}
-
-void BoardTest::aSummaryLeavesTheArchiveAlone()
-{
-    Script s(u"s1"_s);
-    TestBoard board;
-    board->apply({s.turn(kNoon)});
-    board->setArchived(s.key(), true);
-    board->apply({s.summary(kNoon + 1min, u"Adding a cart"_s)});
-    QVERIFY(board->session(s.key()).archived);
-    QCOMPARE(board->session(s.key()).summary, u"Adding a cart"_s);
 }
 
 void BoardTest::aPlaceholderStaysOutOfSight()
@@ -683,7 +648,7 @@ void BoardTest::digestsAnHour()
                   d.turn(kNoon + 30min),
                   // After the hour: it must not show in it.
                   b.tool(kNoon + 61min), a.summary(kNoon + 62min, u"Later"_s)});
-    const HoursDay day = board->hours({});
+    const HoursDay day = board->hours({}, {}, {.list = HoursCount::List::SummaryOrWorked});
     QCOMPARE(day.day, u"2026-12-18"_s);
     QCOMPARE(day.today, u"2026-12-18"_s);
     QCOMPARE(day.firstDay, u"2026-12-18"_s);
@@ -806,9 +771,10 @@ void BoardTest::countsWhatAnHoursPanelAsks()
         return found == hour.sessions.end() ? -1 : found->countedSeconds;
     };
 
-    // Without a count, as before: working time, and those whose summary changed too. The finished
-    // turn and the question are not working, so no hour after theirs has them.
-    const HoursDay before = board->hours({});
+    // Also those whose summary changed. The finished turn and the question are not working, so no
+    // hour after theirs has them.
+    const HoursDay before =
+        board->hours({}, {}, {.least = 0s, .list = HoursCount::List::SummaryOrWorked});
     QCOMPARE(starts(before), (QList<int>{9, 10, 13, 15, 23}));
     QCOMPARE(at(before, 9).countedSeconds, 20 * 60);
     QCOMPARE(at(before, 10).countedSeconds, 10 * 60);
@@ -817,7 +783,7 @@ void BoardTest::countsWhatAnHoursPanelAsks()
     QCOMPARE(at(before, 15).lines.size(), 1);
     QCOMPARE(counted(at(before, 15), u"summed"_s), 30);
 
-    // The new default: those that worked a minute at least. The hour of the summary is left out.
+    // The default: those that worked a minute at least. The hour of the summary is left out.
     const HoursDay worked = board->hours({}, {}, HoursCount());
     QCOMPARE(starts(worked), (QList<int>{9, 10, 13, 23}));
     QCOMPARE(at(worked, 13).countedSeconds, 50 * 60);
@@ -938,7 +904,6 @@ void BoardTest::namesAccounts()
 {
     const auto of = [](Event event, const QString &id, const QString &machine,
                        const QString &place) {
-        event.account.clear();
         event.accountId = id;
         event.machine = machine;
         event.accountPlace = place;
@@ -999,23 +964,6 @@ void BoardTest::namesAccounts()
     QVERIFY_THROWS_EXCEPTION(RequestError, board->setAccountName({}, u"x"_s));
     QVERIFY_THROWS_EXCEPTION(RequestError, board->setAccountName(work, QString(65, u'x')));
     board->setAccountName(work, QString(64, u'x'));
-}
-
-void BoardTest::anOlderWatchersLabel()
-{
-    Script s(u"s1"_s);
-    TestBoard board;
-    board->apply({s.turn(kNoon)});
-    QCOMPARE(board->session(s.key()).account, u"work"_s);
-    QCOMPARE(board->accounts(), QList<Account>());
-    // Then that Watcher is updated, in the middle of the session.
-    Event event = s.turnEnd(kNoon + 1min);
-    event.account.clear();
-    event.accountId = u"0a1b"_s;
-    board->apply({event});
-    QCOMPARE(board->session(s.key()).account, u"work"_s);
-    board->setAccountName(u"0a1b"_s, u"office"_s);
-    QCOMPARE(board->session(s.key()).account, u"office"_s);
 }
 
 void BoardTest::deletingACategoryFollowsTheProjectAgain()

@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <optional>
+#include <utility>
 
 using namespace highraven;
 using namespace highraven::testing;
@@ -202,6 +203,109 @@ private slots:
         }
     }
 
+    // A session with many subagents has a branch for each. Those with nothing to say share a line
+    // for their repository, and one with something to say keeps its own.
+    void foldsQuietBranches()
+    {
+        start({{"group", QJsonArray()}});
+        Session session = withRepositories({});
+        const auto add = [&](const QString &name, const QString &branch, const QString &state) {
+            Repo repo;
+            repo.dir = name + u'-' + branch;
+            repo.repo = "github.com/example/" + name;
+            repo.branch = branch;
+            repo.isWorktree = true;
+            repo.touchedAt = live->now() - std::chrono::minutes(session.repos.size() + 1);
+            session.repos.append(repo);
+            RepoStatus status;
+            status.dir = repo.dir;
+            status.repo = repo.repo;
+            status.status = state;
+            session.forge.append(status);
+        };
+        const auto linesAt = [this](int width) {
+            return textsOf(parts(width)).filter(QStringLiteral(" · "));
+        };
+        // One alone is as ever.
+        add("shop", "a", "not_pushed");
+        add("docs", "guide", "not_pushed");
+        put(session);
+        look({});
+        QCOMPARE(linesAt(kWide), (QStringList{"shop · a", "docs · guide"}));
+
+        add("shop", "b", "not_pushed");
+        add("shop", "c", "not_pushed");
+        put(session);
+        for (const int width : {kWide, kNarrow}) {
+            QCOMPARE(linesAt(width), (QStringList{"shop · 3 branches", "docs · guide"}));
+            const std::vector<RowPart> all = parts(width);
+            QCOMPARE(textsOf(all).filter("not pushed"), (QStringList{"not pushed", "not pushed"}));
+            const QStringList about = partOf(all, "shop · 3 branches")->toolTip.split(u'\n');
+            QCOMPARE(about.first(4), (QStringList{"github.com/example/shop", "a: not pushed",
+                                                  "b: not pushed", "c: not pushed"}));
+        }
+        QCOMPARE(heightAt(kWide), heightOf(2));
+
+        // Not all are in the same state.
+        session.forge.last().status.clear();
+        put(session);
+        QVERIFY(partOf(parts(kWide), "2 not pushed"));
+
+        // Without what the forges say too, where the height is counted another way.
+        const QList<RepoStatus> forge = std::exchange(session.forge, {});
+        put(session);
+        QCOMPARE(linesAt(kWide), (QStringList{"shop · 3 branches", "docs · guide"}));
+        QCOMPARE(heightAt(kWide), heightOf(2));
+        session.forge = forge;
+
+        // The limit counts lines, and the rest is counted in branches.
+        look({.repositories = Repositories::AtMost, .mostRepositories = 1});
+        put(session);
+        QCOMPARE(linesAt(kWide), QStringList{"shop · 3 branches"});
+        QVERIFY(partOf(parts(kWide), "+1 more"));
+        session.repos.move(1, 0);
+        session.repos[0].changedAt = live->now();
+        for (Repo &repo : session.repos)
+            repo.changedAt =
+                repo.repo.endsWith("docs") ? live->now() : live->now() - std::chrono::minutes(1);
+        put(session);
+        QCOMPARE(linesAt(kWide), QStringList{"docs · guide"});
+        QCOMPARE(partOf(parts(kWide), "+3 more")->toolTip.split(u'\n'),
+                 (QStringList{"shop · a", "shop · b", "shop · c"}));
+
+        // One with a pull request has its own line, unless the look hides those.
+        for (Repo &repo : session.repos)
+            repo.changedAt = {};
+        session.repos.move(1, 0);
+        PullStatus pull;
+        pull.number = 7;
+        pull.url = "https://github.com/example/shop/pull/7";
+        pull.state = "open";
+        session.forge.first().status.clear();
+        session.forge.first().pulls = {pull};
+        put(session);
+        look({});
+        QCOMPARE(linesAt(kWide),
+                 (QStringList{"shop · a", "docs · guide", "shop · 2 more branches"}));
+        QVERIFY(partOf(parts(kWide), "#7"));
+        look({.pulls = Pulls::Hidden});
+        QCOMPARE(linesAt(kWide), (QStringList{"shop · 3 branches", "docs · guide"}));
+
+        // So has one whose checks show.
+        session.forge.first().pulls.clear();
+        CommitStatus commit;
+        commit.sha = "a1";
+        commit.checks = Checks{};
+        commit.checks->total = commit.checks->passed = 2;
+        session.forge.first().commit = commit;
+        put(session);
+        look({});
+        QCOMPARE(linesAt(kWide),
+                 (QStringList{"shop · a", "docs · guide", "shop · 2 more branches"}));
+        look({.checks = ChecksShown::UnlessPassed});
+        QCOMPARE(linesAt(kWide), (QStringList{"shop · 3 branches", "docs · guide"}));
+    }
+
     // However narrow the list is, that line has its place, and hides nothing.
     void theCountHasAPlace()
     {
@@ -312,6 +416,7 @@ private slots:
     void fields()
     {
         start({{"group", QJsonArray()}});
+        putAccount();
         const QStringList all{"Account", "Agent", "Machine", "Project"};
         struct One {
             Field SessionLook::*field;
@@ -335,67 +440,21 @@ private slots:
                 others << each.name + "*";
                 others.sort();
                 QCOMPARE(pillsOf(parts(width)), others);
-                choice.*each.field = Field::WhenDifferent;
+                choice.*each.field = Field::UnlessGrouped;
                 look(choice);
-                // Only the third one is of another project.
+                // The collector knows of no other account.
                 others.removeOne(each.name + "*");
-                QCOMPARE(pillsOf(parts(width)), each.name == "Project" ? all : others);
+                QCOMPARE(pillsOf(parts(width)), each.name == "Account" ? others : all);
             }
         }
-    }
-
-    // By all the sessions of the list, also those that a closed group hides, and only by those.
-    void fieldsThatDiffer()
-    {
-        look({.project = Field::WhenDifferent, .machine = Field::WhenDifferent});
-        start({{"group", QJsonArray{"state"}}});
-        const auto shows = [this](const QString &name) {
-            return pillsOf(parts(kWide)).contains(name);
-        };
-        QVERIFY(shows("Project"));
-        QVERIFY(!shows("Machine"));
-        Session third = session(*three);
-        third.machine = "another";
-        third.state = SessionState::Idle;
-        put(third);
-        QVERIFY(shows("Machine"));
-
-        // Close every group but that of the second.
-        QJsonObject settings = panel->settings();
-        QJsonArray closed;
-        for (const SessionRow &row : model()->rows()) {
-            if (row.isGroup && !textsOfGroup(row).contains("Second"))
-                closed.append(row.path);
-        }
-        QVERIFY(!closed.isEmpty());
-        settings.insert("collapsed", closed);
-        panel->setSettings(settings);
-        QCoreApplication::processEvents();
-        QVERIFY(!titles().contains("Third"));
-        QVERIFY(shows("Machine") && shows("Project"));
-
-        // One that the filter leaves out does not count.
-        panel->setSettings(
-            {{"group", QJsonArray()},
-             {"filter",
-              QJsonObject{{"project", QJsonObject{{"include", QJsonArray{"example/shop"}}}}}}});
-        QCoreApplication::processEvents();
-        QVERIFY(!titles().contains("Third"));
-        QVERIFY(!shows("Machine") && !shows("Project"));
-
-        // The groups say it already.
-        panel->setSettings({{"group", QJsonArray{"project"}}});
-        QCoreApplication::processEvents();
-        QVERIFY(shows("Machine") && !shows("Project"));
-        look({});
-        QVERIFY(!shows("Project"));
     }
 
     // By the accounts of the collector: those of the list are all alike.
     void accountOfSeveral()
     {
-        look({.account = Field::WhenDifferent});
+        look({.account = Field::UnlessGrouped});
         start({{"group", QJsonArray()}});
+        putAccount();
         const auto shows = [this] { return pillsOf(parts(kWide)).contains("Account"); };
         const Account work{.id = "1", .agent = "claude", .name = "work", .places = {}};
         const Account home{.id = "2", .agent = "claude", .name = "home", .places = {}};
@@ -649,6 +708,13 @@ private slots:
 
 private:
     Session session_() const { return this->session(*two); }
+    void putAccount()
+    {
+        Session session = session_();
+        session.accountId = "1";
+        session.account = "work";
+        put(session);
+    }
     const SessionListModel *model() const
     {
         return qobject_cast<const SessionListModel *>(list()->model());

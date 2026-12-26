@@ -154,11 +154,4 @@ bool writePrimaryRole(const AppPaths &paths, const QDateTime &since, QString *er
                             error);
 }
 
-CollectorRole roleFromBefore(const CollectorBefore &before)
-{
-    if (before.service)
-        return CollectorRole::Off;
-    return before.startsAtSignIn || before.runs ? CollectorRole::Primary : CollectorRole::Off;
-}
-
 } // namespace highraven

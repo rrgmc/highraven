@@ -68,7 +68,6 @@ import com.rangelreale.highraven.meaning.Categories
 import com.rangelreale.highraven.meaning.CategorySource
 import com.rangelreale.highraven.meaning.ChosenLook
 import com.rangelreale.highraven.meaning.Fingerprint
-import com.rangelreale.highraven.meaning.PillLooks
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionCategory
 import com.rangelreale.highraven.meaning.Texts
@@ -130,7 +129,7 @@ internal fun WithSessionMenu(
     behind.SaveableStateProvider("content") {
         CompositionLocalProvider(
             LocalSessionMenu provides menu,
-            LocalPillLooks provides (board.data.looks ?: PillLooks()),
+            LocalPillLooks provides board.data.looks,
             LocalAttention provides board.data.attention,
             content = content,
         )
@@ -144,8 +143,7 @@ internal fun WithSessionMenu(
     // It can have been archived elsewhere meanwhile. The menu does not come back with it.
     LaunchedEffect(openFor, session == null) { if (session == null) openFor = null }
     if (session != null) {
-        // A collector that is too old for looks sends none.
-        val onPill = { owner: PillOwner -> pill = owner }.takeIf { setLook != null && board.data.looks != null }
+        val onPill = { owner: PillOwner -> pill = owner }.takeIf { setLook != null }
         CompositionLocalProvider(LocalAttention provides board.data.attention) {
             SessionSheet(session, board, menu, openAt, onPill, { noteFor = session.id }) { openFor = null }
         }

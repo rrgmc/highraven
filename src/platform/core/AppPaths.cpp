@@ -140,11 +140,6 @@ QString AppPaths::channelFile(App app) const
     return dataFolder(app) + QStringLiteral("/channel");
 }
 
-QString AppPaths::oldSocketName(App app) const
-{
-    return QStringLiteral("highraven-%1-%2").arg(folderName(app), folderMark());
-}
-
 QString AppPaths::folderMark() const
 {
     return QString::fromLatin1(mark().left(8).toHex());

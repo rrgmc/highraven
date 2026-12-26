@@ -328,7 +328,8 @@ void CachedSession::noteTurn(const AgentEvent &read)
     }
 }
 
-void CachedSession::touch(const QStringList &touched, const QDateTime &at)
+void CachedSession::touch(const QStringList &touched, const QDateTime &at,
+                          const QStringList &edited)
 {
     repositories.removeIf([&at](const Repository &known) { return known.touched + kKeep < at; });
     // Backwards, so that the first one ends up in front.
@@ -337,12 +338,20 @@ void CachedSession::touch(const QStringList &touched, const QDateTime &at)
                                         [&root](const Repository &repository) {
                                             return repository.folder.compare(*root, kPathCase) == 0;
                                         });
+        Repository its{*root, at};
+        if (known != repositories.end())
+            its.changed = known->changed;
+        if (edited.contains(*root, kPathCase) &&
+            (!its.changed.isValid() || its.changed + kTouchAgain <= at))
+            its.changed = at;
         if (known != repositories.end()) {
-            if (known->touched + kTouchAgain > at)
+            if (known->touched + kTouchAgain > at) {
+                known->changed = its.changed;
                 continue;
+            }
             repositories.erase(known);
         }
-        repositories.prepend({*root, at});
+        repositories.prepend(its);
     }
     if (repositories.size() > kMaxRepositories)
         repositories.resize(kMaxRepositories);
@@ -523,8 +532,11 @@ QJsonObject CachedSession::toJson() const
     put(json, "unreadable_changed"_L1, unreadableChanged);
     QJsonArray touched;
     for (const Repository &repository : repositories) {
-        touched.append(QJsonObject{{"folder"_L1, repository.folder},
-                                   {"touched"_L1, toText(repository.touched)}});
+        QJsonObject its{{"folder"_L1, repository.folder},
+                        {"touched"_L1, toText(repository.touched)}};
+        if (repository.changed.isValid())
+            its.insert("changed"_L1, toText(repository.changed));
+        touched.append(its);
     }
     if (!touched.isEmpty())
         json.insert("repositories"_L1, touched);
@@ -608,8 +620,9 @@ CachedSession CachedSession::fromJson(const QJsonObject &json)
     session.unreadableChanged = json.value("unreadable_changed"_L1).toBool();
     const QJsonArray repositories = json.value("repositories"_L1).toArray();
     for (const QJsonValue &value : repositories) {
-        session.repositories.append(
-            {value["folder"_L1].toString(), timeAt(value.toObject(), "touched"_L1)});
+        session.repositories.append({value["folder"_L1].toString(),
+                                     timeAt(value.toObject(), "touched"_L1),
+                                     timeAt(value.toObject(), "changed"_L1)});
     }
     session.tokens = SessionTokens::fromJson(json.value("tokens"_L1).toObject());
     session.model = json.value("model"_L1).toString();

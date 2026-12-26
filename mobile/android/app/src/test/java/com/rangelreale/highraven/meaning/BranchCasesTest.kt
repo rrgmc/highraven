@@ -26,6 +26,7 @@ private fun jsonOf(line: RepoLine, look: SessionLook) = buildJsonObject {
     val tags = line.status?.tags.orEmpty()
     put("name", JsonPrimitive(line.name))
     say("branch", line.branch)
+    say("faded", line.isFaded)
     say("pulls", line.pulls.map { JsonPrimitive(it.number) })
     say("tags", jsonTexts(tags.map { it.name }))
     val bars = line.pulls.filter { it.isOpen && look.shows(it.checks) }.map { "#${it.number}" } +

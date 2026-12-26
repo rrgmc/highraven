@@ -24,14 +24,12 @@ class OngoingTest : public QObject
 
 private slots:
     void init();
-    void isOffered();
     void whichMergeIsNews_data();
     void whichMergeIsNews();
     void readsMergedUntilMyNextPrompt();
     void onlyMyPromptEndsIt();
     void aMergeThatIsFoundAfterMyPrompt();
     void aMergeFromLongBeforeMyPrompt();
-    void aMergeWithoutATime();
     void anotherMergeIsNewsAgain();
     void whatElseThereIsComesFirst();
     void anEndedSessionReadsEnded();
@@ -121,17 +119,6 @@ QStringList OngoingTest::kindsOf(const Script &script)
     return kinds;
 }
 
-void OngoingTest::isOffered()
-{
-    const AttentionTable table = AttentionTable::builtIn();
-    const AttentionSwitch *ongoing = table.switchOf(u"ongoing"_s);
-    QVERIFY(ongoing);
-    QCOMPARE(ongoing->choice.name, u"Ongoing"_s);
-    QVERIFY(ongoing->choice.about.endsWith(u'.'));
-    QVERIFY(ongoing->choice.icon.startsWith("lucide:"_L1));
-    QVERIFY(ongoing->isKept && ongoing->isMergeNews);
-}
-
 void OngoingTest::whichMergeIsNews_data()
 {
     QTest::addColumn<Time>("mergedAt");
@@ -147,9 +134,6 @@ void OngoingTest::whichMergeIsNews_data()
     QTest::newRow("after it was found") << merged << seen << seen + 1ms << false;
     QTest::newRow("found late") << merged << merged + 1h << merged + 20min << true;
     QTest::newRow("found much later") << merged << merged + 24h << merged + 21min << false;
-    // As one that an older version stored.
-    QTest::newRow("found at an unknown time") << merged << kNoTime << merged + 20min << true;
-    QTest::newRow("and long ago") << merged << kNoTime << merged + 21min << false;
     // The forge's clock is ahead.
     QTest::newRow("merged after it was found") << seen + 2min << seen << seen + 1min << false;
     QTest::newRow("merged at an unknown time") << kNoTime << seen << merged << false;
@@ -256,18 +240,6 @@ void OngoingTest::aMergeFromLongBeforeMyPrompt()
     QCOMPARE(status(s).kind, Kind::Idle);
     turnOn(s, false);
     QCOMPARE(status(s).kind, Kind::Merged);
-}
-
-void OngoingTest::aMergeWithoutATime()
-{
-    Script s(u"s1"_s), other(u"s2"_s);
-    makeAPull(s);
-    makeAPull(other);
-    turnOn(s);
-    m_rig->shop().pulls[12].state = u"MERGED"_s;
-    pass(1min);
-    QCOMPARE(status(s).kind, Kind::Idle);
-    QCOMPARE(status(other).kind, Kind::Merged);
 }
 
 void OngoingTest::anotherMergeIsNewsAgain()
@@ -417,6 +389,7 @@ void OngoingTest::changesNoNotice()
     m_rig->shop().pulls[12].state = u"MERGED"_s;
     pass(3min);
     QCOMPARE(status(s).kind, Kind::Idle);
+    QCOMPARE(status(other).kind, Kind::Merged);
     const QStringList both{u"pr_merged"_s, u"all_merged"_s};
     QCOMPARE(kindsOf(s), both);
     QCOMPARE(kindsOf(other), both);

@@ -11,6 +11,12 @@ import Testing
 
     private func session(_ id: String) throws -> Session { try #require(SampleBoard.busy.data.session(id)) }
 
+    private func with(_ session: Session, _ change: (inout Session) -> Void) -> Session {
+        var session = session
+        change(&session)
+        return session
+    }
+
     private func waiting(_ change: (inout Needs) -> Void) -> Session {
         var session = Session(id: "claude:1")
         session.state = .needsInput
@@ -54,32 +60,16 @@ import Testing
         #expect(working.failureText(moment) == nil)
     }
 
-    /// The row has it as a line of its own, also in a view that shows as little as it can.
+    /// The row has it as a line of its own, in the place of the summary, as a question has.
     @MainActor
-    @Test func aRowSaysWhyItFailedWhateverItsViewLeavesOut() throws {
-        var bare = SessionListSettings()
-        bare.tasks = false
-        bare.summaries = false
-        bare.repositories = false
-        bare.pulls = false
-        bare.context = false
-        bare.times = false
-        bare.symbols = SymbolChoice(state: true, status: true)
-        func height(_ session: Session, _ settings: SessionListSettings) throws -> Double {
-            let list = ListLook(SessionLook(switches: settings, inAll: SymbolLook()), group: settings.group)
-            let row = SessionRow(session: session, list: list, moment: moment).frame(width: 380)
+    @Test func aRowSaysWhyItFailed() throws {
+        func height(_ session: Session) throws -> Double {
+            let row = SessionRow(session: session, list: ListLook(), moment: moment).frame(width: 380)
             return try #require(ImageRenderer(content: row).uiImage).size.height
         }
         let limited = try session("claude:export")
-        var unknown = limited
-        unknown.failure = nil
-        for settings in [SessionListSettings(), bare] {
-            #expect(try height(limited, settings) > height(unknown, settings) + 10)
-        }
-        // It takes the place of the summary, as a question does.
-        var summed = limited
-        summed.summary = "The picture has the size of the screen."
-        #expect(try height(summed, SessionListSettings()) == height(limited, SessionListSettings()))
+        #expect(try height(limited) > height(with(limited) { $0.failure = nil }) + 10)
+        #expect(try height(limited) == height(with(limited) { $0.summary = "The picture has the size of the screen." }))
     }
 
     @Test func saysSinceWhenNothingCame() throws {

@@ -5,14 +5,12 @@ import Testing
 @Suite struct FeedCases: CasesSuite {
     static let file = "feed.json"
 
-    static func cases() throws -> [SharedCase] { try SharedCases.of(file, keys: ["entries", "shows", "utc_offset"]) }
+    static func cases() throws -> [SharedCase] { try SharedCases.of(file, keys: ["entries", "utc_offset"]) }
 
     @Test(arguments: try cases())
     func folds(_ one: SharedCase) throws {
-        let shows = one.input.text("shows")
-        try #require(shows == "activity" || shows == "notifications")
         let feed = Feed().withNewest(ActivityPage(json: one.input))
-        let rows = feed.rows(in: zone(one.input.text("utc_offset")), onlyNotices: shows == "notifications")
+        let rows = feed.rows(in: zone(one.input.text("utc_offset")))
         one.expect(
             .list(
                 rows.map { row in

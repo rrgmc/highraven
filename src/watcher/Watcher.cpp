@@ -5,7 +5,6 @@
 #include "platform/channel/AutostartCommand.h"
 #include "platform/channel/ProgramChannel.h"
 #include "platform/core/LogFile.h"
-#include "platform/core/OldNames.h"
 #include "platform/core/ProcessWatch.h"
 #include "platform/core/Programs.h"
 #include "platform/core/SystemChanges.h"
@@ -174,12 +173,6 @@ bool Watcher::startWork()
     m_since = now;
     m_running = true;
     noteWhatToStart();
-    if (needsRenewal(m_paths)) {
-        const QStringList errors = renewAgentFolders(m_paths);
-        for (const QString &error : errors)
-            qCWarning(watcherLog).noquote() << "cannot renew the hooks:" << error;
-        renewed(m_paths);
-    }
     qCInfo(watcherLog).noquote() << "started, version" << kVersion << "on port" << m_intake->port()
                                  << "with" << m_collectors->links().size() << "collectors";
     return true;
@@ -242,16 +235,6 @@ bool Watcher::setAutostart(bool on, QString *error)
         return false;
     noteWhatToStart();
     return true;
-}
-
-void Watcher::takeOldSignIn()
-{
-    const auto old = oldSignIn(m_paths);
-    if (!old || !m_options.autostart)
-        return;
-    if (QString error; !moveSignIn(*old, *m_options.autostart, &error))
-        qCWarning(watcherLog).noquote() << "cannot move the entry at sign-in:" << error;
-    noteWhatToStart();
 }
 
 bool Watcher::changeConfig(const WatcherConfig &before, const WatcherConfig &after, QString *error)

@@ -273,8 +273,6 @@ void CollectorData::loadRole()
             setCopiedFrom(answer.json.value("role"_L1) == "secondary"_L1
                               ? answer.json.value("primary"_L1)["name"_L1].toString()
                               : QString());
-        else if (answer.isNotFound()) // older than secondaries
-            setCopiedFrom({});
         else
             qWarning("cannot load the collector's role: %s", qPrintable(answer.error));
     });
@@ -290,8 +288,8 @@ void CollectorData::loadLooks()
 {
     m_looksReply = m_client->get(u"/looks"_s, {}, this, [this](const auto &answer) {
         m_looksReply = nullptr;
-        if (answer.ok() || answer.isNotFound()) { // older than looks
-            m_hasLooks = answer.ok();
+        if (answer.ok()) {
+            m_hasLooks = true;
             setLooks(PillLooks::fromJson(answer.json.value("looks"_L1).toArray()));
         } else {
             qWarning("cannot load the looks of the pills: %s", qPrintable(answer.error));
@@ -323,8 +321,6 @@ void CollectorData::loadUsage()
         if (answer.ok()) {
             setUsage(UsageState::Loaded,
                      fromJsonArray<UsageReading>(answer.json.value("usage"_L1).toArray()));
-        } else if (answer.isNotFound()) {
-            setUsage(UsageState::TooOld);
         } else {
             qWarning("cannot load the usage of the accounts: %s", qPrintable(answer.error));
             // What was there says how old it is.
@@ -346,7 +342,7 @@ void CollectorData::loadAttention()
 {
     m_attentionReply = m_client->get(u"/attention"_s, {}, this, [this](const auto &answer) {
         m_attentionReply = nullptr;
-        if (answer.ok() || answer.isNotFound()) // older than the levels
+        if (answer.ok())
             setAttentionChoices(AttentionChoices::fromJson(answer.json));
         else
             qWarning("cannot load the levels of attention: %s", qPrintable(answer.error));

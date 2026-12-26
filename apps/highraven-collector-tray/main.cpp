@@ -1,9 +1,7 @@
 #include "dialogs/AppStyle.h"
 #include "platform/channel/SharedIcon.h"
 #include "platform/channel/TakeOver.h"
-#include "platform/core/Autostart.h"
 #include "platform/core/Console.h"
-#include "platform/core/OldNames.h"
 #include "platform/core/Resident.h"
 #include "platform/core/StartOptions.h"
 #include "platform/gui/GuiApplication.h"
@@ -13,7 +11,6 @@
 #include "watcher/Watcher.h"
 
 #include <QApplication>
-#include <QMessageBox>
 #include <QSessionManager>
 
 #include <utility>
@@ -33,11 +30,6 @@ int main(int argc, char *argv[])
         return 1;
     }
     const AppPaths paths(options.dataFolder);
-    if (QString error; !moveOldFolders(paths, &error)) {
-        printErrorLine(program + QStringLiteral(": ") + error);
-        QMessageBox::critical(nullptr, paths.titled(QStringLiteral("High Raven Collector")), error);
-        return 1;
-    }
     setUpGuiApplication(paths, App::Watcher);
     QApplication::setStyle(new AppStyle); // as the UI has it
     QApplication::setQuitOnLastWindowClosed(false);
@@ -50,15 +42,7 @@ int main(int argc, char *argv[])
     std::unique_ptr<IconHost> host; // goes after the icon, and before Watcher
     std::unique_ptr<Tray> tray;
     if (started == InstanceLock::Result::Taken) {
-        OwnCollector::Options own;
-        // For a collector that started at sign-in before: the app starts it now.
-        own.appToSignIn = [&watcher](QString *error) {
-            const Autostart *entry = watcher.autostart();
-            return !entry || entry->state() == Autostart::State::On ||
-                   entry->state() == Autostart::State::Refused || watcher.setAutostart(true, error);
-        };
-        collector = std::make_unique<OwnCollector>(paths, std::move(own));
-        watcher.takeOldSignIn(); // after the first start, which looks at the entry too
+        collector = std::make_unique<OwnCollector>(paths, OwnCollector::Options());
         // The UI of this computer puts its menu into this icon, and shows none itself.
         host = std::make_unique<IconHost>(watcher.channel());
         Tray::Program icon = watcherTray(watcher, paths, collector.get());

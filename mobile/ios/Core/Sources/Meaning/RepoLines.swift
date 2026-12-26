@@ -15,6 +15,10 @@ public struct RepoLine: Hashable, Sendable {
     public var status: RepoStatus?
     /// The session works in it.
     public var isActive = false
+    /// When the session last edited or committed there.
+    public var changedAt: Instant?
+    /// The session does not work in it, or only looks at it while it changes another.
+    public var isFaded = false
 
     public init(name: String, repo: String) {
         self.name = name
@@ -23,9 +27,17 @@ public struct RepoLine: Hashable, Sendable {
 
     /// One that is not merged or closed, or a tag whose checks run: a release that goes on.
     fileprivate var isLive: Bool {
-        pulls.contains { $0.state != "merged" && $0.state != "closed" }
-            || status?.tags.contains { $0.checks?.isRunning == true } == true
+        pulls.contains { $0.state != "merged" && $0.state != "closed" } || hasRunningTag
     }
+
+    /// What matters most is first: where the session works, then an open pull request or a release that
+    /// goes on.
+    fileprivate var rank: Int {
+        if isActive { return 0 }
+        return pulls.contains(where: \.isOpen) || hasRunningTag ? 1 : 2
+    }
+
+    private var hasRunningTag: Bool { status?.tags.contains { $0.checks?.isRunning == true } == true }
 }
 
 /// What a row has room for: one repository's first pull request, and how many others there are.
@@ -42,10 +54,13 @@ public struct RepoBrief: Hashable, Sendable {
 }
 
 extension Session {
-    /// Every one, the most recently touched first. Without the forges, a pull request that the session
+    /// Every one, the most important first (`RepoLine.rank`). Those of one rank go by when the session last
+    /// changed them, then by when it last looked. Without the forges, a pull request that the session
     /// linked is known by its number only.
     public var repoLines: [RepoLine] {
         var placed: Set<Int> = []
+        let active = repos.indices.filter { isWorkedIn($0) && !isStartingPoint($0) }
+        let changesOne = active.contains(where: isChangedIn)
         var lines = repos.enumerated().map { index, repo in
             let at = forge.firstIndex { $0.dir == repo.dir && $0.repo == repo.repo }
             if let at { placed.insert(at) }
@@ -55,36 +70,48 @@ extension Session {
             line.branch = repo.branch.isEmpty ? String(repo.headSha.prefix(7)) : repo.branch
             line.status = at.map { forge[$0] }
             line.pulls = line.status?.pulls ?? []
-            line.isActive = isWorkedIn(index) && !isStartingPoint(index)
+            line.isActive = active.contains(index)
+            line.changedAt = repo.changedAt
+            line.isFaded = !line.isActive || (changesOne && !isChangedIn(index))
             return line
         }
         for (index, status) in forge.enumerated() where !placed.contains(index) {
             var line = RepoLine(name: lastPart(of: status.repo), repo: status.repo)
             line.pulls = status.pulls
             line.status = status
+            line.isFaded = true
             lines.append(line)
         }
         var shown = Set(lines.flatMap { $0.pulls.map(\.url) })
         for link in pulls where shown.insert(link.url).inserted {
             let name = lastPart(of: link.repo)
             let known = lines.firstIndex { $0.repo == link.repo } ?? lines.firstIndex { $0.name == name }
-            if known == nil { lines.append(RepoLine(name: name, repo: link.repo)) }
+            if known == nil {
+                var line = RepoLine(name: name, repo: link.repo)
+                line.isFaded = true
+                lines.append(line)
+            }
             var pull = PullStatus()
             pull.url = link.url
             pull.number = link.number
             lines[known ?? lines.count - 1].pulls.append(pull)
         }
-        return lines
+        // The place decides between equals: a sort need not keep their order.
+        return lines.enumerated().sorted { one, other in
+            if one.element.rank != other.element.rank { return one.element.rank < other.element.rank }
+            let (changed, otherChanged) = (one.element.changedAt.orOldest, other.element.changedAt.orOldest)
+            return changed != otherChanged ? changed > otherChanged : one.offset < other.offset
+        }.map(\.element)
     }
 
-    /// Those that the session works in now, and those with a pull request that is not over. Without the
+    /// Those that the session is busy with now, and those with a pull request that is not over. Without the
     /// pull requests that are old news, or a session that goes on for weeks fills its row with them.
     public func activeRepoLines(now: Instant) -> [RepoLine] {
         repoLines.map { line in
             var line = line
             line.pulls.removeAll { isOldNews($0, now: now) }
             return line
-        }.filter { $0.isActive || $0.isLive }
+        }.filter { !$0.isFaded || $0.isLive }
     }
 
     /// Whether a row leaves it out: over for a day since the session last linked it, or for three days when
@@ -95,7 +122,7 @@ extension Session {
         return linkedAt.seconds(to: now) >= (isOver ? 1 : 3) * 24 * 60 * 60
     }
 
-    /// Of the most recent repository that has a pull request, else of the most recent one.
+    /// Of the most important repository that has a pull request, else of the most important one.
     public func repoBrief(now: Instant) -> RepoBrief? {
         let lines = activeRepoLines(now: now)
         guard let line = lines.first(where: { !$0.pulls.isEmpty }) ?? lines.first else { return nil }
@@ -103,11 +130,11 @@ extension Session {
         return RepoBrief(line: line, pull: line.pulls.first, others: max(0, count - 1))
     }
 
-    /// With only the pull requests and checks, or only the repositories, as the view's switches say. Nil
-    /// when nothing of it is left: a branch whose checks all passed is no news without its name.
+    /// With only the pull requests and checks, or only the repositories, as the layout says. Nil when nothing
+    /// of it is left: a branch whose checks all passed is no news without its name.
     public func repoBrief(repositories: Bool, pulls: Bool, now: Instant) -> RepoBrief? {
         if repositories && pulls { return repoBrief(now: now) }
-        if repositories { return repoLines.first(where: \.isActive).map { RepoBrief(line: $0) } }
+        if repositories { return repoLines.first { !$0.isFaded }.map { RepoBrief(line: $0) } }
         guard pulls else { return nil }
         if let brief = repoBrief(now: now), brief.pull != nil { return brief }
         return activeRepoLines(now: now).first { line in

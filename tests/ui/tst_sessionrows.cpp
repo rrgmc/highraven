@@ -169,6 +169,7 @@ private slots:
         session.stateConfidence = Confidence::NotSaid;
         QVERIFY(partsOf(RowPart::Kind::Badge).front().toolTip.contains("Nothing has said yet"));
         QCOMPARE(agentPill().icon, icons::Icon::Agent);
+        useLook(live->data(), {});
         panel->setSettings({{"group", QJsonArray{"agent"}}});
         QCoreApplication::processEvents();
         for (const RowPart &pill : partsOf(RowPart::Kind::Pill))
@@ -453,6 +454,8 @@ private slots:
 
         panel->setSettings({{"group", QJsonArray{"agent", "project", "machine", "account"}}});
         QCoreApplication::processEvents();
+        QCOMPARE(pillsAt(1400).size(), size_t(4)); // always
+        useLook(live->data(), {});
         QVERIFY(pillsAt(1400).empty());
     }
 
@@ -826,6 +829,36 @@ private slots:
         session.forge[0].pulls[0].state = "merged";
         QCOMPARE(lines(Repos::Active), QStringList{"now"});
         QCOMPARE(lines(Repos::All), all);
+
+        // The details window has them in the order of importance too: the one that the session
+        // works in, one with an open pull request, and the rest by when they were last changed.
+        session.forge[0].pulls[0].state = "open";
+        add("changed", prompt - std::chrono::hours(2));
+        session.repos.last().changedAt = prompt - std::chrono::hours(2);
+        QCOMPARE(lines(Repos::All), (QStringList{"now", "old", "changed", "before"}));
+        // Its name is faint, and says why. The pull request beside it is as clear as ever.
+        const auto parts = [&](int index) {
+            const RowStyle style{QFont(), QPalette()};
+            RowDrawing drawing;
+            RowLine line(drawing, style, 0, 600, 0, 20);
+            SessionParts::addRepoLine(line, session, Repos::All, index, prompt);
+            return drawing.parts;
+        };
+        QCOMPARE(parts(0).front().look, Look::SmallDim);
+        QCOMPARE(parts(1).front().look, Look::SmallFaint);
+        QVERIFY(parts(1).front().toolTip.contains("Not worked in since the last prompt"));
+        QCOMPARE(parts(1).at(1).kind, RowPart::Kind::Badge);
+        QCOMPARE(parts(1).at(1).color, rowcolors::good);
+        QVERIFY(parts(2).front().toolTip.contains("Last changed: "));
+
+        // One only looked at leaves the list once another is changed, with and without the forges.
+        session.lastPromptAt = prompt;
+        QCOMPARE(lines(Repos::Active), (QStringList{"now", "before", "old"}));
+        session.repos[1].changedAt = prompt + std::chrono::minutes(5);
+        QCOMPARE(lines(Repos::Active), (QStringList{"before", "old"}));
+        session.forge.clear();
+        QCOMPARE(lines(Repos::Active), QStringList{"before"});
+        QCOMPARE(lines(Repos::All), (QStringList{"before", "now", "changed", "old"}));
     }
 
     // A session that goes on for weeks would fill its row with pull requests: the list leaves out
@@ -1108,33 +1141,6 @@ private slots:
         QVERIFY(shows(arranged(), "feature-branch"));
     }
 
-    // An icon goes first.
-    void repositoryLine()
-    {
-        start();
-        Session session = live->data().find(two->key())->session;
-        session.lastPromptAt = live->now() - std::chrono::minutes(5);
-        Repo repo;
-        repo.dir = ".";
-        repo.repo = "github.com/example/shop";
-        repo.branch = "feature-branch";
-        repo.touchedAt = live->now();
-        session.repos = {repo};
-        live->data().put(session);
-        QCoreApplication::processEvents();
-        const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
-        const RowDrawing drawing =
-            delegate->arrange(indexOf(list(), "Second"), 800, 800, delegate->styleOf(*list()));
-        const auto name = std::ranges::find_if(drawing.parts, [](const RowPart &part) {
-            return part.text.contains("feature-branch");
-        });
-        QVERIFY(name != drawing.parts.end() && name != drawing.parts.begin());
-        const RowPart &icon = *std::prev(name);
-        QCOMPARE(icon.kind, RowPart::Kind::Icon);
-        QCOMPARE(icon.icon, icons::Icon::Branch);
-        QVERIFY(name->rect.left() > icon.rect.right());
-    }
-
     // What each line below the title is about can be told from its icon, and the icons are in one
     // column.
     void iconsOfLines()
@@ -1180,6 +1186,15 @@ private slots:
             QCOMPARE(after[1].icon, icons::Icon::Branch);
             QCOMPARE(after[1].rect.left(), after[0].rect.left());
         }
+        // Each stands before its text.
+        const std::vector<RowPart> parts =
+            delegate->arrange(indexOf(list(), "Second"), 800, 800, delegate->styleOf(*list()))
+                .parts;
+        const auto name = std::ranges::find_if(
+            parts, [](const RowPart &part) { return part.text.contains("feature-branch"); });
+        QVERIFY(name != parts.end() && name != parts.begin());
+        QCOMPARE(std::prev(name)->icon, icons::Icon::Branch);
+        QVERIFY(name->rect.left() > std::prev(name)->rect.right());
     }
 
     // Without the repositories, the pull requests and checks are in the lines that are there
@@ -1454,7 +1469,7 @@ private slots:
         change(&SessionLook::title);
         for (const auto field : {&SessionLook::project, &SessionLook::account, &SessionLook::agent,
                                  &SessionLook::machine})
-            change(field, Field::WhenDifferent, Field::Icon);
+            change(field, Field::UnlessGrouped, Field::Icon);
         change(&SessionLook::pills, SessionLook::Pills::Left);
         change(&SessionLook::progress, SessionLook::Progress::Count);
         change(&SessionLook::summary);

@@ -115,8 +115,8 @@ private slots:
     void windowsQuotesArguments();
     void windowsSaysWhatWentWrong();
     void linuxDesktop();
-    void linuxQuotesTheProgram();
-    void linuxQuotesArguments();
+    void linuxQuotes_data();
+    void linuxQuotes();
     void linuxRefusesControlCharacters();
     void mac();
     void macLeavesARunningProgramAlone();
@@ -259,24 +259,26 @@ void AutostartTest::linuxDesktop()
 }
 
 // Two rules at once: the desktop file's strings, and the quotes of its command.
-void AutostartTest::linuxQuotesTheProgram()
+void AutostartTest::linuxQuotes_data()
 {
-    const QTemporaryDir folder;
-    XdgAutostart autostart(entry(uR"(/opt/a "b" $c\d 100%/watcher)"_s), folder.path());
-    QString error;
-    QVERIFY(autostart.setOn(true, &error));
-    QCOMPARE(autostart.state(), State::On);
-    QFile file(autostart.file());
-    QVERIFY(file.open(QIODevice::ReadOnly));
-    const QByteArray text = file.readAll();
-    QVERIFY2(text.contains(R"(Exec="/opt/a \\"b\\" \\$c\\\\d 100%%/watcher")"), text);
+    QTest::addColumn<QString>("program");
+    QTest::addColumn<QStringList>("arguments");
+    QTest::addColumn<QByteArray>("line");
+    QTest::newRow("the program") << uR"(/opt/a "b" $c\d 100%/watcher)"_s << QStringList()
+                                 << QByteArray(R"(Exec="/opt/a \\"b\\" \\$c\\\\d 100%%/watcher")");
+    QTest::newRow("its arguments")
+        << u"/opt/watcher"_s << QStringList{u"--data"_s, u"/my data/100%u"_s, u"$(id)"_s, u""_s}
+        << QByteArray(R"~(Exec="/opt/watcher" --data "/my data/100%%u" "\\$(id)" "")~");
 }
 
-void AutostartTest::linuxQuotesArguments()
+void AutostartTest::linuxQuotes()
 {
+    QFETCH(QString, program);
+    QFETCH(QStringList, arguments);
+    QFETCH(QByteArray, line);
     const QTemporaryDir folder;
-    AutostartEntry one = entry(u"/opt/watcher"_s);
-    one.arguments = {u"--data"_s, u"/my data/100%u"_s, u"$(id)"_s, u""_s};
+    AutostartEntry one = entry(program);
+    one.arguments = arguments;
     XdgAutostart autostart(one, folder.path());
     QString error;
     QVERIFY(autostart.setOn(true, &error));
@@ -284,8 +286,7 @@ void AutostartTest::linuxQuotesArguments()
     QFile file(autostart.file());
     QVERIFY(file.open(QIODevice::ReadOnly));
     const QByteArray text = file.readAll();
-    const QByteArray wanted = R"~(Exec="/opt/watcher" --data "/my data/100%%u" "\\$(id)" "")~";
-    QVERIFY2(text.contains(wanted), text);
+    QVERIFY2(text.contains(line), text);
 }
 
 // A folder's name may hold a line break, which would begin another line of the file.

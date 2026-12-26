@@ -18,8 +18,6 @@ private slots:
     void whetherInATerminal_data();
     void whetherInATerminal();
     void notInAnotherPlace();
-    void anOldHookSaysNothing();
-    void keepsThemInTheSpool();
 };
 
 void SessionProcessTest::whichOneItIs_data()
@@ -141,27 +139,6 @@ void SessionProcessTest::notInAnotherPlace()
     event.processes = {{100, u"t"_s, u"/opt/claude"_s}};
     event.processPlace = processPlace() + u" elsewhere"_s;
     QCOMPARE(readAgentEvent(event)->process.kind, SessionProcess::Kind::None);
-}
-
-void SessionProcessTest::anOldHookSaysNothing()
-{
-    QCOMPARE(readAgentEvent(hook(1, u"Stop"_s))->process.kind, SessionProcess::Kind::NotSaid);
-    const auto old = HandOver::fromJson(
-        R"({"id":"0000000000000000000000000000000a","at":"2026-12-18T09:00:00Z","input":{}})");
-    QVERIFY(old);
-    QVERIFY(old->processes.isEmpty());
-}
-
-void SessionProcessTest::keepsThemInTheSpool()
-{
-    HandOver event = hook(1, u"Stop"_s);
-    event.processes = {{100, u"134253720000000000"_s, u"C:\\x\\claude.exe"_s},
-                       {7, u"1@b"_s, u"sh"_s}};
-    event.processPlace = u"m pid:[1]"_s;
-    const auto read = HandOver::fromJson(event.toJson());
-    QVERIFY(read);
-    QCOMPARE(read->processes, event.processes);
-    QCOMPARE(read->processPlace, event.processPlace);
 }
 
 QTEST_GUILESS_MAIN(SessionProcessTest)

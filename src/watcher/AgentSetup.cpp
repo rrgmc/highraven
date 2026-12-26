@@ -199,23 +199,6 @@ bool setUpAgentFolder(const AppPaths &paths, const AgentFolder &folder, bool wit
                      : removeSkills(folder.path, error);
 }
 
-QStringList renewAgentFolders(const AppPaths &paths)
-{
-    QStringList errors;
-    const QList<AgentFolder> folders = agentFolders(paths);
-    for (const AgentFolder &folder : folders) {
-        if (!agentNamed(folder.agent))
-            continue;
-        const AgentAccount found = lookAtAgentFolder(paths, folder);
-        if (found.hooks != AgentHooks::State::Outdated)
-            continue;
-        QString error;
-        if (!setUpAgentFolder(paths, folder, found.hasSkill, std::nullopt, &error))
-            errors.append(QDir::toNativeSeparators(folder.path) + u": "_s + error);
-    }
-    return errors;
-}
-
 bool clearAgentFolder(const AppPaths &paths, const AgentFolder &folder, QString *error,
                       bool *changed)
 {

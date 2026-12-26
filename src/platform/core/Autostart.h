@@ -41,7 +41,7 @@ public:
 QString toText(Autostart::State state);
 
 // The program that starts at sign-in: the UI, or the collector with its icon, which is one app for
-// both of its parts. The collector's own app of 0.4.0 had the same entry (tray/OwnCollector.h).
+// both of its parts.
 AutostartEntry autostartEntry(App app);
 
 // The system's own, for High Raven or the collector. Null for a copy that stays

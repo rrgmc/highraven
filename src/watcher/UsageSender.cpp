@@ -81,8 +81,7 @@ void UsageSender::linkChanged(Target &target)
 {
     const bool isAnswering = target.link->isAnswering();
     if (isAnswering && !std::exchange(target.wasAnswering, isAnswering)) {
-        // It may have been upgraded, or have lost what it had.
-        target.isTooOld = false;
+        // It may have lost what it had.
         for (const auto &[account, reading] : m_readings)
             target.waiting.insert(account);
         target.retry.stop();
@@ -93,8 +92,8 @@ void UsageSender::linkChanged(Target &target)
 
 void UsageSender::sendNext(Target &target)
 {
-    if (m_isStopped || !target.link || !target.link->isAnswering() || target.isTooOld ||
-        target.reply || target.retry.isActive() || target.waiting.isEmpty())
+    if (m_isStopped || !target.link || !target.link->isAnswering() || target.reply ||
+        target.retry.isActive() || target.waiting.isEmpty())
         return;
     QSet<Account> accounts;
     QJsonArray readings;
@@ -117,12 +116,6 @@ void UsageSender::sendNext(Target &target)
 void UsageSender::sent(Target &target, const PinnedAnswer &answer, const QSet<Account> &accounts)
 {
     const bool isAnswered = answer.result == PinnedAnswer::Result::Answered;
-    if (isAnswered && answer.status == 404) {
-        target.isTooOld = true;
-        qCInfo(watcherLog).noquote() << "collector" << target.link->name()
-                                     << "is too old for how much of a plan is used";
-        return;
-    }
     if (isAnswered && answer.status == 400) {
         // Never to be taken as it is.
         qCWarning(watcherLog).noquote() << "collector" << target.link->name()

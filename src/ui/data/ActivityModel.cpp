@@ -67,8 +67,7 @@ std::vector<Turn> turnsOf(const QList<Activity> &entries)
     return turns;
 }
 
-std::vector<ActivityRow> rowsOf(const QList<Activity> &entries, const std::vector<Turn> &turns,
-                                ActivityModel::Shows shows)
+std::vector<ActivityRow> rowsOf(const QList<Activity> &entries, const std::vector<Turn> &turns)
 {
     std::vector<ActivityRow> rows;
     rows.reserve(size_t(entries.size()) + 8);
@@ -76,9 +75,7 @@ std::vector<ActivityRow> rowsOf(const QList<Activity> &entries, const std::vecto
     for (qsizetype i = 0; i < entries.size(); ++i) {
         const Activity &entry = entries.at(i);
         const Turn &turn = turns[size_t(i)];
-        // A collector from before notices could be asked for alone gives everything.
-        if (turn.isOver ||
-            (shows == ActivityModel::Shows::Notices && entry.kind != ActivityKind::Notice))
+        if (turn.isOver)
             continue;
         if (const QDate its = texts::dayOf(entry.time); its != day) {
             day = its;
@@ -99,9 +96,9 @@ QUrlQuery queryFor(ActivityModel::Shows shows)
 
 } // namespace
 
-std::vector<ActivityRow> feedRows(const QList<Activity> &entries, ActivityModel::Shows shows)
+std::vector<ActivityRow> feedRows(const QList<Activity> &entries)
 {
-    return rowsOf(entries, turnsOf(entries), shows);
+    return rowsOf(entries, turnsOf(entries));
 }
 
 ActivityModel::ActivityModel(CollectorData &data, QObject *parent)
@@ -113,7 +110,7 @@ ActivityModel::ActivityModel(CollectorData &data, Shows shows, QObject *parent)
     : RowModelOf(parent), m_shows(shows), m_loader(data, u"/activity"_s, queryFor(shows), this)
 {
     connect(&m_loader, &ActivityLoader::entriesChanged, this,
-            [this] { setRows(feedRows(m_loader.entries(), m_shows)); });
+            [this] { setRows(feedRows(m_loader.entries())); });
     connect(&m_loader, &ActivityLoader::changed, this, [this] {
         emit changed();
         // An old collector's page can be without a notice, and what comes after it is not.

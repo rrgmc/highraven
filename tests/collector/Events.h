@@ -31,7 +31,6 @@ public:
         event.agent = QStringLiteral("claude");
         event.nativeEvent = QStringLiteral("Native:") + toText(type);
         event.machine = QStringLiteral("laptop");
-        event.account = QStringLiteral("work");
         event.sessionId = m_sessionId;
         event.time = time;
         event.project = m_project;

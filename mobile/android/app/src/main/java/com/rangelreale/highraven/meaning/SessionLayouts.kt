@@ -92,16 +92,8 @@ data class SessionLayouts(
 
     fun withDefault(id: String): SessionLayouts = if (this[id] == null) this else copy(defaultId = id)
 
-    /** The one that has this look and nothing that is not known here. */
-    fun findByLook(look: SessionLook): SessionLayout? = look.toJson().let { choices -> all.find { it.choices == choices } }
-
     private fun freeName(name: String, except: String = "") =
         freeName(name, all.filter { it.id != except }.map { it.name }.toSet())
-
-    /** Whether the views from before there were layouts have got theirs: see [convertedLooks]. */
-    val isConverted: Boolean get() = stored.flag(CONVERTED)
-
-    fun converted() = copy(stored = JsonObject(stored + (CONVERTED to JsonPrimitive(true))))
 
     fun toJson(): JsonObject = JsonObject(
         mapOf("version" to JsonPrimitive(1)) + stored +
@@ -110,7 +102,6 @@ data class SessionLayouts(
 
     companion object {
         const val FULL = "full"
-        private const val CONVERTED = "converted"
 
         /**
          * With the IDs, names and purposes of the desktop's, and values for a small screen
@@ -125,9 +116,9 @@ data class SessionLayouts(
                 SessionLook(
                     state = SessionLook.Mark.Symbol,
                     status = SessionLook.Mark.Symbol,
-                    project = SessionLook.Field.WhenDifferent,
+                    project = SessionLook.Field.UnlessGrouped,
                     account = SessionLook.Field.Hidden,
-                    machine = SessionLook.Field.WhenDifferent,
+                    machine = SessionLook.Field.UnlessGrouped,
                     progress = SessionLook.Progress.Count,
                     summary = false,
                     repositories = SessionLook.Repositories.Hidden,
@@ -143,7 +134,7 @@ data class SessionLayouts(
                 "Calm",
                 SessionLook(
                     state = SessionLook.Mark.Symbol,
-                    project = SessionLook.Field.WhenDifferent,
+                    project = SessionLook.Field.UnlessGrouped,
                     account = SessionLook.Field.Hidden,
                     machine = SessionLook.Field.Hidden,
                     progress = SessionLook.Progress.Hidden,
@@ -160,7 +151,7 @@ data class SessionLayouts(
                 "Pull requests",
                 SessionLook(
                     state = SessionLook.Mark.Symbol,
-                    project = SessionLook.Field.WhenDifferent,
+                    project = SessionLook.Field.UnlessGrouped,
                     account = SessionLook.Field.Hidden,
                     machine = SessionLook.Field.Hidden,
                     progress = SessionLook.Progress.Hidden,

@@ -81,10 +81,6 @@ public enum PairingFailure: Hashable, Sendable, CaseIterable {
     /// The collector speaks an older version of pairing than this app, or a newer one.
     case collectorTooOld
     case appTooOld
-    /// The collector took this device for a computer. It was removed again, and has no token.
-    case doesNotKnowPhones
-    /// The same, but the collector has not confirmed the removal, so it may still list this device.
-    case doesNotKnowPhonesAndLists
     /// The collector's user said no.
     case refused
     /// The five minutes are over.
@@ -279,33 +275,23 @@ final class ViewerPairing {
             answer = await ask(address, "collect", ["id": .text(started.id), "proof": .text(toHex(proof))])
         }
         guard let json = answer.json else { return .failed(PairingFailure(answer)) }
-        switch PairingCollected(json: json) {
-        case .viewer(let text):
-            let token = Token(text)
-            do {
-                try keep(
-                    NewlyPaired(fingerprint: key, name: started.collectorName, addresses: addresses, token: token))
-                return .paired(key, name: started.collectorName)
-            } catch {
-                await removeThisDevice(key, address, token)
-                return .failed(.notStoredHere)
-            }
-        case .tooOld(let token):
-            let isRemoved = await removeThisDevice(key, address, Token(token))
-            return .failed(isRemoved ? .doesNotKnowPhones : .doesNotKnowPhonesAndLists)
-        case nil: return .failed(.failed)
+        guard let token = viewerToken(json).map(Token.init) else { return .failed(.failed) }
+        do {
+            try keep(NewlyPaired(fingerprint: key, name: started.collectorName, addresses: addresses, token: token))
+            return .paired(key, name: started.collectorName)
+        } catch {
+            await removeThisDevice(key, address, token)
+            return .failed(.notStoredHere)
         }
     }
 
     // With a client that knows the key: both users have confirmed it by now.
-    @discardableResult
-    private func removeThisDevice(_ key: Fingerprint, _ address: Address, _ token: Token) async -> Bool {
+    private func removeThisDevice(_ key: Fingerprint, _ address: Address, _ token: Token) async {
         let client = PinnedClient(key: key)
         for silence in 0..<Self.mostSilences {
             if silence > 0 { try? await Task.sleep(for: timing.poll) }
-            if await client.removeThisDevice(address, token, limit: timing.answer) { return true }
+            if await client.removeThisDevice(address, token, limit: timing.answer) { return }
         }
-        return false
     }
 
     private func ask(

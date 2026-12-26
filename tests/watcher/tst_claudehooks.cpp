@@ -70,7 +70,6 @@ private slots:
     void leavesTheRestAsItIs_data();
     void leavesTheRestAsItIs();
     void changesNothingTheSecondTime();
-    void makesABackup();
     void putsWrongOnesRight();
     void leavesATestCopyAlone();
     void readsTheOtherForm();
@@ -167,6 +166,9 @@ void ClaudeHooksTest::leavesTheRestAsItIs()
     const auto installed = hooks.install();
     QVERIFY2(installed.changed, qPrintable(installed.error));
     QCOMPARE(hooks.state(), State::Installed);
+    QCOMPARE(read(installed.backup), text);
+    QVERIFY(isPrivate(installed.backup)); // settings can hold keys
+    QCOMPARE(backups().size(), 1);
     const QByteArray with = read();
     QVERIFY(with != text);
     qsizetype kept = 0;
@@ -209,22 +211,13 @@ void ClaudeHooksTest::changesNothingTheSecondTime()
     QCOMPARE(read(), kTheirs);
 }
 
-void ClaudeHooksTest::makesABackup()
-{
-    write(kTheirs);
-    const auto result = hooks().install();
-    QVERIFY(result.changed);
-    QCOMPARE(read(result.backup), kTheirs);
-    QVERIFY(isPrivate(result.backup)); // settings can hold keys
-    QCOMPARE(backups().size(), 1);
-}
-
 void ClaudeHooksTest::putsWrongOnesRight()
 {
-    // Moved, with a label, twice, for some tools only, and for an event that is not used.
+    // Moved, with an argument of another event, twice, for some tools only, and for an event that
+    // is not used.
     write(R"({
   "hooks": {
-    "SessionStart": [{ "hooks": [{ "type": "command", "command": "/old/highraven-hook", "args": ["--account", "home"] }] }],
+    "SessionStart": [{ "hooks": [{ "type": "command", "command": "/old/highraven-hook", "args": ["--spool-first"] }] }],
     "Stop": [
       { "hooks": [{ "type": "command", "command": "say done" }, { "type": "command", "command": "/old/highraven-hook" }] },
       { "hooks": [{ "type": "command", "command": "/old/highraven-hook" }] }
@@ -244,13 +237,6 @@ void ClaudeHooksTest::putsWrongOnesRight()
     }
     QVERIFY(!text.contains("PreToolUse"));
     QVERIFY(text.contains("say done"));
-
-    // So is a label for the account, which older versions wrote.
-    write(QByteArray(text).replace("\"claude\"", "\"claude\", \"--account\", \"work\""));
-    QCOMPARE(hooks().state(), State::Outdated);
-    QVERIFY(hooks().install().changed);
-    QVERIFY(!read().contains("--account"));
-    QCOMPARE(ours(read(), "Stop").size(), 1);
 }
 
 void ClaudeHooksTest::leavesATestCopyAlone()
@@ -274,7 +260,7 @@ void ClaudeHooksTest::leavesATestCopyAlone()
 void ClaudeHooksTest::readsTheOtherForm()
 {
     write(
-        R"({"hooks":{"Stop":[{"hooks":[{"type":"command","command":"\"C:\\High Raven\\highraven-hook.exe\" --account home"}]}]}})");
+        R"({"hooks":{"Stop":[{"hooks":[{"type":"command","command":"\"C:\\High Raven\\highraven-hook.exe\" --agent claude"}]}]}})");
     QCOMPARE(hooks().state(), State::Outdated);
     QVERIFY(hooks().install().changed);
     QCOMPARE(ours(read(), "Stop").size(), 1);

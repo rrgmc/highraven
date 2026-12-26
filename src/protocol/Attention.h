@@ -49,7 +49,6 @@ struct AttentionChoices {
     QList<AttentionChoice> levels;
     QList<AttentionChoice> switches;
 
-    // None from a collector that is too old to have levels.
     bool isEmpty() const { return levels.isEmpty() && switches.isEmpty(); }
     // Where the level of `attention` is in the list: the default one for a session without. -1 for
     // one that is not in it.
