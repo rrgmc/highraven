@@ -294,4 +294,11 @@ bool isWorkedIn(const Session &session, qsizetype repo)
                          session.repos.at(repo).touchedAt + kTouchAgain > session.lastPromptAt);
 }
 
+bool isChangedIn(const Session &session, qsizetype repo)
+{
+    const Time changed = session.repos.at(repo).changedAt;
+    return isSet(session.lastPromptAt) && isSet(changed) &&
+           changed + kTouchAgain > session.lastPromptAt;
+}
+
 } // namespace highraven

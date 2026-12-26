@@ -54,6 +54,7 @@
               "branch": "cart",
               "head_sha": "b1b1",
               "touched_at": "2026-12-18T10:28:00.000Z",
+              "changed_at": "2026-12-18T10:27:00.000Z",
               "worktree": true,
               "first_sha": "a1a1"
             }
@@ -192,6 +193,7 @@
             "branch": "cart",
             "head_sha": "b1b1",
             "touched_at": "2026-12-18T10:28:00.000Z",
+            "changed_at": "2026-12-18T10:27:00.000Z",
             "worktree": true,
             "first_sha": "a1a1"
           }

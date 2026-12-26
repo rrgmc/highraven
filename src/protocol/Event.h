@@ -103,6 +103,7 @@ struct Repo {
     QString branch; // empty when the head is detached
     QString headSha;
     Time touchedAt{};
+    Time changedAt{};        // when it last edited a file or committed there, not only looked
     bool isWorktree = false; // not the main checkout, as far as is known
     // Where the head was when the session was first at this branch. The collector notes it: while
     // it is still there, the session has committed nothing.

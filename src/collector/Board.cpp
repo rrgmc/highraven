@@ -387,6 +387,8 @@ Event Board::dated(Event event, Time now)
         for (Repo &repo : *event.repos) {
             if (repo.touchedAt > latest)
                 repo.touchedAt = event.time;
+            if (repo.changedAt > latest)
+                repo.changedAt = event.time;
         }
     }
     return event;

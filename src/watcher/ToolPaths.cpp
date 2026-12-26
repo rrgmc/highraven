@@ -8,7 +8,6 @@
 #include <QDir>
 
 #include <algorithm>
-#include <functional>
 #include <utility>
 
 namespace highraven
@@ -73,9 +72,16 @@ bool holds(const QStringList &repositories, const QString &repository)
     return repositories.contains(repository, Qt::CaseInsensitive);
 }
 
+// A text that the session read may name any server. Only to look there would wait for it, and sign
+// in to it on Windows. The server that the session works on, in the folder `here`, is another
+// matter.
+QString repositoryNear(const QString &path, const QString &here)
+{
+    return isElsewhere(path, {here}) ? QString() : repositoryOf(path);
+}
+
 // The repositories that a call edits or commits in.
-QStringList workedRepositories(const ToolCall &call, const QString &folder,
-                               const std::function<QString(const QString &)> &repositoryAt)
+QStringList workedRepositories(const ToolCall &call, const QString &folder)
 {
     QStringList places = committedFolders(call.command, folder);
     if (call.isWork && call.paths.isEmpty())
@@ -86,8 +92,9 @@ QStringList workedRepositories(const ToolCall &call, const QString &folder,
     }
     QStringList repositories;
     for (const QString &place : std::as_const(places)) {
-        if (!place.isEmpty())
-            repositories.append(repositoryAt(place));
+        const QString repository = place.isEmpty() ? QString() : repositoryNear(place, folder);
+        if (!repository.isEmpty() && !holds(repositories, repository))
+            repositories.append(repository);
     }
     return repositories;
 }
@@ -160,12 +167,7 @@ QStringList touchedRepositories(const ToolCall &call, const QString &folder,
     if (!QDir::isAbsolutePath(folder))
         return repositories;
     const QString here = QDir::cleanPath(folder);
-    // A text that the session read may name any server. Only to look there would wait for it, and
-    // sign in to it on Windows. The server that the session works on is another matter.
-    const auto repositoryAt = [&here](const QString &path) {
-        return isElsewhere(path, {here}) ? QString() : repositoryOf(path);
-    };
-    const QStringList worked = workedRepositories(call, here, repositoryAt);
+    const QStringList worked = workedRepositories(call, here);
     const auto isOnlySeen = [&](const QString &repository) {
         if (holds(known, repository) || holds(worked, repository) || !isWorktree(repository))
             return false;
@@ -175,11 +177,17 @@ QStringList touchedRepositories(const ToolCall &call, const QString &folder,
         });
     };
     for (const QString &path : QStringList{here} + toolPaths(call, here)) {
-        const QString repository = repositoryAt(path);
+        const QString repository = repositoryNear(path, here);
         if (!repository.isEmpty() && !holds(repositories, repository) && !isOnlySeen(repository))
             repositories.append(repository);
     }
     return repositories;
+}
+
+QStringList changedRepositories(const ToolCall &call, const QString &folder)
+{
+    return QDir::isAbsolutePath(folder) ? workedRepositories(call, QDir::cleanPath(folder))
+                                        : QStringList();
 }
 
 } // namespace highraven
