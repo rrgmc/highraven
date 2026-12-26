@@ -180,7 +180,7 @@ A session is **unseen** from the moment it needs me, fails or finishes a turn, u
 | The session needs me (`needs_input`, `may_need_input`) | yes, for as long as it waits. A second question is news again once I have seen the first. One [that can wait](protocol.md#questions-that-can-wait) is, once it stops doing so |
 | A turn failed (`error`) | yes, until I look, also when the agent goes on by itself |
 | A turn [finished](#a-finished-turn), and stayed so for the 15 seconds | the same |
-| I broke the turn off, or it only gave a summary or the progress (`for_report`) | no. What finished before a report stays news during it |
+| I broke the turn off, or it only gave a summary or the progress (`for_report`) | no. What finished before a report stays news during it, and so does a question that it leaves open |
 | The session is possibly stuck, or a pull request of it changed | no |
 
 | What I do | Have I seen it? |
@@ -273,6 +273,7 @@ It comes from the same replay as the feed, so late events correct it, and nothin
 - A notice is also an entry of the activity feed and of the session's history, with its kind and its question. The Notifications panel shows these entries alone, for as long as the log is kept.
 - Set in `config.json`: `"notify": {"needs_input": true, "may_need_input": true, "may_need_input_after": "3m", "error": false, "stuck": false, "ci_failed": false, "pr_merged": false, "pr_blocked": true, "ready_to_merge": true, "all_merged": true, "not_landed": false, "after": "5s", "can_wait_after": "1m", "computers": "in_use", "phones": "always", "away_after": "5m"}`, which shows the defaults.
 - The same question asked again after an answer is a new wait, and notifies again.
+- **Not after a report** (`for_report`): when a turn that was only for a summary or for the progress ends with the question that was open before it, word for word, the same wait goes on. It keeps its start and its ID, so nothing notifies again, and a session that was set aside stays so. *Why:* a session that reports its progress every 15 minutes notified of one question six times in 75 minutes. Another question is a new wait. While the report is written the session has [`still_asks`](protocol.md#from-event-to-state), so the notification stays.
 
 ### How long a wait is left alone
 

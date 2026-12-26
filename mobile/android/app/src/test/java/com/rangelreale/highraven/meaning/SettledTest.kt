@@ -19,6 +19,7 @@ class SettledTest {
             assertFalse(isSettled(kind, session(SessionState.NeedsInput)))
             // It asked, and goes on without the answer for now.
             assertFalse(isSettled(kind, session(SessionState.Background).copy(needs = Needs())))
+            assertFalse(isSettled(kind, session(SessionState.Working).copy(stillAsks = true)))
             assertTrue(isSettled(kind, session(SessionState.Working)))
             assertTrue(isSettled(kind, session(SessionState.Ended)))
         }

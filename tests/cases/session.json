@@ -432,6 +432,11 @@
       }
     },
     {
+      "name": "a report leaves its question open",
+      "input": {"session": {"id": "claude:s1", "state": "working", "still_asks": true}},
+      "expected": {"state": "working", "needs": null, "still_asks": true}
+    },
+    {
       "name": "a wait without a reason has another one",
       "input": {"session": {"id": "claude:s1", "state": "needs_input", "needs": {}}},
       "expected": {"needs": {"reason": "other"}}
