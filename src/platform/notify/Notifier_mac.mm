@@ -213,7 +213,7 @@ public:
               QString *) override
     {
         UNMutableNotificationContent *content = [UNMutableNotificationContent new];
-        UNNotificationAttachment *shown = attachment(picture(notice, PictureShape::Square));
+        UNNotificationAttachment *shown = attachment(picture(notice));
         if (shown)
             content.attachments = @[ shown ];
         const NoticeLines lines = noticeLines(notice, shown != nil);

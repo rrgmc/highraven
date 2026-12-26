@@ -495,11 +495,6 @@ void bringAllToFront()
     [NSApp arrangeInFront:nil];
 }
 
-bool systemIsDark()
-{
-    return false;
-}
-
 bool wantsLessMotion()
 {
     return NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion;

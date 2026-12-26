@@ -71,32 +71,28 @@ void ToastSetupTest::writesTheToast()
     notice.question = u"Merge %1 & go? <yes>"_s;
     notice.project = u"example/shop"_s;
     notice.machine = u"laptop"_s;
-    QXmlStreamReader xml(toast::xml(notice, {}, u"C:/Cache 1/notices/strip-3.png"_s));
+    QXmlStreamReader xml(toast::xml(notice, {}, u"C:/Cache 1/notices/project-3.png"_s));
     QString launch;
     QString picture;
     QStringList texts;
-    QString foot;
     while (!xml.atEnd()) {
         xml.readNext();
         if (xml.isStartElement() && xml.name() == "toast"_L1)
             launch = xml.attributes().value("launch"_L1).toString();
         if (xml.isStartElement() && xml.name() == "image"_L1) {
-            QVERIFY(!xml.attributes().hasAttribute("placement"_L1)); // inline, below the text
+            QCOMPARE(xml.attributes().value("placement"_L1), "appLogoOverride"_L1); // at the left
             picture = xml.attributes().value("src"_L1).toString();
         }
-        if (xml.isStartElement() && xml.name() == "text"_L1) {
-            const bool atFoot = xml.attributes().value("placement"_L1) == "attribution"_L1;
-            (atFoot ? foot : texts.emplaceBack()) = xml.readElementText();
-        }
+        if (xml.isStartElement() && xml.name() == "text"_L1)
+            texts.append(xml.readElementText());
     }
     QVERIFY2(!xml.hasError(), qPrintable(xml.errorString()));
     QCOMPARE(launch, u"highraven:session/claude%3A0f%26%221"_s);
-    QCOMPARE(picture, u"file:///C:/Cache%201/notices/strip-3.png"_s);
-    QCOMPARE(texts.size(), 2);
-    QVERIFY2(texts[0].contains("<b>Fix & \"finish\"</b>"_L1), qPrintable(texts[0]));
-    QCOMPARE(texts[1], u"Merge %1 & go? <yes>"_s);
-    QVERIFY2(foot.isEmpty(), qPrintable(foot)); // the strip's pills name the place
-    QVERIFY(toast::xml(notice).contains("placement=\"attribution\">example/shop, laptop<"_L1));
+    QCOMPARE(picture, u"file:///C:/Cache%201/notices/project-3.png"_s);
+    QCOMPARE(texts,
+             (QStringList{u"shop"_s, u"<b>Fix & \"finish\"</b>"_s, u"Merge %1 & go? <yes>"_s}));
+    // Without the picture, words say the status.
+    QVERIFY(toast::xml(notice).contains(">Needs input: Merge"_L1));
 }
 
 void ToastSetupTest::offersTheActionInItsMenu()
@@ -130,7 +126,7 @@ void ToastSetupTest::leavesOutWhatXmlCannotHold()
     notice.sessionId = u"claude:1"_s;
     notice.title = u"a\x1b[31mb"_s + QChar(0) + QChar(0xffff) + u"c \U0001f426"_s;
     notice.question = u"one\x7\ttwo"_s + QChar(0xd83d); // half a character
-    notice.machine = u"lap\x1top"_s;
+    notice.project = u"example/sh\x1op"_s;
     const QString text = toast::xml(notice);
     QXmlStreamReader xml(text);
     while (!xml.atEnd())
@@ -138,7 +134,7 @@ void ToastSetupTest::leavesOutWhatXmlCannotHold()
     QVERIFY2(!xml.hasError(), qPrintable(xml.errorString()));
     QVERIFY2(text.contains(u"a[31mbc \U0001f426<"_s), qPrintable(text));
     QVERIFY2(text.contains(u"one\ttwo\ufffd<"_s), qPrintable(text));
-    QVERIFY2(text.contains(u">laptop<"_s), qPrintable(text));
+    QVERIFY2(text.contains(u">shop<"_s), qPrintable(text));
 }
 
 void ToastSetupTest::leavesOutWhatIsMissing()
@@ -148,7 +144,6 @@ void ToastSetupTest::leavesOutWhatIsMissing()
     notice.sessionId = u"claude:1"_s;
     const QString text = toast::xml(notice);
     QVERIFY2(!text.contains("<image"_L1), qPrintable(text));
-    QVERIFY2(!text.contains("attribution"_L1), qPrintable(text));
     QCOMPARE(text.count("<text>"_L1), 1);
 }
 

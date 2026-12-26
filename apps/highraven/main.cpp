@@ -25,7 +25,6 @@
 #include "ui/panels/DataPanelTypes.h"
 #include "ui/panels/PanelRegistry.h"
 #include "ui/rows/NoticePicture.h"
-#include "ui/rows/NoticeStrip.h"
 #include "ui/sessions/NextSession.h"
 #include "ui/sessions/SessionCommands.h"
 #include "ui/sessions/SessionWindows.h"
@@ -38,7 +37,6 @@
 #include <QDeadlineTimer>
 #include <QMessageBox>
 #include <QMutex>
-#include <QScreen>
 #include <QTimer>
 
 #include <memory>
@@ -183,17 +181,9 @@ int main(int argc, char *argv[])
     auto notifier = systemNotifier(paths, &whyNone);
     const auto looks = std::make_shared<SharedLooks>(); // of the collector that the windows show
     if (notifier) {
-        NoticeStrip::Look look;
-        look.font = QApplication::font();
-        look.scale = QApplication::primaryScreen()->devicePixelRatio();
         notifier->setPicture([folder = paths.cacheFolder(App::Ui) + QStringLiteral("/notices"),
-                              look,
-                              looks](const Notice &notice, Notifier::PictureShape shape) mutable {
-            if (shape == Notifier::PictureShape::Square)
-                return NoticePicture::write(folder, notice, looks->get());
-            look.looks = looks->get();
-            look.dark = desktop::systemIsDark();
-            return NoticeStrip::write(folder, notice, look);
+                              looks](const Notice &notice) {
+            return NoticePicture::write(folder, notice, looks->get());
         });
     }
     Notices notices(paths, *choice.watch(), std::move(notifier), whyNone, Notices::Options());

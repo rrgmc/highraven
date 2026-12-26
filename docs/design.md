@@ -744,9 +744,9 @@ The first version shows simple notifications, in one fixed look for each system.
 - a notice stays data (kind, session, reason, project, question, times) until the code that shows it, and is never passed around as finished text;
 - each system's native code sits behind one small interface.
 
-#### The notifications of macOS
+#### The notifications of macOS and Windows
 
-A notification of macOS has a title, a subtitle, a text and a small picture at its right (`noticeLines()`, `NoticePicture`):
+A notification of these two has three lines and a small picture, at the right on macOS and at the left on Windows (`noticeLines()`, `NoticePicture`):
 
 > **shop**<br>
 > **Fix the tray icon**<br>
@@ -756,9 +756,9 @@ A notification of macOS has a title, a subtitle, a text and a small picture at i
 - **The picture is the project's too:** [the icon chosen for its pill](pills.md), or else its initials on a color. That color is made of the project's full name, so it is always the same, on every computer. Twelve colors are few, so two projects can have the same one.
 - **The status is a badge** at a corner of the picture. A question goes without "Needs input", as the badge says it. Everything else begins with its status in words: "CI failed: #8: a check failed", "Turn finished", "May need input". So does a question when there is no picture.
 - **Without a project,** as when the main collector is away, the text is in the simple style and the picture is the status alone.
-- **The notifications of one session are one stack,** where the system groups them.
+- **The notifications of one session are one stack** on macOS, where the system groups them.
 
-Windows keeps the simple style, with [the pills as a picture](platforms.md#windows), and so do Linux and the phones, without one.
+Linux and the phones keep the simple style, without a picture. *Why no pills on Windows:* it had [a row of them](platforms.md#windows) below the text until December 2026, which would now say the status and the project twice.
 
 ### Opening a session in its own app
 
