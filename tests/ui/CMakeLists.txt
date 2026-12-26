@@ -115,4 +115,6 @@ highraven_add_program(highraven_pictures
             highraven_watcher_tray_core
             highraven_test_samples highraven_test_support)
 add_dependencies(highraven_pictures fake_codex)
+target_compile_definitions(highraven_pictures PRIVATE
+    HIGHRAVEN_CHANGELOG="${PROJECT_SOURCE_DIR}/CHANGELOG.md")
 set_target_properties(highraven_pictures PROPERTIES EXCLUDE_FROM_ALL TRUE)

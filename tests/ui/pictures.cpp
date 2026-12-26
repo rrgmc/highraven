@@ -41,6 +41,7 @@
 #include "ui/CollectorButton.h"
 #include "ui/MainWindow.h"
 #include "ui/NotificationsButton.h"
+#include "ui/ReleaseNotesView.h"
 #include "ui/SettingsDialog.h"
 #include "ui/UpdateNotifier.h"
 #include "ui/WindowColor.h"
@@ -398,19 +399,20 @@ struct Pictures {
             UpdateNotifier updates({.file = data.filePath("updates.json"),
                                     .isOn = [] { return true; },
                                     .manifest = QUrl::fromLocalFile(manifest),
+                                    .changelog = QUrl::fromLocalFile(HIGHRAVEN_CHANGELOG),
                                     .platform = shared::update_check::Platform{"macos", "aarch64"}},
                                    &window);
             updates.checkNow();
-            QMessageBox *notice = nullptr;
-            while (!(notice = window.findChild<QMessageBox *>("updateNotice")))
+            QDialog *notice = nullptr;
+            while (!(notice = window.findChild<QDialog *>("updateNotice")))
                 QCoreApplication::processEvents(QEventLoop::WaitForMoreEvents);
             take(*notice, "update");
-            const auto buttons = notice->buttons();
-            for (QAbstractButton *button : buttons) {
-                if (notice->buttonRole(button) == QMessageBox::ActionRole)
-                    button->click();
-            }
-            take(*notice, "update-notes");
+            updates.showChangelog();
+            auto *history = window.findChild<QDialog *>("changelogDialog");
+            while (history->findChild<ReleaseNotesView *>()->text().isEmpty())
+                QCoreApplication::processEvents(QEventLoop::WaitForMoreEvents);
+            take(*history, "changelog");
+            history->close();
             notice->close();
         }
 

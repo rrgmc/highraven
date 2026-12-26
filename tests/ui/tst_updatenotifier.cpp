@@ -1,5 +1,6 @@
 #include "support/VirtualTime.h"
 #include "support/Wait.h"
+#include "ui/ReleaseNotesView.h"
 #include "ui/UpdateNotifier.h"
 
 #include <highraven/Version.h>
@@ -10,9 +11,14 @@
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLabel>
 #include <QMessageBox>
+#include <QPointer>
+#include <QPushButton>
+#include <QScrollBar>
 #include <QSignalSpy>
 #include <QTemporaryDir>
+#include <QTextBrowser>
 #include <QWidget>
 
 #include <memory>
@@ -20,6 +26,7 @@
 using namespace highraven;
 using namespace highraven::testing;
 using namespace std::chrono_literals;
+using namespace Qt::StringLiterals;
 
 namespace
 {
@@ -61,10 +68,12 @@ private slots:
         publish(newer);
         make().start();
         QTRY_VERIFY(box("updateNotice"));
-        const QMessageBox *notice = box("updateNotice");
-        QVERIFY(notice->text().contains(newer));
-        QVERIFY(notice->text().contains(ownVersion));
-        QCOMPARE(notice->detailedText(), QStringLiteral("Added\n\n• A new pill."));
+        const QDialog *notice = box("updateNotice");
+        const QString text = notice->findChild<QLabel *>("updateText")->text();
+        QVERIFY(text.contains(newer));
+        QVERIFY(text.contains(ownVersion));
+        // There is no changelog, so the notes of the manifest stand in for it.
+        QVERIFY(notes("updateNotice").contains("A new pill."));
         QVERIFY(!notice->isModal());
         QVERIFY(stored("lastCheck").isValid());
         press("updateDownload");
@@ -134,8 +143,8 @@ private slots:
         publish(ownVersion);
         make().checkNow();
         QTRY_VERIFY(box("updateAnswer"));
-        QCOMPARE(box("updateAnswer")->icon(), QMessageBox::Information);
-        QVERIFY(box("updateAnswer")->text().contains(ownVersion));
+        QCOMPARE(answer()->icon(), QMessageBox::Information);
+        QVERIFY(answer()->text().contains(ownVersion));
     }
 
     // Asked while an automatic check runs, which finds that it is not due.
@@ -159,7 +168,7 @@ private slots:
         QVERIFY(!stored("lastCheck").isValid());
         notifier->checkNow();
         QTRY_VERIFY(box("updateAnswer"));
-        QCOMPARE(box("updateAnswer")->icon(), QMessageBox::Warning);
+        QCOMPARE(answer()->icon(), QMessageBox::Warning);
         publish(newer);
         notifier->checkNow();
         QTRY_VERIFY(box("updateNotice"));
@@ -197,15 +206,23 @@ private slots:
         publish(newer);
         make().checkNow();
         QTRY_VERIFY(box("updateNotice"));
-        const QMessageBox *first = box("updateNotice");
+        const QDialog *first = box("updateNotice");
         store({});
         notifier->checkNow();
         QTRY_VERIFY(stored("lastCheck").isValid());
         QCOMPARE(box("updateNotice"), first);
     }
 
-    void theAddress()
+    void theAddresses()
     {
+        qunsetenv("HIGHRAVEN_CHANGELOG_URL");
+        QCOMPARE(UpdateNotifier::changelogUrl(),
+                 QUrl("https://raw.githubusercontent.com/rrgmc/highraven/HEAD/CHANGELOG.md"));
+        qputenv("HIGHRAVEN_CHANGELOG_URL", folder->filePath("CHANGELOG.md").toUtf8());
+        QCOMPARE(UpdateNotifier::changelogUrl(),
+                 QUrl::fromLocalFile(folder->filePath("CHANGELOG.md")));
+        qunsetenv("HIGHRAVEN_CHANGELOG_URL");
+
         qunsetenv("HIGHRAVEN_UPDATE_URL");
         QCOMPARE(UpdateNotifier::manifestUrl(),
                  QUrl("https://github.com/rrgmc/highraven/releases/latest/download/update.json"));
@@ -217,12 +234,92 @@ private slots:
         qunsetenv("HIGHRAVEN_UPDATE_URL");
     }
 
-    void notesAreReadAsText()
+    // Every version since the running one, and not only the newest, whose notes are in the
+    // manifest.
+    void hasTheNotesOfTheVersionsBetween()
     {
-        QCOMPARE(UpdateNotifier::plainNotes("### Fixed\r\n\r\n- **File > Settings…** has `ui` and "
-                                            "[a page](https://example.com).\n- Two\n"),
-                 QStringLiteral("Fixed\n\n• File > Settings… has ui and a page.\n• Two"));
-        QCOMPARE(UpdateNotifier::plainNotes({}), QString());
+        publish(newer);
+        writeChangelog({newer, "998.0.0", ownVersion, "0.0.1"});
+        make().checkNow();
+        QTRY_VERIFY(box("updateNotice"));
+        const QString text = notes("updateNotice");
+        QVERIFY2(text.contains("Notes of " + newer), qPrintable(text));
+        QVERIFY(text.contains("Notes of 998.0.0"));
+        QVERIFY(!text.contains("Notes of " + ownVersion));
+        QVERIFY(!text.contains("A new pill."));
+        QVERIFY(!olderButton("updateNotice")->isVisible());
+    }
+
+    void withoutNotes()
+    {
+        write(folder->filePath("up.json"),
+              {{"schema", 1}, {"version", newer}, {"notes", ""}, {"url", page}});
+        make().checkNow();
+        QTRY_VERIFY(box("updateNotice"));
+        QVERIFY(!box("updateNotice")->findChild<ReleaseNotesView *>());
+        press("updateDownload");
+        QCOMPARE(opened, QList<QUrl>{QUrl(page)});
+    }
+
+    void theChangelog()
+    {
+        QStringList versions{ownVersion};
+        for (int minor = 24; minor >= 0; --minor)
+            versions << u"0.%1.0"_s.arg(minor);
+        writeChangelog(versions);
+        make().showChangelog();
+        QTRY_VERIFY(!notes("changelogDialog").isEmpty());
+        const QPointer<QDialog> dialog = box("changelogDialog");
+        QVERIFY(!dialog->isModal());
+        QCOMPARE(notes("changelogDialog").count("installed"), 1);
+        QScrollBar *bar = dialog->findChild<QTextBrowser *>()->verticalScrollBar();
+        QTRY_VERIFY(bar->maximum() > 0);
+        QCOMPARE(bar->value(), 0); // starts with the newest
+        QVERIFY(notes("changelogDialog").contains("Notes of 0.16.0"));
+        QVERIFY(!notes("changelogDialog").contains("Notes of 0.15.0")); // the 11th
+        const int place = bar->maximum();
+        bar->setValue(place);
+        olderButton("changelogDialog")->click();
+        QVERIFY(bar->maximum() > place);
+        QCOMPARE(bar->value(), place);
+        QVERIFY(notes("changelogDialog").contains("Notes of 0.6.0"));
+        QVERIFY(!notes("changelogDialog").contains("Notes of 0.5.0"));
+        olderButton("changelogDialog")->click();
+        QVERIFY(notes("changelogDialog").contains("Notes of 0.0.0"));
+        QVERIFY(!olderButton("changelogDialog")->isVisible());
+
+        notifier->showChangelog(); // the same window
+        QCOMPARE(box("changelogDialog"), dialog.data());
+        dialog->findChild<QPushButton *>("releasesPage")->click();
+        QCOMPARE(opened, QList<QUrl>{QUrl("https://github.com/rrgmc/highraven/releases")});
+        dialog->close();
+        QTRY_VERIFY(!dialog);
+    }
+
+    void triesTheChangelogAgain()
+    {
+        make().showChangelog();
+        QTRY_VERIFY(box("changelogDialog")->findChild<QPushButton *>("tryAgain"));
+        writeChangelog({ownVersion});
+        box("changelogDialog")->findChild<QPushButton *>("tryAgain")->click();
+        QTRY_VERIFY(notes("changelogDialog").contains("Notes of " + ownVersion));
+        QTRY_VERIFY(!box("changelogDialog")->findChild<QPushButton *>("tryAgain"));
+    }
+
+    void notesFromTheNetworkAreHarmless()
+    {
+        ReleaseNotesView view([this](const QUrl &url) { opened << url; });
+        view.setReleases({{"1.0.0", QDate(2026, 1, 2),
+                           "- <b>raw</b> **bold** [page](https://example.com)\n\n"
+                           "![picture](file:///etc/hosts)"}});
+        QVERIFY(view.text().contains("<b>raw</b> bold page"));
+        auto *browser = view.findChild<QTextBrowser *>();
+        QVERIFY(browser->loadResource(QTextDocument::ImageResource, QUrl("file:///etc/hosts"))
+                    .isNull());
+        emit browser->anchorClicked(QUrl("file:///etc/hosts"));
+        QVERIFY(opened.isEmpty());
+        emit browser->anchorClicked(QUrl("https://example.com"));
+        QCOMPARE(opened, QList<QUrl>{QUrl("https://example.com")});
     }
 
 private:
@@ -237,6 +334,7 @@ private:
             UpdateNotifier::Options{.file = folder->filePath("ui/updates.json"),
                                     .isOn = [this] { return isOn; },
                                     .manifest = QUrl::fromLocalFile(folder->filePath("up.json")),
+                                    .changelog = QUrl::fromLocalFile(changelogFile()),
                                     .delay = delay,
                                     .interval = interval,
                                     .openUrl = [this](const QUrl &url) { opened << url; },
@@ -254,6 +352,18 @@ private:
             {"url", page},
             {"assets", QJsonObject{{"windows-x86_64", QJsonObject{{"url", setup}}}}}};
         write(folder->filePath("up.json"), json);
+    }
+
+    QString changelogFile() const { return folder->filePath("CHANGELOG.md"); }
+
+    void writeChangelog(const QStringList &versions) const
+    {
+        QByteArray text = "# Changelog\n";
+        for (const QString &version : versions)
+            text += u"\n## [%1] - 2026-01-02\n\n- Notes of %1.\n"_s.arg(version).toUtf8();
+        QFile file(changelogFile());
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(text);
     }
 
     void store(const QJsonObject &json) { write(folder->filePath("ui/updates.json"), json); }
@@ -277,14 +387,28 @@ private:
     }
 
     // The one that shows. A closed one is deleted a little later.
-    QMessageBox *box(const char *name) const
+    QDialog *box(const char *name) const
     {
-        const auto all = window->findChildren<QMessageBox *>(QLatin1String(name));
-        for (QMessageBox *one : all) {
+        const auto all = window->findChildren<QDialog *>(QLatin1String(name));
+        for (QDialog *one : all) {
             if (one->isVisible())
                 return one;
         }
         return nullptr;
+    }
+
+    QMessageBox *answer() const { return qobject_cast<QMessageBox *>(box("updateAnswer")); }
+
+    QString notes(const char *name) const
+    {
+        const QDialog *dialog = box(name);
+        const auto *view = dialog ? dialog->findChild<ReleaseNotesView *>() : nullptr;
+        return view ? view->text() : QString();
+    }
+
+    QPushButton *olderButton(const char *name) const
+    {
+        return box(name)->findChild<QPushButton *>("olderVersions");
     }
 
     void press(const char *button)
