@@ -115,6 +115,7 @@ struct CachedSession {
     QList<Repository> repositories; // the most recently touched first
     SessionTokens tokens;
     QString model;
+    QString effort; // of that model
     qint64 window = 0;
     QString title;             // as Agent::titleOf() has it
     bool titleChanged = false; // since the collector was told of it

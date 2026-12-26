@@ -704,8 +704,8 @@ struct Pictures {
 
         for (const auto &[agent, id] :
              {std::pair{"claude", "checkout"}, std::pair{"claude", "release"},
-              std::pair{"claude", "nobody"}, std::pair{"codex", "import"},
-              std::pair{"antigravity", "tides"}}) {
+              std::pair{"claude", "feeds"}, std::pair{"claude", "nobody"},
+              std::pair{"codex", "import"}, std::pair{"antigravity", "tides"}}) {
             SessionDetails *details =
                 panels.windows.open(QLatin1String(agent) + QLatin1Char(':') + QLatin1String(id));
             auto *timeline = details->findChild<RowListView *>("timeline");
@@ -1589,11 +1589,13 @@ struct Pictures {
             qWarning("no stand-in for Codex");
         QDir().mkpath(home + "/.gemini/config");
         QDir().mkpath(home + "/.gemini/antigravity");
-        QString error;
-        if (!setUpAgentFolder(paths, {"claude", main}, {.skill = true}, &error) ||
-            !setUpAgentFolder(paths, {"codex", home + "/.codex"}, {}, &error) ||
-            !setUpAgentFolder(paths, {"antigravity", home + "/.gemini/config"}, {}, &error))
-            qWarning("%s", qPrintable(error));
+        for (const AgentFolder &one :
+             {AgentFolder{"claude", main}, AgentFolder{"codex", home + "/.codex"},
+              AgentFolder{"antigravity", home + "/.gemini/config"}}) {
+            const AgentChange made = setUpAgentFolder(paths, one);
+            if (!made.error.isEmpty() || !made.notes.isEmpty())
+                qWarning("%s", qPrintable(made.error + made.notes.join(QLatin1Char(' '))));
+        }
         AgentHooks(claudeHooks(), work,
                    {.hook = home + "/highraven-hook", .dataOption = paths.arguments()})
             .install();
@@ -1608,9 +1610,6 @@ struct Pictures {
                                 "codex-installed",  "codex-new",     "antigravity-installed"};
         for (int row = 0; row < list->topLevelItemCount(); ++row) {
             list->setCurrentItem(list->topLevelItem(row));
-            auto *tasks = dialog.findChild<QCheckBox *>("tasks");
-            if (tasks->isVisible())
-                wait([&] { return tasks->isEnabled(); }); // Codex has said
             take(dialog, names.value(row));
         }
         const QString fresh = home + "/new";

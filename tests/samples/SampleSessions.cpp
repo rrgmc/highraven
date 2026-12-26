@@ -68,6 +68,7 @@ public:
     {
         Tokens tokens;
         tokens.model = u"claude-opus-5-5"_s;
+        tokens.effort = u"high"_s;
         tokens.context = context;
         tokens.window = window;
         tokens.input = context / 7;
@@ -272,7 +273,26 @@ QList<Event> events(Time now)
             subagent.subagentId = id;
             subagent.subagentType = u"Explore"_s;
         }
+        // What the mod tells: the first one started another, which has ended.
+        const auto details = [&made](Time time, const QString &id, const QString &task,
+                                     const QString &parent = {}) {
+            Event &event = made.add(EventType::Details, time);
+            event.subagentId = id;
+            event.subagentTask = task;
+            event.subagentParent = parent;
+        };
+        details(now - 6min + 1s, u"a"_s, u"Read how the feed is written"_s);
+        details(now - 6min + 1s, u"b"_s, u"Compare the feed with the list of posts"_s);
+        Event &inner = made.add(EventType::SubagentStart, now - 5min - 30s);
+        inner.subagentId = u"c"_s;
+        inner.subagentType = u"Explore"_s;
+        details(now - 5min - 29s, u"c"_s, u"Find the posts without a date"_s, u"a"_s);
         made.add(EventType::TurnEnd, now - 5min);
+        made.add(EventType::Details, now - 5min + 1s).cache =
+            ContextCache{.until = now + 55min, .tokens = 12000};
+        Event &end = made.add(EventType::SubagentEnd, now - 2min);
+        end.subagentId = u"c"_s;
+        end.subagentEffort = u"low"_s;
     }
     {
         Maker made(events, u"backup"_s, u"example/tools"_s, u"server"_s, u"home"_s,

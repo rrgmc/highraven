@@ -1,0 +1,1 @@
+- **Install Hooks** and `install` put in everything at once: the hooks, the commands such as `/highraven-summary`, the plugin for Claude Code and the task list of Codex. The boxes in **Coding Agents** and the option `--task-list` are gone. Where a part is missing, the hooks show as out of date once.

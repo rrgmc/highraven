@@ -98,7 +98,13 @@ void EventTest::keepsEveryField()
             "claude":{"remote_control":true}})",
         R"({"v":1,"id":"e2","type":"subagent.start","agent":"claude","machine":"laptop",
             "session_id":"s1","subagent_id":"a1","subagent_type":"Explore",
+            "subagent_effort":"high","time":"2026-12-18T10:30:00.000Z"})",
+        R"({"v":1,"id":"e11","type":"details","agent":"claude","machine":"laptop",
+            "session_id":"s1","cache":{"until":"2026-12-18T11:30:00.000Z","tokens":40656},
             "time":"2026-12-18T10:30:00.000Z"})",
+        R"({"v":1,"id":"e12","type":"details","agent":"claude","machine":"laptop",
+            "session_id":"s1","subagent_id":"a2","subagent_task":"Find all filters",
+            "subagent_parent":"a1","time":"2026-12-18T10:30:00.000Z"})",
         R"({"v":1,"id":"e3","type":"session.start","agent":"claude","machine":"laptop",
             "session_id":"s1","source":"resume","time":"2026-12-18T10:30:00.000Z"})",
         R"({"v":1,"id":"e4","type":"session.end","agent":"claude","machine":"laptop",
@@ -162,6 +168,12 @@ void EventTest::refuses_data()
     QTest::newRow("progress that says nothing")
         << with(minimal(u"progress"_s), "progress"_L1, QJsonObject{{"goal"_L1, " "_L1}})
         << u"progress says nothing"_s;
+    QTest::newRow("no details") << minimal(u"details"_s) << u"details say nothing"_s;
+    QTest::newRow("details of a subagent, on the session")
+        << with(minimal(u"details"_s), "subagent_task"_L1, u"Look"_s) << u"details say nothing"_s;
+    QTest::newRow("a cache without its time")
+        << with(minimal(u"details"_s), "cache"_L1, QJsonObject{{"tokens"_L1, 5}})
+        << u"details say nothing"_s;
     QTest::newRow("no source of the summary")
         << with(minimal(u"summary"_s), "summary"_L1, u"Adding"_s)
         << u"summary_source is not \"auto\" or \"manual\""_s;
@@ -192,6 +204,9 @@ void EventTest::dropsWhatTheTypeDoesNotHave()
     json.insert("needs"_L1, QJsonObject{{"reason"_L1, "question"_L1}});
     json.insert("tokens"_L1, QJsonObject{{"input"_L1, 5}});
     json.insert("pr_urls"_L1, QJsonArray{"https://github.com/example/shop/pull/4"_L1});
+    json.insert("cache"_L1, QJsonObject{{"until"_L1, "2026-12-18T11:30:00.000Z"_L1}});
+    json.insert("subagent_task"_L1, u"x"_s);
+    json.insert("subagent_effort"_L1, u"x"_s); // of no subagent
     json.insert("prompt"_L1, u"a secret that Watcher should never have sent"_s);
     const auto event = Event::fromJson(json);
     QVERIFY(event);

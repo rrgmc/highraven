@@ -67,14 +67,21 @@ The hook posts this to the watcher on `127.0.0.1`, with the local token:
 
 ### The mod
 
-A mod is a plugin for Claude Code whose module runs inside the session ([what it can see](claude-code.md#mods)). Ours (`src/watcher/ClaudeMod`) only says whether the session is `busy`, `waiting` or `idle`, at each change, so that [an approval that was given](#an-approval-that-was-given) shows at once. The user chooses it, and without it everything works.
+A mod is a plugin for Claude Code whose module runs inside the session ([what it can see](claude-code.md#mods)). Ours (`src/watcher/ClaudeMod`) only watches. It is installed with the hooks, and without it everything works, as with a Claude Code that is too old for it. It says three things:
 
-- **It speaks through the hook's program,** started with `--live-only`. So the limit of 200 ms, the token and the pause are the same, and the mod has no connection of its own. Its input is `{"hook_event_name": "HighRavenState", "session_id": …, "status": …}`: no text of the session.
+| News | When | What for |
+|---|---|---|
+| `HighRavenState`: `busy`, `waiting` or `idle` | at each change | [an approval that was given](#an-approval-that-was-given) shows at once |
+| `HighRavenDetails` with `cache`: when the prompt cache goes cold (`until`), and how many tokens the next prompt would then write again | after each turn | the section **Tokens** of the details window |
+| `HighRavenDetails` with `agent_id`: a subagent's `task`, the few words that Claude wrote for it, and `parent_id`, the subagent that started it | when one starts | the section **Subagents** there |
+
+- **It speaks through the hook's program,** started with `--live-only`. So the limit of 200 ms, the token and the pause are the same, and the mod has no connection of its own. Its input is that of a hook, with one of the names above as `hook_event_name`. The task is the only text of the session in it, and is cleaned [as any other](#what-is-hidden-in-a-text).
 - **It is never spooled,** and does not start the watcher: old news of this kind is none.
-- **It is no event:** nothing goes out for it by itself, and an unknown session stays unknown.
+- **The state is no event:** nothing goes out for it by itself. The details go out as [`details`](protocol.md#details). An unknown session stays unknown with both.
+- **Lost news is not said again.** A subagent whose task got lost shows its type, and the next turn's end has the cache anew.
 - **The session does not wait for it,** except at its end, for as long as the program runs. The mod gives it 500 ms, one after the other, so that two changes arrive in their order.
 - **It is a folder,** `skills/highraven` in the config folder, which Claude Code loads by itself in new sessions. Only files with our mark are changed or removed. One that someone else wrote stays, and then ours is not there.
-- **`install --mod`** or the box in **Coding Agents** puts it in. `install` without the word leaves it out, or puts right the one that is there. `uninstall` takes it out with the hooks.
+- **`install`** or the button in **Coding Agents** puts it in, or right, with the hooks. `uninstall` takes it out with them.
 - **Tried** on macOS with Claude Code 2.1.358 and `claude -p`, where a program answered: the event had a time 24 ms after the answer, and the next command ended 9 s later. The answer was a refusal, after which the session works again too. An approval, a session in a terminal or in an app, and Windows were not tried.
 - **The plan's limits still come from `/usage`:** a mod is told only of those for 5 hours and for the week, and not of those for one model.
 
@@ -294,9 +301,9 @@ A release is set off by pushing a tag, and it holds no pull request. So the tags
 - On `Stop`, read the transcript from where the last read stopped, add each new reply's use once, and take the context size from the last reply. On `SubagentStop`, add the subagent's file: it counts towards the use, not the context.
 - Keep the position and the last reply's ID per file. Skip a line over 64 KB unless its start shows a reply. Leave a line still being written for the next read. Read a file that got shorter from its start. A transcript is any file that the hook names, but not a device, nor one on another server than those of the session's folder, its agent's settings and the home folder.
 - **A fork of a Claude Code session** has a transcript that [begins with a copy](claude-code.md#the-transcript) of the other one's. Replies older than its `SessionStart` with `fork` do not count as its use. The context size still comes from the last reply, copied or not. A fork whose start was missed counts them.
-- The model and the window come from the hook's input. Codex's window is in its transcript, and its counts are [totals](codex.md#tokens), so what is added is the difference from the last ones.
+- The model, its effort and the window come from the hook's input. The effort is Claude Code's alone for now, and a model without one has none. A subagent's comes with its own events, as `subagent_effort`. Codex's window is in its transcript, and its counts are [totals](codex.md#tokens), so what is added is the difference from the last ones.
 - The same read finds whether a session in Claude's desktop app has [Remote Control](claude-code.md#remote-control) on, for its [links](protocol.md#links): its hooks do not say. For this it is also read when such a session asks something, without waiting for a reply.
-- Counts, the model's name and that ID leave the machine, and nothing else of the transcript. There is no cost in money: subscriptions do not bill by token.
+- Counts, the model's name, its effort and that ID leave the machine, and nothing else of the transcript. There is no cost in money: subscriptions do not bill by token.
 
 ## Account usage
 
@@ -402,7 +409,7 @@ These are those about the watcher. `highraven-collector` has [the storing part's
 | `start`, `stop`, `status` `[watching]` | the running one; `status` shows the collectors, their queues, summaries, what it [cannot read](#when-a-format-changes) and the last error, and with `--dir <config folder>` or `--agent codex` whether the hooks are in it, and whether Codex runs them |
 | `pause`, `resume` | [whether the hooks do anything](#pausing), on this computer |
 | `autostart on`, `off`, `status` | starting the app at logon. The running watcher does it when there is one, since a session of the Desktop app on Windows [sees a registry of its own](platforms.md); without one, such a session is told to start it first. Where the app is not installed, as with the archive for Linux, `on` says so. |
-| `install`, `uninstall` | an agent's hooks in one config folder (`--agent claude\|codex\|antigravity --dir <config folder>`): write or remove only our own entries, after a backup; running it again is safe. For Codex, `--dir` can be left out: then it is `CODEX_HOME`, or `~/.codex`. For Antigravity too: it is `~/.gemini/config`. `uninstall` without `--dir` takes our hooks and our skills out of every folder that had them, or with `--agent` out of that agent's, as an installer needs: a hook whose program is gone shows an error in every session. `install --mod` adds [the mod](#the-mod) for Claude Code |
+| `install`, `uninstall` | an agent's hooks and [all that goes with them](#installing-the-hooks) in one config folder (`--agent claude\|codex\|antigravity --dir <config folder>`): write or remove only our own entries, after a backup; running it again is safe. For Codex, `--dir` can be left out: then it is `CODEX_HOME`, or `~/.codex`. For Antigravity too: it is `~/.gemini/config`. `uninstall` without `--dir` takes our hooks and our skills out of every folder that had them, or with `--agent` out of that agent's, as an installer needs: a hook whose program is gone shows an error in every session. |
 | `connect [<address>]` | [pair](design.md#pairing-a-machine) with a collector from a list, or at an address |
 | `move [<address>]` | [move](protocol.md#a-computer-moving) to the collector that took the place of a silent one, after a yes for each, without pairing again. The address is where to look for it, as discovery finds it only on the same network. It needs the running watcher |
 | `collectors` | list them in their order, with whether each answers. `collectors main <which>` makes one the main one, `collectors use <which>` uses another one until the main one is back, `collectors address <which> [<address>…]` sets where else to look for it, and `collectors remove <which>` takes it off the list |
@@ -416,7 +423,10 @@ The exit code is 0 when the command did its work, 1 when it could not, and 2 whe
 
 ### Installing the hooks
 
-- Only `settings.json` of the folder given is changed, or the `hooks.json` of Codex or Antigravity, and in it only our own entries: those that run a program named `highraven-hook` with the same `--data`. So a hook whose program has moved is put right, and an installed copy and a test copy leave each other's alone.
+- **One step puts in everything that the agent takes:** the hooks, what the agent needs beside them, the [skills](#on-demand), [the mod](#the-mod), and Codex's own setting for its list of tasks. The user is not asked for each. `uninstall` takes all of it out but that setting.
+- **The hooks are what matters.** When another part cannot go in, such as a skill or a mod that someone else wrote under our name, a skill for a path with a single quote in it, or the setting without Codex, the hooks stay in, and a sentence says what is missing. The command still ends with 0.
+- **A part that is missing counts as out of date,** as one of another version does, so an update that brings a new one opens the window. One that cannot go in does not count.
+- Of the settings only `settings.json` of the folder given is changed, or the `hooks.json` of Codex or Antigravity, and in it only our own entries: those that run a program named `highraven-hook` with the same `--data`. So a hook whose program has moved is put right, and an installed copy and a test copy leave each other's alone.
 - Every other byte stays, with its order, spaces and line ends. `uninstall` takes out what `install` put in.
 - The folders that have our hooks or skills are noted in `watcher/agent-folders.json`, each with its agent.
 - A file that is not valid JSON, has the same key twice, or has another shape than the agent's is refused and left alone.
@@ -424,7 +434,7 @@ The exit code is 0 when the command did its work, 1 when it could not, and 2 whe
 - **Antigravity's file has named groups,** and ours is `highraven`. Every other group stays as it is. What somebody else wrote into ours, such as `"enabled": false`, stays until `uninstall` takes the group out, and `status` says when the group is turned off.
 - **Antigravity's [status line](antigravity.md#the-status-line)** is put in with the hooks, into `antigravity-cli/settings.json` beside their folder, and taken out with them. Another one stays, and then ours is not there. Of ours only the command is put right, so `"enabled": false` in it stays. Without the folder `antigravity-cli` there is nothing to do.
 - **Codex runs a hook only after the user has trusted it.** `install` says so. `status` asks `codex app-server`, for 10 s at most, and says how many are skipped or turned off. Without an answer it says that it does not know.
-- **Codex's [list of tasks](codex.md#the-list-of-tasks) is off by default,** so the window offers to turn it on and `install` and `status` say how. Codex writes the setting itself. It changes only when the user asks: a ticked box and the button, or `--task-list`. Taking the hooks out leaves it.
+- **Codex's [list of tasks](codex.md#the-list-of-tasks) is off by default,** so `install` and the button turn it on, also when it was turned off since. `status` and the window say when it is off. Codex writes the setting itself. Taking the hooks out leaves it.
 - The hook is then started once with `--version`: the first start of a new program is slow on macOS, and an agent could end the hook before it runs.
 - **Coding Agents**, a page of the collector's settings, does the same in a window (`src/tray/AgentsDialog`, over `src/watcher/AgentSetup`, which the commands use too). It lists `.claude` and the folders beside it, or in `.config`, that Claude Code has used, `.codex` and the folders beside it that Codex has used, `.gemini/config` where Antigravity has been used, with those noted. It does not ask Codex about trust, only says what is left to do, but asks for its list of tasks where the hooks are in. It opens by itself once, when no folder was ever noted, and at each start while the hooks of a noted one are out of date. A test copy opens it only from the menu. What it installs or removes counts at once, also when the window is then canceled.
 

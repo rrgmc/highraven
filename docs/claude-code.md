@@ -30,6 +30,7 @@ Every hook gets JSON on stdin with `session_id`, `transcript_path`, `cwd`, `hook
 | `SessionEnd` | `reason`: `clear`, `resume`, `logout`, `prompt_input_exit`, `other` |
 
 - Every hook that runs inside a subagent carries its `agent_id`.
+- **`effort.level`** is beside `model` in `PreToolUse`, `PostToolUse`, `Stop` and `SubagentStop`, a subagent's own inside of one. `SessionStart`, `UserPromptSubmit`, `SubagentStart` and `SessionEnd` have none. Seen with 2.1.358. By the changelog it came with 2.1.133, and up to 2.1.332 a subagent could have the session's effort in it after its model was replaced by another.
 - **Notification types that mean a wait:** `permission_prompt`, `elicitation_dialog`, `elicitation_url_dialog`, `agent_needs_input`. `idle_prompt` comes about 60 s after a turn ends with nothing typed since. The rest (`auth_success`, `quota_*`, …) say nothing about the state.
 - `permission_prompt` comes about six seconds after the dialog; `PermissionRequest` is the earlier signal. Use both.
 - **A settings file that names a hook unknown to it** makes Claude Code 2.1.331 and older open a dialog at the start, by its changelog. `Interrupt` is such a hook there, so High Raven asks for [2.1.332 or newer](install.md#the-hooks). Not tried.
@@ -384,7 +385,7 @@ Tried on Windows with app 19.39161.1 and Claude Code 2.1.353, unless it says oth
 
 ## Mods
 
-A mod is a plugin with a module of hooks that runs inside the session ([the idea](ideas.md#a-claude-code-mod-as-a-source)). High Raven has [one that the user can choose](watcher.md#the-mod). Before it, one that only logs to a port on loopback was tried on 2026-12-26 with 2.1.358 on macOS, in sessions of `claude -p`, and in one session each in a terminal, in the desktop app and in VS Code. By Claude Code's changelog, mods came with 2.1.287, and `session.state` and `promptCache` with 2.1.333.
+A mod is a plugin with a module of hooks that runs inside the session. High Raven has [one](watcher.md#the-mod). Before it, one that only logs to a port on loopback was tried on 2026-12-26 with 2.1.358 on macOS, in sessions of `claude -p`, and in one session each in a terminal, in the desktop app and in VS Code. By Claude Code's changelog, mods came with 2.1.287, and `session.state` and `promptCache` with 2.1.333.
 
 - **It loads in all four.** `--plugin-dir` names the mod's folder in a terminal and for `claude -p`. For VS Code the variable `CLAUDE_CODE_PLUGIN_DIRS` did, in the environment that VS Code was started with. In the desktop app the mod was in the folder for mods that a session writes itself, and loaded when the turn ended.
 - **Where a session runs:** `$.session.surface()` was `terminal` and `desktop` there, and null in VS Code and `claude -p`. Only the terminal called itself interactive (`isInteractive`).
@@ -394,8 +395,9 @@ A mod is a plugin with a module of hooks that runs inside the session ([the idea
 - **A turn that is stopped:** `session.stop`, with `source` `user`, came 8 ms after Esc in the terminal and 10 ms after the stop in VS Code, by their logs, and 3 ms after a program's request in `claude -p`. `idle` and `turn.complete` with the reason `aborted` followed within 20 ms, in either order.
 - **The end of a session** by `/exit` is `session.end` with the reason `prompt_input_exit`.
 - **`session.measure` has the plan's limits** as numbers, with the time of the reset in UTC, from the first reply on. That account had only `seven_day` at the time.
-- **It has the prompt cache** after each turn: whether it is warm, when it goes cold, for how long it lasts (`1h`), and how many tokens would be written again.
-- **`turn.step` has the model and the effort** of each request, a subagent's too. `$.agent.list()` has each subagent's type, state and task. A subagent of a subagent was not tried.
+- **It has the prompt cache** after each turn: whether it is warm, when it goes cold, for how long it lasts (`1h`), and how many tokens would be written again. After a subagent's requests, `$.session.usage()` still had the time of the session's own cache.
+- **`turn.step` has the model and the effort** of each request, a subagent's too. `$.agent.list()` has each subagent's type, state and task, and with `parentId` the subagent that started it. One that has ended is no longer in it.
+- **`agent.spawn` has the task** (`description`), the type and `parentAgentId`, and its result has the new subagent's ID, which its hooks carry as `agent_id`. `next()` answers when the subagent starts, not when it ends. Seen with a subagent of a subagent in `claude -p`.
 - **`tool.call` hears a call that failed,** with `isError`. A call that was refused has it too, so the two look the same there.
 - **A hook that fails is skipped.** With one that failed at every event, sessions took as long as without a mod, about 3 s. So they did with nothing listening on the port, and then the events were lost.
 - **A listener that takes the connection and never answers holds up the end.** Three sessions of `claude -p` ended about 31 to 35 s late, though the mod waited for its requests only in `session.end`. With a limit on each request (`timeoutMs`) it was 0.4 s for 200 ms and 0.1 s for 50 ms: the middle of four sessions each, run one at a time, from the end of the turn to the end of the process. Not waiting in `session.end` saved half of the 0.4 s.

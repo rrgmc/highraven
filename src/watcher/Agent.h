@@ -87,8 +87,8 @@ public:
         return {};
     }
     // Whether a part of ours can run inside its sessions, for what its hooks do not say
-    // (docs/watcher.md, "The mod"). The user chooses it. Then the others look at it, put it in or
-    // right, and take it out. Unreadable is one that is not ours.
+    // (docs/watcher.md, "The mod"). Then the others look at it, put it in or right, and take it
+    // out. Unreadable is one that is not ours.
     virtual bool takesMod() const { return false; }
     virtual AgentHooks::State modState(const QString &, const AgentHooks::Setup &) const
     {

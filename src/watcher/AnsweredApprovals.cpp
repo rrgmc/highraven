@@ -26,6 +26,7 @@ bool isBesideTheWait(const Event &event)
     switch (event.type) {
     case EventType::Summary:
     case EventType::ProgressReport:
+    case EventType::Details:
     case EventType::PullRequestLink:
     case EventType::SubagentStart:
     case EventType::SubagentEnd:

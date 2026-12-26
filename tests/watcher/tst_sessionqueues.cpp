@@ -1,5 +1,6 @@
 #include "QueueFixture.h"
 #include "support/Wait.h"
+#include "watcher/ClaudeMod.h"
 #include "watcher/SessionCommand.h"
 #include "watcher/SessionQueues.h"
 
@@ -56,6 +57,8 @@ private slots:
     void waitsNotForEver();
     void readsNoTranscriptElsewhere();
     void countsSubagents();
+    void theEffortIsTheSessionsOwn();
+    void theModsDetails();
     void findsWhereToOpenIt();
     void saysWhetherItIsInATerminal();
     void heartbeatsStayHere();
@@ -609,6 +612,54 @@ void SessionQueuesTest::countsSubagents()
     QCOMPARE(m_fixture->sink.events[0].tokens->input, 100);
     QCOMPARE(m_fixture->sink.events[1].tokens->input, 110);
     QCOMPARE(m_fixture->sink.events[1].tokens->context, 10); // the session's own
+}
+
+void SessionQueuesTest::theEffortIsTheSessionsOwn()
+{
+    m_options.transcriptWait = 0ms;
+    start(m_options);
+    m_fixture->write(u"t.jsonl"_s, replyLine("msg_a", 10, 1));
+    const auto with = [](const char *effort, QJsonObject input = {}) {
+        input.insert("model"_L1, "claude-opus-5-6"_L1);
+        if (*effort)
+            input.insert("effort"_L1, QJsonObject{{"level"_L1, QLatin1StringView(effort)}});
+        return input;
+    };
+    const QJsonObject end{{"transcript_path"_L1, m_fixture->at(u"t.jsonl"_s)}};
+    take(hook(1, u"UserPromptSubmit"_s, {{"prompt"_L1, "Fix it"_L1}}));
+    take(hook(2, u"SubagentStop"_s, with("high", {{"agent_id"_L1, "a1"_L1}})));
+    take(hook(3, u"Stop"_s, with("medium", end)));
+    QTRY_VERIFY(isDone());
+    QCOMPARE(m_fixture->sink.types(), u"turn.start subagent.end turn.end"_s);
+    QCOMPARE(m_fixture->sink.events[1].subagentEffort, u"high"_s);
+    QCOMPARE(m_fixture->sink.events[2].tokens->effort, u"medium"_s);
+    // A model without one says none.
+    take(hook(4, u"Stop"_s, with("", end)));
+    QTRY_VERIFY(isDone());
+    QVERIFY(m_fixture->sink.events.last().tokens->effort.isEmpty());
+}
+
+// They go out beside the session's work, and take nothing along.
+void SessionQueuesTest::theModsDetails()
+{
+    const QJsonObject cache{
+        {"cache"_L1, QJsonObject{{"until"_L1, kMorning.addSecs(3600).toMSecsSinceEpoch()}}}};
+    take(hook(1, kModDetails, cache)); // of a session that no hook told of
+    QTRY_VERIFY(isDone());
+    QVERIFY(m_fixture->sink.events.isEmpty());
+    QVERIFY(!m_fixture->cache.find(u"claude:s1"_s));
+
+    take(hook(2, u"UserPromptSubmit"_s, {{"prompt"_L1, "Fix it"_L1}}));
+    take(hook(3, kModDetails, {{"agent_id"_L1, "a1"_L1}, {"task"_L1, "Look around"_L1}}));
+    take(hook(4, u"Stop"_s));
+    take(hook(5, kModDetails, cache));
+    QTRY_VERIFY(isDone());
+    QCOMPARE(m_fixture->sink.types(), u"turn.start details turn.end details"_s);
+    QCOMPARE(m_fixture->sink.events[1].subagentTask, u"Look around"_s);
+    QCOMPARE(m_fixture->sink.events[3].machine, u"laptop"_s);
+    QVERIFY(m_fixture->sink.events[3].cache);
+    QVERIFY(!m_fixture->sink.events[3].capabilities);
+    QCOMPARE(m_handled.size(), 5);
 }
 
 void SessionQueuesTest::heartbeatsStayHere()

@@ -21,23 +21,40 @@ constexpr QByteArrayView kMark("Written by highraven-collector install");
 constexpr QByteArrayView
     kModule(R"(// %MARK%. Running that again replaces this file, and edits here are lost then.
 //
-// Tells High Raven whether this session works, waits or is idle. It only watches: it answers
-// nothing, sends nothing into the session, and hands over no text of it.
+// Tells High Raven whether this session works, waits or is idle, when its prompt cache goes cold,
+// and what each subagent was started for. It only watches: it answers nothing and sends nothing into
+// the session. The few words that describe a subagent's task are the only text it hands over.
 import type { EngineInterface, Register } from 'claude-code'
 
 const HOOK = %WORDS%
 
 let last: Promise<unknown> = Promise.resolve()
 
-async function tell($: EngineInterface, status: string) {
-  const event = { hook_event_name: '%EVENT%', session_id: await $.session.id(), status }
+async function run($: EngineInterface, name: string, news: object) {
+  const event = { hook_event_name: name, session_id: await $.session.id(), ...news }
   await $.process.run(HOOK, { stdin: JSON.stringify(event), timeoutMs: 500 })
+}
+
+function tell($: EngineInterface, name: string, news: object) {
+  last = last.then(() => run($, name, news)).catch(() => {})
 }
 
 export const register: Register = on => {
   on('session.state', ($, e, next) => {
-    last = last.then(() => tell($, e.status)).catch(() => {})
+    tell($, '%STATE%', { status: e.status })
     return next(e)
+  })
+  on('session.measure', ($, e, next) => {
+    const cache = e.promptCache
+    if (e.changed.includes('promptCache') && cache?.expiresAt !== undefined)
+      tell($, '%DETAILS%', { cache: { until: cache.expiresAt, tokens: cache.recacheTokens } })
+    return next(e)
+  })
+  on('agent.spawn', async ($, e, next) => {
+    const started = await next(e)
+    if (started.agentId !== undefined)
+      tell($, '%DETAILS%', { agent_id: started.agentId, task: e.description, parent_id: e.parentAgentId })
+    return started
   })
 }
 )");
@@ -45,7 +62,7 @@ export const register: Register = on => {
 constexpr QByteArrayView kManifest(R"({
   "name": "highraven",
   "version": "1.0.0",
-  "description": "Tells High Raven at once when an approval was given. %MARK%."
+  "description": "Tells High Raven when an approval was given, when the prompt cache goes cold, and what subagents do. %MARK%."
 }
 )");
 
@@ -84,7 +101,8 @@ QList<ClaudeModFile> claudeModFiles(const QString &configFolder, const AgentHook
     const auto filled = [&words](QByteArrayView text) {
         QByteArray result = text.toByteArray();
         result.replace("%MARK%", kMark);
-        result.replace("%EVENT%", kModState.toUtf8());
+        result.replace("%STATE%", kModState.toUtf8());
+        result.replace("%DETAILS%", kModDetails.toUtf8());
         result.replace("%WORDS%", jsonTexts(words)); // last: a path can hold anything
         return result;
     };

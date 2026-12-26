@@ -54,8 +54,9 @@ QString skillFile(const QString &configFolder, const QString &name);
 // and then nothing is written.
 bool writeSkills(const QString &configFolder, const SkillSetup &setup, bool force, QString *error);
 
-// Whether ours are there: Outdated when one is missing or says something else.
-enum class SkillState { Absent, Outdated, Installed };
+// Whether ours are there: Outdated when one is missing or says something else, Foreign when someone
+// else wrote one with such a name.
+enum class SkillState { Absent, Outdated, Installed, Foreign };
 SkillState skillState(const QString &configFolder, const SkillSetup &setup);
 
 // Takes ours out. One that someone else wrote stays. On failure gives false and says why in
