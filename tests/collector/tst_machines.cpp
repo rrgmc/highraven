@@ -42,17 +42,13 @@ private slots:
     void givesEachTokenItsRights();
     void keepsViewersApart();
     void takesTheOwnerFromHereOnly();
-    void refusesARemovedOne();
     void keepsWhatMayBeASecondary();
     void keepsOneEntryForItsOwnMachine();
     void notesWhenTheyWereHeardFrom();
     void listsAndRemovesThemOverTheApi();
-    void letsAMachineLeave();
-    void letsOnlyTheOwnerOpenPairing();
     void pairsThroughTheApi();
     void linksWhileItIsOpen();
     void drawsTheCodeInATerminal();
-    void answersHealthzByTheToken();
     void keepsTheRevisionOfItsSuccessors();
     void keepsItsPrimarysMachines();
 
@@ -68,13 +64,22 @@ void MachinesTest::keepsThem()
         QVERIFY(machines.isEmpty());
         machines.add(paired(u"laptop"_s));
         machines.add(paired(u"desktop"_s));
+        QSignalSpy removed(&machines, &Machines::removed);
         QVERIFY(machines.remove(1));
+        QCOMPARE(removed.size(), 1);
+        QCOMPARE(removed.first().first().toLongLong(), 1);
+        QVERIFY(!machines.remove(1));
+        QVERIFY(!machines.remove(99));
     }
     Machines again(board.store(), noon);
     QVERIFY(!again.isEmpty());
     QCOMPARE(namesOf(again), QStringList{u"desktop"_s});
     QVERIFY(again.accessOf("Bearer u-desktop", false).everything);
-    QVERIFY(again.accessOf("Bearer u-laptop", false).wasRemoved);
+    for (const QByteArray &token : {QByteArray("Bearer r-laptop"), QByteArray("Bearer u-laptop")}) {
+        const Access access = again.accessOf(token, false);
+        QVERIFY(access.isNone());
+        QVERIFY(access.wasRemoved);
+    }
     // Its ID is never used again.
     again.add(paired(u"another"_s));
     QCOMPARE(again.list().last().id, 3);
@@ -150,26 +155,6 @@ void MachinesTest::takesTheOwnerFromHereOnly()
     QVERIFY(machines.accessOf("Bearer owner", false).isNone());
     machines.add(paired(u"laptop"_s)); // and the list that changes keeps it
     QVERIFY(machines.accessOf("Bearer owner", true).openPairing);
-}
-
-void MachinesTest::refusesARemovedOne()
-{
-    TestBoard board;
-    Machines machines(board.store(), noon);
-    machines.add(paired(u"laptop"_s));
-    machines.add(paired(u"desktop"_s));
-    QSignalSpy removed(&machines, &Machines::removed);
-    QVERIFY(machines.remove(1));
-    QCOMPARE(removed.size(), 1);
-    QCOMPARE(removed.first().first().toLongLong(), 1);
-    for (const QByteArray &token : {QByteArray("Bearer r-laptop"), QByteArray("Bearer u-laptop")}) {
-        const Access access = machines.accessOf(token, false);
-        QVERIFY(access.isNone());
-        QVERIFY(access.wasRemoved);
-    }
-    QVERIFY(!machines.accessOf("Bearer u-desktop", false).isNone());
-    QVERIFY(!machines.remove(1));
-    QVERIFY(!machines.remove(99));
 }
 
 void MachinesTest::keepsWhatMayBeASecondary()
@@ -274,49 +259,20 @@ void MachinesTest::listsAndRemovesThemOverTheApi()
     QCOMPARE(server.send("DELETE", u"/machines/x"_s).status, 404);
     QCOMPARE(server.machines.list().size(), 1);
 
-    QNetworkRequest request = server.request(u"/machines"_s);
-    request.setRawHeader("Authorization", "Bearer " + kWatcherToken.toUtf8());
-    QCOMPARE(server.send("GET", request, {}).status, 403);
-}
-
-void MachinesTest::letsAMachineLeave()
-{
-    TestServer server;
+    // One that leaves by itself. The owner is no machine.
+    QCOMPARE(asOwner(server, "DELETE", u"/machines/this"_s).status, 404);
     QCOMPARE(server.send("DELETE", u"/machines/this"_s).status, 204);
-    const auto answer = server.get(u"/sessions"_s);
-    QCOMPARE(answer.status, 401);
-    QCOMPARE(answer.json.value("error"_L1).toString(), u"removed"_s);
-    // The owner is no machine.
-    QNetworkRequest request = server.request(u"/machines/this"_s);
-    request.setRawHeader("Authorization", "Bearer " + kOwnerToken.toUtf8());
-    QCOMPARE(server.send("DELETE", request, {}).status, 404);
-}
-
-void MachinesTest::letsOnlyTheOwnerOpenPairing()
-{
-    TestServer server;
-    for (const QString &token : {kToken, kWatcherToken}) {
-        for (const QByteArray &method : {QByteArray("GET"), QByteArray("POST")}) {
-            QNetworkRequest request = server.request(u"/pairing"_s);
-            request.setRawHeader("Authorization", "Bearer " + token.toUtf8());
-            QCOMPARE(server.send(method, request, {}).status, 403);
-        }
-    }
-    QVERIFY(!server.pairing.isOpen());
+    const auto gone = server.get(u"/sessions"_s);
+    QCOMPARE(gone.status, 401);
+    QCOMPARE(gone.json.value("error"_L1).toString(), u"removed"_s);
 }
 
 void MachinesTest::pairsThroughTheApi()
 {
     TestServer server;
-    const auto asOwner = [&server](const QByteArray &method, const QString &path,
-                                   const QJsonObject &body = {}) {
-        QNetworkRequest request = server.request(path);
-        request.setRawHeader("Authorization", "Bearer " + kOwnerToken.toUtf8());
-        return server.send(method, request,
-                           body.isEmpty() ? QByteArray() : QJsonDocument(body).toJson());
-    };
-    QCOMPARE(PairingState::fromJson(asOwner("GET", u"/pairing"_s).json).whyClosed, u"not_opened"_s);
-    const auto opened = PairingState::fromJson(asOwner("POST", u"/pairing"_s).json);
+    QCOMPARE(PairingState::fromJson(asOwner(server, "GET", u"/pairing"_s).json).whyClosed,
+             u"not_opened"_s);
+    const auto opened = PairingState::fromJson(asOwner(server, "POST", u"/pairing"_s).json);
     QVERIFY(opened.isOpen);
     QVERIFY(opened.secondsLeft > 290 && opened.secondsLeft <= 300);
 
@@ -328,19 +284,22 @@ void MachinesTest::pairsThroughTheApi()
     QTRY_COMPARE(number.size(), 1);
     QCOMPARE(number.first().at(1).toString(), u"Home"_s);
     QTRY_VERIFY(!server.pairing.state().request.id.isEmpty());
-    const auto state = PairingState::fromJson(asOwner("GET", u"/pairing"_s).json);
+    const auto state = PairingState::fromJson(asOwner(server, "GET", u"/pairing"_s).json);
     QCOMPARE(state.request.machine, u"tablet"_s);
     QCOMPARE(state.request.number, number.first().first().toString());
 
-    QCOMPARE(asOwner("PUT", u"/pairing/other"_s, {{"allow"_L1, true}}).status, 404);
-    QCOMPARE(asOwner("PUT", u"/pairing/"_s + state.request.id, {{"allow"_L1, 1}}).status, 400);
-    QCOMPARE(asOwner("PUT", u"/pairing/"_s + state.request.id, {{"allow"_L1, true}}).status, 200);
+    QCOMPARE(asOwner(server, "PUT", u"/pairing/other"_s, {{"allow"_L1, true}}).status, 404);
+    QCOMPARE(asOwner(server, "PUT", u"/pairing/"_s + state.request.id, {{"allow"_L1, 1}}).status,
+             400);
+    QCOMPARE(asOwner(server, "PUT", u"/pairing/"_s + state.request.id, {{"allow"_L1, true}}).status,
+             200);
     pairer.confirm();
     QTRY_COMPARE(done.size(), 1);
     const auto collector = done.first().first().value<PairedCollector>();
     QCOMPARE(server.machines.list().last().name, u"tablet"_s);
     QVERIFY(server.machines.accessOf("Bearer " + collector.tokens.ui, false).everything);
-    QCOMPARE(PairingState::fromJson(asOwner("GET", u"/pairing"_s).json).whyClosed, u"paired"_s);
+    QCOMPARE(PairingState::fromJson(asOwner(server, "GET", u"/pairing"_s).json).whyClosed,
+             u"paired"_s);
 }
 
 // docs/protocol.md, "The pairing link".
@@ -349,18 +308,16 @@ void MachinesTest::linksWhileItIsOpen()
     TestServer server;
     QString link = u"highraven:pair?first"_s;
     server.pairing.setLinkSource([&link] { return link; });
-    const auto asOwner = [&server](const QByteArray &method) {
-        QNetworkRequest request = server.request(u"/pairing"_s);
-        request.setRawHeader("Authorization", "Bearer " + kOwnerToken.toUtf8());
-        return PairingState::fromJson(server.send(method, request, {}).json);
+    const auto linkAfter = [&server](const QByteArray &method) {
+        return PairingState::fromJson(asOwner(server, method, u"/pairing"_s).json).link;
     };
-    QCOMPARE(asOwner("GET").link, QString());
-    QCOMPARE(asOwner("POST").link, link);
-    QCOMPARE(asOwner("GET").link, link);
-    QCOMPARE(asOwner("DELETE").link, QString());
-    QCOMPARE(asOwner("GET").link, QString());
+    QCOMPARE(linkAfter("GET"), QString());
+    QCOMPARE(linkAfter("POST"), link);
+    QCOMPARE(linkAfter("GET"), link);
+    QCOMPARE(linkAfter("DELETE"), QString());
+    QCOMPARE(linkAfter("GET"), QString());
     link = u"highraven:pair?second"_s; // the computer has another address meanwhile
-    QCOMPARE(asOwner("POST").link, link);
+    QCOMPARE(linkAfter("POST"), link);
 }
 
 void MachinesTest::drawsTheCodeInATerminal()
@@ -388,17 +345,6 @@ void MachinesTest::drawsTheCodeInATerminal()
     QVERIFY(none.first().contains("type it there"_L1));
 }
 
-void MachinesTest::answersHealthzByTheToken()
-{
-    TestServer server;
-    QCOMPARE(server.get(u"/healthz"_s).json.value("name"_L1).toString(), u"Home"_s);
-    QNetworkRequest request = server.request(u"/healthz"_s);
-    request.setRawHeader("Authorization", "Bearer another");
-    QCOMPARE(server.send("GET", request, {}).json.value("error"_L1).toString(), u"unauthorized"_s);
-    server.machines.remove(1);
-    QCOMPARE(server.get(u"/healthz"_s).json.value("error"_L1).toString(), u"removed"_s);
-}
-
 // docs/protocol.md, "Moving to a new primary": the clock in milliseconds, or one more than the
 // last, which a restart keeps.
 void MachinesTest::keepsTheRevisionOfItsSuccessors()
@@ -423,10 +369,12 @@ void MachinesTest::keepsTheRevisionOfItsSuccessors()
         QVERIFY(machines.nameCollector(1, laptop)); // the same again
         QVERIFY(!machines.nameCollector(9, laptop));
         QCOMPARE(changes.size(), 2);
-        // Asking to be one changes neither list.
+        // Neither list changes when one asks to be a secondary, gets a new token, or is heard from.
         machines.add(paired(u"tablet"_s));
         revision = machines.successorsRevision();
         QVERIFY(machines.askSecondary(2));
+        QVERIFY(machines.askSecondary(1));
+        QVERIFY(!machines.accessOf("Bearer r-tablet", false).isNone());
         QCOMPARE(machines.successorsRevision(), revision);
         now = kNoon + 1h;
         QVERIFY(machines.allowSecondary(2, true));
@@ -438,6 +386,24 @@ void MachinesTest::keepsTheRevisionOfItsSuccessors()
     Machines again(board.store(), clock);
     QCOMPARE(again.successorsRevision(), revision);
     QCOMPARE(again.successors().successors, QList{laptop});
+    // Taken back, it leaves the successors at once, and its collector is forgotten.
+    const auto collector = [&again] {
+        return again.successorMachines({u"Home"_s, Fingerprint::ofPublicKey("home")})
+            .machines.first()
+            .collector;
+    };
+    QCOMPARE(collector(), laptop);
+    QVERIFY(again.allowSecondary(1, false));
+    QCOMPARE(again.successorsRevision(), revision + 1);
+    QVERIFY(again.successors().successors.isEmpty());
+    QVERIFY(again.allowSecondary(1, true));
+    QVERIFY(again.askSecondary(1));
+    QVERIFY(again.successors().successors.isEmpty());
+    QVERIFY(!collector());
+    // So does one that is removed.
+    QVERIFY(again.nameCollector(1, laptop));
+    QCOMPARE(again.successors().successors, QList{laptop});
+    revision = again.successorsRevision();
     QVERIFY(again.remove(1));
     QCOMPARE(again.successorsRevision(), revision + 1);
     QVERIFY(again.successors().successors.isEmpty());

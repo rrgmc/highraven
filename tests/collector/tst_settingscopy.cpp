@@ -4,9 +4,7 @@
 #include "collector/SettingsCopy.h"
 #include "protocol/SessionMark.h"
 
-#include <QFile>
 #include <QJsonArray>
-#include <QJsonDocument>
 #include <QJsonObject>
 #include <QSignalSpy>
 #include <QTest>
@@ -55,13 +53,6 @@ QJsonObject primarySet()
         {"forges"_L1, QJsonArray{kGitHub}},
         {"some_day"_L1, "what a newer primary adds"_L1},
     };
-}
-
-QJsonObject fileOf(const TestServer &server)
-{
-    QFile file(server.paths.configFile(App::Collector));
-    return file.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(file.readAll()).object()
-                                          : QJsonObject();
 }
 
 // `json` with `value` at `path`, such as {"categories", "projects"}.
