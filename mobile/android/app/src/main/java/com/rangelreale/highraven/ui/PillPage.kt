@@ -28,6 +28,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,6 +57,7 @@ import com.rangelreale.highraven.live.BoardState
 import com.rangelreale.highraven.live.LookAnswer
 import com.rangelreale.highraven.meaning.ChosenLook
 import com.rangelreale.highraven.meaning.LibraryIcon
+import com.rangelreale.highraven.meaning.PillImage
 import com.rangelreale.highraven.meaning.PillLook
 import com.rangelreale.highraven.meaning.PillLook.Shows
 import com.rangelreale.highraven.meaning.cleanName
@@ -69,7 +71,12 @@ internal data class PillOwner(val field: Field, val name: String) : Serializable
 
 /** Gives one project, account, agent or machine another icon, and a short text or none (docs/pills.md). */
 @Composable
-internal fun PillPage(owner: PillOwner, board: BoardState, onSave: suspend (ChosenLook) -> LookAnswer, onBack: () -> Unit) {
+internal fun PillPage(owner: PillOwner, board: BoardState, onSave: suspend (ChosenLook) -> LookAnswer, onBack: () -> Unit) =
+    // For the images.
+    CompositionLocalProvider(LocalPillLooks provides board.data.looks) { PillForm(owner, board, onSave, onBack) }
+
+@Composable
+private fun PillForm(owner: PillOwner, board: BoardState, onSave: suspend (ChosenLook) -> LookAnswer, onBack: () -> Unit) {
     val before = remember(owner) { board.data.looks.of(owner.field.wire, owner.name) }
     var icon by rememberSaveable(owner) { mutableStateOf(before.icon) }
     var shows by rememberSaveable(owner) { mutableStateOf(before.shows) }
@@ -156,7 +163,8 @@ private fun textOf(failure: LookAnswer): Int = when (failure) {
 
 @Composable
 private fun IconChoice(owner: PillOwner, icon: String, onChoose: () -> Unit, onOwn: () -> Unit) = Column {
-    val chosen = iconLibrary(icon.isNotEmpty())?.find(icon)
+    val picture = LocalPillLooks.current.imageOf(icon)?.let(::pictureOf)
+    val chosen = iconLibrary(icon.isNotEmpty() && picture == null)?.find(icon)
     Row(
         Modifier
             .fillMaxWidth()
@@ -167,7 +175,9 @@ private fun IconChoice(owner: PillOwner, icon: String, onChoose: () -> Unit, onO
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val ink = MaterialTheme.colorScheme.onSurface
-        if (chosen != null) {
+        if (picture != null) {
+            PillPicture(picture, Modifier.size(24.dp))
+        } else if (chosen != null) {
             PillIcon(chosen, colorOf(chosen, ink, MaterialTheme.colorScheme.surface), Modifier.size(24.dp))
         } else {
             Icon(painterResource(owner.field.iconOf(owner.name)), contentDescription = null, Modifier.size(24.dp), tint = ink)
@@ -175,8 +185,11 @@ private fun IconChoice(owner: PillOwner, icon: String, onChoose: () -> Unit, onO
         Column {
             Text(stringResource(R.string.pill_icon), style = MaterialTheme.typography.bodyLarge)
             Text(
-                // One that only a newer version has is kept.
-                chosen?.title ?: icon.ifEmpty { stringResource(R.string.pill_icon_own) },
+                when {
+                    PillImage.isId(icon) -> stringResource(R.string.pill_icon_image)
+                    icon.isEmpty() -> stringResource(R.string.pill_icon_own)
+                    else -> chosen?.title ?: icon // one that only a newer version has is kept
+                },
                 color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.bodyMedium,
             )

@@ -14,7 +14,7 @@ public struct PillLook: Hashable, Sendable {
     /// The longest short text, in characters.
     public static let mostText = 24
 
-    /// Of the icon set; empty for the field's own.
+    /// Of the icon set, or that of a `PillImage`; empty for the field's own.
     public var icon: String
     public var shows: Shows
     /// The short one.
@@ -100,7 +100,8 @@ public struct PillForm: Hashable, Sendable {
     }
 }
 
-/// The look of one pill, as `PUT /looks` takes it and `GET /looks` gives it (docs/protocol.md, "Looks").
+/// The look of one pill, as `PUT /looks` takes it (docs/protocol.md, "Looks"). It has no image: the collector
+/// knows the one of the icon's ID.
 public struct ChosenLook: Hashable, Sendable {
     /// "project", "machine", "account" or "agent".
     public var field: String
@@ -122,7 +123,7 @@ public struct ChosenLook: Hashable, Sendable {
     }
 }
 
-/// The looks that were chosen, each for a field and its value.
+/// The looks that were chosen, each for a field and its value, and the images that they have.
 public struct PillLooks: Hashable, Sendable {
     private struct Key: Hashable {
         var field: String
@@ -130,6 +131,8 @@ public struct PillLooks: Hashable, Sendable {
     }
 
     private var looks: [Key: PillLook] = [:]
+    /// By their IDs.
+    private var images: [String: PillImage] = [:]
 
     public init() {}
 
@@ -141,8 +144,12 @@ public struct PillLooks: Hashable, Sendable {
                 text: cleanName(one.text("text"), maxLength: PillLook.mostText))
             let key = Key(field: one.text("field"), value: one.text("value"))
             if !key.field.isEmpty && !key.value.isEmpty && !look.isPlain { looks[key] = look }
+            if let image = PillImage(id: look.icon, base64: one.text("image")) { images[image.id] = image }
         }
     }
+
+    /// Nil for an icon that is none, and for one that did not come with the looks.
+    public func image(of icon: String) -> PillImage? { images[icon] }
 
     /// A plain one when none was chosen.
     public func look(of field: String, _ value: String) -> PillLook {
@@ -159,7 +166,11 @@ public struct PillLooks: Hashable, Sendable {
         let chosen = looks.sorted { ($0.key.field, $0.key.value) < ($1.key.field, $1.key.value) }
         return [
             "looks": .list(
-                chosen.map { .object(ChosenLook(field: $0.key.field, value: $0.key.value, look: $0.value).json) })
+                chosen.map { key, look in
+                    var json = ChosenLook(field: key.field, value: key.value, look: look).json
+                    json["image"] = images[look.icon].map { .text($0.png.base64EncodedString()) }
+                    return .object(json)
+                })
         ]
     }
 }

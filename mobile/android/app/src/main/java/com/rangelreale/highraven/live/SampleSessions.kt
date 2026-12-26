@@ -37,10 +37,19 @@ private const val BUSY_CATEGORIES = """
                     {"id": 2, "name": "Tools", "colour": "#0ea5e9"}], "projects": {"example/shop": 1}}
 """
 
+/** An orange disk on a teal tile, as a PNG. */
+internal const val SAMPLE_IMAGE =
+    "iVBORw0KGgoAAAANSUhEUgAAAIAAAACAAgMAAAC+UIlYAAAACVBMVEUAAAAPdm75cxaVjRlxAAAAAXRSTlMAQObYZgAAATVJREFUeNrtmE0Sgy" +
+        "AMhXHRI3Afj+BCXHAE7+MRWJhTtuMfoCGvFMd22r4t3yRhBpM8lZplDlKhtGHU+vObYdVsgEkIBPAhdApYqqhMUrWcYc2h00Ar3mG9RyUBtVzC" +
+        "XAQEtAS0oMapSgRUMlBj4CYDzQmAloH2SwADlAtYIicBj/M9EQEdTRqSQD8DYwpYAsQh1DFAHCIEaBMPdB4YWMB6wLEAEZdDcRnCHBmADQHHAH" +
+        "0IjAxAxFap2BKCIp4HbAy4fKCPgTEfIOLveR7Q7YHhesDuAfcH3gV8wnu44Nmf8G2W94fyHgXbIG6ksBWXd3s4UPBIgkMNjkU8WOFohsMdrwdw" +
+        "wcAryktb0I+sixcs3uXuoNyhYBNU7rOglYNmENtJaEihpYWmGNtqaMyxtYc/B6TfC3csFTxBPPRkhwAAAABJRU5ErkJggg=="
+
 private const val BUSY_LOOKS = """
     {"looks": [{"field": "machine", "value": "laptop", "icon": "lucide:laptop", "shows": "icon"},
                {"field": "account", "value": "me@example.com", "icon": "brand:claude", "shows": "text",
                 "text": "mine"},
+               {"field": "project", "value": "example/shop", "icon": "image:1c85ebe09688381734e6e621487ea5a0", "image": "$SAMPLE_IMAGE"},
                {"field": "project", "value": "example/docs", "icon": "lucide:book-open"}]}
 """
 

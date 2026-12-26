@@ -44,7 +44,7 @@ struct PillPage: View {
                 Button {
                     isChoosing = true
                 } label: {
-                    IconLabel(owner: owner, icon: form.icon)
+                    IconLabel(owner: owner, icon: form.icon, image: looks.image(of: form.icon))
                 }
                 .buttonStyle(.plain)
                 .accessibilityHint("Chooses an icon")
@@ -85,7 +85,7 @@ struct PillPage: View {
 
     /// With this one as it will be.
     private var looks: PillLooks {
-        var looks = PillLooks()
+        var looks = state.data.looks ?? PillLooks()  // which has the images
         looks.choose(form.chosen)
         return looks
     }
@@ -102,11 +102,16 @@ struct PillPage: View {
 private struct IconLabel: View {
     let owner: PillOwner
     let icon: String
+    /// Of that icon, when it is one.
+    let image: PillImage?
 
     var body: some View {
         let chosen = PillIcons.shared.icon(icon)
+        let picture = PillIcons.shared.picture(image)
         HStack(spacing: 16) {
-            if let chosen {
+            if let picture {
+                ImagePicture(picture, size: 24)
+            } else if let chosen {
                 OwnColorPicture(icon: chosen, size: 24)
             } else {
                 IconPicture(owner.field.icon(of: owner.name), .primary, size: 24)
@@ -114,7 +119,11 @@ private struct IconLabel: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Icon")
                 // One that only a newer version has is kept.
-                Text(chosen?.icon.title ?? icon.nonEmpty ?? "The usual one").quiet(lines: nil)
+                Text(
+                    PillImage.isID(icon)
+                        ? "An image, chosen on a computer" : chosen?.icon.title ?? icon.nonEmpty ?? "The usual one"
+                )
+                .quiet(lines: nil)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Image(systemName: "chevron.right")
@@ -124,7 +133,7 @@ private struct IconLabel: View {
         }
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
-        .task(id: icon) { if !icon.isEmpty { await PillIcons.shared.read() } }
+        .task(id: icon) { if !icon.isEmpty, picture == nil { await PillIcons.shared.read() } }
     }
 }
 
