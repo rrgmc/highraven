@@ -1,6 +1,7 @@
 # personal-ai-shared (https://github.com/RangelReale/personal-ai-shared), the modules that the author's
 # apps share: only shared::update_check, which reads the update.json of the latest release
-# and CHANGELOG.md (docs/design.md, "Updates"). It needs Qt Core and Network, and is linked into the UI alone.
+# and CHANGELOG.md (docs/design.md, "Updates"). It needs Qt Core and Network, and is linked into the
+# UI alone.
 
 include(FetchContent)
 
