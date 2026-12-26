@@ -13,6 +13,7 @@
 #include <QToolTip>
 
 #include <algorithm>
+#include <ranges>
 
 using namespace highraven;
 using namespace highraven::testing;
@@ -778,6 +779,91 @@ private slots:
         session.forge[0].tags[0].checks->running = 1;
         QCOMPARE(SessionParts::repoLines(session, Repos::Active, now), 1);
         QCOMPARE(SessionParts::repoLines(session, Repos::All, now), 1);
+    }
+
+    // What runs now is what one looks for: it is before the pull requests that are done, and so it
+    // is not what a narrow row leaves out.
+    void showsRunningChecksFirst()
+    {
+        const Time now = timeFromText(u"2026-03-02T10:00:00Z");
+        const auto pull = [](int number, const QString &state) {
+            PullStatus pull;
+            pull.number = number;
+            pull.url = QStringLiteral("https://github.com/example/shop/pull/%1").arg(number);
+            pull.state = state;
+            return pull;
+        };
+        Checks passed;
+        passed.total = passed.passed = 2;
+        Checks running;
+        running.total = 2;
+        running.passed = running.running = 1;
+        Repo repo;
+        repo.dir = ".";
+        repo.repo = "github.com/example/shop";
+        repo.branch = "main";
+        repo.touchedAt = now;
+        TagStatus tag;
+        tag.name = "v1.9.0";
+        tag.sha = "a1";
+        tag.checks = running;
+        RepoStatus status;
+        status.dir = ".";
+        status.repo = repo.repo;
+        status.pulls = {pull(432, "open"), pull(433, "merged"), pull(431, "merged")};
+        status.pulls[0].checks = passed;
+        status.tags = {tag};
+        Session session;
+        session.repos = {repo};
+        session.forge = {status};
+        const auto draw = [&](int width, const SessionParts::RepoLook &look = {}) {
+            RowDrawing drawing;
+            const RowStyle style{QFont(), QPalette()};
+            RowLine line(drawing, style, 0, width, 0, 20);
+            SessionParts::addRepoLine(line, session, look, 0, now);
+            QStringList shown;
+            for (const RowPart &part : drawing.parts | std::views::drop(1)) // the name
+                shown << (part.kind == RowPart::Kind::Segments ? QStringLiteral("bar") : part.text);
+            return shown;
+        };
+        QCOMPARE(draw(2000), (QStringList{"v1.9.0", "bar", "#432", "bar", "#433", "#431"}));
+        // The pull requests that find no place are counted once, after it.
+        bool wasCut = false;
+        for (int width = 300; width < 700; width += 20) {
+            const QStringList shown = draw(width);
+            QCOMPARE(shown.value(0), QStringLiteral("v1.9.0"));
+            const QStringList counts = shown.filter(QStringLiteral("+"));
+            const qsizetype chips = shown.filter(QStringLiteral("#")).size();
+            QVERIFY(counts.size() <= 1);
+            const int counted = counts.isEmpty() ? 0 : counts.front().toInt();
+            QCOMPARE(chips + counted, 3);
+            wasCut = wasCut || counted > 0;
+        }
+        QVERIFY(wasCut);
+
+        // Several keep their order, and the branch's own checks are among them.
+        session.forge[0].pulls[0].checks = running;
+        QCOMPARE(draw(2000), (QStringList{"#432", "bar", "v1.9.0", "bar", "#433", "#431"}));
+        session.forge[0].pulls[0].checks = passed;
+        session.forge[0].tags[0].checks = passed;
+        CommitStatus commit;
+        commit.sha = "b2";
+        commit.checks = running;
+        session.forge[0].commit = commit;
+        QCOMPARE(draw(2000), (QStringList{"bar", "#432", "bar", "#433", "#431", "v1.9.0", "bar"}));
+
+        // Those of a merged one do not show, so they do not move it.
+        session.forge[0].commit.reset();
+        session.forge[0].pulls[2].checks = running;
+        QCOMPARE(draw(2000), (QStringList{"#432", "bar", "#433", "#431", "v1.9.0", "bar"}));
+
+        // Where problems are first, they stay there.
+        session.forge[0].tags[0].checks = running;
+        session.forge[0].pulls[0].mergeable = "conflicting";
+        SessionParts::RepoLook look;
+        QCOMPARE(draw(2000, look).value(0), QStringLiteral("v1.9.0"));
+        look.problemsFirst = true;
+        QCOMPARE(draw(2000, look).mid(0, 4), (QStringList{"#432", "conflict", "bar", "v1.9.0"}));
     }
 
     // The list has the repositories that the session works in now, and the details window all.

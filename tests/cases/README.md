@@ -129,7 +129,7 @@ Each of the `lines` has, when it has them:
 | `name`, `branch` | of the repository, and what is checked out there |
 | `faded` | `true` when its name is faded, as the session is not busy with it |
 | `pulls`, `tags` | the numbers and the names of those that show, in order |
-| `bars` | what has a bar of its checks: a pull request (`#3`), a tag by its name, or the `commit` of the branch |
+| `bars` | what has a bar of its checks, in order: a pull request (`#3`), a tag by its name, or the `commit` of the branch |
 
 The desktop has these rules in its drawing, so `tst_branchcases` draws the lines and reads them again. It cannot tell the bar of the commit from that of a pull request before it, so no case has a pull request that shows without a bar together with a commit that has one.
 

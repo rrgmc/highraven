@@ -49,6 +49,7 @@ import com.rangelreale.highraven.OpenSession.Found
 import com.rangelreale.highraven.R
 import com.rangelreale.highraven.live.BoardState
 import com.rangelreale.highraven.meaning.Checks
+import com.rangelreale.highraven.meaning.ForgeItem
 import com.rangelreale.highraven.meaning.LinkKind
 import com.rangelreale.highraven.meaning.PullStatus
 import com.rangelreale.highraven.meaning.RepoLine
@@ -67,6 +68,7 @@ import com.rangelreale.highraven.meaning.WorkTimes
 import com.rangelreale.highraven.meaning.completed
 import com.rangelreale.highraven.meaning.isLeftOut
 import com.rangelreale.highraven.meaning.isSetAside
+import com.rangelreale.highraven.meaning.items
 import com.rangelreale.highraven.meaning.mayOpen
 import com.rangelreale.highraven.meaning.repoLines
 import com.rangelreale.highraven.meaning.reportedLeft
@@ -417,13 +419,15 @@ private fun Repository(line: RepoLine, now: Instant) {
         val where = listOf(line.repo, line.dir, line.branch, status).filter { it.isNotEmpty() }
         if (where.isNotEmpty()) SelectionContainer { SmallText(where.joinToString(" · "), maxLines = 4) }
     }
-    line.pulls.forEach { Pull(it, now) }
-    line.status?.tags.orEmpty().forEach { Tag(it, now) }
-    val commit = line.status?.commit
-    // A tag of the same commit has said it.
-    if (commit?.checks != null && line.status.tags.none { it.sha == commit.sha }) {
-        SmallText(stringResource(R.string.commit_checks))
-        ChecksInFull(commit.checks, commit.polledAt, now)
+    for (item in line.items()) {
+        when (item) {
+            is ForgeItem.Pull -> Pull(item.pull, now)
+            is ForgeItem.Tag -> Tag(item.tag, now)
+            is ForgeItem.Commit -> item.commit.checks?.let {
+                SmallText(stringResource(R.string.commit_checks))
+                ChecksInFull(it, item.commit.polledAt, now)
+            }
+        }
     }
 }
 

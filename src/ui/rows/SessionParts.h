@@ -37,7 +37,7 @@ public:
         Repos which;
         SessionLook::Pulls pulls = SessionLook::Pulls::All;
         SessionLook::Checks checks = SessionLook::Checks::Always;
-        bool problemsFirst = false; // among the pull requests of a line
+        bool problemsFirst = false; // the pull requests with one, before the rest of a line
         // The branches of a repository that have nothing to show but their names share a line,
         // `shop · 5 branches`. Only a list does this.
         bool foldsQuiet = false;
@@ -53,14 +53,16 @@ public:
     };
     static RepoPick pickRepos(const Session &session, const RepoLook &look, int most, Time now);
     // One of them: `shop · fix-login`, then each pull request's chip, its review, and the bar of
-    // its checks. The name is faint for one that the session is not busy with. Then "+5 more" for
-    // the `rest`, which says so when one of them has a problem. Folded branches count one by one.
+    // its checks, then the tags and the branch's own checks. Those whose checks run are before the
+    // others, unless checks are hidden. The name is faint for one that the session is not busy
+    // with. Then "+5 more" for the `rest`, which says so when one of them has a problem. Folded
+    // branches count one by one.
     static void addRepoLine(RowLine &line, const Session &session, const RepoLook &look, int index,
                             Time now, const std::vector<int> &rest = {});
 
     // Beside a title, in place of those lines: the chips of the pull requests that are not over, or
-    // else of one that is, and "+2" for the others. Then the tags and commits whose checks run or
-    // failed.
+    // else of one that is, and "+2" for the others. Then the tags and commits whose checks failed.
+    // Those whose checks run are before all.
     static void addPulls(RowLine &line, const Session &session, const RepoLook &look, Time now);
     static bool hasPulls(const Session &session, const RepoLook &look, Time now);
     static int pullsWidth(const Session &session, const RepoLook &look, Time now,

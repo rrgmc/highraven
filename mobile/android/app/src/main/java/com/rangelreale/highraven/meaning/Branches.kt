@@ -13,12 +13,12 @@ data class Branches(
 
 /**
  * For a look that gives each branch a line, up to a number of them; else null. Those with a problem
- * come first, and so do the pull requests with one within a line. Which checks show is
- * [SessionLook.shows].
+ * come first, and so do the pull requests with one within a line ([RepoLine.items]). Which checks
+ * show is [SessionLook.shows].
  */
 fun Session.branches(look: SessionLook, now: Instant): Branches? {
     val most = look.mostBranches ?: return null
-    val lines = linesFor(look.pulls, now).problemsFirst { it.hasProblem }
+    val lines = linesFor(look.pulls, now).startingWith { it.hasProblem }
     val rest = lines.drop(most)
     return Branches(lines.take(most).map { it.showing(look.pulls) }, rest.size, rest.count { it.hasProblem })
 }
@@ -54,7 +54,7 @@ private fun RepoLine.showing(shown: SessionLook.Pulls): RepoLine {
     // A tag that names the commit has the same checks.
     val commit = status?.commit?.takeIf { commit -> status.tags.none { it.sha == commit.sha } }
     return when (shown) {
-        SessionLook.Pulls.All -> copy(pulls = pulls.problemsFirst { it.isProblem }, status = status?.copy(commit = commit))
+        SessionLook.Pulls.All -> copy(status = status?.copy(commit = commit))
         SessionLook.Pulls.Problems -> copy(
             pulls = pulls.filter { it.isProblem },
             status = status?.copy(commit = commit?.takeIf { it.isProblem }, tags = status.tags.filter { it.isProblem }),
@@ -63,8 +63,39 @@ private fun RepoLine.showing(shown: SessionLook.Pulls): RepoLine {
     }
 }
 
-private fun <T> List<T>.problemsFirst(isProblem: (T) -> Boolean): List<T> =
-    partition(isProblem).let { (first, others) -> first + others }
+/** What the forges say of a line. A commit has only its checks. */
+sealed interface ForgeItem {
+    data class Pull(val pull: PullStatus) : ForgeItem
+
+    data class Tag(val tag: TagStatus) : ForgeItem
+
+    data class Commit(val commit: CommitStatus) : ForgeItem
+}
+
+private val ForgeItem.isRunning: Boolean
+    get() = when (this) {
+        is ForgeItem.Pull -> pull.checks.takeIf { pull.isOpen }
+        is ForgeItem.Tag -> tag.checks
+        is ForgeItem.Commit -> commit.checks
+    }?.isRunning == true
+
+/**
+ * In the order they show: those whose checks run, then the pull requests, the tags and the commit.
+ * In a list, which has a [look], the pull requests with a problem are before all of them, and what
+ * runs keeps its place when checks are hidden.
+ */
+fun RepoLine.items(look: SessionLook? = null): List<ForgeItem> {
+    val tags = status?.tags.orEmpty()
+    // A tag that names the commit has the same checks.
+    val commit = status?.commit?.takeIf { commit -> tags.none { it.sha == commit.sha } }
+    val all = pulls.map(ForgeItem::Pull) + tags.map(ForgeItem::Tag) + listOfNotNull(commit?.let(ForgeItem::Commit))
+    val items = if (look?.checks == SessionLook.ChecksShown.Hidden) all else all.startingWith { it.isRunning }
+    return if (look == null) items else items.startingWith { it is ForgeItem.Pull && it.pull.isProblem }
+}
+
+/** Those that are so before the others, each in the order that they have. */
+private fun <T> List<T>.startingWith(isFirst: (T) -> Boolean): List<T> =
+    partition(isFirst).let { (first, others) -> first + others }
 
 /** One of its pull requests has a problem, or a check of its branch or of a tag failed. */
 private val RepoLine.hasProblem: Boolean
