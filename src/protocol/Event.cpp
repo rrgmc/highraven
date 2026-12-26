@@ -52,6 +52,7 @@ constexpr NameOf<EventType> kTypes[] = {
     {EventType::Summary, "summary"_L1},
     {EventType::ProgressReport, "progress"_L1},
     {EventType::Details, "details"_L1},
+    {EventType::Seen, "seen"_L1},
     {EventType::SessionEnd, "session.end"_L1},
 };
 
@@ -352,6 +353,7 @@ QJsonObject Event::toJson() const
         json.insert("tokens"_L1, tokens->toJson());
     if (cache)
         json.insert("cache"_L1, cache->toJson());
+    put(json, "until"_L1, seenUntil);
     put(json, "summary"_L1, summary);
     put(json, "summary_source"_L1, toText(summarySource));
     if (progress)
@@ -464,7 +466,7 @@ std::optional<Event> Event::fromJson(const QJsonObject &json, QString *error)
     if (json.value("open"_L1).isObject())
         event.open = OpenLinks::fromJson(json.value("open"_L1).toObject());
     const bool isOwn = !is(EventType::Summary, EventType::ProgressReport, EventType::Details,
-                           EventType::PullRequestLink, EventType::CiWaitEnd);
+                           EventType::Seen, EventType::PullRequestLink, EventType::CiWaitEnd);
     if (isOwn && json.value("tasks"_L1).isArray())
         event.tasks = tasksFromJson(json.value("tasks"_L1).toArray());
     if (isOwn && json.value("unreadable"_L1).isArray()) {
@@ -516,6 +518,14 @@ std::optional<Event> Event::fromJson(const QJsonObject &json, QString *error)
         }
         if (!event.cache && event.subagentTask.isEmpty() && event.subagentParent.isEmpty())
             return refuse(u"details say nothing"_s);
+    }
+    if (is(EventType::Seen)) {
+        event.seenUntil = timeAt(json, "until"_L1);
+        if (!isSet(event.seenUntil))
+            return refuse(u"until is missing, or is not an RFC 3339 time"_s);
+        // It would hide what has not happened yet.
+        if (event.seenUntil > event.time)
+            return refuse(u"until is after the event itself"_s);
     }
     return event;
 }
