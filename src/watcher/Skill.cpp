@@ -260,7 +260,7 @@ bool writeSkills(const QString &configFolder, const SkillSetup &setup, bool forc
         const QString path = skillFile(configFolder, name);
         if (QString text; !force && QFileInfo::exists(path) && !readOurs(path, &text)) {
             if (error)
-                *error = u"%1 was written by someone else; --force replaces it"_s.arg(
+                *error = u"%1 was written by someone else; `skill --force` replaces it"_s.arg(
                     QDir::toNativeSeparators(path));
             return false;
         }
@@ -284,9 +284,13 @@ SkillState skillState(const QString &configFolder, const SkillSetup &setup)
     int there = 0;
     int current = 0;
     for (const QString &name : names) {
+        const QString path = skillFile(configFolder, name);
         QString text;
-        if (!readOurs(skillFile(configFolder, name), &text))
+        if (!readOurs(path, &text)) {
+            if (QFileInfo::exists(path))
+                return SkillState::Foreign;
             continue;
+        }
         ++there;
         current += text == skillText(name, setup, nullptr) ? 1 : 0;
     }

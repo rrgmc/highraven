@@ -69,7 +69,7 @@ Every hook has `session_id`, `transcript_path`, `cwd` and `model`, and all but `
 
 The tool is `update_plan`. Its `PostToolUse` has the whole list in `tool_input` every time (0.179.0, stand-in): `{"explanation": "…", "plan": [{"step": "…", "status": "pending"}]}`, with `pending`, `in_progress` or `completed`, and `explanation` only sometimes.
 
-**It is off by default since 0.152.0** (changelog), so most sessions have no list. **Coding Agents** in the collector's settings turns it on, and `install --agent codex --task-list`. It is this in `config.toml`, and does not count in plan mode, where Codex refuses the tool:
+**It is off by default since 0.152.0** (changelog), so most sessions have no list. Installing the hooks turns it on. It is this in `config.toml`, and does not count in plan mode, where Codex refuses the tool:
 
 ```toml
 [tools.update_plan]

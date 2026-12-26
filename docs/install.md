@@ -294,7 +294,12 @@ The collector hears of the sessions once its hooks are in the agent's settings. 
 
 1. Choose **Settings…** in the menu of the collector's icon, and then **Coding Agents**. The window also opens by itself when the collector starts for the first time, and when the hooks have to be put right, as after moving the apps.
 2. Pick a config folder.
-3. Press **Install Hooks**. With **Add the commands /highraven-summary, /highraven-progress and /highraven-open** ticked, a session can also send its status, or how far it is, or show itself in High Raven, when you type one of them.
+3. Press **Install Hooks**. That puts in everything that the agent takes:
+   - the hooks;
+   - the commands `/highraven-summary`, `/highraven-progress` and `/highraven-open`: when you type one of them, the session sends its status, or how far it is, or shows itself in High Raven;
+   - for Claude Code a small plugin, and for Codex its own setting for a list of tasks, both described below.
+
+A file with the name of ours that you wrote yourself stays, and the window says which part is not in. **Remove Hooks** takes all of it out again, except Codex's setting.
 
 Sessions that already run take the hooks at their next start.
 
@@ -308,19 +313,17 @@ In Claude Code, the other two can go on by themselves, in the session where you 
 - Both end by themselves when the work is done, after a last report. Type the command again for new work. With `forever` after the interval, as in `/highraven-progress every 10 minutes forever`, it goes on until you stop it. With a duration, as in `every 10 minutes for 2 hours`, it ends after that time, or before it when the work is done.
 - The same with another interval replaces the first one, and `/highraven-progress stop` ends it.
 - The progress is what the session has at hand: a percentage, a count such as 13 of 20, a rough time left, the goal, the next step and a checklist, or only some of these.
-- After an update that changes these commands, High Raven says that the hooks are out of date. Press **Update Hooks**, or run `highraven-collector skill --dir <config folder>`.
+- After an update that changes these commands, High Raven says that the hooks are out of date. Press **Update Hooks**, or run `highraven-collector install --dir <config folder>` again.
 
 In Antigravity, those two send one report when you type them, and intervals do not work.
 
 In Codex, type `$highraven-summary`, `$highraven-progress` or `$highraven-open`: its terminal refuses them with a `/`. The first two send one report, and intervals do not work. Type it when Codex is done with its turn, or press Tab in the terminal to have it wait for that. Typed into a running turn, it sends nothing.
 
-If the hooks of Antigravity or Codex were there before the commands, tick the box and press **Update Hooks**.
-
 With more than one account, give each a name in a dashboard: **Name Accounts…** in the menu of its collector. The window lists an account once it has had a session, with the computers and folders where it is signed in. The same Claude account is one entry, whatever its folder is called on each computer, and every dashboard of that collector shows the names.
 
 If a program on your computer keeps several accounts of Claude's desktop app, **Open in Claude** can go through it. Open **Settings…** in the dashboard, then **App Links**, choose an account, and type what to open, with `{link}` where the link goes. For [AI Account Switch](https://github.com/rrgmc/ai-account-switch), an account with the ID `work` has `ai-account-switch://open/work/{link}`. This is set on each computer, on Windows and macOS. The menu of a session then has both: **Open in Claude with the Custom Link** and **Open in Claude**, which opens the app itself. A middle click on a session takes the custom link, unless you turn that off on the same page.
 
-On a computer without a display, or in a script, the commands do the same. `skill` in place of `install` adds the commands for sessions.
+On a computer without a display, or in a script, the command `install` does the same.
 
 ```powershell
 & "$env:LOCALAPPDATA\Programs\HighRaven\highraven-collector.exe" install --dir "$HOME\.claude"
@@ -330,11 +333,11 @@ On a computer without a display, or in a script, the commands do the same. `skil
 "/Applications/High Raven Collector.app/Contents/MacOS/highraven-collector" install --dir ~/.claude
 ```
 
-**When you approve something,** the dashboards show the session as working again after some seconds, since Claude Code's hooks do not say it. To see it within a second, tick **Add the mod that tells when you gave an approval** in the same window, or add `--mod` to `install`. It is a small plugin, in the folder `skills/highraven` of the config folder. It runs inside each new session of Claude Code, version 2.1.333 or newer, and only says whether the session works, waits or is idle.
+**The plugin for Claude Code** tells what its hooks do not say: that a session works again after you approved something, what each subagent was started for, and when the prompt cache goes cold. It is in the folder `skills/highraven` of the config folder. It runs inside each new session of Claude Code, version 2.1.333 or newer, and only watches. It sends your collector whether the session works, waits or is idle, the time and size of the cache, and the few words that Claude wrote as each subagent's task.
 
 **Codex** is in the same window, or `install --agent codex` without `--dir`. It skips new hooks until you trust them once: type `/hooks` in Codex, or open **Settings > Hooks** in its app. `status --agent codex` says whether that is still to do. After an update that changes the hooks, trust them again.
 
-Codex keeps a list of its tasks only when that is turned on. With **Turn on the task list of Codex** ticked, **Install Hooks** does it, and later **Update Hooks**; on the command line it is `install --agent codex --task-list`. It counts for new sessions.
+Codex keeps a list of its tasks only when that is turned on. Installing the hooks turns it on, for new sessions, and so does **Update Hooks** when it was turned off since.
 
 **Antigravity** is there too, or `install --agent antigravity`. Its app and its command line share one file of hooks, so one step covers both. Restart the app after it. Use version 2.41.1 of the app, or 1.5.30 of `agy`, or a newer one: an older one may refuse its tools because of a hook. The command line says when it waits for an approval through its status line, which this sets up too, unless you have one of your own. The app does not say it, so there it shows as **May need you** once a tool has been silent for a while.
 
