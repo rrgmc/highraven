@@ -189,8 +189,7 @@ public:
     void decidePhones(qint64 id, bool goes);
     // The user has dealt with these. Gives those that were not handled before.
     QList<qint64> handleNotices(const QList<qint64> &ids);
-    // All that the session has and nobody has handled, oldest first. None that was stored before
-    // version 16.
+    // All that the session has and nobody has handled, oldest first.
     QList<Notice> openNoticesOf(const QString &sessionId) const;
     // The same as handleNotices() for all of those.
     QList<qint64> handleNoticesOf(const QString &sessionId);
