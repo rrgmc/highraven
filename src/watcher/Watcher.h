@@ -26,6 +26,7 @@ class BrokenTurns;
 class Liveness;
 class Outbox;
 class ProgramChannel;
+class SelectedSessions;
 class SessionCache;
 class SessionQueues;
 class Summaries;
@@ -122,6 +123,7 @@ private:
     std::unique_ptr<BrokenTurns> m_brokenTurns;
     std::unique_ptr<ArchivedSessions> m_archivedSessions;
     std::unique_ptr<AnsweredApprovals> m_answeredApprovals;
+    std::unique_ptr<SelectedSessions> m_selectedSessions;
     std::unique_ptr<UiOpener> m_ui;
     std::unique_ptr<ProgramChannel> m_channel;
     bool m_running = false;

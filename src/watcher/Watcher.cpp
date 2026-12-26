@@ -9,6 +9,7 @@
 #include "platform/core/Programs.h"
 #include "platform/core/SystemChanges.h"
 #include "watcher/AccountIds.h"
+#include "watcher/Agent.h"
 #include "watcher/AgentSetup.h"
 #include "watcher/AnsweredApprovals.h"
 #include "watcher/ArchivedSessions.h"
@@ -17,6 +18,7 @@
 #include "watcher/Liveness.h"
 #include "watcher/Log.h"
 #include "watcher/Outbox.h"
+#include "watcher/SelectedSessions.h"
 #include "watcher/SessionCache.h"
 #include "watcher/SessionQueues.h"
 #include "watcher/Summaries.h"
@@ -89,6 +91,7 @@ InstanceLock::Result Watcher::start()
     m_brokenTurns.reset();
     m_archivedSessions.reset();
     m_answeredApprovals.reset();
+    m_selectedSessions.reset();
     m_intake.reset();
     m_queues.reset();
     m_usage.reset();
@@ -170,6 +173,12 @@ bool Watcher::startWork()
     m_archivedSessions->start();
     m_answeredApprovals = std::make_unique<AnsweredApprovals>(
         m_paths, m_config, *m_cache, *m_queues, *m_accounts, AnsweredApprovals::Options());
+    SelectedSessions::Options selected;
+    // A test copy leaves the folders of the user's own apps alone.
+    if (maySetUpSystem(m_paths))
+        selected.places = [](const Agent &agent) { return agent.appPlaces(); };
+    m_selectedSessions = std::make_unique<SelectedSessions>(m_paths, *m_cache, *m_queues, selected);
+    m_selectedSessions->start();
     m_since = now;
     m_running = true;
     noteWhatToStart();
@@ -196,6 +205,7 @@ void Watcher::stop()
         QTimer::singleShot(kStopTime, &loop, &QEventLoop::quit);
         loop.exec();
     }
+    m_selectedSessions.reset(); // it notes for the next start what was new in the last events
     const int left = m_queues->count();
     m_intake->stop(); // spools them
     m_channel->close();

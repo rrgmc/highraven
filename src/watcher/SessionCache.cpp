@@ -446,9 +446,9 @@ bool CachedSession::mayTasksBeOutOfDate() const
 bool CachedSession::isWorthAFile() const
 {
     return hasSomethingToSummarize() || reportAsked != Report::None || reportTurn ||
-           !question.isEmpty() || process || openTurn || turnLeftWork || !waits.isEmpty() ||
-           !repositories.isEmpty() || !tasks.isEmpty() || tasksChanged || unreadableChanged ||
-           !unreadable.isEmpty() || tokens.total() != TokenUse();
+           !question.isEmpty() || process || openTurn || turnLeftWork || !news.isEmpty() ||
+           !waits.isEmpty() || !repositories.isEmpty() || !tasks.isEmpty() || tasksChanged ||
+           unreadableChanged || !unreadable.isEmpty() || tokens.total() != TokenUse();
 }
 
 QJsonObject CachedSession::toJson() const
@@ -518,6 +518,11 @@ QJsonObject CachedSession::toJson() const
                                                 {"known_steps"_L1, openTurn->knownSteps},
                                                 {"call_step"_L1, openTurn->callStep}});
     }
+    QJsonArray unseen;
+    for (const Time at : news)
+        unseen.append(qint64(at.time_since_epoch().count()));
+    if (!unseen.isEmpty())
+        json.insert("news"_L1, unseen);
     QJsonArray waiting;
     for (const CiWait &wait : waits)
         waiting.append(QJsonObject{{"kind"_L1, int(wait.kind)}, {"pr"_L1, wait.pullRequest}});
@@ -608,6 +613,9 @@ CachedSession CachedSession::fromJson(const QJsonObject &json)
             OpenTurn{turn["transcript"_L1].toString(), turn["known_steps"_L1].toInteger(),
                      turn["call_step"_L1].toInteger(-1)};
     }
+    const QJsonArray news = json.value("news"_L1).toArray();
+    for (const QJsonValue &at : news)
+        session.news.append(Time(std::chrono::milliseconds(at.toInteger())));
     const QJsonArray waits = json.value("waits"_L1).toArray();
     for (const QJsonValue &value : waits) {
         const int kind = value["kind"_L1].toInt(-1);

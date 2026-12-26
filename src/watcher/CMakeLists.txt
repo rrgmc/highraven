@@ -21,6 +21,7 @@ highraven_add_library(highraven_watcher_core
     BrokenTurns.cpp BrokenTurns.h
     CiWaits.cpp CiWaits.h
     ClaudeAdapter.cpp ClaudeAdapter.h
+    ClaudeDesktop.cpp ClaudeDesktop.h
     ClaudeHooks.cpp ClaudeHooks.h
     ClaudeMod.cpp ClaudeMod.h
     ClaudeProgram.cpp ClaudeProgram.h
@@ -58,6 +59,7 @@ highraven_add_library(highraven_watcher_core
     Watcher.cpp Watcher.h
     WatcherConfig.cpp WatcherConfig.h
     WatcherStart.cpp WatcherStart.h
+    SelectedSessions.cpp SelectedSessions.h
     SendQueue.cpp SendQueue.h
     SessionCache.cpp SessionCache.h
     SessionCommand.cpp SessionCommand.h
@@ -78,13 +80,18 @@ highraven_add_library(highraven_watcher_core
     UsageWatch.cpp UsageWatch.h)
 if(WIN32)
     target_sources(highraven_watcher_core PRIVATE
-        AgentProgram_windows.cpp AntigravityHooks_windows.cpp ClaudeProgram_windows.cpp
-        CodexHooks_windows.cpp OutsideFiles_windows.cpp ToolPaths_windows.cpp)
+        AgentProgram_windows.cpp AntigravityHooks_windows.cpp ClaudeDesktop_windows.cpp
+        ClaudeProgram_windows.cpp CodexHooks_windows.cpp OutsideFiles_windows.cpp ToolPaths_windows.cpp)
     target_link_libraries(highraven_watcher_core PRIVATE Mpr)
 else()
     target_sources(highraven_watcher_core PRIVATE
         AgentProgram_posix.cpp AntigravityHooks_posix.cpp ClaudeProgram_posix.cpp
         CodexHooks_posix.cpp OutsideFiles_posix.cpp PosixCommand.cpp PosixCommand.h ToolPaths_posix.cpp)
+    if(APPLE)
+        target_sources(highraven_watcher_core PRIVATE ClaudeDesktop_mac.cpp)
+    else()
+        target_sources(highraven_watcher_core PRIVATE ClaudeDesktop_linux.cpp)
+    endif()
 endif()
 target_link_libraries(highraven_watcher_core PUBLIC
     highraven_paired highraven_platform_channel highraven_platform_core highraven_platform_terminal
