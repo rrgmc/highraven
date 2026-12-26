@@ -1,1 +1,0 @@
-- sanitizers: did not run on macOS, where `Desktop_mac.mm` changed too (`task sanitize`). The Linux ones passed.

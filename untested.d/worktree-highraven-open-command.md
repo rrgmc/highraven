@@ -1,1 +1,0 @@
-- windows: the skill `highraven-open` in the installed app, which `check-setup.ps1` checks.

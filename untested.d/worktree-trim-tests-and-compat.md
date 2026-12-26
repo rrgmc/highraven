@@ -1,2 +1,0 @@
-- windows: `setup.nsi.in` lost what it did for versions before 0.6.0. The setup was not built, and `check-setup.ps1` did not run: look at the upgrade in use, which stops and starts what ran.
-- linux: `install.sh` and `install-desktop.sh` lost what they did for versions before 0.6.0, and `check-archive.sh` did not run (`task linux-package check-linux-package linux-container`).

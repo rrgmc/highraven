@@ -1,3 +1,0 @@
-- windows: `Notifier_windows.cpp` was changed and not compiled. `ImageIcon`, `IconFinder`, `AndroidIcon` and `FoundIconsDialog` are new. Look at `tst_toastsetup`, `tst_pilllooks`, `tst_iconfinder` and `tst_androidicon`.
-- linux: the desktop archive has one more plugin, `imageformats/libqicns.so`. `task check-linux-package` was not run.
-- sanitizers: the pictures of the notifications are painted in a thread of their own, with a cache for each thread and images behind a lock (`IconLibrary.cpp`, `SharedLooks` in `apps/highraven/main.cpp`).

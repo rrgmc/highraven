@@ -1,2 +1,0 @@
-- windows: `Notifier_windows.cpp`, `Desktop_windows.cpp` and `ToastSetup.cpp` were changed and not compiled there. Look at `tst_toastsetup` and `tst_noticepicture`.
-- linux: `Desktop_linux.cpp` and `Notifier_linux.cpp` were changed. They were only compiled on a Mac, against its Qt, and no test covers the notifier.

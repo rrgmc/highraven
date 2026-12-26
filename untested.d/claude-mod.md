@@ -1,2 +1,0 @@
-- windows: did not run. Look at `tst_claudemod`, `tst_answeredapprovals`, `tst_hookprocess` and `tst_agentsdialog`. No session has started the mod's program there.
-- sanitizers: did not run. `AnsweredApprovals` has a new timer path, in the same thread.

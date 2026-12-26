@@ -1,2 +1,0 @@
-- windows: nobody has seen where the packaged desktop app has its files for a program outside the package. `ClaudeDesktop_windows.cpp` goes by reports and by `docs/platforms.md`, and neither it nor `openShared` in `OutsideFiles_windows.cpp` was ever compiled. Look at `tst_selectedsessions`.
-- sanitizers: did not run. `SelectedSessions` reads files in another thread. Look at `tst_selectedsessions`.

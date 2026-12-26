@@ -1,1 +1,0 @@
-- sanitizers: did not run. A panel now deletes its `SessionView` when the selection of a list ends, and holds the list with a counter. Look at `tst_detailspanel` and `tst_detailsbeside`.
