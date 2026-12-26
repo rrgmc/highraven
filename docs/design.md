@@ -473,7 +473,7 @@ work   Claude Code                  2 sessions · read 4 min ago
 - **An old reading,** of more than 30 minutes ago, has its limits dimmed. The heading says how old it is, as always.
 - **An account with a trouble** says it in one line: "No plan with limits", "Claude Code's answer cannot be read" or "No answer".
 - **Its settings:** the filter by agent and account, the order, and a switch for the limits of single models, on at first. An account that has only such limits, as with Antigravity, shows them either way. The filters of the dashboard and of the toolbar count for the agent and the account alone.
-- **Nothing to show** says why: the collector is too old, or no reading came yet.
+- **Nothing to show** says why, such as that no reading came yet.
 - **Usage, in the toolbar,** opens the same list in a window that floats under the button (`UsagePopup`), with every account, the default settings and no filter. It is as high as its lines, also when a reading comes while it is open, and scrolls when there are many. A click outside of it, the button or Escape closes it. The [bell](#dashboards) opens its list the same way (`PanelPopup`).
 - **The bar is blue** below 80%. The colors are those that the session lists use for what is at work, what needs attention and what is wrong.
 

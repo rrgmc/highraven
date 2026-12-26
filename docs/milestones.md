@@ -698,8 +698,7 @@ ClaudeSessionMonitor shows how little can be enough: a dot and the title, the st
 
 - **On each computer,** in `ui/layouts.json`, as the dashboards are. A list refers to a layout by its ID. What a newer version wrote is kept.
 - **An exported dashboard has the layouts that its lists use.** An import adds those that this computer lacks, and uses the one that is there when both are the same.
-- **What was chosen before is converted once.** A list with no layout in its settings gets one that looks the same, with "As in Settings" resolved. Equal choices share a layout: **Full** when it is that, or else one named after the first panel that has it. A dashboard imported from an older version is converted in the same way. The choices in **File > Settings…** become the default layout, and then leave the window.
-- **The old keys stay in the panel's settings,** unused, so that an older version still finds them.
+- **What was chosen before** was converted once, by the versions up to 1.7.0.
 - **The phone apps do not change.** They have switches of their own.
 
 ### How it is built
@@ -767,8 +766,7 @@ The keys and values are [the desktop's](design.md#the-file), with one value more
 ### Where they are kept
 
 - **On each device,** in `layouts.json` beside `views.json`, with no sync. A view names its layout under `layout`, as the desktop's lists do.
-- **What was chosen before is converted once.** Each view of the sessions gets a layout that looks the same: Full, or one named after the first view that has it. Equal choices share a layout. The choices of the page **Agent state and work status** become the default layout, which is named "From Settings", as on the desktop, when no view looks so.
-- **The old keys stay** in the views and in the app's settings, unused. An older version still finds them, and keeps `layout`, which it does not know. What is changed there does not come back into the layouts.
+- **What was chosen before** was converted once, by the versions up to 1.7.0.
 - **A value or a key of a newer version** shows as in Full and is written back. A file that cannot be read, or that a newer version made, is not written over, and the lists then look as in Full.
 - **Not from the desktop.** A layout made for a wide window seldom suits a phone. The collector does not know the layouts, so sending them would need a new request, and a new right for [viewers](mobile.md#what-a-viewer-may-do). If it is wanted later, the first way to try is the file of an exported dashboard, from which the app takes only the layouts.
 
