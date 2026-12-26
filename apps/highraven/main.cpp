@@ -29,6 +29,7 @@
 #include "ui/sessions/NextSession.h"
 #include "ui/sessions/SessionCommands.h"
 #include "ui/sessions/SessionWindows.h"
+#include "ui/style/IconLibrary.h"
 #ifdef HIGHRAVEN_WEB
 #include "web/SessionPages.h"
 #endif
@@ -186,8 +187,8 @@ int main(int argc, char *argv[])
         look.font = QApplication::font();
         look.scale = QApplication::primaryScreen()->devicePixelRatio();
         notifier->setPicture([folder = paths.cacheFolder(App::Ui) + QStringLiteral("/notices"),
-                              look, looks](const Notice &notice,
-                                           Notifier::PictureShape shape) mutable {
+                              look,
+                              looks](const Notice &notice, Notifier::PictureShape shape) mutable {
             if (shape == Notifier::PictureShape::Square)
                 return NoticePicture::write(folder, notice, looks->get());
             look.looks = looks->get();
@@ -197,8 +198,11 @@ int main(int argc, char *argv[])
     }
     Notices notices(paths, *choice.watch(), std::move(notifier), whyNone, Notices::Options());
     CollectorData data(choice);
-    QObject::connect(&data, &CollectorData::looksChanged, &data,
-                     [&data, looks] { looks->set(data.looks()); });
+    QObject::connect(&data, &CollectorData::looksChanged, &data, [&data, looks] {
+        // First of all who listen, as they paint with them.
+        iconlibrary::addImages(data.looks());
+        looks->set(data.looks());
+    });
     const SettledNotices settled(data, notices);
     SessionWindows sessions(data);
     PanelRegistry registry;

@@ -1,7 +1,9 @@
 // The square picture of a notification: what it holds, not how it looks (highraven_pictures draws
 // it).
 #include "ui/rows/NoticePicture.h"
+#include "ui/style/IconLibrary.h"
 
+#include <QBuffer>
 #include <QFileInfo>
 #include <QTemporaryDir>
 #include <QTest>
@@ -75,6 +77,16 @@ void NoticePictureTest::showsTheChosenIcon()
     QCOMPARE(NoticePicture::draw(sample(), looks), plain);
     looks.set(u"project"_s, u"example/web-shop"_s, {.icon = u"lucide:bird"_s});
     QVERIFY(NoticePicture::draw(sample(), looks) != plain);
+
+    QImage image(PillLook::kImageSide, PillLook::kImageSide, QImage::Format_ARGB32);
+    image.fill(Qt::red);
+    QByteArray png;
+    QBuffer buffer(&png);
+    QVERIFY(buffer.open(QIODevice::WriteOnly) && image.save(&buffer, "PNG"));
+    looks.set(u"project"_s, u"example/web-shop"_s,
+              {PillLook::imageId(png), PillLook::Shows::Name, {}, png});
+    iconlibrary::addImages(looks);
+    QCOMPARE(NoticePicture::draw(sample(), looks).pixelColor(60, 60), QColor(Qt::red));
 }
 
 void NoticePictureTest::showsTheStatus()

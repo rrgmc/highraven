@@ -90,6 +90,7 @@ highraven_add_library(highraven_ui
     sessions/FilterDialog.cpp sessions/FilterDialog.h
     sessions/FilterForm.cpp sessions/FilterForm.h
     sessions/GroupEditor.cpp sessions/GroupEditor.h
+    sessions/FoundIconsDialog.cpp sessions/FoundIconsDialog.h
     sessions/IconPicker.cpp sessions/IconPicker.h
     sessions/LayoutPreview.cpp sessions/LayoutPreview.h
     sessions/NextSession.cpp sessions/NextSession.h
@@ -108,12 +109,15 @@ highraven_add_library(highraven_ui
     sessions/TerminalShower.cpp sessions/TerminalShower.h
     sessions/UsageSettingsDialog.cpp sessions/UsageSettingsDialog.h
     sessions/ValueChip.cpp sessions/ValueChip.h
+    style/AndroidIcon.cpp style/AndroidIcon.h
     style/Card.cpp style/Card.h
     style/Colors.h
     style/CommandButton.cpp style/CommandButton.h
     style/FlowLayout.cpp style/FlowLayout.h
+    style/IconFinder.cpp style/IconFinder.h
     style/IconLibrary.cpp style/IconLibrary.h
     style/Icons.cpp style/Icons.h
+    style/ImageIcon.cpp style/ImageIcon.h
     style/MessageView.cpp style/MessageView.h
     style/NoteBar.cpp style/NoteBar.h
     style/PopupFrame.cpp style/PopupFrame.h

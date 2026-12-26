@@ -5,6 +5,18 @@
 using namespace highraven;
 using namespace Qt::StringLiterals;
 
+namespace
+{
+
+// The beginning of a PNG, which is all that is looked at.
+QByteArray image(char side = char(PillLook::kImageSide), const QByteArray &rest = "rest")
+{
+    return QByteArray::fromHex("89504e470d0a1a0a0000000d49484452000000") + side +
+           QByteArray::fromHex("000000") + side + rest;
+}
+
+} // namespace
+
 class PillLookTest : public QObject
 {
     Q_OBJECT
@@ -17,6 +29,7 @@ private slots:
     void takesNoMoreThanItsLimits();
     void refusesAMistake_data();
     void refusesAMistake();
+    void takesAnImage();
 };
 
 void PillLookTest::saysWhatItShows()
@@ -117,6 +130,44 @@ void PillLookTest::refusesAMistake()
         json.insert(it.key(), it.value());
     QVERIFY(!ChosenLook::fromJson(json, error));
     QVERIFY2(error.contains(u'"' + named + u'"'), qPrintable(error));
+}
+
+void PillLookTest::takesAnImage()
+{
+    QVERIFY(PillLook::isImage(image()));
+    QVERIFY(!PillLook::isImage(image(64)));
+    QVERIFY(!PillLook::isImage(image().first(20)));
+    QVERIFY(!PillLook::isImage("GIF89a" + image()));
+    QVERIFY(!PillLook::isImage(
+        image(char(PillLook::kImageSide), QByteArray(PillLook::kMostImage, 'x'))));
+
+    const QString id = PillLook::imageId(image());
+    QVERIFY(PillLook::isImageId(id));
+    QVERIFY(id.size() <= PillLook::kMostIcon);
+    const ChosenLook shop{
+        u"project"_s, u"example/shop"_s, {id, PillLook::Shows::Name, {}, image()}};
+    QString error;
+    const auto read = ChosenLook::fromJson(shop.toJson(), error);
+    QVERIFY2(read, qPrintable(error));
+    QCOMPARE(read->look, shop.look);
+
+    PillLooks looks;
+    looks.set(shop.field, shop.value, shop.look);
+    QCOMPARE(PillLooks::fromJson(looks.toJson()), looks);
+    QCOMPARE(looks.imageOf(id), image());
+    QCOMPARE(looks.imageOf(u"image:0"_s), QByteArray());
+    QCOMPARE(looks.imageBytes(), image().size());
+
+    // One that is not what its ID says is refused, and read as no image.
+    QJsonObject json = shop.toJson();
+    json.insert("image"_L1,
+                QString::fromLatin1(image(char(PillLook::kImageSide), "other").toBase64()));
+    QVERIFY(!ChosenLook::fromJson(json, error));
+    QVERIFY(error.contains("\"icon\""_L1));
+    QCOMPARE(PillLooks::fromJson({json}).of(shop.field, shop.value).image, QByteArray());
+    json.insert("image"_L1, "no base64"_L1);
+    QVERIFY(!ChosenLook::fromJson(json, error));
+    QVERIFY(error.contains("\"image\""_L1));
 }
 
 QTEST_GUILESS_MAIN(PillLookTest)

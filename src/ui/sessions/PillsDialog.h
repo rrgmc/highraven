@@ -63,6 +63,8 @@ private:
     void saved(const Key &key, const QString &error);
     void startOver();
     void say(const QString &text);
+    // Of a project on this computer, or empty.
+    QString folderOf(const SessionField &field) const;
     static Key keyOf(const SessionField &field);
 
     CollectorData &m_data;

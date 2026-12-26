@@ -331,7 +331,7 @@ struct Pictures {
         drawAppIcons(folder.filePath(theme + "-app-icons.png"), theme == "dark");
         if (theme == "light")
             drawNoticeStrips(folder.filePath("notice-strips.png"));
-            drawNoticePictures(folder.filePath("notice-pictures.png"));
+        drawNoticePictures(folder.filePath("notice-pictures.png"));
         drawTrayIcons(folder.filePath(theme + "-tray-icons.png"), theme == "dark");
         Tray::Program program;
         program.app = App::Watcher;

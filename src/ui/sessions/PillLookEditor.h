@@ -22,15 +22,25 @@ public:
     void setLook(const PillLook &look);
     // What was chosen. A short text that says nothing is the full name.
     PillLook look() const;
+    // Where the user begins to look for an image: the folder of the project, or empty.
+    void setFolder(const QString &folder) { m_folder = folder; }
+
+    // What the buttons do once a file or a folder was chosen.
+    void useFile(const QString &path);
+    void findIn(const QString &folder);
 
 signals:
     void changed(); // by the user
 
 private:
     void chooseIcon();
-    void setIcon(const QString &icon);
+    void chooseFile();
+    void chooseFolder();
+    void setIcon(const QString &icon, const QByteArray &image = {});
 
     QString m_icon;
+    QByteArray m_image; // when the icon is one
+    QString m_folder;
     QPushButton *m_ownIcon = nullptr;
     QRadioButton *m_showsName = nullptr;
     QRadioButton *m_showsText = nullptr;

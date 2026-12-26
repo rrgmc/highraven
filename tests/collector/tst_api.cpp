@@ -5,6 +5,7 @@
 #include "platform/core/PrivateFiles.h"
 #include "protocol/CollectorSettings.h"
 #include "protocol/Json.h"
+#include "protocol/PillLook.h"
 #include "secure/MachinePairing.h"
 #include "secure/PrivateStore.h"
 
@@ -77,6 +78,7 @@ private slots:
     void editsCategories();
     void namesAccounts();
     void keepsTheLooksOfPills();
+    void keepsTheImageOfALook();
     void keepsTheUsageOfAccounts();
     void refusesWrongReadings_data();
     void refusesWrongReadings();
@@ -496,6 +498,49 @@ void ApiTest::archives()
     QCOMPARE(server.send("PUT", path, {{"archived"_L1, 1}}).status, 400);
     QCOMPARE(server.send("PUT", u"/sessions/claude:x/archived"_s, {{"archived"_L1, true}}).status,
              404);
+}
+
+// The collector looks only at the beginning of an image.
+QJsonObject lookWithImage(const QString &project, const QByteArray &rest)
+{
+    const QByteArray image =
+        QByteArray::fromHex("89504e470d0a1a0a0000000d494844520000008000000080") + rest;
+    return ChosenLook{
+        u"project"_s, project, {PillLook::imageId(image), PillLook::Shows::Name, {}, image}}
+        .toJson();
+}
+
+void ApiTest::keepsTheImageOfALook()
+{
+    TestServer server;
+    const auto looks = [&server] { return server.get(u"/looks"_s).json["looks"_L1].toArray(); };
+    const QJsonObject shop = lookWithImage(u"example/shop"_s, "one");
+    QCOMPARE(server.send("PUT", u"/looks"_s, shop).status, 204);
+    QCOMPARE(looks(), QJsonArray{shop});
+    QCOMPARE(server.board.store().looks(), server.board->looks());
+
+    // A phone knows only the ID, and changes the text.
+    QJsonObject text = shop;
+    text.remove("image"_L1);
+    text.insert("shows"_L1, "text"_L1);
+    text.insert("text"_L1, "Shop"_L1);
+    QCOMPARE(server.send("PUT", u"/looks"_s, text).status, 204);
+    text.insert("image"_L1, shop.value("image"_L1));
+    QCOMPARE(looks(), QJsonArray{text});
+    // Of an image that nobody has sent there is nothing to show.
+    text.remove("image"_L1);
+    text.insert("icon"_L1, "image:0a1b"_L1);
+    QCOMPARE(server.send("PUT", u"/looks"_s, text).status, 400);
+
+    // Not without end: they are always sent whole.
+    int taken = 1;
+    while (taken < 100 &&
+           server.send("PUT", u"/looks"_s,
+                       lookWithImage(u"example/%1"_s.arg(taken), QByteArray(70 * 1024, 'x')))
+                   .status == 204)
+        ++taken;
+    QVERIFY(taken > 20 && taken < 100);
+    QVERIFY(server.board->looks().imageBytes() <= PillLooks::kMostImages);
 }
 
 void ApiTest::keepsTheLooksOfPills()

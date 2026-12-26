@@ -3,12 +3,16 @@
 // Copyright (c) 2026 Rangel Reale, MIT license: licenses/favdir.txt
 #include "ui/style/IconLibrary.h"
 
+#include "protocol/PillLook.h"
+
 #include <QCache>
 #include <QFile>
 #include <QHash>
+#include <QMutex>
 #include <QPainter>
 #include <QStringList>
 #include <QSvgRenderer>
+#include <QtMath>
 
 #include <algorithm>
 #include <array>
@@ -109,6 +113,18 @@ double contrast(const QColor &a, const QColor &b)
     return (high + 0.05) / (low + 0.05);
 }
 
+struct Images {
+    QMutex mutex;
+    QHash<QString, QImage> byId;
+};
+
+// Those of the user, few and small: they stay until the program ends.
+Images &images()
+{
+    static Images all;
+    return all;
+}
+
 } // namespace
 
 const QList<Icon> &all()
@@ -157,9 +173,50 @@ QList<const Icon *> search(const QString &text)
     return found;
 }
 
+void addImages(const PillLooks &looks)
+{
+    for (const ChosenLook &chosen : looks.all()) {
+        if (!chosen.look.image.isEmpty())
+            addImage(chosen.look.icon, chosen.look.image);
+    }
+}
+
+void addImage(const QString &id, const QByteArray &png)
+{
+    Images &all = images();
+    const QMutexLocker lock(&all.mutex);
+    if (all.byId.contains(id))
+        return;
+    all.byId.insert(id, QImage::fromData(png, "PNG"));
+}
+
+QImage imageOf(const QString &id)
+{
+    if (!PillLook::isImageId(id))
+        return {};
+    Images &all = images();
+    const QMutexLocker lock(&all.mutex);
+    return all.byId.value(id);
+}
+
 bool paint(QPainter &painter, const QRectF &rect, const QString &id, const QColor &ink,
            const QColor &ground)
 {
+    if (const QImage image = imageOf(id); !image.isNull()) {
+        const qreal side = std::min(rect.width(), rect.height());
+        QRectF place(0, 0, side, side);
+        place.moveCenter(rect.center());
+        painter.save();
+        painter.setRenderHint(QPainter::SmoothPixmapTransform);
+        // Drawn from a copy of about its size: a painter alone makes a much smaller one rough.
+        const int pixels = qCeil(side * painter.device()->devicePixelRatio());
+        painter.drawImage(
+            place, pixels * 2 <= image.width()
+                       ? image.scaled(pixels, pixels, Qt::KeepAspectRatio, Qt::SmoothTransformation)
+                       : image);
+        painter.restore();
+        return true;
+    }
     const Icon *icon = find(id);
     if (!icon)
         return false;

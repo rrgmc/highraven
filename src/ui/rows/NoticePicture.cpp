@@ -89,12 +89,12 @@ void letters(QPainter &painter, const QRectF &rect, const QString &text, const Q
     font.setPixelSize(100);
     font.setWeight(QFont::Bold);
     QPainterPath path;
+    path.setFillRule(Qt::WindingFill); // the strokes of a letter may overlap
     path.addText(0, 0, font, text);
     const QRectF bounds = path.boundingRect();
     if (bounds.isEmpty())
         return;
-    const qreal scale =
-        std::min(rect.width() / bounds.width(), rect.height() / bounds.height());
+    const qreal scale = std::min(rect.width() / bounds.width(), rect.height() / bounds.height());
     painter.save();
     painter.translate(rect.center());
     painter.scale(scale, scale);
@@ -117,6 +117,16 @@ void drawSign(QPainter &painter, const QRectF &rect, const Sign &sign)
 
 void drawProject(QPainter &painter, const QString &project, const QString &chosen)
 {
+    if (const QImage image = iconlibrary::imageOf(chosen); !image.isNull()) {
+        // It has its own shape, and only loses its corners where it fills the square.
+        QPainterPath shape;
+        shape.addRoundedRect(kProject, kProject.width() * kRound, kProject.width() * kRound);
+        painter.save();
+        painter.setClipPath(shape);
+        iconlibrary::paint(painter, kProject, chosen, {}, {});
+        painter.restore();
+        return;
+    }
     // A logo has its own color for the tile, as its app's icon mostly has.
     const iconlibrary::Icon *icon = chosen.isEmpty() ? nullptr : iconlibrary::find(chosen);
     const QColor color =
@@ -147,8 +157,8 @@ QString NoticePicture::initials(const QString &project)
         return QString::fromUcs4(reinterpret_cast<const char32_t *>(characters.constData()),
                                  characters.size());
     };
-    const QString two = words.size() > 1 ? first(words[0], 1) + first(words[1], 1)
-                                         : first(words[0], 2);
+    const QString two =
+        words.size() > 1 ? first(words[0], 1) + first(words[1], 1) : first(words[0], 2);
     return two.toUpper();
 }
 

@@ -1615,12 +1615,24 @@ void Board::setAccountName(const QString &id, const QString &name)
 void Board::setLook(const ChosenLook &chosen)
 {
     PillLooks looks = m_looks;
-    looks.set(chosen.field, chosen.value, chosen.look);
+    PillLook look = chosen.look;
+    // A program that does not know images sends only the ID, as of a pill whose text it changes.
+    if (PillLook::isImageId(look.icon) && look.image.isEmpty()) {
+        look.image = m_looks.imageOf(look.icon);
+        if (look.image.isEmpty())
+            throw RequestError(RequestError::Kind::Invalid, u"there is no such image"_s);
+    }
+    looks.set(chosen.field, chosen.value, look);
     if (looks == m_looks)
         return;
     if (looks.size() > PillLooks::kMost) {
         throw RequestError(RequestError::Kind::Invalid,
                            u"there are %1 looks already"_s.arg(PillLooks::kMost));
+    }
+    if (looks.imageBytes() > PillLooks::kMostImages && looks.imageBytes() > m_looks.imageBytes()) {
+        throw RequestError(
+            RequestError::Kind::Invalid,
+            u"the images of all pills would have over %1 bytes"_s.arg(PillLooks::kMostImages));
     }
     m_store.setLooks(looks);
     m_looks = std::move(looks);
