@@ -184,8 +184,8 @@ void Board::load()
         member.isOtherComputers = session.isOtherComputers;
         member.owner = session.owner;
         member.asideWait = session.asideWait;
-        member.seenUntil = session.seenUntil.value_or(kNoTime);
-        if (!session.seenUntil)
+        member.seen = session.seen.value_or(Store::Seen());
+        if (!session.seen)
             fromBefore.append(session.id);
         member.attention = session.attention;
         member.told = session.told;
@@ -217,8 +217,8 @@ void Board::load()
         Store::Transaction transaction(m_store);
         for (const QString &id : std::as_const(fromBefore)) {
             Member &member = m_members.at(id);
-            member.seenUntil = member.timeline.cameUntil();
-            m_store.setSeenUntil(id, member.seenUntil);
+            member.seen = {.until = member.timeline.cameUntil(), .at = time};
+            m_store.setSeen(id, member.seen);
         }
         transaction.commit();
     }
@@ -291,7 +291,8 @@ QMap<qsizetype, QString> Board::apply(const QList<Event> &events, const EventSen
     QSet<QString> ofOthers; // that were not so before
     QSet<QString> taken;    // that belong to the sender from now on
     // Until when I have seen a session, by the events that say so.
-    std::map<QString, Time> seen;
+    std::map<QString, Time> seenUntil;
+    std::map<QString, Store::Seen> seen; // those of them that say something new
     {
         Store::Transaction transaction(m_store);
         QSet<QString> known;
@@ -314,7 +315,7 @@ QMap<qsizetype, QString> Board::apply(const QList<Event> &events, const EventSen
             // for a session that is not known makes none.
             if (event.type == EventType::Seen) {
                 if (member != m_members.end() || known.contains(id))
-                    seen[id] = std::max(seen[id], event.seenUntil);
+                    seenUntil[id] = std::max(seenUntil[id], event.seenUntil);
                 continue;
             }
             if (member == m_members.end() && !known.contains(id)) {
@@ -350,11 +351,15 @@ QMap<qsizetype, QString> Board::apply(const QList<Event> &events, const EventSen
             m_store.setArchived(id, false,
                                 member == m_members.end() ? kNoTime : member->second.unarchivedAt);
         }
-        std::erase_if(seen, [this](const auto &entry) {
-            const auto member = m_members.find(entry.first);
-            const Time before = member == m_members.end() ? kNoTime : member->second.seenUntil;
-            return !storeSeen(entry.first, before, entry.second);
-        });
+        // No mark: the session's computer sends the event to a primary and its secondary alike.
+        for (const auto &[id, until] : seenUntil) {
+            const auto member = m_members.find(id);
+            const Store::Seen before =
+                member == m_members.end() ? Store::Seen() : member->second.seen;
+            const Store::Seen look = storeSeen(id, before, until, time, false);
+            if (look != before)
+                seen.emplace(id, look);
+        }
         transaction.commit();
     }
     for (const QString &id : std::as_const(ofOthers)) {
@@ -388,9 +393,9 @@ QMap<qsizetype, QString> Board::apply(const QList<Event> &events, const EventSen
         noteClock(member, time);
         changed.insert(id);
     }
-    for (const auto &[id, until] : seen) {
+    for (const auto &[id, look] : seen) {
         Member &member = m_members.at(id);
-        member.seenUntil = until;
+        member.seen = look;
         if (noteClock(member, time))
             changed.insert(id);
     }
@@ -472,7 +477,7 @@ Time Board::unseenSince(const Member &member, Time now) const
 {
     if (isArchived(member) || levelOf(member).hidesNews)
         return kNoTime;
-    return member.timeline.newsSince(member.seenUntil, now,
+    return member.timeline.newsSince(member.seen.until, now,
                                      m_settings.notices.afterFor(kTurnFinished));
 }
 
@@ -483,12 +488,34 @@ bool Board::noteClock(Member &member, Time now) const
     return member.stale != wasStale || member.unseenSince != unseenBefore;
 }
 
-bool Board::storeSeen(const QString &id, Time before, Time until)
+Store::Seen Board::storeSeen(const QString &id, const Store::Seen &before, Time until, Time at,
+                             bool isMine)
 {
-    if (until <= before)
-        return false;
-    m_store.setSeenUntil(id, until);
-    return true;
+    if (until <= before.until)
+        return before;
+    Store::Seen seen = before;
+    seen.until = until;
+    seen.at = at;
+    if (isMine) {
+        seen.changed = m_store.nextMarkNumber();
+        seen.isUnsent = true;
+    }
+    m_store.setSeen(id, seen);
+    return seen;
+}
+
+std::map<QString, Store::Seen> Board::seenToSendAnew() const
+{
+    std::map<QString, Store::Seen> all;
+    for (const auto &[id, member] : m_members) {
+        // An archived one shows no news, and most sessions are archived.
+        if (member.archived || !isSet(member.seen.until) || member.seen.isUnsent)
+            continue;
+        Store::Seen seen = member.seen;
+        seen.isUnsent = true;
+        all.emplace(id, seen);
+    }
+    return all;
 }
 
 SessionCategory Board::categoryOf(const Member &member) const
@@ -818,11 +845,10 @@ void Board::setArchived(const QString &id, bool archived)
     m_store.setArchived(id, archived, unarchivedAt);
     m_store.setMarks(id, marks);
     storeTold(id, seen);
-    const bool hasSeenMore = storeSeen(id, found.seenUntil, seenUntil);
+    const Store::Seen look = storeSeen(id, found.seen, seenUntil, time, true);
     transaction.commit();
     countAsTold(found, seen);
-    if (hasSeenMore)
-        found.seenUntil = seenUntil;
+    found.seen = look;
     found.archived = archived;
     found.unarchivedAt = unarchivedAt;
     found.marks = marks;
@@ -887,11 +913,11 @@ void Board::setAside(const QString &id, const QString &wait)
     storeTold(id, seen);
     const QList<qint64> handled = wait.isEmpty() ? QList<qint64>() : m_store.handleNoticesOf(id);
     const Time seenUntil = wait.isEmpty() ? kNoTime : found.timeline.cameUntil();
-    const bool hasSeenMore = storeSeen(id, found.seenUntil, seenUntil);
+    const Store::Seen look = storeSeen(id, found.seen, seenUntil, time, true);
+    const bool hasSeenMore = look != found.seen;
     transaction.commit();
     countAsTold(found, seen);
-    if (hasSeenMore)
-        found.seenUntil = seenUntil;
+    found.seen = look;
     found.asideWait = wait;
     found.attention = attention;
     noteClock(found, time);
@@ -900,6 +926,8 @@ void Board::setAside(const QString &id, const QString &wait)
         emit noticesHandled(handled);
     if (isLevels)
         emit markMade();
+    else if (hasSeenMore)
+        emit lookMade();
 }
 
 void Board::setAttention(const QString &id, const QString &level,
@@ -1004,7 +1032,7 @@ void Board::changeAttention(const QString &id, Member &found, const AttentionRow
     QList<qint64> handled;
     bool archived = found.archived;
     Time unarchivedAt = found.unarchivedAt;
-    bool hasSeenMore = false;
+    Store::Seen look;
     found.attention = next;
     try {
         Store::Transaction transaction(m_store);
@@ -1070,15 +1098,15 @@ void Board::changeAttention(const QString &id, Member &found, const AttentionRow
             handled = m_store.handleNotices(silenced);
         }
         storeTold(id, seen);
-        hasSeenMore = storeSeen(id, found.seenUntil, seenUntil);
+        // Only by hand here: from the other collector it comes as a mark of its own.
+        look = storeSeen(id, found.seen, seenUntil, now, true);
         transaction.commit();
     } catch (...) {
         found.attention = old;
         throw;
     }
     countAsTold(found, seen);
-    if (hasSeenMore)
-        found.seenUntil = seenUntil;
+    found.seen = look;
     found.archived = archived;
     found.unarchivedAt = unarchivedAt;
     noteClock(found, now);
@@ -1129,6 +1157,13 @@ SessionMark Board::markOf(const QString &id, const QString &name, const Store::A
     return mark;
 }
 
+SessionMark Board::markOf(const QString &id, const Store::Seen &seen)
+{
+    SessionMark mark{id, SessionMark::Kind::Seen, false, std::nullopt, seen.at};
+    mark.seenUntil = seen.until;
+    return mark;
+}
+
 Board::MarksPage Board::marksAfter(qint64 since, const QString &machine) const
 {
     MarksPage page;
@@ -1137,6 +1172,8 @@ Board::MarksPage Board::marksAfter(qint64 since, const QString &machine) const
             continue;
         if (member.marks.changed > since)
             page.marks += marksOf(id, member, Store::Marks::Archive | Store::Marks::Category);
+        if (member.seen.changed > since)
+            page.marks.append(markOf(id, member.seen));
         for (const auto &[name, said] : member.attention.asKeyValueRange()) {
             if (said.changed > since)
                 page.marks.append(markOf(id, name, said));
@@ -1166,6 +1203,11 @@ void Board::takePrimaryMarks(const QList<SessionMark> &marks, qint64 newest, con
 
 // Each mark does what it would have done at its time: an archive leaves a session that has had an
 // event since as it is, and bringing one back starts its clock at that time.
+//
+// How far I have seen a session is the later of the two on both sides, so any order of exchange
+// ends the same. Only a side that is behind is sent the other's time, and once: the secondary when
+// it sent an earlier one, with the next GET /marks, and the primary when it gave an earlier one,
+// with the next POST /marks. What is taken is not sent back, so it ends there.
 QStringList Board::applyMarks(const QList<SessionMark> &marks, const QString &machine, Tie tie)
 {
     struct Change {
@@ -1177,7 +1219,10 @@ QStringList Board::applyMarks(const QList<SessionMark> &marks, const QString &ma
         // On a primary, a secondary's mark did not count, and its own differs: it goes to the
         // secondary again with the next GET /marks, so that both end the same.
         bool isToTell = false;
+        Store::Seen seen{};
+        bool isSeenToTell = false; // the same of what I have seen
     };
+    const Time time = now();
     QStringList unknown;
     std::map<QString, Change> changes;
     QList<SessionMark> attention;
@@ -1195,11 +1240,31 @@ QStringList Board::applyMarks(const QList<SessionMark> &marks, const QString &ma
             attention.append(mark);
             continue;
         }
-        Change &change = changes
-                             .try_emplace(mark.session,
-                                          Change{member.marks, member.archived, member.unarchivedAt,
-                                                 member.isCategoryManual, member.categoryId, false})
-                             .first->second;
+        Change &change =
+            changes
+                .try_emplace(mark.session, Change{member.marks, member.archived,
+                                                  member.unarchivedAt, member.isCategoryManual,
+                                                  member.categoryId, false, member.seen, false})
+                .first->second;
+        if (mark.kind == SessionMark::Kind::Seen) {
+            // From a clock that is far ahead: the session's events have other times here, and it
+            // would hide what is yet to happen.
+            if (mark.seenUntil > time + kClockAhead)
+                continue;
+            if (mark.seenUntil > change.seen.until) {
+                change.seen.until = mark.seenUntil;
+                change.seen.at = mark.at;
+                change.seen.isUnsent = false;
+            } else if (mark.seenUntil < change.seen.until) {
+                if (tie == Tie::KeepOwn)
+                    change.isSeenToTell = true;
+                else
+                    change.seen.isUnsent = true;
+            } else if (tie == Tie::TakeTheirs) {
+                change.seen.isUnsent = false; // the primary has it already
+            }
+            continue;
+        }
         const bool isArchive = mark.kind == SessionMark::Kind::Archived;
         const Time own = isArchive ? change.marks.archivedAt : change.marks.categoryAt;
         // Not by comparing optionals, which gcc 13 at -O3 takes for one read empty.
@@ -1237,13 +1302,16 @@ QStringList Board::applyMarks(const QList<SessionMark> &marks, const QString &ma
         change.categoryId = mark.category.value_or(0);
     }
 
-    const Time time = now();
     QSet<QString> changed;
     std::map<QString, QList<Wait>> seen;
     {
         Store::Transaction transaction(m_store);
         for (auto &[id, change] : changes) {
             const Member &member = m_members.at(id);
+            if (change.isSeenToTell)
+                change.seen.changed = m_store.nextMarkNumber();
+            if (change.seen != member.seen)
+                m_store.setSeen(id, change.seen);
             // A tie taken from the primary can change the category alone.
             if (!change.isToTell && change.marks == member.marks &&
                 change.archived == member.archived && change.unarchivedAt == member.unarchivedAt &&
@@ -1266,9 +1334,14 @@ QStringList Board::applyMarks(const QList<SessionMark> &marks, const QString &ma
         }
         transaction.commit();
     }
-    for (const QString &id : std::as_const(changed)) {
+    for (const auto &[id, change] : changes) {
         Member &member = m_members.at(id);
-        const Change &change = changes.at(id);
+        member.seen = change.seen;
+        if (!changed.contains(id)) {
+            if (noteClock(member, time))
+                changed.insert(id);
+            continue;
+        }
         member.marks = change.marks;
         member.archived = change.archived;
         member.unarchivedAt = change.unarchivedAt;
@@ -1350,6 +1423,8 @@ QList<SessionMark> Board::pendingMarks(const QString &machine)
         if (!isOf(member, machine) || member.isOtherComputers)
             continue;
         pending += marksOf(id, member, marks.unsent);
+        if (member.seen.isUnsent)
+            pending.append(markOf(id, member.seen));
         for (const auto &[name, said] : member.attention.asKeyValueRange()) {
             if (said.isUnsent)
                 pending.append(markOf(id, name, said));
@@ -1371,11 +1446,20 @@ void Board::acknowledgeMarks(const QList<SessionMark> &sent, const QStringList &
     const Time oldest = now() - kMarkWait;
     std::map<QString, Store::Marks> taken;
     std::map<QString, AttentionRows> takenAttention;
+    std::map<QString, Store::Seen> takenSeen;
     for (const SessionMark &mark : sent) {
         const auto found = m_members.find(mark.session);
         if (found == m_members.end() || (unknown.contains(mark.session) && mark.at >= oldest))
             continue;
         const Member &member = found->second;
+        if (mark.kind == SessionMark::Kind::Seen) {
+            if (member.seen.isUnsent && markOf(mark.session, member.seen) == mark) {
+                Store::Seen seen = member.seen;
+                seen.isUnsent = false;
+                takenSeen.insert_or_assign(mark.session, seen);
+            }
+            continue;
+        }
         if (mark.kind == SessionMark::Kind::Attention || mark.kind == SessionMark::Kind::Switch) {
             const QString name =
                 mark.kind == SessionMark::Kind::Attention ? Store::Attention::kLevel : mark.id;
@@ -1398,7 +1482,7 @@ void Board::acknowledgeMarks(const QList<SessionMark> &sent, const QStringList &
     std::erase_if(taken, [this](const auto &entry) {
         return entry.second == m_members.at(entry.first).marks;
     });
-    if (taken.empty() && takenAttention.empty())
+    if (taken.empty() && takenAttention.empty() && takenSeen.empty())
         return;
     Store::Transaction transaction(m_store);
     for (const auto &[id, marks] : taken)
@@ -1407,9 +1491,13 @@ void Board::acknowledgeMarks(const QList<SessionMark> &sent, const QStringList &
         for (const auto &[name, said] : rows.asKeyValueRange())
             m_store.setAttention(id, name, said);
     }
+    for (const auto &[id, seen] : takenSeen)
+        m_store.setSeen(id, seen);
     transaction.commit();
     for (const auto &[id, marks] : taken)
         m_members.at(id).marks = marks;
+    for (const auto &[id, seen] : takenSeen)
+        m_members.at(id).seen = seen;
     for (const auto &[id, rows] : takenAttention)
         m_members.at(id).attention.insert(rows);
 }
@@ -1560,6 +1648,8 @@ void Board::takeCopy(const Categories &categories, const QHash<QString, QString>
             unsent.emplace(id, left);
         }
     }
+    const std::map<QString, Store::Seen> seen =
+        isSamePrimary ? std::map<QString, Store::Seen>() : seenToSendAnew();
     {
         Store::Transaction transaction(m_store);
         m_store.replaceCopied(categories, accountNames, looks);
@@ -1569,6 +1659,8 @@ void Board::takeCopy(const Categories &categories, const QHash<QString, QString>
         }
         for (const auto &[id, marks] : unsent)
             m_store.setMarks(id, marks);
+        for (const auto &[id, look] : seen)
+            m_store.setSeen(id, look);
         // The numbers of GET /marks are another primary's.
         if (!isSamePrimary)
             m_store.setMarksFetched(0);
@@ -1583,6 +1675,8 @@ void Board::takeCopy(const Categories &categories, const QHash<QString, QString>
     }
     for (const auto &[id, marks] : unsent)
         m_members.at(id).marks = marks;
+    for (const auto &[id, look] : seen)
+        m_members.at(id).seen = look;
     m_categories = m_store.categories();
     QHash<QString, QString> names = m_store.accountNames();
     const bool isRenamed = names != m_accountNames;
@@ -1607,11 +1701,16 @@ void Board::takeCopy(const Categories &categories, const QHash<QString, QString>
 
 void Board::followCopy(const QString &from, const QString &to)
 {
+    const std::map<QString, Store::Seen> seen = seenToSendAnew();
     Store::Transaction transaction(m_store);
     if (m_store.categoriesFrom() == from)
         m_store.setCategoriesFrom(to);
     m_store.setMarksFetched(0);
+    for (const auto &[id, look] : seen)
+        m_store.setSeen(id, look);
     transaction.commit();
+    for (const auto &[id, look] : seen)
+        m_members.at(id).seen = look;
 }
 
 bool Board::leaveCopy()
@@ -1625,6 +1724,7 @@ bool Board::leaveCopy()
     transaction.commit();
     for (auto &[id, member] : m_members) {
         member.marks.unsent = 0;
+        member.seen.isUnsent = false;
         for (Store::Attention &said : member.attention)
             said.isUnsent = false;
     }
@@ -2018,16 +2118,18 @@ void Board::handleNoticesOf(const QString &sessionId)
     Store::Transaction transaction(m_store);
     const QList<qint64> changed = m_store.handleNoticesOf(sessionId);
     const Time until = found == m_members.end() ? kNoTime : found->second.timeline.cameUntil();
-    const bool hasSeenMore =
-        found != m_members.end() && storeSeen(sessionId, found->second.seenUntil, until);
+    const Store::Seen before = found == m_members.end() ? Store::Seen() : found->second.seen;
+    const Store::Seen look = storeSeen(sessionId, before, until, time, true);
     transaction.commit();
-    if (hasSeenMore) {
-        found->second.seenUntil = until;
+    if (look != before) {
+        found->second.seen = look;
         if (noteClock(found->second, time))
             emit sessionsChanged({sessionId});
     }
     if (!changed.isEmpty())
         emit noticesHandled(changed);
+    if (look != before)
+        emit lookMade();
 }
 
 QList<qint64> Board::handledNotices() const
@@ -2146,7 +2248,7 @@ std::optional<std::chrono::milliseconds> Board::untilNextNews() const
         // With older news it changes nothing.
         if (isArchived(member) || levelOf(member).hidesNews || isSet(member.unseenSince))
             continue;
-        const Time due = member.timeline.nextNews(member.seenUntil, held);
+        const Time due = member.timeline.nextNews(member.seen.until, held);
         if (due > time && (!isSet(next) || due < next))
             next = due;
     }
@@ -2372,6 +2474,8 @@ bool Board::prune()
 
 bool Board::hasMarkToSend(const Member &member, Time now)
 {
+    // Not that I looked at it, which would keep every session that I open for longer. The other
+    // collector has archived it by the same clocks, and shows no news of it.
     const Time oldest = now - kMarkWait;
     const Store::Marks &marks = member.marks;
     return ((marks.unsent & Store::Marks::Archive) != 0 && marks.archivedAt >= oldest) ||
