@@ -2,10 +2,13 @@ package com.rangelreale.highraven.ui
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.PathParser
+import com.rangelreale.highraven.live.SAMPLE_IMAGE
 import com.rangelreale.highraven.meaning.IconLibrary
+import com.rangelreale.highraven.meaning.PillImage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -55,5 +58,13 @@ class PillIconsTest {
         assertEquals(Color(0xFFD97757), color("brand:claude", Color.White))
         assertEquals("black on black", ink, color("brand:openai", Color.Black))
         assertEquals("a line icon", ink, color("lucide:laptop", Color.White))
+    }
+
+    @Test
+    fun anImageCanBeDrawn() {
+        val image = checkNotNull(PillImage.of("image:1c85ebe09688381734e6e621487ea5a0", SAMPLE_IMAGE))
+        val picture = checkNotNull(pictureOf(image))
+        assertEquals(128 to 128, picture.width to picture.height)
+        assertSame("decoded once", picture, pictureOf(image))
     }
 }

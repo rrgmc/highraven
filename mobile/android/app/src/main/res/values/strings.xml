@@ -159,6 +159,7 @@
     <string name="pill_text">At most 24 characters</string>
     <string name="pill_shows_icon">Icon only</string>
     <string name="pill_icon">Icon</string>
+    <string name="pill_icon_image">An image, chosen on a computer</string>
     <string name="pill_icon_own">The usual one</string>
     <string name="pill_icon_use_own">Use the usual one</string>
     <string name="pill_icon_choose">Choose an icon</string>

@@ -59,11 +59,16 @@ struct FieldPill: View {
         let share = isDark ? 0.16 : 0.08
         let tint = field.color.mixed(with: ink, by: isDark ? 0.45 : 0.25)
         let label = isIcon ? "" : look.label(for: text)
-        // Until the set is read, and for one that only a newer version has, the field's own.
+        let picture = PillIcons.shared.picture(looks.image(of: look.icon))
+        // Until the set is read, and for one that is not known here, the field's own.
         let chosen = PillIcons.shared.icon(look.icon)
         let color = chosen?.icon.color(ink: tint, ground: ground.mixed(with: field.color, by: share)) ?? tint
         return HStack(spacing: 4) {
-            IconPicture(chosen?.drawn ?? field.icon(of: text), Color(color), size: 12)
+            if let picture {
+                ImagePicture(picture, size: 12)
+            } else {
+                IconPicture(chosen?.drawn ?? field.icon(of: text), Color(color), size: 12)
+            }
             if label.isEmpty {
                 // As high as the others.
                 Text(verbatim: " ").font(.caption).frame(width: 0)
@@ -78,6 +83,6 @@ struct FieldPill: View {
         .overlay { Capsule().strokeBorder(Color(field.color).opacity(0.5)) }
         .accessibilityElement()
         .accessibilityLabel(field.spoken(text))
-        .task(id: look.icon) { if !look.icon.isEmpty { await PillIcons.shared.read() } }
+        .task(id: look.icon) { if !look.icon.isEmpty, picture == nil { await PillIcons.shared.read() } }
     }
 }

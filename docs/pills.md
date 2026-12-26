@@ -55,7 +55,7 @@ For a project with a session on this computer, both begin in its folder.
 - **The UI converts it once,** into a PNG of 128 by 128 pixels, with clear bars where it is not square. The file is not needed any more, and its path is not kept.
 - **It is a part of the look** (`image`), so it goes wherever the looks go: to every window, and to a secondary. `icon` is then `image:` and the start of its hash.
 - **The collector only looks at its first bytes and its size,** as it has no code for images. All images together may have 2 MB, since the looks are always sent whole. That is over 100 icons.
-- **The phones do not show images yet:** a pill has the field's own icon there. A look that is changed there keeps its image, as the collector knows it by its ID.
+- **The phones show it too** (`PillImage`, in both apps), and check that it is what its ID says. An image can only be chosen on a computer. A look that is changed on a phone keeps its image: the phone sends the ID alone, as the collector knows the image by it.
 
 ## The icon set
 
