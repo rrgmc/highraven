@@ -1190,7 +1190,7 @@ A secondary of Home on Desk moves with Desk: Desk's yes is for its collector too
 - **The categories:** as the collector switches, the categories that were Home's count as Laptop's, in one transaction with forgetting the `since` of `GET /marks`, which counted Home's changes. So the first copy from Laptop keeps a session's category by its ID, also when Laptop has renamed it since, and Laptop's marks are all asked for once. A switch that the database refuses leaves the categories to be kept by their names, and `since` is forgotten at that first copy all the same, as at any first copy from another primary.
 - **The marks** that Home had not taken stay unsent, and go to Laptop at its first round, as for a session that it does not know yet: they are of the same sessions. Sending one again changes nothing there.
 - **The list of Home's machines** goes at once; Laptop's comes as the copy opens.
-- `tst_primarycopy` goes through the switch, by ID, the marks both ways, a computer that has not moved, one moved without a token, and the switch at the next start; `tst_movesecondary` through the whole of it with the real programs.
+- `tst_primarycopy` goes through the switch, by ID, the marks both ways, a computer that has not moved, one moved without a token, and the switch at the next start; `tst_movecomputer` through the whole of it with the real programs.
 
 ### Stepping down
 

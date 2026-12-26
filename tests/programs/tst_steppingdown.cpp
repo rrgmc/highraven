@@ -4,19 +4,14 @@
 // says yes with the command; the old primary then tells the computers that it has moved, the
 // secondary becomes the primary, and the old primary its secondary; the desk, told that Home has
 // moved while Home still answers, moves to the new primary after one yes.
-#include "CollectorPrograms.h"
-#include "paired/PairedList.h"
+#include "SecondaryPrograms.h"
 #include "paired/PrimaryRequest.h"
-#include "protocol/ProtocolVersion.h"
 #include "secure/MachinePairer.h"
-#include "secure/PinnedClient.h"
 #include "secure/Tls.h"
-#include "support/Wait.h"
 #include "tray/CollectorRole.h"
 
 #include <QDateTime>
 #include <QElapsedTimer>
-#include <QEventLoop>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -33,65 +28,6 @@ using namespace Qt::StringLiterals;
 namespace
 {
 
-// As the laptop's app would ask the collector that it is paired with.
-PinnedAnswer askWith(const KnownCollector &known, const CollectorProgram &collector,
-                     const QByteArray &token, const QByteArray &method, const QByteArray &path,
-                     const QJsonObject &body = {})
-{
-    PinnedClient client(known.id);
-    client.setAddress(u"127.0.0.1"_s, collector.port());
-    client.setToken(token);
-    client.setHeader(kProtocolHeader, QByteArray::number(protocolVersion()));
-    PinnedAnswer answer;
-    QEventLoop loop;
-    QObject::connect(client.send(method, path, body, 30s), &PinnedReply::finished, &loop,
-                     [&](const PinnedAnswer &given) {
-                         answer = given;
-                         loop.quit();
-                     });
-    loop.exec();
-    return answer;
-}
-
-std::optional<KnownCollector> knownBy(const Machine &machine)
-{
-    QString error;
-    const auto content = PairedList(machine.paths()).load(&error);
-    if (!content || content->collectors.size() != 1)
-        return std::nullopt;
-    return content->collectors.first();
-}
-
-// What the machine's app does to let its collector be a secondary (docs/protocol.md, "A
-// secondary's token").
-QString askForToken(const Machine &laptop, const CollectorProgram &primary)
-{
-    const auto known = knownBy(laptop);
-    if (!known)
-        return u"no list"_s;
-    const PinnedAnswer answer =
-        askWith(*known, primary, known->uiToken, "POST", "/machines/this/secondary");
-    const QByteArray token =
-        answer.json().value_or(QJsonObject())["collector_token"_L1].toString().toLatin1();
-    if (token.isEmpty())
-        return u"no token: %1 %2"_s.arg(answer.status).arg(QString::fromUtf8(answer.body));
-    QString error;
-    const bool kept = PairedList(laptop.paths())
-                          .change(
-                              [&](PairedList::Content &now) {
-                                  if (KnownCollector *found = now.find(known->id))
-                                      found->collectorToken = token;
-                              },
-                              &error);
-    return kept ? QString() : error;
-}
-
-PairedList::Content listOf(const Machine &machine)
-{
-    QString error;
-    return PairedList(machine.paths()).load(&error).value_or(PairedList::Content());
-}
-
 QString stepDownOf(const QJsonArray &machines, const QString &name)
 {
     for (const QJsonValue &machine : machines) {
@@ -99,13 +35,6 @@ QString stepDownOf(const QJsonArray &machines, const QString &name)
             return machine["step_down"_L1].toString();
     }
     return u"none"_s;
-}
-
-QJsonObject fileOf(const CollectorProgram &collector)
-{
-    QFile file(collector.paths().configFile(App::Collector));
-    return file.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(file.readAll()).object()
-                                          : QJsonObject();
 }
 
 } // namespace
@@ -159,21 +88,12 @@ void SteppingDownTest::stepsDownForItsSecondary()
     pairWith(desk, home, {home.place()});
     if (QTest::currentTestFailed())
         return;
-    Program allow(u"highraven-collector"_s,
-                  home.command({u"machines"_s, u"allow-secondary"_s, u"laptop"_s}));
-    QVERIFY(allow.run());
-    QVERIFY2(allow.process().exitCode() == 0, allow.errorOutput().constData());
-    const QString asked = askForToken(machine, home);
-    QVERIFY2(asked.isEmpty(), qPrintable(asked));
-    const auto known = knownBy(machine);
-    QVERIFY(known);
     CollectorProgram laptop(u"Laptop"_s, machine.data());
-    laptop.extra = {{"role"_L1, "secondary"_L1},
-                    {"primary"_L1, QJsonObject{{"name"_L1, "Home"_L1},
-                                               {"fingerprint"_L1, known->id.toString()}}}};
-    QVERIFY(laptop.start());
+    QString error = makeSecondary(laptop, machine, home, u"Home"_s, false);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto known = knownOf(machine, u"Home"_s);
+    QVERIFY(known);
     WAIT_UNTIL(laptop.status()["copy"_L1]["state"_L1] == "copied"_L1, 60000);
-    QString error;
     const auto laptopKey = LocalPairing::read(laptop.paths().dataFolder(App::Collector), &error);
     QVERIFY2(laptopKey, qPrintable(error));
     step("a secondary that has copied");
@@ -215,13 +135,13 @@ void SteppingDownTest::stepsDownForItsSecondary()
     step("the old primary stepped down");
 
     // It tells the computers that it has moved, and changes no setting any more.
-    PinnedAnswer answer = askWith(*known, home, known->uiToken, "GET", "/sessions");
+    PinnedAnswer answer = askAs(*known, known->uiToken, home, "GET", "/sessions");
     QCOMPARE(answer.status, 401);
     QJsonObject body = answer.json().value_or(QJsonObject());
     QCOMPARE(body["error"_L1].toString(), u"moved"_s);
     QCOMPARE(body["primary"_L1]["name"_L1].toString(), u"Laptop"_s);
     QCOMPARE(body["primary"_L1]["fingerprint"_L1].toString(), laptopKey->fingerprint.toString());
-    answer = askWith(*known, home, known->watcherToken, "GET", "/healthz");
+    answer = askAs(*known, known->watcherToken, home, "GET", "/healthz");
     QCOMPARE(answer.status, 401);
     QCOMPARE(answer.json().value_or(QJsonObject())["error"_L1].toString(), u"moved"_s);
     QCOMPARE(home.ask("PUT", "/settings", {{"rules"_L1, QJsonObject{{"stuck"_L1, "2h"_L1}}}})
@@ -279,7 +199,7 @@ void SteppingDownTest::stepsDownForItsSecondary()
     QCOMPARE(settings["role"_L1].toString(), u"secondary"_s);
     QCOMPARE(settings["primary"_L1]["name"_L1].toString(), u"Laptop"_s);
     QCOMPARE(home.status()["step_down"_L1]["replaced_by"_L1]["name"_L1].toString(), u"Laptop"_s);
-    answer = askWith(*known, home, known->uiToken, "GET", "/sessions");
+    answer = askAs(*known, known->uiToken, home, "GET", "/sessions");
     QCOMPARE(answer.json().value_or(QJsonObject())["error"_L1].toString(), u"moved"_s);
     step("the old primary is a secondary of the new one");
 

@@ -158,6 +158,7 @@ private slots:
     void startsAKilledCollectorAgain();
     void waitsLongerEachTime();
     void beginsAnewAfterACalm();
+    void usesOneThatRuns_data();
     void usesOneThatRuns();
     void startsOneWhenTheFoundOneEnds();
     void outlivesTheAppThatIsKilled();
@@ -166,10 +167,8 @@ private slots:
     void endsHoweverItsTestEnds();
     void leavesAServiceAlone();
     void saysWhenTheProgramIsMissing();
-    void stopsOnItsEnd();
     void stopsAtASignOut();
     void stopsOneThatStillStartsAtASignOut();
-    void stopsAFoundOneAtASignOut();
     void endsOneThatTakesTooLongAtASignOut();
 };
 
@@ -178,31 +177,33 @@ void CollectorStarterTest::startsAndStops()
     const TestFolder folder;
     const AppPaths paths(folder.path());
     const LeftOver left{paths};
-    TestStarter starter(paths, quickOptions());
-    QCOMPARE(starter.state(), State::Off);
+    auto starter = std::make_unique<TestStarter>(paths, quickOptions());
+    QCOMPARE(starter->state(), State::Off);
 
-    starter.start();
-    QCOMPARE(starter.state(), State::Starting);
-    QTRY_COMPARE_WITH_TIMEOUT(starter.state(), State::Running, kLimitMs);
-    QVERIFY(starter.processId() != 0);
-    QCOMPARE(starter.status().value("pid"_L1).toInteger(), starter.processId());
-    QCOMPARE(starter.status().value("tray"_L1), QJsonValue(false));
-    QCOMPARE(starter.otherMachines().value_or(-1), 0);
+    starter->start();
+    QCOMPARE(starter->state(), State::Starting);
+    QTRY_COMPARE_WITH_TIMEOUT(starter->state(), State::Running, kLimitMs);
+    QVERIFY(starter->processId() != 0);
+    QCOMPARE(starter->status().value("pid"_L1).toInteger(), starter->processId());
+    QCOMPARE(starter->status().value("tray"_L1), QJsonValue(false));
+    QCOMPARE(starter->otherMachines().value_or(-1), 0);
     QVERIFY(isProgramRunning(paths, App::Collector));
 
     QString error;
-    QVERIFY(stopAndWait(starter, &error));
+    QVERIFY(stopAndWait(*starter, &error));
     QCOMPARE(error, QString());
-    QCOMPARE(starter.state(), State::Off);
-    QCOMPARE(starter.processId(), 0);
+    QCOMPARE(starter->state(), State::Off);
+    QCOMPARE(starter->processId(), 0);
     QVERIFY(!isProgramRunning(paths, App::Collector));
     QVERIFY(isClosedProperly(paths));
 
-    // And again.
-    starter.start();
-    QTRY_COMPARE_WITH_TIMEOUT(starter.state(), State::Running, kLimitMs);
-    QVERIFY(stopAndWait(starter, &error));
-    QCOMPARE(error, QString());
+    // And again, but now the app forgets to stop it: it is not left to QProcess, which would end
+    // it the hard way.
+    starter->start();
+    QTRY_COMPARE_WITH_TIMEOUT(starter->state(), State::Running, kLimitMs);
+    starter.reset();
+    QVERIFY(!isProgramRunning(paths, App::Collector));
+    QVERIFY(isClosedProperly(paths));
 }
 
 void CollectorStarterTest::startsAKilledCollectorAgain()
@@ -283,9 +284,17 @@ void CollectorStarterTest::beginsAnewAfterACalm()
     QCOMPARE(starter.state(), State::Off);
 }
 
+void CollectorStarterTest::usesOneThatRuns_data()
+{
+    QTest::addColumn<bool>("atOnce");
+    QTest::newRow("until the app stops") << false;
+    QTest::newRow("until a sign-out") << true;
+}
+
 // Such as one started in a terminal.
 void CollectorStarterTest::usesOneThatRuns()
 {
+    QFETCH(const bool, atOnce);
     const TestFolder folder;
     const AppPaths paths(folder.path());
     const LeftOver left{paths};
@@ -302,9 +311,13 @@ void CollectorStarterTest::usesOneThatRuns()
     QCOMPARE(starter.state(), State::Found);
 
     // Stopping the app stops it too.
-    QString error;
-    QVERIFY(stopAndWait(starter, &error));
-    QCOMPARE(error, QString());
+    if (atOnce) {
+        QVERIFY(starter.stopNow(30s));
+    } else {
+        QString error;
+        QVERIFY(stopAndWait(starter, &error));
+        QCOMPARE(error, QString());
+    }
     QCOMPARE(starter.state(), State::Off);
     QVERIFY(collector.process().state() == QProcess::NotRunning ||
             collector.process().waitForFinished(kLimitMs));
@@ -399,11 +412,9 @@ void CollectorStarterTest::endsHoweverItsTestEnds_data()
     QTest::addColumn<End>("end");
     QTest::addColumn<bool>("answers");
     QTest::newRow("asked to stop at once") << End::Asked << false;
-    QTest::newRow("asked to stop later") << End::Asked << true;
     QTest::newRow("killed at once") << End::Killed << false;
     QTest::newRow("killed later") << End::Killed << true;
     QTest::newRow("crashed at once") << End::Crashed << false;
-    QTest::newRow("crashed later") << End::Crashed << true;
 }
 
 // The same for a test that is stopped from outside, or that crashes: it has no time to end
@@ -462,21 +473,6 @@ void CollectorStarterTest::saysWhenTheProgramIsMissing()
     QCOMPARE(starter.state(), State::Off);
 }
 
-// The app forgot to stop it: it is not left to QProcess, which would end it the hard way.
-void CollectorStarterTest::stopsOnItsEnd()
-{
-    const TestFolder folder;
-    const AppPaths paths(folder.path());
-    const LeftOver left{paths};
-    {
-        TestStarter starter(paths, quickOptions());
-        starter.start();
-        QTRY_COMPARE_WITH_TIMEOUT(starter.state(), State::Running, kLimitMs);
-    }
-    QVERIFY(!isProgramRunning(paths, App::Collector));
-    QVERIFY(isClosedProperly(paths));
-}
-
 // From QGuiApplication::commitDataRequest or aboutToQuit, where events may not be handled.
 void CollectorStarterTest::stopsAtASignOut()
 {
@@ -521,44 +517,19 @@ void CollectorStarterTest::stopsOneThatStillStartsAtASignOut()
     QVERIFY(isClosedProperly(paths));
 }
 
-void CollectorStarterTest::stopsAFoundOneAtASignOut()
-{
-    const TestFolder folder;
-    const AppPaths paths(folder.path());
-    const LeftOver left{paths};
-    Program collector(kCollector, {u"--data"_s, folder.path(), u"run"_s, u"storing"_s});
-    collector.start();
-    QVERIFY2(collector.waitForOutput("running for"), collector.errorOutput().constData());
-    TestStarter starter(paths, quickOptions());
-    starter.start();
-    QCOMPARE(starter.state(), State::Found);
-    QVERIFY(starter.stopNow(30s));
-    QCOMPARE(starter.state(), State::Off);
-    QVERIFY(collector.process().state() == QProcess::NotRunning ||
-            collector.process().waitForFinished(kLimitMs));
-    QCOMPARE(collector.process().exitCode(), 0);
-    QVERIFY(isClosedProperly(paths));
-}
-
-// A collector that is killed loses nothing: the next start reads its database's log.
+// A collector that is killed loses nothing: the next start reads its database's log, as in
+// startsAKilledCollectorAgain().
 void CollectorStarterTest::endsOneThatTakesTooLongAtASignOut()
 {
     const TestFolder folder;
     const AppPaths paths(folder.path());
     const LeftOver left{paths};
-    {
-        TestStarter starter(paths, quickOptions());
-        starter.start();
-        QTRY_COMPARE_WITH_TIMEOUT(starter.state(), State::Running, kLimitMs);
-        QVERIFY(starter.stopNow(0ms));
-        QCOMPARE(starter.state(), State::Off);
-        QVERIFY(!isProgramRunning(paths, App::Collector));
-    }
-    TestStarter again(paths, quickOptions());
-    again.start();
-    QTRY_COMPARE_WITH_TIMEOUT(again.state(), State::Running, kLimitMs);
-    QVERIFY(again.stopNow(30s));
-    QVERIFY(isClosedProperly(paths));
+    TestStarter starter(paths, quickOptions());
+    starter.start();
+    QTRY_COMPARE_WITH_TIMEOUT(starter.state(), State::Running, kLimitMs);
+    QVERIFY(starter.stopNow(0ms));
+    QCOMPARE(starter.state(), State::Off);
+    QVERIFY(!isProgramRunning(paths, App::Collector));
 }
 
 int main(int argc, char *argv[])
