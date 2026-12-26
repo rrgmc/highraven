@@ -1,5 +1,5 @@
-# Many functions that start whole collectors: together they take up to 100 s on a busy runner, close to
-# the limit.
+# Many functions that start whole collectors: together they take about 20 s on a quiet computer, and
+# several times that on a busy runner.
 highraven_add_test(tst_collector COST 10 PARTS 2 LABELS slow
     SOURCES tst_collector.cpp Events.h
     LIBRARIES highraven_collector_core highraven_fake_forges highraven_secure_test_support

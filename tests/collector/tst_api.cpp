@@ -1859,11 +1859,11 @@ void ApiTest::givesNotices()
     QCOMPARE(answer.json["newest"_L1].toInteger(), 3);
 
     const auto asked = [&server](const QByteArray &token) {
-        const QJsonObject answer = withToken(server, token, "GET", u"/notices"_s).json;
+        const QJsonObject json = withToken(server, token, "GET", u"/notices"_s).json;
         QList<qint64> ids;
-        for (const QJsonValue &notice : answer["notices"_L1].toArray())
+        for (const QJsonValue &notice : json["notices"_L1].toArray())
             ids.append(notice["id"_L1].toInteger());
-        return std::pair{ids, answer["newest"_L1].toInteger()};
+        return std::pair{ids, json["newest"_L1].toInteger()};
     };
     QCOMPARE(asked(kToken.toUtf8()), std::pair(QList<qint64>{1, 2, 3}, qint64(3)));
     QCOMPARE(asked(kViewerToken), std::pair(QList<qint64>{1}, qint64(2)));
