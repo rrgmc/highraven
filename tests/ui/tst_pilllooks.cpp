@@ -63,8 +63,7 @@ class PillLooksTest : public QObject
     Q_OBJECT
 
 private slots:
-    void everyIconDraws();
-    void everyIconStaysInItsBox();
+    void everyIconDrawsInItsBox();
     void searchFinds_data();
     void searchFinds();
     void searchPutsTheTitleFirst();
@@ -77,31 +76,26 @@ private slots:
     void aShortTextThatSaysNothingIsTheFullName();
 };
 
-void PillLooksTest::everyIconDraws()
+// The shapes of an icon are joined into one path, where a wrong move sends the next one off.
+void PillLooksTest::everyIconDrawsInItsBox()
 {
+    constexpr int box = 24;
+    constexpr int around = 24;
+    const QRect allowed = QRect(around, around, box, box).adjusted(-1, -1, 1, 1);
     QVERIFY(iconlibrary::all().size() > 5000);
     QSet<QString> ids;
     for (const iconlibrary::Icon &icon : iconlibrary::all()) {
         QVERIFY2(!ids.contains(icon.id), qPrintable(icon.id));
         ids.insert(icon.id);
         QVERIFY2(!icon.title.isEmpty(), qPrintable(icon.id));
-        QVERIFY2(inkOf(drawn(icon.id, Qt::black, Qt::white)).alpha() > 0, qPrintable(icon.id));
-    }
-}
 
-// The shapes of an icon are joined into one path, where a wrong move sends the next one off.
-void PillLooksTest::everyIconStaysInItsBox()
-{
-    constexpr int box = 24;
-    constexpr int around = 24;
-    const QRect allowed = QRect(around, around, box, box).adjusted(-1, -1, 1, 1);
-    for (const iconlibrary::Icon &icon : iconlibrary::all()) {
         QImage image(box + 2 * around, box + 2 * around, QImage::Format_ARGB32);
         image.fill(Qt::transparent);
         QPainter painter(&image);
         iconlibrary::paint(painter, QRectF(around, around, box, box), icon.id, Qt::black,
                            Qt::white);
         painter.end();
+        QVERIFY2(inkOf(image).alpha() > 0, qPrintable(icon.id));
         for (int y = 0; y < image.height(); ++y) {
             for (int x = 0; x < image.width(); ++x) {
                 if (!allowed.contains(x, y))
