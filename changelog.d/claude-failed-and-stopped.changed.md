@@ -1,1 +1,0 @@
-- A turn of Claude Code that you stop shows as finished at once, no longer after some seconds. For this, install the hooks again in the window **Coding Agents**, which opens by itself. Claude Code has to be version 2.1.332 or newer.

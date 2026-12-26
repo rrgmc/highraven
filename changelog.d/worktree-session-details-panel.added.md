@@ -1,1 +1,0 @@
-- A panel **Session details** for the dashboards. One click on a session in any session list of the same dashboard shows its details in the panel, and with no session selected the panel is empty. **Edit Panel...** can link it to one list.

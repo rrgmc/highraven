@@ -4,6 +4,37 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.9.0] - 2026-12-26
+
+### Added
+
+- **Help > Changelog…** in the desktop app shows what changed in each version, and marks the one you have.
+- The details of a session list its subagents: those that run and those that ended in the last minutes, with their type, effort and how long they worked. For Claude Code also what each was started for, and which one started it.
+- The details and the tooltip of the context size say with which effort Claude Code's model works, and until when the prompt cache is warm, or how many tokens the next prompt writes again.
+- A small plugin for Claude Code, installed with the hooks: when you approve something, the dashboards show within a second that the session works again. It counts for new sessions, with Claude Code 2.1.333 or newer.
+- Android: the title of a session is bold when something is new since you last looked: it needs you, failed or finished a turn. TalkBack and the page of the session say so in words. Opening the session on any device makes the title plain again. The titles of all other sessions are lighter than before.
+- The title of a session is bold in the session lists when something is new since you last looked: it needs you, failed or finished a turn. The tooltip and the details say so in words. Opening the session on any device, or selecting it for a second with its details beside the list or in the panel **Session details**, makes the title plain again. The titles of all other sessions are no longer semi-bold.
+- On iPhone and iPad, the title of a session is bold in the session lists when something is new since you last looked: it needs you, failed or finished a turn. VoiceOver says so too, and the details of the session say since when. Opening the session on any device makes the title plain again. The titles of all other sessions are no longer semi-bold.
+- A session that I select in Claude's desktop app, after its turn ended or it asked me something, counts as seen. The watcher learns that from the app's own files on this computer. Only that the session was seen leaves the computer, and not when.
+- **Customize Pills…** can take an icon from an image file, such as a project's logo. **Find in Folder…** looks for one in a folder, and lists the images that look like its icon. Every computer shows the image, in the pills and in the notifications. The phone apps show it in the pills too, but it can only be chosen on a computer.
+- A panel **Session details** for the dashboards. One click on a session in any session list of the same dashboard shows its details in the panel, and with no session selected the panel is empty. **Edit Panel...** can link it to one list.
+- A session layout that has the title on a line of its own can show the agent state on that line, before the title: choose **Before the title** under **Place of the state**. The work status stays on the line above.
+
+### Changed
+
+- A session that only waits for a command in the background shows "Idle" after 45 minutes of silence, no longer after 20, as such work is often still running then. The same time counts before a session with silent subagents is "Possibly stuck". A time that you have set yourself stays: it is in the settings of the collector, **One that works in the background, after**.
+- The desktop app's notice of a new version shows what changed in every version since yours, not only in the newest, and no longer hides it behind a button.
+- A turn of Claude Code that you stop shows as finished at once, no longer after some seconds. For this, install the hooks again in the window **Coding Agents**, which opens by itself. Claude Code has to be version 2.1.332 or newer.
+- **Install Hooks** and `install` put in everything at once: the hooks, the commands such as `/highraven-summary`, the plugin for Claude Code and the task list of Codex. The boxes in **Coding Agents** and the option `--task-list` are gone. Where a part is missing, the hooks show as out of date once.
+- Notifications now lead with the project, on every computer and on the phones. Its name is the title, and its icon is beside the text, with the status as a small badge. A project without an icon of its own shows its initials, always in the same color. The computer's name is left out, and so is the row of pills on Windows. What ntfy sends leads with the project too, without a picture.
+- A session list whose layout has the agent state as a circle and the work status as a label now always shows the work status, also when it says the same as the state, such as "Idle" or "Working". This includes the built-in layout **Calm**. With both as symbols, there is still one circle where they say the same. The Android and iOS apps follow the same rule.
+- In the settings of a session list, **Edit...** beside **Layout** opens the dialog of the chosen layout at once, no longer the window **Session Layouts**. That window is still in the toolbar, in the menu **View**, and in the panel's menu.
+
+### Fixed
+
+- A Claude Code session whose commands fail one after the other no longer shows "Possibly stuck", and an approved command that fails ends "Needs input".
+- A session that reports its summary or progress at an interval no longer notifies again of a question that is still open. The first notification stays until you answer. A new question still notifies.
+
 ## [1.8.0] - 2026-12-26
 
 ### Changed

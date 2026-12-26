@@ -1,2 +1,0 @@
-- The details of a session list its subagents: those that run and those that ended in the last minutes, with their type, effort and how long they worked. For Claude Code also what each was started for, and which one started it.
-- The details and the tooltip of the context size say with which effort Claude Code's model works, and until when the prompt cache is warm, or how many tokens the next prompt writes again.
