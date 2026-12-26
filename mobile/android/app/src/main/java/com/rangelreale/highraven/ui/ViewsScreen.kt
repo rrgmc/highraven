@@ -51,6 +51,7 @@ import com.rangelreale.highraven.meaning.SessionList
 import com.rangelreale.highraven.meaning.SessionListSettings
 import com.rangelreale.highraven.meaning.SessionLook
 import com.rangelreale.highraven.meaning.SessionSearch
+import com.rangelreale.highraven.meaning.areSeveral
 import com.rangelreale.highraven.meaning.grounds
 import com.rangelreale.highraven.meaning.missingFrom
 import com.rangelreale.highraven.meaning.sessionListOf
@@ -69,12 +70,12 @@ internal fun SessionsView(
     val now = momentOf(state)
     // The minute that goes by moves a session too: a filter can have an age, and an order the time left.
     val newest = remember(state.data, settings, search, now) {
-        sessionListOf(state.sessionsFor(settings), state.data.categories, settings, now, search, state.data.attention, state.data.accounts)
+        sessionListOf(state.sessionsFor(settings), state.data.categories, settings, now, search, state.data.attention)
     }
     val list = rememberLazyListState()
     val isTouched = remember { mutableStateOf(false) }
     val shown = heldWhile(isTouched.value || list.isScrollInProgress, newest)
-    val rowLook = remember(look, settings.group, shown.differing) { ListLook(look, settings.group, shown.differing) }
+    val rowLook = remember(look, settings.group, state.data.accounts) { ListLook(look, settings.group, areSeveral(state.data.accounts)) }
     val grounds = remember(shown.rows, look, settings.order) { shown.rows.grounds(look, settings.order) }
 
     fun foldAll(isFolded: Boolean) {

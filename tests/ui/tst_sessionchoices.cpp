@@ -335,66 +335,50 @@ private slots:
                 others << each.name + "*";
                 others.sort();
                 QCOMPARE(pillsOf(parts(width)), others);
-                choice.*each.field = Field::WhenDifferent;
+                choice.*each.field = Field::UnlessGrouped;
                 look(choice);
-                // Only the third one is of another project.
+                // The collector knows of no other account.
                 others.removeOne(each.name + "*");
-                QCOMPARE(pillsOf(parts(width)), each.name == "Project" ? all : others);
+                QCOMPARE(pillsOf(parts(width)), each.name == "Account" ? others : all);
             }
         }
     }
 
-    // By all the sessions of the list, also those that a closed group hides, and only by those.
-    void fieldsThatDiffer()
+    // What the groups name has a pill only with "Always".
+    void fieldsOfTheGroups()
     {
-        look({.project = Field::WhenDifferent, .machine = Field::WhenDifferent});
-        start({{"group", QJsonArray{"state"}}});
         const auto shows = [this](const QString &name) {
             return pillsOf(parts(kWide)).contains(name);
         };
-        QVERIFY(shows("Project"));
-        QVERIFY(!shows("Machine"));
-        Session third = session(*three);
-        third.machine = "another";
-        third.state = SessionState::Idle;
-        put(third);
-        QVERIFY(shows("Machine"));
-
-        // Close every group but that of the second.
-        QJsonObject settings = panel->settings();
-        QJsonArray closed;
-        for (const SessionRow &row : model()->rows()) {
-            if (row.isGroup && !textsOfGroup(row).contains("Second"))
-                closed.append(row.path);
-        }
-        QVERIFY(!closed.isEmpty());
-        settings.insert("collapsed", closed);
-        panel->setSettings(settings);
-        QCoreApplication::processEvents();
-        QVERIFY(!titles().contains("Third"));
-        QVERIFY(shows("Machine") && shows("Project"));
-
-        // One that the filter leaves out does not count.
+        look({.project = Field::UnlessGrouped, .machine = Field::UnlessGrouped});
+        start({{"group", QJsonArray()}});
+        QVERIFY(shows("Project") && shows("Machine"));
+        // Not by the sessions, which are all of one project here.
         panel->setSettings(
             {{"group", QJsonArray()},
              {"filter",
               QJsonObject{{"project", QJsonObject{{"include", QJsonArray{"example/shop"}}}}}}});
         QCoreApplication::processEvents();
         QVERIFY(!titles().contains("Third"));
-        QVERIFY(!shows("Machine") && !shows("Project"));
+        QVERIFY(shows("Project") && shows("Machine"));
 
-        // The groups say it already.
-        panel->setSettings({{"group", QJsonArray{"project"}}});
-        QCoreApplication::processEvents();
-        QVERIFY(shows("Machine") && !shows("Project"));
-        look({});
-        QVERIFY(!shows("Project"));
+        for (const QJsonArray &group : {QJsonArray{"project"}, QJsonArray{"state", "project"},
+                                        QJsonArray{"project", "state"}}) {
+            panel->setSettings({{"group", group}});
+            QCoreApplication::processEvents();
+            look({.project = Field::UnlessGrouped});
+            QVERIFY(!shows("Project") && shows("Machine"));
+            look({.project = Field::Icon});
+            QVERIFY(!shows("Project*") && shows("Machine"));
+            look({.project = Field::Always});
+            QVERIFY(shows("Project") && shows("Machine"));
+        }
     }
 
     // By the accounts of the collector: those of the list are all alike.
     void accountOfSeveral()
     {
-        look({.account = Field::WhenDifferent});
+        look({.account = Field::UnlessGrouped});
         start({{"group", QJsonArray()}});
         const auto shows = [this] { return pillsOf(parts(kWide)).contains("Account"); };
         const Account work{.id = "1", .agent = "claude", .name = "work", .places = {}};

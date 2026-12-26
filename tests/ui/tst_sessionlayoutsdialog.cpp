@@ -73,7 +73,7 @@ private slots:
                                           std::pair{"accountField", &SessionLook::account},
                                           std::pair{"agentField", &SessionLook::agent},
                                           std::pair{"machineField", &SessionLook::machine}})
-            QVERIFY(choose(name, field, Field::Always, Field::WhenDifferent, Field::Icon,
+            QVERIFY(choose(name, field, Field::Always, Field::UnlessGrouped, Field::Icon,
                            Field::Hidden));
         using Pills = SessionLook::Pills;
         QVERIFY(choose("pillsPlace", &SessionLook::pills, Pills::Right, Pills::Left));
@@ -114,9 +114,9 @@ private slots:
         const SessionLook all = editor()->look();
         edit(all);
         QCOMPARE(editor()->look(), all);
-        for (const auto &[name, value] : {std::pair{"stateLook", "Colored circle"},
-                                          std::pair{"machineField", "When the sessions differ"},
-                                          std::pair{"spacing", "Medium"}})
+        for (const auto &[name, value] :
+             {std::pair{"stateLook", "Colored circle"},
+              std::pair{"machineField", "Unless grouped by it"}, std::pair{"spacing", "Medium"}})
             QCOMPARE(find<QComboBox>(name)->currentText(), value);
         QCOMPARE(find<QSpinBox>("mostRepositories")->value(), 7);
         QCOMPARE(find<QCheckBox>("stripes")->isChecked(), all.stripes);
@@ -273,11 +273,9 @@ private slots:
                 box->setCurrentIndex(i);
                 seen << drawn();
             }
-            // "When the sessions differ" is as "Always" where they do, and else as "Hidden".
+            // The preview has no groups, and one account.
             if (box->objectName().endsWith("Field")) {
-                const bool differ =
-                    box->objectName() == "projectField" || box->objectName() == "machineField";
-                QCOMPARE(seen[1], seen[differ ? 0 : 3]);
+                QCOMPARE(seen[1], seen[box->objectName() == "accountField" ? 3 : 0]);
                 seen.removeAt(1);
             }
             // A narrow list has them at the left anyway.

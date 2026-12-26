@@ -550,7 +550,7 @@ It opens from **Edit…** beside the choice in a panel's settings and from **Edi
 |---|---|
 | Agent state, and work status | a label, a symbol, or hidden, for each |
 | Title | beside the status, or on a line of its own |
-| Project, account, agent, machine | for each: always, only when the sessions differ in it (the account: only with more than one), as an icon, or hidden |
+| Project, account, agent, machine | for each: always, unless the list is grouped by it (the account: also only with more than one), as an icon, or hidden |
 | Place of the pills | at the right, or at the left |
 | Progress | bar and step, only the count beside the title, or hidden |
 | Summary | shown or hidden |
@@ -566,8 +566,8 @@ It opens from **Edit…** beside the choice in a panel's settings and from **Edi
 - **A problem** is an open pull request with a conflict, a request for changes or a failed check, or a failed check of a tag or of a branch with no pull request. The default branch does not count, as for the badge "checks failing".
 - **Only with a problem:** the other pull requests and tags have no chip. The repositories that the session works in keep their lines.
 - **Hidden checks** leave out the bars. A failed check is then in the tooltip of its pull request's chip. "Unless all passed" shows those that run or failed.
-- **"Only when the sessions differ"** looks at all sessions that the list lets in, also those in closed groups, so that a pill does not come and go with a click. `rowsOf()` works it out once for the list. A field that the groups name stays hidden.
-- **The account goes by the accounts that the collector has,** not by the sessions of the list, and the choice is called "With more than one account". So its pill also shows while a single one of several is at work. Accounts with one name count as one, and so do all those without a name.
+- **"Unless grouped by it"** leaves out what the groups of the list name, at any level, as the heading says it already. It does not go by the sessions: a pill shows also when all of them have the same one. "As an icon" leaves it out too. Only "Always" repeats it.
+- **The account also goes by the accounts that the collector has,** and the choice is called "With more than one account". So its pill shows while a single one of several is at work, unless the list is grouped by it. Accounts with one name count as one, and so do all those without a name.
 - **Pills at the left** follow the status, or the title when that is beside the status. The numbers stay at the right.
 - **With the title on a line of its own,** pills at the left start at one place in all rows. It is the width of the widest usual label of a status, so that it is known before a session has it. A wider one moves the place for all rows, and it does not move back while the list is open. It is never past half of the row. A narrow panel has its pills at the left with either choice, and the common start only with "left".
 - **As an icon,** a pill has no name. Its tooltip has it.
@@ -578,7 +578,7 @@ It opens from **Edit…** beside the choice in a panel's settings and from **Edi
 #### The built-in layouts
 
 - **All four shade every other row,** as a new layout does, and none has the working time. That is in the [details window](#session-details).
-- **Full** has every other part. Its pills show when the sessions differ in them, and the account's when there are several. A new layout begins with the same choices.
+- **Full** has every other part. Its pills show unless the list is grouped by them, and the account's when there are also several. A new layout begins with the same choices.
 - **Compact** has the most in the fewest lines. The state and the status are symbols. The progress is a count beside the title, and the context a number. The pills are those of Full. There is no summary. At most two branches show, and no checks that all passed, so a session with nine branches takes three lines.
 - **Calm** is a dot and the title, the last activity at the right, and one dim line with the summary. A status that says more than the state stays in words, such as "PR blocked", as the branches and pull requests are hidden. The context shows from 80%. There is more space between the rows.
 - **Pull requests** is for following branches and checks: at most five branches, those with a problem first, with all their pull requests and checks. There are no pills but the project, no progress, summary or context.
@@ -595,7 +595,7 @@ The layouts are in `ui/layouts.json`, one file for the program. Choices are save
     { "id": "…", "name": "Mine", "choices": {
         "state": "symbol", "status": "label", // or "hidden"
         "title": "beside", // or "below"
-        "project": "when_different", "account": "always", "agent": "icon", "machine": "hidden", // each: one of these
+        "project": "unless_grouped", "account": "always", "agent": "icon", "machine": "hidden", // each: one of these
         "pills": "right", // or "left"
         "progress": "bar", // or "count", "hidden"
         "summary": false,

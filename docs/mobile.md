@@ -187,10 +187,10 @@ Their values were chosen on pictures of a busy day on a phone and a tablet, and 
 
 | Layout | For | What it shows |
 |---|---|---|
-| **Full** | everything | Every part but the agent. The project, the account and the machine show when they differ. |
-| **Compact** | as many sessions as fit | The state and the status are symbols, and the progress is a count. There is no summary and no branch, but for a pull request with a problem. Of the pills, the project and the machine show when they differ. The context size shows from 80%. |
-| **Calm** | what matters now | The status is in words, but a state alone is a symbol. "Needs input" is in words too beside a trouble of its pull request. The summary stays. There are no branches, pull requests or progress, and the context size shows from 80%. The only pill is the project, when it differs. The rows have more space. |
-| **Pull requests** | how the branches stand | At most five branches have a line each, those with a problem first, with all their checks. There is no summary, progress or context size. The only pill is the project, when it differs. |
+| **Full** | everything | Every part but the agent. The project, the account and the machine show unless the list is grouped by them, and the account only when there are several. |
+| **Compact** | as many sessions as fit | The state and the status are symbols, and the progress is a count. There is no summary and no branch, but for a pull request with a problem. Of the pills, the project and the machine show unless the list is grouped by them. The context size shows from 80%. |
+| **Calm** | what matters now | The status is in words, but a state alone is a symbol. "Needs input" is in words too beside a trouble of its pull request. The summary stays. There are no branches, pull requests or progress, and the context size shows from 80%. The only pill is the project, unless the list is grouped by it. The rows have more space. |
+| **Pull requests** | how the branches stand | At most five branches have a line each, those with a problem first, with all their checks. There is no summary, progress or context size. The only pill is the project, unless the list is grouped by it. |
 
 - **Compact has fewer pills than the desktop's.** With all four, most rows needed a line for the pills alone, and Compact was hardly shorter than Full. With two, they fit beside the symbols, so most sessions have two lines.
 - **Calm leaves the pull requests out,** as the status says in words when one is blocked.
