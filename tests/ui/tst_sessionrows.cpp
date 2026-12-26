@@ -1467,6 +1467,7 @@ private slots:
         looks.push_back(
             {.state = Mark::Hidden, .status = Mark::Hidden, .title = SessionLook::Title::Below});
         change(&SessionLook::title);
+        change(&SessionLook::statePlace, SessionLook::StatePlace::Title);
         for (const auto field : {&SessionLook::project, &SessionLook::account, &SessionLook::agent,
                                  &SessionLook::machine})
             change(field, Field::UnlessGrouped, Field::Icon);

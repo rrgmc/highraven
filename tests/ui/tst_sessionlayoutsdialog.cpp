@@ -68,6 +68,9 @@ private slots:
             choose("statusLook", &SessionLook::status, Mark::Label, Mark::Symbol, Mark::Hidden));
         using Title = SessionLook::Title;
         QVERIFY(choose("titlePlace", &SessionLook::title, Title::Beside, Title::Below));
+        using StatePlace = SessionLook::StatePlace;
+        QVERIFY(
+            choose("statePlace", &SessionLook::statePlace, StatePlace::Status, StatePlace::Title));
         using Field = SessionLook::Field;
         for (const auto &[name, field] : {std::pair{"projectField", &SessionLook::project},
                                           std::pair{"accountField", &SessionLook::account},
@@ -377,8 +380,18 @@ private slots:
         QVERIFY(!checks->isEnabled());
         pulls->setCurrentIndex(pulls->findText("Only with a problem"));
         QVERIFY(checks->isEnabled());
-        // Without the state and the status the title is alone.
+        // The state can go to a title that has a line of its own, and leaves the status there.
         auto *title = find<QComboBox>("titlePlace");
+        auto *statePlace = find<QComboBox>("statePlace");
+        QVERIFY(!statePlace->isEnabled());
+        title->setCurrentIndex(1);
+        for (const char *name : {"stateLook", "statusLook"}) {
+            QVERIFY(statePlace->isEnabled());
+            find<QComboBox>(name)->setCurrentIndex(2);
+            QVERIFY(!statePlace->isEnabled());
+            find<QComboBox>(name)->setCurrentIndex(0);
+        }
+        // Without the state and the status the title is alone.
         for (const char *name : {"stateLook", "statusLook"}) {
             QVERIFY(title->isEnabled());
             find<QComboBox>(name)->setCurrentIndex(2);

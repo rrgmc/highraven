@@ -1133,7 +1133,15 @@ struct Pictures {
         take(window, "sessions-second-status-state-symbols");
         testing::useLook(panels.data, {.title = SessionLook::Title::Below, .summary = false});
         take(window, "sessions-title-below");
+        const SessionLook byTitle{.state = Mark::Symbol,
+                                  .title = SessionLook::Title::Below,
+                                  .statePlace = SessionLook::StatePlace::Title,
+                                  .summary = false};
+        testing::useLook(panels.data, byTitle);
+        take(window, "sessions-state-by-title");
         window.resize(560, 800);
+        take(window, "sessions-state-by-title-narrow");
+        testing::useLook(panels.data, {.title = SessionLook::Title::Below, .summary = false});
         take(window, "sessions-title-below-narrow");
         SessionLook left = testing::everyPart();
         left.title = SessionLook::Title::Below;

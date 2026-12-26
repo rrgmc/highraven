@@ -545,13 +545,13 @@ A **session layout** says how [a session's line](#a-sessions-line) looks in a li
 
 #### The window Session Layouts
 
-It opens from **Edit…** beside the choice in a panel's settings and from **Edit Layouts…** in the panel's menu, with the layout of that panel selected, and from **Session Layouts** in the toolbar and **View > Session Layouts…**, with the default selected. It opens only once.
+It opens from **Edit Layouts…** in the panel's menu, with the layout of that panel selected, and from **Session Layouts** in the toolbar and **View > Session Layouts…**, with the default selected. It opens only once. **Edit…** beside the choice in a panel's settings opens the dialog of the layout that is chosen there, without this window.
 
 - **At the left** are the layouts, and at the right the preview of the selected one. A toolbar above them has the commands: add, edit, duplicate, delete, reset and make default. Each counts at once, and deleting and resetting ask first.
 - **Adding, editing and duplicating open a dialog of their own** for one layout, with its name, every choice, and the preview below them. The choices are in three tabs with two groups each (title and rows, pills and numbers, work and branches), as all of them at once were too much. No tab scrolls, and the preview is in sight in each, also on a small screen (1000 by 600). **OK** applies the changes to every list that uses the layout, and **Cancel** drops them.
 - **Both say how many panels use the layout:** those of all dashboards of this computer, open, closed or in windows of their own. Panels that follow the default count for the default, as do those whose layout is gone.
 - **A built-in layout** can be edited but for its name, and not deleted. **Reset…** is for one that was changed. The window says which layouts are built in, and whether you changed them.
-- **A choice without effect** is disabled: the number of branches unless there are "at most" so many, the checks when the pull requests are hidden, and the place of the title when the state and the status are both hidden.
+- **A choice without effect** is disabled: the number of branches unless there are "at most" so many, the checks when the pull requests are hidden, the place of the title when the state and the status are both hidden, and the place of the state when either is hidden or the title is beside the status.
 - **The preview** has the rows of the real list, drawn by the same code, and follows each choice at once, before **OK**. The tab **View** of a panel's settings has it too, for the layout chosen there. A switch shows its wide or its narrow form. Where the window has no room for the wide form (600 pixels), the preview scrolls sideways.
 - **The sessions of the preview are invented** and are part of the program (`PreviewSessions.cpp`), so that every part shows: one asks something, one works through a list of tasks with three quiet branches, one has seven branches, four of them with a problem, and one failed. They differ in project and machine, and agree in account and agent. The pills have the looks that you chose for the agent. Nothing in the preview can be clicked, and its times stand still.
 - **It needs no collector.** The delegate takes the time, whether it is live, the looks of the pills and the colors of the groups from a `SessionContext`. `CollectorData` is one for the real lists, and the preview has its own.
@@ -562,6 +562,7 @@ It opens from **Edit…** beside the choice in a panel's settings and from **Edi
 |---|---|
 | Agent state, and work status | a label, a symbol, or hidden, for each |
 | Title | beside the status, or on a line of its own |
+| Place of the state | before the status, or before a title that is on a line of its own |
 | Project, account, agent, machine | for each: always, unless the list is grouped by it (the account: also only with more than one), as an icon, or hidden |
 | Place of the pills | at the right, or at the left |
 | Progress | bar and step, only the count beside the title, or hidden |
@@ -573,6 +574,7 @@ It opens from **Edit…** beside the choice in a panel's settings and from **Edi
 | Working time, and last activity | shown or hidden, for each |
 | Rows | the space between them (three sizes), stripes, the highlight of the last active session, and whether it fades |
 
+- **The state before the title:** the first line then has the status and what waits beside it, and the state's circle or label is beside the title. Of two symbols or two labels that say the same, only the state's shows, so the first line has none. Without a state or a status there is nothing to part, so the choice has no effect.
 - **A hidden state or status** leaves the colored edge of the row, and the details window has both.
 - **With a limit on the branches,** those with a problem come first, then the usual order. In a line with several pull requests, too. [Branches that share a line](#a-sessions-line) count as one for the limit. The last line ends with "+5 more", which counts every branch, with their names in the tooltip. When some of those have a problem it is red and says "+7 more, 1 with a problem", and the tooltip says which. Where room is short, only "+7 more" or "+7" is left, still in red.
 - **A problem** is an open pull request with a conflict, a request for changes or a failed check, or a failed check of a tag or of a branch with no pull request. The default branch does not count, as for the badge "checks failing".
@@ -606,6 +608,7 @@ The layouts are in `ui/layouts.json`, one file for the program. Choices are save
     { "id": "…", "name": "Mine", "choices": {
         "state": "symbol", "status": "label", // or "hidden"
         "title": "beside", // or "below"
+        "state_place": "status", // or "title", for a title that is "below"
         "project": "unless_grouped", "account": "always", "agent": "icon", "machine": "hidden", // each: one of these
         "pills": "right", // or "left"
         "progress": "bar", // or "count", "hidden"

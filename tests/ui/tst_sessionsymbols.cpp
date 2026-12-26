@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 using namespace highraven;
@@ -301,6 +302,73 @@ private slots:
             useLook(live->data(), {});
             QCOMPARE(part(width, "Second").rect, beside.rect);
         }
+    }
+
+    // With the title on a line of its own, the state can be before it.
+    void stateByTitle()
+    {
+        start({{"group", QJsonArray()}});
+        session = live->data().find(two->key())->session;
+        SessionLook look{.title = SessionLook::Title::Below,
+                         .statePlace = SessionLook::StatePlace::Title};
+        // What is on the line of the title, and what is above it.
+        const auto lines = [&](int width) {
+            useLook(live->data(), look);
+            const int top = part(width, "Second").rect.top();
+            std::vector<RowPart> marks = symbols(width);
+            for (const RowPart &label : partsAt(width, RowPart::Kind::Badge))
+                marks.push_back(label);
+            std::ranges::sort(marks, {}, [](const RowPart &part) { return part.rect.left(); });
+            const QStringList known = labels(width);
+            std::pair<QStringList, QStringList> shown;
+            for (const RowPart &mark : marks) {
+                const bool isBadge = mark.kind == RowPart::Kind::Badge;
+                if (isBadge && !known.contains(mark.text))
+                    continue;
+                (mark.rect.bottom() < top ? shown.first : shown.second)
+                    << (isBadge                         ? mark.text
+                        : mark.symbol == Symbol::Circle ? "circle"
+                                                        : "square");
+            }
+            return shown;
+        };
+        using Lines = std::pair<QStringList, QStringList>;
+        session.state = SessionState::Finished;
+        session.status = {Kind::PullBlocked, Reason::Conflict, {}, {}};
+        QCOMPARE(lines(1400), (Lines{{"PR blocked"}, {"Idle"}}));
+        QCOMPARE(lines(500), (Lines{{"PR blocked"}, {"circle"}}));
+        QCOMPARE(lines(200), (Lines{{"square"}, {"circle"}}));
+        QVERIFY(part(1400, "Idle").rect.right() < part(1400, "Second").rect.left());
+        look.state = Mark::Symbol;
+        for (const int width : {1400, 500})
+            QCOMPARE(lines(width), (Lines{{"PR blocked"}, {"circle"}}));
+        const int height = heightAt(1400);
+
+        // The status says the same: in words above, but not as a second symbol.
+        session.status = {Kind::Idle, Reason::None, {}, {}};
+        for (const int width : {1400, 500})
+            QCOMPARE(lines(width), (Lines{{"Idle"}, {"circle"}}));
+        look.status = Mark::Symbol;
+        for (const int width : {1400, 500, 200})
+            QCOMPARE(lines(width), (Lines{{}, {"circle"}}));
+        QCOMPARE(heightAt(1400), height);
+
+        // What waits beside the work stays with the status.
+        session.state = SessionState::Working;
+        session.status = {Kind::Working, Reason::None, {}, {}};
+        session.statusAfterWork = SessionStatus{
+            Kind::PullBlocked, Reason::Conflict, "https://github.com/example/shop/pull/7", {}};
+        for (const int width : {1400, 500, 200})
+            QCOMPARE(lines(width), (Lines{{"square"}, {"circle"}}));
+        look.status = Mark::Label;
+        QCOMPARE(lines(1400), (Lines{{"Working", "PR blocked"}, {"circle"}}));
+
+        // Without a status, the line above is the state's. Beside the title there is one line.
+        look.status = Mark::Hidden;
+        QCOMPARE(lines(1400), (Lines{{"circle"}, {}}));
+        look.status = Mark::Label;
+        look.title = SessionLook::Title::Beside;
+        QCOMPARE(lines(1400), (Lines{{}, {"circle", "Working", "PR blocked"}}));
     }
 
     // The rows get their new places at once, when the layout changes and when the list gets

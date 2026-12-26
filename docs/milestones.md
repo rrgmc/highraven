@@ -747,7 +747,7 @@ The keys and values are [the desktop's](design.md#the-file), with one value more
 
 - **One line** is the line of today: one repository with one pull request, and "+2" for the others. It is saved as `"repositories": "one_line"`, which the desktop does not know and shows as in its Full.
 - **With "at most",** those with a problem come first, and the last line says how many more there are, as on the desktop.
-- **Not offered:** the place of the title, which always has a line of its own; the place of the pills, which are at the left; the working time, which is in the details; the bar of the context size; and all branches, as one session could then fill the screen. A layout of a file that has them shows what comes nearest: the context as a number, and at most five branches for "all" or for a larger number.
+- **Not offered:** the place of the title, which always has a line of its own; the place of the state, as a row has one mark for the state and the status; the place of the pills, which are at the left; the working time, which is in the details; the bar of the context size; and all branches, as one session could then fill the screen. A layout of a file that has them shows what comes nearest: the context as a number, and at most five branches for "all" or for a larger number.
 - **Always there,** as on the desktop: the title, a question that waits for me, why a session failed, the badges such as "possibly stuck", and the colored edge of a row.
 - **A symbol, an icon and what is hidden** have no tooltip here. TalkBack and VoiceOver say the full name of a symbol or an icon, and the details have everything.
 - **Without the state and the status,** what is left of the first line stays there. When nothing is left, the line goes.
