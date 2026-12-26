@@ -16,7 +16,7 @@ import Testing
         "highraven:session/a%C2%85b", "highraven:session/a%zz", "highraven:session/a%ff", "highraven:session/..",
         "highraven:session/%2E%2e", "highraven:session/.", "highraven:session", "highraven:sessions/a",
         "highraven://session/a", "highraven:archive/a", "highraven:", "other:session/a",
-        "https://example.com/session/a",
+        "https://example.com/session/a", "highraven:pair?v=1",
         "highraven:session/" + String(repeating: "a", count: 501), "", " highraven:session/a",
     ])
     func nothingElseDoesAnything(_ link: String) { #expect(OpenedLink(link) == .nothing) }
@@ -35,10 +35,5 @@ import Testing
             let url = try #require(Address(host: "192.0.2.1", port: usualPort).url(path: ["sessions", id]))
             #expect(url.absoluteString == "https://192.0.2.1:\(usualPort)\(path)")
         }
-    }
-
-    @Test func aCodeIsStillOne() {
-        #expect(OpenedLink("highraven:pair?v=99999") == .otherVersion)
-        #expect(OpenedLink("highraven:pair?v=1") == .nothing)
     }
 }

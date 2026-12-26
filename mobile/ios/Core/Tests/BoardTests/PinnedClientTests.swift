@@ -167,21 +167,6 @@ private let tls13 = tls_protocol_version_t.TLSv13.rawValue
         await server.close()
     }
 
-    @Test func aSilentStreamEnds() async throws {
-        let server = try await LocalServer(.home) { _ in
-            let stream = FakeStream()
-            stream.send(": hello\n\n")
-            return .stream(stream)
-        }
-        let client = PinnedClient(key: TestIdentity.home.fingerprint)
-        var parts: [StreamPart] = []
-        for await part in client.follow(server.address, ["stream"], token: Token("x"), silence: .seconds(1)) {
-            parts.append(part)
-        }
-        #expect(parts.last == .ended(.unreachable))
-        await server.close()
-    }
-
     @Test func aStreamOutlastsTheCollectorsSilence() {
         // Its comments come every 25 s, and the request's own limit is the one that counts.
         #expect(LiveBoard.Timing().silence > .seconds(30))

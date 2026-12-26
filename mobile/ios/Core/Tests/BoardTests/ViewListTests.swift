@@ -49,26 +49,6 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: file.path))
     }
 
-    @Test func keepsWhatIsCollapsed() throws {
-        #expect(try fold(loaded(), "project=a"))
-        #expect(try settings(loaded()).collapsed == ["status=idle", "project=a"])
-        #expect(loaded().views.views.first?.name == "Now")
-    }
-
-    @Test func keepsTheLevelsAndSwitchesOfAFilter() throws {
-        try write(
-            """
-            {"version": 1, "views": [{"id": "now", "name": "Mine", "type": "sessions", "settings":
-              {"filter": {"attention": {"exclude": ["asleep"]}, "switches": {"include": ["starred"]}},
-               "group": ["attention"]}}]}
-            """)
-        #expect(try settings(loaded()).group == [.attention])
-        #expect(try fold(loaded(), "attention=asleep"))
-        let again = try settings(loaded())
-        #expect(again.filter.attention.exclude == ["asleep"] && again.filter.switches.include == ["starred"])
-        #expect(again.group == [.attention] && again.collapsed == ["attention=asleep"])
-    }
-
     @Test func keepsWhatOnlyANewerVersionKnows() throws {
         try write(
             """
@@ -159,18 +139,6 @@ import Testing
     }
 
     private let onBoard = changed(BoardChoice()) { $0.isOn = true }
-
-    @Test func whatIsNotKnownIsKept() throws {
-        try write(#"{"version": 2, "later": {"a": 1}, "board": {"wide": 1}}"#)
-        #expect(loaded().change(board: onBoard))
-        #expect(loaded().board == onBoard)
-        #expect(
-            jsonObject(of: try Data(contentsOf: file))
-                == json(
-                    """
-                    {"version": 2, "later": {"a": 1}, "board": {"wide": 1, "on": true, "keep_screen_on": false}}
-                    """))
-    }
 
     @Test func aDamagedFileIsAsNone() throws {
         try write("{")

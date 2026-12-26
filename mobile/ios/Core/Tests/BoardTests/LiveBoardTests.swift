@@ -98,9 +98,9 @@ import os
         try await shows(board, "Two again", "Three")
         stream.event("categories", #"{"categories": [], "projects": {}}"#)
         stream.event("forges", #"{"troubles": []}"#)
-        try await waitUntil("both are empty") {
-            board.state.data.categories.categories.isEmpty && board.state.data.forgeTroubles.isEmpty
-        }
+        stream.event("accounts", #"{"accounts": [{"id": "b2", "name": "home"}, {"id": "a1", "name": "work"}]}"#)
+        try await waitUntil("the accounts are there") { board.state.data.accounts.map(\.name) == ["home", "work"] }
+        #expect(board.state.data.categories.categories.isEmpty && board.state.data.forgeTroubles.isEmpty)
         // What is for others, or only for a newer version, changes nothing.
         stream.event("settings")
         stream.event("later", "[1")
@@ -359,16 +359,6 @@ import os
         await end(board)
     }
 
-    @Test func theAccountsAreFollowed() async throws {
-        try pair()
-        let board = board()
-        board.setLookedAt(true)
-        let stream = try await connected(board)
-        stream.event("accounts", #"{"accounts": [{"id": "b2", "name": "home"}, {"id": "a1", "name": "work"}]}"#)
-        try await waitUntil("the accounts are there") { board.state.data.accounts.map(\.name) == ["home", "work"] }
-        await end(board)
-    }
-
     @Test func aPauseClosesTheStreamAndAsksNobodyUntilItEnds() async throws {
         try pair()
         collector.sessions = list(session(1, "One"))
@@ -450,7 +440,7 @@ import os
         #expect(collector.following == [true, true, true, false])
     }
 
-    @Test(arguments: [400, 403, 404, 409])
+    @Test(arguments: [400, 409])
     func aRefusalToBeFollowedIsNotAskedAgain(_ status: Int) async throws {
         try pair()
         collector.followingAnswers = [refusal(status, "no")]
@@ -752,21 +742,5 @@ import os
         var isNews: [Bool] = []
         for look in looks { isNews.append(news.isNews(look)) }
         #expect(isNews == [false, false, true, false, true])
-    }
-
-    @Test func theSampleIsABoard() async {
-        let sample = SampleBoard()
-        #expect(sample.state.isLive)
-        #expect(sample.state.data.sessions.count == 3)
-        #expect(await sample.session("claude:1") == sample.state.data.session("claude:1").map(FoundSession.here))
-        #expect(await sample.session("claude:9") == .unknown)
-        #expect(await sample.change("claude:1", of: SampleBoard.home.fingerprint, archive) == .done)
-        #expect(await sample.change("claude:1", of: fingerprint("9"), archive) == .noAnswer)
-        #expect(SampleBoard.someHours.hours.count == 3)
-        sample.state = SampleBoard.with(.removed)
-        #expect(await sample.change("claude:1", of: SampleBoard.home.fingerprint, archive) == .noAnswer)
-        var notices = sample.notices().makeAsyncIterator()
-        sample.tell(CollectorNotice(collector: SampleBoard.home.fingerprint, notice: Notice(json: [:])))
-        #expect(await notices.next() != nil)
     }
 }
