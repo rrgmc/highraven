@@ -71,10 +71,10 @@ private slots:
             sessions.insert(session.id,
                             std::make_shared<const KnownSession>(KnownSession{session}));
         }
-        SessionRows shown = rowsOf(
-            sessions, {}, SessionListSettings::fromJson(input.value("settings"_L1).toObject()), {},
-            now, {}, {}, fromJsonArray<Account>(input.value("accounts"_L1).toArray()));
-        takeFields(shown, SessionLook::fromJson(input.value("choices"_L1).toObject()));
+        const auto settings = SessionListSettings::fromJson(input.value("settings"_L1).toObject());
+        SessionRows shown = rowsOf(sessions, {}, settings, {}, now);
+        takeFields(shown, SessionLook::fromJson(input.value("choices"_L1).toObject()),
+                   settings.group, fromJsonArray<Account>(input.value("accounts"_L1).toArray()));
         QJsonObject pills;
         for (const SessionRow &row : shown.rows) {
             if (row.isGroup)

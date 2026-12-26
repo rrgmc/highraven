@@ -18,12 +18,11 @@ class PillCasesTest(private val case: SharedCase) {
             Categories.fromJson(NoJson),
             settings,
             checkNotNull(case.input.time("now")),
-            accounts = accountsFrom(case.input),
         )
         case.expect(
             JsonObject(
                 list.rows.filterIsInstance<SessionList.SessionRow>().associate { (session) ->
-                    val pills = pillsOf(session, look, settings.group, list.differing)
+                    val pills = pillsOf(session, look, settings.group, areSeveral(accountsFrom(case.input)))
                     session.id to jsonTexts(pills.map { (if (it.isIcon) "icon:" else "") + it.level.wire })
                 },
             ),

@@ -276,7 +276,7 @@ class ScreensTest {
     @Test
     fun aRowHasAPillForEachFieldThatItsGroupsDoNotName() {
         val placed = session("""{"id": "claude:1", "title": "One", "project": "example/shop", "machine": "laptop", "account": "work"}""")
-        show { SessionRow(placed, ListLook(everyPill, group = listOf(GroupLevel.Machine)), Instant.EPOCH, {}) }
+        show { SessionRow(placed, ListLook(SessionLook(), listOf(GroupLevel.Machine), hasSeveralAccounts = true), Instant.EPOCH, {}) }
         fun pill(spoken: String) = compose.onNodeWithContentDescription(spoken, useUnmergedTree = true)
         pill("Project: example/shop").assertIsDisplayed()
         pill("Account: work").assertIsDisplayed()

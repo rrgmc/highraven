@@ -99,14 +99,14 @@ extension SessionLook.Field {
     var title: String {
         switch self {
         case .always: "Always"
-        case .whenDifferent: "When the sessions differ"
+        case .unlessGrouped: "Unless grouped by it"
         case .icon: "As an icon"
         case .hidden: "Hidden"
         }
     }
 
-    /// The account goes by those of the collector, not by the sessions of the list.
-    var accountTitle: String { self == .whenDifferent ? "With more than one account" : title }
+    /// The account also goes by those of the collector.
+    var accountTitle: String { self == .unlessGrouped ? "With more than one account" : title }
 }
 
 extension SessionLook.Progress {

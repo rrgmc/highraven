@@ -33,7 +33,7 @@ constexpr auto valuesOf(SessionLook::Title)
 constexpr auto valuesOf(SessionLook::Field)
 {
     using enum SessionLook::Field;
-    return std::array{Named{Always, "always"_L1}, Named{WhenDifferent, "when_different"_L1},
+    return std::array{Named{Always, "always"_L1}, Named{UnlessGrouped, "unless_grouped"_L1},
                       Named{Icon, "icon"_L1}, Named{Hidden, "hidden"_L1}};
 }
 

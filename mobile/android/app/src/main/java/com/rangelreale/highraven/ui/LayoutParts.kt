@@ -34,7 +34,6 @@ import com.rangelreale.highraven.meaning.SessionLayouts
 import com.rangelreale.highraven.meaning.SessionList
 import com.rangelreale.highraven.meaning.SessionLook
 import com.rangelreale.highraven.meaning.SessionOrder
-import com.rangelreale.highraven.meaning.differingIn
 import com.rangelreale.highraven.meaning.grounds
 
 /** The session layouts of this device, for the lists and for what chooses one. */
@@ -106,7 +105,7 @@ internal fun PreviewTitle(modifier: Modifier = Modifier) =
  */
 @Composable
 internal fun LayoutRows(look: SessionLook, modifier: Modifier = Modifier) = Column(modifier) {
-    val list = remember(look) { ListLook(look, differing = differingIn(previewSessions, emptyList())) }
+    val list = remember(look) { ListLook(look) }
     // An order in which the last active one can stand out.
     val grounds = remember(look) { previewSessions.map { SessionList.SessionRow(it, 0) }.grounds(look, SessionOrder.Status) }
     previewSessions.forEachIndexed { at, session ->
