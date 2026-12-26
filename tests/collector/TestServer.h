@@ -18,6 +18,7 @@
 #include "secure/Tls.h"
 
 #include <QEventLoop>
+#include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QNetworkAccessManager>
@@ -229,5 +230,30 @@ public:
 private:
     QNetworkAccessManager m_network;
 };
+
+// With another token than that of the machine's UI, or with none.
+inline TestServer::Answer withToken(TestServer &server, const QByteArray &token,
+                                    const QByteArray &method, const QString &path,
+                                    const QJsonObject &body = {})
+{
+    QNetworkRequest request = server.request(path);
+    request.setRawHeader("Authorization", token.isEmpty() ? QByteArray() : "Bearer " + token);
+    return server.send(method, request,
+                       body.isEmpty() ? QByteArray() : QJsonDocument(body).toJson());
+}
+
+inline TestServer::Answer asOwner(TestServer &server, const QByteArray &method, const QString &path,
+                                  const QJsonObject &body = {})
+{
+    return withToken(server, kOwnerToken.toUtf8(), method, path, body);
+}
+
+// What its config.json says now.
+inline QJsonObject fileOf(const TestServer &server)
+{
+    QFile file(server.paths.configFile(App::Collector));
+    return file.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(file.readAll()).object()
+                                          : QJsonObject();
+}
 
 } // namespace highraven::testing
