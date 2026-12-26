@@ -495,12 +495,6 @@ void ApiTest::countsHours()
                             : u"?count="_s + QString::fromLatin1(QUrl::toPercentEncoding(count));
         return server.get(u"/hours"_s + query);
     };
-    // Without it, as before: both are listed, and working time alone is counted.
-    const QJsonObject before = get({}).json.value("hours"_L1).toArray().last().toObject();
-    QCOMPARE(before["sessions"_L1].toArray().size(), 2);
-    QCOMPARE(before["counted_seconds"_L1].toInteger(), 10 * 60 + 30);
-    QCOMPARE(before["worked_seconds"_L1].toInteger(), 10 * 60 + 30);
-
     const auto hour = [&get](const QString &count) {
         return get(count).json.value("hours"_L1).toArray().last().toObject();
     };
@@ -517,6 +511,7 @@ void ApiTest::countsHours()
     // A field left out has its default, here the list of those that worked.
     QCOMPARE(hour(uR"({"least_seconds": 0})"_s)["lines"_L1].toArray().size(), 1);
     QCOMPARE(hour(uR"({"list": "summary"})"_s)["sessions"_L1].toArray().size(), 2);
+    QCOMPARE(get({}).json, get(u"{}"_s).json); // nor is it needed itself
     QCOMPARE(get(u"x"_s).status, 400);
 }
 
@@ -2837,12 +2832,9 @@ void ApiTest::tradesMarksWithASecondary()
     QCOMPARE(answer.status, 200);
     const QJsonObject mark{
         {"session"_L1, "claude:s2"_L1}, {"category"_L1, 0}, {"at"_L1, timeToText(kNoon + 1min)}};
-    const QJsonArray kinds{"archived"_L1, "category"_L1, "attention"_L1, "switch"_L1};
-    QCOMPARE(answer.json,
-             (QJsonObject{{"marks"_L1, QJsonArray{mark}}, {"newest"_L1, 2}, {"kinds"_L1, kinds}}));
+    QCOMPARE(answer.json, (QJsonObject{{"marks"_L1, QJsonArray{mark}}, {"newest"_L1, 2}}));
     answer = asSecondary("GET", u"/marks?since=2"_s, {});
-    QCOMPARE(answer.json,
-             (QJsonObject{{"marks"_L1, QJsonArray()}, {"newest"_L1, 2}, {"kinds"_L1, kinds}}));
+    QCOMPARE(answer.json, (QJsonObject{{"marks"_L1, QJsonArray()}, {"newest"_L1, 2}}));
     QCOMPARE(asSecondary("GET", u"/marks?since=x"_s, {}).status, 400);
 
     // A later one counts, in one entry with both kinds; the laptop's are not the desk's to change.

@@ -657,7 +657,7 @@ void BoardTest::digestsAnHour()
                   d.turn(kNoon + 30min),
                   // After the hour: it must not show in it.
                   b.tool(kNoon + 61min), a.summary(kNoon + 62min, u"Later"_s)});
-    const HoursDay day = board->hours({});
+    const HoursDay day = board->hours({}, {}, {.list = HoursCount::List::SummaryOrWorked});
     QCOMPARE(day.day, u"2026-12-18"_s);
     QCOMPARE(day.today, u"2026-12-18"_s);
     QCOMPARE(day.firstDay, u"2026-12-18"_s);
@@ -780,9 +780,10 @@ void BoardTest::countsWhatAnHoursPanelAsks()
         return found == hour.sessions.end() ? -1 : found->countedSeconds;
     };
 
-    // Without a count, as before: working time, and those whose summary changed too. The finished
-    // turn and the question are not working, so no hour after theirs has them.
-    const HoursDay before = board->hours({});
+    // Also those whose summary changed. The finished turn and the question are not working, so no
+    // hour after theirs has them.
+    const HoursDay before =
+        board->hours({}, {}, {.least = 0s, .list = HoursCount::List::SummaryOrWorked});
     QCOMPARE(starts(before), (QList<int>{9, 10, 13, 15, 23}));
     QCOMPARE(at(before, 9).countedSeconds, 20 * 60);
     QCOMPARE(at(before, 10).countedSeconds, 10 * 60);
@@ -791,7 +792,7 @@ void BoardTest::countsWhatAnHoursPanelAsks()
     QCOMPARE(at(before, 15).lines.size(), 1);
     QCOMPARE(counted(at(before, 15), u"summed"_s), 30);
 
-    // The new default: those that worked a minute at least. The hour of the summary is left out.
+    // The default: those that worked a minute at least. The hour of the summary is left out.
     const HoursDay worked = board->hours({}, {}, HoursCount());
     QCOMPARE(starts(worked), (QList<int>{9, 10, 13, 23}));
     QCOMPARE(at(worked, 13).countedSeconds, 50 * 60);

@@ -265,23 +265,23 @@ void StoreTest::remembersWhatWasHandled()
         Store store(file());
         store.addNotice(notice);
         QVERIFY(!store.isNoticeHandled(1));
-        for (const QString &session : {u"claude:a"_s, u"claude:b"_s, u"claude:a"_s, QString()}) {
+        for (const QString &session : {u"claude:b"_s, u"claude:a"_s, QString()}) {
             notice.sessionId = session;
             store.addNotice(notice);
         }
-        QCOMPARE(store.handleNoticesOf(u"claude:a"_s), (QList<qint64>{2, 4}));
+        QCOMPARE(store.handleNoticesOf(u"claude:a"_s), (QList<qint64>{1, 3}));
         QCOMPARE(store.handleNoticesOf(u"claude:a"_s), QList<qint64>());
         QCOMPARE(store.handleNoticesOf(QString()), QList<qint64>());
-        QCOMPARE(store.handleNotices({4, 1, 77}), QList<qint64>{1});
+        QCOMPARE(store.handleNotices({3, 2, 77}), QList<qint64>{2});
     }
     const Store store(file());
-    QVERIFY(store.isNoticeHandled(1) && !store.isNoticeHandled(3) && !store.isNoticeHandled(77));
-    QCOMPARE(store.handledNotices(10), (QList<qint64>{1, 2, 4}));
-    QCOMPARE(store.handledNotices(2), (QList<qint64>{2, 4}));
+    QVERIFY(store.isNoticeHandled(1) && !store.isNoticeHandled(4) && !store.isNoticeHandled(77));
+    QCOMPARE(store.handledNotices(10), (QList<qint64>{1, 2, 3}));
+    QCOMPARE(store.handledNotices(2), (QList<qint64>{2, 3}));
     // The feed still has them all.
-    QCOMPARE(store.noticesAfter(0, kNoon).size(), 5);
-    QCOMPARE(store.openNoticesAfter(0, kNoon).size(), 2);
-    QCOMPARE(store.phoneNoticesAfter(0, kNoon).size(), 2);
+    QCOMPARE(store.noticesAfter(0, kNoon).size(), 4);
+    QCOMPARE(store.openNoticesAfter(0, kNoon).size(), 1);
+    QCOMPARE(store.phoneNoticesAfter(0, kNoon).size(), 1);
 }
 
 void StoreTest::keepsWhatTheForgesSaid()

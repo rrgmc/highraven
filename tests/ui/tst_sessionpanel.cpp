@@ -146,7 +146,8 @@ private slots:
         Event there = other.start(live->now());
         there.accountId = "home";
         live->board().apply({here, there});
-        live->board().setAccountName("work", "work");
+        for (const char *account : {"work", "home"})
+            live->board().setAccountName(account, account);
         QCOMPARE(menuOf("First")->findChild<QAction *>("openInApp")->text(),
                  QStringLiteral("Open in Claude (work)"));
     }

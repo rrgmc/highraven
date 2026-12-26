@@ -3498,34 +3498,6 @@
       "expected": {"count": 4, "needs_input": 0, "list": ["a", "b", "c", "d"]}
     },
     {
-      "name": "filter: that switch counts beside the filter",
-      "input": {
-        "now": "2026-12-18T12:00:00.000Z",
-        "settings": {"group": [], "order": "last_activity", "ended": false, "filter": {"state": {"include": ["ended"]}}},
-        "sessions": [
-          {"id": "a", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
-          {"id": "b", "state": "ended", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
-          {
-            "id": "c",
-            "state": "working",
-            "project": "example/shop",
-            "machine": "laptop",
-            "last_event_at": "2026-12-18T11:55:00.000Z",
-            "archived": true
-          },
-          {
-            "id": "d",
-            "state": "ended",
-            "project": "example/shop",
-            "machine": "laptop",
-            "last_event_at": "2026-12-18T11:55:00.000Z",
-            "archived": true
-          }
-        ]
-      },
-      "expected": {"count": 0, "needs_input": 0, "list": []}
-    },
-    {
       "name": "filter: only the archived ones",
       "why": "Without other states, nothing else shows.",
       "input": {
