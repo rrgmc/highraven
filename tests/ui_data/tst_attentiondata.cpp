@@ -1,5 +1,5 @@
-// What the UI knows of the levels of attention and the switches: the list of its collector, and what
-// is changed from here.
+// What the UI knows of the levels of attention and the switches: the list of its collector, and
+// what is changed from here.
 #include "Fakes.h"
 #include "support/Wait.h"
 

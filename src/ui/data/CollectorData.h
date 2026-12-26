@@ -106,8 +106,8 @@ public:
     bool hasLooks() const { return m_hasLooks; }
     // Those of all its sessions, also of the archived ones, whether they are loaded or not.
     const QList<Account> &accounts() const { return m_accounts; }
-    // What I can say of a session here (docs/protocol.md, "Attention"). Empty until it is loaded, and
-    // then nothing offers it.
+    // What I can say of a session here (docs/protocol.md, "Attention"). Empty until it is loaded,
+    // and then nothing offers it.
     const AttentionChoices &attention() const override { return m_attention; }
     // The tokens for GitHub and GitLab that the collector cannot use now.
     const QList<ForgeTrouble> &forgeTroubles() const { return m_forgeTroubles; }

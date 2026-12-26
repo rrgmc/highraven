@@ -18,8 +18,9 @@ enum class CollectorRole {
 // The role, as `role` in the collector's own config.json, which the app reads without the
 // collector, as it must know it while none runs. "off" is Off, and any other role starts it. A file
 // without a role, or no file, is Off until the app's first start writes one (OwnCollector); the
-// collector itself takes a file without a role for a primary's, as servers and containers have it. A role of a newer app is a primary's, which runs. A file that cannot be read gives
-// Off, and says why in `error`.
+// collector itself takes a file without a role for a primary's, as servers and containers have it.
+// A role of a newer app is a primary's, which runs. A file that cannot be read gives Off, and says
+// why in `error`.
 struct CollectorRoleFile {
     CollectorRole role = CollectorRole::Off;
     bool stated = false; // the file has a role

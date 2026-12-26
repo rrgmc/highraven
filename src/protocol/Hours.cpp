@@ -87,12 +87,9 @@ QJsonObject HourSession::toJson() const
 
 HourSession HourSession::fromJson(const QJsonObject &json)
 {
-    return {json.value("session"_L1).toString(),
-            json.value("title"_L1).toString(),
-            json.value("project"_L1).toString(),
-            json.value("machine"_L1).toString(),
-            WorkTimes::readFrom(json),
-            json.value("counted_seconds"_L1).toInteger()};
+    return {json.value("session"_L1).toString(), json.value("title"_L1).toString(),
+            json.value("project"_L1).toString(), json.value("machine"_L1).toString(),
+            WorkTimes::readFrom(json),           json.value("counted_seconds"_L1).toInteger()};
 }
 
 QJsonObject Hour::toJson() const

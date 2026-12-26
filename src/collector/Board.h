@@ -234,8 +234,7 @@ public:
     SessionHistory history(const QString &sessionId, const QString &before, int limit,
                            bool hasDetails = false);
     // An invalid day is today. `count` says what counts as time, and which sessions an hour lists.
-    HoursDay hours(QDate day, const SessionFilter &filter = {},
-                   const HoursCount &count = {});
+    HoursDay hours(QDate day, const SessionFilter &filter = {}, const HoursCount &count = {});
 
     // Tells me something: stores the notice, with an ID, and sends it to whoever listens. The
     // board's own clocks do it for what a session waits for; what else there is to tell, such as

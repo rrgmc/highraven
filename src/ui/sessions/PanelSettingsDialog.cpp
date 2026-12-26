@@ -195,8 +195,7 @@ void PanelSettingsDialog::addView()
     QWidget *content = column->parentWidget();
     auto *form = new CardForm(content);
     if (m_isList) {
-        m_group =
-            new GroupEditor(m_settings.group, content);
+        m_group = new GroupEditor(m_settings.group, content);
         form->addRow(tr("Group by"), m_group);
         m_order = new QComboBox(content);
         m_order->setObjectName(u"order"_s);

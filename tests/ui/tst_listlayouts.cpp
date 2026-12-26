@@ -135,7 +135,8 @@ private slots:
         const QString file = folder->filePath("plain.json");
         QFile target(file);
         QVERIFY(target.open(QIODevice::WriteOnly));
-        target.write(QJsonDocument(dashboardToJson(dashboardOf("Plain", {listOf({}, {})}))).toJson());
+        target.write(
+            QJsonDocument(dashboardToJson(dashboardOf("Plain", {listOf({}, {})}))).toJson());
         target.close();
         QString error;
         const QString id = dashboardfiles::read(*store, layouts.get(), file, &error);

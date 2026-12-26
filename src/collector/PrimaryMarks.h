@@ -100,7 +100,7 @@ private:
     qsizetype m_sent = 0;         // in this round
     qsizetype m_unknown = 0;      // sessions that the primary does not know yet
     qsizetype m_taken = 0;        // of the primary's, in this round
-    QString m_error;                           // of the last round
+    QString m_error;              // of the last round
     Time m_syncedAt = kNoTime;
 };
 

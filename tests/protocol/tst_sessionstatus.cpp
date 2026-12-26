@@ -399,7 +399,7 @@ void SessionStatusTest::goesOverTheWire()
     const Session read = Session::fromJson(json);
     QCOMPARE(read.statusAfterWork, session.statusAfterWork);
 
-    // One that only a newer collector knows is none, and in place of the first the rules here say it.
+    // One that only a newer collector knows is none, and the rules here say the first one.
     QJsonObject newer = json;
     newer.insert("status_after_work"_L1, QJsonObject{{"kind"_L1, "dreaming"_L1}});
     QVERIFY(!Session::fromJson(newer).statusAfterWork);

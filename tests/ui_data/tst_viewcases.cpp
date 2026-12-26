@@ -240,8 +240,7 @@ void ViewCasesTest::foldsTheFeed()
         entries.append(Activity::fromJson(value.toObject()));
     const TimeZoneOf here(input.value("utc_offset"_L1).toString());
     QJsonArray lines;
-    const std::vector<ActivityRow> rows =
-        feedRows(entries);
+    const std::vector<ActivityRow> rows = feedRows(entries);
     for (const ActivityRow &row : rows) {
         if (row.isDay()) {
             lines.append(QJsonObject{{"day"_L1, row.day.toString(Qt::ISODate)}});

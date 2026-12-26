@@ -7,7 +7,6 @@
 #include <QJsonArray>
 #include <QSet>
 
-
 namespace highraven::listlayouts
 {
 
