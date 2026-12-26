@@ -20,7 +20,6 @@
 #include <QJsonArray>
 #include <QLabel>
 #include <QLineEdit>
-#include <QListWidget>
 #include <QMenu>
 #include <QPushButton>
 #include <QScreen>
@@ -314,37 +313,35 @@ private slots:
         QCOMPARE(lookOfPreview(), set.standard().look);
         layout->setCurrentIndex(layout->findText("Calm & quiet"));
 
-        // One that was made in the window for them is the list's then.
-        auto *edit = dialog.findChild<QPushButton *>("editLayouts");
-        const auto duplicate = [&](QDialogButtonBox::StandardButton answer) {
-            bool isCalm = false;
-            inDialog("sessionLayoutsDialog", [&, answer](QWidget *layouts) {
-                isCalm = layouts->findChild<QListWidget *>("layoutList")->currentItem()->text() ==
-                         "Calm & quiet";
-                inLayoutDialog(answer);
-                layouts->findChild<QAction *>("duplicateLayout")->trigger();
-                layouts->close();
+        // Its button opens the dialog of the one that is chosen, and of no other.
+        auto *edit = dialog.findChild<QPushButton *>("editLayout");
+        const auto change = [&](const QString &name, QDialogButtonBox::StandardButton answer) {
+            QString before;
+            inDialog("sessionLayoutDialog", [&, answer](QWidget *one) {
+                auto *field = one->findChild<QLineEdit *>("layoutName");
+                before = field->text();
+                if (field->isEnabled())
+                    field->setText(name);
+                one->findChild<QCheckBox *>("stripes")->click();
+                one->findChild<QDialogButtonBox *>()->button(answer)->click();
             });
             edit->click();
-            return isCalm;
+            return before;
         };
-        QVERIFY(duplicate(QDialogButtonBox::Cancel));
+        QCOMPARE(change("Quiet", QDialogButtonBox::Cancel), "Calm & quiet");
         QCOMPARE(live->data().layouts().set(), set);
         QCOMPARE(dialog.settings().layout, calm);
-        QVERIFY(duplicate(QDialogButtonBox::Ok));
-        QCOMPARE(layout->currentText(), "Calm & quiet 2");
-        QCOMPARE(live->data().layouts().set().find(dialog.settings().layout)->look,
-                 (SessionLook{.summary = false, .stripes = false}));
+        QCOMPARE(change("Quiet", QDialogButtonBox::Ok), "Calm & quiet");
+        QCOMPARE(layout->currentText(), "Quiet");
+        QCOMPARE(dialog.settings().layout, calm);
         QCOMPARE(lookOfPreview(), (SessionLook{.summary = false, .stripes = false}));
 
-        // A change of the one that is chosen shows too.
-        inDialog("sessionLayoutsDialog", [&](QWidget *layouts) {
-            inLayoutDialog(QDialogButtonBox::Ok);
-            layouts->findChild<QAction *>("editLayout")->trigger();
-            layouts->close();
-        });
-        edit->click();
-        QCOMPARE(lookOfPreview(), (SessionLook{.summary = false}));
+        // With the default chosen, that is the one that it opens, and the list still follows it.
+        layout->setCurrentIndex(0);
+        QCOMPARE(change({}, QDialogButtonBox::Ok), "Full");
+        QVERIFY(dialog.settings().layout.isEmpty());
+        QCOMPARE(layout->currentText(), "Default (Full)");
+        QCOMPARE(lookOfPreview(), (SessionLook{.stripes = false}));
     }
 
     // The same choice in the menu of the panel.
