@@ -24,6 +24,9 @@ constexpr qsizetype kMaxPulls = 50; // the most recently linked
 constexpr qsizetype kMaxTags = 5;   // the most recently pushed
 constexpr qsizetype kMaxPastTurns = 20;
 constexpr qsizetype kMaxPastFinishes = 20;
+// Of an agent that goes on by itself again and again. More than the finishes, as one that I have
+// not seen must not go for those that come after it.
+constexpr qsizetype kMaxNews = 200;
 // An agent can tell of one compaction twice: as it begins, and as the session goes on after it.
 constexpr auto kSameCompaction = 10min;
 // Far more than any session has. One event has at most 4 KB of its agent's data, but each could
@@ -185,6 +188,16 @@ QJsonObject SessionTimeline::toBase() const
     }
     if (!finishes.isEmpty())
         base.insert("past_finishes"_L1, finishes);
+    QJsonArray news;
+    for (const News &one : m_news) {
+        QJsonObject json{{"at"_L1, timeToText(one.at)}};
+        if (one.until)
+            put(json, "until"_L1, *one.until);
+        news.append(json);
+    }
+    if (!news.isEmpty())
+        base.insert("news"_L1, news);
+    put(base, "acted_at"_L1, m_actedAt);
     return base;
 }
 
@@ -245,6 +258,14 @@ SessionTimeline SessionTimeline::fromBase(const QJsonObject &base)
             {{timeAt(json, "at"_L1), json.value("event_id"_L1).toString()},
              timeAt(json, "until"_L1)});
     }
+    const QJsonArray news = base.value("news"_L1).toArray();
+    for (const auto &value : news) {
+        const QJsonObject json = value.toObject();
+        const Time until = timeAt(json, "until"_L1);
+        timeline.m_news.append(
+            {timeAt(json, "at"_L1), isSet(until) ? std::optional(until) : std::nullopt});
+    }
+    timeline.m_actedAt = timeAt(base, "acted_at"_L1);
     if (const Time from = timeAt(base, "stretch_from"_L1); isSet(from))
         timeline.mark(from);
     return timeline;
@@ -309,6 +330,8 @@ void SessionTimeline::act(const Event &event, const Rules &rules)
     const bool wasStuck = m_session.stuck;
     const SessionState previous = m_session.state;
     const bool wasGuessed = m_session.mayNeedInput();
+    const std::optional<Needs> neededBefore = m_session.needs;
+    const Time askedBefore = std::max(m_session.stateSince, m_askedAt);
     const Before known = before();
     bool isAskedAnew = false;
 
@@ -413,7 +436,10 @@ void SessionTimeline::act(const Event &event, const Rules &rules)
     } else if (isFirst) {
         m_session.stateSince = event.time;
     }
+    if (isAskedAnew && m_session.state == SessionState::Error)
+        m_news.append({event.time, std::nullopt});
     followTurn(event);
+    noteMyPart(event, previous, wasGuessed, neededBefore, askedBefore);
     mark(event.time);
     m_stretches.back().lastEvent = event.time;
 
@@ -654,8 +680,10 @@ void SessionTimeline::followTurn(const Event &event)
         // The last turn stays finished while the session only reports on it.
         if (!m_isUncounted) {
             m_turnGoesOn = true;
-            if (isSet(m_finish.at))
+            if (isSet(m_finish.at)) {
+                m_news.append({m_finish.at, event.time});
                 m_pastFinishes.append({std::exchange(m_finish, {}), event.time});
+            }
             if (m_pastFinishes.size() > kMaxPastFinishes)
                 m_pastFinishes.removeFirst();
         }
@@ -679,6 +707,49 @@ void SessionTimeline::nothingGoesOn(Time time, const QString &eventId)
         m_finish = {time, eventId};
     m_turnGoesOn = false;
     m_isUncounted = false;
+}
+
+void SessionTimeline::noteMyPart(const Event &event, SessionState before, bool wasGuessed,
+                                 const std::optional<Needs> &needs, Time askedAt)
+{
+    if (isMyPrompt(event) || isBrokenOff(event)) {
+        m_actedAt = std::max(m_actedAt, event.time);
+    } else if (event.type == EventType::ToolEnd && before == SessionState::NeedsInput &&
+               m_session.state != before && !wasGuessed && needs && !needs->tool.isEmpty() &&
+               needs->tool == event.tool && needs->subagentId == event.subagentId) {
+        // The tool that it asked me about has run, so I answered. Not known is when, so only what
+        // was there with the question is seen.
+        m_actedAt = std::max(m_actedAt, askedAt);
+    }
+    m_news.removeIf([this](const News &news) { return news.at <= m_actedAt; });
+    while (m_news.size() > kMaxNews)
+        m_news.removeFirst();
+}
+
+Time SessionTimeline::newsSince(Time seen, Time now, std::chrono::milliseconds held) const
+{
+    const Time known = std::max(seen, m_actedAt);
+    Time oldest{};
+    const auto add = [&](Time at) {
+        if (at > known && (!isSet(oldest) || at < oldest))
+            oldest = at;
+    };
+    for (const News &news : m_news) {
+        if (!news.until || *news.until - news.at >= held)
+            add(news.at);
+    }
+    // Also while the session only reports on that turn.
+    if (isSet(m_finish.at) && now - m_finish.at >= held)
+        add(m_finish.at);
+    // The second time is that of another question, after I saw the first.
+    if (m_session.state == SessionState::NeedsInput)
+        add(m_session.stateSince > known ? m_session.stateSince : m_askedAt);
+    return oldest;
+}
+
+Time SessionTimeline::nextNews(Time seen, std::chrono::milliseconds held) const
+{
+    return m_finish.at > std::max(seen, m_actedAt) ? m_finish.at + held : kNoTime;
 }
 
 std::optional<SessionTimeline::Finish> SessionTimeline::finish() const

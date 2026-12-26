@@ -145,6 +145,10 @@ struct Session {
     QString wait;
     // The level that I gave it by hand. None for the default one, and once it has ended.
     std::optional<SessionAttention> attention;
+    // When the oldest news was that I have not seen: that it needs me, failed or finished a turn
+    // (docs/collector.md, "Seen and unseen"). Not set while there is none, nor for a session that
+    // is archived or whose level hides its news.
+    Time unseenSince{};
     QStringList switches; // the IDs of those that I turned on
     bool stuck = false;   // possibly
     bool stale = false;
@@ -167,6 +171,8 @@ struct Session {
     // Its level keeps it out of my way: dimmed, and with nothing that counts. It goes after the
     // others then (docs/protocol.md, "Attention").
     bool isApart() const { return attention && attention->dimmed && !attention->counts; }
+    // It has news from after I last looked. It says nothing of whose move it is.
+    bool isUnseen() const { return isSet(unseenSince); }
     // The session was asked something after its summary was written.
     bool isSummaryOutdated() const { return !summary.isEmpty() && summaryAt < lastPromptAt; }
     // The agent may have lost its list of tasks with its context: a step goes on in it, and the

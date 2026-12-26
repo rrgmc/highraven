@@ -117,6 +117,7 @@ One hook call can make two events, such as a turn's end and the summary taken fr
 | `progress` | [how far the session says that it is](#progress) | the watcher |
 | `pr.link` | pull requests linked by hand | the watcher |
 | `details` | [more of the session or of a subagent](#details), which changes no state | [the mod](watcher.md#the-mod) |
+| `seen` | [I looked at the session](#seen-and-unseen) in the agent's own app, up to `until` | the watcher, with [M26](milestones.md#m26-seen-and-unseen) |
 
 The other agents' events are in [other-agents.md](other-agents.md#events). `tool.start` (a tool is about to run) exists in the protocol for them, and is sent only where a rule needs it.
 
@@ -139,6 +140,7 @@ The other agents' events are in [other-agents.md](other-agents.md#events). `tool
 | `tokens` | `turn.end`, `subagent.end` | `model`, `effort` (how hard it thinks, in the agent's own word, when it says so), `context`, `window`, and the totals `input`, `cache_write`, `cache_read`, `output`, subagents included |
 | `subagent_effort` | any with a `subagent_id` | the effort of that subagent's model, as in `tokens` |
 | `cache`, `subagent_task`, `subagent_parent` | `details` | [below](#details) |
+| `until` | `seen` | the time of the last event of the session that I have seen, [below](#seen-and-unseen) |
 | `tasks` | any of the session's own | the list that the agent keeps of its work, whole: `[{"text", "status", "started_at"}]`, at most 30, each text one line of at most 160 characters. `status` is `pending`, `in_progress`, `completed` or `failed`, and one that is not known counts as `pending`. `started_at` is there for one in progress. It is sent when the list changed, and `[]` says that there is none any more |
 | `unreadable` | any of the session's own | what the watcher [cannot read](watcher.md#when-a-format-changes) of this session, since the agent writes it in another way than it did: below. It is sent when that changed, and `[]` says that all is well again |
 | `progress` | `progress` | [below](#progress) |
@@ -146,7 +148,7 @@ The other agents' events are in [other-agents.md](other-agents.md#events). `tool
 | `own` | `turn.start` | `true` when the prompt is [the agent's own](watcher.md#a-turns-end) and not mine, such as the one with which it goes on after work in the background, or a message of another session. Left out otherwise: then the prompt counts as mine |
 | `summary`, `summary_source` | `summary` | one line of at most 300 characters; `auto` or `manual` |
 
-"The session's own" are all but `summary`, `progress`, `pr.link` and `session.end`. `GET /sessions` gives `tasks` and `unreadable` as they are, and leaves out empty ones, with [how old the list is](#how-old-a-list-of-tasks-is).
+"The session's own" are all but `summary`, `progress`, `details`, `seen`, `pr.link` and `session.end`. `GET /sessions` gives `tasks` and `unreadable` as they are, and leaves out empty ones, with [how old the list is](#how-old-a-list-of-tasks-is).
 
 A session has two times of a prompt. Neither counts one with `for_report`:
 
@@ -353,7 +355,7 @@ A turn often ends while GitHub works: the session turned on auto-merge, joined a
 
 ### What says nothing about the state
 
-`summary`, `progress` and `pr.link` leave the state, the clocks, the archive and the title alone. A summary or a progress replaces the stored one only when it is newer. No progress is in the timeline. For a session the collector has never seen, one of the first two makes a placeholder: kept, archived, with no clocks, until the session's first real event sets them and brings it back. Refusing it would lose the summary, since its first events may still be in a queue.
+`summary`, `progress`, `details`, `seen` and `pr.link` leave the state, the clocks, the archive and the title alone. A summary or a progress replaces the stored one only when it is newer. No progress is in the timeline. For a session the collector has never seen, one of the first two makes a placeholder: kept, archived, with no clocks, until the session's first real event sets them and brings it back. Refusing it would lose the summary, since its first events may still be in a queue.
 
 ## API
 
@@ -800,6 +802,34 @@ How much a session may disturb me ([collector.md](collector.md#attention)). It h
 - **A change goes to every follower** as [`session`](#the-live-stream). So does the end of a level.
 - **A [finished turn](collector.md#a-finished-turn)** of a session with the level Priority is a notice of the kind `turn_finished`. An app that does not know the kind shows it with the session's title alone.
 
+### Seen and unseen
+
+What is new since I last looked, the same on every device ([what counts](collector.md#seen-and-unseen)). It says nothing of whose move it is: the status, the state, the counts, the order and the notices are the same with it and without.
+
+**A session** has `unseen_since`, the time of the oldest news that I have not seen, by the clock of the session's computer:
+
+```json
+{"id": "claude:…", "state": "working", "unseen_since": "2026-12-18T10:26:00.000Z"}
+```
+
+- **It is left out** when there is nothing new, and for a session that is archived or has a [level](#attention) that hides its news, such as Muted. An app needs only to know whether it is there.
+- **A session at work can have it:** a turn that failed or finished stays news when the agent goes on by itself.
+- **A change goes to every follower** as [`session`](#the-live-stream), also when nothing else changed.
+
+**Opening a session** marks it as seen: `POST /notices/handled` with `{"session": "claude:…"}` ([above](#handling-a-notice)), also when it has no notice. [A viewer](#a-viewers-token) may send it too. With `{"notices": […]}` it marks no session.
+
+**The event `seen`** says that I looked at the session in the agent's own app:
+
+```json
+{"v": 1, "id": "…", "type": "seen", "agent": "claude", "machine": "laptop", "session_id": "…",
+ "time": "2026-12-18T10:30:00.000Z", "until": "2026-12-18T10:26:00.000Z"}
+```
+
+- **`until`** is the time of the last event of the session that I have seen, by the same clock as the `time` of its events. News from then or before is seen. An `until` from before what was seen already changes nothing.
+- **It is refused** without `until`, and with one that is after its own `time`: that would hide what has not happened yet.
+- **It is no sign of life.** Like `details` it changes neither the state nor `last_event_at`, and brings nothing back from the archive. The collector keeps how far I have seen the session, and not the event.
+- **It changes nothing** for a session that the collector does not know, and makes none. Nor when its `time` is [over 10 minutes ahead](collector.md#late-events) of the collector's clock, as the session's events have other times there. The answer is the same as for any event that was taken.
+
 ### A viewer's token
 
 A **viewer** is a phone or tablet ([mobile.md](mobile.md)): it shows the board and reports nothing. It pairs [as a machine does](#pairing), with `"kind": "viewer"`, and gets one token, `hrv_…`. The Android app [does so](mobile.md#v2-android-the-first-apk).
@@ -850,7 +880,7 @@ Its rules:
 A device says that its user acted on notices, so that every other one takes its notification away ([what counts](collector.md#handled-on-one-device)). `POST /notices/handled` has one of two bodies:
 
 - `{"notices": [41, 42]}`: these, at most 200. For a notification that was closed.
-- `{"session": "claude:…"}`: every notice of that session until now. For a session that was opened, also by a click on its notification.
+- `{"session": "claude:…"}`: every notice of that session until now. For a session that was opened, also by a click on its notification. It also marks the session [as seen](#seen-and-unseen), whether it has a notice or not.
 
 The answer is 204, also when the collector knows none of them or they were handled before. Another body is answered 400.
 

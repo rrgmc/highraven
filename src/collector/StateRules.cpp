@@ -90,6 +90,7 @@ std::optional<SessionState> stateByType(const Event &event, const Situation &bef
     case EventType::Summary:
     case EventType::ProgressReport:
     case EventType::Details:
+    case EventType::Seen:
     case EventType::PullRequestLink:
     case EventType::CiWaitEnd: // SessionTimeline ends the wait
         break;
@@ -211,8 +212,8 @@ bool hasOtherWorkAfter(const Event &event, bool current)
 bool isAside(const Event &event)
 {
     return event.type == EventType::Summary || event.type == EventType::ProgressReport ||
-           event.type == EventType::Details || event.type == EventType::PullRequestLink ||
-           event.type == EventType::CiWaitEnd;
+           event.type == EventType::Details || event.type == EventType::Seen ||
+           event.type == EventType::PullRequestLink || event.type == EventType::CiWaitEnd;
 }
 
 } // namespace highraven

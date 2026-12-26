@@ -10,6 +10,7 @@
 #include <QMap>
 #include <QStringList>
 
+#include <algorithm>
 #include <vector>
 
 namespace highraven
@@ -105,6 +106,18 @@ public:
     // the latest ones are kept.
     std::optional<Finish> pastFinish(Time known, std::chrono::milliseconds held) const;
 
+    // What is news to me (docs/collector.md, "Seen and unseen"), by the clock of the session's
+    // computer. That it needs me is some only while it waits. That a turn failed, or finished as
+    // finish() says, stays so when the agent goes on by itself.
+
+    // The oldest from after both `seen` and what I last did in the session, as of `now`. A finished
+    // turn is news once nothing went on for `held`. kNoTime for none.
+    Time newsSince(Time seen, Time now, std::chrono::milliseconds held) const;
+    // When the turn that finished last becomes news, should nothing go on; kNoTime when it cannot.
+    Time nextNews(Time seen, std::chrono::milliseconds held) const;
+    // How far the session has come: what it has said or done, or the clock made of it.
+    Time cameUntil() const { return std::max(m_session.lastEventAt, m_session.stateSince); }
+
     // Within [from, to), where `to` is at most the time of the last advance().
     WorkTimes timesIn(Time from, Time to) const;
     // Of the same, in seconds, what `count` counts: working time, without the background when it
@@ -181,6 +194,10 @@ private:
         Time until; // when the next turn began
     };
     void nothingGoesOn(Time time, const QString &eventId);
+    // What the event says that I did, once the state is that after it. `before` is the state
+    // before, `needs` what the session needed me for then.
+    void noteMyPart(const Event &event, SessionState before, bool wasGuessed,
+                    const std::optional<Needs> &needs, Time askedAt);
     void guessAWait(Time time);
     void dueQuestion(Time time); // the open question has waited for long enough
     // Only tasks of its own go on, and were silent for long enough: such as a server, which never
@@ -218,8 +235,16 @@ private:
     bool m_isUncounted = false;
     Finish m_finish; // of the last turn, unless another one goes on; not set for none
     QList<PastFinish> m_pastFinishes; // of the turns before, the newest last
-    Event m_last;                     // only what isNext() compares
-    Time m_derivedUntil{};            // the last change that advance() made
+    // A failed or finished turn from after I last did something in the session.
+    struct News {
+        Time at;
+        std::optional<Time> until; // when another turn began after one that finished
+    };
+    QList<News> m_news; // the newest last, without m_finish
+    // What was until then, I have seen: I prompted the session, answered it or broke it off.
+    Time m_actedAt{};
+    Event m_last;          // only what isNext() compares
+    Time m_derivedUntil{}; // the last change that advance() made
     std::vector<Entry> m_entries;
     quint32 m_nextNumber = 0;
     std::vector<Stretch> m_stretches;

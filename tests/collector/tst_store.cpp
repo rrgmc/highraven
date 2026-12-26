@@ -28,6 +28,7 @@ private slots:
     void knowsAnEventAgain();
     void undoesAnUnfinishedTransaction();
     void refusesADatabaseOfAnotherVersion();
+    void upgradesTheVersionBefore();
     void refusesAFileThatIsNoDatabase();
     void neverUsesANoticesIdAgain();
     void givesViewersATokenOfTheirOwn();
@@ -105,6 +106,7 @@ void StoreTest::keepsEverything()
         store.setAttention(s.key(), u"pinned"_s, pinned);
         store.setLogStart(kNoon - 1h);
         store.setOwner(s.key(), 3);
+        store.setSeenUntil(s.key(), kNoon + 3h);
         store.addSession(u"claude:s2"_s, false);
     }
     const Store store(file());
@@ -113,6 +115,8 @@ void StoreTest::keepsEverything()
     QCOMPARE(sessions.first().id, s.key());
     QCOMPARE(sessions.first().owner, 3);
     QCOMPARE(sessions.last().owner, 0);
+    QCOMPARE(sessions.first().seenUntil, kNoon + 3h);
+    QCOMPARE(sessions.last().seenUntil, kNoTime); // never, and not "from before"
     QVERIFY(sessions.first().archived);
     QVERIFY(sessions.first().unarchivedAt == kNoon + 1h);
     QCOMPARE(sessions.first().asideWait, u"e1"_s);
@@ -167,7 +171,7 @@ void StoreTest::refusesADatabaseOfAnotherVersion()
     {
         Store store(file());
     }
-    for (const int version : {kSchemaVersion + 1, kSchemaVersion - 1}) {
+    for (const int version : {kSchemaVersion + 1, kOldestSchemaVersion - 1}) {
         run(u"PRAGMA user_version = %1"_s.arg(version));
         try {
             Store store(file());
@@ -176,6 +180,30 @@ void StoreTest::refusesADatabaseOfAnotherVersion()
             QVERIFY2(error.message().contains("another version"_L1), qPrintable(error.message()));
         }
     }
+}
+
+// The migration to version 21 leaves open what I have seen of the sessions from before.
+void StoreTest::upgradesTheVersionBefore()
+{
+    {
+        Store store(file());
+        store.addSession(u"claude:s1"_s, false);
+        store.setAside(u"claude:s1"_s, u"e1"_s);
+    }
+    run(u"ALTER TABLE sessions DROP COLUMN seen_until"_s);
+    run(u"PRAGMA user_version = 20"_s);
+    {
+        Store store(file());
+        store.addSession(u"claude:s2"_s, false);
+        const QList<Store::StoredSession> sessions = store.sessions();
+        QCOMPARE(sessions.size(), 2);
+        QCOMPARE(sessions.first().asideWait, u"e1"_s);
+        QVERIFY(!sessions.first().seenUntil);
+        QCOMPARE(sessions.last().seenUntil, kNoTime);
+        store.setSeenUntil(u"claude:s1"_s, kNoon);
+    }
+    const Store store(file()); // once
+    QCOMPARE(store.sessions().first().seenUntil, kNoon);
 }
 
 void StoreTest::refusesAFileThatIsNoDatabase()

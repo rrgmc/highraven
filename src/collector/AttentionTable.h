@@ -46,7 +46,8 @@ struct AttentionLevel {
     Counts counts = Counts::All;
     Open open = Open::Counts;
     bool isDimmed = false;
-    bool isKept = false; // on the board, whatever the clocks say
+    bool isKept = false;    // on the board, whatever the clocks say
+    bool hidesNews = false; // no mark of what I have not seen (Session::unseenSince)
     Ends ends = Ends::Never;
 
     // Of Notice::kind. As the settings say for one in no group.

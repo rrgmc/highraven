@@ -253,7 +253,8 @@ public:
 
     // The user has dealt with these notices on one device, or with all that a session has, so the
     // others take them away (docs/collector.md, "Handled on one device"). Nothing for a notice that
-    // is not there any more. It changes nothing of the session.
+    // is not there any more. It changes nothing of the session, but that all of its news is seen
+    // when it is about the session, also when it has no notice.
     void handleNotices(const QList<qint64> &ids);
     void handleNoticesOf(const QString &sessionId);
     bool isNoticeHandled(qint64 id) const { return m_store.isNoticeHandled(id); }
@@ -288,6 +289,8 @@ public:
     std::optional<std::chrono::milliseconds> untilNextGuess() const;
     // The same until the next wait is told. One that is due already is told at the next tick.
     std::optional<std::chrono::milliseconds> untilNextWait() const;
+    // The same until the next finished turn is news (Session::unseenSince).
+    std::optional<std::chrono::milliseconds> untilNextNews() const;
     // Deletes some of what the log keeps no longer, then some of the sessions that are too old
     // (Rules::keepSessions). True while there is more to delete.
     bool prune();
@@ -328,8 +331,10 @@ private:
         bool isOtherComputers = false;               // had an event from another computer's token
         qint64 owner = 0;                            // the machine that it belongs to; 0 for none
         QString asideWait;                           // what it needed me for when I set it aside
+        Time seenUntil{};                            // how far it had come when I last looked
         AttentionRows attention;                     // what I said of it
         bool stale = false;                          // as it was last told
+        Time unseenSince{};                          // the same
         QHash<QString, Time> told;                   // by kind, when the last wait told of began
         std::vector<SessionTimeline::Entry> notices; // for the feed
         std::optional<Standing> standing;
@@ -374,9 +379,10 @@ private:
     bool isLeftOut(const Member &member, const QString &wait) const;
     // What it waits for now depends on me.
     bool counts(const Member &member, Time now) const;
-    // `at` is when I said it, which is earlier than now for a mark from another collector.
+    // `at` is when I said it, which is earlier than now for a mark from another collector. With
+    // `seenUntil` I have seen the session until then.
     void changeAttention(const QString &id, Member &found, const AttentionRows &next, Time now,
-                         Time at);
+                         Time at, Time seenUntil = kNoTime);
     // Whether the rules of the archive are due, by the last sign of life or bringing back.
     bool isToArchive(const Member &member, Time now) const;
     bool pruneEvents();
@@ -400,6 +406,13 @@ private:
     // With what is not the timeline's to know, and a filter asks for.
     Session labeled(const Member &member) const;
     bool isStale(const Member &member, Time now) const;
+    // Session::unseenSince.
+    Time unseenSince(const Member &member, Time now) const;
+    // Whether what the clock changes differs from what was last told, which is this from now on.
+    bool noteClock(Member &member, Time now) const;
+    // Stores that I have seen the session until `until`, within a transaction. False when that is
+    // not later than `before`, its Member::seenUntil, which never goes back.
+    bool storeSeen(const QString &id, Time before, Time until);
     ActivityPage pageOf(QList<Place> &places, const QString &before, int limit) const;
     Hour hour(Time start, Time end, Time now, const SessionFilter &filter,
               const HoursCount &count) const;
