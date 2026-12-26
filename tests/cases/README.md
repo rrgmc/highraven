@@ -68,7 +68,7 @@ The files of the folder `mobile` are for the phone apps alone, so no C++ test ru
 
 ### status.json
 
-The status is read from the session. Without one, or with a kind that is not known, it is worked out by [the rules](../../docs/protocol.md#status), without the minute after the work, which only the collector counts.
+The status is read from the session. Without one, or with a kind that is not known, the state alone says it. The [rules](../../docs/protocol.md#status) are the collector's, and `tst_sessionstatus` tests them.
 
 ### view.json
 
