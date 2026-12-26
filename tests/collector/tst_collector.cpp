@@ -47,26 +47,23 @@ private slots:
     void endsTheStreamsAndClosesTheDatabase();
     void refusesAWrongConfig_data();
     void refusesAWrongConfig();
+    void saysWhyItDoesNotStart();
     void warnsOfWhatItDoesNotKnow();
     void readsItsConfig();
     void changesOnlyWhatDiffers();
     void guessesAWaitInTime();
-    void saysThatThePortIsTaken();
     void keepsItsKey();
-    void doesNotStartWithoutTheKeyThatMachinesKnow();
     void leavesNoKeyInTheKeyStore();
     void answersDiscoveryOnLoopback();
     void keepsASecondaryToThisComputer();
     void keepsItsConfigFromOthers();
     void stopsWhileAForgeDoesNotAnswer();
     void asksForgesForASecondaryOnlyWhileFollowed();
-    void asksForgesWhileAnyComputerFollows();
     void letsASecondaryTakeOtherComputers();
     void countsTheComputersThatReport();
     void findsASecondaryOnTheNetwork();
     void sendsToNtfyOnlyWhenAway();
     void sendsToNtfyWhatARestartLeftUndecided();
-    void sendsToNtfyAtOnceUnlessToldOtherwise();
     void linksForNtfyOnlyWhileAViewerIsPaired();
 
 private:
@@ -255,16 +252,28 @@ void CollectorTest::refusesAWrongConfig()
     QFETCH(const QByteArray, json);
     QFETCH(const QString, error);
     configure(json);
-    {
+    QString why;
+    QVERIFY(!CollectorConfig::load(*m_paths, why));
+    QVERIFY2(why.contains(error), qPrintable(why));
+    QVERIFY2(why.contains("config.json"_L1), qPrintable(why));
+    QVERIFY(!why.contains("SECRET"_L1));
+}
+
+void CollectorTest::saysWhyItDoesNotStart()
+{
+    const auto why = [this] {
         Collector collector(*m_paths, {});
-        QCOMPARE(collector.start(), InstanceLock::Result::Failed);
-        QVERIFY2(collector.errorString().contains(error), qPrintable(collector.errorString()));
-        QVERIFY(collector.errorString().contains("config.json"_L1));
-        QVERIFY(!collector.errorString().contains("SECRET"_L1));
-    }
+        return collector.start() == InstanceLock::Result::Failed ? collector.errorString()
+                                                                 : u"it starts"_s;
+    };
+    configure(R"({"port": 70000})");
+    QVERIFY2(why().contains("config.json"_L1), qPrintable(why()));
+    QTcpServer other;
+    QVERIFY(other.listen(QHostAddress::LocalHost, 0));
+    configure(R"({"port": )" + QByteArray::number(other.serverPort()) + "}");
+    QVERIFY2(why().contains(QString::number(other.serverPort())), qPrintable(why()));
     configure(); // and it can be mended
-    Collector collector(*m_paths, {});
-    QCOMPARE(collector.start(), InstanceLock::Result::Taken);
+    QCOMPARE(why(), u"it starts"_s);
 }
 
 // A typo or a file of a newer version does not stop it.
@@ -400,17 +409,6 @@ void CollectorTest::guessesAWaitInTime()
     QVERIFY(told.contains("\"state_confidence\":\"inferred\""));
 }
 
-void CollectorTest::saysThatThePortIsTaken()
-{
-    QTcpServer other;
-    QVERIFY(other.listen(QHostAddress::LocalHost, 0));
-    configure(R"({"port": )" + QByteArray::number(other.serverPort()) + "}");
-    Collector collector(*m_paths, {});
-    QCOMPARE(collector.start(), InstanceLock::Result::Failed);
-    QVERIFY2(collector.errorString().contains(QString::number(other.serverPort())),
-             qPrintable(collector.errorString()));
-}
-
 void CollectorTest::keepsItsKey()
 {
     configure();
@@ -425,19 +423,13 @@ void CollectorTest::keepsItsKey()
         QCOMPARE(local->port, collector.port());
         keys.append(local->fingerprint);
         secrets.append(local->secret);
+        if (i == 1)
+            collector.machines().add({u"laptop"_s, TokenHash::of("r"), TokenHash::of("u"), false});
     }
     QCOMPARE(keys.at(0), keys.at(1));
     QVERIFY(secrets.at(0) != secrets.at(1));
-}
 
-void CollectorTest::doesNotStartWithoutTheKeyThatMachinesKnow()
-{
-    configure();
-    {
-        Collector collector(*m_paths, Collector::Options());
-        QCOMPARE(collector.start(), InstanceLock::Result::Taken);
-        collector.machines().add({u"laptop"_s, TokenHash::of("r"), TokenHash::of("u"), false});
-    }
+    // Without the key that a machine knows, it does not make another one.
     QVERIFY(QFile::remove(CollectorIdentity::fileIn(m_paths->dataFolder(App::Collector))));
     Collector collector(*m_paths, Collector::Options());
     QCOMPARE(collector.start(), InstanceLock::Result::Failed);
@@ -467,22 +459,14 @@ void CollectorTest::answersDiscoveryOnLoopback()
     configure();
     Collector collector(*m_paths, Collector::Options());
     QCOMPARE(collector.start(), InstanceLock::Result::Taken);
-    const auto seek = [this] {
-        CollectorSeeker seeker(m_paths->ports().discovery);
-        seeker.setTargets(QHostAddress::LocalHost, {QHostAddress::LocalHost});
-        seeker.setWait(std::chrono::milliseconds(300));
-        QSignalSpy finished(&seeker, &CollectorSeeker::finished);
-        seeker.start();
-        return waitForSignal(finished) ? finished.first().first().value<QList<FoundCollector>>()
-                                       : QList<FoundCollector>();
-    };
-    QList<FoundCollector> found = seek();
+    QList<FoundCollector> found = seekHere(*m_paths);
     QCOMPARE(found.size(), 1);
     QCOMPARE(found.first().answer.port, collector.port());
     QCOMPARE(found.first().answer.name, u"Home"_s);
     QVERIFY(!found.first().answer.isOpenForPairing);
     collector.pairing().open();
-    found = seek(); // from another port, so the limit of one answer a second is another's
+    // From another port, so the limit of one answer a second is another's.
+    found = seekHere(*m_paths);
     QCOMPARE(found.size(), 1);
     QVERIFY(found.first().answer.isOpenForPairing);
 }
@@ -587,58 +571,9 @@ void CollectorTest::stopsWhileAForgeDoesNotAnswer()
     QVERIFY2(taken.elapsed() < 5000, "stopping waited for the forge");
 }
 
-// docs/one-app.md, "When it works, and when it is quiet".
-void CollectorTest::asksForgesForASecondaryOnlyWhileFollowed()
-{
-    int asked = 0;
-    FakeServer forge([&asked](const FakeRequest &) {
-        ++asked;
-        return FakeReply{200, {}, {}, FakeReply::Way::Nothing};
-    });
-    const QJsonObject entry{{"host"_L1, "github.com"_L1},
-                            {"kind"_L1, "github"_L1},
-                            {"api"_L1, forge.address()},
-                            {"token"_L1, "SECRET"_L1}};
-    configure(QJsonDocument(
-                  QJsonObject{{"port"_L1, 0},
-                              {"role"_L1, "secondary"_L1},
-                              {"primary"_L1, QJsonObject{{"name"_L1, "Home"_L1},
-                                                         {"fingerprint"_L1, QString(64, u'a')}}},
-                              {"forges"_L1, QJsonArray{entry}}})
-                  .toJson());
-    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"is plain HTTP"_s));
-    Collector::Options options;
-    options.forgeTick = std::chrono::minutes(10); // so that only following can make it ask
-    Collector collector(*m_paths, std::move(options));
-    QCOMPARE(collector.start(), InstanceLock::Result::Taken);
-    QCOMPARE(collector.status()["following"_L1].toInt(), 0);
-    QVERIFY(!collector.status()["asks_forges"_L1].toBool());
-    QTest::qWait(2500); // past the poller's first tick, to see that nothing happens
-    QCOMPARE(asked, 0);
-
-    QString error;
-    const auto client = ownerClient(m_paths->dataFolder(App::Collector), &error);
-    QVERIFY2(client, qPrintable(error));
-    client->setHeader(kProtocolHeader, QByteArray::number(protocolVersion()));
-    PinnedReply *stream = client->follow("/stream");
-    bool isOpen = false;
-    connect(stream, &PinnedReply::received, this, [&isOpen] { isOpen = true; });
-    QTRY_VERIFY_WITH_TIMEOUT(isOpen, 30'000);
-    QCOMPARE(waitFor(client->send("PUT", "/following", {{"following"_L1, true}})).status, 204);
-    QCOMPARE(collector.status()["following"_L1].toInt(), 1);
-    QVERIFY(collector.status()["asks_forges"_L1].toBool());
-    // At once, not at its next tick: the token is tested.
-    QTRY_VERIFY_WITH_TIMEOUT(asked > 0, 60'000);
-
-    // Its stream takes the following with it.
-    stream->abort();
-    QTRY_COMPARE_WITH_TIMEOUT(collector.status()["following"_L1].toInt(), 0, 30'000);
-    QVERIFY(!collector.status()["asks_forges"_L1].toBool());
-}
-
-// docs/one-app.md, "A secondary for other computers": it works while any of the computers that
+// docs/one-app.md, "When it works, and when it is quiet": it works while any of the computers that
 // report to it follows it, its own or another, and stops when the last one leaves.
-void CollectorTest::asksForgesWhileAnyComputerFollows()
+void CollectorTest::asksForgesForASecondaryOnlyWhileFollowed()
 {
     int asked = 0;
     FakeServer forge([&asked](const FakeRequest &) {
@@ -664,7 +599,12 @@ void CollectorTest::asksForgesWhileAnyComputerFollows()
     options.forgeTick = std::chrono::minutes(10); // so that only following can make it ask
     Collector collector(*m_paths, std::move(options));
     QCOMPARE(collector.start(), InstanceLock::Result::Taken);
-    QVERIFY(!collector.status()["asks_forges"_L1].toBool());
+    const auto following = [&collector] { return collector.status()["following"_L1].toInt(); };
+    const auto asks = [&collector] { return collector.status()["asks_forges"_L1].toBool(); };
+    QCOMPARE(following(), 0);
+    QVERIFY(!asks());
+    QTest::qWait(2500); // past the poller's first tick, to see that nothing happens
+    QCOMPARE(asked, 0);
     collector.machines().add(
         {u"this"_s, TokenHash::of("hrr_this"), TokenHash::of("hru_this"), true});
     collector.machines().add(
@@ -694,8 +634,6 @@ void CollectorTest::asksForgesWhileAnyComputerFollows()
     const auto setFollowing = [](Follower &follower, bool on) {
         return waitFor(follower.client->send("PUT", "/following", {{"following"_L1, on}})).status;
     };
-    const auto following = [&collector] { return collector.status()["following"_L1].toInt(); };
-    const auto asks = [&collector] { return collector.status()["asks_forges"_L1].toBool(); };
 
     // Another computer first, while its own may follow the primary.
     const auto desk = open("hru_desk");
@@ -703,7 +641,8 @@ void CollectorTest::asksForgesWhileAnyComputerFollows()
     QCOMPARE(setFollowing(*desk, true), 204);
     QCOMPARE(following(), 1);
     QVERIFY(asks());
-    QTRY_VERIFY_WITH_TIMEOUT(asked > 0, 60'000); // at once, not at its next tick
+    // At once, not at its next tick: the token is tested.
+    QTRY_VERIFY_WITH_TIMEOUT(asked > 0, 60'000);
 
     // Then both, and the one that stays keeps it working.
     const auto own = open("hru_this");
@@ -713,12 +652,9 @@ void CollectorTest::asksForgesWhileAnyComputerFollows()
     QCOMPARE(setFollowing(*desk, false), 204);
     QCOMPARE(following(), 1);
     QVERIFY(asks());
-    own->stream->abort();
+    own->stream->abort(); // which takes the following with it
     QTRY_COMPARE_WITH_TIMEOUT(following(), 0, 30'000);
-    QVERIFY(!asks());
-
-    // The other computer's stream is still open, but it follows no more.
-    QVERIFY(!asks());
+    QVERIFY(!asks()); // the other computer's stream is still open, but it follows no more
     desk->stream->abort();
 }
 
@@ -936,16 +872,6 @@ void CollectorTest::sendsToNtfyWhatARestartLeftUndecided()
     QTRY_COMPARE(phone.titles, both + QStringList{u"Needs input: third"_s});
 }
 
-void CollectorTest::sendsToNtfyAtOnceUnlessToldOtherwise()
-{
-    Phone phone;
-    configure(sendingTo(phone, {}));
-    Collector collector(*m_paths, options(kNever, kNever));
-    QCOMPARE(collector.start(), InstanceLock::Result::Taken);
-    tell(collector, u"it"_s);
-    QTRY_COMPARE(phone.titles, QStringList{u"Needs input: it"_s});
-}
-
 // docs/collector.md, "ntfy": without the app, a tap opens ntfy as it always did.
 void CollectorTest::linksForNtfyOnlyWhileAViewerIsPaired()
 {
@@ -957,6 +883,7 @@ void CollectorTest::linksForNtfyOnlyWhileAViewerIsPaired()
     machines.add({u"desk"_s, TokenHash::of("hrr_desk"), TokenHash::of("hru_desk"), false});
     tell(collector, u"no phone"_s);
     QTRY_COMPARE(phone.links, QStringList{QString()});
+    QCOMPARE(phone.titles, QStringList{u"Needs input: no phone"_s}); // at once, by default
 
     PairedMachine viewer;
     viewer.name = u"phone"_s;

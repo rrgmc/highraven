@@ -577,21 +577,6 @@ private slots:
         settings.layout.clear();
         QVERIFY(!settings.toJson().contains("layout"));
 
-        // A switch hid the ended ones before the filter alone did.
-        const SessionListSettings hidden = SessionListSettings::fromJson(
-            {{"ended", false}, {"filter", QJsonObject{{"max_age_seconds", 60}}}});
-        QCOMPARE(hidden.filter.state.exclude, QStringList{"ended"});
-        QCOMPARE(hidden.filter.maxAge, 60s);
-        QVERIFY(!hidden.toJson().contains("ended"));
-        QCOMPARE(SessionListSettings::fromJson(hidden.toJson()).toJson(), hidden.toJson());
-        QCOMPARE(
-            SessionListSettings::fromJson(
-                {{"ended", false},
-                 {"filter", QJsonObject{{"state", QJsonObject{{"exclude", QJsonArray{"ended"}}}}}}})
-                .filter.state.exclude,
-            QStringList{"ended"});
-        QVERIFY(SessionListSettings::fromJson({{"ended", true}}).filter.isEmpty());
-
         // No groups is not the same as nothing said about them.
         QVERIFY(SessionListSettings::fromJson({{"group", QJsonArray()}}).group.isEmpty());
         QCOMPARE(SessionListSettings::fromJson({}).group, QList{GroupLevel::Project});

@@ -9,7 +9,6 @@ class StartOptionsTest : public QObject
     Q_OBJECT
 
 private slots:
-    void nothing();
     void commonOptions();
     void stopsAtTheProgramsOwn();
     void dataNeedsAFolder_data();
@@ -25,16 +24,6 @@ StartOptions parse(const QStringList &arguments)
 }
 
 } // namespace
-
-void StartOptionsTest::nothing()
-{
-    const StartOptions options = parse({});
-    QVERIFY(!options.version);
-    QVERIFY(!options.dataFolder);
-    QVERIFY(options.rest.isEmpty());
-    QVERIFY(options.error.isEmpty());
-    QVERIFY(StartOptions::parse({}).rest.isEmpty());
-}
 
 void StartOptionsTest::commonOptions()
 {

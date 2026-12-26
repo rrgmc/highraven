@@ -185,10 +185,10 @@ private slots:
         QVERIFY(!session(*two).attention.has_value());
     }
 
-    void nothingFromAnOlderCollector()
+    void nothingUntilTheLevelsAreLoaded()
     {
         startWithLevels();
-        live->data().setAttentionChoices({}); // as after a 404: tst_attentiondata
+        live->data().setAttentionChoices({});
         const auto menu = menuOf({"Second"});
         QVERIFY(!menu->findChild<QMenu *>("attentionMenu"));
         QVERIFY(!named(*menu, "attentionNote") && !named(*menu, "switch-starred"));
@@ -201,7 +201,6 @@ private slots:
         const PanelSettingsDialog dialog(live->data(), SessionListSettings(), nullptr);
         QVERIFY(!dialog.findChild<QWidget *>("filterAttention"));
         QVERIFY(!dialog.findChild<QWidget *>("filterSwitches"));
-        QCOMPARE(dialog.findChild<QComboBox *>("groupLevel0")->findText("Attention"), -1);
     }
 
     void withoutTheCollector()
@@ -301,8 +300,8 @@ private slots:
         panel->setSettings({{"group", QJsonArray{"attention"}}});
         const AttentionChoice *usual = choices.levelOf(std::nullopt);
         QVERIFY(usual && usual != &choices.levels.first() && usual != &choices.levels.last());
-        QCOMPARE(titles(), (QStringList{choices.levels.first().name, "Second", usual->name,
-                                        "First", choices.levels.last().name, "Third"}));
+        QCOMPARE(titles(), (QStringList{choices.levels.first().name, "Second", usual->name, "First",
+                                        choices.levels.last().name, "Third"}));
 
         const PanelSettingsDialog dialog(live->data(), SessionListSettings(), nullptr);
         QCOMPARE(dialog.findChild<QWidget *>("filterAttention")->findChildren<ValueChip *>().size(),

@@ -48,11 +48,11 @@ void CollectorPartsTest::partsToRun_data()
     const QByteArray secondary = R"({"role": "secondary"})";
     const QByteArray off = R"({"role": "off"})";
     QTest::newRow("a new server") << QByteArray() << false << false << false << true;
-    QTest::newRow("a server of before") << unstated << false << false << false << true;
+    QTest::newRow("a server without a role") << unstated << false << false << false << true;
     QTest::newRow("a server") << primary << false << false << false << true;
-    QTest::newRow("a laptop of before") << QByteArray() << true << false << true << false;
+    QTest::newRow("a laptop without a role") << QByteArray() << true << false << true << false;
     QTest::newRow("a laptop") << off << true << false << true << false;
-    QTest::newRow("both, as before") << unstated << true << false << true << true;
+    QTest::newRow("both, without a role") << unstated << true << false << true << true;
     QTest::newRow("both") << primary << true << false << true << true;
     QTest::newRow("a secondary") << secondary << true << false << true << true;
     QTest::newRow("both, paused") << primary << true << true << false << true;

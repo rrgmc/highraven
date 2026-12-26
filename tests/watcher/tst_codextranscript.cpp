@@ -49,10 +49,8 @@ class CodexTranscriptTest : public QObject
 
 private slots:
     void countsWhatIsNew();
-    void theSameCountTwice();
-    void aForkedSession();
-    void afterACompaction();
-    void aTotalThatFell();
+    void oddTotals_data();
+    void oddTotals();
     void whoAnswersApprovals();
     void turnsThatFailed();
     void keepsItAcrossARestart();
@@ -77,6 +75,8 @@ private:
 
 void CodexTranscriptTest::countsWhatIsNew()
 {
+    // Before the first reply there is no count.
+    QVERIFY(!read(write(message(R"({"type":"token_count","info":null})"))).anyReply);
     const QByteArray first = counts(100, 60, 10);
     const QString path = write(tokens(first, first));
     const TranscriptRead one = read(path);
@@ -91,38 +91,33 @@ void CodexTranscriptTest::countsWhatIsNew()
     QCOMPARE(two.context, 150);
 }
 
-void CodexTranscriptTest::theSameCountTwice()
+void CodexTranscriptTest::oddTotals_data()
 {
-    const QByteArray line = tokens(counts(100, 60, 10), counts(100, 60, 10));
-    QCOMPARE(read(write(line + line)).use, (TokenUse{40, 0, 60, 10}));
-    // Before the first reply there is no count.
-    const TranscriptRead none = read(write(message(R"({"type":"token_count","info":null})")));
-    QVERIFY(!none.anyReply);
-}
-
-// Its totals begin with what the other session had used.
-void CodexTranscriptTest::aForkedSession()
-{
-    const QString path = write(tokens(counts(1100, 560, 110), counts(100, 60, 10)));
-    QCOMPARE(read(path).use, (TokenUse{40, 0, 60, 10}));
-}
-
-void CodexTranscriptTest::afterACompaction()
-{
-    const QByteArray total = counts(100, 60, 10);
+    QTest::addColumn<QByteArray>("lines");
+    QTest::addColumn<TokenUse>("use");
+    QTest::addColumn<qint64>("context");
+    const QByteArray first = counts(100, 60, 10);
+    const TokenUse once{40, 0, 60, 10};
+    QTest::newRow("the same one twice")
+        << tokens(first, first) + tokens(first, first) << once << qint64(100);
+    // They begin with what the other session had used.
+    QTest::newRow("of a forked session")
+        << tokens(counts(1100, 560, 110), first) << once << qint64(100);
     const QByteArray guess = R"({"input_tokens":0,"cached_input_tokens":0,"output_tokens":0,)"
                              R"("total_tokens":30})";
-    const TranscriptRead all = read(write(tokens(total, total) + tokens(total, guess)));
-    QCOMPARE(all.use, (TokenUse{40, 0, 60, 10}));
-    QCOMPARE(all.context, 30);
+    QTest::newRow("a guess after a compaction")
+        << tokens(first, first) + tokens(first, guess) << once << qint64(30);
+    const QByteArray small = counts(50, 0, 5);
+    QTest::newRow("one that fell")
+        << tokens(first, first) + tokens(small, small) << TokenUse{90, 0, 60, 15} << qint64(50);
 }
 
-void CodexTranscriptTest::aTotalThatFell()
+void CodexTranscriptTest::oddTotals()
 {
-    const QByteArray small = counts(50, 0, 5);
-    const TranscriptRead all =
-        read(write(tokens(counts(100, 60, 10), counts(100, 60, 10)) + tokens(small, small)));
-    QCOMPARE(all.use, (TokenUse{90, 0, 60, 15}));
+    QFETCH(const QByteArray, lines);
+    const TranscriptRead all = read(write(lines));
+    QTEST(all.use, "use");
+    QTEST(all.context, "context");
 }
 
 void CodexTranscriptTest::whoAnswersApprovals()

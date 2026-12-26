@@ -116,8 +116,6 @@ void ThrottleTest::pullRequests()
     QVERIFY(throttle.passes(linked));
 }
 
-// The question ends only with the same subagent's next event (docs/protocol.md, "Questions"), so
-// the others' tools must not use up the one that passes.
 void ThrottleTest::tasks()
 {
     Throttle throttle(30s);
@@ -128,6 +126,8 @@ void ThrottleTest::tasks()
     QVERIFY(!throttle.passes(tool(kStart + 2s)));
 }
 
+// The question ends only with the same subagent's next event (docs/protocol.md, "Questions"), so
+// the others' tools must not use up the one that passes.
 void ThrottleTest::aSubagentsQuestion()
 {
     Throttle throttle(30s);

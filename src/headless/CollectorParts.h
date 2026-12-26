@@ -22,7 +22,7 @@ struct CollectorParts {
 // What `run` and `start` begin when nobody names a part.
 //
 // The board is stored as `role` in the collector's config.json says. Without a role it is where
-// there is one already, as on a server of before, and where there is nothing to watch.
+// there is one already, as on a server that was only started, and where there is nothing to watch.
 // The agents are watched where that part has files: our hooks, a paired collector or settings of
 // its own, or an event that a hook left. Not while tracking is paused, unless nothing else would
 // run.

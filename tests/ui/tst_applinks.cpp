@@ -110,6 +110,7 @@ private slots:
         if (!desktop::hasProgramFor("https"))
             QSKIP("This system does not say which programs it has.");
         addAccount(one.get(), "0a1b", "Work");
+        addAccount(two.get(), "2c3d", "Home"); // so the items name the account
         Event open = one->turn(live->now());
         open.open = OpenLinks{{}, "claude://claude.ai/code/session_01AB", {}};
         live->board().apply({open});
@@ -127,7 +128,6 @@ private slots:
                  QByteArray("https://example.com/open?url="
                             "claude%3A%2F%2Fclaude.ai%2Fcode%2Fsession_01AB"));
 
-        // The fixture has sessions of another account, so the items name this one.
         // The link itself has an item of its own where the app is on this computer.
         const bool hasApp = desktop::hasProgramFor("claude");
         auto *plain = menu.findChild<QAction *>("openDefault");

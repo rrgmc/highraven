@@ -30,8 +30,8 @@ private slots:
     void readsNoOtherAnswer_data();
     void readsNoOtherAnswer();
     void worksAgainOnceApproved();
+    void aReminderIsTheSameWait_data();
     void aReminderIsTheSameWait();
-    void aSubagentsApproval();
     void betweenTwoApprovals();
     void neverSeenToWait();
     void aDeclinedOne();
@@ -209,30 +209,26 @@ void AnsweredApprovalsTest::worksAgainOnceApproved()
     QVERIFY(m_fixture->cache.find(u"claude:s1"_s)->openTurn);
 }
 
+void AnsweredApprovalsTest::aReminderIsTheSameWait_data()
+{
+    QTest::addColumn<QString>("subagent");
+    QTest::newRow("the session's own") << QString();
+    QTest::newRow("a subagent's") << u"a1"_s;
+}
+
 // Claude Code tells of the dialog again after six seconds.
 void AnsweredApprovalsTest::aReminderIsTheSameWait()
 {
+    QFETCH(const QString, subagent);
     list("waiting", "permission prompt");
     watch();
-    ask();
+    ask(subagent.isEmpty() ? QJsonObject() : QJsonObject{{"agent_id"_L1, subagent}});
     letItLook();
     take(8, "Notification", {{"notification_type"_L1, "permission_prompt"_L1}});
     QTRY_COMPARE(sent(), u"turn.start input.required input.required"_s);
     list("busy");
     QTRY_COMPARE(sent(), u"turn.start input.required input.required tool.end"_s);
-    QCOMPARE(state(), u"working"_s);
-}
-
-void AnsweredApprovalsTest::aSubagentsApproval()
-{
-    list("waiting", "permission prompt");
-    watch();
-    ask({{"agent_id"_L1, "a1"_L1}});
-    letItLook();
-    take(8, "Notification", {{"notification_type"_L1, "permission_prompt"_L1}});
-    list("busy");
-    QTRY_COMPARE(sent(), u"turn.start input.required input.required tool.end"_s);
-    QCOMPARE(last().subagentId, u"a1"_s);
+    QCOMPARE(last().subagentId, subagent);
     QCOMPARE(state(), u"working"_s);
 }
 
