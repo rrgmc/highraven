@@ -379,7 +379,7 @@ Tried on Windows with app 19.39161.1 and Claude Code 2.1.353, unless it says oth
 The app keeps a file for each of its sessions, `claude-code-sessions/…/*.json` in its data folder. Seen on a Mac on 2026-12-26 with app 19.56994.1, by reading alone. It is not documented.
 
 - **`cliSessionId`** is the ID that the hooks have, and **`lastFocusedAt`** a time in milliseconds. 906 of 988 files had one.
-- **The file is named after the app's ID of the session,** `<account>/<organization>/local_….json`: it was the same as `sessionId` inside in all 762 session files looked at. Each has half a megabyte, 300 MB together, so [the watcher](watcher.md#a-session-that-i-read-in-the-desktop-app) finds one by its name and reads no other. That `CLAUDE_CODE_HOST_SESSION_ID` is that name in a hook of the app was not compared.
+- **The file is named after the app's ID of the session,** `<account>/<organization>/local_….json`: it was the same as `sessionId` inside in all 762 session files looked at. Each has half a megabyte, 300 MB together, so [the watcher](watcher.md#a-session-that-i-read-in-the-desktop-app) finds one by its name and reads no other. In the environment of a session of the app, which its hooks inherit, `CLAUDE_CODE_HOST_SESSION_ID` was that name, and the `cliSessionId` inside was the session's: seen in one session on macOS, 12/2026.
 - **It is when the session was last selected in the app,** and nothing else moves it. Tried on 2026-12-26 with a recorder and a person at the Mac. The file was written about a second later.
 
 | What happened | Did the time change? |

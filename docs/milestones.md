@@ -30,7 +30,7 @@ The order of work for the first version of [the design](design.md). Tick a miles
 | [x] | [M23 Session layouts](#m23-session-layouts) | M6 |
 | [x] | [M24 Session layouts on phones and tablets](#m24-session-layouts-on-phones-and-tablets) | M12 (V3, V4), M23 |
 | [x] | [M25 Attention and ongoing sessions](#m25-attention-and-ongoing-sessions) | M15, M19, M20; M12 (V3, V4) for the phones |
-| [ ] | [M26 Seen and unseen](#m26-seen-and-unseen) | M15, M25; M12 (V3, V4) for the phones |
+| [x] | [M26 Seen and unseen](#m26-seen-and-unseen) | M15, M25; M12 (V3, V4) for the phones |
 
 No milestone is tested on a Linux desktop ([decision](design.md#decisions)): there, code only has to build. The headless collector is tested on Linux, in a container.
 
@@ -970,4 +970,4 @@ Each step is a pull request with its tests, and brings the documents that it cha
 
 **Later, if I miss them:** a filter and a quick filter for what is unseen, and a command that makes a session unseen again.
 
-Done when a turn that finished while I was away is bold on the computer and on the phone, and opening it on one of them makes it plain on both; when a session that I select in Claude's app after its turn ended is plain too, without a prompt; and when no notification, count or order is another one than before.
+Done when a turn that finished while I was away is bold on the computer and on the phone, and opening it on one of them makes it plain on both; when a session that I select in Claude's app after its turn ended is plain too, without a prompt; and when no notification, count or order is another one than before. On 2026-12-26 the tests of each part show this. Nobody had yet seen it with real sessions, a real phone and Claude's app together.
