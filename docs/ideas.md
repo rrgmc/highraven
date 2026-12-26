@@ -99,19 +99,6 @@ Coral has [notes, tags and a search](https://github.com/subgentic/coral/blob/mai
 - **To decide:** whether a note is a [mark](protocol.md#marks), which a secondary trades with its primary, as the archive and the category are.
 - **To keep in mind:** the collector can search only what it has. Prompts, replies and transcripts stay on their machine, so Coral's search in the text of the conversations is not possible here.
 
-## Repeated failures
-
-A session whose commands fail again and again reads "Working", as one that gets on does. Its line could say "3 failures in a row", so that I look before it has used up much of the plan.
-
-Seen in [agent-supervisor](https://github.com/mkh01/agent-supervisor), a local web dashboard for Claude Code. It warns when the same action failed three times in 5 minutes, or when the last three actions all failed.
-
-- **What is there already:** the watcher hears of each [call that failed](claude-code.md#a-call-that-failed), and sends it as the end of any other call.
-- **A first version** could count in the watcher, which sees every call, and send only the number. The command and its error would stay on the machine.
-- **To decide:** what counts as the same action. The same command line is simple, and an agent that changes one flag each time escapes it. Three failures in a row, whatever they were, need no such rule.
-- **To decide:** the number would leave the machine, so the list in [Security and privacy](design.md#security-and-privacy) would change.
-- **To check:** how often it would be wrong. A search that finds nothing and a test that is meant to fail end with an error too.
-- **No notification:** there are enough of them. It would show on the line and in the details window.
-
 ## Local checks that passed, and changes since
 
 A session could say that its tests passed, and take it back once the code changed: "Tests passed", then "Changed since the tests". It would help most where a pull request runs no CI, as in our own branch `next`.
@@ -143,7 +130,7 @@ Seen in ActraDeck too, which lists the signs of life of a session, each with its
 
 Two sessions that change the same checkout can overwrite each other's work, and nothing on the board says so. Each could name the other: "Also changed by: Fix the login page".
 
-Seen in agent-supervisor too. It compares the files that the sessions of one folder edited in the last 2 hours, and the tasks of their subagents.
+Seen in [agent-supervisor](https://github.com/mkh01/agent-supervisor), a local web dashboard for Claude Code. It compares the files that the sessions of one folder edited in the last 2 hours, and the tasks of their subagents.
 
 - **What is there already:** each session's [repositories](watcher.md#repositories), with the branch, whether it is a worktree, and when the session last changed something there (`changed_at`). A first version could compare these in the collector, and nothing new would leave the machine.
 - **One checkout can be told from another** by the machine, the repository, the branch and whether it is a worktree, as git does not check out one branch in two worktrees unless it is forced to. Only two clones of one repository on the same branch look the same.
