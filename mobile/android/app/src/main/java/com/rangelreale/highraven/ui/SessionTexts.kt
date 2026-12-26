@@ -108,10 +108,13 @@ internal fun openText(session: Session, others: Collection<Session>): String {
 internal class LinkOpener(
     private val context: Context,
     private val notices: AgentNotices,
+    /** The user went to the session where it can be answered, which is a look at it too. */
+    private val onOpened: (Session) -> Unit = {},
     private val onFailed: (link: String) -> Unit,
 ) {
     /** In its agent's own app: through that app's notification where there is one, else by its page. */
     fun openSession(session: Session) {
+        onOpened(session)
         if (!notices.open(session)) open(LinkKind.Web, session.open.web)
     }
 

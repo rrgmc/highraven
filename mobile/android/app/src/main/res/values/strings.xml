@@ -472,6 +472,7 @@
     <string name="about_unreadable_text">%1$s. %2$s may write it in another way since an update.</string>
     <string name="about_started">Started</string>
     <string name="about_last_activity">Last activity</string>
+    <string name="about_news">News</string>
     <string name="unreadable_tools">its tools</string>
     <string name="unreadable_tasks">the task list</string>
     <string name="unreadable_questions">its questions</string>

@@ -30,12 +30,15 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -114,14 +117,7 @@ internal fun SessionRow(
         age = { if (look.lastActivity) Age(session.lastEventAt, now) },
         text = {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    titleOf(session),
-                    Modifier.weight(1f, fill = false),
-                    color = if (isFaded) quiet else MaterialTheme.colorScheme.onSurface,
-                    style = MaterialTheme.typography.titleSmall,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Title(session, if (isFaded) quiet else MaterialTheme.colorScheme.onSurface, Modifier.weight(1f, fill = false))
                 if (notice != null) NoticeBell(notice, now)
             }
             Doing(session, look, now)
@@ -133,6 +129,38 @@ internal fun SessionRow(
         },
     )
 }
+
+/**
+ * Bold for news that I have not seen, and else plain, so that the bold ones stand out. The collector
+ * alone decides it (docs/design.md, "A session's line"). TalkBack says it with the title.
+ */
+@Composable
+private fun Title(session: Session, color: Color, modifier: Modifier) {
+    val text = titleOf(session)
+    val plain = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Normal)
+    if (!session.isUnseen) return Text(text, modifier, color, style = plain, maxLines = TITLE_LINES, overflow = TextOverflow.Ellipsis)
+    val measurer = rememberTextMeasurer()
+    Text(
+        text,
+        modifier
+            .semantics { contentDescription = "$text, ${Texts.UNSEEN}" }
+            // Bold letters are wider. A title that they would give another line is cut instead, so that
+            // the row has the same height with news and without.
+            .layout { measurable, constraints ->
+                val height = measurer.measure(
+                    text, plain, TextOverflow.Ellipsis, maxLines = TITLE_LINES, constraints = Constraints(maxWidth = constraints.maxWidth),
+                ).size.height
+                val box = measurable.measure(constraints.copy(minHeight = 0, maxHeight = minOf(height, constraints.maxHeight)))
+                layout(box.width, box.height) { box.place(0, 0) }
+            },
+        color,
+        style = plain.copy(fontWeight = FontWeight.Bold),
+        maxLines = TITLE_LINES,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+private const val TITLE_LINES = 2
 
 /** Beside the first line of the title. */
 @Composable

@@ -11,7 +11,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 
-/** Only what the line is made from: the line itself does not show it yet (docs/milestones.md, M26). */
+/** What the line is made from. `SessionRowTest` has the line itself. */
 @RunWith(Parameterized::class)
 class UnseenCasesTest(private val case: SharedCase) {
     @get:Rule

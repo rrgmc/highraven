@@ -17,6 +17,7 @@ private const val SESSIONS = """
       {"id": "preview:question", "agent": "claude", "machine": "air", "account": "work", "project": "shop",
        "title": "Fix the login button on phones", "state": "needs_input", "status": {"kind": "needs_you"},
        "state_since": "2026-12-01T11:56:00Z", "last_event_at": "2026-12-01T11:56:00Z",
+       "unseen_since": "2026-12-01T11:56:00Z",
        "needs": {"reason": "question", "message": "The print view has the old button too. Should I change it?",
          "options": ["Change it too", "Leave it"]},
        "summary": "The button is in its own row now, and all tests pass.", "summary_at": "2026-12-01T11:55:00Z",
