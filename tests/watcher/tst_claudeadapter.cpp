@@ -95,9 +95,8 @@ void ClaudeAdapterTest::whatSaysNothing_data()
     QTest::newRow("another notification")
         << hook(1, u"Notification"_s, {{"notification_type"_L1, "auth_success"_L1}});
     QTest::newRow("a hook of the future") << hook(1, u"Telepathy"_s);
-    QTest::newRow("a call that ends with its turn")
-        << hook(1, u"PostToolUseFailure"_s,
-                {{"tool_name"_L1, "Bash"_L1}, {"is_interrupt"_L1, true}});
+    QTest::newRow("a call that ends with its turn") << hook(
+        1, u"PostToolUseFailure"_s, {{"tool_name"_L1, "Bash"_L1}, {"is_interrupt"_L1, true}});
     QTest::newRow("a subagent that is stopped")
         << hook(1, u"Interrupt"_s, {{"agent_id"_L1, "a1"_L1}});
     QTest::newRow("no session") << hook(1, u"Stop"_s, {}, QString());
