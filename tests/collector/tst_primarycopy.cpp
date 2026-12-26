@@ -12,6 +12,7 @@
 #include "support/Wait.h"
 
 #include <QDateTime>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QHttpServerRequest>
 #include <QHttpServerResponder>
@@ -58,6 +59,7 @@ PrimaryMarks::Timing quickMarks()
 {
     PrimaryMarks::Timing timing;
     timing.afterMark = 50ms;
+    timing.afterLook = 50ms;
     timing.every = 300ms;
     timing.batch = 2; // so that three marks take two requests
     return timing;
@@ -106,11 +108,11 @@ public:
             qFatal("cannot write the list: %s", qPrintable(error));
     }
 
-    void start()
+    void start(const PrimaryMarks::Timing &marks = quickMarks())
     {
         Collector::Options options;
         options.primary = quick();
-        options.marks = quickMarks();
+        options.marks = marks;
         m_collector = std::make_unique<Collector>(m_paths, std::move(options));
         if (m_collector->start() != InstanceLock::Result::Taken)
             qFatal("the secondary does not start: %s", qPrintable(m_collector->errorString()));
@@ -220,6 +222,8 @@ public:
     int status = 200;
     QJsonObject settings;
     int asked = 0;
+    // What each POST /marks sent.
+    QList<QJsonArray> marks;
     // The first message of each stream.
     QByteArray first = "event: settings\ndata:\n\n";
 
@@ -238,6 +242,17 @@ private:
             responder.write(
                 QJsonDocument(status == 200 ? settings : QJsonObject{{"error"_L1, "not_found"_L1}}),
                 QHttpServerResponder::StatusCode(status));
+            return;
+        }
+        if (path == "/marks"_L1) {
+            if (request.method() == QHttpServerRequest::Method::Post) {
+                marks.append(
+                    QJsonDocument::fromJson(request.body()).object()["marks"_L1].toArray());
+                responder.write(QJsonDocument(QJsonObject{{"unknown"_L1, QJsonArray()}}));
+            } else {
+                responder.write(
+                    QJsonDocument(QJsonObject{{"marks"_L1, QJsonArray()}, {"newest"_L1, 0}}));
+            }
             return;
         }
         if (path != "/healthz"_L1) {
@@ -302,6 +317,8 @@ private slots:
     void copiesFromItsPrimary();
     void changesNothingWithAMistake();
     void sendsAndTakesMarks();
+    void sendsManyLooksTogether();
+    void takesTheLastMarksOfOneThatStepsDown();
     void saysThatItsPrimaryIsASecondary_data();
     void saysThatItsPrimaryIsASecondary();
     void followsItsComputerToANewPrimary();
@@ -485,6 +502,99 @@ void PrimaryCopyTest::sendsAndTakesMarks()
     WAIT_FOR(laptop.session(two.key())["category"_L1]["id"_L1].toInteger() == garden);
     QCOMPARE(primary.board->session(two.key()).category.id, garden);
     QCOMPARE(primary.board->sessions(true).size(), 3);
+
+    // A session that I look at on one of them is seen on both.
+    const auto unseen = [](const QJsonObject &session) {
+        return session.contains("unseen_since"_L1);
+    };
+    const auto fail = [&](Script &script, Time time) {
+        const Event event = script.event(EventType::TurnError, time);
+        primary.board.setTime(time);
+        primary.board->apply({event});
+        return laptop.send("POST", "/events", {{"events"_L1, QJsonArray{event.toJson()}}});
+    };
+    QCOMPARE(fail(one, at + 1s), 200);
+    QCOMPARE(fail(three, at + 1s), 200);
+    QVERIFY(unseen(laptop.session(one.key())) && unseen(laptop.session(three.key())));
+    QCOMPARE(laptop.send("POST", "/notices/handled", {{"session"_L1, one.key()}}), 204);
+    QCOMPARE(send("POST", u"/notices/handled"_s, {{"session"_L1, three.key()}}).status, 204);
+    WAIT_FOR(!primary.board->session(one.key()).isUnseen());
+    WAIT_FOR(!unseen(laptop.session(three.key())));
+}
+
+// I go through several sessions, and one request says so.
+void PrimaryCopyTest::sendsManyLooksTogether()
+{
+    FakePrimary primary;
+    primary.settings = goodSet();
+    Secondary laptop(primary.id(), primary.port(), "hrc_token");
+    PrimaryMarks::Timing timing;
+    timing.afterLook = 1500ms;
+    laptop.start(timing);
+    WAIT_FOR(!laptop.marks()["synced_at"_L1].toString().isEmpty());
+    QStringList ids;
+    QJsonArray events;
+    const Time at = now();
+    for (const QString &name : {u"one"_s, u"two"_s, u"three"_s}) {
+        Script script(name);
+        ids.append(script.key());
+        events.append(script.start(at).toJson());
+    }
+    QCOMPARE(laptop.send("POST", "/events", {{"events"_L1, events}}), 200);
+
+    QElapsedTimer looking;
+    looking.start();
+    for (const QString &id : std::as_const(ids))
+        QCOMPARE(laptop.send("POST", "/notices/handled", {{"session"_L1, id}}), 204);
+    const bool wasInTime = looking.elapsed() < 1000;
+    const auto count = [&primary] {
+        qsizetype all = 0;
+        for (const QJsonArray &sent : std::as_const(primary.marks))
+            all += sent.size();
+        return all;
+    };
+    WAIT_FOR(count() == 3);
+    // A computer that took longer than the pause for that needs more requests.
+    if (wasInTime)
+        QCOMPARE(primary.marks.size(), 1);
+    QVERIFY(primary.marks.first().first()["seen"_L1]["until"_L1].toString() == timeToText(at));
+}
+
+// docs/protocol.md, "Stepping down": what I did on the old primary just before is not lost.
+void PrimaryCopyTest::takesTheLastMarksOfOneThatStepsDown()
+{
+    TestServer home(TestServer::Config{"{}"});
+    home.machines.add({u"home"_s, TokenHash::of("hrr_home"), TokenHash::of("hru_home"), true});
+    QVERIFY(home.machines.allowSecondary(1, true));
+    const auto allowed = home.machines.askSecondary(1);
+    QVERIFY(allowed && allowed->isAllowed);
+    const Time at = now();
+    home.board.setTime(at);
+    Script s(u"one"_s);
+    const QList<Event> events{s.start(at), s.event(EventType::TurnError, at + 1ms)};
+    home.board->apply(events);
+    Secondary laptop(TestServer::identity().fingerprint(), home.server.port(), allowed->token);
+    PrimaryMarks::Timing timing;
+    timing.every = 1h; // so that no round comes by itself
+    laptop.start(timing);
+    QCOMPARE(
+        laptop.send("POST", "/events",
+                    {{"events"_L1, QJsonArray{events.first().toJson(), events.last().toJson()}}}),
+        200);
+    WAIT_FOR(!laptop.marks()["synced_at"_L1].toString().isEmpty());
+    WAIT_FOR(laptop.primaryMachines().has_value());
+    QVERIFY(laptop.session(s.key()).contains("unseen_since"_L1));
+
+    QCOMPARE(home.send("POST", u"/notices/handled"_s, {{"session"_L1, s.key()}}).status, 204);
+    QCOMPARE(withToken(home, allowed->token, "POST", u"/machines/this/primary"_s,
+                       {{"since"_L1, QJsonValue()}})
+                 .status,
+             200);
+    QCOMPARE(asOwner(home, "PUT", u"/machines/1/primary"_s,
+                     {{"allow"_L1, true}, {"then"_L1, "secondary"_L1}})
+                 .status,
+             200);
+    WAIT_FOR(!laptop.session(s.key()).contains("unseen_since"_L1));
 }
 
 void PrimaryCopyTest::saysThatItsPrimaryIsASecondary_data()

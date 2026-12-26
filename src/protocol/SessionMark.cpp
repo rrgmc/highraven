@@ -42,6 +42,9 @@ QJsonObject SessionMark::toJson() const
     case Kind::Switch:
         json.insert("switch"_L1, QJsonObject{{"id"_L1, id}, {"on"_L1, isOn}});
         break;
+    case Kind::Seen:
+        json.insert("seen"_L1, QJsonObject{{"until"_L1, timeToText(seenUntil)}});
+        break;
     }
     return json;
 }
@@ -99,6 +102,13 @@ QList<SessionMark> SessionMark::fromJson(const QJsonObject &json, QString *error
         if (!isId(mark.id) || !on.isBool())
             return fail(u"\"switch\" has no ID, or no \"on\" that is true or false"_s);
         mark.isOn = on.toBool();
+        marks.append(mark);
+    }
+    if (json.contains("seen"_L1)) {
+        SessionMark mark{session.toString(), Kind::Seen, false, std::nullopt, at};
+        mark.seenUntil = timeAt(json.value("seen"_L1).toObject(), "until"_L1);
+        if (!isSet(mark.seenUntil))
+            return fail(u"\"seen\" has no \"until\""_s);
         marks.append(mark);
     }
     if (marks.isEmpty())

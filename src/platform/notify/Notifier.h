@@ -38,14 +38,9 @@ public:
     using Clicked = std::function<void(const QString &sessionId)>;
     using Acted = std::function<void(const QString &sessionId, const QString &link)>;
     using Dismissed = std::function<void(const QString &name)>;
-    // What a system has room for.
-    enum class PictureShape {
-        Strip, // as wide as the notification, below its text
-        Square // small, beside its text
-    };
-    // The file of a picture to show with a notice, or nothing. Called in the thread of show(). The
+    // The file of a square picture to show beside the text of a notice, or nothing. Called in the thread of show(). The
     // system may take the file away, so each needs one of its own.
-    using Picture = std::function<QString(const Notice &notice, PictureShape shape)>;
+    using Picture = std::function<QString(const Notice &notice)>;
 
     virtual ~Notifier() = default;
 
@@ -87,9 +82,9 @@ protected:
         if (m_dismissed)
             m_dismissed(name);
     }
-    QString picture(const Notice &notice, PictureShape shape) const
+    QString picture(const Notice &notice) const
     {
-        return m_picture ? m_picture(notice, shape) : QString();
+        return m_picture ? m_picture(notice) : QString();
     }
 
 private:

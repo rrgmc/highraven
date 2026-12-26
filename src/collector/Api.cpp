@@ -318,12 +318,13 @@ HttpResponse readOnly(const CollectorConfig::Primary &primary, bool isToCopy = f
 }
 
 // What a secondary's token still opens at a collector that stepped down: what its successor needs
-// to fetch the last list of machines, and to learn the answer.
+// to fetch the last list of machines and the last marks made here, and to learn the answer. It
+// takes no marks: those of another secondary go to the new primary.
 bool opensAfterSteppingDown(const HttpRequest &request)
 {
     const QString &path = request.path;
     return (request.method == "GET" &&
-            (path == "/stream"_L1 || path == "/successors/machines"_L1)) ||
+            (path == "/stream"_L1 || path == "/successors/machines"_L1 || path == "/marks"_L1)) ||
            (request.method == "PUT" && path == "/machines/this/collector"_L1) ||
            (request.method == "POST" && path == "/machines/this/primary"_L1);
 }

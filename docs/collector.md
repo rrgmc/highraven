@@ -11,7 +11,7 @@ SQLite, in the collector's data folder. Times are stored so that they sort as te
 | `machines` | the paired machines and [viewers](protocol.md#a-viewers-token): which of the two it is, its name, the hashes of a machine's [two tokens](protocol.md#tokens) or of a viewer's one, whether it is the collector's own, when paired, last heard from and removed. A removed one keeps its row, so that it can be told so. Also whether its collector asks to be, or may be, [a secondary](protocol.md#a-secondarys-token), with the hash of that token and of the last one taken back, and the name and fingerprint that its collector [named](protocol.md#what-the-old-primary-prepares) |
 | `primary_machines` | on a secondary, its primary's machines as [it gave them](protocol.md#what-the-old-primary-prepares) last: names, the hashes of their tokens, which may be secondaries, and their collectors |
 | `events` | the log: each event as it came, with its ID, session and time. Without `seen`, which only moves [a time of the session](#seen-and-unseen) |
-| `sessions` | what the log does not say: archived, the category set by hand, and the **base**, which is what the session's deleted events had made of it. Also [the marks](protocol.md#marks) made by hand, each with its time: the archive by hand apart from `archived`, which the clocks change too, and when the category was given; the number of their last change, for `GET /marks`; and, on a secondary, which of them the primary has not taken yet, which a secondary made the primary forgets. Whether an event of the session came with the token of another computer than the collector's own, as a secondary [never sends or takes](one-app.md#a-secondary-for-other-computers) the marks of those. Its owner, the machine [that it belongs to](protocol.md#whose-a-session-is). And what it waited for when it was [set aside](#set-aside), and how far I have [seen](#seen-and-unseen) it (`seen_until`, version 21) |
+| `sessions` | what the log does not say: archived, the category set by hand, and the **base**, which is what the session's deleted events had made of it. Also [the marks](protocol.md#marks) made by hand, each with its time: the archive by hand apart from `archived`, which the clocks change too, and when the category was given; the number of their last change, for `GET /marks`; and, on a secondary, which of them the primary has not taken yet, which a secondary made the primary forgets. Whether an event of the session came with the token of another computer than the collector's own, as a secondary [never sends or takes](one-app.md#a-secondary-for-other-computers) the marks of those. Its owner, the machine [that it belongs to](protocol.md#whose-a-session-is). And what it waited for when it was [set aside](#set-aside), and how far I have [seen](#seen-and-unseen) it (`seen_until`, version 21), with when I looked and, as it is a mark too, the number of its last change and whether the primary has not taken it yet |
 | `session_attention` | what I said of a session by hand (migration 18): [its level](#attention), and each switch, in a row of its own: the value, the note, since when it counts, when I last changed it, and, of a level, what the session waited for when I set it and how far it had come. As [marks](protocol.md#marks) (migration 19), also the number of the row's last change, and on a secondary whether the primary has not taken it yet |
 | `categories`, `project_categories` | my labels, and the projects' defaults |
 | `account_names` | my name for each account, by its ID |
@@ -59,7 +59,7 @@ The clean-up that deletes old events, once an hour, then deletes the sessions th
 - **What the panels lose:** the session itself, among the archived ones. The feed, the hours and the working times reach only as far back as the log, which had nothing of it any more. An account that no other session has leaves the list of accounts, and gets its name back with its next session.
 - **An old event of it that comes late** is older than the log, so it changes nothing, as below.
 - **A session that is resumed after that** begins anew with its next event, with none of the above. It belongs to the first machine that sends for it.
-- **Between a primary and a secondary,** each deletes its own, by the same rule, which the secondary copies. A mark made here that the primary has not taken yet keeps the session until it is taken, for 30 days at most. A mark for a session that is gone changes nothing: a primary answers that it does not know it, as [for any such session](protocol.md#marks), and a secondary passes over it. With a primary that is too old to have this rule, a secondary uses the default.
+- **Between a primary and a secondary,** each deletes its own, by the same rule, which the secondary copies. A mark made here that the primary has not taken yet keeps the session until it is taken, for 30 days at most, but for one that only says that I looked. A mark for a session that is gone changes nothing: a primary answers that it does not know it, as [for any such session](protocol.md#marks), and a secondary passes over it. With a primary that is too old to have this rule, a secondary uses the default.
 - **The apps** are told to [load everything again](protocol.md#the-live-stream), once for all the batches.
 
 ### Late events
@@ -200,7 +200,7 @@ A session is **unseen** from the moment it needs me, fails or finishes a turn, u
 - **Muted and archived sessions show none.** Whether a level hides the news is an effect in [the table](#attention). The news is still there when I end the level by hand, or when the session comes back by itself.
 - **A stale session stays unseen:** nobody has looked for a day.
 - **Sessions from before version 21 of the database** count as seen, with all that they had at the first start.
-- **A primary and its secondary** each know only the looks that reached them, until [M26](milestones.md#m26-seen-and-unseen) makes marks of them.
+- **A primary and its secondary have the same:** a look by hand is [a mark](protocol.md#a-look-as-a-mark), and the later `until` counts. What I did in the session itself, and the event `seen`, reach both as events.
 
 ## Accounts
 
@@ -296,7 +296,7 @@ A notice carries its ID, the session, the kind, the time, the title, project and
 > **Needs input: Fix the tray icon**
 > Should I merge it? (example/shop, laptop)
 
-A guess reads "May need input: …" instead. Never a prompt, a reply or a summary. macOS has [a style of its own](design.md#the-notifications-of-macos), which leads with the project.
+A guess reads "May need input: …" instead. Never a prompt, a reply or a summary. macOS and Windows have [another style](design.md#the-notifications-of-macos-and-windows), which leads with the project.
 
 ### The computer in use
 

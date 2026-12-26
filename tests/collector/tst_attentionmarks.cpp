@@ -72,6 +72,13 @@ QStringList kindsIn(TestBoard &board)
     return kinds;
 }
 
+// Without that I have looked, which On Hold says too while a question waits (tst_seenmarks).
+QList<SessionMark> withoutLooks(QList<SessionMark> marks)
+{
+    marks.removeIf([](const SessionMark &mark) { return mark.kind == SessionMark::Kind::Seen; });
+    return marks;
+}
+
 // A primary and its secondary, each with a board and a clock of its own, that trade their marks
 // only when the test says so. PrimaryMarks does the same over a connection.
 struct Pair {
@@ -222,16 +229,23 @@ void AttentionMarksTest::goesOverTheWire()
     const QJsonObject one{{"session"_L1, s.key()},
                           {"at"_L1, at},
                           {"switch"_L1, QJsonObject{{"id"_L1, kPinned}, {"on"_L1, true}}}};
-    const QList<SessionMark> marks = board->pendingMarks(kLaptop);
+    const QJsonObject look{{"session"_L1, s.key()},
+                           {"at"_L1, at},
+                           {"seen"_L1, QJsonObject{{"until"_L1, timeToText(asks.time)}}}};
+    const QList<SessionMark> all = board->pendingMarks(kLaptop);
+    QCOMPARE(all.size(), 3);
+    QCOMPARE(all.first().toJson(), look);
+    QCOMPARE(SessionMark::fromJson(look), all.first(1));
+    const QList<SessionMark> marks = withoutLooks(all);
     QCOMPARE(marks.size(), 2);
     QCOMPARE(marks.first().toJson(), level);
     QCOMPARE(marks.last().toJson(), one);
     QCOMPARE(SessionMark::fromJson(level), marks.first(1));
     QCOMPARE(SessionMark::fromJson(one), marks.last(1));
-    QCOMPARE(board->marksAfter(0, kLaptop).marks, marks);
+    QCOMPARE(board->marksAfter(0, kLaptop).marks, all);
     board.reopen();
-    QCOMPARE(board->pendingMarks(kLaptop), marks);
-    QCOMPARE(board->marksAfter(0, kLaptop).marks, marks);
+    QCOMPARE(board->pendingMarks(kLaptop), all);
+    QCOMPARE(board->marksAfter(0, kLaptop).marks, all);
 }
 
 void AttentionMarksTest::theLaterCounts_data()
@@ -389,12 +403,12 @@ void AttentionMarksTest::aLevelThatOnlyOneHas()
     QCOMPARE(levelOf(from, s), kNewer);
 
     // It passes them on, unchanged, to whoever asks it.
-    const QList<SessionMark> marks = to->marksAfter(0, kLaptop).marks;
+    const QList<SessionMark> marks = withoutLooks(to->marksAfter(0, kLaptop).marks);
     QCOMPARE(marks.size(), 2);
     QCOMPARE(marks.first().id, kNewer);
     QCOMPARE(marks.first().note, u"Why"_s);
     QCOMPARE(marks.last().id, kPinned);
-    QCOMPARE(marks, from->marksAfter(0, kLaptop).marks);
+    QCOMPARE(marks, withoutLooks(from->marksAfter(0, kLaptop).marks));
     QVERIFY(both.isSettled());
 
     // They count there once it is updated.

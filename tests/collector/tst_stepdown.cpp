@@ -97,6 +97,9 @@ void StepDownTest::asksItsOwnerAndStepsDown()
     const QByteArray laptop = secondary(server, 1, u"Laptop"_s, kLaptopKey);
     QVERIFY(!laptop.isEmpty());
     QSignalSpy questions(&server.stepDown, &StepDown::questionsChanged);
+    Script s(u"s1"_s);
+    server.board->apply({s.turn(kNoon)});
+    server.board->handleNoticesOf(s.key());
 
     // It asks, and asking again changes nothing.
     auto heard = withToken(server, laptop, "POST", u"/machines/this/primary"_s, asked());
@@ -143,7 +146,7 @@ void StepDownTest::asksItsOwnerAndStepsDown()
     QString error;
     QVERIFY2(CollectorConfig::load(server.paths, error), qPrintable(error));
 
-    // Its successor fetches the last list, and nothing else of it.
+    // Its successor fetches the last list and the last marks made here, and nothing else of it.
     heard = withToken(server, laptop, "GET", u"/successors/machines"_s);
     QCOMPARE(heard.status, 200);
     QCOMPARE(heard.json["revision"_L1].toInteger(), last);
@@ -152,9 +155,14 @@ void StepDownTest::asksItsOwnerAndStepsDown()
                       {{"name"_L1, "Laptop 2"_L1}, {"fingerprint"_L1, kLaptopKey.toString()}});
     QCOMPARE(heard.status, 204);
     QCOMPARE(server.machines.successorsRevision(), last); // the last one
-    for (const auto &[method, path] :
-         {std::pair{"GET", u"/settings"_s}, std::pair{"GET", u"/marks"_s}}) {
-        heard = withToken(server, laptop, method, path);
+    heard = withToken(server, laptop, "GET", u"/marks"_s);
+    QCOMPARE(heard.status, 200);
+    QCOMPARE(heard.json["marks"_L1][0]["session"_L1].toString(), s.key());
+    // It takes none, as those of its other secondaries go to its successor.
+    for (const auto &[method, path, body] :
+         {std::tuple{"GET", u"/settings"_s, QJsonObject()},
+          std::tuple{"POST", u"/marks"_s, QJsonObject{{"marks"_L1, QJsonArray()}}}}) {
+        heard = withToken(server, laptop, method, path, body);
         QCOMPARE(heard.status, 409);
         QCOMPARE(heard.json["error"_L1].toString(), u"read_only"_s);
         QCOMPARE(heard.json["primary"_L1]["name"_L1].toString(), u"Laptop"_s);

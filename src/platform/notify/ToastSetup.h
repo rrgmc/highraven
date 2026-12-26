@@ -26,11 +26,10 @@ QString tag(const QString &name);
 // the first toast: Windows remembers the name from that one for good.
 bool registerApp(UserRegistry &registry, const QString &uiProgram, QString *error);
 
-// The toast as XML. A click opens the session's address. `strip`, a picture of the session's
-// status and place, shows below the text; without it the place goes to the small line at the foot.
-// The action is in the menu of a right click, as a button would make the toast higher. Windows
+// The toast as XML, with the lines of noticeLines(). A click opens the session's address. The file
+// `picture`, of the project and the status, shows at the left of the text. The action is in the menu of a right click, as a button would make the toast higher. Windows
 // opens its link itself.
-QString xml(const Notice &notice, const NoticeAction &action = {}, const QString &strip = {});
+QString xml(const Notice &notice, const NoticeAction &action = {}, const QString &picture = {});
 
 } // namespace toast
 
