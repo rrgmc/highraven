@@ -37,6 +37,7 @@ import com.rangelreale.highraven.connection.PairingTarget
 import com.rangelreale.highraven.meaning.LinkKind
 import com.rangelreale.highraven.meaning.PairingLink
 import com.rangelreale.highraven.meaning.ReadLink
+import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionLayouts
 import com.rangelreale.highraven.meaning.Views
 import com.rangelreale.highraven.meaning.readPairingLink
@@ -81,8 +82,11 @@ fun App(
     val types = remember(app) { viewTypesOf(app.board) }
     val behind = rememberSaveableStateHolder()
     var opened by rememberSaveable(stateSaver = TargetSaver) { mutableStateOf<SessionTarget?>(null) }
+    fun targetOf(session: Session) = SessionTarget(session.id, board.collector?.fingerprint?.text)
     val links = remember(context) {
-        LinkOpener(context, app.agentNotices) { link -> scope.launch { messages.showSnackbar(resources.getString(R.string.cannot_open, link)) } }
+        LinkOpener(context, app.agentNotices, onOpened = { app.notices.opened(targetOf(it)) }) { link ->
+            scope.launch { messages.showSnackbar(resources.getString(R.string.cannot_open, link)) }
+        }
     }
     var offered by rememberSaveable { mutableStateOf<String?>(null) }
     var isCameraRefused by rememberSaveable { mutableStateOf(false) }
@@ -191,7 +195,7 @@ fun App(
             }
         },
         onOpen = {
-            val session = SessionTarget(it.id, board.collector?.fingerprint?.text)
+            val session = targetOf(it)
             opened = session
             over = Over.Session
             app.notices.opened(session)

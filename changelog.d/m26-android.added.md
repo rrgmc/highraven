@@ -1,0 +1,1 @@
+- Android: the title of a session is bold when something is new since you last looked: it needs you, failed or finished a turn. TalkBack and the page of the session say so in words. Opening the session on any device makes the title plain again. The titles of all other sessions are lighter than before.

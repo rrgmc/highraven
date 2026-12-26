@@ -32,10 +32,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -157,6 +159,9 @@ private fun Details(state: BoardState, open: OpenSession, session: Session, acti
     val now = momentOf(state)
     val zone = ZoneId.systemDefault()
     val timeline = open.timeline
+    // The last that the page knew of, also once it was seen.
+    var news by remember(session.id) { mutableStateOf(session.unseenSince) }
+    if (session.isUnseen && news != session.unseenSince) news = session.unseenSince
     // The keys of the turns that show their entries.
     var openTurns by rememberSaveable(session.id) { mutableStateOf(emptySet<String>()) }
     val rows = remember(timeline, zone, openTurns) { timeline?.rows(zone, openTurns).orEmpty() }
@@ -173,7 +178,7 @@ private fun Details(state: BoardState, open: OpenSession, session: Session, acti
         val days = timeline?.history?.days.orEmpty()
         if (!times.isEmpty || days.isNotEmpty()) item("times") { WorkingTime(times, timeline, now, zone) }
         session.tokens?.let { tokens -> item("tokens") { TokenUse(tokens) } }
-        item("about") { About(session, now) }
+        item("about") { About(session, news, now) }
         item("timeline") { SectionTitle(stringResource(R.string.timeline)) }
         timelineRows(rows, now, zone) { key -> openTurns = if (key in openTurns) openTurns - key else openTurns + key }
         item("end") { TimelineEnd(state, open, actions, now) }
@@ -582,7 +587,7 @@ private fun TokenUse(tokens: Tokens) = Section(stringResource(R.string.tokens)) 
 }
 
 @Composable
-private fun About(session: Session, now: Instant) = Section(stringResource(R.string.about)) {
+private fun About(session: Session, news: Instant?, now: Instant) = Section(stringResource(R.string.about)) {
     Fact(R.string.about_project, session.project)
     Fact(R.string.about_machine, session.machine)
     Fact(R.string.about_account, session.account)
@@ -596,6 +601,16 @@ private fun About(session: Session, now: Instant) = Section(stringResource(R.str
     }
     Fact(R.string.about_started, momentText(session.startedAt, now))
     Fact(R.string.about_last_activity, momentText(session.lastEventAt, now))
+    if (news != null) News(news, isOver = !session.isUnseen, now)
+}
+
+/** What the bold title of its row says. It goes soon after the page was opened, and leaves its place empty, so that nothing moves. */
+@Composable
+private fun News(since: Instant, isOver: Boolean, now: Instant) {
+    Column(if (isOver) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier) {
+        SmallText(stringResource(R.string.about_news))
+        Text(Texts.unseen(since, now, ZoneId.systemDefault()), style = MaterialTheme.typography.bodyMedium)
+    }
 }
 
 /** The names of docs/protocol.md. One of a newer watcher shows as it is. */
