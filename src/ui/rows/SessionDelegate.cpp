@@ -117,11 +117,14 @@ int SessionDelegate::widestStatus(bool isNarrow, const RowStyle &style) const
     const SessionLook &look = m_model.look();
     const SymbolLook symbols{look.state, look.status};
     const auto agent = isNarrow ? SessionParts::AgentState::Dot : SessionParts::AgentState::Badge;
+    const auto marks =
+        look.isStateByTitle() ? SessionParts::Marks::Status : SessionParts::Marks::Both;
     const Time now = m_context.asOf();
     const auto widthOf = [&](const Session &session) {
         RowDrawing drawing;
         RowLine line(drawing, style, 0, kAnyWidth, 0, style.lineHeight());
-        SessionParts::addStatus(line, session, now, agent, symbols, SessionParts::isBusy(session));
+        SessionParts::addStatus(line, session, now, agent, symbols, SessionParts::isBusy(session),
+                                marks);
         return kAnyWidth - line.room();
     };
     // What sessions have most often: at work, or stopped with a pull request.
@@ -442,20 +445,29 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
         numbers(line);
     }
 
-    const SymbolLook symbols{look.state, look.status};
+    using Marks = SessionParts::Marks;
+    using Mark = SessionLook::Mark;
+    const bool isTiny = width < kTiny;
+    const bool isStateByTitle = look.isStateByTitle();
+    const auto addMarks = [&](RowLine &into, Marks marks) {
+        SessionParts::addStatus(
+            into, session, now,
+            isNarrow ? SessionParts::AgentState::Dot : SessionParts::AgentState::Badge,
+            isTiny ? SymbolLook{Mark::Symbol, Mark::Symbol} : SymbolLook{look.state, look.status},
+            isBusy, marks);
+    };
     const int beforeStatus = line.room();
-    if (width >= kTiny)
-        SessionParts::addStatus(line, session, now,
-                                isNarrow ? SessionParts::AgentState::Dot
-                                         : SessionParts::AgentState::Badge,
-                                symbols, isBusy);
+    if (isStateByTitle)
+        addMarks(line, Marks::Status);
+    else if (!isTiny)
+        addMarks(line, Marks::Both);
     else if (look.hasMarks()) {
         const QColor color = SessionParts::statusColor(session);
         const Symbol symbol = SessionParts::statusSymbol(session);
         if (RowPart *dot =
                 isBusy && symbol == Symbol::Circle ? line.busy(color) : line.dot(color, symbol))
             dot->toolTip = SessionParts::statusToolTip(session, now);
-        if (look.status != SessionLook::Mark::Hidden)
+        if (look.status != Mark::Hidden)
             SessionParts::addAfterWork(line, session, now, SessionParts::AgentState::Dot);
     }
 
@@ -466,6 +478,8 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
     }
 
     RowLine titled = isBelow ? *second : line;
+    if (isStateByTitle)
+        addMarks(titled, Marks::State);
     if (besideTitle > 0)
         titled.reserve(besideTitle + RowLine::kGap);
     // The title gives way to what stands after it, as far as a third of the room.

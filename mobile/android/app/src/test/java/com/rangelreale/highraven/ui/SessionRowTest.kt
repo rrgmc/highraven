@@ -131,6 +131,20 @@ class SessionRowTest {
         hasNot(said("claude:search", SessionLook(status = Mark.Hidden)), "Beside that")
     }
 
+    /** Also when it says the same as the state, which is a symbol. TalkBack says a symbol as its label. */
+    @Test
+    fun aStatusThatIsALabelIsAlwaysInWords() {
+        fun drawn(id: String, state: Mark, status: Mark): Bitmap {
+            show(sample(id), withAccounts(SessionLook(state = state, status = status)))
+            return picture()
+        }
+        for (id in listOf("claude:tests", "claude:search")) {
+            val label = drawn(id, Mark.Label, Mark.Label)
+            assertTrue(id, label.sameAs(drawn(id, Mark.Symbol, Mark.Label)))
+            assertFalse(id, label.sameAs(drawn(id, Mark.Symbol, Mark.Symbol)))
+        }
+    }
+
     @Test
     fun aPillIsThereAlwaysUnlessGroupedAsAnIconOrNever() {
         val pills = arrayOf("Project: example/docs", "Agent: Codex", "Machine: desk")

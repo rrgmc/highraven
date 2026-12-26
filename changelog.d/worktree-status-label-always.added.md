@@ -1,0 +1,1 @@
+- A session layout that has the title on a line of its own can show the agent state on that line, before the title: choose **Before the title** under **Place of the state**. The work status stays on the line above.

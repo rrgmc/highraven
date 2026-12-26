@@ -30,6 +30,12 @@ constexpr auto valuesOf(SessionLook::Title)
     return std::array{Named{Beside, "beside"_L1}, Named{Below, "below"_L1}};
 }
 
+constexpr auto valuesOf(SessionLook::StatePlace)
+{
+    using enum SessionLook::StatePlace;
+    return std::array{Named{Status, "status"_L1}, Named{Title, "title"_L1}};
+}
+
 constexpr auto valuesOf(SessionLook::Field)
 {
     using enum SessionLook::Field;
@@ -132,6 +138,7 @@ void forEachChoice(Look &look, Visit visit)
     visit("state"_L1, look.state);
     visit("status"_L1, look.status);
     visit("title"_L1, look.title);
+    visit("state_place"_L1, look.statePlace);
     visit("project"_L1, look.project);
     visit("account"_L1, look.account);
     visit("agent"_L1, look.agent);

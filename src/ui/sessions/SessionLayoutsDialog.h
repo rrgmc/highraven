@@ -37,6 +37,9 @@ public:
     // and else nothing. While it is open already, it only comes to the front.
     static QString edit(SessionLayouts &layouts, const PillLooks &looks, const QString &selected,
                         QWidget *parent);
+    // Opens only the dialog of the one with this ID, without the others. OK changes it.
+    static void editOne(SessionLayouts &layouts, const PillLooks &looks, const QString &id,
+                        QWidget *parent);
 
 private:
     QToolBar *makeCommands();
@@ -51,7 +54,6 @@ private:
                  const QString &yes, const QString &name);
 
     const SessionLayout *current() const;
-    int panelsWith(const QString &id) const; // with those that follow the default
     void showList(const QString &selected);
     void showSelected();
 

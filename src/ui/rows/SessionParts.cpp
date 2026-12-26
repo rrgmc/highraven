@@ -972,15 +972,14 @@ bool SessionParts::isBusy(const Session &session)
 }
 
 void SessionParts::addStatus(RowLine &line, const Session &session, Time now, AgentState state,
-                             const SymbolLook &look, bool isBusy)
+                             const SymbolLook &look, bool isBusy, Marks marks)
 {
     const QString toolTip = statusToolTip(session, now);
     const Symbol symbol = statusSymbol(session);
     using Mark = SessionLook::Mark;
-    // What needs me is in words beside a trouble that is, which would else read as the status.
-    const bool isAlsoInWords = session.status.kind == SessionStatus::Kind::NeedsYou &&
-                               session.statusAfterWork && state == AgentState::Badge &&
-                               look.state == Mark::Symbol && look.status == Mark::Label;
+    // A circle alone does not say the status, so a label of it shows also when it says the same.
+    const bool isAlsoInWords =
+        symbol == Symbol::Circle && look.state == Mark::Symbol && look.status == Mark::Label;
     // Than the state, which then shows too.
     const bool saysMore = symbol != Symbol::Circle || isAlsoInWords;
     const bool hidesState = look.state == Mark::Hidden;
@@ -991,7 +990,7 @@ void SessionParts::addStatus(RowLine &line, const Session &session, Time now, Ag
     const bool isStateAlone = state == AgentState::Dot || look.state == Mark::Symbol;
     const bool isAfterWorkAlone = state == AgentState::Dot || look.status == Mark::Symbol;
     const auto addReported = [&] {
-        if (!saysMore || hidesState)
+        if (!saysMore || hidesState || marks == Marks::Status)
             return;
         // Set aside, or left out by its level, what it asks is not to stand out.
         const QColor reported = session.isLeftOut() && !SessionParts::isBusy(session) &&
@@ -1011,6 +1010,8 @@ void SessionParts::addStatus(RowLine &line, const Session &session, Time now, Ag
     const auto addOwn = [&] {
         if (saysMore ? hidesStatus : own == Mark::Hidden)
             return;
+        if (marks == (saysMore ? Marks::State : Marks::Status))
+            return;
         const QColor color = statusColor(session);
         const bool fades = isBusy && !saysMore; // the state's alone
         if (RowPart *part = isAlone ? (fades ? line.busy(color, dotSize(look))
@@ -1023,17 +1024,22 @@ void SessionParts::addStatus(RowLine &line, const Session &session, Time now, Ag
         }
     };
 
+    const auto addBeside = [&] {
+        if (marks != Marks::State)
+            addAfterWork(line, session, now, state, look);
+    };
+
     // The symbols, the state's first, and then the labels.
     if (isStateAlone)
         addReported();
     if (isAlone)
         addOwn();
     if (isAfterWorkAlone)
-        addAfterWork(line, session, now, state, look);
+        addBeside();
     if (!isAlone)
         addOwn();
     if (!isAfterWorkAlone)
-        addAfterWork(line, session, now, state, look);
+        addBeside();
     if (!isStateAlone)
         addReported();
 }

@@ -8,7 +8,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * At first it is as in the built-in layout Full.
  *
  * The keys and values are those of the desktop (docs/design.md, "The file"). What this version does
- * not know, or does not offer, shows as in Full and is written back: the place of the title, the
+ * not know, or does not offer, shows as in Full and is written back: the places of the title and the state, the
  * working time, the bar of the context and the place of the pills are only the desktop's.
  */
 data class SessionLook(
