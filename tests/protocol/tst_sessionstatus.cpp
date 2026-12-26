@@ -34,7 +34,7 @@ Session stopped(const QList<PullStatus> &pulls = {})
     Session session;
     session.state = SessionState::Finished;
     session.lastPromptAt = kPrompt;
-    session.repos = {{u"."_s, kShop, u"cart"_s, u"b1"_s, kPrompt, true, u"a1"_s}};
+    session.repos = {{u"."_s, kShop, u"cart"_s, u"b1"_s, kPrompt, {}, true, u"a1"_s}};
     if (!pulls.isEmpty())
         session.forge = {{u"."_s, kShop, {}, pulls, {}, {}}};
     return session;
@@ -242,7 +242,7 @@ void SessionStatusTest::knowsWorkWithoutAPull()
     session = withoutPull();
     session.repos.first().isWorktree = false;
     session.repos.first().touchedAt = kPrompt - 1h;
-    session.repos.prepend({u"other"_s, kShop, u"main"_s, u"a1"_s, kPrompt, false, {}});
+    session.repos.prepend({u"other"_s, kShop, u"main"_s, u"a1"_s, kPrompt, {}, false, {}});
     QCOMPARE(statusOf(session).kind, Kind::Idle);
     session.repos.last().touchedAt = kPrompt + 1min;
     QCOMPARE(statusOf(session).kind, Kind::NotLanded);
