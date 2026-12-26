@@ -1,1 +1,1 @@
-- Notifications on macOS now lead with the project. Its name is the title, and its icon is at the right, with the status as a small badge. A project without an icon of its own shows its initials, always in the same color. The computer's name is left out.
+- Notifications on macOS and Windows now lead with the project. Its name is the title, and its icon is beside the text, with the status as a small badge. A project without an icon of its own shows its initials, always in the same color. The computer's name is left out, and so is the row of pills on Windows.
