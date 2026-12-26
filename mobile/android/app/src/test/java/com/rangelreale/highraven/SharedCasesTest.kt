@@ -20,6 +20,7 @@ import com.rangelreale.highraven.meaning.TaskCasesTest
 import com.rangelreale.highraven.meaning.TextCasesTest
 import com.rangelreale.highraven.meaning.TimelineCasesTest
 import com.rangelreale.highraven.meaning.TimesCasesTest
+import com.rangelreale.highraven.meaning.UnseenCasesTest
 import com.rangelreale.highraven.meaning.ViewCasesTest
 import com.rangelreale.highraven.notices.NoticeCasesTest
 import java.io.File
@@ -62,6 +63,7 @@ class SharedCasesTest {
             "text.json" to TextCasesTest.cases(),
             "timeline.json" to TimelineCasesTest.cases(),
             "times.json" to TimesCasesTest.cases(),
+            "unseen.json" to UnseenCasesTest.cases(),
             "view.json" to ViewCasesTest.cases(),
         )
         val files = SharedCases.folder.walkTopDown().filter { it.extension == "json" }

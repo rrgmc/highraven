@@ -371,6 +371,8 @@ public struct Session: Hashable, Sendable, Identifiable {
     public var tasksSince: Instant?
     /// When the context of its own agent was last compacted.
     public var compactedAt: Instant?
+    /// The oldest news of it that I have not seen. Nil when there is none (docs/protocol.md, "Seen and unseen").
+    public var unseenSince: Instant?
     /// What the collector's watcher cannot read of it.
     public var unreadable: [String] = []
     /// Whose move it is.
@@ -439,6 +441,7 @@ public struct Session: Hashable, Sendable, Identifiable {
         tasksAt = tasks.isEmpty ? nil : json.time("tasks_at")
         tasksSince = tasks.isEmpty ? nil : json.time("tasks_since")
         compactedAt = json.time("compacted_at")
+        unseenSince = json.time("unseen_since")
         unreadable = json.texts("unreadable")
         status = SessionStatus(json: json.object("status"))
         let after = SessionStatus(json: json.object("status_after_work"))
@@ -506,6 +509,7 @@ public struct Session: Hashable, Sendable, Identifiable {
         json.say("tasks_at", tasksAt)
         json.say("tasks_since", tasksSince)
         json.say("compacted_at", compactedAt)
+        json.say("unseen_since", unseenSince)
         json.say("unreadable", unreadable)
         json["status"] = status.kind == .unknown ? nil : .object(status.json)
         json["status_after_work"] = statusAfterWork.map { .object($0.json) }
@@ -524,6 +528,8 @@ public struct Session: Hashable, Sendable, Identifiable {
 
     /// It may wait for me: a guess, where the agent does not say so.
     public var mayNeedInput: Bool { state == .needsInput && stateConfidence == .inferred }
+
+    public var isUnseen: Bool { unseenSince != nil }
 
     /// It asked something, and goes on without the answer for now.
     public var asksMeanwhile: Bool { state == .background && needs != nil }

@@ -43,6 +43,10 @@ signals:
     void selectedSessionChanged();
     // The user clicked a row, or a notification led to one, also when it was selected already.
     void selectedSessionPicked();
+    // The user has selected this session, by the mouse, the keys or a command, and no other with
+    // it. Also when it was selected already. Not when the rows changed under a selection. After the
+    // two above.
+    void selectedByUser(const QString &session);
 
 protected:
     SessionFilter filter() const override { return m_model->settings().filter; }
@@ -68,6 +72,7 @@ private:
     void placeSide();
     bool showsBeside() const { return m_model->settings().detailsBeside && m_detailsPanels == 0; }
     void takeSelection();
+    void tellSelectedByUser();
     bool isNarrow() const;
     QList<SessionPointer> selected() const;
 
@@ -80,6 +85,7 @@ private:
     QString m_clicked;
     QString m_selectedSession;
     int m_detailsPanels = 0;
+    bool m_areRowsChanging = false;
     bool m_hasClickOpenedSide = false; // the last one
 };
 

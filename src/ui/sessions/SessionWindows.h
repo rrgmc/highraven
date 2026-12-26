@@ -28,7 +28,7 @@ public:
 
     // Opens the session's window, or brings the one it has to the front. It need not be a session
     // that the collector knows: then the window says so.
-    SessionDetails *open(const QString &session);
+    SessionDetails *open(QString session);
 
     // Selects the session in a list, for a click on a notification. False when none has it.
     using SelectInList = std::function<bool(const QString &session)>;

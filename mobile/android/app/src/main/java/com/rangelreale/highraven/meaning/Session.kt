@@ -341,6 +341,8 @@ data class Session(
     val tasksSince: Instant? = null,
     /** When the context of its own agent was last compacted. */
     val compactedAt: Instant? = null,
+    /** The oldest news of it that I have not seen. Null when there is none (docs/protocol.md, "Seen and unseen"). */
+    val unseenSince: Instant? = null,
     /** What the collector's watcher cannot read of it. */
     val unreadable: List<String> = emptyList(),
     /** Whose move it is. Worked out from the state when its kind is not known here. */
@@ -362,6 +364,8 @@ data class Session(
 ) {
     /** It may wait for me: a guess, where the agent does not say so. */
     val mayNeedInput: Boolean get() = state == SessionState.NeedsInput && stateConfidence == Confidence.Inferred
+
+    val isUnseen: Boolean get() = unseenSince != null
 
     /** It asked something, and goes on without the answer for now. */
     val asksMeanwhile: Boolean get() = state == SessionState.Background && needs != null
@@ -471,6 +475,7 @@ data class Session(
         say("tasks_at", tasksAt)
         say("tasks_since", tasksSince)
         say("compacted_at", compactedAt)
+        say("unseen_since", unseenSince)
         say("unreadable", jsonTexts(unreadable))
         if (status.kind != StatusKind.Unknown) put("status", status.toJson())
         if (statusAfterWork != null) put("status_after_work", statusAfterWork.toJson())
@@ -535,6 +540,7 @@ data class Session(
                 tasksAt = if (tasks.isEmpty()) null else json.time("tasks_at"),
                 tasksSince = if (tasks.isEmpty()) null else json.time("tasks_since"),
                 compactedAt = json.time("compacted_at"),
+                unseenSince = json.time("unseen_since"),
                 unreadable = json.texts("unreadable"),
                 status = SessionStatus.fromJson(json.obj("status")),
                 statusAfterWork = SessionStatus.fromJson(json.obj("status_after_work"))

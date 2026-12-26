@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui/panels/DataPanel.h"
+#include "ui/sessions/SelectionSeen.h"
 
 #include <QList>
 #include <QPointer>
@@ -67,6 +68,7 @@ private:
     SessionView *m_view = nullptr; // null while no session shows
     QString m_shownMessage;
     QPointer<QToolButton> m_windowButton;
+    SelectionSeen m_seen;
 };
 
 } // namespace highraven

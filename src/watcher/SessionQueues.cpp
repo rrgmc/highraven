@@ -354,6 +354,26 @@ void SessionQueues::approvalGiven(const QString &key, const QString &lastEventId
     advance(key);
 }
 
+bool SessionQueues::sendSeen(const QString &key, Time until, Time at)
+{
+    const CachedSession *session = m_cache.find(key);
+    if (!session)
+        return false;
+    Event event;
+    event.type = EventType::Seen;
+    event.agent = session->agent;
+    event.machine = m_config.machine;
+    event.sessionId = session->id;
+    event.time = at;
+    event.seenUntil = until;
+    const QString what = key + u'\n' + QString::number(until.time_since_epoch().count());
+    event.id =
+        QString::fromLatin1(
+            QCryptographicHash::hash(what.toUtf8(), QCryptographicHash::Sha256).toHex().first(32)) +
+        u"-seen"_s;
+    return m_sink.send(event);
+}
+
 bool SessionQueues::isIdle() const
 {
     return count() == 0;

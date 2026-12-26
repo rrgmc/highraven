@@ -626,6 +626,8 @@ QVariant SessionRowModel::data(const QModelIndex &index, int role) const
                        : tr("%1, %2 sessions").arg(row->label, QString::number(row->count));
         const Session &session = row->session->session;
         QStringList said{session.title, texts::status(session)};
+        if (session.isUnseen())
+            said << texts::unseen(); // the bold title
         if (session.attention)
             said << texts::attention(m_attention, *session.attention, currentTime());
         for (const QString &id : session.switches)

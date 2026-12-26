@@ -14,6 +14,9 @@ object Texts {
 
     /** The work status of an archived session. */
     const val HIDDEN = "Hidden"
+
+    /** Of a session with news, as a screen reader says it. */
+    const val UNSEEN = "New since you last looked"
     private const val MAY_NEED_YOU = "May need you"
 
     fun state(state: SessionState): String = when (state) {
@@ -320,6 +323,9 @@ object Texts {
         if (day == now.atZone(zone).toLocalDate()) return clock(time, zone)
         return "${shortDay(day)} ${clock(time, zone)}"
     }
+
+    /** The same with the time of the oldest news: "New since you last looked (news from 14:02)". */
+    fun unseen(since: Instant?, now: Instant, zone: ZoneId): String = "$UNSEEN (news from ${moment(since, now, zone)})"
 
     /** "Sep 7" */
     fun shortDay(day: LocalDate): String = "${ShortMonths[day.monthValue - 1]} ${day.dayOfMonth}"

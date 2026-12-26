@@ -117,7 +117,7 @@ One hook call can make two events, such as a turn's end and the summary taken fr
 | `progress` | [how far the session says that it is](#progress) | the watcher |
 | `pr.link` | pull requests linked by hand | the watcher |
 | `details` | [more of the session or of a subagent](#details), which changes no state | [the mod](watcher.md#the-mod) |
-| `seen` | [I looked at the session](#seen-and-unseen) in the agent's own app, up to `until` | the watcher, with [M26](milestones.md#m26-seen-and-unseen) |
+| `seen` | [I looked at the session](#seen-and-unseen) in the agent's own app, up to `until` | [the watcher](watcher.md#a-session-that-i-read-in-the-desktop-app) |
 
 The other agents' events are in [other-agents.md](other-agents.md#events). `tool.start` (a tool is about to run) exists in the protocol for them, and is sent only where a rule needs it.
 
