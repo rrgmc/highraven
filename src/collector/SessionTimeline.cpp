@@ -170,6 +170,16 @@ QJsonObject SessionTimeline::toBase() const
     }
     if (!calls.isEmpty())
         base.insert("calls"_L1, calls);
+    if (m_held) {
+        QJsonObject held{{"state"_L1, toText(m_held->state)},
+                         {"since"_L1, timeToText(m_held->since)},
+                         {"asked_at"_L1, timeToText(m_held->askedAt)}};
+        put(held, "state_event_id"_L1, m_held->stateEventId);
+        put(held, "ask_event_id"_L1, m_held->askEventId);
+        put(held, "reason"_L1, m_held->reason);
+        put(held, "message"_L1, m_held->message);
+        base.insert("held"_L1, held);
+    }
     if (m_guessedFrom)
         base.insert("guessed_from"_L1, toText(*m_guessedFrom));
     put(base, "turn"_L1, m_turn);
@@ -241,6 +251,17 @@ SessionTimeline SessionTimeline::fromBase(const QJsonObject &base)
             json.value("subagent"_L1).toString(),
             {json.value("event_id"_L1).toString(), json.value("native_event"_L1).toString(),
              json.value("tool"_L1).toString(), timeAt(json, "at"_L1), timeAt(json, "worry_at"_L1)});
+    }
+    if (const QJsonObject held = base.value("held"_L1).toObject(); !held.isEmpty()) {
+        timeline.m_held =
+            HeldQuestion{.state = sessionStateFromText(held.value("state"_L1).toString())
+                                      .value_or(SessionState::NeedsInput),
+                         .since = timeAt(held, "since"_L1),
+                         .stateEventId = held.value("state_event_id"_L1).toString(),
+                         .askEventId = held.value("ask_event_id"_L1).toString(),
+                         .askedAt = timeAt(held, "asked_at"_L1),
+                         .reason = held.value("reason"_L1).toString(),
+                         .message = held.value("message"_L1).toString()};
     }
     timeline.m_guessedFrom = sessionStateFromText(base.value("guessed_from"_L1).toString());
     timeline.m_turn = base.value("turn"_L1).toString();
@@ -381,6 +402,7 @@ void SessionTimeline::act(const Event &event, const Rules &rules)
     }
     m_session.stuck = false;
 
+    holdQuestion(event);
     follow(event, rules);
     watch(event, rules);
     const QString wait = ciWaitAfter(event, m_session.waitPr);
@@ -400,7 +422,11 @@ void SessionTimeline::act(const Event &event, const Rules &rules)
     before.hasOtherWork = m_session.background;
     before.guessedFrom = m_guessedFrom;
     bool isAnnouncedNow = false;
-    if (const auto state = stateAfter(event, before)) {
+    if (auto state = stateAfter(event, before)) {
+        // The question had waited for long enough before the report.
+        const bool isSameWait = asksTheSame(event);
+        if (isSameWait && m_held->state == SessionState::NeedsInput)
+            state = SessionState::NeedsInput;
         // A question that waited while work went on is still the one of its turn's end.
         const bool isQuestionDue =
             event.type == EventType::SubagentEnd && m_asked && *state == SessionState::NeedsInput;
@@ -423,8 +449,10 @@ void SessionTimeline::act(const Event &event, const Rules &rules)
             m_session.stateEventAt = event.lastSeenAt;
             const auto needs = asks ? event.needs : std::nullopt;
             const auto failure = *state == SessionState::Error ? event.failure : std::nullopt;
-            if (m_stateEventId == event.id || needs != m_session.needs ||
-                failure != m_session.failure) {
+            // When a report begins, what the session asked is still open.
+            const bool isHeld = m_held && event.type == EventType::TurnStart;
+            if (!isHeld && (m_stateEventId == event.id || needs != m_session.needs ||
+                            failure != m_session.failure)) {
                 m_askEventId = event.id;
                 m_askedAt = event.time;
                 isAskedAnew = true;
@@ -433,9 +461,19 @@ void SessionTimeline::act(const Event &event, const Rules &rules)
             m_session.failure = failure;
             m_asked = asks && isQuestion(event);
         }
+        if (isSameWait) {
+            if (*state == m_held->state)
+                m_session.stateSince = m_held->since;
+            m_stateEventId = m_held->stateEventId;
+            m_askEventId = m_held->askEventId;
+            m_askedAt = m_held->askedAt;
+        }
     } else if (isFirst) {
         m_session.stateSince = event.time;
     }
+    if (event.type == EventType::TurnEnd && event.subagentId.isEmpty())
+        m_held.reset();
+    m_session.stillAsks = m_held.has_value();
     if (isAskedAnew && m_session.state == SessionState::Error)
         m_news.append({event.time, std::nullopt});
     followTurn(event);
@@ -662,6 +700,45 @@ void SessionTimeline::rememberTurn(const Event &event)
         m_turnEnded = true;
 }
 
+void SessionTimeline::holdQuestion(const Event &event)
+{
+    if (!event.subagentId.isEmpty())
+        return;
+    switch (event.type) {
+    case EventType::TurnStart:
+        if (!event.forReport) {
+            m_held.reset();
+        } else if (m_asked && m_session.needs) {
+            m_held = HeldQuestion{.state = m_session.state,
+                                  .since = m_session.stateSince,
+                                  .stateEventId = m_stateEventId,
+                                  .askEventId = m_askEventId,
+                                  .askedAt = m_askedAt,
+                                  .reason = m_session.needs->reason,
+                                  .message = m_session.needs->message};
+        }
+        break;
+    case EventType::TurnError:
+    case EventType::SessionEnd:
+        m_held.reset();
+        break;
+    case EventType::SessionStart:
+        if (!isCompaction(event))
+            m_held.reset();
+        break;
+    default:
+        break;
+    }
+}
+
+bool SessionTimeline::asksTheSame(const Event &event) const
+{
+    // Without its words nobody knows whether it is the same.
+    return m_held && event.type == EventType::TurnEnd && event.subagentId.isEmpty() &&
+           event.needs && !event.needs->message.isEmpty() &&
+           event.needs->message == m_held->message && event.needs->reason == m_held->reason;
+}
+
 void SessionTimeline::followTurn(const Event &event)
 {
     if (event.type == EventType::TurnStart && event.subagentId.isEmpty())
@@ -744,6 +821,8 @@ Time SessionTimeline::newsSince(Time seen, Time now, std::chrono::milliseconds h
     // The second time is that of another question, after I saw the first.
     if (m_session.state == SessionState::NeedsInput)
         add(m_session.stateSince > known ? m_session.stateSince : m_askedAt);
+    else if (m_held && m_held->state == SessionState::NeedsInput) // it reports, and still asks
+        add(m_held->since > known ? m_held->since : m_held->askedAt);
     return oldest;
 }
 

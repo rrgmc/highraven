@@ -300,6 +300,8 @@ data class Session(
     val stateEventAt: Instant? = null,
     /** While it needs input, and in the background for a question that can wait. */
     val needs: Needs? = null,
+    /** It works only on a report, and the question that it waited with is still open. */
+    val stillAsks: Boolean = false,
     /** Why its last turn failed, while the state is an error and its agent says why. */
     val failure: Failure? = null,
     /** Running now. */
@@ -444,6 +446,7 @@ data class Session(
         say("state_confidence", stateConfidence.wire)
         say("state_event_at", stateEventAt)
         if (needs != null) put("needs", needs.toJson())
+        say("still_asks", stillAsks)
         if (failure != null) put("failure", failure.toJson())
         say("subagents", subagents)
         say("wait_pr", waitPr)
@@ -507,6 +510,7 @@ data class Session(
                 stateConfidence = named<Confidence>(json.text("state_confidence")) ?: Confidence.NotSaid,
                 stateEventAt = json.time("state_event_at"),
                 needs = json.objectOrNull("needs")?.let(Needs::fromJson),
+                stillAsks = json.flag("still_asks"),
                 failure = json.objectOrNull("failure")?.let(Failure::fromJson),
                 subagents = json.int("subagents"),
                 waitPr = json.text("wait_pr"),
