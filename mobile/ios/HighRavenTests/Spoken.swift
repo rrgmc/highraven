@@ -26,9 +26,21 @@ enum Spoken {
     /// In a window of this size, with the size classes that a phone or a tablet would give it. Only what is in
     /// sight is there of a list that scrolls.
     static func text(of view: some View, width: Double = 400, height: Double = 700) async throws -> String {
-        try await read(view, width: width, height: height) { window in
-            elements(window).flatMap { [$0.accessibilityLabel, $0.accessibilityValue].compactMap(\.self) }
-        }.joined(separator: ", ")
+        try await read(view, width: width, height: height) { [text(in: $0)].filter { !$0.isEmpty } }
+            .joined(separator: ", ")
+    }
+
+    /// The same of a window that shows already, as it is now.
+    static func text(in window: UIWindow) -> String {
+        #expect(isOn)
+        return elements(window).flatMap { [$0.accessibilityLabel, $0.accessibilityValue].compactMap(\.self) }
+            .joined(separator: ", ")
+    }
+
+    /// The first one there whose label has this in it. Nil when there is none.
+    static func element(_ text: String, in window: UIWindow) -> NSObject? {
+        #expect(isOn)
+        return elements(window).first { $0.accessibilityLabel?.contains(text) == true }
     }
 
     private static func read(

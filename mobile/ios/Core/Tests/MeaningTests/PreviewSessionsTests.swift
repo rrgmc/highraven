@@ -15,6 +15,7 @@ import Testing
         #expect(sessions.map(\.state) == [.needsInput, .working, .finished, .error])
         #expect(sessions[0].needs?.message.isEmpty == false && sessions[1].tasks.count == 6)
         #expect(sessions[3].failure != nil)
+        #expect(sessions.map(\.isUnseen) == [true, false, false, false])
         let branches = try #require(
             sessions[2].branches(
                 changed(SessionLook()) { ($0.repositories, $0.mostRepositories) = (.atMost, 3) },

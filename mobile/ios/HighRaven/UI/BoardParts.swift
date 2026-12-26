@@ -57,7 +57,8 @@ final class BoardParts {
         show(target)
     }
 
-    /// The same by the app's own wish, as when it comes back to where one was.
+    /// The same by the app's own wish, as when it comes back to where one was. That is no look at it, so the
+    /// session stays unseen.
     func show(_ target: SessionTarget) {
         // A tap on a notice comes also while a page is open.
         closePages()
