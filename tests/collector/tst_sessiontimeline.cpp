@@ -181,7 +181,8 @@ void SessionTimelineTest::subagentsKeepItInTheBackground()
     QCOMPARE(timeline.session().state, State::Background);
     // One that is still running and silent is possibly stuck.
     SessionTimeline silent = timeline;
-    QVERIFY(silent.advance(kNoon + 23min, {}));
+    QVERIFY(!silent.advance(kNoon + 48min - 1ms, {}));
+    QVERIFY(silent.advance(kNoon + 48min, {}));
     QVERIFY(silent.session().stuck);
     timeline.apply(s.subagent(EventType::SubagentEnd, kNoon + 4min, u"a2"_s), {});
     QCOMPARE(timeline.session().state, State::Finished);
@@ -442,17 +443,28 @@ void SessionTimelineTest::aQuestionWaitsOnlySoLong()
     asks.background = true;
     SessionTimeline timeline = after({s.turn(kNoon - 1min), asks});
     const Rules rules;
-    QVERIFY(!timeline.advance(kNoon + rules.backgroundStuck - 1ms, rules));
+    QVERIFY(rules.stuck < rules.backgroundStuck); // the shorter one counts
+    QVERIFY(!timeline.advance(kNoon + rules.stuck - 1ms, rules));
     QVERIFY(timeline.session().asksMeanwhile());
-    QVERIFY(timeline.advance(kNoon + rules.backgroundStuck, rules));
+    QVERIFY(timeline.advance(kNoon + rules.stuck, rules));
     QCOMPARE(timeline.session().state, State::NeedsInput);
     QVERIFY(!timeline.session().stuck);
-    QVERIFY(timeline.session().stateSince == kNoon + rules.backgroundStuck);
+    QVERIFY(timeline.session().stateSince == kNoon + rules.stuck);
     QCOMPARE(timeline.session().needs->message, u"Which one?"_s);
+
+    const QList<Event> events{s.turn(kNoon - 1min), asks};
+    Rules other;
+    other.stuck = 0ms;
+    QVERIFY(after(events, kNoon + other.backgroundStuck - 1ms, other).session().asksMeanwhile());
+    QCOMPARE(after(events, kNoon + other.backgroundStuck, other).session().state,
+             State::NeedsInput);
+    other = {};
+    other.backgroundStuck = 0ms;
+    QVERIFY(after(events, kNoon + 5h, other).session().asksMeanwhile());
 }
 
 // M20: a server left running never ends, and a longer wait wakes the session by itself, so after
-// 20 minutes without a word it is idle, not possibly stuck.
+// 45 minutes without a word it is idle, not possibly stuck.
 void SessionTimelineTest::otherWorkGoesQuiet()
 {
     Script s(u"s1"_s);
@@ -465,12 +477,12 @@ void SessionTimelineTest::otherWorkGoesQuiet()
     QCOMPARE(timeline.session().state, State::Finished);
     QVERIFY(!timeline.session().stuck);
     QVERIFY(!timeline.session().background);
-    QVERIFY(timeline.session().stateSince == kNoon + 21min);
+    QVERIFY(timeline.session().stateSince == kNoon + 46min);
     QCOMPARE(told(timeline), u"state working<unknown; state background<working; "
                              "state finished<background (quiet)"_s);
-    QVERIFY(!after(events, kNoon + 22min).session().stuck);
+    QVERIFY(!after(events, kNoon + 47min).session().stuck);
     // The time in the background counts, up to the limit.
-    QCOMPARE(timeline.timesIn(kNoon, kNoon + 1h).worked, 21 * 60);
+    QCOMPARE(timeline.timesIn(kNoon, kNoon + 1h).worked, 46 * 60);
     // The base keeps it.
     QCOMPARE(SessionTimeline::fromBase(timeline.toBase()).session().state, State::Finished);
     // A limit of none keeps it at work.
@@ -486,8 +498,8 @@ void SessionTimelineTest::otherWorkWithASubagentCanBeStuck()
     Event end = s.turnEndAtWork(kNoon + 1min);
     const QList<Event> events{s.turn(kNoon),
                               s.subagent(EventType::SubagentStart, kNoon + 30s, u"a1"_s), end};
-    QVERIFY(!after(events, kNoon + 20min).session().stuck);
-    const SessionTimeline timeline = after(events, kNoon + 22min);
+    QVERIFY(!after(events, kNoon + 45min).session().stuck);
+    const SessionTimeline timeline = after(events, kNoon + 47min);
     QVERIFY(timeline.session().stuck);
     QCOMPARE(timeline.session().state, State::Background);
 }

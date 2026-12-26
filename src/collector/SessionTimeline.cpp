@@ -831,9 +831,12 @@ Rules::Duration SessionTimeline::stuckLimit(const Rules &rules) const
 {
     if (m_session.state == SessionState::Working)
         return rules.stuck;
-    if (m_session.state == SessionState::Background && worksInBackground())
-        return rules.backgroundStuck;
-    return 0ms;
+    if (m_session.state != SessionState::Background || !worksInBackground())
+        return 0ms;
+    // A question waits for me meanwhile, so the shorter limit counts.
+    if (m_session.asksMeanwhile() && rules.stuck > 0ms)
+        return std::min(rules.stuck, rules.backgroundStuck);
+    return rules.backgroundStuck;
 }
 
 SessionTimeline::Entry &SessionTimeline::add(Time time, ActivityKind kind)

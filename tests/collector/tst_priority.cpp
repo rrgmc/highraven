@@ -191,7 +191,7 @@ void PriorityTest::whatFinishes_data()
     QTest::newRow("a command that ends")
         << Events{s.turnEndAtWork(t), own(s, t + 30s), s.turnEnd(t + 1min)} << true << none << 4min;
     QTest::newRow("a command that went quiet")
-        << Events{s.turnEndAtWork(t)} << true << none << 23min;
+        << Events{s.turnEndAtWork(t)} << true << none << 48min;
     QTest::newRow("it waits on CI") << Events{s.turnEnd(t, u"ci"_s)} << false << none << 4min;
     QTest::newRow("CI is over") << Events{s.turnEnd(t, u"ci"_s), s.event(CiWaitEnd, t + 1min)}
                                 << true << none << 4min;
