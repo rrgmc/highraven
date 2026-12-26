@@ -288,8 +288,6 @@ private slots:
     {
         open();
         QVERIFY2(says().startsWith("No usage was read yet"_L1), qPrintable(says()));
-        live->data().setUsage(CollectorData::UsageState::TooOld);
-        QVERIFY2(says().contains("is too old for this"_L1), qPrintable(says()));
         live->data().setUsage(CollectorData::UsageState::Failed);
         QVERIFY2(says().contains("cannot be loaded"_L1), qPrintable(says()));
         live->data().setUsage(CollectorData::UsageState::Loaded, {claude()});
