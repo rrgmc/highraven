@@ -140,10 +140,13 @@ private slots:
         }
 
         // With a second account, it says which one the app must show.
+        Event here = one->tool(live->now());
+        here.accountId = "work";
         Script other("other");
-        Event start = other.start(live->now());
-        start.account = "home";
-        live->board().apply({start});
+        Event there = other.start(live->now());
+        there.accountId = "home";
+        live->board().apply({here, there});
+        live->board().setAccountName("work", "work");
         QCOMPARE(menuOf("First")->findChild<QAction *>("openInApp")->text(),
                  QStringLiteral("Open in Claude (work)"));
     }

@@ -78,7 +78,6 @@ private slots:
     void categorizes();
     void refusesOddCategories();
     void namesAccounts();
-    void anOlderWatchersLabel();
     void deletingACategoryFollowsTheProjectAgain();
     void prunesWithoutChangingTheSessions();
     void keepsMyLastPromptWithoutTheLog();
@@ -913,7 +912,6 @@ void BoardTest::namesAccounts()
 {
     const auto of = [](Event event, const QString &id, const QString &machine,
                        const QString &place) {
-        event.account.clear();
         event.accountId = id;
         event.machine = machine;
         event.accountPlace = place;
@@ -974,23 +972,6 @@ void BoardTest::namesAccounts()
     QVERIFY_THROWS_EXCEPTION(RequestError, board->setAccountName({}, u"x"_s));
     QVERIFY_THROWS_EXCEPTION(RequestError, board->setAccountName(work, QString(65, u'x')));
     board->setAccountName(work, QString(64, u'x'));
-}
-
-void BoardTest::anOlderWatchersLabel()
-{
-    Script s(u"s1"_s);
-    TestBoard board;
-    board->apply({s.turn(kNoon)});
-    QCOMPARE(board->session(s.key()).account, u"work"_s);
-    QCOMPARE(board->accounts(), QList<Account>());
-    // Then that Watcher is updated, in the middle of the session.
-    Event event = s.turnEnd(kNoon + 1min);
-    event.account.clear();
-    event.accountId = u"0a1b"_s;
-    board->apply({event});
-    QCOMPARE(board->session(s.key()).account, u"work"_s);
-    board->setAccountName(u"0a1b"_s, u"office"_s);
-    QCOMPARE(board->session(s.key()).account, u"office"_s);
 }
 
 void BoardTest::deletingACategoryFollowsTheProjectAgain()

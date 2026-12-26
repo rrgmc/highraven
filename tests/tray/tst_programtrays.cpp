@@ -128,7 +128,6 @@ bool report(const AppPaths &paths, const QString &session, const QList<EventType
         event.agent = u"claude"_s;
         event.nativeEvent = toText(type);
         event.machine = u"laptop"_s;
-        event.account = u"work"_s;
         event.sessionId = session;
         event.time = time += std::chrono::minutes(1);
         if (type == EventType::TurnStart)

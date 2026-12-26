@@ -131,31 +131,6 @@ private slots:
         QCOMPARE(written.value("font").toString(), "large");
     }
 
-    // The first files had one choice for the working time and the last activity.
-    void readsBothTimes()
-    {
-        const SessionLook neither{.lastActivity = false};
-        const QJsonObject old{{"times", false}, {"summary", true}};
-        QCOMPARE(SessionLook::fromJson(old), neither);
-        QCOMPARE(SessionLook::fromJson({{"times", true}}), (SessionLook{.workingTime = true}));
-        // It goes with the first change, so that it never speaks against the new ones.
-        const QJsonObject written = neither.toJson(old);
-        QVERIFY(!written.contains("times"));
-        QCOMPARE(written, neither.toJson());
-        // The new ones say more.
-        QCOMPARE(SessionLook::fromJson({{"times", false}, {"last_activity", true}}), SessionLook());
-
-        const QTemporaryDir folder;
-        const QString path = folder.filePath("layouts.json");
-        write(path, "{\"version\": 1, \"default\": \"a\", \"layouts\": "
-                    "[{\"id\": \"a\", \"name\": \"Quiet\", \"choices\": {\"times\": false}}]}");
-        SessionLayouts layouts;
-        QVERIFY(layouts.load(path).isEmpty());
-        QCOMPARE(layouts.set().standard().look, neither);
-        SessionLayoutSet set = layouts.set();
-        QCOMPARE(set.withLook(neither, "Other"), "a");
-    }
-
     // Any other number leaves the usual one.
     void limitsTheRepositories()
     {

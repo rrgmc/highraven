@@ -71,6 +71,8 @@ private slots:
     {
         live = std::make_unique<InMemoryPanels>();
         live->board().apply(samples::events(live->now()));
+        for (const QString &account : samples::kAccounts)
+            live->board().setAccountName(account, account);
         live->board().tick();
     }
 

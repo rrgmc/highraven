@@ -40,7 +40,6 @@ private slots:
             Script script(id);
             Event event = script.start(live->now() - 20min);
             event.agent = agent;
-            event.account.clear();
             event.accountId = account;
             event.accountPlace = u"~/."_s + agent;
             return event;
@@ -79,7 +78,6 @@ private slots:
         // One more session, and one less.
         Script more(u"four"_s);
         Event event = more.start(live->now());
-        event.account.clear();
         event.accountId = u"a1"_s;
         live->board().apply({event});
         QCOMPARE(rows.at(0)->sessions, 3);

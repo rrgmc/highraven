@@ -104,7 +104,6 @@ void SettingsCopyTest::takesTheWholeSet()
     board.setProjectCategory(u"example/other"_s, misc.id);
     Script byName(u"by-name"_s), lost(u"lost"_s), none(u"none"_s), byProject(u"by-project"_s);
     Event named = byName.turn(kNoon);
-    named.account.clear();
     named.accountId = u"0a1b"_s;
     board.apply({named, lost.turn(kNoon), none.turn(kNoon), byProject.turn(kNoon)});
     board.setSessionCategory(byName.key(), work.id);

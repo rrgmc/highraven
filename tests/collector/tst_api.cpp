@@ -574,7 +574,6 @@ void ApiTest::namesAccounts()
 {
     Script s(u"s1"_s);
     Event event = s.turn(kNoon);
-    event.account.clear();
     event.accountId = u"0a1b"_s;
     event.accountPlace = u"~/.claude-work"_s;
     TestServer server;
@@ -1495,7 +1494,6 @@ void ApiTest::refusesChangesOfACopy()
     QFETCH(const QJsonObject, body);
     Script s(u"s1"_s);
     Event event = s.turn(kNoon);
-    event.account.clear();
     event.accountId = u"0a1b"_s;
     TestServer server(TestServer::secondary(
         R"(, "forges": [{"host": "github.com", "kind": "github", "token": "SECRET-0"}])"));

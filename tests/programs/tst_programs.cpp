@@ -165,7 +165,7 @@ void ProgramsTest::hookSaysNothing_data()
 {
     QTest::addColumn<QStringList>("arguments");
     QTest::newRow("none") << QStringList{};
-    QTest::newRow("an agent") << QStringList{"--agent", "claude", "--account", "work"};
+    QTest::newRow("an agent") << QStringList{"--agent", "claude"};
     QTest::newRow("unknown") << QStringList{"--from-the-future", "value"};
     QTest::newRow("no folder") << QStringList{"--data"};
     // The hook would spool in one that can be, and start the real Watcher for it.
