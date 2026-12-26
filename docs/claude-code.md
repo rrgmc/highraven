@@ -369,20 +369,22 @@ Tried on Windows with app 19.39161.1 and Claude Code 2.1.353, unless it says oth
 
 ## Mods
 
-A mod is a plugin with a module of hooks that runs inside the session ([the idea](ideas.md#a-claude-code-mod-as-a-source)). High Raven has none. One that only logs to a port on loopback was tried on 2026-12-26 with 2.1.358 on macOS, in sessions of `claude -p` and one in a terminal, on Haiku, loaded with `--plugin-dir`. By Claude Code's changelog, mods came with 2.1.287, and `session.state` and `promptCache` with 2.1.333.
+A mod is a plugin with a module of hooks that runs inside the session ([the idea](ideas.md#a-claude-code-mod-as-a-source)). High Raven has none. One that only logs to a port on loopback was tried on 2026-12-26 with 2.1.358 on macOS, in sessions of `claude -p`, and in one session each in a terminal, in the desktop app and in VS Code. By Claude Code's changelog, mods came with 2.1.287, and `session.state` and `promptCache` with 2.1.333.
 
+- **It loads in all four.** `--plugin-dir` names the mod's folder in a terminal and for `claude -p`. For VS Code the variable `CLAUDE_CODE_PLUGIN_DIRS` did, in the environment that VS Code was started with. In the desktop app the mod was in the folder for mods that a session writes itself, and loaded when the turn ended.
+- **Where a session runs:** `$.session.surface()` was `terminal` and `desktop` there, and null in VS Code and `claude -p`. Only the terminal called itself interactive (`isInteractive`).
 - **`session.state` says when an approval is open and when it is given.** In the terminal it was `waiting`, with `permission prompt`, 34 ms after the tool's call began. When I approved, it was `busy` about 3 ms after the command started, by Claude Code's log, and 9.3 s before the command ended. In `claude -p`, where a program refused two requests, it was `busy` again about 10 ms after each answer.
-- **A question is a wait too:** `waiting`, with `input needed`, 11 ms after the call of `AskUserQuestion` began, and `busy` when I had answered.
+- **A question is a wait too:** `waiting`, with `input needed`, about 10 ms after the call of `AskUserQuestion` began, and `busy` when I had answered, in the terminal and in the desktop app.
 - **It stays `busy` while a subagent works in the background,** also after the turn that started it has ended.
-- **A turn that is stopped:** `session.stop`, with `source` `user`, came 8 ms after Esc in the terminal, by Claude Code's log, and 3 ms after a program's request in `claude -p`. `idle` and `turn.complete` with the reason `aborted` followed within 20 ms, in either order.
+- **A turn that is stopped:** `session.stop`, with `source` `user`, came 8 ms after Esc in the terminal and 10 ms after the stop in VS Code, by their logs, and 3 ms after a program's request in `claude -p`. `idle` and `turn.complete` with the reason `aborted` followed within 20 ms, in either order.
 - **The end of a session** by `/exit` is `session.end` with the reason `prompt_input_exit`.
 - **`session.measure` has the plan's limits** as numbers, with the time of the reset in UTC, from the first reply on. That account had only `seven_day` at the time.
 - **It has the prompt cache** after each turn: whether it is warm, when it goes cold, for how long it lasts (`1h`), and how many tokens would be written again.
 - **`turn.step` has the model and the effort** of each request, a subagent's too. `$.agent.list()` has each subagent's type, state and task. A subagent of a subagent was not tried.
 - **`tool.call` hears a call that failed,** with `isError`. A call that was refused has it too, so the two look the same there.
 - **A hook that fails is skipped.** With one that failed at every event, sessions took as long as without a mod, about 3 s. So they did with nothing listening on the port, and then the events were lost.
-- **A listener that takes the connection and never answers holds up the end.** Three sessions ended about 31 to 35 s late, though the mod waited for its requests only in `session.end`. With `timeoutMs: 200` on each request it was about 2 s.
-- **Not tried:** the desktop app, the IDE extensions, and Windows.
+- **A listener that takes the connection and never answers holds up the end.** Three sessions of `claude -p` ended about 31 to 35 s late, though the mod waited for its requests only in `session.end`. With a limit on each request (`timeoutMs`) it was 0.4 s for 200 ms and 0.1 s for 50 ms: the middle of four sessions each, run one at a time, from the end of the turn to the end of the process. Not waiting in `session.end` saved half of the 0.4 s.
+- **Not tried:** an approval and a stop in the desktop app, an approval in VS Code, the JetBrains plugin, and Windows.
 
 ## Sessions on other machines and in the cloud
 
