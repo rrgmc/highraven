@@ -317,13 +317,13 @@ private slots:
         auto *edit = dialog.findChild<QPushButton *>("editLayout");
         const auto change = [&](const QString &name, QDialogButtonBox::StandardButton answer) {
             QString before;
-            inDialog("sessionLayoutDialog", [&, answer](QWidget *one) {
-                auto *field = one->findChild<QLineEdit *>("layoutName");
+            inDialog("sessionLayoutDialog", [&, answer](QWidget *shown) {
+                auto *field = shown->findChild<QLineEdit *>("layoutName");
                 before = field->text();
                 if (field->isEnabled())
                     field->setText(name);
-                one->findChild<QCheckBox *>("stripes")->click();
-                one->findChild<QDialogButtonBox *>()->button(answer)->click();
+                shown->findChild<QCheckBox *>("stripes")->click();
+                shown->findChild<QDialogButtonBox *>()->button(answer)->click();
             });
             edit->click();
             return before;
