@@ -9,10 +9,11 @@ namespace
 {
 
 // The beginning of a PNG, which is all that is looked at.
-QByteArray image(char side = char(PillLook::kImageSide), const QByteArray &rest = "rest")
+QByteArray image(int side = PillLook::kImageSide, const QByteArray &rest = "rest")
 {
-    return QByteArray::fromHex("89504e470d0a1a0a0000000d49484452000000") + side +
-           QByteArray::fromHex("000000") + side + rest;
+    const char last = char(side);
+    return QByteArray::fromHex("89504e470d0a1a0a0000000d49484452000000") + last +
+           QByteArray::fromHex("000000") + last + rest;
 }
 
 } // namespace
@@ -139,7 +140,7 @@ void PillLookTest::takesAnImage()
     QVERIFY(!PillLook::isImage(image().first(20)));
     QVERIFY(!PillLook::isImage("GIF89a" + image()));
     QVERIFY(!PillLook::isImage(
-        image(char(PillLook::kImageSide), QByteArray(PillLook::kMostImage, 'x'))));
+        image(PillLook::kImageSide, QByteArray(PillLook::kMostImage, 'x'))));
 
     const QString id = PillLook::imageId(image());
     QVERIFY(PillLook::isImageId(id));
@@ -161,7 +162,7 @@ void PillLookTest::takesAnImage()
     // One that is not what its ID says is refused, and read as no image.
     QJsonObject json = shop.toJson();
     json.insert("image"_L1,
-                QString::fromLatin1(image(char(PillLook::kImageSide), "other").toBase64()));
+                QString::fromLatin1(image(PillLook::kImageSide, "other").toBase64()));
     QVERIFY(!ChosenLook::fromJson(json, error));
     QVERIFY(error.contains("\"icon\""_L1));
     QCOMPARE(PillLooks::fromJson({json}).of(shop.field, shop.value).image, QByteArray());
