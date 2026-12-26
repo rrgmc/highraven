@@ -73,6 +73,8 @@
     {"name": "local: a session", "input": {"kind": "local", "link": "claude://claude.ai/code/session_01AB"}, "expected": true},
     {"name": "local: a page", "input": {"kind": "local", "link": "https://claude.ai/code/session_01AB"}, "expected": false},
     {"name": "local: something after the ID", "input": {"kind": "local", "link": "claude://claude.ai/epitaxy/local_1a-2b#x"}, "expected": false},
+    {"name": "local: no ID", "input": {"kind": "local", "link": "claude://claude.ai/epitaxy/local_"}, "expected": false},
+    {"name": "local: a step up", "input": {"kind": "local", "link": "claude://claude.ai/epitaxy/../local_1a"}, "expected": false},
     {"name": "pull_request: of GitHub", "input": {"kind": "pull_request", "link": "https://github.com/example/shop/pull/8"}, "expected": true},
     {
       "name": "pull_request: of GitLab",

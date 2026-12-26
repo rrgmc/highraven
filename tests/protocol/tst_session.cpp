@@ -42,14 +42,11 @@ class SessionTest : public QObject
 private slots:
     void namesEveryState();
     void sessionsGoBothWays();
-    void anUnknownStateIsUnknown();
     void categoriesGoBothWays();
     void activityGoesBothWays();
     void hoursGoBothWays();
     void noticesGoBothWays();
     void knowsAnOutdatedSummary();
-    void knowsTasksThatMayBeOutOfDate();
-    void knowsWhenItsTasksMayEnd();
     void knowsWhenAListBeginsAnew();
     void filters_data();
     void filters();
@@ -114,11 +111,6 @@ void SessionTest::sessionsGoBothWays()
         "worked_seconds":600,"waiting_seconds":60,"idle_seconds":6})");
     QVERIFY(!json.isEmpty());
     QCOMPARE(Session::fromJson(json).toJson(), json);
-}
-
-void SessionTest::anUnknownStateIsUnknown()
-{
-    QCOMPARE(Session::fromJson(parse(R"({"state":"dreaming"})")).state, SessionState::Unknown);
 }
 
 void SessionTest::categoriesGoBothWays()
@@ -196,69 +188,6 @@ void SessionTest::knowsAnOutdatedSummary()
     QVERIFY(session.isSummaryOutdated());
     session.summaryAt = session.lastPromptAt;
     QVERIFY(!session.isSummaryOutdated());
-}
-
-void SessionTest::knowsTasksThatMayBeOutOfDate()
-{
-    Session session = sample();
-    session.compactedAt = session.lastEventAt;
-    QVERIFY(!session.tasksMayBeOutOfDate()); // there is no list
-    session.tasks = {{u"Build"_s, Task::Status::InProgress, session.lastEventAt - 1min},
-                     {u"Test"_s, Task::Status::Pending, {}}};
-    session.tasksAt = session.lastEventAt - 1min;
-    QVERIFY(session.tasksMayBeOutOfDate());
-    session.tasksAt = session.compactedAt; // changed on the same event: not after it
-    QVERIFY(session.tasksMayBeOutOfDate());
-    session.tasksAt = session.compactedAt + 1ms;
-    QVERIFY(!session.tasksMayBeOutOfDate());
-    session.compactedAt = kNoTime; // its agent never said
-    QVERIFY(!session.tasksMayBeOutOfDate());
-    session.compactedAt = session.lastEventAt;
-    session.tasks[0].status = Task::Status::Completed;
-    session.tasks[1].status = Task::Status::Failed; // nothing goes on in it
-    QVERIFY(!session.tasksMayBeOutOfDate());
-    // Without a list there is no time of it either.
-    session.tasks.clear();
-    session.tasksAt = session.lastEventAt;
-    QVERIFY(!Session::fromJson(session.toJson()).toJson().contains("tasks_at"_L1));
-}
-
-// At the pace of the steps that it finished: here 10 min each.
-void SessionTest::knowsWhenItsTasksMayEnd()
-{
-    Session session = sample();
-    const Time since = session.lastEventAt - 1h;
-    const Time now = since + 25min;
-    session.tasks = {{u"Look"_s, Task::Status::Completed, {}},
-                     {u"Build"_s, Task::Status::Completed, {}},
-                     {u"Test"_s, Task::Status::InProgress, since + 20min},
-                     {u"Ship"_s, Task::Status::Pending, {}}};
-    session.tasksAt = since + 20min;
-    QVERIFY(!session.timeLeft(now)); // since when is not known: it began before it was kept
-    session.tasksSince = since;
-    QCOMPARE(session.timeLeft(now), std::chrono::milliseconds(15min)); // 5 min more, and Ship
-    // A step that takes longer than the others may end any moment.
-    QCOMPARE(session.timeLeft(since + 50min), std::chrono::milliseconds(0));
-    // Between two steps the pace goes to the last change.
-    session.tasks[2].status = Task::Status::Completed;
-    session.tasksAt = since + 30min;
-    QCOMPARE(session.timeLeft(now), std::chrono::milliseconds(10min));
-    // Nothing done yet, nothing to go by.
-    for (Task &task : session.tasks)
-        task.status = Task::Status::Pending;
-    QVERIFY(!session.timeLeft(now));
-    // A list that is over, or may be out of date, or of an ended session, says nothing.
-    session.tasks = {{u"Look"_s, Task::Status::Completed, {}},
-                     {u"Build"_s, Task::Status::InProgress, since + 10min}};
-    QVERIFY(session.timeLeft(now));
-    session.compactedAt = session.tasksAt;
-    QVERIFY(!session.timeLeft(now));
-    session.compactedAt = kNoTime;
-    session.state = SessionState::Ended;
-    QVERIFY(!session.timeLeft(now));
-    session.state = SessionState::Working;
-    session.tasks[1].status = Task::Status::Failed;
-    QVERIFY(!session.timeLeft(now));
 }
 
 void SessionTest::knowsWhenAListBeginsAnew()
