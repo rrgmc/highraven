@@ -100,18 +100,26 @@ extension DrawnIcon {
     @MainActor
     var menuImage: Image {
         let side = 20.0
-        let scale = CGAffineTransform(scaleX: side / box, y: side / box)
-        let picture = UIGraphicsImageRenderer(size: CGSize(width: side, height: side)).image { context in
-            let canvas = context.cgContext
-            canvas.setLineWidth(pen * side / box)
-            canvas.setLineCap(.round)
-            canvas.setLineJoin(.round)
-            canvas.addPath(fill.applying(scale).cgPath)
-            canvas.fillPath(using: isEvenOdd ? .evenOdd : .winding)
-            canvas.addPath(lines.applying(scale).cgPath)
-            canvas.strokePath()
+        let place = CGRect(x: 0, y: 0, width: side, height: side)
+        let picture = UIGraphicsImageRenderer(size: place.size).image { context in
+            draw(in: context.cgContext, place, UIColor.black.cgColor)
         }
         return Image(uiImage: picture).renderingMode(.template)
+    }
+
+    /// In a square place of a canvas that counts from the top.
+    func draw(in canvas: CGContext, _ place: CGRect, _ color: CGColor) {
+        let scale = place.width / box
+        let shape = CGAffineTransform(translationX: place.minX, y: place.minY).scaledBy(x: scale, y: scale)
+        canvas.setFillColor(color)
+        canvas.setStrokeColor(color)
+        canvas.setLineWidth(pen * scale)
+        canvas.setLineCap(.round)
+        canvas.setLineJoin(.round)
+        canvas.addPath(fill.applying(shape).cgPath)
+        canvas.fillPath(using: isEvenOdd ? .evenOdd : .winding)
+        canvas.addPath(lines.applying(shape).cgPath)
+        canvas.strokePath()
     }
 }
 
@@ -181,7 +189,7 @@ final class PillIcons {
 
     /// Nil until it is read, which takes a moment.
     private(set) var library: IconLibrary?
-    @ObservationIgnored private var isReading = false
+    @ObservationIgnored private var reading: Task<IconLibrary?, Never>?
     @ObservationIgnored private var drawn: [String: Chosen] = [:]
     // An ID is always of the same image.
     @ObservationIgnored private let pictures = NSCache<NSString, UIImage>()
@@ -206,11 +214,14 @@ final class PillIcons {
         return read
     }
 
+    /// The set is there after it, unless it cannot be read.
     func read() async {
-        guard library == nil, !isReading else { return }
-        isReading = true
-        library = await Self.readFile()
-        isReading = false
+        if library != nil { return }
+        let reading = self.reading ?? Task { await Self.readFile() }
+        self.reading = reading
+        let read = await reading.value
+        if library == nil { library = read }
+        self.reading = nil
     }
 
     @concurrent
