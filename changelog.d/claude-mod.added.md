@@ -1,1 +1,0 @@
-- A small plugin for Claude Code, installed with the hooks: when you approve something, the dashboards show within a second that the session works again. It counts for new sessions, with Claude Code 2.1.333 or newer.

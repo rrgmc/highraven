@@ -1,1 +1,0 @@
-- A session that only waits for a command in the background shows "Idle" after 45 minutes of silence, no longer after 20, as such work is often still running then. The same time counts before a session with silent subagents is "Possibly stuck". A time that you have set yourself stays: it is in the settings of the collector, **One that works in the background, after**.

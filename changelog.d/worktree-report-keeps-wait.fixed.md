@@ -1,1 +1,0 @@
-- A session that reports its summary or progress at an interval no longer notifies again of a question that is still open. The first notification stays until you answer. A new question still notifies.
