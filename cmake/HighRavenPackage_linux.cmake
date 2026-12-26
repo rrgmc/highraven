@@ -64,8 +64,8 @@ install(FILES packaging/linux/highraven-collector.service DESTINATION . COMPONEN
 highraven_install_archive(desktop
     PROGRAMS highraven highraven-collector-tray highraven-collector
     PLUGINS iconengines/libqsvgicon.so
-        imageformats/libqgif.so imageformats/libqico.so imageformats/libqjpeg.so
-        imageformats/libqsvg.so imageformats/libqwebp.so
+        imageformats/libqgif.so imageformats/libqicns.so imageformats/libqico.so
+        imageformats/libqjpeg.so imageformats/libqsvg.so imageformats/libqwebp.so
         platforminputcontexts/libcomposeplatforminputcontextplugin.so
         platforminputcontexts/libibusplatforminputcontextplugin.so
         platforms/libqoffscreen.so platforms/libqwayland.so platforms/libqxcb.so

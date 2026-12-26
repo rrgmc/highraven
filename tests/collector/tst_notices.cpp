@@ -77,6 +77,7 @@ private slots:
     void refusesWrongSettings_data();
     void refusesWrongSettings();
     void writesTheSimpleStyle();
+    void leadsWithTheProject();
 };
 
 void NoticesTest::tellsOfAWaitOnce()
@@ -647,6 +648,38 @@ void NoticesTest::writesTheSimpleStyle()
     QCOMPARE(noticeBody(notice), u"laptop"_s);
     notice.kind = u"from_the_future"_s;
     QCOMPARE(noticeTitle(notice), u"Fix the tray icon"_s);
+}
+
+void NoticesTest::leadsWithTheProject()
+{
+    Notice notice;
+    notice.kind = u"needs_input"_s;
+    notice.title = u"Fix the tray icon"_s;
+    notice.project = u"example/shop"_s;
+    notice.machine = u"laptop"_s;
+    notice.question = u"Should I merge it?"_s;
+    const auto lines = [&](const QString &text) {
+        return NoticeLines{u"shop"_s, u"Fix the tray icon"_s, text};
+    };
+    QCOMPARE(noticeLines(notice, true), lines(u"Should I merge it?"_s));
+    // No picture says what it is about.
+    QCOMPARE(noticeLines(notice, false), lines(u"Needs input: Should I merge it?"_s));
+    // A guess always says that it is one.
+    notice.kind = u"may_need_input"_s;
+    QCOMPARE(noticeLines(notice, true), lines(u"May need input: Should I merge it?"_s));
+    notice.question.clear();
+    notice.kind = u"needs_input"_s;
+    QCOMPARE(noticeLines(notice, true), lines(u"Needs input"_s));
+    notice.kind = u"turn_finished"_s;
+    QCOMPARE(noticeLines(notice, true), lines(u"Turn finished"_s));
+    notice.kind = u"ci_failed"_s;
+    notice.status.pull = u"example/shop/8"_s;
+    notice.status.reason = SessionStatus::Reason::ChecksFailed;
+    QCOMPARE(noticeLines(notice, true), lines(u"CI failed: #8: a check failed"_s));
+    // Without a project it is as in the simple style.
+    notice.project.clear();
+    QCOMPARE(noticeLines(notice, true),
+             (NoticeLines{u"CI failed: Fix the tray icon"_s, {}, u"#8: a check failed"_s}));
 }
 
 QTEST_GUILESS_MAIN(NoticesTest)

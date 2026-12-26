@@ -739,10 +739,26 @@ It follows the live stream of one collector ([which one](#the-main-collector)) a
 - **A test copy shows none,** and registers nothing with the system.
 - Notices go through a short queue to one thread, so a slow system call never holds the stream.
 
-The first version shows simple notifications, in one fixed look. Later they become very customizable ([M11](milestones.md#m11-custom-notifications)). Two things keep that open, and nothing more is built for it now:
+The first version shows simple notifications, in one fixed look for each system. Later they become very customizable ([M11](milestones.md#m11-custom-notifications)). Two things keep that open, and nothing more is built for it now:
 
 - a notice stays data (kind, session, reason, project, question, times) until the code that shows it, and is never passed around as finished text;
 - each system's native code sits behind one small interface.
+
+#### The notifications of macOS
+
+A notification of macOS has a title, a subtitle, a text and a small picture at its right (`noticeLines()`, `NoticePicture`):
+
+> **shop**<br>
+> **Fix the tray icon**<br>
+> Should I merge it?
+
+- **The project comes first,** without its owner, as it is what I look for. Then the session's title. The computer is left out.
+- **The picture is the project's too:** [the icon chosen for its pill](pills.md), or else its initials on a color. That color is made of the project's full name, so it is always the same, on every computer. Twelve colors are few, so two projects can have the same one.
+- **The status is a badge** at a corner of the picture. A question goes without "Needs input", as the badge says it. Everything else begins with its status in words: "CI failed: #8: a check failed", "Turn finished", "May need input". So does a question when there is no picture.
+- **Without a project,** as when the main collector is away, the text is in the simple style and the picture is the status alone.
+- **The notifications of one session are one stack,** where the system groups them.
+
+Windows keeps the simple style, with [the pills as a picture](platforms.md#windows), and so do Linux and the phones, without one.
 
 ### Opening a session in its own app
 
@@ -894,6 +910,7 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 ## Security and privacy
 
 - **What leaves a machine:** titles, states, project and machine names, [an ID for the account](watcher.md#accounts) that is a hash of its email address and not the address, with the name of its config folder, the session's folder, repository names, branches, the tags a session pushes, commits and pull request links, one-line summaries, [why a turn failed](protocol.md#why-a-turn-failed) as one of a few words with the time when a limit is over, the question a session asks with the names of the answers it offers (not what they mean), that it has a plan to approve (not the plan), the steps of the task list that an agent keeps, what a session replies when it is asked for its progress, or what is written of it automatically (the goal, the steps, a percentage, the time left and how often it reports), token counts, the model and its effort, the type of each subagent with its start and end, and the [address](#opening-a-session-in-its-own-app) of a session that can be opened remotely, which should be of use only to someone signed in to its account, or that it runs [in a terminal](#showing-the-terminal), without which or its process. From Claude Code, through [the mod](watcher.md#the-mod), also when a session's cache goes cold, and what each subagent was started for: the few words that the agent wrote as its task, not its prompt. Also how long ago the computer was used, only while [a notice is being decided](collector.md#the-computer-in-use), and only to the user's own collector, which neither stores nor logs it. Never a transcript, a prompt beyond the title taken from the first one, a reply, or tool output. In every text of a session, [what looks like a key or a password](watcher.md#what-is-hidden-in-a-text) is hidden before it leaves.
+- **An image that I choose** as [the icon of a pill](pills.md#an-icon-from-a-file) goes to the collector, small and without its name or folder. From there it goes to every program that shows the board.
 - **[Account usage](watcher.md#account-usage):** how much of its plan each account in use has used leaves the machine too. That is a percentage for each limit, how long the limit lasts, the model or group of models that it is for, when it starts again, and when that was read ([the reading](protocol.md#account-usage)). Not the plan's name, no address, and nothing of what used it: Claude Code's answer also names skills, subagents, plugins and MCP servers, and those stay. The watcher runs the agents' own programs for it, which ask their own servers. High Raven neither reads nor uses their saved sign-ins.
 - **What goes between a primary and its secondaries** ([one-app.md](one-app.md#primary-and-secondary)), over the connection that is checked by fingerprint, with the token of a secondary that the primary's owner allowed. A secondary gets the primary's settings: the categories with their order and colors, the projects' defaults, the names of accounts, the time limits and which notifications there are, and the tokens for GitHub and GitLab (below). The two trade the marks of the secondary's own computer's sessions: the session's ID, whether it is archived, the category given by hand, [the level of attention](protocol.md#a-level-as-a-mark) with the note that I wrote for it and the ID of the event that it waited for, the switches, and when. A secondary names its collector's name and fingerprint to the primary. For [moving to a new primary](protocol.md#what-the-old-primary-prepares), the primary tells every computer paired with it the names and fingerprints of its secondaries, and gives each secondary the names of the computers, the hashes of their tokens, which may be secondaries, and the names and fingerprints of their collectors. Sessions and events never go between collectors, and nothing of prompts, replies, transcripts or tool output does: those never leave the computer at all.
 - **What leaves the network:** what the collector asks GitHub and GitLab about repositories they already hold, and ntfy notices when turned on, which also hold a link with the session's ID while a phone or tablet is paired. A question never goes to ntfy. High Raven and the apps for phones and tablets also ask GitHub once a day for the [latest version](#updates), unless that is turned off, and name only their own version. The desktop app also asks it for the changelog, when there is a newer version or the user opens **Help > Changelog…**.

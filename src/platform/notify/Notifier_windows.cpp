@@ -49,7 +49,8 @@ public:
         m_registered = true;
         try {
             winrt::Windows::Data::Xml::Dom::XmlDocument xml;
-            xml.LoadXml(toast::xml(notice, action, picture(notice)).toStdWString());
+            xml.LoadXml(
+                toast::xml(notice, action, picture(notice, PictureShape::Strip)).toStdWString());
             const ToastNotification shown(xml);
             shown.Tag(toast::tag(name).toStdWString());
             shown.Group(toast::kGroup.toStdWString());

@@ -47,6 +47,12 @@ highraven_add_test(tst_updatenotifier
 
 highraven_add_test(tst_pilllooks COST 40 SOURCES tst_pilllooks.cpp LIBRARIES highraven_ui)
 
+# What finds and reads the icons of a folder, copied with its tests.
+foreach(test tst_androidicon tst_iconfinder)
+    highraven_add_test(${test} SOURCES ${test}.cpp LIBRARIES highraven_ui)
+endforeach()
+
+highraven_add_test(tst_noticepicture SOURCES tst_noticepicture.cpp LIBRARIES highraven_ui)
 highraven_add_test(tst_noticestrip SOURCES tst_noticestrip.cpp LIBRARIES highraven_ui)
 
 highraven_add_test(tst_hiding

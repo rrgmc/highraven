@@ -75,6 +75,25 @@ QString noticePlace(const Notice &notice)
     return parts.join(u", "_s);
 }
 
+NoticeLines noticeLines(const Notice &notice, bool showsStatus)
+{
+    const QString about = noticeAbout(notice);
+    if (notice.project.isEmpty())
+        return {noticeTitle(notice), {}, about};
+    const QString heading = noticeHeading(notice.kind);
+    const bool isQuestion = notice.kind == "needs_input"_L1 && !about.isEmpty();
+    QStringList text{isQuestion && showsStatus ? QString() : heading, about};
+    text.removeAll(QString());
+    return {projectShortName(notice.project),
+            notice.title.isEmpty() ? words("a session") : notice.title, text.join(u": "_s)};
+}
+
+QString projectShortName(const QString &project)
+{
+    const QString name = project.section(u'/', -1, -1, QString::SectionSkipEmpty);
+    return name.isEmpty() ? project : name;
+}
+
 QString noticeAbout(const Notice &notice)
 {
     const QString asked = askedText(notice.reason, notice.question);

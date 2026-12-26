@@ -555,8 +555,9 @@ How the pill of one agent, project, machine or account looks ([pills.md](pills.m
 ```
 
 - **`field`** is `agent`, `project`, `machine` or `account`, and **`value`** its name, at most 256 characters. The name is in the body, as a project's holds slashes.
+- **`image`** is an icon [from a file](pills.md#an-icon-from-a-file): a PNG of 128 by 128 pixels and at most 80 KB, in base64. `icon` is then `image:` and the first 32 hexadecimal digits of its SHA-256. With such an `icon` and no `image`, the collector takes the image that a look has under that ID.
 - **What is left out** has its default: no `icon` is the field's own, and `shows` is `name`. With both, the look goes away.
-- **Refused with 400:** another field or `shows`, an `icon` over 64 characters, a `text` over 24, and a new look when there are 1000. The collector does not know the icon set, so it takes any ID.
+- **Refused with 400:** another field or `shows`, an `icon` over 64 characters, a `text` over 24, an `image` that is no such PNG or whose ID is not `icon`, the ID of an image that no look has, a new look when there are 1000, and an image that would take all of them together over 2 MB. The collector does not know the icon set, so it takes any ID.
 
 ### Account usage
 

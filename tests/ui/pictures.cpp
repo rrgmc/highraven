@@ -60,6 +60,7 @@
 #include "ui/panels/PanelRegistry.h"
 #include "ui/panels/SessionListPanel.h"
 #include "ui/rows/FieldPills.h"
+#include "ui/rows/NoticePicture.h"
 #include "ui/rows/NoticeStrip.h"
 #include "ui/rows/RowDelegate.h"
 #include "ui/rows/RowListView.h"
@@ -265,6 +266,48 @@ void drawNoticeStrips(const QString &file)
         qWarning("cannot write %s", qPrintable(file));
 }
 
+// The square pictures of the notifications on macOS: large, and as small as macOS shows them.
+void drawNoticePictures(const QString &file)
+{
+    PillLooks looks;
+    looks.set(QStringLiteral("project"), QStringLiteral("example/bird"),
+              {QStringLiteral("lucide:bird"), PillLook::Shows::Name, {}});
+    looks.set(QStringLiteral("project"), QStringLiteral("example/claude"),
+              {QStringLiteral("brand:claude"), PillLook::Shows::Name, {}});
+    const std::vector<std::pair<const char *, const char *>> samples{
+        {"needs_input", "example/bird"},       {"may_need_input", "example/bird"},
+        {"stuck", "example/claude"},           {"error", "example/shop"},
+        {"ci_failed", "example/web-shop"},     {"pr_blocked", "example/data-loader"},
+        {"ready_to_merge", "example/website"}, {"turn_finished", "example/tools"},
+        {"pr_merged", "example/phone-app"},    {"all_merged", "example/notes"},
+        {"not_landed", "example/music"},       {"main_away", ""},
+    };
+    constexpr int cell = 150;
+    QImage sheet(6 * cell, 4 * cell, QImage::Format_ARGB32_Premultiplied);
+    QPainter painter(&sheet);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform);
+    for (const bool dark : {false, true}) {
+        const int top = dark ? 2 * cell : 0;
+        painter.fillRect(0, top, sheet.width(), 2 * cell, QColor(dark ? 0x3a3a3a : 0xe4e4e4));
+        for (int i = 0; i < int(samples.size()); ++i) {
+            Notice notice;
+            notice.kind = QLatin1String(samples[size_t(i)].first);
+            notice.project = QLatin1String(samples[size_t(i)].second);
+            const QImage picture = NoticePicture::draw(notice, looks);
+            const QPoint at(i % 6 * cell + 10, top + i / 6 * cell + 10);
+            const auto draw = [&](const QPoint &place, int side) {
+                painter.drawImage(place, picture.scaled(side, side, Qt::KeepAspectRatio,
+                                                        Qt::SmoothTransformation));
+            };
+            draw(at, 80);
+            draw(at + QPoint(90, 40), 40);
+        }
+    }
+    painter.end();
+    if (!sheet.save(file))
+        qWarning("cannot write %s", qPrintable(file));
+}
+
 struct Pictures {
     QDir folder;
     QString theme;
@@ -288,6 +331,7 @@ struct Pictures {
         drawAppIcons(folder.filePath(theme + "-app-icons.png"), theme == "dark");
         if (theme == "light")
             drawNoticeStrips(folder.filePath("notice-strips.png"));
+        drawNoticePictures(folder.filePath("notice-pictures.png"));
         drawTrayIcons(folder.filePath(theme + "-tray-icons.png"), theme == "dark");
         Tray::Program program;
         program.app = App::Watcher;

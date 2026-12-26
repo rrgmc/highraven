@@ -38,8 +38,14 @@ public:
     using Clicked = std::function<void(const QString &sessionId)>;
     using Acted = std::function<void(const QString &sessionId, const QString &link)>;
     using Dismissed = std::function<void(const QString &name)>;
-    // The file of a picture to show with a notice, or nothing. Called in the thread of show().
-    using Picture = std::function<QString(const Notice &notice)>;
+    // What a system has room for.
+    enum class PictureShape {
+        Strip, // as wide as the notification, below its text
+        Square // small, beside its text
+    };
+    // The file of a picture to show with a notice, or nothing. Called in the thread of show(). The
+    // system may take the file away, so each needs one of its own.
+    using Picture = std::function<QString(const Notice &notice, PictureShape shape)>;
 
     virtual ~Notifier() = default;
 
@@ -62,7 +68,7 @@ public:
     // Called from any thread when the user closes one, as far as the system tells: not when its
     // time is over, nor after withdraw(). To be set before the event loop runs.
     void setDismissed(Dismissed dismissed) { m_dismissed = std::move(dismissed); }
-    // To be set before the event loop runs. Only Windows shows it so far.
+    // To be set before the event loop runs. Not called on Linux.
     void setPicture(Picture picture) { m_picture = std::move(picture); }
 
 protected:
@@ -81,9 +87,9 @@ protected:
         if (m_dismissed)
             m_dismissed(name);
     }
-    QString picture(const Notice &notice) const
+    QString picture(const Notice &notice, PictureShape shape) const
     {
-        return m_picture ? m_picture(notice) : QString();
+        return m_picture ? m_picture(notice, shape) : QString();
     }
 
 private:

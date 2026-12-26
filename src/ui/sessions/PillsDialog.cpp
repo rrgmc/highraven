@@ -7,6 +7,7 @@
 #include "ui/sessions/PillLookEditor.h"
 
 #include <QDialogButtonBox>
+#include <QFileInfo>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
@@ -345,7 +346,25 @@ void PillsDialog::showCurrent()
     // What is being written stays as it is.
     if (m_editor->look() != look || !field)
         m_editor->setLook(look);
+    m_editor->setFolder(field ? folderOf(*field) : QString());
     update();
+}
+
+QString PillsDialog::folderOf(const SessionField &field) const
+{
+    const QString machine = m_data.choice().machine();
+    if (field.level != GroupLevel::Project || machine.isEmpty())
+        return {};
+    // The shortest one: others are folders in it, or worktrees.
+    QString shortest;
+    for (const SessionPointer &known : m_data.sessions()) {
+        const Session &session = known->session;
+        if (session.project == field.text && session.machine == machine && !session.cwd.isEmpty() &&
+            (shortest.isEmpty() || session.cwd.size() < shortest.size()) &&
+            QFileInfo(session.cwd).isDir())
+            shortest = session.cwd;
+    }
+    return shortest;
 }
 
 void PillsDialog::update()
