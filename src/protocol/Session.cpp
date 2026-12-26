@@ -208,6 +208,7 @@ QJsonObject Session::toJson() const
     put(json, "wait"_L1, wait);
     if (attention)
         json.insert("attention"_L1, attention->toJson());
+    put(json, "unseen_since"_L1, unseenSince);
     put(json, "switches"_L1, switches);
     put(json, "stuck"_L1, stuck);
     put(json, "stale"_L1, stale);
@@ -285,6 +286,7 @@ Session Session::fromJson(const QJsonObject &json)
     session.wait = json.value("wait"_L1).toString();
     if (json.value("attention"_L1).isObject())
         session.attention = SessionAttention::fromJson(json.value("attention"_L1).toObject());
+    session.unseenSince = timeAt(json, "unseen_since"_L1);
     session.switches = textsAt(json, "switches"_L1);
     session.stuck = json.value("stuck"_L1).toBool();
     session.stale = json.value("stale"_L1).toBool();

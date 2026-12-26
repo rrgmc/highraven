@@ -37,6 +37,7 @@ enum class EventType {
     PullRequestLink,
     ProgressReport,
     Details,  // more of the session or of a subagent, which changes no state
+    Seen,     // I looked at the session outside High Raven, which changes no state either
     CiWaitEnd // the collector's own: it takes none from a Watcher
 };
 
@@ -224,6 +225,8 @@ struct Event {
     std::optional<int> runningSubagents;
     std::optional<Tokens> tokens;
     std::optional<ContextCache> cache; // Details of the session
+    // Seen: the time of the last event of the session that I have seen, never after `time`.
+    Time seenUntil{};
     QString summary;
     SummarySource summarySource = SummarySource::None;
     std::optional<Progress> progress; // ProgressReport

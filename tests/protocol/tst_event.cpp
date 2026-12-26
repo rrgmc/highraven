@@ -105,6 +105,9 @@ void EventTest::keepsEveryField()
         R"({"v":1,"id":"e12","type":"details","agent":"claude","machine":"laptop",
             "session_id":"s1","subagent_id":"a2","subagent_task":"Find all filters",
             "subagent_parent":"a1","time":"2026-12-18T10:30:00.000Z"})",
+        R"({"v":1,"id":"e13","type":"seen","agent":"claude","machine":"laptop",
+            "session_id":"s1","until":"2026-12-18T10:29:00.000Z",
+            "time":"2026-12-18T10:30:00.000Z"})",
         R"({"v":1,"id":"e3","type":"session.start","agent":"claude","machine":"laptop",
             "session_id":"s1","source":"resume","time":"2026-12-18T10:30:00.000Z"})",
         R"({"v":1,"id":"e4","type":"session.end","agent":"claude","machine":"laptop",
@@ -174,6 +177,11 @@ void EventTest::refuses_data()
     QTest::newRow("a cache without its time")
         << with(minimal(u"details"_s), "cache"_L1, QJsonObject{{"tokens"_L1, 5}})
         << u"details say nothing"_s;
+    QTest::newRow("a look without its time")
+        << minimal(u"seen"_s) << u"until is missing, or is not an RFC 3339 time"_s;
+    QTest::newRow("a look at what is still to come")
+        << with(minimal(u"seen"_s), "until"_L1, u"2099-01-01T00:00:00.000Z"_s)
+        << u"until is after the event itself"_s;
     QTest::newRow("no source of the summary")
         << with(minimal(u"summary"_s), "summary"_L1, u"Adding"_s)
         << u"summary_source is not \"auto\" or \"manual\""_s;

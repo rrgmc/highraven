@@ -177,6 +177,7 @@ private slots:
     void resetsInsteadOfTellingTooMuch();
     void resetsWhenSessionsAreDeleted();
     void tellsWhatTheClockChanges();
+    void tellsWhatIHaveSeen();
     void dropsAClientThatDoesNotRead();
     void forgetsClientsThatVanish();
     void commentsOnAQuietStream();
@@ -324,6 +325,29 @@ void LiveStreamTest::tellsWhatTheClockChanges()
     server.board->tick();
     QTRY_COMPARE(reader.count("session"), 1);
     QVERIFY(reader.messages().at(1).data.value("stuck"_L1).toBool());
+}
+
+// The mark alone changes, for everybody.
+void LiveStreamTest::tellsWhatIHaveSeen()
+{
+    Script s(u"s1"_s);
+    TestServer server(kQuick);
+    addViewer(server);
+    server.board->apply({s.turn(kNoon), s.turnEnd(kNoon + 1s)});
+    Reader ui(server);
+    Reader phone(server, {}, kViewerToken);
+    QTRY_VERIFY(ui.count("reset") == 1 && phone.count("reset") == 1);
+    server.board.setTime(kNoon + 16s);
+    server.board->tick();
+    QTRY_VERIFY(ui.count("session") == 1 && phone.count("session") == 1);
+    const QJsonObject news = ui.messages().last().data;
+    QCOMPARE(news["unseen_since"_L1].toString(), timeToText(kNoon + 1s));
+    server.board->handleNoticesOf(s.key());
+    QTRY_VERIFY(ui.count("session") == 2 && phone.count("session") == 2);
+    QJsonObject before = news;
+    before.remove("unseen_since"_L1);
+    QCOMPARE(ui.messages().last().data, before);
+    QCOMPARE(phone.messages().last().data, before);
 }
 
 // It costs the others nothing, and its changes do not pile up.

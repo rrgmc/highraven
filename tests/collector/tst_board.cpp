@@ -344,6 +344,8 @@ void BoardTest::endsTheGraceByTheClock()
     QVERIFY(!dependsOnMe(session));
 
     board->apply({s.turnEnd(kNoon + 1min)});
+    board.setTime(kNoon + 1min + 15s);
+    board->tick(); // the finished turn is news, which is a change of its own
     QSignalSpy sessions(&*board, &Board::sessionsChanged);
     board.setTime(kNoon + 1min + 59s);
     board->tick();
@@ -368,6 +370,8 @@ void BoardTest::endsTheGraceByTheClock()
     forges.statuses.clear();
     board.setTime(kNoon + 5min);
     board->apply({s.turn(kNoon + 4min), s.turnEnd(kNoon + 5min)});
+    board.setTime(kNoon + 5min + 15s);
+    board->tick(); // news again
     sessions.clear();
     board.setTime(kNoon + 7min);
     board->tick();

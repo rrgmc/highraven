@@ -4,14 +4,14 @@ Keeps every session's state, and everything worked out from it. The decisions ar
 
 ## Storage
 
-SQLite, in the collector's data folder. Times are stored so that they sort as text (UTC, fixed width). The database says its version (`user_version`, `src/collector/Schema.h`). A collector creates an empty one whole, and refuses one of another version: a change of the schema then has to bring the old one along.
+SQLite, in the collector's data folder. Times are stored so that they sort as text (UTC, fixed width). The database says its version (`user_version`, `src/collector/Schema.h`). A collector creates an empty one whole. It brings one of an older version along, from version 20 on (`stepsTo` in `Schema.cpp`), and refuses any other.
 
 | Table | What |
 |---|---|
 | `machines` | the paired machines and [viewers](protocol.md#a-viewers-token): which of the two it is, its name, the hashes of a machine's [two tokens](protocol.md#tokens) or of a viewer's one, whether it is the collector's own, when paired, last heard from and removed. A removed one keeps its row, so that it can be told so. Also whether its collector asks to be, or may be, [a secondary](protocol.md#a-secondarys-token), with the hash of that token and of the last one taken back, and the name and fingerprint that its collector [named](protocol.md#what-the-old-primary-prepares) |
 | `primary_machines` | on a secondary, its primary's machines as [it gave them](protocol.md#what-the-old-primary-prepares) last: names, the hashes of their tokens, which may be secondaries, and their collectors |
-| `events` | the log: each event as it came, with its ID, session and time |
-| `sessions` | what the log does not say: archived, the category set by hand, and the **base**, which is what the session's deleted events had made of it. Also [the marks](protocol.md#marks) made by hand, each with its time: the archive by hand apart from `archived`, which the clocks change too, and when the category was given; the number of their last change, for `GET /marks`; and, on a secondary, which of them the primary has not taken yet, which a secondary made the primary forgets. Whether an event of the session came with the token of another computer than the collector's own, as a secondary [never sends or takes](one-app.md#a-secondary-for-other-computers) the marks of those. Its owner, the machine [that it belongs to](protocol.md#whose-a-session-is). And what it waited for when it was [set aside](#set-aside) |
+| `events` | the log: each event as it came, with its ID, session and time. Without `seen`, which only moves [a time of the session](#seen-and-unseen) |
+| `sessions` | what the log does not say: archived, the category set by hand, and the **base**, which is what the session's deleted events had made of it. Also [the marks](protocol.md#marks) made by hand, each with its time: the archive by hand apart from `archived`, which the clocks change too, and when the category was given; the number of their last change, for `GET /marks`; and, on a secondary, which of them the primary has not taken yet, which a secondary made the primary forgets. Whether an event of the session came with the token of another computer than the collector's own, as a secondary [never sends or takes](one-app.md#a-secondary-for-other-computers) the marks of those. Its owner, the machine [that it belongs to](protocol.md#whose-a-session-is). And what it waited for when it was [set aside](#set-aside), and how far I have [seen](#seen-and-unseen) it (`seen_until`, version 21) |
 | `session_attention` | what I said of a session by hand (migration 18): [its level](#attention), and each switch, in a row of its own: the value, the note, since when it counts, when I last changed it, and, of a level, what the session waited for when I set it and how far it had come. As [marks](protocol.md#marks) (migration 19), also the number of the row's last change, and on a secondary whether the primary has not taken it yet |
 | `categories`, `project_categories` | my labels, and the projects' defaults |
 | `account_names` | my name for each account, by its ID |
@@ -43,7 +43,7 @@ The sessions are kept in memory. A start goes through the log once: 4.3 s for 18
 - `0` turns a rule off.
 - Changed [while it runs](#configuration-and-commands), they count as after a restart: the sessions are made anew from the log, at once.
 - A stuck spell, the end of a CI wait and the end of the minute after work are read from the clock, so nothing is logged for them, and a collector that was off at that moment still gives them their right time. The tick that sees the minute after work end, or the 30 of `not_landed`, sends the session on [the stream](protocol.md#the-live-stream).
-- A tick applies them: every tenth of the stuck limit, between 1 and 30 s, and at least every quarter of the shortest delay of what the forges say, and of the minute after work. For a silent tool and for a wait that is to be told there is a timer of its own, so that both come in time and nothing ticks faster without one.
+- A tick applies them: every tenth of the stuck limit, between 1 and 30 s, and at least every quarter of the shortest delay of what the forges say, and of the minute after work. For a silent tool, for a wait that is to be told and for a finished turn that becomes [news](#seen-and-unseen) there is a timer of its own, so that all come in time and nothing ticks faster without one.
 - In `config.json` they are `rules`: `stuck`, `background_stuck`, `subagent_quiet`, `silent_tool`, `ci_wait`, `pr_after_work`, `stale`, `archive_ended`, `archive_idle`, `keep_events` and `keep_sessions`, each a text such as `"20s"`, `"2h"` or `"35d"`.
 - Any event newer than a session's last one brings it back from the archive; a late one does not. Bringing it back by hand restarts its clock, so the next tick does not archive it again.
 - **Archive and stale leave out a session that is [kept on the board](#attention).** It still goes stale when it was at work and went silent. When I end the level myself, the clocks of the archive start again. When the archive was mine, a level does not bring the session back. When it was the clocks', a level that comes [from the other collector](protocol.md#a-level-as-a-mark) does, if it was set before they were due.
@@ -112,6 +112,7 @@ I can say [how much a session may disturb me](protocol.md#attention): it has a l
 | What counts | all | all | only a new question or error | nothing |
 | What it waits for already | counts | counts | is set aside | does not count |
 | Dimmed | no | no | no | yes |
+| Its news [has a mark](#seen-and-unseen) | yes | yes | yes | no |
 | Kept on the board | no | no | yes | yes |
 | Ends | once it told of a finished turn | never | at my next prompt | at my next prompt |
 
@@ -169,6 +170,37 @@ The switch `ongoing` says that the session's work has no end, as when it coordin
 - **A computer whose clock is ahead** can date a prompt after a poll that it came before. Then that merge does not show.
 - **It changes no notification and no count.** `pr_merged` and `all_merged` are told as for any other session, also of a merge that does not show.
 - **Turned on for a session that reads "Merged",** it counts at once: the session reads "Idle" if I prompted it since the merge. Turned off, it reads "Merged" as before.
+
+## Seen and unseen
+
+A session is **unseen** from the moment it needs me, fails or finishes a turn, until I look at it. The apps get that as [`unseen_since`](protocol.md#seen-and-unseen), the time of the oldest news that I have not seen. **It says what is new, and never whose move it is:** the status, the state, the counts, the order and the notices do not change with it.
+
+| What happens | Is it news? |
+|---|---|
+| The session needs me (`needs_input`, `may_need_input`) | yes, for as long as it waits. A second question is news again once I have seen the first. One [that can wait](protocol.md#questions-that-can-wait) is, once it stops doing so |
+| A turn failed (`error`) | yes, until I look, also when the agent goes on by itself |
+| A turn [finished](#a-finished-turn), and stayed so for the 15 seconds | the same |
+| I broke the turn off, or it only gave a summary or the progress (`for_report`) | no. What finished before a report stays news during it, and so does a question that it leaves open |
+| The session is possibly stuck, or a pull request of it changed | no |
+
+| What I do | Have I seen it? |
+|---|---|
+| I prompt it, or break its turn off | yes, until then |
+| I answer a permission or a question in the middle of a turn, which shows when the tool that it was about has run | yes, until the question |
+| I open it from High Raven or click its notification: `POST /notices/handled` with the session | yes, all that there is |
+| I select it in the agent's own app: the event [`seen`](protocol.md#seen-and-unseen) | yes, until its `until` |
+| I bring it back from the archive by hand | yes, all that there is |
+| I [set it aside](#set-aside), or give it On Hold while it waits for me, which does the same | yes, all that there is: I have read the question |
+| I close a notification, set another level or a switch, or archive it | no |
+
+- **One time is stored** for each session, `seen_until`: how far it had come when I last looked, by the clock of the session's computer, as `known_until` of [a level](protocol.md#a-level-as-a-mark) is. News from after it is unseen. It only moves forward. So a late event, a restart or a clock that is wrong brings no old news back.
+- **What I did in the session itself is worked out** from its events, as `my_prompt_at` is, and stays in its base. So a prompt that comes late counts too.
+- **The news is worked out as well,** with the code that says when a turn has finished. Failed and finished turns from after my last prompt stay in the base when the log's events are deleted, the latest 200 at most.
+- **A look within the 15 seconds** after a turn finished has seen that. The turn is then never news.
+- **Muted and archived sessions show none.** Whether a level hides the news is an effect in [the table](#attention). The news is still there when I end the level by hand, or when the session comes back by itself.
+- **A stale session stays unseen:** nobody has looked for a day.
+- **Sessions from before version 21 of the database** count as seen, with all that they had at the first start.
+- **A primary and its secondary** each know only the looks that reached them, until [M26](milestones.md#m26-seen-and-unseen) makes marks of them.
 
 ## Accounts
 
@@ -319,8 +351,8 @@ When I act on a notification at one computer or phone, the others take theirs aw
 
 *Why only these:* an open window does not say that somebody looks. Who has gone for a glass of water still gets the notice on the phone.
 
-- **It changes nothing of the session.** It still needs me, on the board and in every count. Only the answer changes that, or [setting it aside](#set-aside), and [closes the notification](design.md#notifications) in any case.
-- **A click, a tap or an opened session handles every notice of that session** until then. Closing a notification handles that one alone.
+- **It changes nothing of what the session needs.** It still needs me, on the board and in every count. Only the answer changes that, or [setting it aside](#set-aside), and [closes the notification](design.md#notifications) in any case.
+- **A click, a tap or an opened session handles every notice of that session** until then, and marks the session [as seen](#seen-and-unseen). Closing a notification handles that one alone.
 - **The next wait of the session notifies again.**
 - **Nobody gets a handled notice any more:** not a device that connects later, not a phone for which it was [not decided yet](#phones-only-when-away), not ntfy, and no computer that still [asks whether to show it](#the-computer-in-use). It stays in the feed and in the session's history.
 - **A device says it once.** When the collector does not answer, the other devices keep their notifications.

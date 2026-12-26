@@ -77,6 +77,8 @@ public:
         qint64 owner = 0;                   // see setOwner()
         QString asideWait;                  // see setAside()
         QMap<QString, Attention> attention; // by its name
+        // See setSeenUntil(). Nothing for a session from before that was kept.
+        std::optional<Time> seenUntil;
     };
 
     // Several changes that are made together or not at all. Without commit() they are undone.
@@ -109,6 +111,8 @@ public:
     void setMarks(const QString &id, const Marks &marks);
     // What the session needed me for when I set it aside (Session::wait); empty for nothing.
     void setAside(const QString &id, const QString &wait);
+    // How far the session had come when I last looked at it, by the clock of its computer.
+    void setSeenUntil(const QString &id, Time until);
     void setAttention(const QString &id, const QString &name, const Attention &attention);
     // The session had an event from another computer's token, not from the collector's own
     // computer. It stays so.

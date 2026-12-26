@@ -6,6 +6,8 @@
 #include <QSqlQuery>
 #include <QStringList>
 
+#include <utility>
+
 namespace highraven
 {
 
@@ -62,7 +64,11 @@ const QStringList &statements()
         "    owner           INTEGER NOT NULL DEFAULT 0,"
         // What it needed me for when I set it aside (docs/collector.md, "Set aside"): the ID of the
         // event that asked. It counts for as long as the session waits for that.
-        "    aside_wait      TEXT NOT NULL DEFAULT ''"
+        "    aside_wait      TEXT NOT NULL DEFAULT '',"
+        // How far the session had come when I last looked at it (docs/collector.md, "Seen and
+        // unseen"), by the clock of its computer. Empty for never. NULL for a session from before
+        // version 21: the board then counts all that it has as seen, and notes how far that is.
+        "    seen_until      TEXT DEFAULT ''"
         ")"_s,
         u"CREATE TABLE events ("
         "    number     INTEGER PRIMARY KEY,"
@@ -244,6 +250,18 @@ const QStringList &statements()
     return all;
 }
 
+// What brings a database of the version before to `version`.
+QStringList stepsTo(int version)
+{
+    switch (version) {
+    case 21:
+        return {u"ALTER TABLE sessions ADD COLUMN seen_until TEXT DEFAULT ''"_s,
+                u"UPDATE sessions SET seen_until = NULL"_s};
+    default:
+        return {};
+    }
+}
+
 } // namespace
 
 void setUpSchema(QSqlDatabase &database)
@@ -257,7 +275,7 @@ void setUpSchema(QSqlDatabase &database)
     const int version = run(u"PRAGMA user_version"_s);
     if (version == kSchemaVersion)
         return;
-    if (version != 0) {
+    if (version != 0 && (version < kOldestSchemaVersion || version > kSchemaVersion)) {
         throw StoreError(u"the database has version %1, and this collector knows only %2: another "
                          "version of High Raven made it"_s.arg(version)
                              .arg(kSchemaVersion));
@@ -265,7 +283,10 @@ void setUpSchema(QSqlDatabase &database)
     if (!database.transaction())
         throw StoreError(database.lastError().text());
     try {
-        for (const QString &statement : statements())
+        QStringList steps = version == 0 ? statements() : QStringList();
+        for (int next = version + 1; version != 0 && next <= kSchemaVersion; ++next)
+            steps += stepsTo(next);
+        for (const QString &statement : std::as_const(steps))
             run(statement);
         run(u"PRAGMA user_version = %1"_s.arg(kSchemaVersion));
     } catch (const StoreError &) {

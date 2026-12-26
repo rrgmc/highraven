@@ -223,6 +223,7 @@ void NoticesTest::aReportAsksNothingAnew()
         QCOMPARE(board->session(s.key()).state, SessionState::Working);
         QCOMPARE(board->session(s.key()).stillAsks, isReport);
         QCOMPARE(board->waitingSessions().meanwhile.contains(s.key()), isReport);
+        QCOMPARE(board->session(s.key()).unseenSince, isReport ? kNoon + 1min : kNoTime);
         board.reopen();
         board->apply({second.isEmpty() ? s.turnEnd(time + 1min)
                                        : s.question(time + 1min, second)});

@@ -137,9 +137,9 @@ void PriorityTest::tellsOnceAndIsNormalAgain()
     QCOMPARE(notices.first().sessionId, s.key());
     QCOMPARE(notices.first().project, u"example/shop"_s);
     QCOMPARE(notices.first().machine, u"laptop"_s);
-    // Whoever follows hears that the level is over.
-    QCOMPARE(changed.count(), 1);
-    QCOMPARE(changed.first().first().value<QSet<QString>>(), QSet<QString>{s.key()});
+    // Whoever follows hears that the turn is news, and that the level is over.
+    QCOMPARE(changed.count(), 2);
+    QCOMPARE(changed.last().first().value<QSet<QString>>(), QSet<QString>{s.key()});
     QCOMPARE(levelOf(board, s), QString());
 
     play(board, {s.turn(kNoon + 5min), s.turnEnd(kNoon + 6min), s.end(kNoon + 8min)});
