@@ -1,29 +1,41 @@
 name: Sanitizers
 
 # The tests with the address and the thread sanitizers, in the container of `task linux`: from ci.yml on
-# a pull request into master with the label ci:sanitizers or ci:full. To run them on a branch: gh workflow run sanitizers.yml --ref <branch>. Nothing else
-# runs them, as CI costs money.
+# a pull request into master with the label ci:sanitizers or ci:full. To run them on a branch:
+# gh workflow run sanitizers.yml --ref <branch>. Nothing else runs them, as CI costs money.
 #
 # Nearly all their time is the build, so ccache serves it. Only runs on master keep its cache, which
 # every branch can read, so a run by hand there renews it; cache-prune.yml deletes the copies a newer one
 # replaced, as the repository's cache has room for only a few.
 #
-# The thread sanitizer needs a Qt built with it, which takes hours on a standard runner. Only master
-# keeps it in the cache, as other branches cannot read a pull request's copy: the job qt-tsan builds
-# it there when it is missing, when run by hand. GitHub drops it after 7 days without a use. A pull
-# request only reads it, and fails at once when it is missing, unless it changes how it is made.
+# The thread sanitizer needs a Qt built with it, which takes over half an hour on a standard runner.
+# Every branch can read master's copy in the cache, and no other branch can read a pull request's. So
+# the job qt-tsan builds it on master when it is missing: after a push that changes how it is made,
+# and in a run by hand. GitHub drops it after 7 days without a use, and then only a run by hand
+# brings it back. A pull request fails at once when it is missing, unless it changes how it is made:
+# then it builds a copy for itself.
 on:
+  # Only the job qt-tsan, never the tests. These four files make the key of the cache: keep them the
+  # same as in each hashFiles below, and in the step "Check that it was there".
+  push:
+    branches: [master]
+    paths:
+      - scripts/setup.sh
+      - scripts/setup.qt.py.lock
+      - tools/linux/Dockerfile
+      - tools/linux/build-qt-tsan.sh
   workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# Called from ci.yml, github.ref is the pull request's: a new push cancels the older run. Every other
-# run has a group of its own, as a group keeps one waiting run and cancels the rest.
+# Called from ci.yml, github.ref is the pull request's: a new push cancels the older run. So does a new
+# push to master, as nobody needs the Qt of the older one any more. Every run by hand has a group of
+# its own, as a group keeps one waiting run and cancels the rest.
 concurrency:
-  group: sanitizers-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: sanitizers-${{ contains(fromJSON('["pull_request", "push"]'), github.event_name) && github.ref || github.run_id }}
+  cancel-in-progress: ${{ contains(fromJSON('["pull_request", "push"]'), github.event_name) }}
 
 jobs:
   # Builds and keeps the Qt with the thread sanitizer when the cache has none, whatever changed. On
@@ -67,8 +79,8 @@ jobs:
 
   test:
     needs: qt-tsan
-    # After qt-tsan, or without it on a pull request.
-    if: ${{ !cancelled() && needs.qt-tsan.result != 'failure' }}
+    # After qt-tsan in a run by hand, and without it on a pull request. Never on a push.
+    if: ${{ !cancelled() && github.event_name != 'push' && needs.qt-tsan.result != 'failure' }}
     strategy:
       fail-fast: false
       matrix:
@@ -105,7 +117,7 @@ jobs:
           path: qt-tsan
           key: qt-tsan-${{ hashFiles('scripts/setup.sh', 'scripts/setup.qt.py.lock', 'tools/linux/Dockerfile', 'tools/linux/build-qt-tsan.sh') }}
 
-      # Building it here would take hours, and a pull request's copy serves no other branch.
+      # Building it here would take over half an hour, and a pull request's copy serves no other branch.
       - name: Check that it was there
         if: >-
           matrix.preset == 'linux-tsan'
@@ -114,12 +126,12 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           if git diff --quiet "$BASE" HEAD -- scripts/setup.sh scripts/setup.qt.py.lock tools/linux/Dockerfile tools/linux/build-qt-tsan.sh; then
-            msg="The Qt with the thread sanitizer is not cached yet. Run the workflow Sanitizers on master (gh workflow run sanitizers.yml --ref master), then re-run this job."
+            msg="The Qt with the thread sanitizer is not in master's cache. If the workflow Sanitizers runs on master now, wait for its job qt-tsan. If not, run it (gh workflow run sanitizers.yml --ref master). Then re-run this job."
             echo "::error::$msg"
             echo "$msg" >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
-          echo "::warning::This pull request changes how the Qt with the thread sanitizer is made, so it builds it: hours on a standard runner."
+          echo "::warning::This pull request changes how the Qt with the thread sanitizer is made, so it builds it: over half an hour on a standard runner."
 
       # The container's user is another one than the runner's. A full build takes about 0.1 GB of
       # ccache, far below its limit: past it ccache drops the oldest files, which a build that goes
