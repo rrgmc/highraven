@@ -180,10 +180,10 @@ void showSteps(PartsWidget *widget, const QList<Task> &tasks, const QString &nam
 // One line of the list of subagents.
 struct SubagentLine {
     SubagentRun run;
-    int depth = 0;     // how many subagents are above it
-    bool asks = false; // it waits for my answer
-    QString name;      // its task, or its type when that is not known
-    QString about;     // what else is known of it
+    int depth = 0;      // how many subagents are above it
+    bool asks = false;  // it waits for my answer
+    QString name = {};  // its task, or its type when that is not known
+    QString about = {}; // what else is known of it
     bool isOver() const { return isSet(run.endedAt); }
 };
 
