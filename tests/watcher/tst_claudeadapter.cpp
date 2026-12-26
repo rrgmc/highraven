@@ -39,6 +39,8 @@ private slots:
     void ourSkill();
     void commands();
     void theModsState();
+    void theModsDetails();
+    void theEffort();
 };
 
 void ClaudeAdapterTest::types_data()
@@ -589,6 +591,47 @@ void ClaudeAdapterTest::theModsState()
     QVERIFY(state("idle") == ListedSession::Other);
     QVERIFY(state("a word of the future") == ListedSession::Other);
     QVERIFY(!readAgentEvent(hook(1, u"Stop"_s))->sessionState);
+}
+
+void ClaudeAdapterTest::theModsDetails()
+{
+    const auto details = [](const QJsonObject &input) {
+        return readAgentEvent(hook(1, kModDetails, input));
+    };
+    auto read = details(
+        {{"cache"_L1, QJsonObject{{"until"_L1, qint64(1798284772439)}, {"tokens"_L1, 40656}}}});
+    QVERIFY(read);
+    QCOMPARE(read->event.type, EventType::Details);
+    QCOMPARE(read->event.sessionKey(), u"claude:s1"_s);
+    QCOMPARE(read->event.cache->until.time_since_epoch().count(), 1798284772439);
+    QCOMPARE(read->event.cache->tokens, 40656);
+    QVERIFY(!details({}));
+    QVERIFY(!details({{"cache"_L1, QJsonObject{{"tokens"_L1, 5}}}}));
+
+    // What Claude wrote of the task may name a file or hold a key, as any other text.
+    read = details({{"agent_id"_L1, "a2"_L1},
+                    {"task"_L1, "Read /Users/me/shop/cart.ts\nwith API_KEY=abcdefgh12345678"_L1},
+                    {"parent_id"_L1, "a1"_L1}});
+    QVERIFY(read);
+    QCOMPARE(read->event.subagentId, u"a2"_s);
+    QCOMPARE(read->event.subagentParent, u"a1"_s);
+    QVERIFY2(read->event.subagentTask.startsWith("Read cart.ts"_L1),
+             qPrintable(read->event.subagentTask));
+    QVERIFY(!read->event.subagentTask.contains("abcdefgh"_L1));
+    QVERIFY(!details({{"agent_id"_L1, "a2"_L1}}));
+}
+
+// Beside the model in the hooks of tools and at the end of a turn.
+void ClaudeAdapterTest::theEffort()
+{
+    QJsonObject input{{"model"_L1, "claude-opus-5-6"_L1},
+                      {"effort"_L1, QJsonObject{{"level"_L1, "high"_L1}}}};
+    auto read = readAgentEvent(hook(1, u"Stop"_s, input));
+    QCOMPARE(read->effort, u"high"_s);
+    QVERIFY(read->event.subagentEffort.isEmpty());
+    input.insert("agent_id"_L1, "a1"_L1);
+    read = readAgentEvent(hook(1, u"SubagentStop"_s, input));
+    QCOMPARE(read->event.subagentEffort, u"high"_s);
 }
 
 QTEST_GUILESS_MAIN(ClaudeAdapterTest)

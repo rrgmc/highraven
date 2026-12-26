@@ -136,8 +136,7 @@ private:
     };
 
     struct Subagent {
-        QString type;
-        Time startedAt;
+        SubagentRun run;
         Time lastAt;
     };
 
@@ -170,7 +169,10 @@ private:
     void describe(const Event &event);
     void link(const Event &event);
     void follow(const Event &event, const Rules &rules); // the subagents
+    void open(const Event &event, Time startedAt);
     void count(int running, Time time);
+    void listSubagents();
+    void addDetails(const Event &event);
     void watch(const Event &event, const Rules &rules); // the silent tools
     void rememberTurn(const Event &event);
     void followTurn(const Event &event); // to its finish, once the state is that after the event
@@ -198,6 +200,9 @@ private:
     QString m_askEventId;
     Time m_askedAt{};
     QHash<QString, Subagent> m_subagents; // the running ones
+    QList<SubagentRun> m_endedSubagents;  // of the last minutes, the newest last
+    // Details of subagents whose start did not come yet: they overlap.
+    QHash<QString, SubagentRun> m_earlyDetails;
     // Running ones that the agent counts at a turn's end, and whose start was not seen here.
     int m_unseenSubagents = 0;
     Time m_unseenAt{}; // when it counted them

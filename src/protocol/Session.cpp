@@ -109,6 +109,30 @@ std::optional<ShownProgress> Session::shownProgress(Time now) const
                          .left = reportedLeft(now)};
 }
 
+QJsonObject SubagentRun::toJson() const
+{
+    QJsonObject json;
+    put(json, "id"_L1, id);
+    put(json, "type"_L1, type);
+    put(json, "task"_L1, task);
+    put(json, "parent"_L1, parentId);
+    put(json, "effort"_L1, effort);
+    put(json, "started_at"_L1, startedAt);
+    put(json, "ended_at"_L1, endedAt);
+    return json;
+}
+
+SubagentRun SubagentRun::fromJson(const QJsonObject &json)
+{
+    return {.id = json.value("id"_L1).toString(),
+            .type = json.value("type"_L1).toString(),
+            .task = json.value("task"_L1).toString(),
+            .parentId = json.value("parent"_L1).toString(),
+            .effort = json.value("effort"_L1).toString(),
+            .startedAt = timeAt(json, "started_at"_L1),
+            .endedAt = timeAt(json, "ended_at"_L1)};
+}
+
 QJsonObject Session::toJson() const
 {
     QJsonObject json;
@@ -137,6 +161,8 @@ QJsonObject Session::toJson() const
         json.insert("failure"_L1, failure->toJson());
     put(json, "stop_reason"_L1, stopReason);
     put(json, "subagents"_L1, qint64(subagents));
+    if (!subagentRuns.isEmpty())
+        json.insert("subagent_runs"_L1, toJsonArray(subagentRuns));
     put(json, "wait_pr"_L1, waitPr);
     put(json, "background"_L1, background);
     put(json, "wait_since"_L1, waitSince);
@@ -161,6 +187,8 @@ QJsonObject Session::toJson() const
         json.insert("forge"_L1, toJsonArray(forge));
     if (tokens)
         json.insert("tokens"_L1, tokens->toJson());
+    if (cache)
+        json.insert("cache"_L1, cache->toJson());
     if (!open.isEmpty())
         json.insert("open"_L1, open.toJson());
     if (!tasks.isEmpty()) {
@@ -216,6 +244,7 @@ Session Session::fromJson(const QJsonObject &json)
         session.failure = Failure::fromJson(json.value("failure"_L1).toObject());
     session.stopReason = json.value("stop_reason"_L1).toString();
     session.subagents = json.value("subagents"_L1).toInt();
+    session.subagentRuns = fromJsonArray<SubagentRun>(json.value("subagent_runs"_L1).toArray());
     session.waitPr = json.value("wait_pr"_L1).toString();
     session.background = json.value("background"_L1).toBool();
     session.waitSince = timeAt(json, "wait_since"_L1);
@@ -239,6 +268,7 @@ Session Session::fromJson(const QJsonObject &json)
     session.forge = fromJsonArray<RepoStatus>(json.value("forge"_L1).toArray());
     if (json.value("tokens"_L1).isObject())
         session.tokens = Tokens::fromJson(json.value("tokens"_L1).toObject());
+    session.cache = ContextCache::fromJson(json.value("cache"_L1).toObject());
     session.open = OpenLinks::fromJson(json.value("open"_L1).toObject());
     session.tasks = tasksFromJson(json.value("tasks"_L1).toArray());
     if (!session.tasks.isEmpty()) {

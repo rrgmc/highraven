@@ -58,6 +58,10 @@ void ClaudeModTest::comesAndGoes()
     for (const ClaudeModFile &file : claudeModFiles(m_folder->path(), m_setup)) {
         QCOMPARE(read(file.path), file.text);
         QVERIFY(!file.text.contains('%'));
+        if (file.path.endsWith(".ts"_L1)) {
+            QVERIFY(file.text.contains(kModState.toUtf8()));
+            QVERIFY(file.text.contains(kModDetails.toUtf8()));
+        }
         if (file.path.endsWith(".json"_L1))
             QVERIFY(QJsonDocument::fromJson(file.text).isObject());
     }
@@ -105,7 +109,7 @@ void ClaudeModTest::leavesOtherFiles()
 // Whatever the paths have in them.
 void ClaudeModTest::writesTheCommand()
 {
-    const QString data = u"/it's \"mine\" \\ %EVENT%"_s;
+    const QString data = u"/it's \"mine\" \\ %STATE%"_s;
     const QByteArray module =
         claudeModFiles(m_folder->path(), {.hook = m_setup.hook, .dataOption = {u"--data"_s, data}})
             .first()

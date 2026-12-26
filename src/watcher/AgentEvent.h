@@ -107,6 +107,7 @@ struct AgentEvent {
     std::optional<ListedSession> sessionState;
     QString subagentTranscript; // SubagentEnd: the subagent's own
     QString model;              // as the hook says, when it does
+    QString effort;             // beside it, for the session and for a subagent
     qint64 window = 0;
 };
 

@@ -97,8 +97,10 @@ void put(QJsonObject &json, QLatin1StringView key, bool yes)
 void CachedSession::record(const AgentEvent &read, int maxPrompts)
 {
     const Event &event = read.event;
-    if (!read.model.isEmpty() && event.subagentId.isEmpty())
+    if (!read.model.isEmpty() && event.subagentId.isEmpty()) {
         model = read.model;
+        effort = read.effort; // not every model has one
+    }
     if (read.window > 0 && event.subagentId.isEmpty())
         window = read.window;
     // Not from a failed request, which can come late, nor from a compaction, which has a turn of
@@ -542,6 +544,7 @@ QJsonObject CachedSession::toJson() const
         json.insert("repositories"_L1, touched);
     json.insert("tokens"_L1, tokens.toJson());
     put(json, "model"_L1, model);
+    put(json, "effort"_L1, effort);
     put(json, "title"_L1, title);
     put(json, "title_changed"_L1, titleChanged);
     json.insert("window"_L1, window);
@@ -626,6 +629,7 @@ CachedSession CachedSession::fromJson(const QJsonObject &json)
     }
     session.tokens = SessionTokens::fromJson(json.value("tokens"_L1).toObject());
     session.model = json.value("model"_L1).toString();
+    session.effort = json.value("effort"_L1).toString();
     session.title = json.value("title"_L1).toString();
     session.titleChanged = json.value("title_changed"_L1).toBool();
     session.window = json.value("window"_L1).toInteger();

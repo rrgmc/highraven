@@ -268,6 +268,38 @@ public:
     }
 };
 
+// What our mod says beside the session's state (docs/watcher.md, "The mod").
+std::optional<AgentEvent> readModDetails(const HandOver &handOver)
+{
+    const QJsonObject &input = handOver.input;
+    AgentEvent read;
+    Event &event = read.event;
+    event.type = EventType::Details;
+    event.id = eventId(handOver, "event");
+    event.nativeEvent = kModDetails;
+    event.origin = EventOrigin::Protocol;
+    event.confidence = Confidence::Announced;
+    event.agent = handOver.agent;
+    event.sessionId = input.value("session_id"_L1).toString();
+    event.time = Time(std::chrono::milliseconds(handOver.at.toMSecsSinceEpoch()));
+    event.subagentId = input.value("agent_id"_L1).toString();
+    if (event.sessionId.isEmpty())
+        return std::nullopt;
+    if (!event.subagentId.isEmpty()) {
+        event.subagentTask = lineToSend(input.value("task"_L1).toString(), kMaxSubagentTask);
+        event.subagentParent = input.value("parent_id"_L1).toString();
+        return event.subagentTask.isEmpty() && event.subagentParent.isEmpty() ? std::nullopt
+                                                                              : std::optional(read);
+    }
+    const QJsonObject cache = input.value("cache"_L1).toObject();
+    const Time until(std::chrono::milliseconds(cache.value("until"_L1).toInteger()));
+    if (!isSet(until))
+        return std::nullopt;
+    event.cache = ContextCache{.until = until,
+                               .tokens = qMax<qint64>(0, cache.value("tokens"_L1).toInteger())};
+    return read;
+}
+
 } // namespace
 
 const Agent &claudeAgent()
@@ -317,6 +349,8 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
         read.sessionState = claudeSessionState(input.value("status"_L1).toString());
         return read;
     }
+    if (hook == kModDetails)
+        return readModDetails(handOver);
     Needs needs;
     if (hook == "Notification"_L1) {
         const QString type = input.value("notification_type"_L1).toString();
@@ -368,6 +402,9 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
     readAppAccount(handOver, read);
     read.transcript = input.value("transcript_path"_L1).toString();
     read.model = input.value("model"_L1).toString();
+    read.effort = input.value("effort"_L1).toObject().value("level"_L1).toString();
+    if (!event.subagentId.isEmpty())
+        event.subagentEffort = read.effort;
     read.window =
         input.value("context_window"_L1).toObject().value("context_window_size"_L1).toInteger();
 

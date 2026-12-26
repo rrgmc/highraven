@@ -177,6 +177,94 @@ void showSteps(PartsWidget *widget, const QList<Task> &tasks, const QString &nam
     widget->setAccessibleDescription(said.join("; "_L1));
 }
 
+// One line of the list of subagents.
+struct SubagentLine {
+    SubagentRun run;
+    int depth = 0;     // how many subagents are above it
+    bool asks = false; // it waits for my answer
+    QString name;      // its task, or its type when that is not known
+    QString about;     // what else is known of it
+    bool isOver() const { return isSet(run.endedAt); }
+};
+
+// Each under the one that started it, in the order of their starts. One whose parent is not listed
+// any more stands by itself.
+std::vector<SubagentLine> subagentLines(const Session &session, Time now)
+{
+    QList<SubagentRun> runs = session.subagentRuns;
+    runs.removeIf([now](const SubagentRun &run) {
+        return isSet(run.endedAt) && now - run.endedAt > kEndedSubagentStays;
+    });
+    std::vector<SubagentLine> lines;
+    const auto place = [&](const auto &self, const SubagentRun &run, int depth) -> void {
+        SubagentLine line{.run = run, .depth = depth};
+        line.asks = !isSet(run.endedAt) && session.needs && session.needs->subagentId == run.id;
+        line.name = !run.task.isEmpty()   ? run.task
+                    : !run.type.isEmpty() ? run.type
+                                          : SessionView::tr("Subagent");
+        QStringList about;
+        if (!run.task.isEmpty() && !run.type.isEmpty())
+            about << run.type;
+        if (!run.effort.isEmpty())
+            about << run.effort;
+        if (isSet(run.startedAt)) {
+            const Time until = isSet(run.endedAt) ? run.endedAt : std::max(now, run.startedAt);
+            about << texts::duration(
+                std::chrono::duration_cast<std::chrono::seconds>(until - run.startedAt).count());
+        }
+        line.about = about.join(u" \u00b7 "_s);
+        lines.push_back(line);
+        for (const SubagentRun &other : std::as_const(runs)) {
+            if (other.parentId == run.id && other.id != run.id)
+                self(self, other, depth + 1);
+        }
+    };
+    const auto isListed = [&runs](const QString &id) {
+        return std::ranges::find(runs, id, &SubagentRun::id) != runs.end();
+    };
+    for (const SubagentRun &run : std::as_const(runs)) {
+        if (run.parentId.isEmpty() || !isListed(run.parentId))
+            place(place, run, 0);
+    }
+    return lines;
+}
+
+RowDrawing arrangeSubagents(const std::vector<SubagentLine> &lines, bool isBusy, int width,
+                            const RowStyle &style)
+{
+    constexpr int step = 16;
+    constexpr int deepest = 4; // so that there is still room for the text
+    RowDrawing drawing;
+    for (const SubagentLine &one : lines) {
+        const int height = style.lineHeight() + 2;
+        RowLine line(drawing, style, 0, width, drawing.height, height);
+        drawing.height += height;
+        line.skip(step * std::min(one.depth, deepest));
+        if (one.asks)
+            line.dot(rowcolors::attention);
+        else if (!one.isOver() && isBusy)
+            line.busy(rowcolors::busy);
+        else
+            line.dot(one.isOver() ? rowcolors::neutral : rowcolors::busy);
+        const int beside =
+            one.about.isEmpty() ? 0 : line.textWidth(one.about, Look::SmallDim) + RowLine::kGap;
+        // Of a long type and a narrow window, half of the line is for the task.
+        const int room = std::max(line.room() - beside, line.room() / 2);
+        if (RowPart *text = line.text(one.name, one.isOver() ? Look::Dim : Look::Plain, room))
+            text->toolTip = one.name;
+        if (RowPart *text =
+                line.text(one.about, one.isOver() ? Look::SmallFaint : Look::SmallDim)) {
+            QStringList times{one.about};
+            if (isSet(one.run.startedAt))
+                times << SessionView::tr("Began at %1").arg(texts::fullMoment(one.run.startedAt));
+            if (one.isOver())
+                times << SessionView::tr("Ended at %1").arg(texts::fullMoment(one.run.endedAt));
+            text->toolTip = times.join(u'\n');
+        }
+    }
+    return drawing;
+}
+
 QVBoxLayout *inside(Card *card)
 {
     auto *column = new QVBoxLayout(card);
@@ -475,6 +563,17 @@ QWidget *SessionView::makeInfo()
     tasksColumn->addWidget(m_tasksNote);
     m_tasksSection = addSection(column, tr("Tasks"), tasks);
 
+    auto *subagents = new Card(info);
+    m_subagents = new PartsWidget(subagents);
+    m_subagents->setObjectName(u"subagents"_s);
+    QVBoxLayout *subagentsColumn = inside(subagents);
+    subagentsColumn->addWidget(m_subagents);
+    m_subagentsNote = caption({}, subagents);
+    m_subagentsNote->setObjectName(u"subagentsNote"_s);
+    m_subagentsNote->setWordWrap(true);
+    subagentsColumn->addWidget(m_subagentsNote);
+    m_subagentsSection = addSection(column, tr("Subagents"), subagents);
+
     auto *summary = new Card(info);
     m_summary = textLabel(summary, u"summary"_s);
     QVBoxLayout *summaryColumn = inside(summary);
@@ -560,6 +659,10 @@ QWidget *SessionView::makeInfo()
     }
     m_totals->setToolTip(tr("Used so far, subagents included"));
     tokensColumn->addWidget(m_totals);
+    m_cacheNote = caption({}, tokens);
+    m_cacheNote->setObjectName(u"cacheNote"_s);
+    m_cacheNote->setWordWrap(true);
+    tokensColumn->addWidget(m_cacheNote);
     m_tokensSection = addSection(column, tr("Tokens"), tokens);
 
     auto *facts = new Card(info);
@@ -783,6 +886,7 @@ void SessionView::show(const SessionPointer &known)
 
     showProgress();
     showTasks();
+    showSubagents();
 
     m_summary->setText(session.summary);
     if (!session.summary.isEmpty()) {
@@ -835,7 +939,7 @@ void SessionView::show(const SessionPointer &known)
     add(tr("Folder"), session.cwd);
     add(tr("Agent"), u"%1 %2"_s.arg(texts::agent(session.agent), session.agentVersion).trimmed());
     if (session.tokens)
-        add(tr("Model"), session.tokens->model);
+        add(tr("Model"), SessionParts::model(*session.tokens));
     add(tr("Not reported"), SessionParts::notReported(session).join(", "_L1));
     if (const QStringList unreadable = SessionParts::unreadable(session); !unreadable.isEmpty()) {
         add(tr("Cannot be read"), tr("%1. %2 may write it in another way since an update.")
@@ -947,6 +1051,37 @@ void SessionView::showTasks()
                                 : QString());
 }
 
+void SessionView::showSubagents()
+{
+    const Session &session = m_known->session;
+    const std::vector<SubagentLine> lines = subagentLines(session, m_data.asOf());
+    m_subagentsSection.setVisible(!lines.empty());
+    if (lines.empty())
+        return;
+    m_subagentsSection.heading->setText(session.subagents == 0
+                                            ? tr("Subagents")
+                                            : tr("Subagents: %1 running").arg(session.subagents));
+    m_subagents->setArrange([lines, isBusy = m_data.isLive()](int width, const RowStyle &style) {
+        return arrangeSubagents(lines, isBusy, width, style);
+    });
+    QStringList said;
+    for (const SubagentLine &line : lines) {
+        said << (line.asks       ? tr("%1: waits for you")
+                 : line.isOver() ? tr("%1: ended")
+                                 : tr("%1: running"))
+                    .arg(line.name);
+    }
+    m_subagents->setAccessibleName(tr("Subagents"));
+    m_subagents->setAccessibleDescription(said.join("; "_L1));
+    const auto listed =
+        std::ranges::count_if(lines, [](const SubagentLine &line) { return !line.isOver(); });
+    const qint64 others = session.subagents - listed;
+    m_subagentsNote->setText(others == 1
+                                 ? tr("And 1 more, of which nothing else is known.")
+                                 : tr("And %1 more, of which nothing else is known.").arg(others));
+    m_subagentsNote->setVisible(others > 0);
+}
+
 void SessionView::showOpen()
 {
     const Session &session = m_known->session;
@@ -973,7 +1108,8 @@ void SessionView::showOpen()
 void SessionView::showTokens()
 {
     const Session &session = m_known->session;
-    const QString toolTip = SessionParts::tokensToolTip(session); // with the numbers in full
+    const QString toolTip =
+        SessionParts::tokensToolTip(session, m_data.asOf()); // with the numbers in full
     m_tokensSection.setVisible(!toolTip.isEmpty());
     const bool hasNumbers = session.tokens.has_value();
     const Tokens tokens = session.tokens.value_or(Tokens());
@@ -1001,6 +1137,9 @@ void SessionView::showTokens()
                                      : SessionParts::noWindow(session);
     m_tokensNote->setText(note);
     m_tokensNote->setVisible(!note.isEmpty());
+    const QString cache = SessionParts::cacheNote(session, m_data.asOf());
+    m_cacheNote->setText(cache);
+    m_cacheNote->setVisible(hasNumbers && !cache.isEmpty());
     const std::array<qint64, 4> totals{tokens.input, tokens.cacheWrite, tokens.cacheRead,
                                        tokens.output};
     for (size_t i = 0; i < totals.size(); ++i)

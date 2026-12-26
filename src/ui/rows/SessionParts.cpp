@@ -1548,7 +1548,29 @@ bool SessionParts::isContextHigh(const Session &session)
     return session.tokens && contextColor(*session.tokens) != rowcolors::neutral;
 }
 
-QString SessionParts::tokensToolTip(const Session &session)
+QString SessionParts::model(const Tokens &tokens)
+{
+    return tokens.model.isEmpty() || tokens.effort.isEmpty()
+               ? tokens.model
+               : tr("%1, %2 effort").arg(tokens.model, tokens.effort);
+}
+
+QString SessionParts::cacheNote(const Session &session, Time now)
+{
+    if (!session.cache || session.state == SessionState::Working ||
+        session.state == SessionState::Ended)
+        return {};
+    const ContextCache &cache = *session.cache;
+    if (now < cache.until)
+        return tr("The cache stays warm until %1.").arg(texts::moment(cache.until, now));
+    const QString cold = tr("The cache went cold at %1.").arg(texts::moment(cache.until, now));
+    if (cache.tokens == 0)
+        return cold;
+    return tr("%1 The next prompt writes about %2 tokens to it again.")
+        .arg(cold, texts::count(cache.tokens));
+}
+
+QString SessionParts::tokensToolTip(const Session &session, Time now)
 {
     if (!session.tokens)
         return noTokens(session);
@@ -1569,7 +1591,9 @@ QString SessionParts::tokensToolTip(const Session &session)
                  .arg(texts::count(tokens.input), texts::count(tokens.cacheWrite),
                       texts::count(tokens.cacheRead), texts::count(tokens.output));
     if (!tokens.model.isEmpty())
-        lines << tr("Model: %1").arg(tokens.model);
+        lines << tr("Model: %1").arg(model(tokens));
+    if (const QString note = cacheNote(session, now); !note.isEmpty())
+        lines << note;
     return lines.join(u'\n');
 }
 

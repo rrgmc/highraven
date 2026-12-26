@@ -51,6 +51,7 @@ constexpr NameOf<EventType> kTypes[] = {
     {EventType::PullRequestLink, "pr.link"_L1},
     {EventType::Summary, "summary"_L1},
     {EventType::ProgressReport, "progress"_L1},
+    {EventType::Details, "details"_L1},
     {EventType::SessionEnd, "session.end"_L1},
 };
 
@@ -249,6 +250,7 @@ QJsonObject Tokens::toJson() const
 {
     QJsonObject json;
     put(json, "model"_L1, model);
+    put(json, "effort"_L1, effort);
     put(json, "context"_L1, context);
     put(json, "window"_L1, window);
     put(json, "input"_L1, input);
@@ -262,6 +264,7 @@ Tokens Tokens::fromJson(const QJsonObject &json)
 {
     Tokens tokens;
     tokens.model = text(json, "model"_L1, kMaxWord);
+    tokens.effort = text(json, "effort"_L1, kMaxWord);
     tokens.context = count(json, "context"_L1);
     tokens.window = count(json, "window"_L1);
     tokens.input = count(json, "input"_L1);
@@ -269,6 +272,20 @@ Tokens Tokens::fromJson(const QJsonObject &json)
     tokens.cacheRead = count(json, "cache_read"_L1);
     tokens.output = count(json, "output"_L1);
     return tokens;
+}
+
+QJsonObject ContextCache::toJson() const
+{
+    QJsonObject json;
+    put(json, "until"_L1, until);
+    put(json, "tokens"_L1, tokens);
+    return json;
+}
+
+std::optional<ContextCache> ContextCache::fromJson(const QJsonObject &json)
+{
+    const ContextCache cache{.until = timeAt(json, "until"_L1), .tokens = count(json, "tokens"_L1)};
+    return isSet(cache.until) ? std::optional(cache) : std::nullopt;
 }
 
 QString Event::sessionKey() const
@@ -295,6 +312,9 @@ QJsonObject Event::toJson() const
     put(json, "session_id"_L1, sessionId);
     put(json, "subagent_id"_L1, subagentId);
     put(json, "subagent_type"_L1, subagentType);
+    put(json, "subagent_effort"_L1, subagentEffort);
+    put(json, "subagent_task"_L1, subagentTask);
+    put(json, "subagent_parent"_L1, subagentParent);
     put(json, "turn_id"_L1, turnId);
     put(json, "time"_L1, time);
     put(json, "cwd"_L1, cwd);
@@ -330,6 +350,8 @@ QJsonObject Event::toJson() const
         json.insert("running_subagents"_L1, *runningSubagents);
     if (tokens)
         json.insert("tokens"_L1, tokens->toJson());
+    if (cache)
+        json.insert("cache"_L1, cache->toJson());
     put(json, "summary"_L1, summary);
     put(json, "summary_source"_L1, toText(summarySource));
     if (progress)
@@ -374,6 +396,8 @@ std::optional<Event> Event::fromJson(const QJsonObject &json, QString *error)
     event.accountId = text(json, "account_id"_L1, kMaxWord);
     event.accountPlace = text(json, "account_place"_L1, kMaxPath);
     event.subagentId = text(json, "subagent_id"_L1, kMaxId);
+    if (!event.subagentId.isEmpty())
+        event.subagentEffort = text(json, "subagent_effort"_L1, kMaxWord);
     event.turnId = text(json, "turn_id"_L1, kMaxId);
     event.cwd = text(json, "cwd"_L1, kMaxPath);
     event.project = text(json, "project"_L1, kMaxRepoName);
@@ -439,7 +463,7 @@ std::optional<Event> Event::fromJson(const QJsonObject &json, QString *error)
     }
     if (json.value("open"_L1).isObject())
         event.open = OpenLinks::fromJson(json.value("open"_L1).toObject());
-    const bool isOwn = !is(EventType::Summary, EventType::ProgressReport,
+    const bool isOwn = !is(EventType::Summary, EventType::ProgressReport, EventType::Details,
                            EventType::PullRequestLink, EventType::CiWaitEnd);
     if (isOwn && json.value("tasks"_L1).isArray())
         event.tasks = tasksFromJson(json.value("tasks"_L1).toArray());
@@ -481,6 +505,17 @@ std::optional<Event> Event::fromJson(const QJsonObject &json, QString *error)
         event.progress = Progress::fromJson(json.value("progress"_L1).toObject());
         if (!event.progress)
             return refuse(u"progress says nothing"_s);
+    }
+    if (is(EventType::Details)) {
+        if (event.subagentId.isEmpty()) {
+            event.cache = ContextCache::fromJson(json.value("cache"_L1).toObject());
+        } else {
+            event.subagentTask =
+                cleanLine(json.value("subagent_task"_L1).toString(), kMaxSubagentTask);
+            event.subagentParent = text(json, "subagent_parent"_L1, kMaxId);
+        }
+        if (!event.cache && event.subagentTask.isEmpty() && event.subagentParent.isEmpty())
+            return refuse(u"details say nothing"_s);
     }
     return event;
 }
