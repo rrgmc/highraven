@@ -8,7 +8,9 @@ run-name: >-
   || format('Every system, by hand: {0}', github.ref_name) }}
 
 # CI costs money, so it runs only on a pull request into master: the promotion of a batch from `next`.
-# Pull requests into next, pushes and the clock start nothing; a release tests every system on its tag.
+# Pull requests into next, pushes and the clock start no tests; a release tests every system on its tag.
+# Two workflows do start on a push to master, only when it changes their files: pages.yml publishes the
+# website, and sanitizers.yml builds the Qt that the thread sanitizer needs, without its tests.
 on:
   # labeled/unlabeled: the labels ci:windows, ci:macos and ci:ios each add one platform, ci:full runs
   # them all, and ci:sanitizers the sanitizers; adding or removing one re-runs CI.
