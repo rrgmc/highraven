@@ -111,6 +111,8 @@ freedesktop.org's Desktop Notifications over D-Bus. As its specification says, a
 - `Notify` answers with a number, and `CloseNotification` with that number takes the notification away.
 - **The actions** are pairs of a name and a text. The one named `default` is the click, and `ActionInvoked` says which one it was. Each desktop shows the others in its own way.
 - **The numbers count only while the program runs:** a server that starts again gives them anew. So one of an earlier run is left alone.
+- **The picture** is the hint `image-path`, an address that begins with `file://`. Where the desktop shows it, and how large, is its own choice.
+- **The body** may have line breaks. Some desktops show one line of it until the notification is opened.
 - `NotificationClosed` comes when one expires too. A desktop that then still lists it keeps it there. Its reason says which it was: 1 expired, 2 closed by the user, 3 taken away by `CloseNotification`.
 
 ## Starting at logon
@@ -347,6 +349,7 @@ With `URLSession` and, beside it, Network.framework. What names no version was s
 - **The system keeps a no to notifications when the app is deleted** (iOS 27.0, simulator): installed anew, the app had no data left, and still could not ask. Only a simulator that was erased asks again.
 - **`willPresent` has to answer on the thread that it is called on,** the main one. On a real iPad with iPadOS 17 a notice that came while the app was open showed as a banner when the answer came at once, and only in the Notification Center when it came from another thread. Swift's `async` form of the method answers from another thread. iOS 27.0 shows the banner either way.
 - **A tap on a notification in the Notification Center opens nothing** on iOS 27.0 (simulator): the system only hints at the swipe to the right, which opens it. A tap on the banner opens it at once.
+- **The simulator shows no picture beside a notification** (iOS 27.0, on two simulators): the system takes the file, but its log says "Could not generate a thumbnail", also for an ordinary PNG and a JPEG. The files it took are in the simulator's `data/Library/UserNotifications`. How the picture looks takes a real device.
 - **A Mac whose screen is locked refuses to write a file with data protection** (macOS 27.3, "Operation not permitted"), so the tests of `Core` do without it there.
 - **With the app in front and the screen on, a stream stays open** (iPadOS 17): 47 minutes over Wi-Fi without an end, the rest of an hour that had a change of network in it.
 - **After 1 and after 10 minutes in the background** the app was still there, and its old stream ended with -1001 on coming back. A new one was connected 0.1 s later, and the full list was there 0.2 to 0.3 s after that.

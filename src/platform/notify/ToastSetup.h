@@ -27,8 +27,8 @@ QString tag(const QString &name);
 bool registerApp(UserRegistry &registry, const QString &uiProgram, QString *error);
 
 // The toast as XML, with the lines of noticeLines(). A click opens the session's address. The file
-// `picture`, of the project and the status, shows at the left of the text. The action is in the menu of a right click, as a button would make the toast higher. Windows
-// opens its link itself.
+// `picture`, of the project and the status, shows at the left of the text. The action is in the
+// menu of a right click, as a button would make the toast higher. Windows opens its link itself.
 QString xml(const Notice &notice, const NoticeAction &action = {}, const QString &picture = {});
 
 } // namespace toast

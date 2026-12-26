@@ -7,6 +7,7 @@
 #include <QHash>
 #include <QMutex>
 #include <QObject>
+#include <QUrl>
 
 #include <optional>
 #include <utility>
@@ -24,6 +25,7 @@ const QString kPath = u"/org/freedesktop/Notifications"_s;
 // Of what the notification can do: its click, which has this name in the specification, and ours.
 const QString kDefault = u"default"_s;
 const QString kOpen = u"open"_s;
+const QString kPicture = u"image-path"_s; // a hint: the picture beside the text
 constexpr int kAnswerMs = 5000;
 // Why NotificationClosed came: the user did it. 1 is that its time was over, and 3 our own call.
 constexpr uint kDismissed = 2;
@@ -50,10 +52,17 @@ public:
         QStringList actions{kDefault, u"Open"_s};
         if (!action.isEmpty())
             actions << kOpen << action.text;
+        const QString file = picture(notice);
+        const NoticeLines lines = noticeLines(notice, !file.isEmpty());
+        QStringList body{lines.subtitle, lines.text};
+        body.removeAll(QString());
+        QVariantMap hints;
+        if (!file.isEmpty())
+            hints.insert(kPicture, QUrl::fromLocalFile(file).toString(QUrl::FullyEncoded));
         QDBusMessage call = QDBusMessage::createMethodCall(kService, kPath, kService, u"Notify"_s);
         // The body may hold markup, so what looks like it is escaped.
-        call << u"High Raven"_s << 0U << u""_s << noticeTitle(notice)
-             << noticeBody(notice).toHtmlEscaped() << actions << QVariantMap() << -1;
+        call << u"High Raven"_s << 0U << u""_s << lines.title << body.join(u'\n').toHtmlEscaped()
+             << actions << hints << -1;
         const QDBusMessage answer =
             QDBusConnection::sessionBus().call(call, QDBus::Block, kAnswerMs);
         const bool shown =

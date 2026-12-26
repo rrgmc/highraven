@@ -38,7 +38,7 @@ class SystemNoticesTest {
     private fun notice(session: String, question: String = "Which one?") =
         Notice(1, "needs_input", null, session, title = "Shop", question = question)
 
-    private fun titles() = manager.activeNotifications.map { it.notification.extras.getString(Notification.EXTRA_TEXT) }
+    private fun titles() = manager.activeNotifications.map { it.notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString() }
 
     /** What the activity gets from a tap on each. */
     private fun tapped() = manager.activeNotifications.map {
@@ -63,11 +63,25 @@ class SystemNoticesTest {
     }
 
     @Test
+    fun leadsWithTheProject() {
+        notices.show(home, notice("claude:1").copy(project = "example/shop", title = "Fix the tray icon"))
+        val shown = manager.activeNotifications.single().notification
+        fun text(key: String) = shown.extras.getCharSequence(key).toString()
+        assertEquals("shop", text(Notification.EXTRA_TITLE))
+        assertEquals("Fix the tray icon · Which one?", text(Notification.EXTRA_TEXT))
+        assertEquals("Fix the tray icon\nWhich one?", text(Notification.EXTRA_BIG_TEXT))
+        assertTrue("the project's picture", shown.getLargeIcon() != null)
+        // A lock screen that hides private content.
+        assertEquals("Needs input", shown.publicVersion.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+        assertNull(shown.publicVersion.getLargeIcon())
+    }
+
+    @Test
     fun aNewerOneTakesThePlaceOfTheSessionsLast() {
         notices.show(home, notice("claude:1", "First?"))
         notices.show(home, notice("claude:1", "Second?"))
         assertEquals(1, titles().size)
-        assertTrue(titles().single().orEmpty().startsWith("Second?"))
+        assertEquals("Second?", titles().single())
     }
 
     @Test

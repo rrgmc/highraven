@@ -1,5 +1,6 @@
 import Board
 import Foundation
+import Meaning
 import Observation
 
 /// The notifications of the app, and whether it may show them.
@@ -13,10 +14,12 @@ final class Notices {
     @ObservationIgnored private let memory: NoticeMemory
     @ObservationIgnored private let desk: NoticeDesk
     @ObservationIgnored private let collectors: CollectorList
+    @ObservationIgnored private let board: any SessionBoard
 
     init(board: any SessionBoard, collectors: CollectorList, file: URL, system: SystemNotices = .shared) {
         self.system = system
         self.collectors = collectors
+        self.board = board
         memory = NoticeMemory(file: file)
         memory.load()
         desk = NoticeDesk(board: board, collectors: collectors, memory: memory, system: system)
@@ -26,6 +29,7 @@ final class Notices {
     func follow(onTap: @escaping (SessionTarget) -> Void) {
         system.collectors = collectors
         system.onTap = onTap
+        system.looks = { [board] in board.state.data.looks ?? PillLooks() }
         desk.follow()
     }
 

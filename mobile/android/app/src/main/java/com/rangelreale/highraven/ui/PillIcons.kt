@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
@@ -30,21 +31,19 @@ import com.rangelreale.highraven.meaning.IconLibrary
 import com.rangelreale.highraven.meaning.LibraryIcon
 import com.rangelreale.highraven.meaning.PillImage
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** The icon set, read once in the process, and only when something needs it. */
-private object PillIcons {
-    private val reading = Mutex()
-
+internal object PillIcons {
     @Volatile
     var library: IconLibrary? = null
         private set
 
-    suspend fun read(assets: AssetManager): IconLibrary = reading.withLock {
-        library ?: withContext(Dispatchers.IO) { assets.open("icons.tsv").use(IconLibrary::read) }.also { library = it }
-    }
+    /** Waits for the file, so not for the main thread. */
+    @Synchronized
+    fun now(assets: AssetManager): IconLibrary = library ?: assets.open("icons.tsv").use(IconLibrary::read).also { library = it }
+
+    suspend fun read(assets: AssetManager): IconLibrary = withContext(Dispatchers.IO) { now(assets) }
 }
 
 /** The icon set, once [isNeeded]. Null until it is read, which takes a moment. */
@@ -72,7 +71,7 @@ private const val LEAST_CONTRAST = 1.8f
 /** Says nothing by itself: what it stands for is always beside it, or spoken by what holds it. */
 @Composable
 internal fun PillIcon(icon: LibraryIcon, color: Color, modifier: Modifier = Modifier) {
-    val fill = remember(icon) { pathOf(icon.fill).apply { if (icon.isEvenOdd) fillType = PathFillType.EvenOdd } }
+    val fill = remember(icon) { fillOf(icon) }
     val lines = remember(icon) { pathOf(icon.lines) }
     Canvas(modifier) {
         scale(size.minDimension / BOX, Offset.Zero) {
@@ -95,6 +94,12 @@ internal fun pictureOf(image: PillImage): ImageBitmap? = pictures[image.id] ?: B
 @Composable
 internal fun PillPicture(picture: ImageBitmap, modifier: Modifier = Modifier) =
     Image(picture, contentDescription = null, modifier.clip(RoundedCornerShape(percent = 20)), filterQuality = FilterQuality.Medium)
+
+private fun fillOf(icon: LibraryIcon): Path = pathOf(icon.fill).apply { if (icon.isEvenOdd) fillType = PathFillType.EvenOdd }
+
+/** What is filled, and what is drawn with a round pen 2 wide, for a canvas of the system. */
+internal fun androidPathsOf(icon: LibraryIcon): Pair<android.graphics.Path, android.graphics.Path> =
+    fillOf(icon).asAndroidPath() to pathOf(icon.lines).asAndroidPath()
 
 private fun pathOf(data: String): Path = if (data.isEmpty()) Path() else PathParser().parsePathString(data).toPath()
 
