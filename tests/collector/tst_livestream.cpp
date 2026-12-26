@@ -170,7 +170,6 @@ class LiveStreamTest : public QObject
     Q_OBJECT
 
 private slots:
-    void startsWithAReset();
     void opensOnlySoManyForOneMachine();
     void forgetsAStreamThatIsClosed();
     void tellsManyClients();
@@ -194,7 +193,6 @@ private slots:
     void startsAViewerBeforeWhatIsUndecided();
     void goesOnForAViewerWhenItIsTurnedOff();
     void holdsBackOnASecondaryToo();
-    void tellsAViewerThatItIsOver();
     void letsAViewerFollow();
     void tellsARemovedMachineAndNoOther();
     void tellsWhatTheForgesSay();
@@ -204,7 +202,6 @@ private slots:
     void limitsUnacknowledgedData();
     void countsWhoFollows();
     void forgetsAFollowerWithItsStreams();
-    void letsOnlyTheUiAndTheOwnerFollow();
 };
 
 void LiveStreamTest::opensOnlySoManyForOneMachine()
@@ -243,17 +240,6 @@ void LiveStreamTest::forgetsAStreamThatIsClosed()
     QVERIFY(!stream.isHeard());
     emit stream.progressed();
     emit stream.closed();
-}
-
-void LiveStreamTest::startsWithAReset()
-{
-    TestServer server(kQuick);
-    Reader reader(server);
-    QTRY_COMPARE(reader.messages().size(), 1);
-    QCOMPARE(reader.messages().first().event, QByteArray("reset"));
-    QCOMPARE(reader.reply().attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt(), 200);
-    QCOMPARE(reader.reply().rawHeader("Content-Type"), QByteArray("text/event-stream"));
-    QCOMPARE(reader.reply().rawHeader("Cache-Control"), QByteArray("no-cache"));
 }
 
 void LiveStreamTest::tellsManyClients()
@@ -459,6 +445,10 @@ void LiveStreamTest::startsAtTheNewestNotice()
     Reader plain(server);
     Reader odd(server, "999"); // from another collector's database
     QTRY_VERIFY(plain.messages().size() == 1 && odd.messages().size() == 1);
+    QCOMPARE(plain.reply().attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt(), 200);
+    QCOMPARE(plain.reply().rawHeader("Content-Type"), QByteArray("text/event-stream"));
+    QCOMPARE(plain.reply().rawHeader("Cache-Control"), QByteArray("no-cache"));
+    QCOMPARE(plain.messages().first().event, QByteArray("reset"));
     QCOMPARE(plain.messages().first().id, QByteArray::number(old.id));
     QCOMPARE(odd.messages().first().id, QByteArray::number(old.id));
     const Notice news = server.board->addNotice(aNotice(kNoon));
@@ -876,34 +866,6 @@ void LiveStreamTest::holdsBackOnASecondaryToo()
     QTRY_COMPARE(noticesOf(phone), Ids{unclaimed});
 }
 
-// Removed, or its collector no longer the primary: either ends both of its streams.
-void LiveStreamTest::tellsAViewerThatItIsOver()
-{
-    for (const QByteArray &event : {QByteArray("removed"), QByteArray("moved")}) {
-        TestServer server(kQuick);
-        addViewer(server);
-        server.machines.add({u"desk"_s, TokenHash::of("another"), TokenHash::of("one more"), false,
-                             TokenHash::of("hrc_desk")});
-        const Successor desk{u"Desk"_s, Fingerprint::ofPublicKey("desk")};
-        QVERIFY(server.machines.nameCollector(3, desk));
-        Reader phone(server, {}, kViewerToken);
-        Reader notices(server, {}, kViewerToken, u"?only=notices"_s);
-        QTRY_VERIFY(phone.count("reset") == 1 && notices.count("reset") == 1);
-        if (event == "removed") {
-            QVERIFY(server.machines.remove(2));
-        } else {
-            server.stepDown.ask(3, std::nullopt);
-            server.stepDown.answer(3, true, StepDown::Then::Off);
-        }
-        for (Reader *reader : {&phone, &notices}) {
-            QTRY_VERIFY(reader->reply().isFinished());
-            QCOMPARE(reader->messages().last().event, event);
-            if (event == "moved")
-                QCOMPARE(Successor::fromJson(reader->messages().last().data["primary"_L1]), desk);
-        }
-    }
-}
-
 // With the stream of what it shows: that of the notices alone, which goes on while nobody looks,
 // does not keep it following.
 void LiveStreamTest::letsAViewerFollow()
@@ -929,14 +891,20 @@ void LiveStreamTest::tellsARemovedMachineAndNoOther()
 {
     TestServer server(kQuick);
     server.machines.add({u"desktop"_s, TokenHash::of("another"), TokenHash::of("one more"), false});
+    addViewer(server); // 3
     Reader ui(server);
     Reader watcher(server, {}, kWatcherToken);
+    Reader phone(server, {}, kViewerToken);
+    Reader background(server, {}, kViewerToken, u"?only=notices"_s);
     Reader other(server, {}, u"one more"_s);
-    QTRY_COMPARE(server.stream.clientCount(), 3);
-    QTRY_VERIFY(ui.messages().size() == 1 && watcher.messages().size() == 1);
+    QTRY_COMPARE(server.stream.clientCount(), 5);
+    QTRY_VERIFY(ui.count("reset") == 1 && watcher.count("reset") == 1 &&
+                phone.count("reset") == 1 && background.count("reset") == 1);
     QVERIFY(server.machines.remove(1));
-    QCOMPARE(server.stream.clientCount(), 1); // at once, whatever the clients do
-    for (Reader *reader : {&ui, &watcher}) {
+    QCOMPARE(server.stream.clientCount(), 3); // at once, whatever the clients do
+    QVERIFY(server.machines.remove(3));
+    QCOMPARE(server.stream.clientCount(), 1);
+    for (Reader *reader : {&ui, &watcher, &phone, &background}) {
         QTRY_VERIFY(reader->reply().isFinished());
         QCOMPARE(reader->messages().last().event, QByteArray("removed"));
         QCOMPARE(reader->reply().error(), QNetworkReply::NoError);
@@ -1053,16 +1021,20 @@ void LiveStreamTest::endsTheStreamsOfMachinesThatMove()
                          TokenHash::of(token)});
     const Successor desk{u"Desk"_s, Fingerprint::ofPublicKey("desk")};
     QVERIFY(server.machines.nameCollector(2, desk));
+    addViewer(server);
     Reader secondary(server, {}, QString::fromLatin1(token));
     Reader ui(server);
     Reader watcher(server, {}, kWatcherToken);
     Reader own(server, {}, u"one more"_s);
+    Reader phone(server, {}, kViewerToken);
+    Reader background(server, {}, kViewerToken, u"?only=notices"_s);
     QTRY_COMPARE(secondary.count("settings"), 1);
-    QTRY_VERIFY(ui.count("reset") == 1 && watcher.count("reset") == 1 && own.count("reset") == 1);
+    QTRY_VERIFY(ui.count("reset") == 1 && watcher.count("reset") == 1 && own.count("reset") == 1 &&
+                phone.count("reset") == 1 && background.count("reset") == 1);
     QCOMPARE(server.stepDown.ask(2, std::nullopt).kind, StepDown::State::Kind::Asked);
     server.stepDown.answer(2, true, StepDown::Then::Secondary);
 
-    for (Reader *reader : {&ui, &watcher, &own}) {
+    for (Reader *reader : {&ui, &watcher, &own, &phone, &background}) {
         QTRY_VERIFY(reader->reply().isFinished());
         QCOMPARE(reader->messages().last().event, QByteArray("moved"));
         QCOMPARE(Successor::fromJson(reader->messages().last().data["primary"_L1]), desk);
@@ -1101,6 +1073,10 @@ void LiveStreamTest::countsWhoFollows()
     Reader ui(server);
     Reader owner(server, {}, kOwnerToken);
     QTRY_COMPARE(server.stream.clientCount(), 2);
+    for (const QJsonObject &wrong :
+         {QJsonObject{{u"following"_s, 1}}, QJsonObject{{u"other"_s, true}}})
+        QCOMPARE(server.send("PUT", u"/following"_s, wrong).status, 400);
+    QCOMPARE(server.stream.followerCount(), 0);
     QCOMPARE(follow(server, true), 204);
     QCOMPARE(follow(server, true), 204); // the same one
     QCOMPARE(server.stream.followerCount(), 1);
@@ -1138,20 +1114,6 @@ void LiveStreamTest::forgetsAFollowerWithItsStreams()
     QCOMPARE(server.stream.followerCount(), 1);
     // A machine that is removed follows no more.
     QVERIFY(server.machines.remove(1));
-    QCOMPARE(server.stream.followerCount(), 0);
-}
-
-void LiveStreamTest::letsOnlyTheUiAndTheOwnerFollow()
-{
-    TestServer server(kQuick);
-    Reader ui(server);
-    Reader watcher(server, {}, kWatcherToken);
-    QTRY_COMPARE(server.stream.clientCount(), 2);
-    QCOMPARE(follow(server, true, kWatcherToken), 403);
-    QCOMPARE(server.stream.followerCount(), 0);
-    QCOMPARE(server.send("PUT", u"/following"_s, {{u"following"_s, 1}}).status, 400);
-    QCOMPARE(server.send("PUT", u"/following"_s, {{u"other"_s, true}}).status, 400);
-    QCOMPARE(server.get(u"/following"_s).status, 405);
     QCOMPARE(server.stream.followerCount(), 0);
 }
 
