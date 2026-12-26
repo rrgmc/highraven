@@ -1,1 +1,0 @@
-- In the session lists of the desktop app, the branches of a repository that have no pull request, tag or checks to show share one line, such as "highraven · 6 branches, not pushed". Its tooltip names them, and the details still have a line for each.

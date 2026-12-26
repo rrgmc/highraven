@@ -1,1 +1,0 @@
-- sanitizers: `tst_manysessions` and the parts of `tst_programtrays` run beside other tests again. Look at whether they pass, and at the time of all tests: under TSan 442 s before, about 360 s expected.
