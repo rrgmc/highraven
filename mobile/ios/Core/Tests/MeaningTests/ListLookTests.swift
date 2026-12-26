@@ -38,8 +38,8 @@ import Testing
         let expected: String
 
         init(
-            _ name: String, _ hours: String, stripes: Bool = false, latest: Bool = false, by order: SessionOrder = .title,
-            _ expected: String
+            _ name: String, _ hours: String, stripes: Bool = false, latest: Bool = false,
+            by order: SessionOrder = .title, _ expected: String
         ) {
             (testDescription, self.hours, self.stripes, self.latest) = (name, hours, stripes, latest)
             (self.order, self.expected) = (order, expected)

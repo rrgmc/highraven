@@ -104,7 +104,7 @@ import Testing
     @Test func whatIsNotKnownIsKept() throws {
         try FileManager.default.createDirectory(at: folder.url, withIntermediateDirectories: true)
         try Data(
-            #"{"version": 2, "later": {"a": 1}, "board": {"on": true, "columns": ["view:a", "clock"], "later": 1}}"#.utf8
+            #"{"version": 2, "later": 2, "board": {"on": true, "columns": ["view:a", "clock"], "later": 1}}"#.utf8
         ).write(to: file)
         let settings = AppSettings(file: file)
         settings.load()
@@ -116,7 +116,7 @@ import Testing
             jsonObject(of: try Data(contentsOf: file))
                 == json(
                     """
-                    {"version": 2, "later": {"a": 1},
+                    {"version": 2, "later": 2,
                      "board": {"on": false, "keep_screen_on": false, "columns": ["view:a"], "later": 1}}
                     """))
     }
