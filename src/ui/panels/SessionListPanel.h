@@ -41,6 +41,8 @@ public:
 
 signals:
     void selectedSessionChanged();
+    // The user clicked a row, or a notification led to one, also when it was selected already.
+    void selectedSessionPicked();
 
 protected:
     SessionFilter filter() const override { return m_model->settings().filter; }

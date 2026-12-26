@@ -1,4 +1,4 @@
-// The panel with the details of the session that is selected in a session list of its dashboard.
+// The panel with the details of the session that is selected in the session lists of its dashboard.
 #include "InMemoryPanels.h"
 #include "samples/SampleSessions.h"
 #include "ui/MainWindow.h"
@@ -14,7 +14,6 @@
 #include <QComboBox>
 #include <QJsonArray>
 #include <QLabel>
-#include <QPushButton>
 #include <QTemporaryDir>
 #include <QToolButton>
 
@@ -121,68 +120,126 @@ private slots:
         QVERIFY(says("No session selected"));
     }
 
-    // The only list is taken, and stays when another one comes.
-    void takesTheOnlyList()
+    // Without a choice it goes by every list, and shows what was selected last.
+    void goesByAllLists()
+    {
+        const QString id = add({cell("a"), cell("b"), cell("d", {}, "details")});
+        QVERIFY(says("No session selected"));
+        click("Shop", {}, "a");
+        QCOMPARE(details()->session(), shop->key());
+        click("Site", {}, "b");
+        QCOMPARE(details()->session(), site->key());
+        click("Shop", {}, "a"); // selected there already
+        QCOMPARE(details()->session(), shop->key());
+        QCOMPARE(linkOf(id, "d"), QString());
+    }
+
+    // One that comes later counts too.
+    void aListThatIsAdded()
     {
         const QString id = add({cell("a"), cell("d", {}, "details")});
-        QCOMPARE(linkOf(id, "d"), QStringLiteral("a"));
+        click("Shop", {}, "a");
         LayoutNode more = *window->store().layout(id);
         more.children.insert(more.children.begin(), cell("b"));
         more.sizes.assign(3, 1.0);
         window->store().setLayout(id, more);
-        QCOMPARE(linkOf(id, "d"), QStringLiteral("a"));
-        click("Shop", {}, "a");
         QCOMPARE(details()->session(), shop->key());
-        click("Site", {}, "b"); // another list
+        click("Site", {}, "b");
+        QCOMPARE(details()->session(), site->key());
+    }
+
+    // When the selection of one list ends, that of the other is still there.
+    void theSelectionOfAnotherList()
+    {
+        add({cell("a"), cell("b"), cell("d", {}, "details")});
+        click("Shop", {}, "a");
+        click("Site", {}, "b");
+        QCOMPARE(details()->session(), site->key());
+        click("Site", Qt::ControlModifier, "b");
+        QCOMPARE(details()->session(), shop->key());
+        click("Shop", Qt::ControlModifier, "a");
+        QCOMPARE(details()->session(), QString());
+        QVERIFY(says("No session selected"));
+    }
+
+    // It leaves one list only, as a session that no longer needs input does.
+    void aSessionThatLeavesOneOfTheLists()
+    {
+        add({cell("a"), cell("b", {{"archived", true}}), cell("d", {}, "details")});
+        click("Shop", {}, "b");
+        click("Shop", {}, "a");
+        live->data().setArchived(QStringList{shop->key()}, true);
+        QTRY_COMPARE(rowOf(view("a"), "Shop"), -1);
         QCOMPARE(details()->session(), shop->key());
     }
 
-    void choosesAmongSeveral()
+    void aNotificationForASelectedSession()
+    {
+        add({cell("a"), cell("b"), cell("d", {}, "details")});
+        click("Shop", {}, "a");
+        click("Site", {}, "b");
+        list("a")->showSession(shop->key());
+        QCOMPARE(details()->session(), shop->key());
+    }
+
+    void choosesOneList()
     {
         LayoutNode named = cell("c");
         named.panel->title = "Mine";
         const QString id = add({cell("a"), cell("b"), named, cell("d", {}, "details")});
-        QCOMPARE(linkOf(id, "d"), QString());
-        QVERIFY(!details()->list());
         click("Shop", {}, "a");
-        QCOMPARE(details()->session(), QString());
-        QVERIFY(says("Which session list?"));
+        click("Site", {}, "b");
+        QCOMPARE(details()->session(), site->key());
 
         QStringList names;
-        inDialog("panelDialog", [&](QWidget *dialog) {
-            auto *choice = dialog->findChild<QComboBox *>("sessionList");
-            QCOMPARE(choice->currentIndex(), -1);
-            for (int i = 0; i < choice->count(); ++i)
-                names << choice->itemText(i);
-            choice->setCurrentIndex(0);
-            qobject_cast<QDialog *>(dialog)->accept();
-        });
-        details()->findChild<QPushButton *>("chooseList")->click();
-        QTRY_COMPARE(linkOf(id, "d"), QStringLiteral("a"));
-        QCOMPARE(names, (QStringList{"Sessions (1)", "Sessions (2)", "Mine"}));
+        choose(0, 1, &names);
+        QCOMPARE(names, (QStringList{"All session lists", "Sessions (1)", "Sessions (2)", "Mine"}));
+        QCOMPARE(linkOf(id, "d"), QStringLiteral("a"));
         QCOMPARE(details()->session(), shop->key()); // what is selected there already
+        click("Shop", {}, "b");
+        click("Site", {}, "b");
+        QCOMPARE(details()->session(), shop->key());
 
-        inDialog("panelDialog", [](QWidget *dialog) {
-            auto *choice = dialog->findChild<QComboBox *>("sessionList");
-            QCOMPARE(choice->currentIndex(), 0);
-            choice->setCurrentIndex(2);
-            qobject_cast<QDialog *>(dialog)->accept();
-        });
-        details()->edit();
+        choose(1, 3);
         QCOMPARE(linkOf(id, "d"), QStringLiteral("c"));
         QCOMPARE(details()->session(), QString()); // nothing is selected in that one
+        QVERIFY(says("No session selected"));
+
+        choose(3, 0);
+        const Panel *panel = layout::findPanel(*window->store().layout(id), "d");
+        QVERIFY(!panel->settings.contains("list"));
+        QVERIFY(!details()->session().isEmpty());
+        click("Shop", {}, "b");
+        QCOMPARE(details()->session(), shop->key());
     }
 
+    // Without the chosen list it goes by the others, until Undo brings that one back.
     void withoutItsList()
+    {
+        const QString id = add({cell("a"), cell("b"), cell("d", {{"list", "a"}}, "details")});
+        click("Site", {}, "b");
+        QCOMPARE(details()->session(), QString());
+        LayoutNode less = *window->store().layout(id);
+        less.children.erase(less.children.begin());
+        less.sizes.assign(2, 1.0);
+        window->store().setLayout(id, less);
+        QCOMPARE(details()->session(), site->key());
+        choose(0, 0);
+        QCOMPARE(linkOf(id, "d"), QStringLiteral("a"));
+        window->store().undo(id);
+        QCOMPARE(details()->session(), QString());
+        click("Shop", {}, "a");
+        QCOMPARE(details()->session(), shop->key());
+    }
+
+    void withoutAnyList()
     {
         const QString id = add({cell("a"), cell("d", {}, "details")});
         click("Shop");
-        const LayoutNode both = *window->store().layout(id);
-        window->store().setLayout(id, cell("d", {{"list", "a"}}, "details"));
+        window->store().setLayout(id, cell("d", {}, "details"));
         QCOMPARE(details()->session(), QString());
         QVERIFY(says("No session list"));
         window->store().undo(id);
-        QVERIFY(details()->list());
         click("Shop");
         QCOMPARE(details()->session(), shop->key());
     }
@@ -310,6 +367,19 @@ private:
     {
         QTest::mouseClick(view(id)->viewport(), Qt::LeftButton, modifiers,
                           middleOf(view(id), title));
+    }
+    // In "Edit Panel...", where the choice with the index `from` stands.
+    void choose(int from, int to, QStringList *names = nullptr) const
+    {
+        inDialog("panelDialog", [&](QWidget *dialog) {
+            auto *choice = dialog->findChild<QComboBox *>("sessionList");
+            QCOMPARE(choice->currentIndex(), from);
+            for (int i = 0; names && i < choice->count(); ++i)
+                *names << choice->itemText(i);
+            choice->setCurrentIndex(to);
+            qobject_cast<QDialog *>(dialog)->accept();
+        });
+        details()->edit();
     }
     bool says(const QString &title) const
     {

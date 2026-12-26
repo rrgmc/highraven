@@ -84,6 +84,7 @@ SessionListPanel::SessionListPanel(const PanelServices &services, QWidget *paren
         if (QGuiApplication::keyboardModifiers() == Qt::NoModifier)
             click(index);
     });
+    connect(m_view, &QListView::clicked, this, &SessionListPanel::selectedSessionPicked);
     connect(m_view, &RowListView::rowOpened, this, &SessionListPanel::open);
     connect(m_view, &RowListView::middleClicked, this,
             [this](const QModelIndex &index, Qt::KeyboardModifiers modifiers) {
@@ -313,6 +314,7 @@ void SessionListPanel::showSession(const QString &session)
     m_view->selectionModel()->setCurrentIndex(index, QItemSelectionModel::ClearAndSelect);
     m_view->scrollTo(index);
     m_view->setFocus();
+    emit selectedSessionPicked();
     if (showsBeside())
         showBeside(session);
 }

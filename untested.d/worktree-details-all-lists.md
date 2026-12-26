@@ -1,0 +1,1 @@
+- sanitizers: did not run. A details panel now holds several session lists in place of one. Look at `tst_detailspanel` and `tst_detailsbeside`.
