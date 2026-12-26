@@ -1,0 +1,1 @@
+- The percentage of a progress report is now the session's own figure, such as "~77%", also when the session sends a count of its steps. Before, a session halfway through a long step stood still at the count, such as 50% for 3 of 6. Without a figure of its own, the checklist counts, and then the count.

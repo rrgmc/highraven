@@ -148,15 +148,19 @@ std::optional<Progress> progressIn(const QString &reply)
         }
     }
 
-    if (progress.total > 0) {
-        progress.percent = percentOf(progress.done, progress.total);
-    } else if (!progress.steps.isEmpty()) {
-        progress.percent = percentOf(done, all);
+    if (progress.total == 0 && !progress.steps.isEmpty()) {
         progress.done = completedTasks(progress.steps);
         progress.total = int(progress.steps.size());
-    } else if (said) {
+    }
+    // Only the session knows how far a long step is, which a count leaves out.
+    if (said) {
         progress.percent = *said;
         progress.isGuess = true;
+    } else if (progress.total > 0) {
+        // A list of only some of the steps says less than their count.
+        progress.percent = progress.steps.size() == progress.total
+                               ? percentOf(done, all)
+                               : percentOf(progress.done, progress.total);
     }
     return progress.isEmpty() ? std::nullopt : std::optional(progress);
 }
