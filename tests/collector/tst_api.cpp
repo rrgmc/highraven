@@ -2730,6 +2730,7 @@ void ApiTest::tradesMarksWithASecondary()
                                        {"category"_L1, QJsonValue()},
                                        {"attention"_L1, onHold},
                                        {"switch"_L1, newer},
+                                       {"seen"_L1, QJsonObject{{"until"_L1, timeToText(kNoon)}}},
                                        {"at"_L1, timeToText(kNoon + 2min)}},
                            QJsonObject{{"session"_L1, "claude:s1"_L1},
                                        {"archived"_L1, false},
@@ -2774,12 +2775,29 @@ void ApiTest::tradesMarksWithASecondary()
                                  {"at"_L1, timeToText(kNoon)}}),
           QJsonValue(QJsonObject{{"session"_L1, "claude:s2"_L1},
                                  {"switch"_L1, QJsonObject{{"id"_L1, "ongoing"_L1}}},
-                                 {"at"_L1, timeToText(kNoon)}})}) {
+                                 {"at"_L1, timeToText(kNoon)}}),
+          QJsonValue(QJsonObject{{"session"_L1, "claude:s2"_L1},
+                                 {"seen"_L1, QJsonObject()},
+                                 {"at"_L1, timeToText(kNoon)}}),
+          QJsonValue(QJsonObject{{"session"_L1, "claude:s2"_L1},
+                                 {"seen"_L1, QJsonObject{{"until"_L1, timeToText(kNoon)}}}})}) {
         answer = asSecondary("POST", u"/marks"_s, {{"marks"_L1, QJsonArray{marks.at(0), wrong}}});
         QCOMPARE(answer.status, 400);
     }
     QCOMPARE(asSecondary("POST", u"/marks"_s, {{"marks"_L1, 1}}).status, 400);
     QCOMPARE(asSecondary("GET", u"/marks?since=0"_s, {}).json["newest"_L1].toInteger(), newest);
+
+    // How far I have seen a session: one that is opened here is given, and not what was taken.
+    Event failed = desk.event(EventType::TurnError, kNoon + 1min);
+    failed.machine = u"desk"_s;
+    server.board->apply({failed});
+    QCOMPARE(server.send("POST", u"/notices/handled"_s, {{"session"_L1, "claude:s2"_L1}}).status,
+             204);
+    answer = asSecondary("GET", u"/marks?since=%1"_s.arg(newest), {});
+    const QJsonObject look{{"session"_L1, "claude:s2"_L1},
+                           {"seen"_L1, QJsonObject{{"until"_L1, timeToText(kNoon + 1min)}}},
+                           {"at"_L1, timeToText(kNoon + 1min)}};
+    QCOMPARE(answer.json, (QJsonObject{{"marks"_L1, QJsonArray{look}}, {"newest"_L1, newest + 1}}));
 }
 
 // docs/protocol.md, "Moving to a new primary": the secondaries for every computer, the machines for

@@ -75,7 +75,8 @@ public func isSettled(_ kind: String, _ session: Session?) -> Bool {
     // something else.
     if session.isLeftOut && ["needs_input", "may_need_input", "error", "stuck"].contains(kind) { return true }
     return switch kind {
-    case "needs_input", "may_need_input": session.state != .needsInput && !session.asksMeanwhile
+    case "needs_input", "may_need_input":
+        session.state != .needsInput && !session.asksMeanwhile && !session.stillAsks
     case "error": session.state != .error
     case "stuck": !session.isStuck
     case "ci_failed", "pr_blocked": isNoMore(.pullBlocked)

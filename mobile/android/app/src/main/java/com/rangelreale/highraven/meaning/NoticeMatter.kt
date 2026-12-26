@@ -31,7 +31,8 @@ fun isSettled(kind: String, session: Session?): Boolean {
     // for something else.
     if (session.isLeftOut && (isQuestion(kind) || kind == "error" || kind == "stuck")) return true
     return when (kind) {
-        "needs_input", "may_need_input" -> session.state != SessionState.NeedsInput && !session.asksMeanwhile
+        "needs_input", "may_need_input" ->
+            session.state != SessionState.NeedsInput && !session.asksMeanwhile && !session.stillAsks
         "error" -> session.state != SessionState.Error
         "stuck" -> !session.isStuck
         "ci_failed", "pr_blocked" -> isNoMore(StatusKind.PullBlocked)

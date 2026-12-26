@@ -99,10 +99,6 @@ bool macLook();
 void zoom(QWidget *window);
 void bringAllToFront();
 
-// Windows: whether the system's own parts, the taskbar and the notifications, are dark. The user
-// chooses that apart from the mode of the apps. Elsewhere false. From any thread.
-bool systemIsDark();
-
 // Whether the user asked the system for less motion: "Reduce motion" on macOS, "Animation effects"
 // turned off on Windows. Not looked up on Linux, where it is false.
 bool wantsLessMotion();

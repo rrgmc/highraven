@@ -46,6 +46,16 @@ PrimaryMarks::PrimaryMarks(PrimaryConnection &connection, Board &board, const QS
             m_soon.start(m_timing.afterMark);
         // Else the next stream begins with a round.
     });
+    connect(&board, &Board::lookMade, this, [this] {
+        // Not later with each look: going through the sessions can take minutes.
+        if (m_connection.state() == PrimaryConnection::State::Open && !m_soon.isActive())
+            m_soon.start(m_timing.afterLook);
+    });
+    // The lists for its successors have changed, as they do last when it steps down.
+    connect(&connection, &PrimaryConnection::received, this, [this](const QByteArray &event) {
+        if (event == "successors")
+            begin(false);
+    });
     connect(&connection, &PrimaryConnection::stateChanged, this, &PrimaryMarks::connectionChanged);
     connectionChanged();
 }
@@ -80,8 +90,13 @@ void PrimaryMarks::connectionChanged()
 void PrimaryMarks::syncNow()
 {
     m_soon.stop();
+    begin(true);
+}
+
+void PrimaryMarks::begin(bool isToSend)
+{
     if (m_isRunning) {
-        m_again = true;
+        (isToSend ? m_again : m_takeAgain) = true;
         return;
     }
     if (m_connection.state() != PrimaryConnection::State::Open || !m_connection.client())
@@ -100,7 +115,8 @@ void PrimaryMarks::syncNow()
     m_unknown = 0;
     m_taken = 0;
     try {
-        m_toSend = m_board.pendingMarks(m_machine);
+        if (isToSend)
+            m_toSend = m_board.pendingMarks(m_machine);
     } catch (const StoreError &error) {
         finish(error.message());
         return;
@@ -245,6 +261,8 @@ void PrimaryMarks::finish(const QString &error)
         m_error = error;
     }
     emit roundEnded();
+    if (std::exchange(m_takeAgain, false))
+        begin(false);
     if (std::exchange(m_again, false))
         syncNow();
 }

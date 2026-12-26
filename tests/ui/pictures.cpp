@@ -61,7 +61,6 @@
 #include "ui/panels/SessionListPanel.h"
 #include "ui/rows/FieldPills.h"
 #include "ui/rows/NoticePicture.h"
-#include "ui/rows/NoticeStrip.h"
 #include "ui/rows/RowDelegate.h"
 #include "ui/rows/RowListView.h"
 #include "ui/rows/SessionParts.h"
@@ -215,58 +214,7 @@ void drawAppIcons(const QString &file, bool dark)
         qWarning("cannot write %s", qPrintable(file));
 }
 
-// The strips of the notifications, on toasts of both themes: light, then dark.
-void drawNoticeStrips(const QString &file)
-{
-    const auto notice = [](const char *kind, SessionStatus::Kind status, const char *project) {
-        Notice notice;
-        notice.id = qHash(QByteArray(kind));
-        notice.kind = QLatin1String(kind);
-        notice.status.kind = status;
-        notice.project = QLatin1String(project);
-        notice.machine = QStringLiteral("laptop");
-        return notice;
-    };
-    using Kind = SessionStatus::Kind;
-    const std::vector<Notice> notices{
-        notice("needs_input", Kind::NeedsYou, "example/shop"),
-        notice("may_need_input", Kind::NeedsYou, "example/shop"),
-        notice("ci_failed", Kind::PullBlocked, "example/web"),
-        notice("ready_to_merge", Kind::ReadyToMerge, "example/web"),
-        notice("pr_merged", Kind::Merged, "example/a-project-with-a-long-name"),
-        notice("not_landed", Kind::NotLanded, "example/shop"),
-        notice("turn_finished", Kind::Unknown, "example/shop"),
-        notice("main_away", Kind::Unknown, ""),
-    };
-    NoticeStrip::Look look;
-    look.font = QApplication::font();
-    look.scale = 2;
-    const int rowHeight = 40;
-    QImage sheet(2 * (look.width + 24), 12 + int(notices.size()) * rowHeight,
-                 QImage::Format_ARGB32_Premultiplied);
-    QPainter painter(&sheet);
-    for (const bool dark : {false, true}) {
-        look.dark = dark;
-        const int left = dark ? look.width + 24 : 0;
-        painter.fillRect(left, 0, look.width + 24, sheet.height(),
-                         dark ? QColor(0x2c, 0x2c, 0x2c) : QColor(0xf9, 0xf9, 0xf9));
-        int y = 12;
-        for (const Notice &one : notices) {
-            const QImage strip = NoticeStrip::draw(one, look);
-            painter.drawImage(QRect(left + 12, y, look.width, strip.height() / 2), strip);
-            y += rowHeight;
-            // As the UI writes them, to try in a real notification.
-            const QString folder =
-                QFileInfo(file).dir().filePath(dark ? "notices-dark" : "notices-light");
-            NoticeStrip::write(folder, one, look);
-        }
-    }
-    painter.end();
-    if (!sheet.save(file))
-        qWarning("cannot write %s", qPrintable(file));
-}
-
-// The square pictures of the notifications on macOS: large, and as small as macOS shows them.
+// The square pictures of the notifications on macOS and Windows: large, and as small as they show there.
 void drawNoticePictures(const QString &file)
 {
     PillLooks looks;
@@ -338,8 +286,6 @@ struct Pictures {
     void trays() const
     {
         drawAppIcons(folder.filePath(theme + "-app-icons.png"), theme == "dark");
-        if (theme == "light")
-            drawNoticeStrips(folder.filePath("notice-strips.png"));
         drawNoticePictures(folder.filePath("notice-pictures.png"));
         drawTrayIcons(folder.filePath(theme + "-tray-icons.png"), theme == "dark");
         Tray::Program program;

@@ -26,6 +26,7 @@ private slots:
     void init();
     void cleanup();
     void anAnswer();
+    void aReportIsNoAnswer();
     void anAnswerWhileThisProgramWasClosed();
     void aSessionPutAway();
     void aSessionThatIsOpened();
@@ -132,6 +133,24 @@ void SettledNoticesTest::anAnswer()
     QCOMPARE(m_shown.notices().last().sessionId, second.key());
     m_collector->board->apply({second.turn(kNoon + 5min)});
     QTRY_COMPARE(m_shown.stillThere().size(), 0);
+}
+
+void SettledNoticesTest::aReportIsNoAnswer()
+{
+    Script session(u"s1"_s);
+    ask(session, kNoon);
+    QTRY_COMPARE(m_shown.stillThere().size(), 1);
+    QTRY_VERIFY(m_data->find(session.key()));
+    Board &board = *m_collector->board;
+    board.apply({session.reportTurn(kNoon + 4min)});
+    QTRY_COMPARE(m_data->find(session.key())->session.state, SessionState::Working);
+    QVERIFY(staysFalse([this] { return m_shown.stillThere().isEmpty(); }, 200ms));
+    board.apply({session.question(kNoon + 5min, u"Which one?"_s)});
+    m_collector->board.setTime(kNoon + 8min);
+    board.tick();
+    QTRY_COMPARE(m_data->find(session.key())->session.state, SessionState::NeedsInput);
+    QVERIFY(staysFalse([this] { return m_shown.notices().size() != 1; }, 200ms));
+    QCOMPARE(m_shown.stillThere().size(), 1);
 }
 
 void SettledNoticesTest::anAnswerWhileThisProgramWasClosed()

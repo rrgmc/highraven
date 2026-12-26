@@ -1,0 +1,2 @@
+- windows: `Notifier_windows.cpp`, `Desktop_windows.cpp` and `ToastSetup.cpp` were changed and not compiled there. Look at `tst_toastsetup` and `tst_noticepicture`.
+- linux: `Desktop_linux.cpp` lost a function and was not compiled.

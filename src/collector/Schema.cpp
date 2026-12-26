@@ -68,7 +68,12 @@ const QStringList &statements()
         // How far the session had come when I last looked at it (docs/collector.md, "Seen and
         // unseen"), by the clock of its computer. Empty for never. NULL for a session from before
         // version 21: the board then counts all that it has as seen, and notes how far that is.
-        "    seen_until      TEXT DEFAULT ''"
+        "    seen_until      TEXT DEFAULT '',"
+        // That is a mark too: when I looked, the number of its last change for GET /marks, and
+        // whether the primary has not taken it yet.
+        "    seen_at         TEXT NOT NULL DEFAULT '',"
+        "    seen_changed    INTEGER NOT NULL DEFAULT 0,"
+        "    seen_unsent     INTEGER NOT NULL DEFAULT 0"
         ")"_s,
         u"CREATE TABLE events ("
         "    number     INTEGER PRIMARY KEY,"
@@ -256,6 +261,9 @@ QStringList stepsTo(int version)
     switch (version) {
     case 21:
         return {u"ALTER TABLE sessions ADD COLUMN seen_until TEXT DEFAULT ''"_s,
+                u"ALTER TABLE sessions ADD COLUMN seen_at TEXT NOT NULL DEFAULT ''"_s,
+                u"ALTER TABLE sessions ADD COLUMN seen_changed INTEGER NOT NULL DEFAULT 0"_s,
+                u"ALTER TABLE sessions ADD COLUMN seen_unsent INTEGER NOT NULL DEFAULT 0"_s,
                 u"UPDATE sessions SET seen_until = NULL"_s};
     default:
         return {};
