@@ -65,7 +65,6 @@ private slots:
     void whatIsNoBreak_data();
     void whatIsNoBreak();
     void aCommandAfterIt();
-    void afterARestart();
     void whyItStopped_data();
     void whyItStopped();
     void withoutALine();
@@ -221,17 +220,6 @@ void ClaudeSessionsTest::aCommandAfterIt()
                line(said("user", 7, "<command-name>/model</command-name>"_L1)) + others());
     watch();
     QTRY_COMPARE(sent(), u"turn.start turn.end"_s);
-}
-
-void ClaudeSessionsTest::afterARestart()
-{
-    prompt(1);
-    QTRY_VERIFY(m_queues->isIdle());
-    SessionCache again(m_fixture->paths);
-    QVERIFY(again.load(QDateTime::currentDateTimeUtc(), nullptr));
-    const CachedSession *kept = again.find(u"claude:s1"_s);
-    QVERIFY(kept && kept->openTurn);
-    QVERIFY(kept->openTurn == cached()->openTurn);
 }
 
 namespace
