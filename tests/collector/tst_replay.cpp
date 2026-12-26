@@ -65,6 +65,15 @@ QString minutes(const WorkTimes &times)
                                                    text(times.idle));
 }
 
+// Hours with every session that worked at all, or whose summary changed.
+HoursCount everySession()
+{
+    HoursCount count;
+    count.least = 0s;
+    count.list = HoursCount::List::SummaryOrWorked;
+    return count;
+}
+
 // What the board tells, as a person would check it.
 QString told(TestBoard &board)
 {
@@ -108,7 +117,7 @@ QString told(TestBoard &board)
     const HoursDay today = board->hours({});
     for (QDate day = QDate::fromString(today.firstDay, Qt::ISODate);
          day <= QDate::fromString(today.today, Qt::ISODate); day = day.addDays(1)) {
-        QList<Hour> hours = board->hours(day).hours;
+        QList<Hour> hours = board->hours(day, {}, everySession()).hours;
         std::reverse(hours.begin(), hours.end());
         for (const Hour &hour : std::as_const(hours)) {
             lines << u"  %1: worked %2 min, %3 need input, %4 stuck, %5 ended"_s
@@ -141,7 +150,7 @@ QByteArray everything(TestBoard &board)
     const HoursDay today = board->hours({});
     for (QDate day = QDate::fromString(today.firstDay, Qt::ISODate);
          day <= QDate::fromString(today.today, Qt::ISODate); day = day.addDays(1))
-        days.append(board->hours(day).toJson());
+        days.append(board->hours(day, {}, everySession()).toJson());
     return QJsonDocument(QJsonObject{{"sessions"_L1, sessions},
                                      {"activity"_L1, board->activity({}, 1'000'000).toJson()},
                                      {"days"_L1, days}})
