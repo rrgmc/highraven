@@ -1,5 +1,6 @@
 // Whose account a config folder has, with a program in the place of claude.
 #include "QueueFixture.h"
+#include "support/TestGuard.h"
 #include "support/Wait.h"
 #include "watcher/AgentEvent.h"
 #include "watcher/AgentFolders.h"
@@ -84,6 +85,7 @@ private:
 
 void AccountIdsTest::init()
 {
+    testing::guardPrograms();
     m_accounts.reset();
     m_fixture = std::make_unique<QueueFixture>();
     answer(kSignedIn);

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "support/TestGuard.h"
+
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
@@ -34,6 +36,7 @@ inline bool putFakeCodex(const QString &folder, QProcessEnvironment &environment
 // The same for what this program itself starts.
 inline bool putFakeCodex(const QString &folder)
 {
+    guardPrograms();
     QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
     const bool isThere = putFakeCodex(folder, environment);
     for (const char *name : {"PATH", "FAKE_CODEX_FOLDER"})
