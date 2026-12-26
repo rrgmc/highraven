@@ -263,6 +263,9 @@ extension View {
         font(.footnote).foregroundStyle(.secondary).atMost(lines)
     }
 
+    /// The name of a repository that the session is not busy with. What the forges say of it is not faded.
+    func faded(_ isFaded: Bool) -> some View { opacity(isFaded ? 0.6 : 1) }
+
     /// Cut after so many lines, but not with the largest text sizes, where a line holds a word or two.
     func atMost(_ lines: Int?) -> some View { modifier(LineLimit(lines: lines)) }
 }

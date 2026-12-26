@@ -74,6 +74,7 @@ private slots:
     void findsWhatACallTouches();
     void findsWhereACommandCommits_data();
     void findsWhereACommandCommits();
+    void tellsAChangeFromALook();
     void tellsWorkInAWorktreeFromALook();
     void staysAwayFromOtherServers();
     void tellsServers_data();
@@ -337,6 +338,26 @@ void RepositoriesTest::findsWhereACommandCommits()
     for (QString &folder : folders)
         folder = folder.isEmpty() ? m_base : at(folder);
     QCOMPARE(committedFolders(command, m_base), folders);
+}
+
+void RepositoriesTest::tellsAChangeFromALook()
+{
+    const QString shop = at("shop");
+    const QString api = at("api");
+    makeRepository(shop, "main", kCommit1);
+    makeRepository(api, "main", kCommit2);
+    const auto changed = [](const QString &folder, const char *tool, const QJsonObject &input) {
+        return changedRepositories(claudeCall(QString::fromLatin1(tool), input, {}), folder);
+    };
+    QCOMPARE(changed(shop, "", {}), QStringList());
+    QCOMPARE(changed(shop, "Read", {{"file_path", api + "/a.cpp"}}), QStringList());
+    QCOMPARE(changed(shop, "Edit", {{"file_path", api + "/a.cpp"}}), QStringList{api});
+    QCOMPARE(changed(shop, "Edit", {{"file_path", "a.cpp"}}), QStringList{shop});
+    QCOMPARE(changed(shop, "Edit", {{"file_path", m_base + "/a.txt"}}), QStringList());
+    QCOMPARE(changed(shop, "Bash", {{"command", "cd " + api + " && make"}}), QStringList());
+    QCOMPARE(changed(shop, "Bash", {{"command", "git commit -m x && git push"}}),
+             QStringList{shop});
+    QCOMPARE(changed(QString(), "Edit", {{"file_path", api}}), QStringList());
 }
 
 // To look into another worktree, which is another session's, is not to work in it.

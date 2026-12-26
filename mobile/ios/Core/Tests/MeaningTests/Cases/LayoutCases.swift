@@ -164,6 +164,7 @@ extension SharedCase {
         let tags = line.status?.tags ?? []
         var json: JSONObject = ["name": .text(line.name)]
         json.say("branch", line.branch)
+        json.say("faded", line.isFaded)
         if !line.pulls.isEmpty { json["pulls"] = .list(line.pulls.map { .integer($0.number) }) }
         json.say("tags", tags.map(\.name))
         json.say(
