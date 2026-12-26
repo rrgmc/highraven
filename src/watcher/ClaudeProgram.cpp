@@ -305,6 +305,13 @@ std::optional<ChildCommand> claudeSessionsCommand(const UsageCall &call, QString
     return command;
 }
 
+ListedSession claudeSessionState(const QString &status)
+{
+    return status == "busy"_L1      ? ListedSession::Works
+           : status == "waiting"_L1 ? ListedSession::Waits
+                                    : ListedSession::Other;
+}
+
 std::optional<QHash<QString, ListedSession>> claudeSessionsIn(const QByteArray &output)
 {
     const QJsonDocument answer = QJsonDocument::fromJson(output);
@@ -313,11 +320,8 @@ std::optional<QHash<QString, ListedSession>> claudeSessionsIn(const QByteArray &
     QHash<QString, ListedSession> sessions;
     const QJsonArray list = answer.array();
     for (const QJsonValue &one : list) {
-        const QString status = one["status"_L1].toString();
-        sessions.insert(one["sessionId"_L1].toString(), status == "busy"_L1 ? ListedSession::Works
-                                                        : status == "waiting"_L1
-                                                            ? ListedSession::Waits
-                                                            : ListedSession::Other);
+        sessions.insert(one["sessionId"_L1].toString(),
+                        claudeSessionState(one["status"_L1].toString()));
     }
     return sessions;
 }

@@ -330,6 +330,8 @@ On a computer without a display, or in a script, the commands do the same. `skil
 "/Applications/High Raven Collector.app/Contents/MacOS/highraven-collector" install --dir ~/.claude
 ```
 
+**When you approve something,** the dashboards show the session as working again after some seconds, since Claude Code's hooks do not say it. To see it within a second, tick **Add the mod that tells when you gave an approval** in the same window, or add `--mod` to `install`. It is a small plugin, in the folder `skills/highraven` of the config folder. It runs inside each new session of Claude Code, version 2.1.333 or newer, and only says whether the session works, waits or is idle.
+
 **Codex** is in the same window, or `install --agent codex` without `--dir`. It skips new hooks until you trust them once: type `/hooks` in Codex, or open **Settings > Hooks** in its app. `status --agent codex` says whether that is still to do. After an update that changes the hooks, trust them again.
 
 Codex keeps a list of its tasks only when that is turned on. With **Turn on the task list of Codex** ticked, **Install Hooks** does it, and later **Update Hooks**; on the command line it is `install --agent codex --task-list`. It counts for new sessions.

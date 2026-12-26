@@ -65,6 +65,19 @@ The hook posts this to the watcher on `127.0.0.1`, with the local token:
 - What the watcher already had still goes out, and the [notifications](design.md#notifications) still come: they are about the sessions of every computer. The icon has a dot, and its menu and `status` say that tracking is paused.
 - A session that worked when the pause began stays so on the dashboards until it counts as [possibly stuck](collector.md#clocks), or until its next event.
 
+### The mod
+
+A mod is a plugin for Claude Code whose module runs inside the session ([what it can see](claude-code.md#mods)). Ours (`src/watcher/ClaudeMod`) only says whether the session is `busy`, `waiting` or `idle`, at each change, so that [an approval that was given](#an-approval-that-was-given) shows at once. The user chooses it, and without it everything works.
+
+- **It speaks through the hook's program,** started with `--live-only`. So the limit of 200 ms, the token and the pause are the same, and the mod has no connection of its own. Its input is `{"hook_event_name": "HighRavenState", "session_id": …, "status": …}`: no text of the session.
+- **It is never spooled,** and does not start the watcher: old news of this kind is none.
+- **It is no event:** nothing goes out for it by itself, and an unknown session stays unknown.
+- **The session does not wait for it,** except at its end, for as long as the program runs. The mod gives it 500 ms, one after the other, so that two changes arrive in their order.
+- **It is a folder,** `skills/highraven` in the config folder, which Claude Code loads by itself in new sessions. Only files with our mark are changed or removed. One that someone else wrote stays, and then ours is not there.
+- **`install --mod`** or the box in **Coding Agents** puts it in. `install` without the word leaves it out, or puts right the one that is there. `uninstall` takes it out with the hooks.
+- **Tried** on macOS with Claude Code 2.1.358 and `claude -p`, where a program answered: the event had a time 24 ms after the answer, and the next command ended 9 s later. The answer was a refusal, after which the session works again too. An approval, a session in a terminal or in an app, and Windows were not tried.
+- **The plan's limits still come from `/usage`:** a mod is told only of those for 5 hours and for the week, and not of those for one model.
+
 ## Handling an event
 
 1. Drop it if its ID was already handled.
@@ -161,6 +174,8 @@ Claude Code's hooks say that an approval is asked for, and then nothing until th
 - Then a `tool.end` without a tool goes out, for the subagent that asked if it was one, with the origin `protocol`. When the session has gone on meanwhile, nothing is sent.
 - **When it fails** three times in a row, that approval is left alone, and the end of its tool ends the wait as before. So it is for an approval that I gave before the first look.
 - Only for a config folder that [Claude Code may be run for](#accounts). Of the list, which has names and folders, nothing is kept or sent.
+
+**With [the mod](#the-mod)** the session itself says that it waits, and that it works again. Then the list is asked only every 15 s, for news that got lost. The approval counts as given half a second after the session worked again, for the same reason as above. This also works in a config folder that Claude Code may not be run for.
 
 **Antigravity's command line** tells its [status line](antigravity.md#the-status-line) whether an approval is open, over and over, and our hook hands that over:
 
@@ -387,7 +402,7 @@ These are those about the watcher. `highraven-collector` has [the storing part's
 | `start`, `stop`, `status` `[watching]` | the running one; `status` shows the collectors, their queues, summaries, what it [cannot read](#when-a-format-changes) and the last error, and with `--dir <config folder>` or `--agent codex` whether the hooks are in it, and whether Codex runs them |
 | `pause`, `resume` | [whether the hooks do anything](#pausing), on this computer |
 | `autostart on`, `off`, `status` | starting the app at logon. The running watcher does it when there is one, since a session of the Desktop app on Windows [sees a registry of its own](platforms.md); without one, such a session is told to start it first. Where the app is not installed, as with the archive for Linux, `on` says so. |
-| `install`, `uninstall` | an agent's hooks in one config folder (`--agent claude\|codex\|antigravity --dir <config folder>`): write or remove only our own entries, after a backup; running it again is safe. For Codex, `--dir` can be left out: then it is `CODEX_HOME`, or `~/.codex`. For Antigravity too: it is `~/.gemini/config`. `uninstall` without `--dir` takes our hooks and our skills out of every folder that had them, or with `--agent` out of that agent's, as an installer needs: a hook whose program is gone shows an error in every session |
+| `install`, `uninstall` | an agent's hooks in one config folder (`--agent claude\|codex\|antigravity --dir <config folder>`): write or remove only our own entries, after a backup; running it again is safe. For Codex, `--dir` can be left out: then it is `CODEX_HOME`, or `~/.codex`. For Antigravity too: it is `~/.gemini/config`. `uninstall` without `--dir` takes our hooks and our skills out of every folder that had them, or with `--agent` out of that agent's, as an installer needs: a hook whose program is gone shows an error in every session. `install --mod` adds [the mod](#the-mod) for Claude Code |
 | `connect [<address>]` | [pair](design.md#pairing-a-machine) with a collector from a list, or at an address |
 | `move [<address>]` | [move](protocol.md#a-computer-moving) to the collector that took the place of a silent one, after a yes for each, without pairing again. The address is where to look for it, as discovery finds it only on the same network. It needs the running watcher |
 | `collectors` | list them in their order, with whether each answers. `collectors main <which>` makes one the main one, `collectors use <which>` uses another one until the main one is back, `collectors address <which> [<address>…]` sets where else to look for it, and `collectors remove <which>` takes it off the list |

@@ -42,6 +42,7 @@ private slots:
     void installsForCodex();
     void turnsOnTheTaskList();
     void installsForAntigravity();
+    void installsTheMod();
     void writesTheSkill();
     void theSkillsCommandLine_data();
     void theSkillsCommandLine();
@@ -346,6 +347,40 @@ void WatcherCommandsTest::turnsOnTheTaskList()
     said = run({u"install"_s, u"--agent"_s, u"claude"_s, u"--dir"_s, folder, u"--task-list"_s});
     QCOMPARE(said.code, 2);
     QVERIFY2(said.error.contains("no setting"_L1), qPrintable(said.error));
+}
+
+void WatcherCommandsTest::installsTheMod()
+{
+    const QString folder = at(u"config"_s);
+    QVERIFY(QDir().mkpath(folder));
+    QFile module(folder + u"/skills/highraven/hooks/register.ts"_s);
+    const QStringList install{u"install"_s, u"--dir"_s, folder};
+    QCOMPARE(run(install).code, 0);
+    QVERIFY(!module.exists());
+    Said said = run(install + QStringList{u"--mod"_s});
+    QVERIFY2(said.code == 0, qPrintable(said.error));
+    QVERIFY2(said.output.contains("mod installed"_L1), qPrintable(said.output));
+    QVERIFY(module.open(QIODevice::ReadOnly));
+    const QByteArray text = module.readAll();
+    module.close();
+    QVERIFY(text.contains("highraven-hook") && text.contains("--live-only"));
+
+    // Without the word it stays, and is put right.
+    QVERIFY(module.open(QIODevice::WriteOnly));
+    module.write("// Written by highraven-collector install, some time ago\n");
+    module.close();
+    said = run({u"status"_s, u"--dir"_s, folder});
+    QVERIFY2(said.output.contains("not as `install`"_L1), qPrintable(said.output));
+    QCOMPARE(run(install).code, 0);
+    QVERIFY(module.open(QIODevice::ReadOnly));
+    QCOMPARE(module.readAll(), text);
+    module.close();
+
+    QCOMPARE(run({u"uninstall"_s, u"--dir"_s, folder}).code, 0);
+    QVERIFY(!QFileInfo::exists(folder + u"/skills/highraven"_s));
+    said = run({u"install"_s, u"--agent"_s, u"antigravity"_s, u"--dir"_s, folder, u"--mod"_s});
+    QCOMPARE(said.code, 2);
+    QVERIFY2(said.error.contains("no mod"_L1), qPrintable(said.error));
 }
 
 void WatcherCommandsTest::installsForAntigravity()

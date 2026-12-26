@@ -22,6 +22,7 @@ highraven_add_library(highraven_watcher_core
     CiWaits.cpp CiWaits.h
     ClaudeAdapter.cpp ClaudeAdapter.h
     ClaudeHooks.cpp ClaudeHooks.h
+    ClaudeMod.cpp ClaudeMod.h
     ClaudeProgram.cpp ClaudeProgram.h
     ClaudeTools.cpp ClaudeTools.h
     ClaudeTranscript.cpp ClaudeTranscript.h

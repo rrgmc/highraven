@@ -184,6 +184,11 @@ void SessionQueues::take(const HandOver &handOver)
         m_handled(handOver.id); // it says nothing that anyone needs
         return;
     }
+    if (read->sessionState) {
+        emit stateTold(read->event.sessionKey(), *read->sessionState, handOver.at);
+        m_handled(handOver.id);
+        return;
+    }
     // A hook names its transcript, and could name any file. It is where the agent keeps its own.
     for (QString *transcript : {&read->transcript, &read->subagentTranscript}) {
         if (isElsewhere(*transcript, {read->event.cwd, read->configFolder, QDir::homePath()}))

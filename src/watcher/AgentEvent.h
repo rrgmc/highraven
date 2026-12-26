@@ -13,6 +13,7 @@ namespace highraven
 {
 
 struct HandOver;
+enum class ListedSession;
 
 // Event::stopReason of a turn that its user broke off.
 inline const QString kStopCanceled = QStringLiteral("cancelled");
@@ -101,6 +102,9 @@ struct AgentEvent {
     // The agent says over and over whether an approval of the session is open, and this is that:
     // an InputRequired, or a ToolEnd when none is. It is news only when it has changed.
     bool isApprovalState = false;
+    // Said from inside the session, and no event: what it does now. Of `event` only the agent, the
+    // session and the time are set then.
+    std::optional<ListedSession> sessionState;
     QString subagentTranscript; // SubagentEnd: the subagent's own
     QString model;              // as the hook says, when it does
     qint64 window = 0;

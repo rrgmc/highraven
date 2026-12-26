@@ -57,6 +57,7 @@ private:
     QTreeWidget *m_list = nullptr;
     QLabel *m_hint = nullptr;
     QCheckBox *m_skill = nullptr;
+    QCheckBox *m_mod = nullptr;
     QCheckBox *m_tasks = nullptr;
     QPushButton *m_setUp = nullptr;
     QPushButton *m_remove = nullptr;

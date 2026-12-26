@@ -1,0 +1,1 @@
+- An optional mod for Claude Code: when you approve something, the dashboards show within a second that the session works again. Tick **Add the mod that tells when you gave an approval** in the window **Coding Agents**, or use `install --mod`. It counts for new sessions, with Claude Code 2.1.333 or newer.

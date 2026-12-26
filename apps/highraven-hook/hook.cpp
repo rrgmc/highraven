@@ -97,9 +97,10 @@ void handOverEvent(const HookOptions &options)
         return;
     }
 
-    if (options.statusLine) {
+    if (options.statusLine || options.liveOnly) {
         // Old news is none, so it is never spooled, and it comes too often to start Watcher.
-        const std::string state = statusLineInput(object);
+        const std::string state =
+            options.statusLine ? statusLineInput(object) : std::string(object);
         int status = 0;
         if (!state.empty() && hookLockIsHeld(paths.watcherLockFile()))
             handOver(HookEndpoint::read(paths), handOverBody(options, id, at, ancestors, state),

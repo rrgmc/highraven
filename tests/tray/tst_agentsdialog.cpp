@@ -45,6 +45,7 @@ private slots:
     void saysWhenThereIsNone();
     void installsChangesAndRemoves();
     void putsRightWhatHasMoved();
+    void theMod();
     void leavesABrokenFileAlone();
     void showsWhatWentWrong();
     void takesAFolderFromElsewhere();
@@ -196,6 +197,42 @@ void AgentsDialogTest::putsRightWhatHasMoved()
     QTRY_COMPARE(textOf(dialog, 0, 2), u"installed"_s);
     QVERIFY(!settings(main).contains("old place"));
     QVERIFY(!agentFoldersNeedALook(*m_paths, m_home));
+}
+
+// Only for who asks for it.
+void AgentsDialogTest::theMod()
+{
+    const QString main = account(u".claude"_s);
+    const QString manifest = main + u"/skills/highraven/.claude-plugin/plugin.json"_s;
+    AgentsDialog dialog(*m_paths, m_home);
+    dialog.show();
+    auto *mod = part<QCheckBox>(dialog, "mod");
+    auto *setUp = part<QPushButton>(dialog, "setUp");
+    QVERIFY(mod->isVisible() && !mod->isChecked());
+    setUp->click();
+    QTRY_COMPARE(textOf(dialog, 0, 2), u"installed"_s);
+    QVERIFY(!QFile::exists(manifest));
+    QVERIFY(!setUp->isEnabled());
+
+    mod->setChecked(true);
+    QVERIFY(setUp->isEnabled());
+    setUp->click();
+    QTRY_VERIFY(QFile::exists(manifest));
+    QTRY_VERIFY(mod->isEnabled());
+    QVERIFY(mod->isChecked() && !setUp->isEnabled());
+
+    // One of another copy counts as out of date, and is put right with the hooks.
+    write(manifest, settings(main) + "Written by highraven-collector install");
+    AgentsDialog again(*m_paths, m_home);
+    again.show();
+    QCOMPARE(textOf(again, 0, 2), u"out of date"_s);
+    QVERIFY(part<QCheckBox>(again, "mod")->isChecked());
+    part<QPushButton>(again, "setUp")->click();
+    QTRY_COMPARE(textOf(again, 0, 2), u"installed"_s);
+
+    part<QPushButton>(again, "removeHooks")->click();
+    QTRY_COMPARE(textOf(again, 0, 2), u"not installed"_s);
+    QVERIFY(!QFile::exists(manifest));
 }
 
 void AgentsDialogTest::leavesABrokenFileAlone()

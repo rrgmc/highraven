@@ -200,26 +200,18 @@ Seen in agent-supervisor too. It compares the files that the sessions of one fol
 
 ## A Claude Code mod as a source
 
-A mod is a plugin whose module runs inside the session, unlike a hook, which is a program started for each event. It could tell the watcher what it now has to guess, to ask for or to read from the transcript.
+High Raven has a [mod](watcher.md#the-mod) that says when an approval was given. A mod can say more that the watcher now has to guess or does not know.
 
 Seen in agent-supervisor too, which connects to its sessions through one.
 
-What follows is from the types that come with Claude Code 2.1.358. A small mod that only logs was tried with `claude -p`, in a terminal, in the desktop app and in VS Code, and saw all of it but a parent: [what it saw](claude-code.md#mods).
+What follows is from the types that come with Claude Code 2.1.358, and was [seen with a small mod](claude-code.md#mods), except a subagent's parent.
 
 | The mod's event or call | What it says | What it would help |
 |---|---|---|
-| `session.state` | `busy`, `waiting` with what it waits for, or `idle`, at each change | [an approval that was given](watcher.md#an-approval-that-was-given), for which the watcher asks `claude agents --json` |
-| `session.stop`, `turn.complete` | that I pressed Stop, and why a turn ended | [a turn that is broken off](claude-code.md#a-turn-that-is-broken-off), which is read from the transcript |
-| `session.measure` | how much of each limit is used, and when it starts again | [account usage](watcher.md#account-usage), which is read from the text of `/usage` |
-| the same, `promptCache` | when the cache goes cold, and how many tokens would be written again | [the idea about the cache](#when-a-sessions-cache-goes-cold) |
+| `session.measure`, `promptCache` | when the cache goes cold, and how many tokens would be written again | [the idea about the cache](#when-a-sessions-cache-goes-cold) |
 | `$.agent.list()` | each subagent's task, type, state and parent | [the idea about subagents](#subagents-in-the-details-window) |
 | `turn.step` | the model and the effort of each request | [the idea about the effort](#the-effort-beside-the-model) |
 
-- **Beside the hooks, not in their place:** other agents have no mods, and an older Claude Code may not either.
-- **The version:** mods came with 2.1.287, and `session.state` and `promptCache` with 2.1.333.
-- **To check:** Windows, the JetBrains plugin, and an approval in the desktop app.
-- **To keep in mind:** a mod can hold a session up. A watcher that took the connection and never answered kept `claude -p` from ending for about 31 s. With a limit of 50 ms on each request it was 0.1 s, so every request needs such a limit.
-- **To check:** how it reaches the watcher. agent-supervisor posts to a port on loopback, with a key from a file. With nothing listening the event is lost, unless the mod can use the spool.
-- **To decide:** how it is installed. A mod is a plugin, so each config folder needs it, and the user would see it in their list of plugins.
 - **To decide:** a subagent's task, the effort and the time of the cache would leave the machine, as in the ideas above.
+- **To keep in mind:** it is only there where the user chose it, so all of this has to be optional.
 - **To keep in mind:** it only watches. A mod can also answer approvals and send prompts, which is [answering from the board](running-sessions.md#answering-from-the-board) and a decision of its own.

@@ -1588,9 +1588,9 @@ struct Pictures {
         QDir().mkpath(home + "/.gemini/config");
         QDir().mkpath(home + "/.gemini/antigravity");
         QString error;
-        if (!setUpAgentFolder(paths, {"claude", main}, true, {}, &error) ||
-            !setUpAgentFolder(paths, {"codex", home + "/.codex"}, false, {}, &error) ||
-            !setUpAgentFolder(paths, {"antigravity", home + "/.gemini/config"}, false, {}, &error))
+        if (!setUpAgentFolder(paths, {"claude", main}, {.skill = true}, &error) ||
+            !setUpAgentFolder(paths, {"codex", home + "/.codex"}, {}, &error) ||
+            !setUpAgentFolder(paths, {"antigravity", home + "/.gemini/config"}, {}, &error))
             qWarning("%s", qPrintable(error));
         AgentHooks(claudeHooks(), work,
                    {.hook = home + "/highraven-hook", .dataOption = paths.arguments()})

@@ -1,5 +1,7 @@
 #include "HookEvents.h"
+#include "watcher/Agent.h"
 #include "watcher/AgentEvent.h"
+#include "watcher/ClaudeMod.h"
 #include "watcher/SessionCommand.h"
 
 #include <QJsonArray>
@@ -36,6 +38,7 @@ private slots:
     void ourSkill_data();
     void ourSkill();
     void commands();
+    void theModsState();
 };
 
 void ClaudeAdapterTest::types_data()
@@ -571,6 +574,21 @@ void ClaudeAdapterTest::commands()
     read = readAgentEvent(command.handOver());
     QCOMPARE(read->event.type, EventType::PullRequestLink);
     QCOMPARE(read->event.prUrls, command.pullRequests);
+}
+
+// What our mod says is no event, only what the session does now.
+void ClaudeAdapterTest::theModsState()
+{
+    const auto state = [](const char *status) {
+        const auto read =
+            readAgentEvent(hook(1, kModState, {{"status"_L1, QLatin1StringView(status)}}));
+        return read ? read->sessionState : std::nullopt;
+    };
+    QVERIFY(state("busy") == ListedSession::Works);
+    QVERIFY(state("waiting") == ListedSession::Waits);
+    QVERIFY(state("idle") == ListedSession::Other);
+    QVERIFY(state("a word of the future") == ListedSession::Other);
+    QVERIFY(!readAgentEvent(hook(1, u"Stop"_s))->sessionState);
 }
 
 QTEST_GUILESS_MAIN(ClaudeAdapterTest)

@@ -86,6 +86,7 @@ private slots:
     void spoolsAnEndingFirst();
     void takesItBackWhenItArrived();
     void aStatusLineIsNeverKept();
+    void whatIsLiveOnlyIsNeverKept();
     void doesNothingWhilePaused();
     void aDamagedSettingPausesNothing();
     void skipsOurOwnSummaries();
@@ -293,6 +294,32 @@ void HookProcessTest::aStatusLineIsNeverKept()
     const QJsonObject state = sink.events.first().input;
     QVERIFY(state[QStringLiteral("toolConfirmationPending")].toBool());
     QVERIFY(!state.contains(QStringLiteral("email")));
+}
+
+// The same for what our mod says, whose input goes on as it is.
+void HookProcessTest::whatIsLiveOnlyIsNeverKept()
+{
+    const QByteArray input =
+        R"({"hook_event_name":"HighRavenState","session_id":"s1","status":"busy"})";
+    const QStringList options{QStringLiteral("--live-only"), QStringLiteral("--hand-over-ms"),
+                              QStringLiteral("10000")};
+    const HookCopy copy;
+    const ChildResult alone = runChild(command(copy, options, input));
+    QVERIFY(alone.succeeded());
+    QCOMPARE(alone.output, QByteArray());
+    QCOMPARE(copy.spoolFiles(), QStringList());
+    QVERIFY(!triedToStart(copy));
+
+    InstanceLock lock(copy.paths(), App::Watcher);
+    QCOMPARE(lock.take(), InstanceLock::Result::Taken);
+    RecordingSink sink;
+    Intake intake(copy.paths(), sink, {.spoolInterval = 1h});
+    sink.intake = &intake;
+    QString error;
+    QVERIFY(intake.start(&error));
+    QVERIFY(runChild(command(copy, options, input)).succeeded());
+    QTRY_COMPARE(sink.events.size(), 1);
+    QCOMPARE(sink.events.first().input, QJsonDocument::fromJson(input).object());
 }
 
 void HookProcessTest::doesNothingWhilePaused()

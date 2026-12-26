@@ -223,6 +223,7 @@ void HookJsonTest::takesOnlyTheStateOfAStatusLine()
                              R"({"conversation_id":["x"]})"})
         QCOMPARE(statusLineInput(none), std::string());
     QVERIFY(HookOptions::parse({"--agent", "antigravity", "--status-line"}).statusLine);
+    QVERIFY(HookOptions::parse({"--agent", "claude", "--live-only"}).liveOnly);
 }
 
 QTEST_GUILESS_MAIN(HookJsonTest)

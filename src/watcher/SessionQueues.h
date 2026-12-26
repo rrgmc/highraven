@@ -28,6 +28,7 @@ class SessionCache;
 class Summaries;
 struct CachedSession;
 struct GitHead;
+enum class ListedSession;
 struct WatcherConfig;
 
 // The work on every event (docs/watcher.md, "Handling an event"). The events of one session are
@@ -104,6 +105,8 @@ signals:
     void processesChanged();
     // An event of a session was handled, or could not be.
     void turnMoved(const QString &key);
+    // What a session said that it does, from inside it (AgentEvent::sessionState).
+    void stateTold(const QString &key, highraven::ListedSession state, const QDateTime &at);
     // An event of a session that is known went out.
     void sent(const highraven::Event &event);
 
