@@ -503,8 +503,8 @@ void addPullChip(RowLine &line, const PullStatus &pull, const SessionParts::Repo
                  Time now)
 {
     if (RowPart *chip = line.badge("#"_L1 + QString::number(pull.number), colorOf(pull))) {
-        chip->toolTip = look.checks == SessionLook::Checks::Hidden ? toolTipWithChecks(pull)
-                                                                   : toolTipOf(pull);
+        chip->toolTip =
+            look.checks == SessionLook::Checks::Hidden ? toolTipWithChecks(pull) : toolTipOf(pull);
         chip->link = linkTo(pull.url);
     }
     const QList<Chip> notes = notesOf(pull);
