@@ -1,0 +1,1 @@
+- windows: nobody has seen where the packaged desktop app has its files for a program outside the package. `ClaudeDesktop_windows.cpp` goes by reports and by `docs/platforms.md`. `tst_selectedsessions` passed there.
