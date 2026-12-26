@@ -15,9 +15,8 @@ class SessionListPanel;
 class SessionView;
 
 // The details of the session that is selected in a session list of the same dashboard. It goes by
-// all of them, and shows the session that was selected last, or by the one in the settings:
-// {"list":
-// "<the panel's ID>"}. With nothing selected there, it is empty.
+// all lists there, and shows the session that was selected last. The settings can name one list in
+// their place: {"list": "<the panel's ID>"}. With nothing selected, it is empty.
 class SessionDetailsPanel : public PanelWidget
 {
     Q_OBJECT
