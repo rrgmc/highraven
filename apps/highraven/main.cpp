@@ -24,6 +24,7 @@
 #include "ui/data/PairedChoice.h"
 #include "ui/panels/DataPanelTypes.h"
 #include "ui/panels/PanelRegistry.h"
+#include "ui/rows/NoticePicture.h"
 #include "ui/rows/NoticeStrip.h"
 #include "ui/sessions/NextSession.h"
 #include "ui/sessions/SessionCommands.h"
@@ -35,6 +36,7 @@
 #include <QApplication>
 #include <QDeadlineTimer>
 #include <QMessageBox>
+#include <QMutex>
 #include <QScreen>
 #include <QTimer>
 
@@ -56,6 +58,26 @@ int fail(const QString &message)
     QMessageBox::critical(nullptr, QApplication::applicationDisplayName(), message);
     return 1;
 }
+
+// The looks of the pills, set in the main thread and read in the one that shows the notifications.
+class SharedLooks
+{
+public:
+    void set(const PillLooks &looks)
+    {
+        const QMutexLocker lock(&m_mutex);
+        m_looks = looks;
+    }
+    PillLooks get() const
+    {
+        const QMutexLocker lock(&m_mutex);
+        return m_looks;
+    }
+
+private:
+    mutable QMutex m_mutex;
+    PillLooks m_looks;
+};
 
 // Makes this the one UI of its user and data folder, or sends the one that runs `request`: then
 // gives the exit code. Without a request (as with --hidden), a running one is left alone. The
@@ -158,14 +180,17 @@ int main(int argc, char *argv[])
     // and is told at once.
     QString whyNone;
     auto notifier = systemNotifier(paths, &whyNone);
-    const auto looks = std::make_shared<PillLooks>(); // of the collector that the windows show
+    const auto looks = std::make_shared<SharedLooks>(); // of the collector that the windows show
     if (notifier) {
         NoticeStrip::Look look;
         look.font = QApplication::font();
         look.scale = QApplication::primaryScreen()->devicePixelRatio();
         notifier->setPicture([folder = paths.cacheFolder(App::Ui) + QStringLiteral("/notices"),
-                              look, looks](const Notice &notice) mutable {
-            look.looks = *looks;
+                              look, looks](const Notice &notice,
+                                           Notifier::PictureShape shape) mutable {
+            if (shape == Notifier::PictureShape::Square)
+                return NoticePicture::write(folder, notice, looks->get());
+            look.looks = looks->get();
             look.dark = desktop::systemIsDark();
             return NoticeStrip::write(folder, notice, look);
         });
@@ -173,7 +198,7 @@ int main(int argc, char *argv[])
     Notices notices(paths, *choice.watch(), std::move(notifier), whyNone, Notices::Options());
     CollectorData data(choice);
     QObject::connect(&data, &CollectorData::looksChanged, &data,
-                     [&data, looks] { *looks = data.looks(); });
+                     [&data, looks] { looks->set(data.looks()); });
     const SettledNotices settled(data, notices);
     SessionWindows sessions(data);
     PanelRegistry registry;

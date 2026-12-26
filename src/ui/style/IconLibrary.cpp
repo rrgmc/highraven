@@ -166,7 +166,8 @@ bool paint(QPainter &painter, const QRectF &rect, const QString &id, const QColo
     const bool ownColor = icon->color.isValid() && contrast(icon->color, ground) >= kLeastContrast;
     const QColor color = ownColor ? icon->color : ink;
 
-    static QCache<std::pair<QString, QRgb>, QSvgRenderer> drawings(kKept);
+    // One for each thread: the pictures of the notifications are not painted in the main one.
+    thread_local QCache<std::pair<QString, QRgb>, QSvgRenderer> drawings(kKept);
     const std::pair key(id, color.rgb());
     QSvgRenderer *drawing = drawings.object(key);
     if (!drawing) {

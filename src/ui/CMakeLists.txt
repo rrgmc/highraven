@@ -74,6 +74,7 @@ highraven_add_library(highraven_ui
     rows/FieldColumns.cpp rows/FieldColumns.h
     rows/FieldPills.cpp rows/FieldPills.h
     rows/HoursDelegate.cpp rows/HoursDelegate.h
+    rows/NoticePicture.cpp rows/NoticePicture.h
     rows/NoticeStrip.cpp rows/NoticeStrip.h
     rows/PartsWidget.cpp rows/PartsWidget.h
     rows/RowDelegate.cpp rows/RowDelegate.h

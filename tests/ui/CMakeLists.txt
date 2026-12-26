@@ -47,6 +47,7 @@ highraven_add_test(tst_updatenotifier
 
 highraven_add_test(tst_pilllooks COST 40 SOURCES tst_pilllooks.cpp LIBRARIES highraven_ui)
 
+highraven_add_test(tst_noticepicture SOURCES tst_noticepicture.cpp LIBRARIES highraven_ui)
 highraven_add_test(tst_noticestrip SOURCES tst_noticestrip.cpp LIBRARIES highraven_ui)
 
 highraven_add_test(tst_hiding
