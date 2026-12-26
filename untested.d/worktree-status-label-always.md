@@ -1,0 +1,1 @@
+- windows: the marks of a session's row and the dialog of a layout ran only on macOS. Look at `tst_sessionsymbols`, `tst_sessionrows`, `tst_sessionlayoutsdialog` and `tst_panelsettings`.
