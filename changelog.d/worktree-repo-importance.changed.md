@@ -1,2 +1,0 @@
-- The repositories of a session are in the order of their importance, in the list, in the details and on phones and tablets: first those that it works in, with the one that it changed last at the top, then those with an open pull request, then the rest.
-- The list leaves out a repository that the session only looked at while it changed another, unless it has an open pull request. The details still have it, with a faded name, as all that the session is not busy with.

@@ -1,3 +1,0 @@
-- High Raven no longer works together with versions before 1.7.0, on computers and phones, and does not take over their data. Install 1.7.0 or newer on every device, and start it once, before this version.
-- `highraven-collector renew` is gone. Only the upgrade from a version before 0.6.0 needed it.
-- On phones and tablets, a view that hid the ended sessions with the old switch, and was not changed since, shows them again. Leave them out in its filter.
