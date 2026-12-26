@@ -1,0 +1,2 @@
+- In a session layout, the choice "When the sessions differ" of the project, agent and machine is now "Unless grouped by it". The pill shows unless the list is grouped by it, also when all sessions have the same one. This applies to the desktop, Android and iOS apps, and to the built-in layouts too.
+- In a session layout, "Always" now shows a pill also in a list that is grouped by it. Before, no choice did.

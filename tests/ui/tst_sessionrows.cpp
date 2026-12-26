@@ -169,6 +169,7 @@ private slots:
         session.stateConfidence = Confidence::NotSaid;
         QVERIFY(partsOf(RowPart::Kind::Badge).front().toolTip.contains("Nothing has said yet"));
         QCOMPARE(agentPill().icon, icons::Icon::Agent);
+        useLook(live->data(), {});
         panel->setSettings({{"group", QJsonArray{"agent"}}});
         QCoreApplication::processEvents();
         for (const RowPart &pill : partsOf(RowPart::Kind::Pill))
@@ -453,6 +454,8 @@ private slots:
 
         panel->setSettings({{"group", QJsonArray{"agent", "project", "machine", "account"}}});
         QCoreApplication::processEvents();
+        QCOMPARE(pillsAt(1400).size(), size_t(4)); // always
+        useLook(live->data(), {});
         QVERIFY(pillsAt(1400).empty());
     }
 
@@ -1454,7 +1457,7 @@ private slots:
         change(&SessionLook::title);
         for (const auto field : {&SessionLook::project, &SessionLook::account, &SessionLook::agent,
                                  &SessionLook::machine})
-            change(field, Field::WhenDifferent, Field::Icon);
+            change(field, Field::UnlessGrouped, Field::Icon);
         change(&SessionLook::pills, SessionLook::Pills::Left);
         change(&SessionLook::progress, SessionLook::Progress::Count);
         change(&SessionLook::summary);

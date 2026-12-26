@@ -142,14 +142,14 @@ QTabWidget *SessionLayoutDialog::makeChoices()
 
     addPage(tr("Pills and numbers"));
     addGroup(tr("Pills"));
-    const auto fieldsWith = [](const QString &whenDifferent) {
+    const auto fieldsWith = [](const QString &unlessGrouped) {
         return std::vector<std::pair<QString, SessionLook::Field>>{
             {tr("Always"), SessionLook::Field::Always},
-            {whenDifferent, SessionLook::Field::WhenDifferent},
+            {unlessGrouped, SessionLook::Field::UnlessGrouped},
             {tr("As an icon"), SessionLook::Field::Icon},
             {tr("Hidden"), SessionLook::Field::Hidden}};
     };
-    const auto fields = fieldsWith(tr("When the sessions differ"));
+    const auto fields = fieldsWith(tr("Unless grouped by it"));
     addBox(tr("Project"), u"projectField"_s, &SessionLook::project, fields);
     addBox(tr("Account"), u"accountField"_s, &SessionLook::account,
            fieldsWith(tr("With more than one account")));

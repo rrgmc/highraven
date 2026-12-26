@@ -116,7 +116,7 @@ A line is a day's heading, `{"day": "2026-12-18"}`, or an entry by its `cursor`,
 
 ### pills.json
 
-`expected` has the ID of each session that has a row, with its pills in their order: `project`, `account`, `agent` and `machine`. One without its name is `icon:project`. A session in a collapsed group has no row, but counts when the sessions are compared. With `when_different`, the account goes by the `accounts` instead: it shows when they have more than one name, and those without a name count as one.
+`expected` has the ID of each session that has a row, with its pills in their order: `project`, `account`, `agent` and `machine`. One without its name is `icon:project`. With `unless_grouped`, what the groups of the list name has no pill, and the account has one only when the `accounts` have more than one name. Those without a name count as one.
 
 ### branches.json
 

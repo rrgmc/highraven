@@ -17,9 +17,9 @@ public struct SessionLook: Hashable, Sendable {
     /// A pill of what the session belongs to.
     public enum Field: String, CaseIterable, Sendable {
         case always
-        /// Only when the sessions of the list differ in it.
-        case whenDifferent = "when_different"
-        /// Without its name.
+        /// The account: and only when the collector has several.
+        case unlessGrouped = "unless_grouped"
+        /// Without its name, and unless the list is grouped by it.
         case icon
         case hidden
     }
@@ -70,10 +70,10 @@ public struct SessionLook: Hashable, Sendable {
 
     public var state = Mark.label
     public var status = Mark.label
-    public var project = Field.whenDifferent
-    public var account = Field.whenDifferent
+    public var project = Field.unlessGrouped
+    public var account = Field.unlessGrouped
     public var agent = Field.hidden
-    public var machine = Field.whenDifferent
+    public var machine = Field.unlessGrouped
     public var progress = Progress.bar
     public var summary = true
     public var repositories = Repositories.oneLine

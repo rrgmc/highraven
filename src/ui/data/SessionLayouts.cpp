@@ -56,7 +56,7 @@ SessionLook calmLook()
 {
     SessionLook look;
     look.state = SessionLook::Mark::Symbol;
-    look.project = SessionLook::Field::WhenDifferent;
+    look.project = SessionLook::Field::UnlessGrouped;
     look.account = look.agent = look.machine = SessionLook::Field::Hidden;
     look.progress = SessionLook::Progress::Hidden;
     look.repositories = SessionLook::Repositories::Hidden;
@@ -72,7 +72,7 @@ SessionLook pullRequestsLook()
 {
     SessionLook look;
     look.state = SessionLook::Mark::Symbol;
-    look.project = SessionLook::Field::WhenDifferent;
+    look.project = SessionLook::Field::UnlessGrouped;
     look.account = look.agent = look.machine = SessionLook::Field::Hidden;
     look.progress = SessionLook::Progress::Hidden;
     look.summary = false;

@@ -13,21 +13,18 @@ data class RowPill(
 val PILL_LEVELS: List<GroupLevel> = listOf(GroupLevel.Project, GroupLevel.Account, GroupLevel.Agent, GroupLevel.Machine)
 
 /**
- * Those of the [PILL_LEVELS] in which the sessions are not all alike. Of the account: whether the collector has several
- * [accounts], whichever these sessions have, as one at work of several still has to say which it is.
+ * The pills of one session, in a list with these groups. What the groups name has one only with
+ * [SessionLook.Field.Always]. [hasSeveralAccounts]: whether the collector has them, whichever this list has.
  */
-internal fun differingIn(sessions: List<Session>, accounts: List<Account>): Set<GroupLevel> = PILL_LEVELS.filter { level ->
-    if (level == GroupLevel.Account) areSeveral(accounts) else sessions.any { valueOf(level, it) != valueOf(level, sessions.first()) }
-}.toSet()
-
-/**
- * The pills of one session, in a list with these groups whose sessions differ in [differing]
- * ([SessionList.differing]). What the groups name has none.
- */
-fun pillsOf(session: Session, look: SessionLook, group: List<GroupLevel>, differing: Set<GroupLevel>): List<RowPill> =
+fun pillsOf(session: Session, look: SessionLook, group: List<GroupLevel>, hasSeveralAccounts: Boolean): List<RowPill> =
     PILL_LEVELS.mapNotNull { level ->
         val value = valueOf(level, session)
         val field = look.fieldAt(level)
-        val isHidden = field == SessionLook.Field.Hidden || (field == SessionLook.Field.WhenDifferent && level !in differing)
-        if (value.isEmpty() || level in group || isHidden) null else RowPill(level, value, field == SessionLook.Field.Icon)
+        val isShown = when (field) {
+            SessionLook.Field.Always -> true
+            SessionLook.Field.UnlessGrouped -> level !in group && (level != GroupLevel.Account || hasSeveralAccounts)
+            SessionLook.Field.Icon -> level !in group
+            SessionLook.Field.Hidden -> false
+        }
+        if (value.isEmpty() || !isShown) null else RowPill(level, value, field == SessionLook.Field.Icon)
     }

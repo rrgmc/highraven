@@ -13,9 +13,9 @@ namespace highraven
 struct SessionLook {
     enum class Mark { Label, Symbol, Hidden }; // a badge, or only its colored shape
     enum class Title { Beside, Below };
-    // Of what it belongs to: always, only when the sessions of the list differ in it, or without
-    // its name.
-    enum class Field { Always, WhenDifferent, Icon, Hidden };
+    // Of what it belongs to: always, unless the list is grouped by it (the account: and only when
+    // the collector has several), or the same without its name whatever the accounts.
+    enum class Field { Always, UnlessGrouped, Icon, Hidden };
     // Where those pills are. At the left of a list whose titles have a line of their own, they
     // start at one place in all rows.
     enum class Pills { Right, Left };
@@ -31,10 +31,10 @@ struct SessionLook {
     Mark status = Mark::Label;
     // The status, or on a line of its own under it. With neither state nor status, it is alone.
     Title title = Title::Beside;
-    Field project = Field::WhenDifferent;
-    Field account = Field::WhenDifferent;
-    Field agent = Field::WhenDifferent;
-    Field machine = Field::WhenDifferent;
+    Field project = Field::UnlessGrouped;
+    Field account = Field::UnlessGrouped;
+    Field agent = Field::UnlessGrouped;
+    Field machine = Field::UnlessGrouped;
     Pills pills = Pills::Right;
     Progress progress = Progress::Bar;
     bool summary = true;

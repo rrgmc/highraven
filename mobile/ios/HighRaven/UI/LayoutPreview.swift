@@ -10,7 +10,7 @@ struct LayoutPreview: View {
     var body: some View {
         let list = PreviewSessions.list
         let grounds = list.rows.grounds(look, order: PreviewSessions.settings.order)
-        let rowLook = ListLook(look, group: PreviewSessions.settings.group, differing: list.differing)
+        let rowLook = ListLook(look, group: PreviewSessions.settings.group)
         VStack(spacing: 0) {
             ForEach(list.rows, id: \.id) { row in
                 if case .session(let session, _) = row {

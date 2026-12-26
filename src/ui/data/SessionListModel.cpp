@@ -9,7 +9,6 @@
 #include <QUrl>
 
 #include <algorithm>
-#include <functional>
 #include <limits>
 #include <map>
 #include <utility>
@@ -201,7 +200,7 @@ private:
         row.session = known;
         for (const GroupLevel pill : kPillLevels) {
             SessionField field = fieldOf(session, pill);
-            if (!field.text.isEmpty() && !m_settings.group.contains(pill))
+            if (!field.text.isEmpty())
                 row.fields.push_back(std::move(field));
         }
         row.showsCategory = !m_groupsCategory;
@@ -365,25 +364,6 @@ QStringList sessionsIn(const QMimeData *mime)
     return ids;
 }
 
-std::vector<GroupLevel> differingOf(const std::vector<SessionPointer> &sessions,
-                                    const QList<Account> &accounts)
-{
-    std::vector<GroupLevel> differing;
-    for (const GroupLevel level : kPillLevels) {
-        const auto textOf = [level](const SessionPointer &known) {
-            return fieldOf(known->session, level).text;
-        };
-        // One account at work of several still has to say which it is.
-        const bool differs = level == GroupLevel::Account
-                                 ? areSeveral(accounts)
-                                 : std::ranges::adjacent_find(sessions, std::ranges::not_equal_to(),
-                                                              textOf) != sessions.end();
-        if (differs)
-            differing.push_back(level);
-    }
-    return differing;
-}
-
 SessionLook::Field choiceOf(const SessionLook &look, GroupLevel level)
 {
     switch (level) {
@@ -433,8 +413,7 @@ SessionField fieldOf(const Session &session, GroupLevel level)
 
 SessionRows rowsOf(const QHash<QString, SessionPointer> &sessions, const Categories &categories,
                    const SessionListSettings &settings, const SessionSearch &search, Time now,
-                   const SessionFilter &outer, const AttentionChoices &attention,
-                   const QList<Account> &accounts)
+                   const SessionFilter &outer, const AttentionChoices &attention)
 {
     // Asked for alone, "Hidden" is one of the work statuses that the filter wants.
     SessionFilter ofArchived = settings.filter;
@@ -460,18 +439,21 @@ SessionRows rowsOf(const QHash<QString, SessionPointer> &sessions, const Categor
                       Order{settings.needsInputFirst, settings.order, settings.isReversed(), now});
     Builder builder(settings, categories, attention);
     builder.add(shown, 0, {}, std::nullopt);
-    return {std::move(builder.rows), int(shown.size()), needsInputCount,
-            differingOf(shown, accounts)};
+    return {std::move(builder.rows), int(shown.size()), needsInputCount};
 }
 
-void takeFields(SessionRows &built, const SessionLook &look)
+void takeFields(SessionRows &built, const SessionLook &look, const QList<GroupLevel> &group,
+                const QList<Account> &accounts)
 {
     using Field = SessionLook::Field;
+    const bool hasSeveralAccounts = areSeveral(accounts);
     const auto isHidden = [&](const SessionField &field) {
         const Field choice = choiceOf(look, field.level);
-        return choice == Field::Hidden ||
-               (choice == Field::WhenDifferent &&
-                std::ranges::find(built.differing, field.level) == built.differing.end());
+        if (choice == Field::Always || choice == Field::Hidden)
+            return choice == Field::Hidden;
+        return group.contains(field.level) ||
+               (choice == Field::UnlessGrouped && field.level == GroupLevel::Account &&
+                !hasSeveralAccounts);
     };
     for (SessionRow &row : built.rows) {
         std::erase_if(row.fields, isHidden);
@@ -615,8 +597,8 @@ std::vector<SessionRow> SessionListModel::build()
 {
     m_attention = m_data.attention();
     SessionRows built = rowsOf(m_data.sessions(), m_data.categories(), m_settings, m_data.search(),
-                               m_data.asOf(), m_outerFilter, m_attention, m_data.accounts());
-    takeFields(built, m_look);
+                               m_data.asOf(), m_outerFilter, m_attention);
+    takeFields(built, m_look, m_settings.group, m_data.accounts());
     if (m_settings.groupColoring == GroupColoring::Each) {
         for (const SessionRow &row : built.rows) {
             // The others have a color of their own already.

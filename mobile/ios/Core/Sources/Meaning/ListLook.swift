@@ -3,18 +3,20 @@ import Foundation
 /// How the rows of one list look: worked out once for the list, and not for each row.
 public struct ListLook: Hashable, Sendable {
     public var look: SessionLook
-    /// The groups of the list. What they name has no pill, and no category.
+    /// The groups of the list. What they name has no category, and no pill unless it always shows.
     public var group: [GroupLevel]
-    /// In what the sessions of the list are not all alike: `SessionList.differing`.
-    public var differing: Set<GroupLevel>
+    /// Whether the collector has them, which says if a session's account needs its pill.
+    public var hasSeveralAccounts: Bool
 
-    public init(_ look: SessionLook = SessionLook(), group: [GroupLevel] = [], differing: Set<GroupLevel> = []) {
+    public init(_ look: SessionLook = SessionLook(), group: [GroupLevel] = [], hasSeveralAccounts: Bool = false) {
         self.look = look
         self.group = group
-        self.differing = differing
+        self.hasSeveralAccounts = hasSeveralAccounts
     }
 
-    public func pills(of session: Session) -> [RowPill] { session.pills(look, group: group, differing: differing) }
+    public func pills(of session: Session) -> [RowPill] {
+        session.pills(look, group: group, hasSeveralAccounts: hasSeveralAccounts)
+    }
 }
 
 /// What is behind a row, besides the plain ones.

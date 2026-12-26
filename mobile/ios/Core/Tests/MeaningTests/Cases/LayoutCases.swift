@@ -25,12 +25,12 @@ import Testing
         let look = SessionLook(json: one.input.object("choices"))
         let list = SessionList(
             one.input.objects("sessions").map(Session.init(json:)), categories: Categories(json: [:]),
-            settings: settings, now: try #require(one.input.time("now")),
-            accounts: Account.list(from: one.input))
+            settings: settings, now: try #require(one.input.time("now")))
+        let accounts = Account.list(from: one.input)
         var pills: JSONObject = [:]
         for case .session(let session, _) in list.rows {
             pills[session.id] = .texts(
-                session.pills(look, group: settings.group, differing: list.differing).map {
+                session.pills(look, group: settings.group, hasSeveralAccounts: accounts.areSeveral).map {
                     ($0.isIcon ? "icon:" : "") + $0.level.rawValue
                 })
         }

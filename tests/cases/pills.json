@@ -1,12 +1,13 @@
 {
-  "about": "Which pills each session of a list has, for the choices of a layout, by the sessions that the list lets in.",
+  "about": "Which pills each session of a list has, for the choices of a layout, by the groups of the list.",
   "cases": [
     {
       "name": "alike in everything",
+      "why": "The sessions do not have to differ. The account has no pill, as the collector has no other.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": []},
-        "choices": {"project": "when_different", "account": "when_different", "agent": "when_different", "machine": "when_different"},
+        "choices": {"project": "unless_grouped", "account": "unless_grouped", "agent": "unless_grouped", "machine": "unless_grouped"},
         "sessions": [
           {
             "id": "a",
@@ -28,100 +29,7 @@
           }
         ]
       },
-      "expected": {"a": [], "b": []}
-    },
-    {
-      "name": "a single session",
-      "input": {
-        "now": "2026-12-18T12:00:00.000Z",
-        "settings": {"group": []},
-        "choices": {"project": "when_different", "account": "when_different", "agent": "when_different", "machine": "when_different"},
-        "sessions": [
-          {
-            "id": "a",
-            "state": "working",
-            "project": "example/shop",
-            "account": "work",
-            "agent": "claude",
-            "machine": "laptop",
-            "last_event_at": "2026-12-18T11:55:00.000Z"
-          }
-        ]
-      },
-      "expected": {"a": []}
-    },
-    {
-      "name": "different in one field",
-      "input": {
-        "now": "2026-12-18T12:00:00.000Z",
-        "settings": {"group": []},
-        "choices": {"project": "when_different", "account": "when_different", "agent": "when_different", "machine": "when_different"},
-        "sessions": [
-          {
-            "id": "a",
-            "state": "working",
-            "project": "example/shop",
-            "account": "work",
-            "agent": "claude",
-            "machine": "laptop",
-            "last_event_at": "2026-12-18T11:55:00.000Z"
-          },
-          {
-            "id": "b",
-            "state": "working",
-            "project": "example/shop",
-            "account": "work",
-            "agent": "claude",
-            "machine": "desktop",
-            "last_event_at": "2026-12-18T11:55:00.000Z"
-          }
-        ]
-      },
-      "expected": {"a": ["machine"], "b": ["machine"]}
-    },
-    {
-      "name": "different in all",
-      "input": {
-        "now": "2026-12-18T12:00:00.000Z",
-        "settings": {"group": []},
-        "choices": {"project": "when_different", "account": "when_different", "agent": "when_different", "machine": "when_different"},
-        "accounts": [{"id": "1", "name": "work"}, {"id": "2", "name": "home"}],
-        "sessions": [
-          {
-            "id": "a",
-            "state": "working",
-            "project": "example/shop",
-            "account": "work",
-            "agent": "claude",
-            "machine": "laptop",
-            "last_event_at": "2026-12-18T11:55:00.000Z"
-          },
-          {
-            "id": "b",
-            "state": "working",
-            "project": "example/docs",
-            "account": "home",
-            "agent": "codex",
-            "machine": "desktop",
-            "last_event_at": "2026-12-18T11:55:00.000Z"
-          }
-        ]
-      },
-      "expected": {"a": ["project", "account", "agent", "machine"], "b": ["project", "account", "agent", "machine"]}
-    },
-    {
-      "name": "one of three is another",
-      "input": {
-        "now": "2026-12-18T12:00:00.000Z",
-        "settings": {"group": []},
-        "choices": {"project": "when_different", "account": "when_different", "agent": "when_different", "machine": "when_different"},
-        "sessions": [
-          {"id": "a", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
-          {"id": "b", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
-          {"id": "c", "state": "working", "project": "example/docs", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"}
-        ]
-      },
-      "expected": {"a": ["project"], "b": ["project"], "c": ["project"]}
+      "expected": {"a": ["project", "agent", "machine"], "b": ["project", "agent", "machine"]}
     },
     {
       "name": "one of several accounts",
@@ -129,7 +37,7 @@
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": []},
-        "choices": {"project": "when_different", "account": "when_different", "agent": "when_different", "machine": "when_different"},
+        "choices": {"project": "unless_grouped", "account": "unless_grouped", "agent": "unless_grouped", "machine": "unless_grouped"},
         "accounts": [{"id": "1", "name": "work"}, {"id": "2", "name": "home"}],
         "sessions": [
           {"id": "a", "state": "working", "account": "work", "last_event_at": "2026-12-18T11:55:00.000Z"},
@@ -144,7 +52,7 @@
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": []},
-        "choices": {"project": "when_different", "account": "when_different", "agent": "when_different", "machine": "when_different"},
+        "choices": {"project": "unless_grouped", "account": "unless_grouped", "agent": "unless_grouped", "machine": "unless_grouped"},
         "accounts": [{"id": "1", "name": "work"}],
         "sessions": [
           {"id": "a", "state": "working", "account": "work", "last_event_at": "2026-12-18T11:55:00.000Z"},
@@ -159,7 +67,7 @@
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": []},
-        "choices": {"project": "when_different", "account": "when_different", "agent": "when_different", "machine": "when_different"},
+        "choices": {"project": "unless_grouped", "account": "unless_grouped", "agent": "unless_grouped", "machine": "unless_grouped"},
         "accounts": [{"id": "1", "name": "work"}, {"id": "2", "name": "work"}],
         "sessions": [
           {"id": "a", "state": "working", "account": "work", "last_event_at": "2026-12-18T11:55:00.000Z"}
@@ -173,7 +81,7 @@
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": []},
-        "choices": {"project": "when_different", "account": "when_different", "agent": "when_different", "machine": "when_different"},
+        "choices": {"project": "unless_grouped", "account": "unless_grouped", "agent": "unless_grouped", "machine": "unless_grouped"},
         "accounts": [{"id": "1", "name": "work"}, {"id": "2", "name": ""}],
         "sessions": [
           {"id": "a", "state": "working", "account": "work", "last_event_at": "2026-12-18T11:55:00.000Z"},
@@ -183,78 +91,11 @@
       "expected": {"a": ["account"], "b": []}
     },
     {
-      "name": "capital letters differ",
-      "input": {
-        "now": "2026-12-18T12:00:00.000Z",
-        "settings": {"group": []},
-        "choices": {"project": "when_different", "account": "when_different", "agent": "when_different", "machine": "when_different"},
-        "sessions": [
-          {"id": "a", "state": "working", "machine": "Laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
-          {"id": "b", "state": "working", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"}
-        ]
-      },
-      "expected": {"a": ["machine"], "b": ["machine"]}
-    },
-    {
-      "name": "also in a closed group",
-      "why": "Only the group of b is closed. A pill does not come and go with a tap on a group.",
-      "input": {
-        "now": "2026-12-18T12:00:00.000Z",
-        "settings": {"group": ["project"], "collapsed": ["project=example%2Fshop"]},
-        "choices": {"project": "when_different", "account": "when_different", "agent": "when_different", "machine": "when_different"},
-        "sessions": [
-          {
-            "id": "a",
-            "state": "working",
-            "project": "example/docs",
-            "account": "work",
-            "machine": "laptop",
-            "last_event_at": "2026-12-18T11:55:00.000Z"
-          },
-          {
-            "id": "b",
-            "state": "working",
-            "project": "example/shop",
-            "account": "work",
-            "machine": "desktop",
-            "last_event_at": "2026-12-18T11:55:00.000Z"
-          }
-        ]
-      },
-      "expected": {"a": ["machine"]}
-    },
-    {
-      "name": "not what the filter leaves out",
-      "input": {
-        "now": "2026-12-18T12:00:00.000Z",
-        "settings": {"group": [], "filter": {"state": {"exclude": ["ended"]}}},
-        "choices": {"project": "when_different", "account": "when_different", "agent": "when_different", "machine": "when_different"},
-        "sessions": [
-          {"id": "a", "state": "working", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
-          {"id": "b", "state": "ended", "machine": "desktop", "last_event_at": "2026-12-18T11:55:00.000Z"}
-        ]
-      },
-      "expected": {"a": []}
-    },
-    {
-      "name": "not what is archived",
-      "input": {
-        "now": "2026-12-18T12:00:00.000Z",
-        "settings": {"group": []},
-        "choices": {"project": "when_different", "account": "when_different", "agent": "when_different", "machine": "when_different"},
-        "sessions": [
-          {"id": "a", "state": "working", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
-          {"id": "b", "state": "working", "machine": "desktop", "last_event_at": "2026-12-18T11:55:00.000Z", "archived": true}
-        ]
-      },
-      "expected": {"a": []}
-    },
-    {
       "name": "a field that the groups name",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": ["project"]},
-        "choices": {"project": "when_different", "account": "when_different", "agent": "when_different", "machine": "when_different"},
+        "choices": {"project": "unless_grouped", "account": "unless_grouped", "agent": "unless_grouped", "machine": "unless_grouped"},
         "sessions": [
           {"id": "a", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "b", "state": "working", "project": "example/docs", "machine": "desktop", "last_event_at": "2026-12-18T11:55:00.000Z"}
@@ -267,13 +108,50 @@
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": ["machine", "project"]},
-        "choices": {"project": "always", "account": "always", "agent": "always", "machine": "always"},
+        "choices": {"project": "unless_grouped", "account": "unless_grouped", "agent": "unless_grouped", "machine": "unless_grouped"},
         "sessions": [
           {"id": "a", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "b", "state": "working", "project": "example/docs", "machine": "desktop", "last_event_at": "2026-12-18T11:55:00.000Z"}
         ]
       },
       "expected": {"a": [], "b": []}
+    },
+    {
+      "name": "always, also what the groups name",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": ["project"]},
+        "choices": {"project": "always", "account": "always", "agent": "always", "machine": "always"},
+        "sessions": [
+          {"id": "a", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"}
+        ]
+      },
+      "expected": {"a": ["project", "machine"]}
+    },
+    {
+      "name": "as icons, but for what the groups name",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": ["project"]},
+        "choices": {"project": "icon", "account": "icon", "agent": "icon", "machine": "icon"},
+        "sessions": [
+          {"id": "a", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"}
+        ]
+      },
+      "expected": {"a": ["icon:machine"]}
+    },
+    {
+      "name": "one of several accounts that the groups name",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": ["account"]},
+        "choices": {"account": "unless_grouped"},
+        "accounts": [{"id": "1", "name": "work"}, {"id": "2", "name": "home"}],
+        "sessions": [
+          {"id": "a", "state": "working", "account": "work", "last_event_at": "2026-12-18T11:55:00.000Z"}
+        ]
+      },
+      "expected": {"a": []}
     },
     {
       "name": "always",
@@ -351,7 +229,7 @@
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": []},
-        "choices": {"project": "always", "account": "when_different", "agent": "icon", "machine": "when_different"},
+        "choices": {"project": "always", "account": "unless_grouped", "agent": "icon", "machine": "unless_grouped"},
         "accounts": [{"id": "1", "name": "work"}, {"id": "2", "name": "home"}],
         "sessions": [
           {
@@ -374,7 +252,7 @@
           }
         ]
       },
-      "expected": {"a": ["project", "account", "icon:agent"], "b": ["project", "account", "icon:agent"]}
+      "expected": {"a": ["project", "account", "icon:agent", "machine"], "b": ["project", "account", "icon:agent", "machine"]}
     }
   ]
 }
