@@ -1,6 +1,7 @@
 // The approvals that I gave, which no hook tells, with a program in the place of claude.
 #include "QueueFixture.h"
 #include "collector/SessionTimeline.h"
+#include "support/TestGuard.h"
 #include "support/Wait.h"
 #include "watcher/Agent.h"
 #include "watcher/AnsweredApprovals.h"
@@ -126,6 +127,7 @@ private:
 
 void AnsweredApprovalsTest::init()
 {
+    testing::guardPrograms();
     cleanup();
     m_fixture = std::make_unique<QueueFixture>();
     m_fixture->write(u"claude/answer"_s, R"({"loggedIn": false, "authMethod": "none"})");
