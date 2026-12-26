@@ -18,7 +18,7 @@
             return system.files.fileExistsAtPath('/Applications/' + name + '.app');
         }
         function isNew() {
-            return !has('High Raven Reporter') && !has('High Raven Collector');
+            return !has('High Raven Collector');
         }
     ]]></script>
 

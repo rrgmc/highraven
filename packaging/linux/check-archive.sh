@@ -344,44 +344,6 @@ if [ "$PART" = desktop ]; then
         works "$name has ended" until_true none_runs "$name"
     done
     works "what they stored stays" test -f "$DATA/watcher/collectors.json"
-
-    # Reporter ran without its app, and the collector had an app of its own, with the name of today's,
-    # which ran and started at sign-in (docs/one-app.md, "From the two apps of today"). Copies of the
-    # headless collector stand in for both: install.sh stops them with the same commands.
-    echo "== From 0.4.0"
-    AUTOSTART=/home/me/.config/autostart
-    TRAY=$PLACE/highraven-collector-tray
-    rm -rf "$DATA" $AUTOSTART
-    unpack highraven
-    works "installs" sh "$PLACE/install.sh"
-    cp "$COLLECTOR" "$PLACE/highraven-reporter"
-    rm "$TRAY" && cp "$COLLECTOR" "$TRAY"
-    mkdir -p $AUTOSTART
-    entry=$AUTOSTART/com.rangelreale.highraven.collector.desktop
-    printf '[Desktop Entry]\nType=Application\nName=High Raven Collector\nExec=%s\n' "$TRAY" > "$entry"
-    old_menu=$SHARE/applications/highraven-reporter-tray.desktop
-    cp "$entry" "$old_menu"
-    "$TRAY" run storing > /tmp/old-collector 2>&1 &
-    works "its collector's app runs" until_true is_there
-    "$PLACE/highraven-reporter" run watching > /tmp/old-reporter 2>&1 &
-    works "and Reporter, which finds it" until_true reached
-    key=$(sha256sum "$DATA/collector/identity.pem")
-    old=$(running highraven-collector-tray)
-    unpack highraven
-    works "upgrades" sh "$PLACE/install.sh"
-    works "today's app runs in place of the old one" \
-        until_true another_runs highraven-collector-tray "$old"
-    works "and the headless collector" until_true one_runs highraven-collector
-    works "Reporter has ended" until_true none_runs highraven-reporter
-    is "and is gone, from the menu too" "$(ls "$PLACE"/highraven-reporter* "$old_menu" 2> /dev/null)" ""
-    works "this computer is the primary" until_true \
-        grep -q '"role": "primary"' "$DATA/collector/config.json"
-    is "with the same key" "$(sha256sum "$DATA/collector/identity.pem")" "$key"
-    works "and is found" until_true reached
-    works "the app starts at sign-in" test -f "$entry"
-    works "removes" sh "$PLACE/uninstall.sh"
-    for name in $APPS; do works "$name has ended" until_true none_runs "$name"; done
-    works "and it starts at sign-in no more" test ! -e "$entry"
     finish
 fi
 
@@ -495,29 +457,4 @@ has "the rest of the settings stays" "$(cat "$CLAUDE/settings.json")" some-model
 has "and the other hooks of Antigravity" "$(cat .gemini/config/hooks.json)" '"other"'
 works "what it stored stays" test -f "$DATA/watcher/collectors.json"
 works "and the board has ended" until_true none_runs highraven-collector
-
-# Reporter had an archive of its own, whose folder is beside this one, and the hooks run from there.
-echo "== From before 0.6.0"
-OLD=/home/me/highraven-reporter
-rm -rf "$DATA" "$PLACE"
-unpack
-mkdir "$OLD" && cp -a "$PLACE/new/." "$OLD" && mv "$OLD/highraven-collector" "$OLD/highraven-reporter"
-works "the old hooks" "$OLD/highraven-reporter" install --dir "$CLAUDE"
-has "run from the old folder" "$(cat "$CLAUDE/settings.json")" "$OLD/highraven-hook"
-"$OLD/highraven-reporter" run watching > /tmp/old-reporter 2>&1 &
-works "Reporter runs" until_true one_runs highraven-reporter
-said=$(sh "$PLACE/install.sh" 2>&1)
-is "installs beside it" $? 0
-has "and says that its folder can go" "$said" "rm -r $OLD"
-works "Reporter has ended" until_true none_runs highraven-reporter
-works "the collector runs in its place" until_true runs
-is "the hooks run from the new folder" \
-    "$(grep -c "$OLD" "$CLAUDE/settings.json") $(grep -c -m 1 "$HOOK" "$CLAUDE/settings.json")" "0 1"
-rm -rf "$OLD"
-works "stops" "$COLLECTOR" stop
-mv "$DATA/watcher" "$DATA/reporter"
-works "takes over the old folder" "$COLLECTOR" renew
-works "with what is in it" test -f "$DATA/watcher/agent-folders.json"
-works "which is gone" test ! -e "$DATA/reporter"
-works "removes" sh "$PLACE/uninstall.sh"
 finish

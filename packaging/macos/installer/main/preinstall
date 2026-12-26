@@ -1,24 +1,12 @@
 #!/bin/sh
 # Ends what runs, so that no program goes on with half of another version, and notes what is to start
 # afterwards: what ran, and what was not there before.
-#
-# Before 0.6.0 the collector was a part of the app High Raven Reporter, which goes. In 0.4.0 it had
-# an app of its own as well, under the name of today's: when that ran, a headless collector takes its
-# place ("storing", in finish). Where it ran or started at sign-in, the app of today takes it over
-# now rather than at some later start: its first start makes this Mac the primary.
 
 . "$(dirname "$0")/common.sh"
 
 mkdir -p "/Library/Application Support/High Raven"
 rm -f "$TO_START" # never written through a link
 : > "$TO_START"
-
-# The first prerelease had the apps in a folder of their own.
-OLD=
-for folder in "$APPS" "$APPS/High Raven"; do
-    [ ! -d "$folder/High Raven Reporter.app" ] || OLD=1
-done
-runs() { is_running "$APPS/$1" || is_running "$APPS/High Raven/$1"; }
 
 stop() { # <app without .app> <program> <command>
     program="$1.app/Contents/MacOS/$2"
@@ -35,51 +23,14 @@ stop() { # <app without .app> <program> <command>
     sleep 1
 }
 
-starts_at_sign_in() { # the collector's own app of 0.4.0
-    [ -f "$(user_home)/Library/LaunchAgents/com.rangelreale.highraven.collector.plist" ]
-}
-
 if has_user; then
-    if [ -n "$OLD" ]; then
-        if runs "High Raven Collector"; then # it first, as the others look for it
-            printf '%s\n' storing collector >> "$TO_START"
-        elif runs "High Raven Reporter" || starts_at_sign_in ||
-            [ ! -d "$APPS/High Raven Reporter.app" ]; then
-            echo collector >> "$TO_START"
+    for what in collector ui; do
+        app="$APPS/$(name_of "$what")"
+        if is_running "$app" || [ ! -d "$app.app" ]; then
+            echo "$what" >> "$TO_START"
         fi
-        echo old >> "$TO_START"
-    elif runs "High Raven Collector" || [ ! -d "$APPS/High Raven Collector.app" ]; then
-        echo collector >> "$TO_START"
-    fi
-    if runs "High Raven" || [ ! -d "$APPS/High Raven.app" ]; then
-        echo ui >> "$TO_START"
-    fi
-    for folder in "$APPS" "$APPS/High Raven"; do
-        stop "$folder/High Raven" highraven quit
-        stop "$folder/High Raven Reporter" highraven-reporter stop
-        stop "$folder/High Raven Collector" highraven-collector stop
     done
-fi
-
-if [ -n "$OLD" ]; then
-    rm -rf "$APPS/High Raven Reporter.app" "$APPS/High Raven Collector.app"
-fi
-# The receipts of parts that are gone, where there are any.
-receipts=$(pkgutil --pkgs 2> /dev/null || true)
-for receipt in com.rangelreale.highraven.collector com.rangelreale.highraven.startreporter; do
-    if printf '%s\n' "$receipts" | grep -qx "$receipt"; then
-        pkgutil --forget "$receipt" > /dev/null 2>&1 || true
-    fi
-done
-# From within the folder, once it is certain where that is: every administrator's program may put a
-# link in its place at any time, and root would delete what that leads to.
-if [ -d "/Applications/High Raven/High Raven Reporter.app" ]; then
-    (
-        real=$(cd "$APPS" && pwd -P) || exit
-        cd "/Applications/High Raven" || exit
-        [ "$(pwd -P)" = "$real/High Raven" ] || exit
-        rm -rf "High Raven.app" "High Raven Reporter.app" "High Raven Collector.app"
-    ) || true
-    rmdir "/Applications/High Raven" 2> /dev/null || true # what else is in it stays
+    stop "$APPS/High Raven" highraven quit
+    stop "$APPS/High Raven Collector" highraven-collector stop
 fi
 exit 0
