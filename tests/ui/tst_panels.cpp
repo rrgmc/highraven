@@ -89,8 +89,8 @@ private slots:
         QCOMPARE(ids, (QStringList{"sessions", "activity", "notifications", "hours", "usage"}));
     }
 
-    // Each setting of the card Time, and two Hours panels side by side that count the same day
-    // each as it says (docs/milestones.md, M19).
+    // Two Hours panels side by side count the same day, each as it says. What each setting counts
+    // is in the collector's tst_board.
     void hoursCountAsTheySay()
     {
         QApplication::setStyle(new AppStyle);
@@ -147,36 +147,12 @@ private slots:
         QVERIFY(total(*second)->text().endsWith(" worked or waiting"_L1));
         QVERIFY(total(*second)->toolTip().startsWith("Working and waiting for my answer"_L1));
 
-        // Each setting alone, from the default.
-        const auto set = [&first](const HoursCount &count) {
-            first->setSettings({{"count", count.toJson()}});
-        };
-        HoursCount count;
-        set(count);
-        QTRY_COMPARE(hourOf(*today, hour),
-                     (QStringList{u"hour 70"_s, u"leads 50"_s, u"asks 20"_s}));
-        count.background = false;
-        set(count);
-        QTRY_COMPARE(hourOf(*today, hour),
-                     (QStringList{u"hour 30"_s, u"asks 20"_s, u"leads 10"_s}));
-        count = {};
-        count.waiting = true;
-        set(count);
-        QTRY_COMPARE(hourOf(*today, hour),
-                     (QStringList{u"hour 100"_s, u"leads 50"_s, u"asks 50"_s}));
-        count.longestWait = 10min;
-        set(count);
-        QTRY_COMPARE(hourOf(*today, hour),
+        // A new choice asks the collector again.
+        waits.background = true;
+        waits.longestWait = 10min;
+        second->setSettings({{"count", waits.toJson()}});
+        QTRY_COMPARE(hourOf(*counted, hour),
                      (QStringList{u"hour 80"_s, u"leads 50"_s, u"asks 30"_s}));
-        count = {};
-        count.least = 30min;
-        set(count);
-        QTRY_COMPARE(hourOf(*today, hour), (QStringList{u"hour 50"_s, u"leads 50"_s}));
-        count = {};
-        count.list = HoursCount::List::SummaryOrWorked;
-        set(count);
-        QTRY_COMPARE(hourOf(*today, hour),
-                     (QStringList{u"hour 70"_s, u"summed 0"_s, u"leads 50"_s, u"asks 20"_s}));
     }
 
     // Sharp on a screen with a scale, and with nothing around the shape.

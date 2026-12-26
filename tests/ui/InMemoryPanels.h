@@ -133,13 +133,6 @@ public:
             bindBoard(place, entry);
     }
 
-    void removeBoard(const QString &place)
-    {
-        if (m_activePlace == place)
-            disconnectBoard();
-        m_boards.remove(place);
-    }
-
     void start() override
     {
         if (!m_choiceConnected) {
@@ -187,7 +180,7 @@ public:
             return;
         }
         const auto it = m_boards.constFind(current->address);
-        if (!m_online || it == m_boards.constEnd() || !it->board) {
+        if (it == m_boards.constEnd() || !it->board) {
             disconnectBoard();
             setState(State::Offline,
                      current->address.isEmpty()
@@ -203,14 +196,6 @@ public:
         m_lastNotice = m_activeBoard->newestNoticeId();
         setState(State::Connected);
         emit reset();
-    }
-
-    // Simulates losing or regaining the collector without any socket or timeout.
-    void setOnline(bool online)
-    {
-        m_online = online;
-        if (m_started)
-            reconnect();
     }
 
     // Holds outgoing requests instead of running them immediately, so a test can assert what the UI
@@ -685,7 +670,6 @@ private:
     qint64 m_lastNotice = 0;
     bool m_choiceConnected = false;
     bool m_started = false;
-    bool m_online = true;
     bool m_holdRequests = false;
     std::deque<std::function<void()>> m_held;
 };
@@ -745,8 +729,6 @@ struct InMemoryPanels {
         m_data.start();
         return m_data.isLive();
     }
-    void goOffline() { client().setOnline(false); }
-    void goOnline() { client().setOnline(true); }
 
     void addBoard(const QString &place, Board &board, const QString &copiedFrom = {})
     {
@@ -756,7 +738,6 @@ struct InMemoryPanels {
     {
         client().addBoard(place, *board, copiedFrom);
     }
-    void removeBoard(const QString &place) { client().removeBoard(place); }
 
     std::unique_ptr<PanelWidget> make(const QString &type, const QJsonObject &settings = {})
     {

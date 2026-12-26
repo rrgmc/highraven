@@ -1,5 +1,6 @@
 // The panel with the usage of the accounts, over the real collector.
 #include "InMemoryPanels.h"
+#include "support/VirtualTime.h"
 #include "ui/data/Texts.h"
 #include "ui/data/UsageModel.h"
 #include "ui/panels/UsagePanel.h"
@@ -29,6 +30,9 @@ using Trouble = UsageReading::Trouble;
 class UsagePanelTest : public QObject
 {
     Q_OBJECT
+
+public:
+    static void initMain() { VirtualTime::installForGui(); }
 
 private slots:
     void initTestCase() { QApplication::setStyle(new AppStyle); }
@@ -136,13 +140,12 @@ private slots:
     void timeGoesOn()
     {
         UsageReading reading = claude();
-        reading.limits = {{.minutes = 300, .used = 24, .resetsAt = currentTime() + 2s}};
+        reading.limits = {{.minutes = 300, .used = 24, .resetsAt = currentTime() + 5min}};
         open();
         take({reading});
         QCOMPARE(titles().size(), 2);
         QCOMPARE(model().at(1)->shown, UsageLimit::Shown::Used);
-        QTRY_VERIFY(currentTime() > reading.limits.first().resetsAt);
-        emit live->data().clockTicked();
+        VirtualTime::get().advance(6min);
         QCOMPARE(model().at(1)->shown, UsageLimit::Shown::StartedAgain);
     }
 

@@ -1,4 +1,5 @@
-// The session list without a widget: the filter, the groups, the order, and what changes it.
+// The session list without a widget: what changes it, its settings, and the texts that the shared
+// cases do not have. Its filter, groups and order are in those cases, which tst_viewcases runs.
 #include "Fakes.h"
 #include "support/Wait.h"
 #include "ui/data/SessionListModel.h"
@@ -59,236 +60,6 @@ private slots:
         choice.reset();
     }
 
-    // Projects with a session that needs input come first, then by name, and none last.
-    void groupsByDefault()
-    {
-        put(madeSession("a", SessionState::Working, "zoo"));
-        put(madeSession("b", SessionState::Working, "Apple"));
-        put(madeSession("c", SessionState::NeedsInput, "melon", "desktop"));
-        put(madeSession("d", SessionState::Finished, "melon"));
-        put(madeSession("e", SessionState::Finished, ""));
-        show({});
-        QCOMPARE(linesOf(*model), (QStringList{"[melon 2]", " c", " d", "[Apple 1]", " b",
-                                               "[zoo 1]", " a", "[(no project) 1]", " e"}));
-        QCOMPARE(model->sessionCount(), 5);
-        QCOMPARE(model->needsInputCount(), 1);
-        QCOMPARE(model->rows()[0].needsInput, 1);
-    }
-
-    void stateGroupsHaveTheirOrder()
-    {
-        using enum SessionState;
-        // In a group the newest goes first, and a tie goes by id. They all have one time, so
-        // that "idle" and "finished", both Idle since M19, do not go by when each was made.
-        const Time at = currentTime() - 5min;
-        for (const SessionState state :
-             {Ended, Idle, Unknown, Finished, Background, Working, Error, NeedsInput}) {
-            Session session = madeSession(toText(state), state);
-            session.lastEventAt = session.stateSince = at;
-            put(session);
-        }
-        show(groupedBy({GroupLevel::State}));
-        QCOMPARE(
-            linesOf(*model),
-            (QStringList{"[Needs input 1]", " needs_input", "[Error 1]", " error", "[Working 1]",
-                         " working", "[Background 1]", " background", "[Idle 2]", " finished",
-                         " idle", "[Ended 1]", " ended", "[Unknown 1]", " unknown"}));
-    }
-
-    // A finished turn asked nothing: it reads "Idle", as one with no prompt yet (M19).
-    void aFinishedTurnIsIdle()
-    {
-        // As the collector gives them.
-        const auto putWithStatus = [this](const char *id, SessionState state) {
-            Session session = madeSession(id, state);
-            session.status = statusOf(session);
-            put(session);
-        };
-        putWithStatus("finished", SessionState::Finished);
-        putWithStatus("opened", SessionState::Idle);
-        putWithStatus("working", SessionState::Working);
-        putWithStatus("asks", SessionState::NeedsInput);
-        const SessionPointer finished = data->find(u"finished"_s);
-        QCOMPARE(finished->session.status.kind, SessionStatus::Kind::Idle);
-        QCOMPARE(texts::status(finished->session), u"Idle"_s);
-        QCOMPARE(texts::state(finished->session), u"Idle"_s);
-
-        SessionListSettings settings = groupedBy({});
-        settings.order = SessionOrder::Title;
-        settings.needsInputFirst = false;
-        settings.filter.state.include = {u"idle"_s};
-        show(settings);
-        QCOMPARE(linesOf(*model), (QStringList{"finished", "opened"}));
-        settings.filter.state = {{}, {u"idle"_s}};
-        show(settings);
-        QCOMPARE(linesOf(*model), (QStringList{"asks", "working"}));
-        // A filter saved before, with the state of a finished turn, takes both too.
-        settings.filter.state = {{u"finished"_s}, {}};
-        show(settings);
-        QCOMPARE(linesOf(*model), (QStringList{"finished", "opened"}));
-        settings.filter.state = {};
-        settings.filter.status.include = {u"idle"_s};
-        show(settings);
-        QCOMPARE(linesOf(*model), (QStringList{"finished", "opened"}));
-        settings.filter.status.include = {u"your_turn"_s};
-        show(settings);
-        QCOMPARE(linesOf(*model), QStringList());
-    }
-
-    void statusGroupsHaveTheirOrder()
-    {
-        using enum SessionStatus::Kind;
-        for (const SessionStatus::Kind kind :
-             {Unknown, Ended, Idle, Working, Waiting, Merged, NotLanded, YourTurn, ReadyToMerge,
-              PullBlocked, NeedsYou}) {
-            Session session = madeSession(toText(kind), SessionState::Finished);
-            session.status.kind = kind;
-            put(session);
-        }
-        const QStringList ids{"needs_you",  "pr_blocked", "ready_to_merge", "your_turn",
-                              "not_landed", "merged",     "waiting",        "working",
-                              "idle",       "ended",      "unknown"};
-        QStringList grouped;
-        for (const QString &id : ids)
-            grouped << QStringLiteral("[%1 1]").arg(texts::status(*statusKindFromText(id)))
-                    << u' ' + id;
-        show(groupedBy({GroupLevel::Status}));
-        QCOMPARE(linesOf(*model), grouped);
-
-        SessionListSettings ordered = groupedBy({});
-        ordered.order = SessionOrder::Status;
-        ordered.needsInputFirst = false;
-        show(ordered);
-        QCOMPARE(linesOf(*model), ids);
-
-        ordered.filter.status.include = {"merged", "pr_blocked"};
-        show(ordered);
-        QCOMPARE(linesOf(*model), (QStringList{"pr_blocked", "merged"}));
-    }
-
-    // M20: the filter, the groups and the order go by the status, not by the trouble beside the
-    // work, since they say whose move it is.
-    void goByTheStatusAlone()
-    {
-        using Kind = SessionStatus::Kind;
-        using Reason = SessionStatus::Reason;
-        const QString url = u"https://github.com/example/shop/pull/8"_s;
-        Session working = madeSession("working", SessionState::Working);
-        working.status = {Kind::Working, Reason::None, {}, {}};
-        working.statusAfterWork = SessionStatus{Kind::PullBlocked, Reason::Conflict, url, {}};
-        put(working);
-        Session left = madeSession("left", SessionState::Finished);
-        left.status = {Kind::PullBlocked, Reason::Conflict, url, {}};
-        put(left);
-        Session idle = madeSession("idle", SessionState::Finished);
-        idle.status = {Kind::Idle, Reason::None, {}, {}};
-        idle.statusAfterWork = SessionStatus{Kind::ReadyToMerge, Reason::None, url, {}};
-        put(idle);
-
-        show(groupedBy({GroupLevel::Status}));
-        QCOMPARE(linesOf(*model), (QStringList{"[PR blocked 1]", " left", "[Working 1]", " working",
-                                               "[Idle 1]", " idle"}));
-        SessionListSettings settings = groupedBy({});
-        settings.order = SessionOrder::Status;
-        settings.needsInputFirst = false;
-        show(settings);
-        QCOMPARE(linesOf(*model), (QStringList{"left", "working", "idle"}));
-        settings.filter.status.include = {u"pr_blocked"_s, u"ready_to_merge"_s};
-        show(settings);
-        QCOMPARE(linesOf(*model), QStringList{"left"});
-        settings.filter.status = {{}, {u"pr_blocked"_s}};
-        show(settings);
-        QCOMPARE(linesOf(*model), (QStringList{"working", "idle"}));
-    }
-
-    void orders_data()
-    {
-        QTest::addColumn<bool>("needsInputFirst");
-        QTest::addColumn<int>("order");
-        QTest::addColumn<bool>("reversed");
-        QTest::addColumn<QStringList>("lines");
-        QTest::newRow("needs input")
-            << true << int(SessionOrder::LastActivity) << false
-            << QStringList{"asks", "guess", "meanwhile", "new", "old", "ended"};
-        // The other way round holds within each part: what needs me never goes last.
-        QTest::newRow("needs input, oldest first")
-            << true << int(SessionOrder::LastActivity) << true
-            << QStringList{"asks", "guess", "meanwhile", "old", "new", "ended"};
-        QTest::newRow("needs input, title")
-            << true << int(SessionOrder::Title) << false
-            << QStringList{"asks", "guess", "meanwhile", "old", "new", "ended"};
-        QTest::newRow("last activity")
-            << false << int(SessionOrder::LastActivity) << false
-            << QStringList{"ended", "new", "asks", "guess", "old", "meanwhile"};
-        QTest::newRow("last activity, oldest first")
-            << false << int(SessionOrder::LastActivity) << true
-            << QStringList{"meanwhile", "old", "guess", "asks", "new", "ended"};
-        QTest::newRow("start") << false << int(SessionOrder::Start) << false
-                               << QStringList{"guess", "old", "asks", "new", "ended", "meanwhile"};
-        QTest::newRow("start, oldest first")
-            << false << int(SessionOrder::Start) << true
-            << QStringList{"meanwhile", "ended", "new", "asks", "old", "guess"};
-        QTest::newRow("title") << false << int(SessionOrder::Title) << false
-                               << QStringList{"old", "ended", "new", "asks", "guess", "meanwhile"};
-        QTest::newRow("title, Z to A")
-            << false << int(SessionOrder::Title) << true
-            << QStringList{"meanwhile", "guess", "asks", "new", "ended", "old"};
-    }
-    void orders()
-    {
-        QFETCH(bool, needsInputFirst);
-        QFETCH(int, order);
-        QFETCH(bool, reversed);
-        QFETCH(QStringList, lines);
-        const Time now = currentTime();
-        const auto add = [&](const char *id, SessionState state, const char *title,
-                             std::chrono::minutes start, std::chrono::minutes last) {
-            Session session = madeSession(id, state);
-            session.title = title;
-            session.startedAt = now - start;
-            session.lastEventAt = now - last;
-            put(session);
-        };
-        add("old", SessionState::Working, "alpha", 10min, 9min);
-        add("asks", SessionState::NeedsInput, "delta", 20min, 5min);
-        // One that may wait comes after those that do.
-        add("guess", SessionState::NeedsInput, "echo", 5min, 7min);
-        Session guess = data->find("guess")->session;
-        guess.stateConfidence = Confidence::Inferred;
-        put(guess);
-        // And one that asks something that can wait after both.
-        add("meanwhile", SessionState::Background, "foxtrot", 50min, 10min);
-        Session meanwhile = data->find("meanwhile")->session;
-        meanwhile.needs.emplace().canWait = true;
-        put(meanwhile);
-        add("new", SessionState::Finished, "Charlie", 30min, 2min);
-        add("ended", SessionState::Ended, "bravo", 40min, 1min);
-        SessionListSettings settings = groupedBy({});
-        settings.needsInputFirst = needsInputFirst;
-        settings.order = SessionOrder(order);
-        settings.reversed = reversed;
-        show(settings);
-        QCOMPARE(linesOf(*model), lines);
-    }
-
-    // Only when it is the other way, so that the settings of before stay as they were.
-    void reversedIsSavedOnlyWhenSet()
-    {
-        SessionListSettings settings;
-        settings.order = SessionOrder::Title;
-        QVERIFY(!settings.toJson().contains("reversed"));
-        settings.reversed = true;
-        const QJsonObject json = settings.toJson();
-        QCOMPARE(json.value("reversed"), QJsonValue(true));
-        QVERIFY(SessionListSettings::fromJson(json).reversed);
-        // With an order that has no other way it changes nothing.
-        SessionListSettings other = settings;
-        other.reversed = false;
-        QVERIFY(settings.isReversed() && !other.isReversed());
-        settings.order = SessionOrder::Status;
-        QVERIFY(!settings.isReversed());
-    }
-
     // "needs_input" was an order of its own once. Each list keeps the order that it had.
     void readsTheOldOrder()
     {
@@ -312,50 +83,6 @@ private slots:
         QCOMPARE(read(json), std::tuple(true, SessionOrder::LastActivity, true));
         settings.needsInputFirst = false;
         QCOMPARE(read(settings.toJson()), std::tuple(false, SessionOrder::LastActivity, true));
-    }
-
-    void searchNarrowsEveryList()
-    {
-        Session shop = madeSession("shop", SessionState::Working, "shop");
-        shop.title = u"Fix the login"_s;
-        shop.pulls = {PullLink{
-            u"https://github.com/example/shop/pull/123"_s, u"github.com/example/shop"_s, 123, {}}};
-        put(shop);
-        Session site = madeSession("site", SessionState::Finished, "site");
-        site.title = u"Write the docs"_s;
-        Repo repo;
-        repo.repo = u"gitlab.com/example/site"_s;
-        repo.branch = u"docs-1234"_s;
-        site.repos = {repo};
-        RepoStatus forge;
-        forge.repo = repo.repo;
-        PullStatus merge;
-        merge.number = 45;
-        merge.title = u"Pages for the API"_s;
-        forge.pulls = {merge};
-        site.forge = {forge};
-        put(site);
-        put(madeSession("other", SessionState::Idle, "other"));
-        show(groupedBy({}));
-        QCOMPARE(model->sessionCount(), 3);
-
-        const auto found = [this](const QString &text) {
-            data->setSearch(text);
-            QStringList lines = linesOf(*model);
-            lines.sort();
-            return lines;
-        };
-        QCOMPARE(found(u"LOGIN"_s), QStringList{"shop"});
-        QCOMPARE(found(u"#123"_s), QStringList{"shop"});
-        QCOMPARE(found(u"!45"_s), QStringList{"site"});
-        QCOMPARE(found(u"api"_s), QStringList{"site"});           // a pull request's title
-        QCOMPARE(found(u"#12"_s), QStringList{});                 // the number, not a part of it
-        QCOMPARE(found(u"123"_s), (QStringList{"shop", "site"})); // also in a branch's name
-        QCOMPARE(found(u"example docs"_s), QStringList{"site"});  // every word
-        QCOMPARE(found(u"nothing like it"_s), QStringList{});
-        QCOMPARE(model->sessionCount(), 0);
-        QCOMPARE(found(u"  "_s), (QStringList{"other", "shop", "site"}));
-        QVERIFY(data->search().isEmpty());
     }
 
     // What the groups name is not said again in each line.
@@ -384,30 +111,6 @@ private slots:
         data->layouts().change(layouts);
         QCOMPARE(model->rows()[2].fields,
                  (Fields{{GroupLevel::Agent, "claude"}, {GroupLevel::Machine, "laptop"}}));
-    }
-
-    void filters()
-    {
-        put(madeSession("a", SessionState::Working, "shop"));
-        put(madeSession("b", SessionState::Working, "site"));
-        put(madeSession("c", SessionState::Ended, "shop"));
-        Session old = madeSession("d", SessionState::Finished, "shop");
-        old.lastEventAt = currentTime() - 3h;
-        put(old);
-
-        SessionListSettings settings = groupedBy({});
-        settings.filter.project.include = {"shop"};
-        show(settings);
-        QCOMPARE(linesOf(*model), (QStringList{"a", "d", "c"}));
-        settings.filter.state.exclude = {"ended"};
-        show(settings);
-        QCOMPARE(linesOf(*model), (QStringList{"a", "d"}));
-        settings.filter.maxAge = 1h;
-        show(settings);
-        QCOMPARE(linesOf(*model), QStringList{"a"});
-        settings.filter.project.exclude = {"shop"}; // it always wins
-        show(settings);
-        QCOMPARE(linesOf(*model), QStringList());
     }
 
     void collapses()
@@ -456,38 +159,6 @@ private slots:
         model->setPinned("project=site", false);
         QCOMPARE(linesOf(*model).first(), u"[shop 1]"_s);
         QVERIFY(!model->settings().toJson().value("pinned").toArray().contains("project=site"));
-    }
-
-    // What may end soonest first, by the pace of its list, then the others by their last activity.
-    void ordersByWhatMayFinishFirst()
-    {
-        const Time now = currentTime();
-        const auto add = [&](const char *id, std::chrono::minutes since, std::chrono::minutes step,
-                             std::chrono::minutes last) {
-            Session session = madeSession(id, SessionState::Working);
-            session.lastEventAt = now - last;
-            if (since.count() > 0) {
-                // One step done, one going on since `step` ago, one to come.
-                session.tasks = {{u"Look"_s, Task::Status::Completed, {}},
-                                 {u"Build"_s, Task::Status::InProgress, now - step},
-                                 {u"Test"_s, Task::Status::Pending, {}}};
-                session.tasksSince = now - since;
-                session.tasksAt = now - step;
-            }
-            put(session);
-        };
-        add("slow", 120min, 60min, 3min);   // an hour a step: 1 h left
-        add("fast", 15min, 5min, 4min);     // 10 min a step: 15 min left
-        add("halfway", 70min, 40min, 5min); // 30 min a step: 20 min left
-        add("none", 0min, 0min, 1min);
-        add("older", 0min, 0min, 2min);
-        SessionListSettings settings = groupedBy({});
-        settings.order = SessionOrder::Finish;
-        settings.needsInputFirst = false;
-        show(settings);
-        QCOMPARE(linesOf(*model), (QStringList{"fast", "halfway", "slow", "none", "older"}));
-        QVERIFY(!canReverse(SessionOrder::Finish));
-        QCOMPARE(SessionListSettings::fromJson(settings.toJson()).order, SessionOrder::Finish);
     }
 
     // A change of one session tells the view about that one only.
@@ -559,7 +230,6 @@ private slots:
             {"group", QJsonArray{"account", "planet", "account", "state"}},
             {"order", "title"},
             {"layout", "calm"},
-            {"summaries", false}, // of a version without layouts
             {"later", 1}};
         SessionListSettings settings = SessionListSettings::fromJson(json);
         QCOMPARE(settings.group, (QList{GroupLevel::Account, GroupLevel::State}));
@@ -571,17 +241,59 @@ private slots:
         const QJsonObject written = settings.toJson();
         QCOMPARE(written.value("later").toInt(), 1);
         QCOMPARE(written.value("layout").toString(), "calm");
-        QCOMPARE(written.value("summaries"), QJsonValue(false));
         QCOMPARE(written.value("filter").toObject(), (QJsonObject{{"colour", "red"}}));
         QCOMPARE(SessionListSettings::fromJson(written).toJson(), written);
 
-        // The default is not written.
+        // The defaults are not written.
         settings.layout.clear();
         QVERIFY(!settings.toJson().contains("layout"));
+        QVERIFY(!settings.toJson().contains("reversed"));
 
         // No groups is not the same as nothing said about them.
         QVERIFY(SessionListSettings::fromJson({{"group", QJsonArray()}}).group.isEmpty());
         QCOMPARE(SessionListSettings::fromJson({}).group, QList{GroupLevel::Project});
+    }
+
+    void wordsOfATrouble()
+    {
+        const Time now = currentTime();
+        const Time soon = now + 1min;
+        const QString then = texts::moment(soon, now);
+        QCOMPARE(texts::forgeTrouble({"github.com", "github", {}, "rejected", soon}, now),
+                 "github.com rejects the collector's token. Its pull requests and checks are out "
+                 "of date. Next try: " +
+                     then + '.');
+        QCOMPARE(
+            texts::forgeTrouble({"gitlab.example", "gitlab", {"a", "b/c"}, "rejected", now}, now),
+            QStringLiteral("gitlab.example rejects the collector's token for a, b/c. Its pull "
+                           "requests and checks are out of date."));
+        QCOMPARE(texts::forgeTrouble({"github.com", "github", {"a"}, "rate_limited", soon}, now),
+                 "github.com takes no more questions about a for now. Its pull requests and checks "
+                 "can be out of date until " +
+                     then + '.');
+        QVERIFY(texts::forgeTrouble({"github.com", "github", {}, "something", now}, now)
+                    .contains("does not work"));
+    }
+
+    void wordsOfAFilter()
+    {
+        SessionFilter filter;
+        filter.state = {{"working"}, {"ended"}};
+        filter.category.include = {"Work", ""};
+        filter.maxAge = 24h;
+        QCOMPARE(texts::filter(filter, {}),
+                 QStringLiteral("working, not ended, Work, uncategorized, last 24 h"));
+
+        // By the names of the collector's list, or by the ID for what that does not have.
+        AttentionChoices choices;
+        choices.levels = {{.id = "usual", .name = "As Usual", .isDefault = true},
+                          {.id = "away", .name = "Away"}};
+        choices.switches = {{.id = "starred", .name = "Starred"}};
+        filter = {};
+        filter.attention = {{"", "not_there"}, {"away"}};
+        filter.switches.include = {"starred"};
+        QCOMPARE(texts::filter(filter, choices),
+                 QStringLiteral("As Usual, Not there, not Away, Starred"));
     }
 
 private:

@@ -1141,33 +1141,6 @@ private slots:
         QVERIFY(shows(arranged(), "feature-branch"));
     }
 
-    // An icon goes first.
-    void repositoryLine()
-    {
-        start();
-        Session session = live->data().find(two->key())->session;
-        session.lastPromptAt = live->now() - std::chrono::minutes(5);
-        Repo repo;
-        repo.dir = ".";
-        repo.repo = "github.com/example/shop";
-        repo.branch = "feature-branch";
-        repo.touchedAt = live->now();
-        session.repos = {repo};
-        live->data().put(session);
-        QCoreApplication::processEvents();
-        const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
-        const RowDrawing drawing =
-            delegate->arrange(indexOf(list(), "Second"), 800, 800, delegate->styleOf(*list()));
-        const auto name = std::ranges::find_if(drawing.parts, [](const RowPart &part) {
-            return part.text.contains("feature-branch");
-        });
-        QVERIFY(name != drawing.parts.end() && name != drawing.parts.begin());
-        const RowPart &icon = *std::prev(name);
-        QCOMPARE(icon.kind, RowPart::Kind::Icon);
-        QCOMPARE(icon.icon, icons::Icon::Branch);
-        QVERIFY(name->rect.left() > icon.rect.right());
-    }
-
     // What each line below the title is about can be told from its icon, and the icons are in one
     // column.
     void iconsOfLines()
@@ -1213,6 +1186,15 @@ private slots:
             QCOMPARE(after[1].icon, icons::Icon::Branch);
             QCOMPARE(after[1].rect.left(), after[0].rect.left());
         }
+        // Each stands before its text.
+        const std::vector<RowPart> parts =
+            delegate->arrange(indexOf(list(), "Second"), 800, 800, delegate->styleOf(*list()))
+                .parts;
+        const auto name = std::ranges::find_if(
+            parts, [](const RowPart &part) { return part.text.contains("feature-branch"); });
+        QVERIFY(name != parts.end() && name != parts.begin());
+        QCOMPARE(std::prev(name)->icon, icons::Icon::Branch);
+        QVERIFY(name->rect.left() > std::prev(name)->rect.right());
     }
 
     // Without the repositories, the pull requests and checks are in the lines that are there

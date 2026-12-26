@@ -61,12 +61,6 @@ private slots:
         Session away = made("away", SessionState::NeedsInput, 9min);
         away.archived = true;
         put(away);
-        QCOMPARE(next.take(), QString());
-    }
-
-    void skipsWhatIsSetAside()
-    {
-        NextSession next(live->data());
         for (const SessionState state : {SessionState::NeedsInput, SessionState::Working}) {
             Session aside = made(toText(state), state, 60min);
             aside.stuck = state == SessionState::Working;
