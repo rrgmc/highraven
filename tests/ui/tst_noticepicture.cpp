@@ -70,12 +70,13 @@ void NoticePictureTest::showsTheChosenIcon()
 {
     const QImage plain = NoticePicture::draw(sample(), {});
     PillLooks looks;
-    looks.set(u"project"_s, u"example/other"_s, {.icon = u"lucide:bird"_s});
+    looks.set(u"project"_s, u"example/other"_s, {u"lucide:bird"_s, PillLook::Shows::Name, {}});
     QCOMPARE(NoticePicture::draw(sample(), looks), plain);
     // One of a newer version is as none.
-    looks.set(u"project"_s, u"example/web-shop"_s, {.icon = u"lucide:not-there"_s});
+    looks.set(u"project"_s, u"example/web-shop"_s,
+              {u"lucide:not-there"_s, PillLook::Shows::Name, {}});
     QCOMPARE(NoticePicture::draw(sample(), looks), plain);
-    looks.set(u"project"_s, u"example/web-shop"_s, {.icon = u"lucide:bird"_s});
+    looks.set(u"project"_s, u"example/web-shop"_s, {u"lucide:bird"_s, PillLook::Shows::Name, {}});
     QVERIFY(NoticePicture::draw(sample(), looks) != plain);
 
     QImage image(PillLook::kImageSide, PillLook::kImageSide, QImage::Format_ARGB32);

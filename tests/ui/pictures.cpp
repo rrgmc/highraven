@@ -271,9 +271,9 @@ void drawNoticePictures(const QString &file)
 {
     PillLooks looks;
     looks.set(QStringLiteral("project"), QStringLiteral("example/bird"),
-              {.icon = QStringLiteral("lucide:bird")});
+              {QStringLiteral("lucide:bird"), PillLook::Shows::Name, {}});
     looks.set(QStringLiteral("project"), QStringLiteral("example/claude"),
-              {.icon = QStringLiteral("brand:claude")});
+              {QStringLiteral("brand:claude"), PillLook::Shows::Name, {}});
     const std::vector<std::pair<const char *, const char *>> samples{
         {"needs_input", "example/bird"},       {"may_need_input", "example/bird"},
         {"stuck", "example/claude"},           {"error", "example/shop"},
