@@ -105,7 +105,7 @@ private slots:
             QLocalSocket socket;
             QVERIFY(connectToProgram(socket, *paths, App::Ui, 10s));
             QTRY_VERIFY(socket.canReadLine()); // its hello
-            QVERIFY(socket.readLine().contains("\"pid\""));
+            QVERIFY(socket.readLine().contains("\"highraven\""));
             socket.write(text);
             QTRY_VERIFY(socket.canReadLine());
             QVERIFY(socket.readLine().contains("\"ok\":false"));

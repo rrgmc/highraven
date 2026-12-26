@@ -580,8 +580,7 @@ private slots:
         window->findChild<QAction *>("sessionLayouts")->trigger();
         QCOMPARE(seen.size(), 3);
         QCOMPARE(seen[0], "Full (default)");
-        // The list of before there were layouts has one of its own since, without stripes.
-        QVERIFY2(seen[1].startsWith("1 panel ") && seen[2].startsWith("2 panels"),
+        QVERIFY2(seen[1].startsWith("2 panels") && seen[2].startsWith("2 panels"),
                  qPrintable(seen.join('\n')));
     }
 

@@ -312,6 +312,7 @@ private slots:
     void fields()
     {
         start({{"group", QJsonArray()}});
+        putAccount();
         const QStringList all{"Account", "Agent", "Machine", "Project"};
         struct One {
             Field SessionLook::*field;
@@ -396,6 +397,7 @@ private slots:
     {
         look({.account = Field::WhenDifferent});
         start({{"group", QJsonArray()}});
+        putAccount();
         const auto shows = [this] { return pillsOf(parts(kWide)).contains("Account"); };
         const Account work{.id = "1", .agent = "claude", .name = "work", .places = {}};
         const Account home{.id = "2", .agent = "claude", .name = "home", .places = {}};
@@ -649,6 +651,13 @@ private slots:
 
 private:
     Session session_() const { return this->session(*two); }
+    void putAccount()
+    {
+        Session session = session_();
+        session.accountId = "1";
+        session.account = "work";
+        put(session);
+    }
     const SessionListModel *model() const
     {
         return qobject_cast<const SessionListModel *>(list()->model());
