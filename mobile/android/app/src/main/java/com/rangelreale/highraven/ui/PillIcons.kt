@@ -1,18 +1,26 @@
 package com.rangelreale.highraven.ui
 
 import android.content.res.AssetManager
+import android.graphics.BitmapFactory
+import android.util.LruCache
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.luminance
@@ -20,6 +28,7 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalContext
 import com.rangelreale.highraven.meaning.IconLibrary
 import com.rangelreale.highraven.meaning.LibraryIcon
+import com.rangelreale.highraven.meaning.PillImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -72,6 +81,20 @@ internal fun PillIcon(icon: LibraryIcon, color: Color, modifier: Modifier = Modi
         }
     }
 }
+
+/** Those that showed last, ready to be drawn. An ID is always of the same image. */
+private val pictures = LruCache<String, ImageBitmap>(100)
+
+/** Null for one that cannot be read. */
+internal fun pictureOf(image: PillImage): ImageBitmap? = pictures[image.id] ?: BitmapFactory.decodeByteArray(image.png, 0, image.png.size)?.let {
+    it.setHasMipMap(true) // it is drawn much smaller
+    it.asImageBitmap().also { picture -> pictures.put(image.id, picture) }
+}
+
+/** In its own colors. It says nothing by itself, as a [PillIcon]. */
+@Composable
+internal fun PillPicture(picture: ImageBitmap, modifier: Modifier = Modifier) =
+    Image(picture, contentDescription = null, modifier.clip(RoundedCornerShape(percent = 20)), filterQuality = FilterQuality.Medium)
 
 private fun pathOf(data: String): Path = if (data.isEmpty()) Path() else PathParser().parsePathString(data).toPath()
 

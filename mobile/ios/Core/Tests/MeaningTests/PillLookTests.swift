@@ -33,6 +33,48 @@ import Testing
         #expect(PillLooks(json: json(#"{"looks": "none"}"#)) == PillLooks())
     }
 
+    @Test func readsAnImage() {
+        // An orange disk on a teal tile.
+        let sample =
+            "iVBORw0KGgoAAAANSUhEUgAAAIAAAACAAgMAAAC+UIlYAAAACVBMVEUAAAAPdm75cxaVjRlxAAAAAXRSTlMAQObYZgAAATVJ"
+            + "REFUeNrtmE0SgyAMhXHRI3Afj+BCXHAE7+MRWJhTtuMfoCGvFMd22r4t3yRhBpM8lZplDlKhtGHU+vObYdVsgEkIBPAhdApY"
+            + "qqhMUrWcYc2h00Ar3mG9RyUBtVzCXAQEtAS0oMapSgRUMlBj4CYDzQmAloH2SwADlAtYIicBj/M9EQEdTRqSQD8DYwpYAsQh"
+            + "1DFAHCIEaBMPdB4YWMB6wLEAEZdDcRnCHBmADQHHAH0IjAxAxFap2BKCIp4HbAy4fKCPgTEfIOLveR7Q7YHhesDuAfcH3gV8"
+            + "wnu44Nmf8G2W94fyHgXbIG6ksBWXd3s4UPBIgkMNjkU8WOFohsMdrwdwwcAryktb0I+sixcs3uXuoNyhYBNU7rOglYNmENtJ"
+            + "aEihpYWmGNtqaMyxtYc/B6TfC3csFTxBPPRkhwAAAABJRU5ErkJggg=="
+        let id = "image:1c85ebe09688381734e6e621487ea5a0"
+        func looks(_ icon: String, _ image: String) -> PillLooks {
+            PillLooks(json: [
+                "looks": .list([
+                    .object([
+                        "field": .text("project"), "value": .text("example/shop"), "icon": .text(icon),
+                        "image": .text(image),
+                    ])
+                ])
+            ])
+        }
+        let read = looks(id, sample)
+        #expect(read.look(of: "project", "example/shop") == PillLook(icon: id))
+        #expect(read.image(of: id)?.png.count == 400)
+        #expect(PillLooks(json: read.json) == read, "the last copy has it")
+        #expect(PillImage.isID(id))
+        // The collector knows it by its ID.
+        #expect(ChosenLook(field: "project", value: "example/shop", look: PillLook(icon: id)).json["image"] == nil)
+        // Changing another look keeps it.
+        var other = read
+        other.choose(ChosenLook(field: "machine", value: "laptop", look: PillLook(icon: "lucide:laptop")))
+        #expect(other.image(of: id) == read.image(of: id))
+
+        #expect(read.image(of: "") == nil)
+        let wrong = "image:" + String(repeating: "0", count: 32)
+        #expect(looks(wrong, sample).image(of: wrong) == nil, "another image than the ID says")
+        #expect(looks(wrong, sample).look(of: "project", "example/shop") == PillLook(icon: wrong), "kept without it")
+        for text in ["", "no base64!", "R0lGODlhAQABAAAAACw=", String(sample.prefix(40))] {
+            #expect(looks(id, text).image(of: id) == nil, "\(text)")
+        }
+        #expect(looks("lucide:laptop", sample).image(of: "lucide:laptop") == nil, "of the icon set")
+    }
+
     @Test func aPlainLookTakesItAway() {
         let chosen = ChosenLook(field: "machine", value: "laptop", look: PillLook(icon: "lucide:laptop"))
         #expect(

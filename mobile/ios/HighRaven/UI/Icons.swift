@@ -147,6 +147,27 @@ struct IconPicture: View {
     }
 }
 
+/// An image in its own colors. It says nothing by itself, as an `IconPicture`.
+struct ImagePicture: View {
+    let image: UIImage
+    /// It grows with the text.
+    @ScaledMetric(relativeTo: .caption) private var side = 12.0
+
+    init(_ image: UIImage, size: Double) {
+        self.image = image
+        _side = ScaledMetric(wrappedValue: size, relativeTo: .caption)
+    }
+
+    var body: some View {
+        Image(uiImage: image)
+            .resizable()
+            .interpolation(.high)
+            .frame(width: side, height: side)
+            .clipShape(.rect(cornerRadius: side * 0.2))
+            .accessibilityHidden(true)
+    }
+}
+
 /// The icon set of the app, read once, and only when the first pill needs an icon of it.
 @MainActor
 @Observable
@@ -162,6 +183,8 @@ final class PillIcons {
     private(set) var library: IconLibrary?
     @ObservationIgnored private var isReading = false
     @ObservationIgnored private var drawn: [String: Chosen] = [:]
+    // An ID is always of the same image.
+    @ObservationIgnored private let pictures = NSCache<NSString, UIImage>()
 
     /// Nil until the set is read, for one that only a newer version has, and for none.
     func icon(_ id: String) -> Chosen? {
@@ -172,6 +195,15 @@ final class PillIcons {
         let chosen = Chosen(icon: icon, drawn: shapes)
         drawn[id] = chosen
         return chosen
+    }
+
+    /// Nil for none, and for one that cannot be read.
+    func picture(_ image: PillImage?) -> UIImage? {
+        guard let image else { return nil }
+        if let known = pictures.object(forKey: image.id as NSString) { return known }
+        guard let read = UIImage(data: image.png) else { return nil }
+        pictures.setObject(read, forKey: image.id as NSString)
+        return read
     }
 
     func read() async {

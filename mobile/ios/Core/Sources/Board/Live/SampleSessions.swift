@@ -60,10 +60,21 @@ extension SampleBoard {
                         {"id": 2, "name": "Tools", "colour": "#0ea5e9"}], "projects": {"example/shop": 1}}
         """
 
+    /// An orange disk on a teal tile, as a PNG.
+    nonisolated static let sampleImage =
+        "iVBORw0KGgoAAAANSUhEUgAAAIAAAACAAgMAAAC+UIlYAAAACVBMVEUAAAAPdm75cxaVjRlxAAAAAXRSTlMAQObYZgAAATVJREFU"
+        + "eNrtmE0SgyAMhXHRI3Afj+BCXHAE7+MRWJhTtuMfoCGvFMd22r4t3yRhBpM8lZplDlKhtGHU+vObYdVsgEkIBPAhdApYqqhMUrWc"
+        + "Yc2h00Ar3mG9RyUBtVzCXAQEtAS0oMapSgRUMlBj4CYDzQmAloH2SwADlAtYIicBj/M9EQEdTRqSQD8DYwpYAsQh1DFAHCIEaBMP"
+        + "dB4YWMB6wLEAEZdDcRnCHBmADQHHAH0IjAxAxFap2BKCIp4HbAy4fKCPgTEfIOLveR7Q7YHhesDuAfcH3gV8wnu44Nmf8G2W94fy"
+        + "HgXbIG6ksBWXd3s4UPBIgkMNjkU8WOFohsMdrwdwwcAryktb0I+sixcs3uXuoNyhYBNU7rOglYNmENtJaEihpYWmGNtqaMyxtYc/"
+        + "B6TfC3csFTxBPPRkhwAAAABJRU5ErkJggg=="
+
     private nonisolated static let busyLooks = """
         {"looks": [{"field": "machine", "value": "laptop", "icon": "lucide:laptop", "shows": "icon"},
                    {"field": "account", "value": "me@example.com", "icon": "brand:claude", "shows": "text",
                     "text": "mine"},
+                   {"field": "project", "value": "example/shop", "icon": "image:1c85ebe09688381734e6e621487ea5a0",
+                    "image": "\(sampleImage)"},
                    {"field": "project", "value": "example/docs", "icon": "lucide:book-open"}]}
         """
 
