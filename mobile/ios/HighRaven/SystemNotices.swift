@@ -29,6 +29,9 @@ final class SystemNotices: NSObject, NoticeSystem {
     /// Those of the app that shows. Clearing a notification can start the app without its screens.
     weak var collectors: CollectorList?
 
+    /// The looks of the collector that the app shows.
+    var looks: () -> PillLooks = { PillLooks() }
+
     private var waiting: SessionTarget?
     private var center: UNUserNotificationCenter { .current() }
 
@@ -54,8 +57,10 @@ final class SystemNotices: NSObject, NoticeSystem {
     // What the desk needs.
 
     func show(_ notice: CollectorNotice) async {
+        await PillIcons.shared.read()
+        let picture = Self.attachment(NoticePicture.draw(notice.notice, looks: looks()))
         let request = UNNotificationRequest(
-            identifier: ShownNotice(notice).id, content: Self.content(of: notice), trigger: nil)
+            identifier: ShownNotice(notice).id, content: Self.content(of: notice, picture), trigger: nil)
         // Without the permission the system refuses it.
         try? await center.add(request)
     }
@@ -80,11 +85,25 @@ final class SystemNotices: NSObject, NoticeSystem {
             .union([category(otherKind, "News of a session")])
     }
 
-    static func content(of notice: CollectorNotice) -> UNNotificationContent {
+    /// The system takes the file away. Nil when it could not be written.
+    static func attachment(_ picture: UIImage) -> UNNotificationAttachment? {
+        let file = URL.temporaryDirectory.appending(path: "notice-\(UUID().uuidString).png")
+        guard let png = picture.pngData(), (try? png.write(to: file)) != nil else { return nil }
+        if let attachment = try? UNNotificationAttachment(identifier: "project", url: file) { return attachment }
+        try? FileManager.default.removeItem(at: file)
+        return nil
+    }
+
+    static func content(of notice: CollectorNotice, _ picture: UNNotificationAttachment? = nil)
+        -> UNNotificationContent
+    {
         let about = notice.notice
+        let lines = NoticeText.lines(about, showsStatus: picture != nil)
         let content = UNMutableNotificationContent()
-        content.title = NoticeText.title(about)
-        content.body = NoticeText.body(about)
+        content.title = lines.title
+        content.subtitle = lines.subtitle
+        content.body = lines.text
+        content.attachments = picture.map { [$0] } ?? []
         content.sound = .default
         content.categoryIdentifier = NoticeText.kinds.contains(about.kind) ? about.kind : otherKind
         // The system puts those of one kind together.

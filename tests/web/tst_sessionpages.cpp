@@ -16,6 +16,7 @@
 #include <QAction>
 #include <QApplication>
 #include <QDir>
+#include <QDirIterator>
 #include <QLabel>
 #include <QSignalSpy>
 #include <QStandardPaths>
@@ -24,7 +25,14 @@
 #include <QTemporaryDir>
 #include <QWebEngineProfile>
 
+#include <algorithm>
 #include <memory>
+#include <set>
+#include <utility>
+
+#ifndef Q_OS_WIN
+#include <sys/stat.h>
+#endif
 
 using namespace highraven;
 using namespace highraven::testing;
@@ -327,16 +335,30 @@ private:
         pages.reset();
         window.reset();
     }
-    // Chromium writes the cookies in a thread of its own, also after its profile is gone. A new
-    // profile cannot read them on Windows while the file is open. The end of a program closes it.
-    static bool isLeftAlone([[maybe_unused]] const QString &folder)
+    // Chromium writes the cookies in a thread of its own, also after its profile is gone, and
+    // mostly only when it closes the file. A new profile that comes before has no sign-in, and does
+    // not look again. The end of a program closes the file.
+    static bool isLeftAlone(const QString &folder)
     {
 #ifdef Q_OS_WIN
         // Which Windows refuses while a file in it is open.
         const QString aside = folder + u"-aside"_s;
         return QDir().rename(folder, aside) && QDir().rename(aside, folder);
 #else
-        return true;
+        std::set<std::pair<dev_t, ino_t>> files;
+        QDirIterator inside(folder, QDir::Files | QDir::Hidden, QDirIterator::Subdirectories);
+        while (inside.hasNext()) {
+            struct stat file{};
+            if (stat(QFile::encodeName(inside.next()).constData(), &file) == 0)
+                files.emplace(file.st_dev, file.st_ino);
+        }
+        // Which are open in this process, where Chromium keeps the cookies.
+        const QStringList open = QDir(u"/dev/fd"_s).entryList(QDir::AllEntries | QDir::System);
+        return std::ranges::none_of(open, [&files](const QString &descriptor) {
+            struct stat file{};
+            return fstat(descriptor.toInt(), &file) == 0 &&
+                   files.contains({file.st_dev, file.st_ino});
+        });
 #endif
     }
 

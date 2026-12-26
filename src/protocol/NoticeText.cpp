@@ -61,31 +61,20 @@ QString noticeHeading(const QString &kind)
     return {};
 }
 
-QString noticeTitle(const Notice &notice)
-{
-    const QString title = notice.title.isEmpty() ? words("a session") : notice.title;
-    const QString kind = noticeHeading(notice.kind);
-    return kind.isEmpty() ? title : kind + u": "_s + title;
-}
-
-QString noticePlace(const Notice &notice)
-{
-    QStringList parts{notice.project, notice.machine};
-    parts.removeAll(QString());
-    return parts.join(u", "_s);
-}
-
 NoticeLines noticeLines(const Notice &notice, bool showsStatus)
 {
+    const auto joined = [](QStringList parts) {
+        parts.removeAll(QString());
+        return parts.join(u": "_s);
+    };
     const QString about = noticeAbout(notice);
-    if (notice.project.isEmpty())
-        return {noticeTitle(notice), {}, about};
     const QString heading = noticeHeading(notice.kind);
+    const QString title = notice.title.isEmpty() ? words("a session") : notice.title;
+    if (notice.project.isEmpty())
+        return {joined({heading, title}), {}, about};
     const bool isQuestion = notice.kind == "needs_input"_L1 && !about.isEmpty();
-    QStringList text{isQuestion && showsStatus ? QString() : heading, about};
-    text.removeAll(QString());
-    return {projectShortName(notice.project),
-            notice.title.isEmpty() ? words("a session") : notice.title, text.join(u": "_s)};
+    return {projectShortName(notice.project), title,
+            joined({isQuestion && showsStatus ? QString() : heading, about})};
 }
 
 QString projectShortName(const QString &project)
@@ -150,15 +139,6 @@ QString askedText(const QString &reason, const QString &question)
     if (question.isEmpty() && reason == QLatin1String(kReasonPlan))
         return words("Plan to approve");
     return question;
-}
-
-QString noticeBody(const Notice &notice)
-{
-    const QString place = noticePlace(notice);
-    const QString about = noticeAbout(notice);
-    if (about.isEmpty())
-        return place;
-    return place.isEmpty() ? about : about + u" ("_s + place + u')';
 }
 
 QString statusReason(const SessionStatus &status)
