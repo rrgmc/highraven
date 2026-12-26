@@ -111,6 +111,7 @@
 #include <algorithm>
 #include <functional>
 #include <memory>
+#include <source_location>
 #include <utility>
 
 using namespace highraven;
@@ -265,6 +266,22 @@ void lookAtSome(Board &board)
          {"claude:prices", "claude:search", "claude:backup", "claude:old", "codex:import"})
         board.handleNoticesOf(QLatin1String(id));
 }
+
+// macOS gives scroll bars a lane of their own while a mouse is connected. The pictures show them
+// over the content, as without a mouse, so that they look the same on every Mac.
+class PictureStyle : public AppStyle
+{
+public:
+    int styleHint(StyleHint hint, const QStyleOption *option, const QWidget *widget,
+                  QStyleHintReturn *returnData) const override
+    {
+#ifdef Q_OS_MACOS
+        if (hint == SH_ScrollBar_Transient)
+            return 1;
+#endif
+        return AppStyle::styleHint(hint, option, widget, returnData);
+    }
+};
 
 struct Pictures {
     QDir folder;
@@ -1563,7 +1580,8 @@ struct Pictures {
         }
     }
 
-    static void wait(const std::function<bool()> &until)
+    static void wait(const std::function<bool()> &until,
+                     const std::source_location &place = std::source_location::current())
     {
         QElapsedTimer timer;
         timer.start();
@@ -1572,7 +1590,7 @@ struct Pictures {
             QThread::msleep(1);
         }
         if (!until())
-            qWarning("gave up waiting");
+            qWarning("gave up waiting in line %u", unsigned(place.line()));
         settle();
     }
 
@@ -1895,7 +1913,7 @@ int main(int argc, char *argv[])
     }
     if (!useSystemTls())
         qWarning("no TLS, so no collector");
-    QApplication::setStyle(new AppStyle);
+    QApplication::setStyle(new PictureStyle);
     QApplication::setQuitOnLastWindowClosed(false);
     OffScreen offScreen;
     application.installEventFilter(&offScreen);
