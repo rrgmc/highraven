@@ -22,7 +22,7 @@ rm -rf "$PREFIX"
 BUILD=$(mktemp -d)
 cd "$BUILD"
 uv run --locked --script /src/scripts/setup.qt.py install-src linux desktop "$VERSION" -O "$BUILD/src" \
-    --archives qtbase qtsvg qtwebsockets qthttpserver
+    --archives qtbase qtsvg qtimageformats qtwebsockets qthttpserver
 SRC=$BUILD/src/$VERSION/Src
 
 # Without GLib, whose event loop was not built with the sanitizer either.
@@ -32,7 +32,7 @@ mkdir qtbase && cd qtbase
 cmake --build . --parallel "$JOBS"
 cmake --install . >/dev/null
 
-for module in qtsvg qtwebsockets qthttpserver; do
+for module in qtsvg qtimageformats qtwebsockets qthttpserver; do
     mkdir "$BUILD/$module" && cd "$BUILD/$module"
     "$PREFIX/bin/qt-configure-module" "$SRC/$module"
     cmake --build . --parallel "$JOBS"
