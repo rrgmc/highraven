@@ -181,7 +181,8 @@ void SessionTimelineTest::subagentsKeepItInTheBackground()
     QCOMPARE(timeline.session().state, State::Background);
     // One that is still running and silent is possibly stuck.
     SessionTimeline silent = timeline;
-    QVERIFY(silent.advance(kNoon + 23min, {}));
+    QVERIFY(!silent.advance(kNoon + 48min - 1ms, {}));
+    QVERIFY(silent.advance(kNoon + 48min, {}));
     QVERIFY(silent.session().stuck);
     timeline.apply(s.subagent(EventType::SubagentEnd, kNoon + 4min, u"a2"_s), {});
     QCOMPARE(timeline.session().state, State::Finished);
