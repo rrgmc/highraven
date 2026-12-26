@@ -152,7 +152,8 @@ QList<Store::StoredSession> Store::sessions() const
     QSqlQuery query =
         run(u"SELECT id, archived, unarchived_at, category_manual, category_id, base, "
             "archived_mark, archived_at, category_at, marks_changed, marks_unsent, "
-            "other_computer, owner, aside_wait, seen_until FROM sessions ORDER BY id"_s);
+            "other_computer, owner, aside_wait, seen_until, seen_at, seen_changed, seen_unsent "
+            "FROM sessions ORDER BY id"_s);
     while (query.next()) {
         StoredSession session;
         session.id = query.value(0).toString();
@@ -169,8 +170,11 @@ QList<Store::StoredSession> Store::sessions() const
         session.isOtherComputers = query.value(11).toBool();
         session.owner = query.value(12).toLongLong();
         session.asideWait = query.value(13).toString();
-        if (!query.isNull(14))
-            session.seenUntil = timeFromText(query.value(14).toString());
+        if (!query.isNull(14)) {
+            session.seen = Seen{timeFromText(query.value(14).toString()),
+                                timeFromText(query.value(15).toString()),
+                                query.value(16).toLongLong(), query.value(17).toBool()};
+        }
         all.append(session);
     }
     QHash<QString, QHash<QString, Time>> told;
@@ -236,9 +240,11 @@ void Store::setAside(const QString &id, const QString &wait)
     run(u"UPDATE sessions SET aside_wait = ? WHERE id = ?"_s, {wait.isEmpty() ? u""_s : wait, id});
 }
 
-void Store::setSeenUntil(const QString &id, Time until)
+void Store::setSeen(const QString &id, const Seen &seen)
 {
-    run(u"UPDATE sessions SET seen_until = ? WHERE id = ?"_s, {timeToText(until), id});
+    run(u"UPDATE sessions SET seen_until = ?, seen_at = ?, seen_changed = ?, seen_unsent = ? "
+        "WHERE id = ?"_s,
+        {timeToText(seen.until), timeToText(seen.at), seen.changed, seen.isUnsent, id});
 }
 
 void Store::setAttention(const QString &id, const QString &name, const Attention &attention)
@@ -289,6 +295,7 @@ void Store::setMarksFetched(qint64 number)
 void Store::forgetUnsentMarks()
 {
     run(u"UPDATE sessions SET marks_unsent = 0 WHERE marks_unsent != 0"_s);
+    run(u"UPDATE sessions SET seen_unsent = 0 WHERE seen_unsent != 0"_s);
     run(u"UPDATE session_attention SET unsent = 0 WHERE unsent != 0"_s);
 }
 

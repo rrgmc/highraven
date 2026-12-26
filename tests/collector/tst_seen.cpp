@@ -569,7 +569,8 @@ void SeenTest::aDatabaseFromBefore()
                   finished.turnEnd(kNoon + 2min), reported.summary(kNoon, u"Adding a cart"_s)});
     QCOMPARE(unseen(board, waits), kNoon + 1min);
     // As version 20 left it.
-    board.run(u"ALTER TABLE sessions DROP COLUMN seen_until"_s);
+    for (const QString &column : {u"until"_s, u"at"_s, u"changed"_s, u"unsent"_s})
+        board.run(u"ALTER TABLE sessions DROP COLUMN seen_%1"_s.arg(column));
     board.run(u"PRAGMA user_version = 20"_s);
     for (int opened = 0; opened < 2; ++opened) {
         board.reopen();
