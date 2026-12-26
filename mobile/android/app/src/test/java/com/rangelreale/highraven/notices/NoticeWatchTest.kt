@@ -142,19 +142,15 @@ class NoticeWatchTest {
     }
 
     @Test
-    fun saysWhoWaits() = test {
+    fun tellsWhoWaitsAndWhatWasHandledOnAnotherDevice() = test {
         pair()
-        connected(watch()).event("waiting", """{"sessions": ["claude:1", "claude:2"], "meanwhile": ["claude:3"]}""")
-        waitUntil("it was told") { settled.toList() == listOf("${collector.fingerprint.text.take(4)}: [claude:1, claude:2]") }
+        val stream = connected(watch())
+        stream.event("waiting", """{"sessions": ["claude:1", "claude:2"], "meanwhile": ["claude:3"]}""")
+        waitUntil("it was told who waits") { settled.toList() == listOf("${collector.fingerprint.text.take(4)}: [claude:1, claude:2]") }
         waitUntil("the device may sleep again") { !power.isAwake }
-    }
-
-    @Test
-    fun hearsWhatWasHandledOnAnotherDevice() = test {
-        pair()
-        connected(watch()).event("handled", """{"notices": [6, 7]}""")
-        waitUntil("it was told") { handled.toList() == listOf(setOf(6L, 7L)) }
-        waitUntil("the device may sleep again") { !power.isAwake }
+        stream.event("handled", """{"notices": [6, 7]}""")
+        waitUntil("it was told what was handled") { handled.toList() == listOf(setOf(6L, 7L)) }
+        waitUntil("the device may sleep once more") { !power.isAwake }
     }
 
     @Test

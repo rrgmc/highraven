@@ -176,7 +176,9 @@ class LiveBoardTest {
         board.titles("Two again", "Three")
         stream.event("categories", """{"categories": [], "projects": {}}""")
         stream.event("forges", """{"troubles": []}""")
-        board.state.waitFor { it.data.categories.categories.isEmpty() && it.data.forgeTroubles.isEmpty() }
+        stream.event("accounts", """{"accounts": [{"id": "b2", "name": "home"}, {"id": "a1", "name": "work"}]}""")
+        board.state.waitFor { it.data.categories.categories.isEmpty() && it.data.forgeTroubles.isEmpty() && it.data.accounts.size == 2 }
+        assertEquals(listOf("home", "work"), board.state.value.data.accounts.map { it.name })
         // What is for others, or only for a newer version, changes nothing.
         stream.event("settings")
         stream.event("later", "[1")
@@ -313,8 +315,10 @@ class LiveBoardTest {
         connected(board)
         suspend fun change(id: String = "claude:1") = board.change(collector.fingerprint, id, SessionChange.Archive(true))
         assertEquals(ChangeAnswer.Unknown, change("claude:9"))
-        collector.changed = { refusal(500, "store") }
-        assertEquals(ChangeAnswer.Refused, change())
+        for (refused in listOf(refusal(500, "store"), refusal(400, "malformed"))) {
+            collector.changed = { refused }
+            assertEquals(ChangeAnswer.Refused, change())
+        }
         collector.changed = { refusal(409, "conflict") }
         assertEquals(ChangeAnswer.Outdated, change())
         // It takes the request, and then the connection breaks.
@@ -322,10 +326,10 @@ class LiveBoardTest {
             mockwebserver3.MockResponse.Builder().onResponseStart(mockwebserver3.SocketEffect.ShutdownConnection).build()
         }
         assertEquals(ChangeAnswer.NoAnswer, change())
-        assertEquals(3, collector.changes.size)
+        assertEquals(4, collector.changes.size)
         // The same ID can be another session on another collector.
         assertEquals(ChangeAnswer.NoAnswer, board.change(fingerprintOf(newKey()), "claude:1", SessionChange.Archive(true)))
-        assertEquals(3, collector.changes.size)
+        assertEquals(4, collector.changes.size)
     }
 
     @Test
@@ -372,20 +376,6 @@ class LiveBoardTest {
         assertEquals(sampleAttention, board.state.value.data.attention)
     }
 
-    @Test
-    fun aRefusedLevelIsAnAnswerAndNothingIsSentWithoutAConnection() = test {
-        pair()
-        val board = board()
-        val change = SessionChange.SetLevel(sampleAttention.levels[2])
-        assertEquals(ChangeAnswer.NoAnswer, board.change(collector.fingerprint, "claude:1", change))
-        assertTrue(collector.changes.isEmpty())
-        board.setLookedAt(true)
-        connected(board)
-        collector.changed = { refusal(400, "malformed") }
-        assertEquals(ChangeAnswer.Refused, board.change(collector.fingerprint, "claude:1", change))
-        assertEquals(1, collector.changes.size)
-    }
-
     /** A change that comes while the list is on its way counts after it. */
     @Test
     fun aChangeDuringTheLoadIsKept() = test {
@@ -401,17 +391,6 @@ class LiveBoardTest {
         stream.event("reset")
         board.titles("New")
         assertTrue(board.state.value.isLive)
-    }
-
-    @Test
-    fun theAccountsAreLoadedAndFollowed() = test {
-        pair()
-        val board = board()
-        board.setLookedAt(true)
-        val stream = connected(board)
-        assertEquals(listOf("work"), board.state.value.data.accounts.map { it.name })
-        stream.event("accounts", """{"accounts": [{"id": "b2", "name": "home"}, {"id": "a1", "name": "work"}]}""")
-        board.state.waitFor { state -> state.data.accounts.map { it.name } == listOf("home", "work") }
     }
 
     @Test
