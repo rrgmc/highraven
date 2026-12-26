@@ -210,6 +210,7 @@ extension SampleBoard {
              "counts": false, "dimmed": false}, "switches": ["ongoing"],
            "status": {"kind": "your_turn", "reason": "draft", "pull": "https://github.com/example/map/pull/3"},
            "last_event_at": "2026-12-01T08:45:00Z", "last_prompt_at": "2026-12-01T08:30:00Z",
+           "my_prompt_at": "2026-12-01T08:30:00Z",
            "progress": {"percent": 40, "done": 2, "total": 5, "now": "Read the old headers"},
            "progress_at": "2026-12-01T08:20:00Z",
            "repos": [{"dir": ".", "repo": "github.com/example/map", "branch": "old-format",
