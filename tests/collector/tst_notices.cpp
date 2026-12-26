@@ -69,6 +69,7 @@ private slots:
     void tellsWhatIsAnnouncedAfterAGuess();
     void anErrorSaysWhy();
     void stuckOncePerSpell();
+    void finishingATurnIsQuiet();
     void showsInTheFeed();
     void ticksOftenEnough();
     void saysWhetherToAsk();
@@ -445,6 +446,17 @@ void NoticesTest::stuckOncePerSpell()
     QCOMPARE(told(board), 2);
     const QList<Notice> notices = board.store().noticesAfter(0, kNoTime);
     QVERIFY(notices.at(0).waitEventId != notices.at(1).waitEventId);
+}
+
+void NoticesTest::finishingATurnIsQuiet()
+{
+    TestBoard board({}, QTimeZone::UTC, everyKind());
+    Script s(u"s1"_s);
+    board->apply({s.turn(kNoon), s.turnEnd(kNoon + 1min)});
+    tickAt(board, kNoon + 3h);
+    board->apply({s.end(kNoon + 3h)});
+    tickAt(board, kNoon + 3h + 5min);
+    QCOMPARE(told(board), 0);
 }
 
 void NoticesTest::showsInTheFeed()
