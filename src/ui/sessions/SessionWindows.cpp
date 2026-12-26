@@ -54,7 +54,8 @@ void SessionWindows::showNow()
     open(session);
 }
 
-SessionDetails *SessionWindows::open(const QString &session)
+// By value: the ID may be of a row, which can be gone once the collector knows.
+SessionDetails *SessionWindows::open(QString session)
 {
     emit m_data.sessionOpened(session);
     QPointer<SessionDetails> &window = m_windows[session];
