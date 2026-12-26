@@ -10,9 +10,9 @@
 namespace highraven
 {
 
-// The square picture beside the text of a notification, on macOS and Windows: the notice's project, with its
-// status as a badge at a corner. The project has the icon chosen for its pill (docs/pills.md), or
-// its initials.
+// The square picture beside the text of a notification: the notice's project, with its status as a
+// badge at a corner. The project has the icon chosen for its pill (docs/pills.md), or its initials.
+// The phone apps draw the same: a change here is one there.
 class NoticePicture
 {
 public:

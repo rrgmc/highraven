@@ -79,8 +79,6 @@ private slots:
     void readsItsSettings();
     void refusesWrongSettings_data();
     void refusesWrongSettings();
-    void writesTheSimpleStyle();
-    void leadsWithTheProject();
 };
 
 void NoticesTest::tellsOfAWaitOnce()
@@ -124,8 +122,8 @@ void NoticesTest::saysThatAPlanWaits()
     const QList<Notice> notices = board->noticesAfter(0);
     QCOMPARE(notices.size(), 1);
     QCOMPARE(notices.first().question, QString());
-    QCOMPARE(noticeBody(notices.first()), u"Plan to approve (example/shop, laptop)"_s);
-    QCOMPARE(noticeBody(Notice::fromJson(notices.first().toJson())), noticeBody(notices.first()));
+    QCOMPARE(noticeAbout(notices.first()), u"Plan to approve"_s);
+    QCOMPARE(noticeAbout(Notice::fromJson(notices.first().toJson())), u"Plan to approve"_s);
     // And in the feed, which is all that the Notifications panel has.
     const QList<Activity> entries = board->activity({}, 100).entries;
     const auto told = std::ranges::find(entries, ActivityKind::Notice, &Activity::kind);
@@ -225,8 +223,7 @@ void NoticesTest::aReportAsksNothingAnew()
         QCOMPARE(board->waitingSessions().meanwhile.contains(s.key()), isReport);
         QCOMPARE(board->session(s.key()).unseenSince, isReport ? kNoon + 1min : kNoTime);
         board.reopen();
-        board->apply({second.isEmpty() ? s.turnEnd(time + 1min)
-                                       : s.question(time + 1min, second)});
+        board->apply({second.isEmpty() ? s.turnEnd(time + 1min) : s.question(time + 1min, second)});
         tickAt(board, time + 5min);
         QCOMPARE(told(board), expected);
         QVERIFY(!board->session(s.key()).stillAsks);
@@ -498,7 +495,7 @@ void NoticesTest::anErrorSaysWhy()
     const QList<Notice> notices = board->noticesAfter(0);
     QCOMPARE(notices.size(), 1);
     QCOMPARE(notices.first().failure, failed.failure);
-    QVERIFY(noticeBody(notices.first()).startsWith("5-hour limit, resets "_L1));
+    QVERIFY(noticeAbout(notices.first()).startsWith("5-hour limit, resets "_L1));
     const ActivityPage page = board->activity({}, 10, {}, ActivityKind::Notice);
     QCOMPARE(page.entries.size(), 1);
     QCOMPARE(page.entries.first().failure, failed.failure);
@@ -699,60 +696,6 @@ void NoticesTest::refusesWrongSettings()
     QString error;
     QVERIFY(!NoticeRules::fromJson(json, error));
     QVERIFY2(error.contains(named), qPrintable(error));
-}
-
-void NoticesTest::writesTheSimpleStyle()
-{
-    Notice notice;
-    notice.kind = u"needs_input"_s;
-    notice.title = u"Fix the tray icon"_s;
-    notice.project = u"example/shop"_s;
-    notice.machine = u"laptop"_s;
-    notice.question = u"Should I merge it?"_s;
-    QCOMPARE(noticeTitle(notice), u"Needs input: Fix the tray icon"_s);
-    QCOMPARE(noticeBody(notice), u"Should I merge it? (example/shop, laptop)"_s);
-    notice.question.clear();
-    QCOMPARE(noticeBody(notice), u"example/shop, laptop"_s);
-    notice.kind = u"may_need_input"_s;
-    QCOMPARE(noticeTitle(notice), u"May need input: Fix the tray icon"_s);
-    notice.kind = u"turn_finished"_s;
-    QCOMPARE(noticeTitle(notice), u"Turn finished: Fix the tray icon"_s);
-    notice.project.clear();
-    QCOMPARE(noticeBody(notice), u"laptop"_s);
-    notice.kind = u"from_the_future"_s;
-    QCOMPARE(noticeTitle(notice), u"Fix the tray icon"_s);
-}
-
-void NoticesTest::leadsWithTheProject()
-{
-    Notice notice;
-    notice.kind = u"needs_input"_s;
-    notice.title = u"Fix the tray icon"_s;
-    notice.project = u"example/shop"_s;
-    notice.machine = u"laptop"_s;
-    notice.question = u"Should I merge it?"_s;
-    const auto lines = [&](const QString &text) {
-        return NoticeLines{u"shop"_s, u"Fix the tray icon"_s, text};
-    };
-    QCOMPARE(noticeLines(notice, true), lines(u"Should I merge it?"_s));
-    // No picture says what it is about.
-    QCOMPARE(noticeLines(notice, false), lines(u"Needs input: Should I merge it?"_s));
-    // A guess always says that it is one.
-    notice.kind = u"may_need_input"_s;
-    QCOMPARE(noticeLines(notice, true), lines(u"May need input: Should I merge it?"_s));
-    notice.question.clear();
-    notice.kind = u"needs_input"_s;
-    QCOMPARE(noticeLines(notice, true), lines(u"Needs input"_s));
-    notice.kind = u"turn_finished"_s;
-    QCOMPARE(noticeLines(notice, true), lines(u"Turn finished"_s));
-    notice.kind = u"ci_failed"_s;
-    notice.status.pull = u"example/shop/8"_s;
-    notice.status.reason = SessionStatus::Reason::ChecksFailed;
-    QCOMPARE(noticeLines(notice, true), lines(u"CI failed: #8: a check failed"_s));
-    // Without a project it is as in the simple style.
-    notice.project.clear();
-    QCOMPARE(noticeLines(notice, true),
-             (NoticeLines{u"CI failed: Fix the tray icon"_s, {}, u"#8: a check failed"_s}));
 }
 
 QTEST_GUILESS_MAIN(NoticesTest)

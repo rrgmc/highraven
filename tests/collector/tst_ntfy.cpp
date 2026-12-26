@@ -129,8 +129,8 @@ void NtfyTest::publishes()
     QVERIFY(server.heads.first().toLower().contains("authorization: bearer tk_example"));
     const QJsonObject &body = server.bodies.first();
     QCOMPARE(body["topic"_L1].toString(), u"my-topic"_s);
-    QCOMPARE(body["title"_L1].toString(), u"Needs input: Fix the tray icon \u2713"_s);
-    QCOMPARE(body["message"_L1].toString(), u"example/shop, laptop"_s);
+    QCOMPARE(body["title"_L1].toString(), u"shop"_s);
+    QCOMPARE(body["message"_L1].toString(), u"Fix the tray icon \u2713\nNeeds input"_s);
     QCOMPARE(body["priority"_L1].toInt(), 4);
 
     Notice merged = aNotice(2);

@@ -47,7 +47,7 @@ class Notices(
     /** Since when the user has paused the app. The service then ends itself. */
     val pausedSince: StateFlow<Instant?>,
 ) {
-    val system = SystemNotices(context)
+    val system = SystemNotices(context) { board.state.value.data.looks }
     val memory = NoticeMemory(file)
     private val desk = NoticeDesk(memory, system::show)
     private val handled = HandledWord(collectors, mayReach)

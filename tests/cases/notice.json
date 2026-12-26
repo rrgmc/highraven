@@ -1,0 +1,145 @@
+{
+  "about": "What a notification says, and what its picture has for a project without an icon.",
+  "cases": [
+    {
+      "name": "a question",
+      "why": "The badge of the picture says that it needs input.",
+      "input": {
+        "notice": {"kind": "needs_input", "title": "Fix the tray icon", "project": "example/shop", "machine": "laptop", "question": "Should I merge it?"},
+        "shows_status": true
+      },
+      "expected": {"title": "shop", "subtitle": "Fix the tray icon", "text": "Should I merge it?", "initials": "SH", "color": "#6b21a8"}
+    },
+    {
+      "name": "a question without a picture",
+      "input": {
+        "notice": {"kind": "needs_input", "title": "Fix the tray icon", "project": "example/shop", "machine": "laptop", "question": "Should I merge it?"},
+        "shows_status": false
+      },
+      "expected": {"title": "shop", "subtitle": "Fix the tray icon", "text": "Needs input: Should I merge it?", "initials": "SH", "color": "#6b21a8"}
+    },
+    {
+      "name": "a wait without a question",
+      "input": {
+        "notice": {"kind": "needs_input", "title": "Fix the tray icon", "project": "example/shop", "machine": "laptop"},
+        "shows_status": true
+      },
+      "expected": {"title": "shop", "subtitle": "Fix the tray icon", "text": "Needs input", "initials": "SH", "color": "#6b21a8"}
+    },
+    {
+      "name": "a plan",
+      "input": {
+        "notice": {"kind": "needs_input", "title": "Fix the tray icon", "project": "example/shop", "machine": "laptop", "reason": "plan"},
+        "shows_status": true
+      },
+      "expected": {"title": "shop", "subtitle": "Fix the tray icon", "text": "Plan to approve", "initials": "SH", "color": "#6b21a8"}
+    },
+    {
+      "name": "a guess",
+      "why": "It always says that it is one.",
+      "input": {
+        "notice": {"kind": "may_need_input", "title": "Fix the tray icon", "project": "example/shop", "machine": "laptop", "question": "Should I merge it?"},
+        "shows_status": true
+      },
+      "expected": {"title": "shop", "subtitle": "Fix the tray icon", "text": "May need input: Should I merge it?", "initials": "SH", "color": "#6b21a8"}
+    },
+    {
+      "name": "a finished turn",
+      "input": {
+        "notice": {"kind": "turn_finished", "title": "Fix the tray icon", "project": "example/shop", "machine": "laptop"},
+        "shows_status": true
+      },
+      "expected": {"title": "shop", "subtitle": "Fix the tray icon", "text": "Turn finished", "initials": "SH", "color": "#6b21a8"}
+    },
+    {
+      "name": "a failed check",
+      "input": {
+        "notice": {"kind": "ci_failed", "title": "Fix the tray icon", "project": "example/shop", "machine": "laptop", "status": {"kind": "pr_blocked", "reason": "checks_failed", "pull": "https://github.com/example/shop/pull/8"}},
+        "shows_status": true
+      },
+      "expected": {"title": "shop", "subtitle": "Fix the tray icon", "text": "CI failed: #8: a check failed", "initials": "SH", "color": "#6b21a8"}
+    },
+    {
+      "name": "without a title",
+      "input": {
+        "notice": {"kind": "needs_input", "title": "", "project": "example/shop", "machine": "laptop", "question": "Should I merge it?"},
+        "shows_status": true
+      },
+      "expected": {"title": "shop", "subtitle": "a session", "text": "Should I merge it?", "initials": "SH", "color": "#6b21a8"}
+    },
+    {
+      "name": "a kind of a newer collector",
+      "input": {
+        "notice": {"kind": "from_the_future", "title": "Fix the tray icon", "project": "example/shop", "machine": "laptop"},
+        "shows_status": true
+      },
+      "expected": {"title": "shop", "subtitle": "Fix the tray icon", "text": "", "initials": "SH", "color": "#6b21a8"}
+    },
+    {
+      "name": "without a project",
+      "why": "Its picture is the badge alone, so the title has the status.",
+      "input": {
+        "notice": {"kind": "needs_input", "title": "Fix the tray icon", "machine": "laptop", "question": "Should I merge it?"},
+        "shows_status": true
+      },
+      "expected": {"title": "Needs input: Fix the tray icon", "subtitle": "", "text": "Should I merge it?"}
+    },
+    {
+      "name": "without a project and a title",
+      "input": {
+        "notice": {"kind": "stuck", "machine": "laptop"},
+        "shows_status": true
+      },
+      "expected": {"title": "Possibly stuck: a session", "subtitle": "", "text": ""}
+    },
+    {
+      "name": "a project of several words",
+      "input": {
+        "notice": {"kind": "needs_input", "title": "Fix the tray icon", "project": "example/web-shop_tools", "machine": "laptop", "question": "Should I merge it?"},
+        "shows_status": true
+      },
+      "expected": {"title": "web-shop_tools", "subtitle": "Fix the tray icon", "text": "Should I merge it?", "initials": "WS", "color": "#713f12"}
+    },
+    {
+      "name": "a project without an owner",
+      "input": {
+        "notice": {"kind": "needs_input", "title": "Fix the tray icon", "project": "web", "machine": "laptop", "question": "Should I merge it?"},
+        "shows_status": true
+      },
+      "expected": {"title": "web", "subtitle": "Fix the tray icon", "text": "Should I merge it?", "initials": "WE", "color": "#1d4ed8"}
+    },
+    {
+      "name": "a project of one letter",
+      "input": {
+        "notice": {"kind": "needs_input", "title": "Fix the tray icon", "project": "example/x", "machine": "laptop", "question": "Should I merge it?"},
+        "shows_status": true
+      },
+      "expected": {"title": "x", "subtitle": "Fix the tray icon", "text": "Should I merge it?", "initials": "X", "color": "#713f12"}
+    },
+    {
+      "name": "a project with other letters",
+      "input": {
+        "notice": {"kind": "needs_input", "title": "Fix the tray icon", "project": "example/água", "machine": "laptop", "question": "Should I merge it?"},
+        "shows_status": true
+      },
+      "expected": {"title": "água", "subtitle": "Fix the tray icon", "text": "Should I merge it?", "initials": "ÁG", "color": "#3730a3"}
+    },
+    {
+      "name": "a project without letters",
+      "input": {
+        "notice": {"kind": "needs_input", "title": "Fix the tray icon", "project": "example/--", "machine": "laptop", "question": "Should I merge it?"},
+        "shows_status": true
+      },
+      "expected": {"title": "--", "subtitle": "Fix the tray icon", "text": "Should I merge it?", "initials": "?", "color": "#3730a3"}
+    },
+    {
+      "name": "a project in capital letters",
+      "why": "It has the color of example/shop.",
+      "input": {
+        "notice": {"kind": "needs_input", "title": "Fix the tray icon", "project": "Example/Shop", "machine": "laptop", "question": "Should I merge it?"},
+        "shows_status": true
+      },
+      "expected": {"title": "Shop", "subtitle": "Fix the tray icon", "text": "Should I merge it?", "initials": "SH", "color": "#6b21a8"}
+    }
+  ]
+}

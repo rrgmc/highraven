@@ -22,6 +22,7 @@ import com.rangelreale.highraven.meaning.TimelineCasesTest
 import com.rangelreale.highraven.meaning.TimesCasesTest
 import com.rangelreale.highraven.meaning.UnseenCasesTest
 import com.rangelreale.highraven.meaning.ViewCasesTest
+import com.rangelreale.highraven.notices.NoticeCasesTest
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -50,6 +51,7 @@ class SharedCasesTest {
             "mobile/check_link.json" to CheckLinkCasesTest.cases(),
             "mobile/failure.json" to FailureCasesTest.cases(),
             "mobile/layouts.json" to LayoutCasesTest.cases(),
+            "notice.json" to NoticeCasesTest.cases(),
             "pairing.json" to PairingCasesTest.cases(),
             "pairing_link.json" to PairingLinkCasesTest.cases(),
             "pills.json" to PillCasesTest.cases(),
