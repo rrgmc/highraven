@@ -70,7 +70,8 @@ QString toText(GroupColoring coloring);
 inline constexpr QLatin1StringView kSessionListType{"sessions"};
 inline constexpr QLatin1StringView kLayoutKey{"layout"};
 // The type of the panels with the details of a session, and the key of the session list that they
-// go by: the ID of its panel, on the same dashboard. A copy of the dashboard gives both new IDs.
+// go by: the ID of its panel, on the same dashboard. Without it they go by all lists there. A copy
+// of the dashboard gives both panels new IDs.
 inline constexpr QLatin1StringView kSessionDetailsType{"details"};
 inline constexpr QLatin1StringView kListKey{"list"};
 

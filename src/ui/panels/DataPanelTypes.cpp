@@ -64,7 +64,7 @@ void addDataPanels(PanelRegistry &registry, const PanelServices &services)
         icons::Icon::Sessions));
     registry.add(std::make_unique<DataPanelType<SessionDetailsPanel>>(
         services, kSessionDetailsType, tr("Session details"),
-        tr("The details of the session that is selected in a session list"),
+        tr("The details of the session that is selected in the session lists"),
         icons::Icon::SessionDetails));
     registry.add(std::make_unique<DataPanelType<ActivityPanel>>(
         services, u"activity"_s, tr("Activity"), tr("What happened, the newest first"),
