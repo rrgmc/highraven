@@ -386,6 +386,25 @@ A mod is a plugin with a module of hooks that runs inside the session ([the idea
 - **A listener that takes the connection and never answers holds up the end.** Three sessions of `claude -p` ended about 31 to 35 s late, though the mod waited for its requests only in `session.end`. With a limit on each request (`timeoutMs`) it was 0.4 s for 200 ms and 0.1 s for 50 ms: the middle of four sessions each, run one at a time, from the end of the turn to the end of the process. Not waiting in `session.end` saved half of the 0.4 s.
 - **Not tried:** an approval and a stop in the desktop app, an approval in VS Code, the JetBrains plugin, and Windows.
 
+### Acting on a session
+
+A mod can also answer, send and stop. High Raven does none of it; [Answering from the board](running-sessions.md#answering-from-the-board) says what it would take. This is from the types that come with 2.1.358 and from the module of [agent-supervisor](https://github.com/mkh01/agent-supervisor), read on 2026-12-26. Nothing of it was tried.
+
+| To | In a mod |
+|---|---|
+| allow or deny an approval | a hook on `classic.PermissionRequest` that returns `decision` with `behavior` `allow`, or `deny` and a `message` for the model |
+| answer a question | a hook on `classic.PreToolUse` for `AskUserQuestion` that returns `allow` and `updatedInput` with the `questions` and `answers`, an object with the answer for each question's text |
+| send a message | `$.prompt.submit({ text })`, which waits until the session is idle |
+| send one into the turn that runs | the same with `wait: false` (2.1.333): it enters after the tool calls under way |
+| write to a subagent | `$.session.send({ to: { agentId }, text })` |
+| stop a turn | `$.turn.abort({ turnId })`, with the ID from `turn.start` |
+
+- **`tool.check` cannot answer a question or approve a plan.** Its `allow` does not take the dialog away, since 2.1.292.
+- **A message is framed** as sent by the plugin. With `asUser: true` the model reads it bare, and the transcript still names the plugin.
+- **A message is not my word** for what Claude Code asks a person: only one with `consent`, sent in answer to my own press or command in that session, starts a turn that counts as mine (2.1.333).
+- **A request ends after 30 s** by default (`timeoutMs`, ten minutes at most). To wait longer, agent-supervisor asks again and again. A hook may hold a question for 20 minutes in all.
+- **A hook that fails is skipped,** so Claude Code then asks as usual.
+
 ## Sessions on other machines and in the cloud
 
 Asked on 2026-12-22, for sessions that no hook of ours reports: could a computer list them, as Claude's own apps do? Yes, with little detail. Nothing is built; the plan is [M21](milestones.md#m21-sessions-elsewhere). Tried on Windows with Claude Code 2.1.353.
