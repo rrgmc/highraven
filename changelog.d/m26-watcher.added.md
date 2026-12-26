@@ -1,0 +1,1 @@
+- A session that I select in Claude's desktop app, after its turn ended or it asked me something, counts as seen. The watcher learns that from the app's own files on this computer. Only that the session was seen leaves the computer, and not when.

@@ -379,6 +379,7 @@ Tried on Windows with app 19.39161.1 and Claude Code 2.1.353, unless it says oth
 The app keeps a file for each of its sessions, `claude-code-sessions/…/*.json` in its data folder. Seen on a Mac on 2026-12-26 with app 19.56994.1, by reading alone. It is not documented.
 
 - **`cliSessionId`** is the ID that the hooks have, and **`lastFocusedAt`** a time in milliseconds. 906 of 988 files had one.
+- **The file is named after the app's ID of the session,** `<account>/<organization>/local_….json`: it was the same as `sessionId` inside in all 762 session files looked at. Each has half a megabyte, 300 MB together, so [the watcher](watcher.md#a-session-that-i-read-in-the-desktop-app) finds one by its name and reads no other. That `CLAUDE_CODE_HOST_SESSION_ID` is that name in a hook of the app was not compared.
 - **It is when the session was last selected in the app,** and nothing else moves it. Tried on 2026-12-26 with a recorder and a person at the Mac. The file was written about a second later.
 
 | What happened | Did the time change? |
@@ -393,7 +394,8 @@ The app keeps a file for each of its sessions, `claude-code-sessions/…/*.json`
 
 - **So a time after a turn's end says that I went to the session after it.** A time from before says nothing: I may have watched the turn end, or be away still. Of 177 sessions whose last word was a finished turn, 131 had a time after that turn's end, half of them within 1.4 minutes.
 - **Not tried:** a second window, a prompt from the phone, and which ID the file has after a `/clear`. Nor was Windows: there, the app's data can be in [a private folder](platforms.md#the-desktop-apps-private-folders).
-- **A second copy of the app** with a data folder of its own keeps its files there.
+- **A second copy of the app** with a data folder of its own keeps its files there. On a Mac those are beside the usual one, as `Claude-<name>`. With a model of [another provider](https://claude.com/docs/third-party/claude-desktop/data-storage) the app uses `Claude-3p`.
+- **On Windows, not seen here:** the watcher looks below `%APPDATA%`, `%LOCALAPPDATA%`, and the `LocalCache\Roaming` and `LocalCache\Local` of `%LOCALAPPDATA%\Packages\Claude_<hash>`. By reports of its users, the packaged app keeps `Claude\claude-code-sessions` in that `Roaming`. The page above names that `Local` and `%LOCALAPPDATA%` for `Claude-3p`.
 - **`isArchived`** says whether the session is archived in the app, which [no hook tells](#writing-the-hook-into-the-settings).
 
 ## The list of this computer's sessions
