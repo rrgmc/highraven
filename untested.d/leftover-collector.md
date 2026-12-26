@@ -1,0 +1,2 @@
+- windows: `tst_killedtest` was never compiled or run there. The killed test's job has to end the watcher that a hook started.
+- linux: `tst_killedtest` was never run there. The guard finds the watcher by the renamed mark in `/proc/<id>/environ`.
