@@ -5,7 +5,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -39,16 +38,12 @@ import com.rangelreale.highraven.meaning.GroupLevel
 import com.rangelreale.highraven.meaning.ListLook
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionHistory
-import com.rangelreale.highraven.meaning.SessionListSettings
 import com.rangelreale.highraven.meaning.SessionLook
 import com.rangelreale.highraven.meaning.SessionState
-import com.rangelreale.highraven.meaning.SymbolChoice
-import com.rangelreale.highraven.meaning.SymbolLook
 import com.rangelreale.highraven.meaning.Timeline
 import com.rangelreale.highraven.meaning.View
 import com.rangelreale.highraven.meaning.Views
 import com.rangelreale.highraven.meaning.jsonObjectOf
-import com.rangelreale.highraven.meaning.lookOfSwitches
 import com.rangelreale.highraven.store.BoardData
 import com.rangelreale.highraven.store.ViewList
 import java.time.Instant
@@ -165,27 +160,14 @@ class ScreensTest {
     /** It has no zone, so that the text is the same on every computer. */
     private val ofTheServer = failed(""", "failure": {"reason": "server"}""")
 
-    /** As in a list with these settings. */
-    @Composable
-    private fun SessionRow(session: Session, settings: SessionListSettings, now: Instant, onOpen: () -> Unit) =
-        SessionRow(session, ListLook(lookOfSwitches(settings, SymbolLook()), settings.group), now, onOpen)
-
     @Test
-    fun aRowSaysWhyItFailedWhateverItsViewLeavesOut() {
-        val bare = SessionListSettings(
-            tasks = false, summaries = false, repositories = false, pulls = false, context = false, times = false,
-            symbols = SymbolChoice(state = true, status = true),
-        )
+    fun aRowSaysWhyItFailedInPlaceOfItsSummary() {
         var shown by mutableStateOf(ofTheServer)
-        var settings by mutableStateOf(SessionListSettings())
-        show { SessionRow(shown, settings, SampleBoard.now, {}) }
+        show { SessionRow(shown, ListLook(), SampleBoard.now, {}) }
         text("The model's server failed").assertIsDisplayed()
         text("The field is there.").assertDoesNotExist() // as below a question
-        settings = bare
-        text("The model's server failed").assertIsDisplayed()
         // One line for TalkBack, with the title before it.
         compose.onNode(hasText("One") and hasText("The model's server failed")).assertHasClickAction()
-        settings = SessionListSettings()
         shown = failed(""", "failure": {"reason": "tired"}""")
         text("The field is there.").assertIsDisplayed()
         shown = ofTheServer.copy(state = SessionState.Working)
@@ -198,7 +180,7 @@ class ScreensTest {
         val until = SampleBoard.now.plusSeconds(60)
         val limited = failed("").copy(failure = Failure("limit", "five_hours", until))
         var now by mutableStateOf(SampleBoard.now)
-        show { SessionRow(limited, SessionListSettings(), now, {}) }
+        show { SessionRow(limited, ListLook(), now, {}) }
         text("5-hour limit, resets ").assertIsDisplayed()
         now = until
         text("5-hour limit, over since ").assertIsDisplayed()
@@ -325,7 +307,7 @@ class ScreensTest {
         fun one(rest: String) = session("""{"id": "claude:1", "title": "One", $rest, $repo}""")
         val step = """"tasks": [{"text": "Draw it", "status": "in_progress"}], "summary": "The field is there.""""
         var shown by mutableStateOf(one(""""state": "working", $step"""))
-        show { SessionRow(shown, SessionListSettings(), Instant.EPOCH, {}) }
+        show { SessionRow(shown, ListLook(), Instant.EPOCH, {}) }
         fun left(of: String) = text(of).fetchSemanticsNode().boundsInRoot.left
         fun check(line: String) {
             assertTrue(line, left(line) > left("One"))
@@ -351,7 +333,7 @@ class ScreensTest {
             "next": "Notifications page", "steps": [{"text": "General page", "status": "completed"}]}"""
         fun one(progress: String) = session(
             """{"id": "claude:1", "title": "One", "state": "finished", "progress": $progress, "progress_at": "2026-12-01T11:50:00Z",
-                "last_prompt_at": "2026-12-01T11:55:00Z"}""",
+                "my_prompt_at": "2026-12-01T11:55:00Z"}""",
         )
         var shown by mutableStateOf(one(report))
         show { SessionScreen(board, OpenSession(SessionTarget("claude:1"), Found.Here, shown, SampleBoard.now, null), "Office", SessionActions()) }

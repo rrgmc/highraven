@@ -52,14 +52,14 @@ class PillPageTest {
     private val board = SampleBoard()
     private val asked = mutableListOf<ChosenLook>()
 
-    private fun having(looks: PillLooks?) {
+    private fun having(looks: PillLooks) {
         board.state.value = board.state.value.let { it.copy(data = it.data.copy(looks = looks)) }
     }
 
     private fun answer(how: LookAnswer) {
         board.looks = { chosen ->
             asked += chosen
-            if (how == LookAnswer.Done) having(board.state.value.data.looks?.with(chosen))
+            if (how == LookAnswer.Done) having(board.state.value.data.looks.with(chosen))
             how
         }
     }
@@ -93,7 +93,6 @@ class PillPageTest {
 
     @Test
     fun aMachineGetsAnIconAndAShortText() {
-        having(PillLooks())
         answer(LookAnswer.Done)
         show()
         text("laptop").assertIsDisplayed()
@@ -121,7 +120,6 @@ class PillPageTest {
     /** A layout can show the agent, so its pill can be customized too. */
     @Test
     fun theAgentHasALookToo() {
-        having(PillLooks())
         answer(LookAnswer.Done)
         show()
         press("Add a search field")
@@ -143,7 +141,6 @@ class PillPageTest {
 
     @Test
     fun aRefusalSaysWhyAndKeepsWhatWasChosen() {
-        having(PillLooks())
         answer(LookAnswer.ReadOnly)
         show()
         openMachine()
@@ -158,7 +155,6 @@ class PillPageTest {
 
     @Test
     fun withoutAConnectionNothingIsSaved() {
-        having(PillLooks())
         show()
         openMachine()
         compose.onNodeWithText("Save").assertIsEnabled()
@@ -167,14 +163,6 @@ class PillPageTest {
         compose.onNodeWithText("Save").assertIsNotEnabled()
         compose.onNodeWithContentDescription("Back").performClick()
         text("Add a search field").assertIsDisplayed()
-    }
-
-    @Test
-    fun anOlderCollectorOffersNone() {
-        show()
-        press("Add a search field")
-        inMenu("Hide").assertIsDisplayed()
-        inMenu("Customize pills…").assertDoesNotExist()
     }
 
     private companion object {

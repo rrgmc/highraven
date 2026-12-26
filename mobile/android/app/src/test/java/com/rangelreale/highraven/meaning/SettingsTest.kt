@@ -19,28 +19,28 @@ class SettingsTest {
             """,
         )
         val settings = SessionListSettings.fromJson(stored)
-        assertEquals(stored + json(DEFAULT_SWITCHES), settings.toJson().toMap())
+        assertEquals(stored + json("""{"archived": false, "needs_input_first": false}"""), settings.toJson().toMap())
 
         // Also when what is known changes, or says nothing any more.
         val changed = settings.copy(
             filter = SessionFilter(project = SessionFilter.Field(include = listOf("shop"))),
             reversed = false,
             collapsed = emptyList(),
-            context = false,
         )
         assertEquals(
             json(
                 """
                 {"filter": {"mood": {"include": ["calm"]}, "project": {"include": ["shop"]}}, "group": ["project"],
-                 "order": "title", "size": {"rows": 3}, "tasks": true, "summaries": true, "repositories": true, "pulls": true,
-                 "context": false, "times": true, "archived": false, "needs_input_first": false}
+                 "order": "title", "size": {"rows": 3}, "archived": false, "needs_input_first": false}
                 """,
             ),
             changed.toJson(),
         )
+        val idle = SessionListSettings.fromJson(json("""{"filter": {"state": {"include": ["idle"]}}}"""))
+        assertFalse("an empty filter is left out", "filter" in idle.copy(filter = SessionFilter()).toJson())
     }
 
-    /** As the desktop writes it, so that an older version shows them with the others. */
+    /** As the desktop writes it. */
     @Test
     fun onlyTheArchivedOnesIsAKeyBesideTheirs() {
         fun written(stored: String, choice: Choice?): JsonObject {
@@ -60,14 +60,8 @@ class SettingsTest {
         assertEquals(Choice.Not, SessionListSettings().archivedChoice)
     }
 
-    /** A view that was saved before the update shows as it did, and one with the new fields keeps them. */
     @Test
     fun attentionInAFilterAndInTheGroups() {
-        val old = SessionListSettings.fromJson(json("""{"filter": {"state": {"exclude": ["ended"]}}, "group": ["status"]}"""))
-        val none = SessionFilter.Field()
-        assertEquals(none to none, old.filter.attention to old.filter.switches)
-        assertEquals(setOf("state"), old.toJson().obj("filter").keys)
-
         val stored = json("""{"filter": {"attention": {"include": ["", "held"]}, "switches": {"exclude": ["endless"]}}, "group": ["attention", "project"]}""")
         val settings = SessionListSettings.fromJson(stored)
         assertEquals(listOf("", "held") to listOf("endless"), settings.filter.attention.include to settings.filter.switches.exclude)
@@ -108,55 +102,18 @@ class SettingsTest {
         assertEquals(Triple(false, SessionOrder.LastActivity, true), SessionListSettings.fromJson(off.toJson()).sorting())
     }
 
-    /** One saved before the pull requests had a switch keeps its look. */
-    @Test
-    fun thePullRequestsFollowTheRepositoriesUntilTheyAreSaid() {
-        fun pulls(stored: String) = SessionListSettings.fromJson(json(stored)).pulls
-        assertEquals(listOf(true, false, true), listOf("{}", """{"repositories": false}""", """{"repositories": false, "pulls": true}""").map(::pulls))
-    }
-
-    /** The keys are those of the desktop, and none means as in the whole app. */
-    @Test
-    fun aViewSaysHowTheStateAndTheStatusShowOnlyWhereItDiffers() {
-        val stored = json("""{"state_as_circle": false, "status_as_square": "later"}""")
-        val settings = SessionListSettings.fromJson(stored)
-        assertEquals(SymbolChoice(state = false), settings.symbols)
-        assertEquals(SymbolLook(state = false, status = true), settings.symbols.over(SymbolLook(state = true, status = true)))
-        assertEquals(JsonPrimitive(false), settings.toJson()["state_as_circle"])
-        val changed = settings.copy(symbols = SymbolChoice(status = true)).toJson()
-        assertFalse("state_as_circle" in changed)
-        assertEquals(SymbolChoice(status = true), SessionListSettings.fromJson(changed).symbols)
-    }
-
     @Test
     fun aViewNamesItsLayoutOnlyWhenItHasOne() {
         fun read(stored: String) = SessionListSettings.fromJson(json(stored))
         assertEquals("" to false, read("{}").let { it.layout to ("layout" in it.toJson()) })
         val calm = read("""{"layout": "calm"}""")
-        assertEquals("calm" to JsonPrimitive("calm"), calm.layout to calm.copy(tasks = false).toJson()["layout"])
+        assertEquals("calm" to JsonPrimitive("calm"), calm.layout to calm.copy(reversed = true).toJson()["layout"])
         assertEquals(JsonPrimitive("full"), calm.copy(layout = "full").toJson()["layout"])
         assertFalse("layout" in calm.copy(layout = "").toJson())
         // Of a newer version, until another one is chosen.
         val newer = read("""{"layout": {"of": 2}}""")
         assertEquals("" to json("""{"of": 2}"""), newer.layout to newer.toJson()["layout"])
         assertEquals(JsonPrimitive("calm"), newer.copy(layout = "calm").toJson()["layout"])
-    }
-
-    @Test
-    fun theSwitchForTheEndedOnesIsInTheFilterNow() {
-        fun left(stored: String) = SessionListSettings.fromJson(json(stored))
-        assertEquals(emptyList<String>(), left("""{"ended": true}""").filter.state.exclude)
-        val hidden = left("""{"ended": false, "filter": {"state": {"exclude": ["idle"]}}}""")
-        assertEquals(listOf("idle", "ended"), hidden.filter.state.exclude)
-        assertFalse("ended" in hidden.toJson())
-        assertEquals(hidden.filter, SessionListSettings.fromJson(hidden.toJson()).filter)
-        assertEquals(listOf("ended"), left("""{"ended": false, "filter": {"state": {"exclude": ["ended"]}}}""").filter.state.exclude)
-    }
-
-    @Test
-    fun anEmptyFilterIsLeftOut() {
-        val settings = SessionListSettings.fromJson(json("""{"filter": {"state": {"include": ["idle"]}}}"""))
-        assertFalse("filter" in settings.copy(filter = SessionFilter()).toJson())
     }
 
     @Test
@@ -227,10 +184,5 @@ class SettingsTest {
         assertEquals("A 2" to "C", views.freeName("A") to views.freeName("C"))
         assertEquals(listOf("B"), views.without("a").names)
         assertEquals(listOf("B"), views.without("a").without("b").names)
-    }
-
-    private companion object {
-        const val DEFAULT_SWITCHES =
-            """{"tasks": true, "summaries": true, "repositories": true, "pulls": true, "context": true, "times": true, "archived": false, "needs_input_first": false}"""
     }
 }

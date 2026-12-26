@@ -219,14 +219,6 @@ class ViewerPairingTest {
     }
 
     @Test
-    fun aCollectorThatDoesNotKnowPhonesForgetsThisOne() {
-        collector.knowsViewers = false
-        collector.isAllowed = true
-        assertFailed(PairingFailure.DoesNotKnowPhones, ending { it.confirm() })
-        assertEquals(1, collector.removals)
-    }
-
-    @Test
     fun whatCannotBeKeptIsTakenBack() {
         keep = { throw IOException("the disk is full") }
         collector.isAllowed = true

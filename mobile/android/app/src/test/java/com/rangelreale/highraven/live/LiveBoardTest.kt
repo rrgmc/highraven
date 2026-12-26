@@ -336,7 +336,7 @@ class LiveBoardTest {
         assertEquals(LookAnswer.NoAnswer, board.setLook(collector.fingerprint, chosen))
         board.setLookedAt(true)
         val stream = connected(board)
-        assertEquals(PillLook("lucide:laptop", PillLook.Shows.Icon), board.state.value.data.looks?.of("machine", "laptop"))
+        assertEquals(PillLook("lucide:laptop", PillLook.Shows.Icon), board.state.value.data.looks.of("machine", "laptop"))
         stream.event("looks", PillLooks().with(chosen).toJson().toString())
         board.state.waitFor { it.data.looks == PillLooks().with(chosen) }
 
@@ -344,24 +344,13 @@ class LiveBoardTest {
         assertEquals("looks ${chosen.toJson()}", collector.changes.single())
         for ((answer, expected) in listOf(
             refusal(409, "read_only") to LookAnswer.ReadOnly,
-            refusal(403, "forbidden") to LookAnswer.TooOld,
             refusal(400, "malformed") to LookAnswer.Refused,
         )) {
             collector.changed = { answer }
             assertEquals(expected, board.setLook(collector.fingerprint, chosen))
         }
         assertEquals(LookAnswer.NoAnswer, board.setLook(fingerprintOf(newKey()), chosen))
-        assertEquals(4, collector.changes.size)
-    }
-
-    @Test
-    fun aCollectorWithoutLooksIsFollowedToo() = test {
-        pair()
-        collector.looks = null
-        val board = board()
-        board.setLookedAt(true)
-        connected(board)
-        assertNull(board.state.value.data.looks)
+        assertEquals(3, collector.changes.size)
     }
 
     @Test
@@ -376,18 +365,11 @@ class LiveBoardTest {
         val changed = board.state.waitFor { it.data.sessions.single().attention != null }.data.sessions.single()
         assertEquals("The vendor" to listOf("endless"), changed.attention?.note to changed.switches)
         // It cannot say now: what it said before still stands.
-        collector.attentionAnswer = { refusal(500, "store") }
+        collector.failing += "/attention"
         collector.sessions = """{"sessions": [${session(1, "Again")}]}"""
         stream.event("reset")
         board.titles("Again")
         assertEquals(sampleAttention, board.state.value.data.attention)
-        // An older one took its place, which has none.
-        collector.attentionAnswer = null
-        collector.attention = null
-        collector.sessions = """{"sessions": [${session(1, "Older")}]}"""
-        stream.event("reset")
-        board.titles("Older")
-        assertTrue(board.state.value.data.attention.isEmpty)
     }
 
     @Test
@@ -506,7 +488,7 @@ class LiveBoardTest {
         val board = board(followAgain = 20.milliseconds)
         board.setLookedAt(true)
         var stream: FakeStream? = null
-        for ((count, status) in listOf(400, 403, 404, 409).withIndex()) {
+        for ((count, status) in listOf(400, 409).withIndex()) {
             collector.followingAnswers += refusal(status, "no")
             stream?.end()
             stream = connected(board)
@@ -601,8 +583,8 @@ class LiveBoardTest {
         board.state.waitFor { !it.isLive }
         val next = connected(board)
         marked(3)
-        // An older collector: what is known stays.
-        collector.notices = null
+        // It cannot say now: what is known stays.
+        collector.failing += "/notices"
         next.end()
         board.state.waitFor { !it.isLive }
         connected(board)

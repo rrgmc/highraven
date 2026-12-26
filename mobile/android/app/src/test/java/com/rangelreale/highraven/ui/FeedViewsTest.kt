@@ -162,18 +162,15 @@ class FeedViewsTest {
     }
 
     @Test
-    fun theNotificationsHaveTheNoticesAlone() {
+    fun theNotificationsAskForTheNoticesAlone() {
         entries = listOf(
             entry(3) { copy(kind = ActivityKind.Notice, detail = "may_need_input", isInferred = true, question = "Which one?") },
-            entry(2),
             entry(1) { copy(kind = ActivityKind.Notice, detail = "pr_merged") },
         )
         show(view("notifications", """{"columns": ["machine", "account"], "filter": {"project": {"include": ["example/shop"]}}}"""))
         compose.onNode(hasText("Session 3") and hasClickAction()).assertTextContains("Which one?").assertTextContains("shop · laptop · work")
         compose.onNode(hasContentDescription("May need input, a guess")).assertExists()
         compose.onNodeWithText("Merged").assertIsDisplayed()
-        // An old collector sends the others too.
-        compose.onAllNodesWithText("Session 2").assertCountEquals(0)
         assertEquals(
             FeedQuery(SessionFilter(project = SessionFilter.Field(include = listOf("example/shop"))), onlyNotices = true) to 100,
             asked.first().let { it.first to it.third },

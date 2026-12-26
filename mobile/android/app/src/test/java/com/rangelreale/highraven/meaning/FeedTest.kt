@@ -69,7 +69,7 @@ class FeedTest {
     @Test
     fun aDayThatComesTwiceHasTwoKeys() {
         val entries = listOf(entry(2), entry(-900), entry(1))
-        val rows = Feed(entries).rows(ZoneOffset.UTC, onlyNotices = false)
+        val rows = Feed(entries).rows(ZoneOffset.UTC)
         assertEquals(6, rows.size)
         assertEquals(6, rows.map { it.key }.toSet().size)
     }

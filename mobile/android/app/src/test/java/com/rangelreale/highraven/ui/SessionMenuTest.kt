@@ -155,6 +155,7 @@ class SessionMenuTest {
         obey()
         show()
         press("Speed up the tests")
+        inMenu("Attention…").assertDoesNotExist() // Its levels are not loaded yet.
         inMenu("Hide").performClick()
         text("Hidden: Speed up the tests").assertIsDisplayed()
         assertEquals(listOf<Pair<String, SessionChange>>("claude:2" to archive), asked)
@@ -446,23 +447,6 @@ class SessionMenuTest {
         inMenu("Never counts.").assertIsNotEnabled()
         inMenu("Work without an end.").performScrollTo().assertIsNotEnabled()
         assertEquals(1, asked.size)
-    }
-
-    @Test
-    fun anOlderCollectorOffersNoneOfIt() {
-        show()
-        press("Speed up the tests")
-        inMenu("Hide").assertIsDisplayed()
-        inMenu("Attention…").assertDoesNotExist()
-        inMenu("Ongoing").assertDoesNotExist()
-        text("Marked").assertDoesNotExist()
-    }
-
-    @Test
-    fun thePageOfAnOlderCollectorIsAsBefore() {
-        show(details = board.state.value.data.sessions.first())
-        text("Should the search also look in old orders?").assertIsDisplayed()
-        text("Attention").assertDoesNotExist()
     }
 
     @Test

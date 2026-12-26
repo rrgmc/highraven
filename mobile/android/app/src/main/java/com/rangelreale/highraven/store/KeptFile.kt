@@ -22,23 +22,17 @@ internal class KeptFile(
 
     private var stored = Stored.Good
 
-    /** Whether there is none, or one of this version that is whole. */
-    var isOurs = true
-        private set
-
     /** Null when there is none, or none that can be used. */
     fun read(): JsonObject? {
         val isThere = file.exists()
         val text = readWhole(file)
         val json = text?.let(::jsonObjectOf)
         val whole = json?.takeIf(isWhole)
-        val isNewer = json != null && json.long("version") > version
         stored = when {
             whole != null || !isThere -> Stored.Good
-            text == null || isNewer -> Stored.NotForUs
+            text == null || (json != null && json.long("version") > version) -> Stored.NotForUs
             else -> Stored.Broken
         }
-        isOurs = stored == Stored.Good && !isNewer
         return whole
     }
 
