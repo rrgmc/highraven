@@ -229,6 +229,7 @@ private struct Question: View {
     let session: Session
     let others: [Session]
     let moment: Moment
+    @Environment(\.parts) private var parts
 
     var body: some View {
         let page = session.open.web
@@ -245,7 +246,7 @@ private struct Question: View {
                 }
                 if session.asksMeanwhile { Text("This can wait: its work goes on meanwhile.").quiet(lines: nil) }
                 if !page.isEmpty {
-                    LinkButton(session.openText(among: others), .web, page)
+                    openButton(page)
                 } else {
                     Text("Answer it where the session runs.").quiet(lines: nil)
                     if session.agent == "claude" {
@@ -255,10 +256,14 @@ private struct Question: View {
             }
         } else if !page.isEmpty {
             // It can be opened at any time, not only for a question.
-            LinkButton(session.openText(among: others), .web, page)
+            openButton(page)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 4)
         }
+    }
+
+    private func openButton(_ page: String) -> some View {
+        LinkButton(session.openText(among: others), .web, page) { parts?.openedElsewhere(session) }
     }
 
     private var title: String {

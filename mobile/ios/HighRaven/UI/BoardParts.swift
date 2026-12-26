@@ -23,7 +23,8 @@ final class BoardParts {
     let links: Links
     /// Says something once.
     let say: (String) -> Void
-    /// Told of each session that the user opens, also when its details were open already.
+    /// Told of each session that the user opens, also when its details were open already, and also in its agent's
+    /// app.
     private let opened: (SessionTarget) -> Void
 
     init(
@@ -69,7 +70,14 @@ final class BoardParts {
 
     /// Of the collector that shows.
     func open(_ session: Session) {
-        open(SessionTarget(session.id, of: board.state.collector?.fingerprint))
+        open(target(session))
+    }
+
+    /// It is opened in its agent's app, which is a look too: news may have come since its page was opened.
+    func openedElsewhere(_ session: Session) { opened(target(session)) }
+
+    private func target(_ session: Session) -> SessionTarget {
+        SessionTarget(session.id, of: board.state.collector?.fingerprint)
     }
 
     /// Whether a page or a question about a session or a view is open over the board.

@@ -142,8 +142,13 @@ extension WindowTests {
             let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
             var state = SampleBoard.busy
             state.notices = NoticeMarks()
+            let at = try #require(state.data.sessions.firstIndex { $0.id == "claude:search" })
+            // It has a button, and nothing opens for it in the test.
+            state.data.sessions[at].open.web = "no link"
+            let target = SessionTarget("claude:search", of: SampleBoard.home.fingerprint)
+            let board = SampleBoard(state)
             let parts = BoardParts(
-                board: SampleBoard(state),
+                board: board,
                 views: ViewList(file: folder.appending(path: "views.json"), first: Sample.firstViews),
                 layouts: LayoutList(file: folder.appending(path: "layouts.json")),
                 settings: AppSettings(file: folder.appending(path: "settings.json")), opened: { opened.append($0) })
@@ -153,11 +158,15 @@ extension WindowTests {
                 #expect(opened.isEmpty, "nothing is selected by itself")
                 #expect(Spoken.element("Add a search field", in: window)?.accessibilityActivate() == true)
                 try await waitUntil("the page is there") { parts.desk.open != nil }
-                #expect(opened == [SessionTarget("claude:search", of: SampleBoard.home.fingerprint)])
+                #expect(opened == [target])
                 // News that comes while the page is open says nothing of whether somebody looks.
-                (parts.board as? SampleBoard)?.state.data.sessions[0].unseenSince = SampleBoard.now
+                board.state.data.sessions[at].unseenSince = SampleBoard.now
                 try await waitUntil("the page took it") { parts.desk.open?.session?.unseenSince == SampleBoard.now }
-                #expect(opened.count == 1)
+                #expect(opened == [target])
+                // To open it in its agent's app does.
+                try await waitUntil("the button is there") { Spoken.element("Open in Claude", in: window) != nil }
+                #expect(Spoken.element("Open in Claude", in: window)?.accessibilityActivate() == true)
+                #expect(opened == [target, target])
             }
         }
 

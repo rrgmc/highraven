@@ -235,18 +235,23 @@ struct LinkButton: View {
     let text: String
     let kind: LinkKind
     let link: String
+    let pressed: () -> Void
     @Environment(\.parts) private var parts
 
-    init(_ text: String, _ kind: LinkKind, _ link: String) {
+    init(_ text: String, _ kind: LinkKind, _ link: String, pressed: @escaping () -> Void = {}) {
         self.text = text
         self.kind = kind
         self.link = link
+        self.pressed = pressed
     }
 
     var body: some View {
-        Button(text) { parts?.links.open(kind, link) }
-            .buttonStyle(.bordered)
-            .accessibilityAddTraits(.isLink)
+        Button(text) {
+            pressed()
+            parts?.links.open(kind, link)
+        }
+        .buttonStyle(.bordered)
+        .accessibilityAddTraits(.isLink)
     }
 }
 
