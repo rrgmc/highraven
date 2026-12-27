@@ -308,8 +308,8 @@ class SessionRowTest {
     @Test
     fun everyLevelHasItsIconAndAnUnknownOneIsAFlag() {
         attention = sampleAttention
-        fun picture(): List<Int> {
-            val node = compose.onNode(hasContentDescription("Attention", substring = true), useUnmergedTree = true)
+        fun picture(said: String = "Attention"): List<Int> {
+            val node = compose.onNode(hasContentDescription(said, substring = true), useUnmergedTree = true)
             val shown = node.captureToImage().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
             return (0 until shown.width).flatMap { x -> (0 until shown.height).map { shown.getPixel(x, it) } }
         }
@@ -325,6 +325,9 @@ class SessionRowTest {
         val known = listOf("first", "held", "quiet").map { pictureOf(it) }
         assertEquals("each has its own", 4, (known + listOf(flag)).distinct().size)
         assertEquals(flag, pictureOf("later_on"))
+        // A favorite has a star.
+        show(sample("claude:keys").copy(switches = listOf("favorite")), ListLook(hidesAll))
+        assertFalse(picture("Marked as Favorite") in known + listOf(flag))
     }
 
     private fun title(of: Session) = compose.onNode(hasText(of.title), useUnmergedTree = true)

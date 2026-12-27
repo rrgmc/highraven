@@ -3,7 +3,7 @@ package com.rangelreale.highraven
 import com.rangelreale.highraven.meaning.AttentionChoices
 import com.rangelreale.highraven.meaning.jsonObjectOf
 
-/** What `GET /attention` answers in the tests, with a level and a switch that no version of the app knows. */
+/** What `GET /attention` answers in the tests, with levels and switches that no version of the app knows. */
 const val SAMPLE_ATTENTION = """
     {"levels": [
        {"id": "first", "name": "Priority", "about": "Always notifies.", "icon": "lucide:bell-ring"},
@@ -13,7 +13,8 @@ const val SAMPLE_ATTENTION = """
        {"id": "later_on", "name": "Later On", "about": "A level of a newer collector.", "icon": "later:thing"}],
      "switches": [
        {"id": "endless", "name": "Ongoing", "about": "Work without an end.", "icon": "lucide:infinity"},
-       {"id": "starred", "name": "Starred", "about": "A switch of a newer collector."}]}
+       {"id": "starred", "name": "Starred", "about": "A switch of a newer collector."},
+       {"id": "favorite", "name": "Favorite", "about": "Easy to find.", "icon": "lucide:star"}]}
 """
 
 val sampleAttention = AttentionChoices.fromJson(checkNotNull(jsonObjectOf(SAMPLE_ATTENTION)))

@@ -61,6 +61,7 @@ enum class Icon {
     Tasks,   // the step that it works on
     Summary, // what it had done
     Note,    // what I wrote of it
+    Marks,   // the switches that I turned on
     Level,   // of attention: a plain one, for an icon that this version does not know
     // The agents. Drawn by us, and none is its maker's logo.
     Agent, // one without an icon of its own

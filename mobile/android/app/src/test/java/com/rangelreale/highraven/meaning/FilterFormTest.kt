@@ -73,7 +73,7 @@ class FilterFormTest {
         val known = FilterValues.from(sessions, categories, sampleAttention)
         assertTrue(fields.all { known.offers(it, SessionFilter()) })
         assertEquals("the default one has no ID in a filter", listOf("first", "", "held", "quiet", "later_on"), known.texts(FilterField.Attention))
-        assertEquals(listOf("endless", "starred"), known.texts(FilterField.Switches))
+        assertEquals(listOf("endless", "starred", "favorite"), known.texts(FilterField.Switches))
         assertTrue(known.of(FilterField.Attention, stored).none { it.isGone })
         assertEquals(Choice.Only, stored.choiceOf(FilterField.Attention, "Held"))
         assertEquals(Choice.Not, stored.choiceOf(FilterField.Switches, "endless"))

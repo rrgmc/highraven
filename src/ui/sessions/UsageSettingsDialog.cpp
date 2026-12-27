@@ -73,9 +73,9 @@ UsageSettingsDialog::UsageSettingsDialog(const CollectorData &collector,
     hint->setWordWrap(true);
     hint->setForegroundRole(QPalette::PlaceholderText);
     column->addWidget(hint);
-    const auto addFilter = [&](const QString &heading, GroupLevel level) {
+    const auto addFilter = [&](const QString &heading, SessionFilter::Field SessionFilter::*field) {
         auto *title = Card::makeHeading(heading, content);
-        auto *filter = new FilterForm(collector, settings.filter, level, content);
+        auto *filter = new FilterForm(collector, settings.filter, field, content);
         column->addWidget(title);
         column->addWidget(filter);
         // With one agent there is nothing to choose.
@@ -84,8 +84,8 @@ UsageSettingsDialog::UsageSettingsDialog(const CollectorData &collector,
         filter->setVisible(isUsed);
         return filter;
     };
-    m_accounts = addFilter(tr("Account"), GroupLevel::Account);
-    m_agents = addFilter(tr("Agent"), GroupLevel::Agent);
+    m_accounts = addFilter(tr("Account"), &SessionFilter::account);
+    m_agents = addFilter(tr("Agent"), &SessionFilter::agent);
     column->addStretch(1);
     scroll->setWidget(content);
 
