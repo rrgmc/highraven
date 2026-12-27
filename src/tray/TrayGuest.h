@@ -1,7 +1,7 @@
 #pragma once
 
 #include "platform/channel/SharedIcon.h"
-#include "tray/Tray.h"
+#include "tray/ProgramMenu.h"
 
 #include <QObject>
 
@@ -27,11 +27,9 @@ signals:
     void left();
 
 private:
-    SharedMenu menu() const;
     void run(int id, bool on);
 
-    const Tray::Program m_program;
-    QString m_problem; // with the last switch
+    ProgramMenu m_menu;
     IconGuest m_guest;
 };
 

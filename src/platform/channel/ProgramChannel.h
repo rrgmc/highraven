@@ -22,7 +22,8 @@ namespace highraven
 //
 // Both programs know "status", whose answer has "tray": whether it has an icon. Watcher knows
 // "giveWay": it ends in order, and is not marked as stopped on purpose. The app with the icon also
-// takes "shareIcon", which keeps its connection (SharedIcon.h).
+// takes "shareIcon", which keeps its connection (SharedIcon.h), and "menu" and "runEntry"
+// (tray/MenuHost.h).
 
 // Nothing when no such program answers within `limit`.
 std::optional<QJsonObject> askProgram(const AppPaths &paths, App app, const QJsonObject &request,
@@ -45,6 +46,9 @@ public:
     bool listen(QString *error);
     void close();
 
+    // Answers `action` in place of the handler. An empty one leaves it to the handler again.
+    void setAction(const QString &action, Handler handler);
+
     // Takes over the connection that asked `action`, and says true. With false it is refused. An
     // empty one leaves the action to the handler again.
     using Keeper = std::function<bool(QLocalSocket *socket)>;
@@ -57,6 +61,7 @@ private:
     const AppPaths m_paths;
     const App m_app;
     Handler m_handler;
+    QHash<QString, Handler> m_actions;
     QHash<QString, Keeper> m_keepers;
     QLocalServer m_server;
 };

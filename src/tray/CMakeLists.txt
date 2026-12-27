@@ -1,5 +1,7 @@
 # The icons of the app and of the UI, with their menus.
 highraven_add_library(highraven_tray
+    MenuHost.cpp MenuHost.h
+    ProgramMenu.cpp ProgramMenu.h
     Tray.cpp Tray.h
     TrayGuest.cpp TrayGuest.h
     TrayPicture.cpp TrayPicture.h
