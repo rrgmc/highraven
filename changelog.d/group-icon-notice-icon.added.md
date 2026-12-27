@@ -1,2 +1,0 @@
-- A session list can show the icon of each project, machine, account or agent in the headings of its groups: **Edit Panel…**, **View**, **Show the icons of the groups**.
-- The list of notifications shows the picture that each notification had: the project's icon with the status at its corner.
