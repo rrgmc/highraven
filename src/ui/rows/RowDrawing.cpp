@@ -456,6 +456,13 @@ void paintArrow(QPainter &painter, const QRectF &rect, bool isOpen, const QColor
     painter.drawPolyline(line);
 }
 
+// What is not filled of a meter or a pie.
+QColor trackColor(const RowStyle &style)
+{
+    return colors::mix(style.palette().color(QPalette::Base), style.palette().color(QPalette::Text),
+                       0.16);
+}
+
 // Every part of a bar shows, even one check of hundreds.
 void paintSegments(QPainter &painter, const QRectF &rect,
                    const std::vector<std::pair<QColor, int>> &segments)
@@ -597,16 +604,35 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
             break;
         }
         case RowPart::Kind::Rail:
-            painter.fillRect(rect, colors::mix(style.palette().color(QPalette::Base),
-                                               style.palette().color(QPalette::Text), 0.16));
+            painter.fillRect(rect, trackColor(style));
             break;
         case RowPart::Kind::Arrow:
             paintArrow(painter, rect, part.share > 0, style.color(Look::Dim));
             break;
+        case RowPart::Kind::Steps: {
+            QPainterPath shape;
+            shape.addRoundedRect(rect, 2, 2);
+            painter.save();
+            painter.setClipPath(shape);
+            paintSegments(painter, rect, part.segments);
+            if (part.isBusy)
+                paintSweep(painter, rect, style);
+            painter.restore();
+            break;
+        }
+        case RowPart::Kind::Pie: {
+            constexpr int whole = 360 * 16;
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(trackColor(style));
+            painter.drawEllipse(rect);
+            painter.setBrush(part.color);
+            // From the top, and against the direction in which angles grow.
+            painter.drawPie(rect, whole / 4, -qRound(whole * part.share));
+            break;
+        }
         case RowPart::Kind::Meter: {
             painter.setPen(Qt::NoPen);
-            painter.setBrush(colors::mix(style.palette().color(QPalette::Base),
-                                         style.palette().color(QPalette::Text), 0.16));
+            painter.setBrush(trackColor(style));
             painter.drawRoundedRect(rect, 2, 2);
             QPainterPath shape;
             shape.addRoundedRect(rect, 2, 2);

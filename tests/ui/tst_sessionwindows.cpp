@@ -453,6 +453,43 @@ private slots:
         QTRY_VERIFY(!part("progress")->isVisible());
     }
 
+    // From my last prompt, which is a look too. Opening the details is the next one.
+    void detailsHaveWhatHappenedSince()
+    {
+        QVERIFY(live->connect());
+        Script script("shop");
+        Event summary = script.event(EventType::Summary, live->now() - 5min);
+        summary.summary = "The cart works";
+        summary.summarySource = SummarySource::Manual;
+        summary.everySeconds = 600;
+        summary.until = live->now() + 1h;
+        live->board().apply({script.turn(live->now() - 10min), summary});
+        QTRY_VERIFY(live->data().find(script.key()));
+        QTRY_COMPARE(live->data().find(script.key())->session.summary, summary.summary);
+        SessionDetails *details = live->windows.open(script.key());
+        QVERIFY(waitForWindowExposed(details));
+        auto *since = details->findChild<QLabel *>("sinceLook");
+        QTRY_VERIFY(since->isVisible());
+        QVERIFY2(since->text().endsWith(": The cart works"), qPrintable(since->text()));
+        const QString note = details->findChild<QLabel *>("summaryNote")->text();
+        QVERIFY2(note.contains("The next summary is due in ~") &&
+                     note.contains("The summaries end"),
+                 qPrintable(note));
+
+        // It stays while they are open, though I have seen it by now.
+        live->board().handleNoticesOf(script.key());
+        QTRY_VERIFY(live->data().find(script.key())->session.seenUntil >= summary.time);
+        QVERIFY(since->isVisible());
+        const QPointer<SessionDetails> closed(details);
+        details->close();
+        QTRY_VERIFY(!closed);
+        details = live->windows.open(script.key());
+        QVERIFY(waitForWindowExposed(details));
+        since = details->findChild<QLabel *>("sinceLook");
+        QTRY_VERIFY(!details->findChild<QLabel *>("summaryNote")->text().isEmpty());
+        QVERIFY(staysFalse([&] { return since->isVisible(); }, 200ms));
+    }
+
     // Which subagents run, under the one that started them, and when the cache goes cold.
     void subagents()
     {

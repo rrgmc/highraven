@@ -95,6 +95,8 @@ struct RowPart {
         Done,     // a tick in a circle of the color
         Failed,   // a cross in one
         Segments, // a bar made of `segments`, by their sizes
+        Steps,    // the same with the round ends and the light band of a meter
+        Pie,      // filled up to `share`, clockwise from the top
         Question, // the mark before one
         Failure,  // the mark before why a turn failed
         Busy      // a dot that fades down and up: it is at work (BusyMotion.h)
@@ -114,8 +116,8 @@ struct RowPart {
     bool isOutline = false; // a badge or a dot that is only a whole outline: it does not count yet
                             // (a dot that is a guess too has a broken one)
     bool isRight = false;   // the text ends at the right edge
-    bool isBusy = false;    // a badge with such a dot before its text, or a meter that a light band
-                            // glides along
+    bool isBusy = false;    // a badge with such a dot before its text, or a meter or steps that a
+                            // light band glides along
     qreal share = 0;
     std::vector<std::pair<QColor, int>> segments;
     QString toolTip;

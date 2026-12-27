@@ -52,7 +52,8 @@ constexpr auto valuesOf(SessionLook::Pills)
 constexpr auto valuesOf(SessionLook::Progress)
 {
     using enum SessionLook::Progress;
-    return std::array{Named{Bar, "bar"_L1}, Named{Count, "count"_L1}, Named{Hidden, "hidden"_L1}};
+    return std::array{Named{Segments, "segments"_L1}, Named{Bar, "bar"_L1},
+                      Named{Count, "count"_L1}, Named{Hidden, "hidden"_L1}};
 }
 
 constexpr auto valuesOf(SessionLook::Repositories)
@@ -79,8 +80,8 @@ constexpr auto valuesOf(SessionLook::Checks)
 constexpr auto valuesOf(SessionLook::Context)
 {
     using enum SessionLook::Context;
-    return std::array{Named{Bar, "bar"_L1}, Named{Number, "number"_L1}, Named{From80, "from_80"_L1},
-                      Named{Hidden, "hidden"_L1}};
+    return std::array{Named{Pie, "pie"_L1}, Named{Bar, "bar"_L1}, Named{Number, "number"_L1},
+                      Named{From80, "from_80"_L1}, Named{Hidden, "hidden"_L1}};
 }
 
 constexpr auto valuesOf(SessionLook::Spacing)

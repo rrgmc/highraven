@@ -433,10 +433,14 @@ private slots:
         for (const int width : {2800, 500}) {
             const auto shows = [&](bool context, bool times) {
                 const QStringList shown = textsAt(width);
-                // A narrow list may have no room for the meter.
-                const bool hasMeter = !partsAt(width, RowPart::Kind::Meter).empty();
-                return shown.contains("31k") == context &&
-                       (hasMeter == context || (context && width < 600)) &&
+                // A narrow list may have no room for the pie.
+                const std::vector<RowPart> pies = partsAt(width, RowPart::Kind::Pie);
+                const bool hasPie = !pies.empty();
+                if (hasPie &&
+                    (pies.front().share != 0.155 || pies.front().color != rowcolors::neutral))
+                    return false;
+                return shown.contains("15%") == context && !shown.contains("31k") &&
+                       (hasPie == context || (context && width < 600)) &&
                        shown.contains("25 min") == times && shown.contains(age) == times;
             };
             useLook(live->data(), {.workingTime = true});

@@ -345,8 +345,8 @@ QString day(QDate day, QDate today)
         return tr("Today");
     if (day.addDays(1) == today)
         return tr("Yesterday");
-    return words().toString(day,
-                            day.year() == today.year() ? u"dddd, MMMM d"_s : u"dddd, MMMM d, yyyy"_s);
+    return words().toString(day, day.year() == today.year() ? u"dddd, MMMM d"_s
+                                                            : u"dddd, MMMM d, yyyy"_s);
 }
 
 QString fullMoment(Time time)
@@ -546,7 +546,8 @@ QString activity(const Activity &entry)
                    : tr("Finished %1 steps: %2")
                          .arg(QString::number(entry.steps.size()), entry.steps.join(", "_L1));
     case ActivityKind::Pull:
-        return pullRequest(entry.pull);
+        return entry.isMerged ? tr("%1 was merged").arg(pullRequest(entry.pull))
+                              : pullRequest(entry.pull);
     case ActivityKind::Tag:
         return tr("Pushed the tag %1").arg(entry.tag);
     case ActivityKind::Compact:

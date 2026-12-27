@@ -171,9 +171,10 @@ QTabWidget *SessionLayoutDialog::makeChoices()
                         "line of its own. A narrow panel always has them at the left."));
     addGroup(tr("Numbers"));
     addBox<SessionLook::Context>(tr("Context size"), u"context"_s, &SessionLook::context,
-                                 {{tr("Number and bar"), SessionLook::Context::Bar},
-                                  {tr("Number"), SessionLook::Context::Number},
-                                  {tr("Number, only from 80%"), SessionLook::Context::From80},
+                                 {{tr("Percentage and pie"), SessionLook::Context::Pie},
+                                  {tr("Tokens and bar"), SessionLook::Context::Bar},
+                                  {tr("Tokens"), SessionLook::Context::Number},
+                                  {tr("Tokens, only from 80%"), SessionLook::Context::From80},
                                   {tr("Hidden"), SessionLook::Context::Hidden}});
     addSwitch(tr("Show the working time"), u"workingTime"_s, {}, &SessionLook::workingTime);
     addSwitch(tr("Show the last activity"), u"lastActivity"_s, {}, &SessionLook::lastActivity);
@@ -181,11 +182,13 @@ QTabWidget *SessionLayoutDialog::makeChoices()
     addPage(tr("Work and branches"));
     addGroup(tr("Work"));
     addBox<SessionLook::Progress>(tr("Progress"), u"progress"_s, &SessionLook::progress,
-                                  {{tr("Bar and step"), SessionLook::Progress::Bar},
+                                  {{tr("A piece for each step"), SessionLook::Progress::Segments},
+                                   {tr("Bar and percentage"), SessionLook::Progress::Bar},
                                    {tr("Count beside the title"), SessionLook::Progress::Count},
                                    {tr("Hidden"), SessionLook::Progress::Hidden}})
         ->setToolTip(tr("How far a session is and the step it works on, from its list of tasks or "
-                        "from /highraven-progress."));
+                        "from /highraven-progress. With more than 12 steps, or none that are "
+                        "known, it is always a bar and a percentage."));
     addSwitch(tr("Show the summary"), u"summaries"_s, {}, &SessionLook::summary);
     addGroup(tr("Branches and pull requests"));
     addBranches();

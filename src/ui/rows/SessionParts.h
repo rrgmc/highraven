@@ -148,15 +148,23 @@ public:
 
     // A bar with "87%", when that is known, "7/8", "~45 min" for the time left, the step that it
     // works on, and for how long or how old: from its agent's list of tasks or from what it
-    // reported (Session::shownProgress()). Grayed when that may no longer be true. "~60%" is a
-    // guess. With `isBusy`, a dot fades before the step.
+    // reported, or both (Session::shownProgress()). Grayed when that may no longer be true. "~60%"
+    // is a guess. A bar with a piece for each step has no percentage: the pieces tell it.
+    struct ProgressLook {
+        bool isBusy = false; // a light band glides along the bar
+        bool hasSegments = true;
+    };
     static void addProgress(RowLine &line, const Session &session, const ShownProgress &shown,
-                            Time now, bool isBusy = false);
+                            Time now, const ProgressLook &look);
+    // Of the kind Steps. Blue is done, paler what goes on, red what failed, gray the rest.
+    static RowPart stepsBar(const QList<Task::Status> &steps, bool isBusy, bool isOld);
     // "~60%".
     static QString percent(int percent, bool isGuess);
     static QColor progressColor(int percent, bool isOld);
-    // "The next report is due in ~5 min." Empty for one that reports only when it is asked.
+    // "The next report is due in ~5 min. The reports end at 16:40." Empty for one that reports only
+    // when it is asked. The same for its summaries.
     static QString nextReport(const Session &session, Time now);
+    static QString nextSummary(const Session &session, Time now);
     // "Reported 5 min ago", with why it may not be true. Empty without a report.
     static QString aboutReport(const Session &session, Time now);
     // Of one that stopped before its list was done: how far it came.

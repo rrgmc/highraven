@@ -494,7 +494,7 @@ private slots:
         };
         const auto hasMeter = [](const std::vector<RowPart> &parts) {
             return std::ranges::any_of(
-                parts, [](const RowPart &part) { return part.kind == RowPart::Kind::Meter; });
+                parts, [](const RowPart &part) { return part.kind == RowPart::Kind::Pie; });
         };
         const auto hasToolTip = [](const std::vector<RowPart> &parts, const QString &toolTip) {
             return std::ranges::any_of(parts, [&](const RowPart &part) {
@@ -523,7 +523,7 @@ private slots:
                 pillOf(second, "Machine: ")->rect.width());
         const int whole = pillOf(second, "Machine: ")->rect.width();
         for (const RowPart &part : second) { // the numbers are after them, and the title before
-            if (part.kind == RowPart::Kind::Meter)
+            if (part.kind == RowPart::Kind::Pie)
                 QVERIFY(part.rect.left() > pillOf(second, "Machine: ")->rect.right());
             if (part.text == "Second")
                 QVERIFY(part.rect.right() < pillOf(second, "Project: ")->rect.left());
@@ -1075,6 +1075,33 @@ private slots:
         QVERIFY(toolTipOf("1/3").endsWith("\n\nUpdated 1 h ago."));
         session.compactedAt = kNoTime;
 
+        // What it reported goes into the same line: its time left, and what it works on when that
+        // is newer. The pieces of the bar take the place of the percentage.
+        Progress &progress = session.progress.emplace();
+        progress.percent = 65;
+        progress.isGuess = true;
+        progress.done = 13;
+        progress.total = 20;
+        progress.etaSeconds = 45 * 60;
+        progress.now = "Accounts page";
+        session.progressAt = live->now();
+        shown = texts();
+        QVERIFY2(shown.contains("1/3") && shown.contains("~45 min") &&
+                     shown.contains("Accounts page") && !shown.contains("Build") &&
+                     !shown.contains("~65%") && !shown.contains("13/20") &&
+                     !shown.contains("Something was done."),
+                 qPrintable(shown.join(" | ")));
+        QVERIFY2(toolTipOf("1/3").contains("Build") &&
+                     toolTipOf("1/3").contains("It counted 13 of 20 done."),
+                 qPrintable(toolTipOf("1/3")));
+        useLook(live->data(), {.progress = SessionLook::Progress::Bar});
+        QVERIFY(texts().contains("~65%"));
+        useLook(live->data(), {});
+        session.tasksAt = live->now() + std::chrono::seconds(1);
+        shown = texts();
+        QVERIFY(shown.contains("Build") && shown.contains("43 min") && shown.contains("~45 min"));
+        session.progress.reset();
+
         session.state = SessionState::Finished;
         shown = texts(); // it stopped on the way
         QVERIFY(shown.contains("1/3") && !shown.contains("Build"));
@@ -1092,6 +1119,56 @@ private slots:
         useLook(live->data(), {.progress = SessionLook::Progress::Hidden});
         shown = texts();
         QVERIFY(!shown.contains("2/3") && shown.contains("Something was done."));
+    }
+
+    // One piece for each step, in its place, unless there are too many.
+    void piecesOfTheProgress()
+    {
+        start();
+        Session session = live->data().find(two->key())->session;
+        session.state = SessionState::Working;
+        using Status = Task::Status;
+        session.tasks = {{"Look", Status::Completed, {}},
+                         {"Ask", Status::Failed, {}},
+                         {"Build", Status::InProgress, live->now()},
+                         {"Test", Status::Pending, {}}};
+        session.tasksAt = live->now();
+        const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
+        const auto bar = [&](RowPart::Kind kind) -> std::optional<RowPart> {
+            live->data().put(session);
+            QCoreApplication::processEvents();
+            for (const RowPart &part :
+                 delegate->arrange(indexOf(list(), "Second"), 800, 800, delegate->styleOf(*list()))
+                     .parts) {
+                if (part.kind == kind && part.toolTip.contains("Look"))
+                    return part;
+            }
+            return std::nullopt;
+        };
+        const auto pieces = bar(RowPart::Kind::Steps);
+        QVERIFY(pieces && pieces->isBusy);
+        QCOMPARE(pieces->segments.size(), size_t(4));
+        QCOMPARE(pieces->segments[0].first, rowcolors::busy);
+        QCOMPARE(pieces->segments[1].first, rowcolors::bad);
+        QCOMPARE(pieces->segments[2].first.rgb(), rowcolors::busy.rgb());
+        QVERIFY(pieces->segments[2].first.alphaF() < 1);
+        QCOMPARE(pieces->segments[3].first.rgb(), rowcolors::neutral.rgb());
+        QVERIFY(!bar(RowPart::Kind::Meter));
+
+        // One that may be out of date is gray, and does not move.
+        session.compactedAt = live->now() + std::chrono::seconds(1);
+        const auto old = bar(RowPart::Kind::Steps);
+        QVERIFY(old && !old->isBusy);
+        for (const auto &[color, size] : old->segments)
+            QCOMPARE(color.rgb(), rowcolors::neutral.rgb());
+        session.compactedAt = kNoTime;
+
+        useLook(live->data(), {.progress = SessionLook::Progress::Bar});
+        QVERIFY(!bar(RowPart::Kind::Steps) && bar(RowPart::Kind::Meter));
+        useLook(live->data(), {});
+        while (session.tasks.size() <= kMostDrawnSteps)
+            session.tasks.append({"More", Status::Pending, {}});
+        QVERIFY(!bar(RowPart::Kind::Steps) && bar(RowPart::Kind::Meter));
     }
 
     // What a session reported stands beside its summary, also when it does not work.
@@ -1183,6 +1260,8 @@ private slots:
         session.tasks = {{"Look", Task::Status::Completed, {}},
                          {"Build", Task::Status::InProgress, live->now()}};
         session.tasksAt = live->now();
+        QVERIFY(find("1/2") && find("Build") && !find("50%") && !find("~65%"));
+        useLook(live->data(), {.progress = SessionLook::Progress::Bar});
         QVERIFY(find("50%") && find("1/2") && find("Build") && !find("~65%"));
 
         useLook(live->data(), {.progress = SessionLook::Progress::Hidden});

@@ -81,8 +81,8 @@ private slots:
         using Pills = SessionLook::Pills;
         QVERIFY(choose("pillsPlace", &SessionLook::pills, Pills::Right, Pills::Left));
         using Progress = SessionLook::Progress;
-        QVERIFY(choose("progress", &SessionLook::progress, Progress::Bar, Progress::Count,
-                       Progress::Hidden));
+        QVERIFY(choose("progress", &SessionLook::progress, Progress::Segments, Progress::Bar,
+                       Progress::Count, Progress::Hidden));
         using Repositories = SessionLook::Repositories;
         QVERIFY(choose("repositories", &SessionLook::repositories, Repositories::All,
                        Repositories::AtMost, Repositories::Hidden));
@@ -96,8 +96,8 @@ private slots:
         QVERIFY(choose("checks", &SessionLook::checks, Checks::Always, Checks::UnlessPassed,
                        Checks::Hidden));
         using Context = SessionLook::Context;
-        QVERIFY(choose("context", &SessionLook::context, Context::Bar, Context::Number,
-                       Context::From80, Context::Hidden));
+        QVERIFY(choose("context", &SessionLook::context, Context::Pie, Context::Bar,
+                       Context::Number, Context::From80, Context::Hidden));
         using Spacing = SessionLook::Spacing;
         QVERIFY(choose("spacing", &SessionLook::spacing, Spacing::Tight, Spacing::Medium,
                        Spacing::Wide));

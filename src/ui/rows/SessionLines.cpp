@@ -26,7 +26,7 @@ bool hasNote(const Session &session, const SessionLook &look)
 bool hasSummary(const Session &session, const SessionLook &look,
                 const std::optional<ShownProgress> &progress)
 {
-    return look.summary && !session.summary.isEmpty() && (!progress || progress->isReport);
+    return look.summary && !session.summary.isEmpty() && (!progress || !progress->hasTasks());
 }
 
 // Whether a narrow list needs a line for the pills and the numbers. The category, or a context that
@@ -37,7 +37,8 @@ bool hasDetails(const SessionRow &row, const SessionLook &look, Time now)
     const Session &session = row.session->session;
     const bool hasContext = session.tokens && session.tokens->context > 0;
     return look.workingTime || !row.fields.empty() ||
-           (hasContext && (look.context == Context::Bar || look.context == Context::Number)) ||
+           (hasContext && (look.context == Context::Pie || look.context == Context::Bar ||
+                           look.context == Context::Number)) ||
            (hasPullsBeside(look) &&
             SessionParts::hasPulls(session, SessionParts::RepoLook(look), now));
 }
@@ -46,7 +47,7 @@ bool hasDetails(const SessionRow &row, const SessionLook &look, Time now)
 
 std::optional<ShownProgress> progressOf(const Session &session, const SessionLook &look, Time now)
 {
-    return look.progress == SessionLook::Progress::Bar ? session.shownProgress(now) : std::nullopt;
+    return look.hasProgressLine() ? session.shownProgress(now) : std::nullopt;
 }
 
 bool hasPullsBeside(const SessionLook &look)
