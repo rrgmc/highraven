@@ -45,6 +45,7 @@ import com.rangelreale.highraven.live.BoardState
 import com.rangelreale.highraven.live.SampleBoard
 import com.rangelreale.highraven.live.busy
 import com.rangelreale.highraven.meaning.ListLook
+import com.rangelreale.highraven.meaning.RowsLook
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionLayouts
 import com.rangelreale.highraven.meaning.SessionList
@@ -66,6 +67,7 @@ internal fun SessionsView(
     onChange: ((SessionListSettings) -> SessionListSettings) -> Unit,
     onEdit: () -> Unit,
     look: SessionLook = LocalLayouts.current.all.used(settings.layout).look,
+    rows: RowsLook = LocalLayouts.current.all.rows,
 ) {
     val now = momentOf(state)
     // The minute that goes by moves a session too: a filter can have an age, and an order the time left.
@@ -75,8 +77,8 @@ internal fun SessionsView(
     val list = rememberLazyListState()
     val isTouched = remember { mutableStateOf(false) }
     val shown = heldWhile(isTouched.value || list.isScrollInProgress, newest)
-    val rowLook = remember(look, settings.group, state.data.accounts) { ListLook(look, settings.group, areSeveral(state.data.accounts)) }
-    val grounds = remember(shown.rows, look, settings.order) { shown.rows.grounds(look, settings.order) }
+    val rowLook = remember(look, rows, settings.group, state.data.accounts) { ListLook(look, rows, settings.group, areSeveral(state.data.accounts)) }
+    val grounds = remember(shown.rows, rows, settings.order) { shown.rows.grounds(rows, settings.order) }
 
     fun foldAll(isFolded: Boolean) {
         val all = sessionListOf(state.sessionsFor(settings), state.data.categories, settings.copy(collapsed = emptyList()), now, attention = state.data.attention)
@@ -100,7 +102,7 @@ internal fun SessionsView(
                     )
                     is SessionList.SessionRow -> {
                         val ground = grounds[row.session.id]
-                        val fades = ground?.isLatest == true && look.highlightFades
+                        val fades = ground?.isLatest == true && rows.highlight == RowsLook.Highlighted.Fades
                         val highlight = if (fades) fadingHighlight(row.session.lastEventAt, now.takeUnless { state.isLive }) else null
                         SessionRow(
                             row.session, rowLook, now, { onOpen(row.session) },
@@ -211,27 +213,26 @@ private fun NothingInView(state: BoardState, settings: SessionListSettings, sear
     }
 }
 
-/** The built-in session layouts on a busy day, and one with the choices that they leave alone. */
-internal class SampleLayouts : PreviewParameterProvider<SessionLook> {
-    override val values = SessionLayouts().all.map { it.look }.asSequence() + SessionLook(
-        project = SessionLook.Field.Icon,
-        account = SessionLook.Field.Icon,
-        agent = SessionLook.Field.Always,
-        machine = SessionLook.Field.Icon,
-        pulls = SessionLook.Pulls.Problems,
-        spacing = SessionLook.Spacing.Wide,
-        highlightsLatest = true,
-        highlightFades = false,
-        stripes = true,
+/** The built-in session layouts on a busy day, and one with the choices that they and the rows at first leave alone. */
+internal class SampleLayouts : PreviewParameterProvider<ListLook> {
+    override val values = SessionLayouts().all.map { ListLook(it.look) }.asSequence() + ListLook(
+        SessionLook(
+            project = SessionLook.Field.Icon,
+            account = SessionLook.Field.Icon,
+            agent = SessionLook.Field.Name,
+            machine = SessionLook.Field.Icon,
+            pulls = SessionLook.Pulls.Problems,
+        ),
+        RowsLook(RowsLook.Highlighted.Stays, RowsLook.Spacing.Wide, stripes = true),
     )
 }
 
 @Preview(heightDp = 1600)
 @Composable
-internal fun LayoutPreview(@PreviewParameter(SampleLayouts::class) look: SessionLook) {
+internal fun LayoutPreview(@PreviewParameter(SampleLayouts::class) list: ListLook) {
     CompositionLocalProvider(LocalClock provides { SampleBoard.now }) {
         HighRavenTheme {
-            Surface { SessionsView(SampleBoard.busy, SessionListSettings(), SessionSearch(), {}, {}, {}, look) }
+            Surface { SessionsView(SampleBoard.busy, SessionListSettings(), SessionSearch(), {}, {}, {}, list.look, list.rows) }
         }
     }
 }

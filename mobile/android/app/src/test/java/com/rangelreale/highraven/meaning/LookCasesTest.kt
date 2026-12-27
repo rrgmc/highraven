@@ -9,13 +9,18 @@ import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 
 /** What a layout's choices are read as and written back as, of the keys that the case names. */
-internal fun SharedCase.expectChoices() {
-    val stored = input.obj("choices")
-    val read = SessionLook.fromJson(stored)
+internal fun SharedCase.expectChoices() = expectWritten("choices", SessionLook::fromJson, SessionLook::toJson)
+
+/** The same of how the rows of all lists look. */
+internal fun SharedCase.expectRows() = expectWritten("rows", RowsLook::fromJson, RowsLook::toJson)
+
+private fun <Look> SharedCase.expectWritten(key: String, read: (JsonObject) -> Look, write: (Look, JsonObject) -> JsonObject) {
+    val stored = input.obj(key)
+    val was = read(stored)
     // Without a change it is what was read, and nothing else.
-    val look = input.objectOrNull("change")?.let { SessionLook.fromJson(JsonObject(read.toJson() + it)) } ?: read
+    val look = input.objectOrNull("change")?.let { read(JsonObject(write(was, NoJson) + it)) } ?: was
     fun of(part: String, json: JsonObject): JsonElement = JsonObject(json.filterKeys { it in expectedAt(part) })
-    expect(JsonObject(mapOf("shown" to of("shown", look.toJson()), "written" to of("written", look.toJson(stored)))))
+    expect(JsonObject(mapOf("shown" to of("shown", write(look, NoJson)), "written" to of("written", write(look, stored)))))
 }
 
 @RunWith(Parameterized::class)
@@ -27,5 +32,17 @@ class LookCasesTest(private val case: SharedCase) {
         @JvmStatic
         @Parameterized.Parameters(name = "{0}")
         fun cases() = SharedCases.of("look.json", setOf("choices"), setOf("change"))
+    }
+}
+
+@RunWith(Parameterized::class)
+class RowsCasesTest(private val case: SharedCase) {
+    @Test
+    fun readsAndWritesRows() = case.expectRows()
+
+    companion object {
+        @JvmStatic
+        @Parameterized.Parameters(name = "{0}")
+        fun cases() = SharedCases.of("rows.json", setOf("rows"), setOf("change"))
     }
 }

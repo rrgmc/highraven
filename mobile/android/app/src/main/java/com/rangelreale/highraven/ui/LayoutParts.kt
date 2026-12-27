@@ -30,6 +30,7 @@ import com.rangelreale.highraven.R
 import com.rangelreale.highraven.live.SampleBoard
 import com.rangelreale.highraven.live.previewSessions
 import com.rangelreale.highraven.meaning.ListLook
+import com.rangelreale.highraven.meaning.RowsLook
 import com.rangelreale.highraven.meaning.SessionLayouts
 import com.rangelreale.highraven.meaning.SessionList
 import com.rangelreale.highraven.meaning.SessionLook
@@ -61,7 +62,7 @@ internal fun LayoutChoice(id: String, onChoose: (String) -> Unit) {
     val layouts = LocalLayouts.current
     ChoiceRow(stringResource(R.string.layout), layouts.all.choices, layouts.all.chosen(id), { layouts.all.nameOf(it) }, onChoose = onChoose)
     PreviewTitle()
-    OutlinedCard(Modifier.fillMaxWidth()) { LayoutRows(layouts.all.used(id).look) }
+    OutlinedCard(Modifier.fillMaxWidth()) { LayoutRows(layouts.all.used(id).look, layouts.all.rows) }
     QuietButton(stringResource(R.string.layout_edit), layouts.onEdit)
 }
 
@@ -100,14 +101,14 @@ internal fun PreviewTitle(modifier: Modifier = Modifier) =
     SmallText(stringResource(R.string.layout_preview), modifier.semantics { heading() }, maxLines = 2)
 
 /**
- * Rows of the real list with invented sessions, as a list with this look has them. They cannot be
- * tapped, and their times stand still. The pills of the agent have the looks that were chosen for them.
+ * [rows] of the real list with invented sessions, as a list with this [look] has them. They cannot be
+ * tapped, and their times stand still. The account shows as with several. The pills of the agent have the looks that were chosen for them.
  */
 @Composable
-internal fun LayoutRows(look: SessionLook, modifier: Modifier = Modifier) = Column(modifier) {
-    val list = remember(look) { ListLook(look) }
+internal fun LayoutRows(look: SessionLook, rows: RowsLook, modifier: Modifier = Modifier) = Column(modifier) {
+    val list = remember(look, rows) { ListLook(look, rows, hasSeveralAccounts = true) }
     // An order in which the last active one can stand out.
-    val grounds = remember(look) { previewSessions.map { SessionList.SessionRow(it, 0) }.grounds(look, SessionOrder.Status) }
+    val grounds = remember(rows) { previewSessions.map { SessionList.SessionRow(it, 0) }.grounds(rows, SessionOrder.Status) }
     previewSessions.forEachIndexed { at, session ->
         if (at > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         SessionRow(session, list, SampleBoard.now, onOpen = null, ground = grounds[session.id])

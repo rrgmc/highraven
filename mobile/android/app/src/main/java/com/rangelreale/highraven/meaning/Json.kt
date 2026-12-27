@@ -89,6 +89,13 @@ internal fun JsonObjectBuilder.say(key: String, values: List<JsonElement>) {
 
 internal fun jsonTexts(values: List<String>): JsonArray = JsonArray(values.map { JsonPrimitive(it) })
 
+/**
+ * What was read, with the choices that are [now] others than [before]. One that is still the same stays
+ * as it was written there, and one that was missing is added.
+ */
+internal fun JsonObject.withChanged(before: Map<String, JsonPrimitive>, now: Map<String, JsonPrimitive>): JsonObject =
+    JsonObject(this + now.filter { (key, value) -> key !in this || before[key] != value })
+
 /** The values of an enum by what the protocol calls them. */
 interface Named {
     val wire: String

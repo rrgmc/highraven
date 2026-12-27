@@ -17,7 +17,7 @@ data class Branches(
  * show is [SessionLook.shows].
  */
 fun Session.branches(look: SessionLook, now: Instant): Branches? {
-    val most = look.mostBranches ?: return null
+    val most = look.branches.most ?: return null
     val lines = linesFor(look.pulls, now).startingWith { it.hasProblem }
     val rest = lines.drop(most)
     return Branches(lines.take(most).map { it.showing(look.pulls) }, rest.size, rest.count { it.hasProblem })
@@ -28,12 +28,9 @@ fun Session.branches(look: SessionLook, now: Instant): Branches? {
  * when nothing of it is left.
  */
 fun Session.repoBrief(look: SessionLook, now: Instant): RepoBrief? {
-    val repositories = when (look.repositories) {
-        SessionLook.Repositories.OneLine -> true
-        SessionLook.Repositories.Hidden -> false
-        SessionLook.Repositories.AtMost, SessionLook.Repositories.All -> return null
-    }
-    if (look.pulls != SessionLook.Pulls.Problems) return repoBrief(repositories, look.pulls == SessionLook.Pulls.All, now)
+    if (look.branches.most != null) return null
+    val repositories = look.branches == SessionLook.Branches.OneLine
+    if (look.pulls != SessionLook.Pulls.Problems) return repoBrief(repositories, look.pulls != SessionLook.Pulls.Hidden, now)
     val lines = linesFor(look.pulls, now)
     val line = lines.find { line -> line.pulls.any { it.isProblem } }
         ?: lines.find { it.hasProblem }
@@ -45,7 +42,7 @@ fun Session.repoBrief(look: SessionLook, now: Instant): RepoBrief? {
 
 /** Those that the session is busy with, and the others only for what shows of them. */
 private fun Session.linesFor(pulls: SessionLook.Pulls, now: Instant): List<RepoLine> = when (pulls) {
-    SessionLook.Pulls.All -> activeRepoLines(now)
+    SessionLook.Pulls.All, SessionLook.Pulls.ChecksUnlessPassed -> activeRepoLines(now)
     SessionLook.Pulls.Problems -> repoLines.filter { !it.isFaded || it.hasProblem }
     SessionLook.Pulls.Hidden -> repoLines.filter { !it.isFaded }
 }
@@ -54,7 +51,7 @@ private fun RepoLine.showing(shown: SessionLook.Pulls): RepoLine {
     // A tag that names the commit has the same checks.
     val commit = status?.commit?.takeIf { commit -> status.tags.none { it.sha == commit.sha } }
     return when (shown) {
-        SessionLook.Pulls.All -> copy(status = status?.copy(commit = commit))
+        SessionLook.Pulls.All, SessionLook.Pulls.ChecksUnlessPassed -> copy(status = status?.copy(commit = commit))
         SessionLook.Pulls.Problems -> copy(
             pulls = pulls.filter { it.isProblem },
             status = status?.copy(commit = commit?.takeIf { it.isProblem }, tags = status.tags.filter { it.isProblem }),
@@ -81,16 +78,15 @@ private val ForgeItem.isRunning: Boolean
 
 /**
  * In the order they show: those whose checks run, then the pull requests, the tags and the commit.
- * In a list, which has a [look], the pull requests with a problem are before all of them, and what
- * runs keeps its place when checks are hidden.
+ * In the row of a list the pull requests with a problem are before all of them.
  */
-fun RepoLine.items(look: SessionLook? = null): List<ForgeItem> {
+fun RepoLine.items(isInRow: Boolean): List<ForgeItem> {
     val tags = status?.tags.orEmpty()
     // A tag that names the commit has the same checks.
     val commit = status?.commit?.takeIf { commit -> tags.none { it.sha == commit.sha } }
     val all = pulls.map(ForgeItem::Pull) + tags.map(ForgeItem::Tag) + listOfNotNull(commit?.let(ForgeItem::Commit))
-    val items = if (look?.checks == SessionLook.ChecksShown.Hidden) all else all.startingWith { it.isRunning }
-    return if (look == null) items else items.startingWith { it is ForgeItem.Pull && it.pull.isProblem }
+    val items = all.startingWith { it.isRunning }
+    return if (isInRow) items.startingWith { it is ForgeItem.Pull && it.pull.isProblem } else items
 }
 
 /** Those that are so before the others, each in the order that they have. */
