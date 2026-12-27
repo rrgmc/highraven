@@ -270,6 +270,7 @@ SessionListSettings SessionListSettings::fromJson(const QJsonObject &json)
     settings.usesDashboardFilter = json.value("dashboard_filter"_L1).toBool(true);
     if (json.value("group"_L1).isArray())
         settings.group = levelsAt(json, "group"_L1);
+    settings.groupColumns = json.value("group_columns"_L1).toBool(settings.groupColumns);
     const QString orderText = json.value("order"_L1).toString();
     const std::optional<SessionOrder> order = fromText(kSessionOrders, orderText);
     settings.order = order.value_or(settings.order);
@@ -303,6 +304,7 @@ QJsonObject SessionListSettings::toJson() const
     putUnless(json, "reversed"_L1, reversed, false);
     putUnless(json, kLayoutKey, layout, QString());
     const SessionListSettings usual;
+    putUnless(json, "group_columns"_L1, groupColumns, usual.groupColumns);
     putUnless(json, "group_icons"_L1, groupIcons, usual.groupIcons);
     putUnless(json, "group_colouring"_L1, toText(groupColoring), toText(usual.groupColoring));
     putUnless(json, "group_colour"_L1, groupColor, QString());
