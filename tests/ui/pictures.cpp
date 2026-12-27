@@ -602,11 +602,22 @@ struct Pictures {
                 looks.set("account", of.account,
                           {"lucide:briefcase", PillLook::Shows::Text, of.account.left(1)});
         }
+        looks.set("project", "example/shop", {"lucide:store", PillLook::Shows::Name, {}});
+        looks.set("project", "example/site", {"lucide:globe", PillLook::Shows::Name, {}});
         wait([&] { return panels.data.hasLooks(); }); // which would take these away
         for (const ChosenLook &chosen : looks.all())
             server.board->setLook(chosen);
         wait([&] { return panels.data.looks() == looks; });
         take(window, "sessions-looks");
+        {
+            auto *grouped = window.findChild<SessionListPanel *>();
+            const QJsonObject before = grouped->settings();
+            grouped->setSettings({{"group", QJsonArray{"project", "machine"}},
+                                  {"order", "title"},
+                                  {"group_icons", true}});
+            take(window, "sessions-group-icons");
+            grouped->setSettings(before);
+        }
         {
             const SessionPointer shown = *panels.data.sessions().cbegin();
             PillsDialog pills(panels.data, FieldPills::fieldsOf(shown->session), &window);
@@ -1036,9 +1047,6 @@ struct Pictures {
         panel->setSettings(
             {{"group", QJsonArray{"project"}}, {"order", "title"}, {"group_colouring", "each"}});
         take(window, "sessions-colors");
-        panel->setSettings(
-            {{"group", QJsonArray{"project"}}, {"order", "title"}, {"group_icons", true}});
-        take(window, "sessions-group-icons");
         panel->setSettings({{"group", QJsonArray{"project"}},
                             {"order", "title"},
                             {"group_colouring", "one"},
