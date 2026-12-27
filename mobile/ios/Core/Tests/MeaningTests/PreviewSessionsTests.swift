@@ -17,9 +17,7 @@ import Testing
         #expect(sessions[3].failure != nil)
         #expect(sessions.map(\.isUnseen) == [true, false, false, false])
         let branches = try #require(
-            sessions[2].branches(
-                changed(SessionLook()) { ($0.repositories, $0.mostRepositories) = (.atMost, 3) },
-                now: PreviewSessions.now))
+            sessions[2].branches(changed(SessionLook()) { $0.branches = .upTo3 }, now: PreviewSessions.now))
         #expect(branches.lines.count == 3 && branches.more == 4 && branches.problems == 1)
         #expect(branches.lines[0].pulls.first?.problem == .conflict)
     }
@@ -31,7 +29,7 @@ import Testing
     }
 
     @Test func showTheStripesAndTheHighlight() {
-        let look = changed(SessionLook()) { ($0.stripes, $0.highlightsLatest) = (true, true) }
+        let look = changed(RowsLook()) { ($0.stripes, $0.highlight) = (true, .stays) }
         #expect(
             list.rows.grounds(look, order: PreviewSessions.settings.order)
                 == [

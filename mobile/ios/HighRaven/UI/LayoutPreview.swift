@@ -6,11 +6,13 @@ import SwiftUI
 /// in it can be tapped, and its times stand still.
 struct LayoutPreview: View {
     let look: SessionLook
+    let rows: RowsLook
 
     var body: some View {
         let list = PreviewSessions.list
-        let grounds = list.rows.grounds(look, order: PreviewSessions.settings.order)
-        let rowLook = ListLook(look, group: PreviewSessions.settings.group)
+        let grounds = list.rows.grounds(rows, order: PreviewSessions.settings.order)
+        // As with several accounts, or the choice for the account would change nothing here.
+        let rowLook = ListLook(look, rows: rows, group: PreviewSessions.settings.group, hasSeveralAccounts: true)
         VStack(spacing: 0) {
             ForEach(list.rows, id: \.id) { row in
                 if case .session(let session, _) = row {

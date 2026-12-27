@@ -5,7 +5,7 @@ import Testing
 /// How the set of layouts is changed, and what is written back of it.
 @Suite struct SessionLayoutsTests {
     private let noSummary = changed(SessionLook()) { $0.summary = false }
-    private let striped = changed(SessionLook()) { $0.stripes = true }
+    private let noAge = changed(SessionLook()) { $0.lastActivity = false }
 
     private func names(_ layouts: SessionLayouts) -> [String] { layouts.own.map(\.name) }
 
@@ -22,7 +22,28 @@ import Testing
             #expect(same == layouts)
         }
         #expect(layouts.standard.look == SessionLook())
-        #expect(layouts.json == json(#"{"version": 1, "default": "full", "layouts": []}"#))
+        #expect(
+            layouts.json
+                == json(
+                    """
+                    {"version": 1, "default": "full", "layouts": [],
+                     "rows": {"highlight": "off", "spacing": "tight", "stripes": false}}
+                    """))
+    }
+
+    @Test func theRowsAreOfNoLayout() {
+        let striped = changed(RowsLook()) { $0.stripes = true }
+        var layouts = SessionLayouts()
+        layouts.rows = striped
+        #expect(layouts.all == SessionLayouts().all && !layouts.isChanged("full"))
+        layouts.add("a", name: "Mine", look: noSummary)
+        layouts.remove("a")
+        layouts.reset("full")
+        #expect(layouts.rows == striped && SessionLayouts(json: layouts.json).rows == striped)
+        // A file from before they were there, or with something else in their place.
+        for text in ["{}", #"{"rows": 3}"#, #"{"rows": {}}"#] {
+            #expect(SessionLayouts(json: json(text)).rows == RowsLook(), "\(text)")
+        }
     }
 
     @Test func aBuiltInOneIsChangedAndReset() throws {
@@ -71,8 +92,8 @@ import Testing
         var layouts = SessionLayouts()
         layouts.add("a", name: "Mine", look: noSummary)
         layouts.duplicate("a", newId: "b")
-        layouts.setLook("b", striped)
-        #expect(layouts.own.map(\.look) == [noSummary, striped])
+        layouts.setLook("b", noAge)
+        #expect(layouts.own.map(\.look) == [noSummary, noAge])
     }
 
     @Test func aViewWithoutALayoutFollowsTheDefault() {
@@ -112,7 +133,8 @@ import Testing
     @Test func whatIsNotKnownIsKept() throws {
         let stored = json(
             """
-            {"version": 1, "default": "loud", "later": 2, "layouts": [
+            {"version": 1, "default": "loud", "later": 2,
+             "rows": {"highlight": "glows", "spacing": "wide", "stripes": false, "font": "large"}, "layouts": [
               {"id": "a", "name": "Mine", "later": [1], "choices": {"title": "below", "pulls": "mine", "summary": false}}]}
             """)
         func others(_ json: JSONObject) -> JSONObject { changed(json) { $0["layouts"] = nil } }
@@ -130,6 +152,12 @@ import Testing
         #expect(
             one.object("choices") == SessionLook().json.merging(json(#"{"title": "below", "pulls": "mine"}"#)) { $1 })
         #expect(SessionLayouts(json: layouts.json).json == layouts.json)
+
+        #expect(layouts.rows == changed(RowsLook()) { $0.spacing = .wide })
+        layouts.rows.stripes = true
+        #expect(
+            layouts.json.object("rows")
+                == json(#"{"highlight": "glows", "spacing": "wide", "stripes": true, "font": "large"}"#))
     }
 
     @Test func aFileCanHaveWhatCannotBeUsed() {

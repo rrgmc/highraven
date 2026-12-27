@@ -90,7 +90,6 @@ extension SessionLook.Mark {
         switch self {
         case .label: "Label"
         case .symbol: symbol
-        case .hidden: "Hidden"
         }
     }
 }
@@ -98,33 +97,31 @@ extension SessionLook.Mark {
 extension SessionLook.Field {
     var title: String {
         switch self {
-        case .always: "Always"
-        case .unlessGrouped: "Unless grouped by it"
-        case .icon: "As an icon"
+        case .name: "Name"
+        case .icon: "Icon"
         case .hidden: "Hidden"
         }
     }
-
-    /// The account also goes by those of the collector.
-    var accountTitle: String { self == .unlessGrouped ? "With more than one account" : title }
 }
 
 extension SessionLook.Progress {
     var title: String {
         switch self {
-        case .segments: "A piece for each step"
-        case .bar: "Bar and percentage"
+        case .line: "On a line of its own"
         case .count: "Only the count"
         case .hidden: "Hidden"
         }
     }
 }
 
-extension SessionLook.Repositories {
+extension SessionLook.BranchesShown {
     var title: String {
         switch self {
         case .oneLine: "One line"
-        case .atMost, .all: "At most"
+        case .upTo1: "Up to 1"
+        case .upTo2: "Up to 2"
+        case .upTo3: "Up to 3"
+        case .upTo5: "Up to 5"
         case .hidden: "Hidden"
         }
     }
@@ -133,18 +130,9 @@ extension SessionLook.Repositories {
 extension SessionLook.Pulls {
     var title: String {
         switch self {
-        case .all: "All"
+        case .all: "With their checks"
+        case .checksUnlessPassed: "With checks unless all passed"
         case .problems: "Only with a problem"
-        case .hidden: "Hidden"
-        }
-    }
-}
-
-extension SessionLook.ChecksShown {
-    var title: String {
-        switch self {
-        case .always: "Always"
-        case .unlessPassed: "Unless all passed"
         case .hidden: "Hidden"
         }
     }
@@ -153,15 +141,24 @@ extension SessionLook.ChecksShown {
 extension SessionLook.Context {
     var title: String {
         switch self {
-        case .pie: "Percentage and pie"
-        case .number: "Number"
-        case .from80: "Number, only from 80%"
+        case .pie: "Always"
+        case .from80: "Only from 80%"
         case .hidden: "Hidden"
         }
     }
 }
 
-extension SessionLook.Spacing {
+extension RowsLook.HighlightShown {
+    var title: String {
+        switch self {
+        case .off: "Off"
+        case .fades: "For 15 seconds"
+        case .stays: "Always"
+        }
+    }
+}
+
+extension RowsLook.Spacing {
     var title: String {
         switch self {
         case .tight: "Small"

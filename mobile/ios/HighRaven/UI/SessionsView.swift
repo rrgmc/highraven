@@ -37,7 +37,7 @@ struct SessionsView: View {
                     now: moment.now, search: search)
             }
             let shown = held.take(newest, isHeld: touch.isOn)
-            let rowLook = parts?.layouts.layouts.used(settings.layout).look ?? SessionLook()
+            let layouts = parts?.layouts.layouts ?? SessionLayouts()
             KeptScroll(name: name, look: look, touch: touch) {
                 if shown.rows.isEmpty {
                     nothing.id("h:none")
@@ -46,7 +46,8 @@ struct SessionsView: View {
                     SessionRows(
                         rows: shown.rows,
                         look: ListLook(
-                            rowLook, group: settings.group, hasSeveralAccounts: state.data.accounts.areSeveral),
+                            layouts.used(settings.layout).look, rows: layouts.rows, group: settings.group,
+                            hasSeveralAccounts: state.data.accounts.areSeveral),
                         order: settings.order, moment: moment, isLive: state.isLive, notices: state.notices,
                         selected: selected, change: change, foldAll: { foldAll($0, now: moment.now) })
                 }
@@ -121,7 +122,7 @@ private struct SessionRows: View, Equatable {
 
     var body: some View {
         let _ = drawn("list")
-        let grounds = rows.grounds(look.look, order: order)
+        let grounds = rows.grounds(look.rows, order: order)
         ForEach(rows, id: \.key) { row in
             VStack(spacing: 0) {
                 switch row {
@@ -137,7 +138,7 @@ private struct SessionRows: View, Equatable {
                     SessionLine(
                         session: session, look: look, moment: moment, notice: notices.of(session.id, now: moment.now),
                         isSelected: session.id == selected, ground: grounds[session.id],
-                        fading: look.look.highlightFades
+                        fading: look.rows.highlight == .fades
                             ? Fading(since: session.lastEventAt, still: isLive ? nil : moment.now) : nil)
                 }
                 Divider()
