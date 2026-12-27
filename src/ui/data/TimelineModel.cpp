@@ -298,7 +298,7 @@ QVariant TimelineModel::data(const QModelIndex &index, int role) const
 
 bool TimelineModel::canFetchMore(const QModelIndex &parent) const
 {
-    return !parent.isValid() && m_loader.canLoadMore();
+    return !parent.isValid() && (m_isNearEnd || rowCount() == 0) && m_loader.canLoadMore();
 }
 
 void TimelineModel::fetchMore(const QModelIndex &parent)

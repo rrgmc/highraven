@@ -1,0 +1,3 @@
+- Many pull requests in the same state share one pill in a session's row, such as "9 merged".
+- The session details give each pull request a line of its own, with its title. A button shows the older ones.
+- In a narrow window or panel, the timeline of the session details scrolls with the rest.

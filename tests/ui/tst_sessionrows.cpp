@@ -867,6 +867,112 @@ private slots:
         QCOMPARE(draw(2000, look).mid(0, 4), (QStringList{"#432", "conflict", "bar", "v1.9.0"}));
     }
 
+    // Many that say the same share a chip in a list, and the details have a line for each.
+    void groupsPullRequests()
+    {
+        const Time now = timeFromText(u"2026-03-02T10:00:00Z");
+        Repo repo;
+        repo.dir = ".";
+        repo.repo = "github.com/example/shop";
+        repo.branch = "main";
+        repo.touchedAt = now;
+        RepoStatus status;
+        status.dir = ".";
+        status.repo = repo.repo;
+        const auto add = [&status](int number, const QString &state) -> PullStatus & {
+            PullStatus pull;
+            pull.number = number;
+            pull.url = QStringLiteral("https://github.com/example/shop/pull/%1").arg(number);
+            pull.title = QStringLiteral("Change %1").arg(number);
+            pull.state = state;
+            status.pulls.append(pull);
+            return status.pulls.last();
+        };
+        Checks passed;
+        passed.total = passed.passed = 2;
+        add(20, "open").checks = passed;
+        for (int number = 19; number > 10; --number)
+            add(number, "merged");
+        add(10, "closed");
+        add(9, "closed");
+        Session session;
+        session.repos = {repo};
+        const RowStyle style{QFont(), QPalette()};
+        SessionParts::RepoLook look;
+        look.groupsPulls = true;
+        const auto parts = [&](int width) {
+            session.forge = {status};
+            RowDrawing drawing;
+            RowLine line(drawing, style, 0, width, 0, 20);
+            SessionParts::addRepoLine(line, session, look, 0, now);
+            return drawing.parts;
+        };
+        const auto draw = [&](int width) {
+            QStringList shown;
+            for (const RowPart &part : parts(width) | std::views::drop(1)) // the name
+                shown << (part.kind == RowPart::Kind::Segments ? QStringLiteral("bar") : part.text);
+            return shown;
+        };
+        QCOMPARE(draw(2000), (QStringList{"#20", "bar", "9 merged", "#10", "#9"}));
+        const std::vector<RowPart> all = parts(2000);
+        const auto group = std::ranges::find(all, QStringLiteral("9 merged"), &RowPart::text);
+        QCOMPARE(group->color, rowcolors::merged);
+        QVERIFY(group->link.isEmpty());
+        QCOMPARE(group->toolTip.count("/pull/"), 9);
+        QVERIFY(group->toolTip.contains("#11 Change 11"));
+
+        // What finds no place is counted by the pull request.
+        bool wasCut = false;
+        for (int width = 150; width < 600; width += 10) {
+            const QStringList shown = draw(width);
+            int count = int(shown.filter(QStringLiteral("#")).size());
+            if (shown.contains("9 merged"))
+                count += 9;
+            for (const QString &more : shown.filter(QStringLiteral("+"))) {
+                count += more.toInt();
+                wasCut = true;
+            }
+            QCOMPARE(count, 12);
+        }
+        QVERIFY(wasCut);
+
+        // One with something of its own to say is not among them, and those with checks have a bar.
+        for (const int number : {8, 7, 6, 5})
+            add(number, "open").checks = passed;
+        status.pulls.last().mergeable = "conflicting";
+        QCOMPARE(draw(2000), (QStringList{"4 open", "bar", "9 merged", "#10", "#9", "#5",
+                                          "conflict", "bar"}));
+        look.groupsPulls = false;
+        QCOMPARE(draw(2000).filter(QStringLiteral("#")).size(), 16);
+
+        // In the details: those that are not open are cut to the newest five, until I ask.
+        const auto titles = [&](int width, bool showsOlder) {
+            RowDrawing drawing;
+            SessionParts::addReposInFull(drawing, style, width, session, showsOlder, now);
+            QStringList shown;
+            for (const RowPart &part : drawing.parts) {
+                if (part.rect.right() >= width || part.rect.bottom() >= drawing.height)
+                    shown << "outside: " + part.text;
+                if (!part.text.startsWith("Change "))
+                    continue;
+                shown << part.text;
+                if (part.link.path() != "/example/shop/pull/" + part.text.section(' ', 1))
+                    shown << "wrong link: " + part.link.toString();
+            }
+            return shown;
+        };
+        QCOMPARE(SessionParts::olderPulls(session, now), 6);
+        for (const int width : {260, 500, 900}) {
+            QCOMPARE(titles(width, false),
+                     (QStringList{"Change 20", "Change 19", "Change 18", "Change 17", "Change 16",
+                                  "Change 15", "Change 8", "Change 7", "Change 6", "Change 5"}));
+            QCOMPARE(titles(width, true).size(), 16);
+        }
+        status.pulls.resize(6);
+        session.forge = {status};
+        QCOMPARE(SessionParts::olderPulls(session, now), 0);
+    }
+
     // The list has the repositories that the session works in now, and the details window all.
     void activeRepositories()
     {

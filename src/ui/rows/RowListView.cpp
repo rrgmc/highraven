@@ -3,13 +3,18 @@
 #include "ui/data/RowModel.h"
 #include "ui/rows/RowDelegate.h"
 
+#include <QCoreApplication>
 #include <QDesktopServices>
 #include <QKeyEvent>
+#include <QLayout>
 #include <QMouseEvent>
 #include <QPaintEvent>
 #include <QResizeEvent>
+#include <QScrollArea>
 #include <QScrollBar>
+#include <QWheelEvent>
 
+#include <algorithm>
 #include <chrono>
 #include <set>
 #include <utility>
@@ -69,12 +74,75 @@ void RowListView::remember()
     const QModelIndexList selected = selectionModel()->selectedIndexes();
     for (const QModelIndex &index : selected)
         m_selectedKeys << m_model->keyAt(index.row());
-    if (verticalScrollBar()->value() > 0) {
-        if (const QModelIndex top = indexAt(QPoint(1, topOfRows())); top.isValid()) {
+    const int inSight = topInSight();
+    if (m_page ? inSight > 0 : verticalScrollBar()->value() > 0) {
+        if (const QModelIndex top = indexAt(QPoint(1, inSight + topOfRows())); top.isValid()) {
             m_topKey = m_model->keyAt(top.row());
-            m_topOffset = visualRect(top).top();
+            m_topOffset = visualRect(top).top() - inSight;
         }
     }
+}
+
+void RowListView::setPage(QScrollArea *page)
+{
+    m_page = page;
+    setVerticalScrollBarPolicy(page ? Qt::ScrollBarAlwaysOff : Qt::ScrollBarAsNeeded);
+    if (!page) {
+        setMinimumHeight(0);
+        setMaximumHeight(QWIDGETSIZE_MAX);
+    }
+    scheduleDelayedItemsLayout();
+}
+
+int RowListView::topInSight() const
+{
+    return m_page ? viewport()->mapFrom(m_page->viewport(), QPoint()).y() : 0;
+}
+
+QScrollBar *RowListView::scrollingBar() const
+{
+    return m_page ? m_page->verticalScrollBar() : verticalScrollBar();
+}
+
+void RowListView::settle()
+{
+    executeDelayedItemsLayout();
+    if (!m_page)
+        return;
+    // Otherwise the page learns of another height only later, from inside to outside.
+    for (QWidget *around = parentWidget(); around && around != m_page->viewport();
+         around = around->parentWidget()) {
+        if (around->layout())
+            around->layout()->activate();
+    }
+    QEvent changed(QEvent::LayoutRequest);
+    QCoreApplication::sendEvent(m_page->widget(), &changed);
+}
+
+void RowListView::updateGeometries()
+{
+    QListView::updateGeometries();
+    if (m_page)
+        setFixedHeight(std::max(contentsSize().height(), minimumSizeHint().height()));
+}
+
+void RowListView::scrollTo(const QModelIndex &index, ScrollHint hint)
+{
+    if (!m_page) {
+        QListView::scrollTo(index, hint);
+        return;
+    }
+    if (!index.isValid() || !isVisible())
+        return;
+    settle();
+    const QRect row = visualRect(index).translated(0, -topInSight());
+    const int height = m_page->viewport()->height();
+    int by = 0;
+    if (row.top() < 0 || row.height() > height)
+        by = row.top();
+    else if (row.bottom() >= height)
+        by = row.bottom() + 1 - height;
+    scrollingBar()->setValue(scrollingBar()->value() + by);
 }
 
 void RowListView::restore()
@@ -94,9 +162,10 @@ void RowListView::restore()
     const int row = m_model->rowOf(std::exchange(m_topKey, {}));
     if (row < 0)
         return;
-    executeDelayedItemsLayout();
-    QScrollBar *bar = verticalScrollBar();
-    bar->setValue(bar->value() + visualRect(m_model->index(row)).top() - m_topOffset);
+    settle();
+    QScrollBar *bar = scrollingBar();
+    bar->setValue(bar->value() + visualRect(m_model->index(row)).top() - topInSight() -
+                  m_topOffset);
 }
 
 void RowListView::placeAgain()
@@ -194,10 +263,22 @@ void RowListView::keyPressEvent(QKeyEvent *event)
         emit expandRequested(currentIndex(), event->key() == Qt::Key_Right);
         return;
     }
+    if (m_page && (event->key() == Qt::Key_PageUp || event->key() == Qt::Key_PageDown)) {
+        event->ignore(); // a page of its own is all of it: they scroll the page around it
+        return;
+    }
     const QPersistentModelIndex before = currentIndex();
     QListView::keyPressEvent(event);
     if (currentIndex().isValid() && currentIndex() != before)
         emit currentMoved(currentIndex());
+}
+
+void RowListView::wheelEvent(QWheelEvent *event)
+{
+    if (m_page)
+        event->ignore(); // for the page around it
+    else
+        QListView::wheelEvent(event);
 }
 
 void RowListView::scrollContentsBy(int dx, int dy)

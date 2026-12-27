@@ -3,11 +3,15 @@
 #include "ui/rows/BusyMotion.h"
 
 #include <QListView>
+#include <QPointer>
 #include <QRegion>
 #include <QTimer>
 #include <QUrl>
 
 #include <functional>
+
+class QScrollArea;
+class QScrollBar;
 
 namespace highraven
 {
@@ -37,6 +41,13 @@ public:
     // Places and draws the rows again: with time alone, one can have fewer lines.
     void showTimeAgain();
 
+    // As high as all its rows, to scroll with the page that it is in, or null to scroll by itself.
+    // The page must be above it already. What loads more rows at the end has to look at the page's
+    // scroll bar then, as the last row is always inside of the view.
+    void setPage(QScrollArea *page);
+
+    void scrollTo(const QModelIndex &index, ScrollHint hint = EnsureVisible) override;
+
     QSize minimumSizeHint() const override { return {60, 40}; }
     QSize sizeHint() const override { return {320, 240}; }
 
@@ -58,12 +69,19 @@ protected:
     void mouseMoveEvent(QMouseEvent *event) override;
     void mouseDoubleClickEvent(QMouseEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
+    void wheelEvent(QWheelEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
     void scrollContentsBy(int dx, int dy) override;
     void paintEvent(QPaintEvent *event) override;
     void timerEvent(QTimerEvent *event) override;
+    void updateGeometries() override;
 
 private:
+    // The top of what is in sight, and the bar that moves it: of the page, or its own.
+    int topInSight() const;
+    QScrollBar *scrollingBar() const;
+    // Places the rows, and the page around them, so that the bar can go where it has to.
+    void settle();
     // After painting a row at this place.
     void painted(const RowDrawing &drawing, const QPoint &at);
     void remember();
@@ -73,6 +91,7 @@ private:
     RowModel *m_model;
     RowDelegate *m_delegate;
     std::function<void(const QUrl &)> m_openLink;
+    QPointer<QScrollArea> m_page;
     QUrl m_pressedLink;
     BusyDots m_dots{viewport(), this};
     QTimer m_changes;             // until the first of the rows below looks different by itself

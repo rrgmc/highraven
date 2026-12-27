@@ -188,6 +188,11 @@ public:
     void skip(int width) { m_left += width; }
     // Keeps room at the right end for what comes last, until it is given back with a negative one.
     void reserve(int width) { m_right -= width; }
+    // Another line in the same style, to measure in what is not placed in this one.
+    RowLine elsewhere(RowDrawing &drawing, int width) const
+    {
+        return {drawing, m_style, 0, width, 0, m_height};
+    }
 
     // From the left. What they give is good until the next part is placed. It is null when nothing
     // was placed.

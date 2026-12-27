@@ -415,7 +415,21 @@ Session withForge(Session session, Time now)
         PullStatus open = pull(u"example/shop"_s, 140, u"Release 4.2"_s);
         open.draft = true;
         open.checks = checks(3, 0, 5, 12);
-        add(u"example/shop"_s, u"."_s, {open});
+        // What went into it: more than a row has room for.
+        QList<PullStatus> pulls{open};
+        const QStringList titles{u"Say why a card was refused"_s,
+                                 u"Keep the cart for a guest"_s,
+                                 u"Load the pictures of a list later"_s,
+                                 u"Send the receipt again on request"_s,
+                                 u"Round each line of the invoice once"_s,
+                                 u"Show the delivery date"_s,
+                                 u"Remember the last address"_s,
+                                 u"Name the tests after what they check"_s};
+        for (const QString &title : titles) {
+            pulls << pull(u"example/shop"_s, 139 - int(pulls.size()), title);
+            pulls.last().state = u"merged"_s;
+        }
+        add(u"example/shop"_s, u"."_s, pulls);
     } else if (id == "site"_L1) {
         PullStatus merged = pull(u"example/site"_s, 18, u"Dark theme"_s);
         merged.state = u"merged"_s;

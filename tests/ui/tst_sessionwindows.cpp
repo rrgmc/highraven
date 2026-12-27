@@ -29,9 +29,9 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QScrollBar>
 #include <QSignalSpy>
-#include <QSplitter>
 #include <QTemporaryDir>
 #include <QToolButton>
 
@@ -659,12 +659,6 @@ private slots:
         archive->click();
         QTRY_COMPARE(archive->text(), QStringLiteral("Hide"));
 
-        // Under each other when it is narrow.
-        auto *splitter = details->findChild<QSplitter *>();
-        QCOMPARE(splitter->orientation(), Qt::Horizontal);
-        details->resize(480, 700);
-        QTRY_COMPARE(splitter->orientation(), Qt::Vertical);
-
         const QPointer<SessionDetails> guard(details);
         QTest::keyClick(details, Qt::Key_Escape);
         QTRY_VERIFY(!guard);
@@ -779,6 +773,123 @@ private slots:
         QVERIFY(model->at(turn())->isOpen);
         QTest::keyClick(view, Qt::Key_Return);
         QVERIFY(!model->at(turn())->isOpen);
+        details->close();
+    }
+
+    // Narrow, the timeline is under the rest and has no scroll bar of its own. It loads a page only
+    // when the end is near, and what is in sight stays there when something new comes.
+    void timelineScrollsWithTheRest()
+    {
+        Script busy("busy");
+        QList<Event> events{busy.start(live->now() - 48h)};
+        for (int i = 0; i < 300; ++i) {
+            Event turn = busy.event(i % 2 ? EventType::TurnEnd : EventType::TurnStart,
+                                    live->now() - 47h + std::chrono::minutes(i * 9));
+            turn.id = QStringLiteral("turn-%1").arg(i);
+            events << turn;
+        }
+        live->board().apply(events);
+        QVERIFY(live->connect());
+        SessionDetails *details = live->windows.open(busy.key());
+        QVERIFY(waitForWindowExposed(details));
+        auto *info = details->findChild<QScrollArea *>("sessionInfo");
+        auto *view = details->findChild<RowListView *>("timeline");
+        const auto *model = qobject_cast<TimelineModel *>(view->model());
+        QScrollBar *bar = info->verticalScrollBar();
+        QTRY_VERIFY(model->rowCount() > 2);
+        QVERIFY(!info->isAncestorOf(view));
+        QVERIFY(view->verticalScrollBar()->maximum() > 0);
+
+        details->resize(480, 700);
+        QTRY_VERIFY(info->isAncestorOf(view));
+        const auto isWhole = [&] {
+            return view->verticalScrollBar()->maximum() == 0 &&
+                   view->visualRect(model->index(model->rowCount() - 1)).bottom() < view->height();
+        };
+        QTRY_VERIFY(isWhole() && bar->maximum() > view->height() / 2);
+        QVERIFY(!model->loader().isComplete());
+        const int first = model->rowCount();
+        QVERIFY(staysFalse([&] { return model->rowCount() > first; }, 500ms));
+
+        // The wheel over the timeline moves all of it.
+        const auto rowTop = [&](const QString &key) {
+            return view->viewport()
+                ->mapTo(info->viewport(), view->visualRect(model->index(model->rowOf(key))).topLeft())
+                .y();
+        };
+        bar->setValue(view->mapTo(info->widget(), QPoint(0, 300)).y());
+        const int before = bar->value();
+        const QPoint middle = view->viewport()->mapFrom(info->viewport(), QPoint(100, 100));
+        QVERIFY(view->viewport()->rect().contains(middle));
+        QTest::wheelEvent(details->windowHandle(), view->viewport()->mapTo(details, middle),
+                          QPoint(0, -120));
+        QVERIFY2(bar->value() > before,
+                 qPrintable(QStringLiteral("%1 of %2").arg(bar->value()).arg(bar->maximum())));
+
+        const QString key = keyOf(view, view->indexAt(QPoint(5, middle.y() + 100)).row());
+        const int top = rowTop(key);
+        const int height = view->height();
+        Event fresh = busy.event(EventType::TurnStart, live->now());
+        fresh.id = "fresh";
+        live->board().apply({fresh});
+        QTRY_VERIFY(view->height() != height);
+        QCOMPARE(rowTop(key), top);
+
+        // A row that the keys go to comes in sight.
+        view->setCurrentIndex(model->index(1));
+        QVERIFY(rowTop(keyOf(view, 1)) >= 0);
+        QVERIFY(rowTop(keyOf(view, 1)) < info->viewport()->height());
+
+        const int loaded = model->rowCount();
+        bar->setValue(bar->maximum());
+        QTRY_VERIFY(model->rowCount() > loaded);
+        QTRY_VERIFY(isWhole());
+
+        // And back beside the rest.
+        details->resize(980, 700);
+        QTRY_VERIFY(!info->isAncestorOf(view));
+        QTRY_VERIFY(view->verticalScrollBar()->maximum() > 0);
+        QVERIFY(view->isVisible());
+        QVERIFY(view->height() < 700);
+        details->close();
+    }
+
+    // The older pull requests come with a button.
+    void olderPullRequests()
+    {
+        QVERIFY(live->connect());
+        SessionDetails *details = live->windows.open("claude:checkout");
+        QVERIFY(waitForWindowExposed(details));
+        auto *button = details->findChild<QToolButton *>("olderPulls");
+        QVERIFY(button->isHidden());
+        Session session = live->data().find("claude:checkout")->session;
+        RepoStatus status;
+        status.dir = ".";
+        status.repo = "github.com/example/shop";
+        for (int number = 9; number > 0; --number) {
+            PullStatus pull;
+            pull.number = number;
+            pull.url = QStringLiteral("https://github.com/example/shop/pull/%1").arg(number);
+            pull.state = "merged";
+            status.pulls.append(pull);
+        }
+        session.pulls.clear(); // those of the sample
+        session.forge = {status};
+        live->data().put(session);
+        QTRY_VERIFY(!button->isHidden());
+        QCOMPARE(button->text(), QStringLiteral("Show 4 Older Pull Requests"));
+        const auto *repos = details->findChild<PartsWidget *>("repositories");
+        const auto shows = [repos](const QString &text) {
+            const RowDrawing drawing = repos->shown();
+            return std::ranges::count(drawing.parts, text, &RowPart::text) > 0;
+        };
+        QVERIFY(shows("#5"));
+        QVERIFY(!shows("#4"));
+        button->click();
+        QVERIFY(shows("#1"));
+        QCOMPARE(button->text(), QStringLiteral("Show Fewer Pull Requests"));
+        button->click();
+        QVERIFY(!shows("#4"));
         details->close();
     }
 

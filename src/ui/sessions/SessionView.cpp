@@ -24,6 +24,7 @@
 #include <QPainter>
 #include <QResizeEvent>
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QSplitter>
 #include <QStackedWidget>
 #include <QToolButton>
@@ -324,7 +325,9 @@ SessionView::SessionView(CollectorData &collector, const QString &session, QWidg
     m_splitter = new QSplitter(Qt::Horizontal, m_content);
     m_splitter->setChildrenCollapsible(false);
     m_splitter->addWidget(makeInfo());
-    m_splitter->addWidget(makeTimeline());
+    m_timelineSide = makeTimeline();
+    m_timelineSide->installEventFilter(this);
+    m_splitter->addWidget(m_timelineSide);
     m_splitter->setSizes({510, 470});
     content->addWidget(m_splitter, 1);
     m_pages->addWidget(m_content);
@@ -592,7 +595,15 @@ QWidget *SessionView::makeInfo()
     auto *repos = new Card(info);
     m_repos = new PartsWidget(repos);
     m_repos->setObjectName(u"repositories"_s);
-    inside(repos)->addWidget(m_repos);
+    QVBoxLayout *reposColumn = inside(repos);
+    reposColumn->addWidget(m_repos);
+    m_olderPulls = new CommandButton(CommandButton::Kind::Plain, repos);
+    m_olderPulls->setObjectName(u"olderPulls"_s);
+    connect(m_olderPulls, &QToolButton::clicked, this, [this] {
+        m_showsOlderPulls = !m_showsOlderPulls;
+        showRepos();
+    });
+    reposColumn->addWidget(m_olderPulls, 0, Qt::AlignLeft);
     m_reposSection = addSection(column, tr("Repositories"), repos);
 
     auto *times = new Card(info);
@@ -686,6 +697,8 @@ QWidget *SessionView::makeInfo()
     scroll->setWidgetResizable(true);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     scroll->setWidget(info);
+    m_info = scroll;
+    m_infoColumn = column;
     return scroll;
 }
 
@@ -716,6 +729,11 @@ QWidget *SessionView::makeTimeline()
     connect(view, &RowListView::returnPressed, this, turnOver);
     connect(view, &RowListView::expandRequested, m_timeline, &TimelineModel::setOpen);
     inCard->addWidget(view, 1);
+    m_timelineView = view;
+    connect(m_info->verticalScrollBar(), &QScrollBar::valueChanged, this,
+            &SessionView::loadTimelineNearEnd);
+    connect(m_info->verticalScrollBar(), &QScrollBar::rangeChanged, this,
+            &SessionView::loadTimelineNearEnd);
     m_timelineNote = new QLabel(card);
     m_timelineNote->setObjectName(u"timelineNote"_s);
     m_timelineNote->setTextFormat(Qt::PlainText);
@@ -917,19 +935,7 @@ void SessionView::show(const SessionPointer &known)
     }
     m_summarySection.setVisible(!session.summary.isEmpty());
 
-    const int repos = SessionParts::repoLines(session, SessionParts::Repos::All, now);
-    m_repos->setArrange([known, now, repos](int width, const RowStyle &style) {
-        RowDrawing drawing;
-        for (int i = 0; i < repos; ++i) {
-            const int height = style.lineHeight() + 4;
-            RowLine line(drawing, style, 0, width, drawing.height, height);
-            line.icon(icons::Icon::Project, Look::SmallDim);
-            SessionParts::addRepoLine(line, known->session, SessionParts::Repos::All, i, now);
-            drawing.height += height;
-        }
-        return drawing;
-    });
-    m_reposSection.setVisible(repos > 0);
+    showRepos();
 
     showTokens();
     showTimes();
@@ -974,6 +980,26 @@ void SessionView::show(const SessionPointer &known)
     if (session.isUnseen())
         add(tr("News"), texts::unseen(session.unseenSince, now));
     showNote();
+}
+
+void SessionView::showRepos()
+{
+    const Session &session = m_known->session;
+    const Time now = m_data.asOf();
+    m_repos->setArrange([known = m_known, now, showsOlder = m_showsOlderPulls](
+                            int width, const RowStyle &style) {
+        RowDrawing drawing;
+        SessionParts::addReposInFull(drawing, style, width, known->session, showsOlder, now);
+        return drawing;
+    });
+    const int older = SessionParts::olderPulls(session, now);
+    m_olderPulls->setText(m_showsOlderPulls ? tr("Show Fewer Pull Requests")
+                          : older == 1
+                              ? tr("Show 1 Older Pull Request")
+                              : tr("Show %1 Older Pull Requests").arg(QString::number(older)));
+    m_olderPulls->setVisible(older > 0);
+    m_reposSection.setVisible(
+        SessionParts::repoLines(session, SessionParts::Repos::All, now) > 0);
 }
 
 // What I said of it by hand, in words: a line holds no more than its icons.
@@ -1258,15 +1284,50 @@ void SessionView::showTimelineEnd()
 void SessionView::resizeEvent(QResizeEvent *event)
 {
     QWidget::resizeEvent(event);
-    const Qt::Orientation wanted =
-        event->size().width() >= kSideBySide ? Qt::Horizontal : Qt::Vertical;
-    if (m_splitter->orientation() == wanted)
+    const bool isBeside = event->size().width() >= kSideBySide;
+    if (m_isBeside == isBeside)
         return;
-    m_splitter->setOrientation(wanted);
-    const bool isBeside = wanted == Qt::Horizontal;
+    m_isBeside = isBeside;
     m_header->setDirection(isBeside ? QBoxLayout::LeftToRight : QBoxLayout::TopToBottom);
-    m_splitter->widget(1)->layout()->setContentsMargins(isBeside ? kMargin / 2 : kMargin, 4,
-                                                        kMargin, kMargin);
+    placeTimeline(isBeside);
+}
+
+// While I look at the timeline, what changes above it does not move it.
+bool SessionView::eventFilter(QObject *watched, QEvent *event)
+{
+    if (watched == m_timelineSide && event->type() == QEvent::Move && !m_isBeside) {
+        const int top = m_timelineSide->y();
+        const int before = std::exchange(m_timelineTop, top).value_or(top);
+        QScrollBar *bar = m_info->verticalScrollBar();
+        if (before < bar->value())
+            bar->setValue(bar->value() + top - before);
+    }
+    return QWidget::eventFilter(watched, event);
+}
+
+void SessionView::placeTimeline(bool isBeside)
+{
+    m_timelineTop.reset();
+    if (isBeside) {
+        m_timelineSide->layout()->setContentsMargins(kMargin / 2, 4, kMargin, kMargin);
+        m_timelineView->setPage(nullptr);
+        m_splitter->addWidget(m_timelineSide);
+        m_splitter->setSizes({510, 470});
+    } else {
+        m_timelineSide->layout()->setContentsMargins(0, 0, 0, 0);
+        m_infoColumn->insertWidget(m_infoColumn->count() - 1, m_timelineSide); // before the stretch
+        m_timelineView->setPage(m_info);
+    }
+    loadTimelineNearEnd();
+}
+
+void SessionView::loadTimelineNearEnd()
+{
+    const QScrollBar *bar = m_info->verticalScrollBar();
+    const bool isNear = m_isBeside || bar->value() + bar->pageStep() >= bar->maximum();
+    m_timeline->setNearEnd(isNear);
+    if (!m_isBeside && isNear)
+        m_timeline->fetchMore({});
 }
 
 } // namespace highraven
