@@ -139,8 +139,12 @@ private slots:
         QTest::addColumn<int>("every");
         QTest::addColumn<QString>("now");
         const int minute = 60;
-        QTest::newRow("all") << u"65% · 13/20 · 45m · every 10m · Accounts page"_s << 65
-                             << u"13/20"_s << 45 * minute << 10 * minute << u"Accounts page"_s;
+        QTest::newRow("all") << u"65% · 13/20 · 45m left · every 10m · Accounts page"_s
+                             << 65 << u"13/20"_s << 45 * minute << 10 * minute
+                             << u"Accounts page"_s;
+        QTest::newRow("no time left")
+            << u"50% · 3/6 · every 10m · waiting for CI"_s << 50 << u"3/6"_s << 0 << 10 * minute
+            << u"waiting for CI"_s;
         QTest::newRow("as it may write it")
             << u"Here it is:\n\n**~65%** · `13 / 20` · about 1h 30m left | Accounts page"_s << 65
             << u"13/20"_s << 90 * minute << 0 << u"Accounts page"_s;
@@ -180,7 +184,7 @@ private slots:
     void readsMilestones()
     {
         const QString text = u"The pages work.\n\nHigh Raven: 40% · 8/20\nNow the tests.\n"
-                             "**High Raven:** 65% · 13/20 · 45m · Accounts page\nIs that right?"_s;
+                             "**High Raven:** 65% · 13/20 · 45m left · Accounts page\nIs that right?"_s;
         const auto last = milestoneIn(text);
         QVERIFY(last);
         QCOMPARE(last->percent.value_or(-1), 65);

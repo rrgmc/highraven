@@ -39,7 +39,7 @@ std::optional<Progress> progressIn(const QString &reply);
 // While reports come at an interval, a session also says how far it is when it reaches a milestone
 // of its work, on a line of its own:
 //
-//   High Raven: 65% · 13/20 · 45m · Accounts page
+//   High Raven: 65% · 13/20 · 45m left · Accounts page
 inline const QString kMilestone = QStringLiteral("High Raven:");
 // The last such line of a text.
 std::optional<Progress> milestoneIn(const QString &text);

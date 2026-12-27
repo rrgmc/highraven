@@ -483,8 +483,10 @@ void WatcherCommandsTest::writesTheSkill()
     QVERIFY(text.contains("`/highraven-summary forever`"));
     QVERIFY(text.contains("`/highraven-summary stop`"));
     // It says so by itself at a milestone, only while it comes at an interval.
-    QVERIFY(other.contains("65% · 13/20 · 45m · every 10m · Accounts page"));
-    QVERIFY(other.contains("\nHigh Raven: 65% · 13/20 · 45m · Accounts page\n"));
+    QVERIFY(other.contains("65% · 13/20 · 45m left · every 10m · Accounts page"));
+    QVERIFY(other.contains("\nHigh Raven: 65% · 13/20 · 45m left · Accounts page\n"));
+    // It asks for the time left, which was mostly left out when it was one more choice.
+    QVERIFY(other.contains("- `45m left`: ") && other.contains("send it whenever work is left"));
     QVERIFY(!text.contains("milestone") && !text.contains("every 10m"));
     QVERIFY(other.contains("`/highraven-progress forever`"));
     QVERIFY(other.contains("`/highraven-progress stop`"));
