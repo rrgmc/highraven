@@ -1,0 +1,2 @@
+- windows: the timeline that scrolls with the rest of the details, and the lines of the pull requests, only ran on macOS. `tst_sessionwindows` (`timelineScrollsWithTheRest`, `olderPullRequests`) and `tst_sessionrows` (`groupsPullRequests`) go by the heights and widths of the fonts.
+- linux: the same.

@@ -336,15 +336,21 @@ QList<Chip> notesOf(const PullStatus &pull)
     return notes;
 }
 
+// "merged". Empty for one that no forge told of.
+QString stateOf(const PullStatus &pull)
+{
+    if (pull.isOpen())
+        return pull.draft ? SessionParts::tr("draft") : SessionParts::tr("open");
+    if (pull.state == "merged"_L1)
+        return SessionParts::tr("merged");
+    return pull.state == "closed"_L1 ? SessionParts::tr("closed") : QString();
+}
+
 QString toolTipOf(const PullStatus &pull)
 {
     QStringList parts{u"#%1 %2"_s.arg(pull.number).arg(pull.title).trimmed()};
-    if (pull.isOpen())
-        parts << (pull.draft ? SessionParts::tr("draft") : SessionParts::tr("open"));
-    else if (pull.state == "merged"_L1)
-        parts << SessionParts::tr("merged");
-    else if (pull.state == "closed"_L1)
-        parts << SessionParts::tr("closed");
+    if (const QString state = stateOf(pull); !state.isEmpty())
+        parts << state;
     if (pull.isOpen() && pull.review == "review_required"_L1)
         parts << SessionParts::tr("review required");
     const QList<Chip> notes = notesOf(pull);
@@ -454,37 +460,122 @@ void addChecks(RowLine &line, const std::optional<Checks> &checks, bool showsPas
     }
 }
 
-// What the forges say of a line. A commit has only the bar of its checks.
-using ForgeItem = std::variant<const PullStatus *, const TagStatus *, const CommitStatus *>;
+// Pull requests that share a chip, or a single one.
+using PullGroup = QList<const PullStatus *>;
 
-bool isRunning(const ForgeItem &item)
+// What the forges say of a line. A commit has only the bar of its checks.
+using LineItem = std::variant<PullGroup, const TagStatus *, const CommitStatus *>;
+
+bool isRunning(const PullStatus &pull)
 {
-    if (const auto *const *pull = std::get_if<const PullStatus *>(&item))
-        return (*pull)->isOpen() && isRunning((*pull)->checks);
-    return std::visit([](const auto *one) { return isRunning(one->checks); }, item);
+    return pull.isOpen() && isRunning(pull.checks);
+}
+
+bool isRunning(const LineItem &item)
+{
+    if (const auto *pulls = std::get_if<PullGroup>(&item))
+        return isRunning(*pulls->constFirst());
+    if (const auto *const *tag = std::get_if<const TagStatus *>(&item))
+        return isRunning((*tag)->checks);
+    return isRunning(std::get<const CommitStatus *>(item)->checks);
+}
+
+// From so many on they share a chip: two are as short as "2 merged", and can be opened.
+constexpr qsizetype kLeastInGroup = 3;
+
+// Whether they say the same but for their numbers, which are news no more: "9 merged". One that has
+// a problem, whose checks run, or with a word beside its number says something of its own.
+bool isPlain(const PullStatus &pull)
+{
+    return !isProblem(pull) && !isRunning(pull) && notesOf(pull).isEmpty();
+}
+
+bool saysTheSame(const PullStatus &one, const PullStatus &other)
+{
+    return one.state == other.state && one.draft == other.draft &&
+           (!one.isOpen() || one.checks.has_value() == other.checks.has_value());
+}
+
+// Each group has the place of its first one.
+std::vector<PullGroup> groupsOf(const QList<PullStatus> &pulls, bool groupsSame)
+{
+    std::vector<PullGroup> groups;
+    for (const PullStatus &pull : pulls) {
+        const auto known = std::ranges::find_if(groups, [&](const PullGroup &group) {
+            return groupsSame && isPlain(pull) && isPlain(*group.constFirst()) &&
+                   saysTheSame(*group.constFirst(), pull);
+        });
+        if (known == groups.end())
+            groups.push_back({&pull});
+        else
+            known->append(&pull);
+    }
+    std::vector<PullGroup> result;
+    for (const PullStatus &pull : pulls) {
+        const auto group = std::ranges::find_if(
+            groups, [&pull](const PullGroup &one) { return one.contains(&pull); });
+        if (group->size() < kLeastInGroup)
+            result.push_back({&pull});
+        else if (group->constFirst() == &pull)
+            result.push_back(*group);
+    }
+    return result;
+}
+
+// "9 merged"
+QString groupText(const PullGroup &group)
+{
+    const PullStatus &pull = *group.constFirst();
+    const QString text =
+        pull.isOpen() ? pull.draft ? SessionParts::tr("%1 drafts") : SessionParts::tr("%1 open")
+        : pull.state == "merged"_L1 ? SessionParts::tr("%1 merged")
+        : pull.state == "closed"_L1 ? SessionParts::tr("%1 closed")
+                                    : SessionParts::tr("%1 PRs");
+    return text.arg(QString::number(group.size()));
+}
+
+QString toolTipOf(const PullGroup &group)
+{
+    QStringList lines;
+    for (const PullStatus *pull : group)
+        lines << toolTipOf(*pull);
+    return lines.join(u'\n');
 }
 
 // In the order they show: those whose checks run, unless the look hides checks, then the pull
 // requests, the tags and the commits. With `problemsFirst`, the pull requests with a problem are
 // before all of them.
-std::vector<ForgeItem> itemsOf(const QList<PullStatus> &pulls, const QList<const TagStatus *> &tags,
-                               const QList<const CommitStatus *> &commits,
-                               const SessionParts::RepoLook &look)
+std::vector<LineItem> itemsOf(const QList<PullStatus> &pulls, const QList<const TagStatus *> &tags,
+                              const QList<const CommitStatus *> &commits,
+                              const SessionParts::RepoLook &look)
 {
-    std::vector<ForgeItem> items;
+    std::vector<LineItem> items;
     items.reserve(size_t(pulls.size() + tags.size() + commits.size()));
-    for (const PullStatus &pull : pulls)
-        items.emplace_back(&pull);
+    for (const PullGroup &group : groupsOf(pulls, look.groupsPulls))
+        items.emplace_back(group);
     items.insert(items.end(), tags.begin(), tags.end());
     items.insert(items.end(), commits.begin(), commits.end());
-    std::ranges::stable_partition(items, [](const ForgeItem &item) { return isRunning(item); });
+    std::ranges::stable_partition(items, [](const LineItem &item) { return isRunning(item); });
     if (look.problemsFirst) {
-        std::ranges::stable_partition(items, [](const ForgeItem &item) {
-            const auto *const *pull = std::get_if<const PullStatus *>(&item);
-            return pull && isProblem(**pull);
+        std::ranges::stable_partition(items, [](const LineItem &item) {
+            const auto *group = std::get_if<PullGroup>(&item);
+            return group && isProblem(*group->constFirst());
         });
     }
     return items;
+}
+
+// What stands after the number of an open one: its review, and its checks.
+void addPullState(RowLine &line, const PullStatus &pull, const SessionParts::RepoLook &look,
+                  Time now)
+{
+    const QList<Chip> notes = notesOf(pull);
+    for (const Chip &note : notes) {
+        if (RowPart *text = line.text(note.text, Look::Small))
+            text->color = note.color;
+    }
+    if (pull.isOpen())
+        addChecks(line, pull.checks, look.showsPassedChecks, pull.polledAt, now);
 }
 
 void addPullChip(RowLine &line, const PullStatus &pull, const SessionParts::RepoLook &look,
@@ -494,13 +585,30 @@ void addPullChip(RowLine &line, const PullStatus &pull, const SessionParts::Repo
         chip->toolTip = toolTipOf(pull);
         chip->link = linkTo(pull.url);
     }
-    const QList<Chip> notes = notesOf(pull);
-    for (const Chip &note : notes) {
-        if (RowPart *text = line.text(note.text, Look::Small))
-            text->color = note.color;
+    addPullState(line, pull, look, now);
+}
+
+// The checks of open ones all passed, as none run and none has a problem.
+void addGroupChip(RowLine &line, const PullGroup &group, const SessionParts::RepoLook &look,
+                  Time now)
+{
+    if (group.size() == 1) {
+        addPullChip(line, *group.constFirst(), look, now);
+        return;
     }
-    if (pull.isOpen())
-        addChecks(line, pull.checks, look.showsPassedChecks, pull.polledAt, now);
+    if (RowPart *chip = line.badge(groupText(group), colorOf(*group.constFirst())))
+        chip->toolTip = toolTipOf(group);
+    if (!group.constFirst()->isOpen() || !group.constFirst()->checks)
+        return;
+    Checks all;
+    Time polledAt = group.constFirst()->polledAt;
+    for (const PullStatus *pull : group) {
+        all.total += pull->checks->total;
+        all.passed += pull->checks->passed;
+        all.skipped += pull->checks->skipped;
+        polledAt = std::min(polledAt, pull->polledAt);
+    }
+    addChecks(line, all, look.showsPassedChecks, polledAt, now);
 }
 
 void addTagChip(RowLine &line, const TagStatus &tag, bool showsPassed, Time now)
@@ -513,17 +621,17 @@ void addTagChip(RowLine &line, const TagStatus &tag, bool showsPassed, Time now)
 }
 
 // As far as they fit: the first `most` pull requests, and how many more there are.
-void addItems(RowLine &line, const std::vector<ForgeItem> &items, qsizetype most,
+void addItems(RowLine &line, const std::vector<LineItem> &items, qsizetype most,
               const SessionParts::RepoLook &look, Time now)
 {
-    QList<const PullStatus *> pulls; // that are still to come
-    for (const ForgeItem &item : items) {
-        if (const auto *const *pull = std::get_if<const PullStatus *>(&item))
-            pulls << *pull;
+    PullGroup pulls; // that are still to come
+    for (const LineItem &item : items) {
+        if (const auto *group = std::get_if<PullGroup>(&item))
+            pulls << *group;
     }
     // When not all fit, the last thing after them says how many do not.
     const int moreWidth = line.badgeWidth(u"+99"_s) + RowLine::kGap;
-    for (const ForgeItem &item : items) {
+    for (const LineItem &item : items) {
         if (const auto *const *tag = std::get_if<const TagStatus *>(&item)) {
             const int forRest = pulls.isEmpty() ? 0 : moreWidth;
             if (line.room() < line.badgeWidth((*tag)->name) + forRest)
@@ -537,15 +645,14 @@ void addItems(RowLine &line, const std::vector<ForgeItem> &items, qsizetype most
             addChecks(line, (*commit)->checks, look.showsPassedChecks, (*commit)->polledAt, now);
             line.reserve(-forRest);
         } else if (!pulls.isEmpty()) {
-            const PullStatus &pull = *pulls.constFirst();
-            const int forRest = pulls.size() > 1 ? moreWidth : 0;
-            const QString number = "#"_L1 + QString::number(pull.number);
-            if (most <= 0 || line.room() < line.badgeWidth(number) + forRest) {
+            const auto &group = std::get<PullGroup>(item);
+            const int forRest = pulls.size() > group.size() ? moreWidth : 0;
+            const QString text = group.size() > 1
+                                     ? groupText(group)
+                                     : "#"_L1 + QString::number(group.constFirst()->number);
+            if (most <= 0 || line.room() < line.badgeWidth(text) + forRest) {
                 if (RowPart *more = line.text(u"+%1"_s.arg(pulls.size()), Look::SmallDim)) {
-                    QStringList left;
-                    for (const PullStatus *other : std::as_const(pulls))
-                        left << toolTipOf(*other);
-                    more->toolTip = left.join(u'\n');
+                    more->toolTip = toolTipOf(pulls);
                     if (look.pulls == SessionParts::RepoLook::Pulls::Problems)
                         more->color = rowcolors::bad;
                 }
@@ -553,9 +660,9 @@ void addItems(RowLine &line, const std::vector<ForgeItem> &items, qsizetype most
                 continue;
             }
             line.reserve(forRest);
-            addPullChip(line, pull, look, now);
+            addGroupChip(line, group, look, now);
             line.reserve(-forRest);
-            pulls.removeFirst();
+            pulls.remove(0, group.size());
             --most;
         }
     }
@@ -727,6 +834,60 @@ QStringList foldedNames(const RepoLine &repo)
     return names;
 }
 
+QString aboutRepo(const RepoLine &repo, Time now)
+{
+    QStringList about{repo.toolTip, repo.branch, repo.whyFaded};
+    about += foldedNames(repo);
+    if (isSet(repo.changedAt))
+        about << SessionParts::tr("Last changed: %1").arg(texts::moment(repo.changedAt, now));
+    about.removeAll(QString());
+    return about.join(u'\n');
+}
+
+// How many pull requests that are not open the details show of a repository before the button.
+constexpr qsizetype kMostNotOpen = 5;
+
+// Takes the others away, and tells how many. The newest ones are first.
+qsizetype leaveOutOlder(RepoLine &repo)
+{
+    qsizetype shown = 0;
+    return repo.pulls.removeIf(
+        [&shown](const PullStatus &pull) { return !pull.isOpen() && ++shown > kMostNotOpen; });
+}
+
+// A pull request or a tag in a line of its own: its chip, its title as far as there is room, how it
+// goes, and its state at the right.
+void addItemInFull(RowLine &line, const LineItem &item, int chipWidth, int stateWidth, Time now)
+{
+    if (const auto *const *tag = std::get_if<const TagStatus *>(&item)) {
+        addTagChip(line, **tag, true, now);
+        return;
+    }
+    const PullStatus &pull = *std::get<PullGroup>(item).constFirst();
+    const QString number = "#"_L1 + QString::number(pull.number);
+    const QUrl link = linkTo(pull.url);
+    const QString toolTip = toolTipOf(pull);
+    if (RowPart *chip = line.badge(number, colorOf(pull))) {
+        chip->toolTip = toolTip;
+        chip->link = link;
+    }
+    line.skip(chipWidth - line.badgeWidth(number));
+    if (stateWidth > 0)
+        line.column(stateOf(pull), Look::SmallDim, stateWidth);
+    const SessionParts::RepoLook look;
+    constexpr int kPlenty = 10000;
+    RowDrawing measured;
+    RowLine rest = line.elsewhere(measured, kPlenty);
+    addPullState(rest, pull, look, now);
+    // The rest gives way only where hardly a word of the title would be left: the tooltip has it.
+    const int room = std::max(line.room() - (kPlenty - rest.room()), std::min(70, line.room() / 3));
+    if (RowPart *title = line.text(pull.title, Look::Small, room)) {
+        title->toolTip = toolTip;
+        title->link = link;
+    }
+    addPullState(line, pull, look, now);
+}
+
 // "+5 more", in the longest form that leaves room for the line itself.
 struct MoreRepos {
     QString text;
@@ -774,7 +935,8 @@ SessionParts::RepoLook::RepoLook(const SessionLook &look)
                                                          : Pulls::All),
       showsPassedChecks(look.pulls == SessionLook::Pulls::All),
       problemsFirst(look.mostBranches().has_value()),
-      foldsQuiet(true)
+      foldsQuiet(true),
+      groupsPulls(true)
 {
 }
 
@@ -833,14 +995,8 @@ void SessionParts::addRepoLine(RowLine &line, const Session &session, const Repo
     const bool isAlone = !showsPulls || (repo.pulls.isEmpty() && !hasTags(repo));
     const int nameRoom = std::max(80, line.room() * 2 / 5);
     const Look nameLook = repo.whyFaded.isEmpty() ? Look::SmallDim : Look::SmallFaint;
-    if (RowPart *name = line.text(titleOf(repo), nameLook, isAlone ? -1 : nameRoom)) {
-        QStringList about{repo.toolTip, repo.branch, repo.whyFaded};
-        about += foldedNames(repo);
-        if (isSet(repo.changedAt))
-            about << tr("Last changed: %1").arg(texts::moment(repo.changedAt, now));
-        about.removeAll(QString());
-        name->toolTip = about.join(u'\n');
-    }
+    if (RowPart *name = line.text(titleOf(repo), nameLook, isAlone ? -1 : nameRoom))
+        name->toolTip = aboutRepo(repo, now);
 
     if (showsPulls)
         addForge(line, repo, look, now);
@@ -853,6 +1009,68 @@ void SessionParts::addRepoLine(RowLine &line, const Session &session, const Repo
         if (more.hasProblem)
             text->color = rowcolors::bad;
     }
+}
+
+void SessionParts::addReposInFull(RowDrawing &drawing, const RowStyle &style, int width,
+                                  const Session &session, bool showsOlder, Time now)
+{
+    constexpr int kBetween = 8; // two repositories
+    const int height = style.lineHeight() + 4;
+    const RepoLook look;
+    bool isFirst = true;
+    for (RepoLine &repo : linesOf(session, look, now)) {
+        if (!showsOlder)
+            leaveOutOlder(repo);
+        if (!std::exchange(isFirst, false))
+            drawing.height += kBetween;
+        RowLine heading(drawing, style, 0, width, drawing.height, height);
+        drawing.height += height;
+        heading.icon(icons::Icon::Project, Look::SmallDim);
+        const int inset = width - heading.room();
+        const QString state = stateOf(repo);
+        const int forState =
+            state.isEmpty() ? 0 : heading.textWidth(state, Look::SmallFaint) + RowLine::kGap;
+        const bool hasChecks = repo.status && showsCommit(*repo.status, look.pulls) &&
+                               hasBar(repo.status->commit->checks, true);
+        const int forChecks = hasChecks ? kBarWidth + RowLine::kGap : 0;
+        const Look nameLook = repo.whyFaded.isEmpty() ? Look::Small : Look::SmallFaint;
+        if (RowPart *name = heading.text(titleOf(repo), nameLook,
+                                         std::max(80, heading.room() - forState - forChecks)))
+            name->toolTip = aboutRepo(repo, now);
+        if (hasChecks)
+            addChecks(heading, repo.status->commit->checks, true, repo.status->commit->polledAt,
+                      now);
+        addRepoState(heading, repo);
+
+        QList<const TagStatus *> tags;
+        if (repo.status) {
+            for (const TagStatus &tag : repo.status->tags)
+                tags << &tag;
+        }
+        const std::vector<LineItem> items = itemsOf(repo.pulls, tags, {}, look);
+        int chipWidth = 0;
+        int stateWidth = 0;
+        for (const PullStatus &pull : std::as_const(repo.pulls)) {
+            chipWidth =
+                std::max(chipWidth, heading.badgeWidth("#"_L1 + QString::number(pull.number)));
+            stateWidth = std::max(stateWidth, heading.textWidth(stateOf(pull), Look::SmallDim));
+        }
+        for (const LineItem &item : items) {
+            RowLine line(drawing, style, inset, width, drawing.height, height);
+            drawing.height += height;
+            addItemInFull(line, item, chipWidth, stateWidth, now);
+        }
+    }
+}
+
+int SessionParts::olderPulls(const Session &session, Time now)
+{
+    if (session.forge.isEmpty() && session.pulls.isEmpty())
+        return 0;
+    qsizetype older = 0;
+    for (RepoLine &repo : linesOf(session, {}, now))
+        older += leaveOutOlder(repo);
+    return int(older);
 }
 
 void SessionParts::addPulls(RowLine &line, const Session &session, const RepoLook &look, Time now)

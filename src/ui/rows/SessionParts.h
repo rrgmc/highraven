@@ -42,6 +42,9 @@ public:
         // The branches of a repository that have nothing to show but their names share a line,
         // `shop · 5 branches`. Only a list does this.
         bool foldsQuiet = false;
+        // Three or more pull requests that say the same share a chip, `9 merged`. Only a list does
+        // this, in its lines and not beside a title.
+        bool groupsPulls = false;
     };
     // How many lines its repositories take. The most important one is first (docs/design.md, "The
     // order of repositories").
@@ -60,6 +63,13 @@ public:
     // branches count one by one.
     static void addRepoLine(RowLine &line, const Session &session, const RepoLook &look, int index,
                             Time now, const std::vector<int> &rest = {});
+
+    // All of them for the details: a heading for each repository, and under it a line for each pull
+    // request, with its title, and for each tag. Of those that are not open only the newest few,
+    // unless it `showsOlder`.
+    static void addReposInFull(RowDrawing &drawing, const RowStyle &style, int width,
+                               const Session &session, bool showsOlder, Time now);
+    static int olderPulls(const Session &session, Time now); // how many that leaves out
 
     // Beside a title, in place of those lines: the chips of the pull requests that are not over, or
     // else of one that is, and "+2" for the others. Then the tags and commits whose checks failed.

@@ -755,6 +755,9 @@ struct Pictures {
             if (QLatin1String(id) == "checkout") {
                 details->resize(480, 760);
                 take(*details, "details-narrow");
+                auto *rest = details->findChild<QScrollArea *>("sessionInfo")->verticalScrollBar();
+                rest->setValue(rest->maximum());
+                take(*details, "details-narrow-timeline");
                 details->resize(980, 700);
                 auto *turns = qobject_cast<TimelineModel *>(timeline->model());
                 for (int row = 0; row < turns->rowCount(); ++row) {

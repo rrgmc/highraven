@@ -71,6 +71,9 @@ public:
     const ActivityLoader &loader() const { return m_loader; }
 
     void setOpen(const QModelIndex &turn, bool isOpen);
+    // Whether the end of it is in sight, or nearly. Only a view as high as all its rows has to
+    // tell: such a view would load all pages at once, as its last row is always inside of it.
+    void setNearEnd(bool isNear) { m_isNearEnd = isNear; }
     // How far I had seen the session. Not set when I never looked.
     void setLook(Time look);
 
@@ -90,6 +93,7 @@ private:
 
     ActivityLoader m_loader;
     QSet<QString> m_open; // the keys of the turns
+    bool m_isNearEnd = true;
     Time m_look{};
     int m_rowsBefore = 0; // the page that was asked for last
 };
