@@ -63,6 +63,7 @@
 #include "ui/rows/NoticePicture.h"
 #include "ui/rows/RowDelegate.h"
 #include "ui/rows/RowListView.h"
+#include "ui/rows/SessionColumnView.h"
 #include "ui/rows/SessionParts.h"
 #include "ui/sessions/AccountsDialog.h"
 #include "ui/sessions/AttentionNoteDialog.h"
@@ -589,6 +590,7 @@ struct Pictures {
             return feed && feed->model()->rowCount() > 10;
         });
         take(window, "sessions");
+        columns(window, panels);
         colorsAndDetails(window, panels);
         PillLooks looks;
         for (const SessionPointer &known : panels.data.sessions().values()) {
@@ -1064,6 +1066,47 @@ struct Pictures {
         detailsPanel(window);
         testing::useLook(panels.data, {});
         panel->setSettings(original);
+        window.resize(size);
+        settle();
+    }
+
+    // The groups side by side: with room, without, with headings in them, and with the details.
+    void columns(MainWindow &window, testing::RealPanels &panels) const
+    {
+        auto *panel = window.findChild<SessionListPanel *>();
+        const QJsonObject original = panel->settings();
+        const QSize size = window.size();
+        window.resize(1700, 950);
+        testing::useLook(panels.data, {.stripes = true});
+        panel->setSettings({{"group", QJsonArray{"project"}},
+                            {"group_columns", true},
+                            {"group_icons", true},
+                            {"order", "title"},
+                            {"pinned", QJsonArray{"project=example%2Fsite"}}});
+        panel->showSession("claude:checkout");
+        take(window, "sessions-columns");
+        testing::useLook(panels.data, {});
+        panel->setSettings({{"group", QJsonArray{"state"}},
+                            {"group_columns", true},
+                            {"group_colouring", "each"},
+                            {"collapsed", QJsonArray{"state=error", "state=working"}}});
+        take(window, "sessions-columns-by-state");
+        panel->setSettings({{"group", QJsonArray{"category", "project"}},
+                            {"group_columns", true},
+                            {"group_colouring", "each"}});
+        window.resize(1700, 600);
+        settle();
+        for (auto *column : panel->findChildren<SessionColumnView *>())
+            column->verticalScrollBar()->setValue(150); // the heading stays
+        take(window, "sessions-columns-headings");
+        window.resize(1700, 950);
+        panel->setSettings({{"group", QJsonArray{"state"}},
+                            {"group_columns", true},
+                            {"details_beside", true}});
+        panel->showSession("claude:checkout");
+        take(window, "sessions-columns-details");
+        panel->setSettings(original);
+        testing::useLook(panels.data, {});
         window.resize(size);
         settle();
     }
