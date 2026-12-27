@@ -571,6 +571,7 @@ The [guide](https://github.com/RangelReale/personal-ai-shared/blob/master/app-gu
 - **A key for every program** (`RegisterHotKey` on Windows, `RegisterEventHotKey` on macOS) needs no permission. `QKeySequenceEdit` leaves Shift out of a key such as "@", so it must be added again from `VkKeyScan`. macOS 15 refuses a key with only Option and Shift.
 - **Dialogs** are centered on the screen of their window, and on macOS kept at the normal level. Wrapped text needs `totalHeightForWidth`.
 - **A window that comes out of the Dock** does not bring its app to the front on macOS: `raise()` activates the app only for a window that is already on screen. Activate it with AppKit as well (M5).
+- **An app without a Dock icon brings its dialog to the front itself** when another program asks it to over a socket, also while that program is the active one: `activateIgnoringOtherApps:` was enough, and the other did not have to yield (macOS 27.3, seen with [the Collector menu](design.md#the-collector-menu)).
 - **The app's menu on macOS** holds the About and Quit of the window in front only, so every window's menu bar needs both actions (M5).
 - **Tab names** are cut by the macOS style, which asks for a tab narrower than it then needs, by 16 points beside an icon. `AppStyle` adds what is missing (M5).
 - **Qt does not tell that the user hid the app** with Cmd+H (macOS 27.3, Qt 6.10.3): the state of the application becomes `Qt::ApplicationInactive`, never `Qt::ApplicationHidden`, and its windows still count as visible. `desktop::whenAppHides()` asks AppKit.
