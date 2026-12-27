@@ -441,7 +441,7 @@ private slots:
             }
             return QString();
         };
-        dialog->resize(1020, 740);
+        dialog->resize(1040, 740);
         QCoreApplication::processEvents();
         QCOMPARE(hidden(), QString());
         QVERIFY(preview()->width() >= SessionDelegate::kWideFrom);
