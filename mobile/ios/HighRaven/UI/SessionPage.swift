@@ -284,9 +284,11 @@ private struct Reported: View {
 
     var body: some View {
         let isOld = session.isProgressOutdated(now: moment.now)
-        let left = session.reportedLeft(now: moment.now)
-        Part(progress.title(left: left), spoken: progress.spokenTitle(left: left)) {
-            let shown = session.shownProgress(now: moment.now)
+        let shown = session.shownProgress(now: moment.now)
+        let known =
+            shown.flatMap { $0.hasReport ? $0 : nil }
+            ?? ShownProgress(secondsLeft: session.reportedLeft(now: moment.now))
+        Part(progress.title(left: known.leftText), spoken: progress.spokenTitle(left: known.spokenLeft)) {
             if let shown, !shown.steps.isEmpty {
                 StepsBar(steps: shown.steps, isOld: shown.isOld)
             } else if let percent = progress.percent {

@@ -507,6 +507,8 @@ A session has the last one as `progress`, with `progress_at`:
 
 `Session::reportedLeft()`, `Session::isProgressOutdated()` and `Session::hasReportToShow()` in `src/protocol` are the rules.
 
+- **The least time left,** when the session reported none or its time has run out: that of the checks that still run on an open pull request of the session, the longest of them, less the time since `polled_at`. As work can follow the checks, the UI writes ">28 min", rounded down, and not "~28 min". It shows beside a list of tasks alone too, and goes down in every state, since the checks do not stop with the session. It does not show for less than a minute, for a list or a report that may be out of date, at 100%, or once the session ended. A session can also work on something that does not wait for its checks: nothing tells the two apart. `Session::checksLeft()` is the rule.
+
 **What the line of a session shows** is its agent's own list of tasks, the report, or both together. Only the apps merge them: the watcher sends both apart, and the collector keeps both. `tests/cases/progress.json` has the cases for all apps:
 
 - The list counts only while the session works on a step of it. Its percentage is the steps done of all, rounded down, so that only a list that is all done has 100%.
@@ -515,7 +517,7 @@ A session has the last one as `progress`, with `progress_at`:
   | Part | From |
   |---|---|
   | the count, and the piece for each step | the list, which is exact. Another count in the report is only in the tooltip |
-  | the time left | the report |
+  | the time left | the report, or else the checks of a pull request |
   | the percentage | the report, as it knows how long a step is. One of 100% is not true while a step goes on, so then it is counted |
   | what it works on | whichever changed last |
 

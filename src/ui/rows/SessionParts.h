@@ -154,6 +154,8 @@ public:
     struct ProgressLook {
         bool isBusy = false; // a light band glides along the bar
     };
+    // "~45 min", or ">28 min" when more work may follow. Empty when it is not known.
+    static QString timeLeft(const ShownProgress &shown);
     static void addProgress(RowLine &line, const Session &session, const ShownProgress &shown,
                             Time now, const ProgressLook &look);
     // Of the kind Steps. Blue is done, paler what goes on, red what failed, gray the rest.

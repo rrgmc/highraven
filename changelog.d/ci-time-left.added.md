@@ -1,0 +1,1 @@
+- When a session gives no time left of its own, its progress shows the time that the checks of its pull request still need, as the least: ">28 min". On the desktop, Android and iOS.
