@@ -1,2 +1,0 @@
-- A new panel, **Computers**, shows how much of its processor and memory each computer uses. A computer that stopped telling is dimmed, with the age of its last numbers.
-- A switch in the watcher's settings, **Send the CPU and memory use of this computer**, on at first. The two percentages go to the collector every 30 seconds, which keeps only the last ones.
