@@ -4,6 +4,22 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.10.0] - 2026-12-27
+
+### Added
+
+- The menu bar of High Raven has the menu **Collector**, with what the menu of the collector's icon has: connect to a collector, pair a machine, open its settings, pause tracking, and stop it.
+- **Customize Pills** is now a button of the toolbar, and in the **View** menu.
+- A session list can show the icon of each project, machine, account or agent in the headings of its groups: **Edit Panel…**, **View**, **Show the icons of the groups**.
+- The list of notifications shows the picture that each notification had: the project's icon with the status at its corner.
+
+### Changed
+
+- A progress report goes away an hour after it went out of date, from the session's line and from its details, in the desktop app and on phones. Before, the report of `/highraven-progress` stayed for good once you had asked the session something else.
+- The tooltips of the toolbar's buttons are now their plain names, such as "Session Layouts".
+- The percentage of a progress report is now the session's own figure, such as "~77%", also when the session sends a count of its steps. Before, a session halfway through a long step stood still at the count, such as 50% for 3 of 6. Without a figure of its own, the checklist counts, and then the count.
+- A session's row puts what CI runs now, such as a release, before its other pull requests and tags. The phone apps do the same.
+
 ## [1.9.0] - 2026-12-26
 
 ### Added

@@ -1,1 +1,0 @@
-- **Customize Pills** is now a button of the toolbar, and in the **View** menu.
