@@ -787,7 +787,9 @@ How much a session may disturb me ([collector.md](collector.md#attention)). It h
    "icon": "lucide:bell-off"}],
  "switches": [
   {"id": "ongoing", "name": "Ongoing", "about": "Stays on the board, and a merge does not finish it.",
-   "icon": "lucide:infinity"}]}
+   "icon": "lucide:infinity"},
+  {"id": "favorite", "name": "Favorite", "about": "Stays on the board. A filter can show only your favorites.",
+   "icon": "lucide:star"}]}
 ```
 
 - `default` marks the level of a session that has no `attention`. `icon` is a name of [the icon set](pills.md#the-icon-set). An app that does not have it shows a plain one.
@@ -798,14 +800,14 @@ How much a session may disturb me ([collector.md](collector.md#attention)). It h
 - **The same level again** changes only the note. It goes on from when it was set.
 - **400** for a level that the collector does not have, a note that is too long or no text, and a note with the default level. 404 for a session that there is not.
 
-**`PUT /sessions/{id}/switches`** takes `{"ongoing": true}` or `false`, for as many as are named, and leaves the others. It answers 204, and 400 for one that the collector does not have. Then none of them changes.
+**`PUT /sessions/{id}/switches`** takes `{"favorite": true}` or `false`, for as many as are named, and leaves the others. It answers 204, and 400 for one that the collector does not have. Then none of them changes.
 
 **A session** has what counts now:
 
 ```json
 {"attention": {"level": "on_hold", "note": "The vendor", "since": "2026-12-18T12:00:00.000Z",
                "counts": false, "dimmed": false},
- "switches": ["ongoing"]}
+ "switches": ["ongoing", "favorite"]}
 ```
 
 - **`attention` is left out** for the default level, and once a level has ended. `note` is left out when it is empty, and `switches` when none is on.

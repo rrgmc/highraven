@@ -27,6 +27,7 @@ private slots:
     void whichMergeIsNews_data();
     void whichMergeIsNews();
     void readsMergedUntilMyNextPrompt();
+    void aFavoriteStaysMerged();
     void onlyMyPromptEndsIt();
     void aMergeThatIsFoundAfterMyPrompt();
     void aMergeFromLongBeforeMyPrompt();
@@ -185,6 +186,31 @@ void OngoingTest::readsMergedUntilMyNextPrompt()
     const QList<Session> sessions = m_rig->board->sessions(false);
     for (const Session &session : sessions)
         QCOMPARE(session.status.kind, session.id == s.key() ? Kind::Idle : Kind::Merged);
+}
+
+// It is kept as an ongoing one is, and a merge finishes it all the same.
+void OngoingTest::aFavoriteStaysMerged()
+{
+    Script favorite(u"s1"_s), both(u"s2"_s);
+    makeAPull(favorite);
+    makeAPull(both);
+    m_rig->board->setSwitches(favorite.key(), {{u"favorite"_s, true}});
+    m_rig->board->setSwitches(both.key(), {{u"favorite"_s, true}, {u"ongoing"_s, true}});
+    merge();
+    pass(1min);
+    QCOMPARE(status(favorite).kind, Kind::Merged);
+    prompt(favorite);
+    prompt(both);
+    QCOMPARE(status(favorite).kind, Kind::Merged);
+    QCOMPARE(status(both).kind, Kind::Idle);
+    pass(3min);
+    QCOMPARE(kindsOf(favorite), kindsOf(both));
+    for (int day = 0; day < 8; ++day) {
+        m_rig->itemsAfter(24h);
+        m_rig->board->tick();
+    }
+    QVERIFY(!m_rig->board->session(favorite.key()).archived);
+    QCOMPARE(status(favorite).kind, Kind::Merged);
 }
 
 void OngoingTest::onlyMyPromptEndsIt()

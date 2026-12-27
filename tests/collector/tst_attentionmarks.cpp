@@ -152,6 +152,8 @@ private slots:
     void aNoteAloneIsAMark_data() { directions(); }
     void aNoteAloneIsAMark();
     void switchesCountEachForItself();
+    void aFavoriteIsOneOnBoth_data() { directions(); }
+    void aFavoriteIsOneOnBoth();
     void aLevelThatOnlyOneHas_data() { directions(); }
     void aLevelThatOnlyOneHas();
     void silencesOnTheOtherToo_data() { directions(); }
@@ -379,6 +381,29 @@ void AttentionMarksTest::switchesCountEachForItself()
     both.trade();
     QCOMPARE(both.primary->session(s.key()).switches, QStringList{u"other"_s});
     QCOMPARE(saidOf(both.primary, s), saidOf(both.secondary, s));
+    QVERIFY(both.isSettled());
+}
+
+void AttentionMarksTest::aFavoriteIsOneOnBoth()
+{
+    QFETCH(const bool, isFromPrimary);
+    const QString favorite = u"favorite"_s;
+    Script s(u"s1"_s);
+    Pair both;
+    both.apply({s.turn(kNoon), s.turnEnd(kNoon + 1min)});
+    both.setTime(kNoon + 2min);
+    auto [from, to] = both.boards(isFromPrimary);
+    from->setSwitches(s.key(), {{favorite, true}});
+    both.trade();
+    both.reopen();
+    QCOMPARE(to->session(s.key()).switches, QStringList{favorite});
+    both.tickAt(kNoon + 24h * 8);
+    QVERIFY(!from->session(s.key()).archived && !to->session(s.key()).archived);
+    QCOMPARE(saidOf(from, s), saidOf(to, s));
+    // It can be turned off on the other one.
+    to->setSwitches(s.key(), {{favorite, false}});
+    both.trade();
+    QVERIFY(from->session(s.key()).switches.isEmpty() && to->session(s.key()).switches.isEmpty());
     QVERIFY(both.isSettled());
 }
 

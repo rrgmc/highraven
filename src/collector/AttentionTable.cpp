@@ -111,6 +111,11 @@ AttentionTable AttentionTable::builtIn()
                     .icon = u"lucide:infinity"_s},
          .isKept = true,
          .isMergeNews = true},
+        {.choice = {.id = u"favorite"_s,
+                    .name = u"Favorite"_s,
+                    .about = u"Stays on the board. A filter can show only your favorites."_s,
+                    .icon = u"lucide:star"_s},
+         .isKept = true},
     };
     return table;
 }
