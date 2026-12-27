@@ -845,7 +845,7 @@ The tabs and the web folders follow [Mirante Pages](https://github.com/rrgmc/mir
 
 ### Showing the terminal
 
-**Show the Terminal**, in the details and in the menu of a session's row, brings the terminal window of a running session to the front, with its tab. Built for Windows, with Windows Terminal and the classic console. iTerm2 and Terminal on macOS are to follow, behind the same function, `showTerminal()` (`src/platform/terminal`).
+**Show the Terminal**, in the details and in the menu of a session's row, brings the terminal window of a running session to the front, with its tab. Built for Windows, with Windows Terminal and the classic console. iTerm2 and Terminal on macOS are to follow, behind the same function, `showTerminal()` (`src/platform/terminal`). How another app does it there is in [platforms.md](platforms.md#on-macos-as-tokometer-does-it).
 
 - **It shows only on the session's own computer,** while the session runs, and when the watcher knows of a terminal by [the programs above its process](watcher.md#when-the-process-ends). Without one there is no button. An editor's own terminal, such as VS Code's, is not one: nothing leads from it to a window.
 - **It is beside Open in Claude, not in its place.** A middle click still opens the agent's app first, and shows the terminal when there is no app to open, where it did nothing before. With Shift it opens the page, as ever.
