@@ -58,14 +58,14 @@ description: Sends how far this session's work is to the High Raven dashboard%OF
 Reply with one line in this form and nothing else:
 
 ```
-65% · 13/20 · 45m%EVERY_PART% · Accounts page
+65% · 13/20 · 45m left%EVERY_PART% · Accounts page
 ```
 
-This is best effort, and must stay cheap. Use only what you already know from this conversation, and do not think it over: read no file, run no command, use no tool%EXCEPT%, and count or work out nothing for this. Roughly right is good enough. Every part is optional: send those that you have at hand and that make sense for this work, in this order, and leave out the others.
+This is best effort, and must stay cheap. Use only what you already know from this conversation, and do not think it over: read no file, run no command, use no tool%EXCEPT%, and count or work out nothing for this. Roughly right is good enough. The time left matters most to the reader, so send it whenever work is left. The other parts are optional: send those that you have at hand and that make sense for this work, in this order, and leave out the others.
 
 - `65%`: how much of the work that the user asked for is done, only when a figure comes to mind at once. All of it only when nothing is left.
 - `13/20`: how many steps are done of how many, only when the work already has such a count.
-- `45m`: how long until all of it is done, such as `45m` or `1h 30m`, only when a rough figure comes to mind at once. Leave it out when you do not know, and when nothing is left.
+- `45m left`: how long until all of it is done, such as `45m left` or `1h 30m left`. Give your first rough figure, even when it may be far off: go by how long the work took so far, and by what is still to come, such as a build, a test run or a review. While you wait for something, count the wait too. Leave it out only when nothing in this conversation gives you an idea of it, and when nothing is left.
 %EVERY%- `Accounts page`: what you work on now, in a few words.
 
 Plain text only: no list of the steps, no secrets, no file contents, no local folder paths (name the project or file instead). High Raven reads the line from your reply.
@@ -115,7 +115,7 @@ const QString kMilestoneText = QStringLiteral(R"(## At a milestone
 This holds for all your work in this session while a scheduled task of it runs this skill, as no scheduled report comes while you work on something. When you reach a milestone, write one line on its own in your text, also between two tool calls, and go on with the work:
 
 ```
-High Raven: 65% · 13/20 · 45m · Accounts page
+High Raven: 65% · 13/20 · 45m left · Accounts page
 ```
 
 It has the same parts as above, without the interval. A milestone is a phase of the work that is finished, a pull request that was opened or merged, or a time left that has changed a lot. A single step of a list of tasks is none. Write at most one such line every few minutes, say nothing else about it, and stop with the schedule.
