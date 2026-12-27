@@ -20,6 +20,7 @@
 #include <QListWidget>
 #include <QPushButton>
 #include <QRadioButton>
+#include <QRegularExpression>
 #include <QScrollArea>
 #include <QWindow>
 
@@ -599,7 +600,8 @@ private:
         return delegate->arrange(view->model()->index(row, 0), view->viewport()->width(),
                                  view->width(), delegate->styleOf(*view));
     }
-    // All that is drawn, as a text to compare.
+    // All that is drawn, as a text to compare. Without the times of day in the tooltips: each dialog
+    // has those of its own making, which can be a second later.
     QString drawn() const
     {
         QCoreApplication::processEvents(); // the size of the list
@@ -612,7 +614,8 @@ private:
                 to << int(part.kind) << part.rect << part.text << part.color << part.toolTip
                    << part.segments.size();
         }
-        return all;
+        static const QRegularExpression timeOfDay("\\d{1,2}:\\d{2}(:\\d{2})?");
+        return all.remove(timeOfDay);
     }
     int heightOfAll() const
     {
