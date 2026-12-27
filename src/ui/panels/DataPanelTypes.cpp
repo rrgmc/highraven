@@ -2,6 +2,7 @@
 
 #include "ui/data/PanelSettings.h"
 #include "ui/panels/ActivityPanel.h"
+#include "ui/panels/ComputersPanel.h"
 #include "ui/panels/HoursPanel.h"
 #include "ui/panels/NotificationsPanel.h"
 #include "ui/panels/PanelRegistry.h"
@@ -79,6 +80,10 @@ void addDataPanels(PanelRegistry &registry, const PanelServices &services)
         services, u"usage"_s, tr("Account usage"),
         tr("How much of each account's plan is used, and when it starts again"),
         icons::Icon::Usage));
+    registry.add(std::make_unique<DataPanelType<ComputersPanel>>(
+        services, u"computers"_s, tr("Computers"),
+        tr("How much of the processor and the memory of each computer is used"),
+        icons::Icon::Machine));
 }
 
 } // namespace highraven

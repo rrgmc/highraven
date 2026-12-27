@@ -380,6 +380,7 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 | `PUT /accounts/{id}/name` | [its name](collector.md#accounts), `{"name": "work"}`, at most 64 characters; an empty one takes it away |
 | `GET`, `PUT /looks` | [how pills look](#looks): all of them, `{"looks": […]}`, and one of them to change |
 | `POST /usage`, `GET /usage` | [how much of each account's plan is used](#account-usage) |
+| `POST /load`, `GET /load` | [how busy each computer is](#computer-load) |
 | `GET /activity?before=…&limit=…&filter=…&kind=…` | the feed, newest first, in pages of 100 (at most 1000), filtered by the collector. `kind` asks for one kind of entry only, such as `notice` |
 | `GET /hours?day=…&filter=…&count=…` | a day's digests with each hour's working times, [counted as the panel asks](#what-an-hour-counts) |
 | `GET /notices?since=…` | the notices of the last hour after that ID that are not [handled](#handling-a-notice), oldest first, and the newest ID: `{"notices", "newest"}` |
@@ -619,6 +620,31 @@ How a reading is shown is the same for every program (`src/protocol/Usage.h`). W
 
 - **Once `resets_at` has passed,** `used` belongs to the time before. It is left out, and the limit says that it started again since.
 - **A reading older than 30 minutes** is marked as old, with its age.
+
+### Computer load
+
+The watchers send how busy their computers are, and the [Computers panel](design.md#computers) shows it. It belongs to a computer and not to a session, so it is no event.
+
+**`POST /load`** has two percentages, whole numbers from 0 to 100:
+
+```jsonc
+{ "cpu": 12, "memory": 61 }
+```
+
+- **`cpu`** is the share of the time that all cores together were at work since the reading before, and **`memory`** the share of the memory in use. One that could not be read is left out: that is unknown, not 0.
+- **It answers 204,** or 400 when neither is there or one is no such number, and then nothing changes.
+- **The machine is that of the token.** Whatever else the request says is ignored, a name or a time too. The owner's token is that of no machine, so it gets 400.
+- **It counts from when it comes in,** by the collector's clock. A reading is old after two minutes, and the clocks of two computers can differ by more than that. So a watcher never sends one that is older than the time between two of them.
+
+**`GET /load`** is `{"load": […]}`, the [newest of each computer](collector.md#computer-load) in the order of their names:
+
+```jsonc
+{ "machine": "laptop", "cpu": 12, "memory": 61, "taken_at": "2026-12-27T10:30:00.000Z" }
+```
+
+- **The UI's and the owner's token may read it.** [A viewer's](#a-viewers-token) may not, as no app for phones shows it.
+- **The stream** says `load` with the same data at each reading that comes, to the same ones. A viewer never gets it, so that it wakes no phone.
+- **One older than two minutes** is old (`src/protocol/MachineLoad.h`): four readings are missing then.
 
 ### Settings
 
@@ -969,6 +995,7 @@ Server-sent events:
 | `looks` | all of them, as `GET /looks` gives them |
 | `accounts` | all of them, as `GET /accounts` gives them. Only when one comes, goes or gets another name |
 | `usage` | as `GET /usage` gives it |
+| `load` | as `GET /load` gives it. Not to a viewer |
 | `activity` | empty: the feed has something new |
 | `forges` | the tokens that do not work now, as `GET /forges` gives them. Only when that changes |
 | `settings` | empty: [the shared settings](#settings) have changed. Not to a viewer |
@@ -981,7 +1008,7 @@ Server-sent events:
 | `revoked` | only to [a secondary's token](#a-secondarys-token): it was taken back. The stream ends, and the client must not try again with this token |
 | `moved` | the collector [stepped down](#stepping-down), with `primary`, as the 401 `moved` has it. Not to a secondary's token. The stream ends, and the client must not try again with this token |
 
-A caller that may only read notices gets `reset`, `notice` and `handled`. So does any other that may read them and asks for **`GET /stream?only=notices`**, such as a phone's app while nobody looks at it, and a viewer then gets `waiting` too. Another value of `only` is answered 400, and a secondary's token 403. [A viewer](#a-viewers-token) without it gets everything but `settings` and `successors`. [A secondary's token](#a-secondarys-token) gets `settings` and `successors`, and nothing else: one `settings` first, in place of `reset`, and one of either at each change, then `revoked` or `removed` at the end.
+A caller that may only read notices gets `reset`, `notice` and `handled`. So does any other that may read them and asks for **`GET /stream?only=notices`**, such as a phone's app while nobody looks at it, and a viewer then gets `waiting` too. Another value of `only` is answered 400, and a secondary's token 403. [A viewer](#a-viewers-token) without it gets everything but `settings`, `successors` and `load`. [A secondary's token](#a-secondarys-token) gets `settings` and `successors`, and nothing else: one `settings` first, in place of `reset`, and one of either at each change, then `revoked` or `removed` at the end.
 
 Its rules:
 

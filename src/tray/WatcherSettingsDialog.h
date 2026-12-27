@@ -98,6 +98,7 @@ private:
 
     QCheckBox *m_startAtSignIn = nullptr;
     QSpinBox *m_heartbeat = nullptr;
+    QCheckBox *m_sendLoad = nullptr;
     QCheckBox *m_automatic = nullptr;
     QSpinBox *m_interval = nullptr;
     QCheckBox *m_automaticProgress = nullptr;

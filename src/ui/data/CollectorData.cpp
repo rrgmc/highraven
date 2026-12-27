@@ -86,7 +86,12 @@ CollectorData::CollectorData(CollectorChoice &choice, std::unique_ptr<CollectorC
     connect(m_client.get(), &CollectorClient::usageChanged, this,
             [this](const QList<UsageReading> &usage) {
                 CollectorClient::cancel(std::exchange(m_usageReply, nullptr)); // this is newer
-                setUsage(UsageState::Loaded, usage);
+                setUsage(PartState::Loaded, usage);
+            });
+    connect(m_client.get(), &CollectorClient::machineLoadsChanged, this,
+            [this](const QList<MachineLoad> &loads) {
+                CollectorClient::cancel(std::exchange(m_loadsReply, nullptr)); // this is newer
+                setMachineLoads(PartState::Loaded, loads);
             });
     connect(m_client.get(), &CollectorClient::settingsChanged, this, &CollectorData::loadRole);
     connect(m_client.get(), &CollectorClient::noticeSent, this, [this](const Notice &notice) {
@@ -259,6 +264,7 @@ void CollectorData::load()
     loadLooks();
     loadAccounts();
     loadUsage();
+    loadMachineLoads();
     loadAttention();
     loadNotices();
 }
@@ -317,23 +323,48 @@ void CollectorData::loadUsage()
     m_usageReply = m_client->get(u"/usage"_s, {}, this, [this](const auto &answer) {
         m_usageReply = nullptr;
         if (answer.ok()) {
-            setUsage(UsageState::Loaded,
+            setUsage(PartState::Loaded,
                      fromJsonArray<UsageReading>(answer.json.value("usage"_L1).toArray()));
         } else {
             qWarning("cannot load the usage of the accounts: %s", qPrintable(answer.error));
             // What was there says how old it is.
-            setUsage(m_usage.isEmpty() ? UsageState::Failed : UsageState::Loaded, m_usage);
+            setUsage(m_usage.isEmpty() ? PartState::Failed : PartState::Loaded, m_usage);
         }
     });
 }
 
-void CollectorData::setUsage(UsageState state, const QList<UsageReading> &usage)
+void CollectorData::setUsage(PartState state, const QList<UsageReading> &usage)
 {
     const bool isSame = state == m_usageState && usage == m_usage;
     m_usageState = state;
     m_usage = usage;
     if (!isSame)
         emit usageChanged();
+}
+
+void CollectorData::loadMachineLoads()
+{
+    m_loadsReply = m_client->get(u"/load"_s, {}, this, [this](const auto &answer) {
+        m_loadsReply = nullptr;
+        if (answer.ok()) {
+            setMachineLoads(PartState::Loaded,
+                            fromJsonArray<MachineLoad>(answer.json.value("load"_L1).toArray()));
+        } else {
+            qWarning("cannot load how busy the computers are: %s", qPrintable(answer.error));
+            // What was there says how old it is.
+            setMachineLoads(m_machineLoads.isEmpty() ? PartState::Failed : PartState::Loaded,
+                            m_machineLoads);
+        }
+    });
+}
+
+void CollectorData::setMachineLoads(PartState state, const QList<MachineLoad> &loads)
+{
+    const bool isSame = state == m_machineLoadsState && loads == m_machineLoads;
+    m_machineLoadsState = state;
+    m_machineLoads = loads;
+    if (!isSame)
+        emit machineLoadsChanged();
 }
 
 void CollectorData::loadAttention()
@@ -422,6 +453,7 @@ void CollectorData::stopLoading()
     CollectorClient::cancel(std::exchange(m_looksReply, nullptr));
     CollectorClient::cancel(std::exchange(m_accountsReply, nullptr));
     CollectorClient::cancel(std::exchange(m_usageReply, nullptr));
+    CollectorClient::cancel(std::exchange(m_loadsReply, nullptr));
     CollectorClient::cancel(std::exchange(m_attentionReply, nullptr));
     CollectorClient::cancel(std::exchange(m_noticesReply, nullptr));
     m_loadedSessions.reset();
@@ -511,7 +543,8 @@ void CollectorData::forget()
     setAccounts({});
     setAttentionChoices({}); // the next collector has its own
     m_notices = {};          // and its own IDs
-    setUsage(UsageState::Loading);
+    setUsage(PartState::Loading);
+    setMachineLoads(PartState::Loading);
     emit reloaded();
     emit stateChanged();
 }

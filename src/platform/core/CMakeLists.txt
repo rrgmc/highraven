@@ -32,6 +32,7 @@ highraven_add_library(highraven_platform_core
     StopSignals.h
     SystemChanges.cpp SystemChanges.h
     SystemFolders.h
+    SystemLoad.cpp SystemLoad.h
     UserRegistry.h
     WallClock.cpp WallClock.h
     XdgAutostart.cpp XdgAutostart.h)
@@ -58,6 +59,7 @@ if(WIN32)
         SignInPath_windows.cpp
         StopSignals_windows.cpp
         SystemFolders_windows.cpp
+        SystemLoad_windows.cpp
         UserRegistry_windows.cpp)
     target_link_libraries(highraven_platform_core PRIVATE Advapi32 Ole32 Shell32 User32 Userenv)
 else()
@@ -76,10 +78,10 @@ else()
     if(APPLE)
         target_sources(highraven_platform_core PRIVATE
             AccessList_mac.cpp Autostart_mac.cpp ProcessIdentity_mac.cpp ProcessWait_mac.cpp
-            Programs_mac.cpp)
+            Programs_mac.cpp SystemLoad_mac.cpp)
     else()
         target_sources(highraven_platform_core PRIVATE
             AccessList_linux.cpp Autostart_linux.cpp ProcessIdentity_linux.cpp
-            ProcessWait_linux.cpp Programs_linux.cpp)
+            ProcessWait_linux.cpp Programs_linux.cpp SystemLoad_linux.cpp)
     endif()
 endif()

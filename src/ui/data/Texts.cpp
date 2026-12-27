@@ -311,6 +311,26 @@ QString readAgo(Time then, Time now)
                                                 : tr("read %1 ago").arg(age(then, now));
 }
 
+QString cpu()
+{
+    return tr("CPU");
+}
+
+QString memory()
+{
+    return tr("Memory");
+}
+
+QString shortMemory()
+{
+    return tr("RAM");
+}
+
+QString share(const std::optional<int> &of)
+{
+    return of ? tr("%1%").arg(*of) : tr("unknown");
+}
+
 QString usageTrouble(UsageReading::Trouble trouble, const QString &agent)
 {
     switch (trouble) {

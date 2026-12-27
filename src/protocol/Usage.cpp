@@ -4,8 +4,6 @@
 #include "protocol/Names.h"
 #include "protocol/Text.h"
 
-#include <cmath>
-
 namespace highraven
 {
 
@@ -22,15 +20,6 @@ constexpr NameOf<UsageReading::Trouble> kTroubles[] = {
     {UsageReading::Trouble::Unreadable, "unreadable"_L1},
     {UsageReading::Trouble::NoAnswer, "no_answer"_L1},
 };
-
-// A whole number between the two, or nothing.
-std::optional<int> wholeNumber(const QJsonValue &value, int least, int most)
-{
-    const double number = value.toDouble(-1);
-    if (!value.isDouble() || number < least || number > most || std::floor(number) != number)
-        return std::nullopt;
-    return static_cast<int>(number);
-}
 
 // `text` as it is kept, or nothing when it is no text or longer than that.
 std::optional<QString> shortText(const QJsonObject &json, QLatin1StringView key, qsizetype most)
@@ -59,7 +48,7 @@ std::optional<UsageLimit> checkedLimit(const QJsonObject &json, QString &error)
     }
     limit.scope = *scope;
     if (json.contains("minutes"_L1)) {
-        const auto minutes = wholeNumber(json.value("minutes"_L1), 1, UsageLimit::kMostMinutes);
+        const auto minutes = wholeNumberAt(json, "minutes"_L1, 1, UsageLimit::kMostMinutes);
         if (!minutes)
             return fail(u"\"minutes\" is not from 1 to %1"_s.arg(UsageLimit::kMostMinutes));
         limit.minutes = *minutes;
@@ -69,7 +58,7 @@ std::optional<UsageLimit> checkedLimit(const QJsonObject &json, QString &error)
         limit.name = *name;
     }
     if (json.contains("used"_L1)) {
-        limit.used = wholeNumber(json.value("used"_L1), 0, 100);
+        limit.used = wholeNumberAt(json, "used"_L1, 0, 100);
         if (!limit.used)
             return fail(u"\"used\" is not a whole number from 0 to 100"_s);
     }

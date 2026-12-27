@@ -16,6 +16,7 @@
 #include "watcher/BrokenTurns.h"
 #include "watcher/Endpoint.h"
 #include "watcher/Liveness.h"
+#include "watcher/LoadWatch.h"
 #include "watcher/Log.h"
 #include "watcher/Outbox.h"
 #include "watcher/SelectedSessions.h"
@@ -94,6 +95,7 @@ InstanceLock::Result Watcher::start()
     m_selectedSessions.reset();
     m_intake.reset();
     m_queues.reset();
+    m_load.reset();
     m_usage.reset();
     m_usageSender.reset();
     m_accounts.reset();
@@ -144,6 +146,7 @@ bool Watcher::startWork()
     connect(m_usage.get(), &UsageWatch::taken, m_usageSender.get(), &UsageSender::send);
     connect(m_usage.get(), &UsageWatch::checked, m_queues.get(),
             qOverload<const QString &, const FormatCheck &>(&SessionQueues::noteFormats));
+    m_load = std::make_unique<LoadWatch>(m_paths, m_config, *m_collectors, LoadWatch::Options());
     m_ui = std::make_unique<UiOpener>(m_paths, m_options.startUi);
     connect(m_ui.get(), &UiOpener::failed, this, [](const QString &why) {
         qCWarning(watcherLog).noquote() << "cannot open the UI:" << why;
@@ -210,6 +213,7 @@ void Watcher::stop()
     m_intake->stop(); // spools them
     m_channel->close();
     m_summaries->cancel();
+    m_load->stop();
     m_usage->stop();
     m_usageSender->stop();
     m_outbox->stop();
@@ -265,6 +269,8 @@ bool Watcher::changeConfig(const WatcherConfig &before, const WatcherConfig &aft
         m_summaries->considerProgress();
     if (m_usage)
         m_usage->followConfig();
+    if (m_load)
+        m_load->followConfig();
     return true;
 }
 
@@ -445,6 +451,7 @@ QJsonObject Watcher::status() const
             {"unreadable"_L1, m_queues->formats().toJson()},
             {"usage"_L1,
              QJsonObject{{"on"_L1, m_config.usage.read}, {"accounts"_L1, m_usage->status()}}},
+            {"sends_load"_L1, m_config.sendLoad},
             {"summaries"_L1, QJsonObject{{"automatic"_L1, m_config.summaries.automatic},
                                          {"running"_L1, m_summaries->running()},
                                          {"waiting"_L1, m_summaries->waiting()},

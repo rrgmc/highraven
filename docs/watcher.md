@@ -347,6 +347,18 @@ The watcher asks each agent how much of an account's plan is used, and sends [th
 - **`status`** says for each account when it was read last, or why not, and never the numbers.
 - **The setting** is `usage` in `config.json`: `read` (`true`) and `interval_minutes` (10), both in the window. A [test copy](design.md#files-and-the-test-mode) runs no agent's program that its config does not name.
 
+## Computer load
+
+The watcher sends how much of the processor and of the memory of its computer is in use, as [two percentages](protocol.md#computer-load), for the [Computers panel](design.md#computers).
+
+- **When:** 5 s after it starts, and then every 30 s. The processor's share is that of the time since the reading before.
+- **What it costs:** two or three calls of the system, which take [a few microseconds](platforms.md#the-load-of-a-computer). It starts no program and waits for nothing. Each reading is one small request to each paired collector.
+- **A number that the system does not give** is left out, and never sent as 0. The log says so once.
+- **Sending:** as [the usage of an account](#account-usage), past the queue on disk and over the connection that is there. Only the newest reading is kept, in memory. One older than 30 s is not sent, such as one from before the computer slept.
+- **While tracking is [paused](#pausing)** it reads and sends nothing.
+- **The setting** is `send_load` in `config.json`, on at first, and **Send the CPU and memory use of this computer** in the window. Off, it reads and sends nothing, and the panel dims the last reading within two minutes. `status` says whether it is on.
+- **A [test copy](design.md#files-and-the-test-mode)** does the same: it changes nothing on the computer.
+
 ## Summaries
 
 One line per session, written on its own machine, saying what is being worked on and where it stands.
@@ -468,6 +480,7 @@ The exit code is 0 when the command did its work, 1 when it could not, and 2 whe
 | `summaries` | `automatic`, `interval_minutes`, `model`, `claude` (the program), `prompts` (how many are kept) | off, 15, `haiku`, found, 5 | yes |
 | `progress` | `automatic`, `interval_minutes` (from 1). It uses the `model`, `claude` and `prompts` of `summaries` | off, 10 | yes |
 | `usage` | `read`, `interval_minutes` (from 5 to 60) | on, 10 | yes |
+| `send_load` | whether it sends [how busy this computer is](#computer-load) | on | yes |
 | `ecapplog` | send logs to [ECAppLog](https://github.com/RangelReale/ecapplog): `true`, `"host:port"`, or `{"enabled": true, "address": "127.0.0.1", "port": 13991, "app": "highraven-collector"}` | off (`false`) | no |
 
 The window writes only what was changed in it, and leaves the rest of the file as it is, unknown keys too. It writes nothing into a file that is wrong, and says what is wrong with it. The hook has [a file of its own](#pausing).

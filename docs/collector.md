@@ -229,6 +229,14 @@ The collector keeps [the readings](protocol.md#account-usage) that the watchers 
 - **No history:** only the newest reading is kept, and no notice comes of it.
 - **A secondary** gets the readings of its own computer, and of [others that report to it](one-app.md#a-secondary-for-other-computers), from their watchers. Nothing is copied from the primary.
 
+## Computer load
+
+The collector keeps [how busy each computer is](protocol.md#computer-load): the newest reading of each, in memory alone. There is no history, and no notice comes of it.
+
+- **A computer that stops sending stays,** with the time of its last reading, so the panel can say how old it is. It goes when the machine is removed, or when the collector restarts.
+- **A computer that was paired again** has another ID and the same name. Its new reading takes the place of the old one once that is out of date, so two computers with one name both stay.
+- **A secondary** gets the readings of its own computer, and of [others that report to it](one-app.md#a-secondary-for-other-computers), from their watchers. Nothing is copied from the primary.
+
 ## Activity
 
 One feed over all sessions, newest first: a session started, its state changed, it went possibly stuck, a summary came, a notice was sent, it ended.

@@ -25,6 +25,7 @@ highraven_add_library(highraven_collector_core
     LiveStream.cpp LiveStream.h
     CategoryCommands.cpp CategoryCommands.h
     MachineCommands.cpp MachineCommands.h
+    MachineLoads.cpp MachineLoads.h
     Machines.cpp Machines.h
     MachinesCopy.cpp MachinesCopy.h
     MachineStore.cpp MachineStore.h

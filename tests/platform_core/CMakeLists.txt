@@ -1,5 +1,6 @@
 foreach(test tst_apppaths tst_autostart tst_instancelock tst_logfile
-        tst_privatefiles tst_servicecontrol tst_servicestates tst_signinpath tst_startoptions)
+        tst_privatefiles tst_servicecontrol tst_servicestates tst_signinpath tst_startoptions
+        tst_systemload)
     highraven_add_test(${test}
         SOURCES ${test}.cpp
         LIBRARIES highraven_platform_core)

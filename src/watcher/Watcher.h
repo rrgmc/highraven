@@ -24,6 +24,7 @@ class AnsweredApprovals;
 class ArchivedSessions;
 class BrokenTurns;
 class Liveness;
+class LoadWatch;
 class Outbox;
 class ProgramChannel;
 class SelectedSessions;
@@ -117,6 +118,7 @@ private:
     std::unique_ptr<AccountIds> m_accounts;
     std::unique_ptr<UsageSender> m_usageSender;
     std::unique_ptr<UsageWatch> m_usage;
+    std::unique_ptr<LoadWatch> m_load;
     std::unique_ptr<SessionQueues> m_queues;
     std::unique_ptr<Intake> m_intake;
     std::unique_ptr<Liveness> m_liveness;

@@ -286,6 +286,10 @@ private:
                 if (state() == State::Connected && m_activeBoard)
                     emit usageChanged(m_activeBoard->usage().current());
             }));
+        m_boardConnections.push_back(connect(&board->loads(), &MachineLoads::changed, this, [this] {
+            if (state() == State::Connected && m_activeBoard)
+                emit machineLoadsChanged(m_activeBoard->loads().current());
+        }));
         m_boardConnections.push_back(connect(board, &Board::activityChanged, this, [this] {
             if (state() == State::Connected)
                 emit activityChanged();
@@ -547,6 +551,8 @@ private:
         }
         if (path == "/usage"_L1 && method == "GET")
             return ok({{"usage"_L1, toJsonArray(board.usage().current())}});
+        if (path == "/load"_L1 && method == "GET")
+            return ok({{"load"_L1, toJsonArray(board.loads().current())}});
         if (path == "/attention"_L1 && method == "GET")
             return ok(board.attentionTable().choices().toJson());
         if (path == "/forges"_L1 && method == "GET")
