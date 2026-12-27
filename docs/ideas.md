@@ -76,6 +76,21 @@ Seen in [claudeMon](https://github.com/todddube/claudeMon), a terminal dashboard
 - **To decide:** whether to show one estimate or a range, and whether it comes before or with the notice of [M13](milestones.md#later) for a limit that is nearly used up.
 - **Why it waits:** M13 needs its day of use with real accounts first.
 
+## Claude's limits as JSON
+
+The watcher reads how much of a plan is used [from text](claude-code.md#the-plans-limits), whose wording changes between versions. Claude Code also saves the same numbers as JSON, in `cachedUsageUtilization` of `.claude.json`. The watcher could read them there when it cannot read the text.
+
+Seen in [Tokometer](https://github.com/sidharth-venadan/tokometer), a menu bar app for macOS, which reads only the JSON.
+
+- **What was seen** (2.1.358, macOS, one account): the watcher's own call of `/usage` renews it, and `fetchedAtMs` says when. `limits` has an entry for each limit, with `group` (`session` or `weekly`), `percent`, `resets_at` in ISO 8601 with the year, and the model in `scope`. The percentages and times were those of the text.
+- **What it would have saved:** at the end of December 2026 the text began to name the year, and High Raven showed no time for the weekly limits until it was changed.
+- **Not in place of the text:** neither is documented, and a second way is worth most when the first one fails. The text also comes with the answer, and needs no file.
+- **To keep in mind:** the numbers count only when `fetchedAtMs` is later than the start of our call. Without a call they can be days old.
+- **To keep in mind:** the file also has the account's name and email address, and its projects. Only this key may be used, and nothing else of it logged or kept.
+- **To keep in mind:** Claude Code writes the file while sessions run, so a read can find half of it. The place differs too: `~/.claude.json` for the usual folder, and `.claude.json` inside any other config folder.
+- **To check:** whether each version that High Raven meets saves it, and whether it is the same on Windows.
+- **Why it waits:** the text can be read again, and a wording that changes is told in the panel, the log and `status`.
+
 ## Where merged work is now
 
 A session whose pull requests are all merged reads "Merged", and that is the last that its line says. In a repository where work goes through an integration branch, it may still wait for its promotion and its release. The pull request could say how far it came: merged into `next`, on `master`, or in `v1.3.1`.
