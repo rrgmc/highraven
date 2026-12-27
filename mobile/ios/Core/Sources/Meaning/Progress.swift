@@ -110,6 +110,13 @@ public struct ShownProgress: Hashable, Sendable {
     public var hasTasks: Bool { source != .report }
 }
 
+extension ShownProgress {
+    /// Only the time left, for where a list or a report says the rest.
+    public init(secondsLeft: Int?, isLeftAtLeast: Bool = false) {
+        self.init(source: .report, percent: nil, secondsLeft: secondsLeft, isLeftAtLeast: isLeftAtLeast)
+    }
+}
+
 /// Reports that come at an interval: when the next one does, unless the last one was sent, and when they end by
 /// themselves, when they do.
 public struct ReportSchedule: Hashable, Sendable {

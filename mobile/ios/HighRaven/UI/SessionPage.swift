@@ -287,7 +287,7 @@ private struct Reported: View {
         let shown = session.shownProgress(now: moment.now)
         let known =
             shown.flatMap { $0.hasReport ? $0 : nil }
-            ?? ShownProgress(source: .report, secondsLeft: session.reportedLeft(now: moment.now))
+            ?? ShownProgress(secondsLeft: session.reportedLeft(now: moment.now))
         Part(progress.title(left: known.leftText), spoken: progress.spokenTitle(left: known.spokenLeft)) {
             if let shown, !shown.steps.isEmpty {
                 StepsBar(steps: shown.steps, isOld: shown.isOld)
