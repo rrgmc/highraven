@@ -6,7 +6,8 @@ import kotlin.time.Duration.Companion.seconds
 /** How the rows of one list look: worked out once for the list, and not for each row. */
 data class ListLook(
     val look: SessionLook = SessionLook(),
-    /** The groups of the list. What they name has no category, and no pill unless it always shows. */
+    val rows: RowsLook = RowsLook(),
+    /** The groups of the list. What they name has no pill, and no category. */
     val group: List<GroupLevel> = emptyList(),
     /** Whether the collector has them, which says if a session's account needs its pill. */
     val hasSeveralAccounts: Boolean = false,
@@ -37,15 +38,15 @@ object Highlight {
  * last active session goes before them. It is not marked where it is alone in its group, nor in a list
  * by last activity, where its place says it already.
  */
-fun List<SessionList.Row>.grounds(look: SessionLook, order: SessionOrder): Map<String, RowGround> {
-    val marksLatest = look.highlightsLatest && order != SessionOrder.LastActivity
-    if (!look.stripes && !marksLatest) return emptyMap()
+fun List<SessionList.Row>.grounds(rows: RowsLook, order: SessionOrder): Map<String, RowGround> {
+    val marksLatest = rows.highlight != RowsLook.Highlighted.Off && order != SessionOrder.LastActivity
+    if (!rows.stripes && !marksLatest) return emptyMap()
     val members = mutableListOf<Session>()
     return buildMap {
         fun endGroup() {
             val latest = if (marksLatest && members.size > 1) members.maxBy { it.lastEventAt.orOldest() } else null
             members.forEachIndexed { at, one ->
-                val ground = RowGround(isStriped = look.stripes && at % 2 == 1, isLatest = one === latest)
+                val ground = RowGround(isStriped = rows.stripes && at % 2 == 1, isLatest = one === latest)
                 if (ground != RowGround()) put(one.id, ground)
             }
             members.clear()

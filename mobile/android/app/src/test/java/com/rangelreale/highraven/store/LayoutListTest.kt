@@ -1,5 +1,6 @@
 package com.rangelreale.highraven.store
 
+import com.rangelreale.highraven.meaning.RowsLook
 import com.rangelreale.highraven.meaning.SessionLayouts
 import com.rangelreale.highraven.meaning.SessionLook
 import java.io.File
@@ -29,9 +30,10 @@ class LayoutListTest {
         val list = loaded()
         assertEquals("without a file", SessionLayouts(), list.all)
         assertFalse(file.exists())
-        assertTrue(list.change { it.added("a", "Mine", SessionLook(summary = false)).withDefault("a") })
+        assertTrue(list.change { it.added("a", "Mine", SessionLook(summary = false)).withDefault("a").copy(rows = RowsLook(stripes = true)) })
         assertEquals(list.all.toJson(), loaded().all.toJson())
         assertEquals("Mine" to SessionLook(summary = false), loaded().all.standard.run { name to look })
+        assertEquals(RowsLook(stripes = true), loaded().all.rows)
     }
 
     @Test

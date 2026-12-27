@@ -441,7 +441,7 @@ private fun Repository(line: RepoLine, now: Instant) {
         val where = listOf(line.repo, line.dir, line.branch, status).filter { it.isNotEmpty() }
         if (where.isNotEmpty()) SelectionContainer { SmallText(where.joinToString(" · "), maxLines = 4) }
     }
-    for (item in line.items()) {
+    for (item in line.items(isInRow = false)) {
         when (item) {
             is ForgeItem.Pull -> Pull(item.pull, now)
             is ForgeItem.Tag -> Tag(item.tag, now)

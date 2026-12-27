@@ -243,12 +243,10 @@ class ScreensTest {
             .assertIsDisplayed()
     }
 
-    private val everyPill = SessionLook(project = SessionLook.Field.Always, account = SessionLook.Field.Always, machine = SessionLook.Field.Always)
-
     @Test
     fun thePillsAreInTheOrderOfTheDesktop() {
         val placed = session("""{"id": "claude:1", "title": "One", "project": "a", "machine": "b", "account": "c"}""")
-        show { SessionRow(placed, ListLook(everyPill), Instant.EPOCH, {}) }
+        show { SessionRow(placed, ListLook(hasSeveralAccounts = true), Instant.EPOCH, {}) }
         val places = listOf("Project: a", "Account: c", "Machine: b").map {
             compose.onNodeWithContentDescription(it, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.left
         }
@@ -261,11 +259,11 @@ class ScreensTest {
     @Test
     fun thePillsAreOnTheFirstLineOnlyWhereTheyFit() {
         var machine by mutableStateOf("laptop")
-        var look by mutableStateOf(everyPill.copy(state = SessionLook.Mark.Symbol))
+        var look by mutableStateOf(SessionLook(state = SessionLook.Mark.Symbol))
         show {
             SessionRow(
                 session("""{"id": "claude:1", "title": "One", "state": "working", "machine": "$machine", "account": "work"}"""),
-                ListLook(look), Instant.EPOCH, {},
+                ListLook(look, hasSeveralAccounts = true), Instant.EPOCH, {},
             )
         }
         fun isAboveTheTitle(): Boolean {
@@ -273,7 +271,7 @@ class ScreensTest {
             return pill.bottom <= text("One").fetchSemanticsNode().boundsInRoot.top
         }
         assertTrue(isAboveTheTitle())
-        look = everyPill
+        look = SessionLook()
         assertTrue("beside a label too", isAboveTheTitle())
         machine = "a machine with quite a long name in the office"
         assertFalse(isAboveTheTitle())

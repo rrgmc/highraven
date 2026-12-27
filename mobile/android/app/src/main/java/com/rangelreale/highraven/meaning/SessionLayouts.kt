@@ -30,7 +30,7 @@ data class SessionLayout(
     }
 }
 
-/** The layouts of this device, and which one is the default. */
+/** The layouts of this device, which one is the default, and how the rows of all lists look. */
 data class SessionLayouts(
     /** Without the built-in ones. */
     val own: List<SessionLayout> = emptyList(),
@@ -38,6 +38,7 @@ data class SessionLayouts(
     val changed: List<SessionLayout> = emptyList(),
     /** The ID of the default one, which can be gone: see [standard]. */
     val defaultId: String = FULL,
+    val rows: RowsLook = RowsLook(),
     /** As it was read. */
     val stored: JsonObject = NoJson,
 ) {
@@ -97,7 +98,11 @@ data class SessionLayouts(
 
     fun toJson(): JsonObject = JsonObject(
         mapOf("version" to JsonPrimitive(1)) + stored +
-            mapOf("default" to JsonPrimitive(defaultId), "layouts" to JsonArray((changed + own).map { it.toJson() })),
+            mapOf(
+                "default" to JsonPrimitive(defaultId),
+                "rows" to rows.toJson(stored.obj("rows")),
+                "layouts" to JsonArray((changed + own).map { it.toJson() }),
+            ),
     )
 
     companion object {
@@ -116,14 +121,11 @@ data class SessionLayouts(
                 SessionLook(
                     state = SessionLook.Mark.Symbol,
                     status = SessionLook.Mark.Symbol,
-                    project = SessionLook.Field.UnlessGrouped,
                     account = SessionLook.Field.Hidden,
-                    machine = SessionLook.Field.UnlessGrouped,
                     progress = SessionLook.Progress.Count,
                     summary = false,
-                    repositories = SessionLook.Repositories.Hidden,
+                    branches = SessionLook.Branches.Hidden,
                     pulls = SessionLook.Pulls.Problems,
-                    checks = SessionLook.ChecksShown.UnlessPassed,
                     context = SessionLook.Context.From80,
                 ),
                 isBuiltIn = true,
@@ -134,14 +136,12 @@ data class SessionLayouts(
                 "Calm",
                 SessionLook(
                     state = SessionLook.Mark.Symbol,
-                    project = SessionLook.Field.UnlessGrouped,
                     account = SessionLook.Field.Hidden,
                     machine = SessionLook.Field.Hidden,
                     progress = SessionLook.Progress.Hidden,
-                    repositories = SessionLook.Repositories.Hidden,
+                    branches = SessionLook.Branches.Hidden,
                     pulls = SessionLook.Pulls.Hidden,
                     context = SessionLook.Context.From80,
-                    spacing = SessionLook.Spacing.Medium,
                 ),
                 isBuiltIn = true,
             ),
@@ -151,13 +151,11 @@ data class SessionLayouts(
                 "Pull requests",
                 SessionLook(
                     state = SessionLook.Mark.Symbol,
-                    project = SessionLook.Field.UnlessGrouped,
                     account = SessionLook.Field.Hidden,
                     machine = SessionLook.Field.Hidden,
                     progress = SessionLook.Progress.Hidden,
                     summary = false,
-                    repositories = SessionLook.Repositories.AtMost,
-                    mostRepositories = 5,
+                    branches = SessionLook.Branches.UpTo5,
                     context = SessionLook.Context.Hidden,
                 ),
                 isBuiltIn = true,
@@ -169,7 +167,11 @@ data class SessionLayouts(
          * a number, as the built-in ones cannot be renamed. A built-in one is there when it was changed.
          */
         fun fromJson(json: JsonObject): SessionLayouts {
-            val empty = SessionLayouts(defaultId = json.text("default").ifEmpty { FULL }, stored = json)
+            val empty = SessionLayouts(
+                defaultId = json.text("default").ifEmpty { FULL },
+                rows = RowsLook.fromJson(json.obj("rows")),
+                stored = json,
+            )
             return json.objects("layouts").map(SessionLayout::fromJson).fold(empty) { layouts, layout ->
                 val came = BUILT_IN.find { it.id == layout.id }
                 when {
