@@ -1,0 +1,1 @@
+- A session list can show the icon of each project, machine, account or agent in the headings of its groups: **Edit Panel…**, **View**, **Show the icons of the groups**.

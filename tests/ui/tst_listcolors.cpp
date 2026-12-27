@@ -10,6 +10,7 @@
 
 #include <cstdlib>
 #include <functional>
+#include <optional>
 #include <utility>
 
 using namespace highraven;
@@ -172,6 +173,33 @@ private slots:
         QVERIFY(!drawn("example/shop").edge.isValid());
         panel->setSettings({{"group_colouring", "each"}});
         QCOMPARE(drawn("example/shop").edge, shop); // as before
+    }
+
+    // The heading of a group has the icon of its pill, once the list asks for it.
+    void iconsOfTheGroups()
+    {
+        const auto iconOf = [this](const QString &title) {
+            const RowDrawing row = drawn(title);
+            const auto icon = std::ranges::find(row.parts, RowPart::Kind::Icon, &RowPart::kind);
+            return icon == row.parts.end() ? std::nullopt : std::optional(*icon);
+        };
+        start();
+        QVERIFY(!iconOf("example/shop"));
+        panel->setSettings({{"group_icons", true}});
+        QCOMPARE(iconOf("example/shop").value().icon, icons::Icon::Project);
+        QVERIFY(iconOf("example/shop")->chosenIcon.isEmpty());
+
+        // The one that was chosen for the pill, but never its short text.
+        live->board().setLook(
+            {"project", "example/shop", {"lucide:store", PillLook::Shows::Text, "S"}});
+        QTRY_COMPARE(iconOf("example/shop")->chosenIcon, "lucide:store");
+        QVERIFY(iconOf("example/site")->chosenIcon.isEmpty());
+
+        panel->setSettings({{"group_icons", true}, {"group", QJsonArray{"agent"}}});
+        QCOMPARE(iconOf(titles().first()).value().icon, icons::Icon::AgentClaude);
+        // A state has no pill, and so no icon.
+        panel->setSettings({{"group_icons", true}, {"group", QJsonArray{"state"}}});
+        QVERIFY(!iconOf(titles().first()));
     }
 
     // A session has a fading dot, and a moving bar, only while it works.

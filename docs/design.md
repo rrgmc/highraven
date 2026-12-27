@@ -461,6 +461,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - **Status goes one way only,** for the same reason. A direction chosen for another order is kept, and counts again with it.
 - **Finishes soonest** puts first the session whose [list of tasks](protocol.md#when-a-list-of-tasks-may-end) may end soonest, at the pace of the steps that it finished, and after them those that it cannot tell of (no list, nothing done yet, a list that is over or may be out of date), by last activity. It goes one way only: the longest first is of no use. The estimate is in the steps' tooltip and the details window ("Its steps may end in about 20 min, at the pace so far"). It counts the time on the clock, waits for me included, since the agent's list does not say what each step spent.
 - **A group can be pinned to the top** from its menu (**Pin to Top**): it goes before the others at its level, whatever their order, with a pin beside its name. An inner group is pinned within the group that holds it. Pinned groups keep the level's order among themselves.
+- **The groups can have icons:** with **Show the icons of the groups**, off at first, the heading of a project, a machine, an account or an agent has the icon of its [pill](pills.md) before its name. The other groups have no pill: a category has the dot of its color, and a level of attention always has its icon.
 - **Panel types are classes behind one interface** (create the widget, read and write settings, describe the filter), listed in a registry, so a new type touches no layout code. Pull requests with CI are the likely next one.
 - **A panel of an unknown type,** from a dashboard made by a newer version, shows as unknown and keeps its settings.
 
@@ -881,6 +882,7 @@ Each dashboard is a JSON file in the app's own folder, `ui/dashboards/<id>.json`
             "filter": { "state": { "exclude": ["ended"] }, "category": { "include": ["Work"] } },
             "dashboard_filter": false, // only in a panel that does without the dashboard's
             "layout": "…", // the ID of a session layout; left out when it follows the default
+            "group_icons": true, // only when on
             "group_colouring": "one", "group_colour": "#3b82f6", // or "each", without a color; only when not as at first, as all below
             "details_beside": true, "details_share": 40, // percent of the panel's width
             "group": ["project"], "order": "needs_input" } } },

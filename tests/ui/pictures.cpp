@@ -1036,6 +1036,9 @@ struct Pictures {
         panel->setSettings(
             {{"group", QJsonArray{"project"}}, {"order", "title"}, {"group_colouring", "each"}});
         take(window, "sessions-colors");
+        panel->setSettings(
+            {{"group", QJsonArray{"project"}}, {"order", "title"}, {"group_icons", true}});
+        take(window, "sessions-group-icons");
         panel->setSettings({{"group", QJsonArray{"project"}},
                             {"order", "title"},
                             {"group_colouring", "one"},
