@@ -80,6 +80,7 @@ private slots:
     void keepsTheLooksOfPills();
     void keepsTheImageOfALook();
     void keepsTheUsageOfAccounts();
+    void keepsTheLoadOfComputers();
     void refusesWrongReadings_data();
     void refusesWrongReadings();
     void givesNotices();
@@ -691,6 +692,41 @@ void ApiTest::keepsTheUsageOfAccounts()
     QCOMPARE(usage().first()["machine"_L1].toString(), u"desktop"_s);
     QCOMPARE(server.send("DELETE", u"/machines/2"_s).status, 204);
     QCOMPARE(usage().first().toObject(), sent);
+}
+
+// docs/protocol.md, "Computer load".
+void ApiTest::keepsTheLoadOfComputers()
+{
+    TestServer server;
+    const auto post = [&server](const QByteArray &token, const QJsonObject &body) {
+        QNetworkRequest request = server.request(u"/load"_s);
+        request.setRawHeader("Authorization", "Bearer " + token);
+        return server.send("POST", request, QJsonDocument(body).toJson()).status;
+    };
+    const auto load = [&server] { return server.get(u"/load"_s).json["load"_L1].toArray(); };
+    const QByteArray laptop = kWatcherToken.toUtf8();
+    QCOMPARE(load().size(), 0);
+    // The machine is that of the token, whatever the request says.
+    QCOMPARE(post(laptop, {{"cpu"_L1, 0}, {"memory"_L1, 61}, {"machine"_L1, "attic"_L1}}), 204);
+    QCOMPARE(load().size(), 1);
+    QCOMPARE(load().first().toObject(), (QJsonObject{{"machine"_L1, "laptop"_L1},
+                                                     {"cpu"_L1, 0},
+                                                     {"memory"_L1, 61},
+                                                     {"taken_at"_L1, timeToText(kNoon)}}));
+
+    server.machines.add(desktop());
+    QCOMPARE(post(kDesktopToken, {{"memory"_L1, 7}}), 204);
+    QCOMPARE(load().size(), 2);
+    QCOMPARE(load().first()["machine"_L1].toString(), u"desktop"_s);
+    QVERIFY(load().first()["cpu"_L1].isUndefined());
+    // Nothing of a wrong one is taken.
+    for (const QJsonObject &wrong : {QJsonObject(), QJsonObject{{"cpu"_L1, 101}, {"memory"_L1, 9}}})
+        QCOMPARE(post(laptop, wrong), 400);
+    QCOMPARE(load().last()["memory"_L1].toInt(), 61);
+
+    QCOMPARE(server.send("DELETE", u"/machines/2"_s).status, 204);
+    QCOMPARE(load().size(), 1);
+    QCOMPARE(load().first()["machine"_L1].toString(), u"laptop"_s);
 }
 
 void ApiTest::refusesWrongReadings_data()
@@ -1563,6 +1599,8 @@ const QMap<QString, int> &whoMayAsk()
         {u"PUT /looks"_s, Ui | Owner | Viewer},
         {u"GET /usage"_s, Ui | Owner | Viewer},
         {u"POST /usage"_s, Watcher | Ui | Owner},
+        {u"GET /load"_s, Ui | Owner},
+        {u"POST /load"_s, Watcher | Ui | Owner},
         {u"GET /attention"_s, Ui | Owner | Viewer},
         {u"PUT /sessions/{id}/attention"_s, Ui | Owner | Viewer},
         {u"PUT /sessions/{id}/switches"_s, Ui | Owner | Viewer},

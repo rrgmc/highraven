@@ -4,6 +4,7 @@
 #include "collector/AttentionTable.h"
 #include "collector/ForgeStore.h"
 #include "collector/ForgeView.h"
+#include "collector/MachineLoads.h"
 #include "collector/SessionTimeline.h"
 #include "collector/StatusNews.h"
 #include "collector/Store.h"
@@ -227,6 +228,9 @@ public:
     // How much of the accounts' plans is used.
     AccountUsage &usage() { return m_usage; }
     const AccountUsage &usage() const { return m_usage; }
+    // How busy the computers are.
+    MachineLoads &loads() { return m_loads; }
+    const MachineLoads &loads() const { return m_loads; }
 
     // The entries older than the one that the cursor `before` names; empty starts at the newest.
     // Of one kind, or of all.
@@ -448,6 +452,7 @@ private:
     QStringList m_newKinds; // of statuses, that are on since this start
     Settings m_settings;
     AccountUsage m_usage{m_store, m_settings.clock};
+    MachineLoads m_loads{m_settings.clock};
     const ForgeView *m_forges = nullptr;
     Members m_members;
     Categories m_categories;
