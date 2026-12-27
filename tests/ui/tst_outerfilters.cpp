@@ -187,6 +187,44 @@ private slots:
         QCOMPARE(button->text(), QStringLiteral("Project"));
     }
 
+    // What I marked has a button too, with the collector's own names.
+    void quickFilterOfTheMarks()
+    {
+        auto *button = window->findChild<QToolButton *>("quickFilter-switches");
+        QVERIFY(button && button->isVisible());
+        QCOMPARE(button->text(), QStringLiteral("Marked as"));
+        QVERIFY(!button->icon().isNull());
+        live->data().setSwitch(Script("two").key(), "favorite", true);
+        QTRY_COMPARE(live->data().find(Script("two").key())->session.switches,
+                     QStringList{"favorite"});
+
+        button->click();
+        QWidget *popup = windowNamed("quickFilterPopup");
+        QVERIFY(popup);
+        ValueChip *favorite = chipOf(popup, "favorite");
+        QVERIFY(favorite && chipOf(popup, "ongoing"));
+        QCOMPARE(popup->findChildren<ValueChip *>().size(),
+                 live->data().attention().switches.size());
+        favorite->click();
+        QCOMPARE(titles(), (QStringList{"example/shop", "Second"}));
+        QCOMPARE(entries(window->findChild<RowListView *>("activityList")), 1);
+        QCOMPARE(button->text(), QStringLiteral("Favorite"));
+        QCOMPARE(button->toolTip(), QStringLiteral("Marked as: Favorite"));
+        favorite->click(); // left out
+        QCOMPARE(titles(), (QStringList{"example/shop", "First", "example/site", "Third"}));
+        QCOMPARE(button->text(), QStringLiteral("not Favorite"));
+
+        // With a collector that has none there is nothing to choose, but what is chosen shows.
+        const AttentionChoices before = live->data().attention();
+        live->data().setAttentionChoices({});
+        QVERIFY(button->isVisible());
+        window->findChild<QToolButton *>("clearQuickFilters")->click();
+        QVERIFY(!button->isVisible());
+        live->data().setAttentionChoices(before);
+        QVERIFY(button->isVisible());
+        QCOMPARE(titles(), all);
+    }
+
     // One set for the whole program, and none of it for the list under the bell.
     void everyWindowHasTheSame()
     {

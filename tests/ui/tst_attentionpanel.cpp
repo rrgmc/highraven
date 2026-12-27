@@ -292,8 +292,19 @@ private slots:
             QVERIFY2(iconlibrary::find(toggle.icon), qPrintable(toggle.id));
             named(*menuOf({"Second"}), "switch-" + toggle.id)->trigger();
             QVERIFY(session(*two).switches.contains(toggle.id));
-            QVERIFY2(iconWith(arranged("Second", 700), toggle.name), qPrintable(toggle.id));
+            const auto icon = iconWith(arranged("Second", 700), toggle.name);
+            QVERIFY2(icon, qPrintable(toggle.id));
+            // Quiet, as nothing here is an alarm.
+            QVERIFY2(!icon->color.isValid(), qPrintable(toggle.id));
         }
+        // The star, with its name in the tooltip. A click for several sessions counts for all.
+        const auto star = iconWith(arranged("Second", 700), "Favorite");
+        QVERIFY(star);
+        QCOMPARE(star->chosenIcon, QStringLiteral("lucide:star"));
+        named(*menuOf({"Second", "Third"}), "switch-favorite")->trigger();
+        QVERIFY(session(*two).switches.contains("favorite"));
+        QCOMPARE(session(*three).switches, QStringList{"favorite"});
+        QVERIFY(named(*menuOf({"Second", "Third"}), "switch-favorite")->isChecked());
         // The groups are in the order of the list. "First" keeps the default level.
         named(*menuOf({"Second"}), "level-" + choices.levels.first().id)->trigger();
         named(*menuOf({"Third"}), "level-" + choices.levels.last().id)->trigger();
