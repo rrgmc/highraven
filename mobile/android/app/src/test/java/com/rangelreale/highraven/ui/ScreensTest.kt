@@ -32,6 +32,7 @@ import com.rangelreale.highraven.live.Link
 import com.rangelreale.highraven.live.SampleBoard
 import com.rangelreale.highraven.live.Trouble
 import com.rangelreale.highraven.live.busy
+import com.rangelreale.highraven.meaning.Activity
 import com.rangelreale.highraven.meaning.Failure
 import com.rangelreale.highraven.meaning.ListLook
 import com.rangelreale.highraven.meaning.OpenLinks
@@ -292,8 +293,7 @@ class ScreensTest {
             assertTrue(line, left(line) > left("One"))
             assertEquals(line, left(line), left("search"), 0.5f)
         }
-        assertTrue(left("0%") > left("search")) // behind the bar
-        assertTrue(left("0/1 Draw it") > left("0%"))
+        assertTrue(left("0/1 Draw it") > left("search")) // behind the bar
         shown = one(""""state": "finished", $step""")
         check("The field is there.")
         shown = one(""""state": "needs_input", "needs": {"kind": "question", "message": "Which one?"}, $step""")
@@ -326,6 +326,25 @@ class ScreensTest {
         // The time left, and when it reports again.
         shown = SampleBoard.busy.data.sessions.single { it.id == "claude:links" }
         for (part in listOf("Progress: ~65%, 13 of 20 done, ~30 min left", "The next report is due in ~5 min.")) scrollTo(part)
+    }
+
+    @Test
+    fun theDetailsHaveWhatHappenedSinceTheLastLook() {
+        val shown = session("""{"id": "claude:1", "title": "One", "state": "working"}""")
+        fun entry(json: String) = Activity.fromJson(checkNotNull(jsonObjectOf(json)))
+        val entries = listOf(
+            entry("""{"cursor": "2", "kind": "summary", "time": "2026-12-01T11:50:00Z", "summary": "The field is there."}"""),
+            entry("""{"cursor": "1", "kind": "summary", "time": "2026-12-01T10:50:00Z", "summary": "Nothing yet."}"""),
+        )
+        val timeline = Timeline(entries)
+        fun open(look: String) = OpenSession(SessionTarget("claude:1"), Found.Here, shown, SampleBoard.now, Instant.parse(look), timeline)
+        var now by mutableStateOf(open("2026-12-01T11:00:00Z"))
+        show { SessionScreen(board, now, "Office", SessionActions()) }
+        scrollTo("Since you last looked")
+        scrollTo("Summary: The field is there.")
+        now = open("2026-12-01T11:55:00Z")
+        compose.waitForIdle()
+        text("Since you last looked").assertDoesNotExist()
     }
 
     /** TalkBack says what the label would have said. */
@@ -392,7 +411,7 @@ class ScreensTest {
     }
 
     private fun details(session: Session, timeline: Timeline? = null) = show {
-        SessionScreen(board, OpenSession(SessionTarget("claude:1"), Found.Here, session, SampleBoard.now, timeline), "Office", SessionActions())
+        SessionScreen(board, OpenSession(SessionTarget("claude:1"), Found.Here, session, SampleBoard.now, timeline = timeline), "Office", SessionActions())
     }
 
     private val full = session(

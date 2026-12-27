@@ -18,7 +18,7 @@ data class SessionLook(
     val account: Field = Field.UnlessGrouped,
     val agent: Field = Field.Hidden,
     val machine: Field = Field.UnlessGrouped,
-    val progress: Progress = Progress.Bar,
+    val progress: Progress = Progress.Segments,
     val summary: Boolean = true,
     val repositories: Repositories = Repositories.OneLine,
     /** Of [Repositories.AtMost]. The desktop has up to 20: see [mostBranches]. */
@@ -26,7 +26,7 @@ data class SessionLook(
     val pulls: Pulls = Pulls.All,
     /** Of the pull requests and branches that show. */
     val checks: ChecksShown = ChecksShown.Always,
-    val context: Context = Context.Number,
+    val context: Context = Context.Pie,
     val lastActivity: Boolean = true,
     val spacing: Spacing = Spacing.Tight,
     /** The session of each group that was active last. */
@@ -57,12 +57,19 @@ data class SessionLook(
     }
 
     enum class Progress(override val wire: String) : Named {
-        /** With the step. */
+        /** A bar with a piece for each step, and the step. Whole where there are too many, or no count. */
+        Segments("segments"),
+
+        /** A whole bar with the percentage, and the step. */
         Bar("bar"),
 
         /** "4/6" */
         Count("count"),
         Hidden("hidden"),
+        ;
+
+        /** The step has a line of its own. */
+        val hasLine: Boolean get() = this == Segments || this == Bar
     }
 
     enum class Repositories(override val wire: String) : Named {
@@ -89,6 +96,8 @@ data class SessionLook(
     }
 
     enum class Context(override val wire: String) : Named {
+        /** A small one, and the percentage beside it. */
+        Pie("pie"),
         Number("number"),
 
         /** The number, from 80%. */

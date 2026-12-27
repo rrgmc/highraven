@@ -100,7 +100,7 @@ object Texts {
     fun activity(entry: Activity, zone: ZoneId): String = when (entry.kind) {
         ActivityKind.Need -> need(entry, zone)
         ActivityKind.Steps -> steps(entry.steps)
-        ActivityKind.Pull -> pullRequest(entry.pull)
+        ActivityKind.Pull -> pullRequest(entry.pull) + if (entry.isMerged) " was merged" else ""
         ActivityKind.Tag -> "Pushed the tag ${entry.tag}"
         ActivityKind.Compact -> "The context was compacted"
         ActivityKind.Start -> when (entry.detail) {

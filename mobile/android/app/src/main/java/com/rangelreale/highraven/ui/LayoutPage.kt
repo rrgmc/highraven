@@ -170,12 +170,14 @@ private fun fieldsWith(unlessGrouped: Int) = listOf(
 )
 
 private val CONTEXTS = listOf(
+    SessionLook.Context.Pie to R.string.layout_pie,
     SessionLook.Context.Number to R.string.layout_number,
     SessionLook.Context.From80 to R.string.layout_from_80,
     SessionLook.Context.Hidden to R.string.layout_hidden,
 )
 
 private val PROGRESSES = listOf(
+    SessionLook.Progress.Segments to R.string.layout_segments,
     SessionLook.Progress.Bar to R.string.layout_bar,
     SessionLook.Progress.Count to R.string.layout_count,
     SessionLook.Progress.Hidden to R.string.layout_hidden,

@@ -320,6 +320,9 @@ data class Session(
     val summary: String = "",
     val summaryAt: Instant? = null,
     val summarySource: SummarySource = SummarySource.None,
+    /** How often it sends one, or 0, and when that ends by itself. */
+    val summaryEverySeconds: Int = 0,
+    val summaryUntil: Instant? = null,
     /** The last one that it reported. */
     val progress: Progress? = null,
     val progressAt: Instant? = null,
@@ -343,6 +346,9 @@ data class Session(
     val compactedAt: Instant? = null,
     /** The oldest news of it that I have not seen. Null when there is none (docs/protocol.md, "Seen and unseen"). */
     val unseenSince: Instant? = null,
+
+    /** How far I have seen it, by the clock of its computer. Null when I never looked. */
+    val seenUntil: Instant? = null,
     /** What the collector's watcher cannot read of it. */
     val unreadable: List<String> = emptyList(),
     /** Whose move it is. Worked out from the state when its kind is not known here. */
@@ -466,6 +472,8 @@ data class Session(
         say("summary", summary)
         say("summary_at", summaryAt)
         say("summary_source", summarySource.wire)
+        if (summaryEverySeconds > 0) put("summary_every_seconds", JsonPrimitive(summaryEverySeconds))
+        say("summary_until", summaryUntil)
         if (progress != null) put("progress", progress.toJson())
         say("progress_at", progressAt)
         say("repos", repos.map { it.toJson() })
@@ -479,6 +487,7 @@ data class Session(
         say("tasks_since", tasksSince)
         say("compacted_at", compactedAt)
         say("unseen_since", unseenSince)
+        say("seen_until", seenUntil)
         say("unreadable", jsonTexts(unreadable))
         if (status.kind != StatusKind.Unknown) put("status", status.toJson())
         if (statusAfterWork != null) put("status_after_work", statusAfterWork.toJson())
@@ -531,6 +540,8 @@ data class Session(
                 summary = json.text("summary"),
                 summaryAt = json.time("summary_at"),
                 summarySource = named<SummarySource>(json.text("summary_source")) ?: SummarySource.None,
+                summaryEverySeconds = json.reportSeconds("summary_every_seconds"),
+                summaryUntil = json.time("summary_until").takeIf { json.reportSeconds("summary_every_seconds") > 0 },
                 progress = progress,
                 progressAt = if (progress == null) null else json.time("progress_at"),
                 repos = json.objects("repos").map(Repo::fromJson),
@@ -544,6 +555,7 @@ data class Session(
                 tasksSince = if (tasks.isEmpty()) null else json.time("tasks_since"),
                 compactedAt = json.time("compacted_at"),
                 unseenSince = json.time("unseen_since"),
+                seenUntil = json.time("seen_until"),
                 unreadable = json.texts("unreadable"),
                 status = SessionStatus.fromJson(json.obj("status")),
                 statusAfterWork = SessionStatus.fromJson(json.obj("status_after_work"))

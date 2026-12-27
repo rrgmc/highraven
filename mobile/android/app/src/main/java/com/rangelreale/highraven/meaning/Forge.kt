@@ -80,6 +80,9 @@ data class PullStatus(
     val status: String = "",
     val checks: Checks? = null,
     val polledAt: Instant? = null,
+    /** The forge's own time, and when the collector first found it merged. */
+    val mergedAt: Instant? = null,
+    val mergeSeenAt: Instant? = null,
 ) {
     val isOpen: Boolean get() = state == "open"
 
@@ -88,6 +91,8 @@ data class PullStatus(
         say("number", number)
         say("title", title)
         say("state", state)
+        say("merged_at", mergedAt)
+        say("merge_seen_at", mergeSeenAt)
         say("draft", isDraft)
         say("head_branch", headBranch)
         say("head_sha", headSha)
@@ -114,6 +119,8 @@ data class PullStatus(
             status = json.text("status"),
             checks = json.checks(),
             polledAt = json.time("polled_at"),
+            mergedAt = json.time("merged_at"),
+            mergeSeenAt = json.time("merge_seen_at"),
         )
     }
 }

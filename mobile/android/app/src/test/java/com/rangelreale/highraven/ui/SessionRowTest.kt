@@ -175,7 +175,10 @@ class SessionRowTest {
 
     @Test
     fun theProgressIsABarACountOrNothing() {
-        has(said("claude:tests", SessionLook()), "Share the database")
+        val pieces = said("claude:tests", SessionLook())
+        has(pieces, "1/3 Share the database")
+        hasNot(pieces, "33%")
+        has(said("claude:tests", SessionLook(progress = SessionLook.Progress.Bar)), "33%", "1/3 Share the database")
         val count = SessionLook(progress = SessionLook.Progress.Count)
         val text = said("claude:tests", count)
         has(text, "1 of 3 done")
@@ -193,7 +196,8 @@ class SessionRowTest {
     @Test
     fun theSummaryTheContextAndTheAgeCanGo() {
         val parts = arrayOf("Seven apps use", "118k", "48 min")
-        has(said("claude:keys", SessionLook()), *parts)
+        has(said("claude:keys", SessionLook(context = SessionLook.Context.Number)), *parts)
+        has(said("claude:keys", SessionLook()), "Seven apps use", "59%", "48 min")
         hasNot(said("claude:keys", SessionLook(summary = false, context = SessionLook.Context.Hidden, lastActivity = false)), *parts)
         val from80 = SessionLook(context = SessionLook.Context.From80)
         hasNot(said("claude:keys", from80), "118k")

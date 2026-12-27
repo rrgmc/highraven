@@ -41,6 +41,7 @@ import com.rangelreale.highraven.meaning.SessionState
 import com.rangelreale.highraven.meaning.SessionStatus
 import com.rangelreale.highraven.meaning.StatusKind
 import com.rangelreale.highraven.meaning.StatusReason
+import com.rangelreale.highraven.meaning.TaskStatus
 import com.rangelreale.highraven.meaning.Texts
 import com.rangelreale.highraven.meaning.completed
 import com.rangelreale.highraven.meaning.hasFailingChecks
@@ -238,6 +239,41 @@ internal fun PartsBar(parts: List<Pair<Color, Long>>, modifier: Modifier = Modif
 
 @Composable
 private fun RowScope.Part(color: Color, weight: Float) = Box(Modifier.weight(weight).fillMaxHeight().background(color))
+
+/**
+ * A piece for each step of a session: blue for done, paler for the one that goes on, red for failed,
+ * and gray for to do, or for all of what may not be so any more.
+ */
+@Composable
+internal fun StepsBar(steps: List<TaskStatus>, isOld: Boolean, modifier: Modifier = Modifier) {
+    val busy = (if (isOld) Tone.Neutral else Tone.Busy).shades.mark
+    val failed = (if (isOld) Tone.Neutral else Tone.Bad).shades.mark
+    val track = MaterialTheme.colorScheme.surfaceVariant
+    Row(modifier.height(6.dp).clip(CircleShape), horizontalArrangement = Arrangement.spacedBy(1.5.dp)) {
+        steps.forEach {
+            val color = when (it) {
+                TaskStatus.Completed -> busy
+                TaskStatus.InProgress -> busy.copy(alpha = 0.45f)
+                TaskStatus.Failed -> failed
+                TaskStatus.Pending -> track
+            }
+            Part(color, 1f)
+        }
+    }
+}
+
+/** How full something is, from 0 to 1, clockwise from the top. */
+@Composable
+internal fun Pie(share: Float, tone: Tone, modifier: Modifier = Modifier) {
+    val color = tone.shades.mark
+    val track = MaterialTheme.colorScheme.surfaceVariant
+    Box(
+        modifier.size(12.dp).drawBehind {
+            drawCircle(track)
+            drawArc(color, startAngle = -90f, sweepAngle = 360f * share.coerceIn(0f, 1f), useCenter = true)
+        },
+    )
+}
 
 /** The checks by how they are. Skipped ones have no part. */
 @Composable
