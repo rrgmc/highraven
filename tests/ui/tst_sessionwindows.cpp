@@ -1061,7 +1061,7 @@ private slots:
         live->data().start();
         window.start();
         QVERIFY(waitForWindowExposed(&window));
-        QTRY_COMPARE(live->data().usageState(), CollectorData::UsageState::Loaded);
+        QTRY_COMPARE(live->data().usageState(), CollectorData::PartState::Loaded);
         auto *bar = window.findChild<AppToolBar *>("appToolBar");
         auto *action = window.findChild<QAction *>("toolbarUsage");
         QVERIFY(action);

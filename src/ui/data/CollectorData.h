@@ -3,6 +3,7 @@
 #include "protocol/Account.h"
 #include "protocol/Category.h"
 #include "protocol/ForgeTrouble.h"
+#include "protocol/MachineLoad.h"
 #include "protocol/PillLook.h"
 #include "protocol/Session.h"
 #include "protocol/SessionFilter.h"
@@ -111,10 +112,14 @@ public:
     const AttentionChoices &attention() const override { return m_attention; }
     // The tokens for GitHub and GitLab that the collector cannot use now.
     const QList<ForgeTrouble> &forgeTroubles() const { return m_forgeTroubles; }
+    // Of what is loaded on its own.
+    enum class PartState { Loading, Loaded, Failed };
     // How much of each account's plan is used: one reading for each account.
-    enum class UsageState { Loading, Loaded, Failed };
     const QList<UsageReading> &usage() const { return m_usage; }
-    UsageState usageState() const { return m_usageState; }
+    PartState usageState() const { return m_usageState; }
+    // How busy each computer is, by name: those that told it since the collector started.
+    const QList<MachineLoad> &machineLoads() const { return m_machineLoads; }
+    PartState machineLoadsState() const { return m_machineLoadsState; }
     // The collector is a secondary, which copies its settings from the primary of this name: the
     // categories with the projects' defaults, and the names of the accounts are changed there, and
     // only marks of sessions here (docs/one-app.md, "What is copied"). Empty for a primary.
@@ -166,7 +171,8 @@ public:
     void setLooks(const PillLooks &looks, bool areLoaded = true);
     void setAccounts(const QList<Account> &accounts);
     void setAttentionChoices(const AttentionChoices &choices);
-    void setUsage(UsageState state, const QList<UsageReading> &usage = {});
+    void setUsage(PartState state, const QList<UsageReading> &usage = {});
+    void setMachineLoads(PartState state, const QList<MachineLoad> &loads = {});
     // Emits sessionsChanged() from put() at once instead of on a 0 ms timer (for synchronous
     // in-memory tests). Production defaults to false.
     void setImmediateNotifications(bool immediate) { m_immediateNotifications = immediate; }
@@ -181,6 +187,7 @@ signals:
     void categoriesChanged();
     void accountsChanged();
     void usageChanged();
+    void machineLoadsChanged();
     void activityChanged();
     void forgeTroublesChanged();
     void copiedFromChanged();
@@ -208,6 +215,7 @@ private:
     void loadLooks();
     void loadAccounts();
     void loadUsage();
+    void loadMachineLoads();
     void loadAttention();
     void loadNotices();
     // Which of them are over, by the sessions as they are now.
@@ -244,7 +252,9 @@ private:
     AttentionChoices m_attention;
     QList<ForgeTrouble> m_forgeTroubles;
     QList<UsageReading> m_usage;
-    UsageState m_usageState = UsageState::Loading;
+    PartState m_usageState = PartState::Loading;
+    QList<MachineLoad> m_machineLoads;
+    PartState m_machineLoadsState = PartState::Loading;
     NoticeMarks m_notices;
     Time m_loadedAt{};
     Time m_lostAt{};
@@ -258,6 +268,7 @@ private:
     QPointer<PinnedReply> m_looksReply;     // and this
     QPointer<PinnedReply> m_accountsReply;  // and this
     QPointer<PinnedReply> m_usageReply;     // and this
+    QPointer<PinnedReply> m_loadsReply;     // and this
     QPointer<PinnedReply> m_attentionReply; // and this
     QPointer<PinnedReply> m_noticesReply;   // and this
     QString m_copiedFrom;

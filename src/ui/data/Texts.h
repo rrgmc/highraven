@@ -11,6 +11,8 @@
 #include <QDate>
 #include <QString>
 
+#include <optional>
+
 // How the UI writes what the collector says: short, and the same in every panel.
 namespace highraven
 {
@@ -57,6 +59,11 @@ QString usageLimit(const UsageLimit &limit);        // "5 hours", "Week · Fable
 QString startsAgain(Time time, Time now);           // "starts again at 14:00, in 2 h"
 QString usageOf(const UsageLimit &limit, Time now); // "24% used, starts again at 14:00, in 2 h"
 QString readAgo(Time then, Time now);               // "read 4 min ago"
+// How busy a computer is.
+QString cpu();                               // "CPU"
+QString memory();                            // "Memory"
+QString shortMemory();                       // "RAM", where there is little room
+QString share(const std::optional<int> &of); // "24%", or "unknown"
 // "No answer"
 QString usageTrouble(UsageReading::Trouble trouble, const QString &agent);
 

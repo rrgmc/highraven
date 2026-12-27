@@ -56,6 +56,7 @@ highraven_add_library(highraven_ui
     layout/LockState.cpp layout/LockState.h
     layout/Presets.cpp layout/Presets.h
     panels/ActivityPanel.cpp panels/ActivityPanel.h
+    panels/ComputersPanel.cpp panels/ComputersPanel.h
     panels/DataPanel.cpp panels/DataPanel.h
     panels/DataPanelTypes.cpp panels/DataPanelTypes.h
     panels/HoursPanel.cpp panels/HoursPanel.h
@@ -72,6 +73,7 @@ highraven_add_library(highraven_ui
     panels/UsagePanel.cpp panels/UsagePanel.h
     rows/ActivityDelegate.cpp rows/ActivityDelegate.h
     rows/BusyMotion.cpp rows/BusyMotion.h
+    rows/ComputersDelegate.cpp rows/ComputersDelegate.h
     rows/FieldColumns.cpp rows/FieldColumns.h
     rows/FieldPills.cpp rows/FieldPills.h
     rows/HoursDelegate.cpp rows/HoursDelegate.h
@@ -88,6 +90,7 @@ highraven_add_library(highraven_ui
     rows/UsageDelegate.cpp rows/UsageDelegate.h
     sessions/AccountsDialog.cpp sessions/AccountsDialog.h
     sessions/AttentionNoteDialog.cpp sessions/AttentionNoteDialog.h
+    sessions/ComputersSettingsDialog.cpp sessions/ComputersSettingsDialog.h
     sessions/FilterDialog.cpp sessions/FilterDialog.h
     sessions/FilterForm.cpp sessions/FilterForm.h
     sessions/GroupEditor.cpp sessions/GroupEditor.h

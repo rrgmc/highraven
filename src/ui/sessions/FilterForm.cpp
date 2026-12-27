@@ -81,7 +81,15 @@ FilterForm::FilterForm(const CollectorData &collector, const SessionFilter &filt
     const auto add = [&](const QString &name, const QString &objectName, QString Session::*of,
                          SessionFilter::Field SessionFilter::*member, const QString &none) {
         QList<Value> values;
-        const QStringList known = valuesOf(collector, of);
+        QStringList known = valuesOf(collector, of);
+        // On its own it is also for the panel with the computers, which has those without a session
+        // too.
+        if (m_only == GroupLevel::Machine) {
+            for (const MachineLoad &load : collector.machineLoads()) {
+                if (!known.contains(load.machine))
+                    known.append(load.machine);
+            }
+        }
         for (const QString &value : known)
             values.append({value, value.isEmpty() ? none : value, {}});
         addField(name, objectName, values, member);
