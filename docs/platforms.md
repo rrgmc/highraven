@@ -195,6 +195,26 @@ How [a session's terminal](design.md#showing-the-terminal) is found on Windows (
 - **`WIN32_LEAN_AND_MEAN` leaves out COM,** without which `uiautomation.h` does not compile: include `objbase.h` before it.
 - **Not tried:** a terminal that runs as an administrator, a window on another virtual desktop, a tab that was moved to another window, and Windows Terminal without its row of tabs.
 
+### On macOS, as Tokometer does it
+
+Read in December 2026 in the code of [Tokometer](https://github.com/sidharth-venadan/tokometer) 1.1.2 (MIT), `TerminalFocus.swift` and `KernelProcess.swift`, and in its [record of the decision](https://github.com/sidharth-venadan/tokometer/blob/main/specs/adr/0007-jump-to-session.md). Nothing of it was tried here, unless it says so. Its author saw it work with iTerm2.
+
+- **The app** is the nearest program above the agent's process that is an ordinary app (`activationPolicy` `.regular`). The parents come from `sysctl` with `KERN_PROC_PID`, 32 at most.
+- **The tab** is found by the terminal device of the agent's process: `e_tdev` of the same answer, which `devname` makes `/dev/ttys004` of. In iTerm2 each session has a `tty`, and in Terminal each tab. So the tab is sure, unlike one that is found by its title.
+- **A script in AppleScript** goes through all windows and tabs, selects the one with that `tty`, and takes its window out of the Dock. Only a path that fits `/dev/tty` and letters or digits is put into it. Then the app is shown and activated.
+- **It runs in `/usr/bin/osascript`,** since `NSAppleScript` runs on the main thread only, and a busy terminal held up the menu. macOS still asks in the name of the app that started it.
+- **macOS asks once for each terminal app.** The signature needs the entitlement `com.apple.security.automation.apple-events` under the hardened runtime, and `Info.plist` needs `NSAppleEventsUsageDescription`. With an ad hoc signature it may ask again after each build.
+- **The limit is 60 s,** so that there is time to answer that question.
+- **Other terminals** only come to the front. A session in tmux or over SSH has no app above it, and there is only a beep.
+- **What it does not tell:** the script's answer is thrown away. When no tab has the device, or the permission was refused, the app comes to the front with the tab it has, and nobody hears why.
+
+What differs here, by our code:
+
+- **Our hook does not see the terminal.** It asks with `proc_pidinfo`, which gives nothing of a process of root's, and [its list ends there](claude-code.md#processes). `sysctl` does: tried on macOS 27.3, it gave the parents up to `launchd`. So the watcher would look for itself, while the agent runs.
+- **10 s are too short** for [our command](design.md#showing-the-terminal) while macOS asks for the permission.
+- **Neither of our apps** has the entitlement or the text for the question.
+- **To check:** that macOS asks in the name of High Raven when the UI starts our command and that starts `osascript`, and that such a command may bring another app to the front. Tokometer does both in the app that was clicked.
+
 ## The Windows firewall
 
 - **It asks about a program** that listens on TCP, or that only binds a UDP port, on every address. On loopback it never asks. It asks again for each path, so for every test in every new build folder.

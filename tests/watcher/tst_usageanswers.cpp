@@ -82,6 +82,10 @@ private slots:
             << week + u"Jan 2, 3pm (UTC)"_s << kNow << u"2027-01-02T15:00:00Z"_s;
         QTest::newRow("this year") << week + u"Dec 31 at 12am (UTC)"_s << kNow
                                    << u"2026-12-31T00:00:00Z"_s;
+        QTest::newRow("another year") << week + u"Jan 2, 2027 at 3pm (UTC)"_s << kNow
+                                      << u"2027-01-02T15:00:00Z"_s;
+        QTest::newRow("another year, with minutes and a comma")
+            << week + u"Jan 2, 2027, 3:30pm (UTC)"_s << kNow << u"2027-01-02T15:30:00Z"_s;
         QTest::newRow("noon") << week + u"Dec 31 at 12pm (UTC)"_s << kNow
                               << u"2026-12-31T12:00:00Z"_s;
         QTest::newRow("another zone") << week + u"Jan 2 at 3pm (Asia/Calcutta)"_s << kNow
@@ -93,6 +97,7 @@ private slots:
         QTest::newRow("too late for the limit") << week + u"Jan 12 at 3pm (UTC)"_s << kNow << u""_s;
         QTest::newRow("too late for five hours") << session + u"9pm (UTC)"_s << kNow << u""_s;
         QTest::newRow("over") << week + u"Dec 29 at 3pm (UTC)"_s << kNow << u""_s;
+        QTest::newRow("the wrong year") << week + u"Jan 2, 2028 at 3pm (UTC)"_s << kNow << u""_s;
         QTest::newRow("no such day") << week + u"Feb 30 at 3pm (UTC)"_s << kNow << u""_s;
         QTest::newRow("no such zone") << week + u"Jan 2 at 3pm (Nowhere)"_s << kNow << u""_s;
         QTest::newRow("another form") << week + u"in 3 days"_s << kNow << u""_s;
