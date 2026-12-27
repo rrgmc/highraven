@@ -20,21 +20,22 @@ namespace
 constexpr int kSession = 5 * 60;
 constexpr int kWeek = 7 * 24 * 60;
 
-// "resets Jan 2 at 3pm (UTC)", "resets Jan 2, 3:30pm (UTC)" or "resets 3pm (UTC)": there is no
-// year, so it is the next such time that a limit of that length can have. kNoTime without one.
+// "resets Jan 2 at 3pm (UTC)", "resets Jan 2, 3:30pm (UTC)", "resets Jan 2, 2027 at 3pm (UTC)" or
+// "resets 3pm (UTC)". The year is there only when it is not the present one. Without it, this is
+// the next such time that a limit of that length can have. kNoTime when no time fits.
 Time resetTime(const QString &text, int minutes, Time now)
 {
     static const QRegularExpression form(QRegularExpression::anchoredPattern(
-        u"resets (?:([A-Z][a-z]{2}) (\\d{1,2})(?:,| at) )?(\\d{1,2})(?::(\\d{2}))?([ap])m "
-        "\\(([^()]+)\\)"_s));
+        u"resets (?:([A-Z][a-z]{2}) (\\d{1,2})(?:, (\\d{4}))?(?:,| at) )?"
+        "(\\d{1,2})(?::(\\d{2}))?([ap])m \\(([^()]+)\\)"_s));
     static const QStringList months{u"Jan"_s, u"Feb"_s, u"Mar"_s, u"Apr"_s, u"May"_s, u"Jun"_s,
                                     u"Jul"_s, u"Aug"_s, u"Sep"_s, u"Oct"_s, u"Nov"_s, u"Dec"_s};
     const QRegularExpressionMatch match = form.match(text);
-    const QTimeZone zone(match.captured(6).toLatin1());
-    const int hour = match.captured(3).toInt();
+    const QTimeZone zone(match.captured(7).toLatin1());
+    const int hour = match.captured(4).toInt();
     if (!match.hasMatch() || !zone.isValid() || hour < 1 || hour > 12)
         return kNoTime;
-    const QTime time(hour % 12 + (match.captured(5) == "p"_L1 ? 12 : 0), match.captured(4).toInt());
+    const QTime time(hour % 12 + (match.captured(6) == "p"_L1 ? 12 : 0), match.captured(5).toInt());
     const QDate today =
         QDateTime::fromMSecsSinceEpoch(now.time_since_epoch().count(), zone).date();
     QList<QDate> days;
@@ -42,8 +43,11 @@ Time resetTime(const QString &text, int minutes, Time now)
         days = {today, today.addDays(1)};
     } else {
         const int month = int(months.indexOf(match.captured(1))) + 1;
-        for (int year = today.year(); year <= today.year() + 1; ++year)
-            days.append(QDate(year, month, match.captured(2).toInt()));
+        const int day = match.captured(2).toInt();
+        if (const QString year = match.captured(3); !year.isEmpty())
+            days = {QDate(year.toInt(), month, day)};
+        else
+            days = {QDate(today.year(), month, day), QDate(today.year() + 1, month, day)};
     }
     // It is rounded, to the hour at most.
     const Time latest =

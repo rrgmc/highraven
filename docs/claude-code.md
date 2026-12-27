@@ -326,7 +326,7 @@ claude -p "/usage" --output-format json --model haiku --settings '{"disableAllHo
   ```
 
 - **`Current session` is the 5-hour limit.** One account had this line and the other had none, so a limit that is missing is no error. With nothing used it had no time. How the line reads once something is used was not seen.
-- **The wording changes between versions:** 2.1.353 wrote `resets Jan 2, 3pm`, and 2.1.358 writes `resets Jan 2 at 3pm`. Minutes show only when there are some: `11:30pm`. There is no year.
+- **The wording changes between versions:** 2.1.353 wrote `resets Jan 2, 3pm`, and 2.1.358 writes `resets Jan 2 at 3pm`. Minutes show only when there are some: `11:30pm`. The year shows only when it is not the present one: `resets Jan 2, 2027 at 6pm`, seen on 2026-12-27 with 2.1.358.
 - **The time is in the zone of the process,** which `TZ` sets: with `TZ=UTC` it ends in `(UTC)`. The zone can have an older name than the one asked for: `Asia/Kolkata` came back as `Asia/Calcutta`. Seen on macOS only.
 - **The language changes nothing.** With `LC_ALL` and `LANG` set to `pt_BR.UTF-8` and the setting `language` to Portuguese, the text was the same English. A Windows in another language was not tried.
 - **What follows the empty line stays on the machine:** what used the most, by the names of skills, subagents, plugins and MCP servers.
