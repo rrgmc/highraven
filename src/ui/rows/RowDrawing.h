@@ -90,7 +90,7 @@ struct RowPart {
         Picture,  // `picture`, in its own colors
         Dot,      // filled with the color, or only an outline for a guess
         Rail,     // the line that joins the dots of a timeline
-        Arrow,    // of a group: `share` is 1 when it is open
+        Arrow,    // of a group: `share` is 1 when it is open, and -1 points up
         Meter,    // filled up to `share`
         Done,     // a tick in a circle of the color
         Failed,   // a cross in one

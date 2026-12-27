@@ -80,6 +80,8 @@ highraven_add_library(highraven_ui
     rows/RowDelegate.cpp rows/RowDelegate.h
     rows/RowDrawing.cpp rows/RowDrawing.h
     rows/RowListView.cpp rows/RowListView.h
+    rows/SessionColumns.cpp rows/SessionColumns.h
+    rows/SessionColumnView.cpp rows/SessionColumnView.h
     rows/SessionDelegate.cpp rows/SessionDelegate.h
     rows/SessionLines.cpp rows/SessionLines.h
     rows/SessionParts.cpp rows/SessionParts.h

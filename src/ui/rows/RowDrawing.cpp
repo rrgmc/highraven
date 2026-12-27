@@ -442,12 +442,14 @@ void paintSweep(QPainter &painter, const QRectF &rect, const RowStyle &style)
     painter.fillRect(band, gradient);
 }
 
-void paintArrow(QPainter &painter, const QRectF &rect, bool isOpen, const QColor &color)
+void paintArrow(QPainter &painter, const QRectF &rect, qreal share, const QColor &color)
 {
     const QPointF c = rect.center();
     const qreal r = 3.2;
     QPolygonF line;
-    if (isOpen)
+    if (share < 0)
+        line << c + QPointF(-r, r / 2) << c + QPointF(0, -r / 2) << c + QPointF(r, r / 2);
+    else if (share > 0)
         line << c + QPointF(-r, -r / 2) << c + QPointF(0, r / 2) << c + QPointF(r, -r / 2);
     else
         line << c + QPointF(-r / 2, -r) << c + QPointF(r / 2, 0) << c + QPointF(-r / 2, r);
@@ -607,7 +609,7 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
             painter.fillRect(rect, trackColor(style));
             break;
         case RowPart::Kind::Arrow:
-            paintArrow(painter, rect, part.share > 0, style.color(Look::Dim));
+            paintArrow(painter, rect, part.share, style.color(Look::Dim));
             break;
         case RowPart::Kind::Steps: {
             QPainterPath shape;

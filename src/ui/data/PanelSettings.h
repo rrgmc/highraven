@@ -80,6 +80,9 @@ struct SessionListSettings {
     SessionFilter filter;
     bool usesDashboardFilter = true;              // as in FilterSettings
     QList<GroupLevel> group{GroupLevel::Project}; // outermost first
+    // Whether the groups of the first level are columns side by side. Written only when they are:
+    // {"group_columns": true}. The phone apps do without it.
+    bool groupColumns = false;
     // Those that need input go before the others and the ended ones after them, whatever the order
     // and its direction, which then hold within each part.
     bool needsInputFirst = true;
@@ -107,6 +110,9 @@ struct SessionListSettings {
 
     void setCollapsed(const QString &path, bool isCollapsed);
     void setPinned(const QString &path, bool isPinned);
+    bool showsColumns() const { return groupColumns && !group.isEmpty(); }
+    // Whether the groups of this level are the columns.
+    bool isColumn(GroupLevel level) const { return showsColumns() && group.first() == level; }
     bool isReversed() const { return reversed && canReverse(order); }
     // Whether the one that was active last can stand out: in a list by last activity its place says
     // it already.

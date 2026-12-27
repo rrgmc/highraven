@@ -1,0 +1,1 @@
+- A session list can show its groups side by side, each in a column that scrolls by itself: **Show the groups side by side** in **Edit Panel…**, under **View**. Any first level of the groups makes the columns, such as the state or the category. A session can be dragged to the column of another category, and a column that is collapsed becomes a narrow strip.

@@ -269,6 +269,22 @@ private slots:
         QVERIFY(!dialog.settings().toJson().contains("group_icons"));
         groupIcons->click();
         QVERIFY(SessionListSettings::fromJson(dialog.settings().toJson()).groupIcons);
+        auto *groupColumns = dialog.findChild<QCheckBox *>("groupColumns");
+        QVERIFY(groupColumns && !groupColumns->isChecked());
+        QVERIFY(!dialog.settings().toJson().contains("group_columns"));
+        groupColumns->click();
+        QVERIFY(SessionListSettings::fromJson(dialog.settings().toJson()).showsColumns());
+        // Without groups it has nothing to do, and is kept.
+        auto *firstLevel = dialog.findChild<QComboBox *>("groupLevel0");
+        const int level = firstLevel->currentIndex();
+        firstLevel->setCurrentIndex(firstLevel->findText("No groups"));
+        emit firstLevel->activated(firstLevel->currentIndex());
+        QVERIFY(dialog.settings().group.isEmpty());
+        QVERIFY(!groupColumns->isEnabled());
+        QVERIFY(dialog.settings().groupColumns && !dialog.settings().showsColumns());
+        firstLevel->setCurrentIndex(level);
+        emit firstLevel->activated(level);
+        QVERIFY(groupColumns->isEnabled());
         order->setCurrentIndex(order->findData(int(SessionOrder::Title)));
         QVERIFY(dialog.settings().needsInputFirst);
         needsInputFirst->click();
