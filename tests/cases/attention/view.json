@@ -280,6 +280,98 @@
       }
     },
     {
+      "name": "only the favorites",
+      "why": "A favorite counts and has its place in the order as any other session, and its level still says what it does.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "attention": {
+          "levels": [
+            {"id": "normal", "name": "Normal", "about": "As the settings say.", "icon": "lucide:bell", "default": true},
+            {"id": "muted", "name": "Muted", "about": "Never counts.", "icon": "lucide:bell-off"}
+          ],
+          "switches": [
+            {"id": "ongoing", "name": "Ongoing", "about": "A merge does not finish it.", "icon": "lucide:infinity"},
+            {"id": "favorite", "name": "Favorite", "about": "Easy to find.", "icon": "lucide:star"}
+          ]
+        },
+        "settings": {"group": [], "filter": {"switches": {"include": ["favorite"]}}},
+        "sessions": [
+          {"id": "asks", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:54:00.000Z", "switches": ["favorite"]},
+          {"id": "both", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z", "switches": ["ongoing", "favorite"]},
+          {"id": "merged", "state": "finished", "project": "example/shop", "last_event_at": "2026-12-18T11:56:00.000Z", "status": {"kind": "merged"}, "switches": ["favorite"]},
+          {"id": "ongoing", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:57:00.000Z", "switches": ["ongoing"]},
+          {"id": "plain", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:58:00.000Z"},
+          {"id": "muted", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:59:00.000Z", "attention": {"level": "muted", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": true}, "switches": ["favorite"]}
+        ]
+      },
+      "expected": {
+        "count": 4,
+        "needs_input": 1,
+        "list": ["asks", "merged", "both", "muted"]
+      }
+    },
+    {
+      "name": "without the favorites",
+      "why": "One that is also something else is left out too.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "attention": {
+          "levels": [
+            {"id": "normal", "name": "Normal", "about": "As the settings say.", "icon": "lucide:bell", "default": true},
+            {"id": "muted", "name": "Muted", "about": "Never counts.", "icon": "lucide:bell-off"}
+          ],
+          "switches": [
+            {"id": "ongoing", "name": "Ongoing", "about": "A merge does not finish it.", "icon": "lucide:infinity"},
+            {"id": "favorite", "name": "Favorite", "about": "Easy to find.", "icon": "lucide:star"}
+          ]
+        },
+        "settings": {"group": [], "filter": {"switches": {"exclude": ["favorite"]}}},
+        "sessions": [
+          {"id": "asks", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:54:00.000Z", "switches": ["favorite"]},
+          {"id": "both", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z", "switches": ["ongoing", "favorite"]},
+          {"id": "merged", "state": "finished", "project": "example/shop", "last_event_at": "2026-12-18T11:56:00.000Z", "status": {"kind": "merged"}, "switches": ["favorite"]},
+          {"id": "ongoing", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:57:00.000Z", "switches": ["ongoing"]},
+          {"id": "plain", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:58:00.000Z"},
+          {"id": "muted", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:59:00.000Z", "attention": {"level": "muted", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": true}, "switches": ["favorite"]}
+        ]
+      },
+      "expected": {
+        "count": 2,
+        "needs_input": 0,
+        "list": ["plain", "ongoing"]
+      }
+    },
+    {
+      "name": "only what is ongoing, without the favorites",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "attention": {
+          "levels": [
+            {"id": "normal", "name": "Normal", "about": "As the settings say.", "icon": "lucide:bell", "default": true},
+            {"id": "muted", "name": "Muted", "about": "Never counts.", "icon": "lucide:bell-off"}
+          ],
+          "switches": [
+            {"id": "ongoing", "name": "Ongoing", "about": "A merge does not finish it.", "icon": "lucide:infinity"},
+            {"id": "favorite", "name": "Favorite", "about": "Easy to find.", "icon": "lucide:star"}
+          ]
+        },
+        "settings": {"group": [], "filter": {"switches": {"include": ["ongoing"], "exclude": ["favorite"]}}},
+        "sessions": [
+          {"id": "asks", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:54:00.000Z", "switches": ["favorite"]},
+          {"id": "both", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z", "switches": ["ongoing", "favorite"]},
+          {"id": "merged", "state": "finished", "project": "example/shop", "last_event_at": "2026-12-18T11:56:00.000Z", "status": {"kind": "merged"}, "switches": ["favorite"]},
+          {"id": "ongoing", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:57:00.000Z", "switches": ["ongoing"]},
+          {"id": "plain", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:58:00.000Z"},
+          {"id": "muted", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:59:00.000Z", "attention": {"level": "muted", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": true}, "switches": ["favorite"]}
+        ]
+      },
+      "expected": {
+        "count": 1,
+        "needs_input": 0,
+        "list": ["ongoing"]
+      }
+    },
+    {
       "name": "by status: what is out of the way has a group of its own",
       "why": "A level is out of the way when its session is dimmed and does not count, whatever its name is. One on hold stays with its status, and so does a dimmed one whose question counts.",
       "input": {

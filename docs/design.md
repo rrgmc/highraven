@@ -271,6 +271,7 @@ Over the tabs, every window has a row for the whole program: **Pause Updates** (
 ### Quick filters
 
 - **A button for each of project, machine, account, category and status** (and agent, once there is more than one) opens the values of that field, as in [a panel's form](#panel-settings): a click goes from "any" to "only this" to "not this", and counts at once. The button then says what is chosen, and a cross after the last one clears them all.
+- **"Marked as"** is a button too, with a star. It has [the switches](#setting-a-session-aside) of the collector's list, so **Favorite** is two clicks away. With a collector that has none it does not show.
 - **They narrow every panel of every dashboard,** Activity, Notifications and Hours included, on top of what each panel and its dashboard filter. A session shows only when all of them let it in. The list under the bell always shows everything.
 - **They change no panel's settings** and are never saved: like the search they are for the program, show in every window, and end with it.
 - **A panel with no filter of its own says so when they empty it,** with their values. One with a filter shows its empty list, as always: a filter such as "needs you" is often empty. The tooltip of a panel's filter button names all the filters that count in it.
@@ -357,6 +358,10 @@ Set Aside puts off one question. A **level** is about the session, and lasts: **
 **Priority** is the level for a session that I wait for. Its questions, errors and silences always notify, also when these are off in the settings. It tells once when [its turn finished](collector.md#a-finished-turn), as "Turn finished: Fix the tray icon", and then the session is Normal again. It changes neither the order nor a count.
 
 **Ongoing** is a switch beside the level, for a session whose work has no end, such as one that coordinates a project. The session stays on the board, and it reads "Merged" [only until my next prompt](collector.md#ongoing), then "Idle". It changes no notification and no count, and never ends by itself.
+
+**Favorite** is a switch too, for a session that I want to find again. A small star shows beside its title, and the session [stays on the board](collector.md#favorite). It changes nothing else. A panel, a dashboard and [the quick filters](#quick-filters) can show only the favorites, or leave them out.
+
+**The star is quiet,** gray as the other icons of what I say of a session. Amber is what waits for me, and yellow is the bell of [a notification](#a-sessions-line), so a colored star would read as one of them.
 
 - **In the menu of a session and in its details:** **Attention** has the levels, with a tick at the current one, and **Note…** under them, one line of at most 200 characters on why. The default level has no note. Each switch is a command of its own with a tick. A click counts at once.
 - **With several sessions selected** a click counts for all of them. What only some of them have shows no tick. Those that have the level already keep their note and their time. The window for the note is empty when their notes differ, and changes nothing until something is written.
