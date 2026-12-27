@@ -31,13 +31,12 @@ Sessions, settings, states and the other words are those of the [protocol](../..
 | `tasks.json` | `session`, `now` | of its list of tasks: how many are `completed`, the text of the `current` one or null, `may_be_out_of_date`, and `left_ms`, the milliseconds that it may still take, or null | `tst_protocolcases` |
 | `progress.json` | `session`, `now` | what its [line of progress](../../docs/protocol.md#progress) shows: the `source`, `tasks`, `report` or `both`, `percent` or null, whether it is a `guess`, `done` and `total`, the `step` and whether it is `step_from` the list or the report, whether it is `old`, `left_s`, the seconds that it may still take, or null, whether that is `at_least`, as the checks of a pull request say it, and `steps`, the status of each one when a bar draws them one by one, or null; or null for nothing | `tst_protocolcases` |
 | `schedules.json` | `session`, `now` | when the next `progress` report and the next `summary` are `due`, or null for no other, and when they end, `ends` or null; or null for one that comes at no interval any more ([rules](../../docs/protocol.md#progress)) | `tst_protocolcases` |
-| `since_look.json` | `entries` of a timeline, `forge` as in a session, `look` or null | [what happened since I last looked](../../docs/protocol.md#since-i-last-looked), in the order of the details: the `steps`, the pull requests and whether each one is `merged`, what it asked, and the newest `summary` | `tst_protocolcases` |
 | `link.json` | `kind`, where the link comes from; `link` | whether it may be opened | `tst_protocolcases` |
 | `pairing.json` | the names, and the 32 bytes of the others in hexadecimal | `machine_key`, `commitment`, and `number`, the six digits as a text | `tst_pairingcases` |
 | `pairing_link.json` | `link`, the text of a QR code | `hosts`, `port`, `name` and `key`, or `refused` with why ([its rules](../../docs/protocol.md#the-pairing-link)) | `tst_pairinglinkcases` |
 | `view.json` | `sessions`, in any order; `settings` of the view; `now`; `categories` in my order, when it matters | `count` and `needs_input`, over all that show, and the `list` | `tst_viewcases` |
 | `feed.json` | `entries` of the activity, newest first; `utc_offset` of the place | the lines, from the top | `tst_viewcases` |
-| `timeline.json` | `entries` of one session's [timeline](../../docs/design.md#the-timeline) with its details, newest first; `now`; `utc_offset` of the place; `is_complete`, whether nothing older can be loaded, which is so when it is missing; `open`, the cursors of the first entries of the turns that are open | its rows, from the top ([below](#timelinejson)) | `tst_viewcases` |
+| `timeline.json` | `entries` of one session's [timeline](../../docs/design.md#the-timeline) with its details, newest first; `now`; `utc_offset` of the place; `is_complete`, whether nothing older can be loaded, which is so when it is missing; `open`, the cursors of the first entries of the turns that are open; `look`, the `seen_until` of the session, when I looked at it before | its rows, from the top ([below](#timelinejson)) | `tst_viewcases` |
 | `search.json` | `search`, as it was typed; `session` | whether it is found | `tst_viewcases` |
 | `times.json` | `session`, when it was received (`received_at`), `now` | the seconds of its life until now: `worked`, `waiting`, `idle`, and `background`, which is a part of `worked` | `tst_viewcases` |
 | `hours_settings.json` | `settings` of a view of the hours | what it asks the collector for: `filter` and `count`, whole; and its `columns` | `tst_viewcases` |
@@ -162,6 +161,7 @@ Each row has the key of its kind first:
 | `turn`, the cursor of its first entry | `text`, `waited` when it did, `open`, and the `lines` of what happened, each with its `kind`, `text` and `link` |
 | `entry`, the cursor of one in the open turn above | `seconds` that its state lasted |
 | `idle`, the text of a long rest | |
+| `look`, the text of the line between what is new and what I have seen | |
 | `moment`, the cursor of what is outside of any turn | `text` |
 
 ### text.json

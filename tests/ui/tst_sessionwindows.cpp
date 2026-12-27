@@ -454,7 +454,7 @@ private slots:
     }
 
     // From my last prompt, which is a look too. Opening the details is the next one.
-    void detailsHaveWhatHappenedSince()
+    void timelineSaysWhereILastLooked()
     {
         QVERIFY(live->connect());
         Script script("shop");
@@ -463,14 +463,22 @@ private slots:
         summary.summarySource = SummarySource::Manual;
         summary.everySeconds = 600;
         summary.until = live->now() + 1h;
-        live->board().apply({script.turn(live->now() - 10min), summary});
+        live->board().apply({script.turn(live->now() - 30min), script.turnEnd(live->now() - 20min),
+                             script.turn(live->now() - 10min), summary});
         QTRY_VERIFY(live->data().find(script.key()));
         QTRY_COMPARE(live->data().find(script.key())->session.summary, summary.summary);
         SessionDetails *details = live->windows.open(script.key());
         QVERIFY(waitForWindowExposed(details));
-        auto *since = details->findChild<QLabel *>("sinceLook");
-        QTRY_VERIFY(since->isVisible());
-        QVERIFY2(since->text().endsWith(": The cart works"), qPrintable(since->text()));
+        const auto kinds = [&details] {
+            const auto *view = details->findChild<RowListView *>("timeline");
+            QList<TimelineRow::Kind> all;
+            for (const TimelineRow &row : qobject_cast<TimelineModel *>(view->model())->rows())
+                all.append(row.kind);
+            return all;
+        };
+        using Kind = TimelineRow::Kind;
+        const QList<Kind> withLine{Kind::Day, Kind::Turn, Kind::Idle, Kind::Look, Kind::Turn};
+        QTRY_COMPARE(kinds(), withLine);
         const QString note = details->findChild<QLabel *>("summaryNote")->text();
         QVERIFY2(note.contains("The next summary is due in ~") &&
                      note.contains("The summaries end"),
@@ -479,15 +487,14 @@ private slots:
         // It stays while they are open, though I have seen it by now.
         live->board().handleNoticesOf(script.key());
         QTRY_VERIFY(live->data().find(script.key())->session.seenUntil >= summary.time);
-        QVERIFY(since->isVisible());
+        QCOMPARE(kinds(), withLine);
         const QPointer<SessionDetails> closed(details);
         details->close();
         QTRY_VERIFY(!closed);
         details = live->windows.open(script.key());
         QVERIFY(waitForWindowExposed(details));
-        since = details->findChild<QLabel *>("sinceLook");
-        QTRY_VERIFY(!details->findChild<QLabel *>("summaryNote")->text().isEmpty());
-        QVERIFY(staysFalse([&] { return since->isVisible(); }, 200ms));
+        const QList<Kind> without{Kind::Day, Kind::Turn, Kind::Idle, Kind::Turn};
+        QTRY_COMPARE(kinds(), without);
     }
 
     // Which subagents run, under the one that started them, and when the cache goes cold.
@@ -674,6 +681,13 @@ private slots:
         QTRY_VERIFY(model->loader().isComplete() && model->rowCount() > 2);
         for (int row = model->rowCount() - 1; row >= 0; --row)
             model->setOpen(model->index(row), true);
+        // All after the oldest turn is new.
+        const auto oldest = std::ranges::find_if(model->rows().crbegin(), model->rows().crend(),
+                                                 [](const TimelineRow &row) {
+                                                     return row.kind == TimelineRow::Kind::Turn;
+                                                 });
+        QVERIFY(oldest != model->rows().crend());
+        model->setLook(oldest->turn.last.time);
         const auto *delegate = qobject_cast<RowDelegate *>(view->itemDelegate());
         const RowStyle &style = delegate->styleOf(*view);
         for (const int width : {30, 60, 120, 200, 400, 900}) {
@@ -698,6 +712,7 @@ private slots:
             QVERIFY(kinds.contains(TimelineRow::Kind::Day));
             QVERIFY(kinds.contains(TimelineRow::Kind::Turn));
             QVERIFY(kinds.contains(TimelineRow::Kind::Entry));
+            QVERIFY(kinds.contains(TimelineRow::Kind::Look));
         }
         details->close();
     }

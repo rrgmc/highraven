@@ -22,6 +22,7 @@ public:
     static QColor colorOf(Spent spent);
 
 private:
+    void arrangeLook(RowDrawing &drawing, int right, const RowStyle &style) const;
     void arrangeDay(RowDrawing &drawing, const TimelineRow &row, int right,
                     const RowStyle &style) const;
     void arrangeTurn(RowDrawing &drawing, const TimelineRow &row, int right,

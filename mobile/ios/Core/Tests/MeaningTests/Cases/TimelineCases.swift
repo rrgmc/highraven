@@ -7,7 +7,7 @@ import Testing
     static let file = "timeline.json"
 
     static func cases() throws -> [SharedCase] {
-        try SharedCases.of(file, keys: ["entries", "now", "utc_offset"], optional: ["is_complete", "open"])
+        try SharedCases.of(file, keys: ["entries", "now", "utc_offset"], optional: ["is_complete", "open", "look"])
     }
 
     @Test(arguments: try cases())
@@ -16,7 +16,7 @@ import Testing
         let more = one.input.flagOrNil("is_complete") == false ? "1" : ""
         let timeline = Timeline(entries: ActivityPage(json: one.input).entries, more: more)
         let open = Set(one.input.texts("open").map { "t:" + $0 })
-        let rows = timeline.rows(in: zone(one.input.text("utc_offset")), open: open)
+        let rows = timeline.rows(in: zone(one.input.text("utc_offset")), open: open, look: one.input.time("look"))
         one.expect(.list(rows.map { .object(told($0, now)) }))
     }
 
@@ -57,6 +57,7 @@ import Testing
         case .entry(let entry, let lasted):
             changed(["entry": .text(entry.cursor)]) { $0["seconds"] = lasted.map(JSON.integer) }
         case .idle(let seconds, _): ["idle": .text(Texts.idle(for: seconds))]
+        case .look: ["look": .text(Texts.lookedHere)]
         case .moment(let entry):
             ["moment": .text(entry.cursor), "text": .text(Texts.activity(entry, in: .gmt))]
         }

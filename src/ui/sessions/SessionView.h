@@ -76,7 +76,6 @@ private:
     void showMessage(const QString &title, const QString &text);
     void showNote();
     void showAttention();
-    void showSinceLook();
     void showProgress();
     void showTasks();
     void showSubagents();
@@ -126,7 +125,6 @@ private:
     QToolButton *m_archiveButton = nullptr;
     // How far I had seen it when it was opened, which is a look too. Not set until it is known.
     std::optional<Time> m_look;
-    QLabel *m_sinceLook = nullptr;
     QLabel *m_question = nullptr;
     QLabel *m_progressSaid = nullptr; // the goal, and what it does now and next
     PartsWidget *m_progressBar = nullptr;
@@ -153,7 +151,6 @@ private:
     PartsWidget *m_repos = nullptr;
     QToolButton *m_olderPulls = nullptr;
     bool m_showsOlderPulls = false;
-    Section m_sinceLookSection;
     Section m_questionSection;
     Section m_progressSection;
     Section m_tasksSection;

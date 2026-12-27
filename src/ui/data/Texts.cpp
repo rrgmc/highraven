@@ -571,8 +571,7 @@ QString activity(const Activity &entry)
                    : tr("Finished %1 steps: %2")
                          .arg(QString::number(entry.steps.size()), entry.steps.join(", "_L1));
     case ActivityKind::Pull:
-        return entry.isMerged ? tr("%1 was merged").arg(pullRequest(entry.pull))
-                              : pullRequest(entry.pull);
+        return pullRequest(entry.pull);
     case ActivityKind::Tag:
         return tr("Pushed the tag %1").arg(entry.tag);
     case ActivityKind::Compact:
@@ -665,6 +664,11 @@ QString turn(const SessionTurn &turn, Time now)
 QString waited(const SessionTurn &turn)
 {
     return turn.waitedSeconds > 0 ? tr("waited %1").arg(silence(turn.waitedSeconds)) : QString();
+}
+
+QString lookedHere()
+{
+    return tr("You last looked here");
 }
 
 QString idleFor(qint64 seconds)
