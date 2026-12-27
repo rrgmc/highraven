@@ -32,6 +32,7 @@ struct TimelineRow {
         Entry,  // one entry of the turn above, which is open
         Idle,   // a long rest between two turns
         Moment, // something outside of any turn: a start, an end
+        Look,   // all above it is new since I last looked
     };
 
     Kind kind = Kind::Moment;
@@ -70,6 +71,8 @@ public:
     const ActivityLoader &loader() const { return m_loader; }
 
     void setOpen(const QModelIndex &turn, bool isOpen);
+    // How far I had seen the session. Not set when I never looked.
+    void setLook(Time look);
 
     QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override;
     bool canFetchMore(const QModelIndex &parent) const override;
@@ -87,12 +90,13 @@ private:
 
     ActivityLoader m_loader;
     QSet<QString> m_open; // the keys of the turns
+    Time m_look{};
     int m_rowsBefore = 0; // the page that was asked for last
 };
 
-// The rows of these entries, newest first.
+// The rows of these entries, newest first, with a line above what I had seen by `look`.
 std::vector<TimelineRow> timelineRows(const QList<Activity> &entries, bool isComplete,
-                                      const QSet<QString> &open);
+                                      const QSet<QString> &open, Time look = {});
 // What happened in a turn, the most telling first.
 std::vector<TimelineLine> linesOf(const SessionTurn &turn);
 

@@ -1,0 +1,2 @@
+- windows: `tst_sessionwindows` (`timelineRows`), which draws the line "You last looked here" in the timeline with other fonts and in narrow windows.
+- linux: the same.

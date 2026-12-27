@@ -197,6 +197,7 @@ From the top: the state and its question in full, with the names of [its answers
 - **The timeline** has [a row for each turn](design.md#the-timeline) under a strip of the day, as on the desktop. A tap on a turn opens it into its changes.
   - **No tooltips on a phone,** so an open turn also has what the desktop says in them. A text under a turn takes up to three lines.
   - **Show older** loads the next page. It can add only to the oldest turn, which then begins earlier.
+  - **You last looked here** parts what is new from what I have seen, [as on the desktop](design.md#the-timeline).
 - **What makes it seen,** on every device: a tap on its row or on an entry in Activity, Notifications or Hours, a tap on its notification, a link to it, and **Open in Claude**. Each sends [`POST /notices/handled`](protocol.md#handling-a-notice) with the session, once, also when it has no notice. A page that stays open while news comes says nothing, nor does one that shows again after the device was turned or the app was started anew. Without an answer nothing is tried again, and the session stays unseen until the next look.
 - **News** is the last line under **About**: "New since you last looked (news from 14:02)". It goes once the collector has heard of the look, which is soon after the page opened. Its place stays empty until the page is closed, so that nothing moves.
 - **It follows the session** while it is open. One that ended or was archived stays, and says so. One that the collector does not know any more stays as it was last, with a line that says it.

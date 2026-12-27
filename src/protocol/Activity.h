@@ -47,7 +47,6 @@ struct Activity {
     QString tool;                   // for Need: the tool that waits for my approval
     QStringList steps;              // for Steps: their texts
     QString pull;                   // for Pull: its URL
-    bool isMerged = false;          // for Pull, only in sinceLook()
     QString repo;                   // for Tag: "github.com/example/shop"
     QString tag;                    // for Tag: its name
     SessionStatus status;           // for a Notice that tells of it
@@ -67,13 +66,6 @@ struct Activity {
     static Activity fromJson(const QJsonObject &json);
     bool operator==(const Activity &) const = default;
 };
-
-// What happened since I looked at a session, for its details: the steps that it finished in one
-// entry, the pull requests that it linked or that were merged, what it asked, and its newest
-// summary (docs/protocol.md, "Since I last looked"). `entries` are of its timeline, newest first,
-// with the details. Empty for a session that I never looked at.
-QList<Activity> sinceLook(const QList<Activity> &entries, const QList<RepoStatus> &forge,
-                          Time look);
 
 // A page of the feed, newest first: GET /activity.
 struct ActivityPage {

@@ -52,11 +52,6 @@ public struct OpenSession: Hashable, Sendable {
         self.receivedAt = receivedAt
         self.timeline = timeline
     }
-
-    /// What happened since then, by the part of the timeline that is loaded.
-    public var sinceLook: [Activity] {
-        Activity.since(look: look, in: timeline?.entries ?? [], forge: session?.forge ?? [])
-    }
 }
 
 /// The session whose details are open, kept up to date with the board, whatever shows it. In browse it is

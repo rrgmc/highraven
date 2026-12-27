@@ -17,6 +17,7 @@ struct TimelineRow: View {
         case .entry(let entry, let lasted): EntryRow(entry: entry, lasted: lasted, moment: moment).padding(.leading, 24)
         case .idle(let seconds, _):
             Text(Texts.idle(for: seconds)).quiet().padding(.leading, 40).padding(.trailing, 16).padding(.vertical, 4)
+        case .look: LookedHere()
         // It is no work.
         case .moment(let entry): EntryRow(entry: entry, lasted: nil, moment: moment, isOutside: true)
         }
@@ -37,6 +38,19 @@ extension Tone {
 extension Spent {
     /// A rest is pale, so that the work beside it stands out.
     fileprivate var color: Color { Tone(self).mark.opacity(self == .idle || self == .away ? 0.4 : 1) }
+}
+
+/// Between what is new and what I have seen.
+private struct LookedHere: View {
+    var body: some View {
+        HStack(spacing: 10) {
+            VStack { Divider() }
+            Text(Texts.lookedHere).font(.footnote).layoutPriority(1)
+            VStack { Divider() }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
+    }
 }
 
 private struct DayRow: View {

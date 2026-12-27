@@ -111,39 +111,6 @@ private slots:
         COMPARE_WITH_CASE(both);
     }
 
-    void saysWhatHappenedSince_data()
-    {
-        addSharedCases(u"since_look.json"_s, {u"entries"_s, u"forge"_s, u"look"_s});
-    }
-    void saysWhatHappenedSince()
-    {
-        QList<Activity> entries;
-        for (const QJsonValue &entry : caseInput().value("entries"_L1).toArray())
-            entries.append(Activity::fromJson(entry.toObject()));
-        QList<RepoStatus> forge;
-        for (const QJsonValue &repo : caseInput().value("forge"_L1).toArray())
-            forge.append(RepoStatus::fromJson(repo.toObject()));
-        QJsonArray found;
-        const Time look = timeFromText(caseInput().value("look"_L1).toString());
-        for (const Activity &entry : sinceLook(entries, forge, look)) {
-            QJsonObject json{{"kind"_L1, toText(entry.kind)}};
-            if (entry.kind == ActivityKind::Steps)
-                json.insert("steps"_L1, QJsonArray::fromStringList(entry.steps));
-            if (entry.kind == ActivityKind::Pull) {
-                json.insert("pull"_L1, entry.pull);
-                json.insert("merged"_L1, entry.isMerged);
-            }
-            if (entry.kind == ActivityKind::Need) {
-                json.insert("question"_L1, entry.question);
-                json.insert("reason"_L1, entry.reason);
-            }
-            if (entry.kind == ActivityKind::Summary)
-                json.insert("summary"_L1, entry.summary);
-            found.append(json);
-        }
-        COMPARE_WITH_CASE(found);
-    }
-
     void showsTheProgress_data() { addSharedCases(u"progress.json"_s, {u"session"_s, u"now"_s}); }
     void showsTheProgress()
     {
