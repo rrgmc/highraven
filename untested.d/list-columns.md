@@ -1,2 +1,0 @@
-- linux: the columns of the session list were never built or shown there. Look at `tst_listcolumns`, `tst_sessionpanel` and `tst_panelsettings`, whose sizes go by the system's fonts and scroll bars.
-- windows: the columns of the session list were never built or shown there. Look at `tst_listcolumns`, `tst_sessionpanel` and `tst_panelsettings`: the scroll bars take room there, also beside the heading of a column, and `SessionColumns.cpp` and `SessionColumnView.cpp` were never compiled with MSVC.

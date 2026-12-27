@@ -1,1 +1,0 @@
-- `/highraven-progress` gives a rough time left again whenever work is left. Run the agent setup again on each computer to get it.

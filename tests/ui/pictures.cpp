@@ -1494,7 +1494,7 @@ struct Pictures {
         }
         SessionLayoutDialog dialog(*set.find(own), {}, set.rows(), 2, nullptr);
         dialog.show();
-        dialog.resize(1020, 720); // the screen here is smaller
+        dialog.resize(1040, 720); // the screen here is smaller
         take(dialog, "session-layout");
         dialog.findChild<QRadioButton *>("previewNarrow")->click();
         take(dialog, "session-layout-narrow");
