@@ -87,7 +87,7 @@ import Testing
         let attention = SampleBoard.busy.data.attention
         #expect(attention.levels.map { FilterField.attention.text(of: $0.id, attention) } == attention.levels.map(\.name))
         #expect(FilterField.attention.text(of: "later_on", attention) == "Later on")
-        #expect(FilterField.switches.text(of: attention.switches[0].id, attention) == attention.switches[0].name)
+        #expect(attention.switches.map { FilterField.switches.text(of: $0.id, attention) } == ["Ongoing", "Favorite"])
         #expect(GroupLevel.text(nil, at: 0) == "No groups" && GroupLevel.text(nil, at: 1) == "No subgroups")
         #expect(GroupLevel.text(.machine, at: 0) == "Machine" && GroupLevel.text(.machine, at: 2) == "then Machine")
         #expect(SessionOrder.title.direction(reversed: true) == "Z to A")

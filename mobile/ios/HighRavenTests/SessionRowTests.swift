@@ -243,6 +243,23 @@ extension WindowTests {
             #expect(unknown.contains("Later on for 12 days"), "\(unknown)")
         }
 
+        /// With the collector's own list: said in the row and on the page, and off with one action.
+        @Test func aFavoriteIsSaid() async throws {
+            var session = try session("claude:keys")
+            session.switches = ["favorite"]
+            let choices = SampleBoard.busy.data.attention
+            let text = try await Spoken.text(
+                of: row(session, listLook { hidingAll(&$0) }).environment(\.attention, choices))
+            #expect(text.contains("Marked as Favorite"), "\(text)")
+            let page = try await Spoken.text(
+                of: AttentionLines(session: session, moment: moment).environment(\.attention, choices))
+            #expect(page.hasPrefix("Favorite, Stays on the board."), "\(page)")
+            let actions = try await Spoken.actions(
+                of: row(session, ListLook()).environment(\.parts, Sample.now.parts(SampleBoard(SampleBoard.busy)))
+                    .environment(\.menuOffer, MenuOffer(SampleBoard.busy)))
+            #expect(actions.contains("Turn off Favorite") && actions.contains("Turn on Ongoing"), "\(actions)")
+        }
+
         @Test func theNoteHasThePlaceOfTheSummary() async throws {
             let session = try marked("claude:keys", note: "waits for the bank")
             #expect(!(try await saidWithLevels(session).contains("Seven apps use")))
@@ -332,7 +349,7 @@ extension WindowTests {
         @Test func anUnknownIconIsAFlag() async throws {
             await PillIcons.shared.read()
             #expect(PillIcons.shared.icon("lucide:no-such-icon") == nil)
-            for name in ["bell-ring", "bell", "circle-pause", "bell-off", "infinity"] {
+            for name in ["bell-ring", "bell", "circle-pause", "bell-off", "infinity", "star"] {
                 #expect(PillIcons.shared.icon("lucide:\(name)") != nil, "\(name)")
             }
             func picture(_ id: String) throws -> Data {
