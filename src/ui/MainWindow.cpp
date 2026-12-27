@@ -9,6 +9,7 @@
 #include "ui/AppTray.h"
 #include "ui/Banner.h"
 #include "ui/CollectorCommands.h"
+#include "ui/CollectorMenu.h"
 #include "ui/DockCounts.h"
 #include "ui/ForgeBanner.h"
 #include "ui/HiddenBanner.h"
@@ -504,6 +505,7 @@ void MainWindow::Private::buildMenus()
     }
     view->addAction(action(MainWindow::tr("Full Screen"), QKeySequence::FullScreen,
                            [this] { q->setWindowState(q->windowState() ^ Qt::WindowFullScreen); }));
+    q->menuBar()->addMenu(new CollectorMenu(paths, q));
     addMacWindowMenu(q);
 
     QMenu *help = q->menuBar()->addMenu(MainWindow::tr("&Help"));

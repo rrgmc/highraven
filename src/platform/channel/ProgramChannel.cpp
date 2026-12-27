@@ -71,6 +71,14 @@ void ProgramChannel::close()
     stopListening(m_server);
 }
 
+void ProgramChannel::setAction(const QString &action, Handler handler)
+{
+    if (handler)
+        m_actions.insert(action, std::move(handler));
+    else
+        m_actions.remove(action);
+}
+
 void ProgramChannel::setKeeper(const QString &action, Keeper keeper)
 {
     if (keeper)
@@ -105,7 +113,8 @@ void ProgramChannel::read(QLocalSocket *socket)
         return; // one request each
     delete waiting;
     const QJsonObject request = QJsonDocument::fromJson(socket->readLine(kLongestRequest)).object();
-    if (const Keeper keeper = m_keepers.value(request.value(QLatin1String("do")).toString())) {
+    const QString action = request.value(QLatin1String("do")).toString();
+    if (const Keeper keeper = m_keepers.value(action)) {
         disconnect(socket, &QLocalSocket::readyRead, this, nullptr);
         if (!keeper(socket)) {
             socket->write(line({{QStringLiteral("ok"), false}}));
@@ -113,7 +122,8 @@ void ProgramChannel::read(QLocalSocket *socket)
         }
         return;
     }
-    m_handler(request, [socket = QPointer(socket)](const QJsonObject &answer) {
+    const Handler handler = m_actions.value(action, m_handler);
+    handler(request, [socket = QPointer(socket)](const QJsonObject &answer) {
         if (!socket)
             return; // it did not wait
         socket->write(line(answer));

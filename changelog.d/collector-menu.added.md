@@ -1,0 +1,1 @@
+- The menu bar of High Raven has the menu **Collector**, with what the menu of the collector's icon has: connect to a collector, pair a machine, open its settings, pause tracking, and stop it.

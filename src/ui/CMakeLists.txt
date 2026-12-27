@@ -7,6 +7,7 @@ highraven_add_library(highraven_ui
     ChangelogDialog.cpp ChangelogDialog.h
     CollectorButton.cpp CollectorButton.h
     CollectorCommands.cpp CollectorCommands.h
+    CollectorMenu.cpp CollectorMenu.h
     DockCounts.cpp DockCounts.h
     ForgeBanner.cpp ForgeBanner.h
     HiddenBanner.cpp HiddenBanner.h

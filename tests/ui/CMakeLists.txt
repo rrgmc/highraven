@@ -77,6 +77,10 @@ if(WIN32)
         LIBRARIES highraven_ui)
 endif()
 
+highraven_add_test(tst_collectormenu
+    SOURCES tst_collectormenu.cpp RealPanels.h
+    LIBRARIES highraven_ui)
+
 highraven_add_test(tst_mainwindow
     SOURCES tst_mainwindow.cpp FakePanels.h
     LIBRARIES highraven_ui)

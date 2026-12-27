@@ -324,6 +324,15 @@ A computer with the UI and the [collector's app](watcher.md#the-tray) shows one 
 - **Each data folder has its own.** A test copy (`--data`) uses the icon of its own collector, or else one of its own. It never uses the installed collector's, so one icon never has the menus of two UIs.
 - A headless watcher refuses, and the UI shows its own icon.
 
+### The Collector menu
+
+The menu bar of the main window has **Collector**, with the menu of the [collector's app](watcher.md#the-tray) of this computer: the app's name with its version, its state in words, **Connect to a Collector…**, **Pair a Machine…**, **Settings…**, **Pause tracking** and **Stop Collector**. It is there with any choice in the settings of the tray, and also where the desktop has no place for icons.
+
+- **The collector's app does the work.** The UI knows none of the entries. It asks for them over the app's [local socket](watcher.md#commands) each time the menu opens, `{"do":"menu"}`, and sends a click back, `{"do":"runEntry","id":2}`. A dialog is the app's own, the same as from its icon. An entry that the app gets later is in this menu too, without a change here (`src/tray/MenuHost.h`, `src/ui/CollectorMenu.h`).
+- **The menu waits 200 ms at most** for the answer. One that comes later goes into the open menu.
+- **Without the app** it says only that the collector's app is not running. That is so with a headless watcher too, which has no dialogs.
+- **It is about the app of this computer,** also while the window shows the collector of another one. The button of the collector in the toolbar has the commands for the one that is shown.
+
 ### The next session that needs you
 
 **File > Settings…** can also have a key that goes to the next session that needs you, from any program (Windows and macOS). There is no default, and the rules for the key are those of [the one that shows or hides the app](#hiding-to-the-tray). It is kept as `nextKey` in `ui/config.json`.

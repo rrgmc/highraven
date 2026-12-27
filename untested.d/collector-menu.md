@@ -1,0 +1,1 @@
+- windows: the menu over the named pipe never ran there. Look at `tst_collectormenu`, `tst_sharedtray` and `tst_channel`.
