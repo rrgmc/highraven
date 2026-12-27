@@ -1,1 +1,0 @@
-- windows: the new button "Marked as" among the quick filters, with the names of the toolbar's buttons. Look at `tst_outerfilters`.

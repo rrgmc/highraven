@@ -1,2 +1,1 @@
-- windows: `SystemLoad_windows.cpp` was never compiled. Look at `tst_systemload`, whose `readsThisComputer` asks the real system, and at `tst_loadwatch`.
-- linux: `SystemLoad_linux.cpp` was never compiled. Its parser ran on macOS, with invented files. Look at `readsThisComputer` of `tst_systemload`, in the container too.
+- linux: whether `SystemLoad_linux.cpp` reads the right CPU and memory use inside the container (`task linux-container`). CI runs `tst_systemload` outside one.
