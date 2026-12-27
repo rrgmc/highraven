@@ -487,6 +487,8 @@ void WatcherCommandsTest::writesTheSkill()
     QVERIFY(other.contains("\nHigh Raven: 65% · 13/20 · 45m left · Accounts page\n"));
     // It asks for the time left, which was mostly left out when it was one more choice.
     QVERIFY(other.contains("- `45m left`: ") && other.contains("send it whenever work is left"));
+    // The percentage goes with that time: by steps alone, it stood still through a long one.
+    QVERIFY(other.contains("- `65%`: ") && other.contains("by time and not by steps"));
     QVERIFY(!text.contains("milestone") && !text.contains("every 10m"));
     QVERIFY(other.contains("`/highraven-progress forever`"));
     QVERIFY(other.contains("`/highraven-progress stop`"));
