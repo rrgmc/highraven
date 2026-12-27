@@ -18,20 +18,14 @@ extension GroupLevel {
 }
 
 extension Session {
-    /// Its pills in a list with these groups. What the groups name has one only with `always`.
+    /// Its pills in a list with these groups. What the groups name has none, and the account has one only with
     /// `hasSeveralAccounts`: whether the collector has them, whichever this list has.
     public func pills(_ look: SessionLook, group: [GroupLevel], hasSeveralAccounts: Bool) -> [RowPill] {
         GroupLevel.pills.compactMap { level in
             let value = level.value(of: self)
             let field = look.field(at: level)
-            let isShown =
-                switch field {
-                case .always: true
-                case .unlessGrouped: !group.contains(level) && (level != .account || hasSeveralAccounts)
-                case .icon: !group.contains(level)
-                case .hidden: false
-                }
-            if value.isEmpty || !isShown { return nil }
+            if value.isEmpty || field == .hidden || group.contains(level) { return nil }
+            if level == .account && !hasSeveralAccounts { return nil }
             return RowPill(level: level, value: value, isIcon: field == .icon)
         }
     }

@@ -30,6 +30,23 @@ How the hook and the watcher know the process of an agent, and notice its end (`
 - **The environment that a process was started with tells what started it,** also once its parent has gone: `/proc/<id>/environ` on Linux, `sysctl` with `KERN_PROCARGS2` on macOS (seen on 27.3). Both give it for the user's own processes. The guard of the tests finds what a killed test left that way (`tests/support/TestGuard.h`).
 - **In a container the IDs are others.** The hook sends the machine's ID and the PID namespace, and a watcher elsewhere takes the process for one that it cannot see.
 
+## The load of a computer
+
+How the watcher reads [how busy its computer is](watcher.md#computer-load) (`src/platform/core/SystemLoad*`). Every system counts the processor's time since the start, over all cores, so a share needs two readings. The macOS calls were run on 27.3. Those of Windows and Linux are as documented: not run yet.
+
+| | macOS | Windows | Linux |
+|---|---|---|---|
+| the processor | `host_statistics` with `HOST_CPU_LOAD_INFO` | `GetSystemTimes` | the line `cpu` of `/proc/stat` |
+| the memory in use | `host_statistics64` with `HOST_VM_INFO64`, of `hw.memsize` | `ullTotalPhys` less `ullAvailPhys` of `GlobalMemoryStatusEx` | `MemTotal` less `MemAvailable` of `/proc/meminfo` |
+
+- **It costs next to nothing:** the processor and the memory together took 2.3 µs on an Apple silicon Mac, the mean of 1000 readings on a busy computer (Release build).
+- **On macOS free memory says little,** as the system fills it with files that it can drop. Activity Monitor's "Memory Used" is near the internal pages less the purgeable ones, plus the wired ones, plus those of the compressor.
+- **The counters of macOS have 32 bits** and count 100 times a second for each core, so with 10 cores one starts again after about 50 days. A counter that goes back gives no share for one reading.
+- **`mach_host_self()` takes another reference** to the port at each call, so it is called once and kept.
+- **On Windows the kernel's time has the idle time in it,** so the busy time is kernel plus user less idle.
+- **On Linux the waiting time (`iowait`) counts as idle** and can go back a little. The time of guests is in `user` and `nice` already.
+- **In a Linux container** both files are usually those of the whole computer and not of the container.
+
 ## The Desktop app's private folders
 
 On Windows the Claude Desktop app is a packaged (MSIX) app, and every program that its sessions start, hooks included, sees a private version of some places. Seen in M0 with the app 19.39161, by writing from such a program and reading from one started with Explorer as its parent:
@@ -128,6 +145,7 @@ freedesktop.org's Desktop Notifications over D-Bus. As its specification says, a
 - A LaunchAgent, or `SMAppService` from a signed app.
 - `KeepAlive` with `SuccessfulExit: false` restarts after a crash but not after a normal exit, so stopping on purpose lasts. Exit 0 when another copy already runs, or launchd starts it again every 10 s.
 - `launchctl bootout` returns before a running job is gone, and a `bootstrap` right after it fails with error 5. Wait until `launchctl print` no longer finds the job.
+- **A loaded entry can refuse a new version** (macOS 27.3, seen once, December 2026). `launchctl print` then shows an `LWCR` with a `cdhash`: launchd runs only the programs with those hashes. After an upgrade macOS ended the collector at once, with "Launch Constraint Violation" in its crash report, and launchd tried every 10 s to renew the rule, with "Unable to get updated LWCR". `launchctl kickstart` had answered 0. After a `bootout` and a `bootstrap` the entry had no such rule. It probably came from a build signed ad hoc, which has no team to go by: one was installed the day before. The same change of signature was no problem for an entry without the rule. So the installer loads the entry anew at each upgrade, looks whether the collector runs, and else opens the app.
 - launchd creates the log file itself, readable by everyone. Set its mode when the program starts.
 - A LaunchAgent's `PATH` is short: it has neither Homebrew's folders nor `~/.local/bin`.
 
@@ -194,6 +212,26 @@ How [a session's terminal](design.md#showing-the-terminal) is found on Windows (
 - **`SetForegroundWindow` needs the right to it.** The program that was clicked passes it on with `AllowSetForegroundWindow`. With that, a click in High Raven brought the terminal to the front.
 - **`WIN32_LEAN_AND_MEAN` leaves out COM,** without which `uiautomation.h` does not compile: include `objbase.h` before it.
 - **Not tried:** a terminal that runs as an administrator, a window on another virtual desktop, a tab that was moved to another window, and Windows Terminal without its row of tabs.
+
+### On macOS, as Tokometer does it
+
+Read in December 2026 in the code of [Tokometer](https://github.com/sidharth-venadan/tokometer) 1.1.2 (MIT), `TerminalFocus.swift` and `KernelProcess.swift`, and in its [record of the decision](https://github.com/sidharth-venadan/tokometer/blob/main/specs/adr/0007-jump-to-session.md). Nothing of it was tried here, unless it says so. Its author saw it work with iTerm2.
+
+- **The app** is the nearest program above the agent's process that is an ordinary app (`activationPolicy` `.regular`). The parents come from `sysctl` with `KERN_PROC_PID`, 32 at most.
+- **The tab** is found by the terminal device of the agent's process: `e_tdev` of the same answer, which `devname` makes `/dev/ttys004` of. In iTerm2 each session has a `tty`, and in Terminal each tab. So the tab is sure, unlike one that is found by its title.
+- **A script in AppleScript** goes through all windows and tabs, selects the one with that `tty`, and takes its window out of the Dock. Only a path that fits `/dev/tty` and letters or digits is put into it. Then the app is shown and activated.
+- **It runs in `/usr/bin/osascript`,** since `NSAppleScript` runs on the main thread only, and a busy terminal held up the menu. macOS still asks in the name of the app that started it.
+- **macOS asks once for each terminal app.** The signature needs the entitlement `com.apple.security.automation.apple-events` under the hardened runtime, and `Info.plist` needs `NSAppleEventsUsageDescription`. With an ad hoc signature it may ask again after each build.
+- **The limit is 60 s,** so that there is time to answer that question.
+- **Other terminals** only come to the front. A session in tmux or over SSH has no app above it, and there is only a beep.
+- **What it does not tell:** the script's answer is thrown away. When no tab has the device, or the permission was refused, the app comes to the front with the tab it has, and nobody hears why.
+
+What differs here, by our code:
+
+- **Our hook does not see the terminal.** It asks with `proc_pidinfo`, which gives nothing of a process of root's, and [its list ends there](claude-code.md#processes). `sysctl` does: tried on macOS 27.3, it gave the parents up to `launchd`. So the watcher would look for itself, while the agent runs.
+- **10 s are too short** for [our command](design.md#showing-the-terminal) while macOS asks for the permission.
+- **Neither of our apps** has the entitlement or the text for the question.
+- **To check:** that macOS asks in the name of High Raven when the UI starts our command and that starts `osascript`, and that such a command may bring another app to the front. Tokometer does both in the app that was clicked.
 
 ## The Windows firewall
 

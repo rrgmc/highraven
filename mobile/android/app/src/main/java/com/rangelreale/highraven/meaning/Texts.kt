@@ -100,7 +100,7 @@ object Texts {
     fun activity(entry: Activity, zone: ZoneId): String = when (entry.kind) {
         ActivityKind.Need -> need(entry, zone)
         ActivityKind.Steps -> steps(entry.steps)
-        ActivityKind.Pull -> pullRequest(entry.pull)
+        ActivityKind.Pull -> pullRequest(entry.pull) + if (entry.isMerged) " was merged" else ""
         ActivityKind.Tag -> "Pushed the tag ${entry.tag}"
         ActivityKind.Compact -> "The context was compacted"
         ActivityKind.Start -> when (entry.detail) {
@@ -299,6 +299,9 @@ object Texts {
     /** Until the checks, or the work that a session reported, end: "<1 min", "~3 min", "~1 h 5 min". */
     fun checksLeft(seconds: Long): String =
         if (seconds < MINUTE) "<1 min" else "~${duration(seconds + MINUTE - 1)}"
+
+    /** The least that it takes, as more may follow: ">3 min". */
+    fun leastLeft(seconds: Long): String = ">${duration(seconds)}"
 
     /** Of a filter: "last 24 h". */
     fun maxAge(age: Duration): String {

@@ -76,7 +76,7 @@ void BusyDots::painted(const RowDrawing &drawing, const QPoint &at)
             continue;
         m_dots += part.rect.translated(at).adjusted(-1, -1, 1, 1);
         hasAny = true;
-        hasBar = hasBar || part.kind == RowPart::Kind::Meter;
+        hasBar = hasBar || part.kind == RowPart::Kind::Meter || part.kind == RowPart::Kind::Steps;
     }
     if (!hasAny || !busymotion::isOn())
         return;

@@ -7,7 +7,6 @@
 #include "ui/style/Card.h"
 
 #include <functional>
-#include <optional>
 
 class QComboBox;
 
@@ -15,7 +14,6 @@ namespace highraven
 {
 
 class CollectorData;
-enum class GroupLevel;
 
 // The filter of a panel (docs/design.md, "Panel settings"): for each field the values that there
 // are, each of which can be asked for or left out. A value that no session has any more stays, and
@@ -36,8 +34,8 @@ public:
     FilterForm(const CollectorData &collector, const SessionFilter &filter, Part part,
                QWidget *parent = nullptr);
     // Of one field alone, without its name. The others stay as they are in the filter.
-    FilterForm(const CollectorData &collector, const SessionFilter &filter, GroupLevel only,
-               QWidget *parent = nullptr);
+    FilterForm(const CollectorData &collector, const SessionFilter &filter,
+               SessionFilter::Field SessionFilter::*only, QWidget *parent = nullptr);
 
     SessionFilter filter() const;
     // Puts what is chosen here into a filter, and leaves its other fields.
@@ -66,7 +64,7 @@ private:
     };
 
     FilterForm(const CollectorData &collector, const SessionFilter &filter,
-               std::optional<GroupLevel> only, Part part, QWidget *parent);
+               SessionFilter::Field SessionFilter::*only, Part part, QWidget *parent);
     bool has(SessionFilter::Field SessionFilter::*member) const;
     void addAge();
     void addAttention(const AttentionChoices &choices);
@@ -76,8 +74,8 @@ private:
                   SessionFilter::Field SessionFilter::*member,
                   const std::function<QString(const QString &)> &nameOf = {});
 
-    SessionFilter m_filter; // as it was given
-    const std::optional<GroupLevel> m_only;
+    SessionFilter m_filter;                            // as it was given
+    SessionFilter::Field SessionFilter::*const m_only; // null for all of the part
     const Part m_part;
     QList<Field> m_fields;
     QComboBox *m_age = nullptr;

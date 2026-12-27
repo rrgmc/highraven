@@ -27,6 +27,15 @@ using namespace Qt::StringLiterals;
 namespace
 {
 
+// What it does to its schedule, when it says something of one.
+std::optional<AgentEvent::Schedule> scheduleOf(const OurSkill &skill)
+{
+    if (skill.about == Report::None || (!skill.ends && skill.everySeconds == 0))
+        return std::nullopt;
+    return AgentEvent::Schedule{
+        .of = skill.about, .everySeconds = skill.everySeconds, .lastsSeconds = skill.lastsSeconds};
+}
+
 struct HookName {
     QLatin1StringView name;
     EventType type;
@@ -437,6 +446,7 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
         read.prompt = input.value("prompt"_L1).toString();
         if (const OurSkill skill = ourSkillIn(read.prompt); skill.isOurs) {
             read.report = skill.report;
+            read.schedule = scheduleOf(skill);
             read.isForReport = true;
             event.forReport = true;
         }
@@ -472,11 +482,13 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
         if (failed)
             break;
         if (call.tool == "Skill"_L1) {
-            const QJsonObject skill = input.value("tool_input"_L1).toObject();
-            read.report =
-                ourSkill(skill.value("skill"_L1).toString(), skill.value("args"_L1).toString())
-                    .report;
+            const QJsonObject its = input.value("tool_input"_L1).toObject();
+            const OurSkill skill =
+                ourSkill(its.value("skill"_L1).toString(), its.value("args"_L1).toString());
+            read.report = skill.report;
+            read.schedule = scheduleOf(skill);
         }
+        read.endsSchedule = call.tool == "CronDelete"_L1;
         // The other tool with a question, AskUserQuestion, has its answer once it ends.
         if (call.tool == "mcp__ccd_turn__wrap_up"_L1) {
             read.question = askedQuestion(call);

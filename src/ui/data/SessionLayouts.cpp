@@ -42,11 +42,9 @@ SessionLook compactLook()
     look.state = SessionLook::Mark::Symbol;
     look.status = SessionLook::Mark::Symbol;
     look.progress = SessionLook::Progress::Count;
+    look.branches = SessionLook::Branches::UpTo2;
+    look.pulls = SessionLook::Pulls::ChecksUnlessPassed;
     look.summary = false;
-    look.repositories = SessionLook::Repositories::AtMost;
-    look.mostRepositories = 2;
-    look.checks = SessionLook::Checks::UnlessPassed;
-    look.context = SessionLook::Context::Number;
     return look;
 }
 
@@ -56,14 +54,11 @@ SessionLook calmLook()
 {
     SessionLook look;
     look.state = SessionLook::Mark::Symbol;
-    look.project = SessionLook::Field::UnlessGrouped;
     look.account = look.agent = look.machine = SessionLook::Field::Hidden;
     look.progress = SessionLook::Progress::Hidden;
-    look.repositories = SessionLook::Repositories::Hidden;
+    look.branches = SessionLook::Branches::Hidden;
     look.pulls = SessionLook::Pulls::Hidden;
     look.context = SessionLook::Context::From80;
-    look.spacing = SessionLook::Spacing::Medium;
-    look.highlightsLatest = false;
     return look;
 }
 
@@ -72,14 +67,11 @@ SessionLook pullRequestsLook()
 {
     SessionLook look;
     look.state = SessionLook::Mark::Symbol;
-    look.project = SessionLook::Field::UnlessGrouped;
     look.account = look.agent = look.machine = SessionLook::Field::Hidden;
     look.progress = SessionLook::Progress::Hidden;
-    look.summary = false;
-    look.repositories = SessionLook::Repositories::AtMost;
-    look.mostRepositories = 5;
+    look.branches = SessionLook::Branches::UpTo5;
     look.context = SessionLook::Context::Hidden;
-    look.highlightsLatest = false;
+    look.summary = false;
     return look;
 }
 
@@ -299,6 +291,7 @@ SessionLayoutSet SessionLayoutSet::fromJson(const QJsonObject &json)
     SessionLayoutSet set;
     set.m_stored = json;
     set.m_default = json.value("default"_L1).toString(kFull);
+    set.m_rows = RowsLook::fromJson(json.value("rows"_L1).toObject());
     const QJsonArray layouts = json.value("layouts"_L1).toArray();
     for (const auto &value : layouts) {
         SessionLayout layout = SessionLayout::fromJson(value.toObject());
@@ -322,6 +315,7 @@ QJsonObject SessionLayoutSet::toJson() const
     QJsonObject json = m_stored;
     json.insert("version"_L1, kVersion);
     json.insert("default"_L1, m_default);
+    json.insert("rows"_L1, m_rows.toJson(m_stored.value("rows"_L1).toObject()));
     QJsonArray layouts;
     for (const SessionLayout &layout : m_layouts) {
         // The other built-in ones look as the version has them.

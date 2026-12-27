@@ -20,7 +20,7 @@ UTF-8 JSON, one file for each kind:
 - `name` is the case's own in its file. A test that fails shows it.
 - `why`, which can be missing, says what is not clear from the case. A test ignores it, and `about`.
 - `input` is all that the result depends on. Nothing is taken from the machine: not the time, its zone or the language. Its keys are always those below, so a test can refuse others as typing errors.
-- `expected` is compared whole: a key more or less is a failure too. `session.json` and `look.json` are the exceptions.
+- `expected` is compared whole: a key more or less is a failure too. `session.json`, `look.json` and `rows.json` are the exceptions.
 
 Sessions, settings, states and the other words are those of the [protocol](../../docs/protocol.md). A key that a session does not have is one that the collector left out. Times are RFC 3339, in UTC.
 
@@ -29,7 +29,9 @@ Sessions, settings, states and the other words are those of the [protocol](../..
 | `session.json` | `session`, as the collector sends it | what is read of it | `tst_protocolcases` |
 | `status.json` | `session` | `status`, `status_after_work` when there is a second one, `depends_on_me` | `tst_protocolcases` |
 | `tasks.json` | `session`, `now` | of its list of tasks: how many are `completed`, the text of the `current` one or null, `may_be_out_of_date`, and `left_ms`, the milliseconds that it may still take, or null | `tst_protocolcases` |
-| `progress.json` | `session`, `now` | what its [line of progress](../../docs/protocol.md#progress) shows: the `source`, `tasks` or `report`, `percent` or null, whether it is a `guess`, `done` and `total`, the `step`, whether it is `old`, and `left_s`, the seconds that it may still take, or null; or null for nothing | `tst_protocolcases` |
+| `progress.json` | `session`, `now` | what its [line of progress](../../docs/protocol.md#progress) shows: the `source`, `tasks`, `report` or `both`, `percent` or null, whether it is a `guess`, `done` and `total`, the `step` and whether it is `step_from` the list or the report, whether it is `old`, `left_s`, the seconds that it may still take, or null, whether that is `at_least`, as the checks of a pull request say it, and `steps`, the status of each one when a bar draws them one by one, or null; or null for nothing | `tst_protocolcases` |
+| `schedules.json` | `session`, `now` | when the next `progress` report and the next `summary` are `due`, or null for no other, and when they end, `ends` or null; or null for one that comes at no interval any more ([rules](../../docs/protocol.md#progress)) | `tst_protocolcases` |
+| `since_look.json` | `entries` of a timeline, `forge` as in a session, `look` or null | [what happened since I last looked](../../docs/protocol.md#since-i-last-looked), in the order of the details: the `steps`, the pull requests and whether each one is `merged`, what it asked, and the newest `summary` | `tst_protocolcases` |
 | `link.json` | `kind`, where the link comes from; `link` | whether it may be opened | `tst_protocolcases` |
 | `pairing.json` | the names, and the 32 bytes of the others in hexadecimal | `machine_key`, `commitment`, and `number`, the six digits as a text | `tst_pairingcases` |
 | `pairing_link.json` | `link`, the text of a QR code | `hosts`, `port`, `name` and `key`, or `refused` with why ([its rules](../../docs/protocol.md#the-pairing-link)) | `tst_pairinglinkcases` |
@@ -44,8 +46,9 @@ Sessions, settings, states and the other words are those of the [protocol](../..
 | `notice.json` | `notice`, as the collector sends it; `shows_status`, whether a picture with the badge of its status is beside the text | the `title`, `subtitle` and `text` of its [notification](../../docs/design.md#what-a-notification-looks-like); with a project also what its picture has without a chosen icon: the `initials`, and their `color` | `tst_noticecases` |
 | `unseen.json` | `session`; `now`; `utc_offset` of the place | what its line shows of [news that I have not seen](../../docs/protocol.md#seen-and-unseen) ([below](#unseenjson)) | `tst_unseencases` |
 | `look.json` | `choices` of a [session layout](../../docs/design.md#the-file), as a file has them; a `change` of some of them, when it matters | what is `shown`, and what is `written` back | `tst_lookcases` |
+| `rows.json` | `rows`, how the [rows of all lists](../../docs/design.md#the-rows-of-all-lists) look, as a file has it; a `change` of some of it, when it matters | what is `shown`, and what is `written` back | `tst_lookcases` |
 | `pills.json` | `sessions`, in any order; `settings` of the view; `choices` of its layout; `now`; the `accounts` of the collector, when they matter | the pills of each session that has a row | `tst_lookcases` |
-| `branches.json` | `session`; `choices` of the layout, with `at_most` branches; `now` | the `lines` of its branches, how many `more` there are, and how many of those have `problems` | `tst_branchcases` |
+| `branches.json` | `session`; `choices` of the layout, with a limit on the branches; `now` | the `lines` of its branches, how many `more` there are, and how many of those have `problems` | `tst_branchcases` |
 
 The files of the folder `attention` are about [what I say of a session by hand](../../docs/protocol.md#attention). The tests of both phone apps read them too, with the file of the same name beside the folder.
 
@@ -108,7 +111,7 @@ A line is a day's heading, `{"day": "2026-12-18"}`, or an entry by its `cursor`,
 
 `answer` is that of [`GET /hours`](../../docs/protocol.md#what-an-hour-counts). Each of the `hours` has, in order, its heading (`start`, `end`, `counted_seconds`, and `current`, `needs_input`, `stuck` and `ended` when they say something) and its `sessions`, one line each: the `summary`, the `state` and `stuck` when its summary changed in the hour, and all of its times, whichever of them count.
 
-### look.json
+### look.json and rows.json
 
 `shown` and `written` have only the keys that the case is about, so compare those alone. A desktop and a phone have other values in Full, and a phone does not offer every choice, so a case names only what both read in the same way.
 
@@ -118,7 +121,7 @@ A line is a day's heading, `{"day": "2026-12-18"}`, or an entry by its `cursor`,
 
 ### pills.json
 
-`expected` has the ID of each session that has a row, with its pills in their order: `project`, `account`, `agent` and `machine`. One without its name is `icon:project`. With `unless_grouped`, what the groups of the list name has no pill, and the account has one only when the `accounts` have more than one name. Those without a name count as one.
+`expected` has the ID of each session that has a row, with its pills in their order: `project`, `account`, `agent` and `machine`. One without its name is `icon:project`. What the groups of the list name has no pill, and the account has one only when the `accounts` have more than one name. Those without a name count as one.
 
 ### branches.json
 
@@ -142,8 +145,8 @@ What the desktop does in another way, or not at all ([M24](../../docs/milestones
 | `rule` | From | `expected` |
 |---|---|---|
 | `choices` | `choices`, as in `look.json` | as there: what is not offered on a phone |
-| `branches` | `session`, `choices`, `now`, as in `branches.json` | as there: "all", and more than a phone offers |
-| `one_line` | the same, for one line or for hidden branches | `name`, `branch`, the number of the `pull` or null, and how many `others`; or null for no line |
+| `rows` | `rows`, as in `rows.json` | as there: how they are at first |
+| `one_line` | `session`, `choices`, `now`, as in `branches.json`, for one line or for hidden branches | `name`, `branch`, the number of the `pull` or null, and how many `others`; or null for no line |
 | `built_in` | `id` of a built-in layout | its `name`, and its `choices` |
 
 - **`choices` in `expected`** are only those unlike Full, for the last two rules. The case "nothing is said" has those of Full.
@@ -173,6 +176,7 @@ The texts are English, in US spelling, with the days and months of US English ("
 | `duration` | `seconds` | how long |
 | `silence` | `seconds` | the same, with short ones in seconds |
 | `checks_left` | `seconds` | until the checks, or the work that a session reported, end |
+| `least_left` | `seconds` | the least until a session's work ends, by the checks of its pull requests. Rounded down |
 | `max_age` | `seconds` | a filter's age |
 | `clock`, `moment` | `time`, `utc_offset` of the place, and `now` for a moment | the time of day, with its day when that is not today |
 | `day` | `day`, `today` | a heading |

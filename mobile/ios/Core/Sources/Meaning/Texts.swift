@@ -104,7 +104,7 @@ public enum Texts {
         switch entry.kind {
         case .need: return need(entry, in: zone)
         case .steps: return steps(entry.steps)
-        case .pull: return pullRequest(entry.pull)
+        case .pull: return pullRequest(entry.pull) + (entry.isMerged ? " was merged" : "")
         case .tag: return "Pushed the tag \(entry.tag)"
         case .compact: return "The context was compacted"
         case .start:
@@ -321,6 +321,9 @@ public enum Texts {
     public static func checksLeft(seconds: Int) -> String {
         seconds < minute ? "<1 min" : "~" + duration(seconds: seconds + minute - 1)
     }
+
+    /// The least that it takes, as more may follow: ">3 min".
+    public static func leastLeft(seconds: Int) -> String { ">" + duration(seconds: seconds) }
 
     /// Of a filter: "last 24 h".
     public static func maxAge(_ age: Duration) -> String {

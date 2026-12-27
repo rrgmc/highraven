@@ -2,7 +2,8 @@ import Board
 import Meaning
 import SwiftUI
 
-/// The session layouts of this device: the built-in ones, my own, and which one is the default.
+/// The session layouts of this device: the built-in ones, my own, and which one is the default. Before them is how
+/// the rows of all lists look, which is no part of a layout.
 struct LayoutsPage: View {
     let desk: LayoutDesk
     /// The ID of the one whose page is open.
@@ -15,6 +16,7 @@ struct LayoutsPage: View {
     var body: some View {
         let layouts = desk.layouts
         List {
+            RowsChoices(rows: Binding(get: { desk.layouts.rows }, set: desk.setRows))
             Section {
                 Picker("Default layout", selection: Binding(get: { layouts.standard.id }, set: desk.setDefault)) {
                     ForEach(layouts.all) { Text($0.name).tag($0.id) }
@@ -188,7 +190,7 @@ struct LayoutPage: View {
                                 .foregroundStyle(.secondary)
                                 .accessibilityAddTraits(.isHeader)
                                 .padding(.horizontal, 16)
-                            ScrollView { LayoutPreview(look: layout.look) }
+                            ScrollView { LayoutPreview(look: layout.look, rows: desk.layouts.rows) }
                                 .background(Color(.secondarySystemGroupedBackground))
                         }
                         .background(Color(.systemGroupedBackground))
@@ -200,7 +202,9 @@ struct LayoutPage: View {
                     Form {
                         about(layout)
                         if place == .inTheList {
-                            Section("Preview") { LayoutPreview(look: layout.look).listRowInsets(EdgeInsets()) }
+                            Section("Preview") {
+                                LayoutPreview(look: layout.look, rows: desk.layouts.rows).listRowInsets(EdgeInsets())
+                            }
                         }
                         LayoutChoices(
                             look: Binding(get: { desk.layouts[id]?.look ?? layout.look }, set: { desk.setLook(id, $0) })
@@ -282,89 +286,104 @@ private struct WideSheet: ViewModifier {
     }
 }
 
-/// All that a layout offers here, in the groups of the desktop's window.
+/// How the rows of all lists look. Each choice counts at once, in every view.
+private struct RowsChoices: View {
+    @Binding var rows: RowsLook
+
+    var body: some View {
+        Section {
+            Choice("Highlight the last active session", $rows.highlight, \.title)
+            Choice("Space between sessions", $rows.spacing, \.title)
+            Toggle("Shade every other session", isOn: $rows.stripes)
+        } header: {
+            Text("All lists")
+        } footer: {
+            Text("A view sorted by last activity never shows the highlight.")
+        }
+    }
+}
+
+/// All that a layout offers here, in the groups of the desktop's dialog.
 struct LayoutChoices: View {
     @Binding var look: SessionLook
 
     var body: some View {
-        Section("Agent state and work status") {
-            choice("Agent state", $look.state) { $0.title(symbol: "Colored circle") }
-            choice("Work status", $look.status) { $0.title(symbol: "Colored square") }
+        Section("First line") {
+            Choice("Agent state", $look.state) { $0.title(symbol: "Colored circle") }
+            Choice("Work status", $look.status) { $0.title(symbol: "Colored square") }
         }
         Section {
-            choice("Space", $look.spacing, \.title)
-            Toggle("Highlight the last active one", isOn: $look.highlightsLatest)
-            Toggle("Fade the highlight after 15 seconds", isOn: $look.highlightFades).disabled(!look.highlightsLatest)
-            Toggle("Shade every other row", isOn: $look.stripes)
+            PillChoice("Project", $look.project)
+            PillChoice("Account", $look.account)
+            PillChoice("Agent", $look.agent)
+            PillChoice("Machine", $look.machine)
         } header: {
-            Text("Rows")
-        } footer: {
-            Text("The highlight is for each group. A view sorted by last activity never shows it.")
-        }
-        Section("Pills") {
-            choice("Project", $look.project, \.title)
-            choice("Account", $look.account, \.accountTitle)
-            choice("Agent", $look.agent, \.title)
-            choice("Machine", $look.machine, \.title)
-        }
-        Section("Numbers") {
-            choice("Context size", $look.context, \.title)
-            Toggle("Show the last activity", isOn: $look.lastActivity)
-        }
-        Section("Work") {
-            choice("Progress", $look.progress, \.title)
-            Toggle("Show the summary", isOn: $look.summary)
-        }
-        Section {
-            choice("Branches", $look.offeredRepositories, SessionLook.Repositories.offered, \.title)
-            if let most = look.mostBranches {
-                Stepper(value: $look.offeredMost, in: 1...SessionLook.mostOffered) {
-                    LabeledContent("The most branches", value: "\(most)")
-                }
-                .accessibilityLabel("The most branches")
-                .accessibilityValue("\(most)")
-            }
-            choice("Pull requests", $look.pulls, \.title)
-            // They are beside their pull requests.
-            choice("Checks", $look.checks, \.title).disabled(look.pulls == .hidden)
-        } header: {
-            Text("Branches and pull requests")
+            Text("Pills")
         } footer: {
             Text(
-                "With “At most”, those with a problem come first, and the last line says how many more there are. "
-                    + "A problem is a conflict, a request for changes, or a failed check.")
+                "A pill is left out when the list is grouped by it. The account shows only when there are several.")
         }
-    }
-
-    private func choice<Value: Hashable & CaseIterable>(
-        _ title: String, _ chosen: Binding<Value>, _ text: @escaping (Value) -> String
-    ) -> some View where Value.AllCases == [Value] {
-        choice(title, chosen, Value.allCases, text)
-    }
-
-    private func choice<Value: Hashable>(
-        _ title: String, _ chosen: Binding<Value>, _ values: [Value], _ text: @escaping (Value) -> String
-    ) -> some View {
-        Picker(title, selection: chosen) {
-            ForEach(values, id: \.self) { Text(text($0)) }
+        Section {
+            Choice("Progress", $look.progress, \.title)
+            Choice("Branches", $look.branches, \.title)
+            Choice("Pull requests", $look.pulls, \.title)
+            Choice("Context size", $look.context, \.title)
+            Toggle("Summary", isOn: $look.summary)
+            Toggle("Last activity", isOn: $look.lastActivity)
+        } header: {
+            Text("Work")
+        } footer: {
+            Text("A problem is a conflict, a request for changes, or a failed check.")
         }
     }
 }
 
-extension SessionLook.Repositories {
-    /// Without `all`, which only the desktop offers.
-    static let offered: [Self] = [.oneLine, .atMost, .hidden]
-}
+/// One of all values, in a menu.
+private struct Choice<Value: Hashable & CaseIterable>: View where Value.AllCases == [Value] {
+    let title: String
+    @Binding var chosen: Value
+    let text: (Value) -> String
 
-extension SessionLook {
-    /// What comes nearest to a choice of the desktop. That one stays until another is made here.
-    var offeredRepositories: Repositories {
-        get { repositories == .all ? .atMost : repositories }
-        set { repositories = newValue }
+    init(_ title: String, _ chosen: Binding<Value>, _ text: @escaping (Value) -> String) {
+        self.title = title
+        _chosen = chosen
+        self.text = text
     }
 
-    var offeredMost: Int {
-        get { mostBranches ?? min(mostRepositories, Self.mostOffered) }
-        set { (repositories, mostRepositories) = (.atMost, newValue) }
+    var body: some View {
+        Picker(title, selection: $chosen) {
+            ForEach(Value.allCases, id: \.self) { Text(text($0)) }
+        }
+    }
+}
+
+/// How a pill shows, with all choices in sight. With large text there is no room for them, and the control would
+/// keep its small letters, so it is a menu then.
+private struct PillChoice: View {
+    let title: String
+    @Binding var field: SessionLook.Field
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    init(_ title: String, _ field: Binding<SessionLook.Field>) {
+        self.title = title
+        _field = field
+    }
+
+    var body: some View {
+        if textSize.isAccessibilitySize {
+            Choice(title, $field, \.title)
+        } else {
+            LabeledContent(title) {
+                Picker(title, selection: $field) {
+                    ForEach(SessionLook.Field.allCases, id: \.self) {
+                        // VoiceOver says nothing of the title by itself.
+                        Text($0.title).accessibilityLabel("\(title): \($0.title)")
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(maxWidth: 220)
+            }
+        }
     }
 }

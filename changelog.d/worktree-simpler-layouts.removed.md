@@ -1,0 +1,1 @@
+- Session layouts can no longer hide the state or the status of a session, show its progress as one whole bar, or show its context size as a number of tokens. The tooltip still has the tokens.

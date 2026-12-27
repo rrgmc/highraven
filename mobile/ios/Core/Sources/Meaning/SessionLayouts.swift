@@ -51,33 +51,32 @@ private let builtIn = [
     // As many sessions as fit: two lines for most of them.
     SessionLayout(builtIn: "compact", "Compact") {
         ($0.state, $0.status) = (.symbol, .symbol)
-        ($0.project, $0.account, $0.machine) = (.unlessGrouped, .hidden, .unlessGrouped)
+        $0.account = .hidden
         $0.progress = .count
         $0.summary = false
-        ($0.repositories, $0.pulls, $0.checks) = (.hidden, .problems, .unlessPassed)
+        ($0.branches, $0.pulls) = (.hidden, .problems)
         $0.context = .from80
     },
     // What matters now. A pull request with a problem is told by the status, which stays in words.
     SessionLayout(builtIn: "calm", "Calm") {
         $0.state = .symbol
-        ($0.project, $0.account, $0.machine) = (.unlessGrouped, .hidden, .hidden)
+        ($0.account, $0.machine) = (.hidden, .hidden)
         $0.progress = .hidden
-        ($0.repositories, $0.pulls) = (.hidden, .hidden)
+        ($0.branches, $0.pulls) = (.hidden, .hidden)
         $0.context = .from80
-        $0.spacing = .medium
     },
     // The branches and their checks, those with a problem first.
     SessionLayout(builtIn: "pull_requests", "Pull requests") {
         $0.state = .symbol
-        ($0.project, $0.account, $0.machine) = (.unlessGrouped, .hidden, .hidden)
+        ($0.account, $0.machine) = (.hidden, .hidden)
         $0.progress = .hidden
         $0.summary = false
-        ($0.repositories, $0.mostRepositories) = (.atMost, 5)
+        $0.branches = .upTo5
         $0.context = .hidden
     },
 ]
 
-/// The layouts of this device, and which one is the default.
+/// The layouts of this device, which one is the default, and how the rows of all lists look.
 public struct SessionLayouts: Hashable, Sendable {
     public static let full = "full"
 
@@ -87,6 +86,8 @@ public struct SessionLayouts: Hashable, Sendable {
     private var changed: [SessionLayout] = []
     /// The ID of the default one, which can be gone: see `standard`.
     public private(set) var defaultId = Self.full
+    /// Of no layout, as they are the same with each.
+    public var rows = RowsLook()
     /// As it was read.
     private var stored: JSONObject = [:]
 
@@ -97,6 +98,7 @@ public struct SessionLayouts: Hashable, Sendable {
     public init(json: JSONObject) {
         stored = json
         if !json.text("default").isEmpty { defaultId = json.text("default") }
+        rows = RowsLook(json: json.object("rows"))
         for var layout in json.objects("layouts").map(SessionLayout.init(json:)) where !layout.id.isEmpty {
             if let came = Self.came(layout.id) {
                 if isChanged(came.id) || layout.choices == came.choices { continue }
@@ -198,6 +200,7 @@ public struct SessionLayouts: Hashable, Sendable {
         var json = stored
         if json["version"] == nil { json["version"] = .integer(1) }
         json["default"] = .text(defaultId)
+        json["rows"] = .object(rows.json(over: stored.object("rows")))
         json["layouts"] = .list((changed + own).map { .object($0.json) })
         return json
     }

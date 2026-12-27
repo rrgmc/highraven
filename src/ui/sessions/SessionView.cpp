@@ -530,6 +530,11 @@ QWidget *SessionView::makeInfo()
     column->setContentsMargins(kMargin, 4, kMargin / 2, kMargin);
     column->setSpacing(6);
 
+    auto *sinceLook = new Card(info);
+    m_sinceLook = textLabel(sinceLook, u"sinceLook"_s);
+    inside(sinceLook)->addWidget(m_sinceLook);
+    m_sinceLookSection = addSection(column, tr("Since you last looked"), sinceLook);
+
     auto *question = new Card(info);
     question->setTint(rowcolors::attention);
     m_question = textLabel(question, u"question"_s);
@@ -720,6 +725,7 @@ QWidget *SessionView::makeTimeline()
     m_timelineNote->hide();
     inCard->addWidget(m_timelineNote);
     connect(m_timeline, &TimelineModel::changed, this, [this] {
+        showSinceLook();
         showTimes();
         showTimelineEnd();
     });
@@ -890,6 +896,9 @@ void SessionView::show(const SessionPointer &known)
     }
     m_questionSection.setVisible(asks || !failure.isEmpty());
 
+    if (!m_look)
+        m_look = session.seenUntil;
+    showSinceLook();
     showProgress();
     showTasks();
     showSubagents();
@@ -901,7 +910,10 @@ void SessionView::show(const SessionPointer &known)
             notes << tr("on request");
         if (session.isSummaryOutdated())
             notes << tr("older than your last prompt");
-        m_summaryNote->setText(notes.join(u" · "_s));
+        QString note = notes.join(u" · "_s);
+        if (const QString next = SessionParts::nextSummary(session, now); !next.isEmpty())
+            note += u'\n' + next;
+        m_summaryNote->setText(note);
     }
     m_summarySection.setVisible(!session.summary.isEmpty());
 
@@ -982,6 +994,22 @@ void SessionView::showAttention()
         });
 }
 
+// From the part of the timeline that is loaded, so it can grow with that.
+void SessionView::showSinceLook()
+{
+    QStringList lines;
+    if (m_known && m_look) {
+        const QList<Activity> since =
+            sinceLook(m_timeline->loader().entries(), m_known->session.forge, *m_look);
+        for (const Activity &entry : since) {
+            const QString what = texts::activity(entry);
+            lines << (entry.kind == ActivityKind::Summary ? what + ": "_L1 + entry.summary : what);
+        }
+    }
+    m_sinceLook->setText(lines.join(u'\n'));
+    m_sinceLookSection.setVisible(!lines.isEmpty());
+}
+
 // What the session said when it was asked how far it is.
 void SessionView::showProgress()
 {
@@ -993,22 +1021,37 @@ void SessionView::showProgress()
         return;
     const Progress &progress = *session.progress;
     const bool isOld = session.isProgressOutdated(now);
+    // As in the lists: with its list of tasks when both count.
+    ShownProgress shown = session.shownProgress(now).value_or(ShownProgress{});
+    if (!shown.hasReport()) {
+        shown = {.source = ShownProgress::Source::Report,
+                 .percent = progress.percent,
+                 .isGuess = progress.isGuess,
+                 .done = progress.done,
+                 .total = progress.total,
+                 .left = session.reportedLeft(now)};
+    }
     QStringList known;
-    if (progress.percent)
-        known << SessionParts::percent(*progress.percent, progress.isGuess);
-    if (progress.total > 0)
-        known << tr("%1 of %2 done").arg(progress.done).arg(progress.total);
-    if (const auto left = session.reportedLeft(now))
-        known << tr("%1 left").arg(texts::timeLeft(int(left->count())));
+    if (shown.percent)
+        known << SessionParts::percent(*shown.percent, shown.isGuess);
+    if (shown.total > 0)
+        known << tr("%1 of %2 done").arg(shown.done).arg(shown.total);
+    if (const QString left = SessionParts::timeLeft(shown); !left.isEmpty())
+        known << tr("%1 left").arg(left);
     m_progressSection.heading->setText(
         known.isEmpty() ? tr("Progress") : tr("Progress: %1").arg(known.join(", "_L1)));
-    m_progressBar->setVisible(progress.percent.has_value());
-    if (progress.percent) {
+    const bool hasBar = shown.percent || !shown.steps.isEmpty();
+    m_progressBar->setVisible(hasBar);
+    if (hasBar) {
         RowPart bar;
-        bar.kind = RowPart::Kind::Meter;
-        bar.share = *progress.percent / 100.0;
-        bar.isBusy = isBusy() && !isOld;
-        bar.color = SessionParts::progressColor(*progress.percent, isOld);
+        if (!shown.steps.isEmpty()) {
+            bar = SessionParts::stepsBar(shown.steps, isBusy(), isOld);
+        } else {
+            bar.kind = RowPart::Kind::Meter;
+            bar.share = *shown.percent / 100.0;
+            bar.isBusy = isBusy() && !isOld;
+            bar.color = SessionParts::progressColor(*shown.percent, isOld);
+        }
         showBar(m_progressBar, bar);
         m_progressBar->setAccessibleName(tr("Progress"));
         m_progressBar->setAccessibleDescription(known.first());

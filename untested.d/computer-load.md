@@ -1,0 +1,1 @@
+- linux: whether `SystemLoad_linux.cpp` reads the right CPU and memory use inside the container (`task linux-container`). CI runs `tst_systemload` outside one.

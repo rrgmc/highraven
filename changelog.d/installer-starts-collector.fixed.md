@@ -1,0 +1,1 @@
+- On macOS, the collector starts again after an upgrade also when the system refuses the new version at first. The installer now looks whether it runs. Until now it could stay stopped until the next sign-in.

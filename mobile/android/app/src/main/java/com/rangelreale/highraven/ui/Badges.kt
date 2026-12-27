@@ -37,10 +37,10 @@ import com.rangelreale.highraven.meaning.Checks
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionLook
 import com.rangelreale.highraven.meaning.SessionLook.Mark
-import com.rangelreale.highraven.meaning.SessionState
 import com.rangelreale.highraven.meaning.SessionStatus
 import com.rangelreale.highraven.meaning.StatusKind
 import com.rangelreale.highraven.meaning.StatusReason
+import com.rangelreale.highraven.meaning.TaskStatus
 import com.rangelreale.highraven.meaning.Texts
 import com.rangelreale.highraven.meaning.completed
 import com.rangelreale.highraven.meaning.hasFailingChecks
@@ -96,36 +96,20 @@ internal fun Badge(text: String, tone: Tone, modifier: Modifier = Modifier, form
 }
 
 /** Whether its badge says more than the state, which is a circle where the status is a square. */
-internal val Session.isStatusItsOwn: Boolean get() = Texts.badge(this) != Texts.state(this)
+private val Session.isStatusItsOwn: Boolean get() = Texts.badge(this) != Texts.state(this)
 
 /**
- * What a session's status is, as a label or a symbol, as [look] has them. Where the status is hidden, it is
- * the state. A status that says the same as the state is a label where either of them is one, and shows in
- * the place of a state that is hidden.
+ * What a session's status is, as a label or a symbol, as [look] has it. One that says the same as the state
+ * is a label where either of them is one.
  */
 @Composable
 internal fun StatusBadge(session: Session, look: SessionLook = SessionLook()) {
     val form = if (session.mayNeedInput && !session.isLeftOut) BadgeForm.Broken else BadgeForm.Filled
-
-    @Composable
-    fun Shown(mark: Mark, word: String, tone: Tone, isSquare: Boolean = false) = when (mark) {
-        Mark.Label -> Badge(word, tone, form = form)
-        Mark.Symbol -> SymbolAlone(word, tone, isSquare, form)
-        Mark.Hidden -> Unit
+    val isItsOwn = session.isStatusItsOwn
+    when (if (isItsOwn || look.status == Mark.Label) look.status else look.state) {
+        Mark.Label -> Badge(Texts.badge(session), toneOf(session), form = form)
+        Mark.Symbol -> SymbolAlone(Texts.badge(session), toneOf(session), isSquare = isItsOwn, form)
     }
-    val isInWords = look.status == Mark.Label
-    when {
-        !session.isStatusItsOwn ->
-            Shown(if (look.state == Mark.Hidden || isInWords) look.status else look.state, Texts.badge(session), toneOf(session))
-        look.status != Mark.Hidden -> Shown(look.status, Texts.badge(session), toneOf(session), isSquare = true)
-        else -> Shown(look.state, Texts.state(session), toneOfState(session))
-    }
-}
-
-/** What it asked does not stand out once it does not count. */
-private fun toneOfState(session: Session): Tone {
-    val isBusy = session.state == SessionState.Working || session.state == SessionState.Background
-    return if (session.isLeftOut && !isBusy) Tone.Neutral else toneOf(session.state)
 }
 
 /** What waits beside the status. */
@@ -136,7 +120,6 @@ internal fun AfterWorkBadge(status: SessionStatus, look: SessionLook = SessionLo
     when (look.status) {
         Mark.Label -> Badge(word, toneOf(status), form = BadgeForm.Outlined, spoken = spoken)
         Mark.Symbol -> SymbolAlone(spoken, toneOf(status), isSquare = true, BadgeForm.Outlined)
-        Mark.Hidden -> Unit
     }
 }
 
@@ -179,7 +162,7 @@ internal fun CountBadge(session: Session, progress: SessionLook.Progress, now: I
     val known = listOfNotNull(
         percent,
         if (shown.total > 0) stringResource(R.string.progress_count, shown.done, shown.total) else null,
-        leftText(shown.secondsLeft),
+        leftText(shown),
     )
     Badge(count, Tone.Neutral, spoken = stringResource(R.string.progress_title, known.joinToString(", ")))
 }
@@ -238,6 +221,41 @@ internal fun PartsBar(parts: List<Pair<Color, Long>>, modifier: Modifier = Modif
 
 @Composable
 private fun RowScope.Part(color: Color, weight: Float) = Box(Modifier.weight(weight).fillMaxHeight().background(color))
+
+/**
+ * A piece for each step of a session: blue for done, paler for the one that goes on, red for failed,
+ * and gray for to do, or for all of what may not be so any more.
+ */
+@Composable
+internal fun StepsBar(steps: List<TaskStatus>, isOld: Boolean, modifier: Modifier = Modifier) {
+    val busy = (if (isOld) Tone.Neutral else Tone.Busy).shades.mark
+    val failed = (if (isOld) Tone.Neutral else Tone.Bad).shades.mark
+    val track = MaterialTheme.colorScheme.surfaceVariant
+    Row(modifier.height(6.dp).clip(CircleShape), horizontalArrangement = Arrangement.spacedBy(1.5.dp)) {
+        steps.forEach {
+            val color = when (it) {
+                TaskStatus.Completed -> busy
+                TaskStatus.InProgress -> busy.copy(alpha = 0.45f)
+                TaskStatus.Failed -> failed
+                TaskStatus.Pending -> track
+            }
+            Part(color, 1f)
+        }
+    }
+}
+
+/** How full something is, from 0 to 1, clockwise from the top. */
+@Composable
+internal fun Pie(share: Float, tone: Tone, modifier: Modifier = Modifier) {
+    val color = tone.shades.mark
+    val track = MaterialTheme.colorScheme.surfaceVariant
+    Box(
+        modifier.size(12.dp).drawBehind {
+            drawCircle(track)
+            drawArc(color, startAngle = -90f, sweepAngle = 360f * share.coerceIn(0f, 1f), useCenter = true)
+        },
+    )
+}
 
 /** The checks by how they are. Skipped ones have no part. */
 @Composable

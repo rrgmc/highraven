@@ -12,6 +12,15 @@ import Testing
     func readsAndWritesChoices(_ one: SharedCase) { one.expectChoices() }
 }
 
+@Suite struct RowsCases: CasesSuite {
+    static let file = "rows.json"
+
+    static func cases() throws -> [SharedCase] { try SharedCases.of(file, keys: ["rows"], optional: ["change"]) }
+
+    @Test(arguments: try cases())
+    func readsAndWritesTheRows(_ one: SharedCase) { one.expectRows() }
+}
+
 @Suite struct PillCases: CasesSuite {
     static let file = "pills.json"
 
@@ -55,7 +64,7 @@ import Testing
         try SharedCases.of(
             file, by: "rule",
             keys: [
-                "choices": ["choices"], "branches": ["now", "choices", "session"],
+                "choices": ["choices"], "rows": ["rows"],
                 "one_line": ["now", "choices", "session"], "built_in": ["id"],
             ])
     }
@@ -64,7 +73,7 @@ import Testing
     func isAsOnEveryPhone(_ one: SharedCase) throws {
         switch one.input.text("rule") {
         case "choices": one.expectChoices()
-        case "branches": try one.expectBranches()
+        case "rows": one.expectRows()
         case "one_line": try showsOneLine(one)
         default: try isBuiltIn(one)
         }
@@ -97,15 +106,25 @@ import Testing
 extension SharedCase {
     /// What a layout's choices are read as and written back as, of the keys that the case names.
     fileprivate func expectChoices() {
-        let stored = input.object("choices")
-        var look = SessionLook(json: stored)
-        if let change = input.objectOrNil("change") { look = SessionLook(json: look.json.merging(change) { $1 }) }
+        expect(input.object("choices"), { SessionLook(json: $0).json }, { SessionLook(json: $0).json(over: $1) })
+    }
+
+    /// The same of how the rows of all lists look.
+    fileprivate func expectRows() {
+        expect(input.object("rows"), { RowsLook(json: $0).json }, { RowsLook(json: $0).json(over: $1) })
+    }
+
+    /// `read` gives every choice of what is stored, and `write` puts such choices over what was stored.
+    private func expect(
+        _ stored: JSONObject, _ read: (JSONObject) -> JSONObject, _ write: (JSONObject, JSONObject) -> JSONObject
+    ) {
+        let shown = read(read(stored).merging(input.object("change")) { $1 })
         func named(_ part: String, _ json: JSONObject) -> JSON {
             guard case .object(let all) = expected else { return .null }
             let keys = all.object(part).keys
             return .object(json.filter { keys.contains($0.key) })
         }
-        expect(.object(["shown": named("shown", look.json), "written": named("written", look.json(over: stored))]))
+        expect(.object(["shown": named("shown", shown), "written": named("written", write(shown, stored))]))
     }
 
     /// The lines of a session's branches, with the pull requests, tags and bars of checks that show.
@@ -122,7 +141,7 @@ extension SharedCase {
     }
 
     private func json(of line: RepoLine, _ look: SessionLook) -> JSONObject {
-        let items = line.items(look)
+        let items = line.items(inRow: true)
         let pulls = items.compactMap { if case .pull(let pull) = $0 { pull.number } else { nil } }
         let tags = items.compactMap { if case .tag(let tag) = $0 { tag.name } else { nil } }
         let bars = items.compactMap { item -> String? in

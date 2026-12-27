@@ -92,6 +92,9 @@ import Testing
         let list = try #require(try session("claude:tests").shownProgress(now: moment.now))
         #expect(list.text(moment) == "33% 1/3 Share the database · 5 min")
         #expect(list.spoken(moment) == "Progress: 33%, 1 of 3 done, Share the database, for 5 min")
+        // The bar has the steps, so the words leave out the percentage.
+        #expect(list.text(moment, hasSteps: true) == "1/3 Share the database · 5 min")
+        #expect(list.spoken(moment, hasSteps: true) == "Progress: 1 of 3 done, Share the database, for 5 min")
         let report = try #require(try session("claude:links").shownProgress(now: moment.now))
         #expect(report.text(moment) == "~65% 13/20 · ~30 min left · The pages about maps · 10 min")
         #expect(
@@ -126,10 +129,19 @@ import Testing
     @Test func theDetailsHaveAllThatWasReported() throws {
         let session = try session("claude:links")
         let progress = try #require(session.progress)
+        func left(_ seconds: Int) -> ShownProgress { ShownProgress(secondsLeft: seconds) }
         #expect(progress.title() == "Progress: ~65%, 13 of 20 done")
         #expect(progress.spokenTitle() == "Progress: about 65%, 13 of 20 done")
-        #expect(progress.title(left: 1800) == "Progress: ~65%, 13 of 20 done, ~30 min left")
-        #expect(progress.spokenTitle(left: 59) == "Progress: about 65%, 13 of 20 done, less than a minute left")
+        #expect(progress.title(left: left(1800).leftText) == "Progress: ~65%, 13 of 20 done, ~30 min left")
+        #expect(
+            progress.spokenTitle(left: left(59).spokenLeft)
+                == "Progress: about 65%, 13 of 20 done, less than a minute left")
+        // The checks of a pull request say only the least.
+        let least = ShownProgress(secondsLeft: 1680, isLeftAtLeast: true)
+        #expect(progress.title(left: least.leftText) == "Progress: ~65%, 13 of 20 done, >28 min left")
+        #expect(
+            progress.spokenTitle(left: least.spokenLeft)
+                == "Progress: about 65%, 13 of 20 done, at least 28 min left")
         #expect(
             progress.lines == [
                 "Goal: Every link of the guide leads somewhere", "Now: The pages about maps",
@@ -147,6 +159,17 @@ import Testing
         #expect(
             reporting({ $0.everySeconds = 540 }).reportText(moment) == "Reported 10 min ago. The next report is due.")
         #expect(reporting({ $0.everySeconds = 300 }).reportText(moment) == "Reported 10 min ago.")
+        let ends = SampleBoard.now.adding(seconds: 3600)
+        #expect(
+            reporting({ ($0.everySeconds, $0.until) = (900, ends) }).reportText(moment)
+                == "Reported 10 min ago. The next report is due in ~5 min. The reports end at \(moment.text(ends)).")
+        var summarized = Session(id: "claude:1")
+        (summarized.summary, summarized.summaryAt) = ("It works", SampleBoard.now.adding(seconds: -600))
+        #expect(summarized.nextSummaryText(moment) == nil)
+        (summarized.summaryEverySeconds, summarized.summaryUntil) = (900, ends)
+        #expect(
+            summarized.nextSummaryText(moment)
+                == "The next summary is due in ~5 min. The summaries end at \(moment.text(ends)).")
     }
 
     @Test func explainsAGuess() throws {

@@ -130,6 +130,73 @@ private slots:
         QVERIFY(!progressIn(u"Every: "_s + said));
     }
 
+    void readsOneLine_data()
+    {
+        QTest::addColumn<QString>("reply");
+        QTest::addColumn<int>("percent"); // -1 for none
+        QTest::addColumn<QString>("count");
+        QTest::addColumn<int>("eta");
+        QTest::addColumn<int>("every");
+        QTest::addColumn<QString>("now");
+        const int minute = 60;
+        QTest::newRow("all") << u"65% · 13/20 · 45m left · every 10m · Accounts page"_s
+                             << 65 << u"13/20"_s << 45 * minute << 10 * minute
+                             << u"Accounts page"_s;
+        QTest::newRow("no time left")
+            << u"50% · 3/6 · every 10m · waiting for CI"_s << 50 << u"3/6"_s << 0 << 10 * minute
+            << u"waiting for CI"_s;
+        QTest::newRow("as it may write it")
+            << u"Here it is:\n\n**~65%** · `13 / 20` · about 1h 30m left | Accounts page"_s << 65
+            << u"13/20"_s << 90 * minute << 0 << u"Accounts page"_s;
+        QTest::newRow("only the percentage") << u"65%"_s << 65 << u"0/0"_s << 0 << 0 << QString();
+        QTest::newRow("no percentage")
+            << u"13/20 · Accounts page"_s << 65 << u"13/20"_s << 0 << 0 << u"Accounts page"_s;
+        QTest::newRow("only the time")
+            << u"45m · Tests"_s << -1 << u"0/0"_s << 45 * minute << 0 << u"Tests"_s;
+        QTest::newRow("work with a number in it")
+            << u"65% · 2h timeouts · 5 of 6 pages"_s << 65 << u"0/0"_s << 0 << 0
+            << u"2h timeouts · 5 of 6 pages"_s;
+        QTest::newRow("a count that cannot be")
+            << u"65% · 9/4 · Tests"_s << 65 << u"0/0"_s << 0 << 0 << u"Tests"_s;
+        QTest::newRow("in a block")
+            << u"```\n65% · Tests\n```"_s << 65 << u"0/0"_s << 0 << 0 << u"Tests"_s;
+    }
+    void readsOneLine()
+    {
+        QFETCH(QString, reply);
+        QFETCH(QString, count);
+        const auto progress = progressIn(reply);
+        QVERIFY(progress);
+        QTEST(progress->percent.value_or(-1), "percent");
+        QCOMPARE(u"%1/%2"_s.arg(progress->done).arg(progress->total), count);
+        QTEST(progress->etaSeconds, "eta");
+        QTEST(progress->everySeconds, "every");
+        QTEST(progress->now, "now");
+    }
+
+    void noReportInWords()
+    {
+        for (const char *reply : {"The tests pass · all is well", "Every page is done.",
+                                  "It took 45 minutes · Tests", "every 10m"})
+            QVERIFY2(!progressIn(QString::fromUtf8(reply)), reply);
+    }
+
+    void readsMilestones()
+    {
+        const QString text = u"The pages work.\n\nHigh Raven: 40% · 8/20\nNow the tests.\n"
+                             "**High Raven:** 65% · 13/20 · 45m left · Accounts page\nIs that right?"_s;
+        const auto last = milestoneIn(text);
+        QVERIFY(last);
+        QCOMPARE(last->percent.value_or(-1), 65);
+        QCOMPARE(last->etaSeconds, 45 * 60);
+        QCOMPARE(last->now, u"Accounts page"_s);
+        QCOMPARE(withoutMilestones(text), u"The pages work.\n\nNow the tests.\nIs that right?"_s);
+        // Only at the start of a line, and only with something to say.
+        QVERIFY(!milestoneIn(u"The line High Raven: 65% is for the board"_s));
+        QVERIFY(!milestoneIn(u"High Raven: the pages work"_s));
+        QVERIFY(!milestoneIn(u"65% · 13/20"_s));
+    }
+
     // It sends only what it has at hand.
     void needsNoPercentage()
     {

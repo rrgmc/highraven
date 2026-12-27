@@ -35,7 +35,7 @@ using namespace Qt::StringLiterals;
 namespace
 {
 
-constexpr int kPreviewHeight = 240;
+constexpr int kPreviewHeight = 230;
 
 } // namespace
 
@@ -86,8 +86,10 @@ void PanelSettingsDialog::addLayout(CardForm *form)
     m_layout->setSizeAdjustPolicy(QComboBox::AdjustToContents);
     m_layout->setToolTip(tr("How the sessions look in this list, and which parts they have. The "
                             "default is for every list that has chosen no other."));
-    m_preview = new LayoutPreview(m_collector.looks(), form->parentWidget());
-    m_preview->setMinimumHeight(kPreviewHeight);
+    m_preview =
+        new LayoutPreview(m_collector.looks(), m_layouts->set().rows(), form->parentWidget());
+    // As high as addView() makes it.
+    m_preview->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Ignored);
     connect(m_layout, &QComboBox::currentIndexChanged, this, &PanelSettingsDialog::showPreview);
     showLayouts(m_settings.layout);
     auto *edit = new QPushButton(tr("Edit..."), choice);
@@ -197,6 +199,16 @@ void PanelSettingsDialog::addView()
     if (m_isList) {
         m_group = new GroupEditor(m_settings.group, content);
         form->addRow(tr("Group by"), m_group);
+        m_groupColumns = addSwitch(form, tr("Show the groups side by side"), u"groupColumns"_s,
+                                   m_settings.groupColumns);
+        m_groupColumns->setToolTip(tr("Each group of the first level is a column, and the other "
+                                      "levels are headings in it. Without groups there is "
+                                      "nothing to show side by side."));
+        const auto canShowColumns = [this] {
+            m_groupColumns->setEnabled(!m_group->group().isEmpty());
+        };
+        connect(m_group, &GroupEditor::changed, this, canShowColumns);
+        canShowColumns();
         m_groupIcons = addSwitch(form, tr("Show the icons of the groups"), u"groupIcons"_s,
                                  m_settings.groupIcons);
         m_groupIcons->setToolTip(tr("A project, a machine, an account or an agent has the icon of "
@@ -256,7 +268,11 @@ void PanelSettingsDialog::addView()
     column->addWidget(form);
     if (m_preview) {
         column->addSpacing(6);
-        column->addWidget(m_preview, 1);
+        // It asks for no more than this, and takes what is left over.
+        auto *row = new QHBoxLayout;
+        row->addStrut(kPreviewHeight);
+        row->addWidget(m_preview);
+        column->addLayout(row, 1);
     } else {
         column->addStretch(1);
     }
@@ -491,6 +507,7 @@ SessionListSettings PanelSettingsDialog::settings() const
     settings.usesDashboardFilter = !m_ignoresDashboard->isChecked();
     if (m_group) {
         settings.group = m_group->group();
+        settings.groupColumns = m_groupColumns->isChecked();
         settings.groupIcons = m_groupIcons->isChecked();
         settings.needsInputFirst = m_needsInputFirst->isChecked();
         settings.order = SessionOrder(m_order->currentData().toInt());

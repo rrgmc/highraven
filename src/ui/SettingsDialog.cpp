@@ -7,10 +7,12 @@
 #include "platform/gui/Desktop.h"
 #include "secure/ShownName.h"
 #include "ui/AppLinksPage.h"
+#include "ui/data/SessionLayouts.h"
 #include "ui/data/Texts.h"
 #include "ui/sessions/FilterDialog.h"
 
 #include <QCheckBox>
+#include <QComboBox>
 #include <QFormLayout>
 #include <QKeySequenceEdit>
 #include <QLabel>
@@ -237,6 +239,46 @@ void SettingsDialog::addAppLinks(CollectorData &collector)
     form->addRow(m_middleClick);
 }
 
+void SettingsDialog::addSessionLists(SessionLayouts &layouts)
+{
+    m_layouts = &layouts;
+    const RowsLook &rows = layouts.set().rows();
+    QFormLayout *form =
+        addForm(u"sessionLists"_s, tr("Session Lists"),
+                tr("How the rows of every session list look. Which parts a session has there is "
+                   "in View > Session Layouts."));
+    QWidget *page = form->parentWidget();
+    const auto addBox = [&](const QString &name, const QString &title, const auto &values,
+                            auto chosen) {
+        auto *box = new QComboBox(page);
+        box->setObjectName(name);
+        for (const auto &[text, value] : values)
+            box->addItem(text, int(value));
+        box->setCurrentIndex(box->findData(int(chosen)));
+        form->addRow(title, box);
+        return box;
+    };
+    using Highlight = RowsLook::Highlight;
+    using Spacing = RowsLook::Spacing;
+    m_highlight =
+        addBox(u"highlight"_s, tr("&Highlight the last active session:"),
+               std::vector<std::pair<QString, Highlight>>{{tr("Off"), Highlight::Off},
+                                                          {tr("For 15 seconds"), Highlight::Fades},
+                                                          {tr("Always"), Highlight::Stays}},
+               rows.highlight);
+    m_highlight->setToolTip(tr("The last active session of each group. A list sorted by last "
+                               "activity has no need for it, and never shows it."));
+    m_spacing = addBox(u"spacing"_s, tr("S&pace between sessions:"),
+                       std::vector<std::pair<QString, Spacing>>{{tr("Small"), Spacing::Tight},
+                                                                {tr("Medium"), Spacing::Medium},
+                                                                {tr("Large"), Spacing::Wide}},
+                       rows.spacing);
+    m_stripes = new QCheckBox(tr("&Shade every other session"), page);
+    m_stripes->setObjectName(u"stripes"_s);
+    m_stripes->setChecked(rows.stripes);
+    form->addRow(m_stripes);
+}
+
 void SettingsDialog::addDock(const CollectorData &board)
 {
     QFormLayout *form =
@@ -315,6 +357,15 @@ QString SettingsDialog::apply()
     if (!problem.isEmpty()) {
         showPage(u"general"_s);
         return problem;
+    }
+    if (m_layouts) {
+        SessionLayoutSet set = m_layouts->set();
+        set.setRows({.highlight = RowsLook::Highlight(m_highlight->currentData().toInt()),
+                     .spacing = RowsLook::Spacing(m_spacing->currentData().toInt()),
+                     .stripes = m_stripes->isChecked()});
+        // Those that cannot be written count until the program ends, and it says why.
+        if (set != m_layouts->set())
+            m_layouts->change(set);
     }
     if (!m_notices || !m_notices->canShow())
         return {};

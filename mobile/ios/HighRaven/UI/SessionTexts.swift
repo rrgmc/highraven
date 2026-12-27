@@ -61,15 +61,23 @@ extension Session {
         joined(
             progressAt.map { moment.isJustNow($0) ? "Reported just now." : "Reported \(moment.age($0)) ago." },
             progress?.isGuess == true ? "The percentage is its own guess." : nil,
-            wasAskedSinceReport ? "It was asked something else since." : nil, nextReportText(moment), by: " ")
+            wasAskedSinceReport ? "It was asked something else since." : nil,
+            progressSchedule(now: moment.now).map { scheduleText($0, "report", moment) }, by: " ")
     }
 
-    /// When it reports again. One can come late, and once one was left out, no other may come.
-    private func nextReportText(_ moment: Moment) -> String? {
-        guard let every = progress?.everySeconds, every > 0, let progressAt, state != .ended else { return nil }
-        let due = moment.now.seconds(to: progressAt.adding(seconds: every))
-        if due <= -every { return nil }
-        return due > 0 ? "The next report is due in \(Texts.checksLeft(seconds: due))." : "The next report is due."
+    /// When its next summary comes, and when they end. Nil when they come only when it is asked.
+    func nextSummaryText(_ moment: Moment) -> String? {
+        summarySchedule(now: moment.now).map { scheduleText($0, "summary", moment) }
+    }
+
+    /// "The next report is due in ~5 min. The reports end at 16:40."
+    private func scheduleText(_ schedule: ReportSchedule, _ what: String, _ moment: Moment) -> String {
+        let next = schedule.due.map { due in
+            let left = moment.now.seconds(to: due)
+            return left > 0 ? "The next \(what) is due in \(Texts.checksLeft(seconds: left))." : "The next \(what) is due."
+        }
+        let several = what == "summary" ? "summaries" : "reports"
+        return joined(next, schedule.ends.map { "The \(several) end at \(moment.text($0))." }, by: " ")
     }
 
     /// Why it is only taken to wait for me.
@@ -109,35 +117,51 @@ extension ShownProgress {
         total > 0 ? "\(done)/\(total)" : percent.map { percentText($0, isGuess: isGuess) }
     }
 
-    /// "50% 2/4 Share the database · 3 min", or "50% 2/4 · ~30 min left · Share the database · 3 min", without
-    /// what is not known.
-    func text(_ moment: Moment) -> String {
+    /// "50% 2/4 Share the database · 3 min", or "2/4 · ~30 min left · Share the database · 3 min" beside a bar
+    /// that has the steps, without what is not known.
+    func text(_ moment: Moment, hasSteps: Bool = false) -> String {
         let count = total > 0 ? "\(done)/\(total)" : nil
-        let known = joined(percent.map { percentText($0, isGuess: isGuess) }, count, by: " ")
-        let left = secondsLeft.map(leftText)
+        let known = joined(hasSteps ? nil : percent.map { percentText($0, isGuess: isGuess) }, count, by: " ")
+        let left = leftText
         let text = left == nil ? joined(known, step, by: " ") : joined(known, left, step)
-        return isOld && !isReport ? "\(text) (out of date?)" : joined(text, moment.age(since))
+        return isOld && !hasReport ? "\(text) (out of date?)" : joined(text, moment.age(since))
     }
 
     /// The same for VoiceOver, which would read "2/4" as a fraction, and does not see that the bar is gray.
-    func spoken(_ moment: Moment) -> String {
-        let age = since.map { moment.isJustNow($0) ? "just now" : isReport ? "\(moment.age($0)) ago" : moment.age($0) }
-        let when = isReport ? age.map { "reported \($0)" } : isOld ? "maybe out of date" : age.map { "for \($0)" }
+    func spoken(_ moment: Moment, hasSteps: Bool = false) -> String {
+        let age = since.map { at in
+            moment.isJustNow(at) ? "just now" : isStepReported ? "\(moment.age(at)) ago" : moment.age(at)
+        }
+        let when =
+            isStepReported
+            ? age.map { "reported \($0)" } : isOld ? "maybe out of date" : age.map { "for \($0)" }
         let known = joined(
-            percent.map { spokenPercent($0, isGuess: isGuess) }, total > 0 ? "\(done) of \(total) done" : nil,
-            secondsLeft.map(spokenLeft), step,
-            when, isReport && isOld ? "before your last prompt" : nil, by: ", ")
+            hasSteps ? nil : percent.map { spokenPercent($0, isGuess: isGuess) },
+            total > 0 ? "\(done) of \(total) done" : nil, spokenLeft, step, when,
+            hasReport && isOld ? "before your last prompt" : nil, by: ", ")
         return "Progress: \(known)"
+    }
+
+    /// "~30 min left", or ">30 min left" when more may follow.
+    var leftText: String? {
+        secondsLeft.map { "\(isLeftAtLeast ? Texts.leastLeft(seconds: $0) : Texts.checksLeft(seconds: $0)) left" }
+    }
+
+    var spokenLeft: String? {
+        guard let secondsLeft else { return nil }
+        if isLeftAtLeast { return "at least \(Texts.duration(seconds: secondsLeft)) left" }
+        let text = Texts.checksLeft(seconds: secondsLeft)
+        return text.hasPrefix("~") ? "about \(text.dropFirst()) left" : "less than a minute left"
     }
 }
 
 extension SessionProgress {
     /// "Progress: ~65%, 13 of 20 done, ~30 min left"
-    func title(left: Int? = nil) -> String {
-        title(percent.map { percentText($0, isGuess: isGuess) }, left.map(leftText))
+    func title(left: String? = nil) -> String {
+        title(percent.map { percentText($0, isGuess: isGuess) }, left)
     }
-    func spokenTitle(left: Int? = nil) -> String {
-        title(percent.map { spokenPercent($0, isGuess: isGuess) }, left.map(spokenLeft))
+    func spokenTitle(left: String? = nil) -> String {
+        title(percent.map { spokenPercent($0, isGuess: isGuess) }, left)
     }
 
     private func title(_ percent: String?, _ left: String?) -> String {
@@ -153,13 +177,6 @@ extension SessionProgress {
 
 /// "~60%" is a guess.
 private func percentText(_ percent: Int, isGuess: Bool) -> String { isGuess ? "~\(percent)%" : "\(percent)%" }
-
-private func leftText(_ seconds: Int) -> String { "\(Texts.checksLeft(seconds: seconds)) left" }
-
-private func spokenLeft(_ seconds: Int) -> String {
-    let text = Texts.checksLeft(seconds: seconds)
-    return text.hasPrefix("~") ? "about \(text.dropFirst()) left" : "less than a minute left"
-}
 
 private func spokenPercent(_ percent: Int, isGuess: Bool) -> String { isGuess ? "about \(percent)%" : "\(percent)%" }
 

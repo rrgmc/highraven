@@ -34,10 +34,11 @@ public:
         RepoLook(Repos repos = Repos::All) : which(repos) {} // implicit: all of what there is
         explicit RepoLook(const SessionLook &look);
 
+        enum class Pulls { All, Problems, Hidden };
         Repos which;
-        SessionLook::Pulls pulls = SessionLook::Pulls::All;
-        SessionLook::Checks checks = SessionLook::Checks::Always;
-        bool problemsFirst = false; // the pull requests with one, before the rest of a line
+        Pulls pulls = Pulls::All;
+        bool showsPassedChecks = true; // also those that all passed
+        bool problemsFirst = false;    // the pull requests with one, before the rest of a line
         // The branches of a repository that have nothing to show but their names share a line,
         // `shop · 5 branches`. Only a list does this.
         bool foldsQuiet = false;
@@ -54,7 +55,7 @@ public:
     static RepoPick pickRepos(const Session &session, const RepoLook &look, int most, Time now);
     // One of them: `shop · fix-login`, then each pull request's chip, its review, and the bar of
     // its checks, then the tags and the branch's own checks. Those whose checks run are before the
-    // others, unless checks are hidden. The name is faint for one that the session is not busy
+    // others. The name is faint for one that the session is not busy
     // with. Then "+5 more" for the `rest`, which says so when one of them has a problem. Folded
     // branches count one by one.
     static void addRepoLine(RowLine &line, const Session &session, const RepoLook &look, int index,
@@ -148,15 +149,24 @@ public:
 
     // A bar with "87%", when that is known, "7/8", "~45 min" for the time left, the step that it
     // works on, and for how long or how old: from its agent's list of tasks or from what it
-    // reported (Session::shownProgress()). Grayed when that may no longer be true. "~60%" is a
-    // guess. With `isBusy`, a dot fades before the step.
+    // reported, or both (Session::shownProgress()). Grayed when that may no longer be true. "~60%"
+    // is a guess. A bar with a piece for each step has no percentage: the pieces tell it.
+    struct ProgressLook {
+        bool isBusy = false; // a light band glides along the bar
+    };
+    // "~45 min", or ">28 min" when more work may follow. Empty when it is not known.
+    static QString timeLeft(const ShownProgress &shown);
     static void addProgress(RowLine &line, const Session &session, const ShownProgress &shown,
-                            Time now, bool isBusy = false);
+                            Time now, const ProgressLook &look);
+    // Of the kind Steps. Blue is done, paler what goes on, red what failed, gray the rest.
+    static RowPart stepsBar(const QList<Task::Status> &steps, bool isBusy, bool isOld);
     // "~60%".
     static QString percent(int percent, bool isGuess);
     static QColor progressColor(int percent, bool isOld);
-    // "The next report is due in ~5 min." Empty for one that reports only when it is asked.
+    // "The next report is due in ~5 min. The reports end at 16:40." Empty for one that reports only
+    // when it is asked. The same for its summaries.
     static QString nextReport(const Session &session, Time now);
+    static QString nextSummary(const Session &session, Time now);
     // "Reported 5 min ago", with why it may not be true. Empty without a report.
     static QString aboutReport(const Session &session, Time now);
     // Of one that stopped before its list was done: how far it came.

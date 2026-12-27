@@ -381,7 +381,7 @@ SessionLook::Field choiceOf(const SessionLook &look, GroupLevel level)
     case GroupLevel::Attention:
         break; // these have badges
     }
-    return SessionLook::Field::Always;
+    return SessionLook::Field::Name;
 }
 
 } // namespace
@@ -448,12 +448,8 @@ void takeFields(SessionRows &built, const SessionLook &look, const QList<GroupLe
     using Field = SessionLook::Field;
     const bool hasSeveralAccounts = areSeveral(accounts);
     const auto isHidden = [&](const SessionField &field) {
-        const Field choice = choiceOf(look, field.level);
-        if (choice == Field::Always || choice == Field::Hidden)
-            return choice == Field::Hidden;
-        return group.contains(field.level) ||
-               (choice == Field::UnlessGrouped && field.level == GroupLevel::Account &&
-                !hasSeveralAccounts);
+        return choiceOf(look, field.level) == Field::Hidden || group.contains(field.level) ||
+               (field.level == GroupLevel::Account && !hasSeveralAccounts);
     };
     for (SessionRow &row : built.rows) {
         std::erase_if(row.fields, isHidden);
@@ -506,12 +502,14 @@ void SessionListModel::refreshLook()
 
 bool SessionListModel::takeLook()
 {
-    SessionLook look = m_data.layouts().set().used(m_settings.layout).look;
+    const SessionLayoutSet &layouts = m_data.layouts().set();
+    SessionLook look = layouts.used(m_settings.layout).look;
     if (m_data.foldsBranches())
-        look.repositories = SessionLook::Repositories::Hidden;
-    if (look == m_look)
+        look.branches = SessionLook::Branches::Hidden;
+    if (look == m_look && layouts.rows() == m_rowsLook)
         return false;
     m_look = look;
+    m_rowsLook = layouts.rows();
     return true;
 }
 

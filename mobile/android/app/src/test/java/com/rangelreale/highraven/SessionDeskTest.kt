@@ -63,6 +63,18 @@ class SessionDeskTest {
         assertNull(desk.state.value)
     }
 
+    /** Opening it is a look too, after which the collector says so. */
+    @Test
+    fun keepsTheLookFromBeforeItWasOpened() = test {
+        val before = Instant.parse("2026-12-01T11:00:00Z")
+        board.state.value = board.state.value.changed { it.copy(seenUntil = before) }
+        board.sessions = { FoundSession.Here(board.state.value.data.sessions.first { it.id == target.sessionId }) }
+        desk.open(target)
+        assertEquals(before, waitFor { it.receivedAt != null }.look)
+        board.state.value = board.state.value.changed { it.copy(seenUntil = now) }
+        assertEquals(before, waitFor { it.session?.seenUntil == now }.look)
+    }
+
     @Test
     fun followsTheSession() = test {
         desk.open(target)

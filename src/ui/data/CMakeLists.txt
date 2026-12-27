@@ -6,6 +6,7 @@ highraven_add_library(highraven_ui_data
     CollectorChoice.h
     CollectorClient.cpp CollectorClient.h
     CollectorData.cpp CollectorData.h
+    ComputersModel.cpp ComputersModel.h
     ForgeDesk.cpp ForgeDesk.h
     GroupColors.cpp GroupColors.h
     HoursModel.cpp HoursModel.h
@@ -15,6 +16,7 @@ highraven_add_library(highraven_ui_data
     PanelSettings.cpp PanelSettings.h
     Refresher.cpp Refresher.h
     RowModel.h
+    SessionColumnModel.cpp SessionColumnModel.h
     SessionContext.h
     SessionLayouts.cpp SessionLayouts.h
     SessionListModel.cpp SessionListModel.h

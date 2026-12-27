@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -56,6 +57,7 @@ import com.rangelreale.highraven.meaning.PullStatus
 import com.rangelreale.highraven.meaning.RepoBrief
 import com.rangelreale.highraven.meaning.RepoLine
 import com.rangelreale.highraven.meaning.RowGround
+import com.rangelreale.highraven.meaning.RowsLook
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionAttention
 import com.rangelreale.highraven.meaning.SessionLook
@@ -105,7 +107,7 @@ internal fun SessionRow(
             .ground(ground, highlight)
             .then(if (onOpen == null) Modifier.semantics(mergeDescendants = true) {} else Modifier.clicks(sessionClicks(session, onOpen)))
             .edge(edgeOf(session))
-            .padding(horizontal = 16.dp, vertical = look.spacing.padding),
+            .padding(horizontal = 16.dp, vertical = list.rows.spacing.padding),
         badges = {
             BadgeLine {
                 StatusBadge(session, look)
@@ -178,18 +180,17 @@ private fun NoticeBell(notice: Notice, now: Instant) {
 }
 
 /** Above and below a row. */
-private val SessionLook.Spacing.padding: Dp
+private val RowsLook.Spacing.padding: Dp
     get() = when (this) {
-        SessionLook.Spacing.Tight -> 10.dp
-        SessionLook.Spacing.Medium -> 14.dp
-        SessionLook.Spacing.Wide -> 18.dp
+        RowsLook.Spacing.Tight -> 10.dp
+        RowsLook.Spacing.Medium -> 14.dp
+        RowsLook.Spacing.Wide -> 18.dp
     }
 
 /**
  * The lines of a row. [place] is at the end of the first one, before the [age], where all of it fits
- * there beside the [badges], and else has a line of its own below the [text]. Without badges it is at
- * the beginning of the first line, and without an age too there is no such line. TalkBack reads them in
- * the same order either way.
+ * there beside the [badges], and else has a line of its own below the [text]. TalkBack reads them in the
+ * same order either way.
  */
 @Composable
 private fun RowLines(
@@ -208,11 +209,10 @@ private fun RowLines(
         val gap = 8.dp.roundToPx()
         val ageBox = agePart.firstOrNull()?.measure(loose)
         val forAge = ageBox?.let { it.width + gap } ?: 0
-        val wanted = badgesPart.first().maxIntrinsicWidth(Constraints.Infinity)
+        val badgesWanted = badgesPart.first().maxIntrinsicWidth(Constraints.Infinity)
         val placeWanted = placePart.firstOrNull()?.maxIntrinsicWidth(Constraints.Infinity) ?: 0
         val placeBox = placePart.firstOrNull()?.measure(loose)
-        val forBadges = if (wanted > 0) wanted + gap else 0
-        val isBeside = placeBox != null && forBadges + forAge > 0 && forBadges + placeWanted + forAge <= width
+        val isBeside = placeBox != null && badgesWanted + gap + placeWanted + forAge <= width
         val forPlace = if (isBeside) placeWanted + gap else 0
         val badgesBox = badgesPart.first().measure(Constraints(maxWidth = (width - forAge - forPlace).coerceAtLeast(0)))
         val first = listOfNotNull(badgesBox, ageBox, placeBox.takeIf { isBeside })
@@ -221,14 +221,12 @@ private fun RowLines(
         val below = listOfNotNull(textPart.first().measure(loose), placeBox.takeUnless { isBeside }, restPart.first().measure(loose))
             .filter { it.height > 0 }
         val between = 4.dp.roundToPx()
-        // Nor is there one above the first.
-        val total = firstHeight + below.sumOf { it.height + between }
-        layout(width, if (firstHeight == 0 && below.isNotEmpty()) total - between else total) {
+        layout(width, firstHeight + below.sumOf { it.height + between }) {
             fun Placeable.placeFirst(x: Int) = placeRelative(x, (firstHeight - height) / 2)
             badgesBox.placeFirst(0)
             ageBox?.let { it.placeFirst(width - it.width) }
-            if (isBeside) placeBox?.let { it.placeFirst(if (forBadges > 0) width - forAge - it.width else 0) }
-            var y = if (firstHeight > 0) firstHeight + between else 0
+            if (isBeside) placeBox?.let { it.placeFirst(width - forAge - it.width) }
+            var y = firstHeight + between
             for (box in below) {
                 box.placeRelative(0, y)
                 y += box.height + between
@@ -304,14 +302,14 @@ private fun AgentsLine(session: Session, look: SessionLook, now: Instant, hasSum
     if (failure.isNotEmpty()) return FailureLine(failure, session.isLeftOut)
     val question = session.needs?.takeIf { it.message.isNotEmpty() || it.isPlan }?.let { askText(session, now) }.orEmpty()
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
-    val progress = if (look.progress == SessionLook.Progress.Bar) session.shownProgress(now) else null
+    val progress = if (look.progress == SessionLook.Progress.Line) session.shownProgress(now) else null
     val asks = question.isNotEmpty() && (session.state == SessionState.NeedsInput || session.asksMeanwhile)
     val waits = asks && session.state == SessionState.NeedsInput && !session.isLeftOut
     val (icon, text) = when {
         asks -> R.drawable.ic_question to question
         progress != null -> {
             ProgressLine(progress, now)
-            if (!progress.isReport || !hasSummary) return
+            if (progress.hasTasks || !hasSummary) return
             R.drawable.ic_summary to session.summary
         }
         hasSummary -> R.drawable.ic_summary to session.summary
@@ -361,14 +359,18 @@ private fun NoteLine(attention: SessionAttention, now: Instant) {
     }
 }
 
-/** A bar, "50%", and [progressText]. */
+/** A bar with a piece for each step, or a whole one with "50%" beside it, and [progressText]. */
 @Composable
 private fun ProgressLine(progress: ShownProgress, now: Instant) {
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val style = MaterialTheme.typography.bodyMedium
     val height = with(LocalDensity.current) { style.lineHeight.toDp() }
     IconLine(R.drawable.ic_tasks, quiet, height) {
-        if (progress.percent != null) {
+        if (progress.steps.isNotEmpty()) {
+            Box(Modifier.height(height), contentAlignment = Alignment.Center) {
+                StepsBar(progress.steps, progress.isOld, Modifier.width(60.dp))
+            }
+        } else if (progress.percent != null) {
             Box(Modifier.height(height), contentAlignment = Alignment.Center) {
                 ProgressBar(progress.percent, progress.isOld, Modifier.width(48.dp))
             }
@@ -400,17 +402,19 @@ internal fun ProgressBar(percent: Int, isOld: Boolean, modifier: Modifier = Modi
 internal fun percentText(percent: Int, isGuess: Boolean): String =
     stringResource(if (isGuess) R.string.percent_guess else R.string.percent, percent)
 
-/** "~30 min left". */
+/** "~30 min left", or ">30 min left" when more may follow. */
 @Composable
-internal fun leftText(seconds: Long?): String? = seconds?.let { stringResource(R.string.checks_left, Texts.checksLeft(it)) }
+internal fun leftText(progress: ShownProgress): String? = progress.secondsLeft?.let {
+    stringResource(R.string.checks_left, if (progress.isLeftAtLeast) Texts.leastLeft(it) else Texts.checksLeft(it))
+}
 
 /** "2/4 Share the database · 3 min", or "2/4 · ~30 min left · Share the database · 3 min", without what is not known. */
 @Composable
 internal fun progressText(progress: ShownProgress, now: Instant): String {
     val count = if (progress.total > 0) "${progress.done}/${progress.total}" else ""
-    val left = leftText(progress.secondsLeft)
+    val left = leftText(progress)
     val text = listOf(count, left.orEmpty(), progress.step).filter { it.isNotEmpty() }.joinToString(if (left == null) " " else " · ")
-    if (progress.isOld && !progress.isReport) return stringResource(R.string.step_out_of_date, text)
+    if (progress.isOld && !progress.hasReport) return stringResource(R.string.step_out_of_date, text)
     return listOf(text, Texts.age(progress.since, now)).filter { it.isNotEmpty() }.joinToString(" · ")
 }
 
@@ -429,7 +433,7 @@ private fun Place(session: Session, list: ListLook) {
 }
 
 private fun SessionLook.shows(tokens: Tokens): Boolean = when (context) {
-    SessionLook.Context.Number -> true
+    SessionLook.Context.Pie -> true
     SessionLook.Context.From80 -> toneOf(tokens) != Tone.Neutral
     SessionLook.Context.Hidden -> false
 }
@@ -462,14 +466,23 @@ internal fun toneOf(tokens: Tokens): Tone {
     return if (percent >= 90) Tone.Bad else if (percent >= 80) Tone.Attention else Tone.Neutral
 }
 
+/** A pie and its percentage. The tokens are in the details, and here only where the window is not known. */
 @Composable
 private fun ContextSize(tokens: Tokens) {
     val count = Texts.tokens(tokens.context)
-    val text = if (tokens.window > 0) "$count · ${Texts.percent(tokens.context, tokens.window)}" else count
-    val spoken = stringResource(R.string.context_spoken, text)
-    when (val tone = toneOf(tokens)) {
-        Tone.Neutral -> SmallText(text, Modifier.semantics { contentDescription = spoken })
-        else -> Badge(text, tone, form = BadgeForm.Outlined, spoken = spoken)
+    if (tokens.window <= 0) {
+        val spoken = stringResource(R.string.context_spoken, count)
+        return SmallText(count, Modifier.semantics { contentDescription = spoken })
+    }
+    val percent = Texts.percent(tokens.context, tokens.window)
+    val spoken = stringResource(R.string.context_spoken, "$count · $percent")
+    Row(
+        Modifier.clearAndSetSemantics { contentDescription = spoken },
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Pie(tokens.context.toFloat() / tokens.window, toneOf(tokens))
+        SmallText(percent)
     }
 }
 
@@ -545,7 +558,7 @@ private fun PullWithChecks(pull: PullStatus, look: SessionLook, now: Instant) {
 /** The pull requests, the tags and the commit of a branch. */
 @Composable
 private fun Forge(line: RepoLine, look: SessionLook, now: Instant) {
-    for (item in line.items(look)) {
+    for (item in line.items(isInRow = true)) {
         when (item) {
             is ForgeItem.Pull -> PullWithChecks(item.pull, look, now)
             is ForgeItem.Tag -> {
@@ -560,7 +573,7 @@ private fun Forge(line: RepoLine, look: SessionLook, now: Instant) {
 /** "shop · search  #12 open  3 passed  +2", or only one half of it. */
 @Composable
 private fun BriefLine(brief: RepoBrief, look: SessionLook, now: Instant) {
-    val hasName = look.repositories == SessionLook.Repositories.OneLine
+    val hasName = look.branches == SessionLook.Branches.OneLine
     val pull = brief.pull
     val status = brief.line.status
     // Without its name, a branch can have nothing left to show.
@@ -570,7 +583,7 @@ private fun BriefLine(brief: RepoBrief, look: SessionLook, now: Instant) {
         when (look.pulls) {
             SessionLook.Pulls.Hidden -> return@BranchIconLine
             SessionLook.Pulls.Problems -> if (pull != null) PullWithChecks(pull, look, now) else Forge(brief.line, look, now)
-            SessionLook.Pulls.All -> if (pull != null) {
+            SessionLook.Pulls.All, SessionLook.Pulls.ChecksUnlessPassed -> if (pull != null) {
                 PullBadge(pull)
                 pull.checks?.takeIf { pull.isOpen && look.shows(it) }?.let { ChecksBrief(it, pull.polledAt, now) }
             } else {

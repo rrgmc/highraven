@@ -3,13 +3,19 @@ import Foundation
 /// How the rows of one list look: worked out once for the list, and not for each row.
 public struct ListLook: Hashable, Sendable {
     public var look: SessionLook
-    /// The groups of the list. What they name has no category, and no pill unless it always shows.
+    /// The same in all lists.
+    public var rows: RowsLook
+    /// The groups of the list. What they name has no category and no pill.
     public var group: [GroupLevel]
     /// Whether the collector has them, which says if a session's account needs its pill.
     public var hasSeveralAccounts: Bool
 
-    public init(_ look: SessionLook = SessionLook(), group: [GroupLevel] = [], hasSeveralAccounts: Bool = false) {
+    public init(
+        _ look: SessionLook = SessionLook(), rows: RowsLook = RowsLook(), group: [GroupLevel] = [],
+        hasSeveralAccounts: Bool = false
+    ) {
         self.look = look
+        self.rows = rows
         self.group = group
         self.hasSeveralAccounts = hasSeveralAccounts
     }
@@ -47,8 +53,8 @@ extension [SessionList.Row] {
     /// By the ID of the session, for a list in this order. The stripes start again in each group, and the
     /// last active session goes before them. It is not marked where it is alone in its group, nor in a list
     /// by last activity, where its place says it already.
-    public func grounds(_ look: SessionLook, order: SessionOrder) -> [String: RowGround] {
-        let marksLatest = look.highlightsLatest && order != .lastActivity
+    public func grounds(_ look: RowsLook, order: SessionOrder) -> [String: RowGround] {
+        let marksLatest = look.highlight != .off && order != .lastActivity
         if !look.stripes && !marksLatest { return [:] }
         var grounds: [String: RowGround] = [:]
         var members: [Session] = []

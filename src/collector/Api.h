@@ -54,6 +54,7 @@ private:
     HttpResponse accountRoute(const HttpRequest &request);
     HttpResponse looksRoute(const HttpRequest &request);
     HttpResponse usageRoute(const HttpRequest &request, const Access &access);
+    HttpResponse loadRoute(const HttpRequest &request, const Access &access);
     HttpResponse projectRoute(const HttpRequest &request);
     HttpResponse machineRoute(const HttpRequest &request, const Access &access);
     HttpResponse successorRoute(const HttpRequest &request);

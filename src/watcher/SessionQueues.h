@@ -182,6 +182,7 @@ private:
     static bool saysNothingOfAWait(const AgentEvent &read, CachedSession &session, bool hasGoneOn);
     bool goesOut(AgentEvent &read, CachedSession &session, bool hasGoneOn);
     void askForNames(const WorkPointer &work);
+    void lookForMilestone(const Work &work);
     void addNames(const WorkPointer &work);
     void readTokens(const WorkPointer &work);
     void readTokensAgain(const WorkPointer &work, const QElapsedTimer &since, bool anyReply);

@@ -66,6 +66,8 @@ data class Activity(
     val steps: List<String> = emptyList(),
     /** For [ActivityKind.Pull]: its address. */
     val pull: String = "",
+    /** The same, only in [sinceLook]. */
+    val isMerged: Boolean = false,
     /** For [ActivityKind.Tag]: "github.com/example/shop", and its name. */
     val repo: String = "",
     val tag: String = "",
@@ -112,6 +114,30 @@ data class Activity(
             machine = json.text("machine"),
             account = json.text("account"),
         )
+    }
+}
+
+/**
+ * What happened since I looked at a session, for its details: the steps that it finished in one
+ * entry, the pull requests that it linked or that were merged, what it asked, and its newest summary
+ * (docs/protocol.md, "Since I last looked"). [entries] are of its timeline, newest first. Empty when
+ * I never looked.
+ */
+fun sinceLook(entries: List<Activity>, forge: List<RepoStatus>, look: Instant?): List<Activity> {
+    if (look == null) return emptyList()
+    val since = entries.filter { it.time.orOldest() > look }.asReversed()
+    fun of(kind: ActivityKind) = since.filter { it.kind == kind }
+    val merged = forge.flatMap { it.pulls }
+        .filter { it.state == "merged" && (it.mergedAt ?: it.mergeSeenAt).orOldest() > look }
+        .map { it.url }.distinct()
+    val steps = of(ActivityKind.Steps).flatMap { it.steps }
+    val asked = of(ActivityKind.Need).filter { it.failure == null && (it.question.isNotEmpty() || it.reason == Needs.PLAN) }
+    return buildList {
+        if (steps.isNotEmpty()) add(Activity(kind = ActivityKind.Steps, steps = steps))
+        addAll(of(ActivityKind.Pull).filter { it.pull !in merged })
+        merged.forEach { add(Activity(kind = ActivityKind.Pull, pull = it, isMerged = true)) }
+        addAll(asked.distinctBy { it.question to it.reason })
+        of(ActivityKind.Summary).lastOrNull()?.let(::add)
     }
 }
 

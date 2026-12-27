@@ -442,18 +442,27 @@ void paintSweep(QPainter &painter, const QRectF &rect, const RowStyle &style)
     painter.fillRect(band, gradient);
 }
 
-void paintArrow(QPainter &painter, const QRectF &rect, bool isOpen, const QColor &color)
+void paintArrow(QPainter &painter, const QRectF &rect, qreal share, const QColor &color)
 {
     const QPointF c = rect.center();
     const qreal r = 3.2;
     QPolygonF line;
-    if (isOpen)
+    if (share < 0)
+        line << c + QPointF(-r, r / 2) << c + QPointF(0, -r / 2) << c + QPointF(r, r / 2);
+    else if (share > 0)
         line << c + QPointF(-r, -r / 2) << c + QPointF(0, r / 2) << c + QPointF(r, -r / 2);
     else
         line << c + QPointF(-r / 2, -r) << c + QPointF(r / 2, 0) << c + QPointF(-r / 2, r);
     painter.setPen(QPen(color, 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     painter.setBrush(Qt::NoBrush);
     painter.drawPolyline(line);
+}
+
+// What is not filled of a meter or a pie.
+QColor trackColor(const RowStyle &style)
+{
+    return colors::mix(style.palette().color(QPalette::Base), style.palette().color(QPalette::Text),
+                       0.16);
 }
 
 // Every part of a bar shows, even one check of hundreds.
@@ -597,16 +606,35 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
             break;
         }
         case RowPart::Kind::Rail:
-            painter.fillRect(rect, colors::mix(style.palette().color(QPalette::Base),
-                                               style.palette().color(QPalette::Text), 0.16));
+            painter.fillRect(rect, trackColor(style));
             break;
         case RowPart::Kind::Arrow:
-            paintArrow(painter, rect, part.share > 0, style.color(Look::Dim));
+            paintArrow(painter, rect, part.share, style.color(Look::Dim));
             break;
+        case RowPart::Kind::Steps: {
+            QPainterPath shape;
+            shape.addRoundedRect(rect, 2, 2);
+            painter.save();
+            painter.setClipPath(shape);
+            paintSegments(painter, rect, part.segments);
+            if (part.isBusy)
+                paintSweep(painter, rect, style);
+            painter.restore();
+            break;
+        }
+        case RowPart::Kind::Pie: {
+            constexpr int whole = 360 * 16;
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(trackColor(style));
+            painter.drawEllipse(rect);
+            painter.setBrush(part.color);
+            // From the top, and against the direction in which angles grow.
+            painter.drawPie(rect, whole / 4, -qRound(whole * part.share));
+            break;
+        }
         case RowPart::Kind::Meter: {
             painter.setPen(Qt::NoPen);
-            painter.setBrush(colors::mix(style.palette().color(QPalette::Base),
-                                         style.palette().color(QPalette::Text), 0.16));
+            painter.setBrush(trackColor(style));
             painter.drawRoundedRect(rect, 2, 2);
             QPainterPath shape;
             shape.addRoundedRect(rect, 2, 2);

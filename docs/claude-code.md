@@ -267,6 +267,7 @@ From the documentation of 2.1.356, [Run prompts on a schedule](https://code.clau
 - They belong to the session, and run only while it is open and between turns. One that is late runs once, not once for each time it missed.
 - They come later than the line says, by up to half the interval and at most 30 minutes, and end by themselves after 30 days.
 - The prompt fires `UserPromptSubmit` as a typed one does, so [our skills](watcher.md#on-demand) need nothing of their own for it. Tried on 2026-12-23 with 2.1.356 in a session of `claude -p` that stayed open: `/highraven-progress every 1 minute` sent one report at once, and then `/highraven-progress` alone came as the prompt about every minute until `stop`. The same with `/highraven-summary`. Nothing in the prompt says that it was scheduled, so any other scheduled prompt counts as mine.
+- **What Claude writes between two tools** is an `assistant` line of its own in the transcript, with a `text` block. In a session of the desktop app (2.1.358, on 2026-12-27) it was not there yet when the next tool began, about 3 s after its time, and was there half a second later. So it is found when that tool ends, or the next one after a very short one. Our [milestones](watcher.md#on-demand) rely on it. Tried on the same day in `claude -p` with Sonnet and Opus, one small task of four phases each: both wrote the line by themselves in the asked form, Sonnet at one milestone and Opus at three, the last of them at the start of its closing reply.
 
 ## Running `claude -p` for a summary
 
@@ -326,7 +327,7 @@ claude -p "/usage" --output-format json --model haiku --settings '{"disableAllHo
   ```
 
 - **`Current session` is the 5-hour limit.** One account had this line and the other had none, so a limit that is missing is no error. With nothing used it had no time. How the line reads once something is used was not seen.
-- **The wording changes between versions:** 2.1.353 wrote `resets Jan 2, 3pm`, and 2.1.358 writes `resets Jan 2 at 3pm`. Minutes show only when there are some: `11:30pm`. There is no year.
+- **The wording changes between versions:** 2.1.353 wrote `resets Jan 2, 3pm`, and 2.1.358 writes `resets Jan 2 at 3pm`. Minutes show only when there are some: `11:30pm`. The year shows only when it is not the present one: `resets Jan 2, 2027 at 6pm`, seen on 2026-12-27 with 2.1.358.
 - **The time is in the zone of the process,** which `TZ` sets: with `TZ=UTC` it ends in `(UTC)`. The zone can have an older name than the one asked for: `Asia/Kolkata` came back as `Asia/Calcutta`. Seen on macOS only.
 - **The language changes nothing.** With `LC_ALL` and `LANG` set to `pt_BR.UTF-8` and the setting `language` to Portuguese, the text was the same English. A Windows in another language was not tried.
 - **What follows the empty line stays on the machine:** what used the most, by the names of skills, subagents, plugins and MCP servers.

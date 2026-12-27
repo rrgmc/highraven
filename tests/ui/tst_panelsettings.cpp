@@ -33,11 +33,11 @@
 using namespace highraven;
 using namespace highraven::testing;
 
-// Clicks the stripes in the dialog of one layout, once it opens, and answers.
+// Hides the last activity in the dialog of one layout, once it opens, and answers.
 static void inLayoutDialog(QDialogButtonBox::StandardButton answer)
 {
     inDialog("sessionLayoutDialog", [answer](QWidget *dialog) {
-        dialog->findChild<QCheckBox *>("stripes")->click();
+        dialog->findChild<QCheckBox *>("lastActivity")->click();
         dialog->findChild<QDialogButtonBox *>()->button(answer)->click();
     });
 }
@@ -269,6 +269,22 @@ private slots:
         QVERIFY(!dialog.settings().toJson().contains("group_icons"));
         groupIcons->click();
         QVERIFY(SessionListSettings::fromJson(dialog.settings().toJson()).groupIcons);
+        auto *groupColumns = dialog.findChild<QCheckBox *>("groupColumns");
+        QVERIFY(groupColumns && !groupColumns->isChecked());
+        QVERIFY(!dialog.settings().toJson().contains("group_columns"));
+        groupColumns->click();
+        QVERIFY(SessionListSettings::fromJson(dialog.settings().toJson()).showsColumns());
+        // Without groups it has nothing to do, and is kept.
+        auto *firstLevel = dialog.findChild<QComboBox *>("groupLevel0");
+        const int level = firstLevel->currentIndex();
+        firstLevel->setCurrentIndex(firstLevel->findText("No groups"));
+        emit firstLevel->activated(firstLevel->currentIndex());
+        QVERIFY(dialog.settings().group.isEmpty());
+        QVERIFY(!groupColumns->isEnabled());
+        QVERIFY(dialog.settings().groupColumns && !dialog.settings().showsColumns());
+        firstLevel->setCurrentIndex(level);
+        emit firstLevel->activated(level);
+        QVERIFY(groupColumns->isEnabled());
         order->setCurrentIndex(order->findData(int(SessionOrder::Title)));
         QVERIFY(dialog.settings().needsInputFirst);
         needsInputFirst->click();
@@ -327,7 +343,7 @@ private slots:
                 before = field->text();
                 if (field->isEnabled())
                     field->setText(name);
-                shown->findChild<QCheckBox *>("stripes")->click();
+                shown->findChild<QCheckBox *>("lastActivity")->click();
                 shown->findChild<QDialogButtonBox *>()->button(answer)->click();
             });
             edit->click();
@@ -339,14 +355,14 @@ private slots:
         QCOMPARE(change("Quiet", QDialogButtonBox::Ok), "Calm & quiet");
         QCOMPARE(layout->currentText(), "Quiet");
         QCOMPARE(dialog.settings().layout, calm);
-        QCOMPARE(lookOfPreview(), (SessionLook{.summary = false, .stripes = false}));
+        QCOMPARE(lookOfPreview(), (SessionLook{.summary = false, .lastActivity = false}));
 
         // With the default chosen, that is the one that it opens, and the list still follows it.
         layout->setCurrentIndex(0);
         QCOMPARE(change({}, QDialogButtonBox::Ok), "Full");
         QVERIFY(dialog.settings().layout.isEmpty());
         QCOMPARE(layout->currentText(), "Default (Full)");
-        QCOMPARE(lookOfPreview(), (SessionLook{.stripes = false}));
+        QCOMPARE(lookOfPreview(), (SessionLook{.lastActivity = false}));
     }
 
     // The same choice in the menu of the panel.
@@ -413,11 +429,11 @@ private slots:
         };
         QVERIFY(change(QDialogButtonBox::Cancel));
         QVERIFY(live->data().layouts().set() == set);
-        QVERIFY(modelOf(*panel)->look().stripes);
+        QVERIFY(modelOf(*panel)->look().lastActivity);
         QVERIFY(change(QDialogButtonBox::Ok));
-        QVERIFY(!modelOf(*panel)->look().stripes); // it follows the default
-        QVERIFY(!modelOf(*named)->look().stripes);
-        QVERIFY(modelOf(*other)->look().stripes);
+        QVERIFY(!modelOf(*panel)->look().lastActivity); // it follows the default
+        QVERIFY(!modelOf(*named)->look().lastActivity);
+        QVERIFY(modelOf(*other)->look().lastActivity);
     }
 
     // The filter is in two tabs, and each one that has something chosen is marked.

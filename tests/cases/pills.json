@@ -7,7 +7,7 @@
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": []},
-        "choices": {"project": "unless_grouped", "account": "unless_grouped", "agent": "unless_grouped", "machine": "unless_grouped"},
+        "choices": {"project": "name", "account": "name", "agent": "name", "machine": "name"},
         "sessions": [
           {
             "id": "a",
@@ -37,7 +37,7 @@
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": []},
-        "choices": {"project": "unless_grouped", "account": "unless_grouped", "agent": "unless_grouped", "machine": "unless_grouped"},
+        "choices": {"project": "name", "account": "name", "agent": "name", "machine": "name"},
         "accounts": [{"id": "1", "name": "work"}, {"id": "2", "name": "home"}],
         "sessions": [
           {"id": "a", "state": "working", "account": "work", "last_event_at": "2026-12-18T11:55:00.000Z"},
@@ -52,7 +52,7 @@
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": []},
-        "choices": {"project": "unless_grouped", "account": "unless_grouped", "agent": "unless_grouped", "machine": "unless_grouped"},
+        "choices": {"project": "name", "account": "name", "agent": "name", "machine": "name"},
         "accounts": [{"id": "1", "name": "work"}],
         "sessions": [
           {"id": "a", "state": "working", "account": "work", "last_event_at": "2026-12-18T11:55:00.000Z"},
@@ -67,7 +67,7 @@
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": []},
-        "choices": {"project": "unless_grouped", "account": "unless_grouped", "agent": "unless_grouped", "machine": "unless_grouped"},
+        "choices": {"project": "name", "account": "name", "agent": "name", "machine": "name"},
         "accounts": [{"id": "1", "name": "work"}, {"id": "2", "name": "work"}],
         "sessions": [
           {"id": "a", "state": "working", "account": "work", "last_event_at": "2026-12-18T11:55:00.000Z"}
@@ -81,7 +81,7 @@
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": []},
-        "choices": {"project": "unless_grouped", "account": "unless_grouped", "agent": "unless_grouped", "machine": "unless_grouped"},
+        "choices": {"project": "name", "account": "name", "agent": "name", "machine": "name"},
         "accounts": [{"id": "1", "name": "work"}, {"id": "2", "name": ""}],
         "sessions": [
           {"id": "a", "state": "working", "account": "work", "last_event_at": "2026-12-18T11:55:00.000Z"},
@@ -95,7 +95,7 @@
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": ["project"]},
-        "choices": {"project": "unless_grouped", "account": "unless_grouped", "agent": "unless_grouped", "machine": "unless_grouped"},
+        "choices": {"project": "name", "account": "name", "agent": "name", "machine": "name"},
         "sessions": [
           {"id": "a", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "b", "state": "working", "project": "example/docs", "machine": "desktop", "last_event_at": "2026-12-18T11:55:00.000Z"}
@@ -108,25 +108,13 @@
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": ["machine", "project"]},
-        "choices": {"project": "unless_grouped", "account": "unless_grouped", "agent": "unless_grouped", "machine": "unless_grouped"},
+        "choices": {"project": "name", "account": "name", "agent": "name", "machine": "name"},
         "sessions": [
           {"id": "a", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "b", "state": "working", "project": "example/docs", "machine": "desktop", "last_event_at": "2026-12-18T11:55:00.000Z"}
         ]
       },
       "expected": {"a": [], "b": []}
-    },
-    {
-      "name": "always, also what the groups name",
-      "input": {
-        "now": "2026-12-18T12:00:00.000Z",
-        "settings": {"group": ["project"]},
-        "choices": {"project": "always", "account": "always", "agent": "always", "machine": "always"},
-        "sessions": [
-          {"id": "a", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"}
-        ]
-      },
-      "expected": {"a": ["project", "machine"]}
     },
     {
       "name": "as icons, but for what the groups name",
@@ -145,7 +133,7 @@
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": ["account"]},
-        "choices": {"account": "unless_grouped"},
+        "choices": {"account": "name"},
         "accounts": [{"id": "1", "name": "work"}, {"id": "2", "name": "home"}],
         "sessions": [
           {"id": "a", "state": "working", "account": "work", "last_event_at": "2026-12-18T11:55:00.000Z"}
@@ -154,11 +142,12 @@
       "expected": {"a": []}
     },
     {
-      "name": "always",
+      "name": "as icons",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": []},
-        "choices": {"project": "always", "account": "always", "agent": "always", "machine": "always"},
+        "choices": {"project": "icon", "account": "icon", "agent": "icon", "machine": "icon"},
+        "accounts": [{"id": "1", "name": "work"}, {"id": "2", "name": "home"}],
         "sessions": [
           {
             "id": "a",
@@ -172,10 +161,10 @@
           {"id": "b", "state": "working", "project": "example/shop", "agent": "claude", "last_event_at": "2026-12-18T11:55:00.000Z"}
         ]
       },
-      "expected": {"a": ["project", "account", "agent", "machine"], "b": ["project", "agent"]}
+      "expected": {"a": ["icon:project", "icon:account", "icon:agent", "icon:machine"], "b": ["icon:project", "icon:agent"]}
     },
     {
-      "name": "as icons",
+      "name": "the icon of the only account",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": []},
@@ -193,7 +182,7 @@
           {"id": "b", "state": "working", "project": "example/shop", "agent": "claude", "last_event_at": "2026-12-18T11:55:00.000Z"}
         ]
       },
-      "expected": {"a": ["icon:project", "icon:account", "icon:agent", "icon:machine"], "b": ["icon:project", "icon:agent"]}
+      "expected": {"a": ["icon:project", "icon:agent", "icon:machine"], "b": ["icon:project", "icon:agent"]}
     },
     {
       "name": "hidden",
@@ -229,7 +218,7 @@
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": []},
-        "choices": {"project": "always", "account": "unless_grouped", "agent": "icon", "machine": "unless_grouped"},
+        "choices": {"project": "name", "account": "name", "agent": "icon", "machine": "name"},
         "accounts": [{"id": "1", "name": "work"}, {"id": "2", "name": "home"}],
         "sessions": [
           {

@@ -86,6 +86,16 @@ Checks Checks::fromJson(const QJsonObject &json)
     return checks;
 }
 
+std::optional<std::chrono::seconds> Checks::left(Time polledAt, Time now) const
+{
+    if (running == 0 || !etaSeconds)
+        return std::nullopt;
+    const auto since = isSet(polledAt)
+                           ? std::chrono::duration_cast<std::chrono::seconds>(now - polledAt)
+                           : std::chrono::seconds(0);
+    return std::chrono::seconds(*etaSeconds) - since;
+}
+
 bool PullStatus::isOpen() const
 {
     return state == "open"_L1;

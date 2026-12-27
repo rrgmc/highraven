@@ -1,7 +1,6 @@
 #include "ui/sessions/FilterForm.h"
 
 #include "ui/data/CollectorData.h"
-#include "ui/data/PanelSettings.h"
 #include "ui/data/Texts.h"
 #include "ui/rows/RowDrawing.h"
 #include "ui/sessions/ValueChip.h"
@@ -35,24 +34,24 @@ QStringList valuesOf(const CollectorData &collector, QString Session::*member)
 } // namespace
 
 FilterForm::FilterForm(const CollectorData &collector, const SessionFilter &filter, QWidget *parent)
-    : FilterForm(collector, filter, std::nullopt, Part::All, parent)
+    : FilterForm(collector, filter, nullptr, Part::All, parent)
 {
 }
 
 FilterForm::FilterForm(const CollectorData &collector, const SessionFilter &filter, Part part,
                        QWidget *parent)
-    : FilterForm(collector, filter, std::nullopt, part, parent)
-{
-}
-
-FilterForm::FilterForm(const CollectorData &collector, const SessionFilter &filter, GroupLevel only,
-                       QWidget *parent)
-    : FilterForm(collector, filter, std::optional(only), Part::All, parent)
+    : FilterForm(collector, filter, nullptr, part, parent)
 {
 }
 
 FilterForm::FilterForm(const CollectorData &collector, const SessionFilter &filter,
-                       std::optional<GroupLevel> only, Part part, QWidget *parent)
+                       SessionFilter::Field SessionFilter::*only, QWidget *parent)
+    : FilterForm(collector, filter, only, Part::All, parent)
+{
+}
+
+FilterForm::FilterForm(const CollectorData &collector, const SessionFilter &filter,
+                       SessionFilter::Field SessionFilter::*only, Part part, QWidget *parent)
     : CardForm(parent), m_filter(filter), m_only(only), m_part(part)
 {
     using enum SessionState;
@@ -81,7 +80,15 @@ FilterForm::FilterForm(const CollectorData &collector, const SessionFilter &filt
     const auto add = [&](const QString &name, const QString &objectName, QString Session::*of,
                          SessionFilter::Field SessionFilter::*member, const QString &none) {
         QList<Value> values;
-        const QStringList known = valuesOf(collector, of);
+        QStringList known = valuesOf(collector, of);
+        // On its own it is also for the panel with the computers, which has those without a session
+        // too.
+        if (m_only == &SessionFilter::machine) {
+            for (const MachineLoad &load : collector.machineLoads()) {
+                if (!known.contains(load.machine))
+                    known.append(load.machine);
+            }
+        }
         for (const QString &value : known)
             values.append({value, value.isEmpty() ? none : value, {}});
         addField(name, objectName, values, member);
@@ -107,7 +114,7 @@ FilterForm::FilterForm(const CollectorData &collector, const SessionFilter &filt
 bool FilterForm::has(SessionFilter::Field SessionFilter::*member) const
 {
     if (m_only)
-        return member == filterFieldOf(*m_only);
+        return member == m_only;
     const bool isState = member == &SessionFilter::state || member == &SessionFilter::status ||
                          member == &SessionFilter::attention || member == &SessionFilter::switches;
     return m_part == Part::All || isState == (m_part == Part::State);

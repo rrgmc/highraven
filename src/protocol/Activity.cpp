@@ -3,6 +3,8 @@
 #include "protocol/Json.h"
 #include "protocol/Names.h"
 
+#include <algorithm>
+
 namespace highraven
 {
 
@@ -50,6 +52,58 @@ bool isDetail(ActivityKind kind)
         break;
     }
     return false;
+}
+
+QList<Activity> sinceLook(const QList<Activity> &entries, const QList<RepoStatus> &forge, Time look)
+{
+    if (!isSet(look))
+        return {};
+    QStringList merged;
+    for (const RepoStatus &repo : forge) {
+        for (const PullStatus &pull : repo.pulls) {
+            const Time at = isSet(pull.mergedAt) ? pull.mergedAt : pull.mergeSeenAt;
+            if (pull.state == "merged"_L1 && at > look && !merged.contains(pull.url))
+                merged.append(pull.url);
+        }
+    }
+    Activity steps;
+    steps.kind = ActivityKind::Steps;
+    QList<Activity> pulls;
+    QList<Activity> needs;
+    std::optional<Activity> summary;
+    for (auto entry = entries.rbegin(); entry != entries.rend(); ++entry) {
+        if (entry->time <= look)
+            continue;
+        if (entry->kind == ActivityKind::Steps)
+            steps.steps += entry->steps;
+        else if (entry->kind == ActivityKind::Pull && !merged.contains(entry->pull))
+            pulls.append(*entry);
+        else if (entry->kind == ActivityKind::Summary)
+            summary = *entry;
+        else if (entry->kind == ActivityKind::Need && !entry->failure &&
+                 (!entry->question.isEmpty() || entry->reason == QLatin1StringView(kReasonPlan))) {
+            const bool isKnown = std::ranges::any_of(needs, [&](const Activity &one) {
+                return one.question == entry->question && one.reason == entry->reason;
+            });
+            if (!isKnown)
+                needs.append(*entry);
+        }
+    }
+    QList<Activity> all;
+    if (!steps.steps.isEmpty())
+        all.append(steps);
+    all += pulls;
+    for (const QString &url : std::as_const(merged)) {
+        Activity pull;
+        pull.kind = ActivityKind::Pull;
+        pull.pull = url;
+        pull.isMerged = true;
+        all.append(pull);
+    }
+    all += needs;
+    if (summary)
+        all.append(*summary);
+    return all;
 }
 
 QJsonObject Activity::toJson() const

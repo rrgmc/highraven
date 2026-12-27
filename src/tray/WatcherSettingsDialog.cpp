@@ -533,6 +533,14 @@ void WatcherSettingsDialog::addGeneral()
     m_heartbeat->setSpecialValueText(tr("send every tool call"));
     m_heartbeat->setToolTip(tr("What changes a session's state is always sent at once."));
     form->addRow(tr("&While a session works, send one tool call every:"), m_heartbeat);
+
+    m_sendLoad = new QCheckBox(tr("Send the CPU and &memory use of this computer"), page);
+    m_sendLoad->setObjectName(u"sendLoad"_s);
+    m_sendLoad->setToolTip(
+        tr("Two percentages every 30 seconds, for the panel \"Computers\" of the "
+           "dashboards."));
+    m_sendLoad->setChecked(m_before.sendLoad);
+    form->addRow(m_sendLoad);
 }
 
 void WatcherSettingsDialog::addSummaries()
@@ -631,6 +639,7 @@ WatcherConfig WatcherSettingsDialog::wanted() const
 {
     WatcherConfig config = m_before;
     config.heartbeat = std::chrono::seconds(m_heartbeat->value());
+    config.sendLoad = m_sendLoad->isChecked();
     config.summaries.automatic = m_automatic->isChecked();
     config.summaries.interval = std::chrono::minutes(m_interval->value());
     const QString model = m_model->text().trimmed();

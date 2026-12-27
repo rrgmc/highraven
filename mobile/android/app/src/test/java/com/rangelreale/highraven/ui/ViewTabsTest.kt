@@ -51,6 +51,7 @@ import com.rangelreale.highraven.live.BoardState
 import com.rangelreale.highraven.live.SampleBoard
 import com.rangelreale.highraven.live.busy
 import com.rangelreale.highraven.meaning.GroupLevel
+import com.rangelreale.highraven.meaning.RowsLook
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionAttention
 import com.rangelreale.highraven.meaning.SessionFilter
@@ -91,10 +92,10 @@ class ViewTabsTest {
 
     private var timesLayoutsOpened = 0
 
-    private fun show(types: ViewTypes = viewTypesOf(sample), layouts: SessionLayouts = SessionLayouts(), vararg more: View) {
+    private fun show(types: ViewTypes = viewTypesOf(sample), layouts: () -> SessionLayouts = { SessionLayouts() }, vararg more: View) {
         views = views.copy(views = views.views + more)
         restoration.setContent {
-            CompositionLocalProvider(LocalClock provides { SampleBoard.now }, LocalLayouts provides ShownLayouts(layouts) { timesLayoutsOpened++ }) {
+            CompositionLocalProvider(LocalClock provides { SampleBoard.now }, LocalLayouts provides ShownLayouts(layouts()) { timesLayoutsOpened++ }) {
                 HighRavenTheme {
                     // The app has read none of its files yet as it starts, also when it comes back.
                     var hasRead by remember { mutableStateOf(false) }
@@ -313,7 +314,7 @@ class ViewTabsTest {
     @Test
     fun attentionIsInTheFilterAndInTheGroups() {
         val sessions = board.data.sessions.mapIndexed { at, session ->
-            if (at == 0) session.copy(attention = SessionAttention("quiet", counts = false, dimmed = true), switches = listOf("endless")) else session
+            if (at == 0) session.copy(attention = SessionAttention("quiet", counts = false, dimmed = true), switches = listOf("endless", "favorite")) else session
         }
         board = board.copy(data = board.data.copy(sessions = sessions, attention = sampleAttention))
         views = Views(listOf(flat("a", "Mine")))
@@ -333,6 +334,14 @@ class ViewTabsTest {
         row("Ongoing").performClick()
         assertEquals(listOf("endless"), settings(0).filter.switches.include)
         compose.onNodeWithText("This shows 1 session").assertIsDisplayed()
+        row("Clear the filter").performClick()
+        // Only the favorites, or all but them.
+        row("Favorite").performScrollTo().performClick()
+        assertEquals(listOf("favorite"), settings(0).filter.switches.include)
+        compose.onNodeWithText("This shows 1 session").assertIsDisplayed()
+        row("Favorite").performClick()
+        assertEquals(listOf("favorite") to emptyList<String>(), settings(0).filter.switches.let { it.exclude to it.include })
+        compose.onNodeWithText("This shows 2 sessions").assertIsDisplayed()
         row("Clear the filter").performClick()
 
         formTab("View").performClick()
@@ -419,7 +428,7 @@ class ViewTabsTest {
     @Test
     fun aViewChoosesItsLayoutInItsForm() {
         views = Views(listOf(flat("a", "All")))
-        show(layouts = layouts)
+        show(layouts = { layouts })
         openForm()
         formTab("View").performClick()
         fun hasSample(text: String, isThere: Boolean = true) =
@@ -445,7 +454,7 @@ class ViewTabsTest {
     fun theMenuOfATabHasTheLayoutToo() {
         val gone = SessionListSettings(group = emptyList(), layout = "gone")
         views = Views(listOf(flat("a", "All", gone), View("f", "Activity", View.ACTIVITY)))
-        show(layouts = layouts.withDefault("calm"))
+        show(layouts = { layouts.withDefault("calm") })
         menu("All", "Session layout…")
         // One whose layout is gone follows the default.
         inDialog("Default (Calm)").assertIsSelected()
@@ -465,7 +474,7 @@ class ViewTabsTest {
     fun aListLooksAsItsLayoutSays() {
         board = SampleBoard.busy
         views = Views(listOf(flat("a", "All", SessionListSettings(group = emptyList())), flat("b", "Mine", SessionListSettings(group = emptyList(), layout = "mine"))))
-        show(layouts = layouts)
+        show(layouts = { layouts })
         val summary = "Each order has its invoice as a PDF"
         fun scroll() = compose.onNode(hasScrollToNodeAction() and hasAnyAncestor(hasScrollToNodeAction())).performScrollToNode(hasText("Send invoices as PDF", substring = true))
         scroll()
@@ -474,6 +483,27 @@ class ViewTabsTest {
         compose.waitForIdle()
         scroll()
         compose.onNodeWithText(summary, substring = true, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    /** Each view by its own layout, and all of them by the rows that they share. */
+    @Test
+    fun everyViewHasTheSameRows() {
+        val sessions = listOf("One", "Two").map { Session(id = it, title = it, lastEventAt = SampleBoard.now) }
+        board = board.copy(data = board.data.copy(sessions = sessions))
+        val all = listOf("" to "All", "mine" to "Mine", "calm" to "Quiet")
+        views = Views(all.map { (layout, name) -> flat(name, name, SessionListSettings(group = emptyList(), layout = layout)) })
+        var shown by mutableStateOf(layouts)
+        show(layouts = { shown })
+        fun heights() = all.map { (_, name) ->
+            tab(name).performClick()
+            compose.waitForIdle()
+            compose.onNode(hasText("One") and hasClickAction()).fetchSemanticsNode().size.height
+        }
+        val before = heights()
+        shown = layouts.copy(rows = RowsLook(spacing = RowsLook.Spacing.Wide))
+        val more = heights().zip(before) { one, was -> one - was }
+        assertEquals("$more", 1, more.distinct().size)
+        assertTrue("$more", more.first() > 0)
     }
 
     @Test

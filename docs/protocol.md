@@ -147,6 +147,7 @@ The other agents' events are in [other-agents.md](other-agents.md#events). `tool
 | `for_report` | `turn.start` | `true` when the prompt only asks for a summary or for the progress, by hand or [at an interval](watcher.md#on-demand), or to open the window. The session works, but it was asked nothing new: what it reported before is not out of date for it |
 | `own` | `turn.start` | `true` when the prompt is [the agent's own](watcher.md#a-turns-end) and not mine, such as the one with which it goes on after work in the background, or a message of another session. Left out otherwise: then the prompt counts as mine |
 | `summary`, `summary_source` | `summary` | one line of at most 300 characters; `auto` or `manual` |
+| `every_seconds`, `until` | `summary` | how often one comes [at an interval](watcher.md#on-demand), and when that ends by itself, as in [`progress`](#progress). A session has them as `summary_every_seconds` and `summary_until` |
 
 "The session's own" are all but `summary`, `progress`, `details`, `seen`, `pr.link` and `session.end`. `GET /sessions` gives `tasks` and `unreadable` as they are, and leaves out empty ones, with [how old the list is](#how-old-a-list-of-tasks-is).
 
@@ -379,6 +380,7 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 | `PUT /accounts/{id}/name` | [its name](collector.md#accounts), `{"name": "work"}`, at most 64 characters; an empty one takes it away |
 | `GET`, `PUT /looks` | [how pills look](#looks): all of them, `{"looks": […]}`, and one of them to change |
 | `POST /usage`, `GET /usage` | [how much of each account's plan is used](#account-usage) |
+| `POST /load`, `GET /load` | [how busy each computer is](#computer-load) |
 | `GET /activity?before=…&limit=…&filter=…&kind=…` | the feed, newest first, in pages of 100 (at most 1000), filtered by the collector. `kind` asks for one kind of entry only, such as `notice` |
 | `GET /hours?day=…&filter=…&count=…` | a day's digests with each hour's working times, [counted as the panel asks](#what-an-hour-counts) |
 | `GET /notices?since=…` | the notices of the last hour after that ID that are not [handled](#handling-a-notice), oldest first, and the newest ID: `{"notices", "newest"}` |
@@ -491,24 +493,45 @@ What a session says of how far it is, when it is asked with [`/highraven-progres
 | `done`, `total` | "13 of 20", when the session has such a count |
 | `eta_seconds` | until all of it is done, as a rough figure of the agent's own, counted from the time of the report. From 1 to 604800 (7 days); any other is left out |
 | `every_seconds` | how often the session reports, when it does so [at an interval](watcher.md#on-demand). The same limits. Alone it is no report |
+| `until` | when that ends by itself, for one that was given a duration. Only with `every_seconds` |
 | `goal`, `now`, `next` | one line each, at most 160 characters |
 | `steps` | its checklist, in the form of `tasks`, at most 30 |
 
 A session has the last one as `progress`, with `progress_at`:
 
 - **It is out of date** when I asked the session something after it (`my_prompt_at`), other than a report (`for_report`). A prompt of the agent's own, such as the one after work in the background, goes on with the same work.
-- **At an interval** a newer report is about to come, so it is out of date only once one was left out: two intervals after it. A scheduled prompt can come late by half the interval, and later while a turn goes on. The UI says when the next one is due.
+- **At an interval** a newer report is about to come, so it is out of date only once one was left out: two intervals after it. A scheduled prompt can come late by half the interval, and later while a turn goes on. The UI says [when the next one is due](#when-the-next-report-comes).
 - **It is dropped** once it has been out of date for an hour: no app shows it any more, in the line of the session or in its details. The work that it tells of may be long over. One that is not out of date stays, however old it is. The collector keeps sending it, as this is a rule of the apps.
 - **The time left** is `eta_seconds`, less the time since the report. It goes down while the session works, or while work goes on in the background. While the session is stopped (`finished`, `idle`, `needs_input` or `error`), it stands still at what it was at `state_since`, since the work that is left stays as much. The UI writes "~45 min", as for the checks of a pull request.
 - **No time left** shows when it has run out, when the report is out of date, at 100%, and once the session ended. An app or a collector that does not know the two fields leaves them out, and shows the rest.
 
 `Session::reportedLeft()`, `Session::isProgressOutdated()` and `Session::hasReportToShow()` in `src/protocol` are the rules.
 
-**What the line of a session shows** is its agent's own list of tasks or the report. `tests/cases/progress.json` has the cases for all apps:
+- **The least time left,** when the session reported none or its time has run out: that of the checks that still run on an open pull request of the session, the longest of them, less the time since `polled_at`. As work can follow the checks, the UI writes ">28 min", rounded down, and not "~28 min". It shows beside a list of tasks alone too, and goes down in every state, since the checks do not stop with the session. It does not show for less than a minute, for a list or a report that may be out of date, at 100%, or once the session ended. A session can also work on something that does not wait for its checks: nothing tells the two apart. `Session::checksLeft()` is the rule.
+
+**What the line of a session shows** is its agent's own list of tasks, the report, or both together. Only the apps merge them: the watcher sends both apart, and the collector keeps both. `tests/cases/progress.json` has the cases for all apps:
 
 - The list counts only while the session works on a step of it. Its percentage is the steps done of all, rounded down, so that only a list that is all done has 100%.
-- With both, the newer one shows. A list that [may be out of date](#how-old-a-list-of-tasks-is) gives way to the report, and a report gives way to the list when I asked something else since.
+- **With both,** each part comes from the one that knows it best:
+
+  | Part | From |
+  |---|---|
+  | the count, and the piece for each step | the list, which is exact. Another count in the report is only in the tooltip |
+  | the time left | the report, or else the checks of a pull request |
+  | the percentage | the report, as it knows how long a step is. One of 100% is not true while a step goes on, so then it is counted |
+  | what it works on | whichever changed last |
+
+- **One that may be out of date gives way:** a list that [may be](#how-old-a-list-of-tasks-is) to the report, and a report to the list when I asked something else since.
 - A report that is out of date is grayed, and dropped after an hour. One of 100% is left out as soon as I asked something else, also at an interval: it says nothing of that.
+- **A bar has a piece for each step,** when there are 12 at most. More would be too thin, and a report without a count has none: those have a whole bar with the percentage. The pieces of a report's count are in no order of their own, so the first ones are done, and the next one goes on.
+
+#### When the next report comes
+
+A progress report and a summary that come [at an interval](watcher.md#on-demand) say so with `every_seconds` and `until`. `Session::progressSchedule()` and `Session::summarySchedule()` are the rules, with their cases in `tests/cases/schedules.json`:
+
+- The next one is due one interval after the last. It can come late, as while a turn goes on, and is then "due".
+- Once one was left out, two intervals after the last, no other may come, and the apps say nothing of it. The same goes for a session that ended, and after `until`.
+- When the next one would come after `until`, the apps say only when they end.
 
 ### Pull requests in a session
 
@@ -599,6 +622,31 @@ How a reading is shown is the same for every program (`src/protocol/Usage.h`). W
 
 - **Once `resets_at` has passed,** `used` belongs to the time before. It is left out, and the limit says that it started again since.
 - **A reading older than 30 minutes** is marked as old, with its age.
+
+### Computer load
+
+The watchers send how busy their computers are, and the [Computers panel](design.md#computers) shows it. It belongs to a computer and not to a session, so it is no event.
+
+**`POST /load`** has two percentages, whole numbers from 0 to 100:
+
+```jsonc
+{ "cpu": 12, "memory": 61 }
+```
+
+- **`cpu`** is the share of the time that all cores together were at work since the reading before, and **`memory`** the share of the memory in use. One that could not be read is left out: that is unknown, not 0.
+- **It answers 204,** or 400 when neither is there or one is no such number, and then nothing changes.
+- **The machine is that of the token.** Whatever else the request says is ignored, a name or a time too. The owner's token is that of no machine, so it gets 400.
+- **It counts from when it comes in,** by the collector's clock. A reading is old after two minutes, and the clocks of two computers can differ by more than that. So a watcher never sends one that is older than the time between two of them.
+
+**`GET /load`** is `{"load": […]}`, the [newest of each computer](collector.md#computer-load) in the order of their names:
+
+```jsonc
+{ "machine": "laptop", "cpu": 12, "memory": 61, "taken_at": "2026-12-27T10:30:00.000Z" }
+```
+
+- **The UI's and the owner's token may read it.** [A viewer's](#a-viewers-token) may not, as no app for phones shows it.
+- **The stream** says `load` with the same data at each reading that comes, to the same ones. A viewer never gets it, so that it wakes no phone.
+- **One older than two minutes** is old (`src/protocol/MachineLoad.h`): four readings are missing then.
 
 ### Settings
 
@@ -787,7 +835,9 @@ How much a session may disturb me ([collector.md](collector.md#attention)). It h
    "icon": "lucide:bell-off"}],
  "switches": [
   {"id": "ongoing", "name": "Ongoing", "about": "Stays on the board, and a merge does not finish it.",
-   "icon": "lucide:infinity"}]}
+   "icon": "lucide:infinity"},
+  {"id": "favorite", "name": "Favorite", "about": "Stays on the board. A filter can show only your favorites.",
+   "icon": "lucide:star"}]}
 ```
 
 - `default` marks the level of a session that has no `attention`. `icon` is a name of [the icon set](pills.md#the-icon-set). An app that does not have it shows a plain one.
@@ -798,14 +848,14 @@ How much a session may disturb me ([collector.md](collector.md#attention)). It h
 - **The same level again** changes only the note. It goes on from when it was set.
 - **400** for a level that the collector does not have, a note that is too long or no text, and a note with the default level. 404 for a session that there is not.
 
-**`PUT /sessions/{id}/switches`** takes `{"ongoing": true}` or `false`, for as many as are named, and leaves the others. It answers 204, and 400 for one that the collector does not have. Then none of them changes.
+**`PUT /sessions/{id}/switches`** takes `{"favorite": true}` or `false`, for as many as are named, and leaves the others. It answers 204, and 400 for one that the collector does not have. Then none of them changes.
 
 **A session** has what counts now:
 
 ```json
 {"attention": {"level": "on_hold", "note": "The vendor", "since": "2026-12-18T12:00:00.000Z",
                "counts": false, "dimmed": false},
- "switches": ["ongoing"]}
+ "switches": ["ongoing", "favorite"]}
 ```
 
 - **`attention` is left out** for the default level, and once a level has ended. `note` is left out when it is empty, and `switches` when none is on.
@@ -829,6 +879,16 @@ What is new since I last looked, the same on every device ([what counts](collect
 - **It is left out** when there is nothing new, and for a session that is archived or has a [level](#attention) that hides its news, such as Muted. An app needs only to know whether it is there.
 - **A session at work can have it:** a turn that failed or finished stays news when the agent goes on by itself.
 - **A change goes to every follower** as [`session`](#the-live-stream), also when nothing else changed.
+
+**`seen_until`** says how far I have seen a session, by the same clock: the later of my last look and my last prompt. It is left out for one that I never looked at. A look goes to every follower as [`session`](#the-live-stream) too, also when it found nothing new.
+
+#### Since I last looked
+
+The details of a session begin with what happened since I looked at it before. The app works it out from the [timeline](#the-details-of-a-timeline) that it loads anyway, so nothing is asked of the agent. `tests/cases/since_look.json` has the cases:
+
+- **Opening the details is a look itself,** so the app keeps the `seen_until` that the session had when they were opened, until they are closed.
+- **It has,** in this order: the steps that were finished, the pull requests that were linked or merged, what the session asked (no approvals, which come all the time), and its newest summary.
+- **It shows only when there is any,** and never for a session that I have not looked at before. It goes back only as far as the timeline is loaded, and grows with that.
 
 **Opening a session** marks it as seen: `POST /notices/handled` with `{"session": "claude:…"}` ([above](#handling-a-notice)), also when it has no notice. [A viewer](#a-viewers-token) may send it too. With `{"notices": […]}` it marks no session.
 
@@ -937,6 +997,7 @@ Server-sent events:
 | `looks` | all of them, as `GET /looks` gives them |
 | `accounts` | all of them, as `GET /accounts` gives them. Only when one comes, goes or gets another name |
 | `usage` | as `GET /usage` gives it |
+| `load` | as `GET /load` gives it. Not to a viewer |
 | `activity` | empty: the feed has something new |
 | `forges` | the tokens that do not work now, as `GET /forges` gives them. Only when that changes |
 | `settings` | empty: [the shared settings](#settings) have changed. Not to a viewer |
@@ -949,7 +1010,7 @@ Server-sent events:
 | `revoked` | only to [a secondary's token](#a-secondarys-token): it was taken back. The stream ends, and the client must not try again with this token |
 | `moved` | the collector [stepped down](#stepping-down), with `primary`, as the 401 `moved` has it. Not to a secondary's token. The stream ends, and the client must not try again with this token |
 
-A caller that may only read notices gets `reset`, `notice` and `handled`. So does any other that may read them and asks for **`GET /stream?only=notices`**, such as a phone's app while nobody looks at it, and a viewer then gets `waiting` too. Another value of `only` is answered 400, and a secondary's token 403. [A viewer](#a-viewers-token) without it gets everything but `settings` and `successors`. [A secondary's token](#a-secondarys-token) gets `settings` and `successors`, and nothing else: one `settings` first, in place of `reset`, and one of either at each change, then `revoked` or `removed` at the end.
+A caller that may only read notices gets `reset`, `notice` and `handled`. So does any other that may read them and asks for **`GET /stream?only=notices`**, such as a phone's app while nobody looks at it, and a viewer then gets `waiting` too. Another value of `only` is answered 400, and a secondary's token 403. [A viewer](#a-viewers-token) without it gets everything but `settings`, `successors` and `load`. [A secondary's token](#a-secondarys-token) gets `settings` and `successors`, and nothing else: one `settings` first, in place of `reset`, and one of either at each change, then `revoked` or `removed` at the end.
 
 Its rules:
 

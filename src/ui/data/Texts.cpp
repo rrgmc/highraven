@@ -235,6 +235,11 @@ QString timeLeft(int seconds)
     return u'~' + duration(seconds + kMinute - 1);
 }
 
+QString leastLeft(int seconds)
+{
+    return u'>' + duration(seconds);
+}
+
 QDate dayOf(Time time)
 {
     return local(time).date();
@@ -311,6 +316,26 @@ QString readAgo(Time then, Time now)
                                                 : tr("read %1 ago").arg(age(then, now));
 }
 
+QString cpu()
+{
+    return tr("CPU");
+}
+
+QString memory()
+{
+    return tr("Memory");
+}
+
+QString shortMemory()
+{
+    return tr("RAM");
+}
+
+QString share(const std::optional<int> &of)
+{
+    return of ? tr("%1%").arg(*of) : tr("unknown");
+}
+
 QString usageTrouble(UsageReading::Trouble trouble, const QString &agent)
 {
     switch (trouble) {
@@ -345,8 +370,8 @@ QString day(QDate day, QDate today)
         return tr("Today");
     if (day.addDays(1) == today)
         return tr("Yesterday");
-    return words().toString(day,
-                            day.year() == today.year() ? u"dddd, MMMM d"_s : u"dddd, MMMM d, yyyy"_s);
+    return words().toString(day, day.year() == today.year() ? u"dddd, MMMM d"_s
+                                                            : u"dddd, MMMM d, yyyy"_s);
 }
 
 QString fullMoment(Time time)
@@ -546,7 +571,8 @@ QString activity(const Activity &entry)
                    : tr("Finished %1 steps: %2")
                          .arg(QString::number(entry.steps.size()), entry.steps.join(", "_L1));
     case ActivityKind::Pull:
-        return pullRequest(entry.pull);
+        return entry.isMerged ? tr("%1 was merged").arg(pullRequest(entry.pull))
+                              : pullRequest(entry.pull);
     case ActivityKind::Tag:
         return tr("Pushed the tag %1").arg(entry.tag);
     case ActivityKind::Compact:

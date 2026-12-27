@@ -120,6 +120,8 @@ private struct Details: View {
             KeptScroll(name: SessionPage.list, look: parts.look) {
                 Group {
                     Header(session: session, moment: moment).id("header")
+                    let since = open.sinceLook
+                    if !since.isEmpty { SinceLook(entries: since, moment: moment).id("since") }
                     Question(session: session, others: state.data.sessions, moment: moment).id("ask")
                     if let progress = session.reportToShow(now: moment.now) {
                         Reported(session: session, progress: progress, moment: moment).id("progress")
@@ -282,9 +284,16 @@ private struct Reported: View {
 
     var body: some View {
         let isOld = session.isProgressOutdated(now: moment.now)
-        let left = session.reportedLeft(now: moment.now)
-        Part(progress.title(left: left), spoken: progress.spokenTitle(left: left)) {
-            if let percent = progress.percent { Meter(percent: percent, isOld: isOld) }
+        let shown = session.shownProgress(now: moment.now)
+        let known =
+            shown.flatMap { $0.hasReport ? $0 : nil }
+            ?? ShownProgress(secondsLeft: session.reportedLeft(now: moment.now))
+        Part(progress.title(left: known.leftText), spoken: progress.spokenTitle(left: known.spokenLeft)) {
+            if let shown, !shown.steps.isEmpty {
+                StepsBar(steps: shown.steps, isOld: shown.isOld)
+            } else if let percent = progress.percent {
+                Meter(percent: percent, isOld: isOld)
+            }
             ForEach(progress.lines, id: \.self) { Text($0).font(.subheadline).textSelection(.enabled) }
             ForEach(progress.steps.indices, id: \.self) {
                 TaskLine(task: progress.steps[$0], isWorking: !isOld, mayBeOver: isOld, moment: moment)
@@ -398,6 +407,23 @@ private struct Summary: View {
                 moment.text(session.summaryAt), session.summarySource == .manual ? "on request" : nil,
                 session.isSummaryOutdated ? "older than your last prompt" : nil)
             if !notes.isEmpty { Text(notes).quiet(lines: 3) }
+            if let next = session.nextSummaryText(moment) { Text(next).quiet(lines: nil) }
+        }
+    }
+}
+
+/// What happened since I looked at it before.
+private struct SinceLook: View {
+    let entries: [Activity]
+    let moment: Moment
+
+    var body: some View {
+        Part("Since you last looked") {
+            ForEach(entries.indices, id: \.self) { at in
+                let entry = entries[at]
+                let what = Texts.activity(entry, in: moment.zone)
+                Text(entry.kind == .summary ? "\(what): \(entry.summary)" : what).font(.subheadline)
+            }
         }
     }
 }

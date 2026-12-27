@@ -1,5 +1,7 @@
 #include "watcher/Skill.h"
 
+#include "watcher/ProgressText.h"
+
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -53,31 +55,22 @@ description: Sends how far this session's work is to the High Raven dashboard%OF
 
 # Send this session's progress to High Raven
 
-Reply with lines in this form and nothing else:
+Reply with one line in this form and nothing else:
 
 ```
-Progress: 65%
-Steps: 13/20
-ETA: 45m
-%EVERY_LINE%Goal: Move the settings pages to the new layout
-Now: Accounts page
-Next: Notifications page
-- [x] General page (2)
-- [~] Accounts page (3)
-- [ ] Notifications page (1)
+65% · 13/20 · 45m left%EVERY_PART% · Accounts page
 ```
 
-This is best effort, and must stay cheap. Use only what you already know from this conversation, and do not think it over: read no file, run no command, use no tool%EXCEPT%, and count or work out nothing for this. Roughly right is good enough. Every line is optional: send those that you have at hand and that make sense for this work, and leave out the others.
+This is best effort, and must stay cheap. Use only what you already know from this conversation, and do not think it over: read no file, run no command, use no tool%EXCEPT%, and count or work out nothing for this. Roughly right is good enough. The time left matters most to the reader, so send it whenever work is left. The other parts are optional: send those that you have at hand and that make sense for this work, in this order, and leave out the others.
 
-- `Progress`: how much of the work that the user asked for is done, from 0 to 100, only when a figure comes to mind at once. 100 only when nothing is left.
-- `Steps`: how many are done of how many, only when the work already has such a count.
-- `ETA`: how long until all of it is done, such as `45m` or `1h 30m`, only when a rough figure comes to mind at once. Leave it out when you do not know, and when nothing is left.
-%EVERY%- `Goal`, `Now`, `Next`: a few words each.
-- The list: only when the work already has one, at most 30 lines. `[x]` is done, `[~]` is in progress and `[ ]` is to do. The number in brackets is the size, from 1 (small) to 3 (large); leave it out when you do not know it.
+- `65%`: how much of the work that the user asked for is done, only when a figure comes to mind at once. All of it only when nothing is left.
+- `13/20`: how many steps are done of how many, only when the work already has such a count.
+- `45m left`: how long until all of it is done, such as `45m left` or `1h 30m left`. Give your first rough figure, even when it may be far off: go by how long the work took so far, and by what is still to come, such as a build, a test run or a review. While you wait for something, count the wait too. Leave it out only when nothing in this conversation gives you an idea of it, and when nothing is left.
+%EVERY%- `Accounts page`: what you work on now, in a few words.
 
-Plain text only: no secrets, no file contents, no local folder paths (name the project or file instead). High Raven reads the lines from your reply.
+Plain text only: no list of the steps, no secrets, no file contents, no local folder paths (name the project or file instead). High Raven reads the line from your reply.
 
-%SCHEDULE%)");
+%MILESTONES%%SCHEDULE%)");
 
 // The command prints only that it did it, or why not.
 const QString kOpenText = QStringLiteral(R"(---
@@ -116,6 +109,19 @@ Only when this skill was run as `%SIGN%%NAME%` with nothing after it, and nothin
 Work is left while a step is still to do, while something runs in the background, or while the work waits for a result or for an answer that it needs to go on. An offer to do more, which the user has not taken up, is not work that is left. When you are not sure, leave the schedule as it is.
 )");
 
+// A scheduled prompt waits until the turn that runs is over, so a long one would say nothing.
+const QString kMilestoneText = QStringLiteral(R"(## At a milestone
+
+This holds for all your work in this session while a scheduled task of it runs this skill, as no scheduled report comes while you work on something. When you reach a milestone, write one line on its own in your text, also between two tool calls, and go on with the work:
+
+```
+High Raven: 65% · 13/20 · 45m left · Accounts page
+```
+
+It has the same parts as above, without the interval. A milestone is a phase of the work that is finished, a pull request that was opened or merged, or a time left that has changed a lot. A single step of a list of tasks is none. Write at most one such line every few minutes, say nothing else about it, and stop with the schedule.
+
+)");
+
 // For an agent without one.
 const QString kOnceText = QStringLiteral(R"(## An interval, or stop
 
@@ -144,7 +150,8 @@ QList<Part> partsOf(const QString &name, bool atIntervals)
                 {"%HINT%"_L1, {}},
                 {"%SHELLS%"_L1, u"agents use"_s},
                 {"%EXCEPT%"_L1, {}},
-                {"%EVERY_LINE%"_L1, {}},
+                {"%EVERY_PART%"_L1, {}},
+                {"%MILESTONES%"_L1, {}},
                 {"%EVERY%"_L1, {}},
                 {"%SCHEDULE%"_L1, kOnceText}};
     }
@@ -158,11 +165,13 @@ QList<Part> partsOf(const QString &name, bool atIntervals)
          u"argument-hint: \"[every <interval> [for <duration> | forever] | stop]\"\n"_s},
         {"%SHELLS%"_L1, u"Claude Code uses"_s},
         {"%EXCEPT%"_L1, (isProgress ? u" "_s : u", "_s) + u"except those for an interval"_s},
-        {"%EVERY_LINE%"_L1, u"Every: 10m\n"_s},
+        {"%EVERY_PART%"_L1, u" · every 10m"_s},
+        {"%MILESTONES%"_L1, kMilestoneText},
         {"%EVERY%"_L1,
-         u"- `Every`: the interval, such as `10m`, only while a scheduled task of this session "
-         "runs this skill, also in the reply that sets it up, and not in the one that ends it. It "
-         "is the one line that may tell of the schedule.\n"_s},
+         u"- `every 10m`: the interval, only while a scheduled task of this session runs this "
+         u"skill, "
+         "also in the reply that sets it up, and not in the one that ends it. It is the one part "
+         "that may tell of the schedule.\n"_s},
         {"%SCHEDULE%"_L1, kScheduleText}};
 }
 
@@ -198,8 +207,24 @@ OurSkill ourSkill(QStringView name, QStringView arguments)
                           : name == kProgressSkill ? Report::Progress
                                                    : Report::None;
     const bool ends = arguments.trimmed().compare(kStopReports, Qt::CaseInsensitive) == 0;
-    return {.report = ends ? Report::None : report,
-            .isOurs = report != Report::None || name == kOpenSkill};
+    OurSkill skill{.report = ends ? Report::None : report,
+                   .isOurs = report != Report::None || name == kOpenSkill,
+                   .about = report,
+                   .ends = ends};
+    // "every 10 minutes for 2 hours", "every hour forever".
+    static const QRegularExpression pattern(uR"(\bevery\s+(.+?)(?:\s+for\s+(?!ever\b)(.+))?\z)"_s,
+                                            QRegularExpression::CaseInsensitiveOption);
+    const auto found = pattern.matchView(arguments.trimmed());
+    if (report == Report::None || !found.hasMatch())
+        return skill;
+    const auto secondsOf = [](const QString &text) {
+        return reportTime(text.isEmpty() || text.front().isDigit() ? text : u"1 "_s + text)
+            .value_or(0);
+    };
+    skill.everySeconds = secondsOf(found.captured(1));
+    if (skill.everySeconds > 0)
+        skill.lastsSeconds = secondsOf(found.captured(2));
+    return skill;
 }
 
 OurSkill ourSkillIn(const QString &prompt)

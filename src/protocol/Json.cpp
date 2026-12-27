@@ -1,5 +1,7 @@
 #include "protocol/Json.h"
 
+#include <cmath>
+
 namespace highraven
 {
 
@@ -47,6 +49,16 @@ QStringList textsAt(const QJsonObject &json, QLatin1StringView key)
             texts.append(value.toString());
     }
     return texts;
+}
+
+std::optional<int> wholeNumberAt(const QJsonObject &json, QLatin1StringView key, int least,
+                                 int most)
+{
+    const QJsonValue value = json.value(key);
+    const double number = value.toDouble();
+    if (!value.isDouble() || number < least || number > most || std::floor(number) != number)
+        return std::nullopt;
+    return static_cast<int>(number);
 }
 
 } // namespace highraven

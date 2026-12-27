@@ -1,5 +1,5 @@
 // The cases of the session layouts that the phone apps share (tests/cases/README.md): the choices
-// as a file has them, and which pills the sessions of a list have.
+// as a file has them, those for the rows of all lists, and which pills the sessions of a list have.
 #include "protocol/Account.h"
 #include "protocol/Json.h"
 #include "support/SharedCases.h"
@@ -26,6 +26,23 @@ QJsonObject named(const QJsonObject &json, QLatin1StringView part)
     return found;
 }
 
+// Reads what the case has under `input`, changes it, and writes it again.
+template <typename Look>
+void readAndWrite(QLatin1StringView input)
+{
+    const QJsonObject stored = caseInput().value(input).toObject();
+    Look look = Look::fromJson(stored);
+    const QJsonObject change = caseInput().value("change"_L1).toObject();
+    if (!change.isEmpty()) {
+        QJsonObject changed = look.toJson();
+        for (auto one = change.begin(); one != change.end(); ++one)
+            changed.insert(one.key(), one.value());
+        look = Look::fromJson(changed);
+    }
+    COMPARE_WITH_CASE((QJsonObject{{"shown"_L1, named(look.toJson(), "shown"_L1)},
+                                   {"written"_L1, named(look.toJson(stored), "written"_L1)}}));
+}
+
 } // namespace
 
 class LookCasesTest : public QObject
@@ -38,20 +55,10 @@ private slots:
         addSharedCases(u"look.json"_s, {u"choices"_s}, {u"change"_s});
     }
 
-    void readsAndWritesChoices()
-    {
-        const QJsonObject stored = caseInput().value("choices"_L1).toObject();
-        SessionLook look = SessionLook::fromJson(stored);
-        const QJsonObject change = caseInput().value("change"_L1).toObject();
-        if (!change.isEmpty()) {
-            QJsonObject changed = look.toJson();
-            for (auto one = change.begin(); one != change.end(); ++one)
-                changed.insert(one.key(), one.value());
-            look = SessionLook::fromJson(changed);
-        }
-        COMPARE_WITH_CASE((QJsonObject{{"shown"_L1, named(look.toJson(), "shown"_L1)},
-                                       {"written"_L1, named(look.toJson(stored), "written"_L1)}}));
-    }
+    void readsAndWritesChoices() { readAndWrite<SessionLook>("choices"_L1); }
+
+    void readsAndWritesRows_data() { addSharedCases(u"rows.json"_s, {u"rows"_s}, {u"change"_s}); }
+    void readsAndWritesRows() { readAndWrite<RowsLook>("rows"_L1); }
 
     void choosesPills_data()
     {

@@ -229,6 +229,8 @@ struct Event {
     Time seenUntil{};
     QString summary;
     SummarySource summarySource = SummarySource::None;
+    int everySeconds = 0;             // Summary: how often one comes, or 0
+    Time until{};                     // and when that ends by itself
     std::optional<Progress> progress; // ProgressReport
     // TurnStart: it only asks for one of our reports, and is no prompt about the work.
     bool forReport = false;

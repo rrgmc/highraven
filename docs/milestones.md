@@ -347,7 +347,7 @@ Each is a pull request into `next`, and the apps work after each.
 
 1. [x] **The reading:** `src/protocol/Usage`, with the rules for what is shown. Its cases are in the C++ test, since the phone apps have to run every file of `tests/cases`. Tests: a round trip, wrong and unknown fields, a limit whose time has passed, a reading that is old, one without a percentage, and each trouble.
 2. [x] **The collector:** the table, `POST` and `GET /usage`, and `usage` on the stream. Tests: a database of before is upgraded, each token gets what it may, the newest reading of two machines counts, a trouble does not hide a fresh reading of another machine, a clock that is ahead, a removed machine, and the limits on sizes.
-3. [x] **The watcher:** the call and the reader of each agent, the timer, the sender, the setting with its place in the window, and `status`. Tests with invented answers: both wordings of Claude's time, no year around New Year, minutes, a zone, a line that is not known, no plan, an answer that is another command's, and that nothing after the limits is sent or logged. With a stand-in for the programs and [time that the test moves](../AGENTS.md): only accounts in use are asked, one call at a time, one that hangs is ended, the pause after a failure doubles, an account that changed gets no reading of the one before, and an older collector's 404. A day by hand is still left.
+3. [x] **The watcher:** the call and the reader of each agent, the timer, the sender, the setting with its place in the window, and `status`. Tests with invented answers: both wordings of Claude's time, with and without a year around New Year, minutes, a zone, a line that is not known, no plan, an answer that is another command's, and that nothing after the limits is sent or logged. With a stand-in for the programs and [time that the test moves](../AGENTS.md): only accounts in use are asked, one call at a time, one that hangs is ended, the pause after a failure doubles, an account that changed gets no reading of the one before, and an older collector's 404. A day by hand is still left.
 4. [x] **The panel,** with its settings, its samples for `highraven_pictures`, and the changelog. Tests: wide and narrow, light and dark, an old reading, one whose time has passed while the panel is open, each trouble, an older collector, and the filters.
 5. [x] **The documents** say what there is, without "planned", and `untested.d/` what Windows and Linux should look at.
 
@@ -720,6 +720,8 @@ Done when the lists look the same after the update as before it, one change of a
 
 Decided: the preview shows only invented sessions, with no switch for my own.
 
+Changed in December 2026: [fewer choices](design.md#the-choices) on one page, and the rows look the same in [all lists](design.md#the-rows-of-all-lists).
+
 Changed after trying it: one layout is edited in a dialog of its own, the state and the status can be hidden, new and built-in layouts have stripes, and a panel's settings show the preview. [The design](design.md#session-layouts) has how it is now.
 
 ## M24 Session layouts on phones and tablets
@@ -783,6 +785,8 @@ Each step is a pull request. Steps 2 to 6 wait until the desktop has its changes
 6. [x] **iOS:** the same, with the wide form on the iPad. Tests: the same, on a phone and an iPad in the simulator, and VoiceOver by hand.
 
 Each step brings [mobile.md](mobile.md#views) up to date.
+
+Changed in December 2026: [fewer choices](mobile.md#session-layouts), as on the desktop, and one setting for the rows of all views.
 
 Done when every view looks the same after the update as before it, one change of a layout shows in every view that uses it, and no layout can hide a question, a failure or its reason.
 

@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rangelreale.highraven.R
+import com.rangelreale.highraven.meaning.RowsLook
 import com.rangelreale.highraven.meaning.SessionLayout
 import com.rangelreale.highraven.meaning.SessionLayouts
 import com.rangelreale.highraven.meaning.SessionLook
@@ -98,6 +99,7 @@ internal fun LayoutsScreen(
         ) { modifier ->
             LayoutChoices(
                 shown,
+                layouts.rows,
                 modifier,
                 onLook = { how -> onChange { all -> all[shown.id]?.let { all.withLook(it.id, how(it.look)) } ?: all } },
                 onRename = { renaming = shown.id },
@@ -186,6 +188,7 @@ private fun LayoutList(
     onAct: (SessionLayout, LayoutAction) -> Unit,
 ) = Page(stringResource(R.string.layouts), onBack, messages) { modifier ->
     Reading(modifier) {
+        AllLists(layouts.rows) { how -> onChange { it.copy(rows = how(it.rows)) } }
         Explanation(stringResource(R.string.layouts_text))
         Column {
             ChoiceRow(stringResource(R.string.layout_default), layouts.all, layouts.standard, { it.name }) { chosen ->
@@ -205,6 +208,28 @@ private fun LayoutList(
         }
     }
 }
+
+/** How the rows of every view look, whatever its layout is. */
+@Composable
+private fun AllLists(rows: RowsLook, onChange: ((RowsLook) -> RowsLook) -> Unit) = Column {
+    Text(stringResource(R.string.layouts_all), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
+    ChoiceOf(R.string.layouts_highlight, HIGHLIGHTS, rows.highlight) { value -> onChange { it.copy(highlight = value) } }
+    SmallText(stringResource(R.string.layouts_highlight_hint), maxLines = Int.MAX_VALUE)
+    ChoiceOf(R.string.layouts_space, SPACINGS, rows.spacing) { value -> onChange { it.copy(spacing = value) } }
+    SwitchRow(stringResource(R.string.layouts_stripes), rows.stripes) { value -> onChange { it.copy(stripes = value) } }
+}
+
+private val HIGHLIGHTS = listOf(
+    RowsLook.Highlighted.Off to R.string.layouts_highlight_off,
+    RowsLook.Highlighted.Fades to R.string.layouts_highlight_fades,
+    RowsLook.Highlighted.Stays to R.string.layouts_highlight_stays,
+)
+
+private val SPACINGS = listOf(
+    RowsLook.Spacing.Tight to R.string.layouts_small,
+    RowsLook.Spacing.Medium to R.string.layouts_medium,
+    RowsLook.Spacing.Wide to R.string.layouts_large,
+)
 
 @Composable
 private fun LayoutRow(layout: SessionLayout, layouts: SessionLayouts, use: String, onOpen: () -> Unit, onAct: (LayoutAction) -> Unit) =

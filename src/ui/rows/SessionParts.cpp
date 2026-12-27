@@ -174,16 +174,16 @@ PullStatus linkOnly(const PullLink &link)
     return pull;
 }
 
-bool hasBar(const std::optional<Checks> &checks, SessionLook::Checks choice);
-bool showsTag(const TagStatus &tag, SessionLook::Pulls pulls);
-bool showsCommit(const RepoStatus &status, SessionLook::Pulls pulls);
+bool hasBar(const std::optional<Checks> &checks, bool showsPassed);
+bool showsTag(const TagStatus &tag, SessionParts::RepoLook::Pulls pulls);
+bool showsCommit(const RepoStatus &status, SessionParts::RepoLook::Pulls pulls);
 
 // Whether its line has only its name and whether it is pushed.
 bool isQuiet(const RepoLine &line, const SessionParts::RepoLook &look)
 {
     if (line.hasProblem)
         return false;
-    if (look.pulls == SessionLook::Pulls::Hidden)
+    if (look.pulls == SessionParts::RepoLook::Pulls::Hidden)
         return true;
     if (!line.pulls.isEmpty())
         return false;
@@ -191,7 +191,7 @@ bool isQuiet(const RepoLine &line, const SessionParts::RepoLook &look)
            (std::ranges::none_of(line.status->tags,
                                  [&](const TagStatus &tag) { return showsTag(tag, look.pulls); }) &&
             !(showsCommit(*line.status, look.pulls) &&
-              hasBar(line.status->commit->checks, look.checks)));
+              hasBar(line.status->commit->checks, look.showsPassedChecks)));
 }
 
 // A session with many subagents has a branch for each. Those of a repository with nothing to say
@@ -285,7 +285,7 @@ std::vector<RepoLine> linesOf(const Session &session, const SessionParts::RepoLo
     }
     fadeQuietOnes(lines);
     sortByImportance(lines);
-    using Pulls = SessionLook::Pulls;
+    using Pulls = SessionParts::RepoLook::Pulls;
     for (RepoLine &line : lines) {
         line.hasProblem = hasProblem(line);
         if (look.pulls == Pulls::Problems)
@@ -410,24 +410,23 @@ int dotSize(const SymbolLook &look)
     return look.state == Mark::Symbol || look.status == Mark::Symbol ? 10 : RowLine::kDot;
 }
 
-bool showsChecks(const std::optional<Checks> &checks, SessionLook::Checks choice)
+bool showsChecks(const std::optional<Checks> &checks, bool showsPassed)
 {
-    return checks && choice != SessionLook::Checks::Hidden &&
-           (choice == SessionLook::Checks::Always || isRunning(checks) || hasFailed(checks));
+    return checks && (showsPassed || isRunning(checks) || hasFailed(checks));
 }
 
 // Skipped checks have no part in it.
-bool hasBar(const std::optional<Checks> &checks, SessionLook::Checks choice)
+bool hasBar(const std::optional<Checks> &checks, bool showsPassed)
 {
-    return showsChecks(checks, choice) &&
+    return showsChecks(checks, showsPassed) &&
            checks->passed + checks->failed + checks->running + checks->queued > 0;
 }
 
 // The bar, and the time left. Skipped checks get no segment, and a bar of nothing but them none.
-void addChecks(RowLine &line, const std::optional<Checks> &checks, SessionLook::Checks choice,
-               Time polledAt, Time now)
+void addChecks(RowLine &line, const std::optional<Checks> &checks, bool showsPassed, Time polledAt,
+               Time now)
 {
-    if (!showsChecks(checks, choice))
+    if (!showsChecks(checks, showsPassed))
         return;
     std::vector<std::pair<QColor, int>> segments;
     for (const auto &[color, count] :
@@ -445,24 +444,13 @@ void addChecks(RowLine &line, const std::optional<Checks> &checks, SessionLook::
         return; // the time left says nothing without it
     bar->segments = std::move(segments);
     bar->toolTip = toolTip;
-    if (checks->running > 0 && checks->etaSeconds) {
-        const auto since = std::chrono::duration_cast<std::chrono::seconds>(now - polledAt).count();
-        const int left = *checks->etaSeconds - (isSet(polledAt) ? int(since) : 0);
-        const QString time = texts::timeLeft(left);
+    if (const auto left = checks->left(polledAt, now)) {
+        const QString time = texts::timeLeft(int(left->count()));
         if (line.room() < line.textWidth(time, Look::SmallDim))
             return; // whole or not at all
         if (RowPart *text = line.text(time, Look::SmallDim))
             text->toolTip = toolTip;
     }
-}
-
-// With a failed check, which its own tooltip leaves to the bar beside it.
-QString toolTipWithChecks(const PullStatus &pull)
-{
-    const QString toolTip = toolTipOf(pull);
-    return pull.isOpen() && hasFailed(pull.checks)
-               ? toolTip + u'\n' + SessionParts::checksToolTip(*pull.checks, kNoTime, kNoTime)
-               : toolTip;
 }
 
 // What the forges say of a line. A commit has only the bar of its checks.
@@ -488,8 +476,7 @@ std::vector<ForgeItem> itemsOf(const QList<PullStatus> &pulls, const QList<const
         items.emplace_back(&pull);
     items.insert(items.end(), tags.begin(), tags.end());
     items.insert(items.end(), commits.begin(), commits.end());
-    if (look.checks != SessionLook::Checks::Hidden)
-        std::ranges::stable_partition(items, [](const ForgeItem &item) { return isRunning(item); });
+    std::ranges::stable_partition(items, [](const ForgeItem &item) { return isRunning(item); });
     if (look.problemsFirst) {
         std::ranges::stable_partition(items, [](const ForgeItem &item) {
             const auto *const *pull = std::get_if<const PullStatus *>(&item);
@@ -503,8 +490,7 @@ void addPullChip(RowLine &line, const PullStatus &pull, const SessionParts::Repo
                  Time now)
 {
     if (RowPart *chip = line.badge("#"_L1 + QString::number(pull.number), colorOf(pull))) {
-        chip->toolTip =
-            look.checks == SessionLook::Checks::Hidden ? toolTipWithChecks(pull) : toolTipOf(pull);
+        chip->toolTip = toolTipOf(pull);
         chip->link = linkTo(pull.url);
     }
     const QList<Chip> notes = notesOf(pull);
@@ -513,16 +499,16 @@ void addPullChip(RowLine &line, const PullStatus &pull, const SessionParts::Repo
             text->color = note.color;
     }
     if (pull.isOpen())
-        addChecks(line, pull.checks, look.checks, pull.polledAt, now);
+        addChecks(line, pull.checks, look.showsPassedChecks, pull.polledAt, now);
 }
 
-void addTagChip(RowLine &line, const TagStatus &tag, SessionLook::Checks checks, Time now)
+void addTagChip(RowLine &line, const TagStatus &tag, bool showsPassed, Time now)
 {
     if (RowPart *chip = line.badge(tag.name, colorOf(tag))) {
         chip->toolTip = toolTipOf(tag);
         chip->link = tagLinkTo(tag.url);
     }
-    addChecks(line, tag.checks, checks, tag.polledAt, now);
+    addChecks(line, tag.checks, showsPassed, tag.polledAt, now);
 }
 
 // As far as they fit: the first `most` pull requests, and how many more there are.
@@ -542,12 +528,12 @@ void addItems(RowLine &line, const std::vector<ForgeItem> &items, qsizetype most
             if (line.room() < line.badgeWidth((*tag)->name) + forRest)
                 continue;
             line.reserve(forRest);
-            addTagChip(line, **tag, look.checks, now);
+            addTagChip(line, **tag, look.showsPassedChecks, now);
             line.reserve(-forRest);
         } else if (const auto *const *commit = std::get_if<const CommitStatus *>(&item)) {
             const int forRest = pulls.isEmpty() ? 0 : moreWidth;
             line.reserve(forRest);
-            addChecks(line, (*commit)->checks, look.checks, (*commit)->polledAt, now);
+            addChecks(line, (*commit)->checks, look.showsPassedChecks, (*commit)->polledAt, now);
             line.reserve(-forRest);
         } else if (!pulls.isEmpty()) {
             const PullStatus &pull = *pulls.constFirst();
@@ -559,7 +545,7 @@ void addItems(RowLine &line, const std::vector<ForgeItem> &items, qsizetype most
                     for (const PullStatus *other : std::as_const(pulls))
                         left << toolTipOf(*other);
                     more->toolTip = left.join(u'\n');
-                    if (look.pulls == SessionLook::Pulls::Problems)
+                    if (look.pulls == SessionParts::RepoLook::Pulls::Problems)
                         more->color = rowcolors::bad;
                 }
                 pulls.clear(); // all are counted
@@ -620,16 +606,16 @@ void addRepoState(RowLine &line, const RepoLine &repo)
                   Look::SmallFaint);
 }
 
-bool showsTag(const TagStatus &tag, SessionLook::Pulls pulls)
+bool showsTag(const TagStatus &tag, SessionParts::RepoLook::Pulls pulls)
 {
-    return pulls == SessionLook::Pulls::All || isProblem(tag);
+    return pulls == SessionParts::RepoLook::Pulls::All || isProblem(tag);
 }
 
 // Those of a commit with no tag that shows them.
-bool showsCommit(const RepoStatus &status, SessionLook::Pulls pulls)
+bool showsCommit(const RepoStatus &status, SessionParts::RepoLook::Pulls pulls)
 {
     return status.commit && !isTagged(status) &&
-           (pulls == SessionLook::Pulls::All || isProblem(*status.commit));
+           (pulls == SessionParts::RepoLook::Pulls::All || isProblem(*status.commit));
 }
 
 // What the forges say of a repository, after its name.
@@ -679,7 +665,7 @@ PullsBeside pullsBeside(const Session &session, const SessionParts::RepoLook &lo
                 beside.tags.append(&tag);
         }
         if (showsCommit(*repo.status, look.pulls) && isNews(repo.status->commit->checks) &&
-            showsChecks(repo.status->commit->checks, look.checks))
+            showsChecks(repo.status->commit->checks, look.showsPassedChecks))
             beside.commits.append(&*repo.status->commit);
     }
     beside.most = std::max(beside.pulls.size(), qsizetype(1));
@@ -782,9 +768,11 @@ MoreRepos moreOf(const std::vector<RepoLine> &lines, const std::vector<int> &res
 
 SessionParts::RepoLook::RepoLook(const SessionLook &look)
     : which(Repos::Active),
-      pulls(look.pulls),
-      checks(look.checks),
-      problemsFirst(look.repositories == SessionLook::Repositories::AtMost),
+      pulls(look.pulls == SessionLook::Pulls::Hidden     ? Pulls::Hidden
+            : look.pulls == SessionLook::Pulls::Problems ? Pulls::Problems
+                                                         : Pulls::All),
+      showsPassedChecks(look.pulls == SessionLook::Pulls::All),
+      problemsFirst(look.mostBranches().has_value()),
       foldsQuiet(true)
 {
 }
@@ -840,7 +828,7 @@ void SessionParts::addRepoLine(RowLine &line, const Session &session, const Repo
         more.text.isEmpty() ? 0 : line.textWidth(more.text, Look::SmallDim) + RowLine::kGap;
     line.reserve(forMore);
 
-    const bool showsPulls = look.pulls != SessionLook::Pulls::Hidden;
+    const bool showsPulls = look.pulls != SessionParts::RepoLook::Pulls::Hidden;
     const bool isAlone = !showsPulls || (repo.pulls.isEmpty() && !hasTags(repo));
     const int nameRoom = std::max(80, line.room() * 2 / 5);
     const Look nameLook = repo.whyFaded.isEmpty() ? Look::SmallDim : Look::SmallFaint;
@@ -1032,15 +1020,12 @@ void SessionParts::addStatus(RowLine &line, const Session &session, Time now, Ag
         symbol == Symbol::Circle && look.state == Mark::Symbol && look.status == Mark::Label;
     // Than the state, which then shows too.
     const bool saysMore = symbol != Symbol::Circle || isAlsoInWords;
-    const bool hidesState = look.state == Mark::Hidden;
-    const bool hidesStatus = look.status == Mark::Hidden;
-    // One that says the same as the state shows as that, or in its place where the state is hidden.
-    const Mark own = saysMore || hidesState ? look.status : look.state;
-    const bool isAlone = own == Mark::Symbol;
+    // One that says the same as the state shows as that.
+    const bool isAlone = (saysMore ? look.status : look.state) == Mark::Symbol;
     const bool isStateAlone = state == AgentState::Dot || look.state == Mark::Symbol;
     const bool isAfterWorkAlone = state == AgentState::Dot || look.status == Mark::Symbol;
     const auto addReported = [&] {
-        if (!saysMore || hidesState || marks == Marks::Status)
+        if (!saysMore || marks == Marks::Status)
             return;
         // Set aside, or left out by its level, what it asks is not to stand out.
         const QColor reported = session.isLeftOut() && !SessionParts::isBusy(session) &&
@@ -1058,8 +1043,6 @@ void SessionParts::addStatus(RowLine &line, const Session &session, Time now, Ag
         }
     };
     const auto addOwn = [&] {
-        if (saysMore ? hidesStatus : own == Mark::Hidden)
-            return;
         if (marks == (saysMore ? Marks::State : Marks::Status))
             return;
         const QColor color = statusColor(session);
@@ -1098,7 +1081,7 @@ void SessionParts::addAfterWork(RowLine &line, const Session &session, Time now,
                                 const SymbolLook &look)
 {
     using Mark = SessionLook::Mark;
-    if (!session.statusAfterWork || look.status == Mark::Hidden)
+    if (!session.statusAfterWork)
         return;
     const QColor color = colorOf(session.statusAfterWork->kind);
     const QString text = texts::status(*session.statusAfterWork);
@@ -1341,6 +1324,34 @@ QString reportToolTip(const Session &session, Time now)
     return lines.join(u'\n');
 }
 
+// When the next one comes, and when they end.
+QString said(const std::optional<ReportSchedule> &schedule, Time now, const QString &isDue,
+             const QString &comes, const QString &ends)
+{
+    QStringList said;
+    if (schedule && schedule->due) {
+        const auto left = std::chrono::duration_cast<std::chrono::seconds>(*schedule->due - now);
+        said << (now >= *schedule->due ? isDue : comes.arg(texts::timeLeft(int(left.count()))));
+    }
+    if (schedule && schedule->ends)
+        said << ends.arg(texts::moment(*schedule->ends, now));
+    return said.join(u' ');
+}
+
+// Of all that its line of progress is made from.
+QString progressToolTip(const Session &session, const ShownProgress &shown, Time now)
+{
+    QStringList parts;
+    if (shown.hasTasks())
+        parts << tasksToolTip(session, now);
+    if (shown.hasReport())
+        parts << reportToolTip(session, now);
+    if (shown.isLeftAtLeast)
+        parts << SessionParts::tr("At least %1 left: the checks of a pull request still run.")
+                     .arg(texts::duration(shown.left->count()));
+    return parts.join(u"\n\n"_s);
+}
+
 QString progressOf(const Session &session)
 {
     return u"%1/%2"_s.arg(completedTasks(session.tasks)).arg(session.tasks.size());
@@ -1387,21 +1398,37 @@ QColor SessionParts::progressColor(int percent, bool isOld)
     return isOld ? rowcolors::neutral : percent == 100 ? rowcolors::good : rowcolors::busy;
 }
 
+RowPart SessionParts::stepsBar(const QList<Task::Status> &steps, bool isBusy, bool isOld)
+{
+    const auto pale = [](QColor color, float alpha) {
+        color.setAlphaF(alpha);
+        return color;
+    };
+    const QColor &done = isOld ? rowcolors::neutral : rowcolors::busy;
+    RowPart bar;
+    bar.kind = RowPart::Kind::Steps;
+    bar.isBusy = isBusy && !isOld;
+    for (const Task::Status step : steps) {
+        const QColor color = step == Task::Status::Completed    ? done
+                             : step == Task::Status::InProgress ? pale(done, 0.5F)
+                             : step == Task::Status::Failed && !isOld
+                                 ? rowcolors::bad
+                                 : pale(rowcolors::neutral, 0.3F);
+        bar.segments.emplace_back(color, 1);
+    }
+    return bar;
+}
+
 QString SessionParts::nextReport(const Session &session, Time now)
 {
-    if (!session.progress || session.progress->everySeconds == 0 ||
-        session.state == SessionState::Ended)
-        return {};
-    // One can come late, as when a turn goes on. Once one was left out, no other may come.
-    const std::chrono::seconds every(session.progress->everySeconds);
-    const Time due = session.progressAt + every;
-    if (now >= due + every)
-        return {};
-    if (now >= due)
-        return tr("The next report is due.");
-    return tr("The next report is due in %1.")
-        .arg(texts::timeLeft(
-            int(std::chrono::duration_cast<std::chrono::seconds>(due - now).count())));
+    return said(session.progressSchedule(now), now, tr("The next report is due."),
+                tr("The next report is due in %1."), tr("The reports end at %1."));
+}
+
+QString SessionParts::nextSummary(const Session &session, Time now)
+{
+    return said(session.summarySchedule(now), now, tr("The next summary is due."),
+                tr("The next summary is due in %1."), tr("The summaries end at %1."));
 }
 
 QString SessionParts::aboutReport(const Session &session, Time now)
@@ -1413,6 +1440,10 @@ QString SessionParts::aboutReport(const Session &session, Time now)
                          : tr("Reported %1 ago.").arg(texts::age(session.progressAt, now))};
     if (session.progress->isGuess)
         said << tr("The percentage is its own guess.");
+    const Progress &progress = *session.progress;
+    if (progress.total > 0 && !session.tasks.isEmpty() &&
+        (progress.total != session.tasks.size() || progress.done != completedTasks(session.tasks)))
+        said << tr("It counted %1 of %2 done.").arg(progress.done).arg(progress.total);
     if (session.wasAskedSinceReport())
         said << tr("It was asked something else since.");
     if (const QString next = nextReport(session, now); !next.isEmpty())
@@ -1420,19 +1451,33 @@ QString SessionParts::aboutReport(const Session &session, Time now)
     return said.join(u' ');
 }
 
-void SessionParts::addProgress(RowLine &line, const Session &session, const ShownProgress &shown,
-                               Time now, bool isBusy)
+QString SessionParts::timeLeft(const ShownProgress &shown)
 {
-    const QString toolTip =
-        shown.isReport ? reportToolTip(session, now) : tasksToolTip(session, now);
+    if (!shown.left)
+        return {};
+    const int seconds = int(shown.left->count());
+    return shown.isLeftAtLeast ? texts::leastLeft(seconds) : texts::timeLeft(seconds);
+}
+
+void SessionParts::addProgress(RowLine &line, const Session &session, const ShownProgress &shown,
+                               Time now, const ProgressLook &look)
+{
+    const QString toolTip = progressToolTip(session, shown, now);
     const Look faint = Look::SmallFaint;
     if (RowPart *icon = line.icon(icons::Icon::Tasks, faint)) {
         icon->toolTip = toolTip;
     }
-    if (shown.percent) {
+    if (!shown.steps.isEmpty()) {
+        if (RowPart *bar = line.shape(RowPart::Kind::Steps, kBarWidth, kBarHeight)) {
+            const QRect place = bar->rect;
+            *bar = stepsBar(shown.steps, look.isBusy, shown.isOld);
+            bar->rect = place;
+            bar->toolTip = toolTip;
+        }
+    } else if (shown.percent) {
         if (RowPart *bar = line.shape(RowPart::Kind::Meter, kBarWidth, kBarHeight)) {
             bar->share = *shown.percent / 100.0;
-            bar->isBusy = isBusy && !shown.isOld;
+            bar->isBusy = look.isBusy && !shown.isOld;
             bar->color = progressColor(*shown.percent, shown.isOld);
             bar->toolTip = toolTip;
         }
@@ -1446,7 +1491,7 @@ void SessionParts::addProgress(RowLine &line, const Session &session, const Show
             text->toolTip = toolTip;
     }
     if (shown.left) {
-        const QString left = texts::timeLeft(int(shown.left->count()));
+        const QString left = SessionParts::timeLeft(shown);
         // Whole or not at all.
         if (line.room() >= line.textWidth(left, Look::SmallDim)) {
             if (RowPart *text = line.text(left, Look::SmallDim))
@@ -1454,8 +1499,8 @@ void SessionParts::addProgress(RowLine &line, const Session &session, const Show
         }
     }
     // For how long it is at the step of its list, which may be long over, or how old its report is.
-    const Task *step = shown.isReport ? nullptr : currentTask(session.tasks);
-    const QString lasts = shown.isReport                   ? texts::age(session.progressAt, now)
+    const Task *step = shown.isStepReported ? nullptr : currentTask(session.tasks);
+    const QString lasts = shown.isStepReported             ? texts::age(session.progressAt, now)
                           : shown.isOld                    ? tr("out of date?")
                           : step && isSet(step->startedAt) ? texts::age(step->startedAt, now)
                                                            : QString();
@@ -1465,9 +1510,9 @@ void SessionParts::addProgress(RowLine &line, const Session &session, const Show
         text->toolTip = toolTip;
     if (RowPart *text = line.text(lasts, faint)) {
         text->toolTip =
-            shown.isReport ? tr("Reported at %1").arg(texts::fullMoment(session.progressAt))
-            : shown.isOld  ? toolTip
-                           : tr("This step began at %1").arg(texts::fullMoment(step->startedAt));
+            shown.isStepReported ? tr("Reported at %1").arg(texts::fullMoment(session.progressAt))
+            : shown.isOld        ? toolTip
+                          : tr("This step began at %1").arg(texts::fullMoment(step->startedAt));
     }
 }
 
@@ -1496,8 +1541,7 @@ std::optional<SessionParts::Tag> SessionParts::progressTag(const Session &sessio
     return Tag{.text = shown->total > 0 ? u"%1/%2"_s.arg(shown->done).arg(shown->total)
                                         : percent(*shown->percent, shown->isGuess),
                .color = rowcolors::neutral,
-               .toolTip =
-                   shown->isReport ? reportToolTip(session, now) : tasksToolTip(session, now)};
+               .toolTip = progressToolTip(session, *shown, now)};
 }
 
 QString SessionParts::noTokens(const Session &session)

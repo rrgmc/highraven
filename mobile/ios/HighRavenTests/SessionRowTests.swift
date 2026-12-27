@@ -15,10 +15,10 @@ extension WindowTests {
         private func session(_ id: String) throws -> Session { try #require(SampleBoard.busy.data.session(id)) }
 
         private func hidingAll(_ look: inout SessionLook) {
-            (look.state, look.status) = (.hidden, .hidden)
+            (look.state, look.status) = (.symbol, .symbol)
             (look.project, look.account, look.agent, look.machine) = (.hidden, .hidden, .hidden, .hidden)
-            (look.progress, look.summary, look.repositories) = (.hidden, false, .hidden)
-            (look.pulls, look.checks, look.context, look.lastActivity) = (.hidden, .hidden, .hidden, false)
+            (look.progress, look.summary, look.branches) = (.hidden, false, .hidden)
+            (look.pulls, look.context, look.lastActivity) = (.hidden, .hidden, false)
         }
 
         private func row(_ session: Session, _ list: ListLook, ground: RowGround? = nil) -> some View {
@@ -46,31 +46,27 @@ extension WindowTests {
             try #require(ImageRenderer(content: row(session, listLook(change))).uiImage).size.height
         }
 
-        @Test func theStateAndTheStatusAreAWordASymbolOrNothing() async throws {
-            let keys = try session("claude:keys")
-            for look: SessionLook.Mark in [.label, .symbol] {
-                let text = try await said("claude:keys") { ($0.state, $0.status) = (look, look) }
-                #expect(text.contains("PR blocked"), "\(text)")
+        private func picture(_ session: Session, _ list: ListLook) throws -> Data {
+            try #require(ImageRenderer(content: row(session, list)).uiImage?.pngData())
+        }
+
+        @Test func theStateAndTheStatusAreAWordOrASymbol() async throws {
+            for look in SessionLook.Mark.allCases {
+                func text(_ id: String) async throws -> String {
+                    try await said(id) { ($0.state, $0.status) = (look, look) }
+                }
+                let keys = try await text("claude:keys")
+                #expect(keys.contains("PR blocked") && !keys.contains("Idle"), "\(keys)")
+                #expect(try await text("claude:tests").contains("Working"))
+                #expect(try await text("claude:search").contains("Beside that"))
             }
-            // Then it is the state that shows.
-            let stateOnly = try await said("claude:keys") { $0.status = .hidden }
-            #expect(stateOnly.contains("Idle") && !stateOnly.contains("PR blocked"), "\(stateOnly)")
-            let none = try await said("claude:keys") { ($0.state, $0.status) = (.hidden, .hidden) }
-            #expect(!none.contains("Idle") && !none.contains("PR blocked"), "\(none)")
-            #expect(none.contains(keys.title))
-            // One that says the same as the state goes only with both.
-            #expect(try await said("claude:tests") { $0.state = .hidden }.contains("Working"))
-            #expect(try await said("claude:tests") { $0.status = .hidden }.contains("Working"))
-            #expect(!(try await said("claude:search") { $0.status = .hidden }.contains("Beside that")))
         }
 
         /// Also when it says the same as the state, which is a symbol. VoiceOver says a symbol as its label, so
         /// the pictures are compared.
         @Test func aStatusThatIsALabelIsAlwaysInWords() throws {
             func picture(_ session: Session, _ state: SessionLook.Mark, _ status: SessionLook.Mark) throws -> Data {
-                let look = listLook { ($0.state, $0.status) = (state, status) }
-                let image = try #require(ImageRenderer(content: row(session, look)).uiImage)
-                return try #require(image.pngData())
+                try self.picture(session, listLook { ($0.state, $0.status) = (state, status) })
             }
             var asks = try session("claude:search")
             #expect(asks.status.kind == .needsYou)
@@ -84,7 +80,7 @@ extension WindowTests {
             }
         }
 
-        @Test func aPillIsThereAlwaysUnlessGroupedAsAnIconOrNever() async throws {
+        @Test func aPillHasItsNameOrAnIconUnlessTheListIsGroupedByIt() async throws {
             let docs = try session("codex:docs")
             for field in SessionLook.Field.allCases {
                 var list = listLook { ($0.project, $0.agent, $0.machine) = (field, field, field) }
@@ -94,14 +90,14 @@ extension WindowTests {
                 let grouped = try await said(docs, list)
                 for pill in ["Project: example/docs", "Agent: Codex", "Machine: desk"] {
                     #expect(text.contains(pill) == (field != .hidden), "\(field): \(text)")
-                    #expect(grouped.contains(pill) == (field == .always), "\(field): \(grouped)")
+                    #expect(!grouped.contains(pill), "\(field): \(grouped)")
                 }
             }
         }
 
-        @Test func theProgressIsABarACountOrNothing() async throws {
-            let bar = try await said("claude:tests") { $0.progress = .bar }
-            #expect(bar.contains("Share the database"), "\(bar)")
+        @Test func theProgressIsALineACountOrNothing() async throws {
+            let line = try await said("claude:tests") { $0.progress = .line }
+            #expect(line.contains("Share the database"), "\(line)")
             let count = try await said("claude:tests") { $0.progress = .count }
             #expect(count.contains("1 of 3 done"), "\(count)")
             func alone(_ progress: SessionLook.Progress) throws -> Double {
@@ -110,7 +106,7 @@ extension WindowTests {
                     ($0.state, $0.progress) = (.label, progress)
                 }
             }
-            #expect(try alone(.count) < alone(.bar))
+            #expect(try alone(.count) < alone(.line))
             let left = try await said("claude:colors") { $0.progress = .count }
             #expect(left.contains("Tasks: 1 of 2 done"), "\(left)")
             for id in ["claude:tests", "claude:colors", "claude:links"] {
@@ -127,23 +123,25 @@ extension WindowTests {
             for part in ["Seven apps use", "118k", "48 min ago"] { #expect(!less.contains(part), "\(less)") }
             #expect(!(try await said("claude:keys") { $0.context = .from80 }.contains("118k")))
             #expect(try await said("claude:login") { $0.context = .from80 }.contains("171k"))
+            // It then looks as it always does.
+            let login = try session("claude:login")
+            #expect(try picture(login, listLook { $0.context = .from80 }) == picture(login, listLook { _ in }))
         }
 
         @Test func eachBranchHasALineUpToANumber() async throws {
-            let five = try await said("claude:keys") { ($0.repositories, $0.mostRepositories) = (.atMost, 5) }
+            let five = try await said("claude:keys") { $0.branches = .upTo5 }
             // Those with a problem come first, and say which.
             for part in ["#21 conflict", "#12 changes requested", "2 failed", "and 2 more"] {
                 #expect(five.contains(part), "\(five)")
             }
             #expect(!five.contains("with a problem"))
-            let two = try await said("claude:keys") { ($0.repositories, $0.mostRepositories) = (.atMost, 2) }
+            let two = try await said("claude:keys") { $0.branches = .upTo2 }
             #expect(two.contains("and 5 more, 2 with a problem"), "\(two)")
             let one = try await said("claude:keys") { _ in }
             #expect(one.contains("#21 open") && !one.contains("conflict") && !one.contains("#64"), "\(one)")
             let keys = try session("claude:keys")
             #expect(
-                try height(keys) { ($0.repositories, $0.mostRepositories) = (.atMost, 5) }
-                    > height(keys) { ($0.repositories, $0.mostRepositories) = (.atMost, 2) } + 40)
+                try height(keys) { $0.branches = .upTo5 } > height(keys) { $0.branches = .upTo2 } + 40)
         }
 
         @Test func pullRequestsAndChecksCanBeOnlyWhatNeedsALook() async throws {
@@ -151,38 +149,36 @@ extension WindowTests {
             #expect(problem.contains("#42 changes requested") && !problem.contains("#40"), "\(problem)")
             #expect(!(try await said("claude:invoice") { $0.pulls = .problems }.contains("#38")))
             #expect(try await said("claude:invoice") { _ in }.contains("9 passed"))
-            #expect(!(try await said("claude:invoice") { $0.checks = .unlessPassed }.contains("9 passed")))
-            #expect(try await said("claude:style") { $0.checks = .unlessPassed }.contains("2 running"))
-            let unchecked = try await said("claude:style") { $0.checks = .hidden }
-            #expect(unchecked.contains("#7 open") && !unchecked.contains("running"), "\(unchecked)")
+            #expect(!(try await said("claude:invoice") { $0.pulls = .checksUnlessPassed }.contains("9 passed")))
+            let running = try await said("claude:style") { $0.pulls = .checksUnlessPassed }
+            #expect(running.contains("#7 open") && running.contains("2 running"), "\(running)")
             let places = try await said("claude:style") { $0.pulls = .hidden }
             #expect(places.contains("same-words") && !places.contains("#7"), "\(places)")
         }
 
         @Test func aRowHasOneOfThreeSpacings() throws {
-            let heights = try [SessionLook.Spacing.tight, .medium, .wide].map { spacing in
-                try height(session("claude:map")) { $0.spacing = spacing }
+            let map = try session("claude:map")
+            let heights = try RowsLook.Spacing.allCases.map { spacing in
+                var list = ListLook()
+                list.rows.spacing = spacing
+                return try #require(ImageRenderer(content: row(map, list)).uiImage).size.height
             }
             #expect(heights[1] == heights[0] + 8 && heights[2] == heights[1] + 8)
         }
 
-        /// The first line goes when nothing is left of it, and what is left of it stays.
-        @Test func theFirstLineGoesWhenItIsEmpty() throws {
+        /// The pills stand in the first line while they fit there, and else have a line of their own.
+        @Test func theFirstLineAlwaysHasTheStatus() throws {
             var plain = Session(id: "claude:1")
             (plain.title, plain.machine, plain.state) = ("One", "laptop", .idle)
             plain.lastEventAt = SampleBoard.now
-            let full = try height(plain) { _ in }
-            let withAge = try height(plain) { ($0.state, $0.status, $0.machine) = (.hidden, .hidden, .hidden) }
             let bare = try height(plain, hidingAll)
-            #expect(bare < withAge && withAge <= full)
-            // The pill has the first line for itself where an age is there, and else its own below the title.
-            let withPill = try height(plain) { ($0.state, $0.status) = (.hidden, .hidden) }
-            #expect(withPill <= full)
-            let pillAlone = try height(plain) {
+            let withPill = try height(plain) {
                 hidingAll(&$0)
-                $0.machine = .always
+                $0.machine = .name
             }
-            #expect(pillAlone > bare)
+            #expect(withPill < bare + 12)
+            plain.machine = "a computer with a name that needs a line of its own"
+            #expect(try height(plain) { _ in } > withPill + 12)
         }
 
         @Test func aRowThatHidesAllStillSaysWhatNeedsALook() async throws {
@@ -193,13 +189,10 @@ extension WindowTests {
             #expect(try await said("claude:map", hidingAll).localizedCaseInsensitiveContains("possibly stuck"))
         }
 
-        /// Also with its status hidden, when it is the state that shows.
         @Test func oneThatIsSetAsideSaysSo() async throws {
             var aside = try session("claude:search")
             aside.status = SessionStatus(.setAside)
             #expect(try await said(aside, ListLook()).contains("Set aside"))
-            let hidden = try await said(aside, listLook { $0.status = .hidden })
-            #expect(hidden.contains("Needs input") && hidden.contains("Should the search also look"), "\(hidden)")
             // It has no edge.
             #expect(try colors(row(aside, listLook(hidingAll)), [1]) == [[255, 255, 255]])
         }
@@ -241,6 +234,23 @@ extension WindowTests {
             // One of a newer collector, or before the list is loaded.
             let unknown = try await saidWithLevels(try marked("claude:keys", "later_on"))
             #expect(unknown.contains("Later on for 12 days"), "\(unknown)")
+        }
+
+        /// With the collector's own list: said in the row and on the page, and off with one action.
+        @Test func aFavoriteIsSaid() async throws {
+            var session = try session("claude:keys")
+            session.switches = ["favorite"]
+            let choices = SampleBoard.busy.data.attention
+            let text = try await Spoken.text(
+                of: row(session, listLook { hidingAll(&$0) }).environment(\.attention, choices))
+            #expect(text.contains("Marked as Favorite"), "\(text)")
+            let page = try await Spoken.text(
+                of: AttentionLines(session: session, moment: moment).environment(\.attention, choices))
+            #expect(page.hasPrefix("Favorite, Stays on the board."), "\(page)")
+            let actions = try await Spoken.actions(
+                of: row(session, ListLook()).environment(\.parts, Sample.now.parts(SampleBoard(SampleBoard.busy)))
+                    .environment(\.menuOffer, MenuOffer(SampleBoard.busy)))
+            #expect(actions.contains("Turn off Favorite") && actions.contains("Turn on Ongoing"), "\(actions)")
         }
 
         @Test func theNoteHasThePlaceOfTheSummary() async throws {
@@ -332,7 +342,7 @@ extension WindowTests {
         @Test func anUnknownIconIsAFlag() async throws {
             await PillIcons.shared.read()
             #expect(PillIcons.shared.icon("lucide:no-such-icon") == nil)
-            for name in ["bell-ring", "bell", "circle-pause", "bell-off", "infinity"] {
+            for name in ["bell-ring", "bell", "circle-pause", "bell-off", "infinity", "star"] {
                 #expect(PillIcons.shared.icon("lucide:\(name)") != nil, "\(name)")
             }
             func picture(_ id: String) throws -> Data {

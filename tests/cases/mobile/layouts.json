@@ -2,15 +2,15 @@
   "about": "Session layouts, where a phone has rules of its own: what it reads in another way, the built-in ones, and one line of branches.",
   "cases": [
     {
-      "name": "the bar of the context",
-      "why": "Not offered here, so it shows as in Full.",
-      "input": {"rule": "choices", "choices": {"context": "bar"}},
-      "expected": {"shown": {"context": "number"}, "written": {"context": "bar"}}
+      "name": "one line of branches",
+      "input": {"rule": "choices", "choices": {"branches": "one_line"}},
+      "expected": {"shown": {"branches": "one_line"}, "written": {"branches": "one_line"}}
     },
     {
-      "name": "one line of branches",
-      "input": {"rule": "choices", "choices": {"repositories": "one_line"}},
-      "expected": {"shown": {"repositories": "one_line"}, "written": {"repositories": "one_line"}}
+      "name": "all branches",
+      "why": "Not offered here, as one session could fill the screen, so it shows as in Full.",
+      "input": {"rule": "choices", "choices": {"branches": "all"}},
+      "expected": {"shown": {"branches": "one_line"}, "written": {"branches": "all"}}
     },
     {
       "name": "nothing is said",
@@ -19,43 +19,39 @@
         "shown": {
           "state": "label",
           "status": "label",
-          "project": "unless_grouped",
-          "account": "unless_grouped",
+          "project": "name",
+          "account": "name",
           "agent": "hidden",
-          "machine": "unless_grouped",
-          "progress": "bar",
+          "machine": "name",
+          "progress": "line",
           "summary": true,
-          "repositories": "one_line",
-          "most_repositories": 3,
+          "branches": "one_line",
           "pulls": "all",
-          "checks": "always",
-          "context": "number",
-          "last_activity": true,
-          "spacing": "tight",
-          "highlight_latest": false,
-          "highlight_fades": true,
-          "stripes": false
+          "context": "pie",
+          "last_activity": true
         },
         "written": {
           "state": "label",
           "status": "label",
-          "project": "unless_grouped",
-          "account": "unless_grouped",
+          "project": "name",
+          "account": "name",
           "agent": "hidden",
-          "machine": "unless_grouped",
-          "progress": "bar",
+          "machine": "name",
+          "progress": "line",
           "summary": true,
-          "repositories": "one_line",
-          "most_repositories": 3,
+          "branches": "one_line",
           "pulls": "all",
-          "checks": "always",
-          "context": "number",
-          "last_activity": true,
-          "spacing": "tight",
-          "highlight_latest": false,
-          "highlight_fades": true,
-          "stripes": false
+          "context": "pie",
+          "last_activity": true
         }
+      }
+    },
+    {
+      "name": "the rows, when nothing is said",
+      "input": {"rule": "rows", "rows": {}},
+      "expected": {
+        "shown": {"highlight": "off", "spacing": "tight", "stripes": false},
+        "written": {"highlight": "off", "spacing": "tight", "stripes": false}
       }
     },
     {"name": "Full", "input": {"rule": "built_in", "id": "full"}, "expected": {"name": "Full", "choices": {}}},
@@ -70,9 +66,8 @@
           "account": "hidden",
           "progress": "count",
           "summary": false,
-          "repositories": "hidden",
+          "branches": "hidden",
           "pulls": "problems",
-          "checks": "unless_passed",
           "context": "from_80"
         }
       }
@@ -88,10 +83,9 @@
           "account": "hidden",
           "machine": "hidden",
           "progress": "hidden",
-          "repositories": "hidden",
+          "branches": "hidden",
           "pulls": "hidden",
-          "context": "from_80",
-          "spacing": "medium"
+          "context": "from_80"
         }
       }
     },
@@ -106,124 +100,9 @@
           "machine": "hidden",
           "progress": "hidden",
           "summary": false,
-          "repositories": "at_most",
-          "most_repositories": 5,
+          "branches": "up_to_5",
           "context": "hidden"
         }
-      }
-    },
-    {
-      "name": "all branches are at most five here",
-      "input": {
-        "rule": "branches",
-        "now": "2026-12-18T12:00:00.000Z",
-        "choices": {"repositories": "all"},
-        "session": {
-          "id": "a",
-          "last_prompt_at": "2026-12-18T11:00:00.000Z",
-          "repos": [
-            {"dir": "../shop", "repo": "github.com/example/shop", "branch": "main", "touched_at": "2026-12-18T11:50:00.000Z"},
-            {"dir": "../docs", "repo": "github.com/example/docs", "branch": "main", "touched_at": "2026-12-18T11:49:00.000Z"},
-            {"dir": "../api", "repo": "github.com/example/api", "branch": "main", "touched_at": "2026-12-18T11:48:00.000Z"},
-            {"dir": "../site", "repo": "github.com/example/site", "branch": "main", "touched_at": "2026-12-18T11:47:00.000Z"},
-            {"dir": "../tools", "repo": "github.com/example/tools", "branch": "main", "touched_at": "2026-12-18T11:46:00.000Z"},
-            {"dir": "../game", "repo": "github.com/example/game", "branch": "main", "touched_at": "2026-12-18T11:45:00.000Z"}
-          ],
-          "forge": [
-            {
-              "dir": "../game",
-              "repo": "github.com/example/game",
-              "pulls": [{"url": "https://github.com/example/game/pull/6", "number": 6, "state": "open", "mergeable": "conflicting"}]
-            }
-          ]
-        }
-      },
-      "expected": {
-        "lines": [
-          {"name": "game", "branch": "main", "pulls": [6]},
-          {"name": "shop", "branch": "main"},
-          {"name": "docs", "branch": "main"},
-          {"name": "api", "branch": "main"},
-          {"name": "site", "branch": "main"}
-        ],
-        "more": 1,
-        "problems": 0
-      }
-    },
-    {
-      "name": "all branches, whatever number is kept",
-      "input": {
-        "rule": "branches",
-        "now": "2026-12-18T12:00:00.000Z",
-        "choices": {"repositories": "all", "most_repositories": 2},
-        "session": {
-          "id": "a",
-          "last_prompt_at": "2026-12-18T11:00:00.000Z",
-          "repos": [
-            {"dir": "../shop", "repo": "github.com/example/shop", "branch": "main", "touched_at": "2026-12-18T11:50:00.000Z"},
-            {"dir": "../docs", "repo": "github.com/example/docs", "branch": "main", "touched_at": "2026-12-18T11:49:00.000Z"},
-            {"dir": "../api", "repo": "github.com/example/api", "branch": "main", "touched_at": "2026-12-18T11:48:00.000Z"},
-            {"dir": "../site", "repo": "github.com/example/site", "branch": "main", "touched_at": "2026-12-18T11:47:00.000Z"},
-            {"dir": "../tools", "repo": "github.com/example/tools", "branch": "main", "touched_at": "2026-12-18T11:46:00.000Z"},
-            {"dir": "../game", "repo": "github.com/example/game", "branch": "main", "touched_at": "2026-12-18T11:45:00.000Z"}
-          ],
-          "forge": [
-            {
-              "dir": "../game",
-              "repo": "github.com/example/game",
-              "pulls": [{"url": "https://github.com/example/game/pull/6", "number": 6, "state": "open", "mergeable": "conflicting"}]
-            }
-          ]
-        }
-      },
-      "expected": {
-        "lines": [
-          {"name": "game", "branch": "main", "pulls": [6]},
-          {"name": "shop", "branch": "main"},
-          {"name": "docs", "branch": "main"},
-          {"name": "api", "branch": "main"},
-          {"name": "site", "branch": "main"}
-        ],
-        "more": 1,
-        "problems": 0
-      }
-    },
-    {
-      "name": "a larger number of the desktop is five here",
-      "input": {
-        "rule": "branches",
-        "now": "2026-12-18T12:00:00.000Z",
-        "choices": {"repositories": "at_most", "most_repositories": 20},
-        "session": {
-          "id": "a",
-          "last_prompt_at": "2026-12-18T11:00:00.000Z",
-          "repos": [
-            {"dir": "../shop", "repo": "github.com/example/shop", "branch": "main", "touched_at": "2026-12-18T11:50:00.000Z"},
-            {"dir": "../docs", "repo": "github.com/example/docs", "branch": "main", "touched_at": "2026-12-18T11:49:00.000Z"},
-            {"dir": "../api", "repo": "github.com/example/api", "branch": "main", "touched_at": "2026-12-18T11:48:00.000Z"},
-            {"dir": "../site", "repo": "github.com/example/site", "branch": "main", "touched_at": "2026-12-18T11:47:00.000Z"},
-            {"dir": "../tools", "repo": "github.com/example/tools", "branch": "main", "touched_at": "2026-12-18T11:46:00.000Z"},
-            {"dir": "../game", "repo": "github.com/example/game", "branch": "main", "touched_at": "2026-12-18T11:45:00.000Z"}
-          ],
-          "forge": [
-            {
-              "dir": "../game",
-              "repo": "github.com/example/game",
-              "pulls": [{"url": "https://github.com/example/game/pull/6", "number": 6, "state": "open", "mergeable": "conflicting"}]
-            }
-          ]
-        }
-      },
-      "expected": {
-        "lines": [
-          {"name": "game", "branch": "main", "pulls": [6]},
-          {"name": "shop", "branch": "main"},
-          {"name": "docs", "branch": "main"},
-          {"name": "api", "branch": "main"},
-          {"name": "site", "branch": "main"}
-        ],
-        "more": 1,
-        "problems": 0
       }
     },
     {
@@ -392,7 +271,7 @@
       "input": {
         "rule": "one_line",
         "now": "2026-12-18T12:00:00.000Z",
-        "choices": {"repositories": "hidden"},
+        "choices": {"branches": "hidden"},
         "session": {
           "id": "a",
           "last_prompt_at": "2026-12-18T11:00:00.000Z",
@@ -446,7 +325,7 @@
       "input": {
         "rule": "one_line",
         "now": "2026-12-18T12:00:00.000Z",
-        "choices": {"repositories": "hidden"},
+        "choices": {"branches": "hidden"},
         "session": {
           "id": "a",
           "last_prompt_at": "2026-12-18T11:00:00.000Z",
@@ -470,7 +349,7 @@
       "input": {
         "rule": "one_line",
         "now": "2026-12-18T12:00:00.000Z",
-        "choices": {"repositories": "hidden"},
+        "choices": {"branches": "hidden"},
         "session": {
           "id": "a",
           "last_prompt_at": "2026-12-18T11:00:00.000Z",
@@ -494,7 +373,7 @@
       "input": {
         "rule": "one_line",
         "now": "2026-12-18T12:00:00.000Z",
-        "choices": {"repositories": "hidden", "pulls": "hidden"},
+        "choices": {"branches": "hidden", "pulls": "hidden"},
         "session": {
           "id": "a",
           "last_prompt_at": "2026-12-18T11:00:00.000Z",
@@ -655,7 +534,7 @@
       "input": {
         "rule": "one_line",
         "now": "2026-12-18T12:00:00.000Z",
-        "choices": {"repositories": "hidden", "pulls": "problems"},
+        "choices": {"branches": "hidden", "pulls": "problems"},
         "session": {
           "id": "a",
           "last_prompt_at": "2026-12-18T11:00:00.000Z",
@@ -709,7 +588,7 @@
       "input": {
         "rule": "one_line",
         "now": "2026-12-18T12:00:00.000Z",
-        "choices": {"repositories": "hidden", "pulls": "problems"},
+        "choices": {"branches": "hidden", "pulls": "problems"},
         "session": {
           "id": "a",
           "last_prompt_at": "2026-12-18T11:00:00.000Z",

@@ -1,9 +1,11 @@
 // The cases that the phone apps share (tests/cases/README.md): reading a session, its status and
 // what depends on me, its list of tasks, and the links that may be opened.
+#include "protocol/Activity.h"
 #include "protocol/PullRequestUrl.h"
 #include "protocol/Session.h"
 #include "support/SharedCases.h"
 
+#include <QJsonArray>
 #include <QTest>
 
 using namespace highraven;
@@ -87,21 +89,87 @@ private slots:
                          {"left_ms"_L1, left ? QJsonValue(qint64(left->count())) : QJsonValue()}}));
     }
 
+    void saysWhenTheNextOneComes_data()
+    {
+        addSharedCases(u"schedules.json"_s, {u"session"_s, u"now"_s});
+    }
+    void saysWhenTheNextOneComes()
+    {
+        const Time now = timeFromText(caseInput().value("now"_L1).toString());
+        QVERIFY(isSet(now));
+        const Session session = sessionOf(caseInput());
+        const auto time = [](std::optional<Time> at) {
+            return at ? QJsonValue(timeToText(*at)) : QJsonValue();
+        };
+        const auto toJson = [&](const std::optional<ReportSchedule> &its) {
+            return its ? QJsonValue(
+                             QJsonObject{{"due"_L1, time(its->due)}, {"ends"_L1, time(its->ends)}})
+                       : QJsonValue();
+        };
+        const QJsonObject both{{"progress"_L1, toJson(session.progressSchedule(now))},
+                               {"summary"_L1, toJson(session.summarySchedule(now))}};
+        COMPARE_WITH_CASE(both);
+    }
+
+    void saysWhatHappenedSince_data()
+    {
+        addSharedCases(u"since_look.json"_s, {u"entries"_s, u"forge"_s, u"look"_s});
+    }
+    void saysWhatHappenedSince()
+    {
+        QList<Activity> entries;
+        for (const QJsonValue &entry : caseInput().value("entries"_L1).toArray())
+            entries.append(Activity::fromJson(entry.toObject()));
+        QList<RepoStatus> forge;
+        for (const QJsonValue &repo : caseInput().value("forge"_L1).toArray())
+            forge.append(RepoStatus::fromJson(repo.toObject()));
+        QJsonArray found;
+        const Time look = timeFromText(caseInput().value("look"_L1).toString());
+        for (const Activity &entry : sinceLook(entries, forge, look)) {
+            QJsonObject json{{"kind"_L1, toText(entry.kind)}};
+            if (entry.kind == ActivityKind::Steps)
+                json.insert("steps"_L1, QJsonArray::fromStringList(entry.steps));
+            if (entry.kind == ActivityKind::Pull) {
+                json.insert("pull"_L1, entry.pull);
+                json.insert("merged"_L1, entry.isMerged);
+            }
+            if (entry.kind == ActivityKind::Need) {
+                json.insert("question"_L1, entry.question);
+                json.insert("reason"_L1, entry.reason);
+            }
+            if (entry.kind == ActivityKind::Summary)
+                json.insert("summary"_L1, entry.summary);
+            found.append(json);
+        }
+        COMPARE_WITH_CASE(found);
+    }
+
     void showsTheProgress_data() { addSharedCases(u"progress.json"_s, {u"session"_s, u"now"_s}); }
     void showsTheProgress()
     {
         const Time now = timeFromText(caseInput().value("now"_L1).toString());
         QVERIFY(isSet(now));
         const auto shown = sessionOf(caseInput()).shownProgress(now);
+        using Source = ShownProgress::Source;
+        QJsonArray steps;
+        if (shown) {
+            for (const Task::Status step : shown->steps)
+                steps.append(toText(step));
+        }
         COMPARE_WITH_CASE(
             shown ? QJsonValue(QJsonObject{
-                        {"source"_L1, shown->isReport ? u"report"_s : u"tasks"_s},
+                        {"source"_L1, shown->source == Source::Both     ? u"both"_s
+                                      : shown->source == Source::Report ? u"report"_s
+                                                                        : u"tasks"_s},
                         {"percent"_L1, shown->percent ? QJsonValue(*shown->percent) : QJsonValue()},
                         {"guess"_L1, shown->isGuess},
                         {"done"_L1, shown->done},
                         {"total"_L1, shown->total},
                         {"step"_L1, shown->step},
+                        {"step_from"_L1, shown->isStepReported ? u"report"_s : u"tasks"_s},
+                        {"steps"_L1, steps.isEmpty() ? QJsonValue() : QJsonValue(steps)},
                         {"old"_L1, shown->isOld},
+                        {"at_least"_L1, shown->isLeftAtLeast},
                         {"left_s"_L1,
                          shown->left ? QJsonValue(qint64(shown->left->count())) : QJsonValue()}})
                   : QJsonValue());

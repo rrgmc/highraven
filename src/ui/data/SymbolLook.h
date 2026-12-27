@@ -5,8 +5,8 @@
 namespace highraven
 {
 
-// How a session shows its state and its status: as a label, as a colored symbol alone with its
-// text in the tooltip (a circle for the state, a square for the status), or not at all.
+// How a session shows its state and its status: as a label, or as a colored symbol alone with its
+// text in the tooltip (a circle for the state, a square for the status).
 struct SymbolLook {
     using Mark = SessionLook::Mark;
 

@@ -5,7 +5,7 @@ import Testing
 /// What is behind the rows of a list.
 @Suite struct ListLookTests {
     /// Each session has the hour in which it was active last, and "|" begins another group.
-    private func grounds(_ hours: String, _ look: SessionLook, by order: SessionOrder = .title) -> String {
+    private func grounds(_ hours: String, _ look: RowsLook, by order: SessionOrder = .title) -> String {
         var sessions: [Session] = []
         var project = 0
         for hour in hours {
@@ -60,8 +60,12 @@ import Testing
         Case("both by last activity", "1324", stripes: true, latest: true, by: .lastActivity, "a=b="),
     ])
     private func whatIsBehindARow(_ one: Case) {
-        let look = changed(SessionLook()) { ($0.stripes, $0.highlightsLatest) = (one.stripes, one.latest) }
-        #expect(grounds(one.hours, look, by: one.order) == one.expected)
+        // Whether it fades does not say where it is.
+        let highlights: [RowsLook.HighlightShown] = one.latest ? [.fades, .stays] : [.off]
+        for highlight in highlights {
+            let look = changed(RowsLook()) { ($0.stripes, $0.highlight) = (one.stripes, highlight) }
+            #expect(grounds(one.hours, look, by: one.order) == one.expected, "\(highlight)")
+        }
     }
 
     @Test func theHighlightStaysAndThenFades() {

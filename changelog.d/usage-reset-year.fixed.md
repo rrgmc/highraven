@@ -1,0 +1,1 @@
+- The account usage shows again when a limit of Claude Code starts again, also when that is in the next year.

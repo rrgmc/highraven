@@ -304,8 +304,8 @@ void WatcherCommandsTest::installsForCodex()
         QVERIFY(skill.contains("only when the user runs $" + one.toUtf8()));
         for (const QByteArray &before : {" /"_ba, "`/"_ba}) // the program's path may have it
             QVERIFY(!skill.contains(before + one.toUtf8()));
-        QVERIFY(!skill.contains("Cron"));
-        QCOMPARE(skill.count('%'), one == kProgressSkill ? 1 : 0); // of "Progress: 65%"
+        QVERIFY(!skill.contains("Cron") && !skill.contains("milestone"));
+        QCOMPARE(skill.count('%'), one == kProgressSkill ? 2 : 0); // of "65%"
     }
 
     const QString claude = at(u"claude home"_s);
@@ -429,8 +429,8 @@ void WatcherCommandsTest::installsForAntigravity()
         const QByteArray skill = file.readAll();
         QVERIFY(skill.startsWith("---\nname: " + one.toUtf8() + "\ndescription: "));
         QVERIFY(!skill.contains("Cron") && !skill.contains("argument-hint"));
-        QVERIFY(!skill.contains("Every:") && !skill.contains("scheduled"));
-        QCOMPARE(skill.count('%'), one == kProgressSkill ? 1 : 0); // of "Progress: 65%"
+        QVERIFY(!skill.contains("every 10m") && !skill.contains("scheduled"));
+        QCOMPARE(skill.count('%'), one == kProgressSkill ? 2 : 0); // of "65%"
         QCOMPARE(
             run({u"skill"_s, u"--agent"_s, u"antigravity"_s, u"--name"_s, one}).output.toUtf8(),
             skill.trimmed());
@@ -482,6 +482,12 @@ void WatcherCommandsTest::writesTheSkill()
     }
     QVERIFY(text.contains("`/highraven-summary forever`"));
     QVERIFY(text.contains("`/highraven-summary stop`"));
+    // It says so by itself at a milestone, only while it comes at an interval.
+    QVERIFY(other.contains("65% · 13/20 · 45m left · every 10m · Accounts page"));
+    QVERIFY(other.contains("\nHigh Raven: 65% · 13/20 · 45m left · Accounts page\n"));
+    // It asks for the time left, which was mostly left out when it was one more choice.
+    QVERIFY(other.contains("- `45m left`: ") && other.contains("send it whenever work is left"));
+    QVERIFY(!text.contains("milestone") && !text.contains("every 10m"));
     QVERIFY(other.contains("`/highraven-progress forever`"));
     QVERIFY(other.contains("`/highraven-progress stop`"));
     QCOMPARE(run({u"skill"_s, u"--name"_s, u"highraven-progress"_s}).output.toUtf8(),

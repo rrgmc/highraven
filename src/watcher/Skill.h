@@ -23,6 +23,10 @@ inline const QString kStopReports = QStringLiteral("stop");
 struct OurSkill {
     Report report = Report::None; // which its reply is, if any: none when it only ends a schedule
     bool isOurs = false;
+    Report about = Report::None; // the same, also when it only ends a schedule
+    bool ends = false;           // it only ends one
+    int everySeconds = 0;        // the interval that it sets up, when it is understood
+    int lastsSeconds = 0;        // and for how long, or 0 for no end that was named
 };
 OurSkill ourSkill(QStringView name, QStringView arguments);
 // "/highraven-summary", alone or with more behind it.

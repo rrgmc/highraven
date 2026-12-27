@@ -481,11 +481,32 @@ Time Board::unseenSince(const Member &member, Time now) const
                                      m_settings.notices.afterFor(kTurnFinished));
 }
 
+Time Board::shownUntil(const Member &member, Time now) const
+{
+    const Session session = labeled(member);
+    Time until = std::max(member.timeline.cameUntil(), session.summaryAt);
+    for (const RepoStatus &repo : session.forge) {
+        for (const PullStatus &pull : repo.pulls) {
+            const Time merged = isSet(pull.mergedAt) ? pull.mergedAt : pull.mergeSeenAt;
+            if (merged <= now)
+                until = std::max(until, merged);
+        }
+    }
+    return until;
+}
+
+Time Board::seenUntil(const Member &member)
+{
+    return std::max(member.seen.until, member.timeline.session().myPromptAt);
+}
+
 bool Board::noteClock(Member &member, Time now) const
 {
     const bool wasStale = std::exchange(member.stale, isStale(member, now));
     const Time unseenBefore = std::exchange(member.unseenSince, unseenSince(member, now));
-    return member.stale != wasStale || member.unseenSince != unseenBefore;
+    const Time seenBefore = std::exchange(member.seenUntil, seenUntil(member));
+    return member.stale != wasStale || member.unseenSince != unseenBefore ||
+           member.seenUntil != seenBefore;
 }
 
 Store::Seen Board::storeSeen(const QString &id, const Store::Seen &before, Time until, Time at,
@@ -694,6 +715,7 @@ Session Board::described(const Member &member, Time now) const
     // Old news is not a crash to look at now.
     session.stuck = session.stuck && !session.stale;
     session.unseenSince = unseenSince(member, now);
+    session.seenUntil = seenUntil(member);
     session.times = member.timeline.timesIn(kNoTime, now);
     addShownStatus(session, member);
     return session;
@@ -967,15 +989,14 @@ void Board::setAttention(const QString &id, const QString &level,
             seenUntil = found.timeline.cameUntil();
         // A computer whose clock is ahead dates my last prompt after this moment, which must not
         // end the level at once.
-        next.insert(Store::Attention::kLevel,
-                    {.value = level,
-                     .note = clean,
-                     .since = std::max(time, session.myPromptAt),
-                     .setAt = time,
-                     .wait = wait,
-                     .knownUntil = found.timeline.cameUntil(),
-                     .changed = 0,
-                     .isUnsent = true});
+        next.insert(Store::Attention::kLevel, {.value = level,
+                                               .note = clean,
+                                               .since = std::max(time, session.myPromptAt),
+                                               .setAt = time,
+                                               .wait = wait,
+                                               .knownUntil = found.timeline.cameUntil(),
+                                               .changed = 0,
+                                               .isUnsent = true});
     }
     changeAttention(id, found, next, time, time, seenUntil);
     emit markMade();
@@ -2118,7 +2139,7 @@ void Board::handleNoticesOf(const QString &sessionId)
     const auto found = m_members.find(sessionId);
     Store::Transaction transaction(m_store);
     const QList<qint64> changed = m_store.handleNoticesOf(sessionId);
-    const Time until = found == m_members.end() ? kNoTime : found->second.timeline.cameUntil();
+    const Time until = found == m_members.end() ? kNoTime : shownUntil(found->second, time);
     const Store::Seen before = found == m_members.end() ? Store::Seen() : found->second.seen;
     const Store::Seen look = storeSeen(sessionId, before, until, time, true);
     transaction.commit();

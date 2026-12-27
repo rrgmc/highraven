@@ -3,8 +3,10 @@ package com.rangelreale.highraven
 import com.rangelreale.highraven.live.Board
 import com.rangelreale.highraven.live.BoardState
 import com.rangelreale.highraven.live.FoundSession
+import com.rangelreale.highraven.meaning.Activity
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.Timeline
+import com.rangelreale.highraven.meaning.sinceLook
 import java.time.Instant
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -34,12 +36,25 @@ data class OpenSession(
     val session: Session? = null,
     /** When [session] was told. Null for one of the last copy, whose times then do not go on. */
     val receivedAt: Instant? = null,
+    /** How far I had seen it when it was opened, which is a look too. Null when I never looked. */
+    val look: Instant? = null,
     /** Null until its first page is there. */
     val timeline: Timeline? = null,
     /** The timeline's last request got no answer. */
     val timelineFailed: Boolean = false,
     val isLoadingOlder: Boolean = false,
 ) {
+    /** What happened since then, by the part of the timeline that is loaded. */
+    val sinceLook: List<Activity>
+        get() = sinceLook(timeline?.entries.orEmpty(), session?.forge.orEmpty(), look)
+
+    internal fun with(told: Session, receivedAt: Instant?) = copy(
+        found = Found.Here,
+        session = told,
+        receivedAt = receivedAt,
+        look = if (session == null) told.seenUntil else look,
+    )
+
     enum class Found {
         /** Nobody has said yet. */
         Looking,
@@ -153,7 +168,7 @@ class SessionDesk(
             if (session != null && session != copy) {
                 // How long ago the first one was told is not known, and refresh() asks for it anew.
                 val receivedAt = if (copy == null || !state.isLive) null else clock()
-                change(target) { it.copy(found = OpenSession.Found.Here, session = session, receivedAt = receivedAt) }
+                change(target) { it.with(session, receivedAt) }
             } else if (session == null) {
                 // It can be archived, so refresh() asks.
                 change(target) { if (it.found == OpenSession.Found.OtherCollector) OpenSession(target) else it }
@@ -172,9 +187,7 @@ class SessionDesk(
                 // The stream can have been quicker, and then what it said is newer.
                 if (isShown(board.state.value) && inCopy(board.state.value) == copy) {
                     when (answer) {
-                        is FoundSession.Here -> change(target) {
-                            it.copy(found = OpenSession.Found.Here, session = answer.session, receivedAt = clock())
-                        }
+                        is FoundSession.Here -> change(target) { it.with(answer.session, clock()) }
                         FoundSession.Unknown -> change(target) { it.copy(found = OpenSession.Found.Unknown) }
                         FoundSession.NoAnswer -> Unit
                     }

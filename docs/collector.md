@@ -53,7 +53,7 @@ The sessions are kept in memory. A start goes through the log once: 4.3 s for 18
 
 The clean-up that deletes old events, once an hour, then deletes the sessions that are too old by `keep_sessions`, in small batches.
 
-- **Which:** those that are archived, whose last event of any kind is that old, and that nothing [keeps on the board](#attention): neither On Hold, Muted nor Ongoing. Bringing one back from the archive by hand starts this clock again too, and so does ending such a level.
+- **Which:** those that are archived, whose last event of any kind is that old, and that nothing [keeps on the board](#attention): neither On Hold, Muted, Ongoing nor Favorite. Bringing one back from the archive by hand starts this clock again too, and so does ending such a level.
 - **Never before its events.** With a `keep_sessions` below `keep_events`, `keep_events` counts. With `keep_events` at `0` no session is deleted.
 - **What goes:** all that is stored of it, with its title, category, level, note and switches, and what it was told of. Its notices go by their own age. My names for accounts, the categories and the looks of pills stay.
 - **What the panels lose:** the session itself, among the archived ones. The feed, the hours and the working times reach only as far back as the log, which had nothing of it any more. An account that no other session has leaves the list of accounts, and gets its name back with its next session.
@@ -117,7 +117,7 @@ I can say [how much a session may disturb me](protocol.md#attention): it has a l
 | Ends | once it told of a finished turn | never | at my next prompt | at my next prompt |
 
 - **"As set"** is what [the settings](#notifications) say. "Always" also tells of a kind that is off there. It changes neither [which computer shows it](#the-computer-in-use) nor [when phones get it](#phones-only-when-away). A kind in no group goes as set. `turn_finished` has no setting, so as set it is never told.
-- **A switch** is a row of what it adds: keeping the session on the board, and making "Merged" news. There is one, [Ongoing](#ongoing).
+- **A switch** is a row of what it adds: keeping the session on the board, and making "Merged" news. There are two: [Ongoing](#ongoing) does both, and [Favorite](#favorite) only the first.
 - **On Hold and Muted end at my next prompt:** `my_prompt_at` of the session is after the time when I set the level. This is worked out and not stored, so a prompt that comes late ends it too, and one from before that comes late does not. [The agent's own prompt](protocol.md#fields-by-type), an answer to a question and a permission do not end it.
 - **The computers' clocks can differ.** When the session's computer is ahead, its last prompt can seem to come after the moment when I set the level. The level then counts from that prompt on, and `since` says that time. When it is behind, a prompt from the first minutes can seem to come before the level, which then ends at the next one.
 - **When I set a level,** what it silences is [handled on every device](#handled-on-one-device). So are the notices of what the session waits for already, when the level leaves that out. A change of the note alone handles nothing.
@@ -171,6 +171,14 @@ The switch `ongoing` says that the session's work has no end, as when it coordin
 - **It changes no notification and no count.** `pr_merged` and `all_merged` are told as for any other session, also of a merge that does not show.
 - **Turned on for a session that reads "Merged",** it counts at once: the session reads "Idle" if I prompted it since the merge. Turned off, it reads "Merged" as before.
 
+### Favorite
+
+The switch `favorite` marks a session that I want to find again. A session is a favorite or not: there are no lists and no names. It stands beside any level, and only I turn it off.
+
+- **The session is kept on the board,** as with On Hold. I can still archive it by hand, and it is a favorite in the archive too.
+- **It changes nothing else:** no notification, no count and no status. A merged favorite still reads "Merged" after my next prompt. For work that goes on after a merge there is [Ongoing](#ongoing), and a session can be both.
+- **A filter can ask for the favorites, or leave them out,** as for [any switch](protocol.md#attention).
+
 ## Seen and unseen
 
 A session is **unseen** from the moment it needs me, fails or finishes a turn, until I look at it. The apps get that as [`unseen_since`](protocol.md#seen-and-unseen), the time of the oldest news that I have not seen. **It says what is new, and never whose move it is:** the status, the state, the counts, the order and the notices do not change with it.
@@ -193,6 +201,7 @@ A session is **unseen** from the moment it needs me, fails or finishes a turn, u
 | I [set it aside](#set-aside), or give it On Hold while it waits for me, which does the same | yes, all that there is: I have read the question |
 | I close a notification, set another level or a switch, or archive it | no |
 
+- **The apps get the time too,** as the session's [`seen_until`](protocol.md#seen-and-unseen), or that of my last prompt when it is later. With it they say [what happened since I last looked](protocol.md#since-i-last-looked). So opening a session counts its summary and its merged pull requests as seen as well, which can come after all that the session did.
 - **One time is stored** for each session, `seen_until`: how far it had come when I last looked, by the clock of the session's computer, as `known_until` of [a level](protocol.md#a-level-as-a-mark) is. News from after it is unseen. It only moves forward. So a late event, a restart or a clock that is wrong brings no old news back.
 - **What I did in the session itself is worked out** from its events, as `my_prompt_at` is, and stays in its base. So a prompt that comes late counts too.
 - **The news is worked out as well,** with the code that says when a turn has finished. Failed and finished turns from after my last prompt stay in the base when the log's events are deleted, the latest 200 at most.
@@ -218,6 +227,14 @@ The collector keeps [the readings](protocol.md#account-usage) that the watchers 
 - **The ID says that it is the same account** for Claude alone. For Codex and Antigravity it [differs on each machine](watcher.md#accounts), so there each machine has an entry of its own. Entries with one name are not made into one: two accounts can have the same name.
 - **It goes** 7 days after it was taken, and with its machine when that is removed.
 - **No history:** only the newest reading is kept, and no notice comes of it.
+- **A secondary** gets the readings of its own computer, and of [others that report to it](one-app.md#a-secondary-for-other-computers), from their watchers. Nothing is copied from the primary.
+
+## Computer load
+
+The collector keeps [how busy each computer is](protocol.md#computer-load): the newest reading of each, in memory alone. There is no history, and no notice comes of it.
+
+- **A computer that stops sending stays,** with the time of its last reading, so the panel can say how old it is. It goes when the machine is removed, or when the collector restarts.
+- **A computer that was paired again** has another ID and the same name. Its new reading takes the place of the old one once that is out of date, so two computers with one name both stay.
 - **A secondary** gets the readings of its own computer, and of [others that report to it](one-app.md#a-secondary-for-other-computers), from their watchers. Nothing is copied from the primary.
 
 ## Activity

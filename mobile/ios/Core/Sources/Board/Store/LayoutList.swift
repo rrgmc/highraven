@@ -2,9 +2,9 @@ import Foundation
 import Meaning
 import Observation
 
-/// This device's session layouts, in one file beside the views (docs/milestones.md, M24). A change counts at
-/// once, in every view that uses the layout. A file that is damaged, or that a newer version made, is not
-/// written over, and the lists then look as in Full.
+/// This device's session layouts, and how the rows of all lists look, in one file beside the views
+/// (docs/milestones.md, M24). A change counts at once, in every view that it is about. A file that is damaged,
+/// or that a newer version made, is not written over, and the lists then look as in Full.
 @MainActor
 @Observable
 public final class LayoutList {

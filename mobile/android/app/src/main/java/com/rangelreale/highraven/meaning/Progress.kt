@@ -31,13 +31,15 @@ data class Progress(
     val etaSeconds: Int = 0,
     /** How often it reports: 0 when it does so only when it is asked. */
     val everySeconds: Int = 0,
+    /** When that ends by itself. */
+    val until: Instant? = null,
     val goal: String = "",
     /** What it works on. */
     val now: String = "",
     val next: String = "",
     val steps: List<Task> = emptyList(),
 ) {
-    val isEmpty: Boolean get() = copy(everySeconds = 0) == Progress()
+    val isEmpty: Boolean get() = copy(everySeconds = 0, until = null) == Progress()
 
     /** What it works on: [now], or else the step in progress, the next one, or the goal. */
     val current: String get() = now.ifEmpty { steps.current?.text ?: next.ifEmpty { goal } }
@@ -51,6 +53,7 @@ data class Progress(
         }
         if (etaSeconds > 0) put("eta_seconds", JsonPrimitive(etaSeconds))
         if (everySeconds > 0) put("every_seconds", JsonPrimitive(everySeconds))
+        say("until", until)
         say("goal", goal)
         say("now", now)
         say("next", next)
@@ -67,38 +70,81 @@ data class Progress(
                 percent != null && json.flag("guess"),
                 json.int("done").coerceIn(0, total),
                 total,
-                json.seconds("eta_seconds"),
-                json.seconds("every_seconds"),
+                json.reportSeconds("eta_seconds"),
+                json.reportSeconds("every_seconds"),
+                json.time("until").takeIf { json.reportSeconds("every_seconds") > 0 },
                 cleanLine(json.text("goal"), MAX_TEXT),
                 cleanLine(json.text("now"), MAX_TEXT),
                 cleanLine(json.text("next"), MAX_TEXT),
                 tasksFrom(json.objects("steps")),
             ).takeUnless { it.isEmpty }
         }
-
-        /** 0 for one that cannot be. */
-        private fun JsonObject.seconds(key: String): Int = int(key).takeIf { it in 1..MAX_SECONDS } ?: 0
     }
 }
 
+/** A time that a report gives, or 0 for one that cannot be. */
+internal fun JsonObject.reportSeconds(key: String): Int = int(key).takeIf { it in 1..MAX_SECONDS } ?: 0
+
+/** The most steps that a bar draws one by one. */
+const val MOST_DRAWN_STEPS = 12
+
 /**
- * What a session's line of progress shows: its agent's own list of tasks while it works, or what it
- * reported, whichever says more now.
+ * What a session's line of progress shows: its agent's own list of tasks while it works, what it
+ * reported, or both together (docs/protocol.md, "Progress").
  */
 data class ShownProgress(
-    val isReport: Boolean,
-    val percent: Int?,
-    val isGuess: Boolean,
-    val done: Int,
-    val total: Int,
-    val step: String,
+    val source: Source,
+    val percent: Int? = null,
+    val isGuess: Boolean = false,
+    val done: Int = 0,
+    val total: Int = 0,
+    val step: String = "",
+    /** Else it is the one in progress in the list. */
+    val isStepReported: Boolean = false,
     /** The list may be out of date, or I asked something else since the report. */
-    val isOld: Boolean,
+    val isOld: Boolean = false,
     /** When the step of the list began, or the report was made. */
-    val since: Instant?,
-    /** Of a report: [reportedLeft]. */
+    val since: Instant? = null,
+    /** [reportedLeft], or else [checksLeft]. */
     val secondsLeft: Long? = null,
-)
+    /** Of the checks: more work may follow them. */
+    val isLeftAtLeast: Boolean = false,
+    /**
+     * One for each step, when they are few enough. Those of a report's count are in no order of
+     * their own: the first ones are done, and the next one goes on.
+     */
+    val steps: List<TaskStatus> = emptyList(),
+) {
+    enum class Source { Tasks, Report, Both }
+
+    val hasReport: Boolean get() = source != Source.Tasks
+    val hasTasks: Boolean get() = source != Source.Report
+}
+
+/**
+ * Reports that come at an interval: when the next one does, unless the last one was sent, and when
+ * they end by themselves, when they do.
+ */
+data class ReportSchedule(val due: Instant?, val ends: Instant?) {
+    companion object {
+        /** By a report of [at]. Null when none is to come any more: the time is over, or one was left out. */
+        internal fun after(at: Instant?, everySeconds: Int, until: Instant?, now: Instant): ReportSchedule? {
+            if (everySeconds <= 0 || at == null || now >= at.plusSeconds(2L * everySeconds)) return null
+            if (until != null && now >= until) return null
+            val next = at.plusSeconds(everySeconds.toLong())
+            return ReportSchedule(next.takeIf { until == null || it <= until }, until)
+        }
+    }
+}
+
+/** When its next progress report comes, when they do at an interval. */
+fun Session.progressSchedule(now: Instant): ReportSchedule? =
+    progress?.takeIf { state != SessionState.Ended }?.let { ReportSchedule.after(progressAt, it.everySeconds, it.until, now) }
+
+/** The same of its summaries. */
+fun Session.summarySchedule(now: Instant): ReportSchedule? =
+    if (summary.isEmpty() || state == SessionState.Ended) null
+    else ReportSchedule.after(summaryAt, summaryEverySeconds, summaryUntil, now)
 
 /** One that was all done says nothing of what I asked since. */
 private fun Session.currentReport(now: Instant): Progress? =
@@ -127,17 +173,71 @@ fun Session.reportedLeft(now: Instant): Long? {
     return (eta - Duration.between(progressAt, until).seconds.coerceAtLeast(0)).takeIf { it > 0 }
 }
 
+/**
+ * How many seconds the checks of its open pull requests still run, the longest of them. Null for
+ * less than a minute.
+ */
+fun Session.checksLeft(now: Instant): Long? =
+    forge.flatMap { it.pulls }.filter { it.isOpen }.mapNotNull { it.checks?.secondsLeft(it.polledAt, now) }.maxOrNull()?.takeIf { it >= 60 }
+
 /** Null when neither its list of tasks nor a report says anything of now. */
 fun Session.shownProgress(now: Instant): ShownProgress? {
+    val shown = listOrReport(now) ?: return null
+    if (shown.secondsLeft != null || shown.isOld || shown.percent == 100 || state == SessionState.Ended) return shown
+    // Work goes on after the checks as a rule, so theirs is the least that it takes.
+    val left = checksLeft(now) ?: return shown
+    return shown.copy(secondsLeft = left, isLeftAtLeast = true)
+}
+
+private fun Session.listOrReport(now: Instant): ShownProgress? {
     // In another state the list says where it stopped, not what goes on.
     val step = tasks.current?.takeIf { state == SessionState.Working }
-    val report = currentReport(now)
-    val isListNewer = !tasksMayBeOutOfDate && (progressAt.orOldest() < tasksAt.orOldest() || wasAskedSinceReport)
-    if (step != null && (report == null || isListNewer)) {
-        val done = tasks.completed
-        return ShownProgress(false, done * 100 / tasks.size, false, done, tasks.size, step.text, tasksMayBeOutOfDate, step.startedAt)
-    }
-    return report?.let {
-        ShownProgress(true, it.percent, it.isGuess, it.done, it.total, it.current, isProgressOutdated(now), progressAt, reportedLeft(now))
-    }
+    val report = currentReport(now) ?: return step?.let(::shownTasks)
+    // What may be out of date gives way to the other.
+    if (step == null || tasksMayBeOutOfDate) return shownReport(report, now)
+    val list = shownTasks(step)
+    if (wasAskedSinceReport) return list
+    // Work of its list that goes on is not all done.
+    val hasPercent = report.percent != null && report.percent < 100
+    val isStepReported = progressAt.orOldest() >= tasksAt.orOldest() && report.now.isNotEmpty()
+    return list.copy(
+        source = ShownProgress.Source.Both,
+        percent = if (hasPercent) report.percent else list.percent,
+        isGuess = hasPercent && report.isGuess,
+        step = if (isStepReported) report.now else list.step,
+        isStepReported = isStepReported,
+        since = if (isStepReported) progressAt else list.since,
+        secondsLeft = reportedLeft(now),
+    )
 }
+
+private fun Session.shownTasks(step: Task): ShownProgress = ShownProgress(
+    source = ShownProgress.Source.Tasks,
+    percent = tasks.completed * 100 / tasks.size,
+    done = tasks.completed,
+    total = tasks.size,
+    step = step.text,
+    isOld = tasksMayBeOutOfDate,
+    since = step.startedAt,
+    steps = if (tasks.size <= MOST_DRAWN_STEPS) tasks.map { it.status } else emptyList(),
+)
+
+private fun Session.shownReport(report: Progress, now: Instant): ShownProgress = ShownProgress(
+    source = ShownProgress.Source.Report,
+    percent = report.percent,
+    isGuess = report.isGuess,
+    done = report.done,
+    total = report.total,
+    step = report.current,
+    isStepReported = true,
+    isOld = isProgressOutdated(now),
+    since = progressAt,
+    secondsLeft = reportedLeft(now),
+    steps = List(report.total.takeIf { it <= MOST_DRAWN_STEPS } ?: 0) {
+        when {
+            it < report.done -> TaskStatus.Completed
+            it == report.done -> TaskStatus.InProgress
+            else -> TaskStatus.Pending
+        }
+    },
+)

@@ -68,6 +68,20 @@ bool Session::hasReportToShow(Time now) const
     return progress && !isProgressOutdated(now - kOutdatedReportShows);
 }
 
+std::optional<ReportSchedule> Session::progressSchedule(Time now) const
+{
+    if (!progress || state == SessionState::Ended)
+        return std::nullopt;
+    return scheduleAfter(progressAt, progress->everySeconds, progress->until, now);
+}
+
+std::optional<ReportSchedule> Session::summarySchedule(Time now) const
+{
+    if (summary.isEmpty() || state == SessionState::Ended)
+        return std::nullopt;
+    return scheduleAfter(summaryAt, summaryEverySeconds, summaryUntil, now);
+}
+
 std::optional<std::chrono::seconds> Session::reportedLeft(Time now) const
 {
     if (!progress || progress->etaSeconds == 0 || progress->percent == 100 || !isSet(progressAt) ||
@@ -83,36 +97,85 @@ std::optional<std::chrono::seconds> Session::reportedLeft(Time now) const
     return left > std::chrono::seconds(0) ? std::optional(left) : std::nullopt;
 }
 
+std::optional<std::chrono::seconds> Session::checksLeft(Time now) const
+{
+    std::optional<std::chrono::seconds> longest;
+    for (const RepoStatus &repo : forge) {
+        for (const PullStatus &pull : repo.pulls) {
+            if (pull.isOpen() && pull.checks)
+                longest = std::max(longest, pull.checks->left(pull.polledAt, now));
+        }
+    }
+    return longest >= std::chrono::minutes(1) ? longest : std::nullopt;
+}
+
 std::optional<ShownProgress> Session::shownProgress(Time now) const
 {
+    using Source = ShownProgress::Source;
     // In another state the list says where it stopped, not what goes on.
     const Task *step = state == SessionState::Working ? currentTask(tasks) : nullptr;
     // One that was all done says nothing of what I asked since.
     const bool hasReport =
         hasReportToShow(now) && !(wasAskedSinceReport() && progress->percent == 100);
     const bool listIsOld = tasksMayBeOutOfDate();
-    if (step && (!hasReport || (!listIsOld && (progressAt < tasksAt || wasAskedSinceReport())))) {
-        const int done = completedTasks(tasks);
-        const int total = int(tasks.size());
-        return ShownProgress{.isReport = false,
-                             .percent = percentOf(done, total),
-                             .isGuess = false,
-                             .done = done,
-                             .total = total,
-                             .step = step->text,
-                             .isOld = listIsOld,
-                             .left = std::nullopt};
-    }
-    if (!hasReport)
+    if (!hasReport && !step)
         return std::nullopt;
-    return ShownProgress{.isReport = true,
-                         .percent = progress->percent,
-                         .isGuess = progress->isGuess,
-                         .done = progress->done,
-                         .total = progress->total,
-                         .step = progress->current(),
-                         .isOld = isProgressOutdated(now),
-                         .left = reportedLeft(now)};
+
+    // Work goes on after the checks as a rule, so theirs is the least that it takes.
+    const auto withLeft = [this, now](ShownProgress shown) {
+        if (shown.hasReport())
+            shown.left = reportedLeft(now);
+        if (!shown.left && !shown.isOld && shown.percent != 100 && state != SessionState::Ended) {
+            shown.left = checksLeft(now);
+            shown.isLeftAtLeast = shown.left.has_value();
+        }
+        return shown;
+    };
+
+    ShownProgress shown;
+    // What may be out of date gives way to the other.
+    shown.source = !hasReport              ? Source::Tasks
+                   : !step || listIsOld    ? Source::Report
+                   : wasAskedSinceReport() ? Source::Tasks
+                                           : Source::Both;
+    if (shown.hasTasks()) {
+        shown.done = completedTasks(tasks);
+        shown.total = int(tasks.size());
+        shown.percent = percentOf(shown.done, shown.total);
+        shown.step = step->text;
+        shown.isOld = listIsOld;
+        if (shown.total <= kMostDrawnSteps) {
+            for (const Task &task : tasks)
+                shown.steps.append(task.status);
+        }
+    }
+    if (!shown.hasReport())
+        return withLeft(shown);
+
+    // Work of its list that goes on is not all done.
+    if (!shown.hasTasks() || (progress->percent && *progress->percent < 100)) {
+        shown.percent = progress->percent;
+        shown.isGuess = progress->isGuess;
+    }
+    if (shown.source == Source::Both) {
+        if (progressAt >= tasksAt && !progress->now.isEmpty()) {
+            shown.step = progress->now;
+            shown.isStepReported = true;
+        }
+        return withLeft(shown);
+    }
+    shown.done = progress->done;
+    shown.total = progress->total;
+    shown.step = progress->current();
+    shown.isStepReported = true;
+    shown.isOld = isProgressOutdated(now);
+    if (shown.total <= kMostDrawnSteps) {
+        for (int i = 0; i < shown.total; ++i)
+            shown.steps.append(i < shown.done    ? Task::Status::Completed
+                               : i == shown.done ? Task::Status::InProgress
+                                                 : Task::Status::Pending);
+    }
+    return withLeft(shown);
 }
 
 QJsonObject SubagentRun::toJson() const
@@ -180,6 +243,8 @@ QJsonObject Session::toJson() const
     put(json, "summary"_L1, summary);
     put(json, "summary_at"_L1, summaryAt);
     put(json, "summary_source"_L1, toText(summarySource));
+    put(json, "summary_every_seconds"_L1, qint64(summaryEverySeconds));
+    put(json, "summary_until"_L1, summaryUntil);
     if (progress) {
         json.insert("progress"_L1, progress->toJson());
         put(json, "progress_at"_L1, progressAt);
@@ -215,6 +280,7 @@ QJsonObject Session::toJson() const
     if (attention)
         json.insert("attention"_L1, attention->toJson());
     put(json, "unseen_since"_L1, unseenSince);
+    put(json, "seen_until"_L1, seenUntil);
     put(json, "switches"_L1, switches);
     put(json, "stuck"_L1, stuck);
     put(json, "stale"_L1, stale);
@@ -264,6 +330,9 @@ Session Session::fromJson(const QJsonObject &json)
     session.summary = json.value("summary"_L1).toString();
     session.summaryAt = timeAt(json, "summary_at"_L1);
     session.summarySource = summarySourceFromText(json.value("summary_source"_L1).toString());
+    session.summaryEverySeconds = reportSeconds(json, "summary_every_seconds"_L1);
+    if (session.summaryEverySeconds > 0)
+        session.summaryUntil = timeAt(json, "summary_until"_L1);
     session.progress = Progress::fromJson(json.value("progress"_L1).toObject());
     if (session.progress)
         session.progressAt = timeAt(json, "progress_at"_L1);
@@ -293,6 +362,7 @@ Session Session::fromJson(const QJsonObject &json)
     if (json.value("attention"_L1).isObject())
         session.attention = SessionAttention::fromJson(json.value("attention"_L1).toObject());
     session.unseenSince = timeAt(json, "unseen_since"_L1);
+    session.seenUntil = timeAt(json, "seen_until"_L1);
     session.switches = textsAt(json, "switches"_L1);
     session.stuck = json.value("stuck"_L1).toBool();
     session.stale = json.value("stale"_L1).toBool();

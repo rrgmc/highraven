@@ -1,0 +1,1 @@
+- windows: with PowerShell as the shell of Claude Code, whether `/highraven-progress every 1 minute` sends its one line with the `·` between its parts intact. `tst_sessionqueues` and `tst_progresstext` read it from UTF-8 files.

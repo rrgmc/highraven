@@ -439,7 +439,7 @@ class SessionMenuTest {
         withAttention()
         val since = SampleBoard.now.minusSeconds(12 * 24 * 3600)
         val session = board.state.value.data.sessions.first()
-            .copy(attention = SessionAttention("held", "waits for the design team", since), switches = listOf("endless", "gone_since"))
+            .copy(attention = SessionAttention("held", "waits for the design team", since), switches = listOf("endless", "favorite", "gone_since"))
         change { all -> all.map { if (it.id == session.id) session else it } }
         obey()
         show(details = session)
@@ -447,6 +447,8 @@ class SessionMenuTest {
         text("Waits for something outside.").assertIsDisplayed()
         text("Ongoing").assertIsDisplayed()
         text("Work without an end.").assertIsDisplayed()
+        text("Favorite").assertIsDisplayed()
+        text("Easy to find.").assertIsDisplayed()
         // One that is not in the list goes by its ID.
         text("Gone since").assertIsDisplayed()
         text("Its level leaves it out").performScrollTo().assertIsDisplayed()

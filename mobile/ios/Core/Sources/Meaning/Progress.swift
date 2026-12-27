@@ -21,6 +21,8 @@ public struct SessionProgress: Hashable, Sendable {
     public var etaSeconds = 0
     /// How often it reports: 0 when it does so only when it is asked.
     public var everySeconds = 0
+    /// When that ends by itself.
+    public var until: Instant?
     public var goal = ""
     /// What it works on.
     public var now = ""
@@ -37,6 +39,7 @@ public struct SessionProgress: Hashable, Sendable {
         done = min(max(json.int("done"), 0), total)
         etaSeconds = Self.seconds(json.int("eta_seconds"))
         everySeconds = Self.seconds(json.int("every_seconds"))
+        until = everySeconds > 0 ? json.time("until") : nil
         goal = cleanLine(json.text("goal"), maxLength: maxText)
         now = cleanLine(json.text("now"), maxLength: maxText)
         next = cleanLine(json.text("next"), maxLength: maxText)
@@ -44,11 +47,12 @@ public struct SessionProgress: Hashable, Sendable {
         // An interval alone says nothing of the work.
         var said = self
         said.everySeconds = 0
+        said.until = nil
         if said == SessionProgress() { return nil }
     }
 
     /// 0 for one that cannot be.
-    private static func seconds(_ value: Int) -> Int { (1...maxSeconds).contains(value) ? value : 0 }
+    static func seconds(_ value: Int) -> Int { (1...maxSeconds).contains(value) ? value : 0 }
 
     public var json: JSONObject {
         var json: JSONObject = [:]
@@ -60,6 +64,7 @@ public struct SessionProgress: Hashable, Sendable {
         }
         if etaSeconds > 0 { json["eta_seconds"] = .integer(etaSeconds) }
         if everySeconds > 0 { json["every_seconds"] = .integer(everySeconds) }
+        json.say("until", until)
         json.say("goal", goal)
         json.say("now", now)
         json.say("next", next)
@@ -73,21 +78,59 @@ public struct SessionProgress: Hashable, Sendable {
     }
 }
 
-/// What a session's line of progress shows: its agent's own list of tasks while it works, or what it
-/// reported, whichever says more now.
+/// What a session's line of progress shows: its agent's own list of tasks while it works, what it reported, or
+/// both together (docs/protocol.md, "Progress").
 public struct ShownProgress: Hashable, Sendable {
-    public var isReport: Bool
+    public enum Source: String, Sendable { case tasks, report, both }
+
+    /// The most steps that a bar draws one by one.
+    public static let mostDrawnSteps = 12
+
+    public var source: Source
     public var percent: Int?
-    public var isGuess: Bool
-    public var done: Int
-    public var total: Int
-    public var step: String
+    public var isGuess = false
+    public var done = 0
+    public var total = 0
+    public var step = ""
+    /// Else it is the one in progress in the list.
+    public var isStepReported = false
     /// The list may be out of date, or I asked something else since the report.
-    public var isOld: Bool
+    public var isOld = false
     /// When the step of the list began, or the report was made.
     public var since: Instant?
-    /// Of a report: `Session.reportedLeft(now:)`.
+    /// `Session.reportedLeft(now:)`, or else `Session.checksLeft(now:)`.
     public var secondsLeft: Int?
+    /// Of the checks: more work may follow them.
+    public var isLeftAtLeast = false
+    /// One for each step, when they are few enough. Those of a report's count are in no order of their own: the
+    /// first ones are done, and the next one goes on.
+    public var steps: [TaskStatus] = []
+
+    public var hasReport: Bool { source != .tasks }
+    public var hasTasks: Bool { source != .report }
+}
+
+extension ShownProgress {
+    /// Only the time left, for where a list or a report says the rest.
+    public init(secondsLeft: Int?, isLeftAtLeast: Bool = false) {
+        self.init(source: .report, percent: nil, secondsLeft: secondsLeft, isLeftAtLeast: isLeftAtLeast)
+    }
+}
+
+/// Reports that come at an interval: when the next one does, unless the last one was sent, and when they end by
+/// themselves, when they do.
+public struct ReportSchedule: Hashable, Sendable {
+    public var due: Instant?
+    public var ends: Instant?
+
+    /// By a report of `at`. Nil when none is to come any more: the time is over, or one was left out.
+    init?(after at: Instant?, every seconds: Int, until: Instant?, now: Instant) {
+        guard seconds > 0, let at, now < at.adding(seconds: 2 * seconds) else { return nil }
+        if let until, now >= until { return nil }
+        let next = at.adding(seconds: seconds)
+        ends = until
+        due = until.map { next <= $0 } ?? true ? next : nil
+    }
 }
 
 extension Session {
@@ -130,22 +173,72 @@ extension Session {
         return left > 0 ? left : nil
     }
 
+    /// When its next progress report or summary comes, when they do at an interval.
+    public func progressSchedule(now: Instant) -> ReportSchedule? {
+        guard let progress, state != .ended else { return nil }
+        return ReportSchedule(after: progressAt, every: progress.everySeconds, until: progress.until, now: now)
+    }
+    public func summarySchedule(now: Instant) -> ReportSchedule? {
+        if summary.isEmpty || state == .ended { return nil }
+        return ReportSchedule(after: summaryAt, every: summaryEverySeconds, until: summaryUntil, now: now)
+    }
+
+    /// How many seconds the checks of its open pull requests still run, the longest of them. Nil for less than
+    /// a minute.
+    public func checksLeft(now: Instant) -> Int? {
+        let left = forge.flatMap(\.pulls).filter(\.isOpen).compactMap {
+            $0.checks?.secondsLeft(polledAt: $0.polledAt, now: now)
+        }
+        return left.max().flatMap { $0 >= 60 ? $0 : nil }
+    }
+
     /// Nil when neither its list of tasks nor a report says anything of now.
     public func shownProgress(now: Instant) -> ShownProgress? {
-        let report = currentReport(now: now)
-        let isListNewer = !tasksMayBeOutOfDate && (progressAt.orOldest < tasksAt.orOldest || wasAskedSinceReport)
+        guard var shown = listOrReport(now: now) else { return nil }
+        // Work goes on after the checks as a rule, so theirs is the least that it takes.
+        if shown.secondsLeft == nil, !shown.isOld, shown.percent != 100, state != .ended,
+            let left = checksLeft(now: now)
+        {
+            (shown.secondsLeft, shown.isLeftAtLeast) = (left, true)
+        }
+        return shown
+    }
+
+    private func listOrReport(now: Instant) -> ShownProgress? {
         // In another state the list says where it stopped, not what goes on.
-        if state == .working, let step = tasks.current, report == nil || isListNewer {
-            let done = tasks.completed
-            return ShownProgress(
-                isReport: false, percent: done * 100 / tasks.count, isGuess: false, done: done, total: tasks.count,
-                step: step.text, isOld: tasksMayBeOutOfDate, since: step.startedAt)
+        let step = state == .working ? tasks.current : nil
+        let report = currentReport(now: now)
+        // What may be out of date gives way to the other.
+        guard let report else { return step.map(shownTasks) }
+        guard let step, !tasksMayBeOutOfDate else { return shown(report, now: now) }
+        var shown = shownTasks(step)
+        if wasAskedSinceReport { return shown }
+        shown.source = .both
+        // Work of its list that goes on is not all done.
+        if let percent = report.percent, percent < 100 { (shown.percent, shown.isGuess) = (percent, report.isGuess) }
+        shown.secondsLeft = reportedLeft(now: now)
+        if progressAt.orOldest >= tasksAt.orOldest, !report.now.isEmpty {
+            (shown.step, shown.isStepReported, shown.since) = (report.now, true, progressAt)
         }
-        return report.map {
-            ShownProgress(
-                isReport: true, percent: $0.percent, isGuess: $0.isGuess, done: $0.done, total: $0.total,
-                step: $0.current, isOld: isProgressOutdated(now: now), since: progressAt,
-                secondsLeft: reportedLeft(now: now))
-        }
+        return shown
+    }
+
+    private func shownTasks(_ step: SessionTask) -> ShownProgress {
+        let done = tasks.completed
+        return ShownProgress(
+            source: .tasks, percent: done * 100 / tasks.count, done: done, total: tasks.count, step: step.text,
+            isOld: tasksMayBeOutOfDate, since: step.startedAt,
+            steps: tasks.count <= ShownProgress.mostDrawnSteps ? tasks.map(\.status) : [])
+    }
+
+    private func shown(_ report: SessionProgress, now: Instant) -> ShownProgress {
+        let isCounted = (1...ShownProgress.mostDrawnSteps).contains(report.total)
+        return ShownProgress(
+            source: .report, percent: report.percent, isGuess: report.isGuess, done: report.done,
+            total: report.total, step: report.current, isStepReported: true, isOld: isProgressOutdated(now: now),
+            since: progressAt, secondsLeft: reportedLeft(now: now),
+            steps: isCounted
+                ? (0..<report.total).map { $0 < report.done ? .completed : $0 == report.done ? .inProgress : .pending }
+                : [])
     }
 }

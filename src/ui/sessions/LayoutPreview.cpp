@@ -1,5 +1,6 @@
 #include "ui/sessions/LayoutPreview.h"
 
+#include "protocol/Account.h"
 #include "ui/data/SessionContext.h"
 #include "ui/data/SessionListModel.h"
 #include "ui/rows/RowListView.h"
@@ -53,8 +54,9 @@ private:
 class LayoutPreview::Model : public SessionRowModel
 {
 public:
-    Model(Time now, QObject *parent) : SessionRowModel(parent), m_now(now)
+    Model(Time now, const RowsLook &rows, QObject *parent) : SessionRowModel(parent), m_now(now)
     {
+        m_rowsLook = rows;
         m_settings.group.clear();
         m_settings.order = SessionOrder::Start;
         for (const SessionPointer &known : previewSessions(now))
@@ -75,11 +77,14 @@ private:
     void fill()
     {
         SessionRows built = rowsOf(m_sessions, {}, m_settings, {}, m_now);
-        takeFields(built, m_look, m_settings.group, {});
+        takeFields(built, m_look, m_settings.group, m_accounts);
         setRows(std::move(built.rows));
     }
 
     const Time m_now;
+    // Two, as of one alone there is no pill, and its choice would seem to do nothing.
+    const QList<Account> m_accounts{{.id = u"1"_s, .agent = {}, .name = u"1"_s, .places = {}},
+                                    {.id = u"2"_s, .agent = {}, .name = u"2"_s, .places = {}}};
     QHash<QString, SessionPointer> m_sessions;
 };
 
@@ -108,10 +113,10 @@ protected:
 
 } // namespace
 
-LayoutPreview::LayoutPreview(const PillLooks &looks, QWidget *parent)
+LayoutPreview::LayoutPreview(const PillLooks &looks, const RowsLook &rows, QWidget *parent)
     : QWidget(parent),
       m_context(new Context(looks, this)),
-      m_model(new Model(m_context->asOf(), this))
+      m_model(new Model(m_context->asOf(), rows, this))
 {
     setObjectName(u"layoutPreview"_s);
     m_list = new RowListView(m_model, new PreviewDelegate(*m_model, *m_context, this), this);

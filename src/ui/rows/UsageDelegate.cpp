@@ -1,6 +1,7 @@
 #include "ui/rows/UsageDelegate.h"
 
 #include "ui/data/Texts.h"
+#include "ui/rows/ShareMeter.h"
 
 #include <algorithm>
 
@@ -15,19 +16,6 @@ namespace
 constexpr int kPadding = 4;
 constexpr int kLeft = 10;
 constexpr int kIndent = 8;
-constexpr int kMeterHeight = 6;
-constexpr int kLeastMeter = 48;
-constexpr int kMostMeter = 240;
-// In percent. The number is bold from the first on, so that the color says nothing alone.
-constexpr int kNearlyFull = 80;
-constexpr int kFull = 95;
-
-QColor colorOf(int used)
-{
-    return used >= kFull         ? rowcolors::bad
-           : used >= kNearlyFull ? rowcolors::attention
-                                 : rowcolors::busy;
-}
 
 QString readToolTip(const UsageRow &row)
 {
@@ -152,32 +140,24 @@ void UsageDelegate::arrangeLimit(RowDrawing &drawing, const UsageRow &row, int r
         return;
     }
     const int share = *row.limit.used;
-    const int shareWidth = style.width(u"100%"_s, Look::Strong);
+    const int shareWidth = sharemeter::numberWidth(style);
     const auto fits = [&](int timeWidth) {
-        return at + kLeastMeter + shareWidth + 3 * RowLine::kGap + timeWidth <= right;
+        return at + sharemeter::kLeastWidth + shareWidth + 3 * RowLine::kGap + timeWidth <= right;
     };
     const bool isLong = fits(longWidth);
     const int timeWidth = isLong ? longWidth : fits(shortWidth) ? shortWidth : 0;
     const int forTime = timeWidth > 0 ? timeWidth + 2 * RowLine::kGap : 0;
     const int meterWidth =
-        std::min(kMostMeter, right - at - RowLine::kGap - shareWidth - forTime);
-    if (meterWidth >= kLeastMeter / 2) {
+        std::min(sharemeter::kMostWidth, right - at - RowLine::kGap - shareWidth - forTime);
+    if (meterWidth >= sharemeter::kLeastWidth / 2) {
         RowLine bar(drawing, style, at, at + meterWidth, kPadding, height);
-        if (RowPart *meter = bar.shape(RowPart::Kind::Meter, meterWidth, kMeterHeight)) {
-            meter->share = share / 100.0;
-            meter->color = colorOf(share);
+        if (RowPart *meter = sharemeter::placeBar(bar, share, meterWidth))
             meter->toolTip = toolTip;
-        }
         at += meterWidth + RowLine::kGap;
     }
     RowLine shares(drawing, style, at, at + shareWidth, kPadding, height);
-    if (RowPart *text = shares.column(u"%1%"_s.arg(share),
-                                      share >= kNearlyFull ? Look::Strong : Look::Plain,
-                                      shareWidth)) {
+    if (RowPart *text = sharemeter::placeNumber(shares, share, style))
         text->toolTip = toolTip;
-        if (share >= kNearlyFull)
-            text->color = colorOf(share);
-    }
     if (timeWidth == 0 || !isSet(row.limit.resetsAt))
         return;
     at += shareWidth + 2 * RowLine::kGap;

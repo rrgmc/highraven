@@ -1,0 +1,56 @@
+{
+  "about": "How the rows of all session lists look, as a file has it: how each choice shows, and what is written back.",
+  "cases": [
+    {
+      "name": "the highlight fades",
+      "input": {"rows": {"highlight": "fades"}},
+      "expected": {"shown": {"highlight": "fades"}, "written": {"highlight": "fades"}}
+    },
+    {
+      "name": "the highlight stays",
+      "input": {"rows": {"highlight": "stays"}},
+      "expected": {"shown": {"highlight": "stays"}, "written": {"highlight": "stays"}}
+    },
+    {
+      "name": "no highlight",
+      "input": {"rows": {"highlight": "off"}},
+      "expected": {"shown": {"highlight": "off"}, "written": {"highlight": "off"}}
+    },
+    {
+      "name": "tight rows",
+      "input": {"rows": {"spacing": "tight"}},
+      "expected": {"shown": {"spacing": "tight"}, "written": {"spacing": "tight"}}
+    },
+    {
+      "name": "medium rows",
+      "input": {"rows": {"spacing": "medium"}},
+      "expected": {"shown": {"spacing": "medium"}, "written": {"spacing": "medium"}}
+    },
+    {
+      "name": "wide rows",
+      "input": {"rows": {"spacing": "wide"}},
+      "expected": {"shown": {"spacing": "wide"}, "written": {"spacing": "wide"}}
+    },
+    {
+      "name": "stripes",
+      "input": {"rows": {"stripes": true}},
+      "expected": {"shown": {"stripes": true}, "written": {"stripes": true}}
+    },
+    {
+      "name": "no stripes",
+      "input": {"rows": {"stripes": false}},
+      "expected": {"shown": {"stripes": false}, "written": {"stripes": false}}
+    },
+    {
+      "name": "a value of a newer version",
+      "why": "It shows as when nothing is said, and is written back.",
+      "input": {"rows": {"spacing": "none", "font": "large"}},
+      "expected": {"shown": {"spacing": "tight"}, "written": {"spacing": "none", "font": "large"}}
+    },
+    {
+      "name": "a change leaves the others as they were",
+      "input": {"rows": {"spacing": "none", "font": "large", "highlight": "off"}, "change": {"highlight": "stays"}},
+      "expected": {"shown": {"spacing": "tight", "highlight": "stays"}, "written": {"spacing": "none", "font": "large", "highlight": "stays"}}
+    }
+  ]
+}
