@@ -1,0 +1,1 @@
+- The percentage of `/highraven-progress` goes by the time that the work took and the time left, so it no longer stands still through a long last step. Run the agent setup again on each computer to get it.
