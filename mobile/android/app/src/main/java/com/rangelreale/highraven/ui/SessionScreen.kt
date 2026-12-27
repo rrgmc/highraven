@@ -59,6 +59,7 @@ import com.rangelreale.highraven.meaning.Progress
 import com.rangelreale.highraven.meaning.ReportSchedule
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionState
+import com.rangelreale.highraven.meaning.ShownProgress
 import com.rangelreale.highraven.meaning.StatusKind
 import com.rangelreale.highraven.meaning.SummarySource
 import com.rangelreale.highraven.meaning.TagStatus
@@ -323,13 +324,13 @@ private fun scheduleText(schedule: ReportSchedule, isDue: Int, comes: Int, ends:
 @Composable
 private fun Reported(session: Session, progress: Progress, now: Instant) {
     val isOld = session.isProgressOutdated(now)
+    val shown = session.shownProgress(now)
     val known = listOfNotNull(
         progress.percent?.let { percentText(it, progress.isGuess) },
         if (progress.total > 0) stringResource(R.string.progress_count, progress.done, progress.total) else null,
-        leftText(session.reportedLeft(now)),
+        leftText(shown?.takeIf { it.hasReport } ?: ShownProgress(ShownProgress.Source.Report, secondsLeft = session.reportedLeft(now))),
     ).joinToString(", ")
     Section(if (known.isEmpty()) stringResource(R.string.progress) else stringResource(R.string.progress_title, known)) {
-        val shown = session.shownProgress(now)
         if (shown != null && shown.steps.isNotEmpty()) {
             StepsBar(shown.steps, shown.isOld, Modifier.fillMaxWidth())
         } else if (progress.percent != null) {

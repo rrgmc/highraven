@@ -300,6 +300,9 @@ object Texts {
     fun checksLeft(seconds: Long): String =
         if (seconds < MINUTE) "<1 min" else "~${duration(seconds + MINUTE - 1)}"
 
+    /** The least that it takes, as more may follow: ">3 min". */
+    fun leastLeft(seconds: Long): String = ">${duration(seconds)}"
+
     /** Of a filter: "last 24 h". */
     fun maxAge(age: Duration): String {
         val seconds = age.seconds

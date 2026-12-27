@@ -35,6 +35,10 @@ struct Checks {
     QList<Failing> failing;        // can be fewer than `failed`
     std::optional<int> etaSeconds; // when they were polled; only when it is known
 
+    // How long the ones that run still take, by what was known at `polledAt`. Nothing when that is
+    // not known, and below zero when they take longer.
+    std::optional<std::chrono::seconds> left(Time polledAt, Time now) const;
+
     QJsonObject toJson() const;
     static Checks fromJson(const QJsonObject &json);
     bool operator==(const Checks &) const = default;

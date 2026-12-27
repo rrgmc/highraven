@@ -402,15 +402,17 @@ internal fun ProgressBar(percent: Int, isOld: Boolean, modifier: Modifier = Modi
 internal fun percentText(percent: Int, isGuess: Boolean): String =
     stringResource(if (isGuess) R.string.percent_guess else R.string.percent, percent)
 
-/** "~30 min left". */
+/** "~30 min left", or ">30 min left" when more may follow. */
 @Composable
-internal fun leftText(seconds: Long?): String? = seconds?.let { stringResource(R.string.checks_left, Texts.checksLeft(it)) }
+internal fun leftText(progress: ShownProgress): String? = progress.secondsLeft?.let {
+    stringResource(R.string.checks_left, if (progress.isLeftAtLeast) Texts.leastLeft(it) else Texts.checksLeft(it))
+}
 
 /** "2/4 Share the database · 3 min", or "2/4 · ~30 min left · Share the database · 3 min", without what is not known. */
 @Composable
 internal fun progressText(progress: ShownProgress, now: Instant): String {
     val count = if (progress.total > 0) "${progress.done}/${progress.total}" else ""
-    val left = leftText(progress.secondsLeft)
+    val left = leftText(progress)
     val text = listOf(count, left.orEmpty(), progress.step).filter { it.isNotEmpty() }.joinToString(if (left == null) " " else " · ")
     if (progress.isOld && !progress.hasReport) return stringResource(R.string.step_out_of_date, text)
     return listOf(text, Texts.age(progress.since, now)).filter { it.isNotEmpty() }.joinToString(" · ")

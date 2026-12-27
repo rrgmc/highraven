@@ -1,5 +1,5 @@
 {
-  "about": "What the line of progress of a session shows: its agent's own list of tasks, what it reported, or both together, or null for nothing. A report says the time left in `eta_seconds`, and how often it comes in `every_seconds`. `steps` are those that a bar draws one by one.",
+  "about": "What the line of progress of a session shows: its agent's own list of tasks, what it reported, or both together, or null for nothing. A report says the time left in `eta_seconds`, and how often it comes in `every_seconds`. Without it, the checks of an open pull request say how long the work takes `at_least`. `steps` are those that a bar draws one by one.",
   "cases": [
     {
       "name": "neither a list nor a report",
@@ -10,7 +10,7 @@
       "name": "the list while it works",
       "why": "One of three, rounded down.",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "my_prompt_at": "2026-12-18T11:00:00.000Z", "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:30:00.000Z"}, {"text": "Test", "status": "pending"}], "tasks_at": "2026-12-18T11:30:00.000Z"}},
-      "expected": {"source": "tasks", "percent": 33, "guess": false, "done": 1, "total": 3, "step": "Build", "step_from": "tasks", "old": false, "left_s": null, "steps": ["completed", "in_progress", "pending"]}
+      "expected": {"source": "tasks", "percent": 33, "guess": false, "done": 1, "total": 3, "step": "Build", "step_from": "tasks", "old": false, "left_s": null, "at_least": false, "steps": ["completed", "in_progress", "pending"]}
     },
     {
       "name": "no list in another state",
@@ -21,37 +21,37 @@
     {
       "name": "a list that may be out of date",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "my_prompt_at": "2026-12-18T11:00:00.000Z", "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:30:00.000Z"}, {"text": "Test", "status": "pending"}], "tasks_at": "2026-12-18T11:30:00.000Z", "compacted_at": "2026-12-18T11:40:00.000Z"}},
-      "expected": {"source": "tasks", "percent": 33, "guess": false, "done": 1, "total": 3, "step": "Build", "step_from": "tasks", "old": true, "left_s": null, "steps": ["completed", "in_progress", "pending"]}
+      "expected": {"source": "tasks", "percent": 33, "guess": false, "done": 1, "total": 3, "step": "Build", "step_from": "tasks", "old": true, "left_s": null, "at_least": false, "steps": ["completed", "in_progress", "pending"]}
     },
     {
       "name": "a report with a count",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "my_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 65, "done": 13, "total": 20, "goal": "Move the pages", "now": "Accounts page"}, "progress_at": "2026-12-18T11:40:00.000Z"}},
-      "expected": {"source": "report", "percent": 65, "guess": false, "done": 13, "total": 20, "step": "Accounts page", "step_from": "report", "old": false, "left_s": null, "steps": null}
+      "expected": {"source": "report", "percent": 65, "guess": false, "done": 13, "total": 20, "step": "Accounts page", "step_from": "report", "old": false, "left_s": null, "at_least": false, "steps": null}
     },
     {
       "name": "a guess alone",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "my_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 60, "guess": true}, "progress_at": "2026-12-18T11:40:00.000Z"}},
-      "expected": {"source": "report", "percent": 60, "guess": true, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": null, "steps": null}
+      "expected": {"source": "report", "percent": 60, "guess": true, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": null, "at_least": false, "steps": null}
     },
     {
       "name": "the step of a report's own list",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "my_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 50, "goal": "Ship it", "next": "Test", "steps": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress"}]}, "progress_at": "2026-12-18T11:40:00.000Z"}},
-      "expected": {"source": "report", "percent": 50, "guess": false, "done": 0, "total": 0, "step": "Build", "step_from": "report", "old": false, "left_s": null, "steps": null}
+      "expected": {"source": "report", "percent": 50, "guess": false, "done": 0, "total": 0, "step": "Build", "step_from": "report", "old": false, "left_s": null, "at_least": false, "steps": null}
     },
     {
       "name": "what comes next, when nothing goes on",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "my_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 50, "goal": "Ship it", "next": "Test"}, "progress_at": "2026-12-18T11:40:00.000Z"}},
-      "expected": {"source": "report", "percent": 50, "guess": false, "done": 0, "total": 0, "step": "Test", "step_from": "report", "old": false, "left_s": null, "steps": null}
+      "expected": {"source": "report", "percent": 50, "guess": false, "done": 0, "total": 0, "step": "Test", "step_from": "report", "old": false, "left_s": null, "at_least": false, "steps": null}
     },
     {
       "name": "the goal, when nothing else is said",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "my_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 50, "goal": "Ship it"}, "progress_at": "2026-12-18T11:40:00.000Z"}},
-      "expected": {"source": "report", "percent": 50, "guess": false, "done": 0, "total": 0, "step": "Ship it", "step_from": "report", "old": false, "left_s": null, "steps": null}
+      "expected": {"source": "report", "percent": 50, "guess": false, "done": 0, "total": 0, "step": "Ship it", "step_from": "report", "old": false, "left_s": null, "at_least": false, "steps": null}
     },
     {
       "name": "a report from before the last prompt",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "my_prompt_at": "2026-12-18T11:20:00.000Z", "progress": {"percent": 65, "done": 13, "total": 20, "goal": "Move the pages", "now": "Accounts page"}, "progress_at": "2026-12-18T11:10:00.000Z"}},
-      "expected": {"source": "report", "percent": 65, "guess": false, "done": 13, "total": 20, "step": "Accounts page", "step_from": "report", "old": true, "left_s": null, "steps": null}
+      "expected": {"source": "report", "percent": 65, "guess": false, "done": 13, "total": 20, "step": "Accounts page", "step_from": "report", "old": true, "left_s": null, "at_least": false, "steps": null}
     },
     {
       "name": "one that was all done, from before the last prompt",
@@ -62,38 +62,38 @@
     {
       "name": "all done",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "my_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 100}, "progress_at": "2026-12-18T11:40:00.000Z"}},
-      "expected": {"source": "report", "percent": 100, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": null, "steps": null}
+      "expected": {"source": "report", "percent": 100, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": null, "at_least": false, "steps": null}
     },
     {
       "name": "a list that is newer than the report",
       "why": "The steps are the list's, and the percentage is the report's. What it works on is from the newer one.",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "my_prompt_at": "2026-12-18T11:00:00.000Z", "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:30:00.000Z"}, {"text": "Test", "status": "pending"}], "tasks_at": "2026-12-18T11:50:00.000Z", "progress": {"percent": 65, "done": 13, "total": 20, "goal": "Move the pages", "now": "Accounts page"}, "progress_at": "2026-12-18T11:40:00.000Z"}},
-      "expected": {"source": "both", "percent": 65, "guess": false, "done": 1, "total": 3, "step": "Build", "step_from": "tasks", "old": false, "left_s": null, "steps": ["completed", "in_progress", "pending"]}
+      "expected": {"source": "both", "percent": 65, "guess": false, "done": 1, "total": 3, "step": "Build", "step_from": "tasks", "old": false, "left_s": null, "at_least": false, "steps": ["completed", "in_progress", "pending"]}
     },
     {
       "name": "a report that is newer than the list",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "my_prompt_at": "2026-12-18T11:00:00.000Z", "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:30:00.000Z"}, {"text": "Test", "status": "pending"}], "tasks_at": "2026-12-18T11:30:00.000Z", "progress": {"percent": 65, "done": 13, "total": 20, "goal": "Move the pages", "now": "Accounts page"}, "progress_at": "2026-12-18T11:40:00.000Z"}},
-      "expected": {"source": "both", "percent": 65, "guess": false, "done": 1, "total": 3, "step": "Accounts page", "step_from": "report", "old": false, "left_s": null, "steps": ["completed", "in_progress", "pending"]}
+      "expected": {"source": "both", "percent": 65, "guess": false, "done": 1, "total": 3, "step": "Accounts page", "step_from": "report", "old": false, "left_s": null, "at_least": false, "steps": ["completed", "in_progress", "pending"]}
     },
     {
       "name": "a newer list that may be out of date gives way",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "my_prompt_at": "2026-12-18T11:00:00.000Z", "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:30:00.000Z"}, {"text": "Test", "status": "pending"}], "tasks_at": "2026-12-18T11:50:00.000Z", "compacted_at": "2026-12-18T11:55:00.000Z", "progress": {"percent": 65, "done": 13, "total": 20, "goal": "Move the pages", "now": "Accounts page"}, "progress_at": "2026-12-18T11:40:00.000Z"}},
-      "expected": {"source": "report", "percent": 65, "guess": false, "done": 13, "total": 20, "step": "Accounts page", "step_from": "report", "old": false, "left_s": null, "steps": null}
+      "expected": {"source": "report", "percent": 65, "guess": false, "done": 13, "total": 20, "step": "Accounts page", "step_from": "report", "old": false, "left_s": null, "at_least": false, "steps": null}
     },
     {
       "name": "a list goes before a report from before the last prompt",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "my_prompt_at": "2026-12-18T11:20:00.000Z", "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:30:00.000Z"}, {"text": "Test", "status": "pending"}], "tasks_at": "2026-12-18T10:30:00.000Z", "progress": {"percent": 65, "done": 13, "total": 20, "goal": "Move the pages", "now": "Accounts page"}, "progress_at": "2026-12-18T11:10:00.000Z"}},
-      "expected": {"source": "tasks", "percent": 33, "guess": false, "done": 1, "total": 3, "step": "Build", "step_from": "tasks", "old": false, "left_s": null, "steps": ["completed", "in_progress", "pending"]}
+      "expected": {"source": "tasks", "percent": 33, "guess": false, "done": 1, "total": 3, "step": "Build", "step_from": "tasks", "old": false, "left_s": null, "at_least": false, "steps": ["completed", "in_progress", "pending"]}
     },
     {
       "name": "numbers out of range",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "my_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 140, "done": 9, "total": 4}, "progress_at": "2026-12-18T11:40:00.000Z"}},
-      "expected": {"source": "report", "percent": 100, "guess": false, "done": 4, "total": 4, "step": "", "step_from": "report", "old": false, "left_s": null, "steps": ["completed", "completed", "completed", "completed"]}
+      "expected": {"source": "report", "percent": 100, "guess": false, "done": 4, "total": 4, "step": "", "step_from": "report", "old": false, "left_s": null, "at_least": false, "steps": ["completed", "completed", "completed", "completed"]}
     },
     {
       "name": "a report without a percentage",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "my_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"goal": "Ship it", "guess": true}, "progress_at": "2026-12-18T11:40:00.000Z"}},
-      "expected": {"source": "report", "percent": null, "guess": false, "done": 0, "total": 0, "step": "Ship it", "step_from": "report", "old": false, "left_s": null, "steps": null}
+      "expected": {"source": "report", "percent": null, "guess": false, "done": 0, "total": 0, "step": "Ship it", "step_from": "report", "old": false, "left_s": null, "at_least": false, "steps": null}
     },
     {
       "name": "a report that says nothing is none",
@@ -104,82 +104,82 @@
       "name": "the time left goes down while work goes on",
       "why": "45 minutes, 20 minutes ago.",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "background", "my_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 60, "eta_seconds": 2700}, "progress_at": "2026-12-18T11:40:00.000Z"}},
-      "expected": {"source": "report", "percent": 60, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": 1500, "steps": null}
+      "expected": {"source": "report", "percent": 60, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": 1500, "at_least": false, "steps": null}
     },
     {
       "name": "the time left stands still while the session is stopped",
       "why": "It went on for 5 minutes after the report.",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "my_prompt_at": "2026-12-18T11:00:00.000Z", "state_since": "2026-12-18T11:45:00.000Z", "progress": {"percent": 60, "eta_seconds": 2700}, "progress_at": "2026-12-18T11:40:00.000Z"}},
-      "expected": {"source": "report", "percent": 60, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": 2400, "steps": null}
+      "expected": {"source": "report", "percent": 60, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": 2400, "at_least": false, "steps": null}
     },
     {
       "name": "the time left of a session that waits for me",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "needs_input", "my_prompt_at": "2026-12-18T11:00:00.000Z", "state_since": "2026-12-18T11:40:00.000Z", "progress": {"percent": 60, "eta_seconds": 2700}, "progress_at": "2026-12-18T11:40:00.000Z"}},
-      "expected": {"source": "report", "percent": 60, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": 2700, "steps": null}
+      "expected": {"source": "report", "percent": 60, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": 2700, "at_least": false, "steps": null}
     },
     {
       "name": "one that stopped before its report",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "my_prompt_at": "2026-12-18T11:00:00.000Z", "state_since": "2026-12-18T11:39:00.000Z", "progress": {"percent": 60, "eta_seconds": 2700}, "progress_at": "2026-12-18T11:40:00.000Z"}},
-      "expected": {"source": "report", "percent": 60, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": 2700, "steps": null}
+      "expected": {"source": "report", "percent": 60, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": 2700, "at_least": false, "steps": null}
     },
     {
       "name": "the time left is over",
       "why": "It was wrong, and nobody knows a better one.",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "background", "my_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 60, "eta_seconds": 1200}, "progress_at": "2026-12-18T11:40:00.000Z"}},
-      "expected": {"source": "report", "percent": 60, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": null, "steps": null}
+      "expected": {"source": "report", "percent": 60, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": null, "at_least": false, "steps": null}
     },
     {
       "name": "no time left once the session ended",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "ended", "my_prompt_at": "2026-12-18T11:00:00.000Z", "state_since": "2026-12-18T11:41:00.000Z", "progress": {"percent": 60, "eta_seconds": 2700}, "progress_at": "2026-12-18T11:40:00.000Z"}},
-      "expected": {"source": "report", "percent": 60, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": null, "steps": null}
+      "expected": {"source": "report", "percent": 60, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": null, "at_least": false, "steps": null}
     },
     {
       "name": "no time left when all is done",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "background", "my_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 100, "eta_seconds": 2700}, "progress_at": "2026-12-18T11:40:00.000Z"}},
-      "expected": {"source": "report", "percent": 100, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": null, "steps": null}
+      "expected": {"source": "report", "percent": 100, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": null, "at_least": false, "steps": null}
     },
     {
       "name": "no time left from before my last prompt",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "last_prompt_at": "2026-12-18T11:50:00.000Z", "my_prompt_at": "2026-12-18T11:50:00.000Z", "progress": {"percent": 60, "eta_seconds": 2700}, "progress_at": "2026-12-18T11:40:00.000Z"}},
-      "expected": {"source": "report", "percent": 60, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": true, "left_s": null, "steps": null}
+      "expected": {"source": "report", "percent": 60, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": true, "left_s": null, "at_least": false, "steps": null}
     },
     {
       "name": "the time left alone is a report",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "background", "my_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"eta_seconds": 2700}, "progress_at": "2026-12-18T11:40:00.000Z"}},
-      "expected": {"source": "report", "percent": null, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": 1500, "steps": null}
+      "expected": {"source": "report", "percent": null, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": 1500, "at_least": false, "steps": null}
     },
     {
       "name": "a report of the future",
       "why": "Another computer's clock is ahead.",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "background", "my_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 60, "eta_seconds": 2700}, "progress_at": "2026-12-18T12:01:00.000Z"}},
-      "expected": {"source": "report", "percent": 60, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": 2700, "steps": null}
+      "expected": {"source": "report", "percent": 60, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": 2700, "at_least": false, "steps": null}
     },
     {
       "name": "a time left that cannot be",
       "why": "More than 7 days.",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "background", "my_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 60, "eta_seconds": 604801}, "progress_at": "2026-12-18T11:40:00.000Z"}},
-      "expected": {"source": "report", "percent": 60, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": null, "steps": null}
+      "expected": {"source": "report", "percent": 60, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": null, "at_least": false, "steps": null}
     },
     {
       "name": "a list has the time left of the report",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "my_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 60, "eta_seconds": 2700}, "progress_at": "2026-12-18T11:40:00.000Z", "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:30:00.000Z"}], "tasks_at": "2026-12-18T11:50:00.000Z"}},
-      "expected": {"source": "both", "percent": 60, "guess": false, "done": 1, "total": 2, "step": "Build", "step_from": "tasks", "old": false, "left_s": 1500, "steps": ["completed", "in_progress"]}
+      "expected": {"source": "both", "percent": 60, "guess": false, "done": 1, "total": 2, "step": "Build", "step_from": "tasks", "old": false, "left_s": 1500, "at_least": false, "steps": ["completed", "in_progress"]}
     },
     {
       "name": "a prompt of its own goes on with the same work",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "last_prompt_at": "2026-12-18T11:50:00.000Z", "my_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 60, "eta_seconds": 2700}, "progress_at": "2026-12-18T11:40:00.000Z"}},
-      "expected": {"source": "report", "percent": 60, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": 1500, "steps": null}
+      "expected": {"source": "report", "percent": 60, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": 1500, "at_least": false, "steps": null}
     },
     {
       "name": "another report is about to come",
       "why": "One can come late, so the report counts until one was left out.",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "last_prompt_at": "2026-12-18T11:50:00.000Z", "my_prompt_at": "2026-12-18T11:50:00.000Z", "progress": {"percent": 60, "eta_seconds": 2700, "every_seconds": 900}, "progress_at": "2026-12-18T11:40:00.000Z"}},
-      "expected": {"source": "report", "percent": 60, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": 1500, "steps": null}
+      "expected": {"source": "report", "percent": 60, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": 1500, "at_least": false, "steps": null}
     },
     {
       "name": "a report at an interval was left out",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "last_prompt_at": "2026-12-18T11:50:00.000Z", "my_prompt_at": "2026-12-18T11:50:00.000Z", "progress": {"percent": 60, "eta_seconds": 2700, "every_seconds": 600}, "progress_at": "2026-12-18T11:40:00.000Z"}},
-      "expected": {"source": "report", "percent": 60, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": true, "left_s": null, "steps": null}
+      "expected": {"source": "report", "percent": 60, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": true, "left_s": null, "at_least": false, "steps": null}
     },
     {
       "name": "all done says nothing of what was asked since, also at an interval",
@@ -194,7 +194,7 @@
     {
       "name": "one that is out of date, just before it is dropped",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "my_prompt_at": "2026-12-18T11:50:00.000Z", "progress": {"percent": 60}, "progress_at": "2026-12-18T11:01:00.000Z"}},
-      "expected": {"source": "report", "percent": 60, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": true, "left_s": null, "steps": null}
+      "expected": {"source": "report", "percent": 60, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": true, "left_s": null, "at_least": false, "steps": null}
     },
     {
       "name": "one that is out of date is dropped after an hour",
@@ -206,7 +206,7 @@
       "name": "one at an interval, just before it is dropped",
       "why": "It is out of date only after two intervals, and the hour begins then.",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "my_prompt_at": "2026-12-18T11:50:00.000Z", "progress": {"percent": 60, "every_seconds": 900}, "progress_at": "2026-12-18T10:31:00.000Z"}},
-      "expected": {"source": "report", "percent": 60, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": true, "left_s": null, "steps": null}
+      "expected": {"source": "report", "percent": 60, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": true, "left_s": null, "at_least": false, "steps": null}
     },
     {
       "name": "one at an interval is dropped too",
@@ -217,63 +217,137 @@
       "name": "an old report stays while nothing else was asked",
       "why": "It is still the last word on the work.",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "my_prompt_at": "2026-12-18T05:00:00.000Z", "progress": {"percent": 60}, "progress_at": "2026-12-18T06:00:00.000Z"}},
-      "expected": {"source": "report", "percent": 60, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": null, "steps": null}
+      "expected": {"source": "report", "percent": 60, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": null, "at_least": false, "steps": null}
     },
     {
       "name": "a list that may be out of date shows once the report is dropped",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "my_prompt_at": "2026-12-18T11:50:00.000Z", "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T10:10:00.000Z"}], "tasks_at": "2026-12-18T10:10:00.000Z", "compacted_at": "2026-12-18T10:20:00.000Z", "progress": {"percent": 60}, "progress_at": "2026-12-18T11:00:00.000Z"}},
-      "expected": {"source": "tasks", "percent": 50, "guess": false, "done": 1, "total": 2, "step": "Build", "step_from": "tasks", "old": true, "left_s": null, "steps": ["completed", "in_progress"]}
+      "expected": {"source": "tasks", "percent": 50, "guess": false, "done": 1, "total": 2, "step": "Build", "step_from": "tasks", "old": true, "left_s": null, "at_least": false, "steps": ["completed", "in_progress"]}
     },
     {
       "name": "a newer report that says nothing of its work",
       "why": "The list says it.",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "my_prompt_at": "2026-12-18T11:00:00.000Z", "tasks": [{"text": "Step 1", "status": "completed"}, {"text": "Step 2", "status": "in_progress", "started_at": "2026-12-18T11:30:00.000Z"}], "tasks_at": "2026-12-18T11:30:00.000Z", "progress": {"percent": 60, "guess": true}, "progress_at": "2026-12-18T11:40:00.000Z"}},
-      "expected": {"source": "both", "percent": 60, "guess": true, "done": 1, "total": 2, "step": "Step 2", "step_from": "tasks", "old": false, "left_s": null, "steps": ["completed", "in_progress"]}
+      "expected": {"source": "both", "percent": 60, "guess": true, "done": 1, "total": 2, "step": "Step 2", "step_from": "tasks", "old": false, "left_s": null, "at_least": false, "steps": ["completed", "in_progress"]}
     },
     {
       "name": "a report without a percentage beside a list",
       "why": "It is counted from the list.",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "my_prompt_at": "2026-12-18T11:00:00.000Z", "tasks": [{"text": "Step 1", "status": "completed"}, {"text": "Step 2", "status": "in_progress", "started_at": "2026-12-18T11:30:00.000Z"}], "tasks_at": "2026-12-18T11:30:00.000Z", "progress": {"now": "Accounts page", "eta_seconds": 2700}, "progress_at": "2026-12-18T11:40:00.000Z"}},
-      "expected": {"source": "both", "percent": 50, "guess": false, "done": 1, "total": 2, "step": "Accounts page", "step_from": "report", "old": false, "left_s": 1500, "steps": ["completed", "in_progress"]}
+      "expected": {"source": "both", "percent": 50, "guess": false, "done": 1, "total": 2, "step": "Accounts page", "step_from": "report", "old": false, "left_s": 1500, "at_least": false, "steps": ["completed", "in_progress"]}
     },
     {
       "name": "a report that was all done beside a list that goes on",
       "why": "The list knows of more to do.",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "my_prompt_at": "2026-12-18T11:00:00.000Z", "tasks": [{"text": "Step 1", "status": "completed"}, {"text": "Step 2", "status": "in_progress", "started_at": "2026-12-18T11:30:00.000Z"}], "tasks_at": "2026-12-18T11:50:00.000Z", "progress": {"percent": 100}, "progress_at": "2026-12-18T11:40:00.000Z"}},
-      "expected": {"source": "both", "percent": 50, "guess": false, "done": 1, "total": 2, "step": "Step 2", "step_from": "tasks", "old": false, "left_s": null, "steps": ["completed", "in_progress"]}
+      "expected": {"source": "both", "percent": 50, "guess": false, "done": 1, "total": 2, "step": "Step 2", "step_from": "tasks", "old": false, "left_s": null, "at_least": false, "steps": ["completed", "in_progress"]}
     },
     {
       "name": "a list with a step that failed",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "my_prompt_at": "2026-12-18T11:00:00.000Z", "tasks": [{"text": "Step 1", "status": "completed"}, {"text": "Step 2", "status": "failed"}, {"text": "Step 3", "status": "in_progress", "started_at": "2026-12-18T11:30:00.000Z"}, {"text": "Step 4", "status": "pending"}], "tasks_at": "2026-12-18T11:30:00.000Z"}},
-      "expected": {"source": "tasks", "percent": 25, "guess": false, "done": 1, "total": 4, "step": "Step 3", "step_from": "tasks", "old": false, "left_s": null, "steps": ["completed", "failed", "in_progress", "pending"]}
+      "expected": {"source": "tasks", "percent": 25, "guess": false, "done": 1, "total": 4, "step": "Step 3", "step_from": "tasks", "old": false, "left_s": null, "at_least": false, "steps": ["completed", "failed", "in_progress", "pending"]}
     },
     {
       "name": "a list that is not done in its order",
       "why": "Each step keeps its place.",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "my_prompt_at": "2026-12-18T11:00:00.000Z", "tasks": [{"text": "Step 1", "status": "pending"}, {"text": "Step 2", "status": "completed"}, {"text": "Step 3", "status": "in_progress", "started_at": "2026-12-18T11:30:00.000Z"}], "tasks_at": "2026-12-18T11:30:00.000Z"}},
-      "expected": {"source": "tasks", "percent": 33, "guess": false, "done": 1, "total": 3, "step": "Step 3", "step_from": "tasks", "old": false, "left_s": null, "steps": ["pending", "completed", "in_progress"]}
+      "expected": {"source": "tasks", "percent": 33, "guess": false, "done": 1, "total": 3, "step": "Step 3", "step_from": "tasks", "old": false, "left_s": null, "at_least": false, "steps": ["pending", "completed", "in_progress"]}
     },
     {
       "name": "the most steps that are drawn one by one",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "my_prompt_at": "2026-12-18T11:00:00.000Z", "tasks": [{"text": "Step 1", "status": "completed"}, {"text": "Step 2", "status": "completed"}, {"text": "Step 3", "status": "completed"}, {"text": "Step 4", "status": "completed"}, {"text": "Step 5", "status": "completed"}, {"text": "Step 6", "status": "completed"}, {"text": "Step 7", "status": "in_progress", "started_at": "2026-12-18T11:30:00.000Z"}, {"text": "Step 8", "status": "pending"}, {"text": "Step 9", "status": "pending"}, {"text": "Step 10", "status": "pending"}, {"text": "Step 11", "status": "pending"}, {"text": "Step 12", "status": "pending"}], "tasks_at": "2026-12-18T11:30:00.000Z"}},
-      "expected": {"source": "tasks", "percent": 50, "guess": false, "done": 6, "total": 12, "step": "Step 7", "step_from": "tasks", "old": false, "left_s": null, "steps": ["completed", "completed", "completed", "completed", "completed", "completed", "in_progress", "pending", "pending", "pending", "pending", "pending"]}
+      "expected": {"source": "tasks", "percent": 50, "guess": false, "done": 6, "total": 12, "step": "Step 7", "step_from": "tasks", "old": false, "left_s": null, "at_least": false, "steps": ["completed", "completed", "completed", "completed", "completed", "completed", "in_progress", "pending", "pending", "pending", "pending", "pending"]}
     },
     {
       "name": "too many steps to draw one by one",
       "why": "Then the bar has only the percentage.",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "my_prompt_at": "2026-12-18T11:00:00.000Z", "tasks": [{"text": "Step 1", "status": "completed"}, {"text": "Step 2", "status": "completed"}, {"text": "Step 3", "status": "completed"}, {"text": "Step 4", "status": "completed"}, {"text": "Step 5", "status": "completed"}, {"text": "Step 6", "status": "completed"}, {"text": "Step 7", "status": "in_progress", "started_at": "2026-12-18T11:30:00.000Z"}, {"text": "Step 8", "status": "pending"}, {"text": "Step 9", "status": "pending"}, {"text": "Step 10", "status": "pending"}, {"text": "Step 11", "status": "pending"}, {"text": "Step 12", "status": "pending"}, {"text": "Step 13", "status": "pending"}], "tasks_at": "2026-12-18T11:30:00.000Z"}},
-      "expected": {"source": "tasks", "percent": 46, "guess": false, "done": 6, "total": 13, "step": "Step 7", "step_from": "tasks", "old": false, "left_s": null, "steps": null}
+      "expected": {"source": "tasks", "percent": 46, "guess": false, "done": 6, "total": 13, "step": "Step 7", "step_from": "tasks", "old": false, "left_s": null, "at_least": false, "steps": null}
     },
     {
       "name": "the steps of a report with a small count",
       "why": "It does not say which ones are done, so they are the first ones, and the next one goes on.",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "my_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"done": 3, "total": 5}, "progress_at": "2026-12-18T11:40:00.000Z"}},
-      "expected": {"source": "report", "percent": null, "guess": false, "done": 3, "total": 5, "step": "", "step_from": "report", "old": false, "left_s": null, "steps": ["completed", "completed", "completed", "in_progress", "pending"]}
+      "expected": {"source": "report", "percent": null, "guess": false, "done": 3, "total": 5, "step": "", "step_from": "report", "old": false, "left_s": null, "at_least": false, "steps": ["completed", "completed", "completed", "in_progress", "pending"]}
     },
     {
       "name": "a small count that is all done",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "my_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"done": 3, "total": 3}, "progress_at": "2026-12-18T11:40:00.000Z"}},
-      "expected": {"source": "report", "percent": null, "guess": false, "done": 3, "total": 3, "step": "", "step_from": "report", "old": false, "left_s": null, "steps": ["completed", "completed", "completed"]}
+      "expected": {"source": "report", "percent": null, "guess": false, "done": 3, "total": 3, "step": "", "step_from": "report", "old": false, "left_s": null, "at_least": false, "steps": ["completed", "completed", "completed"]}
+    },
+    {
+      "name": "the checks that run say the least time left",
+      "why": "They need 30 minutes by a poll 2 minutes ago, and work can follow them.",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "my_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 50}, "progress_at": "2026-12-18T11:40:00.000Z", "forge": [{"repo": "github.com/owner/project", "pulls": [{"url": "https://github.com/owner/project/pull/7", "number": 7, "state": "open", "checks": {"state": "running", "total": 10, "passed": 6, "running": 4, "eta_seconds": 1800}, "polled_at": "2026-12-18T11:58:00.000Z"}]}]}},
+      "expected": {"source": "report", "percent": 50, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": 1680, "at_least": true, "steps": null}
+    },
+    {
+      "name": "the longest checks of several pull requests",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "my_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 50}, "progress_at": "2026-12-18T11:40:00.000Z", "forge": [{"repo": "github.com/owner/project", "pulls": [{"url": "https://github.com/owner/project/pull/7", "number": 7, "state": "open", "checks": {"state": "running", "total": 10, "passed": 6, "running": 4, "eta_seconds": 1800}, "polled_at": "2026-12-18T11:58:00.000Z"}, {"url": "https://github.com/owner/project/pull/8", "number": 8, "state": "open", "checks": {"state": "running", "total": 10, "passed": 9, "running": 1, "eta_seconds": 2400}, "polled_at": "2026-12-18T11:55:00.000Z"}, {"url": "https://github.com/owner/project/pull/9", "number": 9, "state": "open", "checks": {"state": "running", "total": 10, "passed": 9, "running": 1}, "polled_at": "2026-12-18T11:59:00.000Z"}]}]}},
+      "expected": {"source": "report", "percent": 50, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": 2100, "at_least": true, "steps": null}
+    },
+    {
+      "name": "a list alone has the time left of the checks",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "my_prompt_at": "2026-12-18T11:00:00.000Z", "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:30:00.000Z"}], "tasks_at": "2026-12-18T11:50:00.000Z", "forge": [{"repo": "github.com/owner/project", "pulls": [{"url": "https://github.com/owner/project/pull/7", "number": 7, "state": "open", "checks": {"state": "running", "total": 10, "passed": 6, "running": 4, "eta_seconds": 1800}, "polled_at": "2026-12-18T11:58:00.000Z"}]}]}},
+      "expected": {"source": "tasks", "percent": 50, "guess": false, "done": 1, "total": 2, "step": "Build", "step_from": "tasks", "old": false, "left_s": 1680, "at_least": true, "steps": ["completed", "in_progress"]}
+    },
+    {
+      "name": "a list and a report have the time left of the checks",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "my_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 50}, "progress_at": "2026-12-18T11:40:00.000Z", "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:30:00.000Z"}], "tasks_at": "2026-12-18T11:50:00.000Z", "forge": [{"repo": "github.com/owner/project", "pulls": [{"url": "https://github.com/owner/project/pull/7", "number": 7, "state": "open", "checks": {"state": "running", "total": 10, "passed": 6, "running": 4, "eta_seconds": 1800}, "polled_at": "2026-12-18T11:58:00.000Z"}]}]}},
+      "expected": {"source": "both", "percent": 50, "guess": false, "done": 1, "total": 2, "step": "Build", "step_from": "tasks", "old": false, "left_s": 1680, "at_least": true, "steps": ["completed", "in_progress"]}
+    },
+    {
+      "name": "what it reported goes before the checks",
+      "why": "It knows what follows them.",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "my_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 50, "eta_seconds": 2700}, "progress_at": "2026-12-18T11:40:00.000Z", "forge": [{"repo": "github.com/owner/project", "pulls": [{"url": "https://github.com/owner/project/pull/7", "number": 7, "state": "open", "checks": {"state": "running", "total": 10, "passed": 6, "running": 4, "eta_seconds": 1800}, "polled_at": "2026-12-18T11:58:00.000Z"}]}]}},
+      "expected": {"source": "report", "percent": 50, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": 1500, "at_least": false, "steps": null}
+    },
+    {
+      "name": "the checks once the reported time is over",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "my_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 50, "eta_seconds": 600}, "progress_at": "2026-12-18T11:40:00.000Z", "forge": [{"repo": "github.com/owner/project", "pulls": [{"url": "https://github.com/owner/project/pull/7", "number": 7, "state": "open", "checks": {"state": "running", "total": 10, "passed": 6, "running": 4, "eta_seconds": 1800}, "polled_at": "2026-12-18T11:58:00.000Z"}]}]}},
+      "expected": {"source": "report", "percent": 50, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": 1680, "at_least": true, "steps": null}
+    },
+    {
+      "name": "the checks go on while the session is stopped",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "my_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 50}, "progress_at": "2026-12-18T11:40:00.000Z", "state_since": "2026-12-18T11:41:00.000Z", "forge": [{"repo": "github.com/owner/project", "pulls": [{"url": "https://github.com/owner/project/pull/7", "number": 7, "state": "open", "checks": {"state": "running", "total": 10, "passed": 6, "running": 4, "eta_seconds": 1800}, "polled_at": "2026-12-18T11:58:00.000Z"}]}]}},
+      "expected": {"source": "report", "percent": 50, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": 1680, "at_least": true, "steps": null}
+    },
+    {
+      "name": "checks that need less than a minute",
+      "why": "\"At least\" says nothing then.",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "my_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 50}, "progress_at": "2026-12-18T11:40:00.000Z", "forge": [{"repo": "github.com/owner/project", "pulls": [{"url": "https://github.com/owner/project/pull/7", "number": 7, "state": "open", "checks": {"state": "running", "total": 10, "passed": 6, "running": 4, "eta_seconds": 179}, "polled_at": "2026-12-18T11:58:00.000Z"}]}]}},
+      "expected": {"source": "report", "percent": 50, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": null, "at_least": false, "steps": null}
+    },
+    {
+      "name": "checks that need just a minute",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "my_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 50}, "progress_at": "2026-12-18T11:40:00.000Z", "forge": [{"repo": "github.com/owner/project", "pulls": [{"url": "https://github.com/owner/project/pull/7", "number": 7, "state": "open", "checks": {"state": "running", "total": 10, "passed": 6, "running": 4, "eta_seconds": 180}, "polled_at": "2026-12-18T11:58:00.000Z"}]}]}},
+      "expected": {"source": "report", "percent": 50, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": 60, "at_least": true, "steps": null}
+    },
+    {
+      "name": "checks of a merged pull request",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "my_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 50}, "progress_at": "2026-12-18T11:40:00.000Z", "forge": [{"repo": "github.com/owner/project", "pulls": [{"url": "https://github.com/owner/project/pull/7", "number": 7, "state": "merged", "checks": {"state": "running", "total": 10, "passed": 6, "running": 4, "eta_seconds": 1800}, "polled_at": "2026-12-18T11:58:00.000Z"}]}]}},
+      "expected": {"source": "report", "percent": 50, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": null, "at_least": false, "steps": null}
+    },
+    {
+      "name": "checks that only wait",
+      "why": "None of them runs.",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "my_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 50}, "progress_at": "2026-12-18T11:40:00.000Z", "forge": [{"repo": "github.com/owner/project", "pulls": [{"url": "https://github.com/owner/project/pull/7", "number": 7, "state": "open", "checks": {"state": "running", "total": 10, "passed": 10, "running": 0, "eta_seconds": 1800}, "polled_at": "2026-12-18T11:58:00.000Z"}]}]}},
+      "expected": {"source": "report", "percent": 50, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": null, "at_least": false, "steps": null}
+    },
+    {
+      "name": "no checks for a report that is out of date",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "my_prompt_at": "2026-12-18T11:50:00.000Z", "progress": {"percent": 50}, "progress_at": "2026-12-18T11:40:00.000Z", "forge": [{"repo": "github.com/owner/project", "pulls": [{"url": "https://github.com/owner/project/pull/7", "number": 7, "state": "open", "checks": {"state": "running", "total": 10, "passed": 6, "running": 4, "eta_seconds": 1800}, "polled_at": "2026-12-18T11:58:00.000Z"}]}]}},
+      "expected": {"source": "report", "percent": 50, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": true, "left_s": null, "at_least": false, "steps": null}
+    },
+    {
+      "name": "no checks when all is done",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "my_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 100}, "progress_at": "2026-12-18T11:40:00.000Z", "forge": [{"repo": "github.com/owner/project", "pulls": [{"url": "https://github.com/owner/project/pull/7", "number": 7, "state": "open", "checks": {"state": "running", "total": 10, "passed": 6, "running": 4, "eta_seconds": 1800}, "polled_at": "2026-12-18T11:58:00.000Z"}]}]}},
+      "expected": {"source": "report", "percent": 100, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": null, "at_least": false, "steps": null}
+    },
+    {
+      "name": "no checks once the session ended",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "ended", "my_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 50}, "progress_at": "2026-12-18T11:40:00.000Z", "forge": [{"repo": "github.com/owner/project", "pulls": [{"url": "https://github.com/owner/project/pull/7", "number": 7, "state": "open", "checks": {"state": "running", "total": 10, "passed": 6, "running": 4, "eta_seconds": 1800}, "polled_at": "2026-12-18T11:58:00.000Z"}]}]}},
+      "expected": {"source": "report", "percent": 50, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": null, "at_least": false, "steps": null}
     }
   ]
 }

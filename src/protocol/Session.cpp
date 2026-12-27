@@ -97,6 +97,18 @@ std::optional<std::chrono::seconds> Session::reportedLeft(Time now) const
     return left > std::chrono::seconds(0) ? std::optional(left) : std::nullopt;
 }
 
+std::optional<std::chrono::seconds> Session::checksLeft(Time now) const
+{
+    std::optional<std::chrono::seconds> longest;
+    for (const RepoStatus &repo : forge) {
+        for (const PullStatus &pull : repo.pulls) {
+            if (pull.isOpen() && pull.checks)
+                longest = std::max(longest, pull.checks->left(pull.polledAt, now));
+        }
+    }
+    return longest >= std::chrono::minutes(1) ? longest : std::nullopt;
+}
+
 std::optional<ShownProgress> Session::shownProgress(Time now) const
 {
     using Source = ShownProgress::Source;
@@ -108,6 +120,17 @@ std::optional<ShownProgress> Session::shownProgress(Time now) const
     const bool listIsOld = tasksMayBeOutOfDate();
     if (!hasReport && !step)
         return std::nullopt;
+
+    // Work goes on after the checks as a rule, so theirs is the least that it takes.
+    const auto withLeft = [this, now](ShownProgress shown) {
+        if (shown.hasReport())
+            shown.left = reportedLeft(now);
+        if (!shown.left && !shown.isOld && shown.percent != 100 && state != SessionState::Ended) {
+            shown.left = checksLeft(now);
+            shown.isLeftAtLeast = shown.left.has_value();
+        }
+        return shown;
+    };
 
     ShownProgress shown;
     // What may be out of date gives way to the other.
@@ -127,20 +150,19 @@ std::optional<ShownProgress> Session::shownProgress(Time now) const
         }
     }
     if (!shown.hasReport())
-        return shown;
+        return withLeft(shown);
 
     // Work of its list that goes on is not all done.
     if (!shown.hasTasks() || (progress->percent && *progress->percent < 100)) {
         shown.percent = progress->percent;
         shown.isGuess = progress->isGuess;
     }
-    shown.left = reportedLeft(now);
     if (shown.source == Source::Both) {
         if (progressAt >= tasksAt && !progress->now.isEmpty()) {
             shown.step = progress->now;
             shown.isStepReported = true;
         }
-        return shown;
+        return withLeft(shown);
     }
     shown.done = progress->done;
     shown.total = progress->total;
@@ -153,7 +175,7 @@ std::optional<ShownProgress> Session::shownProgress(Time now) const
                                : i == shown.done ? Task::Status::InProgress
                                                  : Task::Status::Pending);
     }
-    return shown;
+    return withLeft(shown);
 }
 
 QJsonObject SubagentRun::toJson() const

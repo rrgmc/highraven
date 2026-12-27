@@ -1028,15 +1028,16 @@ void SessionView::showProgress()
                  .percent = progress.percent,
                  .isGuess = progress.isGuess,
                  .done = progress.done,
-                 .total = progress.total};
+                 .total = progress.total,
+                 .left = session.reportedLeft(now)};
     }
     QStringList known;
     if (shown.percent)
         known << SessionParts::percent(*shown.percent, shown.isGuess);
     if (shown.total > 0)
         known << tr("%1 of %2 done").arg(shown.done).arg(shown.total);
-    if (const auto left = session.reportedLeft(now))
-        known << tr("%1 left").arg(texts::timeLeft(int(left->count())));
+    if (const QString left = SessionParts::timeLeft(shown); !left.isEmpty())
+        known << tr("%1 left").arg(left);
     m_progressSection.heading->setText(
         known.isEmpty() ? tr("Progress") : tr("Progress: %1").arg(known.join(", "_L1)));
     const bool hasBar = shown.percent || !shown.steps.isEmpty();

@@ -81,6 +81,7 @@ import Testing
                 "step_from": .text(shown.isStepReported ? "report" : "tasks"),
                 "old": .bool(shown.isOld),
                 "left_s": shown.secondsLeft.map(JSON.integer) ?? .null,
+                "at_least": .bool(shown.isLeftAtLeast),
                 "steps": shown.steps.isEmpty ? .null : .list(shown.steps.map { .text($0.rawValue) }),
             ]))
     }

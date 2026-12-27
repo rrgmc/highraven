@@ -78,7 +78,8 @@ struct ShownProgress {
     QString step = {};
     bool isStepReported = false; // else it is the one in progress in the list
     bool isOld = false; // the list may be out of date, or I asked something else since the report
-    std::optional<std::chrono::seconds> left = {}; // of a report: Session::reportedLeft()
+    std::optional<std::chrono::seconds> left = {}; // Session::reportedLeft(), or else checksLeft()
+    bool isLeftAtLeast = false; // of the checks: more work may follow them
     // One for each step, when they are few enough. Those of a report's count are in no order of
     // their own: the first ones are done, and the next one goes on.
     QList<Task::Status> steps = {};

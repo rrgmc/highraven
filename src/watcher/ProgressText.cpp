@@ -101,7 +101,7 @@ QString plainLine(const QString &raw)
     return line.remove(u"**"_s).remove(u'`');
 }
 
-// "65% · 13/20 · 45m · every 10m · Accounts page".
+// "65% · 13/20 · 45m left · every 10m · Accounts page".
 std::optional<Progress> progressInLine(const QString &line)
 {
     static const QRegularExpression between(uR"(\s+[·•|]\s+)"_s);

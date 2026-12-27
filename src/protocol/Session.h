@@ -204,6 +204,9 @@ struct Session {
     // How long it may still need, by what it reported (docs/protocol.md, "Progress"). Nothing when
     // it did not say, when that time is over, or when the report says nothing of now.
     std::optional<std::chrono::seconds> reportedLeft(Time now) const;
+    // How long the checks of its open pull requests still run, the longest of them. Nothing for less
+    // than a minute.
+    std::optional<std::chrono::seconds> checksLeft(Time now) const;
     // What its line of progress shows (docs/protocol.md, "Progress"). Nothing when neither its list
     // of tasks nor a report says anything of now.
     std::optional<ShownProgress> shownProgress(Time now) const;

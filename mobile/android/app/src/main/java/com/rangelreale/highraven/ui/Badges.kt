@@ -162,7 +162,7 @@ internal fun CountBadge(session: Session, progress: SessionLook.Progress, now: I
     val known = listOfNotNull(
         percent,
         if (shown.total > 0) stringResource(R.string.progress_count, shown.done, shown.total) else null,
-        leftText(shown.secondsLeft),
+        leftText(shown),
     )
     Badge(count, Tone.Neutral, spoken = stringResource(R.string.progress_title, known.joinToString(", ")))
 }

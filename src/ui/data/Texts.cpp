@@ -235,6 +235,11 @@ QString timeLeft(int seconds)
     return u'~' + duration(seconds + kMinute - 1);
 }
 
+QString leastLeft(int seconds)
+{
+    return u'>' + duration(seconds);
+}
+
 QDate dayOf(Time time)
 {
     return local(time).date();

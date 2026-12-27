@@ -105,8 +105,10 @@ data class ShownProgress(
     val isOld: Boolean = false,
     /** When the step of the list began, or the report was made. */
     val since: Instant? = null,
-    /** Of a report: [reportedLeft]. */
+    /** [reportedLeft], or else [checksLeft]. */
     val secondsLeft: Long? = null,
+    /** Of the checks: more work may follow them. */
+    val isLeftAtLeast: Boolean = false,
     /**
      * One for each step, when they are few enough. Those of a report's count are in no order of
      * their own: the first ones are done, and the next one goes on.
@@ -171,8 +173,23 @@ fun Session.reportedLeft(now: Instant): Long? {
     return (eta - Duration.between(progressAt, until).seconds.coerceAtLeast(0)).takeIf { it > 0 }
 }
 
+/**
+ * How many seconds the checks of its open pull requests still run, the longest of them. Null for
+ * less than a minute.
+ */
+fun Session.checksLeft(now: Instant): Long? =
+    forge.flatMap { it.pulls }.filter { it.isOpen }.mapNotNull { it.checks?.secondsLeft(it.polledAt, now) }.maxOrNull()?.takeIf { it >= 60 }
+
 /** Null when neither its list of tasks nor a report says anything of now. */
 fun Session.shownProgress(now: Instant): ShownProgress? {
+    val shown = listOrReport(now) ?: return null
+    if (shown.secondsLeft != null || shown.isOld || shown.percent == 100 || state == SessionState.Ended) return shown
+    // Work goes on after the checks as a rule, so theirs is the least that it takes.
+    val left = checksLeft(now) ?: return shown
+    return shown.copy(secondsLeft = left, isLeftAtLeast = true)
+}
+
+private fun Session.listOrReport(now: Instant): ShownProgress? {
     // In another state the list says where it stopped, not what goes on.
     val step = tasks.current?.takeIf { state == SessionState.Working }
     val report = currentReport(now) ?: return step?.let(::shownTasks)
