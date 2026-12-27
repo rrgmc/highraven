@@ -105,31 +105,6 @@ import Testing
     }
 }
 
-@Suite struct SinceLookCases: CasesSuite {
-    static let file = "since_look.json"
-
-    static func cases() throws -> [SharedCase] { try SharedCases.of(file, keys: ["entries", "forge", "look"]) }
-
-    @Test(arguments: try cases())
-    func saysWhatHappenedSince(_ one: SharedCase) {
-        let since = Activity.since(
-            look: one.input.time("look"), in: one.input.objects("entries").map(Activity.init(json:)),
-            forge: one.input.objects("forge").map(RepoStatus.init(json:)))
-        one.expect(
-            .list(
-                since.map {
-                    var json: JSONObject = ["kind": .text($0.kind.rawValue)]
-                    switch $0.kind {
-                    case .steps: json["steps"] = .list($0.steps.map(JSON.text))
-                    case .pull: (json["pull"], json["merged"]) = (.text($0.pull), .bool($0.isMerged))
-                    case .need: (json["question"], json["reason"]) = (.text($0.question), .text($0.reason))
-                    default: json["summary"] = .text($0.summary)
-                    }
-                    return .object(json)
-                }))
-    }
-}
-
 @Suite struct TimesCases: CasesSuite {
     static let file = "times.json"
 

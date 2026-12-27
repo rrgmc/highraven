@@ -531,11 +531,6 @@ QWidget *SessionView::makeInfo()
     column->setContentsMargins(kMargin, 4, kMargin / 2, kMargin);
     column->setSpacing(6);
 
-    auto *sinceLook = new Card(info);
-    m_sinceLook = textLabel(sinceLook, u"sinceLook"_s);
-    inside(sinceLook)->addWidget(m_sinceLook);
-    m_sinceLookSection = addSection(column, tr("Since you last looked"), sinceLook);
-
     auto *question = new Card(info);
     question->setTint(rowcolors::attention);
     m_question = textLabel(question, u"question"_s);
@@ -726,7 +721,6 @@ QWidget *SessionView::makeTimeline()
     m_timelineNote->hide();
     inCard->addWidget(m_timelineNote);
     connect(m_timeline, &TimelineModel::changed, this, [this] {
-        showSinceLook();
         showTimes();
         showTimelineEnd();
     });
@@ -897,9 +891,10 @@ void SessionView::show(const SessionPointer &known)
     }
     m_questionSection.setVisible(asks || !failure.isEmpty());
 
-    if (!m_look)
+    if (!m_look) {
         m_look = session.seenUntil;
-    showSinceLook();
+        m_timeline->setLook(*m_look);
+    }
     showProgress();
     showTasks();
     showSubagents();
@@ -993,22 +988,6 @@ void SessionView::showAttention()
             SessionParts::addAttention(line, of, choices, now, SessionParts::Attention::InWords);
             return drawing;
         });
-}
-
-// From the part of the timeline that is loaded, so it can grow with that.
-void SessionView::showSinceLook()
-{
-    QStringList lines;
-    if (m_known && m_look) {
-        const QList<Activity> since =
-            sinceLook(m_timeline->loader().entries(), m_known->session.forge, *m_look);
-        for (const Activity &entry : since) {
-            const QString what = texts::activity(entry);
-            lines << (entry.kind == ActivityKind::Summary ? what + ": "_L1 + entry.summary : what);
-        }
-    }
-    m_sinceLook->setText(lines.join(u'\n'));
-    m_sinceLookSection.setVisible(!lines.isEmpty());
 }
 
 // What the session said when it was asked how far it is.

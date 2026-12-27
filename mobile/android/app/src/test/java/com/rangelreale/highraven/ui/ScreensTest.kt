@@ -327,7 +327,7 @@ class ScreensTest {
     }
 
     @Test
-    fun theDetailsHaveWhatHappenedSinceTheLastLook() {
+    fun theTimelineSaysWhereILastLooked() {
         val shown = session("""{"id": "claude:1", "title": "One", "state": "working"}""")
         fun entry(json: String) = Activity.fromJson(checkNotNull(jsonObjectOf(json)))
         val entries = listOf(
@@ -338,11 +338,10 @@ class ScreensTest {
         fun open(look: String) = OpenSession(SessionTarget("claude:1"), Found.Here, shown, SampleBoard.now, Instant.parse(look), timeline)
         var now by mutableStateOf(open("2026-12-01T11:00:00Z"))
         show { SessionScreen(board, now, "Office", SessionActions()) }
-        scrollTo("Since you last looked")
-        scrollTo("Summary: The field is there.")
+        scrollTo("You last looked here")
         now = open("2026-12-01T11:55:00Z")
         compose.waitForIdle()
-        text("Since you last looked").assertDoesNotExist()
+        text("You last looked here").assertDoesNotExist()
     }
 
     /** TalkBack says what the label would have said. */

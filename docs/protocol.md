@@ -886,11 +886,11 @@ What is new since I last looked, the same on every device ([what counts](collect
 
 #### Since I last looked
 
-The details of a session begin with what happened since I looked at it before. The app works it out from the [timeline](#the-details-of-a-timeline) that it loads anyway, so nothing is asked of the agent. `tests/cases/since_look.json` has the cases:
+The timeline in the details of a session has the line "You last looked here" ([design.md](design.md#the-timeline)). `tests/cases/timeline.json` has the cases:
 
 - **Opening the details is a look itself,** so the app keeps the `seen_until` that the session had when they were opened, until they are closed.
-- **It has,** in this order: the steps that were finished, the pull requests that were linked or merged, what the session asked (no approvals, which come all the time), and its newest summary.
-- **It shows only when there is any,** and never for a session that I have not looked at before. It goes back only as far as the timeline is loaded, and grows with that.
+- **A turn is new as a whole** when anything in it, or its end, came after that. The line stands under the last one that is, and a prompt of mine is a look, so a turn that I began stands above it.
+- **There is no line** for a session that I have not looked at before, or with nothing new, or while all that is loaded is new.
 
 **Opening a session** marks it as seen: `POST /notices/handled` with `{"session": "claude:…"}` ([above](#handling-a-notice)), also when it has no notice. [A viewer](#a-viewers-token) may send it too. With `{"notices": […]}` it marks no session.
 

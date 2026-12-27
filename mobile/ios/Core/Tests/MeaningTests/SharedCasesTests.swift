@@ -21,7 +21,7 @@ private let suites: [any CasesSuite.Type] = [
     BranchCases.self, CheckLinkCases.self, FailureCases.self, FeedCases.self, HoursCases.self, HoursSettingsCases.self,
     LayoutCases.self, LinkCases.self, LookCases.self, NoticeCases.self, PairingCases.self, PairingLinkCases.self,
     PillCases.self, RowsCases.self,
-    ProgressCases.self, SchedulesCases.self, SearchCases.self, SessionCases.self, SinceLookCases.self, StatusCases.self, TaskCases.self, TextCases.self,
+    ProgressCases.self, SchedulesCases.self, SearchCases.self, SessionCases.self, StatusCases.self, TaskCases.self, TextCases.self,
     TimelineCases.self, TimesCases.self, UnseenCases.self, ViewCases.self,
 ]
 

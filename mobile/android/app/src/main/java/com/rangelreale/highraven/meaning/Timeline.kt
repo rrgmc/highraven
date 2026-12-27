@@ -40,18 +40,28 @@ data class Timeline(
     /** The log begins after the session did, and everything that it has is here. */
     val isCut: Boolean get() = more.isEmpty() && history.isStartCut
 
-    /** Newest first: a row for each turn, which opens into its entries when its key is in [open]. */
-    fun rows(zone: ZoneId, open: Set<String> = emptySet()): List<Row> {
+    /**
+     * Newest first: a row for each turn, which opens into its entries when its key is in [open]. A
+     * line stands above what I had seen by [look], which is null when I never looked.
+     */
+    fun rows(zone: ZoneId, open: Set<String> = emptySet(), look: Instant? = null): List<Row> {
         val read = SessionTurns.of(entries)
         val isComplete = more.isEmpty()
         val days = mutableSetOf<LocalDate>()
         val rows = mutableListOf<Row>()
         // The place of the last one.
         var heading = -1
+        // The rest, from here on.
+        var isSeen = false
         for (at in read.items.indices.reversed()) {
             val item = read.items[at]
             // It belongs to a turn whose beginning is not loaded yet.
             if (!isComplete && item is SessionTurns.Item.Moment && !item.entry.changesState) continue
+            // A turn that went on after the look is new as a whole.
+            if (look != null && !isSeen && item.newest <= look) {
+                isSeen = true
+                if (rows.isNotEmpty()) rows += Row.Look
+            }
             val day = item.time.atZone(zone).toLocalDate()
             if ((rows.getOrNull(heading) as? Row.Day)?.day != day) {
                 // A clock that was set back can bring a day twice.
@@ -124,6 +134,11 @@ data class Timeline(
         /** A long rest between two turns. */
         data class Idle(val seconds: Long, override val key: String) : Row
 
+        /** All above it is new since I last looked. */
+        data object Look : Row {
+            override val key: String get() = "look"
+        }
+
         /** Something outside of any turn: a start, an end. */
         data class Moment(val entry: Activity) : Row {
             override val key: String get() = "m:" + entry.cursor
@@ -138,6 +153,13 @@ private val SessionTurns.Item.cursor: String
     get() = when (this) {
         is SessionTurns.Item.Turn -> turn.entries.first().cursor
         is SessionTurns.Item.Moment -> entry.cursor
+    }
+
+/** When the last of it happened, its end too. */
+private val SessionTurns.Item.newest: Instant
+    get() = when (this) {
+        is SessionTurns.Item.Turn -> maxOf(turn.entries.last().time.orOldest(), turn.end.orOldest())
+        is SessionTurns.Item.Moment -> entry.time.orOldest()
     }
 
 private fun entryRows(turn: SessionTurn): List<Timeline.Row.Entry> = turn.entries.mapIndexed { at, entry ->

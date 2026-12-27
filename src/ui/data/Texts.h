@@ -110,6 +110,8 @@ QString turn(const SessionTurn &turn, Time now);
 // How long a turn waited for me: "waited 26 s". Empty when it did not. A wait that goes on is not
 // in it: turn() says that one.
 QString waited(const SessionTurn &turn);
+// Between what is new in a timeline and what I have seen.
+QString lookedHere();
 // "Idle for 57 min".
 QString idleFor(qint64 seconds);
 // "5 turns, waited for you 3 times".

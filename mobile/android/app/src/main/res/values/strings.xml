@@ -421,8 +421,6 @@
     <string name="summary_next_in">The next summary is due in %s.</string>
     <string name="summary_next_due">The next summary is due.</string>
     <string name="summary_ends">The summaries end at %s.</string>
-    <string name="since_look">Since you last looked</string>
-    <string name="since_look_summary">Summary: %s</string>
     <string name="summary">Summary</string>
     <string name="summary_on_request">on request</string>
     <string name="summary_outdated">older than your last prompt</string>
