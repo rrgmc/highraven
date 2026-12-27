@@ -339,6 +339,7 @@ void ViewCasesTest::writesShortTexts_data()
                     {u"duration"_s, {u"seconds"_s}},
                     {u"silence"_s, {u"seconds"_s}},
                     {u"checks_left"_s, {u"seconds"_s}},
+                    {u"least_left"_s, {u"seconds"_s}},
                     {u"max_age"_s, {u"seconds"_s}},
                     {u"clock"_s, {u"time"_s, u"utc_offset"_s}},
                     {u"moment"_s, {u"time"_s, u"now"_s, u"utc_offset"_s}},
