@@ -49,6 +49,7 @@ highraven_add_library(highraven_watcher_core
     JsonText.cpp JsonText.h
     Liveness.cpp Liveness.h
     Log.cpp Log.h
+    NewestSender.cpp NewestSender.h
     Outbox.cpp Outbox.h
     OutsideFiles.cpp OutsideFiles.h
     ProgressText.cpp ProgressText.h
