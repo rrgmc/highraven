@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <ranges>
+#include <utility>
 
 using namespace highraven;
 using namespace highraven::testing;
@@ -1168,6 +1169,14 @@ private slots:
         QVERIFY(!find("~33 min"));
         QCOMPARE(find("~65%")->look, Look::SmallFaint);
         QVERIFY(find({})->toolTip.endsWith("It was asked something else since."));
+
+        // After an hour it says nothing any more, and its line goes away.
+        const Time reported =
+            std::exchange(session.progressAt, live->now() - std::chrono::minutes(61));
+        QVERIFY(!find({}) && !find("~65%") && !find("Accounts page"));
+        QVERIFY(find("Something was done."));
+        session.progressAt = reported;
+        QVERIFY(find("~65%"));
 
         // Its own list goes on, and is newer.
         session.state = SessionState::Working;

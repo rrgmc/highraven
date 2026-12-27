@@ -416,6 +416,15 @@ private slots:
         QTRY_COMPARE(text("progress"), QStringLiteral("Now: Writes the notes"));
         QVERIFY(!part("progressBar")->isVisible());
         QVERIFY(!part("progressSteps")->isVisible());
+
+        // One that has been out of date for an hour is dropped.
+        Session session = live->data().find("claude:release")->session;
+        session.progressAt = live->now() - 61min;
+        live->data().put(session);
+        QVERIFY(part("progress")->isVisible());
+        session.myPromptAt = live->now();
+        live->data().put(session);
+        QTRY_VERIFY(!part("progress")->isVisible());
     }
 
     // Which subagents run, under the one that started them, and when the cache goes cold.

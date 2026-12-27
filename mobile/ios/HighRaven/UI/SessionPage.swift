@@ -121,7 +121,7 @@ private struct Details: View {
                 Group {
                     Header(session: session, moment: moment).id("header")
                     Question(session: session, others: state.data.sessions, moment: moment).id("ask")
-                    if let progress = session.progress {
+                    if let progress = session.reportToShow(now: moment.now) {
                         Reported(session: session, progress: progress, moment: moment).id("progress")
                     }
                     if !session.tasks.isEmpty { Tasks(session: session, moment: moment).id("tasks") }

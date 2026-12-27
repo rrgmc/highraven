@@ -1,0 +1,1 @@
+- A progress report goes away an hour after it went out of date, from the session's line and from its details, in the desktop app and on phones. Before, the report of `/highraven-progress` stayed for good once you had asked the session something else.

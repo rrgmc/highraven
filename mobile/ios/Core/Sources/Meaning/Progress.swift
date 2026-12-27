@@ -4,6 +4,8 @@ private let maxText = 160
 private let maxCount = 1_000_000
 /// The longest time that a report may give, 7 days: more is no rough figure of a session's work.
 private let maxSeconds = 7 * 24 * 60 * 60
+/// How long a report that is out of date still shows.
+private let outdatedReportShows = 60 * 60
 
 /// How far a session says that it is, when it is asked (docs/protocol.md, "Progress"). It sends what it has
 /// at hand, so any of it can be missing.
@@ -90,9 +92,9 @@ public struct ShownProgress: Hashable, Sendable {
 
 extension Session {
     /// It stopped before its list was done. What it reported since says more, on a line of its own.
-    public var hasUnfinishedTasks: Bool {
+    public func hasUnfinishedTasks(now: Instant) -> Bool {
         state != .working && state != .ended && tasks.completed < tasks.count
-            && (progressAt.orOldest < tasksAt.orOldest || currentReport == nil)
+            && (progressAt.orOldest < tasksAt.orOldest || currentReport(now: now) == nil)
     }
 
     /// I asked it something after it reported its progress. A prompt of its own goes on with the same work.
@@ -105,8 +107,15 @@ extension Session {
         wasAskedSinceReport && now >= progressAt.orOldest.adding(seconds: 2 * (progress?.everySeconds ?? 0))
     }
 
+    /// What it reported, unless that has been out of date for a while.
+    public func reportToShow(now: Instant) -> SessionProgress? {
+        isProgressOutdated(now: now.adding(seconds: -outdatedReportShows)) ? nil : progress
+    }
+
     /// One that was all done says nothing of what I asked since.
-    private var currentReport: SessionProgress? { wasAskedSinceReport && progress?.percent == 100 ? nil : progress }
+    private func currentReport(now: Instant) -> SessionProgress? {
+        wasAskedSinceReport && progress?.percent == 100 ? nil : reportToShow(now: now)
+    }
 
     /// How many seconds it may still need, by what it reported (docs/protocol.md, "Progress"). Nil when it did
     /// not say, when that time is over, or when the report says nothing of now.
@@ -123,7 +132,7 @@ extension Session {
 
     /// Nil when neither its list of tasks nor a report says anything of now.
     public func shownProgress(now: Instant) -> ShownProgress? {
-        let report = currentReport
+        let report = currentReport(now: now)
         let isListNewer = !tasksMayBeOutOfDate && (progressAt.orOldest < tasksAt.orOldest || wasAskedSinceReport)
         // In another state the list says where it stopped, not what goes on.
         if state == .working, let step = tasks.current, report == nil || isListNewer {
