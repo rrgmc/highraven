@@ -346,6 +346,7 @@ void LiveStreamTest::tellsWhatIHaveSeen()
     QTRY_VERIFY(ui.count("session") == 2 && phone.count("session") == 2);
     QJsonObject before = news;
     before.remove("unseen_since"_L1);
+    before["seen_until"_L1] = timeToText(kNoon + 1s);
     QCOMPARE(ui.messages().last().data, before);
     QCOMPARE(phone.messages().last().data, before);
 }

@@ -299,7 +299,7 @@ public:
 
 signals:
     void sessionsChanged(const QSet<QString> &ids);
-    void sessionsDeleted(); // once for all the steps of prune()
+    void sessionsDeleted();   // once for all the steps of prune()
     void categoriesChanged(); // or the projects' defaults
     void accountNamesChanged();
     void looksChanged();
@@ -340,6 +340,7 @@ private:
         AttentionRows attention;                     // what I said of it
         bool stale = false;                          // as it was last told
         Time unseenSince{};                          // the same
+        Time seenUntil{};                            // the same
         QHash<QString, Time> told;                   // by kind, when the last wait told of began
         std::vector<SessionTimeline::Entry> notices; // for the feed
         std::optional<Standing> standing;
@@ -413,6 +414,11 @@ private:
     bool isStale(const Member &member, Time now) const;
     // Session::unseenSince.
     Time unseenSince(const Member &member, Time now) const;
+    // What the details of the session show by now: also a summary and a merge, which can come after
+    // all that the session did.
+    Time shownUntil(const Member &member, Time now) const;
+    // Session::seenUntil.
+    static Time seenUntil(const Member &member);
     // Whether what the clock changes differs from what was last told, which is this from now on.
     bool noteClock(Member &member, Time now) const;
     // What Member::seen is once I have seen the session until `until` too: `before` when that is

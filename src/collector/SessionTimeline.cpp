@@ -326,6 +326,8 @@ void SessionTimeline::apply(const Event &event, const Rules &rules)
         m_session.summary = event.summary;
         m_session.summaryAt = event.time;
         m_session.summarySource = event.summarySource;
+        m_session.summaryEverySeconds = event.everySeconds;
+        m_session.summaryUntil = event.until;
         Entry &entry = add(event.time, ActivityKind::Summary);
         entry.summary = event.summary;
         entry.summarySource = event.summarySource;

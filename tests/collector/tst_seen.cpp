@@ -77,6 +77,7 @@ void tickAt(TestBoard &board, Time time)
 QJsonObject withoutTheMark(Session session)
 {
     session.unseenSince = kNoTime;
+    session.seenUntil = kNoTime;
     return session.toJson();
 }
 
@@ -92,6 +93,7 @@ private slots:
     void whatIsNews();
     void whatMakesItSeen_data();
     void whatMakesItSeen();
+    void howFarIHaveSeenIt();
     void aSingleNoticeSaysNothing();
     void aSecondQuestionIsNewAgain();
     void aQuestionThatCanWait();
@@ -116,6 +118,30 @@ private slots:
     void aStaleOneStaysUnseen();
     void changesNothingElse();
 };
+
+// The later of my last look and my last prompt: from then on the details say what happened.
+void SeenTest::howFarIHaveSeenIt()
+{
+    TestBoard board;
+    board.setTime(kNoon + 1h);
+    Script s(u"s1"_s);
+    const auto until = [&] { return board->session(s.key()).seenUntil; };
+    board->apply({own(s, kNoon)});
+    QCOMPARE(until(), kNoTime); // never
+    board->apply({s.tool(kNoon + 5min), seen(s, kNoon + 6min, kNoon + 5min)});
+    QCOMPARE(until(), kNoon + 5min);
+    board->apply({s.turnEnd(kNoon + 7min), s.turn(kNoon + 8min)});
+    QCOMPARE(until(), kNoon + 8min);
+    board->apply({s.tool(kNoon + 9min), seen(s, kNoon + 10min, kNoon + 9min)});
+    QCOMPARE(until(), kNoon + 9min);
+    // A summary comes after the turn that it is of, and the details showed it.
+    Event summary = s.event(EventType::Summary, kNoon + 12min);
+    summary.summary = u"The cart works"_s;
+    summary.summarySource = SummarySource::Manual;
+    board->apply({s.turnEnd(kNoon + 11min), summary});
+    board->handleNoticesOf(s.key());
+    QCOMPARE(until(), kNoon + 12min);
+}
 
 // Each began its turn at noon, by my prompt, and is looked at an hour later.
 void SeenTest::whatIsNews_data()
