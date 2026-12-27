@@ -1,1 +1,0 @@
-- The tooltips of the toolbar's buttons are now their plain names, such as "Session Layouts".
