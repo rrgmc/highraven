@@ -50,13 +50,13 @@
     },
     {
       "name": "a report from before the last prompt",
-      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "my_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 65, "done": 13, "total": 20, "goal": "Move the pages", "now": "Accounts page"}, "progress_at": "2026-12-18T10:40:00.000Z"}},
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "my_prompt_at": "2026-12-18T11:20:00.000Z", "progress": {"percent": 65, "done": 13, "total": 20, "goal": "Move the pages", "now": "Accounts page"}, "progress_at": "2026-12-18T11:10:00.000Z"}},
       "expected": {"source": "report", "percent": 65, "guess": false, "done": 13, "total": 20, "step": "Accounts page", "old": true, "left_s": null}
     },
     {
       "name": "one that was all done, from before the last prompt",
       "why": "It says nothing of what was asked since.",
-      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "my_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 100}, "progress_at": "2026-12-18T10:40:00.000Z"}},
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "my_prompt_at": "2026-12-18T11:20:00.000Z", "progress": {"percent": 100}, "progress_at": "2026-12-18T11:10:00.000Z"}},
       "expected": null
     },
     {
@@ -81,7 +81,7 @@
     },
     {
       "name": "a list goes before a report from before the last prompt",
-      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "my_prompt_at": "2026-12-18T11:00:00.000Z", "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:30:00.000Z"}, {"text": "Test", "status": "pending"}], "tasks_at": "2026-12-18T10:30:00.000Z", "progress": {"percent": 65, "done": 13, "total": 20, "goal": "Move the pages", "now": "Accounts page"}, "progress_at": "2026-12-18T10:40:00.000Z"}},
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "my_prompt_at": "2026-12-18T11:20:00.000Z", "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:30:00.000Z"}, {"text": "Test", "status": "pending"}], "tasks_at": "2026-12-18T10:30:00.000Z", "progress": {"percent": 65, "done": 13, "total": 20, "goal": "Move the pages", "now": "Accounts page"}, "progress_at": "2026-12-18T11:10:00.000Z"}},
       "expected": {"source": "tasks", "percent": 33, "guess": false, "done": 1, "total": 3, "step": "Build", "old": false, "left_s": null}
     },
     {
@@ -189,6 +189,39 @@
       "name": "an interval alone is no report",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "my_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"every_seconds": 900}, "progress_at": "2026-12-18T11:40:00.000Z"}},
       "expected": null
+    },
+    {
+      "name": "one that is out of date, just before it is dropped",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "my_prompt_at": "2026-12-18T11:50:00.000Z", "progress": {"percent": 60}, "progress_at": "2026-12-18T11:01:00.000Z"}},
+      "expected": {"source": "report", "percent": 60, "guess": false, "done": 0, "total": 0, "step": "", "old": true, "left_s": null}
+    },
+    {
+      "name": "one that is out of date is dropped after an hour",
+      "why": "The work that it tells of may be long over.",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "my_prompt_at": "2026-12-18T11:50:00.000Z", "progress": {"percent": 60}, "progress_at": "2026-12-18T11:00:00.000Z"}},
+      "expected": null
+    },
+    {
+      "name": "one at an interval, just before it is dropped",
+      "why": "It is out of date only after two intervals, and the hour begins then.",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "my_prompt_at": "2026-12-18T11:50:00.000Z", "progress": {"percent": 60, "every_seconds": 900}, "progress_at": "2026-12-18T10:31:00.000Z"}},
+      "expected": {"source": "report", "percent": 60, "guess": false, "done": 0, "total": 0, "step": "", "old": true, "left_s": null}
+    },
+    {
+      "name": "one at an interval is dropped too",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "my_prompt_at": "2026-12-18T11:50:00.000Z", "progress": {"percent": 60, "every_seconds": 900}, "progress_at": "2026-12-18T10:30:00.000Z"}},
+      "expected": null
+    },
+    {
+      "name": "an old report stays while nothing else was asked",
+      "why": "It is still the last word on the work.",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "my_prompt_at": "2026-12-18T05:00:00.000Z", "progress": {"percent": 60}, "progress_at": "2026-12-18T06:00:00.000Z"}},
+      "expected": {"source": "report", "percent": 60, "guess": false, "done": 0, "total": 0, "step": "", "old": false, "left_s": null}
+    },
+    {
+      "name": "a list that may be out of date shows once the report is dropped",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "my_prompt_at": "2026-12-18T11:50:00.000Z", "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T10:10:00.000Z"}], "tasks_at": "2026-12-18T10:10:00.000Z", "compacted_at": "2026-12-18T10:20:00.000Z", "progress": {"percent": 60}, "progress_at": "2026-12-18T11:00:00.000Z"}},
+      "expected": {"source": "tasks", "percent": 50, "guess": false, "done": 1, "total": 2, "step": "Build", "old": true, "left_s": null}
     }
   ]
 }

@@ -986,11 +986,12 @@ void SessionView::showAttention()
 void SessionView::showProgress()
 {
     const Session &session = m_known->session;
-    m_progressSection.setVisible(session.progress.has_value());
-    if (!session.progress)
+    const Time now = m_data.asOf();
+    const bool isShown = session.hasReportToShow(now);
+    m_progressSection.setVisible(isShown);
+    if (!isShown)
         return;
     const Progress &progress = *session.progress;
-    const Time now = m_data.asOf();
     const bool isOld = session.isProgressOutdated(now);
     QStringList known;
     if (progress.percent)

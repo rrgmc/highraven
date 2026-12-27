@@ -171,7 +171,7 @@ private fun Details(state: BoardState, open: OpenSession, session: Session, acti
         item("header") { Header(session, now) }
         item("attention") { AttentionOnPage(session, canChange = open.found != Found.Unknown, now) }
         item("ask") { Question(session, state.data.sessions, now) }
-        session.progress?.let { progress -> item("progress") { Reported(session, progress, now) } }
+        session.reportToShow(now)?.let { progress -> item("progress") { Reported(session, progress, now) } }
         if (session.tasks.isNotEmpty()) item("tasks") { Tasks(session, now) }
         if (session.summary.isNotEmpty()) item("summary") { Summary(session, now) }
         val repos = session.repoLines

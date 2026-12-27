@@ -143,7 +143,7 @@ struct CountBadge: View {
     var body: some View {
         if progress == .hidden {
             EmptyView()
-        } else if session.hasUnfinishedTasks {
+        } else if session.hasUnfinishedTasks(now: moment.now) {
             let (done, all) = (session.tasks.completed, session.tasks.count)
             Badge("\(done)/\(all)", .neutral, spoken: "Tasks: \(done) of \(all) done")
         } else if progress == .count, let shown = session.shownProgress(now: moment.now), let count = shown.count {
