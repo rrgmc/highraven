@@ -112,11 +112,15 @@ import Testing
         let list = try #require(lost.shownProgress(now: moment.now))
         #expect(list.text(moment) == "33% 1/3 Share the database (out of date?)")
         #expect(list.spoken(moment) == "Progress: 33%, 1 of 3 done, Share the database, maybe out of date")
-        let report = try #require(try session("claude:draft").shownProgress(now: moment.now))
-        #expect(report.text(moment) == "40% 2/5 Read the old headers · 3 h")
+        var asked = try session("claude:draft")
+        #expect(asked.shownProgress(now: moment.now) == nil) // from hours ago
+        asked.progressAt = SampleBoard.now.adding(seconds: -50 * 60)
+        asked.myPromptAt = SampleBoard.now.adding(seconds: -10 * 60)
+        let report = try #require(asked.shownProgress(now: moment.now))
+        #expect(report.text(moment) == "40% 2/5 Read the old headers · 50 min")
         #expect(
             report.spoken(moment)
-                == "Progress: 40%, 2 of 5 done, Read the old headers, reported 3 h ago, before your last prompt")
+                == "Progress: 40%, 2 of 5 done, Read the old headers, reported 50 min ago, before your last prompt")
     }
 
     @Test func theDetailsHaveAllThatWasReported() throws {

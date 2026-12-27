@@ -40,6 +40,9 @@ struct Progress {
 // The longest time that a report may give: more is no rough figure of a session's work.
 inline constexpr int kMaxReportSeconds = 7 * 24 * 60 * 60;
 
+// How long a report that is out of date still shows.
+inline constexpr std::chrono::hours kOutdatedReportShows{1};
+
 // The share of `done` in `total`, rounded down: only what is all done is 100 %.
 int percentOf(qint64 done, qint64 total);
 
