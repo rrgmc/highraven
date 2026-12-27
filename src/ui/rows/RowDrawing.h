@@ -95,7 +95,8 @@ struct RowPart {
         Done,     // a tick in a circle of the color
         Failed,   // a cross in one
         Segments, // a bar made of `segments`, by their sizes
-        Steps,    // the same with the round ends and the light band of a meter
+        Steps,    // the same with the round ends and the light band of a meter, and with a
+                  // `stepsHeight` under a meter that is filled up to `share`
         Pie,      // filled up to `share`, clockwise from the top
         Question, // the mark before one
         Failure,  // the mark before why a turn failed
@@ -119,6 +120,7 @@ struct RowPart {
     bool isBusy = false;    // a badge with such a dot before its text, or a meter or steps that a
                             // light band glides along
     qreal share = 0;
+    int stepsHeight = 0; // of steps under a meter; 0 for steps alone
     std::vector<std::pair<QColor, int>> segments;
     QString toolTip;
     QUrl link;
@@ -137,6 +139,9 @@ struct RowDrawing {
 
     const RowPart *partAt(const QPoint &position) const; // relative to the row
 };
+
+// Between a meter and the steps under it.
+inline constexpr int kBarsGap = 2;
 
 // The state's color, of medium lightness: for both themes, through RowStyle::inked() and fill().
 QColor colorOf(SessionState state);

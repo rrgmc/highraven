@@ -359,21 +359,19 @@ private fun NoteLine(attention: SessionAttention, now: Instant) {
     }
 }
 
-/** A bar with a piece for each step, or a whole one with "50%" beside it, and [progressText]. */
+/** [ProgressBars], with "50%" beside them unless the steps say it, and [progressText]. */
 @Composable
 private fun ProgressLine(progress: ShownProgress, now: Instant) {
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val style = MaterialTheme.typography.bodyMedium
     val height = with(LocalDensity.current) { style.lineHeight.toDp() }
     IconLine(R.drawable.ic_tasks, quiet, height) {
-        if (progress.steps.isNotEmpty()) {
+        if (progress.steps.isNotEmpty() || progress.percent != null) {
             Box(Modifier.height(height), contentAlignment = Alignment.Center) {
-                StepsBar(progress.steps, progress.isOld, Modifier.width(60.dp))
+                ProgressBars(progress, progress.isOld, Modifier.width(60.dp), stepsUnder = 3.dp)
             }
-        } else if (progress.percent != null) {
-            Box(Modifier.height(height), contentAlignment = Alignment.Center) {
-                ProgressBar(progress.percent, progress.isOld, Modifier.width(48.dp))
-            }
+        }
+        if (progress.percent != null && (progress.steps.isEmpty() || progress.hasOwnShare)) {
             Text(percentText(progress.percent, progress.isGuess), color = quiet, style = style)
         }
         Text(
@@ -386,6 +384,20 @@ private fun ProgressLine(progress: ShownProgress, now: Instant) {
         )
     }
 }
+
+/**
+ * A whole bar, or one with a piece for each step of its list, or the pieces, [stepsUnder] high,
+ * under the whole one when it has a share of its own.
+ */
+@Composable
+internal fun ProgressBars(progress: ShownProgress, isOld: Boolean, modifier: Modifier, stepsUnder: Dp) =
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        val hasWhole = progress.steps.isEmpty() || progress.hasOwnShare
+        if (hasWhole && progress.percent != null) ProgressBar(progress.percent, isOld, Modifier.fillMaxWidth())
+        if (progress.steps.isNotEmpty()) {
+            StepsBar(progress.steps, isOld, Modifier.fillMaxWidth(), if (hasWhole) stepsUnder else 6.dp)
+        }
+    }
 
 /** Only drawn: the percentage beside it says the same. */
 @Composable

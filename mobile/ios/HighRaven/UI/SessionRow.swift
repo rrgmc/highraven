@@ -310,8 +310,7 @@ private struct Doing: View {
     }
 }
 
-/// A bar where a percentage or the steps are known, with a piece for each step where they are, and the words that
-/// say the same.
+/// The bars where a percentage or the steps are known, and the words that say the same.
 private struct ProgressLine: View {
     let progress: ShownProgress
     let moment: Moment
@@ -320,24 +319,19 @@ private struct ProgressLine: View {
 
     var body: some View {
         IconLine(icon: .tasks, tint: .secondary) {
-            if showsSteps {
-                StepsBar(steps: progress.steps, isOld: progress.isOld)
+            if progress.percent != nil || !progress.steps.isEmpty {
+                ProgressBars(progress: progress, stepsUnder: 3)
                     .frame(width: 60)
-                    .alignmentGuide(.firstTextBaseline) { [lift] in $0[.bottom] + lift }
-            } else if let percent = progress.percent {
-                Meter(percent: percent, isOld: progress.isOld)
-                    .frame(width: 48)
-                    .alignmentGuide(.firstTextBaseline) { [lift] in $0[.bottom] + lift }
+                    // One bar is 6 high, and stands that far above the line. Two are around the same middle.
+                    .alignmentGuide(.firstTextBaseline) { [lift] in $0[VerticalAlignment.center] + 3 + lift }
             }
-            Text(progress.text(moment, hasSteps: showsSteps))
+            Text(progress.text(moment))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .atMost(2)
-                .accessibilityLabel(progress.spoken(moment, hasSteps: showsSteps))
+                .accessibilityLabel(progress.spoken(moment))
         }
     }
-
-    private var showsSteps: Bool { !progress.steps.isEmpty }
 }
 
 /// Where it is, but for what its groups say already, and how full its context is.
