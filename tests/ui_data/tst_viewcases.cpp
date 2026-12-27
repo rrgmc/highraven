@@ -129,6 +129,8 @@ QJsonObject told(const TimelineRow &row, Time now)
     }
     case TimelineRow::Kind::Idle:
         return {{"idle"_L1, texts::idleFor(row.seconds)}};
+    case TimelineRow::Kind::Look:
+        return {{"look"_L1, texts::lookedHere()}};
     case TimelineRow::Kind::Moment:
         break;
     }
@@ -232,7 +234,7 @@ void ViewCasesTest::foldsTheFeed()
 void ViewCasesTest::readsTurns_data()
 {
     addSharedCases(u"timeline.json"_s, {u"entries"_s, u"now"_s, u"utc_offset"_s},
-                   {u"is_complete"_s, u"open"_s});
+                   {u"is_complete"_s, u"open"_s, u"look"_s});
 }
 
 void ViewCasesTest::readsTurns()
@@ -247,7 +249,8 @@ void ViewCasesTest::readsTurns()
         open.insert("turn:"_L1 + cursor.toString());
     QJsonArray rows;
     for (const TimelineRow &row : timelineRows(ActivityPage::fromJson(input).entries,
-                                               input.value("is_complete"_L1).toBool(true), open))
+                                               input.value("is_complete"_L1).toBool(true), open,
+                                               timeFromText(input.value("look"_L1).toString())))
         rows.append(told(row, now));
     COMPARE_WITH_CASE(rows);
 }

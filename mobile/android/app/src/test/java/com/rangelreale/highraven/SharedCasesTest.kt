@@ -17,7 +17,6 @@ import com.rangelreale.highraven.meaning.RowsCasesTest
 import com.rangelreale.highraven.meaning.ScheduleCasesTest
 import com.rangelreale.highraven.meaning.SearchCasesTest
 import com.rangelreale.highraven.meaning.SessionCasesTest
-import com.rangelreale.highraven.meaning.SinceLookCasesTest
 import com.rangelreale.highraven.meaning.StatusCasesTest
 import com.rangelreale.highraven.meaning.TaskCasesTest
 import com.rangelreale.highraven.meaning.TextCasesTest
@@ -62,7 +61,6 @@ class SharedCasesTest {
             "schedules.json" to ScheduleCasesTest.cases(),
             "search.json" to SearchCasesTest.cases(),
             "session.json" to SessionCasesTest.cases(),
-            "since_look.json" to SinceLookCasesTest.cases(),
             "status.json" to StatusCasesTest.cases(),
             "progress.json" to ProgressCasesTest.cases(),
             "tasks.json" to TaskCasesTest.cases(),

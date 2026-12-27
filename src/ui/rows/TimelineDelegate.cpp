@@ -267,6 +267,7 @@ int TimelineDelegate::heightOf(const QModelIndex &index, int /*viewWidth*/,
     case TimelineRow::Kind::Turn:
         return 2 * kPadding + style.lineHeight() + int(row->lines.size()) * style.smallLineHeight();
     case TimelineRow::Kind::Idle:
+    case TimelineRow::Kind::Look:
         return 2 * (kPadding - 2) + style.smallLineHeight();
     case TimelineRow::Kind::Entry:
         return style.smallLineHeight() * (moreOf(row->entry).isEmpty() ? 1 : 2) +
@@ -301,6 +302,9 @@ RowDrawing TimelineDelegate::arrange(const QModelIndex &index, int width, int vi
         line.text(texts::idleFor(row->seconds), Look::SmallDim);
         break;
     }
+    case TimelineRow::Kind::Look:
+        arrangeLook(drawing, right, style);
+        break;
     case TimelineRow::Kind::Moment: {
         RowLine line(drawing, style, kLeft, right, kPadding, style.lineHeight());
         if (RowPart *clock =
@@ -315,6 +319,27 @@ RowDrawing TimelineDelegate::arrange(const QModelIndex &index, int width, int vi
     }
     }
     return drawing;
+}
+
+// The words in the middle of a line over the whole width.
+void TimelineDelegate::arrangeLook(RowDrawing &drawing, int right, const RowStyle &style) const
+{
+    drawing.hasLine = false;
+    const QString text = texts::lookedHere();
+    const int width = std::min(style.width(text, Look::Small), right - kLeft);
+    const int left = kLeft + (right - kLeft - width) / 2;
+    const auto addRule = [&drawing](int from, int to) {
+        if (to <= from)
+            return;
+        RowPart rule;
+        rule.kind = RowPart::Kind::Rail;
+        rule.rect = QRect(from, (drawing.height - kRail) / 2, to - from, kRail);
+        drawing.parts.push_back(rule);
+    };
+    addRule(kLeft, left - RowLine::kGap);
+    RowLine line(drawing, style, left, right, kPadding - 2, style.smallLineHeight());
+    line.text(text, Look::Small);
+    addRule(left + width + RowLine::kGap, right);
 }
 
 void TimelineDelegate::arrangeDay(RowDrawing &drawing, const TimelineRow &row, int right,

@@ -8,6 +8,8 @@ public enum Texts {
     public static let hidden = "Hidden"
     /// Of a session with news, as a screen reader says it.
     public static let unseen = "New since you last looked"
+    /// Between what is new in a timeline and what I have seen.
+    public static let lookedHere = "You last looked here"
     private static let mayNeedYou = "May need you"
 
     public static func state(_ state: SessionState) -> String {
@@ -104,7 +106,7 @@ public enum Texts {
         switch entry.kind {
         case .need: return need(entry, in: zone)
         case .steps: return steps(entry.steps)
-        case .pull: return pullRequest(entry.pull) + (entry.isMerged ? " was merged" : "")
+        case .pull: return pullRequest(entry.pull)
         case .tag: return "Pushed the tag \(entry.tag)"
         case .compact: return "The context was compacted"
         case .start:

@@ -17,6 +17,9 @@ object Texts {
 
     /** Of a session with news, as a screen reader says it. */
     const val UNSEEN = "New since you last looked"
+
+    /** Between what is new in a timeline and what I have seen. */
+    const val LOOKED_HERE = "You last looked here"
     private const val MAY_NEED_YOU = "May need you"
 
     fun state(state: SessionState): String = when (state) {
@@ -100,7 +103,7 @@ object Texts {
     fun activity(entry: Activity, zone: ZoneId): String = when (entry.kind) {
         ActivityKind.Need -> need(entry, zone)
         ActivityKind.Steps -> steps(entry.steps)
-        ActivityKind.Pull -> pullRequest(entry.pull) + if (entry.isMerged) " was merged" else ""
+        ActivityKind.Pull -> pullRequest(entry.pull)
         ActivityKind.Tag -> "Pushed the tag ${entry.tag}"
         ActivityKind.Compact -> "The context was compacted"
         ActivityKind.Start -> when (entry.detail) {

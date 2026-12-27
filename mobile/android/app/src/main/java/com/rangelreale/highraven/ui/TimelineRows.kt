@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -62,6 +63,7 @@ internal fun LazyListScope.timelineRows(rows: List<Timeline.Row>, now: Instant, 
             is Timeline.Row.Turn -> Turn(row, now, zone) { onFold(row.key) }
             is Timeline.Row.Entry -> Entry(row.entry, row.lasted, zone)
             is Timeline.Row.Idle -> SmallText(Texts.idleFor(row.seconds), Modifier.padding(start = 40.dp, end = 16.dp, top = 4.dp, bottom = 4.dp))
+            Timeline.Row.Look -> LookedHere()
             is Timeline.Row.Moment -> Moment(row.entry, zone)
         }
     }
@@ -254,6 +256,18 @@ private fun Entry(entry: Activity, lasted: Long?, zone: ZoneId) {
             if (text.isNotEmpty()) SmallText(text, maxLines = 12)
         }
     }
+}
+
+/** Between what is new and what I have seen. */
+@Composable
+private fun LookedHere() = Row(
+    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+    Arrangement.spacedBy(10.dp),
+    Alignment.CenterVertically,
+) {
+    HorizontalDivider(Modifier.weight(1f))
+    Text(Texts.LOOKED_HERE, style = MaterialTheme.typography.bodySmall)
+    HorizontalDivider(Modifier.weight(1f))
 }
 
 /** Outside of any turn: no work, so an outline. */

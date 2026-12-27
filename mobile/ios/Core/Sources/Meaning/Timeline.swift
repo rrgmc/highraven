@@ -34,19 +34,27 @@ public struct Timeline: Hashable, Sendable {
     /// The log begins after the session did, and everything that it has is here.
     public var isCut: Bool { more.isEmpty && history.isStartCut }
 
-    /// Newest first: a row for each turn, which opens into its entries when its ID is in `open`.
-    public func rows(in zone: TimeZone, open: Set<String> = []) -> [Row] {
+    /// Newest first: a row for each turn, which opens into its entries when its ID is in `open`. A line stands
+    /// above what I had seen by `look`, which is nil when I never looked.
+    public func rows(in zone: TimeZone, open: Set<String> = [], look: Instant? = nil) -> [Row] {
         let read = SessionTurns(entries)
         let isComplete = more.isEmpty
         var rows: [Row] = []
         var days: Set<LocalDate> = []
         // The last one, whose turns are still counted, and its place.
         var heading: (day: Day, place: Int)?
+        // The rest, from here on.
+        var isSeen = false
         func keepHeading() { if let heading { rows[heading.place] = .day(heading.day) } }
 
         for (at, item) in read.items.enumerated().reversed() {
             // It belongs to a turn whose beginning is not loaded yet.
             if !isComplete, case .moment(let entry, _) = item, !entry.changesState { continue }
+            // A turn that went on after the look is new as a whole.
+            if let look, !isSeen, item.newest <= look {
+                isSeen = true
+                if !rows.isEmpty { rows.append(.look) }
+            }
             let date = LocalDate(item.time, in: zone)
             if heading?.day.date != date {
                 keepHeading()
@@ -120,6 +128,8 @@ public struct Timeline: Hashable, Sendable {
         case entry(Activity, lasted: Int?)
         /// A long rest between two turns.
         case idle(seconds: Int, key: String)
+        /// All above it is new since I last looked.
+        case look
         /// Something outside of any turn: a start, an end.
         case moment(Activity)
 
@@ -130,11 +140,22 @@ public struct Timeline: Hashable, Sendable {
             case .turn(let turn, _, _): Self.turnKey(turn)
             case .entry(let entry, _): "e:" + entry.cursor
             case .idle(_, let key): key
+            case .look: "look"
             case .moment(let entry): "m:" + entry.cursor
             }
         }
 
         fileprivate static func turnKey(_ turn: SessionTurn) -> String { "t:" + turn.cursor }
+    }
+}
+
+extension SessionTurns.Item {
+    /// When the last of it happened, its end too.
+    fileprivate var newest: Instant {
+        switch self {
+        case .moment(let entry, _): entry.time.orOldest
+        case .turn(let turn): max((turn.entries.last?.time).orOldest, turn.end.orOldest)
+        }
     }
 }
 
