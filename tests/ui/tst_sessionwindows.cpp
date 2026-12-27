@@ -13,6 +13,7 @@
 #include "ui/data/HoursModel.h"
 #include "ui/data/Texts.h"
 #include "ui/panels/SessionListPanel.h"
+#include "ui/rows/NoticePicture.h"
 #include "ui/rows/PartsWidget.h"
 #include "ui/rows/RowDelegate.h"
 #include "ui/rows/TimelineDelegate.h"
@@ -221,7 +222,32 @@ private slots:
         QVERIFY(index.data().toString().endsWith("Needs input: Merge?"));
 
         const auto *delegate = qobject_cast<RowDelegate *>(list->itemDelegate());
-        // Where a badge leaves the title too little, the dot says it.
+        // The picture that the notification had, which goes with the look of the project.
+        const auto picture = [&] {
+            const RowDrawing drawing = delegate->arrange(index, 400, 400, delegate->styleOf(*list));
+            for (const RowPart &part : drawing.parts) {
+                if (part.kind == RowPart::Kind::Picture)
+                    return part.picture.pixmap(NoticePicture::kSide).toImage();
+            }
+            return QImage();
+        };
+        const auto drawn = [&] {
+            Notice notice;
+            notice.kind = "needs_input";
+            notice.project = model->at(row)->entry.project;
+            return QPixmap::fromImage(NoticePicture::draw(notice, live->data().looks())).toImage();
+        };
+        const QImage plain = picture();
+        QVERIFY(!plain.isNull());
+        QCOMPARE(plain, drawn());
+        live->board().setLook({"project",
+                               model->at(row)->entry.project,
+                               {"lucide:store", PillLook::Shows::Name, {}}});
+        QTRY_VERIFY(!live->data().looks().isEmpty());
+        QVERIFY(picture() != plain);
+        QCOMPARE(picture(), drawn());
+
+        // Where a badge leaves the title too little, the picture says it.
         for (const int width : {300, 400, 1600}) {
             QStringList texts;
             QStringList toolTips;
