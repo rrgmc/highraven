@@ -37,7 +37,10 @@ public:
 
 protected:
     // Whether the highlight of the last active session goes after a while.
-    virtual bool fadesHighlight() const { return m_model.look().highlightFades; }
+    virtual bool fadesHighlight() const
+    {
+        return m_model.rowsLook().highlight == RowsLook::Highlight::Fades;
+    }
 
 private:
     // The mark of the last one that was active in its group.

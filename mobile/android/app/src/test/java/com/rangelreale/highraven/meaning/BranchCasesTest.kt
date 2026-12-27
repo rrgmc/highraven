@@ -10,7 +10,7 @@ import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 
 /** The lines of a session's branches, with the pull requests, tags and bars of checks that show. */
-internal fun SharedCase.expectBranches() {
+private fun SharedCase.expectBranches() {
     val look = SessionLook.fromJson(input.obj("choices"))
     val branches = checkNotNull(Session.fromJson(input.obj("session")).branches(look, checkNotNull(input.time("now"))))
     expect(
@@ -23,7 +23,7 @@ internal fun SharedCase.expectBranches() {
 }
 
 private fun jsonOf(line: RepoLine, look: SessionLook) = buildJsonObject {
-    val items = line.items(look)
+    val items = line.items(isInRow = true)
     put("name", JsonPrimitive(line.name))
     say("branch", line.branch)
     say("faded", line.isFaded)

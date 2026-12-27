@@ -34,10 +34,11 @@ public:
         RepoLook(Repos repos = Repos::All) : which(repos) {} // implicit: all of what there is
         explicit RepoLook(const SessionLook &look);
 
+        enum class Pulls { All, Problems, Hidden };
         Repos which;
-        SessionLook::Pulls pulls = SessionLook::Pulls::All;
-        SessionLook::Checks checks = SessionLook::Checks::Always;
-        bool problemsFirst = false; // the pull requests with one, before the rest of a line
+        Pulls pulls = Pulls::All;
+        bool showsPassedChecks = true; // also those that all passed
+        bool problemsFirst = false;    // the pull requests with one, before the rest of a line
         // The branches of a repository that have nothing to show but their names share a line,
         // `shop · 5 branches`. Only a list does this.
         bool foldsQuiet = false;
@@ -54,7 +55,7 @@ public:
     static RepoPick pickRepos(const Session &session, const RepoLook &look, int most, Time now);
     // One of them: `shop · fix-login`, then each pull request's chip, its review, and the bar of
     // its checks, then the tags and the branch's own checks. Those whose checks run are before the
-    // others, unless checks are hidden. The name is faint for one that the session is not busy
+    // others. The name is faint for one that the session is not busy
     // with. Then "+5 more" for the `rest`, which says so when one of them has a problem. Folded
     // branches count one by one.
     static void addRepoLine(RowLine &line, const Session &session, const RepoLook &look, int index,
@@ -152,7 +153,6 @@ public:
     // is a guess. A bar with a piece for each step has no percentage: the pieces tell it.
     struct ProgressLook {
         bool isBusy = false; // a light band glides along the bar
-        bool hasSegments = true;
     };
     static void addProgress(RowLine &line, const Session &session, const ShownProgress &shown,
                             Time now, const ProgressLook &look);

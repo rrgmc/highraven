@@ -13,6 +13,7 @@ import com.rangelreale.highraven.meaning.PairingCasesTest
 import com.rangelreale.highraven.meaning.PairingLinkCasesTest
 import com.rangelreale.highraven.meaning.PillCasesTest
 import com.rangelreale.highraven.meaning.ProgressCasesTest
+import com.rangelreale.highraven.meaning.RowsCasesTest
 import com.rangelreale.highraven.meaning.ScheduleCasesTest
 import com.rangelreale.highraven.meaning.SearchCasesTest
 import com.rangelreale.highraven.meaning.SessionCasesTest
@@ -57,6 +58,7 @@ class SharedCasesTest {
             "pairing.json" to PairingCasesTest.cases(),
             "pairing_link.json" to PairingLinkCasesTest.cases(),
             "pills.json" to PillCasesTest.cases(),
+            "rows.json" to RowsCasesTest.cases(),
             "schedules.json" to ScheduleCasesTest.cases(),
             "search.json" to SearchCasesTest.cases(),
             "session.json" to SessionCasesTest.cases(),

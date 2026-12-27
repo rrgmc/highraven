@@ -37,7 +37,6 @@ import com.rangelreale.highraven.meaning.Checks
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionLook
 import com.rangelreale.highraven.meaning.SessionLook.Mark
-import com.rangelreale.highraven.meaning.SessionState
 import com.rangelreale.highraven.meaning.SessionStatus
 import com.rangelreale.highraven.meaning.StatusKind
 import com.rangelreale.highraven.meaning.StatusReason
@@ -97,36 +96,20 @@ internal fun Badge(text: String, tone: Tone, modifier: Modifier = Modifier, form
 }
 
 /** Whether its badge says more than the state, which is a circle where the status is a square. */
-internal val Session.isStatusItsOwn: Boolean get() = Texts.badge(this) != Texts.state(this)
+private val Session.isStatusItsOwn: Boolean get() = Texts.badge(this) != Texts.state(this)
 
 /**
- * What a session's status is, as a label or a symbol, as [look] has them. Where the status is hidden, it is
- * the state. A status that says the same as the state is a label where either of them is one, and shows in
- * the place of a state that is hidden.
+ * What a session's status is, as a label or a symbol, as [look] has it. One that says the same as the state
+ * is a label where either of them is one.
  */
 @Composable
 internal fun StatusBadge(session: Session, look: SessionLook = SessionLook()) {
     val form = if (session.mayNeedInput && !session.isLeftOut) BadgeForm.Broken else BadgeForm.Filled
-
-    @Composable
-    fun Shown(mark: Mark, word: String, tone: Tone, isSquare: Boolean = false) = when (mark) {
-        Mark.Label -> Badge(word, tone, form = form)
-        Mark.Symbol -> SymbolAlone(word, tone, isSquare, form)
-        Mark.Hidden -> Unit
+    val isItsOwn = session.isStatusItsOwn
+    when (if (isItsOwn || look.status == Mark.Label) look.status else look.state) {
+        Mark.Label -> Badge(Texts.badge(session), toneOf(session), form = form)
+        Mark.Symbol -> SymbolAlone(Texts.badge(session), toneOf(session), isSquare = isItsOwn, form)
     }
-    val isInWords = look.status == Mark.Label
-    when {
-        !session.isStatusItsOwn ->
-            Shown(if (look.state == Mark.Hidden || isInWords) look.status else look.state, Texts.badge(session), toneOf(session))
-        look.status != Mark.Hidden -> Shown(look.status, Texts.badge(session), toneOf(session), isSquare = true)
-        else -> Shown(look.state, Texts.state(session), toneOfState(session))
-    }
-}
-
-/** What it asked does not stand out once it does not count. */
-private fun toneOfState(session: Session): Tone {
-    val isBusy = session.state == SessionState.Working || session.state == SessionState.Background
-    return if (session.isLeftOut && !isBusy) Tone.Neutral else toneOf(session.state)
 }
 
 /** What waits beside the status. */
@@ -137,7 +120,6 @@ internal fun AfterWorkBadge(status: SessionStatus, look: SessionLook = SessionLo
     when (look.status) {
         Mark.Label -> Badge(word, toneOf(status), form = BadgeForm.Outlined, spoken = spoken)
         Mark.Symbol -> SymbolAlone(spoken, toneOf(status), isSquare = true, BadgeForm.Outlined)
-        Mark.Hidden -> Unit
     }
 }
 

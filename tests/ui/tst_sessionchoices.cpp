@@ -14,11 +14,10 @@ using namespace highraven::testing;
 
 using Field = SessionLook::Field;
 using ProgressShown = SessionLook::Progress;
-using Repositories = SessionLook::Repositories;
+using Branches = SessionLook::Branches;
 using Pulls = SessionLook::Pulls;
-using ChecksShown = SessionLook::Checks;
 using Context = SessionLook::Context;
-using Spacing = SessionLook::Spacing;
+using Spacing = RowsLook::Spacing;
 
 namespace
 {
@@ -169,17 +168,17 @@ private slots:
         QCOMPARE(namesOf(parts(kWide)),
                  (QStringList{"r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9"}));
         for (const int width : {kWide, kNarrow}) {
-            look({.repositories = Repositories::AtMost, .mostRepositories = 4});
+            look({.branches = Branches::UpTo5});
             // One that is merged is no problem.
-            QCOMPARE(namesOf(parts(width)), (QStringList{"r3", "r7", "r9", "r1"}));
-            const auto four = partOf(parts(width), "+5 more");
-            QVERIFY(four);
-            QVERIFY(!four->color.isValid());
-            QCOMPARE(four->toolTip.split(u'\n'),
-                     (QStringList{"r2 · b", "r4 · b", "r5 · b", "r6 · b", "r8 · b"}));
+            QCOMPARE(namesOf(parts(width)), (QStringList{"r3", "r7", "r9", "r1", "r2"}));
+            const auto others = partOf(parts(width), "+4 more");
+            QVERIFY(others);
+            QVERIFY(!others->color.isValid());
+            QCOMPARE(others->toolTip.split(u'\n'),
+                     (QStringList{"r4 · b", "r5 · b", "r6 · b", "r8 · b"}));
 
             // A problem that is not shown is said.
-            look({.repositories = Repositories::AtMost, .mostRepositories = 1});
+            look({.branches = Branches::UpTo1});
             const std::vector<RowPart> alone = parts(width);
             QCOMPARE(namesOf(alone), QStringList{"r3"});
             const auto more = std::ranges::find_if(
@@ -192,14 +191,20 @@ private slots:
                      (QStringList{"r7 · b: #7 checks failing", "r9 · b: #9 changes requested",
                                   "r1 · b"}));
 
-            // No more than there are.
-            for (const int most : {9, 20}) {
-                look({.repositories = Repositories::AtMost, .mostRepositories = most});
-                QCOMPARE(namesOf(parts(width)).size(), 9);
-                QVERIFY(textsOf(parts(width)).filter("more").isEmpty());
+            for (const auto &[branches, count] :
+                 {std::pair{Branches::UpTo2, 2}, std::pair{Branches::UpTo3, 3}}) {
+                look({.branches = branches});
+                QCOMPARE(namesOf(parts(width)).size(), count);
             }
-            look({.repositories = Repositories::Hidden});
+            look({.branches = Branches::Hidden});
             QVERIFY(namesOf(parts(width)).isEmpty());
+        }
+        // No more than there are.
+        put(withRepositories({well, well}));
+        for (const Branches branches : {Branches::UpTo2, Branches::UpTo5}) {
+            look({.branches = branches});
+            QCOMPARE(namesOf(parts(kWide)).size(), 2);
+            QVERIFY(textsOf(parts(kWide)).filter("more").isEmpty());
         }
     }
 
@@ -259,7 +264,7 @@ private slots:
         session.forge = forge;
 
         // The limit counts lines, and the rest is counted in branches.
-        look({.repositories = Repositories::AtMost, .mostRepositories = 1});
+        look({.branches = Branches::UpTo1});
         put(session);
         QCOMPARE(linesAt(kWide), QStringList{"shop · 3 branches"});
         QVERIFY(partOf(parts(kWide), "+1 more"));
@@ -302,7 +307,7 @@ private slots:
         look({});
         QCOMPARE(linesAt(kWide),
                  (QStringList{"shop · a", "docs · guide", "shop · 2 more branches"}));
-        look({.checks = ChecksShown::UnlessPassed});
+        look({.pulls = Pulls::ChecksUnlessPassed});
         QCOMPARE(linesAt(kWide), (QStringList{"shop · 3 branches", "docs · guide"}));
     }
 
@@ -312,7 +317,7 @@ private slots:
         start({{"group", QJsonArray()}});
         const Trouble bad{.review = "changes_requested", .mergeable = "conflicting", .failed = 1};
         put(withRepositories({bad, bad, bad}));
-        look({.repositories = Repositories::AtMost, .mostRepositories = 1});
+        look({.branches = Branches::UpTo1});
         for (int width = 200; width < kWide; width += 25) {
             int count = 0;
             const std::vector<RowPart> all = parts(width);
@@ -363,7 +368,7 @@ private slots:
             QVERIFY(partOf(shown, "conflict"));
 
             // Beside the title, when the repositories are hidden.
-            look({.repositories = Repositories::Hidden, .pulls = Pulls::Problems});
+            look({.branches = Branches::Hidden, .pulls = Pulls::Problems});
             shown = parts(width);
             QVERIFY(!partOf(shown, "#1") && partOf(shown, "#2") && !partOf(shown, "#3"));
 
@@ -396,20 +401,18 @@ private slots:
             look({});
             QCOMPARE(bars(width), 2);
             QVERIFY(!partOf(parts(width), "#2")->toolTip.contains("2 failed"));
-            look({.checks = ChecksShown::UnlessPassed});
+            look({.pulls = Pulls::ChecksUnlessPassed});
             QCOMPARE(bars(width), 1);
-            look({.checks = ChecksShown::Hidden});
-            QCOMPARE(bars(width), 0);
-            // Then the pull request says it.
-            QVERIFY2(partOf(parts(width), "#2")->toolTip.contains("2 failed"),
-                     qPrintable(partOf(parts(width), "#2")->toolTip));
+            // Of those with a problem, too.
+            look({.pulls = Pulls::Problems});
+            QCOMPARE(bars(width), 1);
         }
         // Those that still run show too.
         Session session = session_();
         session.forge[0].pulls[0].checks->running = 1;
         session.forge[0].pulls[0].checks->total += 1;
         put(session);
-        look({.checks = ChecksShown::UnlessPassed});
+        look({.pulls = Pulls::ChecksUnlessPassed});
         QCOMPARE(bars(kWide), 2);
     }
 
@@ -417,6 +420,7 @@ private slots:
     {
         start({{"group", QJsonArray()}});
         putAccount();
+        useTwoAccounts(live->data());
         const QStringList all{"Account", "Agent", "Machine", "Project"};
         struct One {
             Field SessionLook::*field;
@@ -440,11 +444,6 @@ private slots:
                 others << each.name + "*";
                 others.sort();
                 QCOMPARE(pillsOf(parts(width)), others);
-                choice.*each.field = Field::UnlessGrouped;
-                look(choice);
-                // The collector knows of no other account.
-                others.removeOne(each.name + "*");
-                QCOMPARE(pillsOf(parts(width)), each.name == "Account" ? others : all);
             }
         }
     }
@@ -452,15 +451,14 @@ private slots:
     // By the accounts of the collector: those of the list are all alike.
     void accountOfSeveral()
     {
-        look({.account = Field::UnlessGrouped});
+        look({});
         start({{"group", QJsonArray()}});
         putAccount();
         const auto shows = [this] { return pillsOf(parts(kWide)).contains("Account"); };
         const Account work{.id = "1", .agent = "claude", .name = "work", .places = {}};
-        const Account home{.id = "2", .agent = "claude", .name = "home", .places = {}};
         live->data().setAccounts({work});
         QVERIFY(!shows());
-        live->data().setAccounts({work, home});
+        useTwoAccounts(live->data());
         QVERIFY(shows());
         live->data().setAccounts({work});
         QVERIFY(!shows());
@@ -485,11 +483,12 @@ private slots:
         with(*two, 79);
         with(*three, 30);
         for (const int width : {kWide, kNarrow}) {
-            look({.context = Context::Number, .workingTime = true});
-            QVERIFY(partOf(parts(width), "158k"));
-            QCOMPARE(countOf(parts(width), RowPart::Kind::Meter), 0);
+            look({.workingTime = true});
+            QVERIFY(partOf(parts(width), "79%"));
+            QCOMPARE(countOf(parts(width), RowPart::Kind::Pie), 1);
             look({.context = Context::From80, .workingTime = true});
-            QVERIFY(!partOf(parts(width), "158k"));
+            QVERIFY(!partOf(parts(width), "79%"));
+            QCOMPARE(countOf(parts(width), RowPart::Kind::Pie), 0);
         }
         // With none, there is no column.
         const int without = partOf(parts(kWide), "25 min")->rect.left();
@@ -498,15 +497,18 @@ private slots:
 
         look({.context = Context::From80, .workingTime = true});
         with(*two, 80);
-        for (const int width : {kWide, kNarrow})
-            QVERIFY(partOf(parts(width), "160k"));
-        QVERIFY(!partOf(parts(kWide, "First"), "40k"));
+        for (const int width : {kWide, kNarrow}) {
+            QVERIFY(partOf(parts(width), "80%"));
+            QCOMPARE(countOf(parts(width), RowPart::Kind::Pie), 1);
+        }
+        QVERIFY(!partOf(parts(kWide, "First"), "20%"));
+        QCOMPARE(countOf(parts(kWide, "First"), RowPart::Kind::Pie), 0);
         // Its place is that of every row.
         const auto worked = [this](const QString &title) {
             return partOf(parts(kWide, title), "25 min")->rect;
         };
         QCOMPARE(worked("First"), worked("Second"));
-        QVERIFY(partOf(parts(kWide), "160k")->rect.right() < worked("Second").left());
+        QVERIFY(partOf(parts(kWide), "80%")->rect.right() < worked("Second").left());
     }
 
     // What is hidden leaves its room to the others.
@@ -528,9 +530,7 @@ private slots:
             return right;
         };
         const int full = lastPill([](SessionLook &) {});
-        const int number = lastPill([](SessionLook &look) { look.context = Context::Number; });
-        QVERIFY(number > full);
-        QVERIFY(lastPill([](SessionLook &look) { look.context = Context::Hidden; }) > number);
+        QVERIFY(lastPill([](SessionLook &look) { look.context = Context::Hidden; }) > full);
         QVERIFY(lastPill([](SessionLook &look) { look.workingTime = false; }) > full);
         QVERIFY(lastPill([](SessionLook &look) { look.lastActivity = false; }) > full);
         QVERIFY(lastPill([](SessionLook &look) { look.machine = Field::Hidden; }) > 0);
@@ -543,7 +543,7 @@ private slots:
             }
             return left;
         };
-        QVERIFY(firstPill(Field::Icon) > firstPill(Field::Always));
+        QVERIFY(firstPill(Field::Icon) > firstPill(Field::Name));
         QVERIFY(firstPill(Field::Hidden) > firstPill(Field::Icon));
     }
 
@@ -590,9 +590,9 @@ private slots:
         look({});
         const int tight = heightAt(kWide);
         const int top = partOf(parts(kWide), "Second")->rect.top();
-        look({.spacing = Spacing::Medium});
+        useRows(live->data(), {.spacing = Spacing::Medium});
         const int medium = heightAt(kWide);
-        look({.spacing = Spacing::Wide});
+        useRows(live->data(), {.spacing = Spacing::Wide});
         const int wide = heightAt(kWide);
         QVERIFY(tight < medium && medium < wide);
         // As much above as below.
@@ -610,7 +610,7 @@ private slots:
                            .account = Field::Hidden,
                            .agent = Field::Hidden,
                            .machine = Field::Hidden,
-                           .repositories = Repositories::Hidden,
+                           .branches = Branches::Hidden,
                            .pulls = Pulls::Hidden,
                            .context = Context::From80,
                            .workingTime = false};
@@ -623,11 +623,11 @@ private slots:
         look(choice);
         QCOMPARE(heightAt(kNarrow), heightOf(0));
         // These two are beside the title.
-        QVERIFY(partOf(parts(kNarrow), "Errands") && partOf(parts(kNarrow), "180k"));
+        QVERIFY(partOf(parts(kNarrow), "Errands") && partOf(parts(kNarrow), "90%"));
         choice.workingTime = true;
         look(choice);
         QCOMPARE(heightAt(kNarrow), heightOf(1));
-        QVERIFY(partOf(parts(kNarrow), "Errands") && partOf(parts(kNarrow), "180k"));
+        QVERIFY(partOf(parts(kNarrow), "Errands") && partOf(parts(kNarrow), "90%"));
         choice.workingTime = false;
         choice.pulls = Pulls::All;
         look(choice);
@@ -650,16 +650,13 @@ private slots:
                           .agent = Field::Hidden,
                           .machine = Field::Hidden,
                           .progress = ProgressShown::Hidden,
-                          .summary = false,
-                          .repositories = Repositories::Hidden,
+                          .branches = Branches::Hidden,
                           .pulls = Pulls::Hidden,
-                          .checks = ChecksShown::Hidden,
                           .context = Context::Hidden,
-                          .workingTime = false,
-                          .lastActivity = false};
+                          .summary = false,
+                          .lastActivity = false,
+                          .workingTime = false};
         std::vector<SessionLook> looks{least};
-        least.state = least.status = SessionLook::Mark::Hidden;
-        looks.push_back(least);
         const SessionLayoutSet builtIn;
         for (const SessionLayout &layout : builtIn.layouts())
             looks.push_back(layout.look);

@@ -20,8 +20,7 @@
 #include <QListWidget>
 #include <QPushButton>
 #include <QRadioButton>
-#include <QSpinBox>
-#include <QTabWidget>
+#include <QScrollArea>
 #include <QWindow>
 
 #include <memory>
@@ -63,51 +62,38 @@ private slots:
             return is();
         };
         using Mark = SessionLook::Mark;
-        QVERIFY(choose("stateLook", &SessionLook::state, Mark::Label, Mark::Symbol, Mark::Hidden));
-        QVERIFY(
-            choose("statusLook", &SessionLook::status, Mark::Label, Mark::Symbol, Mark::Hidden));
+        QVERIFY(choose("stateLook", &SessionLook::state, Mark::Label, Mark::Symbol));
+        QVERIFY(choose("statusLook", &SessionLook::status, Mark::Label, Mark::Symbol));
         using Title = SessionLook::Title;
-        QVERIFY(choose("titlePlace", &SessionLook::title, Title::Beside, Title::Below));
-        using StatePlace = SessionLook::StatePlace;
-        QVERIFY(
-            choose("statePlace", &SessionLook::statePlace, StatePlace::Status, StatePlace::Title));
-        using Field = SessionLook::Field;
-        for (const auto &[name, field] : {std::pair{"projectField", &SessionLook::project},
-                                          std::pair{"accountField", &SessionLook::account},
-                                          std::pair{"agentField", &SessionLook::agent},
-                                          std::pair{"machineField", &SessionLook::machine}})
-            QVERIFY(choose(name, field, Field::Always, Field::UnlessGrouped, Field::Icon,
-                           Field::Hidden));
+        QVERIFY(choose("titlePlace", &SessionLook::title, Title::Beside, Title::Below,
+                       Title::BelowWithState));
         using Pills = SessionLook::Pills;
         QVERIFY(choose("pillsPlace", &SessionLook::pills, Pills::Right, Pills::Left));
         using Progress = SessionLook::Progress;
-        QVERIFY(choose("progress", &SessionLook::progress, Progress::Segments, Progress::Bar,
-                       Progress::Count, Progress::Hidden));
-        using Repositories = SessionLook::Repositories;
-        QVERIFY(choose("repositories", &SessionLook::repositories, Repositories::All,
-                       Repositories::AtMost, Repositories::Hidden));
-        auto *most = find<QSpinBox>("mostRepositories");
-        most->setValue(7);
-        expected.mostRepositories = 7;
-        QVERIFY(is());
+        QVERIFY(choose("progress", &SessionLook::progress, Progress::Line, Progress::Count,
+                       Progress::Hidden));
+        using Branches = SessionLook::Branches;
+        QVERIFY(choose("branches", &SessionLook::branches, Branches::All, Branches::UpTo1,
+                       Branches::UpTo2, Branches::UpTo3, Branches::UpTo5, Branches::Hidden));
         using Pulls = SessionLook::Pulls;
-        QVERIFY(choose("pulls", &SessionLook::pulls, Pulls::All, Pulls::Problems, Pulls::Hidden));
-        using Checks = SessionLook::Checks;
-        QVERIFY(choose("checks", &SessionLook::checks, Checks::Always, Checks::UnlessPassed,
-                       Checks::Hidden));
+        QVERIFY(choose("pulls", &SessionLook::pulls, Pulls::All, Pulls::ChecksUnlessPassed,
+                       Pulls::Problems, Pulls::Hidden));
         using Context = SessionLook::Context;
-        QVERIFY(choose("context", &SessionLook::context, Context::Pie, Context::Bar,
-                       Context::Number, Context::From80, Context::Hidden));
-        using Spacing = SessionLook::Spacing;
-        QVERIFY(choose("spacing", &SessionLook::spacing, Spacing::Tight, Spacing::Medium,
-                       Spacing::Wide));
-        for (const auto &[name, choice] :
-             {std::pair{"summaries", &SessionLook::summary},
-              std::pair{"workingTime", &SessionLook::workingTime},
-              std::pair{"lastActivity", &SessionLook::lastActivity},
-              std::pair{"highlightFades", &SessionLook::highlightFades}, // before what it needs
-              std::pair{"highlightsLatest", &SessionLook::highlightsLatest},
-              std::pair{"stripes", &SessionLook::stripes}}) {
+        QVERIFY(choose("context", &SessionLook::context, Context::Pie, Context::From80,
+                       Context::Hidden));
+        using Field = SessionLook::Field;
+        for (const auto &[pill, choice] : pillChoices) {
+            for (const auto &[value, field] :
+                 {std::pair{"Hidden", Field::Hidden}, std::pair{"Name", Field::Name},
+                  std::pair{"Icon", Field::Icon}}) {
+                find<QRadioButton>(qPrintable(QString(pill) + value))->click();
+                expected.*choice = field;
+                QVERIFY2(is(), pill);
+            }
+        }
+        for (const auto &[name, choice] : {std::pair{"summaries", &SessionLook::summary},
+                                           std::pair{"workingTime", &SessionLook::workingTime},
+                                           std::pair{"lastActivity", &SessionLook::lastActivity}}) {
             find<QCheckBox>(name)->click();
             expected.*choice = !(expected.*choice);
             QVERIFY2(is(), name);
@@ -118,11 +104,11 @@ private slots:
         edit(all);
         QCOMPARE(editor()->look(), all);
         for (const auto &[name, value] :
-             {std::pair{"stateLook", "Colored circle"},
-              std::pair{"machineField", "Unless grouped by it"}, std::pair{"spacing", "Medium"}})
+             {std::pair{"stateLook", "Colored circle"}, std::pair{"branches", "Up to 1"},
+              std::pair{"pulls", "With checks unless all passed"}})
             QCOMPARE(find<QComboBox>(name)->currentText(), value);
-        QCOMPARE(find<QSpinBox>("mostRepositories")->value(), 7);
-        QCOMPARE(find<QCheckBox>("stripes")->isChecked(), all.stripes);
+        QVERIFY(find<QRadioButton>("machineIcon")->isChecked());
+        QCOMPARE(find<QCheckBox>("lastActivity")->isChecked(), all.lastActivity);
     }
 
     void theName()
@@ -155,7 +141,7 @@ private slots:
         QVERIFY(now() == set);
         QVERIFY(inEditor("editLayout", QDialogButtonBox::Ok, "Quiet"));
         QCOMPARE(now().find(work)->name, "Quiet");
-        QCOMPARE(now().find(work)->look, (SessionLook{.summary = false, .stripes = false}));
+        QCOMPARE(now().find(work)->look, (SessionLook{.summary = false, .lastActivity = false}));
         QCOMPARE(list()->currentItem()->text(), "Quiet");
         // As it is, but for its name.
         QVERIFY(inEditor("duplicateLayout", QDialogButtonBox::Cancel));
@@ -163,12 +149,12 @@ private slots:
         QVERIFY(inEditor("duplicateLayout", QDialogButtonBox::Ok));
         const QString copy = window()->selected();
         QCOMPARE(now().find(copy)->name, "Quiet 2");
-        QCOMPARE(now().find(copy)->look, (SessionLook{.summary = false})); // stripes again
+        QCOMPARE(now().find(copy)->look, (SessionLook{.summary = false})); // it shows again
         QVERIFY(inEditor("addLayout", QDialogButtonBox::Cancel));
         QCOMPARE(window()->selected(), copy);
         QVERIFY(inEditor("addLayout", QDialogButtonBox::Ok, "Quiet"));
         QCOMPARE(now().find(window()->selected())->name, "Quiet 3"); // the name is taken
-        QCOMPARE(now().find(window()->selected())->look, (SessionLook{.stripes = false}));
+        QCOMPARE(now().find(window()->selected())->look, (SessionLook{.lastActivity = false}));
 
         command("makeDefaultLayout")->trigger();
         QCOMPARE(list()->currentItem()->text(), "Quiet 3 (default)");
@@ -249,7 +235,8 @@ private slots:
     void aBuiltInNameIsNotForTyping()
     {
         const SessionLayoutSet set;
-        show(std::make_unique<SessionLayoutDialog>(*set.find("calm"), looks, 1, nullptr));
+        show(std::make_unique<SessionLayoutDialog>(*set.find("calm"), looks, RowsLook(), 1,
+                                                   nullptr));
         QVERIFY(!find<QLineEdit>("layoutName")->isEnabled());
         QCOMPARE(editor()->layoutName(), "Calm");
         QVERIFY(dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->isEnabled());
@@ -269,44 +256,56 @@ private slots:
         dialog->resize(1800, 1400); // room for every number
         find<QRadioButton>(isWide ? "previewWide" : "previewNarrow")->click();
         const auto boxes = choices()->findChildren<QComboBox *>();
-        QCOMPARE(boxes.size(), 15);
+        QCOMPARE(boxes.size(), 8);
         for (QComboBox *box : boxes) {
-            // The state has two places only where the title has its own line.
-            const bool isStatePlace = box->objectName() == "statePlace";
-            if (isStatePlace)
-                find<QComboBox>("titlePlace")->setCurrentIndex(1);
             QStringList seen;
             for (int i = 0; i < box->count(); ++i) {
                 box->setCurrentIndex(i);
                 seen << drawn();
             }
-            // The preview has no groups, and one account.
-            if (box->objectName().endsWith("Field")) {
-                QCOMPARE(seen[1], seen[box->objectName() == "accountField" ? 3 : 0]);
-                seen.removeAt(1);
-            }
             // A narrow list has them at the left anyway.
             const int same = !isWide && box->objectName() == "pillsPlace" ? 1 : 0;
             QVERIFY2(seen.removeDuplicates() == same, qPrintable(box->objectName()));
             box->setCurrentIndex(0);
-            if (isStatePlace)
-                find<QComboBox>("titlePlace")->setCurrentIndex(0);
+        }
+        for (const auto &[pill, choice] : pillChoices) {
+            QStringList seen;
+            for (const char *value : {"Icon", "Hidden", "Name"}) {
+                find<QRadioButton>(qPrintable(QString(pill) + value))->click();
+                seen << drawn();
+            }
+            QVERIFY2(seen.removeDuplicates() == 0, pill);
         }
         const auto switches = choices()->findChildren<QCheckBox *>();
-        QCOMPARE(switches.size(), 6);
+        QCOMPARE(switches.size(), 3);
         for (QCheckBox *box : switches) {
             const QString before = drawn();
             box->click();
-            // The preview keeps the highlight, so that it can be seen.
-            const bool isShown = box->objectName() != "highlightFades";
-            QVERIFY2((drawn() != before) == isShown, qPrintable(box->objectName()));
+            QVERIFY2(drawn() != before, qPrintable(box->objectName()));
             box->click();
             QCOMPARE(drawn(), before);
         }
-        find<QComboBox>("repositories")->setCurrentIndex(1);
-        const QString three = drawn();
-        find<QSpinBox>("mostRepositories")->setValue(2);
-        QVERIFY(drawn() != three);
+    }
+
+    // It has the rows of the real lists, and its highlight stays, so that it can be seen.
+    void previewHasTheRowsOfAllLists()
+    {
+        edit({});
+        const QString usual = drawn();
+        edit({}, {.highlight = RowsLook::Highlight::Stays});
+        QCOMPARE(drawn(), usual);
+        for (const RowsLook &rows :
+             {RowsLook{.highlight = RowsLook::Highlight::Off},
+              RowsLook{.spacing = RowsLook::Spacing::Wide}, RowsLook{.stripes = false}}) {
+            edit({}, rows);
+            QVERIFY(drawn() != usual);
+        }
+        SessionLayoutSet set;
+        open(set, "full");
+        const QString inWindow = drawn();
+        set.setRows({.spacing = RowsLook::Spacing::Wide});
+        open(set, "full");
+        QVERIFY(drawn() != inWindow);
     }
 
     // The two forms of a real list, whatever the size of the window.
@@ -364,50 +363,21 @@ private slots:
         PillLooks chosen;
         chosen.set("agent", "claude", {{}, PillLook::Shows::Text, "CC"});
         SessionLayoutSet set;
-        const QString all = set.add("All", {.agent = SessionLook::Field::Always});
+        const QString all = set.add("All", {.workingTime = true});
         open(set, all, {}, chosen);
         const auto parts = drawingOf(0).parts;
         QVERIFY(std::ranges::any_of(parts, [](const RowPart &part) { return part.text == "CC"; }));
     }
 
-    void whatHasNoEffectIsDisabled()
+    // No choice depends on another one.
+    void everyChoiceIsEnabled()
     {
-        edit({});
-        auto *most = find<QSpinBox>("mostRepositories");
-        auto *checks = find<QComboBox>("checks");
-        auto *repositories = find<QComboBox>("repositories");
-        auto *pulls = find<QComboBox>("pulls");
-        QVERIFY(!most->isEnabled() && checks->isEnabled());
-        repositories->setCurrentIndex(repositories->findText("At most"));
-        QVERIFY(most->isEnabled());
-        repositories->setCurrentIndex(repositories->findText("Hidden"));
-        QVERIFY(!most->isEnabled() && checks->isEnabled()); // they are beside the title
-        pulls->setCurrentIndex(pulls->findText("Hidden"));
-        QVERIFY(!checks->isEnabled());
-        pulls->setCurrentIndex(pulls->findText("Only with a problem"));
-        QVERIFY(checks->isEnabled());
-        // The state can go to a title that has a line of its own, and leaves the status there.
-        auto *title = find<QComboBox>("titlePlace");
-        auto *statePlace = find<QComboBox>("statePlace");
-        QVERIFY(!statePlace->isEnabled());
-        title->setCurrentIndex(1);
-        for (const char *name : {"stateLook", "statusLook"}) {
-            QVERIFY(statePlace->isEnabled());
-            find<QComboBox>(name)->setCurrentIndex(2);
-            QVERIFY(!statePlace->isEnabled());
-            find<QComboBox>(name)->setCurrentIndex(0);
+        const SessionLayoutSet set;
+        for (const SessionLayout &layout : set.layouts()) {
+            edit(layout.look);
+            const auto fields = choices()->findChildren<QWidget *>();
+            QVERIFY(std::ranges::all_of(fields, &QWidget::isEnabled));
         }
-        // Without the state and the status the title is alone.
-        for (const char *name : {"stateLook", "statusLook"}) {
-            QVERIFY(title->isEnabled());
-            find<QComboBox>(name)->setCurrentIndex(2);
-        }
-        QVERIFY(!title->isEnabled());
-        // Also at first.
-        edit({.repositories = SessionLook::Repositories::AtMost,
-              .pulls = SessionLook::Pulls::Hidden});
-        QVERIFY(find<QSpinBox>("mostRepositories")->isEnabled());
-        QVERIFY(!find<QComboBox>("checks")->isEnabled());
     }
 
     // Of the lists that name it, and for the default also of those that name none or one that is
@@ -444,11 +414,7 @@ private slots:
         find<QLineEdit>("layoutName")->setFocus();
         for (const char *name : {"stateLook", "context"}) {
             auto *field = find<QWidget>(name);
-            auto *pages = find<QTabWidget>("layoutChoices");
-            for (int page = 0; page < pages->count(); ++page) {
-                if (pages->widget(page)->isAncestorOf(field))
-                    pages->setCurrentIndex(page);
-            }
+            find<QScrollArea>("layoutChoices")->ensureWidgetVisible(field);
             QVERIFY(field->isVisible());
             QTest::wheelEvent(dialog->windowHandle(),
                               field->mapTo(dialog.get(), QPointF(field->rect().center())),
@@ -458,32 +424,35 @@ private slots:
         QCOMPARE(editor()->look(), SessionLook());
     }
 
-    // Every choice is in sight, also on a small laptop, with room for the preview.
+    // Every choice is in sight at once. On a small laptop they scroll, beside the preview.
     void allIsInSight()
     {
         open({}, "full");
         QVERIFY2(fits(1000, 560), qPrintable(leastSize()));
         edit({});
         QVERIFY2(fits(1000, 600), qPrintable(leastSize()));
+        auto *page = find<QScrollArea>("layoutChoices");
+        const auto hidden = [&] { // the first one that is not whole
+            const auto fields = page->widget()->findChildren<QWidget *>();
+            for (const QWidget *field : fields) {
+                if (field->isVisible() && field->window() == dialog.get() &&
+                    field->visibleRegion().boundingRect() != field->rect())
+                    return field->objectName() + u' ' + field->metaObject()->className();
+            }
+            return QString();
+        };
+        dialog->resize(1020, 740);
+        QCoreApplication::processEvents();
+        QCOMPARE(hidden(), QString());
+        QVERIFY(preview()->width() >= SessionDelegate::kWideFrom);
+        QCOMPARE(preview()->parentWidget()->width(), preview()->width()); // none of it is cut off
+
         dialog->resize(1000, 600);
         QCoreApplication::processEvents();
-        auto *pages = find<QTabWidget>("layoutChoices");
-        QCOMPARE(pages->count(), 3);
-        for (int page = 0; page < pages->count(); ++page) {
-            pages->setCurrentIndex(page);
-            QCoreApplication::processEvents();
-            const auto fields = pages->findChildren<QWidget *>();
-            for (const QWidget *field : fields) {
-                if (!field->isVisible() || field->objectName().isEmpty() ||
-                    !field->objectName().front().isLower() || field->window() != dialog.get())
-                    continue;
-                const QRect place(field->mapTo(dialog.get(), QPoint()), field->size());
-                QVERIFY2(dialog->rect().contains(place) &&
-                             field->visibleRegion().boundingRect() == field->rect(),
-                         qPrintable(field->objectName()));
-            }
-        }
-        QVERIFY(preview()->height() >= 120);
+        auto *last = find<QCheckBox>("workingTime");
+        page->ensureWidgetVisible(last);
+        QCOMPARE(last->visibleRegion().boundingRect(), last->rect());
+        QVERIFY(preview()->height() >= 300);
     }
 
     // Each field says what it is to a screen reader, by its label or by itself.
@@ -493,7 +462,8 @@ private slots:
         const auto fields = dialog->findChildren<QWidget *>();
         for (const QWidget *field : fields) {
             if (!qobject_cast<const QComboBox *>(field) && field->objectName() != "layoutName" &&
-                !qobject_cast<const QSpinBox *>(field) && !qobject_cast<const QListView *>(field))
+                !qobject_cast<const QRadioButton *>(field) &&
+                !qobject_cast<const QListView *>(field))
                 continue;
             if (field->objectName().isEmpty()) // of the list that a box opens
                 continue;
@@ -502,7 +472,9 @@ private slots:
                 const QWidget *named = label->buddy();
                 return named && (named == field || named->focusProxy() == field);
             });
-            QVERIFY2(hasLabel || !field->accessibleName().isEmpty(),
+            const auto *button = qobject_cast<const QRadioButton *>(field);
+            const bool hasText = button && !button->text().isEmpty();
+            QVERIFY2(hasLabel || hasText || !field->accessibleName().isEmpty(),
                      qPrintable(field->objectName()));
         }
     }
@@ -555,10 +527,10 @@ private:
         show(std::make_unique<SessionLayoutsDialog>(*layouts, selected, looks, nullptr));
     }
     // The dialog that changes one.
-    void edit(const SessionLook &look)
+    void edit(const SessionLook &look, const RowsLook &rows = {})
     {
         show(std::make_unique<SessionLayoutDialog>(SessionLayout{.name = "Mine", .look = look},
-                                                   looks, 0, nullptr));
+                                                   looks, rows, 0, nullptr));
     }
     void show(std::unique_ptr<QDialog> next)
     {
@@ -566,8 +538,8 @@ private:
         dialog->show();
         QVERIFY(testing::waitForWindowExposed(dialog.get()));
     }
-    // Runs the command, and in the dialog that it opens clicks the stripes, types the name if there
-    // is one, and answers.
+    // Runs the command, and in the dialog that it opens hides the last activity, types the name
+    // if there is one, and answers.
     static bool inEditorOf(QDialog &in, const char *name, QDialogButtonBox::StandardButton answer,
                            const QString &typed)
     {
@@ -580,7 +552,7 @@ private:
                     return;
                 if (!typed.isEmpty())
                     shown->findChild<QLineEdit *>("layoutName")->setText(typed);
-                shown->findChild<QCheckBox *>("stripes")->click();
+                shown->findChild<QCheckBox *>("lastActivity")->click();
                 shown->findChild<QDialogButtonBox *>()->button(answer)->click();
                 isDone = true;
             });
@@ -649,6 +621,13 @@ private:
             height += drawingOf(row).height;
         return height;
     }
+
+    // The start of the names of their buttons.
+    static constexpr std::pair<const char *, SessionLook::Field SessionLook::*> pillChoices[] = {
+        {"project", &SessionLook::project},
+        {"account", &SessionLook::account},
+        {"agent", &SessionLook::agent},
+        {"machine", &SessionLook::machine}};
 
     std::unique_ptr<SessionLayouts> layouts;
     PillLooks looks;

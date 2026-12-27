@@ -39,15 +39,17 @@ extension WindowTests {
             for part in [
                 "Mine", "No view uses this layout.", "Preview", "Fix the login button on phones",
                 "Dark theme for the blog",
-                "Agent state", "Work status", "Space", "Highlight the last active one",
-                "Fade the highlight after 15 seconds", "Shade every other row",
-                "Project",
-                "Account", "Agent", "Machine", "Context size", "Show the last activity", "Progress", "Show the summary",
-                "Branches", "Pull requests", "Checks", "Make it the default", "Duplicate", "Delete…",
+                "First line", "Agent state", "Work status", "Pills", "Project: Name", "Account: Icon",
+                "Agent: Hidden", "Machine: Name",
+                "A pill is left out when the list is grouped by it.", "Work", "Progress, On a line of its own",
+                "Branches, One line", "Pull requests, With their checks", "Context size, Always", "Summary",
+                "Last activity", "Make it the default", "Duplicate", "Delete…",
             ] {
                 #expect(text.contains(part), "\(part) in \(text)")
             }
             #expect(!text.contains("It is built in"))
+            // These are of all lists.
+            for part in ["Space", "Highlight", "Shade"] { #expect(!text.contains(part), "\(part) in \(text)") }
         }
 
         /// The whole name of what is only a symbol or an icon, and the question and the failure whatever is hidden.
@@ -56,18 +58,20 @@ extension WindowTests {
             look.state = .symbol
             look.status = .symbol
             look.machine = .icon
-            (look.repositories, look.mostRepositories) = (.atMost, 2)
-            let text = try await Spoken.text(of: LayoutPreview(look: look), height: 900)
-            for part in ["Needs input", "Machine: air", "PR blocked", "#41 conflict", "and 5 more, 2 with a problem"] {
+            look.branches = .upTo2
+            let text = try await Spoken.text(of: LayoutPreview(look: look, rows: RowsLook()), height: 900)
+            for part in [
+                "Needs input", "Account: work", "Machine: air", "PR blocked", "#41 conflict",
+                "and 5 more, 2 with a problem",
+            ] {
                 #expect(text.contains(part), "\(part) in \(text)")
             }
-            look.state = .hidden
-            look.status = .hidden
-            look.project = .hidden
-            look.repositories = .hidden
+            (look.project, look.account) = (.hidden, .hidden)
+            look.branches = .hidden
             look.pulls = .hidden
-            let less = try await Spoken.text(of: LayoutPreview(look: look), height: 900)
-            #expect(!less.contains("PR blocked") && !less.contains("#41") && !less.contains("Project:"), "\(less)")
+            let less = try await Spoken.text(of: LayoutPreview(look: look, rows: RowsLook()), height: 900)
+            #expect(!less.contains("#41") && !less.contains("Project:"), "\(less)")
+            #expect(!less.contains("Account:"), "\(less)")
             #expect(less.contains("Should I change it?") && less.contains("5-hour limit, resets at 13:35"), "\(less)")
         }
 
@@ -132,16 +136,67 @@ extension WindowTests {
             #expect(try await !list("by-project").contains(summary))
         }
 
-        /// A layout of the desktop can have choices that are not offered here. They stay until another is made.
-        @Test func whatOnlyTheDesktopOffersShowsAsWhatComesNearest() {
-            var look = SessionLook()
-            look.repositories = .all
-            #expect(look.offeredRepositories == .atMost && look.offeredMost == 5)
-            look.offeredMost = 4
-            #expect(look.repositories == .atMost && look.mostRepositories == 4)
-            look.mostRepositories = 12
-            #expect(look.offeredMost == 5 && look.mostRepositories == 12)
-            #expect(SessionLook.Repositories.offered.map(\.title) == ["One line", "At most", "Hidden"])
+        /// Every line of the desktop's branches is not offered here. It stays in the file until another is chosen.
+        @Test func aLayoutOffersWhatAPhoneHasRoomFor() {
+            #expect(
+                SessionLook.BranchesShown.allCases.map(\.title)
+                    == ["One line", "Up to 1", "Up to 2", "Up to 3", "Up to 5", "Hidden"])
+        }
+
+        @Test func thePageOfAllHasTheRowsOfAllLists() async throws {
+            func text() async throws -> String {
+                try await Spoken.text(of: NavigationStack { LayoutsPage(desk: desk) }, height: 1400)
+            }
+            let first = try await text()
+            for part in [
+                "All lists", "Highlight the last active session, Off, Space between sessions, Small, "
+                    + "Shade every other session",
+                "A view sorted by last activity never shows the highlight.",
+            ] {
+                #expect(first.contains(part), "\(part) in \(first)")
+            }
+            desk.setRows(changed { ($0.highlight, $0.spacing) = (.fades, .wide) })
+            let then = try await text()
+            for part in ["Highlight the last active session, For 15 seconds", "Space between sessions, Large"] {
+                #expect(then.contains(part), "\(part) in \(then)")
+            }
+        }
+
+        private func changed(_ change: (inout RowsLook) -> Void) -> RowsLook {
+            var rows = RowsLook()
+            change(&rows)
+            return rows
+        }
+
+        /// Whatever its layout, while it is on the screen.
+        @Test func aChangeOfTheRowsShowsInEveryView() async throws {
+            parts.viewDesk.choose(layout: mine, for: "now")
+            let title = "Share the database"
+            for view in ["now", "by-project"] {
+                desk.setRows(RowsLook())
+                parts.look.view = view
+                try await inWindow(Shell(parts: parts), height: 3000) { window in
+                    @MainActor func height() -> Double {
+                        Double(Spoken.element(title, in: window)?.accessibilityFrame.height ?? 0)
+                    }
+                    try await waitUntil("the list is there: \(Spoken.text(in: window))") { height() > 0 }
+                    let tight = height()
+                    desk.setRows(changed { $0.spacing = .wide })
+                    try await waitUntil("\(view) has more space") { abs(height() - tight - 16) < 1 }
+                }
+            }
+        }
+
+        @Test func thePreviewFollowsTheRowsOfAllLists() throws {
+            func picture(_ rows: RowsLook) throws -> Data {
+                let preview = LayoutPreview(look: SessionLook(), rows: rows).frame(width: 390).background(.white)
+                return try #require(ImageRenderer(content: preview).uiImage?.pngData())
+            }
+            let first = try picture(RowsLook())
+            #expect(try picture(RowsLook()) == first)
+            #expect(try picture(changed { $0.spacing = .medium }) != first)
+            #expect(try picture(changed { $0.stripes = true }) != first)
+            #expect(try picture(changed { $0.highlight = .stays }) != first)
         }
 
         @Test func theQuestionBeforeItIsDeletedSaysWhatBecomesOfItsViews() throws {

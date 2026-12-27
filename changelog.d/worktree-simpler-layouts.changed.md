@@ -1,0 +1,4 @@
+- A session layout has 15 choices in place of 22, all on one page with the preview beside them. Choices that belong together are one now: the title and the place of the state, the branches and how many show, and the pull requests and their checks.
+- The highlight of the last active session, the space between sessions and the shade of every other one are now one setting for all lists, in **File > Settings… > Session Lists**. On a phone or tablet it is at the top of **Session layouts**.
+- The pill of a project, account, agent or machine is always left out when the list is grouped by it, because the heading already says it.
+- Layouts of your own that used a choice that changed show that part as in the layout Full. Look at them once, and choose again.

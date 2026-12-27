@@ -83,21 +83,35 @@ void inDialog(const QString &name, Does does)
 // With every pill and number, also those that a new layout leaves out.
 inline SessionLook everyPart()
 {
-    using Field = SessionLook::Field;
-    return {.project = Field::Always,
-            .account = Field::Always,
-            .agent = Field::Always,
-            .machine = Field::Always,
-            .workingTime = true};
+    return {.workingTime = true};
+}
+
+// Of one account alone there is no pill.
+inline void useTwoAccounts(CollectorData &data)
+{
+    data.setAccounts({{.id = QStringLiteral("1"),
+                       .agent = QStringLiteral("claude"),
+                       .name = QStringLiteral("work"),
+                       .places = {}},
+                      {.id = QStringLiteral("2"),
+                       .agent = QStringLiteral("claude"),
+                       .name = QStringLiteral("home"),
+                       .places = {}}});
 }
 
 // Every list that has chosen no layout looks like this.
-inline void useLook(CollectorData &data, const SessionLook &look)
+inline void useLook(CollectorData &data, const SessionLook &look, const RowsLook &rows = {})
 {
     SessionLayoutSet set;
     set.setDefault(look == SessionLook() ? QString(SessionLayoutSet::kFull)
                                          : set.add(QStringLiteral("Test"), look));
+    set.setRows(rows);
     data.layouts().change(set);
+}
+
+inline void useRows(CollectorData &data, const RowsLook &rows)
+{
+    useLook(data, {}, rows);
 }
 
 } // namespace highraven::testing

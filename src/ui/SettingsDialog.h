@@ -7,6 +7,7 @@
 #include <optional>
 
 class QCheckBox;
+class QComboBox;
 class QFormLayout;
 class QKeySequenceEdit;
 class QLabel;
@@ -20,6 +21,7 @@ class AppLinksPage;
 class CollectorData;
 class ColorChooser;
 class Notices;
+class SessionLayouts;
 
 // "Settings…": those of the whole app, and its notifications. A panel has its own.
 class SettingsDialog : public PagedDialog
@@ -42,6 +44,8 @@ public:
 
     // Adds the page that says what each account's links to its app open. Before it shows.
     void addAppLinks(CollectorData &collector);
+    // Adds the page for the rows of all session lists. Before it shows.
+    void addSessionLists(SessionLayouts &layouts);
 
 protected:
     QString apply() override;
@@ -62,6 +66,10 @@ private:
     bool m_isMiddleClickCustom;
     AppLinksPage *m_appLinks = nullptr; // null without its page
     QCheckBox *m_middleClick = nullptr;
+    SessionLayouts *m_layouts = nullptr; // null without their page
+    QComboBox *m_highlight = nullptr;
+    QComboBox *m_spacing = nullptr;
+    QCheckBox *m_stripes = nullptr;
     QCheckBox *m_close = nullptr;
     QCheckBox *m_minimize = nullptr;
     QCheckBox *m_startAtSignIn = nullptr;

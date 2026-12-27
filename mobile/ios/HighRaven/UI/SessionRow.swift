@@ -153,7 +153,7 @@ struct SessionRow: View {
                 .layoutValue(key: RowLines.Part.self, value: .rest)
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, look.spacing.padding)
+        .padding(.vertical, list.rows.spacing.padding)
         .overlay(alignment: .leading) { edge?.frame(width: 4) }
     }
 
@@ -232,7 +232,7 @@ private struct NoticeBell: View {
     }
 }
 
-extension SessionLook.Spacing {
+extension RowsLook.Spacing {
     /// Above and below a row.
     fileprivate var padding: Double {
         switch self {
@@ -279,9 +279,9 @@ private struct Doing: View {
                 .question, question, tint: waits ? Tone.attention.mark : .secondary,
                 ink: waits ? Color.primary : Color.secondary, lines: waits ? 4 : 2)
         } else {
-            let progress = look.progress.hasLine ? session.shownProgress(now: moment.now) : nil
+            let progress = look.progress == .line ? session.shownProgress(now: moment.now) : nil
             if let progress {
-                ProgressLine(progress: progress, hasSteps: look.progress == .segments, moment: moment)
+                ProgressLine(progress: progress, moment: moment)
             }
             if look.summary, note == nil, !session.summary.isEmpty, progress?.hasTasks != true {
                 line(.summary, session.summary, tint: .secondary, ink: Color.secondary)
@@ -310,11 +310,10 @@ private struct Doing: View {
     }
 }
 
-/// A bar where a percentage or the steps are known, and the words that say the same.
+/// A bar where a percentage or the steps are known, with a piece for each step where they are, and the words that
+/// say the same.
 private struct ProgressLine: View {
     let progress: ShownProgress
-    /// The layout has a piece for each step, where they are known.
-    let hasSteps: Bool
     let moment: Moment
     /// From the line that the letters stand on to the bar, which so is at the middle of the small ones.
     @ScaledMetric(relativeTo: .subheadline) private var lift = 2.0
@@ -338,7 +337,7 @@ private struct ProgressLine: View {
         }
     }
 
-    private var showsSteps: Bool { hasSteps && !progress.steps.isEmpty }
+    private var showsSteps: Bool { !progress.steps.isEmpty }
 }
 
 /// Where it is, but for what its groups say already, and how full its context is.
@@ -354,7 +353,7 @@ private struct PlaceLine: View {
             if session.category.id != 0 && !list.group.contains(.category) {
                 CategoryMark(category: session.category)
             }
-            if let tokens = session.tokens, list.look.shows(tokens) { ContextSize(tokens: tokens, isPie: list.look.context == .pie) }
+            if let tokens = session.tokens, list.look.shows(tokens) { ContextSize(tokens: tokens) }
         }
     }
 }
@@ -362,35 +361,29 @@ private struct PlaceLine: View {
 extension SessionLook {
     fileprivate func shows(_ tokens: Tokens) -> Bool {
         switch context {
-        case .pie, .number: tokens.context > 0
+        case .pie: tokens.context > 0
         case .from80: tokens.context > 0 && Tone(tokens) != .neutral
         case .hidden: false
         }
     }
 }
 
+/// A pie with the percentage, or only the tokens where the window is not known. The details have both.
 private struct ContextSize: View {
     let tokens: Tokens
-    /// Only the percentage, with a pie. The details have the tokens.
-    let isPie: Bool
 
     var body: some View {
         let count = Texts.tokens(tokens.context)
-        let text = tokens.window > 0 ? "\(count) · \(Texts.percent(tokens.context, of: tokens.window))" : count
-        let spoken = "\(text) tokens in the context"
-        let tone = Tone(tokens)
-        if isPie, tokens.window > 0 {
+        if tokens.window > 0 {
+            let percent = Texts.percent(tokens.context, of: tokens.window)
             HStack(spacing: 4) {
-                Pie(share: Double(tokens.context) / Double(tokens.window), tone: tone)
-                Text(Texts.percent(tokens.context, of: tokens.window))
-                    .quiet()
+                Pie(share: Double(tokens.context) / Double(tokens.window), tone: Tone(tokens))
+                Text(percent).quiet()
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(spoken)
-        } else if tone == .neutral {
-            Text(text).quiet().accessibilityLabel(spoken)
+            .accessibilityLabel("\(count) · \(percent) tokens in the context")
         } else {
-            Badge(text, tone, form: .outlined, spoken: spoken)
+            Text(count).quiet().accessibilityLabel("\(count) tokens in the context")
         }
     }
 }
@@ -471,7 +464,7 @@ private struct Forge: View {
     let now: Instant
 
     var body: some View {
-        let items = line.items(look)
+        let items = line.items(inRow: true)
         ForEach(items.indices, id: \.self) { at in
             switch items[at] {
             case .pull(let pull):
@@ -496,7 +489,7 @@ private struct BriefLine: View {
     let look: SessionLook
     let moment: Moment
 
-    private var hasName: Bool { look.repositories == .oneLine }
+    private var hasName: Bool { look.branches == .oneLine }
 
     /// Without its name, a branch can have nothing left to show.
     private var isEmpty: Bool {
@@ -510,7 +503,7 @@ private struct BriefLine: View {
                 Flow {
                     if hasName { BranchName(line: brief.line) }
                     switch look.pulls {
-                    case .all: pulls
+                    case .all, .checksUnlessPassed: pulls
                     case .problems: problems
                     case .hidden: EmptyView()
                     }

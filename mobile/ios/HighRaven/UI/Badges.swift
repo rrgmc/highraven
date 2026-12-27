@@ -49,30 +49,18 @@ extension Session {
     var isStatusItsOwn: Bool { Texts.badge(self) != Texts.state(self) }
 }
 
-/// What a session's status is, as a label or a symbol, as `look` has them. Where the status is hidden, it is
-/// the state. A status that says the same as the state is a label where either of them is one, and shows in the
-/// place of a state that is hidden.
+/// What a session's status is, as a label or a symbol, as `look` has them. A status that says the same as the
+/// state is a label where either of them is one.
 struct StatusBadge: View {
     let session: Session
     var look = SessionLook()
 
     var body: some View {
         if session.isStatusItsOwn {
-            if look.status != .hidden {
-                mark(look.status, Texts.badge(session), Tone(session), isSquare: true)
-            } else {
-                mark(look.state, Texts.state(session), stateTone)
-            }
+            mark(look.status, Texts.badge(session), Tone(session), isSquare: true)
         } else {
-            let isInWords = look.status == .label
-            mark(look.state == .hidden || isInWords ? look.status : look.state, Texts.badge(session), Tone(session))
+            mark(look.status == .label ? .label : look.state, Texts.badge(session), Tone(session))
         }
-    }
-
-    /// What it asked does not stand out once it is set aside, or left out by its level.
-    private var stateTone: Tone {
-        let isBusy = session.state == .working || session.state == .background
-        return session.isLeftOut && !isBusy ? .neutral : Tone(session.state)
     }
 
     @ViewBuilder
@@ -81,7 +69,6 @@ struct StatusBadge: View {
         switch mark {
         case .label: Badge(word, tone, form: form)
         case .symbol: SymbolAlone(spoken: word, tone: tone, isSquare: isSquare, form: form)
-        case .hidden: EmptyView()
         }
     }
 }
@@ -97,7 +84,6 @@ struct AfterWorkBadge: View {
         switch look.status {
         case .label: Badge(word, Tone(status.kind), form: .outlined, spoken: spoken)
         case .symbol: SymbolAlone(spoken: spoken, tone: Tone(status.kind), isSquare: true, form: .outlined)
-        case .hidden: EmptyView()
         }
     }
 }

@@ -11,11 +11,12 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -32,6 +33,7 @@ import androidx.compose.ui.test.performTextReplacement
 import com.rangelreale.highraven.meaning.PillLook
 import com.rangelreale.highraven.meaning.PillLooks
 import com.rangelreale.highraven.meaning.ChosenLook
+import com.rangelreale.highraven.meaning.RowsLook
 import com.rangelreale.highraven.meaning.SessionLayouts
 import com.rangelreale.highraven.meaning.SessionListSettings
 import com.rangelreale.highraven.meaning.SessionLook
@@ -160,7 +162,7 @@ class LayoutsScreenTest {
         back()
 
         open("Compact")
-        row("Show the summary").performClick()
+        row("Summary").performClick()
         assertEquals(came.look.copy(summary = true), layouts["compact"]?.look)
         assertEquals("the copy stays", came.look, layouts.own.last().look)
         back()
@@ -174,88 +176,135 @@ class LayoutsScreenTest {
         compose.onAllNodesWithText("Changed").assertCountEquals(0)
     }
 
-    /** With the words of docs/milestones.md, M24, and nothing that it does not offer. */
-    @Test
-    fun everyChoiceCounts() {
-        // With the first one of each menu.
-        val full = SessionLook(project = SessionLook.Field.Always, account = SessionLook.Field.Always, machine = SessionLook.Field.Always)
-        layouts = layouts.withLook("mine", full)
-        show()
-        open("Mine")
-        fun check(row: String, choice: String, expected: SessionLook) {
+    /** What a menu offers: each choice counts, and there is no other. The first one is chosen at first, and at the end. */
+    private fun <Value> allCount(row: String, offered: List<Pair<String, Value>>, current: () -> Value) {
+        val first = offered.first().first
+        for ((choice, expected) in offered.drop(1) + offered.first()) {
             choose(row, choice)
-            assertEquals("$row: $choice", expected, mine)
+            assertEquals("$row: $choice", expected, current())
             row(row).assert(hasText(choice))
         }
-        fun all(row: String, choices: List<Pair<String, SessionLook>>) {
-            for ((choice, expected) in choices + choices.first()) if (mine != expected) check(row, choice, expected)
-            row(row).performClick()
-            val offered = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription) and hasAnyAncestor(SemanticsMatcher.keyIsDefined(SemanticsProperties.IsPopup)))
-                .fetchSemanticsNodes().map { it.config[SemanticsProperties.Text].first().text }
-            assertEquals(row, choices.map { it.first }, offered)
-            compose.onNode(hasText(choices.first().first) and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Chosen")).performClick()
+        row(row).performClick()
+        val texts = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription) and hasAnyAncestor(SemanticsMatcher.keyIsDefined(SemanticsProperties.IsPopup)))
+            .fetchSemanticsNodes().map { it.config[SemanticsProperties.Text].first().text }
+        assertEquals(row, offered.map { it.first }, texts)
+        compose.onNode(hasText(first) and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Chosen")).performClick()
+    }
+
+    /** A pill and one of its choices, as TalkBack says it. */
+    private fun segment(name: String) = compose.onNodeWithContentDescription(name).performScrollTo()
+
+    /** With the words of docs/design.md, "The choices", and nothing that a phone does not offer. */
+    @Test
+    fun everyChoiceCounts() {
+        show()
+        open("Mine")
+        val full = SessionLook()
+        fun <Value> all(row: String, values: List<Value>, texts: List<String>, with: SessionLook.(Value) -> SessionLook) {
+            assertEquals(row, values.size, texts.size)
+            allCount(row, texts.zip(values.map { full.with(it) })) { mine }
         }
-        all("Agent state", SessionLook.Mark.entries.zip(listOf("Label", "Colored circle", "Hidden")).map { (it, text) -> text to full.copy(state = it) })
-        all("Work status", SessionLook.Mark.entries.zip(listOf("Label", "Colored square", "Hidden")).map { (it, text) -> text to full.copy(status = it) })
-        all("Space between the rows", SessionLook.Spacing.entries.zip(listOf("Small", "Medium", "Large")).map { (it, text) -> text to full.copy(spacing = it) })
-        val fields = SessionLook.Field.entries.zip(listOf("Always", "Unless grouped by it", "As an icon", "Hidden"))
-        all("Project", fields.map { (it, text) -> text to full.copy(project = it) })
-        val ofAccount = SessionLook.Field.entries.zip(listOf("Always", "With more than one account", "As an icon", "Hidden"))
-        all("Account", ofAccount.map { (it, text) -> text to full.copy(account = it) })
-        all("Machine", fields.map { (it, text) -> text to full.copy(machine = it) })
-        check("Agent", "Always", full.copy(agent = SessionLook.Field.Always))
-        check("Agent", "Hidden", full)
-        all("Context size", SessionLook.Context.entries.zip(listOf("Percentage and pie", "Number", "Number, only from 80%", "Hidden")).map { (it, text) -> text to full.copy(context = it) })
-        all("Progress", SessionLook.Progress.entries.zip(listOf("A piece for each step", "Bar and percentage", "Only the count", "Hidden")).map { (it, text) -> text to full.copy(progress = it) })
-        all("Checks", SessionLook.ChecksShown.entries.zip(listOf("Always", "Unless all passed", "Hidden")).map { (it, text) -> text to full.copy(checks = it) })
-        all("Pull requests", SessionLook.Pulls.entries.zip(listOf("All", "Only with a problem", "Hidden")).map { (it, text) -> text to full.copy(pulls = it) })
-        choose("Pull requests", "Hidden")
-        row("Checks").assertIsNotEnabled()
-        choose("Pull requests", "All")
-        row("Checks").assertIsEnabled()
+        all("Agent state", SessionLook.Mark.entries, listOf("Label", "Colored circle")) { copy(state = it) }
+        all("Work status", SessionLook.Mark.entries, listOf("Label", "Colored square")) { copy(status = it) }
+        all("Progress", SessionLook.Progress.entries, listOf("On a line of its own", "Only the count", "Hidden")) { copy(progress = it) }
+        all("Branches", SessionLook.Branches.entries, listOf("One line", "Up to 1", "Up to 2", "Up to 3", "Up to 5", "Hidden")) { copy(branches = it) }
+        all("Pull requests", SessionLook.Pulls.entries, listOf("With their checks", "With checks unless all passed", "Only with a problem", "Hidden")) { copy(pulls = it) }
+        all("Context size", SessionLook.Context.entries, listOf("Always", "Only from 80%", "Hidden")) { copy(context = it) }
 
-        for (number in 1..5) check("Branches", "At most $number", full.copy(repositories = SessionLook.Repositories.AtMost, mostRepositories = number))
-        compose.onAllNodesWithText("At most 6").assertCountEquals(0)
-        compose.onNodeWithText("Those with a problem come first", substring = true).assertExists()
-        check("Branches", "Hidden", full.copy(repositories = SessionLook.Repositories.Hidden, mostRepositories = 5))
-        check("Branches", "One line", full.copy(mostRepositories = 5))
-
-        layouts = layouts.withLook("mine", full)
-        val switches = listOf<Pair<String, (SessionLook) -> Boolean>>(
-            "Highlight the last active one" to { it.highlightsLatest },
-            "Fade the highlight after 15 seconds" to { it.highlightFades }, // which has an effect now
-            "Shade every other row" to { it.stripes },
-            "Show the last activity" to { it.lastActivity },
-            "Show the summary" to { it.summary },
+        val pills = listOf<Pair<String, SessionLook.(SessionLook.Field) -> SessionLook>>(
+            "Project" to { copy(project = it) },
+            "Account" to { copy(account = it) },
+            "Agent" to { copy(agent = it) },
+            "Machine" to { copy(machine = it) },
         )
-        for ((name, of) in switches) {
-            val was = of(mine)
-            row(name).run { if (was) assertIsOn() else assertIsOff() }.performClick()
-            assertEquals(name, !was, of(mine))
+        for ((pill, with) in pills) {
+            val was = mine
+            for ((field, text) in SessionLook.Field.entries.zip(listOf("Name", "Icon", "Hidden"))) {
+                segment("$pill, $text").performClick()
+                assertEquals("$pill: $text", was.with(field), mine)
+                segment("$pill, $text").assertIsSelected()
+            }
+            segment("$pill, Name").assertIsNotSelected()
+        }
+
+        for ((name, of) in listOf<Pair<String, (SessionLook) -> Boolean>>("Summary" to { it.summary }, "Last activity" to { it.lastActivity })) {
+            row(name).assertIsOn().performClick()
+            assertEquals(name, false, of(mine))
+            row(name).assertIsOff()
         }
     }
 
-    /** It shows what comes nearest, and the file keeps its own until another is chosen. */
+    /** No choice waits for another one, also where nothing shows. */
+    @Test
+    fun noChoiceIsEverDisabled() {
+        val hidden = SessionLook.Field.Hidden
+        layouts = layouts.withLook(
+            "mine",
+            SessionLook(
+                project = hidden, account = hidden, agent = hidden, machine = hidden,
+                progress = SessionLook.Progress.Hidden, branches = SessionLook.Branches.Hidden, pulls = SessionLook.Pulls.Hidden,
+                context = SessionLook.Context.Hidden, summary = false, lastActivity = false,
+            ),
+        )
+        show()
+        open("Mine")
+        compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Disabled)).assertCountEquals(0)
+    }
+
+    /** It shows as in Full, and the file keeps its own until another is chosen. */
     @Test
     fun whatOnlyTheDesktopOffersStays() {
         val stored = """{"version": 1, "layouts": [{"id": "mine", "name": "Mine", "choices":
-            {"repositories": "at_most", "most_repositories": 12, "context": "bar", "title": "beside", "working_time": false}}]}"""
+            {"branches": "all", "title": "below_with_state", "pills": "left", "working_time": false}}]}"""
         layouts = SessionLayouts.fromJson(checkNotNull(jsonObjectOf(stored)))
         show()
         open("Mine")
-        row("Context size").assert(hasText("Percentage and pie"))
-        row("Branches").assert(hasText("At most 5")).performClick()
-        compose.onNode(hasText("At most 5") and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Chosen")).performClick()
-        row("Shade every other row").performClick()
+        row("Branches").assert(hasText("One line")).performClick()
+        compose.onNode(hasText("One line") and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Chosen")).performClick()
+        row("Summary").performClick()
         val choices = checkNotNull(layouts["mine"]).choices
-        assertEquals(listOf("12", "\"bar\"", "\"beside\"", "false", "true"), listOf("most_repositories", "context", "title", "working_time", "stripes").map { choices[it].toString() })
+        assertEquals(
+            listOf("\"all\"", "\"below_with_state\"", "\"left\"", "false", "false"),
+            listOf("branches", "title", "pills", "working_time", "summary").map { choices[it].toString() },
+        )
         compose.onAllNodesWithText("Title").assertCountEquals(0)
         compose.onAllNodesWithText("Working time", substring = true, ignoreCase = true).assertCountEquals(0)
     }
 
+    /** One setting for every view, whatever its layout is, and beside what a newer version wrote. */
+    @Test
+    fun theRowsOfAllListsAreSetAboveTheLayouts() {
+        val stored = """{"version": 1, "rows": {"highlight": "blinks", "font": 3}, "layouts": []}"""
+        layouts = SessionLayouts.fromJson(checkNotNull(jsonObjectOf(stored)))
+        val before = layouts
+        show()
+        compose.onNodeWithText("All lists").assertIsDisplayed()
+        compose.onNodeWithText("A view sorted by last activity never shows the highlight.", substring = true).assertExists()
+        row("Shade every other session").assertIsOff().performClick().assertIsOn()
+        assertEquals("""{"highlight":"blinks","font":3,"spacing":"tight","stripes":true}""", layouts.toJson()["rows"].toString())
+
+        val striped = RowsLook(stripes = true)
+        allCount("Space between sessions", listOf("Small", "Medium", "Large").zip(RowsLook.Spacing.entries.map { striped.copy(spacing = it) })) { layouts.rows }
+        allCount("Highlight the last active session", listOf("Off", "For 15 seconds", "Always").zip(RowsLook.Highlighted.entries.map { striped.copy(highlight = it) })) { layouts.rows }
+        choose("Highlight the last active session", "Always")
+        assertEquals("""{"highlight":"stays","font":3,"spacing":"tight","stripes":true}""", layouts.toJson()["rows"].toString())
+        assertEquals("no layout changes", before.all, layouts.all)
+    }
+
+    @Test
+    fun thePreviewFollowsTheRowsOfAllLists() {
+        fun height() = compose.onNode(hasText(asking)).fetchSemanticsNode().size.height
+        show()
+        open("Mine")
+        val tight = height()
+        back()
+        choose("Space between sessions", "Large")
+        open("Mine")
+        assertTrue("$tight ${height()}", height() > tight)
+    }
+
     @Test
     fun thePreviewFollowsEachChoiceAndStaysInSight() {
-        layouts = layouts.withLook("mine", SessionLook(account = SessionLook.Field.Always))
         show(PillLooks().with(ChosenLook("agent", "claude", PillLook(shows = PillLook.Shows.Text, text = "Cl"))))
         open("Mine")
         compose.onNodeWithText("Preview, with invented sessions").assertIsDisplayed()
@@ -271,14 +320,14 @@ class LayoutsScreenTest {
         choose("Work status", "Colored square")
         // Without a word on the screen TalkBack still has it.
         has(asking, "Needs input")
-        choose("Branches", "At most 2")
+        choose("Branches", "Up to 2")
         has(branches, "#41 conflict", "5 more")
-        choose("Agent", "As an icon")
+        segment("Agent, Icon").performClick()
         has(asking, "Agent: Claude")
-        choose("Account", "With more than one account")
+        segment("Account, Hidden").performClick()
         assertTrue("Account" !in sample(asking))
         // At the last choices the first session is still at the top.
-        row("Checks").assertIsDisplayed()
+        row("Last activity").assertIsDisplayed()
         compose.onNode(hasText(asking)).assertIsDisplayed()
     }
 
@@ -286,15 +335,19 @@ class LayoutsScreenTest {
         show()
         open("Mine")
         compose.onNodeWithText("Preview, with invented sessions").assertIsDisplayed()
-        row("Checks").assertIsDisplayed()
+        row("Last activity").assertIsDisplayed()
         compose.onNodeWithText("Preview, with invented sessions").assertIsNotDisplayed()
-        choose("Checks", "Hidden")
-        assertEquals(SessionLook.ChecksShown.Hidden, mine.checks)
+        choose("Context size", "Hidden")
+        assertEquals(SessionLook.Context.Hidden, mine.context)
     }
 
     @Test
     @Config(fontScale = 2f)
-    fun withLargeTextThePreviewScrollsToo() = previewScrollsWithTheChoices()
+    fun withLargeTextThePreviewScrollsTooAndThePillsHaveMenus() {
+        previewScrollsWithTheChoices()
+        choose("Project", "Icon")
+        assertEquals(SessionLook.Field.Icon, mine.project)
+    }
 
     @Test
     @Config(qualifiers = "w891dp-h320dp-land")

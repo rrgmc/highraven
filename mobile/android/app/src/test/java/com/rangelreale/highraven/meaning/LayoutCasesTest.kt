@@ -19,7 +19,7 @@ class LayoutCasesTest(private val case: SharedCase) {
     @Test
     fun isAsOnEveryPhone() = when (input.text("rule")) {
         "choices" -> case.expectChoices()
-        "branches" -> case.expectBranches()
+        "rows" -> case.expectRows()
         "one_line" -> showsOneLine()
         else -> isBuiltIn()
     }
@@ -63,7 +63,7 @@ class LayoutCasesTest(private val case: SharedCase) {
             "rule",
             mapOf(
                 "choices" to setOf("choices"),
-                "branches" to setOf("now", "choices", "session"),
+                "rows" to setOf("rows"),
                 "one_line" to setOf("now", "choices", "session"),
                 "built_in" to setOf("id"),
             ),

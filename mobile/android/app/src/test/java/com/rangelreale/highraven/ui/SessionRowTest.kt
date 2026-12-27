@@ -28,6 +28,7 @@ import com.rangelreale.highraven.meaning.AttentionChoices
 import com.rangelreale.highraven.meaning.GroupLevel
 import com.rangelreale.highraven.meaning.ListLook
 import com.rangelreale.highraven.meaning.RowGround
+import com.rangelreale.highraven.meaning.RowsLook
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionAttention
 import com.rangelreale.highraven.meaning.SessionLayouts
@@ -75,17 +76,16 @@ class SessionRowTest {
     private var isShown = false
 
     private val hidesAll = SessionLook(
-        state = Mark.Hidden,
-        status = Mark.Hidden,
+        state = Mark.Symbol,
+        status = Mark.Symbol,
         project = Field.Hidden,
         account = Field.Hidden,
         machine = Field.Hidden,
         progress = SessionLook.Progress.Hidden,
-        summary = false,
-        repositories = SessionLook.Repositories.Hidden,
+        branches = SessionLook.Branches.Hidden,
         pulls = SessionLook.Pulls.Hidden,
-        checks = SessionLook.ChecksShown.Hidden,
         context = SessionLook.Context.Hidden,
+        summary = false,
         lastActivity = false,
     )
 
@@ -120,8 +120,10 @@ class SessionRowTest {
 
     private fun said(id: String, look: SessionLook) = said(sample(id), withAccounts(look))
 
-    private fun height(one: Session, look: SessionLook): Float {
-        show(one, withAccounts(look))
+    private fun height(one: Session, look: SessionLook) = height(one, withAccounts(look))
+
+    private fun height(one: Session, how: ListLook): Float {
+        show(one, how)
         return compose.onNode(hasClickAction()).fetchSemanticsNode().boundsInRoot.height
     }
 
@@ -130,19 +132,15 @@ class SessionRowTest {
     private fun hasNot(text: String, vararg parts: String) = parts.forEach { assertFalse("$it: $text", it in text) }
 
     @Test
-    fun theStateAndTheStatusAreAWordASymbolOrNothing() {
-        for (look in listOf(Mark.Label, Mark.Symbol)) has(said("claude:keys", SessionLook(state = look, status = look)), "PR blocked")
-        // Then it is the state that shows.
-        val stateOnly = said("claude:keys", SessionLook(status = Mark.Hidden))
-        has(stateOnly, "Idle")
-        hasNot(stateOnly, "PR blocked")
-        val none = said("claude:keys", SessionLook(state = Mark.Hidden, status = Mark.Hidden))
-        hasNot(none, "Idle", "PR blocked")
-        has(none, sample("claude:keys").title)
-        // One that says the same as the state goes only with both.
-        has(said("claude:tests", SessionLook(state = Mark.Hidden)), "Working")
-        has(said("claude:tests", SessionLook(status = Mark.Hidden)), "Working")
-        hasNot(said("claude:search", SessionLook(status = Mark.Hidden)), "Beside that")
+    fun theStateAndTheStatusAreAlwaysSaid() {
+        for (state in Mark.entries) {
+            for (status in Mark.entries) {
+                val look = SessionLook(state = state, status = status)
+                has(said("claude:keys", look), "PR blocked")
+                has(said("claude:tests", look), "Working")
+                has(said("claude:search", look), "Needs input", "Beside that")
+            }
+        }
     }
 
     /** Also when it says the same as the state, which is a symbol. TalkBack says a symbol as its label. */
@@ -160,7 +158,7 @@ class SessionRowTest {
     }
 
     @Test
-    fun aPillIsThereAlwaysUnlessGroupedAsAnIconOrNever() {
+    fun aPillHasItsNameIsAnIconOrIsHidden() {
         val pills = arrayOf("Project: example/docs", "Agent: Codex", "Machine: desk")
         val groups = listOf(GroupLevel.Project, GroupLevel.Agent, GroupLevel.Machine)
         for (field in Field.entries) {
@@ -169,22 +167,27 @@ class SessionRowTest {
             if (field == Field.Hidden) hasNot(text, *pills) else has(text, *pills)
             // The groups name them already.
             val grouped = said(sample("codex:docs"), look.copy(group = groups))
-            if (field == Field.Always) has(grouped, *pills) else hasNot(grouped, *pills)
+            hasNot(grouped, *pills)
+        }
+        // The account of the only one says nothing.
+        for (field in listOf(Field.Name, Field.Icon)) {
+            val look = ListLook(SessionLook(account = field))
+            hasNot(said(sample("claude:keys"), look), "Account:")
+            has(said(sample("claude:keys"), look.copy(hasSeveralAccounts = true)), "Account:")
         }
     }
 
     @Test
-    fun theProgressIsABarACountOrNothing() {
+    fun theProgressIsALineACountOrNothing() {
         val pieces = said("claude:tests", SessionLook())
         has(pieces, "1/3 Share the database")
         hasNot(pieces, "33%")
-        has(said("claude:tests", SessionLook(progress = SessionLook.Progress.Bar)), "33%", "1/3 Share the database")
         val count = SessionLook(progress = SessionLook.Progress.Count)
         val text = said("claude:tests", count)
         has(text, "1 of 3 done")
         hasNot(text, "Share the database")
-        fun alone(progress: SessionLook.Progress) = height(sample("claude:tests"), hidesAll.copy(state = Mark.Label, progress = progress))
-        assertTrue(alone(SessionLook.Progress.Count) < alone(SessionLook.Progress.Bar))
+        fun alone(progress: SessionLook.Progress) = height(sample("claude:tests"), hidesAll.copy(progress = progress))
+        assertTrue(alone(SessionLook.Progress.Count) < alone(SessionLook.Progress.Line))
         has(said("claude:colors", count), "Tasks: 1 of 2 done")
         has(said("claude:links", SessionLook()), "13/20 · ~30 min left · The pages about maps · 10 min")
         has(said("claude:links", count), "13 of 20 done, ~30 min left")
@@ -195,23 +198,31 @@ class SessionRowTest {
 
     @Test
     fun theSummaryTheContextAndTheAgeCanGo() {
-        val parts = arrayOf("Seven apps use", "118k", "48 min")
-        has(said("claude:keys", SessionLook(context = SessionLook.Context.Number)), *parts)
-        has(said("claude:keys", SessionLook()), "Seven apps use", "59%", "48 min")
+        val parts = arrayOf("Seven apps use", "59%", "48 min")
+        has(said("claude:keys", SessionLook()), *parts)
         hasNot(said("claude:keys", SessionLook(summary = false, context = SessionLook.Context.Hidden, lastActivity = false)), *parts)
         val from80 = SessionLook(context = SessionLook.Context.From80)
-        hasNot(said("claude:keys", from80), "118k")
+        hasNot(said("claude:keys", from80), "59%")
+        // The same pie as without the limit.
+        assertEquals(said("claude:login", SessionLook()), said("claude:login", from80))
+        val pie = picture()
+        show(sample("claude:login"), withAccounts(SessionLook()))
+        assertTrue(pie.sameAs(picture()))
         has(said("claude:login", from80), "171k")
+        // Where the window is not known, nobody can say how full it is.
+        val unknown = sample("claude:login").let { it.copy(tokens = it.tokens?.copy(window = 0)) }
+        has(said(unknown, ListLook()), "171k tokens in the context")
+        hasNot(said(unknown, ListLook(from80)), "171k")
     }
 
     @Test
     fun eachBranchHasALineUpToANumber() {
-        val five = SessionLook(repositories = SessionLook.Repositories.AtMost, mostRepositories = 5)
+        val five = SessionLook(branches = SessionLook.Branches.UpTo5)
         val text = said("claude:keys", five)
         // Those with a problem come first, and say which.
         has(text, "#21 conflict", "#12 changes requested", "2 failed", "and 2 more")
         hasNot(text, "with a problem")
-        val two = five.copy(mostRepositories = 2)
+        val two = SessionLook(branches = SessionLook.Branches.UpTo2)
         has(said("claude:keys", two), "and 5 more, 2 with a problem")
         val one = said("claude:keys", SessionLook())
         has(one, "#21 open")
@@ -227,34 +238,28 @@ class SessionRowTest {
         hasNot(text, "#40")
         hasNot(said("claude:invoice", problems), "#38")
         has(said("claude:invoice", SessionLook()), "9 passed")
-        val unlessPassed = SessionLook(checks = SessionLook.ChecksShown.UnlessPassed)
+        val unlessPassed = SessionLook(pulls = SessionLook.Pulls.ChecksUnlessPassed)
+        has(said("claude:invoice", unlessPassed), "#38")
         hasNot(said("claude:invoice", unlessPassed), "9 passed")
         has(said("claude:style", unlessPassed), "2 running")
-        val unchecked = said("claude:style", SessionLook(checks = SessionLook.ChecksShown.Hidden))
-        has(unchecked, "#7 open")
-        hasNot(unchecked, "running")
         val places = said("claude:style", SessionLook(pulls = SessionLook.Pulls.Hidden))
         has(places, "same-words")
-        hasNot(places, "#7")
+        hasNot(places, "#7", "running")
     }
 
     @Test
     fun aRowHasOneOfThreeSpacings() {
-        val heights = SessionLook.Spacing.entries.map { height(sample("claude:map"), SessionLook(spacing = it)) }
+        val heights = RowsLook.Spacing.entries.map { height(sample("claude:map"), ListLook(rows = RowsLook(spacing = it))) }
         assertEquals(listOf(8f, 8f), heights.zipWithNext { one, next -> next - one })
     }
 
-    /** The first line goes when nothing is left of it, and what is left of it stays. */
+    /** A pill has no line of its own where the first one has room for it, with an age or without. */
     @Test
-    fun theFirstLineGoesWhenItIsEmpty() {
+    fun aPillIsOnTheFirstLine() {
         val plain = Session(id = "claude:1", title = "One", machine = "laptop", lastEventAt = SampleBoard.now)
         val full = height(plain, SessionLook())
-        val withAge = height(plain, hidesAll.copy(lastActivity = true))
-        val bare = height(plain, hidesAll)
-        assertTrue("$bare $withAge $full", bare < withAge && withAge <= full)
-        // The pill has the first line for itself where an age is there, and else its own below the title.
-        assertTrue(height(plain, hidesAll.copy(lastActivity = true, machine = Field.Always)) <= full)
-        assertTrue(height(plain, hidesAll.copy(machine = Field.Always)) > bare)
+        for (hasAge in listOf(true, false)) assertEquals(full, height(plain, SessionLook(lastActivity = hasAge, machine = Field.Hidden)))
+        assertEquals(full, height(plain, SessionLook(lastActivity = false)))
     }
 
     @Test
@@ -266,21 +271,16 @@ class SessionRowTest {
         assertTrue(said("claude:map", hidesAll).contains("possibly stuck", ignoreCase = true))
     }
 
-    /** Whatever hides its status: then it is the state that must not look as if it needs me. */
     @Test
     fun oneThatIsSetAsideDoesNotStandOut() {
         val aside = sample("claude:search").copy(status = SessionStatus(StatusKind.SetAside))
         has(said(aside, ListLook()), "Set aside")
-        has(said(aside, ListLook(SessionLook(status = Mark.Hidden))), "Needs input", "Should the search also look")
         val amber = 0xFFD97706.toInt()
         fun isAmber() = picture().let { shown -> (0 until shown.width).any { x -> (0 until shown.height).any { shown.getPixel(x, it) == amber } } }
-        for (status in listOf(Mark.Symbol, Mark.Hidden)) {
-            val look = ListLook(hidesAll.copy(state = Mark.Symbol, status = status))
-            show(aside, look)
-            assertFalse(isAmber())
-            show(sample("claude:search"), look)
-            assertTrue(isAmber())
-        }
+        show(aside, ListLook(hidesAll))
+        assertFalse(isAmber())
+        show(sample("claude:search"), ListLook(hidesAll))
+        assertTrue(isAmber())
     }
 
     private fun held(id: String, counts: Boolean, dimmed: Boolean, note: String = "") =
@@ -416,7 +416,7 @@ class SessionRowTest {
         val board = SampleBoard.busy.copy(data = SampleBoard.busy.data.copy(sessions = listOf(sample("claude:search"), sample("claude:tests"))))
         compose.setContent {
             CompositionLocalProvider(LocalClock provides { SampleBoard.now }) {
-                HighRavenTheme { SessionsView(board, SessionListSettings(group = emptyList()), SessionSearch(), {}, {}, {}, SessionLook()) }
+                HighRavenTheme { SessionsView(board, SessionListSettings(group = emptyList()), SessionSearch(), {}, {}, {}) }
             }
         }
         compose.onNode(hasContentDescription("Sent a notification", substring = true), useUnmergedTree = true).assertExists()
@@ -441,15 +441,12 @@ class SessionRowTest {
         attention = sampleAttention
         val amber = 0xFFD97706.toInt()
         val red = 0xFFDC2626.toInt()
-        fun hasColor(color: Int, one: Session, look: SessionLook = hidesAll): Boolean {
-            show(one, ListLook(look))
+        fun hasColor(color: Int, one: Session): Boolean {
+            show(one, ListLook(hidesAll))
             return picture().let { shown -> (0 until shown.width).any { x -> (0 until shown.height).any { shown.getPixel(x, it) == color } } }
         }
-        for (status in listOf(Mark.Symbol, Mark.Hidden)) {
-            val look = hidesAll.copy(state = Mark.Symbol, status = status)
-            assertFalse(hasColor(amber, held("claude:search", counts = false, dimmed = false), look))
-            assertTrue("a new question", hasColor(amber, held("claude:search", counts = true, dimmed = false), look))
-        }
+        assertFalse(hasColor(amber, held("claude:search", counts = false, dimmed = false)))
+        assertTrue("a new question", hasColor(amber, held("claude:search", counts = true, dimmed = false)))
         val failed = held("claude:export", counts = false, dimmed = true)
         assertTrue(hasColor(red, failed.copy(attention = null)))
         assertFalse(hasColor(red, failed))
@@ -479,17 +476,17 @@ class SessionRowTest {
         assertEquals(3, (grounds + plain.second).distinct().size)
     }
 
-    /** From the look down to the rows: the sessions of a group have the ground that their places give them. */
+    /** From the rows of all lists down to each: the sessions of a group have the ground that their places give them. */
     @Test
     fun aListHasStripesAndItsLastActiveOne() {
         fun one(id: String, minutesAgo: Long) =
             Session(id = id, title = id, lastEventAt = SampleBoard.now.minusSeconds(60 * minutesAgo))
         val board = SampleBoard.busy.copy(data = SampleBoard.busy.data.copy(sessions = listOf(one("a", 9), one("b", 8), one("c", 5))))
-        var look by mutableStateOf(SessionLook())
+        var look by mutableStateOf(RowsLook())
         val settings = SessionListSettings(group = emptyList(), order = SessionOrder.Title)
         compose.setContent {
             CompositionLocalProvider(LocalClock provides { SampleBoard.now }) {
-                HighRavenTheme { SessionsView(board, settings, SessionSearch(), {}, {}, {}, look) }
+                HighRavenTheme { SessionsView(board, settings, SessionSearch(), {}, {}, {}, rows = look) }
             }
         }
         fun grounds(): List<Int> {
@@ -499,7 +496,7 @@ class SessionRowTest {
         }
         val plain = grounds()
         assertEquals(1, plain.distinct().size)
-        look = SessionLook(stripes = true, highlightsLatest = true, highlightFades = false)
+        look = RowsLook(RowsLook.Highlighted.Stays, stripes = true)
         val (first, second, third) = grounds()
         assertEquals(plain[0], first)
         assertEquals(3, setOf(first, second, third).size)
@@ -518,7 +515,7 @@ class SessionRowTest {
         val clock = { now }
         compose.setContent {
             CompositionLocalProvider(LocalClock provides clock) {
-                HighRavenTheme { SessionsView(board, settings, SessionSearch(), {}, {}, {}, SessionLook(highlightsLatest = true)) }
+                HighRavenTheme { SessionsView(board, settings, SessionSearch(), {}, {}, {}, rows = RowsLook(RowsLook.Highlighted.Fades)) }
             }
         }
         compose.mainClock.autoAdvance = false

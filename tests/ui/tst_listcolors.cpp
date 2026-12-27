@@ -1,11 +1,15 @@
 // The backgrounds of the rows of the session list, and the dots of what is at work.
 #include "InMemorySessionPanelFixture.h"
 #include "support/VirtualTime.h"
+#include "ui/SettingsDialog.h"
 #include "ui/rows/BusyMotion.h"
 #include "ui/rows/RowDelegate.h"
 #include "ui/sessions/SessionDetails.h"
 
+#include <QCheckBox>
+#include <QComboBox>
 #include <QJsonArray>
+#include <QPushButton>
 #include <QScopeGuard>
 
 #include <cstdlib>
@@ -16,6 +20,8 @@
 using namespace highraven;
 using namespace highraven::testing;
 using namespace std::chrono_literals;
+
+using Highlight = RowsLook::Highlight;
 
 class ListColorsTest : public InMemorySessionPanelFixture
 {
@@ -29,7 +35,8 @@ private slots:
     {
         // "First" asked 5 minutes ago, after all that "Second" did.
         start({{"order", "title"}});
-        useLook(live->data(), {.highlightFades = false, .stripes = false}); // they have a fill too
+        useRows(live->data(),
+                {.highlight = Highlight::Stays, .stripes = false}); // they have a fill too
         QVERIFY(drawn("First").fill.isValid());
         QVERIFY(!drawn("Second").fill.isValid());
         QVERIFY(!drawn("Third").fill.isValid()); // alone in its group
@@ -44,9 +51,9 @@ private slots:
         QVERIFY(!drawn("First").fill.isValid() && !drawn("Third").fill.isValid());
 
         panel->setSettings({{"order", "title"}});
-        useLook(live->data(), {.highlightsLatest = false, .stripes = false});
+        useRows(live->data(), {.highlight = Highlight::Off, .stripes = false});
         QVERIFY(!drawn("Second").fill.isValid());
-        useLook(live->data(), {.highlightFades = false, .stripes = false});
+        useRows(live->data(), {.highlight = Highlight::Stays, .stripes = false});
         QVERIFY(drawn("Second").fill.isValid());
         // Where it is the first one anyway.
         panel->setSettings({{"order", toText(SessionOrder::LastActivity)}});
@@ -59,7 +66,7 @@ private slots:
         const auto again = qScopeGuard([] { busymotion::setOn(true); });
         busymotion::setOn(true);
         start({{"order", "title"}});
-        useLook(live->data(), {.stripes = false});
+        useRows(live->data(), {.stripes = false});
         QVERIFY(!drawn("First").fill.isValid()); // the last active one, 5 minutes ago
 
         // What the last painting of the list by itself showed.
@@ -96,10 +103,10 @@ private slots:
     void stripes()
     {
         start({{"order", "title"}, {"group", QJsonArray()}});
-        useLook(live->data(), {.highlightsLatest = false, .stripes = false});
+        useRows(live->data(), {.highlight = Highlight::Off, .stripes = false});
         for (const char *title : {"First", "Second", "Third"})
             QVERIFY(!drawn(title).fill.isValid());
-        useLook(live->data(), {.highlightsLatest = false});
+        useRows(live->data(), {.highlight = Highlight::Off});
         QVERIFY(!drawn("First").fill.isValid());
         QVERIFY(drawn("Second").fill.isValid());
         QVERIFY(!drawn("Third").fill.isValid());
@@ -107,6 +114,46 @@ private slots:
         panel->setSettings({{"order", "title"}});
         QVERIFY(drawn("Second").fill.isValid());
         QVERIFY(!drawn("Third").fill.isValid());
+    }
+
+    // The settings of the app have the rows of every list, whatever its layout, and OK applies
+    // them.
+    void theSettings()
+    {
+        start({{"order", "title"}, {"group", QJsonArray()}, {"layout", "calm"}});
+        SessionLayouts &layouts = live->data().layouts();
+        const auto heightOf = [this] {
+            return list()->visualRect(indexOf(list(), "Second")).height();
+        };
+        const int tight = heightOf();
+        const auto change = [&](bool isOk) {
+            SettingsDialog dialog(
+                {}, std::nullopt, true, nullptr, nullptr, false,
+                [](const UiSettings &, bool) { return QString(); }, nullptr);
+            dialog.addSessionLists(layouts);
+            auto *highlight = dialog.findChild<QComboBox *>("highlight");
+            QCOMPARE(highlight->currentText(), "For 15 seconds");
+            highlight->setCurrentIndex(highlight->findText("Always"));
+            auto *spacing = dialog.findChild<QComboBox *>("spacing");
+            QCOMPARE(spacing->currentText(), "Small");
+            spacing->setCurrentIndex(spacing->findText("Large"));
+            auto *stripes = dialog.findChild<QCheckBox *>("stripes");
+            QVERIFY(stripes->isChecked());
+            stripes->click();
+            if (isOk)
+                dialog.okButton()->click();
+        };
+        change(false);
+        QCOMPARE(layouts.set().rows(), RowsLook());
+        const SessionLayoutSet before = layouts.set();
+        change(true);
+        QCOMPARE(layouts.set().rows(), (RowsLook{.highlight = Highlight::Stays,
+                                                 .spacing = RowsLook::Spacing::Wide,
+                                                 .stripes = false}));
+        QCOMPARE(layouts.set().layouts(), before.layouts());
+        QVERIFY(drawn("First").fill.isValid());
+        QVERIFY(!drawn("Second").fill.isValid());
+        QTRY_VERIFY(heightOf() > tight);
     }
 
     // A shaded session is not to look like the heading of a group.
@@ -123,7 +170,7 @@ private slots:
         QFETCH(const QColor, base);
         QFETCH(const QColor, text);
         start({{"order", "title"}});
-        useLook(live->data(), {.highlightsLatest = false});
+        useRows(live->data(), {.highlight = Highlight::Off});
         QPalette palette = list()->palette();
         palette.setColor(QPalette::Window, base);
         palette.setColor(QPalette::Base, base);

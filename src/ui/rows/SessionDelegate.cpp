@@ -26,8 +26,6 @@ constexpr int kRight = 10;
 constexpr int kIndent = 14;
 constexpr int kTiny = 280;        // the state is only a dot
 constexpr int kLeastOptions = 60; // for the answers after a question
-constexpr int kMeterWidth = 34;
-constexpr int kMeterHeight = 5;
 constexpr int kPieSize = 12;
 constexpr int kTitleLetters = 40;  // that the status and the title keep, before what is in columns
 constexpr int kStatusLetters = 26; // that the status keeps when the title is below it
@@ -184,7 +182,7 @@ QColor SessionDelegate::tintOf(const SessionRow &row) const
 
 SessionDelegate::Highlight SessionDelegate::highlightOf(const SessionRow &row) const
 {
-    if (!row.isLatest || !m_model.look().highlightsLatest)
+    if (!row.isLatest || m_model.rowsLook().highlight == RowsLook::Highlight::Off)
         return {};
     if (!fadesHighlight())
         return {1, 0ms};
@@ -218,7 +216,7 @@ int SessionDelegate::heightOf(const QModelIndex &index, int viewWidth, const Row
         return 0;
     if (row->isGroup)
         return style.lineHeight() + 2 * kPadding;
-    return sessionlines::heightOf(linesOf(*row, viewWidth < kWideFrom), m_model.look(), style);
+    return sessionlines::heightOf(linesOf(*row, viewWidth < kWideFrom), m_model.rowsLook(), style);
 }
 
 const std::vector<SessionLine> &SessionDelegate::linesOf(const SessionRow &row, bool isNarrow) const
@@ -249,7 +247,7 @@ RowDrawing SessionDelegate::arrange(const QModelIndex &index, int width, int vie
         return drawing;
     }
     arrangeSession(drawing, *row, width, viewWidth < kWideFrom, style);
-    if (m_model.look().stripes && isStriped(index.row()))
+    if (m_model.rowsLook().stripes && isStriped(index.row()))
         drawing.fill = colors::mix(base, style.palette().color(QPalette::Text),
                                    rowcolors::stripeShade(isDark));
     if (const Highlight highlight = highlightOf(*row); highlight.strength > 0) {
@@ -331,8 +329,8 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
         drawing.edge = session.mayNeedInput() ? rowcolors::guess : rowcolors::attention;
 
     const std::vector<SessionLine> &lines = linesOf(row, isNarrow);
-    drawing.height = sessionlines::heightOf(lines, m_model.look(), style);
-    int top = sessionlines::paddingOf(m_model.look());
+    drawing.height = sessionlines::heightOf(lines, m_model.rowsLook(), style);
+    int top = sessionlines::paddingOf(m_model.rowsLook());
     const auto next = [&](const SessionLine &line) {
         const int height = sessionlines::heightOf(line, style);
         RowLine place(drawing, style, textLeft(row), width - kRight, top, height);
@@ -374,19 +372,14 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
 
     // Working time and the context, at the right of the first line, or of the second. Those that
     // the list hides leave no gap.
-    NumberColumns columns{kMeterWidth, style.width(u"999k"_s, Look::SmallDim),
+    NumberColumns columns{kPieSize, style.width(u"999k"_s, Look::SmallDim),
                           style.width(u"23 h 59 min"_s, Look::SmallDim)};
     using Context = SessionLook::Context;
     const bool isHigh = SessionParts::isContextHigh(session);
-    const bool isPie = look.context == Context::Pie;
-    if (isPie)
-        columns.meter = kPieSize;
-    else if (look.context != Context::Bar)
-        columns.meter = 0;
     if (look.context == Context::Hidden ||
         (look.context == Context::From80 &&
          !(isNarrow ? isHigh : widest(line, style).isContextHigh)))
-        columns.count = 0;
+        columns.count = columns.meter = 0;
     if (!look.workingTime)
         columns.worked = 0;
     const bool hasContext = session.tokens && session.tokens->context > 0;
@@ -405,6 +398,7 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
         };
         if (look.context == Context::From80 && !isHigh) {
             missing({}, columns.count);
+            missing({}, columns.meter);
             return;
         }
         if (!hasContext) {
@@ -415,10 +409,9 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
         const Tokens &tokens = *session.tokens;
         const QString toolTip = SessionParts::tokensToolTip(session, now);
         const QColor color = SessionParts::contextColor(tokens);
-        if (RowPart *count =
-                into.column(isPie && hasWindow ? texts::percent(tokens.context, tokens.window)
-                                               : texts::count(tokens.context),
-                            Look::SmallDim, columns.count)) {
+        if (RowPart *count = into.column(hasWindow ? texts::percent(tokens.context, tokens.window)
+                                                   : texts::count(tokens.context),
+                                         Look::SmallDim, columns.count)) {
             count->toolTip = toolTip;
             if (color != rowcolors::neutral)
                 count->color = color;
@@ -427,9 +420,7 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
             missing(SessionParts::noWindow(session), columns.meter);
             return;
         }
-        if (RowPart *meter =
-                isPie ? into.columnShape(RowPart::Kind::Pie, columns.meter, columns.meter)
-                      : into.columnShape(RowPart::Kind::Meter, columns.meter, kMeterHeight)) {
+        if (RowPart *meter = into.columnShape(RowPart::Kind::Pie, columns.meter, columns.meter)) {
             meter->toolTip = toolTip;
             meter->color = color;
             meter->share = std::clamp(qreal(tokens.context) / qreal(tokens.window), 0.0, 1.0);
@@ -478,14 +469,13 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
         addMarks(line, Marks::Status);
     else if (!isTiny)
         addMarks(line, Marks::Both);
-    else if (look.hasMarks()) {
+    else {
         const QColor color = SessionParts::statusColor(session);
         const Symbol symbol = SessionParts::statusSymbol(session);
         if (RowPart *dot =
                 isBusy && symbol == Symbol::Circle ? line.busy(color) : line.dot(color, symbol))
             dot->toolTip = SessionParts::statusToolTip(session, now);
-        if (look.status != Mark::Hidden)
-            SessionParts::addAfterWork(line, session, now, SessionParts::AgentState::Dot);
+        SessionParts::addAfterWork(line, session, now, SessionParts::AgentState::Dot);
     }
 
     if (isAfterStatus)
@@ -502,10 +492,10 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
     // The title gives way to what stands after it, as far as a third of the room.
     std::vector<SessionParts::Tag> tags = SessionParts::tagsOf(session);
     using Progress = SessionLook::Progress;
-    if (const auto count = look.hasProgressLine() ? SessionParts::unfinishedTag(session, now)
-                           : look.progress == Progress::Count
-                               ? SessionParts::progressTag(session, now)
-                               : std::nullopt)
+    if (const auto count =
+            look.progress == Progress::Line    ? SessionParts::unfinishedTag(session, now)
+            : look.progress == Progress::Count ? SessionParts::progressTag(session, now)
+                                               : std::nullopt)
         tags.push_back(*count);
     const bool showsCategory = row.showsCategoryBadge();
     if (showsCategory && !hasDetails)
@@ -626,8 +616,7 @@ void SessionDelegate::arrangeLine(RowLine line, const SessionLine &what, const S
         if (const auto progress = sessionlines::progressOf(session, m_model.look(), now))
             SessionParts::addProgress(
                 line, session, *progress, now,
-                {.isBusy = m_context.isLive() && SessionParts::isBusy(session),
-                 .hasSegments = m_model.look().progress == SessionLook::Progress::Segments});
+                {.isBusy = m_context.isLive() && SessionParts::isBusy(session)});
         break;
     case SessionLine::Kind::Note: {
         const QString toolTip = SessionParts::attentionToolTip(session, m_context.attention(), now);
