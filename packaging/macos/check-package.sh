@@ -99,8 +99,24 @@ cat "$BASE/console"
 END
 cat > "$BASE/bin/launchctl" << 'END'
 [ "$1" != asuser ] || { shift 2; exec "$@"; }
-echo "$*" >> "$BASE/log"
-[ -f "$BASE/has-job" ] && "$BASE/bin/begin" "$BASE/Applications/High Raven Collector.app"
+[ "$1" = print ] || echo "$1" >> "$BASE/log"
+# The file has-job is a loaded entry. One that was taken out is still there for a moment.
+case $1 in
+print)
+    [ ! -f "$BASE/leaving" ] || { rm "$BASE/leaving"; exit 0; }
+    [ -f "$BASE/has-job" ]
+    ;;
+bootout) mv "$BASE/has-job" "$BASE/leaving" ;;
+bootstrap)
+    [ ! -f "$BASE/leaving" ] && [ -f "$3" ] && [ ! -f "$BASE/no-entry" ] || exit 5
+    touch "$BASE/has-job"
+    [ -f "$BASE/not-let" ] || "$BASE/bin/begin" "$BASE/Applications/High Raven Collector.app"
+    ;;
+kickstart) # says that all is well also when macOS then ends the program
+    [ -f "$BASE/has-job" ] || exit 1
+    [ -f "$BASE/not-let" ] || "$BASE/bin/begin" "$BASE/Applications/High Raven Collector.app"
+    ;;
+esac
 END
 cat > "$BASE/bin/sudo" << 'END'
 case $1 in
@@ -159,14 +175,15 @@ put() { # <folder>: the two apps
 clean() {
     pkill -f "^$BASE/"
     while pgrep -f "^$BASE/" > /dev/null; do sleep 0.1; done
-    (cd "$BASE" && rm -rf Applications Library home log has-job refuses stubborn keeps-hooks)
+    (cd "$BASE" && rm -rf Applications Library home log has-job leaving no-entry not-let refuses stubborn keeps-hooks)
     mkdir -p "$APPS" "$SUPPORT"
     : > "$BASE/log"
     id -un > "$BASE/console"
 }
 begin() { PATH="$BASE/bin:$PATH" "$BASE/bin/begin" "$1.app"; }
 script() { # as the installer does, with a folder for temporary files that is not the user's
-    (cd / && PATH="$BASE/bin:$PATH" TMPDIR="$BASE/roots" "$BASE/scripts/$1") > /dev/null 2>&1
+    (cd / && HOME="$BASE/home" PATH="$BASE/bin:$PATH" TMPDIR="$BASE/roots" "$BASE/scripts/$1") \
+        > /dev/null 2>&1
 }
 running() {
     pgrep -fl "^$BASE/" | sed 's/.*\/highraven-*//; s/-tray.*//; s/ .*//; s/^$/ui/' | sort | lines
@@ -208,13 +225,22 @@ for case in "all" "collector" "nothing"; do
     script finish/postinstall
     is "$case ran: runs again" "$(running)" "$wanted"
 done
-clean
-put "$APPS"
-begin "$APPS/High Raven Collector"
-touch "$BASE/has-job"
-script main/preinstall
-script finish/postinstall
-is "started at sign-in: by launchd" "$(running) $(grep -c open "$BASE/log")" "collector 0"
+while read -r mark what wanted; do
+    clean
+    put "$APPS"
+    begin "$APPS/High Raven Collector"
+    mkdir -p "$BASE/home/Library/LaunchAgents"
+    touch "$BASE/has-job" "$BASE/$mark" "$BASE/home/Library/LaunchAgents/$ID.collector.plist"
+    script main/preinstall
+    : > "$BASE/log"
+    script finish/postinstall
+    is "started at sign-in, ${what//_/ }: runs" "$(running)" collector
+    is "started at sign-in, ${what//_/ }: by" "$(lines < "$BASE/log")" "$wanted"
+done << 'END'
+has-job let_run bootout bootstrap
+not-let ended_by_macOS bootout bootstrap bootout open High Raven Collector.app
+no-entry cannot_be_loaded bootout bootstrap open High Raven Collector.app
+END
 clean
 put "$APPS"
 begin "$APPS/High Raven Collector"
