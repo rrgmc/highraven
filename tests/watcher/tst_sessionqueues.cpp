@@ -65,6 +65,8 @@ private slots:
     void anEndForgets();
     void theSkillsReply();
     void theProgressSkillsReply();
+    void theirSchedule();
+    void milestones();
     void theSkillsCommand();
     void theSkillWithoutItsName();
     void theAccountStays();
@@ -705,14 +707,14 @@ void SessionQueuesTest::theSkillsReply()
 
 void SessionQueuesTest::theProgressSkillsReply()
 {
-    const QString reply = u"Progress: 60%\nSteps: 3/4\nNow: the cart in /Users/me/shop"_s;
+    const QString reply = u"60% · 3/4 · the cart in /Users/me/shop"_s;
     take(hook(1, u"UserPromptSubmit"_s, {{"prompt"_L1, "/highraven-progress every 5m"_L1}}));
     take(hook(2, u"Stop"_s, {{"last_assistant_message"_L1, reply}}));
     // A reply without any is no report, and the end of the schedule asks for none.
     take(hook(3, u"UserPromptSubmit"_s, {{"prompt"_L1, "/highraven-progress"_L1}}));
     take(hook(4, u"Stop"_s, {{"last_assistant_message"_L1, "I cannot tell."_L1}}));
     take(hook(5, u"UserPromptSubmit"_s, {{"prompt"_L1, "/highraven-progress stop"_L1}}));
-    take(hook(6, u"Stop"_s, {{"last_assistant_message"_L1, "Progress: 10%"_L1}}));
+    take(hook(6, u"Stop"_s, {{"last_assistant_message"_L1, "10%"_L1}}));
     QTRY_VERIFY(isDone());
     QCOMPARE(m_fixture->sink.types(),
              u"turn.start turn.end progress turn.start turn.end turn.start turn.end"_s);
@@ -727,6 +729,105 @@ void SessionQueuesTest::theProgressSkillsReply()
     QVERIFY(known && known->progressByHand.isValid()); // which holds automatic ones back
     QCOMPARE(known->progress, report.progress);
     QVERIFY(!report.accountId.isEmpty());
+}
+
+// The prompt that sets one up says how often, and until when.
+void SessionQueuesTest::theirSchedule()
+{
+    auto run = [this, number = 0](const QString &prompt, const QString &reply) mutable {
+        take(hook(++number, u"UserPromptSubmit"_s, {{"prompt"_L1, prompt}}));
+        take(hook(++number, u"Stop"_s, {{"last_assistant_message"_L1, reply}}));
+    };
+    const auto last = [this] { return m_fixture->sink.events.last(); };
+    run(u"/highraven-summary every 10 minutes for 2 hours"_s, u"The cart works."_s);
+    QTRY_VERIFY(isDone());
+    QCOMPARE(last().everySeconds, 600);
+    const Time until = last().until;
+    QVERIFY(until > last().time + 119min && until <= last().time + 2h);
+    run(u"/highraven-summary"_s, u"The cart still works."_s); // the scheduler's
+    QTRY_VERIFY(isDone());
+    QCOMPARE(last().summary, u"The cart still works."_s);
+    QCOMPARE(last().everySeconds, 600);
+    QCOMPARE(last().until, until);
+    run(u"/highraven-summary every hour forever"_s, u"Again."_s);
+    QTRY_VERIFY(isDone());
+    QCOMPARE(last().everySeconds, 3600);
+    QCOMPARE(last().until, kNoTime);
+    run(u"/highraven-summary stop"_s, u"It is stopped."_s);
+    run(u"/highraven-summary"_s, u"Only once."_s);
+    QTRY_VERIFY(isDone());
+    QCOMPARE(last().summary, u"Only once."_s);
+    QCOMPARE(last().everySeconds, 0);
+
+    run(u"/highraven-progress every 5m for 1h"_s, u"60% · every 5m · Tests"_s);
+    QTRY_VERIFY(isDone());
+    QCOMPARE(last().progress->everySeconds, 300);
+    QVERIFY(isSet(last().progress->until));
+    run(u"/highraven-progress"_s, u"100%"_s); // its work is done, so it has ended the schedule
+    QTRY_VERIFY(isDone());
+    QCOMPARE(last().progress->until, kNoTime);
+    QCOMPARE(m_fixture->cache.find(u"claude:s1"_s)->progressSchedule.everySeconds, 0);
+}
+
+// What it writes between two tools, only while reports come at an interval.
+void SessionQueuesTest::milestones()
+{
+    const QString path = m_fixture->at(u"s1.jsonl"_s);
+    const auto write = [&](const QString &text) {
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::Append));
+        const QJsonObject line{
+            {"type"_L1, "assistant"_L1},
+            {"message"_L1,
+             QJsonObject{{"role"_L1, "assistant"_L1},
+                         {"id"_L1, text},
+                         {"usage"_L1, QJsonObject{{"input_tokens"_L1, 1}, {"output_tokens"_L1, 1}}},
+                         {"content"_L1,
+                          QJsonArray{QJsonObject{{"type"_L1, "text"_L1}, {"text"_L1, text}}}}}}};
+        file.write(QJsonDocument(line).toJson(QJsonDocument::Compact) + '\n');
+    };
+    const auto with = [&](QJsonObject input) {
+        input.insert("transcript_path"_L1, path);
+        return input;
+    };
+    const auto reports = [this] {
+        QStringList works;
+        for (const Event &event : std::as_const(m_fixture->sink.events)) {
+            if (event.type == EventType::ProgressReport)
+                works << event.progress->now;
+        }
+        return works;
+    };
+    const QJsonObject tool{{"tool_name"_L1, "Bash"_L1}};
+
+    write(u"High Raven: 10% · Too early"_s); // with no schedule
+    take(hook(1, u"PostToolUse"_s, with(tool)));
+    take(hook(2, u"UserPromptSubmit"_s, with({{"prompt"_L1, "/highraven-progress every 5m"_L1}})));
+    write(u"every 5m"_s); // which is no report
+    take(hook(3, u"Stop"_s, with({{"last_assistant_message"_L1, u"every 5m"_s}})));
+    QTRY_VERIFY(isDone()); // it reads what is there by then
+
+    take(hook(4, u"UserPromptSubmit"_s, with({{"prompt"_L1, "Build it"_L1}})));
+    write(u"The pages work.\n\nHigh Raven: 50% · 45m · Build"_s);
+    take(hook(5, u"PostToolUse"_s, with(tool)));
+    QTRY_COMPARE(reports(), QStringList{u"Build"_s});
+    const Event &milestone = m_fixture->sink.events.last();
+    QCOMPARE(milestone.id, u"00000000000000000000000000000005-milestone"_s);
+    QCOMPARE(milestone.progress->everySeconds, 300);
+    QCOMPARE(milestone.progress->etaSeconds, 45 * 60);
+    take(hook(6, u"PostToolUse"_s, with(tool))); // nothing new
+    write(u"High Raven: 90% · Test"_s);
+    take(hook(7, u"Stop"_s, with({{"last_assistant_message"_L1, u"High Raven: 90% · Test"_s}})));
+    QTRY_COMPARE(reports(), QStringList({u"Build"_s, u"Test"_s}));
+
+    take(hook(8, u"UserPromptSubmit"_s, with({{"prompt"_L1, "/highraven-progress stop"_L1}})));
+    QTRY_VERIFY(isDone());
+    write(u"High Raven: 95% · Too late"_s);
+    take(hook(9, u"PostToolUse"_s, with(tool)));
+    QTRY_VERIFY(isDone());
+    const bool isQuiet = staysFalse([&] { return reports().size() > 2; }, 200ms);
+    QVERIFY2(isQuiet, qPrintable(reports().join(u", "_s)));
+    QCOMPARE(reports().last(), u"Test"_s);
 }
 
 void SessionQueuesTest::theSkillsCommand()

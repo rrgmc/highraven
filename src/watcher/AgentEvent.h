@@ -61,6 +61,16 @@ struct AgentEvent {
     // The prompt runs one of our own skills, or the agent itself did (ToolEnd), so the turn's reply
     // is that report (docs/watcher.md, "On demand").
     Report report = Report::None;
+    // The same: it sets up reports at an interval, or ends them (`everySeconds` is 0). Only for an
+    // agent that can go on at one.
+    struct Schedule {
+        Report of = Report::None;
+        int everySeconds = 0;
+        int lastsSeconds = 0; // 0 for no end that was named
+    };
+    std::optional<Schedule> schedule;
+    // ToolEnd: the agent took a prompt that it had scheduled off its list.
+    bool endsSchedule = false;
     // TurnStart: the prompt runs one of our own skills, also only to end its schedule.
     bool isForReport = false;
     QString reply;                // TurnEnd: the whole last reply

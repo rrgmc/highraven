@@ -48,9 +48,13 @@ std::optional<Task> stepIn(const QString &line, int &size)
     return step.text.isEmpty() ? std::nullopt : std::optional(step);
 }
 
-// "45m", "1h 30m", "about 2 hours", "30-45 min". Nothing for one without a unit, or that cannot be:
-// no time is better than a wrong one.
-std::optional<int> secondsIn(const QString &text)
+struct FoundTime {
+    int seconds = 0;
+    QStringView rest; // what stands behind it
+};
+
+// See reportTime().
+std::optional<FoundTime> timeIn(const QString &text)
 {
     static const QString amount =
         uR"((?:(\d{1,4}(?:[.,]\d{1,2})?)\s*d(?:ays?)?(?![a-z]))?\s*)"
@@ -86,10 +90,93 @@ std::optional<int> secondsIn(const QString &text)
     }
     if (last <= 0 || last > kMaxReportSeconds || first > last)
         return std::nullopt;
-    return int(first > 0 ? (first + last) / 2 : last);
+    return FoundTime{int(first > 0 ? (first + last) / 2 : last),
+                     QStringView(text).sliced(found.capturedEnd()).trimmed()};
+}
+
+// A line without what only makes it look better.
+QString plainLine(const QString &raw)
+{
+    QString line = raw.first(std::min(raw.size(), kMaxLineToRead)).trimmed();
+    return line.remove(u"**"_s).remove(u'`');
+}
+
+// "65% · 13/20 · 45m · every 10m · Accounts page".
+std::optional<Progress> progressInLine(const QString &line)
+{
+    static const QRegularExpression between(uR"(\s+[·•|]\s+)"_s);
+    static const QRegularExpression percentage(uR"(\A~?\s*(\d{1,3})(?:[.,]\d+)?\s*%\z)"_s);
+    static const QRegularExpression counted(uR"(\A(\d{1,6})\s*/\s*(\d{1,6})\z)"_s);
+    Progress progress;
+    bool hasNumber = false;
+    QStringList rest;
+    const QStringList parts = line.split(between, Qt::SkipEmptyParts);
+    for (const QString &raw : parts) {
+        const QString part = raw.trimmed();
+        if (const auto percent = percentage.match(part); percent.hasMatch() && !progress.percent) {
+            progress.percent = std::min(percent.captured(1).toInt(), 100);
+            progress.isGuess = true;
+            hasNumber = true;
+        } else if (const auto count = counted.match(part);
+                   count.hasMatch() && progress.total == 0) {
+            const int done = count.captured(1).toInt();
+            const int total = count.captured(2).toInt();
+            if (total > 0 && done <= total) {
+                progress.done = done;
+                progress.total = total;
+                hasNumber = true;
+            }
+        } else if (part.startsWith("every "_L1, Qt::CaseInsensitive) &&
+                   progress.everySeconds == 0) {
+            progress.everySeconds = reportTime(part.sliced(6).trimmed()).value_or(0);
+            hasNumber = hasNumber || progress.everySeconds > 0;
+        } else if (const auto time = timeIn(part);
+                   time && progress.etaSeconds == 0 &&
+                   (time->rest.isEmpty() || time->rest == "left"_L1)) {
+            progress.etaSeconds = time->seconds;
+            hasNumber = true;
+        } else {
+            rest << part;
+        }
+    }
+    if (!hasNumber)
+        return std::nullopt;
+    progress.now = clean(rest.join(u" · "_s));
+    if (!progress.percent && progress.total > 0)
+        progress.percent = percentOf(progress.done, progress.total);
+    return progress.isEmpty() ? std::nullopt : std::optional(progress);
 }
 
 } // namespace
+
+std::optional<int> reportTime(const QString &text)
+{
+    const auto found = timeIn(text);
+    return found ? std::optional(found->seconds) : std::nullopt;
+}
+
+std::optional<Progress> milestoneIn(const QString &text)
+{
+    std::optional<Progress> last;
+    const QStringList lines = text.split(u'\n');
+    for (const QString &raw : lines) {
+        const QString line = plainLine(raw);
+        if (!line.startsWith(kMilestone))
+            continue;
+        if (const auto found = progressInLine(line.sliced(kMilestone.size()).trimmed()))
+            last = found;
+    }
+    return last;
+}
+
+QString withoutMilestones(const QString &text)
+{
+    if (!text.contains(kMilestone))
+        return text;
+    QStringList lines = text.split(u'\n');
+    lines.removeIf([](const QString &line) { return plainLine(line).startsWith(kMilestone); });
+    return lines.join(u'\n');
+}
 
 std::optional<Progress> progressIn(const QString &reply)
 {
@@ -108,8 +195,7 @@ std::optional<Progress> progressIn(const QString &reply)
     qint64 all = 0;
     const QStringList lines = reply.split(u'\n').first(std::min(reply.count(u'\n') + 1, kMaxLines));
     for (const QString &raw : lines) {
-        QString line = raw.first(std::min(raw.size(), kMaxLineToRead)).trimmed();
-        line.remove(u"**"_s).remove(u'`');
+        const QString line = plainLine(raw);
         int size = 0;
         if (const auto step = stepIn(line, size)) {
             if (progress.steps.size() == kMaxTasks)
@@ -137,9 +223,9 @@ std::optional<Progress> progressIn(const QString &reply)
                 progress.total = total;
             }
         } else if (name == "eta"_L1) {
-            progress.etaSeconds = secondsIn(value).value_or(0);
+            progress.etaSeconds = reportTime(value).value_or(0);
         } else if (name == "every"_L1) {
-            progress.everySeconds = secondsIn(value).value_or(0);
+            progress.everySeconds = reportTime(value).value_or(0);
         } else {
             QString &field = name == "goal"_L1  ? progress.goal
                              : name == "now"_L1 ? progress.now
@@ -162,7 +248,13 @@ std::optional<Progress> progressIn(const QString &reply)
                                ? percentOf(done, all)
                                : percentOf(progress.done, progress.total);
     }
-    return progress.isEmpty() ? std::nullopt : std::optional(progress);
+    if (!progress.isEmpty())
+        return progress;
+    for (const QString &raw : lines) {
+        if (const auto found = progressInLine(plainLine(raw)))
+            return found;
+    }
+    return std::nullopt;
 }
 
 } // namespace highraven

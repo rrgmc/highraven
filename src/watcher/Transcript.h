@@ -1,6 +1,7 @@
 #pragma once
 
 #include "protocol/Failure.h"
+#include "protocol/Progress.h"
 #include "watcher/FormatCheck.h"
 
 #include <QByteArray>
@@ -63,7 +64,10 @@ struct TranscriptRead {
     QString reply; // the last one, when the turn can end with it: only for this machine
     bool anyReply = false;
     QStringList prompts; // the new ones, as I wrote them: only read with TranscriptFormat::prompts
-    FormatCheck check;   // of the new lines
+    // The last new line that says how far the session is: only read with
+    // TranscriptFormat::milestones.
+    std::optional<Progress> milestone;
+    FormatCheck check;      // of the new lines
     bool restarted = false; // the file had become shorter, so it was read from its start
     bool pending = false;   // it ends in a line that is still being written
 };
@@ -99,6 +103,9 @@ struct TranscriptFormat {
     // Reads what I wrote and nothing else, for an agent whose hooks do not always say that I wrote
     // something. Else null.
     const TranscriptFormat *prompts = nullptr;
+    // Reads the lines in which the agent says how far it is while it works, and nothing else. Null
+    // for an agent that is not asked for them.
+    const TranscriptFormat *milestones = nullptr;
 };
 
 // The last line of a transcript, and when it was written.
@@ -130,6 +137,8 @@ public:
     std::optional<TranscriptRead> readSubagent(const QString &id, const QString &path,
                                                const TranscriptFormat &format);
 
+    // How far the session's own was read.
+    qint64 readTo() const { return m_session.position.offset; }
     // The session with its subagents.
     TokenUse total() const;
     // Of the last reply of the session itself.

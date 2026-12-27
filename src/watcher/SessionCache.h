@@ -69,6 +69,18 @@ struct CachedSession {
     // One of our skills ran: its turn's reply is that report, unless a command sent a summary
     // first.
     Report reportAsked = Report::None;
+    // The reports that come at an interval, from the prompt that set them up.
+    struct Schedule {
+        int everySeconds = 0;
+        Time until{}; // or not set, for one that goes on
+        friend bool operator==(const Schedule &, const Schedule &) = default;
+    };
+    Schedule summarySchedule;
+    Schedule progressSchedule;
+    bool setsSchedule = false; // the turn that goes on set one up
+    // How far its transcript was read for milestones, which it writes while progress reports come
+    // at an interval. -1 while none do.
+    qint64 milestonesReadTo = -1;
     bool reportTurn = false; // the turn of that prompt, whose reply is no work of the session
     QString reportTurnId;    // empty for an agent that names no turns
     QString turn;            // the last one that it named
@@ -170,6 +182,7 @@ struct CachedSession {
     static CachedSession fromJson(const QJsonObject &json);
 
 private:
+    void noteSchedule(const AgentEvent &event);
     void noteTurn(const AgentEvent &event);
     Session onlyTasks() const;
 };

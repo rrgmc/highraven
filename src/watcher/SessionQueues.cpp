@@ -85,9 +85,8 @@ bool isBeside(const Event &event)
            event.type == EventType::Details;
 }
 
-// The report that the reply of a turn is, since our skill has the session reply with that and
-// nothing else. Nothing when it holds none.
-std::optional<Event> reportFrom(const Event &end, Report report, const QString &reply)
+// A report of the session of an event, with nothing in it yet.
+Event reportOf(const Event &end, QLatin1StringView what)
 {
     Event event;
     event.agent = end.agent;
@@ -99,17 +98,31 @@ std::optional<Event> reportFrom(const Event &end, Report report, const QString &
     event.time = end.time;
     event.cwd = end.cwd;
     event.project = end.project;
-    const QString id = end.id.section(u'-', 0, 0);
-    if (report == Report::Progress) {
-        event.id = id + u"-progress"_s;
+    event.id = end.id.section(u'-', 0, 0) + u'-' + what;
+    return event;
+}
+
+// The report that the reply of a turn is, since our skill has the session reply with that and
+// nothing else. Nothing when it holds none.
+std::optional<Event> reportFrom(const Event &end, const CachedSession &session,
+                                const QString &reply)
+{
+    if (session.reportAsked == Report::Progress) {
+        Event event = reportOf(end, "progress"_L1);
         event.type = EventType::ProgressReport;
         event.progress = progressIn(reply);
-        return event.progress ? std::optional(event) : std::nullopt;
+        if (!event.progress)
+            return std::nullopt;
+        if (event.progress->everySeconds > 0)
+            event.progress->until = session.progressSchedule.until;
+        return event;
     }
-    event.id = id + u"-summary"_s;
+    Event event = reportOf(end, "summary"_L1);
     event.type = EventType::Summary;
     event.summary = lineToSend(reply);
     event.summarySource = SummarySource::Manual;
+    event.everySeconds = session.summarySchedule.everySeconds;
+    event.until = session.summarySchedule.until;
     return event.summary.isEmpty() ? std::nullopt : std::optional(event);
 }
 
@@ -726,12 +739,53 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
                            saysApprovals(work->key);
     const bool isOut = !isNoGuess && (work->looksOn || goesOut(read, *session, true));
     m_cache.save(work->key);
+    if (event.type == EventType::ToolEnd)
+        lookForMilestone(*work);
 
     if (!isOut) {
         end(work, true);
         return;
     }
     askForNames(work);
+}
+
+// What the session wrote of itself since it was looked at last, while it goes on. The event need
+// not wait for it.
+void SessionQueues::lookForMilestone(const Work &work)
+{
+    const AgentEvent &read = work.read;
+    const CachedSession *session = m_cache.find(work.key);
+    const Agent *agent = agentNamed(read.event.agent);
+    const TranscriptFormat *format = agent ? agent->transcript().milestones : nullptr;
+    if (!session || !format || session->milestonesReadTo < 0 || read.transcript.isEmpty() ||
+        !read.event.subagentId.isEmpty())
+        return;
+    TranscriptPosition from;
+    from.offset = session->milestonesReadTo;
+    Event report = reportOf(read.event, "milestone"_L1);
+    report.type = EventType::ProgressReport;
+    m_aside.run(
+        m_options.transcriptLimit,
+        [path = read.transcript, from, format] {
+            return readTranscript(path, from, TranscriptKind::Session, *format);
+        },
+        [this, key = work.key, from = from.offset,
+         report](std::optional<std::optional<TranscriptRead>> found) mutable {
+            CachedSession *known = m_cache.find(key);
+            // Another one that looked at the same time was first, or the schedule is over.
+            if (!found || !*found || !known || known->milestonesReadTo != from)
+                return;
+            const TranscriptRead &its = **found;
+            known->milestonesReadTo = its.position.offset;
+            if (its.milestone && !its.restarted) { // else they can be old ones
+                report.progress = its.milestone;
+                report.progress->everySeconds = known->progressSchedule.everySeconds;
+                report.progress->until = known->progressSchedule.until;
+                m_sink.send(report);
+                known->progressedByHand(*report.progress, QDateTime::currentDateTimeUtc());
+            }
+            m_cache.save(key);
+        });
 }
 
 // Only a hook knows its config folder. For anything else, and while the account is not known, what
@@ -894,7 +948,7 @@ void SessionQueues::addReplyQuestion(Event &event, const CachedSession &session,
 {
     if (event.type != EventType::TurnEnd || event.needs || session.isOfReport(event))
         return;
-    const QString question = replyQuestion(reply);
+    const QString question = replyQuestion(withoutMilestones(reply));
     if (question.isEmpty())
         return;
     // Nothing says that the agent stops for it.
@@ -1246,11 +1300,22 @@ void SessionQueues::finish(const WorkPointer &work)
         // A turn without a prompt can end while that of the skill is still to end.
         const bool ofReport = session->isOfReport(event);
         if (session->reportAsked != Report::None && (ofReport || !session->reportTurn)) {
-            if (const auto report = reportFrom(event, session->reportAsked, read.reply)) {
+            if (const auto report = reportFrom(event, *session, read.reply)) {
                 safe = m_sink.send(*report) && safe;
-                if (report->progress)
+                if (report->progress) {
                     session->progressedByHand(*report->progress, QDateTime::currentDateTimeUtc());
+                    // It ends its schedule when its work is done, and says so by leaving it out.
+                    const int every = report->progress->everySeconds;
+                    if (every == 0)
+                        session->progressSchedule = {};
+                    else
+                        session->progressSchedule.everySeconds = every;
+                }
             }
+            // Also after a reply without any number, as when there is no work yet.
+            if (session->reportAsked == Report::Progress)
+                session->milestonesReadTo =
+                    session->progressSchedule.everySeconds > 0 ? session->tokens.readTo() : -1;
             if (session->reportAsked == Report::Summary)
                 session->summarizedByHand(QDateTime::currentDateTimeUtc());
             session->reportAsked = Report::None;
@@ -1259,6 +1324,8 @@ void SessionQueues::finish(const WorkPointer &work)
             m_summaries->consider(work->key, event);
         }
     }
+    if (event.type == EventType::TurnEnd)
+        lookForMilestone(*work);
     const bool isEnd = work->gone || work->isArchived;
     if (m_summaries && session && !isEnd)
         m_summaries->considerProgress(work->key);
