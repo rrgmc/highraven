@@ -2,8 +2,8 @@
 #include "InMemorySessionPanelFixture.h"
 #include "support/VirtualTime.h"
 #include "ui/rows/RowDelegate.h"
-#include "ui/rows/SessionColumns.h"
 #include "ui/rows/SessionColumnView.h"
+#include "ui/rows/SessionColumns.h"
 #include "ui/sessions/SessionDetails.h"
 #include "ui/sessions/SessionSide.h"
 
@@ -278,7 +278,8 @@ private slots:
         bar->setValue(0);
         shop->clearSelection();
         const auto drawn = [&] {
-            return shop->viewport()->grab(QRect(0, 0, shop->viewport()->width(), heading))
+            return shop->viewport()
+                ->grab(QRect(0, 0, shop->viewport()->width(), heading))
                 .toImage();
         };
         const QImage before = drawn();

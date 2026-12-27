@@ -1100,9 +1100,8 @@ struct Pictures {
             column->verticalScrollBar()->setValue(150); // the heading stays
         take(window, "sessions-columns-headings");
         window.resize(1700, 950);
-        panel->setSettings({{"group", QJsonArray{"state"}},
-                            {"group_columns", true},
-                            {"details_beside", true}});
+        panel->setSettings(
+            {{"group", QJsonArray{"state"}}, {"group_columns", true}, {"details_beside", true}});
         panel->showSession("claude:checkout");
         take(window, "sessions-columns-details");
         panel->setSettings(original);

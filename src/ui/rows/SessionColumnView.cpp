@@ -9,8 +9,8 @@
 #include <QFocusEvent>
 #include <QHelpEvent>
 #include <QKeyEvent>
-#include <QPainter>
 #include <QPaintEvent>
+#include <QPainter>
 #include <QScrollBar>
 #include <QToolTip>
 
@@ -79,8 +79,7 @@ void SessionColumnView::scrollTo(const QModelIndex &index, ScrollHint hint)
 }
 
 // By the rows and not by their places: the heading is drawn at another place than its own.
-void SessionColumnView::setSelection(const QRect &rect,
-                                     QItemSelectionModel::SelectionFlags command)
+void SessionColumnView::setSelection(const QRect &rect, QItemSelectionModel::SelectionFlags command)
 {
     if (state() == DragSelectingState) {
         RowListView::setSelection(rect, command);

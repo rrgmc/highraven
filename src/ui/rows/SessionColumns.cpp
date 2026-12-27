@@ -64,8 +64,8 @@ public:
                 whole.select(inWhole(range.topLeft()), inWhole(range.bottomRight()));
         }
         if (!command.testFlag(Current) && !whole.isEmpty())
-            m_link.anchor = static_cast<const RowModel *>(m_link.whole.model())
-                                ->keyAt(whole.first().top());
+            m_link.anchor =
+                static_cast<const RowModel *>(m_link.whole.model())->keyAt(whole.first().top());
         m_link.whole.select(whole, command);
     }
 
@@ -164,8 +164,8 @@ SessionColumns::Column SessionColumns::make()
     }
     Column column;
     column.model = new SessionColumnModel(m_whole, m_selection);
-    column.view =
-        new SessionColumnView(column.model, new SessionDelegate(*column.model, m_context), m_ground);
+    column.view = new SessionColumnView(column.model, new SessionDelegate(*column.model, m_context),
+                                        m_ground);
     SessionColumnView *view = column.view;
     column.model->setParent(view);
     view->itemDelegate()->setParent(view);

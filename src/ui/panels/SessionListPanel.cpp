@@ -3,8 +3,8 @@
 #include "ui/data/Texts.h"
 #include "ui/rows/FieldPills.h"
 #include "ui/rows/RowListView.h"
-#include "ui/rows/SessionColumns.h"
 #include "ui/rows/SessionColumnView.h"
+#include "ui/rows/SessionColumns.h"
 #include "ui/rows/SessionDelegate.h"
 #include "ui/sessions/PanelSettingsDialog.h"
 #include "ui/sessions/SessionCommands.h"
@@ -104,10 +104,9 @@ SessionListPanel::SessionListPanel(const PanelServices &services, QWidget *paren
     connect(&services.data, &CollectorData::clockTicked, m_view, &RowListView::showTimeAgain);
     connect(&services.data, &CollectorData::clockTicked, m_columns, &SessionColumns::showTimeAgain);
     connect(m_model, &SessionListModel::lookChanged, m_view, &RowListView::placeAgain);
-    for (const auto change :
-         {&CollectorData::stateChanged, &CollectorData::looksChanged,
-          &CollectorData::attentionChanged, &CollectorData::groupColorsChanged,
-          &CollectorData::noticesChanged})
+    for (const auto change : {&CollectorData::stateChanged, &CollectorData::looksChanged,
+                              &CollectorData::attentionChanged, &CollectorData::groupColorsChanged,
+                              &CollectorData::noticesChanged})
         connect(&services.data, change, this, &SessionListPanel::repaintRows);
     // One row can make the columns of all wider.
     connect(m_model, &RowModel::updated, this, &SessionListPanel::repaintRows);
