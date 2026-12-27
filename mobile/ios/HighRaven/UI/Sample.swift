@@ -7,7 +7,7 @@
     /// The screens with invented data, to look at them without a collector: start the app with
     /// `-sample <name>`, and with `-turned YES` to see them on their side, or with `-scrolled YES` to see the end
     /// of a page. `-layout <ID>` makes a built-in session layout the default, such as `compact`, or one with the
-    /// choices of a layout's file: `-layout '{"stripes": true}'`.
+    /// choices of a layout's file: `-layout '{"summary": false}'`.
     enum Sample: String, CaseIterable {
         case now, nowIdle, screenSettings, nothing, old, search, views, unknownView, many, live
         case board, boardOld, boardRemoved, boardNothing, boardOpen, boardSettings, boardMore, boardStill, boardLive
@@ -404,6 +404,7 @@
             list.change {
                 $0.add(Self.ownLayout, name: "Beside the desk", look: Self.ownLook)
                 $0.add("other", name: "On the train", look: SessionLook())
+                ($0.rows.highlight, $0.rows.stripes) = (.stays, true)
             }
             views.change { views in
                 for id in views.views.map(\.id) {
@@ -420,9 +421,7 @@
             look.state = .symbol
             look.account = .icon
             look.agent = .icon
-            (look.repositories, look.mostRepositories) = (.atMost, 3)
-            look.stripes = true
-            look.highlightsLatest = true
+            look.branches = .upTo3
             return look
         }()
 

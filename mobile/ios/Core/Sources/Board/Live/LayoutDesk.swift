@@ -2,7 +2,7 @@ import Foundation
 import Meaning
 import Observation
 
-/// Every change of my session layouts. Each counts at once.
+/// Every change of my session layouts, and of the rows of all lists. Each counts at once.
 @MainActor
 @Observable
 public final class LayoutDesk {
@@ -52,6 +52,8 @@ public final class LayoutDesk {
     }
 
     public func setLook(_ id: String, _ look: SessionLook) { change { $0.setLook(id, look) } }
+    /// Of all lists, whatever their layout.
+    public func setRows(_ rows: RowsLook) { change { $0.rows = rows } }
     /// After a yes. A built-in one looks again as it came.
     public func reset(_ id: String) { change { $0.reset(id) } }
     public func setDefault(_ id: String) { change { $0.setDefault(id) } }

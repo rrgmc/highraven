@@ -68,7 +68,7 @@ struct SessionsForm: View {
             Text("How the sessions look, and which parts they have.")
         }
         Section("Preview") {
-            LayoutPreview(look: layouts.layouts.used(settings.layout).look)
+            LayoutPreview(look: layouts.layouts.used(settings.layout).look, rows: layouts.layouts.rows)
                 .listRowInsets(EdgeInsets())
         }
     }

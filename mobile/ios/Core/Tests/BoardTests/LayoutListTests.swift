@@ -28,17 +28,18 @@ import Testing
     @Test func aChangeIsThereAtTheNextStart() {
         #expect(
             loaded().change {
-                $0.add("x", name: "Mine", look: changed(SessionLook()) { $0.stripes = true })
+                $0.add("x", name: "Mine", look: changed(SessionLook()) { $0.summary = false })
                 $0.setDefault("x")
+                $0.rows.stripes = true
             })
         let again = loaded().layouts
-        #expect(again.standard.name == "Mine" && again.standard.look.stripes)
+        #expect(again.standard.name == "Mine" && !again.standard.look.summary && again.rows.stripes)
     }
 
     @Test func keepsWhatOnlyANewerVersionKnows() throws {
         try write(
             """
-            {"version": 1, "default": "x", "later": 1, "layouts": [
+            {"version": 1, "default": "x", "later": 1, "rows": {"spacing": "none", "font": "large"}, "layouts": [
               {"id": "x", "name": "Mine", "icon": "star", "choices": {"pulls": "mine", "glow": 2, "title": "beside"}}]}
             """)
         let list = loaded()
@@ -47,7 +48,7 @@ import Testing
         let text = try written(file)
         for kept in [
             #""later":1"#, #""icon":"star""#, #""pulls":"mine""#, #""glow":2"#, #""title":"beside""#,
-            #""summary":false"#,
+            #""summary":false"#, #""spacing":"none""#, #""font":"large""#,
         ] {
             #expect(text.contains(kept), "\(kept)")
         }
@@ -106,6 +107,15 @@ import Testing
         #expect(desk.layouts.standard.id == "full" && desk.uses(of: "full") == 2)
         viewDesk.choose(layout: "", for: "now")
         #expect(views.views["now"]?.settings["layout"] == nil)
+    }
+
+    @Test func theRowsOfAllListsAreChanged() {
+        let (desk, _) = desk()
+        #expect(desk.layouts.rows == RowsLook())
+        let wide = changed(RowsLook()) { ($0.highlight, $0.spacing) = (.fades, .wide) }
+        desk.setRows(wide)
+        #expect(desk.layouts.rows == wide && desk.layouts.all == SessionLayouts().all)
+        #expect(self.desk().0.layouts.rows == wide, "at the next start too")
     }
 
     /// Not once for each of the many choices.
