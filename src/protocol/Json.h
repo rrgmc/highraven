@@ -8,6 +8,8 @@
 #include <QString>
 #include <QStringList>
 
+#include <optional>
+
 namespace highraven
 {
 
@@ -22,6 +24,9 @@ void put(QJsonObject &json, QLatin1StringView key, bool value);
 
 Time timeAt(const QJsonObject &json, QLatin1StringView key);
 QStringList textsAt(const QJsonObject &json, QLatin1StringView key);
+// Nothing when it is missing, no whole number, or not between the two.
+std::optional<int> wholeNumberAt(const QJsonObject &json, QLatin1StringView key, int least,
+                                 int most);
 
 // A list of values that each have toJson(), and back.
 template <typename Value>
