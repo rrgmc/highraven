@@ -1,2 +1,0 @@
-- windows: the toolbar with the names of its buttons has one more command. Look at `tst_outerfilters`, which checks what fits at each width.
-- linux: the same.
