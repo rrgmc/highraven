@@ -11,7 +11,8 @@ public struct Branches: Hashable, Sendable {
 
 extension Session {
     /// For a look that gives each branch a line, up to a number of them; else nil. Those with a problem come
-    /// first, and so do the pull requests with one within a line. Which checks show is `SessionLook.shows`.
+    /// first, and so do the pull requests with one within a line (`RepoLine.items`). Which checks show is
+    /// `SessionLook.shows`.
     public func branches(_ look: SessionLook, now: Instant) -> Branches? {
         guard let most = look.mostBranches else { return nil }
         let lines = lines(for: look.pulls, now: now).sorted(first: \.hasProblem)
@@ -63,7 +64,7 @@ extension RepoLine {
         }
         switch shown {
         case .all:
-            line.pulls = pulls.sorted(first: \.isProblem)
+            break
         case .problems:
             line.pulls.removeAll { !$0.isProblem }
             line.status?.tags.removeAll { !$0.isProblem }
@@ -74,6 +75,40 @@ extension RepoLine {
             line.status?.commit = nil
         }
         return line
+    }
+}
+
+/// What the forges say of a line. A commit has only its checks.
+public enum ForgeItem: Hashable, Sendable {
+    case pull(PullStatus)
+    case tag(TagStatus)
+    case commit(CommitStatus)
+
+    fileprivate var isRunning: Bool {
+        switch self {
+        case .pull(let pull): pull.isOpen && pull.checks?.isRunning == true
+        case .tag(let tag): tag.checks?.isRunning == true
+        case .commit(let commit): commit.checks?.isRunning == true
+        }
+    }
+
+    fileprivate var isPullWithProblem: Bool {
+        if case .pull(let pull) = self { pull.isProblem } else { false }
+    }
+}
+
+extension RepoLine {
+    /// In the order they show: those whose checks run, then the pull requests, the tags and the commit. In a
+    /// list, which has a look, the pull requests with a problem are before all of them, and what runs keeps
+    /// its place when checks are hidden.
+    public func items(_ look: SessionLook? = nil) -> [ForgeItem] {
+        let tags = status?.tags ?? []
+        // A tag that names the commit has the same checks.
+        let commit = status?.commit.flatMap { commit in tags.contains { $0.sha == commit.sha } ? nil : commit }
+        var items = pulls.map(ForgeItem.pull) + tags.map(ForgeItem.tag)
+        if let commit { items.append(.commit(commit)) }
+        if look?.checks != .hidden { items = items.sorted(first: \.isRunning) }
+        return look == nil ? items : items.sorted(first: \.isPullWithProblem)
     }
 }
 

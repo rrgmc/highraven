@@ -169,7 +169,7 @@ internal fun AttentionBadges(session: Session) {
 @Composable
 internal fun CountBadge(session: Session, progress: SessionLook.Progress, now: Instant) {
     if (progress == SessionLook.Progress.Hidden) return
-    if (session.hasUnfinishedTasks) {
+    if (session.hasUnfinishedTasks(now)) {
         val done = session.tasks.completed
         return Badge("$done/${session.tasks.size}", Tone.Neutral, spoken = stringResource(R.string.tasks_title, done, session.tasks.size))
     }

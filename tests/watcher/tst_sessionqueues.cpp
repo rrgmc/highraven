@@ -720,7 +720,8 @@ void SessionQueuesTest::theProgressSkillsReply()
     const Event &report = m_fixture->sink.events[2];
     QCOMPARE(report.id, u"00000000000000000000000000000002-progress"_s);
     QVERIFY(report.progress);
-    QCOMPARE(report.progress->percent.value_or(-1), 75); // by its count
+    QCOMPARE(report.progress->percent.value_or(-1), 60); // its own figure, not that of its count
+    QCOMPARE(report.progress->total, 4);
     QVERIFY(!report.progress->now.contains(u"/Users"_s));
     const CachedSession *known = m_fixture->cache.find(u"claude:s1"_s);
     QVERIFY(known && known->progressByHand.isValid()); // which holds automatic ones back

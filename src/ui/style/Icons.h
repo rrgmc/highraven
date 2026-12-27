@@ -40,7 +40,8 @@ enum class Icon {
     Resume,
     Settings,
     SessionLayout,
-    Pin, // a group kept at the top
+    Pills, // how they look
+    Pin,   // a group kept at the top
     // Panel types
     Sessions,
     SessionDetails,

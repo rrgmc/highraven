@@ -41,6 +41,7 @@ public:
     // dots out.
     QAction *accountsAction() const { return m_accounts; }
     QAction *usageAction() const { return m_usageAction; } // null without a panel for it
+    QAction *pillsAction() const { return m_pills; }       // disabled until the looks are loaded
     QAction *foldAction() const { return m_fold; }
     QLineEdit *searchField() const { return m_field; }
     // Of the search on a window color, or of the system when it is not valid.
@@ -75,6 +76,7 @@ private:
     QAction *m_searchIcon = nullptr;
     QAction *m_accounts = nullptr;
     QAction *m_usageAction = nullptr;
+    QAction *m_pills = nullptr;
     QAction *m_fold = nullptr;
     QAction *m_switches = nullptr; // where the commands end, and the switches start
     QAction *m_end = nullptr;      // where the switches end

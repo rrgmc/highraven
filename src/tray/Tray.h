@@ -61,6 +61,9 @@ public:
         QString stopTextBeside = {}; // as a switch's
         // Takes the UI's menu into this one, while the icon shows. It may be null.
         IconHost *host = nullptr;
+
+        // The name with the version, as over the menu.
+        QString title() const { return version.isEmpty() ? name : name + u' ' + version; }
     };
     struct Timing {
         // At sign-in the taskbar may only be starting.

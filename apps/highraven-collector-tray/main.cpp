@@ -6,6 +6,7 @@
 #include "platform/core/StartOptions.h"
 #include "platform/gui/GuiApplication.h"
 #include "secure/Tls.h"
+#include "tray/MenuHost.h"
 #include "tray/OwnCollector.h"
 #include "tray/WatcherTray.h"
 #include "watcher/Watcher.h"
@@ -41,11 +42,14 @@ int main(int argc, char *argv[])
     std::unique_ptr<OwnCollector> collector;
     std::unique_ptr<IconHost> host; // goes after the icon, and before Watcher
     std::unique_ptr<Tray> tray;
+    std::unique_ptr<MenuHost> menu;
     if (started == InstanceLock::Result::Taken) {
         collector = std::make_unique<OwnCollector>(paths, OwnCollector::Options());
         // The UI of this computer puts its menu into this icon, and shows none itself.
         host = std::make_unique<IconHost>(watcher.channel());
         Tray::Program icon = watcherTray(watcher, paths, collector.get());
+        // The UI's menu bar has the same menu, also where no icon shows.
+        menu = std::make_unique<MenuHost>(watcher.channel(), icon);
         icon.host = host.get();
         tray = std::make_unique<Tray>(std::move(icon), systemTray(), Tray::Timing());
         // On Windows nothing else tells the collector of a sign-out. On macOS a quit comes this
@@ -55,6 +59,7 @@ int main(int argc, char *argv[])
     }
     // At a sign-out Windows ends the program as soon as this signal has been handled.
     QObject::connect(&application, &QCoreApplication::aboutToQuit, &watcher, [&] {
+        menu.reset();
         tray.reset();
         if (collector)
             collector->stopNow();

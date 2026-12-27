@@ -1,0 +1,1 @@
+- linux: the desktop archive has one more plugin, `imageformats/libqicns.so`. `task check-linux-package` was not run.

@@ -9,6 +9,7 @@
 #include "ui/AppTray.h"
 #include "ui/Banner.h"
 #include "ui/CollectorCommands.h"
+#include "ui/CollectorMenu.h"
 #include "ui/DockCounts.h"
 #include "ui/ForgeBanner.h"
 #include "ui/HiddenBanner.h"
@@ -484,6 +485,8 @@ void MainWindow::Private::buildMenus()
             action(MainWindow::tr("Session Layouts..."), {}, [this] { q->showSessionLayouts(); });
         looks->setObjectName(QStringLiteral("sessionLayouts"));
         view->addAction(looks);
+        if (appBar)
+            view->addAction(appBar->pillsAction());
         view->addSeparator();
     }
     if (appBar) {
@@ -502,6 +505,7 @@ void MainWindow::Private::buildMenus()
     }
     view->addAction(action(MainWindow::tr("Full Screen"), QKeySequence::FullScreen,
                            [this] { q->setWindowState(q->windowState() ^ Qt::WindowFullScreen); }));
+    q->menuBar()->addMenu(new CollectorMenu(paths, q));
     addMacWindowMenu(q);
 
     QMenu *help = q->menuBar()->addMenu(MainWindow::tr("&Help"));
@@ -566,7 +570,6 @@ QAction *MainWindow::Private::stayOnTopAction(QWidget *window, const QString &na
         new QAction(icons::icon(icons::Icon::Pin), MainWindow::tr("Stay on Top"), window);
     action->setObjectName(QStringLiteral("stayOnTop"));
     action->setIconVisibleInMenu(false);
-    action->setToolTip(MainWindow::tr("Keep this window above those of the other programs"));
     action->setCheckable(true);
     action->setChecked(state.onTop.contains(name));
     connect(action, &QAction::triggered, q, [this, name](bool isOn) {

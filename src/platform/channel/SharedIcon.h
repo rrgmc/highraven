@@ -1,13 +1,11 @@
 #pragma once
 
+#include "platform/channel/SharedMenu.h"
 #include "platform/core/AppPaths.h"
 #include "platform/core/Pace.h"
 
-#include <QList>
 #include <QObject>
 #include <QPointer>
-#include <QString>
-#include <QStringList>
 #include <QTimer>
 
 #include <chrono>
@@ -27,29 +25,13 @@ class ProgramChannel;
 // of Watcher (ProgramChannel.h), and with the yes the connection stays open. From then on each side
 // sends lines of JSON:
 //
-//   UI:   {"menu":{"lines":[...],"entries":[{"id":0,"text":"...","enabled":true,"on":false}]}}
+//   UI:   {"menu":{...}}          what it adds (SharedMenu.h)
 //   UI:   {"front":true}          the window is to come to the front
 //   App:  {"look":true}           the menu opens: how is it now?
 //   App:  {"run":0,"on":true}     that entry was clicked; "on" is what a switch becomes
 //
 // The connection is what holds them together: when it ends, however that comes, the UI shows an
 // icon of its own again, as a hidden window would be lost without one.
-
-// What the UI adds to the menu.
-struct SharedMenu {
-    struct Entry {
-        int id = 0;
-        QString text;
-        bool enabled = true;
-        std::optional<bool> on = {}; // a switch, and how it is
-
-        bool operator==(const Entry &) const = default;
-    };
-    QStringList lines;
-    QList<Entry> entries;
-
-    bool operator==(const SharedMenu &) const = default;
-};
 
 // The end of the app that has the icon.
 class IconHost : public QObject

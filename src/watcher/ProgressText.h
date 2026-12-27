@@ -24,9 +24,9 @@ namespace highraven
 //   - [ ] Notifications page (3)
 //
 // "65 percent" is the same as "65%". Any of them can be missing, and a line that is none of them is
-// passed over. The percentage is worked out from the count, else from the list with its sizes from
-// 1 to 3, else it is the one that is written, which is a guess. A range of times, "30-45m", counts
-// as its middle. Nothing when the reply has none of these lines.
+// passed over. The percentage is the one that is written, which is a guess. Without one it is worked
+// out from the list with its sizes from 1 to 3, when that has all the steps, else from the count. A
+// range of times, "30-45m", counts as its middle. Nothing when the reply has none of these lines.
 std::optional<Progress> progressIn(const QString &reply);
 
 } // namespace highraven

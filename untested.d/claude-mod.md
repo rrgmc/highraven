@@ -1,0 +1,1 @@
+- windows: no session has started the mod's program there. `tst_claudemod` and the other tests passed.

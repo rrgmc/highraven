@@ -13,6 +13,7 @@
 #include "ui/data/HoursModel.h"
 #include "ui/data/Texts.h"
 #include "ui/panels/SessionListPanel.h"
+#include "ui/rows/NoticePicture.h"
 #include "ui/rows/PartsWidget.h"
 #include "ui/rows/RowDelegate.h"
 #include "ui/rows/TimelineDelegate.h"
@@ -221,7 +222,32 @@ private slots:
         QVERIFY(index.data().toString().endsWith("Needs input: Merge?"));
 
         const auto *delegate = qobject_cast<RowDelegate *>(list->itemDelegate());
-        // Where a badge leaves the title too little, the dot says it.
+        // The picture that the notification had, which goes with the look of the project.
+        const auto picture = [&] {
+            const RowDrawing drawing = delegate->arrange(index, 400, 400, delegate->styleOf(*list));
+            for (const RowPart &part : drawing.parts) {
+                if (part.kind == RowPart::Kind::Picture)
+                    return part.picture.pixmap(NoticePicture::kSide).toImage();
+            }
+            return QImage();
+        };
+        const auto drawn = [&] {
+            Notice notice;
+            notice.kind = "needs_input";
+            notice.project = model->at(row)->entry.project;
+            return QPixmap::fromImage(NoticePicture::draw(notice, live->data().looks())).toImage();
+        };
+        const QImage plain = picture();
+        QVERIFY(!plain.isNull());
+        QCOMPARE(plain, drawn());
+        live->board().setLook({"project",
+                               model->at(row)->entry.project,
+                               {"lucide:store", PillLook::Shows::Name, {}}});
+        QTRY_VERIFY(!live->data().looks().isEmpty());
+        QVERIFY(picture() != plain);
+        QCOMPARE(picture(), drawn());
+
+        // Where a badge leaves the title too little, the picture says it.
         for (const int width : {300, 400, 1600}) {
             QStringList texts;
             QStringList toolTips;
@@ -416,6 +442,15 @@ private slots:
         QTRY_COMPARE(text("progress"), QStringLiteral("Now: Writes the notes"));
         QVERIFY(!part("progressBar")->isVisible());
         QVERIFY(!part("progressSteps")->isVisible());
+
+        // One that has been out of date for an hour is dropped.
+        Session session = live->data().find("claude:release")->session;
+        session.progressAt = live->now() - 61min;
+        live->data().put(session);
+        QVERIFY(part("progress")->isVisible());
+        session.myPromptAt = live->now();
+        live->data().put(session);
+        QTRY_VERIFY(!part("progress")->isVisible());
     }
 
     // Which subagents run, under the one that started them, and when the cache goes cold.
@@ -1091,9 +1126,16 @@ private slots:
             else if (!action->objectName().isEmpty())
                 names << action->objectName();
         }
-        QStringList expected{"toolbarPause",          "toolbarAccounts", "toolbarUsage",
-                             "toolbarSessionLayouts", "settings",        "|",
-                             "toolbarFoldBranches",   "stayOnTop",       "|"};
+        QStringList expected{"toolbarPause",
+                             "toolbarAccounts",
+                             "toolbarUsage",
+                             "toolbarSessionLayouts",
+                             "toolbarCustomizePills",
+                             "settings",
+                             "|",
+                             "toolbarFoldBranches",
+                             "stayOnTop",
+                             "|"};
         if (!desktop::canStayOnTop())
             expected.removeOne("stayOnTop");
         QCOMPARE(names, expected);
@@ -1104,7 +1146,8 @@ private slots:
                 view = menu->menu();
         }
         QVERIFY(view);
-        for (const char *name : {"toolbarAccounts", "toolbarUsage", "toolbarFoldBranches"}) {
+        for (const char *name :
+             {"toolbarAccounts", "toolbarUsage", "toolbarCustomizePills", "toolbarFoldBranches"}) {
             auto *action = window.findChild<QAction *>(name);
             QVERIFY2(view->actions().contains(action), name);
             QVERIFY(!action->isIconVisibleInMenu());
@@ -1188,6 +1231,16 @@ private slots:
         QVERIFY(live->data().search().isEmpty());
         QTRY_VERIFY(list->model()->rowCount() > 10);
         window.putBack(dashboard);
+        // The button for the pills works once their looks are loaded.
+        auto *pills = window.findChild<QAction *>("toolbarCustomizePills");
+        QTRY_VERIFY(pills->isEnabled());
+        bool isOpened = false;
+        inDialog("pillsDialog", [&isOpened](QWidget *dialog) {
+            isOpened = true;
+            dialog->close();
+        });
+        pills->trigger();
+        QVERIFY(isOpened);
         // The button for the session layouts.
         QString chosen;
         inDialog("sessionLayoutsDialog", [&chosen](QWidget *dialog) {

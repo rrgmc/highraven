@@ -255,6 +255,139 @@
       "expected": {"lines": [{"name": "shop", "branch": "search", "pulls": [8, 6, 9, 7]}], "more": 0, "problems": 0}
     },
     {
+      "name": "in a line, a release that runs comes before the pull requests that are done",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "choices": {"repositories": "at_most", "most_repositories": 1},
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "repos": [{"dir": "../shop", "repo": "github.com/example/shop", "branch": "main", "touched_at": "2026-12-18T11:50:00.000Z"}],
+          "forge": [
+            {
+              "dir": "../shop",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/shop/pull/9",
+                  "number": 9,
+                  "state": "open",
+                  "checks": {"state": "passed", "total": 2, "passed": 2}
+                },
+                {"url": "https://github.com/example/shop/pull/8", "number": 8, "state": "merged"}
+              ],
+              "tags": [{"name": "v1.2.0", "sha": "a1", "checks": {"state": "running", "total": 2, "passed": 1, "running": 1}}]
+            }
+          ]
+        }
+      },
+      "expected": {"lines": [{"name": "shop", "branch": "main", "pulls": [9, 8], "tags": ["v1.2.0"], "bars": ["v1.2.0", "#9"]}], "more": 0, "problems": 0}
+    },
+    {
+      "name": "in a line, a pull request whose checks run comes before the others",
+      "why": "Those of a merged one do not show.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "choices": {"repositories": "at_most", "most_repositories": 1},
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "repos": [{"dir": "../shop", "repo": "github.com/example/shop", "branch": "main", "touched_at": "2026-12-18T11:50:00.000Z"}],
+          "forge": [
+            {
+              "dir": "../shop",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {"url": "https://github.com/example/shop/pull/9", "number": 9, "state": "open"},
+                {
+                  "url": "https://github.com/example/shop/pull/8",
+                  "number": 8,
+                  "state": "open",
+                  "checks": {"state": "running", "total": 2, "passed": 1, "running": 1}
+                },
+                {
+                  "url": "https://github.com/example/shop/pull/7",
+                  "number": 7,
+                  "state": "merged",
+                  "checks": {"state": "running", "total": 2, "passed": 1, "running": 1}
+                }
+              ],
+              "tags": [{"name": "v1.2.0", "sha": "a1", "checks": {"state": "passed", "total": 2, "passed": 2}}]
+            }
+          ]
+        }
+      },
+      "expected": {"lines": [{"name": "shop", "branch": "main", "pulls": [8, 9, 7], "tags": ["v1.2.0"], "bars": ["#8", "v1.2.0"]}], "more": 0, "problems": 0}
+    },
+    {
+      "name": "in a line, the checks of the branch come first while they run",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "choices": {"repositories": "at_most", "most_repositories": 1},
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "repos": [{"dir": "../shop", "repo": "github.com/example/shop", "branch": "main", "touched_at": "2026-12-18T11:50:00.000Z"}],
+          "forge": [
+            {
+              "dir": "../shop",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/shop/pull/9",
+                  "number": 9,
+                  "state": "open",
+                  "checks": {"state": "passed", "total": 2, "passed": 2}
+                }
+              ],
+              "commit": {"sha": "b1", "checks": {"state": "running", "total": 2, "passed": 1, "running": 1}}
+            }
+          ]
+        }
+      },
+      "expected": {"lines": [{"name": "shop", "branch": "main", "pulls": [9], "bars": ["commit", "#9"]}], "more": 0, "problems": 0}
+    },
+    {
+      "name": "in a line, one with a problem comes before what runs",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "choices": {"repositories": "at_most", "most_repositories": 1},
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "repos": [{"dir": "../shop", "repo": "github.com/example/shop", "branch": "main", "touched_at": "2026-12-18T11:50:00.000Z"}],
+          "forge": [
+            {
+              "dir": "../shop",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/shop/pull/9",
+                  "number": 9,
+                  "state": "open",
+                  "checks": {"state": "passed", "total": 2, "passed": 2}
+                },
+                {
+                  "url": "https://github.com/example/shop/pull/8",
+                  "number": 8,
+                  "state": "open",
+                  "checks": {"state": "running", "total": 2, "passed": 1, "running": 1}
+                },
+                {
+                  "url": "https://github.com/example/shop/pull/7",
+                  "number": 7,
+                  "state": "open", "mergeable": "conflicting",
+                  "checks": {"state": "passed", "total": 2, "passed": 2}
+                }
+              ],
+              "tags": [{"name": "v1.2.0", "sha": "a1", "checks": {"state": "running", "total": 2, "passed": 1, "running": 1}}]
+            }
+          ]
+        }
+      },
+      "expected": {"lines": [{"name": "shop", "branch": "main", "pulls": [7, 8, 9], "tags": ["v1.2.0"], "bars": ["#7", "#8", "v1.2.0", "#9"]}], "more": 0, "problems": 0}
+    },
+    {
       "name": "one that is over has no problem",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
@@ -760,7 +893,7 @@
       },
       "expected": {
         "lines": [
-          {"name": "shop", "branch": "search", "pulls": [1, 2, 3, 4], "bars": ["#1", "#2", "#3"]},
+          {"name": "shop", "branch": "search", "pulls": [2, 3, 1, 4], "bars": ["#2", "#3", "#1"]},
           {"name": "docs", "branch": "guide", "bars": ["commit"]},
           {"name": "api", "branch": "limits", "tags": ["v1.0.0"], "bars": ["v1.0.0"]}
         ],
@@ -822,7 +955,7 @@
       },
       "expected": {
         "lines": [
-          {"name": "shop", "branch": "search", "pulls": [1, 2, 3, 4], "bars": ["#2", "#3"]},
+          {"name": "shop", "branch": "search", "pulls": [2, 3, 1, 4], "bars": ["#2", "#3"]},
           {"name": "docs", "branch": "guide"},
           {"name": "api", "branch": "limits", "tags": ["v1.0.0"]}
         ],

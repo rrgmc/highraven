@@ -1,0 +1,1 @@
+- windows: with PowerShell as the shell of Claude Code, whether `/highraven-progress every 1 minute for 4 minutes` gets the time from `date` and ends on time.

@@ -244,7 +244,7 @@ private slots:
         const NamedToolBar bar(*live, percent);
         const QLineEdit *field = bar->searchField();
         const QList<QToolButton *> commands = bar.commands();
-        QCOMPARE(commands.size(), 6);
+        QCOMPARE(commands.size(), 7);
         const QToolButton *status = bar.filter("status");
 
         bar.resize(760);
@@ -257,7 +257,7 @@ private slots:
             const QAccessibleInterface *told = QAccessible::queryAccessibleInterface(button);
             QVERIFY(told);
             QCOMPARE(told->text(QAccessible::Name), button->defaultAction()->iconText());
-            QVERIFY(!button->toolTip().isEmpty());
+            QCOMPARE(button->toolTip(), button->defaultAction()->iconText());
         }
 
         bar.resize(bar.wide());

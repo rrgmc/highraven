@@ -3,6 +3,9 @@
 #include "protocol/NoticeText.h"
 #include "ui/data/Texts.h"
 #include "ui/rows/FieldColumns.h"
+#include "ui/rows/NoticePicture.h"
+
+#include <QPixmap>
 
 #include <algorithm>
 
@@ -17,6 +20,8 @@ namespace
 constexpr int kPadding = 3;
 constexpr int kLeft = 10;
 constexpr int kDot = 8;
+// Of a notice, in place of the dot: with less, the badge in its corner cannot be read.
+constexpr int kPicture = 26;
 constexpr int kLettersLeft = 44; // for the title and the state, before there is a column
 constexpr int kLeastStatus = 5;  // in letters: less of it says nothing
 
@@ -83,9 +88,23 @@ QColor markOfNotice(const QString &kind)
 
 } // namespace
 
-ActivityDelegate::ActivityDelegate(const ActivityModel &model, QObject *parent)
-    : RowDelegate(parent), m_model(model)
+ActivityDelegate::ActivityDelegate(const ActivityModel &model, const SessionContext &context,
+                                   QObject *parent)
+    : RowDelegate(parent), m_model(model), m_context(context)
 {
+    connect(&context, &SessionContext::looksChanged, this, [this] { m_pictures.clear(); });
+}
+
+QIcon ActivityDelegate::pictureOf(const Activity &notice) const
+{
+    QIcon &picture = m_pictures[{notice.detail, notice.project}];
+    if (picture.isNull()) {
+        Notice shown;
+        shown.kind = notice.detail;
+        shown.project = notice.project;
+        picture = QPixmap::fromImage(NoticePicture::draw(shown, m_context.looks()));
+    }
+    return picture;
 }
 
 QColor ActivityDelegate::markOf(const Activity &entry)
@@ -126,8 +145,10 @@ int ActivityDelegate::heightOf(const QModelIndex &index, int /*viewWidth*/,
     const ActivityRow *row = m_model.at(index);
     if (!row)
         return 0;
-    return 2 * kPadding + style.lineHeight() +
-           (longTextOf(row->entry).isEmpty() ? 0 : style.smallLineHeight());
+    const int texts =
+        style.lineHeight() + (longTextOf(row->entry).isEmpty() ? 0 : style.smallLineHeight());
+    const bool hasPicture = showsNotices() && !row->isDay();
+    return 2 * kPadding + (hasPicture ? std::max(texts, kPicture) : texts);
 }
 
 RowDrawing ActivityDelegate::arrange(const QModelIndex &index, int width, int viewWidth,
@@ -139,7 +160,10 @@ RowDrawing ActivityDelegate::arrange(const QModelIndex &index, int width, int vi
         return drawing;
     drawing.height = heightOf(index, viewWidth, style);
     const int right = width - kLeft;
-    RowLine start(drawing, style, kLeft, right, kPadding, style.lineHeight());
+    // In the middle, where a picture is higher than one line.
+    const int second = longTextOf(row->entry).isEmpty() ? 0 : style.smallLineHeight();
+    const int top = (drawing.height - style.lineHeight() - second) / 2;
+    RowLine start(drawing, style, kLeft, right, top, style.lineHeight());
     if (row->isDay()) {
         drawing.isHeading = true;
         start.text(texts::day(row->day, texts::dayOf(currentTime())), Look::Strong);
@@ -150,14 +174,22 @@ RowDrawing ActivityDelegate::arrange(const QModelIndex &index, int width, int vi
     const int inner = kLeft + style.clockWidth() + RowLine::kGap;
     if (RowPart *clock = start.text(texts::clock(entry.time), Look::SmallDim))
         clock->toolTip = texts::fullMoment(entry.time);
-    RowLine line(drawing, style, inner, right, kPadding, style.lineHeight());
-    const QString title = entry.title.isEmpty() ? tr("(no title)") : entry.title;
     const bool isNotice = showsNotices();
+    const int markWidth = isNotice ? kPicture : kDot; // with the texts after it
+    RowLine line(drawing, style, inner, right, top, style.lineHeight());
+    const QString title = entry.title.isEmpty() ? tr("(no title)") : entry.title;
     QString status = isNotice ? texts::notice(entry) : statusOf(*row);
     const QString toolTip = isNotice ? status : statusToolTip(*row);
     const QColor mark = isNotice ? markOfNotice(entry.detail) : markOf(entry);
     const bool isGuess = (isNotice || entry.kind == ActivityKind::State) && entry.isInferred;
-    if (RowPart *dot = line.dot(mark)) {
+    if (isNotice) {
+        RowLine whole(drawing, style, inner, right, 0, drawing.height);
+        if (RowPart *picture = whole.shape(RowPart::Kind::Picture, kPicture, kPicture)) {
+            picture->picture = pictureOf(entry);
+            picture->toolTip = toolTip;
+        }
+        line.skip(markWidth + RowLine::kGap);
+    } else if (RowPart *dot = line.dot(mark)) {
         dot->isGuess = isGuess;
         dot->toolTip = toolTip;
     }
@@ -166,7 +198,7 @@ RowDrawing ActivityDelegate::arrange(const QModelIndex &index, int width, int vi
                                            {GroupLevel::Account, entry.account}};
     fieldcolumns::add(line, style, fieldcolumns::pick(fields, m_columns), kLettersLeft);
 
-    // The title keeps at least half of what is left. Then the color of the dot says the rest.
+    // The title keeps at least half of what is left. Then the dot or the picture says the rest.
     const int most = line.room() / 2;
     // How long it took can be left to the tooltip, where the title needs the room.
     if (row->workedSeconds >= 0 && entry.kind == ActivityKind::State &&
@@ -189,9 +221,9 @@ RowDrawing ActivityDelegate::arrange(const QModelIndex &index, int width, int vi
         text->toolTip = fieldcolumns::toolTip(title, fields);
 
     if (const QString &longText = longTextOf(entry); !longText.isEmpty()) {
-        RowLine last(drawing, style, inner, right, kPadding + style.lineHeight(),
+        RowLine last(drawing, style, inner, right, top + style.lineHeight(),
                      style.smallLineHeight());
-        last.skip(kDot + RowLine::kGap); // under the title
+        last.skip(markWidth + RowLine::kGap); // under the title
         if (RowPart *text = last.text(longText.simplified(), Look::SmallDim))
             text->toolTip = longText;
     }

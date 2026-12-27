@@ -84,6 +84,7 @@ private:
     QCheckBox *m_ignoresDashboard = nullptr;
     GroupEditor *m_group = nullptr;
     QComboBox *m_order = nullptr;
+    QCheckBox *m_groupIcons = nullptr;
     QCheckBox *m_needsInputFirst = nullptr;
     QComboBox *m_direction = nullptr; // of an order that can go both ways
     QComboBox *m_layout = nullptr;

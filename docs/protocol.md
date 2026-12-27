@@ -498,16 +498,17 @@ A session has the last one as `progress`, with `progress_at`:
 
 - **It is out of date** when I asked the session something after it (`my_prompt_at`), other than a report (`for_report`). A prompt of the agent's own, such as the one after work in the background, goes on with the same work.
 - **At an interval** a newer report is about to come, so it is out of date only once one was left out: two intervals after it. A scheduled prompt can come late by half the interval, and later while a turn goes on. The UI says when the next one is due.
+- **It is dropped** once it has been out of date for an hour: no app shows it any more, in the line of the session or in its details. The work that it tells of may be long over. One that is not out of date stays, however old it is. The collector keeps sending it, as this is a rule of the apps.
 - **The time left** is `eta_seconds`, less the time since the report. It goes down while the session works, or while work goes on in the background. While the session is stopped (`finished`, `idle`, `needs_input` or `error`), it stands still at what it was at `state_since`, since the work that is left stays as much. The UI writes "~45 min", as for the checks of a pull request.
 - **No time left** shows when it has run out, when the report is out of date, at 100%, and once the session ended. An app or a collector that does not know the two fields leaves them out, and shows the rest.
 
-`Session::reportedLeft()` and `Session::isProgressOutdated()` in `src/protocol` are the rules.
+`Session::reportedLeft()`, `Session::isProgressOutdated()` and `Session::hasReportToShow()` in `src/protocol` are the rules.
 
 **What the line of a session shows** is its agent's own list of tasks or the report. `tests/cases/progress.json` has the cases for all apps:
 
 - The list counts only while the session works on a step of it. Its percentage is the steps done of all, rounded down, so that only a list that is all done has 100%.
 - With both, the newer one shows. A list that [may be out of date](#how-old-a-list-of-tasks-is) gives way to the report, and a report gives way to the list when I asked something else since.
-- A report that is out of date is grayed. One of 100% is left out as soon as I asked something else, also at an interval: it says nothing of that.
+- A report that is out of date is grayed, and dropped after an hour. One of 100% is left out as soon as I asked something else, also at an interval: it says nothing of that.
 
 ### Pull requests in a session
 

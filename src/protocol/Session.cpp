@@ -63,6 +63,11 @@ bool Session::isProgressOutdated(Time now) const
            now >= progressAt + 2 * std::chrono::seconds(progress->everySeconds);
 }
 
+bool Session::hasReportToShow(Time now) const
+{
+    return progress && !isProgressOutdated(now - kOutdatedReportShows);
+}
+
 std::optional<std::chrono::seconds> Session::reportedLeft(Time now) const
 {
     if (!progress || progress->etaSeconds == 0 || progress->percent == 100 || !isSet(progressAt) ||
@@ -83,7 +88,8 @@ std::optional<ShownProgress> Session::shownProgress(Time now) const
     // In another state the list says where it stopped, not what goes on.
     const Task *step = state == SessionState::Working ? currentTask(tasks) : nullptr;
     // One that was all done says nothing of what I asked since.
-    const bool hasReport = progress && !(wasAskedSinceReport() && progress->percent == 100);
+    const bool hasReport =
+        hasReportToShow(now) && !(wasAskedSinceReport() && progress->percent == 100);
     const bool listIsOld = tasksMayBeOutOfDate();
     if (step && (!hasReport || (!listIsOld && (progressAt < tasksAt || wasAskedSinceReport())))) {
         const int done = completedTasks(tasks);

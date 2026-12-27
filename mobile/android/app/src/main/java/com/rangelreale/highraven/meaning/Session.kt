@@ -381,6 +381,9 @@ data class Session(
     fun isProgressOutdated(now: Instant): Boolean =
         wasAskedSinceReport && now >= progressAt.orOldest().plusSeconds(2L * (progress?.everySeconds ?: 0))
 
+    /** What it reported, unless that has been out of date for a while. */
+    fun reportToShow(now: Instant): Progress? = progress?.takeUnless { isProgressOutdated(now - OUTDATED_REPORT_SHOWS) }
+
     /**
      * The agent may have lost its list of tasks with its context (docs/protocol.md, "How old a list
      * of tasks is").
