@@ -83,6 +83,7 @@ highraven_add_library(highraven_ui
     rows/SessionDelegate.cpp rows/SessionDelegate.h
     rows/SessionLines.cpp rows/SessionLines.h
     rows/SessionParts.cpp rows/SessionParts.h
+    rows/ShareMeter.cpp rows/ShareMeter.h
     rows/TimelineDelegate.cpp rows/TimelineDelegate.h
     rows/UsageDelegate.cpp rows/UsageDelegate.h
     sessions/AccountsDialog.cpp sessions/AccountsDialog.h
@@ -96,6 +97,7 @@ highraven_add_library(highraven_ui
     sessions/NextSession.cpp sessions/NextSession.h
     sessions/OpenPlan.cpp sessions/OpenPlan.h
     sessions/PanelSettingsDialog.cpp sessions/PanelSettingsDialog.h
+    sessions/PlainSettingsDialog.cpp sessions/PlainSettingsDialog.h
     sessions/PillLookEditor.cpp sessions/PillLookEditor.h
     sessions/PillsDialog.cpp sessions/PillsDialog.h
     sessions/PreviewSessions.cpp sessions/PreviewSessions.h
