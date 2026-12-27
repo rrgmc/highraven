@@ -90,11 +90,13 @@ import Testing
 
     @Test func saysHowFarItIs() throws {
         let list = try #require(try session("claude:tests").shownProgress(now: moment.now))
-        #expect(list.text(moment) == "33% 1/3 Share the database · 5 min")
-        #expect(list.spoken(moment) == "Progress: 33%, 1 of 3 done, Share the database, for 5 min")
-        // The bar has the steps, so the words leave out the percentage.
-        #expect(list.text(moment, hasSteps: true) == "1/3 Share the database · 5 min")
-        #expect(list.spoken(moment, hasSteps: true) == "Progress: 1 of 3 done, Share the database, for 5 min")
+        // The bar has the steps, so the words leave out the percentage, but not one of its own.
+        #expect(list.text(moment) == "1/3 Share the database · 5 min")
+        #expect(list.spoken(moment) == "Progress: 1 of 3 done, Share the database, for 5 min")
+        var own = list
+        (own.percent, own.isGuess) = (70, true)
+        #expect(own.text(moment) == "~70% 1/3 Share the database · 5 min")
+        #expect(own.spoken(moment) == "Progress: about 70%, 1 of 3 done, Share the database, for 5 min")
         let report = try #require(try session("claude:links").shownProgress(now: moment.now))
         #expect(report.text(moment) == "~65% 13/20 · ~30 min left · The pages about maps · 10 min")
         #expect(
@@ -113,8 +115,8 @@ import Testing
         var lost = try session("claude:tests")
         lost.compactedAt = SampleBoard.now
         let list = try #require(lost.shownProgress(now: moment.now))
-        #expect(list.text(moment) == "33% 1/3 Share the database (out of date?)")
-        #expect(list.spoken(moment) == "Progress: 33%, 1 of 3 done, Share the database, maybe out of date")
+        #expect(list.text(moment) == "1/3 Share the database (out of date?)")
+        #expect(list.spoken(moment) == "Progress: 1 of 3 done, Share the database, maybe out of date")
         var asked = try session("claude:draft")
         #expect(asked.shownProgress(now: moment.now) == nil) // from hours ago
         asked.progressAt = SampleBoard.now.adding(seconds: -50 * 60)

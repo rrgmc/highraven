@@ -109,16 +109,19 @@ data class ShownProgress(
     val secondsLeft: Long? = null,
     /** Of the checks: more work may follow them. */
     val isLeftAtLeast: Boolean = false,
-    /**
-     * One for each step, when they are few enough. Those of a report's count are in no order of
-     * their own: the first ones are done, and the next one goes on.
-     */
+    /** One for each step of the list, when they are few enough. */
     val steps: List<TaskStatus> = emptyList(),
 ) {
     enum class Source { Tasks, Report, Both }
 
     val hasReport: Boolean get() = source != Source.Tasks
     val hasTasks: Boolean get() = source != Source.Report
+
+    /**
+     * Its own figure says more than its steps do, so it has a bar over theirs. One that was counted
+     * does not.
+     */
+    val hasOwnShare: Boolean get() = steps.isNotEmpty() && percent != null && isGuess
 }
 
 /**
@@ -224,7 +227,7 @@ private fun Session.shownTasks(step: Task): ShownProgress = ShownProgress(
 
 private fun Session.shownReport(report: Progress, now: Instant): ShownProgress = ShownProgress(
     source = ShownProgress.Source.Report,
-    percent = report.percent,
+    percent = report.percent ?: if (report.total > 0) (report.done * 100L / report.total).toInt() else null,
     isGuess = report.isGuess,
     done = report.done,
     total = report.total,
@@ -233,11 +236,4 @@ private fun Session.shownReport(report: Progress, now: Instant): ShownProgress =
     isOld = isProgressOutdated(now),
     since = progressAt,
     secondsLeft = reportedLeft(now),
-    steps = List(report.total.takeIf { it <= MOST_DRAWN_STEPS } ?: 0) {
-        when {
-            it < report.done -> TaskStatus.Completed
-            it == report.done -> TaskStatus.InProgress
-            else -> TaskStatus.Pending
-        }
-    },
 )

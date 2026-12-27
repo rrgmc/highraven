@@ -1076,7 +1076,7 @@ private slots:
         session.compactedAt = kNoTime;
 
         // What it reported goes into the same line: its time left, and what it works on when that
-        // is newer. The pieces of the bar take the place of the percentage.
+        // is newer, and its own figure of the share.
         Progress &progress = session.progress.emplace();
         progress.percent = 65;
         progress.isGuess = true;
@@ -1088,12 +1088,16 @@ private slots:
         shown = texts();
         QVERIFY2(shown.contains("1/3") && shown.contains("~45 min") &&
                      shown.contains("Accounts page") && !shown.contains("Build") &&
-                     !shown.contains("~65%") && !shown.contains("13/20") &&
+                     shown.contains("~65%") && !shown.contains("13/20") &&
                      !shown.contains("Something was done."),
                  qPrintable(shown.join(" | ")));
         QVERIFY2(toolTipOf("1/3").contains("Build") &&
+                     toolTipOf("1/3").contains("Progress: ~65%") &&
                      toolTipOf("1/3").contains("It counted 13 of 20 done."),
                  qPrintable(toolTipOf("1/3")));
+        progress.isGuess = false; // counted, so the pieces tell it
+        QVERIFY(!texts().contains("65%"));
+        progress.isGuess = true;
         session.tasksAt = live->now() + std::chrono::seconds(1);
         shown = texts();
         QVERIFY(shown.contains("Build") && shown.contains("43 min") && shown.contains("~45 min"));
@@ -1151,6 +1155,27 @@ private slots:
         QVERIFY(pieces->segments[2].first.alphaF() < 1);
         QCOMPARE(pieces->segments[3].first.rgb(), rowcolors::neutral.rgb());
         QVERIFY(!bar(RowPart::Kind::Meter));
+        QCOMPARE(pieces->stepsHeight, 0);
+
+        // Its own figure has a whole bar, with the pieces under it, in a row as high as before.
+        const auto height = [&] {
+            return delegate
+                ->arrange(indexOf(list(), "Second"), 800, 800, delegate->styleOf(*list()))
+                .height;
+        };
+        const int before = height();
+        Progress &progress = session.progress.emplace();
+        progress.percent = 70;
+        progress.isGuess = true;
+        session.progressAt = live->now();
+        const auto both = bar(RowPart::Kind::Steps);
+        QVERIFY(both && both->stepsHeight > 0 && both->rect.height() > pieces->rect.height());
+        QCOMPARE(both->share, 0.7);
+        QCOMPARE(both->segments.size(), size_t(4));
+        QCOMPARE(height(), before);
+        progress.isGuess = false; // counted
+        QCOMPARE(bar(RowPart::Kind::Steps)->stepsHeight, 0);
+        session.progress.reset();
 
         // One that may be out of date is gray, and does not move.
         session.compactedAt = live->now() + std::chrono::seconds(1);

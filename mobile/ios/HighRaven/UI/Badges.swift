@@ -231,12 +231,13 @@ extension Meter {
 struct StepsBar: View {
     let steps: [TaskStatus]
     let isOld: Bool
+    var height = 6.0
 
     var body: some View {
         HStack(spacing: 1.5) {
             ForEach(steps.indices, id: \.self) { color(steps[$0]) }
         }
-        .frame(height: 6)
+        .frame(height: height)
         .clipShape(Capsule())
         .accessibilityHidden(true)
     }
@@ -248,6 +249,24 @@ struct StepsBar: View {
         case .inProgress: busy.opacity(0.45)
         case .failed: isOld ? Tone.neutral.mark : Tone.bad.mark
         case .pending: Color(.tertiarySystemFill)
+        }
+    }
+}
+
+/// A whole bar, or one with a piece for each step of its list, or the pieces under the whole one when it has a
+/// share of its own.
+struct ProgressBars: View {
+    let progress: ShownProgress
+    /// How high the pieces are under a whole bar.
+    let stepsUnder: Double
+
+    var body: some View {
+        let hasWhole = progress.steps.isEmpty || progress.hasOwnShare
+        VStack(spacing: 2) {
+            if hasWhole, let percent = progress.percent { Meter(percent: percent, isOld: progress.isOld) }
+            if !progress.steps.isEmpty {
+                StepsBar(steps: progress.steps, isOld: progress.isOld, height: hasWhole ? stepsUnder : 6)
+            }
         }
     }
 }

@@ -1206,6 +1206,23 @@ struct Pictures {
         take(window, "sessions-tasks-out-of-date");
         session.state = SessionState::Ended;
         show(session, "out-of-date-ended");
+        // Its own figure beside its list, which says more than the steps do.
+        session = original;
+        session.state = SessionState::Working;
+        session.tasks[1].status = Task::Status::Failed;
+        session.tasks[2].status = Task::Status::InProgress;
+        session.tasks[2].startedAt = now - std::chrono::minutes(9);
+        session.tasks[3].status = session.tasks[4].status = Task::Status::Pending;
+        session.tasksAt = now - std::chrono::minutes(9);
+        session.compactedAt = kNoTime;
+        Progress &progress = session.progress.emplace();
+        progress.percent = 70;
+        progress.isGuess = true;
+        progress.etaSeconds = 26 * 60;
+        progress.now = "Third run of the checks, then the release";
+        session.progressAt = now;
+        show(session, "own-share");
+        take(window, "sessions-tasks-own-share");
         details->close();
         panels.data.put(original);
     }
