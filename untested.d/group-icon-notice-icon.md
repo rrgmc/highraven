@@ -1,1 +1,0 @@
-- windows: the icons of the groups and the pictures in the list of notifications were never compiled there. Look at `tst_listcolors`, `tst_sessionwindows` and `tst_panelsettings`.

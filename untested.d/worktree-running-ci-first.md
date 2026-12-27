@@ -1,1 +1,0 @@
-- windows: `src/ui/rows/SessionParts.cpp` was not compiled with MSVC, and its order of pull requests, tags and checks was not tested there. Look at `tst_sessionrows` and `tst_branchcases`.
