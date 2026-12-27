@@ -115,8 +115,8 @@ import Testing
         var lost = try session("claude:tests")
         lost.compactedAt = SampleBoard.now
         let list = try #require(lost.shownProgress(now: moment.now))
-        #expect(list.text(moment) == "33% 1/3 Share the database (out of date?)")
-        #expect(list.spoken(moment) == "Progress: 33%, 1 of 3 done, Share the database, maybe out of date")
+        #expect(list.text(moment) == "1/3 Share the database (out of date?)")
+        #expect(list.spoken(moment) == "Progress: 1 of 3 done, Share the database, maybe out of date")
         var asked = try session("claude:draft")
         #expect(asked.shownProgress(now: moment.now) == nil) // from hours ago
         asked.progressAt = SampleBoard.now.adding(seconds: -50 * 60)
