@@ -129,10 +129,19 @@ import Testing
     @Test func theDetailsHaveAllThatWasReported() throws {
         let session = try session("claude:links")
         let progress = try #require(session.progress)
+        func left(_ seconds: Int) -> ShownProgress { ShownProgress(source: .report, secondsLeft: seconds) }
         #expect(progress.title() == "Progress: ~65%, 13 of 20 done")
         #expect(progress.spokenTitle() == "Progress: about 65%, 13 of 20 done")
-        #expect(progress.title(left: 1800) == "Progress: ~65%, 13 of 20 done, ~30 min left")
-        #expect(progress.spokenTitle(left: 59) == "Progress: about 65%, 13 of 20 done, less than a minute left")
+        #expect(progress.title(left: left(1800).leftText) == "Progress: ~65%, 13 of 20 done, ~30 min left")
+        #expect(
+            progress.spokenTitle(left: left(59).spokenLeft)
+                == "Progress: about 65%, 13 of 20 done, less than a minute left")
+        // The checks of a pull request say only the least.
+        let least = ShownProgress(source: .report, secondsLeft: 1680, isLeftAtLeast: true)
+        #expect(progress.title(left: least.leftText) == "Progress: ~65%, 13 of 20 done, >28 min left")
+        #expect(
+            progress.spokenTitle(left: least.spokenLeft)
+                == "Progress: about 65%, 13 of 20 done, at least 28 min left")
         #expect(
             progress.lines == [
                 "Goal: Every link of the guide leads somewhere", "Now: The pages about maps",

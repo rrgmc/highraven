@@ -169,6 +169,7 @@ private slots:
                         {"step_from"_L1, shown->isStepReported ? u"report"_s : u"tasks"_s},
                         {"steps"_L1, steps.isEmpty() ? QJsonValue() : QJsonValue(steps)},
                         {"old"_L1, shown->isOld},
+                        {"at_least"_L1, shown->isLeftAtLeast},
                         {"left_s"_L1,
                          shown->left ? QJsonValue(qint64(shown->left->count())) : QJsonValue()}})
                   : QJsonValue());

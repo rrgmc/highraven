@@ -444,10 +444,8 @@ void addChecks(RowLine &line, const std::optional<Checks> &checks, bool showsPas
         return; // the time left says nothing without it
     bar->segments = std::move(segments);
     bar->toolTip = toolTip;
-    if (checks->running > 0 && checks->etaSeconds) {
-        const auto since = std::chrono::duration_cast<std::chrono::seconds>(now - polledAt).count();
-        const int left = *checks->etaSeconds - (isSet(polledAt) ? int(since) : 0);
-        const QString time = texts::timeLeft(left);
+    if (const auto left = checks->left(polledAt, now)) {
+        const QString time = texts::timeLeft(int(left->count()));
         if (line.room() < line.textWidth(time, Look::SmallDim))
             return; // whole or not at all
         if (RowPart *text = line.text(time, Look::SmallDim))
@@ -1343,11 +1341,15 @@ QString said(const std::optional<ReportSchedule> &schedule, Time now, const QStr
 // Of all that its line of progress is made from.
 QString progressToolTip(const Session &session, const ShownProgress &shown, Time now)
 {
-    if (!shown.hasReport())
-        return tasksToolTip(session, now);
-    if (!shown.hasTasks())
-        return reportToolTip(session, now);
-    return tasksToolTip(session, now) + u"\n\n"_s + reportToolTip(session, now);
+    QStringList parts;
+    if (shown.hasTasks())
+        parts << tasksToolTip(session, now);
+    if (shown.hasReport())
+        parts << reportToolTip(session, now);
+    if (shown.isLeftAtLeast)
+        parts << SessionParts::tr("At least %1 left: the checks of a pull request still run.")
+                     .arg(texts::duration(shown.left->count()));
+    return parts.join(u"\n\n"_s);
 }
 
 QString progressOf(const Session &session)
@@ -1449,6 +1451,14 @@ QString SessionParts::aboutReport(const Session &session, Time now)
     return said.join(u' ');
 }
 
+QString SessionParts::timeLeft(const ShownProgress &shown)
+{
+    if (!shown.left)
+        return {};
+    const int seconds = int(shown.left->count());
+    return shown.isLeftAtLeast ? texts::leastLeft(seconds) : texts::timeLeft(seconds);
+}
+
 void SessionParts::addProgress(RowLine &line, const Session &session, const ShownProgress &shown,
                                Time now, const ProgressLook &look)
 {
@@ -1481,7 +1491,7 @@ void SessionParts::addProgress(RowLine &line, const Session &session, const Show
             text->toolTip = toolTip;
     }
     if (shown.left) {
-        const QString left = texts::timeLeft(int(shown.left->count()));
+        const QString left = SessionParts::timeLeft(shown);
         // Whole or not at all.
         if (line.room() >= line.textWidth(left, Look::SmallDim)) {
             if (RowPart *text = line.text(left, Look::SmallDim))

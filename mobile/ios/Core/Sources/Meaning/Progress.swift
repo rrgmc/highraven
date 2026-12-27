@@ -98,8 +98,10 @@ public struct ShownProgress: Hashable, Sendable {
     public var isOld = false
     /// When the step of the list began, or the report was made.
     public var since: Instant?
-    /// Of a report: `Session.reportedLeft(now:)`.
+    /// `Session.reportedLeft(now:)`, or else `Session.checksLeft(now:)`.
     public var secondsLeft: Int?
+    /// Of the checks: more work may follow them.
+    public var isLeftAtLeast = false
     /// One for each step, when they are few enough. Those of a report's count are in no order of their own: the
     /// first ones are done, and the next one goes on.
     public var steps: [TaskStatus] = []
@@ -174,8 +176,28 @@ extension Session {
         return ReportSchedule(after: summaryAt, every: summaryEverySeconds, until: summaryUntil, now: now)
     }
 
+    /// How many seconds the checks of its open pull requests still run, the longest of them. Nil for less than
+    /// a minute.
+    public func checksLeft(now: Instant) -> Int? {
+        let left = forge.flatMap(\.pulls).filter(\.isOpen).compactMap {
+            $0.checks?.secondsLeft(polledAt: $0.polledAt, now: now)
+        }
+        return left.max().flatMap { $0 >= 60 ? $0 : nil }
+    }
+
     /// Nil when neither its list of tasks nor a report says anything of now.
     public func shownProgress(now: Instant) -> ShownProgress? {
+        guard var shown = listOrReport(now: now) else { return nil }
+        // Work goes on after the checks as a rule, so theirs is the least that it takes.
+        if shown.secondsLeft == nil, !shown.isOld, shown.percent != 100, state != .ended,
+            let left = checksLeft(now: now)
+        {
+            (shown.secondsLeft, shown.isLeftAtLeast) = (left, true)
+        }
+        return shown
+    }
+
+    private func listOrReport(now: Instant) -> ShownProgress? {
         // In another state the list says where it stopped, not what goes on.
         let step = state == .working ? tasks.current : nil
         let report = currentReport(now: now)

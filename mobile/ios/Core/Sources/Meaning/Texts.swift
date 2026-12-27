@@ -322,6 +322,9 @@ public enum Texts {
         seconds < minute ? "<1 min" : "~" + duration(seconds: seconds + minute - 1)
     }
 
+    /// The least that it takes, as more may follow: ">3 min".
+    public static func leastLeft(seconds: Int) -> String { ">" + duration(seconds: seconds) }
+
     /// Of a filter: "last 24 h".
     public static func maxAge(_ age: Duration) -> String {
         let seconds = age.wholeSeconds

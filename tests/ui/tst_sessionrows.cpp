@@ -1255,8 +1255,23 @@ private slots:
                          {"Build", Task::Status::InProgress, live->now()}};
         session.tasksAt = live->now();
         QVERIFY(find("1/2") && find("Build") && !find("50%") && !find("~65%"));
+
+        // Without a time of its own, the checks that run say the least that it takes.
+        PullStatus pull;
+        pull.url = "https://github.com/owner/project/pull/7";
+        pull.number = 7;
+        pull.state = "open";
+        pull.checks = Checks{.state = "running", .total = 2, .passed = 1, .running = 1};
+        pull.checks->etaSeconds = 30 * 60;
+        pull.polledAt = live->now() - std::chrono::minutes(2);
+        session.forge = {{.repo = "github.com/owner/project", .pulls = {pull}}};
+        const auto least = find(">28 min");
+        QVERIFY(least);
+        QVERIFY2(least->toolTip.endsWith(
+                     "At least 28 min left: the checks of a pull request still run."),
+                 qPrintable(least->toolTip));
         useLook(live->data(), {.progress = SessionLook::Progress::Hidden});
-        QVERIFY(!find("50%") && !find("~65%"));
+        QVERIFY(!find("50%") && !find("~65%") && !find(">28 min"));
     }
 
     // A list can leave out the repositories and branches, so that a session can be one line.

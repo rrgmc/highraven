@@ -381,6 +381,8 @@ void ViewCasesTest::writesShortTexts()
         written = texts::silence(number("seconds"_L1));
     } else if (what == "checks_left"_L1) {
         written = texts::timeLeft(int(number("seconds"_L1)));
+    } else if (what == "least_left"_L1) {
+        written = texts::leastLeft(int(number("seconds"_L1)));
     } else if (what == "max_age"_L1) {
         written = texts::maxAge(std::chrono::seconds(number("seconds"_L1)));
     } else if (what == "clock"_L1) {

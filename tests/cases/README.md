@@ -29,7 +29,7 @@ Sessions, settings, states and the other words are those of the [protocol](../..
 | `session.json` | `session`, as the collector sends it | what is read of it | `tst_protocolcases` |
 | `status.json` | `session` | `status`, `status_after_work` when there is a second one, `depends_on_me` | `tst_protocolcases` |
 | `tasks.json` | `session`, `now` | of its list of tasks: how many are `completed`, the text of the `current` one or null, `may_be_out_of_date`, and `left_ms`, the milliseconds that it may still take, or null | `tst_protocolcases` |
-| `progress.json` | `session`, `now` | what its [line of progress](../../docs/protocol.md#progress) shows: the `source`, `tasks`, `report` or `both`, `percent` or null, whether it is a `guess`, `done` and `total`, the `step` and whether it is `step_from` the list or the report, whether it is `old`, and `left_s`, the seconds that it may still take, or null, and `steps`, the status of each one when a bar draws them one by one, or null; or null for nothing | `tst_protocolcases` |
+| `progress.json` | `session`, `now` | what its [line of progress](../../docs/protocol.md#progress) shows: the `source`, `tasks`, `report` or `both`, `percent` or null, whether it is a `guess`, `done` and `total`, the `step` and whether it is `step_from` the list or the report, whether it is `old`, `left_s`, the seconds that it may still take, or null, whether that is `at_least`, as the checks of a pull request say it, and `steps`, the status of each one when a bar draws them one by one, or null; or null for nothing | `tst_protocolcases` |
 | `schedules.json` | `session`, `now` | when the next `progress` report and the next `summary` are `due`, or null for no other, and when they end, `ends` or null; or null for one that comes at no interval any more ([rules](../../docs/protocol.md#progress)) | `tst_protocolcases` |
 | `since_look.json` | `entries` of a timeline, `forge` as in a session, `look` or null | [what happened since I last looked](../../docs/protocol.md#since-i-last-looked), in the order of the details: the `steps`, the pull requests and whether each one is `merged`, what it asked, and the newest `summary` | `tst_protocolcases` |
 | `link.json` | `kind`, where the link comes from; `link` | whether it may be opened | `tst_protocolcases` |
@@ -176,6 +176,7 @@ The texts are English, in US spelling, with the days and months of US English ("
 | `duration` | `seconds` | how long |
 | `silence` | `seconds` | the same, with short ones in seconds |
 | `checks_left` | `seconds` | until the checks, or the work that a session reported, end |
+| `least_left` | `seconds` | the least until a session's work ends, by the checks of its pull requests. Rounded down |
 | `max_age` | `seconds` | a filter's age |
 | `clock`, `moment` | `time`, `utc_offset` of the place, and `now` for a moment | the time of day, with its day when that is not today |
 | `day` | `day`, `today` | a heading |
