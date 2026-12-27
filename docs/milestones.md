@@ -720,6 +720,8 @@ Done when the lists look the same after the update as before it, one change of a
 
 Decided: the preview shows only invented sessions, with no switch for my own.
 
+Changed in December 2026: [fewer choices](design.md#the-choices) on one page, and the rows look the same in [all lists](design.md#the-rows-of-all-lists).
+
 Changed after trying it: one layout is edited in a dialog of its own, the state and the status can be hidden, new and built-in layouts have stripes, and a panel's settings show the preview. [The design](design.md#session-layouts) has how it is now.
 
 ## M24 Session layouts on phones and tablets
@@ -783,6 +785,8 @@ Each step is a pull request. Steps 2 to 6 wait until the desktop has its changes
 6. [x] **iOS:** the same, with the wide form on the iPad. Tests: the same, on a phone and an iPad in the simulator, and VoiceOver by hand.
 
 Each step brings [mobile.md](mobile.md#views) up to date.
+
+Changed in December 2026: [fewer choices](mobile.md#session-layouts), as on the desktop, and one setting for the rows of all views.
 
 Done when every view looks the same after the update as before it, one change of a layout shows in every view that uses it, and no layout can hide a question, a failure or its reason.
 

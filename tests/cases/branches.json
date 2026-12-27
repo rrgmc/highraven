@@ -5,7 +5,7 @@
       "name": "no more than the limit",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "choices": {"repositories": "at_most", "most_repositories": 3},
+        "choices": {"branches": "up_to_3"},
         "session": {
           "id": "a",
           "last_prompt_at": "2026-12-18T11:00:00.000Z",
@@ -26,7 +26,7 @@
       "name": "more than the limit",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "choices": {"repositories": "at_most", "most_repositories": 2},
+        "choices": {"branches": "up_to_2"},
         "session": {
           "id": "a",
           "last_prompt_at": "2026-12-18T11:00:00.000Z",
@@ -43,7 +43,7 @@
       "name": "nothing",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "choices": {"repositories": "at_most", "most_repositories": 3},
+        "choices": {"branches": "up_to_3"},
         "session": {"id": "a", "last_prompt_at": "2026-12-18T11:00:00.000Z"}
       },
       "expected": {"lines": [], "more": 0, "problems": 0}
@@ -53,7 +53,7 @@
       "why": "A conflict, a request for changes and a failed check. Of the others, one has a problem.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "choices": {"repositories": "at_most", "most_repositories": 2},
+        "choices": {"branches": "up_to_2"},
         "session": {
           "id": "a",
           "last_prompt_at": "2026-12-18T11:00:00.000Z",
@@ -110,7 +110,7 @@
       "name": "the others keep their order after them",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "choices": {"repositories": "at_most", "most_repositories": 4},
+        "choices": {"branches": "up_to_5"},
         "session": {
           "id": "a",
           "last_prompt_at": "2026-12-18T11:00:00.000Z",
@@ -162,70 +162,10 @@
           {"name": "docs", "branch": "guide", "pulls": [2]},
           {"name": "site", "branch": "home", "pulls": [4]},
           {"name": "tools", "branch": "lint", "pulls": [5], "bars": ["#5"]},
-          {"name": "shop", "branch": "search", "pulls": [1]}
+          {"name": "shop", "branch": "search", "pulls": [1]},
+          {"name": "api", "branch": "limits", "pulls": [3]}
         ],
-        "more": 1,
-        "problems": 0
-      }
-    },
-    {
-      "name": "the limit when none is said",
-      "input": {
-        "now": "2026-12-18T12:00:00.000Z",
-        "choices": {"repositories": "at_most"},
-        "session": {
-          "id": "a",
-          "last_prompt_at": "2026-12-18T11:00:00.000Z",
-          "repos": [
-            {"dir": "../shop", "repo": "github.com/example/shop", "branch": "search", "touched_at": "2026-12-18T11:50:00.000Z"},
-            {"dir": "../docs", "repo": "github.com/example/docs", "branch": "guide", "touched_at": "2026-12-18T11:40:00.000Z"},
-            {"dir": "../api", "repo": "github.com/example/api", "branch": "limits", "touched_at": "2026-12-18T11:30:00.000Z"},
-            {"dir": "../site", "repo": "github.com/example/site", "branch": "home", "touched_at": "2026-12-18T11:20:00.000Z"},
-            {"dir": "../tools", "repo": "github.com/example/tools", "branch": "lint", "touched_at": "2026-12-18T11:10:00.000Z"}
-          ],
-          "forge": [
-            {
-              "dir": "../shop",
-              "repo": "github.com/example/shop",
-              "pulls": [{"url": "https://github.com/example/shop/pull/1", "number": 1, "state": "open"}]
-            },
-            {
-              "dir": "../docs",
-              "repo": "github.com/example/docs",
-              "pulls": [{"url": "https://github.com/example/docs/pull/2", "number": 2, "state": "open", "mergeable": "conflicting"}]
-            },
-            {
-              "dir": "../api",
-              "repo": "github.com/example/api",
-              "pulls": [{"url": "https://github.com/example/api/pull/3", "number": 3, "state": "open"}]
-            },
-            {
-              "dir": "../site",
-              "repo": "github.com/example/site",
-              "pulls": [{"url": "https://github.com/example/site/pull/4", "number": 4, "state": "open", "review": "changes_requested"}]
-            },
-            {
-              "dir": "../tools",
-              "repo": "github.com/example/tools",
-              "pulls": [
-                {
-                  "url": "https://github.com/example/tools/pull/5",
-                  "number": 5,
-                  "state": "open",
-                  "checks": {"state": "failed", "total": 2, "passed": 1, "failed": 1}
-                }
-              ]
-            }
-          ]
-        }
-      },
-      "expected": {
-        "lines": [
-          {"name": "docs", "branch": "guide", "pulls": [2]},
-          {"name": "site", "branch": "home", "pulls": [4]},
-          {"name": "tools", "branch": "lint", "pulls": [5], "bars": ["#5"]}
-        ],
-        "more": 2,
+        "more": 0,
         "problems": 0
       }
     },
@@ -233,7 +173,7 @@
       "name": "in a line too, those with a problem come first",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "choices": {"repositories": "at_most", "most_repositories": 1},
+        "choices": {"branches": "up_to_1"},
         "session": {
           "id": "a",
           "last_prompt_at": "2026-12-18T11:00:00.000Z",
@@ -258,7 +198,7 @@
       "name": "in a line, a release that runs comes before the pull requests that are done",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "choices": {"repositories": "at_most", "most_repositories": 1},
+        "choices": {"branches": "up_to_1"},
         "session": {
           "id": "a",
           "last_prompt_at": "2026-12-18T11:00:00.000Z",
@@ -288,7 +228,7 @@
       "why": "Those of a merged one do not show.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "choices": {"repositories": "at_most", "most_repositories": 1},
+        "choices": {"branches": "up_to_1"},
         "session": {
           "id": "a",
           "last_prompt_at": "2026-12-18T11:00:00.000Z",
@@ -323,7 +263,7 @@
       "name": "in a line, the checks of the branch come first while they run",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "choices": {"repositories": "at_most", "most_repositories": 1},
+        "choices": {"branches": "up_to_1"},
         "session": {
           "id": "a",
           "last_prompt_at": "2026-12-18T11:00:00.000Z",
@@ -351,7 +291,7 @@
       "name": "in a line, one with a problem comes before what runs",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "choices": {"repositories": "at_most", "most_repositories": 1},
+        "choices": {"branches": "up_to_1"},
         "session": {
           "id": "a",
           "last_prompt_at": "2026-12-18T11:00:00.000Z",
@@ -391,7 +331,7 @@
       "name": "one that is over has no problem",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "choices": {"repositories": "at_most", "most_repositories": 1},
+        "choices": {"branches": "up_to_1"},
         "session": {
           "id": "a",
           "last_prompt_at": "2026-12-18T11:00:00.000Z",
@@ -427,7 +367,7 @@
       "name": "a failed check of a branch without a pull request",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "choices": {"repositories": "at_most", "most_repositories": 1},
+        "choices": {"branches": "up_to_1"},
         "session": {
           "id": "a",
           "last_prompt_at": "2026-12-18T11:00:00.000Z",
@@ -450,7 +390,7 @@
       "name": "a failed check of the default branch is no problem",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "choices": {"repositories": "at_most", "most_repositories": 1},
+        "choices": {"branches": "up_to_1"},
         "session": {
           "id": "a",
           "last_prompt_at": "2026-12-18T11:00:00.000Z",
@@ -474,7 +414,7 @@
       "why": "The tag names the same commit, so the checks show once.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "choices": {"repositories": "at_most", "most_repositories": 1},
+        "choices": {"branches": "up_to_1"},
         "session": {
           "id": "a",
           "last_prompt_at": "2026-12-18T11:00:00.000Z",
@@ -499,7 +439,7 @@
       "why": "The session works in all five, so the other two are counted.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "choices": {"repositories": "at_most", "most_repositories": 3, "pulls": "problems"},
+        "choices": {"branches": "up_to_3", "pulls": "problems"},
         "session": {
           "id": "a",
           "last_prompt_at": "2026-12-18T11:00:00.000Z",
@@ -560,7 +500,7 @@
       "name": "only pull requests with a problem: the others have no chip",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "choices": {"repositories": "at_most", "most_repositories": 3, "pulls": "problems"},
+        "choices": {"branches": "up_to_3", "pulls": "problems"},
         "session": {
           "id": "a",
           "last_prompt_at": "2026-12-18T11:00:00.000Z",
@@ -598,7 +538,7 @@
       "name": "only pull requests with a problem: neither have tags and commits",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "choices": {"repositories": "at_most", "most_repositories": 3, "pulls": "problems"},
+        "choices": {"branches": "up_to_3", "pulls": "problems"},
         "session": {
           "id": "a",
           "last_prompt_at": "2026-12-18T11:00:00.000Z",
@@ -633,7 +573,7 @@
       "name": "a repository that the session has left, with a pull request that goes on",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "choices": {"repositories": "at_most", "most_repositories": 3},
+        "choices": {"branches": "up_to_3"},
         "session": {
           "id": "a",
           "last_prompt_at": "2026-12-18T11:00:00.000Z",
@@ -649,7 +589,7 @@
       "name": "the same with only the problems",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "choices": {"repositories": "at_most", "most_repositories": 3, "pulls": "problems"},
+        "choices": {"branches": "up_to_3", "pulls": "problems"},
         "session": {
           "id": "a",
           "last_prompt_at": "2026-12-18T11:00:00.000Z",
@@ -665,7 +605,7 @@
       "name": "the same with a problem",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "choices": {"repositories": "at_most", "most_repositories": 3, "pulls": "problems"},
+        "choices": {"branches": "up_to_3", "pulls": "problems"},
         "session": {
           "id": "a",
           "last_prompt_at": "2026-12-18T11:00:00.000Z",
@@ -684,7 +624,7 @@
       "name": "the same without pull requests",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "choices": {"repositories": "at_most", "most_repositories": 3, "pulls": "hidden"},
+        "choices": {"branches": "up_to_3", "pulls": "hidden"},
         "session": {
           "id": "a",
           "last_prompt_at": "2026-12-18T11:00:00.000Z",
@@ -703,7 +643,7 @@
       "name": "without pull requests, one with a problem still comes first",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "choices": {"repositories": "at_most", "most_repositories": 1, "pulls": "hidden"},
+        "choices": {"branches": "up_to_1", "pulls": "hidden"},
         "session": {
           "id": "a",
           "last_prompt_at": "2026-12-18T11:00:00.000Z",
@@ -756,7 +696,7 @@
       "name": "a pull request that no forge has told of",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "choices": {"repositories": "at_most", "most_repositories": 3},
+        "choices": {"branches": "up_to_3"},
         "session": {
           "id": "a",
           "last_prompt_at": "2026-12-18T11:00:00.000Z",
@@ -770,7 +710,7 @@
       "name": "an old pull request that is merged",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "choices": {"repositories": "at_most", "most_repositories": 3},
+        "choices": {"branches": "up_to_3"},
         "session": {
           "id": "a",
           "last_prompt_at": "2026-12-18T11:00:00.000Z",
@@ -807,7 +747,7 @@
       "name": "the main checkout beside a worktree of it",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "choices": {"repositories": "at_most", "most_repositories": 3},
+        "choices": {"branches": "up_to_3"},
         "session": {
           "id": "a",
           "last_prompt_at": "2026-12-18T11:00:00.000Z",
@@ -840,10 +780,10 @@
       "expected": {"lines": [{"name": "shop", "branch": "fix"}, {"name": "shop", "branch": "search", "pulls": [1]}], "more": 0, "problems": 0}
     },
     {
-      "name": "checks always",
+      "name": "all checks",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "choices": {"repositories": "at_most", "most_repositories": 3, "checks": "always"},
+        "choices": {"branches": "up_to_3", "pulls": "all"},
         "session": {
           "id": "a",
           "last_prompt_at": "2026-12-18T11:00:00.000Z",
@@ -905,7 +845,7 @@
       "name": "checks unless all passed",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "choices": {"repositories": "at_most", "most_repositories": 3, "checks": "unless_passed"},
+        "choices": {"branches": "up_to_3", "pulls": "checks_unless_passed"},
         "session": {
           "id": "a",
           "last_prompt_at": "2026-12-18T11:00:00.000Z",
@@ -964,72 +904,10 @@
       }
     },
     {
-      "name": "no checks",
-      "input": {
-        "now": "2026-12-18T12:00:00.000Z",
-        "choices": {"repositories": "at_most", "most_repositories": 3, "checks": "hidden"},
-        "session": {
-          "id": "a",
-          "last_prompt_at": "2026-12-18T11:00:00.000Z",
-          "repos": [
-            {"dir": "../shop", "repo": "github.com/example/shop", "branch": "search", "touched_at": "2026-12-18T11:50:00.000Z"},
-            {"dir": "../docs", "repo": "github.com/example/docs", "branch": "guide", "touched_at": "2026-12-18T11:40:00.000Z"},
-            {"dir": "../api", "repo": "github.com/example/api", "branch": "limits", "touched_at": "2026-12-18T11:30:00.000Z"}
-          ],
-          "forge": [
-            {
-              "dir": "../shop",
-              "repo": "github.com/example/shop",
-              "pulls": [
-                {
-                  "url": "https://github.com/example/shop/pull/1",
-                  "number": 1,
-                  "state": "open",
-                  "checks": {"state": "passed", "total": 2, "passed": 2}
-                },
-                {
-                  "url": "https://github.com/example/shop/pull/2",
-                  "number": 2,
-                  "state": "open",
-                  "checks": {"state": "running", "total": 2, "passed": 1, "running": 1}
-                },
-                {
-                  "url": "https://github.com/example/shop/pull/3",
-                  "number": 3,
-                  "state": "open",
-                  "checks": {"state": "queued", "total": 1, "queued": 1}
-                },
-                {"url": "https://github.com/example/shop/pull/4", "number": 4, "state": "open"}
-              ]
-            },
-            {
-              "dir": "../docs",
-              "repo": "github.com/example/docs",
-              "commit": {"sha": "a1", "checks": {"state": "passed", "total": 2, "passed": 2}}
-            },
-            {
-              "dir": "../api",
-              "repo": "github.com/example/api",
-              "tags": [{"name": "v1.0.0", "sha": "b1", "checks": {"state": "passed", "total": 2, "passed": 2}}]
-            }
-          ]
-        }
-      },
-      "expected": {
-        "lines": [
-          {"name": "shop", "branch": "search", "pulls": [1, 2, 3, 4]},
-          {"name": "docs", "branch": "guide"},
-          {"name": "api", "branch": "limits", "tags": ["v1.0.0"]}
-        ],
-        "more": 0,
-        "problems": 0
-      }
-    },
-    {
       "name": "a failed check unless all passed",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "choices": {"repositories": "at_most", "most_repositories": 1, "checks": "unless_passed"},
+        "choices": {"branches": "up_to_1", "pulls": "checks_unless_passed"},
         "session": {
           "id": "a",
           "last_prompt_at": "2026-12-18T11:00:00.000Z",
@@ -1056,7 +934,7 @@
       "name": "the checks of a pull request that is over",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "choices": {"repositories": "at_most", "most_repositories": 1},
+        "choices": {"branches": "up_to_1"},
         "session": {
           "id": "a",
           "last_prompt_at": "2026-12-18T11:00:00.000Z",
@@ -1084,7 +962,7 @@
       "why": "The session read the docs a moment ago, and changed the API and the shop before that.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "choices": {"repositories": "at_most", "most_repositories": 5},
+        "choices": {"branches": "up_to_5"},
         "session": {
           "id": "a",
           "last_prompt_at": "2026-12-18T11:00:00.000Z",
@@ -1125,7 +1003,7 @@
       "why": "The one that was changed before the prompt still comes first.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "choices": {"repositories": "at_most", "most_repositories": 5},
+        "choices": {"branches": "up_to_5"},
         "session": {
           "id": "a",
           "last_prompt_at": "2026-12-18T11:00:00.000Z",
@@ -1151,7 +1029,7 @@
       "name": "one left with an open pull request comes after those worked in",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "choices": {"repositories": "at_most", "most_repositories": 5},
+        "choices": {"branches": "up_to_5"},
         "session": {
           "id": "a",
           "last_prompt_at": "2026-12-18T11:00:00.000Z",

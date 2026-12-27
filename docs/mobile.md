@@ -83,14 +83,14 @@ A **view** is a tab with one panel: a name, a [panel type](design.md#panel-types
 
 ### Session layouts
 
-A layout says which parts of a session show in a list, and how, as [on the desktop](design.md#session-layouts). [What a layout says](milestones.md#what-a-layout-says-there) has every choice, and [the built-in ones](#what-the-built-in-layouts-show) are below.
+A layout says which parts of a session show in a list, and how, as [on the desktop](design.md#session-layouts). It has [the desktop's choices](design.md#the-choices), but for the title, the place of the pills and the working time. [The built-in ones](#what-the-built-in-layouts-show) are below.
 
 - **A view follows the default layout** until it chooses one, and so does a view whose layout is gone. **Default (Full)** names the one that it follows now. Below the choice, the form shows the preview of the layout.
 - **The page Session layouts** is below the collectors, and the form of a view leads there too. It adds, duplicates, renames and deletes layouts, resets the built-in ones, and sets the default. Each says how many views use it, and the ones that follow the default count for the default layout. Deleting asks first, and the views of the deleted one follow the default then. When it was the default itself, Full takes its place.
 - **The page of a layout** has its name, a preview and the choices, in sections like the groups of the desktop's window. A change counts at once, in every view that uses the layout. A built-in one keeps its name and cannot be deleted. **Reset**, which asks first, puts it back as it came.
 - **The preview** stays at the top, in about a third of the height. With large text, or on a phone held sideways, it scrolls with the choices. In a wide window of the iPad it stands beside them. Its rows are those of the real list, with invented sessions, and nothing in them can be tapped.
-- **The branches** show as one line, as at most 1 to 5 lines, or not at all. A layout with a larger number shows five and keeps its number until another is chosen. So does one with "all", and one with the bar of the context size, which shows as a pie.
-- **The checks** cannot be chosen while the pull requests are hidden, as they show only beside them.
+- **The branches** show as one line, as up to 1, 2, 3 or 5 lines, or not at all. All of them are not offered, as one session could fill the screen.
+- **How the rows look** is one setting for all views, at the top of the page **Session layouts**: the highlight of the last active session, the space between sessions, and the shade of every other one. They are [the desktop's](design.md#the-rows-of-all-lists). At first there is no highlight, small space and no shade.
 - **The title is always on a line of its own,** and the pills are at the left, so there is no choice for either.
 - **TalkBack and VoiceOver** say the full name of a symbol or an icon, as a phone has no tooltips. A session's details have it in words.
 
@@ -165,13 +165,13 @@ What the [desktop's row](design.md#a-sessions-line) has, in the order of its nar
 3. the project, account and machine that the groups don't name, in this order, as pills in the desktop's colors and with its icons, the category, and the context size as a pie with its percentage. The tokens are in the details. A [layout](#what-the-built-in-layouts-show) can add the agent, whose pill says its short name, such as "claude";
 4. the [most important](design.md#the-order-of-repositories) repository's pull request and checks, with "+2" for the others, or a line for each branch, up to a number of them. Then those with a problem come first, each with what is wrong ("#21 conflict"), and the last line ends with "+5 more", or in red "+5 more, 2 with a problem". [Old pull requests](design.md#a-sessions-line) are left out as they are there.
 
-- **What a row has comes from a [session layout](milestones.md#what-a-layout-says-there),** the one of [its view](#session-layouts). Its list works it out once (`ListLook`), and not each row.
+- **What a row has comes from a [session layout](#session-layouts),** the one of [its view](#session-layouts). Its list works it out once (`ListLook`), and not each row.
 - **Without its status,** a session shows its state in that place. With neither, what is left of the first line stays there, and the pills begin it. The line goes when nothing is left.
 - **What I say of a session,** its level, its note and its switches, has a place in the row too ([Attention](#attention)).
 - **A bold title** is [news that I have not seen](collector.md#seen-and-unseen), [as on the desktop](design.md#a-sessions-line), and all other titles are plain. On Android and iOS (December 2026) it is so in every view of sessions and every layout, by `unseen_since` alone. TalkBack and VoiceOver say "New since you last looked" after the title. Bold letters are wider: a title that they would give one more line is cut instead, so the row has the same height with news and without. The titles in Activity, Notifications and Hours name what an entry is about, and stay as they are. With **Bold Text,** a setting of iOS, all titles are heavier, and those with news still more.
 - **A session that sent a notification** has [the desktop's bell](design.md#a-sessions-line) beside its title for 5 minutes, in every layout, and it goes earlier by the same rules. TalkBack and VoiceOver say what it was and how long ago. When the app connects, it asks for what came meanwhile (`GET /notices`), as the stream tells only of what comes from then on. What the collector [held back from phones](collector.md#phones-only-when-away) has no bell there.
 - **The stripes and the highlight** of the last active session go by [the desktop's rules](design.md#a-sessions-line): the stripes start again in each group, and the highlight goes before them.
-- **To look at a layout** without a collector: on iOS start the app with `-sample now -layout compact`, or with a layout's choices in place of its ID (`-layout '{"stripes": true}'`). It is then the default layout. `-sample layouts`, `layout`, `layoutBuiltIn` and `viewLayout` show the pages, `-scrolled YES` their end, and `-turned YES` an iPhone on its side. Android Studio shows `LayoutPreview`.
+- **To look at a layout** without a collector: on iOS start the app with `-sample now -layout compact`, or with a layout's choices in place of its ID (`-layout '{"summary": false}'`). It is then the default layout. `-sample layouts`, `layout`, `layoutBuiltIn` and `viewLayout` show the pages, `-scrolled YES` their end, and `-turned YES` an iPhone on its side. Android Studio shows `LayoutPreview`.
 
 Possibly stuck, stale and failing checks show as they do there. There are no tooltips, so what the desktop has in them is in the details.
 
@@ -183,13 +183,13 @@ Their values were chosen on pictures of a busy day on a phone and a tablet, and 
 |---|---|---|
 | **Full** | everything | Every part but the agent. The project, the account and the machine show unless the list is grouped by them, and the account only when there are several. |
 | **Compact** | as many sessions as fit | The state and the status are symbols, and the progress is a count. There is no summary and no branch, but for a pull request with a problem. Of the pills, the project and the machine show unless the list is grouped by them. The context size shows from 80%. |
-| **Calm** | what matters now | The status is in words, also when it says the same as the state. The summary stays. There are no branches, pull requests or progress, and the context size shows from 80%. The only pill is the project, unless the list is grouped by it. The rows have more space. |
+| **Calm** | what matters now | The status is in words, also when it says the same as the state. The summary stays. There are no branches, pull requests or progress, and the context size shows from 80%. The only pill is the project, unless the list is grouped by it. |
 | **Pull requests** | how the branches stand | At most five branches have a line each, those with a problem first, with all their checks. There is no summary, progress or context size. The only pill is the project, unless the list is grouped by it. |
 
 - **Compact has fewer pills than the desktop's.** With all four, most rows needed a line for the pills alone, and Compact was hardly shorter than Full. With two, they fit beside the symbols, so most sessions have two lines.
 - **Calm leaves the pull requests out,** as the status says in words when one is blocked.
 - **Pull requests keeps five lines,** as a session with so many branches is what it is for. Most have one.
-- **None has stripes or the highlight.** A line between the rows parts them already, and the shade is close to that of the groups' headings, which are never far from it on a phone.
+- **There are no stripes and no highlight at first.** A line between the rows parts them already, and the shade is close to that of the groups' headings, which are never far from it on a phone.
 
 ### A session
 

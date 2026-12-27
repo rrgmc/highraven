@@ -605,10 +605,9 @@ A **session layout** says how [a session's line](#a-sessions-line) looks in a li
 It opens from **Edit Layouts…** in the panel's menu, with the layout of that panel selected, and from **Session Layouts** in the toolbar and **View > Session Layouts…**, with the default selected. It opens only once. **Edit…** beside the choice in a panel's settings opens the dialog of the layout that is chosen there, without this window.
 
 - **At the left** are the layouts, and at the right the preview of the selected one. A toolbar above them has the commands: add, edit, duplicate, delete, reset and make default. Each counts at once, and deleting and resetting ask first.
-- **Adding, editing and duplicating open a dialog of their own** for one layout, with its name, every choice, and the preview below them. The choices are in three tabs with two groups each (title and rows, pills and numbers, work and branches), as all of them at once were too much. No tab scrolls, and the preview is in sight in each, also on a small screen (1000 by 600). **OK** applies the changes to every list that uses the layout, and **Cancel** drops them.
+- **Adding, editing and duplicating open a dialog of their own** for one layout, with its name, every choice at the left, and the preview at the right. The choices are on one page in three groups: the first line, the pills, and the work. On a small screen the choices scroll, and the preview stays in sight. **OK** applies the changes to every list that uses the layout, and **Cancel** drops them.
 - **Both say how many panels use the layout:** those of all dashboards of this computer, open, closed or in windows of their own. Panels that follow the default count for the default, as do those whose layout is gone.
 - **A built-in layout** can be edited but for its name, and not deleted. **Reset…** is for one that was changed. The window says which layouts are built in, and whether you changed them.
-- **A choice without effect** is disabled: the number of branches unless there are "at most" so many, the checks when the pull requests are hidden, the place of the title when the state and the status are both hidden, and the place of the state when either is hidden or the title is beside the status.
 - **The preview** has the rows of the real list, drawn by the same code, and follows each choice at once, before **OK**. The tab **View** of a panel's settings has it too, for the layout chosen there. A switch shows its wide or its narrow form. Where the window has no room for the wide form (600 pixels), the preview scrolls sideways.
 - **The sessions of the preview are invented** and are part of the program (`PreviewSessions.cpp`), so that every part shows: one asks something, one works through a list of tasks with three quiet branches, one has seven branches, four of them with a problem, and one failed. They differ in project and machine, and agree in account and agent. The pills have the looks that you chose for the agent. Nothing in the preview can be clicked, and its times stand still.
 - **It needs no collector.** The delegate takes the time, whether it is live, the looks of the pills and the colors of the groups from a `SessionContext`. `CollectorData` is one for the real lists, and the preview has its own.
@@ -617,28 +616,26 @@ It opens from **Edit Layouts…** in the panel's menu, with the layout of that p
 
 | Part | Choices |
 |---|---|
-| Agent state, and work status | a label, a symbol, or hidden, for each |
-| Title | beside the status, or on a line of its own |
-| Place of the state | before the status, or before a title that is on a line of its own |
-| Project, account, agent, machine | for each: always, unless the list is grouped by it (the account: also only with more than one), as an icon, or hidden |
+| Agent state, and work status | a label, or a symbol, for each |
+| Title | beside the status, on a line of its own, or on a line of its own with the state |
+| Project, account, agent, machine | for each: with its name, as an icon, or hidden |
 | Place of the pills | at the right, or at the left |
-| Progress | a piece for each step, a whole bar with the percentage, only the count beside the title, or hidden |
-| Summary | shown or hidden |
-| Repositories and branches | all, at most a number of them (1 to 20), or hidden |
-| Pull requests | all, only those with a problem, or hidden |
-| Checks | always, unless all passed, or hidden |
-| Context size | percentage and pie, tokens and bar, tokens, only from 80%, or hidden |
-| Working time, and last activity | shown or hidden, for each |
-| Rows | the space between them (three sizes), stripes, the highlight of the last active session, and whether it fades |
+| Progress | on a line of its own, only the count beside the title, or hidden |
+| Branches | all, up to 1, 2, 3 or 5, or hidden |
+| Pull requests | with their checks, with checks unless all passed, only with a problem, or hidden |
+| Context size | always, only from 80%, or hidden |
+| Summary, last activity, and working time | shown or hidden, for each |
 
-- **The state before the title:** the first line then has the status and what waits beside it, and the state's circle or label is beside the title. Of two symbols or two labels that say the same, only the state's shows, so the first line has none. It keeps its place, so that all rows are alike. Without a state or a status there is nothing to part, so the choice has no effect.
-- **A hidden state or status** leaves the colored edge of the row, and the details window has both.
+How the rows themselves look is [one setting for all lists](#the-rows-of-all-lists), and no part of a layout.
+
+- **Fewer choices than before** (December 2026): there were 22, in three tabs, and some had an effect only with others. What nobody used, or what differed little from another one, is gone, and those that belong together are one. So every choice always has an effect, and none is disabled.
+- **The state with the title:** the first line then has the status and what waits beside it, and the state's circle or label is beside the title. Of two symbols or two labels that say the same, only the state's shows, so the first line has none. It keeps its place, so that all rows are alike.
 - **With a limit on the branches,** those with a problem come first, then the usual order. In a line with several pull requests, too, also before [what runs](#a-sessions-line). [Branches that share a line](#a-sessions-line) count as one for the limit. The last line ends with "+5 more", which counts every branch, with their names in the tooltip. When some of those have a problem it is red and says "+7 more, 1 with a problem", and the tooltip says which. Where room is short, only "+7 more" or "+7" is left, still in red.
 - **A problem** is an open pull request with a conflict, a request for changes or a failed check, or a failed check of a tag or of a branch with no pull request. The default branch does not count, as for the badge "checks failing".
-- **Only with a problem:** the other pull requests and tags have no chip. The repositories that the session works in keep their lines.
-- **Hidden checks** leave out the bars. A failed check is then in the tooltip of its pull request's chip. "Unless all passed" shows those that run or failed.
-- **"Unless grouped by it"** leaves out what the groups of the list name, at any level, as the heading says it already. It does not go by the sessions: a pill shows also when all of them have the same one. "As an icon" leaves it out too. Only "Always" repeats it.
-- **The account also goes by the accounts that the collector has,** and the choice is called "With more than one account". So its pill shows while a single one of several is at work, unless the list is grouped by it. Accounts with one name count as one, and so do all those without a name.
+- **Only with a problem:** the other pull requests and tags have no chip. The repositories that the session works in keep their lines. The checks show unless all passed.
+- **Checks unless all passed** shows those that run or failed.
+- **A pill is left out when the list is grouped by it,** at any level, as the heading says it already. It does not go by the sessions: a pill shows also when all of them have the same one.
+- **The account's pill also goes by the accounts that the collector has:** it shows only when there are several. So it shows while a single one of them is at work. Accounts with one name count as one, and so do all those without a name.
 - **Pills at the left** follow the status, or the title when that is beside the status. The numbers stay at the right.
 - **With the title on a line of its own,** pills at the left start at one place in all rows. It is the width of the widest usual label of a status, so that it is known before a session has it. A wider one moves the place for all rows, and it does not move back while the list is open. It is never past half of the row. A narrow panel has its pills at the left with either choice, and the common start only with "left".
 - **As an icon,** a pill has no name. Its tooltip has it.
@@ -646,38 +643,48 @@ It opens from **Edit Layouts…** in the panel's menu, with the layout of that p
 - **A hidden column takes no room.** With "only from 80%" the context has a column only while a session of the list is that full.
 - **A narrow panel** has the line of the pills and the numbers only when it has something to show there. Otherwise the category, and a context that is nearly full, stand beside the title.
 
+#### The rows of all lists
+
+**File > Settings…** has the page **Session Lists**, for every list of the program. These are about my taste and my screen, not about what a list is for:
+
+| Setting | Choices | At first |
+|---|---|---|
+| Highlight the last active session | off, for 15 seconds, or always | for 15 seconds |
+| Space between sessions | small, medium, or large | small |
+| Shade every other session | on or off | on |
+
+[The colors of the rows](#the-colors-of-the-rows) says what the highlight and the shade do. An exported dashboard has none of these.
+
 #### The built-in layouts
 
-- **All four shade every other row,** as a new layout does, and none has the working time. That is in the [details window](#session-details).
+- **None has the working time.** That is in the [details window](#session-details).
 - **Full** has every other part. Its pills show unless the list is grouped by them, and the account's when there are also several. A new layout begins with the same choices.
-- **Compact** has the most in the fewest lines. The state and the status are symbols. The progress is a count beside the title, and the context a number. The pills are those of Full. There is no summary. At most two branches show, and no checks that all passed, so a session with nine branches takes three lines.
-- **Calm** is a dot, the status in words and the title, the last activity at the right, and one dim line with the summary. The status is in words, such as "PR blocked", as the branches and pull requests are hidden. The context shows from 80%. There is more space between the rows.
+- **Compact** has the most in the fewest lines. The state and the status are symbols. The progress is a count beside the title, and the context a percentage. The pills are those of Full. There is no summary. At most two branches show, and no checks that all passed, so a session with nine branches takes three lines.
+- **Calm** is a dot, the status in words and the title, the last activity at the right, and one dim line with the summary. The status is in words, such as "PR blocked", as the branches and pull requests are hidden. The context shows from 80%.
 - **Pull requests** is for following branches and checks: at most five branches, those with a problem first, with all their pull requests and checks. There are no pills but the project, no progress, summary or context.
 
 #### The file
 
-The layouts are in `ui/layouts.json`, one file for the program. Choices are saved as texts, so that they can get more values. A value or a key that a version does not know shows as in Full, and is written back. A file that cannot be read, or that a newer version made in a way this one could damage, is left alone, and every list then looks as in Full.
+The layouts are in `ui/layouts.json`, one file for the program. Choices are saved as texts, so that they can get more values. A value or a key that a version does not know shows as in Full, or as the rows are at first, and is written back. A file that cannot be read, or that a newer version made in a way this one could damage, is left alone, and every list then looks as in Full.
 
 ```jsonc
 {
   "version": 1, "default": "…", // the ID of a layout; built in are "full", "compact", "calm" and "pull_requests"
+  "rows": { // of all lists
+    "highlight": "fades", // or "stays", "off"
+    "spacing": "tight", // or "medium", "wide"
+    "stripes": true },
   "layouts": [ // with the built-in ones only when they were changed
     { "id": "…", "name": "Mine", "choices": {
-        "state": "symbol", "status": "label", // or "hidden"
-        "title": "beside", // or "below"
-        "state_place": "status", // or "title", for a title that is "below"
-        "project": "unless_grouped", "account": "always", "agent": "icon", "machine": "hidden", // each: one of these
+        "state": "symbol", "status": "label", // each: one of these
+        "title": "beside", // or "below", "below_with_state"
+        "project": "name", "account": "name", "agent": "icon", "machine": "hidden", // each: one of these
         "pills": "right", // or "left"
-        "progress": "segments", // or "bar", "count", "hidden"
-        "summary": false,
-        "repositories": "at_most", // or "all", "hidden"
-        "most_repositories": 3, // for "at_most"
-        "pulls": "all", // or "problems", "hidden"
-        "checks": "always", // or "unless_passed", "hidden"
-        "context": "pie", // or "bar", "number", "from_80", "hidden"
-        "working_time": false, "last_activity": true,
-        "spacing": "tight", // or "medium", "wide"
-        "highlight_latest": true, "highlight_fades": true, "stripes": true } }
+        "progress": "line", // or "count", "hidden"
+        "branches": "up_to_3", // or "all", "up_to_1", "up_to_2", "up_to_5", "hidden"
+        "pulls": "all", // with their checks; or "checks_unless_passed", "problems", "hidden"
+        "context": "pie", // or "from_80", "hidden"
+        "summary": false, "last_activity": true, "working_time": false } }
   ]
 }
 ```
@@ -703,8 +710,8 @@ These lists have a line for everything that happened, so each line is quiet: pil
 
 All of these are backgrounds, faint enough for the text and the badges on them:
 
-- **The last active session of each group** has a pale cyan background, unless the [layout](#session-layouts) leaves it out. It shows only in a list that is not sorted by last activity, where it would always be the first, and in groups of two or more. The tooltip of its age says what the color means. It fades within 2 s once the session's last event is 15 s old, and comes back with the next one. Where the system is set to less motion, it goes at once. A layout can keep it (`highlight_fades`). The preview of a layout always shows it.
-- **Stripes** shade every other session, when the layout has them. They start again in each group. The highlight goes before them.
+- **The last active session of each group** has a pale cyan background, unless [the settings](#the-rows-of-all-lists) leave it out. It shows only in a list that is not sorted by last activity, where it would always be the first, and in groups of two or more. The tooltip of its age says what the color means. It fades within 2 s once the session's last event is 15 s old, and comes back with the next one. Where the system is set to less motion, it goes at once. The settings can keep it. The preview of a layout shows it whenever the lists do, and there it does not fade.
+- **Stripes** shade every other session, unless [the settings](#the-rows-of-all-lists) leave them out. They start again in each group. The highlight goes before them.
 - **Group rows** have no color at first. A list can give all of them one, or another one to each. A category, a status and a state then have their own color. The other groups get the one of twelve that the fewest have, and keep it.
 - **A group's own color** is in its menu, under **Group Color**. It goes before what the list says, and shows in every list of this computer. Both kinds are in `ui/config.json`, not in the dashboard and not on the collector, so an exported dashboard has none of them.
 

@@ -20,7 +20,7 @@ UTF-8 JSON, one file for each kind:
 - `name` is the case's own in its file. A test that fails shows it.
 - `why`, which can be missing, says what is not clear from the case. A test ignores it, and `about`.
 - `input` is all that the result depends on. Nothing is taken from the machine: not the time, its zone or the language. Its keys are always those below, so a test can refuse others as typing errors.
-- `expected` is compared whole: a key more or less is a failure too. `session.json` and `look.json` are the exceptions.
+- `expected` is compared whole: a key more or less is a failure too. `session.json`, `look.json` and `rows.json` are the exceptions.
 
 Sessions, settings, states and the other words are those of the [protocol](../../docs/protocol.md). A key that a session does not have is one that the collector left out. Times are RFC 3339, in UTC.
 
@@ -46,8 +46,9 @@ Sessions, settings, states and the other words are those of the [protocol](../..
 | `notice.json` | `notice`, as the collector sends it; `shows_status`, whether a picture with the badge of its status is beside the text | the `title`, `subtitle` and `text` of its [notification](../../docs/design.md#what-a-notification-looks-like); with a project also what its picture has without a chosen icon: the `initials`, and their `color` | `tst_noticecases` |
 | `unseen.json` | `session`; `now`; `utc_offset` of the place | what its line shows of [news that I have not seen](../../docs/protocol.md#seen-and-unseen) ([below](#unseenjson)) | `tst_unseencases` |
 | `look.json` | `choices` of a [session layout](../../docs/design.md#the-file), as a file has them; a `change` of some of them, when it matters | what is `shown`, and what is `written` back | `tst_lookcases` |
+| `rows.json` | `rows`, how the [rows of all lists](../../docs/design.md#the-rows-of-all-lists) look, as a file has it; a `change` of some of it, when it matters | what is `shown`, and what is `written` back | `tst_lookcases` |
 | `pills.json` | `sessions`, in any order; `settings` of the view; `choices` of its layout; `now`; the `accounts` of the collector, when they matter | the pills of each session that has a row | `tst_lookcases` |
-| `branches.json` | `session`; `choices` of the layout, with `at_most` branches; `now` | the `lines` of its branches, how many `more` there are, and how many of those have `problems` | `tst_branchcases` |
+| `branches.json` | `session`; `choices` of the layout, with a limit on the branches; `now` | the `lines` of its branches, how many `more` there are, and how many of those have `problems` | `tst_branchcases` |
 
 The files of the folder `attention` are about [what I say of a session by hand](../../docs/protocol.md#attention). The tests of both phone apps read them too, with the file of the same name beside the folder.
 
@@ -110,7 +111,7 @@ A line is a day's heading, `{"day": "2026-12-18"}`, or an entry by its `cursor`,
 
 `answer` is that of [`GET /hours`](../../docs/protocol.md#what-an-hour-counts). Each of the `hours` has, in order, its heading (`start`, `end`, `counted_seconds`, and `current`, `needs_input`, `stuck` and `ended` when they say something) and its `sessions`, one line each: the `summary`, the `state` and `stuck` when its summary changed in the hour, and all of its times, whichever of them count.
 
-### look.json
+### look.json and rows.json
 
 `shown` and `written` have only the keys that the case is about, so compare those alone. A desktop and a phone have other values in Full, and a phone does not offer every choice, so a case names only what both read in the same way.
 
@@ -120,7 +121,7 @@ A line is a day's heading, `{"day": "2026-12-18"}`, or an entry by its `cursor`,
 
 ### pills.json
 
-`expected` has the ID of each session that has a row, with its pills in their order: `project`, `account`, `agent` and `machine`. One without its name is `icon:project`. With `unless_grouped`, what the groups of the list name has no pill, and the account has one only when the `accounts` have more than one name. Those without a name count as one.
+`expected` has the ID of each session that has a row, with its pills in their order: `project`, `account`, `agent` and `machine`. One without its name is `icon:project`. What the groups of the list name has no pill, and the account has one only when the `accounts` have more than one name. Those without a name count as one.
 
 ### branches.json
 
@@ -144,8 +145,8 @@ What the desktop does in another way, or not at all ([M24](../../docs/milestones
 | `rule` | From | `expected` |
 |---|---|---|
 | `choices` | `choices`, as in `look.json` | as there: what is not offered on a phone |
-| `branches` | `session`, `choices`, `now`, as in `branches.json` | as there: "all", and more than a phone offers |
-| `one_line` | the same, for one line or for hidden branches | `name`, `branch`, the number of the `pull` or null, and how many `others`; or null for no line |
+| `rows` | `rows`, as in `rows.json` | as there: how they are at first |
+| `one_line` | `session`, `choices`, `now`, as in `branches.json`, for one line or for hidden branches | `name`, `branch`, the number of the `pull` or null, and how many `others`; or null for no line |
 | `built_in` | `id` of a built-in layout | its `name`, and its `choices` |
 
 - **`choices` in `expected`** are only those unlike Full, for the last two rules. The case "nothing is said" has those of Full.
