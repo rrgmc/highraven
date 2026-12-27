@@ -1,0 +1,3 @@
+- windows: with PowerShell as the shell of Claude Code, whether `/highraven-progress every 1 minute` sends its one line with the `·` between its parts intact. `tst_sessionqueues` and `tst_progresstext` read it from UTF-8 files.
+- linux: `tst_sessionrows` and `tst_sessionwindows`, which draw the bar in pieces and the pie with other fonts.
+- sanitizers: `SessionQueues::lookForMilestone()` reads the transcript on another thread while events of the same session go on (`tst_sessionqueues`).

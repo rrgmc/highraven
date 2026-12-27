@@ -105,6 +105,11 @@ std::optional<WatcherConfig> parsed(const QJsonObject &json, WatcherConfig confi
                 .arg(Usage::kMostMinutes));
     }
 
+    if (const QJsonValue sends = json.value("send_load"_L1); sends.isBool())
+        config.sendLoad = sends.toBool();
+    else if (!sends.isUndefined())
+        return fail(u"\"send_load\" is neither true nor false"_s);
+
     QString ecAppLogError;
     const auto ecapplog = EcAppLogSettings::fromJson(json.value("ecapplog"_L1), ecAppLogError);
     if (!ecapplog)
@@ -171,6 +176,8 @@ bool WatcherConfig::change(const AppPaths &paths, const WatcherConfig &before,
             usage.insert("interval_minutes"_L1, qint64(now.interval.count()));
         json->insert("usage"_L1, usage);
     }
+    if (after.sendLoad != before.sendLoad)
+        json->insert("send_load"_L1, after.sendLoad);
     // Watcher does not start with a wrong one, so none is written.
     if (!parsed(*json, {}, error)) {
         error = inTheFile(paths, error);

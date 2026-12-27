@@ -40,6 +40,8 @@ const QList<ApiRoute> &apiRoutes()
         {"PUT", u"/looks"_s, Viewer},
         {"GET", u"/usage"_s, Viewer},
         {"POST", u"/usage"_s, EventSender},
+        {"GET", u"/load"_s, Everything},
+        {"POST", u"/load"_s, EventSender},
         {"PUT", u"/projects/{project}/category"_s, Everything},
         {"GET", u"/machines"_s, Everything},
         {"PUT", u"/machines/this/collector"_s, Secondary},

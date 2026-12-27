@@ -346,6 +346,7 @@ void LiveStreamTest::tellsWhatIHaveSeen()
     QTRY_VERIFY(ui.count("session") == 2 && phone.count("session") == 2);
     QJsonObject before = news;
     before.remove("unseen_since"_L1);
+    before["seen_until"_L1] = timeToText(kNoon + 1s);
     QCOMPARE(ui.messages().last().data, before);
     QCOMPARE(phone.messages().last().data, before);
 }
@@ -550,6 +551,7 @@ void LiveStreamTest::tellsAViewerWhatItMayRead()
     usage.takenAt = kNoon;
     usage.trouble = UsageReading::Trouble::NoPlan;
     server.board->usage().take({usage}, 1, u"laptop"_s);
+    server.board->loads().take({.cpu = 20, .memory = 40}, 1, u"laptop"_s);
     server.board->tellForgeTroubles();
     server.board->addNotice(aNotice(kNoon));
     QCOMPARE(server.send("PUT", u"/settings"_s, {{"rules"_L1, QJsonObject{{"stuck"_L1, "1h"_L1}}}})
@@ -578,6 +580,13 @@ void LiveStreamTest::tellsAViewerWhatItMayRead()
     }
     QCOMPARE(phone.messages().last().data, QJsonObject());
     QCOMPARE(ui.count("forge_access"), 0); // it hears it as `settings`
+    // No app for phones shows how busy a computer is, so no message about it wakes one.
+    QCOMPARE(phone.count("load"), 0);
+    QCOMPARE(ui.count("load"), 1);
+    for (const Reader::Message &message : ui.messages()) {
+        if (message.event == "load")
+            QCOMPARE(message.data, server.get(u"/load"_s).json);
+    }
 }
 
 // GET /stream?only=notices, as an app in the background keeps it.

@@ -202,16 +202,16 @@ private slots:
 
     void followsTheUsage()
     {
-        using UsageState = CollectorData::UsageState;
+        using PartState = CollectorData::PartState;
         UsageReading reading;
         reading.agent = "claude";
         reading.accountId = "0a1b";
         reading.takenAt = kNoon;
         reading.limits = {{.minutes = 300, .used = 24}};
         server->board->usage().take({reading}, 1, "laptop");
-        QCOMPARE(data->usageState(), UsageState::Loading);
+        QCOMPARE(data->usageState(), PartState::Loading);
         data->start();
-        QTRY_COMPARE(data->usageState(), UsageState::Loaded);
+        QTRY_COMPARE(data->usageState(), PartState::Loaded);
         QCOMPARE(data->usage().size(), 1);
         QCOMPARE(data->usage().first().machine, QStringLiteral("laptop"));
         QCOMPARE(data->usage().first().limits, reading.limits);
@@ -225,6 +225,25 @@ private slots:
         choice->known[0].id = "another";
         emit choice->currentChanged();
         QVERIFY(data->usage().isEmpty());
+    }
+
+    void followsTheComputers()
+    {
+        using PartState = CollectorData::PartState;
+        server->board->loads().take({.cpu = 10, .memory = 40}, 1, "laptop");
+        QCOMPARE(data->machineLoadsState(), PartState::Loading);
+        data->start();
+        QTRY_COMPARE(data->machineLoadsState(), PartState::Loaded);
+        QCOMPARE(data->machineLoads(), server->board->loads().current());
+        QCOMPARE(data->machineLoads().first().cpu, std::optional(10));
+
+        server->board->loads().take({.cpu = 20, .memory = 41}, 1, "laptop");
+        QTRY_COMPARE(data->machineLoads().first().cpu, std::optional(20));
+
+        // Another collector has its own.
+        choice->known[0].id = "another";
+        emit choice->currentChanged();
+        QVERIFY(data->machineLoads().isEmpty());
     }
 
     // Archived sessions are asked for only while someone shows them.

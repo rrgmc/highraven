@@ -1,0 +1,3 @@
+- The details of a session begin with what happened since you last looked: finished steps, pull requests, questions and the newest summary.
+- Summaries and progress reports at an interval say when the next one is due and when they end.
+- While `/highraven-progress` runs at an interval, Claude Code also reports at milestones, in the middle of a long turn too.

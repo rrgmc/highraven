@@ -63,9 +63,11 @@
 #include "ui/rows/NoticePicture.h"
 #include "ui/rows/RowDelegate.h"
 #include "ui/rows/RowListView.h"
+#include "ui/rows/SessionColumnView.h"
 #include "ui/rows/SessionParts.h"
 #include "ui/sessions/AccountsDialog.h"
 #include "ui/sessions/AttentionNoteDialog.h"
+#include "ui/sessions/ComputersSettingsDialog.h"
 #include "ui/sessions/IconPicker.h"
 #include "ui/sessions/PanelSettingsDialog.h"
 #include "ui/sessions/PillsDialog.h"
@@ -589,6 +591,7 @@ struct Pictures {
             return feed && feed->model()->rowCount() > 10;
         });
         take(window, "sessions");
+        columns(window, panels);
         colorsAndDetails(window, panels);
         PillLooks looks;
         for (const SessionPointer &known : panels.data.sessions().values()) {
@@ -898,7 +901,7 @@ struct Pictures {
                       {.minutes = 10080, .scope = "Gemini Models"}};
         UsageReading key = reading("claude", "a3", "~/.claude-key");
         key.trouble = UsageReading::Trouble::NoPlan;
-        panels.data.setUsage(CollectorData::UsageState::Loaded, {work, home, codex, agy, key});
+        panels.data.setUsage(CollectorData::PartState::Loaded, {work, home, codex, agy, key});
         const std::unique_ptr<PanelWidget> panel(
             panels.registry.type("usage").createWidget(nullptr));
         panel->setSettings({});
@@ -929,6 +932,42 @@ struct Pictures {
         UsageSettingsDialog dialog(panels.data, {}, nullptr, PanelLook{"Accounts", "#3b82f6"});
         dialog.show();
         take(dialog, "usage-settings");
+        dialog.hide();
+    }
+
+    // How busy the computers are, wide and narrow, and the panel's settings.
+    void computers() const
+    {
+        testing::RealPanels panels;
+        const Time now = currentTime();
+        const auto load = [now](const char *name, std::optional<int> cpu, std::optional<int> memory,
+                                std::chrono::seconds age) {
+            return MachineLoad{
+                .cpu = cpu, .memory = memory, .machine = QLatin1String(name), .takenAt = now - age};
+        };
+        using namespace std::chrono_literals;
+        panels.data.setMachineLoads(CollectorData::PartState::Loaded,
+                                    {load("attic", 62, 71, 47min), load("build-server", 97, 83, 9s),
+                                     load("desktop", 4, 38, 21s), load("laptop", 81, 96, 3s),
+                                     load("nas", std::nullopt, 24, 12s)});
+        const std::unique_ptr<PanelWidget> panel(
+            panels.registry.type("computers").createWidget(nullptr));
+        panel->setSettings({});
+        if (QWidget *button = panel->headerWidget()) // it is the frame's, and there is none here
+            button->hide();
+        for (const auto &[width, name] :
+             {std::pair{1100, "computers-very-wide"}, std::pair{760, "computers"},
+              std::pair{500, "computers-less-wide"}, std::pair{380, "computers-narrow"},
+              std::pair{200, "computers-very-narrow"}}) {
+            panel->resize(width, 260);
+            panel->show();
+            take(*panel, name);
+        }
+        panel->hide();
+
+        ComputersSettingsDialog dialog(panels.data, {}, nullptr, PanelLook{"Computers", {}});
+        dialog.show();
+        take(dialog, "computers-settings");
         dialog.hide();
     }
 
@@ -1071,6 +1110,46 @@ struct Pictures {
         detailsPanel(window);
         testing::useLook(panels.data, {});
         panel->setSettings(original);
+        window.resize(size);
+        settle();
+    }
+
+    // The groups side by side: with room, without, with headings in them, and with the details.
+    void columns(MainWindow &window, testing::RealPanels &panels) const
+    {
+        auto *panel = window.findChild<SessionListPanel *>();
+        const QJsonObject original = panel->settings();
+        const QSize size = window.size();
+        window.resize(1700, 950);
+        testing::useLook(panels.data, {.stripes = true});
+        panel->setSettings({{"group", QJsonArray{"project"}},
+                            {"group_columns", true},
+                            {"group_icons", true},
+                            {"order", "title"},
+                            {"pinned", QJsonArray{"project=example%2Fsite"}}});
+        panel->showSession("claude:checkout");
+        take(window, "sessions-columns");
+        testing::useLook(panels.data, {});
+        panel->setSettings({{"group", QJsonArray{"state"}},
+                            {"group_columns", true},
+                            {"group_colouring", "each"},
+                            {"collapsed", QJsonArray{"state=error", "state=working"}}});
+        take(window, "sessions-columns-by-state");
+        panel->setSettings({{"group", QJsonArray{"category", "project"}},
+                            {"group_columns", true},
+                            {"group_colouring", "each"}});
+        window.resize(1700, 600);
+        settle();
+        for (auto *column : panel->findChildren<SessionColumnView *>())
+            column->verticalScrollBar()->setValue(150); // the heading stays
+        take(window, "sessions-columns-headings");
+        window.resize(1700, 950);
+        panel->setSettings(
+            {{"group", QJsonArray{"state"}}, {"group_columns", true}, {"details_beside", true}});
+        panel->showSession("claude:checkout");
+        take(window, "sessions-columns-details");
+        panel->setSettings(original);
+        testing::useLook(panels.data, {});
         window.resize(size);
         settle();
     }
@@ -1924,11 +2003,17 @@ int main(int argc, char *argv[])
     qputenv("QT_MAC_DISABLE_FOREGROUND_APPLICATION_TRANSFORM", "1");
     QApplication application(argc, argv);
     const std::vector<std::pair<QString, void (Pictures::*)() const>> parts{
-        {"windows", &Pictures::all},           {"sessions", &Pictures::sessions},
-        {"layouts", &Pictures::layouts},       {"layouts-window", &Pictures::layoutsWindow},
-        {"collectors", &Pictures::collectors}, {"usage", &Pictures::usage},
-        {"accounts", &Pictures::accounts},     {"settings", &Pictures::settings},
-        {"attention", &Pictures::attention},   {"window-colors", &Pictures::windowColors}};
+        {"windows", &Pictures::all},
+        {"sessions", &Pictures::sessions},
+        {"layouts", &Pictures::layouts},
+        {"layouts-window", &Pictures::layoutsWindow},
+        {"collectors", &Pictures::collectors},
+        {"usage", &Pictures::usage},
+        {"computers", &Pictures::computers},
+        {"accounts", &Pictures::accounts},
+        {"settings", &Pictures::settings},
+        {"attention", &Pictures::attention},
+        {"window-colors", &Pictures::windowColors}};
     const QStringList wanted = application.arguments().sliced(1);
     const bool isKnown = std::ranges::all_of(wanted.mid(1), [&parts](const QString &name) {
         return std::ranges::any_of(parts, [&name](const auto &part) { return part.first == name; });
@@ -1936,7 +2021,7 @@ int main(int argc, char *argv[])
     if (wanted.isEmpty() || !isKnown) {
         qWarning(
             "usage: highraven_pictures <folder> [windows] [sessions] [layouts] [layouts-window] "
-            "[collectors] [usage] [accounts] [settings] [attention] [window-colors]");
+            "[collectors] [usage] [computers] [accounts] [settings] [attention] [window-colors]");
         return 2;
     }
     if (!useSystemTls())

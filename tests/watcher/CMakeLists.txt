@@ -55,6 +55,10 @@ highraven_add_test(tst_usagewatch LABELS slow
     SOURCES tst_usagewatch.cpp
     LIBRARIES highraven_watcher_core highraven_test_support highraven_virtual_time)
 add_dependencies(tst_usagewatch fake_claude fake_codex)
+# How busy this computer is, with a time that the test moves.
+highraven_add_test(tst_loadwatch
+    SOURCES tst_loadwatch.cpp FakeCollector.h
+    LIBRARIES highraven_watcher_core highraven_secure_test_support highraven_virtual_time)
 highraven_add_test(tst_usagesender
     SOURCES tst_usagesender.cpp FakeCollector.h
     LIBRARIES highraven_watcher_core highraven_secure_test_support)

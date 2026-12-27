@@ -267,6 +267,7 @@ From the documentation of 2.1.356, [Run prompts on a schedule](https://code.clau
 - They belong to the session, and run only while it is open and between turns. One that is late runs once, not once for each time it missed.
 - They come later than the line says, by up to half the interval and at most 30 minutes, and end by themselves after 30 days.
 - The prompt fires `UserPromptSubmit` as a typed one does, so [our skills](watcher.md#on-demand) need nothing of their own for it. Tried on 2026-12-23 with 2.1.356 in a session of `claude -p` that stayed open: `/highraven-progress every 1 minute` sent one report at once, and then `/highraven-progress` alone came as the prompt about every minute until `stop`. The same with `/highraven-summary`. Nothing in the prompt says that it was scheduled, so any other scheduled prompt counts as mine.
+- **What Claude writes between two tools** is an `assistant` line of its own in the transcript, with a `text` block. In a session of the desktop app (2.1.358, on 2026-12-27) it was not there yet when the next tool began, about 3 s after its time, and was there half a second later. So it is found when that tool ends, or the next one after a very short one. Our [milestones](watcher.md#on-demand) rely on it. Tried on the same day in `claude -p` with Sonnet and Opus, one small task of four phases each: both wrote the line by themselves in the asked form, Sonnet at one milestone and Opus at three, the last of them at the start of its closing reply.
 
 ## Running `claude -p` for a summary
 

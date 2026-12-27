@@ -201,6 +201,7 @@ A session is **unseen** from the moment it needs me, fails or finishes a turn, u
 | I [set it aside](#set-aside), or give it On Hold while it waits for me, which does the same | yes, all that there is: I have read the question |
 | I close a notification, set another level or a switch, or archive it | no |
 
+- **The apps get the time too,** as the session's [`seen_until`](protocol.md#seen-and-unseen), or that of my last prompt when it is later. With it they say [what happened since I last looked](protocol.md#since-i-last-looked). So opening a session counts its summary and its merged pull requests as seen as well, which can come after all that the session did.
 - **One time is stored** for each session, `seen_until`: how far it had come when I last looked, by the clock of the session's computer, as `known_until` of [a level](protocol.md#a-level-as-a-mark) is. News from after it is unseen. It only moves forward. So a late event, a restart or a clock that is wrong brings no old news back.
 - **What I did in the session itself is worked out** from its events, as `my_prompt_at` is, and stays in its base. So a prompt that comes late counts too.
 - **The news is worked out as well,** with the code that says when a turn has finished. Failed and finished turns from after my last prompt stay in the base when the log's events are deleted, the latest 200 at most.
@@ -226,6 +227,14 @@ The collector keeps [the readings](protocol.md#account-usage) that the watchers 
 - **The ID says that it is the same account** for Claude alone. For Codex and Antigravity it [differs on each machine](watcher.md#accounts), so there each machine has an entry of its own. Entries with one name are not made into one: two accounts can have the same name.
 - **It goes** 7 days after it was taken, and with its machine when that is removed.
 - **No history:** only the newest reading is kept, and no notice comes of it.
+- **A secondary** gets the readings of its own computer, and of [others that report to it](one-app.md#a-secondary-for-other-computers), from their watchers. Nothing is copied from the primary.
+
+## Computer load
+
+The collector keeps [how busy each computer is](protocol.md#computer-load): the newest reading of each, in memory alone. There is no history, and no notice comes of it.
+
+- **A computer that stops sending stays,** with the time of its last reading, so the panel can say how old it is. It goes when the machine is removed, or when the collector restarts.
+- **A computer that was paired again** has another ID and the same name. Its new reading takes the place of the old one once that is out of date, so two computers with one name both stay.
 - **A secondary** gets the readings of its own computer, and of [others that report to it](one-app.md#a-secondary-for-other-computers), from their watchers. Nothing is copied from the primary.
 
 ## Activity

@@ -20,7 +20,8 @@ namespace highraven
 //     "summaries": {"automatic": true, "interval_minutes": 15, "model": "haiku", "claude": "",
 //                   "prompts": 5},
 //     "progress": {"automatic": true, "interval_minutes": 10},
-//     "usage": {"read": true, "interval_minutes": 10}
+//     "usage": {"read": true, "interval_minutes": 10},
+//     "send_load": true
 //   }
 //
 // The collectors are not in it: pairing puts them into a file of their own (paired/PairedList.h).
@@ -61,6 +62,7 @@ struct WatcherConfig {
     Summaries summaries;
     ProgressReports progress;
     Usage usage;
+    bool sendLoad = true;      // how busy this computer is (LoadWatch)
     EcAppLogSettings ecapplog; // off by default
 
     // Without a file, what it would say by default. Gives nothing for one that cannot be read or

@@ -4,6 +4,7 @@
 #include "collector/AttentionTable.h"
 #include "collector/ForgeStore.h"
 #include "collector/ForgeView.h"
+#include "collector/MachineLoads.h"
 #include "collector/SessionTimeline.h"
 #include "collector/StatusNews.h"
 #include "collector/Store.h"
@@ -227,6 +228,9 @@ public:
     // How much of the accounts' plans is used.
     AccountUsage &usage() { return m_usage; }
     const AccountUsage &usage() const { return m_usage; }
+    // How busy the computers are.
+    MachineLoads &loads() { return m_loads; }
+    const MachineLoads &loads() const { return m_loads; }
 
     // The entries older than the one that the cursor `before` names; empty starts at the newest.
     // Of one kind, or of all.
@@ -299,7 +303,7 @@ public:
 
 signals:
     void sessionsChanged(const QSet<QString> &ids);
-    void sessionsDeleted(); // once for all the steps of prune()
+    void sessionsDeleted();   // once for all the steps of prune()
     void categoriesChanged(); // or the projects' defaults
     void accountNamesChanged();
     void looksChanged();
@@ -340,6 +344,7 @@ private:
         AttentionRows attention;                     // what I said of it
         bool stale = false;                          // as it was last told
         Time unseenSince{};                          // the same
+        Time seenUntil{};                            // the same
         QHash<QString, Time> told;                   // by kind, when the last wait told of began
         std::vector<SessionTimeline::Entry> notices; // for the feed
         std::optional<Standing> standing;
@@ -413,6 +418,11 @@ private:
     bool isStale(const Member &member, Time now) const;
     // Session::unseenSince.
     Time unseenSince(const Member &member, Time now) const;
+    // What the details of the session show by now: also a summary and a merge, which can come after
+    // all that the session did.
+    Time shownUntil(const Member &member, Time now) const;
+    // Session::seenUntil.
+    static Time seenUntil(const Member &member);
     // Whether what the clock changes differs from what was last told, which is this from now on.
     bool noteClock(Member &member, Time now) const;
     // What Member::seen is once I have seen the session until `until` too: `before` when that is
@@ -448,6 +458,7 @@ private:
     QStringList m_newKinds; // of statuses, that are on since this start
     Settings m_settings;
     AccountUsage m_usage{m_store, m_settings.clock};
+    MachineLoads m_loads{m_settings.clock};
     const ForgeView *m_forges = nullptr;
     Members m_members;
     Categories m_categories;

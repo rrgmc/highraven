@@ -48,12 +48,15 @@ import com.rangelreale.highraven.OpenSession
 import com.rangelreale.highraven.OpenSession.Found
 import com.rangelreale.highraven.R
 import com.rangelreale.highraven.live.BoardState
+import com.rangelreale.highraven.meaning.Activity
+import com.rangelreale.highraven.meaning.ActivityKind
 import com.rangelreale.highraven.meaning.Checks
 import com.rangelreale.highraven.meaning.ForgeItem
 import com.rangelreale.highraven.meaning.LinkKind
 import com.rangelreale.highraven.meaning.PullStatus
 import com.rangelreale.highraven.meaning.RepoLine
 import com.rangelreale.highraven.meaning.Progress
+import com.rangelreale.highraven.meaning.ReportSchedule
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionState
 import com.rangelreale.highraven.meaning.StatusKind
@@ -70,9 +73,12 @@ import com.rangelreale.highraven.meaning.isLeftOut
 import com.rangelreale.highraven.meaning.isSetAside
 import com.rangelreale.highraven.meaning.items
 import com.rangelreale.highraven.meaning.mayOpen
+import com.rangelreale.highraven.meaning.progressSchedule
 import com.rangelreale.highraven.meaning.repoLines
 import com.rangelreale.highraven.meaning.reportedLeft
 import com.rangelreale.highraven.meaning.secondsLeft
+import com.rangelreale.highraven.meaning.shownProgress
+import com.rangelreale.highraven.meaning.summarySchedule
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -169,6 +175,8 @@ private fun Details(state: BoardState, open: OpenSession, session: Session, acti
     val rows = remember(timeline, zone, openTurns) { timeline?.rows(zone, openTurns).orEmpty() }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item("header") { Header(session, now) }
+        val since = open.sinceLook
+        if (since.isNotEmpty()) item("since") { SinceLook(since, zone) }
         item("attention") { AttentionOnPage(session, canChange = open.found != Found.Unknown, now) }
         item("ask") { Question(session, state.data.sessions, now) }
         session.reportToShow(now)?.let { progress -> item("progress") { Reported(session, progress, now) } }
@@ -293,19 +301,23 @@ private fun guessText(session: Session, now: Instant): String {
     )
 }
 
-/** When it reports again. One can come late, and once one was left out, no other may come. */
+/** What happened since I looked at it before. */
 @Composable
-private fun nextReportText(session: Session, now: Instant): String? {
-    val every = session.progress?.everySeconds?.toLong() ?: 0
-    val at = session.progressAt
-    if (every == 0L || at == null || session.state == SessionState.Ended || now >= at.plusSeconds(2 * every)) return null
-    val due = at.plusSeconds(every)
-    return if (now >= due) {
-        stringResource(R.string.progress_next_due)
-    } else {
-        stringResource(R.string.progress_next_in, Texts.checksLeft(Duration.between(now, due).seconds))
+private fun SinceLook(entries: List<Activity>, zone: ZoneId) = Section(stringResource(R.string.since_look)) {
+    entries.forEach {
+        val text = if (it.kind == ActivityKind.Summary) stringResource(R.string.since_look_summary, it.summary) else Texts.activity(it, zone)
+        Text(text, style = MaterialTheme.typography.bodyMedium)
     }
 }
+
+/** "The next report is due in ~5 min. The reports end at 16:40.", by the words for one that is due, that comes, and for the end. */
+@Composable
+private fun scheduleText(schedule: ReportSchedule, isDue: Int, comes: Int, ends: Int, now: Instant): String = listOfNotNull(
+    schedule.due?.let {
+        if (now >= it) stringResource(isDue) else stringResource(comes, Texts.checksLeft(Duration.between(now, it).seconds))
+    },
+    schedule.ends?.let { stringResource(ends, momentText(it, now)) },
+).joinToString(" ")
 
 /** What the session said when it was asked how far it is. */
 @Composable
@@ -317,7 +329,12 @@ private fun Reported(session: Session, progress: Progress, now: Instant) {
         leftText(session.reportedLeft(now)),
     ).joinToString(", ")
     Section(if (known.isEmpty()) stringResource(R.string.progress) else stringResource(R.string.progress_title, known)) {
-        if (progress.percent != null) ProgressBar(progress.percent, isOld, Modifier.fillMaxWidth())
+        val shown = session.shownProgress(now)
+        if (shown != null && shown.steps.isNotEmpty()) {
+            StepsBar(shown.steps, shown.isOld, Modifier.fillMaxWidth())
+        } else if (progress.percent != null) {
+            ProgressBar(progress.percent, isOld, Modifier.fillMaxWidth())
+        }
         val said = listOf(R.string.progress_goal to progress.goal, R.string.progress_now to progress.now, R.string.progress_next to progress.next)
         said.filter { (_, text) -> text.isNotEmpty() }.forEach { (label, text) ->
             Text(stringResource(label, text), style = MaterialTheme.typography.bodyMedium)
@@ -329,7 +346,9 @@ private fun Reported(session: Session, progress: Progress, now: Instant) {
             },
             if (progress.isGuess) stringResource(R.string.progress_guess) else null,
             if (session.wasAskedSinceReport) stringResource(R.string.progress_outdated) else null,
-            nextReportText(session, now),
+            session.progressSchedule(now)?.let {
+                scheduleText(it, R.string.progress_next_due, R.string.progress_next_in, R.string.progress_ends, now)
+            },
         )
         SmallText(notes.joinToString(" "), maxLines = Int.MAX_VALUE)
     }
@@ -396,6 +415,9 @@ private fun Summary(session: Session, now: Instant) = Section(stringResource(R.s
         if (session.isSummaryOutdated) stringResource(R.string.summary_outdated) else null,
     )
     if (notes.isNotEmpty()) SmallText(notes.joinToString(" · "), maxLines = 3)
+    session.summarySchedule(now)?.let {
+        SmallText(scheduleText(it, R.string.summary_next_due, R.string.summary_next_in, R.string.summary_ends, now), maxLines = Int.MAX_VALUE)
+    }
 }
 
 @Composable

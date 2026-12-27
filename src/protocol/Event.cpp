@@ -353,7 +353,8 @@ QJsonObject Event::toJson() const
         json.insert("tokens"_L1, tokens->toJson());
     if (cache)
         json.insert("cache"_L1, cache->toJson());
-    put(json, "until"_L1, seenUntil);
+    put(json, "until"_L1, type == EventType::Seen ? seenUntil : until);
+    put(json, "every_seconds"_L1, qint64(everySeconds));
     put(json, "summary"_L1, summary);
     put(json, "summary_source"_L1, toText(summarySource));
     if (progress)
@@ -502,6 +503,9 @@ std::optional<Event> Event::fromJson(const QJsonObject &json, QString *error)
             return refuse(u"a summary needs its text"_s);
         if (event.summarySource == SummarySource::None)
             return refuse(u"summary_source is not \"auto\" or \"manual\""_s);
+        event.everySeconds = reportSeconds(json, "every_seconds"_L1);
+        if (event.everySeconds > 0)
+            event.until = timeAt(json, "until"_L1);
     }
     if (is(EventType::ProgressReport)) {
         event.progress = Progress::fromJson(json.value("progress"_L1).toObject());

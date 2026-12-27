@@ -4,6 +4,7 @@
 #include "protocol/Category.h"
 #include "protocol/EventStreamParser.h"
 #include "protocol/ForgeTrouble.h"
+#include "protocol/MachineLoad.h"
 #include "protocol/Notice.h"
 #include "protocol/PillLook.h"
 #include "protocol/Session.h"
@@ -96,6 +97,7 @@ signals:
     void activityChanged();
     void forgeTroublesChanged(const QList<highraven::ForgeTrouble> &troubles);
     void usageChanged(const QList<UsageReading> &usage);
+    void machineLoadsChanged(const QList<MachineLoad> &loads);
     void settingsChanged(); // ask for them again
     // For what the windows show. The notifications come from Notices, which has a stream of its own
     // to every collector.

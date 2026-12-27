@@ -1,0 +1,58 @@
+{
+  "about": "When the next progress report and the next summary of a session come, and when they end, when it sends them at an interval. Null for one that sends none, or no other.",
+  "cases": [
+    {
+      "name": "only when it is asked",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "progress": {"percent": 50}, "progress_at": "2026-12-18T11:55:00.000Z"}},
+      "expected": {"progress": null, "summary": null}
+    },
+    {
+      "name": "one that goes on",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "progress": {"percent": 50, "every_seconds": 600}, "progress_at": "2026-12-18T11:55:00.000Z"}},
+      "expected": {"progress": {"due": "2026-12-18T12:05:00.000Z", "ends": null}, "summary": null}
+    },
+    {
+      "name": "one that ends",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "progress": {"percent": 50, "every_seconds": 600, "until": "2026-12-18T13:00:00.000Z"}, "progress_at": "2026-12-18T11:55:00.000Z"}},
+      "expected": {"progress": {"due": "2026-12-18T12:05:00.000Z", "ends": "2026-12-18T13:00:00.000Z"}, "summary": null}
+    },
+    {
+      "name": "the last one was sent",
+      "why": "The next one would come after the end.",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "progress": {"percent": 50, "every_seconds": 600, "until": "2026-12-18T12:03:00.000Z"}, "progress_at": "2026-12-18T11:55:00.000Z"}},
+      "expected": {"progress": {"due": null, "ends": "2026-12-18T12:03:00.000Z"}, "summary": null}
+    },
+    {
+      "name": "one that is late",
+      "why": "A turn that goes on holds it back.",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "progress": {"percent": 50, "every_seconds": 600}, "progress_at": "2026-12-18T11:45:00.000Z"}},
+      "expected": {"progress": {"due": "2026-12-18T11:55:00.000Z", "ends": null}, "summary": null}
+    },
+    {
+      "name": "one that was left out",
+      "why": "No other may come.",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "progress": {"percent": 50, "every_seconds": 600}, "progress_at": "2026-12-18T11:40:00.000Z"}},
+      "expected": {"progress": null, "summary": null}
+    },
+    {
+      "name": "its time is over",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "progress": {"percent": 50, "every_seconds": 600, "until": "2026-12-18T12:00:00.000Z"}, "progress_at": "2026-12-18T11:55:00.000Z"}},
+      "expected": {"progress": null, "summary": null}
+    },
+    {
+      "name": "a session that ended",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "ended", "progress": {"percent": 50, "every_seconds": 600}, "progress_at": "2026-12-18T11:55:00.000Z"}},
+      "expected": {"progress": null, "summary": null}
+    },
+    {
+      "name": "a summary that comes again",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "summary": "Adding a cart", "summary_at": "2026-12-18T11:55:00.000Z", "summary_every_seconds": 600, "summary_until": "2026-12-18T13:00:00.000Z"}},
+      "expected": {"progress": null, "summary": {"due": "2026-12-18T12:05:00.000Z", "ends": "2026-12-18T13:00:00.000Z"}}
+    },
+    {
+      "name": "a summary that was asked for",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "summary": "Adding a cart", "summary_at": "2026-12-18T11:55:00.000Z"}},
+      "expected": {"progress": null, "summary": null}
+    }
+  ]
+}

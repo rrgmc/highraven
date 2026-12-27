@@ -30,6 +30,23 @@ How the hook and the watcher know the process of an agent, and notice its end (`
 - **The environment that a process was started with tells what started it,** also once its parent has gone: `/proc/<id>/environ` on Linux, `sysctl` with `KERN_PROCARGS2` on macOS (seen on 27.3). Both give it for the user's own processes. The guard of the tests finds what a killed test left that way (`tests/support/TestGuard.h`).
 - **In a container the IDs are others.** The hook sends the machine's ID and the PID namespace, and a watcher elsewhere takes the process for one that it cannot see.
 
+## The load of a computer
+
+How the watcher reads [how busy its computer is](watcher.md#computer-load) (`src/platform/core/SystemLoad*`). Every system counts the processor's time since the start, over all cores, so a share needs two readings. The macOS calls were run on 27.3. Those of Windows and Linux are as documented: not run yet.
+
+| | macOS | Windows | Linux |
+|---|---|---|---|
+| the processor | `host_statistics` with `HOST_CPU_LOAD_INFO` | `GetSystemTimes` | the line `cpu` of `/proc/stat` |
+| the memory in use | `host_statistics64` with `HOST_VM_INFO64`, of `hw.memsize` | `ullTotalPhys` less `ullAvailPhys` of `GlobalMemoryStatusEx` | `MemTotal` less `MemAvailable` of `/proc/meminfo` |
+
+- **It costs next to nothing:** the processor and the memory together took 2.3 µs on an Apple silicon Mac, the mean of 1000 readings on a busy computer (Release build).
+- **On macOS free memory says little,** as the system fills it with files that it can drop. Activity Monitor's "Memory Used" is near the internal pages less the purgeable ones, plus the wired ones, plus those of the compressor.
+- **The counters of macOS have 32 bits** and count 100 times a second for each core, so with 10 cores one starts again after about 50 days. A counter that goes back gives no share for one reading.
+- **`mach_host_self()` takes another reference** to the port at each call, so it is called once and kept.
+- **On Windows the kernel's time has the idle time in it,** so the busy time is kernel plus user less idle.
+- **On Linux the waiting time (`iowait`) counts as idle** and can go back a little. The time of guests is in `user` and `nice` already.
+- **In a Linux container** both files are usually those of the whole computer and not of the container.
+
 ## The Desktop app's private folders
 
 On Windows the Claude Desktop app is a packaged (MSIX) app, and every program that its sessions start, hooks included, sees a private version of some places. Seen in M0 with the app 19.39161, by writing from such a program and reading from one started with Explorer as its parent:

@@ -117,6 +117,10 @@ struct Session {
     QString summary;
     Time summaryAt{};
     SummarySource summarySource = SummarySource::None;
+    // How often it sends one, and when that ends by itself. 0 when it does so only when it is
+    // asked.
+    int summaryEverySeconds = 0;
+    Time summaryUntil{};
 
     std::optional<Progress> progress; // the last one that it reported
     Time progressAt{};
@@ -151,6 +155,8 @@ struct Session {
     // (docs/collector.md, "Seen and unseen"). Not set while there is none, nor for a session that
     // is archived or whose level hides its news.
     Time unseenSince{};
+    // How far I have seen it, by the clock of its computer. Not set when I never looked.
+    Time seenUntil{};
     QStringList switches; // the IDs of those that I turned on
     bool stuck = false;   // possibly
     bool stale = false;
@@ -192,6 +198,9 @@ struct Session {
     bool isProgressOutdated(Time now) const;
     // There is a report to show: one that is out of date is dropped after a while.
     bool hasReportToShow(Time now) const;
+    // When its next progress report or summary comes, when they do at an interval.
+    std::optional<ReportSchedule> progressSchedule(Time now) const;
+    std::optional<ReportSchedule> summarySchedule(Time now) const;
     // How long it may still need, by what it reported (docs/protocol.md, "Progress"). Nothing when
     // it did not say, when that time is over, or when the report says nothing of now.
     std::optional<std::chrono::seconds> reportedLeft(Time now) const;

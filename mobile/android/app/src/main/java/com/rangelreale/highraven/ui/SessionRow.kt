@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -304,14 +305,14 @@ private fun AgentsLine(session: Session, look: SessionLook, now: Instant, hasSum
     if (failure.isNotEmpty()) return FailureLine(failure, session.isLeftOut)
     val question = session.needs?.takeIf { it.message.isNotEmpty() || it.isPlan }?.let { askText(session, now) }.orEmpty()
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
-    val progress = if (look.progress == SessionLook.Progress.Bar) session.shownProgress(now) else null
+    val progress = if (look.progress.hasLine) session.shownProgress(now) else null
     val asks = question.isNotEmpty() && (session.state == SessionState.NeedsInput || session.asksMeanwhile)
     val waits = asks && session.state == SessionState.NeedsInput && !session.isLeftOut
     val (icon, text) = when {
         asks -> R.drawable.ic_question to question
         progress != null -> {
-            ProgressLine(progress, now)
-            if (!progress.isReport || !hasSummary) return
+            ProgressLine(progress, look.progress == SessionLook.Progress.Segments, now)
+            if (progress.hasTasks || !hasSummary) return
             R.drawable.ic_summary to session.summary
         }
         hasSummary -> R.drawable.ic_summary to session.summary
@@ -361,14 +362,18 @@ private fun NoteLine(attention: SessionAttention, now: Instant) {
     }
 }
 
-/** A bar, "50%", and [progressText]. */
+/** A bar, "50%" beside a whole one, and [progressText]. */
 @Composable
-private fun ProgressLine(progress: ShownProgress, now: Instant) {
+private fun ProgressLine(progress: ShownProgress, hasSteps: Boolean, now: Instant) {
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val style = MaterialTheme.typography.bodyMedium
     val height = with(LocalDensity.current) { style.lineHeight.toDp() }
     IconLine(R.drawable.ic_tasks, quiet, height) {
-        if (progress.percent != null) {
+        if (hasSteps && progress.steps.isNotEmpty()) {
+            Box(Modifier.height(height), contentAlignment = Alignment.Center) {
+                StepsBar(progress.steps, progress.isOld, Modifier.width(60.dp))
+            }
+        } else if (progress.percent != null) {
             Box(Modifier.height(height), contentAlignment = Alignment.Center) {
                 ProgressBar(progress.percent, progress.isOld, Modifier.width(48.dp))
             }
@@ -410,7 +415,7 @@ internal fun progressText(progress: ShownProgress, now: Instant): String {
     val count = if (progress.total > 0) "${progress.done}/${progress.total}" else ""
     val left = leftText(progress.secondsLeft)
     val text = listOf(count, left.orEmpty(), progress.step).filter { it.isNotEmpty() }.joinToString(if (left == null) " " else " · ")
-    if (progress.isOld && !progress.isReport) return stringResource(R.string.step_out_of_date, text)
+    if (progress.isOld && !progress.hasReport) return stringResource(R.string.step_out_of_date, text)
     return listOf(text, Texts.age(progress.since, now)).filter { it.isNotEmpty() }.joinToString(" · ")
 }
 
@@ -424,12 +429,12 @@ private fun Place(session: Session, list: ListLook) {
     BadgeLine {
         for (pill in pills) Field.of(pill.level)?.let { FieldPill(it, pill.value, isIcon = pill.isIcon) }
         if (category != null) CategoryMark(category.name, category.color)
-        if (tokens != null) ContextSize(tokens)
+        if (tokens != null) ContextSize(tokens, isPie = list.look.context == SessionLook.Context.Pie)
     }
 }
 
 private fun SessionLook.shows(tokens: Tokens): Boolean = when (context) {
-    SessionLook.Context.Number -> true
+    SessionLook.Context.Pie, SessionLook.Context.Number -> true
     SessionLook.Context.From80 -> toneOf(tokens) != Tone.Neutral
     SessionLook.Context.Hidden -> false
 }
@@ -463,10 +468,21 @@ internal fun toneOf(tokens: Tokens): Tone {
 }
 
 @Composable
-private fun ContextSize(tokens: Tokens) {
+private fun ContextSize(tokens: Tokens, isPie: Boolean) {
     val count = Texts.tokens(tokens.context)
     val text = if (tokens.window > 0) "$count · ${Texts.percent(tokens.context, tokens.window)}" else count
     val spoken = stringResource(R.string.context_spoken, text)
+    if (isPie && tokens.window > 0) {
+        // The details have the tokens.
+        return Row(
+            Modifier.clearAndSetSemantics { contentDescription = spoken },
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Pie(tokens.context.toFloat() / tokens.window, toneOf(tokens))
+            SmallText(Texts.percent(tokens.context, tokens.window))
+        }
+    }
     when (val tone = toneOf(tokens)) {
         Tone.Neutral -> SmallText(text, Modifier.semantics { contentDescription = spoken })
         else -> Badge(text, tone, form = BadgeForm.Outlined, spoken = spoken)

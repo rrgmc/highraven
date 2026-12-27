@@ -70,7 +70,7 @@ void RowListView::remember()
     for (const QModelIndex &index : selected)
         m_selectedKeys << m_model->keyAt(index.row());
     if (verticalScrollBar()->value() > 0) {
-        if (const QModelIndex top = indexAt(QPoint(1, 0)); top.isValid()) {
+        if (const QModelIndex top = indexAt(QPoint(1, topOfRows())); top.isValid()) {
             m_topKey = m_model->keyAt(top.row());
             m_topOffset = visualRect(top).top();
         }

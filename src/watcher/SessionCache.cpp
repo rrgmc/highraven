@@ -109,6 +109,8 @@ void CachedSession::record(const AgentEvent &read, int maxPrompts)
         event.type != EventType::TurnError && event.type != EventType::ContextCompact)
         turn = event.turnId;
     noteTurn(read);
+    if (event.subagentId.isEmpty())
+        noteSchedule(read);
     switch (event.type) {
     case EventType::ContextCompact:
     case EventType::SessionStart:
@@ -389,6 +391,26 @@ void CachedSession::summarizedByHand(const QDateTime &at)
     changed = false;
 }
 
+void CachedSession::noteSchedule(const AgentEvent &read)
+{
+    const bool begins = read.event.type == EventType::TurnStart;
+    if (begins)
+        setsSchedule = false;
+    if (read.schedule) {
+        const std::chrono::seconds lasts(read.schedule->lastsSeconds);
+        Schedule &schedule =
+            read.schedule->of == Report::Summary ? summarySchedule : progressSchedule;
+        schedule = {.everySeconds = read.schedule->everySeconds,
+                    .until = lasts.count() > 0 ? read.event.time + lasts : kNoTime};
+        setsSchedule = schedule.everySeconds > 0;
+        if (progressSchedule.everySeconds == 0)
+            milestonesReadTo = -1;
+    } else if (read.endsSchedule && reportAsked == Report::Summary && !setsSchedule) {
+        // A scheduled run found that the work is done. One of the progress says so in its reply.
+        summarySchedule = {};
+    }
+}
+
 std::optional<std::chrono::milliseconds> CachedSession::untilProgress(std::chrono::minutes interval,
                                                                       const QDateTime &now) const
 {
@@ -489,6 +511,18 @@ QJsonObject CachedSession::toJson() const
     if (progress)
         json.insert("progress"_L1, progress->toJson());
     put(json, "report_asked"_L1, toText(reportAsked));
+    const auto putSchedule = [&json](QLatin1StringView key, const Schedule &schedule) {
+        if (schedule.everySeconds == 0)
+            return;
+        QJsonObject its{{"every_seconds"_L1, schedule.everySeconds}};
+        put(its, "until"_L1, schedule.until);
+        json.insert(key, its);
+    };
+    putSchedule("summary_schedule"_L1, summarySchedule);
+    putSchedule("progress_schedule"_L1, progressSchedule);
+    put(json, "sets_schedule"_L1, setsSchedule);
+    if (milestonesReadTo >= 0)
+        json.insert("milestones_read_to"_L1, milestonesReadTo);
     put(json, "report_turn"_L1, reportTurn);
     put(json, "report_turn_id"_L1, reportTurnId);
     put(json, "turn"_L1, turn);
@@ -589,6 +623,14 @@ CachedSession CachedSession::fromJson(const QJsonObject &json)
     session.progressByHand = timeAt(json, "progress_by_hand"_L1);
     session.progress = Progress::fromJson(json.value("progress"_L1).toObject());
     session.reportAsked = reportFromText(json.value("report_asked"_L1).toString());
+    const auto scheduleAt = [&json](QLatin1StringView key) {
+        const QJsonObject its = json.value(key).toObject();
+        return Schedule{its.value("every_seconds"_L1).toInt(), momentAt(its, "until"_L1)};
+    };
+    session.summarySchedule = scheduleAt("summary_schedule"_L1);
+    session.progressSchedule = scheduleAt("progress_schedule"_L1);
+    session.setsSchedule = json.value("sets_schedule"_L1).toBool();
+    session.milestonesReadTo = json.value("milestones_read_to"_L1).toInteger(-1);
     session.reportTurn = json.value("report_turn"_L1).toBool();
     session.reportTurnId = json.value("report_turn_id"_L1).toString();
     session.turn = json.value("turn"_L1).toString();

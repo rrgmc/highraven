@@ -2,6 +2,7 @@ package com.rangelreale.highraven.meaning
 
 import com.rangelreale.highraven.SharedCase
 import com.rangelreale.highraven.SharedCases
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -20,12 +21,14 @@ class ProgressCasesTest(private val case: SharedCase) {
         val shown = Session.fromJson(case.input.obj("session")).shownProgress(checkNotNull(case.input.time("now")))
         case.expect(
             if (shown == null) JsonNull else buildJsonObject {
-                put("source", JsonPrimitive(if (shown.isReport) "report" else "tasks"))
+                put("source", JsonPrimitive(shown.source.name.lowercase()))
                 put("percent", JsonPrimitive(shown.percent))
                 put("guess", JsonPrimitive(shown.isGuess))
                 put("done", JsonPrimitive(shown.done))
                 put("total", JsonPrimitive(shown.total))
                 put("step", JsonPrimitive(shown.step))
+                put("step_from", JsonPrimitive(if (shown.isStepReported) "report" else "tasks"))
+                put("steps", if (shown.steps.isEmpty()) JsonNull else JsonArray(shown.steps.map { JsonPrimitive(it.wire) }))
                 put("old", JsonPrimitive(shown.isOld))
                 put("left_s", JsonPrimitive(shown.secondsLeft))
             },

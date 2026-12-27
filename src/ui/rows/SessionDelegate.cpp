@@ -28,6 +28,7 @@ constexpr int kTiny = 280;        // the state is only a dot
 constexpr int kLeastOptions = 60; // for the answers after a question
 constexpr int kMeterWidth = 34;
 constexpr int kMeterHeight = 5;
+constexpr int kPieSize = 12;
 constexpr int kTitleLetters = 40;  // that the status and the title keep, before what is in columns
 constexpr int kStatusLetters = 26; // that the status keeps when the title is below it
 
@@ -274,8 +275,10 @@ void SessionDelegate::arrangeGroup(RowDrawing &drawing, const SessionRow &row, i
     drawing.height = style.lineHeight() + 2 * kPadding;
     RowLine line(drawing, style, kLeft + row.depth * kIndent - 3, width - kRight, kPadding,
                  style.lineHeight());
+    const bool isColumn = m_model.settings().isColumn(row.level);
+    // That of a closed column points up, as the view turns it: then it is to the right.
     if (RowPart *arrow = line.shape(RowPart::Kind::Arrow, 10, 10))
-        arrow->share = row.isCollapsed ? 0 : 1;
+        arrow->share = !row.isCollapsed ? 1 : isColumn ? -1 : 0;
     if (!row.color.isEmpty())
         line.dot(QColor(row.color));
     if (row.icon) {
@@ -291,7 +294,7 @@ void SessionDelegate::arrangeGroup(RowDrawing &drawing, const SessionRow &row, i
     }
     if (row.isPinned) {
         if (RowPart *pin = line.icon(icons::Icon::Pin, Look::Dim))
-            pin->toolTip = tr("Pinned to the top");
+            pin->toolTip = isColumn ? tr("Pinned to the left") : tr("Pinned to the top");
     }
     // The counts matter more than the end of a long name.
     const QString count = QString::number(row.count);
@@ -375,7 +378,10 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
                           style.width(u"23 h 59 min"_s, Look::SmallDim)};
     using Context = SessionLook::Context;
     const bool isHigh = SessionParts::isContextHigh(session);
-    if (look.context != Context::Bar)
+    const bool isPie = look.context == Context::Pie;
+    if (isPie)
+        columns.meter = kPieSize;
+    else if (look.context != Context::Bar)
         columns.meter = 0;
     if (look.context == Context::Hidden ||
         (look.context == Context::From80 &&
@@ -410,7 +416,9 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
         const QString toolTip = SessionParts::tokensToolTip(session, now);
         const QColor color = SessionParts::contextColor(tokens);
         if (RowPart *count =
-                into.column(texts::count(tokens.context), Look::SmallDim, columns.count)) {
+                into.column(isPie && hasWindow ? texts::percent(tokens.context, tokens.window)
+                                               : texts::count(tokens.context),
+                            Look::SmallDim, columns.count)) {
             count->toolTip = toolTip;
             if (color != rowcolors::neutral)
                 count->color = color;
@@ -419,7 +427,9 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
             missing(SessionParts::noWindow(session), columns.meter);
             return;
         }
-        if (RowPart *meter = into.columnShape(RowPart::Kind::Meter, columns.meter, kMeterHeight)) {
+        if (RowPart *meter =
+                isPie ? into.columnShape(RowPart::Kind::Pie, columns.meter, columns.meter)
+                      : into.columnShape(RowPart::Kind::Meter, columns.meter, kMeterHeight)) {
             meter->toolTip = toolTip;
             meter->color = color;
             meter->share = std::clamp(qreal(tokens.context) / qreal(tokens.window), 0.0, 1.0);
@@ -492,10 +502,10 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
     // The title gives way to what stands after it, as far as a third of the room.
     std::vector<SessionParts::Tag> tags = SessionParts::tagsOf(session);
     using Progress = SessionLook::Progress;
-    if (const auto count =
-            look.progress == Progress::Bar     ? SessionParts::unfinishedTag(session, now)
-            : look.progress == Progress::Count ? SessionParts::progressTag(session, now)
-                                               : std::nullopt)
+    if (const auto count = look.hasProgressLine() ? SessionParts::unfinishedTag(session, now)
+                           : look.progress == Progress::Count
+                               ? SessionParts::progressTag(session, now)
+                               : std::nullopt)
         tags.push_back(*count);
     const bool showsCategory = row.showsCategoryBadge();
     if (showsCategory && !hasDetails)
@@ -614,8 +624,10 @@ void SessionDelegate::arrangeLine(RowLine line, const SessionLine &what, const S
     }
     case SessionLine::Kind::Progress:
         if (const auto progress = sessionlines::progressOf(session, m_model.look(), now))
-            SessionParts::addProgress(line, session, *progress, now,
-                                      m_context.isLive() && SessionParts::isBusy(session));
+            SessionParts::addProgress(
+                line, session, *progress, now,
+                {.isBusy = m_context.isLive() && SessionParts::isBusy(session),
+                 .hasSegments = m_model.look().progress == SessionLook::Progress::Segments});
         break;
     case SessionLine::Kind::Note: {
         const QString toolTip = SessionParts::attentionToolTip(session, m_context.attention(), now);
@@ -644,6 +656,8 @@ void SessionDelegate::arrangeLine(RowLine line, const SessionLine &what, const S
             text->toolTip = session.summary;
             if (isOld)
                 text->toolTip += "\n\n"_L1 + tr("It was asked something else since.");
+            if (const QString next = SessionParts::nextSummary(session, now); !next.isEmpty())
+                text->toolTip += "\n\n"_L1 + next;
         }
         if (RowPart *text = line.text(age, Look::SmallFaint))
             text->toolTip = tr("Summary of %1").arg(texts::fullMoment(session.summaryAt));

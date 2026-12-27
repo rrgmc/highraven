@@ -1,6 +1,7 @@
 #include "watcher/ClaudeTranscript.h"
 
 #include "watcher/ClaudeAdapter.h"
+#include "watcher/ProgressText.h"
 
 #include <QDateTime>
 #include <QJsonArray>
@@ -133,12 +134,32 @@ std::optional<TranscriptStep> stepOf(const QByteArray &line)
     return step;
 }
 
+void addMilestone(const QByteArray &line, TranscriptKind /*kind*/, TranscriptRead &read)
+{
+    if (!line.contains(kReply) || !line.contains(kMilestone.toUtf8()))
+        return;
+    const QJsonObject object = QJsonDocument::fromJson(line).object();
+    if (object["type"_L1].toString() != "assistant"_L1 || object["isSidechain"_L1].toBool())
+        return;
+    const QJsonArray blocks = object["message"_L1]["content"_L1].toArray();
+    for (const QJsonValue &block : blocks) {
+        if (block["type"_L1].toString() != "text"_L1)
+            continue;
+        if (const auto milestone = milestoneIn(block["text"_L1].toString()))
+            read.milestone = milestone;
+    }
+}
+
 } // namespace
 
 const TranscriptFormat &claudeTranscript()
 {
-    static const TranscriptFormat format{
-        .marks = {kReply}, .addLine = addLine, .stepOf = stepOf, .stepsAreBetweenOthers = true};
+    static const TranscriptFormat milestones{.marks = {kReply}, .addLine = addMilestone};
+    static const TranscriptFormat format{.marks = {kReply},
+                                         .addLine = addLine,
+                                         .stepOf = stepOf,
+                                         .stepsAreBetweenOthers = true,
+                                         .milestones = &milestones};
     return format;
 }
 

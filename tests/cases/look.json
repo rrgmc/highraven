@@ -12,7 +12,7 @@
           "project": "unless_grouped",
           "account": "unless_grouped",
           "machine": "unless_grouped",
-          "progress": "bar",
+          "progress": "segments",
           "summary": true,
           "most_repositories": 3,
           "pulls": "all",
@@ -26,7 +26,7 @@
           "project": "unless_grouped",
           "account": "unless_grouped",
           "machine": "unless_grouped",
-          "progress": "bar",
+          "progress": "segments",
           "summary": true,
           "most_repositories": 3,
           "pulls": "all",
@@ -83,6 +83,11 @@
       "expected": {"shown": {"progress": "bar"}, "written": {"progress": "bar"}}
     },
     {
+      "name": "a line of progress with a piece for each step",
+      "input": {"choices": {"progress": "segments"}},
+      "expected": {"shown": {"progress": "segments"}, "written": {"progress": "segments"}}
+    },
+    {
       "name": "at most five branches",
       "input": {"choices": {"repositories": "at_most", "most_repositories": 5}},
       "expected": {
@@ -125,6 +130,11 @@
       "name": "all pull requests",
       "input": {"choices": {"pulls": "all", "checks": "always"}},
       "expected": {"shown": {"pulls": "all", "checks": "always"}, "written": {"pulls": "all", "checks": "always"}}
+    },
+    {
+      "name": "the context as a pie",
+      "input": {"choices": {"context": "pie"}},
+      "expected": {"shown": {"context": "pie"}, "written": {"context": "pie"}}
     },
     {
       "name": "the context as a number",
@@ -182,7 +192,7 @@
     {
       "name": "a value in capital letters",
       "input": {"choices": {"progress": "Hidden"}},
-      "expected": {"shown": {"progress": "bar"}, "written": {"progress": "Hidden"}}
+      "expected": {"shown": {"progress": "segments"}, "written": {"progress": "Hidden"}}
     },
     {
       "name": "a key of a newer version",

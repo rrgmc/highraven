@@ -15,6 +15,7 @@ highraven_add_library(highraven_protocol
     Hours.cpp Hours.h
     Json.cpp Json.h
     Machine.cpp Machine.h
+    MachineLoad.cpp MachineLoad.h
     Names.h
     Notice.cpp Notice.h
     NoticeMatter.cpp NoticeMatter.h

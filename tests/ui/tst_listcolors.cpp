@@ -217,7 +217,7 @@ private slots:
         const auto barMoves = [this] {
             const RowDrawing row = drawn("Second");
             return std::ranges::any_of(row.parts, [](const RowPart &part) {
-                return part.kind == RowPart::Kind::Meter && part.isBusy;
+                return part.kind == RowPart::Kind::Steps && part.isBusy;
             });
         };
         QVERIFY(barMoves());

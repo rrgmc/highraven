@@ -22,12 +22,14 @@ struct SessionLook {
     // Where those pills are. At the left of a list whose titles have a line of their own, they
     // start at one place in all rows.
     enum class Pills { Right, Left };
-    enum class Progress { Bar, Count, Hidden }; // a line, or only "4/6" beside the title
+    // A line whose bar has one piece for each step, or none; or only "4/6" beside the title.
+    enum class Progress { Segments, Bar, Count, Hidden };
     enum class Repositories { All, AtMost, Hidden };
     // A problem is a conflict, a request for changes, or a failed check.
     enum class Pulls { All, Problems, Hidden };
     enum class Checks { Always, UnlessPassed, Hidden };
-    enum class Context { Bar, Number, From80, Hidden }; // From80: the number, from 80%
+    // "46%" with a pie, "148k" with a bar, or "148k" alone, always or from 80%.
+    enum class Context { Pie, Bar, Number, From80, Hidden };
     enum class Spacing { Tight, Medium, Wide };
 
     Mark state = Mark::Label;
@@ -40,7 +42,7 @@ struct SessionLook {
     Field agent = Field::UnlessGrouped;
     Field machine = Field::UnlessGrouped;
     Pills pills = Pills::Right;
-    Progress progress = Progress::Bar;
+    Progress progress = Progress::Segments;
     bool summary = true;
     Repositories repositories = Repositories::All;
     // Of AtMost: from 1 to kMostRepositories. Those with a problem come first.
@@ -49,7 +51,7 @@ struct SessionLook {
     // Under it with their repositories, or beside its title without.
     Pulls pulls = Pulls::All;
     Checks checks = Checks::Always; // of the pull requests that show
-    Context context = Context::Bar;
+    Context context = Context::Pie;
     bool workingTime = false;
     bool lastActivity = true; // how long ago
     Spacing spacing = Spacing::Tight;
@@ -57,6 +59,11 @@ struct SessionLook {
     bool highlightFades = true;   // some seconds after its last activity
     bool stripes = true;          // every other row a little darker
 
+    // A line of its own under the title.
+    bool hasProgressLine() const
+    {
+        return progress == Progress::Segments || progress == Progress::Bar;
+    }
     bool hasMarks() const { return state != Mark::Hidden || status != Mark::Hidden; }
     bool isTitleBelow() const { return title == Title::Below && hasMarks(); }
     // Without a status, the line above the title is the state's.

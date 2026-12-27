@@ -1,0 +1,2 @@
+- The progress of a session shows a piece for each step, and one line has both its list of tasks and what it reported. The context size is a small pie with its percentage. Session layouts can bring back the old looks. On the desktop, Android and iOS.
+- `/highraven-progress` replies with one short line, without a list of the steps. Run the agent setup again on each computer to get it.

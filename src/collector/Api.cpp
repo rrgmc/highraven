@@ -597,6 +597,8 @@ HttpResponse Api::route(const HttpRequest &request, const Access &access)
         return looksRoute(request);
     if (path == "/usage"_L1)
         return usageRoute(request, access);
+    if (path == "/load"_L1)
+        return loadRoute(request, access);
     if (path.startsWith("/projects/"_L1))
         return projectRoute(request);
     if (path == "/machines"_L1 || path.startsWith("/machines/"_L1))
@@ -1025,6 +1027,24 @@ HttpResponse Api::usageRoute(const HttpRequest &request, const Access &access)
               }
               m_board.usage().take(readings, access.machine,
                                    senderOf(access, m_machines.list()).name);
+              return nothing();
+          }}});
+}
+
+// docs/protocol.md, "Computer load".
+HttpResponse Api::loadRoute(const HttpRequest &request, const Access &access)
+{
+    return byMethod(
+        request,
+        {{"GET", [&] { return json({{"load"_L1, toJsonArray(m_board.loads().current())}}); }},
+         {"POST", [&] {
+              QString error;
+              const auto load = MachineLoad::checked(bodyOf(request), error);
+              if (!load)
+                  refuse(error);
+              if (access.machine == 0)
+                  refuse(u"the token is not of a computer"_s);
+              m_board.loads().take(*load, access.machine, senderOf(access, m_machines.list()).name);
               return nothing();
           }}});
 }

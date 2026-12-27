@@ -45,30 +45,36 @@
         /// With the clock and the zone of the invented day.
         @MainActor
         var view: some View {
-            Turned { screen }.environment(\.fixedNow, hasClock ? nil : SampleBoard.now).environment(\.timeZone, .gmt)
+            Turned(content: { screen })
+                .environment(\.fixedNow, hasClock ? nil : SampleBoard.now).environment(\.timeZone, .gmt)
                 .task { if UserDefaults.standard.bool(forKey: "scrolled") { await Self.scroll() } }
         }
 
         /// To measure what the board costs: its times go on as those of a real one.
         private var hasClock: Bool { self == .boardStill || self == .boardLive }
 
-        /// Shows it once the phone is on its side, as the system does not turn one whose sheet is open. An iPad
-        /// stays as it is.
+        /// Makes the screen once, and not while it is drawn: drawing reads the session that a screen opens, so each
+        /// change of that session would make another screen with a session of its own, without end. When asked, the
+        /// phone is on its side before, as the system does not turn one whose sheet is open. An iPad stays as it is.
         private struct Turned<Content: View>: View {
-            @ViewBuilder let content: () -> Content
-            @State private var waits = UserDefaults.standard.bool(forKey: "turned")
+            let content: () -> Content
+            @State private var made: Content?
+            private let isTurned = UserDefaults.standard.bool(forKey: "turned")
 
             var body: some View {
-                if waits {
-                    Color.clear.task {
-                        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
-                            scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight)) { _ in }
-                        }
-                        try? await Task.sleep(for: .seconds(1))
-                        waits = false
-                    }
+                if let made {
+                    made
                 } else {
-                    content()
+                    Color.clear
+                        .onAppear { if !isTurned { made = content() } }
+                        .task {
+                            guard isTurned else { return }
+                            for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+                                scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight)) { _ in }
+                            }
+                            try? await Task.sleep(for: .seconds(1))
+                            made = content()
+                        }
                 }
             }
         }

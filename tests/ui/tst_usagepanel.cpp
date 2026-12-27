@@ -53,7 +53,7 @@ private slots:
                              session(u"three"_s, u"codex"_s, u"b2"_s)});
         live->board().setAccountName(u"a1"_s, u"work"_s);
         QVERIFY(live->connect());
-        QCOMPARE(live->data().usageState(), CollectorData::UsageState::Loaded);
+        QCOMPARE(live->data().usageState(), CollectorData::PartState::Loaded);
     }
     void cleanup()
     {
@@ -168,7 +168,7 @@ private slots:
         reading.limits.clear();
         reading.trouble = trouble;
         open();
-        live->data().setUsage(CollectorData::UsageState::Loaded, {reading});
+        live->data().setUsage(CollectorData::PartState::Loaded, {reading});
         QCOMPARE(titles(), (QStringList{u"work"_s, says}));
         QCOMPARE(textsOf(1), QStringList{says});
     }
@@ -229,7 +229,7 @@ private slots:
         // An agent that has only limits of models keeps them.
         UsageReading models = codex();
         models.limits = {{.minutes = 300, .scope = u"Some models"_s, .used = 5}};
-        live->data().setUsage(CollectorData::UsageState::Loaded, {models});
+        live->data().setUsage(CollectorData::PartState::Loaded, {models});
         panel->setSettings({{"model_limits"_L1, false}});
         QCOMPARE(titles().size(), 2);
 
@@ -291,9 +291,9 @@ private slots:
     {
         open();
         QVERIFY2(says().startsWith("No usage was read yet"_L1), qPrintable(says()));
-        live->data().setUsage(CollectorData::UsageState::Failed);
+        live->data().setUsage(CollectorData::PartState::Failed);
         QVERIFY2(says().contains("cannot be loaded"_L1), qPrintable(says()));
-        live->data().setUsage(CollectorData::UsageState::Loaded, {claude()});
+        live->data().setUsage(CollectorData::PartState::Loaded, {claude()});
         QCOMPARE(titles().size(), 4);
         QVERIFY(view()->isVisible());
     }

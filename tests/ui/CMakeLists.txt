@@ -95,6 +95,10 @@ foreach(test tst_detailspanel tst_nextsession tst_outerfilters tst_selectsession
         SOURCES ${test}.cpp InMemoryPanels.h PanelTestHelpers.h UrlSink.h
         LIBRARIES highraven_ui highraven_collector_core highraven_test_samples)
 endforeach()
+highraven_add_test(tst_computerspanel
+    SOURCES tst_computerspanel.cpp InMemoryPanels.h PanelTestHelpers.h UrlSink.h
+    LIBRARIES highraven_ui highraven_collector_core highraven_test_samples
+        highraven_gui_virtual_time)
 highraven_add_test(tst_usagepanel
     SOURCES tst_usagepanel.cpp InMemoryPanels.h PanelTestHelpers.h UrlSink.h
     LIBRARIES highraven_ui highraven_collector_core highraven_test_samples
@@ -117,7 +121,7 @@ foreach(test tst_applinks tst_attentionpanel tst_dockcounts tst_paneldialogs tst
         LIBRARIES highraven_ui highraven_collector_core highraven_test_samples)
 endforeach()
 
-foreach(test tst_detailsbeside tst_listcolors tst_noticebell tst_unseen)
+foreach(test tst_detailsbeside tst_listcolors tst_listcolumns tst_noticebell tst_unseen)
     highraven_add_test(${test}
         SOURCES ${test}.cpp InMemorySessionPanelFixture.h InMemoryPanels.h PanelTestHelpers.h
             UrlSink.h

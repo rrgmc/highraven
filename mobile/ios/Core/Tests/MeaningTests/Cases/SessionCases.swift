@@ -72,15 +72,60 @@ import Testing
         }
         one.expect(
             .object([
-                "source": .text(shown.isReport ? "report" : "tasks"),
+                "source": .text(shown.source.rawValue),
                 "percent": shown.percent.map(JSON.integer) ?? .null,
                 "guess": .bool(shown.isGuess),
                 "done": .integer(shown.done),
                 "total": .integer(shown.total),
                 "step": .text(shown.step),
+                "step_from": .text(shown.isStepReported ? "report" : "tasks"),
                 "old": .bool(shown.isOld),
                 "left_s": shown.secondsLeft.map(JSON.integer) ?? .null,
+                "steps": shown.steps.isEmpty ? .null : .list(shown.steps.map { .text($0.rawValue) }),
             ]))
+    }
+}
+
+@Suite struct SchedulesCases: CasesSuite {
+    static let file = "schedules.json"
+
+    static func cases() throws -> [SharedCase] { try SharedCases.of(file, keys: ["session", "now"]) }
+
+    @Test(arguments: try cases())
+    func saysWhenTheNextOneComes(_ one: SharedCase) throws {
+        let now = try #require(one.input.time("now"))
+        let session = Session(json: one.input.object("session"))
+        func time(_ at: Instant?) -> JSON { at.map { .text($0.text) } ?? .null }
+        func json(_ its: ReportSchedule?) -> JSON {
+            its.map { .object(["due": time($0.due), "ends": time($0.ends)]) } ?? .null
+        }
+        one.expect(
+            .object(["progress": json(session.progressSchedule(now: now)), "summary": json(session.summarySchedule(now: now))]))
+    }
+}
+
+@Suite struct SinceLookCases: CasesSuite {
+    static let file = "since_look.json"
+
+    static func cases() throws -> [SharedCase] { try SharedCases.of(file, keys: ["entries", "forge", "look"]) }
+
+    @Test(arguments: try cases())
+    func saysWhatHappenedSince(_ one: SharedCase) {
+        let since = Activity.since(
+            look: one.input.time("look"), in: one.input.objects("entries").map(Activity.init(json:)),
+            forge: one.input.objects("forge").map(RepoStatus.init(json:)))
+        one.expect(
+            .list(
+                since.map {
+                    var json: JSONObject = ["kind": .text($0.kind.rawValue)]
+                    switch $0.kind {
+                    case .steps: json["steps"] = .list($0.steps.map(JSON.text))
+                    case .pull: (json["pull"], json["merged"]) = (.text($0.pull), .bool($0.isMerged))
+                    case .need: (json["question"], json["reason"]) = (.text($0.question), .text($0.reason))
+                    default: json["summary"] = .text($0.summary)
+                    }
+                    return .object(json)
+                }))
     }
 }
 

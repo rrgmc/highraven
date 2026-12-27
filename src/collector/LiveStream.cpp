@@ -77,6 +77,12 @@ LiveStream::LiveStream(Board &board, const Timing &timing, QObject *parent)
             [this] { note([](Client &client) { client.looks = true; }); });
     connect(&board.usage(), &AccountUsage::changed, this,
             [this] { note([](Client &client) { client.usage = true; }); });
+    // The apps for phones do not show it, and every message wakes a phone.
+    connect(&board.loads(), &MachineLoads::changed, this, [this] {
+        for (const auto &client : m_clients)
+            client->load = client->load || client->kind == Kind::Everything;
+        gather();
+    });
     connect(&board, &Board::activityChanged, this,
             [this] { note([](Client &client) { client.activity = true; }); });
     connect(&board, &Board::forgeTroublesChanged, this,
@@ -322,6 +328,7 @@ void LiveStream::flushTo(Client &client, QHash<QString, QByteArray> &sessions)
     const bool looks = std::exchange(client.looks, false);
     const bool accounts = std::exchange(client.accounts, false);
     const bool usage = std::exchange(client.usage, false);
+    const bool load = std::exchange(client.load, false);
     const bool activity = std::exchange(client.activity, false);
     const bool forges = std::exchange(client.forges, false);
     const bool settings = std::exchange(client.settings, false);
@@ -354,6 +361,10 @@ void LiveStream::flushTo(Client &client, QHash<QString, QByteArray> &sessions)
             if (usage) {
                 text += message(
                     "usage", {{QStringLiteral("usage"), toJsonArray(m_board.usage().current())}});
+            }
+            if (load) {
+                text += message("load",
+                                {{QStringLiteral("load"), toJsonArray(m_board.loads().current())}});
             }
             if (activity)
                 text += message("activity", {});

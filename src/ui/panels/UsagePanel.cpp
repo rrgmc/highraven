@@ -84,16 +84,16 @@ bool UsagePanel::isEmpty() const
 
 bool UsagePanel::isLoaded() const
 {
-    return collector().usageState() != CollectorData::UsageState::Loading;
+    return collector().usageState() != CollectorData::PartState::Loading;
 }
 
 DataPanel::Message UsagePanel::emptyMessage() const
 {
     switch (collector().usageState()) {
-    case CollectorData::UsageState::Failed:
+    case CollectorData::PartState::Failed:
         return {tr("The usage of the accounts cannot be loaded"), {}, false};
-    case CollectorData::UsageState::Loading:
-    case CollectorData::UsageState::Loaded:
+    case CollectorData::PartState::Loading:
+    case CollectorData::PartState::Loaded:
         break;
     }
     if (!collector().usage().isEmpty())
