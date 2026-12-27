@@ -274,6 +274,8 @@ void printStatus(const QJsonObject &status, const AppPaths &paths)
             account["agent"_L1].toString(), account["place"_L1].toString(),
             ago(account["read"_L1].toString()), error.isEmpty() ? QString() : u"; "_s + error));
     }
+    printLine(u"sending the CPU and memory use of this computer: %1"_s.arg(
+        status.value("sends_load"_L1).toBool() ? u"on"_s : u"off"_s));
 }
 
 // Such as "claude|codex".

@@ -48,6 +48,7 @@ highraven_add_library(highraven_watcher_core
     Intake.cpp Intake.h
     JsonText.cpp JsonText.h
     Liveness.cpp Liveness.h
+    LoadWatch.cpp LoadWatch.h
     Log.cpp Log.h
     NewestSender.cpp NewestSender.h
     Outbox.cpp Outbox.h
