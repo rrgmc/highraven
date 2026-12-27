@@ -97,6 +97,7 @@ public:
     const SessionListSettings &settings() const { return m_settings; }
     // How its sessions look: its layout, with what the whole program folds left out.
     const SessionLook &look() const { return m_look; }
+    const AttentionChoices &attention() const { return m_attention; }
 
     QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override;
 

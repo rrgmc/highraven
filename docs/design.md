@@ -433,7 +433,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - **The form has tabs,** under the title and the color, as one page of it all was too much to look through:
   - **Agent and work:** the state of the agent, the status of its work, attention, the switches, age, and "Ignore the dashboard's filter".
   - **Project and machine:** category, project, machine, account and agent.
-  - **View:** the groups, the order and the [session layout](#session-layouts), with its preview and a button to edit the layouts. The other panels have their columns there.
+  - **View:** the groups, whether they are [side by side](#groups-side-by-side), the order and the [session layout](#session-layouts), with its preview and a button to edit the layouts. The other panels have their columns there.
   - **Colors and details:** the [colors of the rows](#the-colors-of-the-rows), and the switch for [the details beside the list](#the-details-beside-the-list). Only the session list has it.
   - **Time:** what the hours count, in their panel alone.
 - **The row of tabs is a tinted track** as wide as the cards, shared by all tabs (`AppStyle::setFormTabs`). Without it the tabs that are not in front read as plain text. The Settings windows of both apps have the same, and so do the tab groups in a dashboard, whose tabs keep their own width: the empty part of the bar drags the group. The dashboards' own tabs have none.
@@ -461,6 +461,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - **Status goes one way only,** for the same reason. A direction chosen for another order is kept, and counts again with it.
 - **Finishes soonest** puts first the session whose [list of tasks](protocol.md#when-a-list-of-tasks-may-end) may end soonest, at the pace of the steps that it finished, and after them those that it cannot tell of (no list, nothing done yet, a list that is over or may be out of date), by last activity. It goes one way only: the longest first is of no use. The estimate is in the steps' tooltip and the details window ("Its steps may end in about 20 min, at the pace so far"). It counts the time on the clock, waits for me included, since the agent's list does not say what each step spent.
 - **A group can be pinned to the top** from its menu (**Pin to Top**): it goes before the others at its level, whatever their order, with a pin beside its name. An inner group is pinned within the group that holds it. Pinned groups keep the level's order among themselves.
+- **The groups can be columns:** with [**Show the groups side by side**](#groups-side-by-side), off at first, each group of the first level is a column of its own.
 - **The groups can have icons:** with **Show the icons of the groups**, off at first, the heading of a project, a machine, an account or an agent has the icon of its [pill](pills.md) before its name. The other groups have no pill: a category has the dot of its color, and a level of attention always has its icon.
 - **A line of Notifications has the picture** that [the notification](#what-a-notification-looks-like) had, in place of the dot. It is drawn again from the kind and the project of the notice, so a new icon of the project shows in the old lines too.
 - **Panel types are classes behind one interface** (create the widget, read and write settings, describe the filter), listed in a registry, so a new type touches no layout code. Pull requests with CI are the likely next one.
@@ -491,6 +492,22 @@ work   Claude Code                  2 sessions · read 4 min ago
 - **Nothing to show** says why, such as that no reading came yet.
 - **Usage, in the toolbar,** opens the same list in a window that floats under the button (`UsagePopup`), with every account, the default settings and no filter. It is as high as its lines, also when a reading comes while it is open, and scrolls when there are many. A click outside of it, the button or Escape closes it. The [bell](#dashboards) opens its list the same way (`PanelPopup`).
 - **The bar is blue** below 80%. The colors are those that the session lists use for what is at work, what needs attention and what is wrong.
+
+#### Groups side by side
+
+With **Show the groups side by side**, the session list shows each group of its first level as a column, as on a board. Any level can make the columns. The other levels stay as headings inside a column. Without groups the switch is disabled, and the list is as ever.
+
+- **Same rows, another place:** the filter, the order, the pinned groups, the menus, the colors, the session layout and the counts are those of the list. A pinned group goes to the left in place of the top, and its menu says **Pin to the Left**. A category without sessions has no column, as it has no heading in the list.
+- **Each column scrolls down by itself,** and its heading stays at the top. The heading has all that the group's row has in the list: the name, the count, the badges, the color, the icon and the menu.
+- **A column is at least 300 pixels wide.** Open columns share the room when there is more. When there is less, the panel scrolls sideways. A column below 600 pixels has the narrow form of [a session's line](#a-sessions-line).
+- **A collapsed column is a narrow strip,** with its heading turned on its side. A click on a heading or on a strip closes or opens it, as in the list, and the list and the columns remember the same groups. So a column that matters less takes no room, and still shows its counts and takes a dropped session.
+- **There is one selection,** as in one list. `Ctrl` (`Cmd` on macOS) with a click adds a session of any column. `Shift` with a click takes all from the last one clicked to this one, in the order of the list: the rest of the first column, the columns between, and the start of the last.
+- **The arrow keys** left and right go to the row at the same height in the next column, or to its last one. With `Shift` they extend the selection. On a heading inside a column they first open or close it. On the heading of a column they only move, and `Return` closes and opens it.
+- **A drag to another category** can end anywhere in the column of that category, also in its empty part. It takes all sessions that are selected, from every column. Near the left or the right end of the panel it scrolls the columns.
+- **A session that changes its group** goes to the other column with the selection and the keyboard. The panel does not scroll to it, as what the user looks at stays in its place. A click on a notification does scroll to the session, and opens its column.
+- **With [the details beside the list](#the-details-beside-the-list),** the columns have the rest of the width, and scroll to that of the session when the details open.
+- **Only on the desktop.** The phone apps have lists of their own.
+- **How it is built:** `SessionListModel` makes all rows as ever, and the hidden list keeps the one selection. A `SessionColumnModel` for each column has a copy of its part of the rows, and tells its view what is different in it. `SessionColumns` places the views and passes what is selected both ways.
 
 ### A session's line
 
@@ -883,6 +900,7 @@ Each dashboard is a JSON file in the app's own folder, `ui/dashboards/<id>.json`
             "filter": { "state": { "exclude": ["ended"] }, "category": { "include": ["Work"] } },
             "dashboard_filter": false, // only in a panel that does without the dashboard's
             "layout": "…", // the ID of a session layout; left out when it follows the default
+            "group_columns": true, // the groups side by side; only when on
             "group_icons": true, // only when on
             "group_colouring": "one", "group_colour": "#3b82f6", // or "each", without a color; only when not as at first, as all below
             "details_beside": true, "details_share": 40, // percent of the panel's width

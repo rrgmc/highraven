@@ -50,6 +50,9 @@ signals:
     void expandRequested(const QModelIndex &index, bool isExpanded);
 
 protected:
+    // Where the rows begin, under what covers the top of the list.
+    virtual int topOfRows() const { return 0; }
+
     void mousePressEvent(QMouseEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;

@@ -274,8 +274,10 @@ void SessionDelegate::arrangeGroup(RowDrawing &drawing, const SessionRow &row, i
     drawing.height = style.lineHeight() + 2 * kPadding;
     RowLine line(drawing, style, kLeft + row.depth * kIndent - 3, width - kRight, kPadding,
                  style.lineHeight());
+    const bool isColumn = m_model.settings().isColumn(row.level);
+    // That of a closed column points up, as the view turns it: then it is to the right.
     if (RowPart *arrow = line.shape(RowPart::Kind::Arrow, 10, 10))
-        arrow->share = row.isCollapsed ? 0 : 1;
+        arrow->share = !row.isCollapsed ? 1 : isColumn ? -1 : 0;
     if (!row.color.isEmpty())
         line.dot(QColor(row.color));
     if (row.icon) {
@@ -291,7 +293,7 @@ void SessionDelegate::arrangeGroup(RowDrawing &drawing, const SessionRow &row, i
     }
     if (row.isPinned) {
         if (RowPart *pin = line.icon(icons::Icon::Pin, Look::Dim))
-            pin->toolTip = tr("Pinned to the top");
+            pin->toolTip = isColumn ? tr("Pinned to the left") : tr("Pinned to the top");
     }
     // The counts matter more than the end of a long name.
     const QString count = QString::number(row.count);

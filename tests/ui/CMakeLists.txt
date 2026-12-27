@@ -117,7 +117,7 @@ foreach(test tst_applinks tst_attentionpanel tst_dockcounts tst_paneldialogs tst
         LIBRARIES highraven_ui highraven_collector_core highraven_test_samples)
 endforeach()
 
-foreach(test tst_detailsbeside tst_listcolors tst_noticebell tst_unseen)
+foreach(test tst_detailsbeside tst_listcolors tst_listcolumns tst_noticebell tst_unseen)
     highraven_add_test(${test}
         SOURCES ${test}.cpp InMemorySessionPanelFixture.h InMemoryPanels.h PanelTestHelpers.h
             UrlSink.h

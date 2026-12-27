@@ -7,10 +7,12 @@
 
 class QShortcut;
 class QSplitter;
+class QStackedWidget;
 
 namespace highraven
 {
 
+class SessionColumns;
 class SessionSide;
 
 // The sessions in groups, with what can be done to them.
@@ -64,9 +66,16 @@ private:
     void chooseLayout(const QString &id); // empty for the default
     void collapse(const QString &path, bool isCollapsed);
     void pin(const QString &path, bool isPinned);
+    // What is done in a view of the sessions: the list, or one of the columns.
+    void listenTo(RowListView *view);
+    void repaintRows();
+    // The groups side by side or one under the other, as the settings have it.
+    void placeGroups();
+    void focusList();
+    // These and fillMenu() take rows of the whole list.
     void toggle(const QModelIndex &index);
     void open(const QModelIndex &index);
-    void click(const QModelIndex &index);
+    void click(const QModelIndex &index, bool isOnLink);
     // The details beside the list, or over it where there is no room for both.
     void showBeside(const QString &session);
     void placeSide();
@@ -77,7 +86,10 @@ private:
     QList<SessionPointer> selected() const;
 
     SessionListModel *m_model = nullptr;
+    // All rows in one list. While the groups are columns it is hidden, and still has the selection.
     RowListView *m_view = nullptr;
+    SessionColumns *m_columns = nullptr;
+    QStackedWidget *m_lists = nullptr; // these two
     QSplitter *m_splitter = nullptr;
     SessionSide *m_side = nullptr;
     QShortcut *m_closeSide = nullptr;
