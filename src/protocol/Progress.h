@@ -71,17 +71,17 @@ struct ShownProgress {
     enum class Source { Tasks, Report, Both };
 
     Source source = Source::Tasks;
-    std::optional<int> percent;
+    std::optional<int> percent = {};
     bool isGuess = false;
     int done = 0;
     int total = 0;
-    QString step;
+    QString step = {};
     bool isStepReported = false; // else it is the one in progress in the list
     bool isOld = false; // the list may be out of date, or I asked something else since the report
-    std::optional<std::chrono::seconds> left; // of a report: Session::reportedLeft()
+    std::optional<std::chrono::seconds> left = {}; // of a report: Session::reportedLeft()
     // One for each step, when they are few enough. Those of a report's count are in no order of
     // their own: the first ones are done, and the next one goes on.
-    QList<Task::Status> steps;
+    QList<Task::Status> steps = {};
 
     bool hasReport() const { return source != Source::Tasks; }
     bool hasTasks() const { return source != Source::Report; }
