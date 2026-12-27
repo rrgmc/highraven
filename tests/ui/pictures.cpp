@@ -610,7 +610,10 @@ struct Pictures {
         wait([&] { return panels.data.looks() == looks; });
         take(window, "sessions-looks");
         {
-            auto *grouped = window.findChild<SessionListPanel *>();
+            // Not that of the dashboard that was removed, which may still be there.
+            SessionListPanel *grouped = nullptr;
+            for (QWidget *around = list; !grouped; around = around->parentWidget())
+                grouped = qobject_cast<SessionListPanel *>(around);
             const QJsonObject before = grouped->settings();
             grouped->setSettings({{"group", QJsonArray{"project", "machine"}},
                                   {"order", "title"},
