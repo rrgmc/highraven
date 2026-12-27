@@ -20,8 +20,8 @@ class LayoutPreview : public QWidget
     Q_OBJECT
 
 public:
-    // The pills look as in `looks`.
-    explicit LayoutPreview(const PillLooks &looks, QWidget *parent = nullptr);
+    // The pills look as in `looks`, and the rows as in `rows`.
+    LayoutPreview(const PillLooks &looks, const RowsLook &rows, QWidget *parent = nullptr);
 
     void setLook(const SessionLook &look);
 

@@ -38,15 +38,15 @@ struct SessionLine {
 namespace sessionlines
 {
 
-inline constexpr int kPadding = 4;      // above and below the lines of a row
-int paddingOf(const SessionLook &look); // the same, with the space that the look asks for
+inline constexpr int kPadding = 4;   // above and below the lines of a row
+int paddingOf(const RowsLook &look); // the same, with the space that the look asks for
 
 // Of a session.
 std::vector<SessionLine> linesOf(const SessionRow &row, const SessionLook &look, bool isNarrow,
                                  Time now);
 int heightOf(const SessionLine &line, const RowStyle &style);
 // Of the whole row.
-int heightOf(const std::vector<SessionLine> &lines, const SessionLook &look, const RowStyle &style);
+int heightOf(const std::vector<SessionLine> &lines, const RowsLook &look, const RowStyle &style);
 
 // What more than the lines themselves goes by.
 // Its line of progress, unless the look has none.

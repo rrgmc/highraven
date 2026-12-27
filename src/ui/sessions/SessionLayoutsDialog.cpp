@@ -61,7 +61,7 @@ SessionLayoutsDialog::SessionLayoutsDialog(SessionLayouts &layouts, const QStrin
     column->setContentsMargins(0, 0, 0, 0);
     column->addWidget(m_list, 1);
     column->addWidget(m_use);
-    m_preview = new LayoutPreview(looks, this);
+    m_preview = new LayoutPreview(looks, layouts.set().rows(), this);
 
     auto *both = new QHBoxLayout;
     both->setSpacing(12);
@@ -122,7 +122,8 @@ void SessionLayoutsDialog::setConfirm(std::function<bool(const QString &name)> c
 
 void SessionLayoutsDialog::add()
 {
-    SessionLayoutDialog dialog({.name = tr("New layout")}, m_looks, 0, this);
+    SessionLayoutDialog dialog({.name = tr("New layout")}, m_looks, m_layouts.set().rows(), 0,
+                               this);
     if (dialog.exec() != QDialog::Accepted)
         return;
     SessionLayoutSet set = m_layouts.set();
@@ -146,7 +147,7 @@ void SessionLayoutsDialog::duplicate()
     const SessionLayout *copy = set.find(made);
     if (!copy)
         return;
-    SessionLayoutDialog dialog(*copy, m_looks, 0, this);
+    SessionLayoutDialog dialog(*copy, m_looks, m_layouts.set().rows(), 0, this);
     if (dialog.exec() != QDialog::Accepted)
         return;
     set.rename(made, dialog.layoutName());
@@ -303,7 +304,8 @@ void SessionLayoutsDialog::editOne(SessionLayouts &layouts, const PillLooks &loo
     const SessionLayout *layout = layouts.set().find(id);
     if (!layout)
         return;
-    SessionLayoutDialog dialog(*layout, looks, panelsWith(layouts, id), parent);
+    SessionLayoutDialog dialog(*layout, looks, layouts.set().rows(), panelsWith(layouts, id),
+                               parent);
     if (dialog.exec() != QDialog::Accepted)
         return;
     SessionLayoutSet set = layouts.set();

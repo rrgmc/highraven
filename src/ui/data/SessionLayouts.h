@@ -34,7 +34,8 @@ struct SessionLayout {
     bool operator==(const SessionLayout &) const = default;
 };
 
-// The layouts there are, and which one is the default. A value: the window for them changes a copy.
+// The layouts there are, which one is the default, and how the rows of all lists look. A value: the
+// windows for them change a copy.
 class SessionLayoutSet
 {
 public:
@@ -63,6 +64,10 @@ public:
     void remove(const QString &id);                      // when it was the default, Full is that
     void setDefault(const QString &id);
 
+    // Of every list, whatever its layout. No layout and no exported dashboard has it.
+    const RowsLook &rows() const { return m_rows; }
+    void setRows(const RowsLook &rows) { m_rows = rows; }
+
     // Of an exported dashboard: gives the ID that the layout has here. It is added unless it is
     // here already. A built-in one that was changed on neither computer is the same, also when
     // their versions differ in it. Empty for one that cannot be read.
@@ -83,6 +88,7 @@ private:
 
     std::vector<SessionLayout> m_layouts;
     QString m_default{kFull};
+    RowsLook m_rows;
     QJsonObject m_stored;
 };
 

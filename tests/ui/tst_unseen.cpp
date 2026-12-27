@@ -125,7 +125,7 @@ private slots:
     void besideTheLastActiveOne()
     {
         start({{"group", QJsonArray()}});
-        useLook(live->data(), {.highlightsLatest = true, .highlightFades = false});
+        useRows(live->data(), {.highlight = RowsLook::Highlight::Stays});
         Session session = live->data().find(three->key())->session;
         session.lastEventAt = live->now();
         session.unseenSince = kNoTime;

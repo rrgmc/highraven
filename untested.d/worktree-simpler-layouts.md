@@ -1,0 +1,2 @@
+- windows: the dialog of a session layout, whose choices and preview must fit side by side with the fonts and the style of Windows (`tst_sessionlayoutsdialog`, `allIsInSight`).
+- linux: the same test, with its fonts, and the rows in `tst_sessionrows`, `tst_sessionchoices` and `tst_sessionsymbols`.

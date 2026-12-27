@@ -35,9 +35,9 @@ To change it, open the menu of the session list (**⋮**), and choose another on
 
 You can also change these four, or make layouts of your own, in **View > Session Layouts…**. Each part of a session can be shown, shortened or hidden, and a preview follows each choice:
 
-![The settings of a session layout, with the choices above and a preview of four sessions below](docs/images/layout-settings.png)
+![The settings of a session layout, with the choices at the left and a preview of four sessions at the right](docs/images/layout-settings.png)
 
-Every session list can have a different layout. A question that waits for you, and the reason why a session failed, show in all of them.
+Every session list can have a different layout. The highlight, the space and the shade of the rows are the same in all lists, in **File > Settings… > Session Lists**. A question that waits for you, and the reason why a session failed, show in all of them.
 
 ## Screenshots
 

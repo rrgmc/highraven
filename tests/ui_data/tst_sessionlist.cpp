@@ -92,6 +92,9 @@ private slots:
         SessionLayoutSet layouts;
         layouts.setLook(SessionLayoutSet::kFull, {.account = Field::Icon});
         data->layouts().change(layouts);
+        // Of one account alone there is no pill.
+        data->setAccounts({{.id = "1", .agent = "claude", .name = "work", .places = {}},
+                           {.id = "2", .agent = "claude", .name = "home", .places = {}}});
         put(madeSession("a"));
         show(groupedBy({GroupLevel::Machine}));
         using Fields = std::vector<SessionField>;
@@ -106,11 +109,9 @@ private slots:
         show(groupedBy({GroupLevel::Agent, GroupLevel::Project}));
         QCOMPARE(model->rows()[2].fields, (Fields{{GroupLevel::Account, "work", {}, true},
                                                   {GroupLevel::Machine, "laptop"}}));
-        layouts.setLook(SessionLayoutSet::kFull,
-                        {.account = Field::Hidden, .agent = Field::Always});
+        layouts.setLook(SessionLayoutSet::kFull, {.account = Field::Hidden, .agent = Field::Icon});
         data->layouts().change(layouts);
-        QCOMPARE(model->rows()[2].fields,
-                 (Fields{{GroupLevel::Agent, "claude"}, {GroupLevel::Machine, "laptop"}}));
+        QCOMPARE(model->rows()[2].fields, (Fields{{GroupLevel::Machine, "laptop"}}));
     }
 
     void collapses()

@@ -1173,6 +1173,8 @@ void MainWindow::showSettings()
                        : tr("The settings could not be saved: %1").arg(error);
         },
         this);
+    if (SessionLayouts *layouts = d->layouts())
+        dialog.addSessionLists(*layouts);
     if (d->services.data)
         dialog.addAppLinks(*d->services.data);
     dialog.exec();

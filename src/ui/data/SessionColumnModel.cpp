@@ -16,9 +16,10 @@ SessionColumnModel::SessionColumnModel(SessionListModel &whole,
 
 void SessionColumnModel::take(int first, int count)
 {
-    const bool isNewLook = !(m_look == m_whole.look());
+    const bool isNewLook = m_look != m_whole.look() || m_rowsLook != m_whole.rowsLook();
     m_settings = m_whole.settings();
     m_look = m_whole.look();
+    m_rowsLook = m_whole.rowsLook();
     m_attention = m_whole.attention();
     m_first = first;
     const auto begin = m_whole.rows().begin() + first;

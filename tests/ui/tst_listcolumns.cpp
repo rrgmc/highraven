@@ -495,9 +495,9 @@ private slots:
         const auto heightOf = [this](const QString &title) {
             return column(title)->visualRect(indexOf(column(title), title)).height();
         };
-        useLook(live->data(), {.spacing = SessionLook::Spacing::Tight});
+        useRows(live->data(), {.spacing = RowsLook::Spacing::Tight});
         const int tight = heightOf("Third");
-        useLook(live->data(), {.spacing = SessionLook::Spacing::Wide});
+        useRows(live->data(), {.spacing = RowsLook::Spacing::Wide});
         QVERIFY(heightOf("Third") > tight);
         QCOMPARE(heightOf("Third"), drawing("Third").height);
     }

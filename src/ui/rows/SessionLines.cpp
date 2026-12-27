@@ -37,8 +37,7 @@ bool hasDetails(const SessionRow &row, const SessionLook &look, Time now)
     const Session &session = row.session->session;
     const bool hasContext = session.tokens && session.tokens->context > 0;
     return look.workingTime || !row.fields.empty() ||
-           (hasContext && (look.context == Context::Pie || look.context == Context::Bar ||
-                           look.context == Context::Number)) ||
+           (hasContext && look.context == Context::Pie) ||
            (hasPullsBeside(look) &&
             SessionParts::hasPulls(session, SessionParts::RepoLook(look), now));
 }
@@ -47,20 +46,19 @@ bool hasDetails(const SessionRow &row, const SessionLook &look, Time now)
 
 std::optional<ShownProgress> progressOf(const Session &session, const SessionLook &look, Time now)
 {
-    return look.hasProgressLine() ? session.shownProgress(now) : std::nullopt;
+    return look.progress == SessionLook::Progress::Line ? session.shownProgress(now) : std::nullopt;
 }
 
 bool hasPullsBeside(const SessionLook &look)
 {
     return look.pulls != SessionLook::Pulls::Hidden &&
-           look.repositories == SessionLook::Repositories::Hidden;
+           look.branches == SessionLook::Branches::Hidden;
 }
 
 std::vector<SessionLine> linesOf(const SessionRow &row, const SessionLook &look, bool isNarrow,
                                  Time now)
 {
     using Kind = SessionLine::Kind;
-    using Repositories = SessionLook::Repositories;
     const Session &session = row.session->session;
     std::vector<SessionLine> lines;
     lines.reserve(8);
@@ -84,13 +82,12 @@ std::vector<SessionLine> linesOf(const SessionRow &row, const SessionLook &look,
     else if (hasSummary(session, look, progress))
         lines.push_back({Kind::Summary});
     const SessionParts::RepoLook repos(look);
-    if (look.repositories == Repositories::All) {
+    if (look.branches == SessionLook::Branches::All) {
         const int count = SessionParts::repoLines(session, repos, now);
         for (int i = 0; i < count; ++i)
             lines.push_back({Kind::Repository, i});
-    } else if (look.repositories == Repositories::AtMost) {
-        SessionParts::RepoPick pick =
-            SessionParts::pickRepos(session, repos, std::max(1, look.mostRepositories), now);
+    } else if (const auto most = look.mostBranches()) {
+        SessionParts::RepoPick pick = SessionParts::pickRepos(session, repos, *most, now);
         for (const int index : pick.shown)
             lines.push_back({Kind::Repository, index});
         if (!pick.rest.empty())
@@ -99,14 +96,14 @@ std::vector<SessionLine> linesOf(const SessionRow &row, const SessionLook &look,
     return lines;
 }
 
-int paddingOf(const SessionLook &look)
+int paddingOf(const RowsLook &look)
 {
     switch (look.spacing) {
-    case SessionLook::Spacing::Tight:
+    case RowsLook::Spacing::Tight:
         break;
-    case SessionLook::Spacing::Medium:
+    case RowsLook::Spacing::Medium:
         return kPadding + 3;
-    case SessionLook::Spacing::Wide:
+    case RowsLook::Spacing::Wide:
         return kPadding + 6;
     }
     return kPadding;
@@ -120,7 +117,7 @@ int heightOf(const SessionLine &line, const RowStyle &style)
                : style.smallLineHeight();
 }
 
-int heightOf(const std::vector<SessionLine> &lines, const SessionLook &look, const RowStyle &style)
+int heightOf(const std::vector<SessionLine> &lines, const RowsLook &look, const RowStyle &style)
 {
     int height = 2 * paddingOf(look);
     for (const SessionLine &line : lines)

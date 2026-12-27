@@ -112,50 +112,12 @@ private slots:
         session.state = SessionState::Error;
         QCOMPARE(order(), (QStringList{"circle", "Error", "PR blocked"}));
 
-        // Not where the status is a symbol or hidden, nor twice where the state is in words.
+        // Not where the status is a symbol, nor twice where the state is in words.
         session.state = SessionState::NeedsInput;
         useLook(live->data(), {.state = Mark::Symbol, .status = Mark::Symbol});
         QCOMPARE(order(), (QStringList{"circle", "square"}));
-        useLook(live->data(), {.state = Mark::Symbol, .status = Mark::Hidden});
-        QCOMPARE(order(), QStringList{"circle"});
         useLook(live->data(), {});
         QCOMPARE(order(), (QStringList{"Needs input", "PR blocked"}));
-    }
-
-    // Either can be hidden. The status is then in the place of a state that says the same.
-    void hidden()
-    {
-        start({{"group", QJsonArray()}});
-        session = live->data().find(two->key())->session;
-        session.state = SessionState::Finished;
-        session.status = {Kind::PullBlocked, Reason::Conflict, {}, {}};
-        useLook(live->data(), {.state = Mark::Hidden});
-        QCOMPARE(order(), QStringList{"PR blocked"});
-        QCOMPARE(order(500), QStringList{"PR blocked"}); // narrow
-        useLook(live->data(), {.status = Mark::Hidden});
-        QCOMPARE(order(), QStringList{"Idle"});
-        useLook(live->data(), {.state = Mark::Hidden, .status = Mark::Symbol});
-        QCOMPARE(order(), QStringList{"square"});
-        useLook(live->data(), {.state = Mark::Hidden, .status = Mark::Hidden});
-        for (const int width : {1000, 500, 90})
-            QCOMPARE(order(width), QStringList());
-
-        // The same as the state, and one that waits beside the work.
-        session.state = SessionState::Working;
-        session.statusAfterWork = session.status;
-        session.status = {Kind::Working, Reason::None, {}, {}};
-        useLook(live->data(), {.state = Mark::Hidden});
-        QCOMPARE(order(), (QStringList{"Working", "PR blocked"}));
-        useLook(live->data(), {.status = Mark::Hidden});
-        QCOMPARE(order(), QStringList{"Working"});
-        useLook(live->data(), {.state = Mark::Hidden, .status = Mark::Hidden});
-        QCOMPARE(order(), QStringList());
-
-        // Then a title has no line over it.
-        useLook(
-            live->data(),
-            {.state = Mark::Hidden, .status = Mark::Hidden, .title = SessionLook::Title::Below});
-        QCOMPARE(order(), QStringList());
     }
 
     // Symbols go before labels, and the state's before all.
@@ -309,8 +271,7 @@ private slots:
     {
         start({{"group", QJsonArray()}});
         session = live->data().find(two->key())->session;
-        SessionLook look{.title = SessionLook::Title::Below,
-                         .statePlace = SessionLook::StatePlace::Title};
+        SessionLook look{.title = SessionLook::Title::BelowWithState};
         // What is on the line of the title, and what is above it.
         const auto lines = [&](int width) {
             useLook(live->data(), look);
@@ -363,10 +324,7 @@ private slots:
         look.status = Mark::Label;
         QCOMPARE(lines(1400), (Lines{{"Working", "PR blocked"}, {"circle"}}));
 
-        // Without a status, the line above is the state's. Beside the title there is one line.
-        look.status = Mark::Hidden;
-        QCOMPARE(lines(1400), (Lines{{"circle"}, {}}));
-        look.status = Mark::Label;
+        // Beside the title there is one line.
         look.title = SessionLook::Title::Beside;
         QCOMPARE(lines(1400), (Lines{{}, {"circle", "Working", "PR blocked"}}));
     }
@@ -447,11 +405,9 @@ private slots:
             QVERIFY(shows(true, true));
             useLook(live->data(), {.context = SessionLook::Context::Hidden, .workingTime = true});
             QVERIFY(shows(false, true));
-            useLook(live->data(), {.workingTime = false, .lastActivity = false});
+            useLook(live->data(), {.lastActivity = false});
             QVERIFY(shows(true, false));
-            useLook(live->data(), {.context = SessionLook::Context::Hidden,
-                                   .workingTime = false,
-                                   .lastActivity = false});
+            useLook(live->data(), {.context = SessionLook::Context::Hidden, .lastActivity = false});
             QVERIFY(shows(false, false));
         }
     }

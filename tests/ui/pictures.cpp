@@ -382,6 +382,7 @@ struct Pictures {
                 {.closeToTray = true, .globalKey = QKeySequence("Alt+Shift+H")}, true, true,
                 &notices, &panels.data, true, [](const UiSettings &, bool) { return QString(); },
                 &window);
+            settings.addSessionLists(panels.data.layouts());
             settings.addAppLinks(panels.data);
             settings.show();
             take(settings, "settings");
@@ -391,6 +392,8 @@ struct Pictures {
             take(settings, "settings-dock");
             settings.showPage("pages");
             take(settings, "settings-pages");
+            settings.showPage("sessionLists");
+            take(settings, "settings-session-lists");
             settings.showPage("appLinks");
             auto *links = settings.findChild<AppLinksPage *>();
             links->showAccounts(
@@ -684,7 +687,7 @@ struct Pictures {
         panel->setSettings({{"group", QJsonArray{"category", "state"}}});
         take(window, "sessions-by-category");
         testing::useLook(panels.data,
-                         {.summary = false, .repositories = SessionLook::Repositories::Hidden});
+                         {.branches = SessionLook::Branches::Hidden, .summary = false});
         panel->setSettings({{"group", QJsonArray()}});
         take(window, "sessions-pulls-beside");
         // Less and less room for the numbers, and then for the pills.
@@ -1101,7 +1104,7 @@ struct Pictures {
                             {"group_colouring", "one"},
                             {"group_colour", "#8b5cf6"},
                             {"details_beside", true}});
-        testing::useLook(panels.data, {.stripes = true});
+        testing::useLook(panels.data, {});
         panel->showSession("claude:checkout");
         take(window, "sessions-details-beside");
         window.resize(900, 700);
@@ -1121,7 +1124,7 @@ struct Pictures {
         const QJsonObject original = panel->settings();
         const QSize size = window.size();
         window.resize(1700, 950);
-        testing::useLook(panels.data, {.stripes = true});
+        testing::useLook(panels.data, {});
         panel->setSettings({{"group", QJsonArray{"project"}},
                             {"group_columns", true},
                             {"group_icons", true},
@@ -1253,10 +1256,8 @@ struct Pictures {
         take(window, "sessions-second-status-state-symbols");
         testing::useLook(panels.data, {.title = SessionLook::Title::Below, .summary = false});
         take(window, "sessions-title-below");
-        const SessionLook byTitle{.state = Mark::Symbol,
-                                  .title = SessionLook::Title::Below,
-                                  .statePlace = SessionLook::StatePlace::Title,
-                                  .summary = false};
+        const SessionLook byTitle{
+            .state = Mark::Symbol, .title = SessionLook::Title::BelowWithState, .summary = false};
         testing::useLook(panels.data, byTitle);
         take(window, "sessions-state-by-title");
         window.resize(560, 800);
@@ -1283,7 +1284,6 @@ struct Pictures {
         take(window, "sessions-symbols");
         testing::useLook(panels.data, {.state = Mark::Symbol,
                                        .context = SessionLook::Context::Hidden,
-                                       .workingTime = false,
                                        .lastActivity = false});
         take(window, "sessions-state-symbols-no-numbers");
         testing::useLook(panels.data, {});
@@ -1479,11 +1479,9 @@ struct Pictures {
     void layoutsWindow() const
     {
         SessionLayoutSet set;
-        const QString own = set.add("Quiet", {.account = SessionLook::Field::UnlessGrouped,
-                                              .agent = SessionLook::Field::Icon,
-                                              .repositories = SessionLook::Repositories::AtMost,
-                                              .checks = SessionLook::Checks::UnlessPassed,
-                                              .spacing = SessionLook::Spacing::Medium});
+        const QString own = set.add("Quiet", {.agent = SessionLook::Field::Icon,
+                                              .branches = SessionLook::Branches::UpTo3,
+                                              .pulls = SessionLook::Pulls::ChecksUnlessPassed});
         SessionLayouts layouts;
         layouts.change(set);
         layouts.setLists([own] { return QStringList{{}, own, own, SessionLayoutSet::kCalm}; });
@@ -1494,19 +1492,13 @@ struct Pictures {
             window.show();
             take(window, QStringLiteral("session-layouts-") + name);
         }
-        SessionLayoutDialog dialog(*set.find(own), {}, 2, nullptr);
+        SessionLayoutDialog dialog(*set.find(own), {}, set.rows(), 2, nullptr);
         dialog.show();
-        auto *pages = dialog.findChild<QTabWidget *>("layoutChoices");
-        for (int page = pages->count() - 1; page >= 0; --page) {
-            pages->setCurrentIndex(page);
-            take(dialog, page == 0 ? QStringLiteral("session-layout")
-                                   : QStringLiteral("session-layout-%1").arg(page + 1));
-        }
+        dialog.resize(1020, 720); // the screen here is smaller
+        take(dialog, "session-layout");
         dialog.findChild<QRadioButton *>("previewNarrow")->click();
         take(dialog, "session-layout-narrow");
         dialog.findChild<QRadioButton *>("previewWide")->click();
-        for (const char *name : {"stateLook", "statusLook"}) // hidden
-            dialog.findChild<QComboBox *>(name)->setCurrentIndex(2);
         dialog.resize(1000, 600); // of a small laptop
         take(dialog, "session-layout-small");
     }

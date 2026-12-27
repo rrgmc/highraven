@@ -66,7 +66,7 @@ private slots:
     {
         SessionLayoutSet set = layouts->set();
         const QString quiet = set.add("Quiet", {.summary = false});
-        const QString plain = set.add("Plain", {.stripes = false});
+        const QString plain = set.add("Plain", {.lastActivity = false});
         set.add("Unused", {.workingTime = false});
         set.setDefault(plain);
         layouts->change(set);
@@ -94,7 +94,7 @@ private slots:
         QCOMPARE(others.set().find(lists[0].settings.value("layout").toString())->look,
                  (SessionLook{.summary = false}));
         QCOMPARE(others.set().find(lists[3].settings.value("layout").toString())->look,
-                 (SessionLook{.stripes = false}));
+                 (SessionLook{.lastActivity = false}));
         QCOMPARE(others.set().standard().id, "full");
         QVERIFY(QFile::exists(folder->filePath("other/layouts.json")));
     }

@@ -86,7 +86,8 @@ void PanelSettingsDialog::addLayout(CardForm *form)
     m_layout->setSizeAdjustPolicy(QComboBox::AdjustToContents);
     m_layout->setToolTip(tr("How the sessions look in this list, and which parts they have. The "
                             "default is for every list that has chosen no other."));
-    m_preview = new LayoutPreview(m_collector.looks(), form->parentWidget());
+    m_preview =
+        new LayoutPreview(m_collector.looks(), m_layouts->set().rows(), form->parentWidget());
     // As high as addView() makes it.
     m_preview->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Ignored);
     connect(m_layout, &QComboBox::currentIndexChanged, this, &PanelSettingsDialog::showPreview);
