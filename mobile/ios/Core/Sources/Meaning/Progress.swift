@@ -102,12 +102,13 @@ public struct ShownProgress: Hashable, Sendable {
     public var secondsLeft: Int?
     /// Of the checks: more work may follow them.
     public var isLeftAtLeast = false
-    /// One for each step, when they are few enough. Those of a report's count are in no order of their own: the
-    /// first ones are done, and the next one goes on.
+    /// One for each step of the list, when they are few enough.
     public var steps: [TaskStatus] = []
 
     public var hasReport: Bool { source != .tasks }
     public var hasTasks: Bool { source != .report }
+    /// Its own figure says more than its steps do, so it has a bar over theirs. One that was counted does not.
+    public var hasOwnShare: Bool { !steps.isEmpty && percent != nil && isGuess }
 }
 
 extension ShownProgress {
@@ -232,13 +233,10 @@ extension Session {
     }
 
     private func shown(_ report: SessionProgress, now: Instant) -> ShownProgress {
-        let isCounted = (1...ShownProgress.mostDrawnSteps).contains(report.total)
+        let counted = report.total > 0 ? report.done * 100 / report.total : nil
         return ShownProgress(
-            source: .report, percent: report.percent, isGuess: report.isGuess, done: report.done,
+            source: .report, percent: report.percent ?? counted, isGuess: report.isGuess, done: report.done,
             total: report.total, step: report.current, isStepReported: true, isOld: isProgressOutdated(now: now),
-            since: progressAt, secondsLeft: reportedLeft(now: now),
-            steps: isCounted
-                ? (0..<report.total).map { $0 < report.done ? .completed : $0 == report.done ? .inProgress : .pending }
-                : [])
+            since: progressAt, secondsLeft: reportedLeft(now: now))
     }
 }

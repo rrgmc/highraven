@@ -88,7 +88,7 @@
     {
       "name": "numbers out of range",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "my_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 140, "done": 9, "total": 4}, "progress_at": "2026-12-18T11:40:00.000Z"}},
-      "expected": {"source": "report", "percent": 100, "guess": false, "done": 4, "total": 4, "step": "", "step_from": "report", "old": false, "left_s": null, "at_least": false, "steps": ["completed", "completed", "completed", "completed"]}
+      "expected": {"source": "report", "percent": 100, "guess": false, "done": 4, "total": 4, "step": "", "step_from": "report", "old": false, "left_s": null, "at_least": false, "steps": null}
     },
     {
       "name": "a report without a percentage",
@@ -265,15 +265,15 @@
       "expected": {"source": "tasks", "percent": 46, "guess": false, "done": 6, "total": 13, "step": "Step 7", "step_from": "tasks", "old": false, "left_s": null, "at_least": false, "steps": null}
     },
     {
-      "name": "the steps of a report with a small count",
-      "why": "It does not say which ones are done, so they are the first ones, and the next one goes on.",
+      "name": "a report with only a count has the percentage of that",
+      "why": "It does not say which steps are done, so it has no pieces.",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "my_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"done": 3, "total": 5}, "progress_at": "2026-12-18T11:40:00.000Z"}},
-      "expected": {"source": "report", "percent": null, "guess": false, "done": 3, "total": 5, "step": "", "step_from": "report", "old": false, "left_s": null, "at_least": false, "steps": ["completed", "completed", "completed", "in_progress", "pending"]}
+      "expected": {"source": "report", "percent": 60, "guess": false, "done": 3, "total": 5, "step": "", "step_from": "report", "old": false, "left_s": null, "at_least": false, "steps": null}
     },
     {
       "name": "a small count that is all done",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "my_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"done": 3, "total": 3}, "progress_at": "2026-12-18T11:40:00.000Z"}},
-      "expected": {"source": "report", "percent": null, "guess": false, "done": 3, "total": 3, "step": "", "step_from": "report", "old": false, "left_s": null, "at_least": false, "steps": ["completed", "completed", "completed"]}
+      "expected": {"source": "report", "percent": 100, "guess": false, "done": 3, "total": 3, "step": "", "step_from": "report", "old": false, "left_s": null, "at_least": false, "steps": null}
     },
     {
       "name": "the checks that run say the least time left",

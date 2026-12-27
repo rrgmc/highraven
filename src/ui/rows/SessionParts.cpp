@@ -402,6 +402,7 @@ QString toolTipOf(const TagStatus &tag)
 
 constexpr int kBarWidth = 56;
 constexpr int kBarHeight = 5;
+constexpr int kStepsUnderHeight = 3; // so that both fit in a line of text
 
 // A symbol that stands for a label is a little larger than a dot beside one.
 int dotSize(const SymbolLook &look)
@@ -1318,6 +1319,9 @@ QString reportToolTip(const Session &session, Time now)
     lines << linesOf(progress.steps);
     if (!lines.isEmpty())
         lines << QString();
+    if (progress.percent)
+        lines << SessionParts::tr("Progress: %1")
+                     .arg(SessionParts::percent(*progress.percent, progress.isGuess));
     if (const auto left = session.reportedLeft(now))
         lines << SessionParts::tr("Time left: %1").arg(texts::timeLeft(int(left->count())));
     lines << SessionParts::aboutReport(session, now);
@@ -1398,7 +1402,7 @@ QColor SessionParts::progressColor(int percent, bool isOld)
     return isOld ? rowcolors::neutral : percent == 100 ? rowcolors::good : rowcolors::busy;
 }
 
-RowPart SessionParts::stepsBar(const QList<Task::Status> &steps, bool isBusy, bool isOld)
+RowPart SessionParts::stepsBar(const ShownProgress &shown, bool isBusy, bool isOld, int heightUnder)
 {
     const auto pale = [](QColor color, float alpha) {
         color.setAlphaF(alpha);
@@ -1408,13 +1412,18 @@ RowPart SessionParts::stepsBar(const QList<Task::Status> &steps, bool isBusy, bo
     RowPart bar;
     bar.kind = RowPart::Kind::Steps;
     bar.isBusy = isBusy && !isOld;
-    for (const Task::Status step : steps) {
+    for (const Task::Status step : shown.steps) {
         const QColor color = step == Task::Status::Completed    ? done
                              : step == Task::Status::InProgress ? pale(done, 0.5F)
                              : step == Task::Status::Failed && !isOld
                                  ? rowcolors::bad
                                  : pale(rowcolors::neutral, 0.3F);
         bar.segments.emplace_back(color, 1);
+    }
+    if (shown.hasOwnShare()) {
+        bar.stepsHeight = heightUnder;
+        bar.share = *shown.percent / 100.0;
+        bar.color = progressColor(*shown.percent, isOld);
     }
     return bar;
 }
@@ -1468,9 +1477,10 @@ void SessionParts::addProgress(RowLine &line, const Session &session, const Show
         icon->toolTip = toolTip;
     }
     if (!shown.steps.isEmpty()) {
-        if (RowPart *bar = line.shape(RowPart::Kind::Steps, kBarWidth, kBarHeight)) {
+        const int height = kBarHeight + (shown.hasOwnShare() ? kBarsGap + kStepsUnderHeight : 0);
+        if (RowPart *bar = line.shape(RowPart::Kind::Steps, kBarWidth, height)) {
             const QRect place = bar->rect;
-            *bar = stepsBar(shown.steps, look.isBusy, shown.isOld);
+            *bar = stepsBar(shown, look.isBusy, shown.isOld, kStepsUnderHeight);
             bar->rect = place;
             bar->toolTip = toolTip;
         }
@@ -1481,6 +1491,8 @@ void SessionParts::addProgress(RowLine &line, const Session &session, const Show
             bar->color = progressColor(*shown.percent, shown.isOld);
             bar->toolTip = toolTip;
         }
+    }
+    if (shown.percent && (shown.steps.isEmpty() || shown.hasOwnShare())) {
         if (RowPart *text = line.text(percent(*shown.percent, shown.isGuess),
                                       shown.isOld ? faint : Look::Small))
             text->toolTip = toolTip;

@@ -150,7 +150,8 @@ public:
     // A bar with "87%", when that is known, "7/8", "~45 min" for the time left, the step that it
     // works on, and for how long or how old: from its agent's list of tasks or from what it
     // reported, or both (Session::shownProgress()). Grayed when that may no longer be true. "~60%"
-    // is a guess. A bar with a piece for each step has no percentage: the pieces tell it.
+    // is a guess. A bar with a piece for each step is under a whole one for such a guess, and
+    // has no percentage that was counted: the pieces tell it.
     struct ProgressLook {
         bool isBusy = false; // a light band glides along the bar
     };
@@ -159,7 +160,8 @@ public:
     static void addProgress(RowLine &line, const Session &session, const ShownProgress &shown,
                             Time now, const ProgressLook &look);
     // Of the kind Steps. Blue is done, paler what goes on, red what failed, gray the rest.
-    static RowPart stepsBar(const QList<Task::Status> &steps, bool isBusy, bool isOld);
+    // With a share of its own they are under a bar of it, and have `heightUnder`.
+    static RowPart stepsBar(const ShownProgress &shown, bool isBusy, bool isOld, int heightUnder);
     // "~60%".
     static QString percent(int percent, bool isGuess);
     static QColor progressColor(int percent, bool isOld);

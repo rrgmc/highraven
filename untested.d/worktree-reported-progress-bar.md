@@ -1,0 +1,1 @@
+- windows: the two bars over each other (`RowPart::Kind::Steps` in `RowDrawing.cpp`) were only drawn on macOS. `tst_sessionrows` and `tst_sessionwindows` look at them.

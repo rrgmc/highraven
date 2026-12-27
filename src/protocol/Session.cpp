@@ -153,7 +153,7 @@ std::optional<ShownProgress> Session::shownProgress(Time now) const
         return withLeft(shown);
 
     // Work of its list that goes on is not all done.
-    if (!shown.hasTasks() || (progress->percent && *progress->percent < 100)) {
+    if (progress->percent && (!shown.hasTasks() || *progress->percent < 100)) {
         shown.percent = progress->percent;
         shown.isGuess = progress->isGuess;
     }
@@ -169,12 +169,8 @@ std::optional<ShownProgress> Session::shownProgress(Time now) const
     shown.step = progress->current();
     shown.isStepReported = true;
     shown.isOld = isProgressOutdated(now);
-    if (shown.total <= kMostDrawnSteps) {
-        for (int i = 0; i < shown.total; ++i)
-            shown.steps.append(i < shown.done    ? Task::Status::Completed
-                               : i == shown.done ? Task::Status::InProgress
-                                                 : Task::Status::Pending);
-    }
+    if (!shown.percent && shown.total > 0)
+        shown.percent = percentOf(shown.done, shown.total);
     return withLeft(shown);
 }
 
