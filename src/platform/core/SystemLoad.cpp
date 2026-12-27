@@ -19,7 +19,7 @@ std::optional<int> percent(quint64 part, quint64 whole)
     return std::clamp(static_cast<int>(std::lround(share)), 0, 100);
 }
 
-// Of a line such as "MemTotal:       16303428 kB", in kB.
+// Of a line such as "MemTotal:       16303428 kB", in bytes. The unit is always this one.
 std::optional<quint64> amountOf(const QByteArray &meminfo, const QByteArray &name)
 {
     const QList<QByteArray> lines = meminfo.split('\n');
@@ -29,7 +29,7 @@ std::optional<quint64> amountOf(const QByteArray &meminfo, const QByteArray &nam
         const QList<QByteArray> words = line.sliced(name.size() + 1).simplified().split(' ');
         bool isNumber = false;
         const quint64 amount = words.first().toULongLong(&isNumber);
-        return isNumber ? std::optional(amount) : std::nullopt;
+        return isNumber ? std::optional(amount * 1024) : std::nullopt;
     }
     return std::nullopt;
 }

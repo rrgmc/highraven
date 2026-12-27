@@ -1,2 +1,0 @@
-- linux: the time left after `>` in `tst_sessionrows` (`reportedProgress`), which shows only when the line has room for it with the system's fonts.
-- windows: the same test, with its fonts.

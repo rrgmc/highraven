@@ -87,7 +87,9 @@ private slots:
                                 "MemFree:          412312 kB\n"
                                 "MemAvailable:    9781000 kB\n"
                                 "Buffers:          301220 kB\n";
-        QCOMPARE(memoryUseOfMeminfo(text), std::optional(MemoryUse{16303428 - 9781000, 16303428}));
+        QCOMPARE(
+            memoryUseOfMeminfo(text),
+            std::optional(MemoryUse{quint64(16303428 - 9781000) * 1024, quint64(16303428) * 1024}));
         QCOMPARE(memoryShare(*memoryUseOfMeminfo(text)), std::optional(40));
     }
 

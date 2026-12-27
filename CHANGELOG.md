@@ -4,6 +4,39 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.11.0] - 2026-12-27
+
+### Added
+
+- When a session gives no time left of its own, its progress shows the time that the checks of its pull request still need, as the least: ">28 min". On the desktop, Android and iOS.
+- A new panel, **Computers**, shows how much of its processor and memory each computer uses. A computer that stopped telling is dimmed, with the age of its last numbers.
+- A switch in the watcher's settings, **Send the CPU and memory use of this computer**, on at first. The two percentages go to the collector every 30 seconds, which keeps only the last ones.
+- **Favorite sessions:** mark a session with **Favorite**, in its menu or its details, on the desktop and on both phone apps. A small star shows beside its title. A favorite stays on the board until you hide it or turn it off, and every computer and phone shows the same. It changes no notification, no count and no status.
+- The toolbar has a new quick filter, **Marked as**, which shows only your favorites or leaves them out. The filters of panels and dashboards, and the views on phones, can do the same.
+- A session list can show its groups side by side, each in a column that scrolls by itself: **Show the groups side by side** in **Edit Panel…**, under **View**. Any first level of the groups makes the columns, such as the state or the category. A session can be dragged to the column of another category, and a column that is collapsed becomes a narrow strip.
+- The details of a session begin with what happened since you last looked: finished steps, pull requests, questions and the newest summary.
+- Summaries and progress reports at an interval say when the next one is due and when they end.
+- While `/highraven-progress` runs at an interval, Claude Code also reports at milestones, in the middle of a long turn too.
+
+### Changed
+
+- The progress of a session shows a piece for each step, and one line has both its list of tasks and what it reported. The context size is a small pie with its percentage. On the desktop, Android and iOS.
+- `/highraven-progress` replies with one short line, without a list of the steps. Run the agent setup again on each computer to get it.
+- A session layout has 15 choices in place of 22, all on one page with the preview beside them. Choices that belong together are one now: the title and the place of the state, the branches and how many show, and the pull requests and their checks.
+- The highlight of the last active session, the space between sessions and the shade of every other one are now one setting for all lists, in **File > Settings… > Session Lists**. On a phone or tablet it is at the top of **Session layouts**.
+- The pill of a project, account, agent or machine is always left out when the list is grouped by it, because the heading already says it.
+- Layouts of your own that used a choice that changed show that part as in the layout Full. Look at them once, and choose again.
+
+### Removed
+
+- Session layouts can no longer hide the state or the status of a session, show its progress as one whole bar, or show its context size as a number of tokens. The tooltip still has the tokens.
+
+### Fixed
+
+- On macOS, the collector starts again after an upgrade also when the system refuses the new version at first. The installer now looks whether it runs. Until now it could stay stopped until the next sign-in.
+- `/highraven-progress` gives a rough time left again whenever work is left. Run the agent setup again on each computer to get it.
+- The account usage shows again when a limit of Claude Code starts again, also when that is in the next year.
+
 ## [1.10.0] - 2026-12-27
 
 ### Added

@@ -20,6 +20,7 @@ struct CpuTimes {
     bool operator==(const CpuTimes &) const = default;
 };
 
+// In bytes.
 struct MemoryUse {
     quint64 used = 0; // without what the system would give back at once, such as cached files
     quint64 total = 0;

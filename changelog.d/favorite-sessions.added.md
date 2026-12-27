@@ -1,2 +1,0 @@
-- **Favorite sessions:** mark a session with **Favorite**, in its menu or its details, on the desktop and on both phone apps. A small star shows beside its title. A favorite stays on the board until you hide it or turn it off, and every computer and phone shows the same. It changes no notification, no count and no status.
-- The toolbar has a new quick filter, **Marked as**, which shows only your favorites or leaves them out. The filters of panels and dashboards, and the views on phones, can do the same.

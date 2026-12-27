@@ -54,8 +54,8 @@ void KilledTestTest::takesItsWatcherAlong()
 
     QVERIFY(test.kill());
     QTRY_VERIFY(lookAtProcess(watcher).state != ProcessState::Running);
-    // It had no time to remove its folder.
-    QVERIFY(QDir(QString::fromUtf8(said[0].trimmed())).removeRecursively());
+    // It had no time to remove its folder. Windows can hold its files for a moment longer.
+    QTRY_VERIFY(QDir(QString::fromUtf8(said[0].trimmed())).removeRecursively());
 }
 
 int main(int argc, char *argv[])
