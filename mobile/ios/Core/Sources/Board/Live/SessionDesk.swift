@@ -28,9 +28,13 @@ public struct OpenSession: Hashable, Sendable {
     public var target: SessionTarget
     public var found: Found
     /// As it was last known, also when `found` says that it is there no more.
-    public var session: Session?
+    public var session: Session? {
+        didSet { if oldValue == nil { look = session?.seenUntil } }
+    }
     /// When `session` was told. Nil for one of the last copy, whose times then do not go on.
     public var receivedAt: Instant?
+    /// How far I had seen it when it was opened, which is a look too. Nil when I never looked.
+    public private(set) var look: Instant?
     /// Nil until its first page is there.
     public var timeline: Timeline?
     /// The timeline's last request got no answer.
@@ -44,8 +48,14 @@ public struct OpenSession: Hashable, Sendable {
         self.target = target
         self.found = found
         self.session = session
+        self.look = session?.seenUntil
         self.receivedAt = receivedAt
         self.timeline = timeline
+    }
+
+    /// What happened since then, by the part of the timeline that is loaded.
+    public var sinceLook: [Activity] {
+        Activity.since(look: look, in: timeline?.entries ?? [], forge: session?.forge ?? [])
     }
 }
 

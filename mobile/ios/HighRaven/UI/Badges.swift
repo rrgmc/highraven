@@ -240,6 +240,64 @@ extension Meter {
     }
 }
 
+/// A piece for each step of a session: blue for done, paler for the one that goes on, red for failed, and gray
+/// for to do, or for all of what may not be so any more.
+struct StepsBar: View {
+    let steps: [TaskStatus]
+    let isOld: Bool
+
+    var body: some View {
+        HStack(spacing: 1.5) {
+            ForEach(steps.indices, id: \.self) { color(steps[$0]) }
+        }
+        .frame(height: 6)
+        .clipShape(Capsule())
+        .accessibilityHidden(true)
+    }
+
+    private func color(_ step: TaskStatus) -> Color {
+        let busy = isOld ? Tone.neutral.mark : Tone.busy.mark
+        return switch step {
+        case .completed: busy
+        case .inProgress: busy.opacity(0.45)
+        case .failed: isOld ? Tone.neutral.mark : Tone.bad.mark
+        case .pending: Color(.tertiarySystemFill)
+        }
+    }
+}
+
+/// How full something is, from 0 to 1, clockwise from the top.
+struct Pie: View {
+    let share: Double
+    let tone: Tone
+    @ScaledMetric(relativeTo: .footnote) private var side = 12.0
+
+    var body: some View {
+        ZStack {
+            Circle().fill(Color(.tertiarySystemFill))
+            PieShape(share: min(max(share, 0), 1)).fill(tone.mark)
+        }
+        .frame(width: side, height: side)
+        .accessibilityHidden(true)
+    }
+}
+
+private struct PieShape: Shape {
+    let share: Double
+
+    func path(in rect: CGRect) -> Path {
+        if share >= 1 { return Path(ellipseIn: rect) }
+        var path = Path()
+        let middle = CGPoint(x: rect.midX, y: rect.midY)
+        path.move(to: middle)
+        path.addArc(
+            center: middle, radius: rect.width / 2, startAngle: .degrees(-90), endAngle: .degrees(360 * share - 90),
+            clockwise: false)
+        path.closeSubpath()
+        return path
+    }
+}
+
 /// My own color, which can be any, so the name stands beside it and not on it.
 struct CategoryMark: View {
     let category: SessionCategory

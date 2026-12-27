@@ -112,7 +112,8 @@ extension SessionLook.Field {
 extension SessionLook.Progress {
     var title: String {
         switch self {
-        case .bar: "Bar and step"
+        case .segments: "A piece for each step"
+        case .bar: "Bar and percentage"
         case .count: "Only the count"
         case .hidden: "Hidden"
         }
@@ -152,6 +153,7 @@ extension SessionLook.ChecksShown {
 extension SessionLook.Context {
     var title: String {
         switch self {
+        case .pie: "Percentage and pie"
         case .number: "Number"
         case .from80: "Number, only from 80%"
         case .hidden: "Hidden"

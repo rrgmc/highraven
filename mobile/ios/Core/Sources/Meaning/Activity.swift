@@ -54,6 +54,8 @@ public struct Activity: Hashable, Sendable {
     public var steps: [String] = []
     /// For `ActivityKind.pull`: its address.
     public var pull = ""
+    /// The same, only in `since(look:in:forge:)`.
+    public var isMerged = false
     /// For `ActivityKind.tag`: "github.com/example/shop", and its name.
     public var repo = ""
     public var tag = ""
@@ -100,6 +102,42 @@ public struct Activity: Hashable, Sendable {
         project = json.text("project")
         machine = json.text("machine")
         account = json.text("account")
+    }
+}
+
+extension Activity {
+    /// What happened since I looked at a session, for its details: the steps that it finished in one entry, the
+    /// pull requests that it linked or that were merged, what it asked, and its newest summary (docs/protocol.md,
+    /// "Since I last looked"). `entries` are of its timeline, newest first. Empty when I never looked.
+    public static func since(look: Instant?, in entries: [Activity], forge: [RepoStatus]) -> [Activity] {
+        guard let look else { return [] }
+        var merged: [Activity] = []
+        for pull in forge.flatMap(\.pulls) where pull.state == "merged" {
+            guard (pull.mergedAt ?? pull.mergeSeenAt).orOldest > look, !merged.contains(where: { $0.pull == pull.url })
+            else { continue }
+            var one = Activity()
+            (one.kind, one.pull, one.isMerged) = (.pull, pull.url, true)
+            merged.append(one)
+        }
+        var steps = Activity()
+        steps.kind = .steps
+        var pulls: [Activity] = []
+        var needs: [Activity] = []
+        var summary: Activity?
+        for entry in entries.reversed() where entry.time.orOldest > look {
+            switch entry.kind {
+            case .steps: steps.steps += entry.steps
+            case .pull: if !merged.contains(where: { $0.pull == entry.pull }) { pulls.append(entry) }
+            case .summary: summary = entry
+            case .need:
+                let asks = entry.failure == nil && (!entry.question.isEmpty || entry.reason == Needs.planReason)
+                if asks, !needs.contains(where: { $0.question == entry.question && $0.reason == entry.reason }) {
+                    needs.append(entry)
+                }
+            case .start, .state, .stuck, .notice, .end, .tag, .compact: break
+            }
+        }
+        return (steps.steps.isEmpty ? [] : [steps]) + pulls + merged + needs + (summary.map { [$0] } ?? [])
     }
 }
 

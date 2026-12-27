@@ -87,10 +87,15 @@ public struct PullStatus: Hashable, Sendable {
     public var status = ""
     public var checks: Checks?
     public var polledAt: Instant?
+    /// The forge's own time, and when the collector first found it merged.
+    public var mergedAt: Instant?
+    public var mergeSeenAt: Instant?
 
     public init() {}
 
     public init(json: JSONObject) {
+        mergedAt = json.time("merged_at")
+        mergeSeenAt = json.time("merge_seen_at")
         url = json.text("url")
         number = json.int("number")
         title = json.text("title")
@@ -114,6 +119,8 @@ public struct PullStatus: Hashable, Sendable {
         json.say("number", number)
         json.say("title", title)
         json.say("state", state)
+        json.say("merged_at", mergedAt)
+        json.say("merge_seen_at", mergeSeenAt)
         json.say("draft", isDraft)
         json.say("head_branch", headBranch)
         json.say("head_sha", headSha)

@@ -104,7 +104,7 @@ public enum Texts {
         switch entry.kind {
         case .need: return need(entry, in: zone)
         case .steps: return steps(entry.steps)
-        case .pull: return pullRequest(entry.pull)
+        case .pull: return pullRequest(entry.pull) + (entry.isMerged ? " was merged" : "")
         case .tag: return "Pushed the tag \(entry.tag)"
         case .compact: return "The context was compacted"
         case .start:

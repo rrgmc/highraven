@@ -350,6 +350,9 @@ public struct Session: Hashable, Sendable, Identifiable {
     public var summary = ""
     public var summaryAt: Instant?
     public var summarySource = SummarySource.notSaid
+    /// How often it sends one, or 0, and when that ends by itself.
+    public var summaryEverySeconds = 0
+    public var summaryUntil: Instant?
     /// The last one that it reported.
     public var progress: SessionProgress?
     public var progressAt: Instant?
@@ -373,6 +376,8 @@ public struct Session: Hashable, Sendable, Identifiable {
     public var compactedAt: Instant?
     /// The oldest news of it that I have not seen. Nil when there is none (docs/protocol.md, "Seen and unseen").
     public var unseenSince: Instant?
+    /// How far I have seen it, by the clock of its computer. Nil when I never looked.
+    public var seenUntil: Instant?
     /// What the collector's watcher cannot read of it.
     public var unreadable: [String] = []
     /// Whose move it is.
@@ -429,6 +434,8 @@ public struct Session: Hashable, Sendable, Identifiable {
         summary = json.text("summary")
         summaryAt = json.time("summary_at")
         summarySource = json.named("summary_source") ?? .notSaid
+        summaryEverySeconds = SessionProgress.seconds(json.int("summary_every_seconds"))
+        summaryUntil = summaryEverySeconds > 0 ? json.time("summary_until") : nil
         progress = SessionProgress(json: json.object("progress"))
         progressAt = progress == nil ? nil : json.time("progress_at")
         repos = json.objects("repos").map(Repo.init(json:))
@@ -442,6 +449,7 @@ public struct Session: Hashable, Sendable, Identifiable {
         tasksSince = tasks.isEmpty ? nil : json.time("tasks_since")
         compactedAt = json.time("compacted_at")
         unseenSince = json.time("unseen_since")
+        seenUntil = json.time("seen_until")
         unreadable = json.texts("unreadable")
         status = SessionStatus(json: json.object("status"))
         let after = SessionStatus(json: json.object("status_after_work"))
@@ -497,6 +505,8 @@ public struct Session: Hashable, Sendable, Identifiable {
         json.say("summary", summary)
         json.say("summary_at", summaryAt)
         json.say("summary_source", summarySource.rawValue)
+        if summaryEverySeconds > 0 { json["summary_every_seconds"] = .integer(summaryEverySeconds) }
+        json.say("summary_until", summaryUntil)
         if let progress { json["progress"] = .object(progress.json) }
         json.say("progress_at", progressAt)
         json.say("repos", repos.map(\.json))
@@ -510,6 +520,7 @@ public struct Session: Hashable, Sendable, Identifiable {
         json.say("tasks_since", tasksSince)
         json.say("compacted_at", compactedAt)
         json.say("unseen_since", unseenSince)
+        json.say("seen_until", seenUntil)
         json.say("unreadable", unreadable)
         json["status"] = status.kind == .unknown ? nil : .object(status.json)
         json["status_after_work"] = statusAfterWork.map { .object($0.json) }

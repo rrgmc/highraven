@@ -25,11 +25,16 @@ public struct SessionLook: Hashable, Sendable {
     }
 
     public enum Progress: String, CaseIterable, Sendable {
-        /// With the step.
+        /// A bar with a piece for each step, and the step. Whole where there are too many, or no count.
+        case segments
+        /// A whole bar with the percentage, and the step.
         case bar
         /// "4/6"
         case count
         case hidden
+
+        /// The step has a line of its own.
+        public var hasLine: Bool { self == .segments || self == .bar }
     }
 
     public enum Repositories: String, CaseIterable, Sendable {
@@ -53,6 +58,8 @@ public struct SessionLook: Hashable, Sendable {
     }
 
     public enum Context: String, CaseIterable, Sendable {
+        /// A small one, and the percentage beside it.
+        case pie
         case number
         /// The number, from 80%.
         case from80 = "from_80"
@@ -74,7 +81,7 @@ public struct SessionLook: Hashable, Sendable {
     public var account = Field.unlessGrouped
     public var agent = Field.hidden
     public var machine = Field.unlessGrouped
-    public var progress = Progress.bar
+    public var progress = Progress.segments
     public var summary = true
     public var repositories = Repositories.oneLine
     /// Of `atMost`. The desktop has up to 20: see `mostBranches`.
@@ -82,7 +89,7 @@ public struct SessionLook: Hashable, Sendable {
     public var pulls = Pulls.all
     /// Of the pull requests and branches that show.
     public var checks = ChecksShown.always
-    public var context = Context.number
+    public var context = Context.pie
     public var lastActivity = true
     public var spacing = Spacing.tight
     /// The session of each group that was active last.
