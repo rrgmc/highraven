@@ -313,7 +313,7 @@ class ViewTabsTest {
     @Test
     fun attentionIsInTheFilterAndInTheGroups() {
         val sessions = board.data.sessions.mapIndexed { at, session ->
-            if (at == 0) session.copy(attention = SessionAttention("quiet", counts = false, dimmed = true), switches = listOf("endless")) else session
+            if (at == 0) session.copy(attention = SessionAttention("quiet", counts = false, dimmed = true), switches = listOf("endless", "favorite")) else session
         }
         board = board.copy(data = board.data.copy(sessions = sessions, attention = sampleAttention))
         views = Views(listOf(flat("a", "Mine")))
@@ -333,6 +333,14 @@ class ViewTabsTest {
         row("Ongoing").performClick()
         assertEquals(listOf("endless"), settings(0).filter.switches.include)
         compose.onNodeWithText("This shows 1 session").assertIsDisplayed()
+        row("Clear the filter").performClick()
+        // Only the favorites, or all but them.
+        row("Favorite").performScrollTo().performClick()
+        assertEquals(listOf("favorite"), settings(0).filter.switches.include)
+        compose.onNodeWithText("This shows 1 session").assertIsDisplayed()
+        row("Favorite").performClick()
+        assertEquals(listOf("favorite") to emptyList<String>(), settings(0).filter.switches.let { it.exclude to it.include })
+        compose.onNodeWithText("This shows 2 sessions").assertIsDisplayed()
         row("Clear the filter").performClick()
 
         formTab("View").performClick()

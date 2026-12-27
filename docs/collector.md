@@ -53,7 +53,7 @@ The sessions are kept in memory. A start goes through the log once: 4.3 s for 18
 
 The clean-up that deletes old events, once an hour, then deletes the sessions that are too old by `keep_sessions`, in small batches.
 
-- **Which:** those that are archived, whose last event of any kind is that old, and that nothing [keeps on the board](#attention): neither On Hold, Muted nor Ongoing. Bringing one back from the archive by hand starts this clock again too, and so does ending such a level.
+- **Which:** those that are archived, whose last event of any kind is that old, and that nothing [keeps on the board](#attention): neither On Hold, Muted, Ongoing nor Favorite. Bringing one back from the archive by hand starts this clock again too, and so does ending such a level.
 - **Never before its events.** With a `keep_sessions` below `keep_events`, `keep_events` counts. With `keep_events` at `0` no session is deleted.
 - **What goes:** all that is stored of it, with its title, category, level, note and switches, and what it was told of. Its notices go by their own age. My names for accounts, the categories and the looks of pills stay.
 - **What the panels lose:** the session itself, among the archived ones. The feed, the hours and the working times reach only as far back as the log, which had nothing of it any more. An account that no other session has leaves the list of accounts, and gets its name back with its next session.
@@ -117,7 +117,7 @@ I can say [how much a session may disturb me](protocol.md#attention): it has a l
 | Ends | once it told of a finished turn | never | at my next prompt | at my next prompt |
 
 - **"As set"** is what [the settings](#notifications) say. "Always" also tells of a kind that is off there. It changes neither [which computer shows it](#the-computer-in-use) nor [when phones get it](#phones-only-when-away). A kind in no group goes as set. `turn_finished` has no setting, so as set it is never told.
-- **A switch** is a row of what it adds: keeping the session on the board, and making "Merged" news. There is one, [Ongoing](#ongoing).
+- **A switch** is a row of what it adds: keeping the session on the board, and making "Merged" news. There are two: [Ongoing](#ongoing) does both, and [Favorite](#favorite) only the first.
 - **On Hold and Muted end at my next prompt:** `my_prompt_at` of the session is after the time when I set the level. This is worked out and not stored, so a prompt that comes late ends it too, and one from before that comes late does not. [The agent's own prompt](protocol.md#fields-by-type), an answer to a question and a permission do not end it.
 - **The computers' clocks can differ.** When the session's computer is ahead, its last prompt can seem to come after the moment when I set the level. The level then counts from that prompt on, and `since` says that time. When it is behind, a prompt from the first minutes can seem to come before the level, which then ends at the next one.
 - **When I set a level,** what it silences is [handled on every device](#handled-on-one-device). So are the notices of what the session waits for already, when the level leaves that out. A change of the note alone handles nothing.
@@ -170,6 +170,14 @@ The switch `ongoing` says that the session's work has no end, as when it coordin
 - **A computer whose clock is ahead** can date a prompt after a poll that it came before. Then that merge does not show.
 - **It changes no notification and no count.** `pr_merged` and `all_merged` are told as for any other session, also of a merge that does not show.
 - **Turned on for a session that reads "Merged",** it counts at once: the session reads "Idle" if I prompted it since the merge. Turned off, it reads "Merged" as before.
+
+### Favorite
+
+The switch `favorite` marks a session that I want to find again. A session is a favorite or not: there are no lists and no names. It stands beside any level, and only I turn it off.
+
+- **The session is kept on the board,** as with On Hold. I can still archive it by hand, and it is a favorite in the archive too.
+- **It changes nothing else:** no notification, no count and no status. A merged favorite still reads "Merged" after my next prompt. For work that goes on after a merge there is [Ongoing](#ongoing), and a session can be both.
+- **A filter can ask for the favorites, or leave them out,** as for [any switch](protocol.md#attention).
 
 ## Seen and unseen
 

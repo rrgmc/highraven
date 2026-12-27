@@ -30,8 +30,8 @@ UsageSettingsDialog::UsageSettingsDialog(const CollectorData &collector,
     addDashboardSwitch(settings.usesDashboardFilter,
                        tr("Only the accounts and the agents of that filter count here."));
     addHint(tr("Click a value to show only its accounts. Click it again to leave them out."));
-    addFilter(tr("Account"), GroupLevel::Account);
-    addFilter(tr("Agent"), GroupLevel::Agent);
+    addFilter(tr("Account"), &SessionFilter::account);
+    addFilter(tr("Agent"), &SessionFilter::agent);
     finish();
 }
 

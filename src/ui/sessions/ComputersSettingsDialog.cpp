@@ -14,7 +14,7 @@ ComputersSettingsDialog::ComputersSettingsDialog(const CollectorData &collector,
     addDashboardSwitch(settings.usesDashboardFilter,
                        tr("Only the machines of that filter count here."));
     addHint(tr("Click a machine to show only that one. Click it again to leave it out."));
-    addFilter(tr("Machine"), GroupLevel::Machine);
+    addFilter(tr("Machine"), &SessionFilter::machine);
     finish();
 }
 

@@ -2103,9 +2103,11 @@ void ApiTest::setsALevel()
     QCOMPARE(choices["levels"_L1][2].toObject().keys(),
              (QStringList{u"about"_s, u"icon"_s, u"id"_s, u"name"_s}));
     QCOMPARE(choices["levels"_L1][1]["default"_L1].toBool(), true);
-    QCOMPARE(choices["switches"_L1].toArray().size(), 1);
+    QCOMPARE(choices["switches"_L1].toArray().size(), 2);
     QCOMPARE(choices["switches"_L1][0]["id"_L1].toString(), u"ongoing"_s);
     QCOMPARE(choices["switches"_L1][0]["name"_L1].toString(), u"Ongoing"_s);
+    QCOMPARE(choices["switches"_L1][1]["id"_L1].toString(), u"favorite"_s);
+    QCOMPARE(choices["switches"_L1][1]["name"_L1].toString(), u"Favorite"_s);
 
     QVERIFY(!session().contains("attention"_L1) && !session().contains("switches"_L1));
     QCOMPARE(put({{"level"_L1, "muted"_L1}, {"note"_L1, "The vendor"_L1}}), 204);
@@ -2151,7 +2153,9 @@ void ApiTest::setsSwitches()
     QCOMPARE(switches(), QJsonValue(QJsonArray{u"ongoing"_s}));
     QCOMPARE(put({{"ongoing"_L1, false}, {"loud"_L1, true}}), 400); // none of them
     QCOMPARE(switches(), QJsonValue(QJsonArray{u"ongoing"_s}));
-    QCOMPARE(put({{"ongoing"_L1, false}}), 204);
+    QCOMPARE(put({{"favorite"_L1, true}}), 204);
+    QCOMPARE(switches(), QJsonValue(QJsonArray{u"ongoing"_s, u"favorite"_s}));
+    QCOMPARE(put({{"ongoing"_L1, false}, {"favorite"_L1, false}}), 204);
     QVERIFY(switches().isUndefined());
     QCOMPARE(put({{"loud"_L1, true}}), 400);
     QCOMPARE(put({{"loud"_L1, 1}}), 400);

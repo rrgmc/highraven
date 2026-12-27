@@ -25,6 +25,7 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <utility>
 
 namespace highraven
 {
@@ -39,37 +40,28 @@ constexpr int kIcon = 16;
 constexpr int kWidestText = 150;
 constexpr QSize kPopup{380, 420}; // at most this high
 
-icons::Icon iconOf(GroupLevel level)
+// A field of the filter that has a button.
+struct QuickField {
+    SessionFilter::Field SessionFilter::*member;
+    QString id; // as it is saved
+    QString name;
+    icons::Icon icon;
+};
+
+QuickField fieldOf(GroupLevel level, icons::Icon icon)
 {
-    switch (level) {
-    case GroupLevel::Category:
-        return icons::Icon::Category;
-    case GroupLevel::Project:
-        return icons::Icon::Project;
-    case GroupLevel::Machine:
-        return icons::Icon::Machine;
-    case GroupLevel::Account:
-        return icons::Icon::Account;
-    case GroupLevel::Status:
-    case GroupLevel::State:
-        return icons::Icon::Status;
-    case GroupLevel::Attention: // has no button
-        return icons::Icon::Level;
-    case GroupLevel::Agent:
-        break;
-    }
-    return icons::Icon::Agent;
+    return {filterFieldOf(level), toText(level), nameOf(level), icon};
 }
 
 // The values of one field. Each click counts at once.
 class QuickFilterPopup : public PopupFrame
 {
 public:
-    QuickFilterPopup(CollectorData &data, GroupLevel level, QToolButton *button)
+    QuickFilterPopup(CollectorData &data, const QuickField &field, QToolButton *button)
         : PopupFrame(button), m_button(button)
     {
         setObjectName(u"quickFilterPopup"_s);
-        setWindowTitle(nameOf(level));
+        setWindowTitle(field.name);
         setAttribute(Qt::WA_DeleteOnClose);
         auto *content = new QWidget;
         auto *column = new QVBoxLayout(content);
@@ -80,7 +72,7 @@ public:
         hint->setWordWrap(true);
         hint->setForegroundRole(QPalette::PlaceholderText);
         column->addWidget(hint);
-        auto *form = new FilterForm(data, data.quickFilter(), level, content);
+        auto *form = new FilterForm(data, data.quickFilter(), field.member, content);
         connect(form, &FilterForm::changed, this,
                 [&data, form] { data.setQuickFilter(form->filter()); });
         column->addWidget(form);
@@ -134,11 +126,11 @@ private:
 class QuickFilterButton : public QToolButton
 {
 public:
-    QuickFilterButton(CollectorData &data, GroupLevel level, ToolBarLook look, QWidget *parent)
-        : QToolButton(parent), m_data(data), m_level(level)
+    QuickFilterButton(CollectorData &data, QuickField field, ToolBarLook look, QWidget *parent)
+        : QToolButton(parent), m_data(data), m_field(std::move(field))
     {
-        setObjectName(u"quickFilter-"_s + toText(level));
-        setIcon(icons::icon(iconOf(level)));
+        setObjectName(u"quickFilter-"_s + m_field.id);
+        setIcon(icons::icon(m_field.icon));
         setIconSize(QSize(kIcon, kIcon));
         setAutoRaise(true);
         if (look == ToolBarLook::Names)
@@ -146,20 +138,19 @@ public:
         setFocusPolicy(Qt::TabFocus);
         connect(this, &QToolButton::clicked, this, [this] {
             if (!m_popup)
-                m_popup = new QuickFilterPopup(m_data, m_level, this);
+                m_popup = new QuickFilterPopup(m_data, m_field, this);
             m_popup->show();
         });
         showChosen();
     }
 
-    bool isChosen() const { return !(m_data.quickFilter().*filterFieldOf(m_level)).isEmpty(); }
+    bool isChosen() const { return !(m_data.quickFilter().*m_field.member).isEmpty(); }
 
     void showChosen()
     {
-        const auto field = filterFieldOf(m_level);
         SessionFilter alone;
-        alone.*field = m_data.quickFilter().*field;
-        const QString name = nameOf(m_level);
+        alone.*m_field.member = m_data.quickFilter().*m_field.member;
+        const QString &name = m_field.name;
         const QString chosen = texts::filter(alone, m_data.attention());
         const QString shown = isChosen() ? chosen : name;
         // A name can have an "&", which is no key here.
@@ -208,7 +199,7 @@ protected:
 
 private:
     CollectorData &m_data;
-    const GroupLevel m_level;
+    const QuickField m_field;
     QPointer<QuickFilterPopup> m_popup;
 };
 
@@ -225,13 +216,19 @@ QuickFilters::QuickFilters(CollectorData &data, ToolBarLook look, QWidget *paren
     auto *row = new QHBoxLayout(this);
     row->setContentsMargins(0, 0, 0, 0);
     row->setSpacing(kSpacing);
-    for (const GroupLevel level : {GroupLevel::Project, GroupLevel::Machine, GroupLevel::Account,
-                                   GroupLevel::Category, GroupLevel::Status, GroupLevel::Agent}) {
-        auto *button = new QuickFilterButton(data, level, look, this);
+    const auto add = [&](const QuickField &field) {
+        auto *button = new QuickFilterButton(data, field, look, this);
         row->addWidget(button);
         m_buttons.append(button);
-    }
-    m_agents = m_buttons.last();
+        return button;
+    };
+    add(fieldOf(GroupLevel::Project, icons::Icon::Project));
+    add(fieldOf(GroupLevel::Machine, icons::Icon::Machine));
+    add(fieldOf(GroupLevel::Account, icons::Icon::Account));
+    add(fieldOf(GroupLevel::Category, icons::Icon::Category));
+    add(fieldOf(GroupLevel::Status, icons::Icon::Status));
+    m_marks = add({&SessionFilter::switches, u"switches"_s, tr("Marked as"), icons::Icon::Marks});
+    m_agents = add(fieldOf(GroupLevel::Agent, icons::Icon::Agent));
     m_clear = new QToolButton(this);
     m_clear->setObjectName(u"clearQuickFilters"_s);
     m_clear->setIcon(icons::icon(icons::Icon::Close));
@@ -248,8 +245,8 @@ QuickFilters::QuickFilters(CollectorData &data, ToolBarLook look, QWidget *paren
     connect(m_clear, &QToolButton::clicked, this, [this] { m_data.setQuickFilter({}); });
     connect(&data, &CollectorData::quickFilterChanged, this, &QuickFilters::showChosen);
     connect(&data, &CollectorData::attentionChanged, this, &QuickFilters::showChosen);
-    connect(&data, &CollectorData::reloaded, this, &QuickFilters::showAgents);
-    connect(&data, &CollectorData::sessionsChanged, this, &QuickFilters::showAgents);
+    connect(&data, &CollectorData::reloaded, this, &QuickFilters::showOffered);
+    connect(&data, &CollectorData::sessionsChanged, this, &QuickFilters::showOffered);
     showChosen();
 }
 
@@ -258,12 +255,12 @@ void QuickFilters::showChosen()
     for (QuickFilterButton *button : std::as_const(m_buttons))
         button->showChosen();
     m_clear->setVisible(!m_data.quickFilter().isEmpty());
-    showAgents();
+    showOffered();
     updateGeometry();
     fit();
 }
 
-void QuickFilters::showAgents()
+void QuickFilters::showOffered()
 {
     const auto &sessions = m_data.sessions();
     const bool areSeveral =
@@ -272,10 +269,18 @@ void QuickFilters::showAgents()
             sessions, [first = (*sessions.begin())->session.agent](const SessionPointer &known) {
                 return known->session.agent != first;
             });
-    const bool isShown = areSeveral || m_agents->isChosen();
-    if (isShown == !m_agents->isHidden())
+    bool isSame = true;
+    const auto offer = [&isSame](QuickFilterButton *button, bool isOfUse) {
+        const bool isShown = isOfUse || button->isChosen();
+        if (isShown == !button->isHidden())
+            return;
+        button->setVisible(isShown);
+        isSame = false;
+    };
+    offer(m_marks, !m_data.attention().switches.isEmpty());
+    offer(m_agents, areSeveral);
+    if (isSame)
         return;
-    m_agents->setVisible(isShown);
     updateGeometry();
     fit();
 }

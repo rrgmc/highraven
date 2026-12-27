@@ -98,19 +98,22 @@ void OldSessionsTest::deletesWithAllThatBelongsToIt()
 void OldSessionsTest::keepsWhatIsHeld_data()
 {
     QTest::addColumn<QString>("level");
-    QTest::newRow("on hold") << u"on_hold"_s;
-    QTest::newRow("muted") << u"muted"_s;
-    QTest::newRow("ongoing") << QString();
+    QTest::addColumn<QString>("switchId");
+    QTest::newRow("on hold") << u"on_hold"_s << QString();
+    QTest::newRow("muted") << u"muted"_s << QString();
+    QTest::newRow("ongoing") << QString() << u"ongoing"_s;
+    QTest::newRow("favorite") << QString() << u"favorite"_s;
 }
 
 void OldSessionsTest::keepsWhatIsHeld()
 {
     QFETCH(const QString, level);
+    QFETCH(const QString, switchId);
     Script s(u"s1"_s);
     TestBoard board;
     board->apply({s.turn(kNoon), s.turnEnd(kNoon + 1min)});
     if (level.isEmpty())
-        board->setSwitches(s.key(), {{u"ongoing"_s, true}});
+        board->setSwitches(s.key(), {{switchId, true}});
     else
         board->setAttention(s.key(), level, {});
     board->setArchived(s.key(), true); // which the level does not undo
@@ -121,7 +124,7 @@ void OldSessionsTest::keepsWhatIsHeld()
     QVERIFY(isThere(board, s));
 
     if (level.isEmpty())
-        board->setSwitches(s.key(), {{u"ongoing"_s, false}});
+        board->setSwitches(s.key(), {{switchId, false}});
     else
         board->setAttention(s.key(), u"normal"_s, {});
     // Only what was just said by hand still waits to be sent.

@@ -9,6 +9,8 @@
 #include <QPalette>
 
 #include <algorithm>
+#include <cmath>
+#include <numbers>
 #include <utility>
 
 namespace highraven::icons
@@ -209,6 +211,16 @@ void draw(QPainter *p, Icon which)
         p->drawPolygon(line({{2.6, 2.6}, {13.4, 2.6}, {13.4, 9.2}, {9.2, 13.4}, {2.6, 13.4}}));
         p->drawPolyline(line({{13.4, 9.2}, {9.2, 9.2}, {9.2, 13.4}}));
         break;
+    case Icon::Marks: { // a star
+        QPolygonF star;
+        for (int point = 0; point < 10; ++point) {
+            const double angle = (point * 36 - 90) * std::numbers::pi / 180;
+            const double radius = point % 2 == 0 ? 6.6 : 2.9;
+            star << QPointF(8 + radius * std::cos(angle), 8.5 + radius * std::sin(angle));
+        }
+        p->drawPolygon(star);
+        break;
+    }
     case Icon::Level: // a flag
         p->drawLine(QPointF(4, 2.2), QPointF(4, 14));
         p->drawPolyline(line({{4, 3}, {12.8, 3}, {10.6, 5.9}, {12.8, 8.8}, {4, 8.8}}));

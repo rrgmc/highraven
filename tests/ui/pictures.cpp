@@ -978,9 +978,16 @@ struct Pictures {
             take(*popup, "quick-filter-projects");
             popup->close();
         }
+        auto *marks = window.findChild<QToolButton *>("quickFilter-switches");
+        marks->click();
+        if (auto *popup = marks->findChild<QWidget *>("quickFilterPopup")) {
+            take(*popup, "quick-filter-marks");
+            popup->close();
+        }
         SessionFilter filter;
         filter.project.include = {"example/shop"};
         filter.status.exclude = {"ended"};
+        filter.switches.exclude = {"favorite"};
         panels.data.setQuickFilter(filter);
         window.store().setFilter(window.current(),
                                  {{"agent", QJsonObject{{"include", QJsonArray{"claude"}}}}});
@@ -1293,10 +1300,10 @@ struct Pictures {
                                .name = "Later",
                                .about = "A level of a newer collector.",
                                .icon = "lucide:no-such-icon"});
-        choices.switches.append({.id = "starred",
-                                 .name = "Starred",
+        choices.switches.append({.id = "shared",
+                                 .name = "Shared",
                                  .about = "A switch of a newer collector.",
-                                 .icon = "lucide:star"});
+                                 .icon = "lucide:users"});
         panels.data.setAttentionChoices(choices);
         for (const SessionPointer &known : panels.data.sessions().values())
             panels.data.put(samples::withForge(known->session, now));
@@ -1321,10 +1328,11 @@ struct Pictures {
         using std::chrono::hours;
         say("checkout", "on_hold", "waits for the design team", hours(12 * 24));
         say("taxes", "on_hold", {}, hours(3), {"ongoing"});
-        say("prices", "priority", {}, hours(1));
+        say("prices", "priority", {}, hours(1), {"favorite"});
         say("feeds", "muted", "after the holidays", hours(50));
         say("notes", "muted", {}, hours(1));
-        say("release", {}, {}, hours(0), {"ongoing", "starred"});
+        say("release", {}, {}, hours(0), {"ongoing", "favorite", "shared"});
+        say("site", {}, {}, hours(0), {"favorite"});
         say("search", "later", "a level that the app does not know", hours(26));
 
         const std::unique_ptr<PanelWidget> panel(
@@ -1366,8 +1374,14 @@ struct Pictures {
         take(*details, "attention-details-narrow");
         details->close();
 
+        details = panels.windows.open("claude:site");
+        wait([&] { return details->findChild<QToolButton *>("attentionButton")->isVisible(); });
+        take(*details, "attention-details-favorite");
+        details->close();
+
         SessionListSettings settings;
         settings.filter.attention.include = {"on_hold"};
+        settings.filter.switches.include = {"favorite"};
         settings.filter.switches.exclude = {"ongoing"};
         PanelSettingsDialog form(panels.data, settings, nullptr);
         form.show();

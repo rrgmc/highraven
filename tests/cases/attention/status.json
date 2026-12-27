@@ -26,6 +26,17 @@
       "name": "a level that the app does not know",
       "input": {"session": {"id": "claude:a", "state": "error", "status": {"kind": "needs_you"}, "attention": {"level": "background", "since": "2026-12-06T12:00:00.000Z", "counts": true, "dimmed": false}}},
       "expected": {"status": {"kind": "needs_you"}, "depends_on_me": true}
+    },
+    {
+      "name": "a favorite with a question",
+      "why": "A switch changes neither the status nor what counts.",
+      "input": {"session": {"id": "claude:a", "state": "needs_input", "status": {"kind": "needs_you"}, "switches": ["favorite"]}},
+      "expected": {"status": {"kind": "needs_you"}, "depends_on_me": true}
+    },
+    {
+      "name": "a favorite that is merged",
+      "input": {"session": {"id": "claude:a", "state": "finished", "status": {"kind": "merged"}, "switches": ["favorite"]}},
+      "expected": {"status": {"kind": "merged"}, "depends_on_me": false}
     }
   ]
 }

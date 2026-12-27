@@ -16,6 +16,7 @@ const QString kPriority = u"priority"_s;
 const QString kNormal = u"normal"_s;
 const QString kOnHold = u"on_hold"_s;
 const QString kMuted = u"muted"_s;
+const QString kFavorite = u"favorite"_s;
 
 // A table with rows that only this test has. They must work in full with no other change.
 AttentionTable ownTable()
@@ -127,7 +128,7 @@ class AttentionTest : public QObject
     Q_OBJECT
 
 private slots:
-    void offersTheLevelsAndTheSwitch();
+    void offersTheLevelsAndTheSwitches();
     void isSaidOfTheSession();
     void keepsAndChangesTheNote();
     void refusesWhatItDoesNotKnow();
@@ -164,9 +165,10 @@ private slots:
     void switchesAreSetByName();
     void aSwitchKeepsIt();
     void aSwitchBringsUpNothingOld();
+    void aFavoriteIsOnlyKept();
 };
 
-void AttentionTest::offersTheLevelsAndTheSwitch()
+void AttentionTest::offersTheLevelsAndTheSwitches()
 {
     // The menu of iOS cuts what is longer than three lines.
     constexpr qsizetype kLongest = 65;
@@ -179,8 +181,11 @@ void AttentionTest::offersTheLevelsAndTheSwitch()
                      one.icon.startsWith("lucide:"_L1),
                  qPrintable(one.name));
     }
-    QCOMPARE(names,
-             (QStringList{u"Priority"_s, u"Normal"_s, u"On Hold"_s, u"Muted"_s, u"Ongoing"_s}));
+    QCOMPARE(names, (QStringList{u"Priority"_s, u"Normal"_s, u"On Hold"_s, u"Muted"_s, u"Ongoing"_s,
+                                 u"Favorite"_s}));
+    // A favorite is kept, and nothing else: a merge finishes it as any other session.
+    const AttentionSwitch *favorite = table.switchOf(kFavorite);
+    QVERIFY(favorite && favorite->isKept && !favorite->isMergeNews);
     QCOMPARE(table.defaultLevel().choice.id, kNormal);
     QCOMPARE(
         std::ranges::count_if(table.levels, [](const auto &one) { return one.choice.isDefault; }),
@@ -267,13 +272,15 @@ void AttentionTest::refusesWhatItDoesNotKnow()
     QCOMPARE(sessionOf(board, s).attention->note.size(), 200);
 }
 
-// Every level against every kind, with the kind on and off in the settings.
+// Every level against every kind, with the kind on and off in the settings. A favorite is told of
+// as a session that I said nothing of.
 void AttentionTest::notifies_data()
 {
     QTest::addColumn<QString>("level");
     QTest::addColumn<QString>("kind");
     QTest::addColumn<bool>("isOn");
     QTest::addColumn<bool>("isTold");
+    QTest::addColumn<bool>("isFavorite");
     const QStringList questions{u"needs_input"_s, u"may_need_input"_s};
     const QStringList good{u"ready_to_merge"_s, u"pr_merged"_s, u"all_merged"_s};
     const QStringList trouble{u"pr_blocked"_s, u"ci_failed"_s, u"not_landed"_s};
@@ -288,9 +295,15 @@ void AttentionTest::notifies_data()
     for (const QString &level : {kPriority, kNormal, kOnHold, kMuted, u"trouble_only"_s}) {
         for (const QString &kind : kKinds) {
             QTest::addRow("%s, %s", qPrintable(level), qPrintable(kind))
-                << level << kind << true << told.value(level).contains(kind);
+                << level << kind << true << told.value(level).contains(kind) << false;
             QTest::addRow("%s, %s, off", qPrintable(level), qPrintable(kind))
-                << level << kind << false << always.value(level).contains(kind);
+                << level << kind << false << always.value(level).contains(kind) << false;
+        }
+    }
+    for (const QString &kind : kKinds) {
+        for (const bool isOn : {true, false}) {
+            QTest::addRow("favorite, %s%s", qPrintable(kind), isOn ? "" : ", off")
+                << kNormal << kind << isOn << isOn << true;
         }
     }
 }
@@ -301,6 +314,7 @@ void AttentionTest::notifies()
     QFETCH(const QString, kind);
     QFETCH(const bool, isOn);
     QFETCH(const bool, isTold);
+    QFETCH(const bool, isFavorite);
     ForgeRig rig;
     rig.notices = isOn ? only(kind) : allOff();
     rig.board.setAttentionTable(ownTable());
@@ -331,6 +345,7 @@ void AttentionTest::notifies()
     board->tick();
     rig.pass(1s);
     board->setAttention(s.key(), level, {});
+    board->setSwitches(s.key(), {{kFavorite, isFavorite}});
     QCOMPARE(kindsIn(board), QStringList());
 
     if (kind == "needs_input"_L1)
@@ -971,6 +986,45 @@ void AttentionTest::aSwitchBringsUpNothingOld()
     QVERIFY(!sessionOf(board, s).stale && dependsOnMe(sessionOf(board, s)));
     tickAt(board, kNoon + 13h + 1min);
     QCOMPARE(kindsIn(board), QStringList());
+}
+
+// Beside a session like it that is none: the same status and the same count at every step, until
+// the clocks archive the other one.
+void AttentionTest::aFavoriteIsOnlyKept()
+{
+    TestBoard board;
+    Script s(u"s1"_s), other(u"s2"_s);
+    board->apply({s.turn(kNoon), other.turn(kNoon)});
+    board->setSwitches(s.key(), {{kFavorite, true}});
+    const auto areAlike = [&] {
+        const Session mine = sessionOf(board, s);
+        const Session plain = sessionOf(board, other);
+        return !mine.attention && mine.status == plain.status && mine.state == plain.state &&
+               dependsOnMe(mine) == dependsOnMe(plain) && mine.unseenSince == plain.unseenSince;
+    };
+    QVERIFY(areAlike());
+    board->apply({s.ask(kNoon + 1min, u"May I?"_s), other.ask(kNoon + 1min, u"May I?"_s)});
+    tickAt(board, kNoon + 2min);
+    QVERIFY(areAlike() && dependsOnMe(sessionOf(board, s)));
+    QCOMPARE(kindsIn(board).size(), 2);
+    // My prompt does not end it, and neither does a restart.
+    board->apply({s.turn(kNoon + 3min), other.turn(kNoon + 3min), s.turnEnd(kNoon + 4min),
+                  other.turnEnd(kNoon + 4min)});
+    board.reopen();
+    tickAt(board, kNoon + 5min);
+    QVERIFY(areAlike());
+    QCOMPARE(sessionOf(board, s).switches, QStringList{kFavorite});
+
+    tickAt(board, kNoon + 24h * 8);
+    QVERIFY(!sessionOf(board, s).archived && sessionOf(board, other).archived);
+    // I can, and it is a favorite in the archive too.
+    board->setArchived(s.key(), true);
+    QVERIFY(sessionOf(board, s).archived);
+    QCOMPARE(sessionOf(board, s).switches, QStringList{kFavorite});
+    board->setArchived(s.key(), false);
+    board->setSwitches(s.key(), {{kFavorite, false}});
+    tickAt(board, kNoon + 24h * 16);
+    QVERIFY(sessionOf(board, s).archived);
 }
 
 QTEST_GUILESS_MAIN(AttentionTest)

@@ -62,10 +62,11 @@ void PlainSettingsDialog::addHint(const QString &text)
     m_column->addWidget(hint);
 }
 
-void PlainSettingsDialog::addFilter(const QString &heading, GroupLevel level)
+void PlainSettingsDialog::addFilter(const QString &heading,
+                                    SessionFilter::Field SessionFilter::*field)
 {
     auto *title = Card::makeHeading(heading, m_content);
-    auto *filter = new FilterForm(m_collector, m_filter, level, m_content);
+    auto *filter = new FilterForm(m_collector, m_filter, field, m_content);
     m_column->addWidget(title);
     m_column->addWidget(filter);
     // There can be nothing to choose, as with one agent.

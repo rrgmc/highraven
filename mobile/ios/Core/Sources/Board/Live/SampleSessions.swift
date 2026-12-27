@@ -91,7 +91,9 @@ extension SampleBoard {
            "about": "Notifies nothing and never counts, until your next prompt."}],
          "switches": [
           {"id": "ongoing", "name": "Ongoing", "icon": "lucide:infinity",
-           "about": "Stays on the board, and a merge does not finish it."}]}
+           "about": "Stays on the board, and a merge does not finish it."},
+          {"id": "favorite", "name": "Favorite", "icon": "lucide:star",
+           "about": "Stays on the board. A filter can show only your favorites."}]}
         """
 
     private nonisolated static let busySessions = """
@@ -221,7 +223,7 @@ extension SampleBoard {
           {"id": "claude:draft", "agent": "claude", "machine": "desk", "project": "example/map",
            "title": "Read maps of the old format", "state": "finished", "state_since": "2026-12-01T08:45:00Z",
            "attention": {"level": "on_hold", "note": "waits for the design team", "since": "2026-11-19T10:00:00Z",
-             "counts": false, "dimmed": false}, "switches": ["ongoing"],
+             "counts": false, "dimmed": false}, "switches": ["ongoing", "favorite"],
            "status": {"kind": "your_turn", "reason": "draft", "pull": "https://github.com/example/map/pull/3"},
            "last_event_at": "2026-12-01T08:45:00Z", "last_prompt_at": "2026-12-01T08:30:00Z",
            "my_prompt_at": "2026-12-01T08:30:00Z",

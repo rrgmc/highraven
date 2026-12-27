@@ -38,12 +38,14 @@ protected:
 
 private:
     void showChosen();
-    void showAgents(); // only of use with more than one
+    // The agents are of use with more than one, and the marks with a collector that has some.
+    void showOffered();
     void fit();
 
     CollectorData &m_data;
     const ToolBarLook m_look;
     QList<QuickFilterButton *> m_buttons;
+    QuickFilterButton *m_marks = nullptr; // the switches that are on
     QuickFilterButton *m_agents = nullptr;
     QToolButton *m_clear = nullptr;
 };

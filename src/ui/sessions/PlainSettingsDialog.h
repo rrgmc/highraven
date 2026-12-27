@@ -19,7 +19,6 @@ class CardForm;
 class CollectorData;
 class FilterForm;
 class PanelLookForm;
-enum class GroupLevel;
 
 // All that can be set of a panel that is not over sessions, on one page: its title and its color,
 // what the panel adds, and a filter by some fields alone.
@@ -41,7 +40,7 @@ protected:
     QCheckBox *addSwitch(const QString &text, const QString &name, bool isOn);
     void addDashboardSwitch(bool usesDashboardFilter, const QString &toolTip);
     void addHint(const QString &text);
-    void addFilter(const QString &heading, GroupLevel level);
+    void addFilter(const QString &heading, SessionFilter::Field SessionFilter::*field);
     void finish();
 
     void writeTo(SessionFilter &filter) const;
