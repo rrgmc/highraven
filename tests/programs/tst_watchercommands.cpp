@@ -305,7 +305,7 @@ void WatcherCommandsTest::installsForCodex()
         for (const QByteArray &before : {" /"_ba, "`/"_ba}) // the program's path may have it
             QVERIFY(!skill.contains(before + one.toUtf8()));
         QVERIFY(!skill.contains("Cron") && !skill.contains("milestone"));
-        QCOMPARE(skill.count('%'), one == kProgressSkill ? 2 : 0); // of "65%"
+        QCOMPARE(skill.count('%'), one == kProgressSkill ? 3 : 0); // of "65%" and "75%"
     }
 
     const QString claude = at(u"claude home"_s);
@@ -430,7 +430,7 @@ void WatcherCommandsTest::installsForAntigravity()
         QVERIFY(skill.startsWith("---\nname: " + one.toUtf8() + "\ndescription: "));
         QVERIFY(!skill.contains("Cron") && !skill.contains("argument-hint"));
         QVERIFY(!skill.contains("every 10m") && !skill.contains("scheduled"));
-        QCOMPARE(skill.count('%'), one == kProgressSkill ? 2 : 0); // of "65%"
+        QCOMPARE(skill.count('%'), one == kProgressSkill ? 3 : 0); // of "65%" and "75%"
         QCOMPARE(
             run({u"skill"_s, u"--agent"_s, u"antigravity"_s, u"--name"_s, one}).output.toUtf8(),
             skill.trimmed());
