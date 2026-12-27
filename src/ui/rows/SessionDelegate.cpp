@@ -282,6 +282,13 @@ void SessionDelegate::arrangeGroup(RowDrawing &drawing, const SessionRow &row, i
         if (RowPart *icon = line.icon(icons::Icon::Level, Look::Dim))
             icon->chosenIcon = *row.icon;
     }
+    if (m_model.settings().groupIcons && isPillLevel(row.level) && !row.value.isEmpty()) {
+        const PillFace face = FieldPills::faceOf({row.level, row.value}, m_context.looks());
+        if (RowPart *icon = line.icon(face.icon, Look::Dim)) {
+            icon->chosenIcon = face.chosenIcon;
+            icon->color = face.color;
+        }
+    }
     if (row.isPinned) {
         if (RowPart *pin = line.icon(icons::Icon::Pin, Look::Dim))
             pin->toolTip = tr("Pinned to the top");

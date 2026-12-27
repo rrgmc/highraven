@@ -7,6 +7,7 @@
 #include <QColor>
 #include <QFont>
 #include <QFontMetrics>
+#include <QIcon>
 #include <QPalette>
 #include <QRect>
 #include <QString>
@@ -86,6 +87,7 @@ struct RowPart {
         Badge,    // a text on a pale fill of its color
         Icon,     // alone, in the look's color
         Pill,     // an icon and a text, in an outline and a pale tint of its color
+        Picture,  // `picture`, in its own colors
         Dot,      // filled with the color, or only an outline for a guess
         Rail,     // the line that joins the dots of a timeline
         Arrow,    // of a group: `share` is 1 when it is open
@@ -105,6 +107,7 @@ struct RowPart {
     QColor color;                            // in place of the look's
     icons::Icon icon = icons::Icon::Unknown; // of an icon or a pill
     QString chosenIcon;                      // of the icon set, in place of `icon`
+    QIcon picture;                           // of a picture
     Symbol symbol = Symbol::Circle;          // of a dot
     bool isItalic = false;
     bool isGuess = false;   // a badge that is only a broken outline, or a dot that is a ring

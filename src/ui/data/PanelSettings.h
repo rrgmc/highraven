@@ -89,8 +89,10 @@ struct SessionListSettings {
     bool reversed = false;
     // How its sessions look: the ID of a layout (SessionLayouts), or empty for the default one.
     QString layout;
-    // Written only when they are not as here: {"group_colouring": "one", "group_colour": "#3b82f6",
-    // "details_beside": true}.
+    // Written only when they are not as here: {"group_icons": true, "group_colouring": "one",
+    // "group_colour": "#3b82f6", "details_beside": true}.
+    // Whether the header of a project, a machine, an account or an agent has the icon of its pill.
+    bool groupIcons = false;
     GroupColoring groupColoring = GroupColoring::None;
     QString groupColor;         // with One
     bool detailsBeside = false; // a click on a session shows its details at the right of the list

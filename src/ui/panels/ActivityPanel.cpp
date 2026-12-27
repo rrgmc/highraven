@@ -19,7 +19,7 @@ ActivityPanel::ActivityPanel(const PanelServices &services, ActivityModel::Shows
                              QWidget *parent)
     : DataPanel(services, parent),
       m_model(new ActivityModel(services.data, shows, this)),
-      m_delegate(new ActivityDelegate(*m_model, this))
+      m_delegate(new ActivityDelegate(*m_model, services.data, this))
 {
     m_model->setActive(false); // until it is shown
     m_view = new RowListView(m_model, m_delegate, this);
@@ -32,6 +32,8 @@ ActivityPanel::ActivityPanel(const PanelServices &services, ActivityModel::Shows
     connect(m_view, &RowListView::rowOpened, this, &ActivityPanel::open);
     connect(m_view, &RowListView::returnPressed, this, &ActivityPanel::open);
     connect(m_view, &RowListView::middleClicked, this, &ActivityPanel::openAtMiddleClick);
+    connect(&services.data, &CollectorData::looksChanged, m_view->viewport(),
+            qOverload<>(&QWidget::update));
     connect(m_model, &ActivityModel::changed, this, &ActivityPanel::updateState);
 }
 

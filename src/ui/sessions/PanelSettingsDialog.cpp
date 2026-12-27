@@ -197,6 +197,10 @@ void PanelSettingsDialog::addView()
     if (m_isList) {
         m_group = new GroupEditor(m_settings.group, content);
         form->addRow(tr("Group by"), m_group);
+        m_groupIcons = addSwitch(form, tr("Show the icons of the groups"), u"groupIcons"_s,
+                                 m_settings.groupIcons);
+        m_groupIcons->setToolTip(tr("A project, a machine, an account or an agent has the icon of "
+                                    "its pill beside its name. Customize Pills... changes it."));
         m_order = new QComboBox(content);
         m_order->setObjectName(u"order"_s);
         m_order->setAttribute(Qt::WA_LayoutUsesWidgetRect); // in line with the groups
@@ -487,6 +491,7 @@ SessionListSettings PanelSettingsDialog::settings() const
     settings.usesDashboardFilter = !m_ignoresDashboard->isChecked();
     if (m_group) {
         settings.group = m_group->group();
+        settings.groupIcons = m_groupIcons->isChecked();
         settings.needsInputFirst = m_needsInputFirst->isChecked();
         settings.order = SessionOrder(m_order->currentData().toInt());
         settings.reversed = m_direction->currentData().toBool();

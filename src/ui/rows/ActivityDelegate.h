@@ -2,7 +2,13 @@
 
 #include "ui/data/ActivityModel.h"
 #include "ui/data/PanelSettings.h"
+#include "ui/data/SessionContext.h"
 #include "ui/rows/RowDelegate.h"
+
+#include <QHash>
+#include <QIcon>
+
+#include <utility>
 
 namespace highraven
 {
@@ -14,7 +20,8 @@ class ActivityDelegate : public RowDelegate
     Q_OBJECT
 
 public:
-    explicit ActivityDelegate(const ActivityModel &model, QObject *parent = nullptr);
+    ActivityDelegate(const ActivityModel &model, const SessionContext &context,
+                     QObject *parent = nullptr);
 
     // Those that show beside the project.
     void setColumns(const QList<GroupLevel> &columns) { m_columns = columns; }
@@ -30,9 +37,14 @@ public:
 
 private:
     bool showsNotices() const { return m_model.shows() == ActivityModel::Shows::Notices; }
+    // The one that the notification had, with the project's icon as it is now.
+    QIcon pictureOf(const Activity &notice) const;
 
     const ActivityModel &m_model;
+    const SessionContext &m_context;
     QList<GroupLevel> m_columns;
+    // By the kind of the notice and the project, until the looks change.
+    mutable QHash<std::pair<QString, QString>, QIcon> m_pictures;
 };
 
 } // namespace highraven

@@ -532,6 +532,9 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
                       part.color.isValid() ? style.inked(part.color) : style.color(part.look),
                       style);
             break;
+        case RowPart::Kind::Picture:
+            part.picture.paint(&painter, rect);
+            break;
         case RowPart::Kind::Pill: {
             QColor outline = part.color;
             outline.setAlphaF(0.5f); // also over a selected row

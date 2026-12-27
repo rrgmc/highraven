@@ -279,6 +279,7 @@ SessionListSettings SessionListSettings::fromJson(const QJsonObject &json)
     settings.reversed =
         orderText != "needs_input"_L1 && json.value("reversed"_L1).toBool(settings.reversed);
     settings.layout = json.value(kLayoutKey).toString();
+    settings.groupIcons = json.value("group_icons"_L1).toBool(settings.groupIcons);
     settings.groupColoring = fromText(kGroupColorings, json.value("group_colouring"_L1).toString())
                                  .value_or(settings.groupColoring);
     settings.groupColor = json.value("group_colour"_L1).toString();
@@ -302,6 +303,7 @@ QJsonObject SessionListSettings::toJson() const
     putUnless(json, "reversed"_L1, reversed, false);
     putUnless(json, kLayoutKey, layout, QString());
     const SessionListSettings usual;
+    putUnless(json, "group_icons"_L1, groupIcons, usual.groupIcons);
     putUnless(json, "group_colouring"_L1, toText(groupColoring), toText(usual.groupColoring));
     putUnless(json, "group_colour"_L1, groupColor, QString());
     putUnless(json, "details_beside"_L1, detailsBeside, usual.detailsBeside);

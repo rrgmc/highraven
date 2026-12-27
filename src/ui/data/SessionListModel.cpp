@@ -384,12 +384,12 @@ SessionLook::Field choiceOf(const SessionLook &look, GroupLevel level)
     return SessionLook::Field::Always;
 }
 
+} // namespace
+
 bool isPillLevel(GroupLevel level)
 {
     return std::ranges::find(kPillLevels, level) != kPillLevels.end();
 }
-
-} // namespace
 
 SessionField fieldOf(const Session &session, GroupLevel level)
 {

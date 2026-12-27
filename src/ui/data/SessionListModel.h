@@ -27,6 +27,8 @@ struct SessionField {
 inline constexpr std::array kPillLevels{GroupLevel::Project, GroupLevel::Account, GroupLevel::Agent,
                                         GroupLevel::Machine};
 
+bool isPillLevel(GroupLevel level);
+
 // What `session` has at one of these levels. Its text is empty when it has nothing.
 SessionField fieldOf(const Session &session, GroupLevel level);
 
