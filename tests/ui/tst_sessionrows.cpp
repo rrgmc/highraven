@@ -940,8 +940,8 @@ private slots:
         for (const int number : {8, 7, 6, 5})
             add(number, "open").checks = passed;
         status.pulls.last().mergeable = "conflicting";
-        QCOMPARE(draw(2000), (QStringList{"4 open", "bar", "9 merged", "#10", "#9", "#5",
-                                          "conflict", "bar"}));
+        QCOMPARE(draw(2000),
+                 (QStringList{"4 open", "bar", "9 merged", "#10", "#9", "#5", "conflict", "bar"}));
         look.groupsPulls = false;
         QCOMPARE(draw(2000).filter(QStringLiteral("#")).size(), 16);
 

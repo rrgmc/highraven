@@ -682,10 +682,9 @@ private slots:
         for (int row = model->rowCount() - 1; row >= 0; --row)
             model->setOpen(model->index(row), true);
         // All after the oldest turn is new.
-        const auto oldest = std::ranges::find_if(model->rows().crbegin(), model->rows().crend(),
-                                                 [](const TimelineRow &row) {
-                                                     return row.kind == TimelineRow::Kind::Turn;
-                                                 });
+        const auto oldest = std::ranges::find_if(
+            model->rows().crbegin(), model->rows().crend(),
+            [](const TimelineRow &row) { return row.kind == TimelineRow::Kind::Turn; });
         QVERIFY(oldest != model->rows().crend());
         model->setLook(oldest->turn.last.time);
         const auto *delegate = qobject_cast<RowDelegate *>(view->itemDelegate());
@@ -829,7 +828,8 @@ private slots:
         // The wheel over the timeline moves all of it.
         const auto rowTop = [&](const QString &key) {
             return view->viewport()
-                ->mapTo(info->viewport(), view->visualRect(model->index(model->rowOf(key))).topLeft())
+                ->mapTo(info->viewport(),
+                        view->visualRect(model->index(model->rowOf(key))).topLeft())
                 .y();
         };
         bar->setValue(view->mapTo(info->widget(), QPoint(0, 300)).y());

@@ -526,11 +526,11 @@ std::vector<PullGroup> groupsOf(const QList<PullStatus> &pulls, bool groupsSame)
 QString groupText(const PullGroup &group)
 {
     const PullStatus &pull = *group.constFirst();
-    const QString text = pull.isOpen() ? pull.draft ? SessionParts::tr("%1 drafts")
-                                                    : SessionParts::tr("%1 open")
-                         : pull.state == "merged"_L1 ? SessionParts::tr("%1 merged")
-                         : pull.state == "closed"_L1 ? SessionParts::tr("%1 closed")
-                                                     : SessionParts::tr("%1 PRs");
+    const QString text =
+        pull.isOpen() ? pull.draft ? SessionParts::tr("%1 drafts") : SessionParts::tr("%1 open")
+        : pull.state == "merged"_L1 ? SessionParts::tr("%1 merged")
+        : pull.state == "closed"_L1 ? SessionParts::tr("%1 closed")
+                                    : SessionParts::tr("%1 PRs");
     return text.arg(QString::number(group.size()));
 }
 
@@ -546,8 +546,8 @@ QString toolTipOf(const PullGroup &group)
 // requests, the tags and the commits. With `problemsFirst`, the pull requests with a problem are
 // before all of them.
 std::vector<LineItem> itemsOf(const QList<PullStatus> &pulls, const QList<const TagStatus *> &tags,
-                               const QList<const CommitStatus *> &commits,
-                               const SessionParts::RepoLook &look)
+                              const QList<const CommitStatus *> &commits,
+                              const SessionParts::RepoLook &look)
 {
     std::vector<LineItem> items;
     items.reserve(size_t(pulls.size() + tags.size() + commits.size()));

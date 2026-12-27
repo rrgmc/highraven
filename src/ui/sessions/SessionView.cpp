@@ -982,20 +982,19 @@ void SessionView::showRepos()
 {
     const Session &session = m_known->session;
     const Time now = m_data.asOf();
-    m_repos->setArrange([known = m_known, now, showsOlder = m_showsOlderPulls](
-                            int width, const RowStyle &style) {
-        RowDrawing drawing;
-        SessionParts::addReposInFull(drawing, style, width, known->session, showsOlder, now);
-        return drawing;
-    });
+    m_repos->setArrange(
+        [known = m_known, now, showsOlder = m_showsOlderPulls](int width, const RowStyle &style) {
+            RowDrawing drawing;
+            SessionParts::addReposInFull(drawing, style, width, known->session, showsOlder, now);
+            return drawing;
+        });
     const int older = SessionParts::olderPulls(session, now);
     m_olderPulls->setText(m_showsOlderPulls ? tr("Show Fewer Pull Requests")
                           : older == 1
                               ? tr("Show 1 Older Pull Request")
                               : tr("Show %1 Older Pull Requests").arg(QString::number(older)));
     m_olderPulls->setVisible(older > 0);
-    m_reposSection.setVisible(
-        SessionParts::repoLines(session, SessionParts::Repos::All, now) > 0);
+    m_reposSection.setVisible(SessionParts::repoLines(session, SessionParts::Repos::All, now) > 0);
 }
 
 // What I said of it by hand, in words: a line holds no more than its icons.
