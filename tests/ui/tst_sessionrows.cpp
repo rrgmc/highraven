@@ -1261,10 +1261,15 @@ private slots:
         pull.url = "https://github.com/owner/project/pull/7";
         pull.number = 7;
         pull.state = "open";
-        pull.checks = Checks{.state = "running", .total = 2, .passed = 1, .running = 1};
-        pull.checks->etaSeconds = 30 * 60;
+        Checks &checks = pull.checks.emplace();
+        checks.state = "running";
+        checks.total = 2;
+        checks.passed = checks.running = 1;
+        checks.etaSeconds = 30 * 60;
         pull.polledAt = live->now() - std::chrono::minutes(2);
-        session.forge = {{.repo = "github.com/owner/project", .pulls = {pull}}};
+        RepoStatus &repo = session.forge.emplaceBack();
+        repo.repo = "github.com/owner/project";
+        repo.pulls = {pull};
         const auto least = find(">28 min");
         QVERIFY(least);
         QVERIFY2(least->toolTip.endsWith(
