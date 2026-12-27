@@ -3,6 +3,33 @@
 
 . "$(dirname "$0")/common.sh"
 
+is_loaded() { as_user launchctl print "$1" > /dev/null 2>&1 < /dev/null; }
+
+# Has launchd start the collector, when it is to do so at sign-in, as it then also looks after it.
+# The entry is loaded anew, and not only started: macOS can keep a rule with a loaded one that only
+# lets the old version's files run, and ends the new ones at once (docs/platforms.md).
+start_by_launchd() { # <name of the entry> <app without .app> <program>
+    job="gui/$USER_ID/$1"
+    is_loaded "$job" || return 1
+    home=$(as_user sh -c 'echo "$HOME"' < /dev/null)
+    as_user launchctl bootout "$job" < /dev/null || true
+    # It answers before the entry is gone, and loading it before that fails.
+    for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+        is_loaded "$job" || break
+        sleep 0.5
+    done
+    as_user launchctl bootstrap "gui/$USER_ID" "$home/Library/LaunchAgents/$1.plist" \
+        < /dev/null || return 1
+    # That it was loaded does not say that macOS let it run.
+    for _ in 1 2 3 4 5; do
+        sleep 1
+        ! is_running "$2" "$3" || return 0
+    done
+    # Or launchd goes on trying. The next sign-in loads it again.
+    as_user launchctl bootout "$job" < /dev/null || true
+    return 1
+}
+
 if has_user && [ -f "$TO_START" ]; then
     while read -r what; do
         name=$(name_of "$what")
@@ -12,9 +39,8 @@ if has_user && [ -f "$TO_START" ]; then
             { [ "$what" != ui ] && is_running "$APPS/$name" highraven-collector-tray; }; then
             continue
         fi
-        # By launchd when it is to start it at sign-in, as it then also looks after it.
-        if [ "$what" != ui ] && as_user launchctl kickstart \
-            "gui/$USER_ID/com.rangelreale.highraven.$what" < /dev/null; then
+        if [ "$what" != ui ] && start_by_launchd "com.rangelreale.highraven.$what" \
+            "$APPS/$name" highraven-collector-tray; then
             continue
         fi
         as_user open "$APPS/$name.app" < /dev/null || true

@@ -145,6 +145,7 @@ freedesktop.org's Desktop Notifications over D-Bus. As its specification says, a
 - A LaunchAgent, or `SMAppService` from a signed app.
 - `KeepAlive` with `SuccessfulExit: false` restarts after a crash but not after a normal exit, so stopping on purpose lasts. Exit 0 when another copy already runs, or launchd starts it again every 10 s.
 - `launchctl bootout` returns before a running job is gone, and a `bootstrap` right after it fails with error 5. Wait until `launchctl print` no longer finds the job.
+- **A loaded entry can refuse a new version** (macOS 27.3, seen once, December 2026). `launchctl print` then shows an `LWCR` with a `cdhash`: launchd runs only the programs with those hashes. After an upgrade macOS ended the collector at once, with "Launch Constraint Violation" in its crash report, and launchd tried every 10 s to renew the rule, with "Unable to get updated LWCR". `launchctl kickstart` had answered 0. After a `bootout` and a `bootstrap` the entry had no such rule. It probably came from a build signed ad hoc, which has no team to go by: one was installed the day before. The same change of signature was no problem for an entry without the rule. So the installer loads the entry anew at each upgrade, looks whether the collector runs, and else opens the app.
 - launchd creates the log file itself, readable by everyone. Set its mode when the program starts.
 - A LaunchAgent's `PATH` is short: it has neither Homebrew's folders nor `~/.local/bin`.
 
