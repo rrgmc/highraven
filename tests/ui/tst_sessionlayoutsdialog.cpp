@@ -82,7 +82,7 @@ private slots:
         QVERIFY(choose("context", &SessionLook::context, Context::Pie, Context::From80,
                        Context::Hidden));
         using Field = SessionLook::Field;
-        for (const auto &[pill, choice] : fields) {
+        for (const auto &[pill, choice] : pillChoices) {
             for (const auto &[value, field] :
                  {std::pair{"Hidden", Field::Hidden}, std::pair{"Name", Field::Name},
                   std::pair{"Icon", Field::Icon}}) {
@@ -268,7 +268,7 @@ private slots:
             QVERIFY2(seen.removeDuplicates() == same, qPrintable(box->objectName()));
             box->setCurrentIndex(0);
         }
-        for (const auto &[pill, choice] : fields) {
+        for (const auto &[pill, choice] : pillChoices) {
             QStringList seen;
             for (const char *value : {"Icon", "Hidden", "Name"}) {
                 find<QRadioButton>(qPrintable(QString(pill) + value))->click();
@@ -372,7 +372,8 @@ private slots:
     // No choice depends on another one.
     void everyChoiceIsEnabled()
     {
-        for (const SessionLayout &layout : SessionLayoutSet().layouts()) {
+        const SessionLayoutSet set;
+        for (const SessionLayout &layout : set.layouts()) {
             edit(layout.look);
             const auto fields = choices()->findChildren<QWidget *>();
             QVERIFY(std::ranges::all_of(fields, &QWidget::isEnabled));
@@ -622,7 +623,7 @@ private:
     }
 
     // The start of the names of their buttons.
-    static constexpr std::pair<const char *, SessionLook::Field SessionLook::*> fields[] = {
+    static constexpr std::pair<const char *, SessionLook::Field SessionLook::*> pillChoices[] = {
         {"project", &SessionLook::project},
         {"account", &SessionLook::account},
         {"agent", &SessionLook::agent},
