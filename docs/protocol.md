@@ -523,7 +523,9 @@ A session has the last one as `progress`, with `progress_at`:
 
 - **One that may be out of date gives way:** a list that [may be](#how-old-a-list-of-tasks-is) to the report, and a report to the list when I asked something else since.
 - A report that is out of date is grayed, and dropped after an hour. One of 100% is left out as soon as I asked something else, also at an interval: it says nothing of that.
-- **A bar has a piece for each step,** when there are 12 at most. More would be too thin, and a report without a count has none: those have a whole bar with the percentage. The pieces of a report's count are in no order of their own, so the first ones are done, and the next one goes on.
+- **A bar has a piece for each step of the list,** when there are 12 at most. More would be too thin.
+- **A whole bar with the percentage** shows for a longer list, and for a report without a list. A report with only a count has the percentage of that.
+- **Both bars** show when the percentage is the agent's own figure (`guess`) and there is a list: the whole bar, with the pieces under it. The two can be far apart, as 70% with no step done. A percentage that was counted has only the pieces, which tell it.
 
 #### When the next report comes
 

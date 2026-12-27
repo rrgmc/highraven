@@ -289,8 +289,8 @@ private struct Reported: View {
             shown.flatMap { $0.hasReport ? $0 : nil }
             ?? ShownProgress(secondsLeft: session.reportedLeft(now: moment.now))
         Part(progress.title(left: known.leftText), spoken: progress.spokenTitle(left: known.spokenLeft)) {
-            if let shown, !shown.steps.isEmpty {
-                StepsBar(steps: shown.steps, isOld: shown.isOld)
+            if let shown, shown.hasReport || !shown.steps.isEmpty {
+                ProgressBars(progress: shown, stepsUnder: 5)
             } else if let percent = progress.percent {
                 Meter(percent: percent, isOld: isOld)
             }

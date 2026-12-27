@@ -331,8 +331,8 @@ private fun Reported(session: Session, progress: Progress, now: Instant) {
         leftText(shown?.takeIf { it.hasReport } ?: ShownProgress(ShownProgress.Source.Report, secondsLeft = session.reportedLeft(now))),
     ).joinToString(", ")
     Section(if (known.isEmpty()) stringResource(R.string.progress) else stringResource(R.string.progress_title, known)) {
-        if (shown != null && shown.steps.isNotEmpty()) {
-            StepsBar(shown.steps, shown.isOld, Modifier.fillMaxWidth())
+        if (shown != null && (shown.hasReport || shown.steps.isNotEmpty())) {
+            ProgressBars(shown, shown.isOld, Modifier.fillMaxWidth(), stepsUnder = 5.dp)
         } else if (progress.percent != null) {
             ProgressBar(progress.percent, isOld, Modifier.fillMaxWidth())
         }

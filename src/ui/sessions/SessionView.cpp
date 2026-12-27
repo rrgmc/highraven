@@ -45,6 +45,7 @@ constexpr int kSideBySide = 760; // the timeline goes beside the rest from here 
 constexpr int kMostDays = 14;
 constexpr int kMargin = 16;
 constexpr int kBarHeight = 6;
+constexpr int kStepsUnderHeight = 5; // there is more room than in a row
 
 // What a session spends its time on, in the colors of its states: working, waiting, idle.
 const std::array<QColor, 3> &timeColors()
@@ -96,9 +97,9 @@ void showBar(PartsWidget *widget, const RowPart &part)
 {
     widget->setArrange([part](int width, const RowStyle & /*style*/) {
         RowDrawing drawing;
-        drawing.height = kBarHeight;
+        drawing.height = kBarHeight + (part.stepsHeight > 0 ? kBarsGap + part.stepsHeight : 0);
         drawing.parts.push_back(part);
-        drawing.parts.back().rect = QRect(0, 0, width, kBarHeight);
+        drawing.parts.back().rect = QRect(0, 0, width, drawing.height);
         return drawing;
     });
 }
@@ -1045,7 +1046,7 @@ void SessionView::showProgress()
     if (hasBar) {
         RowPart bar;
         if (!shown.steps.isEmpty()) {
-            bar = SessionParts::stepsBar(shown.steps, isBusy(), isOld);
+            bar = SessionParts::stepsBar(shown, isBusy(), isOld, kStepsUnderHeight);
         } else {
             bar.kind = RowPart::Kind::Meter;
             bar.share = *shown.percent / 100.0;

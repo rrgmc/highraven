@@ -31,6 +31,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.rangelreale.highraven.R
 import com.rangelreale.highraven.meaning.Checks
@@ -227,11 +228,11 @@ private fun RowScope.Part(color: Color, weight: Float) = Box(Modifier.weight(wei
  * and gray for to do, or for all of what may not be so any more.
  */
 @Composable
-internal fun StepsBar(steps: List<TaskStatus>, isOld: Boolean, modifier: Modifier = Modifier) {
+internal fun StepsBar(steps: List<TaskStatus>, isOld: Boolean, modifier: Modifier = Modifier, height: Dp = 6.dp) {
     val busy = (if (isOld) Tone.Neutral else Tone.Busy).shades.mark
     val failed = (if (isOld) Tone.Neutral else Tone.Bad).shades.mark
     val track = MaterialTheme.colorScheme.surfaceVariant
-    Row(modifier.height(6.dp).clip(CircleShape), horizontalArrangement = Arrangement.spacedBy(1.5.dp)) {
+    Row(modifier.height(height).clip(CircleShape), horizontalArrangement = Arrangement.spacedBy(1.5.dp)) {
         steps.forEach {
             val color = when (it) {
                 TaskStatus.Completed -> busy

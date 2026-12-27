@@ -28,6 +28,7 @@ import com.rangelreale.highraven.meaning.AttentionChoices
 import com.rangelreale.highraven.meaning.Checks
 import com.rangelreale.highraven.meaning.GroupLevel
 import com.rangelreale.highraven.meaning.ListLook
+import com.rangelreale.highraven.meaning.Progress
 import com.rangelreale.highraven.meaning.PullStatus
 import com.rangelreale.highraven.meaning.RepoStatus
 import com.rangelreale.highraven.meaning.RowGround
@@ -194,6 +195,10 @@ class SessionRowTest {
         has(said("claude:colors", count), "Tasks: 1 of 2 done")
         has(said("claude:links", SessionLook()), "13/20 · ~30 min left · The pages about maps · 10 min")
         has(said("claude:links", count), "13 of 20 done, ~30 min left")
+        // Its own figure beside its list, but not one that was counted.
+        val both = sample("claude:tests").copy(progress = Progress(percent = 70, isGuess = true), progressAt = sample("claude:links").progressAt)
+        has(said(both, withAccounts(SessionLook())), "~70%", "1/3 Share the database")
+        hasNot(said(both.copy(progress = Progress(percent = 70)), withAccounts(SessionLook())), "70%")
         // Without a time of its own, the checks that run say the least that it takes.
         val links = sample("claude:links")
         val pull = PullStatus(state = "open", checks = Checks(running = 1, etaSeconds = 1700))
