@@ -34,8 +34,8 @@ func isControl(_ character: Unicode.Scalar) -> Bool {
     character.value < 0x20 || (0x7f...0x9f).contains(character.value)
 }
 
-/// Runs of white space as one space, and none at the ends.
-func oneLine(_ text: String) -> String {
+/// Runs of white space as one space, and none at the ends. The bullets of a summary keep its lines apart.
+public func oneLine(_ text: String) -> String {
     var line = String.UnicodeScalarView()
     for character in text.unicodeScalars {
         if !isSpace(character) {

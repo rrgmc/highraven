@@ -43,7 +43,7 @@ std::optional<ChildCommand> progressCommand(const QString &program, const QStrin
 QByteArray progressInput(const CachedSession &session, const QDateTime &now);
 // What the summary reads: the last prompts and the last reply.
 QByteArray summaryInput(const CachedSession &session);
-// The summary in its output: the first line with something in it, without local paths.
+// The summary in its output, as summaryToSend() has it.
 QString summaryIn(const QByteArray &output);
 
 // The question how much of the plan is used, which costs no tokens (docs/claude-code.md, "The

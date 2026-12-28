@@ -120,7 +120,7 @@ void EventTest::keepsEveryField()
             "tags":[{"repo":"github.com/example/shop","name":"v1.2.0"}],
             "time":"2026-12-18T10:30:00.000Z"})",
         R"({"v":1,"id":"e6","type":"summary","agent":"claude","machine":"laptop",
-            "session_id":"s1","summary":"Adding a cart","summary_source":"manual",
+            "session_id":"s1","summary":"Adding a cart\n• Tests next","summary_source":"manual",
             "time":"2026-12-18T10:30:00.000Z"})",
         R"({"v":1,"id":"e9","type":"turn.start","agent":"claude","machine":"laptop",
             "session_id":"s1","own":true,"time":"2026-12-18T10:30:00.000Z"})",

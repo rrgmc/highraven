@@ -367,7 +367,7 @@ void CodexSessionsTest::ourSkills()
     take(4, "Stop", says("t2", "The cart works.\nTests next."));
     QTRY_VERIFY(m_queues->isIdle());
     QCOMPARE(sent(), u"turn.start turn.end turn.start turn.end summary"_s);
-    QCOMPARE(last().summary, u"The cart works. Tests next."_s);
+    QCOMPARE(last().summary, u"The cart works.\nTests next."_s);
     QVERIFY(last().summarySource == SummarySource::Manual);
     QCOMPARE(state(), u"finished"_s);
     QCOMPARE(cached()->prompts, QStringList(u"Fix it"_s));

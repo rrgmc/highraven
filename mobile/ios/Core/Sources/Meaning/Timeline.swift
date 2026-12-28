@@ -167,7 +167,7 @@ extension Activity {
 
     /// What it says besides its heading: a summary, a question, or what a notice was about.
     public var longText: String {
-        if !summary.isEmpty { return summary }
+        if !summary.isEmpty { return oneLine(summary) }
         let asked = Texts.asked(reason: reason, question: question)
         return asked.isEmpty ? Texts.reason(status) : asked
     }

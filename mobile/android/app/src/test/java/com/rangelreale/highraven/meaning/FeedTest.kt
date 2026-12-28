@@ -116,4 +116,10 @@ class FeedTest {
         val filter = SessionFilter.fromJson(json("""{"mood": {"include": ["calm"]}, "project": {"exclude": ["example/shop"]}}"""))
         assertEquals(mapOf("filter" to """{"project":{"exclude":["example/shop"]}}"""), FeedQuery(filter).parameters)
     }
+
+    @Test
+    fun aSummaryIsOneLineThere() {
+        val entry = Activity(kind = ActivityKind.Summary, summary = "It works\n• Tests next")
+        assertEquals("It works • Tests next", entry.longText)
+    }
 }

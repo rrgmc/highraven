@@ -33,6 +33,9 @@ QString withoutSecrets(const QString &text);
 // and the names of answers (optionNames), which call withoutSecrets() themselves.
 QString lineToSend(const QString &text, qsizetype maxLength = kMaxLine);
 
+// The same for a summary, which can have a few lines and bullets.
+QString summaryToSend(const QString &text);
+
 // The names of the answers that `options` offers, which are texts or have a "label". What they mean
 // stays on this machine.
 QStringList optionNames(const QJsonValue &options);

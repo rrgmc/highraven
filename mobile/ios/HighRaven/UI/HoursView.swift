@@ -366,7 +366,7 @@ private struct HourLine: View {
                             joined(state.map { isCurrent ? $0 : "\($0) at the end of the hour" }, place, by: ", "))
                 }
             }
-            let summary = one.summary.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            let summary = oneLine(one.summary)
             if !summary.isEmpty { Text(summary).quiet(lines: 2) }
             ForEach(times, id: \.self) { Text($0).font(.footnote).atMost(4) }
         }

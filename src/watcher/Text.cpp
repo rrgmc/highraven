@@ -139,6 +139,11 @@ QString lineToSend(const QString &text, qsizetype maxLength)
     return cleanLine(withoutLocalPaths(withoutSecrets(text)), maxLength);
 }
 
+QString summaryToSend(const QString &text)
+{
+    return cleanSummary(withoutLocalPaths(withoutSecrets(text)));
+}
+
 namespace
 {
 

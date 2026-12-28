@@ -28,14 +28,27 @@ bool isOurs(const QString &text)
 
 const QString kSummaryText = QStringLiteral(R"(---
 name: %NAME%
-description: Sends a one- or two-line status of this session to the High Raven dashboard%OFTEN%. Use only when the user runs %SIGN%%NAME%%ASKS%.
+description: Sends a short status of this session to the High Raven dashboard%OFTEN%. Use only when the user runs %SIGN%%NAME%%ASKS%.
 %HINT%---
 <!-- %MARK%. Running that again replaces this file, and edits here are lost then. -->
 <!-- The command lines work in Git Bash and in PowerShell, the shells that %SHELLS% on Windows: forward slashes, and single quotes, which both take literally. -->
 
 # Send this session's status to High Raven
 
-Reply with one or two short lines about this session and nothing else: what is being worked on, where it stands, and what it is waiting for, if anything. Plain text only: no secrets, no file contents, no local folder paths (name the project or file instead). Run no command and use no tool%EXCEPT%: High Raven takes the lines from your reply.
+Reply with a short status of this session and nothing else. It is read at a glance, so never write it as one long paragraph:
+
+- The first line is one short sentence: what is being worked on and where it stands. Lists show little more than this line.
+- When there is more to say, put each thing in a line of its own below it, which starts with `- `: a part that stands differently, what comes next, or what the session is waiting for. At most 6 such lines, a few words each, and 500 characters in all. When the first line says it all, send only that.
+
+For example:
+
+```
+Moving the shop to the new checkout: 4 of 9 pages are done.
+- Now: the address page, whose tests run
+- Waiting for: the texts of the payment page
+```
+
+Plain text only: no other markdown, no secrets, no file contents, no local folder paths (name the project or file instead). Run no command and use no tool%EXCEPT%: High Raven takes the status from your reply.
 
 %SCHEDULE%
 ## Link a pull request instead

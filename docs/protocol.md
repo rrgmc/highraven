@@ -113,7 +113,7 @@ One hook call can make two events, such as a turn's end and the summary taken fr
 | `subagent.start`, `subagent.end` | a subagent started, finished | `SubagentStart`, `SubagentStop` |
 | `context.compact` | the context was compacted | `PreCompact` |
 | `session.end` | the session closed; `reason` says why. Two are the watcher's own: `process_exit`, [the agent's process is gone](watcher.md#when-the-process-ends), and `archived`, [I archived it in the agent](watcher.md#a-session-that-was-archived) | `SessionEnd`, the watcher |
-| `summary` | a one-line summary | the watcher |
+| `summary` | a summary of a few short lines | the watcher |
 | `progress` | [how far the session says that it is](#progress) | the watcher |
 | `pr.link` | pull requests linked by hand | the watcher |
 | `details` | [more of the session or of a subagent](#details), which changes no state | [the mod](watcher.md#the-mod) |
@@ -146,7 +146,7 @@ The other agents' events are in [other-agents.md](other-agents.md#events). `tool
 | `progress` | `progress` | [below](#progress) |
 | `for_report` | `turn.start` | `true` when the prompt only asks for a summary or for the progress, by hand or [at an interval](watcher.md#on-demand), or to open the window. The session works, but it was asked nothing new: what it reported before is not out of date for it |
 | `own` | `turn.start` | `true` when the prompt is [the agent's own](watcher.md#a-turns-end) and not mine, such as the one with which it goes on after work in the background, or a message of another session. Left out otherwise: then the prompt counts as mine |
-| `summary`, `summary_source` | `summary` | one line of at most 300 characters; `auto` or `manual` |
+| `summary`, `summary_source` | `summary` | [a few short lines](#a-summary), at most 8 with 600 characters in all; `auto` or `manual` |
 | `every_seconds`, `until` | `summary` | how often one comes [at an interval](watcher.md#on-demand), and when that ends by itself, as in [`progress`](#progress). A session has them as `summary_every_seconds` and `summary_until` |
 
 "The session's own" are all but `summary`, `progress`, `details`, `seen`, `pr.link` and `session.end`. `GET /sessions` gives `tasks` and `unreadable` as they are, and leaves out empty ones, with [how old the list is](#how-old-a-list-of-tasks-is).
@@ -190,6 +190,12 @@ A reason that is not known is shown as none. The UI writes the time in its own z
 A turn that I broke off did not fail: its session is `finished`, and `GET /sessions` gives its `stop_reason`, `cancelled`, until the session goes on. The desktop's tooltip then says "You stopped it". `end_turn` is left out there.
 
 The question, the steps and the summary are cleaned the same way on both sides: runs of white space become one space, the ends are trimmed, and a longer line is cut to 300 characters, ending in "…". The watcher also cuts any absolute local path in them to its last part.
+
+### A summary
+
+A summary keeps its line breaks (`cleanSummary()` in `src/protocol/Text.cpp`). Each line is cleaned as above, and empty ones and the marks around a block of code go. A line that starts with `-`, `*` or `•` and a space is a bullet, and is sent with `•`. More than 8 lines, or more than 600 characters in all, are cut, ending in "…".
+
+The details of a session show the lines as they are. A list, a feed and the timeline make one line of them, where the bullets keep the parts apart: "4 of 9 pages are done. • Now: the address page".
 
 ## States
 

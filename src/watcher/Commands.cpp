@@ -577,12 +577,12 @@ int sendForSession(Command &command, SessionCommand event, const QString &what)
 
 int summary(Command &command)
 {
-    command.option(u"text"_s, u"one line"_s);
+    command.option(u"text"_s, u"status"_s);
     addSessionOptions(command);
     if (!command.parse())
         return command.wrong();
     SessionCommand event;
-    event.summary = lineToSend(command.value(u"text"_s));
+    event.summary = summaryToSend(command.value(u"text"_s));
     if (event.summary.isEmpty())
         return command.wrong(u"--text is missing"_s);
     return sendForSession(command, event, u"summary"_s);

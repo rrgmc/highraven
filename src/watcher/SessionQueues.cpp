@@ -120,7 +120,7 @@ std::optional<Event> reportFrom(const Event &end, const CachedSession &session,
     }
     Event event = reportOf(end, "summary"_L1);
     event.type = EventType::Summary;
-    event.summary = lineToSend(reply);
+    event.summary = summaryToSend(reply);
     event.summarySource = SummarySource::Manual;
     event.everySeconds = session.summarySchedule.everySeconds;
     event.until = session.summarySchedule.until;
