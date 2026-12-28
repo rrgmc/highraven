@@ -79,6 +79,13 @@ void TextTest::cleansLines_data()
     QTest::newRow("lines") << u"  Add\n\n a\tcart \r\n"_s << u"Add a cart"_s;
     QTest::newRow("controls") << u"Add\x1b[31m a\x07 cart"_s << u"Add[31m a cart"_s;
     QTest::newRow("only space") << u" \n "_s << u""_s;
+    QTest::newRow("turned around") << u"Open \u202egpj.exe\u202c now"_s << u"Open gpj.exe now"_s;
+    QTest::newRow("isolates and marks") << u"\u2066a\u2069 \u200eb\u200f"_s << u"a b"_s;
+    QTest::newRow("no width") << u"\ufeffgit\u200b pu\u00adsh\u2060"_s << u"git push"_s;
+    QTest::newRow("only hidden between spaces") << u"a \u200b b"_s << u"a b"_s;
+    QTest::newRow("tags") << u"Add\U000E0072\U000E006D a cart"_s << u"Add a cart"_s;
+    QTest::newRow("joined emoji") << u"\U0001F469\u200d\U0001F4BB \u2764\ufe0f"_s
+                                  << u"\U0001F469\u200d\U0001F4BB \u2764\ufe0f"_s;
 }
 
 void TextTest::cleansLines()
@@ -106,6 +113,8 @@ void TextTest::neverCutsACharacterInHalf()
     QCOMPARE(cleanLine(wide, 3), wide);
     QCOMPARE(cleanLine(wide, 2), u"😀…"_s);
     QCOMPARE(cleanName(wide, 2), u"😀😀"_s);
+    // A folder or an ID with a hidden character is another one without it.
+    QCOMPARE(cleanName(u"a\u00adb"_s, 9), u"a\u00adb"_s);
 }
 
 void TextTest::cleansSummaries_data()
@@ -121,6 +130,7 @@ void TextTest::cleansSummaries_data()
     QTest::newRow("empty bullets") << u"-\n* \nIt works\n•"_s << u"It works"_s;
     QTest::newRow("a block") << u"```text\nIt works\n- cart\n```"_s << u"It works\n• cart"_s;
     QTest::newRow("nothing") << u" \n\n"_s << QString();
+    QTest::newRow("hidden") << u"\u200b- cart\n\u202e\nIt\u2060 works"_s << u"• cart\nIt works"_s;
 }
 
 void TextTest::cleansSummaries()

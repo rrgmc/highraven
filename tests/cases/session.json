@@ -868,6 +868,14 @@
       "expected": {"status": {"kind": "working"}, "status_after_work": null}
     },
     {
+      "name": "a question without its hidden characters",
+      "why": "They show nothing, or turn the order of the others around, so it could read differently from what it holds. An emoji of several characters stays whole.",
+      "input": {
+        "session": {"id": "claude:s1", "state": "needs_input", "needs": {"reason": "question", "message": "Open \u202egpj.exe\u202c \u200bnow\ufeff? \ud83d\udc69\u200d\ud83d\udcbb"}}
+      },
+      "expected": {"needs": {"reason": "question", "message": "Open gpj.exe now? \ud83d\udc69\u200d\ud83d\udcbb"}}
+    },
+    {
       "name": "failure: a limit",
       "input": {
         "session": {

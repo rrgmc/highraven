@@ -34,6 +34,22 @@ func isControl(_ character: Unicode.Scalar) -> Bool {
     character.value < 0x20 || (0x7f...0x9f).contains(character.value)
 }
 
+/// Whether a character shows nothing, or changes the order in which the others show, so that a text
+/// could read differently from what it holds. Not the two that join letters and emoji or keep them
+/// apart (U+200C and U+200D). The same as on the desktop (src/protocol/Text.cpp).
+private func isHidden(_ character: Unicode.Scalar) -> Bool {
+    switch character.value {
+    case 0xad, 0x34f, 0x61c, 0x115f, 0x1160, 0x17b4, 0x17b5, 0x180e, 0x200b, 0x200e, 0x200f, 0x202a...0x202e,
+        0x2060...0x206f, 0x3164, 0xfeff, 0xffa0, 0xfff9...0xfffb, 0xe0000...0xe007f:
+        true
+    default: false
+    }
+}
+
+private func withoutHidden(_ text: String) -> String {
+    String(String.UnicodeScalarView(text.unicodeScalars.filter { !isHidden($0) }))
+}
+
 /// Runs of white space as one space, and none at the ends. The bullets of a summary keep its lines apart.
 public func oneLine(_ text: String) -> String {
     var line = String.UnicodeScalarView()
@@ -69,11 +85,11 @@ private func isClean(_ text: String, _ maxLength: Int) -> Bool {
     return text.isEmpty || (before != UInt8(ascii: " ") && text.utf8.count <= maxLength)
 }
 
-/// The text as one line of at most so many characters: control characters are dropped, and a longer
-/// line is cut, ending in "…". Doing it again changes nothing.
+/// The text as one line of at most so many characters: control characters and hidden ones are
+/// dropped, and a longer line is cut, ending in "…". Doing it again changes nothing.
 func cleanLine(_ text: String, maxLength: Int = maxLine) -> String {
     if isClean(text, maxLength) { return text }
-    let line = oneLine(withoutControls(text))
+    let line = oneLine(withoutHidden(withoutControls(text)))
     if line.unicodeScalars.count <= maxLength { return line }
     return trimmed(firstCharacters(line, maxLength - 1)) + "…"
 }
