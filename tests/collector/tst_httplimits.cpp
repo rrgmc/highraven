@@ -73,8 +73,11 @@ void HttpLimitsTest::takesALargeBodyOnlyWithAToken()
         const auto answer = server.send("POST", request, kLarge);
         QCOMPARE(answer.status, path == "/pair"_L1 ? 413 : 401);
         QVERIFY(answer.json.contains("error"_L1));
+        // Before the next one: Qt's client, asked again while it still closes this connection, can
+        // open two and leave one of them unused. Only the limit of a stranger would end that one,
+        // and no time passes here.
+        QTRY_COMPARE(server.server.connectionCount(), 0);
     }
-    QTRY_COMPARE(server.server.connectionCount(), 0);
 
     const QByteArray body = kLarge + R"({"events": []})";
     for (int i = 0; i < 2; ++i) // on one connection
