@@ -1,0 +1,1 @@
+- The line that sums up all pull requests of a session has an icon of its own, two lines that join into an arrow, in the desktop, Android and iOS apps. It had the icon of a branch, so the branches below it looked like more pull requests.

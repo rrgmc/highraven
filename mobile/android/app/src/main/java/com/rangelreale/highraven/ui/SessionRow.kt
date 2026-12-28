@@ -683,7 +683,7 @@ private fun PullsSummaryLine(summary: PullsSummary) {
         checks?.failed?.takeIf { it > 0 }?.let { stringResource(R.string.checks_failed, it) },
         left?.let { stringResource(R.string.checks_left, it) },
     ) + (live + waits + tags + over).map { it.first }
-    IconLine(R.drawable.ic_branch, MaterialTheme.colorScheme.onSurfaceVariant, badgeHeight()) {
+    IconLine(R.drawable.ic_pulls, MaterialTheme.colorScheme.onSurfaceVariant, badgeHeight()) {
         SummaryParts(Modifier.weight(1f).heightIn(min = badgeHeight()).clearAndSetSemantics { contentDescription = spoken.joinToString(", ") }) {
             if (checks != null) {
                 ChecksBar(checks, Modifier.layoutId(SummaryPart.Bar).width(48.dp))
