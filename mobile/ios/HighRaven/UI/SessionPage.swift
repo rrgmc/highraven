@@ -204,18 +204,16 @@ private struct Header: View {
 /// A part of the details, with its name above it.
 private struct Part<Content: View>: View {
     let title: String
-    let spoken: String?
     @ViewBuilder var content: Content
 
-    init(_ title: String, spoken: String? = nil, @ViewBuilder content: () -> Content) {
+    init(_ title: String, @ViewBuilder content: () -> Content) {
         self.title = title
-        self.spoken = spoken
         self.content = content()
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SectionTitle(title, spoken: spoken)
+            SectionTitle(title)
             VStack(alignment: .leading, spacing: 8) { content }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(16)
@@ -287,11 +285,19 @@ private struct Reported: View {
         let known =
             shown.flatMap { $0.hasReport ? $0 : nil }
             ?? ShownProgress(secondsLeft: session.reportedLeft(now: moment.now))
-        let hasCount = !session.reportsAnotherCount
-        Part(
-            progress.title(left: known.leftText, hasCount: hasCount),
-            spoken: progress.spokenTitle(left: known.spokenLeft, hasCount: hasCount)
-        ) {
+        let numbers = progress.numbers(left: known)
+        Part(progress.title(hasCount: !session.reportsAnotherCount)) {
+            // What I look for first, so they are large.
+            if !numbers.isEmpty {
+                Flow(spacing: 16) {
+                    ForEach(numbers, id: \.text) {
+                        Text($0.text)
+                            .font(.title3.weight(.semibold))
+                            .foregroundStyle(isOld ? .secondary : .primary)
+                            .accessibilityLabel($0.spoken)
+                    }
+                }
+            }
             if let shown, shown.hasReport || !shown.steps.isEmpty {
                 ProgressBars(progress: shown, stepsUnder: 5)
             } else if let percent = progress.percent {

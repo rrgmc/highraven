@@ -541,6 +541,9 @@ QWidget *SessionView::makeInfo()
     m_questionSection = addSection(column, tr("Waits for an answer"), question);
 
     auto *progress = new Card(info);
+    // What I look for first, so they are large.
+    m_progressPercent = number(progress, u"progressPercent"_s, 1.35);
+    m_progressLeft = number(progress, u"progressLeft"_s, 1.35);
     m_progressBar = new PartsWidget(progress);
     m_progressBar->setObjectName(u"progressBar"_s);
     m_progressSaid = textLabel(progress, u"progress"_s);
@@ -550,6 +553,12 @@ QWidget *SessionView::makeInfo()
     m_progressNote->setObjectName(u"progressNote"_s);
     m_progressNote->setWordWrap(true);
     QVBoxLayout *progressColumn = inside(progress);
+    auto *progressNumbers = new QHBoxLayout;
+    progressNumbers->setSpacing(16);
+    progressNumbers->addWidget(m_progressPercent);
+    progressNumbers->addWidget(m_progressLeft);
+    progressNumbers->addStretch(1);
+    progressColumn->addLayout(progressNumbers);
     progressColumn->addWidget(m_progressBar);
     progressColumn->addWidget(m_progressSaid);
     progressColumn->addWidget(m_progressSteps);
@@ -1036,16 +1045,20 @@ void SessionView::showProgress()
                  .total = progress.total,
                  .left = session.reportedLeft(now)};
     }
-    QStringList known;
-    if (shown.percent)
-        known << SessionParts::percent(*shown.percent, shown.isGuess);
     // Another count than that of the tasks, which stand below, is only in the note.
-    if (shown.total > 0 && (shown.hasTasks() || !session.reportsAnotherCount()))
-        known << tr("%1 of %2 done").arg(shown.done).arg(shown.total);
-    if (const QString left = SessionParts::timeLeft(shown); !left.isEmpty())
-        known << tr("%1 left").arg(left);
-    m_progressSection.heading->setText(
-        known.isEmpty() ? tr("Progress") : tr("Progress: %1").arg(known.join(", "_L1)));
+    const bool hasCount = shown.total > 0 && (shown.hasTasks() || !session.reportsAnotherCount());
+    const QString count = tr("%1 of %2 done").arg(shown.done).arg(shown.total);
+    m_progressSection.heading->setText(hasCount ? tr("Progress: %1").arg(count) : tr("Progress"));
+    const QString percent =
+        shown.percent ? SessionParts::percent(*shown.percent, shown.isGuess) : QString();
+    const QString left = SessionParts::timeLeft(shown);
+    const auto showNumber = [isOld](QLabel *label, const QString &text) {
+        label->setText(text);
+        label->setVisible(!text.isEmpty());
+        label->setForegroundRole(isOld ? QPalette::PlaceholderText : QPalette::WindowText);
+    };
+    showNumber(m_progressPercent, percent);
+    showNumber(m_progressLeft, left.isEmpty() ? QString() : tr("%1 left").arg(left));
     const bool hasBar = shown.percent || !shown.steps.isEmpty();
     m_progressBar->setVisible(hasBar);
     if (hasBar) {
@@ -1060,7 +1073,7 @@ void SessionView::showProgress()
         }
         showBar(m_progressBar, bar);
         m_progressBar->setAccessibleName(tr("Progress"));
-        m_progressBar->setAccessibleDescription(known.first());
+        m_progressBar->setAccessibleDescription(percent.isEmpty() ? count : percent);
     }
 
     QStringList said;

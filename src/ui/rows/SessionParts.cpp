@@ -1713,7 +1713,7 @@ void SessionParts::addProgress(RowLine &line, const Session &session, const Show
     }
     if (shown.percent && (shown.steps.isEmpty() || shown.hasOwnShare())) {
         if (RowPart *text = line.text(percent(*shown.percent, shown.isGuess),
-                                      shown.isOld ? faint : Look::Small))
+                                      shown.isOld ? faint : Look::SmallStrong))
             text->toolTip = toolTip;
     }
     if (shown.total > 0) {
@@ -1724,8 +1724,9 @@ void SessionParts::addProgress(RowLine &line, const Session &session, const Show
     if (shown.left) {
         const QString left = SessionParts::timeLeft(shown);
         // Whole or not at all.
-        if (line.room() >= line.textWidth(left, Look::SmallDim)) {
-            if (RowPart *text = line.text(left, Look::SmallDim))
+        const Look look = shown.isOld ? faint : Look::SmallStrong;
+        if (line.room() >= line.textWidth(left, look)) {
+            if (RowPart *text = line.text(left, look))
                 text->toolTip = toolTip;
         }
     }

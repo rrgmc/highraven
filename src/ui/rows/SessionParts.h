@@ -159,7 +159,8 @@ public:
 
     // A bar with "87%", when that is known, "7/8", "~45 min" for the time left, the step that it
     // works on, and for how long or how old: from its agent's list of tasks or from what it
-    // reported, or both (Session::shownProgress()). Grayed when that may no longer be true. "~60%"
+    // reported, or both (Session::shownProgress()). The percentage and the time left are
+    // semibold: they are what I look for. Grayed when that may no longer be true. "~60%"
     // is a guess. A bar with a piece for each step is under a whole one for such a guess, and
     // has no percentage that was counted: the pieces tell it.
     struct ProgressLook {

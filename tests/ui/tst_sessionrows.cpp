@@ -1405,12 +1405,13 @@ private slots:
                  qPrintable(find({})->toolTip));
         session.state = SessionState::Working;
         QVERIFY(find("~40 min") && !find("~45 min"));
+        QCOMPARE(find("~40 min")->look, Look::SmallStrong);
         session.progressAt = live->now() - std::chrono::minutes(12);
         QVERIFY(find({})->toolTip.endsWith("The next report is due."));
 
         // I asked something else since, and the next report comes soon.
         session.lastPromptAt = session.myPromptAt = live->now();
-        QVERIFY(find("~33 min") && find("~65%")->look == Look::Small);
+        QVERIFY(find("~33 min") && find("~65%")->look == Look::SmallStrong);
         QVERIFY(find({})->toolTip.contains("It was asked something else since."));
         progress.everySeconds = 0;
         QVERIFY(!find("~33 min"));

@@ -308,17 +308,32 @@ private fun scheduleText(schedule: ReportSchedule, isDue: Int, comes: Int, ends:
 ).joinToString(" ")
 
 /** What the session said when it was asked how far it is. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Reported(session: Session, progress: Progress, now: Instant) {
     val isOld = session.isProgressOutdated(now)
     val shown = session.shownProgress(now)
-    val known = listOfNotNull(
+    // Another count than that of the tasks, which stand below, is only in the note.
+    val hasCount = progress.total > 0 && !session.reportsAnotherCount
+    val count = stringResource(R.string.progress_count, progress.done, progress.total)
+    // What I look for first, so they are large.
+    val numbers = listOfNotNull(
         progress.percent?.let { percentText(it, progress.isGuess) },
-        // Another count than that of the tasks, which stand below, is only in the note.
-        if (progress.total > 0 && !session.reportsAnotherCount) stringResource(R.string.progress_count, progress.done, progress.total) else null,
         leftText(shown?.takeIf { it.hasReport } ?: ShownProgress(ShownProgress.Source.Report, secondsLeft = session.reportedLeft(now))),
-    ).joinToString(", ")
-    Section(if (known.isEmpty()) stringResource(R.string.progress) else stringResource(R.string.progress_title, known)) {
+    )
+    Section(if (hasCount) stringResource(R.string.progress_title, count) else stringResource(R.string.progress)) {
+        if (numbers.isNotEmpty()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                numbers.forEach {
+                    Text(
+                        it,
+                        color = if (isOld) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                }
+            }
+        }
         if (shown != null && (shown.hasReport || shown.steps.isNotEmpty())) {
             ProgressBars(shown, shown.isOld, Modifier.fillMaxWidth(), stepsUnder = 5.dp)
         } else if (progress.percent != null) {

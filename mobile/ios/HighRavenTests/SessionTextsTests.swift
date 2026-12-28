@@ -110,6 +110,20 @@ import Testing
         #expect(unknown.spoken(moment) == "Progress: Ship it, reported 10 min ago")
     }
 
+    /// The percentage and the time left are what I look for.
+    @Test func marksWhatILookFor() throws {
+        func marked(_ progress: ShownProgress) -> [String] {
+            let text = progress.markedText(moment)
+            #expect(String(text.characters) == progress.text(moment))
+            return text.runs.filter { $0.font != nil }.map { String(text[$0.range].characters) }
+        }
+        var report = try #require(try session("claude:links").shownProgress(now: moment.now))
+        #expect(marked(report) == ["~65%", "~30 min left"])
+        report.isOld = true
+        #expect(marked(report) == [])
+        #expect(marked(try #require(try session("claude:tests").shownProgress(now: moment.now))) == [])
+    }
+
     /// The gray of the bar is in the words too.
     @Test func saysWhatMayNotBeSoAnyMore() throws {
         var lost = try session("claude:tests")
@@ -141,8 +155,8 @@ import Testing
         session.progress = progress
         session.compactedAt = SampleBoard.now
         #expect(session.reportsAnotherCount)
-        #expect(progress.title(hasCount: false) == "Progress: 40%")
-        #expect(progress.spokenTitle(left: "about 5 min left", hasCount: false) == "Progress: 40%, about 5 min left")
+        #expect(progress.title() == "Progress: 5 of 5 done")
+        #expect(progress.title(hasCount: false) == "Progress")
         #expect(session.reportText(moment) == "Reported just now. It counted 5 of 5 done.")
         #expect(session.tasksTitle == "Tasks: 1 of 3 done, out of date?")
         session.tasks = []
@@ -153,18 +167,14 @@ import Testing
         let session = try session("claude:links")
         let progress = try #require(session.progress)
         func left(_ seconds: Int) -> ShownProgress { ShownProgress(secondsLeft: seconds) }
-        #expect(progress.title() == "Progress: ~65%, 13 of 20 done")
-        #expect(progress.spokenTitle() == "Progress: about 65%, 13 of 20 done")
-        #expect(progress.title(left: left(1800).leftText) == "Progress: ~65%, 13 of 20 done, ~30 min left")
-        #expect(
-            progress.spokenTitle(left: left(59).spokenLeft)
-                == "Progress: about 65%, 13 of 20 done, less than a minute left")
+        #expect(progress.title() == "Progress: 13 of 20 done")
+        #expect(progress.numbers(left: ShownProgress(secondsLeft: nil)).map(\.text) == ["~65%"])
+        #expect(progress.numbers(left: left(1800)).map(\.text) == ["~65%", "~30 min left"])
+        #expect(progress.numbers(left: left(59)).map(\.spoken) == ["about 65%", "less than a minute left"])
         // The checks of a pull request say only the least.
         let least = ShownProgress(secondsLeft: 1680, isLeftAtLeast: true)
-        #expect(progress.title(left: least.leftText) == "Progress: ~65%, 13 of 20 done, >28 min left")
-        #expect(
-            progress.spokenTitle(left: least.spokenLeft)
-                == "Progress: about 65%, 13 of 20 done, at least 28 min left")
+        #expect(progress.numbers(left: least).map(\.text) == ["~65%", ">28 min left"])
+        #expect(progress.numbers(left: least).map(\.spoken) == ["about 65%", "at least 28 min left"])
         #expect(
             progress.lines == [
                 "Goal: Every link of the guide leads somewhere", "Now: The pages about maps",

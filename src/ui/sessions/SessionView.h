@@ -137,6 +137,8 @@ private:
     std::optional<Time> m_look;
     QLabel *m_question = nullptr;
     QLabel *m_progressSaid = nullptr; // the goal, and what it does now and next
+    QLabel *m_progressPercent = nullptr;
+    QLabel *m_progressLeft = nullptr;
     PartsWidget *m_progressBar = nullptr;
     PartsWidget *m_progressSteps = nullptr;
     QLabel *m_progressNote = nullptr; // how old the report is, and whether it is a guess

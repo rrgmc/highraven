@@ -314,7 +314,7 @@ class ScreensTest {
         )
         var shown by mutableStateOf(one(report))
         show { SessionScreen(board, OpenSession(SessionTarget("claude:1"), Found.Here, shown, SampleBoard.now, null), "Office", SessionActions()) }
-        val parts = listOf("Progress: ~65%, 13 of 20 done", "Goal: Move the pages", "Now: Accounts page", "Next: Notifications page", "General page", "It was asked something else since.")
+        val parts = listOf("Progress: 13 of 20 done", "~65%", "Goal: Move the pages", "Now: Accounts page", "Next: Notifications page", "General page", "It was asked something else since.")
         for (part in parts) {
             scrollTo(part)
         }
@@ -323,7 +323,7 @@ class ScreensTest {
         text("%").assertDoesNotExist()
         // The time left, and when it reports again.
         shown = SampleBoard.busy.data.sessions.single { it.id == "claude:links" }
-        for (part in listOf("Progress: ~65%, 13 of 20 done, ~30 min left", "The next report is due in ~5 min.")) scrollTo(part)
+        for (part in listOf("Progress: 13 of 20 done", "~65%", "~30 min left", "The next report is due in ~5 min.")) scrollTo(part)
     }
 
     /** A report can count something else than the steps of the list, which may be out of date. */
@@ -335,8 +335,8 @@ class ScreensTest {
                 "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress"}]}""",
         )
         show { SessionScreen(board, OpenSession(SessionTarget("claude:1"), Found.Here, shown, SampleBoard.now, null), "Office", SessionActions()) }
-        for (part in listOf("Progress: ~100%", "It counted 5 of 5 done.", "Tasks: 1 of 2 done, out of date?")) scrollTo(part)
-        text("Progress: ~100%, 5 of 5 done").assertDoesNotExist()
+        for (part in listOf("Progress", "~100%", "It counted 5 of 5 done.", "Tasks: 1 of 2 done, out of date?")) scrollTo(part)
+        text("Progress: 5 of 5 done").assertDoesNotExist()
     }
 
     @Test

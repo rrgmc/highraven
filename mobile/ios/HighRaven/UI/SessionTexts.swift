@@ -1,4 +1,5 @@
 import Meaning
+import SwiftUI
 
 // The sentences about a session that more than one screen has. The short texts are in `Texts`. They are
 // those of the Android app.
@@ -136,6 +137,19 @@ extension ShownProgress {
         return isOld && !hasReport ? "\(text) (out of date?)" : joined(text, moment.age(since))
     }
 
+    /// The same, with what I look for standing out: the percentage and the time left, unless they are old.
+    func markedText(_ moment: Moment) -> AttributedString {
+        var text = AttributedString(text(moment))
+        if isOld { return text }
+        // Only the count is between them, so the first place is theirs.
+        for part in [toldPercent.map { percentText($0, isGuess: isGuess) }, leftText].compactMap({ $0 }) {
+            guard let place = text.range(of: part) else { continue }
+            text[place].font = .subheadline.weight(.semibold)
+            text[place].foregroundColor = .primary
+        }
+        return text
+    }
+
     /// The same for VoiceOver, which would read "2/4" as a fraction, and does not see that the bar is gray.
     func spoken(_ moment: Moment) -> String {
         let age = since.map { at in
@@ -165,18 +179,20 @@ extension ShownProgress {
 }
 
 extension SessionProgress {
-    /// "Progress: ~65%, 13 of 20 done, ~30 min left". Without the count when it is another than that of the
-    /// tasks, which stand below: then it is only in the note.
-    func title(left: String? = nil, hasCount: Bool = true) -> String {
-        title(percent.map { percentText($0, isGuess: isGuess) }, left, hasCount)
-    }
-    func spokenTitle(left: String? = nil, hasCount: Bool = true) -> String {
-        title(percent.map { spokenPercent($0, isGuess: isGuess) }, left, hasCount)
+    /// "Progress: 13 of 20 done". Without the count when it is another than that of the tasks, which stand
+    /// below: then it is only in the note.
+    func title(hasCount: Bool = true) -> String {
+        hasCount && total > 0 ? "Progress: \(done) of \(total) done" : "Progress"
     }
 
-    private func title(_ percent: String?, _ left: String?, _ hasCount: Bool) -> String {
-        let known = joined(percent, hasCount && total > 0 ? "\(done) of \(total) done" : nil, left, by: ", ")
-        return known.isEmpty ? "Progress" : "Progress: \(known)"
+    /// "~65%" and "~30 min left", each only when it is known, and the same for VoiceOver.
+    func numbers(left known: ShownProgress) -> [(text: String, spoken: String)] {
+        var numbers: [(text: String, spoken: String)] = []
+        if let percent {
+            numbers.append((percentText(percent, isGuess: isGuess), spokenPercent(percent, isGuess: isGuess)))
+        }
+        if let left = known.leftText, let spoken = known.spokenLeft { numbers.append((left, spoken)) }
+        return numbers
     }
 
     /// The goal, what it works on and what comes next, each only when it said so.

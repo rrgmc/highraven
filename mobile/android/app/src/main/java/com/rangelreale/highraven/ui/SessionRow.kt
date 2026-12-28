@@ -38,6 +38,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
@@ -360,7 +362,10 @@ private fun NoteLine(attention: SessionAttention, now: Instant) {
     }
 }
 
-/** [ProgressBars], with "50%" beside them unless the steps say it, and [progressText]. */
+/**
+ * [ProgressBars], with "50%" beside them unless the steps say it, and [progressText]. The percentage and the
+ * time left are what I look for, so they stand out unless they are old.
+ */
 @Composable
 private fun ProgressLine(progress: ShownProgress, now: Instant) {
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
@@ -373,10 +378,15 @@ private fun ProgressLine(progress: ShownProgress, now: Instant) {
             }
         }
         if (progress.percent != null && (progress.steps.isEmpty() || progress.hasOwnShare)) {
-            Text(percentText(progress.percent, progress.isGuess), color = quiet, style = style)
+            Text(
+                percentText(progress.percent, progress.isGuess),
+                color = if (progress.isOld) quiet else MaterialTheme.colorScheme.onSurface,
+                fontWeight = if (progress.isOld) null else FontWeight.SemiBold,
+                style = style,
+            )
         }
         Text(
-            progressText(progress, now),
+            progressText(progress, now, SpanStyle(MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)),
             Modifier.weight(1f),
             color = quiet,
             style = style,
@@ -421,14 +431,21 @@ internal fun leftText(progress: ShownProgress): String? = progress.secondsLeft?.
     stringResource(R.string.checks_left, if (progress.isLeftAtLeast) Texts.leastLeft(it) else Texts.checksLeft(it))
 }
 
-/** "2/4 Share the database · 3 min", or "2/4 · ~30 min left · Share the database · 3 min", without what is not known. */
+/**
+ * "2/4 Share the database · 3 min", or "2/4 · ~30 min left · Share the database · 3 min", without what is not
+ * known. The time left has the style [marked] unless it is old.
+ */
 @Composable
-internal fun progressText(progress: ShownProgress, now: Instant): String {
+internal fun progressText(progress: ShownProgress, now: Instant, marked: SpanStyle): AnnotatedString {
     val count = if (progress.total > 0) "${progress.done}/${progress.total}" else ""
     val left = leftText(progress)
     val text = listOf(count, left.orEmpty(), progress.step).filter { it.isNotEmpty() }.joinToString(if (left == null) " " else " · ")
-    if (progress.isOld && !progress.hasReport) return stringResource(R.string.step_out_of_date, text)
-    return listOf(text, Texts.age(progress.since, now)).filter { it.isNotEmpty() }.joinToString(" · ")
+    if (progress.isOld && !progress.hasReport) return AnnotatedString(stringResource(R.string.step_out_of_date, text))
+    val all = listOf(text, Texts.age(progress.since, now)).filter { it.isNotEmpty() }.joinToString(" · ")
+    if (left == null || progress.isOld) return AnnotatedString(all)
+    // Only the count is before it.
+    val start = all.indexOf(left)
+    return AnnotatedString(all, listOf(AnnotatedString.Range(marked, start, start + left.length)))
 }
 
 /** Where it is, but for what its groups say already, and how full its context is. */
