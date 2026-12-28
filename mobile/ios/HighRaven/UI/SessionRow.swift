@@ -552,7 +552,7 @@ private struct PullsSummaryLine: View {
     let summary: PullsSummary
 
     var body: some View {
-        IconLine(icon: .branch, tint: .secondary) {
+        IconLine(icon: .pulls, tint: .secondary) {
             SummaryLine {
                 if let checks = summary.checks {
                     ChecksBar(checks: checks).frame(width: 48).part(.bar)

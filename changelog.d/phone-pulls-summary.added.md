@@ -1,1 +1,1 @@
-- The Android and iOS apps can sum up all pull requests of a session in one line too: choose "Summary in one line" under "Pull requests" in a session layout. Where the line has no room for all of it, problems stay before drafts and merged ones.
+- The Android and iOS apps can sum up all pull requests of a session in one line too: choose "Summary in one line" under "Pull requests" in a session layout. Where the line has no room for all of it, problems stay before drafts and merged ones. The line has an icon of its own, so it is not taken for a branch.
