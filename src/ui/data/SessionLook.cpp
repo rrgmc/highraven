@@ -60,7 +60,8 @@ constexpr auto valuesOf(SessionLook::Pulls)
 {
     using enum SessionLook::Pulls;
     return std::array{Named{All, "all"_L1}, Named{ChecksUnlessPassed, "checks_unless_passed"_L1},
-                      Named{Problems, "problems"_L1}, Named{Hidden, "hidden"_L1}};
+                      Named{Problems, "problems"_L1}, Named{Summary, "summary"_L1},
+                      Named{Hidden, "hidden"_L1}};
 }
 
 constexpr auto valuesOf(SessionLook::Context)

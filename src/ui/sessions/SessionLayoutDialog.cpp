@@ -155,9 +155,12 @@ QWidget *SessionLayoutDialog::makeChoices()
                   {{tr("With their checks"), Pulls::All},
                    {tr("With checks unless all passed"), Pulls::ChecksUnlessPassed},
                    {tr("Only with a problem"), Pulls::Problems},
+                   {tr("Summary in one line"), Pulls::Summary},
                    {tr("Hidden"), Pulls::Hidden}})
         ->setToolTip(tr("A problem is a conflict, a request for changes, or a failed check. "
-                        "Without the branches, the pull requests are beside the session's title."));
+                        "Without the branches, the pull requests are beside the session's title. "
+                        "The summary counts them on a line of its own, with all their checks in "
+                        "one bar."));
     addBox<Context>(tr("Context size"), u"context"_s, &SessionLook::context,
                     {{tr("Always"), Context::Pie},
                      {tr("Only from 80%"), Context::From80},

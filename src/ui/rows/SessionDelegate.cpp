@@ -656,6 +656,10 @@ void SessionDelegate::arrangeLine(RowLine line, const SessionLine &what, const S
         }
         break;
     }
+    case SessionLine::Kind::Pulls:
+        line.icon(icons::Icon::Branch, Look::SmallFaint);
+        SessionParts::addPullsSummary(line, session, now);
+        break;
     case SessionLine::Kind::Repository:
         line.icon(icons::Icon::Branch, Look::SmallFaint);
         SessionParts::addRepoLine(line, session, SessionParts::RepoLook(m_model.look()), what.index,

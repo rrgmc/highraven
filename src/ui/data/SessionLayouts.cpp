@@ -44,14 +44,14 @@ SessionLook shortLook()
     return look;
 }
 
-// Much in few lines: a session with many branches takes three.
+// Much in few lines: one for all pull requests of a session, and none for its branches.
 SessionLook compactLook()
 {
     SessionLook look = shortLook();
     look.status = SessionLook::Mark::Symbol;
     look.progress = SessionLook::Progress::Count;
-    look.branches = SessionLook::Branches::UpTo2;
-    look.pulls = SessionLook::Pulls::ChecksUnlessPassed;
+    look.branches = SessionLook::Branches::Hidden;
+    look.pulls = SessionLook::Pulls::Summary;
     look.summary = false;
     return look;
 }

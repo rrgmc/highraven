@@ -337,7 +337,7 @@ private slots:
     }
 
     // The user's complaint: such a session took eleven lines.
-    void nineBranchesInThreeLines()
+    void nineBranchesInTwoLines()
     {
         start({{"group", QJsonArray()}});
         const Trouble well;
@@ -348,10 +348,10 @@ private slots:
         look(onOneLine());
         QCOMPARE(heightAt(kWide), heightOf(10));
         look(SessionLayoutSet().find("compact")->look);
-        QCOMPARE(heightAt(kWide), heightOf(2));
-        QCOMPARE(namesOf(parts(kWide)), (QStringList{"r9", "r1"}));
+        QCOMPARE(heightAt(kWide), heightOf(1));
+        QVERIFY(partOf(parts(kWide), "9 open") && partOf(parts(kWide), "1 in conflict"));
         QVERIFY(partOf(parts(kWide), "0/1")); // how far it is
-        QVERIFY(heightAt(kNarrow) <= heightOf(3));
+        QVERIFY(heightAt(kNarrow) <= heightOf(2));
         look(SessionLayoutSet().find("calm")->look);
         QVERIFY(heightAt(kWide) <= heightOf(1) + 6);
     }
@@ -388,6 +388,108 @@ private slots:
         QCOMPARE(countOf(parts(kWide), RowPart::Kind::Icon), 1);
         look({.pulls = Pulls::Hidden});
         QCOMPARE(countOf(parts(kWide), RowPart::Kind::Icon), 0);
+    }
+
+    // All of them in one line, with one bar for the checks of the open ones.
+    void pullRequestsInOneLine()
+    {
+        start({{"group", QJsonArray()}});
+        const Trouble well;
+        Session session = withRepositories({well,
+                                            {.mergeable = "conflicting"},
+                                            {.review = "changes_requested", .failed = 1},
+                                            {.review = "approved", .mergeable = "conflicting"},
+                                            {.failed = 3, .state = "merged"},
+                                            {.state = "merged"},
+                                            {.state = "closed"}});
+        const auto checksOf = [&session](int index) -> Checks & {
+            return *session.forge[index].pulls[0].checks;
+        };
+        checksOf(0).running = 2;
+        checksOf(0).etaSeconds = 200;
+        checksOf(1).running = 1;
+        checksOf(1).etaSeconds = 500;
+        put(session);
+        look({.branches = Branches::Hidden, .pulls = Pulls::Summary});
+        QCOMPARE(heightAt(kWide), heightOf(2)); // the status, and all of them
+        const std::vector<RowPart> all = parts(kWide);
+        for (const char *text : {"4 open", "2 in conflict", "1 failing", "1 with changes requested",
+                                 "1 approved", "2 merged", "#7"})
+            QVERIFY2(partOf(all, text), text);
+        QVERIFY(!partOf(all, "#7")->link.isEmpty());
+        QCOMPARE(partOf(all, "4 open")->toolTip.count("/pull/"), 4);
+        QCOMPARE(partOf(all, "2 in conflict")->toolTip.count("/pull/"), 2);
+        QCOMPARE(countOf(all, RowPart::Kind::Segments), 1);
+        const QStringList order = textsOf(all);
+        QCOMPARE(order.mid(order.indexOf("85%"), 3), (QStringList{"85%", "~9 min", "4 open"}));
+        const auto bar = std::ranges::find(all, RowPart::Kind::Segments, &RowPart::kind);
+        // Those of the merged ones have no part in it.
+        QVERIFY2(bar->toolTip.startsWith("Checks: 16 passed, 1 failed, 3 running"),
+                 qPrintable(bar->toolTip));
+        QVERIFY(partOf(all, "85%"));    // 17 of 20
+        QVERIFY(partOf(all, "~9 min")); // of the one that takes longest
+
+        // With the branches, each keeps its line, without its pull request.
+        look({.pulls = Pulls::Summary});
+        QCOMPARE(heightAt(kWide), heightOf(9));
+        QCOMPARE(countOf(parts(kWide), RowPart::Kind::Segments), 1);
+        QVERIFY(partOf(parts(kWide), "4 open"));
+
+        // The bar stays however narrow the list is, and nothing covers anything.
+        for (int width = 200; width < kWide; width += 25) {
+            const std::vector<RowPart> some = parts(width);
+            QVERIFY2(partOf(some, "85%"), qPrintable(QString::number(width)));
+            // Good news never stands without the trouble that had no room.
+            QVERIFY(!partOf(some, "1 approved") || partOf(some, "1 with changes requested"));
+            for (const RowPart &part : some) {
+                QVERIFY(part.rect.left() >= 0 && part.rect.right() < width);
+                for (const RowPart &other : some)
+                    QVERIFY(&part == &other || !part.rect.intersects(other.rect));
+            }
+        }
+
+        // Nearly all is not all.
+        checksOf(0) = {};
+        checksOf(0).passed = 999;
+        checksOf(0).running = 1;
+        checksOf(1).running = 0;
+        put(session);
+        QVERIFY(partOf(parts(kWide), "99%"));
+        checksOf(0).running = 0;
+        put(session);
+        QVERIFY(partOf(parts(kWide), "100%"));
+    }
+
+    void aSummaryOfOneOrNone()
+    {
+        start({{"group", QJsonArray()}});
+        look({.branches = Branches::Hidden, .pulls = Pulls::Summary});
+        put(withRepositories({{.mergeable = "conflicting"}}));
+        QCOMPARE(heightAt(kWide), heightOf(2));
+        const std::vector<RowPart> all = parts(kWide);
+        QVERIFY(partOf(all, "#1") && partOf(all, "conflict") && partOf(all, "100%"));
+
+        Session session = withRepositories({{}});
+        session.forge.clear();
+        put(session);
+        QCOMPARE(heightAt(kWide), heightOf(1));
+
+        // The checks of a branch without a pull request, while they run or when they failed.
+        RepoStatus status;
+        status.repo = session.repos[0].repo;
+        status.dir = session.repos[0].dir;
+        CommitStatus commit;
+        commit.sha = "a1";
+        commit.checks = Checks{};
+        commit.checks->passed = commit.checks->running = 1;
+        status.commit = commit;
+        session.forge = {status};
+        put(session);
+        QCOMPARE(heightAt(kWide), heightOf(2));
+        QVERIFY(partOf(parts(kWide), "50%"));
+        session.forge[0].commit->checks->running = 0;
+        put(session);
+        QCOMPARE(heightAt(kWide), heightOf(1));
     }
 
     void checks()
