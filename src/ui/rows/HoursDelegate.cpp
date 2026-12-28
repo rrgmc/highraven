@@ -93,7 +93,7 @@ RowDrawing HoursDelegate::arrange(const QModelIndex &index, int width, int viewW
         if (row->needsInput > 0)
             line.badge(texts::needInput(row->needsInput), rowcolors::attention);
         if (row->stuck > 0)
-            line.badge(tr("%1 possibly stuck").arg(row->stuck), rowcolors::neutral);
+            line.badge(texts::possiblyStuck(row->stuck), rowcolors::neutral);
         if (row->ended > 0)
             line.text(tr("%1 ended").arg(row->ended), Look::SmallDim);
         return drawing;

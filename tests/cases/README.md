@@ -78,7 +78,7 @@ The status is read from the session. Without one, or with a kind that is not kno
 
 ### view.json
 
-`settings` is that of a [sessions panel](../../docs/design.md#storage): `filter`, `group`, `order`, `reversed`, `then_by`, `then_reversed`, `finished`, `archived`, `collapsed` and `pinned`. `list` has, in order, a session's ID, or a group:
+`settings` is that of a [sessions panel](../../docs/design.md#storage): `filter`, `group`, `needs_input_first`, `favorites_first`, `order`, `reversed`, `then_by`, `then_reversed`, `finished`, `archived`, `collapsed` and `pinned`. `list` has, in order, a session's ID, or a group:
 
 | Key | |
 |---|---|
@@ -94,7 +94,7 @@ Sessions, categories and settings are read as in `session.json`: with missing an
 
 ### attention/view.json
 
-- **The levels and switches** of its list are partly invented: an app must not know any by its ID.
+- **The levels and switches** of its list are partly invented: an app must not know any by its ID, but for the switch `favorite`, which `favorites_first` goes by.
 - **A group by status** can have the `value` `attention:` and the ID of a level: that of the sessions that are [out of my way](../../docs/protocol.md#attention).
 
 ### attention/text.json
@@ -202,15 +202,15 @@ The texts are English, in US spelling, with the days and months of US English ("
 | `notice` | its `kind` | the state of a line among the notifications |
 | `asked` | `reason` and `question` of a wait | the question, or that there is a plan to approve; else nothing |
 | `agent`, `app` | `agent` | its name, and that of its app |
-| `unseen` | `since`, the `unseen_since` of a session; `now`; `utc_offset` of the place | the words for a bold title, with when the news was |
+| `unseen` | `since`, the `unseen_since` of a session; `now`; `utc_offset` of the place | the words for the badge "New", with when the news was |
 | `counted` | `count` of a view of the hours | what counts as time, before "of all sessions together" |
 
 ### unseen.json
 
 | Key | |
 |---|---|
-| `bold` | whether the title is |
-| `tooltip` | what the tooltip of the title says under the title itself, and the details in a line, or null. It is the text `unseen` of `text.json` |
+| `badge` | the text of the badge after the title, or null for none |
+| `tooltip` | what the tooltip of the badge says, and the details in a line, or null. It is the text `unseen` of `text.json` |
 | `said` | what a screen reader says of it with the line, or null |
 
 An app without tooltips has the text of `tooltip` in its details alone. The status, the dot of the state, the counts and the order are the same with news and without.

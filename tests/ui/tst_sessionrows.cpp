@@ -3,6 +3,7 @@
 #include "support/ShownText.h"
 #include "ui/data/Texts.h"
 #include "ui/rows/RowDelegate.h"
+#include "ui/rows/SessionDelegate.h"
 #include "ui/rows/SessionLines.h"
 #include "ui/rows/SessionParts.h"
 
@@ -590,6 +591,51 @@ private slots:
         QVERIFY(pillOf(arranged("Second", kWide), "Agent: ")->rect.left() < before);
     }
 
+    // In a narrow list too, with the title at either place, whatever is cut or left out.
+    void pillsAtTheRightOfANarrowList()
+    {
+        start({{"group", QJsonArray()}});
+        useTwoAccounts(live->data());
+        Session session = live->data().find(two->key())->session;
+        session.project = "shop";
+        session.machine = "a-laptop";
+        session.account = "work";
+        live->data().put(session);
+        QCoreApplication::processEvents();
+        const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
+        const RowStyle &style = delegate->styleOf(*list());
+
+        for (const auto title : {SessionLook::Title::Beside, SessionLook::Title::Below}) {
+            SessionLook look = everyPart();
+            look.title = title;
+            look.pills = SessionLook::Pills::Right;
+            useLook(live->data(), look);
+            for (int width = 200; width < SessionDelegate::kWideFrom; width += 10) {
+                std::vector<RowPart> parts =
+                    delegate->arrange(indexOf(list(), "Second"), width, width, style).parts;
+                sortFromLeft(parts);
+                const auto isPill = [](const RowPart &part) {
+                    return part.kind == RowPart::Kind::Pill;
+                };
+                const auto last = std::ranges::find_if(parts.rbegin(), parts.rend(), isPill);
+                if (last == parts.rend())
+                    continue; // no room for one
+                // What follows on the same line, or the end of the row.
+                int end = width - 10;
+                for (const RowPart &part : parts) {
+                    if (!isPill(part) && part.rect.left() > last->rect.right() &&
+                        part.rect.top() <= last->rect.bottom() &&
+                        part.rect.bottom() >= last->rect.top())
+                        end = std::min(end, part.rect.left() - RowLine::kGap);
+                }
+                const int hole = end - last->rect.right() - 1;
+                // The room divided among pills that are cut leaves less than a pixel for each.
+                QVERIFY2(hole >= 0 && hole < 4,
+                         qPrintable(QString("%1: %2").arg(width).arg(hole)));
+            }
+        }
+    }
+
     // Left of the numbers, and right after the title or the status. With the title on a line of its
     // own they start at one place in all rows, which never goes back to the left.
     void pillsAtTheLeft()
@@ -1016,6 +1062,92 @@ private slots:
         status.pulls.resize(6);
         session.forge = {status};
         QCOMPARE(SessionParts::olderPulls(session, now), 0);
+    }
+
+    // The bar moves only while a check runs, and somebody heard of it lately.
+    void barsOfRunningChecksMove()
+    {
+        const Time now = timeFromText(u"2026-03-02T10:00:00Z");
+        PullStatus pull;
+        pull.number = 7;
+        pull.url = "https://github.com/example/shop/pull/7";
+        pull.state = "open";
+        pull.polledAt = now;
+        const RowStyle style{QFont(), QPalette()};
+        const auto moves = [&](int running, int queued) {
+            Checks checks;
+            checks.passed = 2;
+            checks.running = running;
+            checks.queued = queued;
+            checks.total = 2 + running + queued;
+            pull.checks = checks;
+            Session session;
+            session.forge = {{".", "github.com/example/shop", {}, {pull}, {}, {}}};
+            RowDrawing inFull;
+            SessionParts::addReposInFull(inFull, style, 900, session, false, now);
+            RowDrawing summary;
+            RowLine line(summary, style, 0, 900, 0, 20);
+            SessionParts::addPullsSummary(line, session, now);
+            const auto isMoving = [](const RowDrawing &drawing) {
+                const auto bar =
+                    std::ranges::find(drawing.parts, RowPart::Kind::Segments, &RowPart::kind);
+                return bar != drawing.parts.end() && bar->isBusy;
+            };
+            const bool inDetails = isMoving(inFull);
+            if (inDetails != isMoving(summary))
+                qFatal("the list and the details do not agree");
+            SessionParts::stopChecks(inFull);
+            if (isMoving(inFull))
+                qFatal("it moves without a collector");
+            return inDetails;
+        };
+        QVERIFY(moves(1, 0));
+        QVERIFY(moves(1, 5));
+        QVERIFY(!moves(0, 5));
+        QVERIFY(!moves(0, 0));
+        pull.polledAt = now - std::chrono::minutes(11);
+        QVERIFY(!moves(1, 0));
+    }
+
+    // Commits that are not pushed: the details say so, and a list only in the tooltip.
+    void unpushedCommits()
+    {
+        const Time now = timeFromText(u"2026-03-02T10:00:00Z");
+        PullStatus pull;
+        pull.number = 7;
+        pull.url = "https://github.com/example/shop/pull/7";
+        pull.title = "Search";
+        pull.state = "open";
+        Session session;
+        const RowStyle style{QFont(), QPalette()};
+        const QString said = "unpushed commits";
+        const auto show = [&](bool isInFull) {
+            session.forge = {{".", "github.com/example/shop", {}, {pull}, {}, {}}};
+            RowDrawing drawing;
+            if (isInFull) {
+                SessionParts::addReposInFull(drawing, style, 900, session, false, now);
+            } else {
+                RowLine line(drawing, style, 0, 900, 0, 20);
+                SessionParts::addRepoLine(line, session, {}, 0, now);
+            }
+            return drawing.parts;
+        };
+        const auto says = [&](const std::vector<RowPart> &parts) {
+            return std::ranges::count(parts, said, &RowPart::text);
+        };
+        const auto toolTip = [](const std::vector<RowPart> &parts) {
+            return std::ranges::find(parts, QStringLiteral("#7"), &RowPart::text)->toolTip;
+        };
+        QCOMPARE(says(show(true)), 0);
+        pull.isUnpushed = true;
+        QCOMPARE(says(show(true)), 1);
+        QCOMPARE(says(show(false)), 0);
+        QVERIFY(toolTip(show(true)).contains(said));
+        QVERIFY(toolTip(show(false)).contains(said));
+        // One that is over is not waited for.
+        pull.state = "merged";
+        QCOMPARE(says(show(true)), 0);
+        QVERIFY(!toolTip(show(true)).contains(said));
     }
 
     // The list has the repositories that the session works in now, and the details window all.
@@ -1539,6 +1671,41 @@ private slots:
         QCOMPARE(panel->settings(), settings);
         live->data().setFoldsBranches(false);
         QVERIFY(shows(arranged(), "feature-branch"));
+    }
+
+    // The summaries are folded in every list, on top of the layout, which stays.
+    void foldingSummaries()
+    {
+        start();
+        Session session = live->data().find(two->key())->session;
+        session.summary = "Something was done.";
+        session.summaryAt = live->now();
+        const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
+        const auto arranged = [&] {
+            live->data().put(session);
+            QCoreApplication::processEvents();
+            return delegate->arrange(indexOf(list(), "Second"), 800, 800,
+                                     delegate->styleOf(*list()));
+        };
+        const auto shows = [](const RowDrawing &drawing, const QString &text) {
+            return std::ranges::any_of(
+                drawing.parts, [&](const RowPart &part) { return part.text.contains(text); });
+        };
+        const RowDrawing with = arranged();
+        QVERIFY(shows(with, "Something was done."));
+
+        const QJsonObject settings = panel->settings();
+        live->data().setFoldsSummaries(true);
+        const RowDrawing folded = arranged();
+        QVERIFY(!shows(folded, "Something was done."));
+        QVERIFY(folded.height < with.height);
+        QCOMPARE(delegate->heightOf(indexOf(list(), "Second"), 800, delegate->styleOf(*list())),
+                 folded.height);
+        QCOMPARE(live->data().layouts().set().standard().look, SessionLook());
+        QCOMPARE(panel->settings(), settings);
+
+        live->data().setFoldsSummaries(false);
+        QCOMPARE(arranged().height, with.height);
     }
 
     // What each line below the title is about can be told from its icon, and the icons are in one

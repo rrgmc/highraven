@@ -263,17 +263,22 @@ LayoutEditor::Private::planDrop(const QString &dashboard, const DropTarget &targ
     if (layout::findPanel(*tree, panel.id))
         panel.id = newId();
     QString title = q->tabTitle(panel);
-    // It keeps the title of its tab.
+    // It keeps the title of its tab, and whether that shows a count.
+    bool isCounted = false;
     if (const std::optional<NodePath> parentPath = parentOf(source.path)) {
         const LayoutNode *parent = layout::nodeAt(*sourceTree, *parentPath);
         const auto index = std::size_t(source.path.back());
         if (parent->kind == Kind::Tabs && index < parent->titles.size() &&
             !parent->titles[index].isEmpty())
             title = parent->titles[index];
+        isCounted = layout::isTabCounted(*parent, source.path.back());
     }
-    const std::optional<EditResult> result = insert(*tree, target, panel, title);
+    std::optional<EditResult> result = insert(*tree, target, panel, title);
     if (!result)
         return std::nullopt;
+    if (isCounted && isTab(result->tree, result->path))
+        result->tree =
+            layout::setTabCounted(result->tree, *parentOf(result->path), result->path.back(), true);
     return Edits{{source.dashboard, layout::removeNode(*sourceTree, source.path)},
                  {dashboard, named(*result)}};
 }
@@ -363,7 +368,7 @@ void LayoutEditor::Private::showTabMenu(LayoutView *view, const NodePath &tabsPa
                                         const QPoint &globalPos)
 {
     const auto found = views.find(view);
-    if (found == views.end() || !view->editMode() || index < 0)
+    if (found == views.end() || index < 0)
         return;
     const QString dashboard = found->second.dashboard;
     const LayoutNode *tree = store.layout(dashboard);
@@ -374,6 +379,21 @@ void LayoutEditor::Private::showTabMenu(LayoutView *view, const NodePath &tabsPa
         std::size_t(index) < tabs->titles.size() ? tabs->titles[std::size_t(index)] : QString();
 
     Menu menu(view, q);
+    // What does not edit the layout is offered on a locked dashboard too.
+    const auto addCount = [&] {
+        const bool isCounted = layout::isTabCounted(*tabs, index);
+        QAction *count = menu.add(LayoutEditor::tr("Show Session Count"),
+                                  [this, dashboard, tabsPath, index, isCounted] {
+                                      q->setTabCounted(dashboard, tabsPath, index, !isCounted);
+                                  });
+        count->setCheckable(true);
+        count->setChecked(isCounted);
+    };
+    if (!view->editMode()) {
+        addCount();
+        menu.popup(globalPos);
+        return;
+    }
     const QPointer<LayoutView> guard(view);
     const auto command = [&](const QString &text, TabCommand tabCommand,
                              const QString &question = {}) {
@@ -392,6 +412,7 @@ void LayoutEditor::Private::showTabMenu(LayoutView *view, const NodePath &tabsPa
         if (ok && !renamed.isEmpty())
             q->renameTab(dashboard, tabsPath, index, renamed);
     });
+    addCount();
     menu.separator();
     command(LayoutEditor::tr("Move Left"), TabCommand::MoveLeft)->setEnabled(index > 0);
     command(LayoutEditor::tr("Move Right"), TabCommand::MoveRight)
@@ -600,6 +621,13 @@ void LayoutEditor::renameTab(const QString &dashboard, const NodePath &tabsPath,
 {
     if (const LayoutNode *tree = d->store.layout(dashboard))
         d->store.setLayout(dashboard, layout::renameTab(*tree, tabsPath, index, title));
+}
+
+void LayoutEditor::setTabCounted(const QString &dashboard, const NodePath &tabsPath, int index,
+                                 bool isCounted)
+{
+    if (const LayoutNode *tree = d->store.layout(dashboard))
+        d->store.setLayout(dashboard, layout::setTabCounted(*tree, tabsPath, index, isCounted));
 }
 
 bool LayoutEditor::drop(const QString &dashboard, const DropTarget &target,

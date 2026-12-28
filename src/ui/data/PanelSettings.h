@@ -72,6 +72,13 @@ inline constexpr FinishedPlace kFinishedPlaces[] = {FinishedPlace::ByStatus, Fin
 QString toText(FinishedPlace place);
 QString nameOf(FinishedPlace place);
 
+// How the groups of the first level show: one under the other, as columns side by side, or each in
+// a tab. The other levels are headings in all of them.
+enum class GroupView { List, Columns, Tabs };
+inline constexpr GroupView kGroupViews[] = {GroupView::List, GroupView::Columns, GroupView::Tabs};
+QString toText(GroupView view);
+QString nameOf(GroupView view);
+
 // The color of the rows of groups: none, the same for all, or another for each. One that was
 // chosen for a group (GroupColors) goes before all of them.
 enum class GroupColoring { None, One, Each };
@@ -97,12 +104,17 @@ struct SessionListSettings {
     SessionFilter filter;
     bool usesDashboardFilter = true;              // as in FilterSettings
     QList<GroupLevel> group{GroupLevel::Project}; // outermost first
-    // Whether the groups of the first level are columns side by side. Written only when they are:
-    // {"group_columns": true}. The phone apps do without it.
-    bool groupColumns = false;
+    // Written only when they are not as here: {"group_view": "tabs", "group_tab":
+    // "project=example%2Fshop"}. The phone apps do without them.
+    GroupView groupView = GroupView::List;
+    QString groupTab; // the path of the group whose tab the user chose last
     // Those that need input go before the others and the ended ones after them, whatever the order
     // and its direction, which then hold within each part.
     bool needsInputFirst = true;
+    // The favorites go before the others too, after those that need input where these are first.
+    // One that is out of my way stays after the others. Written only when they do:
+    // {"favorites_first": true}.
+    bool favoritesFirst = false;
     SessionOrder order = SessionOrder::LastActivity;
     // The other way than the order's own: the oldest first, or Z to A. Kept when the order cannot
     // go the other way, and only counts with one that can.
@@ -134,9 +146,11 @@ struct SessionListSettings {
 
     void setCollapsed(const QString &path, bool isCollapsed);
     void setPinned(const QString &path, bool isPinned);
-    bool showsColumns() const { return groupColumns && !group.isEmpty(); }
-    // Whether the groups of this level are the columns.
-    bool isColumn(GroupLevel level) const { return showsColumns() && group.first() == level; }
+    // How they show now: without groups there is only the list.
+    GroupView shownView() const { return group.isEmpty() ? GroupView::List : groupView; }
+    // Whether the groups of this level are the columns, or the tabs.
+    bool isColumn(GroupLevel level) const { return isFirstOf(GroupView::Columns, level); }
+    bool isTab(GroupLevel level) const { return isFirstOf(GroupView::Tabs, level); }
     bool isReversed() const { return reversed && canReverse(order); }
     // Whether the one that was active last can stand out: in a list by last activity its place says
     // it already.
@@ -144,6 +158,12 @@ struct SessionListSettings {
 
     static SessionListSettings fromJson(const QJsonObject &json);
     QJsonObject toJson() const;
+
+private:
+    bool isFirstOf(GroupView view, GroupLevel level) const
+    {
+        return shownView() == view && group.first() == level;
+    }
 };
 
 // Fullest: the account with the fullest limit first, and those of which nothing is known last.

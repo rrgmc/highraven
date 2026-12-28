@@ -1,0 +1,1 @@
+- The toolbar always has the button that clears all quick filters, with an icon of its own. Before, it was a cross that showed only while a filter was chosen.

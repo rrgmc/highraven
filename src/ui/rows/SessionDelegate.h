@@ -17,9 +17,9 @@ namespace highraven
 {
 
 // A line of the session list (docs/design.md, "A session's line"). A wide one has its pills and
-// numbers in columns at the right; a narrow one has them on a second line. The title can have a
-// line of its own under the status; then those of a narrow one are on the first. A layout can have
-// the pills of a wide one at the left too.
+// numbers in columns at the right; a narrow one has them on a second line, also at the right. The
+// title can have a line of its own under the status; then those of a narrow one are on the first. A
+// layout can have the pills at the left too.
 class SessionDelegate : public RowDelegate
 {
     Q_OBJECT
@@ -34,6 +34,13 @@ public:
     RowDrawing arrange(const QModelIndex &index, int width, int viewWidth,
                        const RowStyle &style) const override;
     int heightOf(const QModelIndex &index, int viewWidth, const RowStyle &style) const override;
+
+    // The heading of a group as a tab: the same parts, no wider than they need.
+    struct Tab {
+        RowDrawing drawing; // its edge is the color of the group, which it can be without
+        int width = 0;
+    };
+    Tab arrangeTab(const QModelIndex &index, const RowStyle &style) const;
 
 protected:
     // Whether the highlight of the last active session goes after a while.
@@ -55,6 +62,9 @@ private:
     bool isStriped(int row) const;
     void arrangeGroup(RowDrawing &drawing, const SessionRow &row, int width,
                       const RowStyle &style) const;
+    // From the color to the counts. The name is no wider than `widestName`.
+    void addHeading(RowLine &line, const SessionRow &row, int widestName,
+                    const RowStyle &style) const;
     void arrangeSession(RowDrawing &drawing, const SessionRow &row, int width, bool isNarrow,
                         const RowStyle &style) const;
     const std::vector<SessionLine> &linesOf(const SessionRow &row, bool isNarrow) const;

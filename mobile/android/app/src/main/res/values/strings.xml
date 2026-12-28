@@ -250,6 +250,7 @@
     <string name="form_then_by">Then by</string>
     <string name="form_finished">Finished</string>
     <string name="form_needs_input_first">Needs input first</string>
+    <string name="form_favorites_first">Favorites first</string>
     <string name="form_archived">Hidden</string>
     <string name="form_choose">Choose another</string>
     <plurals name="form_shows">
@@ -444,6 +445,7 @@
     <string name="review_changes">changes requested</string>
     <string name="review_required">review required</string>
     <string name="pull_conflict">conflict</string>
+    <string name="pull_unpushed">unpushed commits</string>
     <string name="pull_checks_failing">checks failing</string>
     <string name="pull_queue">queue %d</string>
     <!-- Of several pull requests -->

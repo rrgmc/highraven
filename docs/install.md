@@ -305,7 +305,7 @@ Sessions that already run take the hooks at their next start.
 
 Claude Code has to be version 2.1.332 or newer. An older one does not know the hook `Interrupt`, and opens a dialog about it at the start.
 
-`/highraven-open` opens the High Raven window on the computer where the session runs, with that session selected. The agent runs a command for it, so it can ask you to allow that.
+`/highraven-open` opens the High Raven window on the computer where the session runs, with that session selected. The agent runs a command for it, so it can ask you to allow that. In Claude's desktop app, **Open in High Raven** in the menu of a right click in the conversation does the same without a turn.
 
 In Claude Code, the other two can go on by themselves, in the session where you type them and while it is open:
 
@@ -334,7 +334,7 @@ On a computer without a display, or in a script, the command `install` does the 
 "/Applications/High Raven Collector.app/Contents/MacOS/highraven-collector" install --dir ~/.claude
 ```
 
-**The plugin for Claude Code** tells what its hooks do not say: that a session works again after you approved something, what each subagent was started for, and when the prompt cache goes cold. It is in the folder `skills/highraven` of the config folder. It runs inside each new session of Claude Code, version 2.1.333 or newer, and only watches. It sends your collector whether the session works, waits or is idle, the time and size of the cache, and the few words that Claude wrote as each subagent's task.
+**The plugin for Claude Code** tells what its hooks do not say: that a session works again after you approved something, what each subagent was started for, and when the prompt cache goes cold. It is in the folder `skills/highraven` of the config folder. It runs inside each new session of Claude Code, version 2.1.333 or newer. In Claude's desktop app it also adds **Open in High Raven** to the menu of a right click in the conversation, which opens the window with that session selected. It sends your collector whether the session works, waits or is idle, the time and size of the cache, and the few words that Claude wrote as each subagent's task.
 
 **Codex** is in the same window, or `install --agent codex` without `--dir`. It skips new hooks until you trust them once: type `/hooks` in Codex, or open **Settings > Hooks** in its app. `status --agent codex` says whether that is still to do. After an update that changes the hooks, trust them again.
 
@@ -344,7 +344,7 @@ Codex keeps a list of its tasks only when that is turned on. Installing the hook
 
 ## Notifications
 
-High Raven shows one when a session waits for you, on the computer that you use: after 5 seconds when it is stopped until you answer, and after a minute when the answer can wait. **A session that waits for you** and **When the answer can wait** change these times: in the collector's settings, on the page **Notifications**, under **More options**. It does so while it runs, also with its window closed: its icon stays in the tray or the menu bar until you choose **Quit** there. What shows on a computer is under **Notifications** in **File > Settings…**, which also leads to what you are told of. A computer needs no coding agent for it, only High Raven, [connected to the collector](#more-computers).
+High Raven shows one when a session waits for you, on the computer that you use: after 5 seconds when it is stopped until you answer, and after a minute when the answer can wait. **A session that waits for you** and **When the answer can wait** change these times: in the collector's settings, on the page **Notifications**, under **More options**. It does so while it runs, also with its window closed: its icon stays in the tray or the menu bar until you choose **Quit** there. What shows on a computer is under **Notifications** in **File > Settings…**, which also leads to what you are told of. **Sounds** there gives questions, failed turns and stuck sessions, and everything else a sound of their own, or none. A computer needs no coding agent for it, only High Raven, [connected to the collector](#more-computers).
 
 ## More computers
 

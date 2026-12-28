@@ -114,6 +114,21 @@ extension WindowTests {
             }
         }
 
+        /// On the page of a session the two bars are apart, and a step that is done has not the color of the whole one.
+        @Test func theBarsOfTheProgressAreToldApartOnThePage() throws {
+            var shown = try #require(try session("claude:tests").shownProgress(now: moment.now))
+            (shown.percent, shown.isGuess) = (70, true)
+            func picture(_ look: ProgressBars.Look) throws -> UIImage {
+                let bars = ProgressBars(progress: shown, look: look).frame(width: 300)
+                return try #require(ImageRenderer(content: bars).uiImage)
+            }
+            #expect(try picture(.row).size.height == 11)
+            #expect(try picture(.page).size.height == 24)
+            let look = ProgressBars.Look.page
+            let blue = ProgressBars.Look(height: look.height, stepsUnder: look.stepsUnder, gap: look.gap, done: .busy)
+            #expect(try picture(look).pngData() != picture(blue).pngData())
+        }
+
         @Test func theSummaryTheContextAndTheAgeCanGo() async throws {
             let full = try await said("claude:keys") { _ in }
             for part in ["Seven apps use", "118k", "48 min ago"] { #expect(full.contains(part), "\(full)") }
@@ -138,7 +153,8 @@ extension WindowTests {
             let two = try await said("claude:keys") { $0.branches = .upTo2 }
             #expect(two.contains("and 5 more, 2 with a problem"), "\(two)")
             let one = try await said("claude:keys") { _ in }
-            #expect(one.contains("#21 open") && !one.contains("conflict") && !one.contains("#64"), "\(one)")
+            // The one whose checks run.
+            #expect(one.contains("#64 open") && !one.contains("conflict") && !one.contains("#21"), "\(one)")
             let keys = try session("claude:keys")
             #expect(
                 try height(keys) { $0.branches = .upTo5 } > height(keys) { $0.branches = .upTo2 } + 40)

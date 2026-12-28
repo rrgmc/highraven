@@ -1,0 +1,1 @@
+- The title of every session is bold again, in the desktop app and on phones, so that it is easy to find in compact layouts. A session with news that you have not seen has a blue "New" badge after its title.

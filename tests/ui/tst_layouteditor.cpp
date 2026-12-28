@@ -287,6 +287,17 @@ private slots:
         QCOMPARE(panel({1}), QStringLiteral("a"));
     }
 
+    void tabKeepsItsCountInAnotherDashboard()
+    {
+        editor->setTabCounted(work, {1}, 0, true);
+        QVERIFY(editor->drop(other, center({}), moved(work, {1, 0}, "b")));
+        QCOMPARE(store->layout(other)->counted, (std::vector<bool>{false, true}));
+        // Not one that is in no tab there.
+        store->undo(other);
+        QVERIFY(editor->drop(other, replace({}), moved(work, {1, 0}, "b")));
+        QCOMPARE(store->layout(other)->kind, Kind::Cell);
+    }
+
     void movesBetweenDashboards()
     {
         QVERIFY(editor->drop(other, center({}), moved(work, {1, 0}, "b")));
@@ -371,13 +382,32 @@ private slots:
         LayoutView view(&factory);
         view.setTree(tree());
         editor->attach(&view, work);
+        emit view.tabMenuRequested({1}, -1, QPoint());
+        QVERIFY(!openMenu(view)); // the empty part of the bar
+
+        // Locked: what leaves the layout alone.
+        const auto count = [&] {
+            for (const QAction *action : openMenu(view)->actions()) {
+                if (action->text() == "Show Session Count")
+                    return action->isChecked();
+            }
+            return false;
+        };
         emit view.tabMenuRequested({1}, 0, QPoint());
-        QVERIFY(!openMenu(view)); // locked
+        QCOMPARE(texts(openMenu(view)), QStringList{"Show Session Count"});
+        QVERIFY(!count());
+        choose(view, "Show Session Count");
+        QTRY_VERIFY(layout::isTabCounted(node({1}), 0));
+        emit view.tabMenuRequested({1}, 0, QPoint());
+        QVERIFY(count());
+        choose(view, "Show Session Count");
+        QTRY_VERIFY(!layout::isTabCounted(node({1}), 0));
 
         view.setEditMode(true);
         emit view.tabMenuRequested({1}, 0, QPoint());
-        QCOMPARE(texts(openMenu(view)), (QStringList{"Add Tab", "Rename Tab...", "Move Left",
-                                                     "Move Right", "Delete Tab..."}));
+        QCOMPARE(texts(openMenu(view)),
+                 (QStringList{"Add Tab", "Rename Tab...", "Show Session Count", "Move Left",
+                              "Move Right", "Delete Tab..."}));
         choose(view, "Move Right");
         QTRY_COMPARE(node({1}).titles, (std::vector<QString>{"Both", "Second"}));
     }

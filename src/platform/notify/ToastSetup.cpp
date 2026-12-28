@@ -32,6 +32,15 @@ QString escaped(const QString &text)
     return kept.toHtmlEscaped();
 }
 
+// A toast that says nothing of it makes the usual sound.
+QString audio(const QString &sound)
+{
+    const QString name = knownSound(sound);
+    if (name.isEmpty())
+        return u"<audio silent=\"true\"/>"_s;
+    return name == kDefaultSound ? QString() : u"<audio src=\"ms-winsoundevent:%1\"/>"_s.arg(name);
+}
+
 } // namespace
 
 QString tag(const QString &name)
@@ -53,7 +62,8 @@ bool registerApp(UserRegistry &registry, const QString &uiProgram, QString *erro
                             u"\"%1\" \"%2\""_s.arg(program, u"%1"_s), error);
 }
 
-QString xml(const Notice &notice, const NoticeAction &action, const QString &picture)
+QString xml(const Notice &notice, const NoticeAction &action, const QString &picture,
+            const QString &sound)
 {
     const NoticeLines lines = noticeLines(notice, !picture.isEmpty());
     QString parts;
@@ -72,8 +82,8 @@ QString xml(const Notice &notice, const NoticeAction &action, const QString &pic
                                                                       escaped(action.link));
     }
     return u"<toast activationType=\"protocol\" launch=\"%1\"><visual>"
-           "<binding template=\"ToastGeneric\">%2</binding></visual>%3</toast>"_s.arg(
-               sessionLink(notice.sessionId).toHtmlEscaped(), parts, actions);
+           "<binding template=\"ToastGeneric\">%2</binding></visual>%3%4</toast>"_s.arg(
+               sessionLink(notice.sessionId).toHtmlEscaped(), parts, audio(sound), actions);
 }
 
 } // namespace highraven::toast

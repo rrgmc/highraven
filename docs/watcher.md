@@ -67,7 +67,7 @@ The hook posts this to the watcher on `127.0.0.1`, with the local token:
 
 ### The mod
 
-A mod is a plugin for Claude Code whose module runs inside the session ([what it can see](claude-code.md#mods)). Ours (`src/watcher/ClaudeMod`) only watches. It is installed with the hooks, and without it everything works, as with a Claude Code that is too old for it. It says three things:
+A mod is a plugin for Claude Code whose module runs inside the session ([what it can see](claude-code.md#mods)). Ours (`src/watcher/ClaudeMod`) watches, and adds one row to a menu. It is installed with the hooks, and without it everything works, as with a Claude Code that is too old for it. It says three things:
 
 | News | When | What for |
 |---|---|---|
@@ -75,6 +75,7 @@ A mod is a plugin for Claude Code whose module runs inside the session ([what it
 | `HighRavenDetails` with `cache`: when the prompt cache goes cold (`until`), and how many tokens the next prompt would then write again | after each turn | the section **Tokens** of the details window |
 | `HighRavenDetails` with `agent_id`: a subagent's `task`, the few words that Claude wrote for it, and `parent_id`, the subagent that started it | when one starts | the section **Subagents** there |
 
+- **The row "Open in High Raven"** is in the menu of a right click in the conversation, in Claude's desktop app only. It runs [`highraven-collector open`](#on-demand) with the session's ID, so it takes no turn as `/highraven-open` does. When that fails, the app shows the command's error for a moment. The menu of the session list, with its **Open in**, [takes no row from anybody](claude-code.md#the-menus-of-the-desktop-app). For a session over SSH the window is on the other computer.
 - **It speaks through the hook's program,** started with `--live-only`. So the limit of 200 ms, the token and the pause are the same, and the mod has no connection of its own. Its input is that of a hook, with one of the names above as `hook_event_name`. The task is the only text of the session in it, and is cleaned [as any other](#what-is-hidden-in-a-text).
 - **It is never spooled,** and does not start the watcher: old news of this kind is none.
 - **The state is no event:** nothing goes out for it by itself. The details go out as [`details`](protocol.md#details). An unknown session stays unknown with both.
@@ -189,6 +190,16 @@ How it looks:
 - The end is a `turn.end` with `cancelled` and the origin `text`. It has the time of that line, and the same ID for the same turn, so one that is sent again after a crash counts once. When the session goes on meanwhile, nothing is sent.
 - **Not known:** whether Claude Code reports the end of the subagents that such a break takes with it. If it does not, the session shows "Background" until the collector [drops them](protocol.md#background).
 
+### What an approval is for
+
+An approval says in a few words what it is about, as the question of its `input.required` (`src/watcher/ApprovalText`): "Run git push?", "Edit main.cpp?", "Open github.com?", "Use WebSearch?". So the lists, the notifications and the phones show it as any other question. For Claude Code and Codex.
+
+- **Of a command line only names leave the machine:** those of its programs, at most three. For some known ones, such as `git`, `gh` and `npm`, also what they are told to do: "Run gh pr merge?". Of any other program the first word could be a password.
+- **Never an option, a path, or anything in quotes,** nor the lines of a here-document or a comment. A file has only its name, and a web page only its host.
+- **"…" says that there is more:** a fourth program, one whose name is in a variable, and a command inside another one, as in `echo $(…)`. When nothing can be named it reads "Run a command?". Only `cd`, conditions and loops go unsaid.
+- **It is not enough to approve by.** `git push` and `git push --force` read the same. The agent shows the whole command, and there it is answered.
+- **Antigravity has none:** its status line says that an approval is open, and not of which call. A [guessed wait](protocol.md#guessed-waits) has none either.
+
 ### An approval that was given
 
 Claude Code's hooks say that an approval is asked for, and then nothing until the tool has ended, well or with an error. So a session would show "Needs input" for as long as an approved command runs. Its program lists what its sessions do, so the watcher asks that (`src/watcher/AnsweredApprovals`, [the list](claude-code.md#the-list-of-this-computers-sessions)):
@@ -238,6 +249,7 @@ An agent that is killed or crashes says nothing, and some never do. So the watch
 
 - the first after any state but `working`, so that approving a permission clears the wait at once;
 - one that carries a pull request link, or a changed list of repositories, branches or tasks;
+- one with which [paused reports](#on-demand) go on;
 - a subagent's first after its own question, which the tools of the others do not use up;
 - the end of a tool whose [start went out](#a-tool-that-is-about-to-run);
 - the session's own first after its turn ended, also when a subagent has worked since.
@@ -405,7 +417,7 @@ The watcher can also write [how far a session is](protocol.md#progress), so that
 - **A wait counts in the time left only when its end can be known,** such as a CI run or a merge queue, which the skill has Claude look up. For a review, a person who merges or an answer of mine, Claude gives the time of the work that follows and names the wait, as `45m left after !123 merges`. `ProgressText` reads it as [`after`](protocol.md#progress), only with the word "left" before it in the one line, so that "2h after midnight" stays a part of the work's text. Before, the skill had every wait counted. A session then wrote "3h left" while it waited for a merge, though the same work had taken 37 and 75 minutes before, and later only took the minutes that went by off that. So the skill also asks to work the time out anew for each report, from how long such steps took, and to add nothing for safety.
 - **At a milestone** the session also says how far it is while it works, but only while its progress comes at an interval, and only in Claude Code. A scheduled prompt waits until the turn is over, so a turn of two hours would say nothing. The skill has Claude write a line of its own between two tools: `High Raven: 65% · 13/20 · 45m left · Accounts page`. A milestone is a finished phase, a pull request that was opened or merged, or a time left that changed a lot, and there is one every few minutes at most. The watcher looks for the line in the new part of the transcript [when a tool ends](claude-code.md#scheduled-prompts) and at the end of the turn. It holds up no event for that, and reads nothing for a session without an interval. After the context was compacted, Claude can forget the lines until the next scheduled report.
 - **An open question comes back:** a prompt takes [the box with the question](claude-code.md#questions-at-the-end-of-a-turn) out of the desktop app's chat, also the prompt of a report. So the skills have Claude fill the box again before the reply, with the same question and answers. In a terminal the question stays readable above the report. The board keeps the question [in any case](collector.md#notifications). While the report is written, for some seconds, the box is still gone: a scheduled prompt cannot be hidden.
-- **So the schedule pauses while a question is open:** the first scheduled report that finds one takes the schedule off Claude's list, and Claude puts it back at the start of its next turn that is no report. That report names no interval, so no app says when the next one is due. The watcher keeps the interval and the end meanwhile, and takes them up again when `CronCreate` has a prompt of ours. After the context was compacted, Claude can forget to put it back: then the reports stay off until I type the command again. A question in a terminal pauses nothing, as it has no box to lose.
+- **So the schedule pauses while a question is open:** the first scheduled report that finds one takes the schedule off Claude's list, and Claude puts it back at the start of its next turn that is no report. That report names no interval, so no app says when the next one is due. The watcher keeps the interval and the end meanwhile, and takes them up again when `CronCreate` has a prompt of ours. It [tells the collector so](protocol.md#fields-by-type) with that event, so the apps say when the next report is due before it comes, which a long turn can hold back. After the context was compacted, Claude can forget to put it back: then the reports stay off until I type the command again. A question in a terminal pauses nothing, as it has no box to lose.
 - **It runs no command for that:** the text would be part of a command line, where a quote in it ends the argument and the rest is run. Only linking a pull request does, with an address.
 - `highraven-collector summary --text '…'` is for scripts and other agents. It finds the session in `CLAUDE_CODE_SESSION_ID`, Codex's `CODEX_SESSION_ID`, or Antigravity's `ANTIGRAVITY_CONVERSATION_ID`.
 - The command, and the one for a link, clear the mark, so a turn never sends two.
@@ -434,6 +446,8 @@ Titles, questions, the names of answers, the steps of a task list, summaries and
 - the value after a name such as `PASSWORD=`, `API_KEY=` or `?token=`, from 8 characters on, and after `Bearer`. The name stays. A value in quotes is hidden up to the closing quote. A variable (`PASSWORD=$DB_PASSWORD`) and a call (`token=read(file)`) stay.
 
 This finds the common ones, not every secret: "the password is …" stays as it is. A new text goes through `lineToSend()`, which also takes local paths out. Texts that a collector already has are not changed.
+
+Hidden characters are dropped from the same texts, by the watcher, the collector and every app (`cleanLine()` in `src/protocol/Text.cpp`): those that show nothing, such as a zero-width space, and those that turn the order of the others around. With them a text could read differently from what it holds. The two that join letters and emoji stay. So do names, IDs and folders as they are, since there a hidden character makes another one.
 
 ## Commands
 

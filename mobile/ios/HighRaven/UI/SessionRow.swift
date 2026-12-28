@@ -170,39 +170,72 @@ struct SessionRow: View {
     }
 }
 
-/// Bold while the session has news that I have not seen, which `unseen_since` alone says (docs/design.md, "A
-/// session's line"). All others are plain, so that the bold ones stand out.
+/// Bold, so that it is found at a glance. While the session has news that I have not seen, which `unseen_since`
+/// alone says, the badge "New" is after it (docs/design.md, "A session's line").
 private struct RowTitle: View {
     let session: Session
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
-        let title = Text(session.shownTitle).font(.subheadline)
+        let title = Text(session.shownTitle).font(.subheadline.bold()).atMost(2)
         if session.isUnseen {
-            AsHighAsPlain {
-                title.hidden()
-                // Closer letters before a cut.
-                title.fontWeight(.bold).allowsTightening(true)
+            BesideTitle(mayGrow: size.isAccessibilitySize) {
+                title
+                NewBadge()
             }
-            .atMost(2)
             .accessibilityElement()
             .accessibilityLabel("\(session.shownTitle), \(Texts.unseen)")
         } else {
-            title.atMost(2)
+            title
         }
     }
 }
 
-/// The second view with the height of the first one. Bold letters are wider, so a title could need one more line
-/// only for being bold, and all rows below would move once it is seen.
-private struct AsHighAsPlain: Layout {
+/// Stronger than the other badges, to find at a glance.
+private struct NewBadge: View {
+    var body: some View {
+        Text(Texts.newBadge)
+            .font(.caption.weight(.semibold))
+            .lineLimit(1)
+            .fixedSize()
+            .foregroundStyle(.white)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 1)
+            .background(Color.news, in: RoundedRectangle(cornerRadius: 6))
+    }
+}
+
+/// A title, and a badge beside its first line. The two are as high as the title alone, or all rows below would
+/// move once the session is seen: a title that has no room beside the badge is cut. With the largest text sizes
+/// that would leave little of it, so there it `mayGrow`.
+private struct BesideTitle: Layout {
+    let mayGrow: Bool
+    private static let gap = 6.0
+
+    private func sizes(_ width: CGFloat?, _ subviews: Subviews) -> (title: CGSize, badge: CGSize, height: CGFloat) {
+        let badge = subviews[1].sizeThatFits(.unspecified)
+        let alone = subviews[0].sizeThatFits(ProposedViewSize(width: width, height: nil))
+        let title = subviews[0].sizeThatFits(
+            ProposedViewSize(
+                width: width.map { max(0, $0 - badge.width - Self.gap) }, height: mayGrow ? nil : alone.height))
+        return (title, badge, mayGrow ? title.height : alone.height)
+    }
+
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let plain = subviews[0].sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
-        let bold = subviews[1].sizeThatFits(ProposedViewSize(width: proposal.width, height: plain.height))
-        return CGSize(width: max(plain.width, bold.width), height: plain.height)
+        let (title, badge, height) = sizes(proposal.width, subviews)
+        return CGSize(width: title.width + Self.gap + badge.width, height: height)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        for one in subviews { one.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size)) }
+        let (title, badge, _) = sizes(bounds.width, subviews)
+        let place = ProposedViewSize(title)
+        subviews[0].place(at: bounds.origin, proposal: place)
+        // On the line of the first letters.
+        let line = subviews[0].dimensions(in: place)[.firstTextBaseline]
+        let own = subviews[1].dimensions(in: .unspecified)[.firstTextBaseline]
+        subviews[1].place(
+            at: CGPoint(x: bounds.minX + title.width + Self.gap, y: bounds.minY + line - own),
+            proposal: ProposedViewSize(badge))
     }
 
     /// The bell stands beside the first line.
@@ -210,7 +243,7 @@ private struct AsHighAsPlain: Layout {
         of guide: VerticalAlignment, in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews,
         cache: inout ()
     ) -> CGFloat? {
-        subviews[0].dimensions(in: ProposedViewSize(bounds.size))[guide]
+        subviews[0].dimensions(in: ProposedViewSize(sizes(bounds.width, subviews).title))[guide]
     }
 }
 
@@ -320,7 +353,7 @@ private struct ProgressLine: View {
     var body: some View {
         IconLine(icon: .tasks, tint: .secondary) {
             if progress.percent != nil || !progress.steps.isEmpty {
-                ProgressBars(progress: progress, stepsUnder: 3)
+                ProgressBars(progress: progress, look: .row)
                     .frame(width: 60)
                     // One bar is 6 high, and stands that far above the line. Two are around the same middle.
                     .alignmentGuide(.firstTextBaseline) { [lift] in $0[VerticalAlignment.center] + 3 + lift }
@@ -552,7 +585,7 @@ private struct PullsSummaryLine: View {
     let summary: PullsSummary
 
     var body: some View {
-        IconLine(icon: .branch, tint: .secondary) {
+        IconLine(icon: .pulls, tint: .secondary) {
             SummaryLine {
                 if let checks = summary.checks {
                     ChecksBar(checks: checks).frame(width: 48).part(.bar)

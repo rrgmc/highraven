@@ -61,7 +61,7 @@ SessionDetailsPanel::~SessionDetailsPanel()
 {
     for (const QPointer<SessionListPanel> &list : std::as_const(m_followed)) {
         if (list)
-            list->removeDetailsPanel();
+            list->removeDetailsPanel(this);
     }
     delete m_windowButton; // the cell's header gives it back without a parent
 }
@@ -128,7 +128,7 @@ void SessionDetailsPanel::follow()
         if (m_followed.contains(list))
             continue;
         m_followed.append(list);
-        list->addDetailsPanel();
+        list->addDetailsPanel(this);
         const auto take = [this, list] {
             putFirst(list);
             showSelected();
@@ -147,7 +147,7 @@ void SessionDetailsPanel::follow()
 void SessionDetailsPanel::unfollow(SessionListPanel *list)
 {
     disconnect(list, nullptr, this, nullptr);
-    list->removeDetailsPanel();
+    list->removeDetailsPanel(this);
 }
 
 void SessionDetailsPanel::putFirst(SessionListPanel *list)
@@ -162,6 +162,10 @@ void SessionDetailsPanel::showEvent(QShowEvent *event)
 {
     showSelected();
     PanelWidget::showEvent(event);
+    for (const QPointer<SessionListPanel> &list : std::as_const(m_followed)) {
+        if (list)
+            list->giveWaySoon();
+    }
 }
 
 void SessionDetailsPanel::showSelected()

@@ -2,12 +2,16 @@ package com.rangelreale.highraven.ui
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -17,9 +21,12 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import com.rangelreale.highraven.SharedCases
 import com.rangelreale.highraven.live.BoardState
 import com.rangelreale.highraven.live.SampleBoard
@@ -46,6 +53,7 @@ import com.rangelreale.highraven.meaning.SessionStatus
 import com.rangelreale.highraven.meaning.StatusKind
 import com.rangelreale.highraven.meaning.Texts
 import com.rangelreale.highraven.meaning.obj
+import com.rangelreale.highraven.meaning.shownProgress
 import com.rangelreale.highraven.meaning.text
 import com.rangelreale.highraven.meaning.time
 import com.rangelreale.highraven.sampleAttention
@@ -227,6 +235,32 @@ class SessionRowTest {
         }
     }
 
+    /** On the page of a session the two bars are apart, and a step that is done has not the color of the whole one. */
+    @Test
+    fun theBarsOfTheProgressAreToldApartOnThePage() {
+        val session = sample("claude:tests").copy(progress = Progress(percent = 70, isGuess = true), progressAt = SampleBoard.now)
+        val shown = checkNotNull(session.shownProgress(SampleBoard.now))
+        var look by mutableStateOf(BarsLook.Row)
+        val tones = mutableMapOf<Tone, Int>()
+        compose.setContent {
+            HighRavenTheme {
+                for (tone in listOf(Tone.Good, Tone.Busy)) tones[tone] = tone.shades.mark.toArgb()
+                ProgressBars(shown, look, Modifier.width(300.dp).testTag("bars"))
+            }
+        }
+        fun drawn() = compose.onNodeWithTag("bars").captureToImage().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
+        /** Down the middle of the first step, which is done. */
+        fun colors(): List<Int> = drawn().let { all -> (0 until all.height).map { all.getPixel(20, it) } }
+        val row = colors()
+        assertFalse(tones[Tone.Good] in row)
+        look = BarsLook.Page
+        val page = colors()
+        assertTrue(page.size >= 2 * row.size)
+        assertEquals(tones[Tone.Busy], page.first())
+        assertEquals(tones[Tone.Good], page.last())
+        assertTrue(page.count { it != tones[Tone.Busy] && it != tones[Tone.Good] } >= 4)
+    }
+
     @Test
     fun theSummaryTheContextAndTheAgeCanGo() {
         val parts = arrayOf("Seven apps use", "59%", "48 min")
@@ -256,8 +290,9 @@ class SessionRowTest {
         val two = SessionLook(branches = SessionLook.Branches.UpTo2)
         has(said("claude:keys", two), "and 5 more, 2 with a problem")
         val one = said("claude:keys", SessionLook())
-        has(one, "#21 open")
-        hasNot(one, "conflict", "#64")
+        // The one whose checks run.
+        has(one, "#64 open")
+        hasNot(one, "conflict", "#21")
         assertTrue(height(sample("claude:keys"), five) > height(sample("claude:keys"), two) + 40)
     }
 
@@ -392,21 +427,18 @@ class SessionRowTest {
         return results.single()
     }
 
-    private fun isBold(one: Session): Boolean = when (val weight = drawnTitle(one).layoutInput.style.fontWeight) {
-        FontWeight.Bold -> true
-        FontWeight.Normal -> false
-        else -> error("$weight is neither bold nor plain")
-    }
+    private fun hasNewBadge(): Boolean = compose.onAllNodesWithTag(NEW_BADGE_TAG, useUnmergedTree = true).fetchSemanticsNodes().size == 1
 
     /** By the shared cases, in every layout that comes with the app. */
     @Test
-    fun aTitleIsBoldForNewsThatIHaveNotSeen() {
+    fun aTitleHasABadgeForNewsThatIHaveNotSeen() {
         attention = sampleAttention
         for (case in SharedCases.of("unseen.json", setOf("session", "now", "utc_offset"))) {
             val one = Session.fromJson(case.input.obj("session"))
             val words = Texts.unseen(one.unseenSince, checkNotNull(case.input.time("now")), ZoneOffset.of(case.input.text("utc_offset")))
             for (layout in SessionLayouts().all) {
                 show(one, ListLook(layout.look))
+                assertEquals(FontWeight.Bold, drawnTitle(one).layoutInput.style.fontWeight)
                 // What TalkBack reads for the row, whose parts are one to it.
                 val spoken = compose.onNode(hasClickAction()).fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
                 val said = spoken.count { Texts.UNSEEN in it }
@@ -414,7 +446,7 @@ class SessionRowTest {
                 case.expect(
                     JsonObject(
                         mapOf(
-                            "bold" to JsonPrimitive(isBold(one)),
+                            "badge" to if (hasNewBadge()) JsonPrimitive(Texts.NEW_BADGE) else JsonNull,
                             // Without tooltips, the page of the session has it (ScreensTest).
                             "tooltip" to if (one.isUnseen) JsonPrimitive(words) else JsonNull,
                             "said" to if (said == 1) JsonPrimitive(Texts.UNSEEN) else JsonNull,
@@ -425,7 +457,7 @@ class SessionRowTest {
         }
     }
 
-    /** Bold letters are wider, and could need another line than plain ones. */
+    /** The badge takes room from the title, which could then need another line. */
     @Test
     fun aRowIsNoHigherForItsNews() {
         var cut = 0
@@ -434,10 +466,10 @@ class SessionRowTest {
             val seen = sample("claude:map").copy(title = "Move the words ".repeat(3) + "iiiiiiii ".repeat(20).take(length).trim())
             val unseen = seen.copy(unseenSince = SampleBoard.now)
             assertEquals("$length more letters", height(seen, SessionLook()), height(unseen, SessionLook()))
-            val bold = drawnTitle(unseen)
-            assertTrue(isBold(unseen))
+            val beside = drawnTitle(unseen)
+            assertTrue(hasNewBadge())
             show(seen, withAccounts(SessionLook()))
-            if (drawnTitle(seen).lineCount == 1 && bold.isLineEllipsized(0)) cut++
+            if (drawnTitle(seen).lineCount == 1 && beside.isLineEllipsized(0)) cut++
         }
         assertTrue("no title was where it matters", cut > 0)
     }

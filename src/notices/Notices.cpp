@@ -116,6 +116,27 @@ bool Notices::setOnlyInUse(bool only, QString *error)
     return m_state.save(error);
 }
 
+bool Notices::setSounds(const NoticeSounds &sounds, QString *error)
+{
+    m_state.setSounds(sounds);
+    return m_state.save(error);
+}
+
+void Notices::showExample(const QString &sound)
+{
+    if (!m_presenter)
+        return;
+    // A name of its own for each, as Notifier::show() wants.
+    const auto name = [](int number) { return u"example#"_s + QString::number(number); };
+    if (m_examples > 0)
+        m_presenter->withdraw({name(m_examples)});
+    Notice notice;
+    notice.kind = u"example"_s;
+    notice.title = tr("An example");
+    notice.question = tr("This is how a notification looks and sounds.");
+    m_presenter->show(notice, {}, name(++m_examples), sound);
+}
+
 bool Notices::setMachines(const QStringList &machines, QString *error)
 {
     m_state.setMachines(machines);
@@ -240,7 +261,8 @@ void Notices::present(const QString &collector, const Notice &notice, const QStr
     m_state.setShowing(showing);
     m_presenter->withdraw(over);
     const bool hasAction = m_action && !notice.sessionId.isEmpty();
-    m_presenter->show(notice, hasAction ? m_action(notice.sessionId) : NoticeAction(), wait);
+    m_presenter->show(notice, hasAction ? m_action(notice.sessionId) : NoticeAction(), wait,
+                      sounds().of(notice.kind));
     emit presented();
 }
 
@@ -432,7 +454,7 @@ void Notices::tellOfOffer()
     notice.question = tr("Notifications wait for it. To use \"%1\" meanwhile, open High Raven.")
                           .arg(offered->name());
     m_isTellingOffer = true;
-    m_presenter->show(notice, {}, kAway);
+    m_presenter->show(notice, {}, kAway, sounds().of(kAway));
 }
 
 // The main one is back, or the user has agreed to the other one.

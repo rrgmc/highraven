@@ -80,7 +80,7 @@ std::optional<std::chrono::milliseconds> Session::timeLeft(Time now) const
 bool Session::isProgressOutdated(Time now) const
 {
     return wasAskedSinceReport() &&
-           now >= progressAt + 2 * std::chrono::seconds(progress->everySeconds);
+           now >= progressCountsFrom() + 2 * std::chrono::seconds(progress->everySeconds);
 }
 
 bool Session::hasReportToShow(Time now) const
@@ -91,21 +91,22 @@ bool Session::hasReportToShow(Time now) const
     const std::chrono::seconds shows =
         every.count() > 0 ? kIntervalsShown * every : kOutdatedReportShows;
     // One that was all done says nothing of what I asked since.
-    return progress->percent != 100 && now < progressAt + shows;
+    return progress->percent != 100 && now < progressCountsFrom() + shows;
 }
 
 std::optional<ReportSchedule> Session::progressSchedule(Time now) const
 {
     if (!progress || state == SessionState::Ended)
         return std::nullopt;
-    return scheduleAfter(progressAt, progress->everySeconds, progress->until, now);
+    return scheduleAfter(progressCountsFrom(), progress->everySeconds, progress->until, now);
 }
 
 std::optional<ReportSchedule> Session::summarySchedule(Time now) const
 {
     if (summary.isEmpty() || state == SessionState::Ended)
         return std::nullopt;
-    return scheduleAfter(summaryAt, summaryEverySeconds, summaryUntil, now);
+    return scheduleAfter(std::max(summaryAt, summaryResumedAt), summaryEverySeconds, summaryUntil,
+                         now);
 }
 
 std::optional<std::chrono::seconds> Session::reportedLeft(Time now) const
@@ -120,9 +121,10 @@ std::optional<std::chrono::seconds> Session::reportedLeft(Time now) const
     const bool isStopped = state == SessionState::Finished || state == SessionState::Idle ||
                            state == SessionState::NeedsInput || state == SessionState::Error;
     const Time until = isStopped && isSet(stateSince) ? std::min(stateSince, now) : now;
+    const Time from = progressCountsFrom();
     const auto left =
         std::chrono::seconds(progress->etaSeconds) -
-        std::chrono::duration_cast<std::chrono::seconds>(std::max(until, progressAt) - progressAt);
+        std::chrono::duration_cast<std::chrono::seconds>(std::max(until, from) - from);
     return left > std::chrono::seconds(0) ? std::optional(left) : std::nullopt;
 }
 
@@ -278,9 +280,11 @@ QJsonObject Session::toJson() const
     put(json, "summary_source"_L1, toText(summarySource));
     put(json, "summary_every_seconds"_L1, qint64(summaryEverySeconds));
     put(json, "summary_until"_L1, summaryUntil);
+    put(json, "summary_resumed_at"_L1, summaryResumedAt);
     if (progress) {
         json.insert("progress"_L1, progress->toJson());
         put(json, "progress_at"_L1, progressAt);
+        put(json, "progress_resumed_at"_L1, progressResumedAt);
     }
     if (!repos.isEmpty())
         json.insert("repos"_L1, toJsonArray(repos));
@@ -370,9 +374,12 @@ Session Session::fromJson(const QJsonObject &json)
     session.summaryEverySeconds = reportSeconds(json, "summary_every_seconds"_L1);
     if (session.summaryEverySeconds > 0)
         session.summaryUntil = timeAt(json, "summary_until"_L1);
+    session.summaryResumedAt = timeAt(json, "summary_resumed_at"_L1);
     session.progress = Progress::fromJson(json.value("progress"_L1).toObject());
-    if (session.progress)
+    if (session.progress) {
         session.progressAt = timeAt(json, "progress_at"_L1);
+        session.progressResumedAt = timeAt(json, "progress_resumed_at"_L1);
+    }
     session.repos = fromJsonArray<Repo>(json.value("repos"_L1).toArray());
     session.pulls = fromJsonArray<PullLink>(json.value("pulls"_L1).toArray());
     const QJsonArray tags = json.value("tags"_L1).toArray();

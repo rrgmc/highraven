@@ -22,18 +22,19 @@ NoticePresenter::~NoticePresenter()
     m_thread.wait();
 }
 
-void NoticePresenter::show(const Notice &notice, const NoticeAction &action, const QString &name)
+void NoticePresenter::show(const Notice &notice, const NoticeAction &action, const QString &name,
+                           const QString &sound)
 {
     if (m_waiting >= kMaxWaiting) {
         emit failed(QStringLiteral("too many notices wait for the system"));
         return;
     }
     ++m_waiting;
-    QMetaObject::invokeMethod(&m_worker, [this, notice, action, name] {
+    QMetaObject::invokeMethod(&m_worker, [this, notice, action, name, sound] {
         if (m_ending)
             return;
         QString error;
-        const bool done = m_notifier->show(notice, action, name, &error);
+        const bool done = m_notifier->show(notice, action, name, sound, &error);
         m_setting = m_notifier->setting();
         --m_waiting;
         if (done)

@@ -10,7 +10,8 @@ namespace highraven
 {
 
 // Our mod for Claude Code (docs/watcher.md, "The mod"): a plugin whose module runs inside each
-// session and tells, through the hook's program, whether the session works or waits. Claude Code
+// session and tells, through the hook's program, whether the session works or waits. In the desktop
+// app it also adds a row to a menu, which opens the session in High Raven. Claude Code
 // loads it by itself from a folder in the config folder's skills. The user chooses whether it is
 // there; without it everything works, and only takes longer to be seen.
 

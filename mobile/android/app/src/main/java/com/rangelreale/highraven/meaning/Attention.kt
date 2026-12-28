@@ -6,7 +6,11 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 
 // How much a session may disturb me (docs/protocol.md, "Attention"). The collector says which levels
-// and switches there are, and what each does. No code here names one of them.
+// and switches there are, and what each does. No code here names one of
+// them, but for the favorites, which a list can put first.
+
+/** The switch of a session that I want to find again. */
+internal const val FAVORITE_SWITCH = "favorite"
 
 /** The level that I gave a session, and what it does to it now. One with the default level has none. */
 data class SessionAttention(
@@ -99,3 +103,5 @@ val Session.isLeftOut: Boolean get() = isSetAside || attention?.counts == false
 
 /** It is out of my way: after the others, and in a group of its level where they go by status. */
 val Session.isApart: Boolean get() = attention != null && attention.dimmed && !attention.counts
+
+internal val Session.isFavorite: Boolean get() = FAVORITE_SWITCH in switches

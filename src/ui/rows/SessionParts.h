@@ -84,6 +84,9 @@ public:
     // `9 merged`. The checks of tags and commits that run or failed are in the bar too.
     static void addPullsSummary(RowLine &line, const Session &session, Time now);
     static bool hasPullsSummary(const Session &session, Time now);
+    // The bars of checks that run move. Not while the collector does not answer: nobody knows then
+    // whether they still run.
+    static void stopChecks(RowDrawing &drawing);
 
     // What stands beside a title.
     struct Tag {
@@ -178,10 +181,16 @@ public:
     static QString leftStarts(const QString &after);
     static void addProgress(RowLine &line, const Session &session, const ShownProgress &shown,
                             Time now, const ProgressLook &look);
-    // Of the kind Steps. Blue is done, paler what goes on, red what failed, gray the rest.
+    // How steps are drawn, and where they are when they are under a bar.
+    struct StepsBarLook {
+        QColor done;
+        int heightUnder = 0;
+        int gap = 0; // between the two
+    };
+    // Of the kind Steps. `done` is done, pale blue what goes on, red what failed, gray the rest.
     // All are gray in a list that may be out of date. With a share of its own they are under a bar
-    // of it, and have `heightUnder`.
-    static RowPart stepsBar(const ShownProgress &shown, bool isBusy, int heightUnder);
+    // of it.
+    static RowPart stepsBar(const ShownProgress &shown, bool isBusy, const StepsBarLook &look);
     // "~60%".
     static QString percent(int percent, bool isGuess);
     static QColor progressColor(int percent, bool isOld);

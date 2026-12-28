@@ -8,6 +8,7 @@
 #include <QIcon>
 
 #include <memory>
+#include <optional>
 
 namespace highraven
 {
@@ -33,6 +34,14 @@ public:
     // A gray pill after the title, such as "3 running". Empty hides it.
     void setCounts(const QString &text);
     QString counts() const;
+
+    // How many items the body lists, for the tab that the cell is in. None for a body that is no
+    // such list.
+    void setItemCount(std::optional<int> count);
+    std::optional<int> itemCount() const;
+    // Whether a tab shows it, and so needs it while the cell is hidden too.
+    void setItemCountWanted(bool isWanted);
+    bool isItemCountWanted() const;
 
     // In edit mode the header is a drag handle.
     void setEditMode(bool on);
@@ -69,6 +78,8 @@ signals:
     // The maximize button was clicked, or the header was double-clicked.
     void maximizeRequested();
     void editModeChanged(bool on);
+    void itemCountChanged();
+    void itemCountWantedChanged(bool isWanted);
 
 protected:
     void paintEvent(QPaintEvent *event) override;

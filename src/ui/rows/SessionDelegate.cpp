@@ -27,8 +27,10 @@ constexpr int kIndent = 14;
 constexpr int kTiny = 280;        // the state is only a dot
 constexpr int kLeastOptions = 60; // for the answers after a question
 constexpr int kPieSize = 12;
-constexpr int kTitleLetters = 40;  // that the status and the title keep, before what is in columns
-constexpr int kStatusLetters = 26; // that the status keeps when the title is below it
+constexpr int kTabPadding = 12;     // at both ends of a group's tab
+constexpr int kWidestTabName = 200; // a longer one is cut
+constexpr int kTitleLetters = 40;   // that the status and the title keep, before what is in columns
+constexpr int kStatusLetters = 26;  // that the status keeps when the title is below it
 
 // Under the session that was active last. No state has this color.
 const QColor kLatest{0x06, 0xb6, 0xd4};
@@ -277,6 +279,29 @@ void SessionDelegate::arrangeGroup(RowDrawing &drawing, const SessionRow &row, i
     // That of a closed column points up, as the view turns it: then it is to the right.
     if (RowPart *arrow = line.shape(RowPart::Kind::Arrow, 10, 10))
         arrow->share = !row.isCollapsed ? 1 : isColumn ? -1 : 0;
+    addHeading(line, row, width, style);
+}
+
+SessionDelegate::Tab SessionDelegate::arrangeTab(const QModelIndex &index,
+                                                 const RowStyle &style) const
+{
+    constexpr int kAnyWidth = 100000;
+    Tab tab;
+    const SessionRow *row = m_model.at(index);
+    if (!row || !row->isGroup)
+        return tab;
+    tab.drawing.isHeading = true;
+    tab.drawing.height = style.lineHeight() + 2 * kPadding;
+    tab.drawing.edge = tintOf(*row);
+    RowLine line(tab.drawing, style, kTabPadding, kAnyWidth, kPadding, style.lineHeight());
+    addHeading(line, *row, kWidestTabName, style);
+    tab.width = kAnyWidth - line.room() - RowLine::kGap + kTabPadding;
+    return tab;
+}
+
+void SessionDelegate::addHeading(RowLine &line, const SessionRow &row, int widestName,
+                                 const RowStyle &style) const
+{
     if (!row.color.isEmpty())
         line.dot(QColor(row.color));
     if (row.icon) {
@@ -292,19 +317,22 @@ void SessionDelegate::arrangeGroup(RowDrawing &drawing, const SessionRow &row, i
     }
     if (row.isPinned) {
         if (RowPart *pin = line.icon(icons::Icon::Pin, Look::Dim))
-            pin->toolTip = isColumn ? tr("Pinned to the left") : tr("Pinned to the top");
+            pin->toolTip =
+                m_model.settings().isColumn(row.level) || m_model.settings().isTab(row.level)
+                    ? tr("Pinned to the left")
+                    : tr("Pinned to the top");
     }
     // The counts matter more than the end of a long name.
     const QString count = QString::number(row.count);
     int needed = style.width(count, Look::Dim) + RowLine::kGap;
     const QString waiting = row.needsInput > 0 ? texts::needInput(row.needsInput) : QString();
-    const QString stuck = row.stuck > 0 ? tr("%1 possibly stuck").arg(row.stuck) : QString();
+    const QString stuck = row.stuck > 0 ? texts::possiblyStuck(row.stuck) : QString();
     for (const QString &badge : {waiting, stuck}) {
         if (!badge.isEmpty())
             needed += line.badgeWidth(badge) + RowLine::kGap;
     }
-    if (RowPart *label =
-            line.text(row.label, Look::Strong, std::max(line.room() / 2, line.room() - needed)))
+    const int most = std::max(line.room() / 2, line.room() - needed);
+    if (RowPart *label = line.text(row.label, Look::Strong, std::min(most, widestName)))
         label->toolTip = row.label;
     line.text(count, Look::Dim);
     if (!waiting.isEmpty())
@@ -345,6 +373,8 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
                 width, isNarrow, style);
     for (size_t i = hasSecond ? 2 : 1; i < lines.size(); ++i)
         arrangeLine(next(lines[i]), lines[i], row, style);
+    if (!m_context.isLive())
+        SessionParts::stopChecks(drawing);
 }
 
 void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
@@ -436,7 +466,7 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
         // columns.
         const Widest &all = widest(line, style);
         const int letters = (isBelow ? kStatusLetters : kTitleLetters) *
-                            style.metrics(Look::Bold).averageCharWidth(); // the widest
+                            style.metrics(Look::Bold).averageCharWidth();
         const int forRight = line.room() - (isAfterStatus ? start : letters);
         columns.fitInto(forRight - FieldPills::width(all.fields) - RowLine::kGap,
                         all.isContextHigh);
@@ -503,6 +533,8 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
 
     const Notice *notice = m_context.noticeOf(session.id);
     int needed = SessionParts::attentionWidth(titled, session);
+    if (session.isUnseen())
+        needed += titled.solidBadgeWidth(texts::newBadge()) + RowLine::kGap;
     if (notice)
         needed += titled.iconSize() + RowLine::kGap;
     for (const SessionParts::Tag &tag : tags)
@@ -517,12 +549,14 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
         tags.pop_back();
     }
     const QString title = session.title.isEmpty() ? tr("(no title)") : session.title;
-    // As in a mail program. Nothing else in the row of a session is as bold.
-    if (RowPart *text = titled.text(title, session.isUnseen() ? Look::Bold : Look::Plain,
-                                    std::max(titled.room() / 3, titled.room() - needed))) {
+    // Nothing else in the row of a session is as bold, so that it is found at a glance.
+    if (RowPart *text =
+            titled.text(title, Look::Bold, std::max(titled.room() / 3, titled.room() - needed)))
         text->toolTip = title;
-        if (session.isUnseen())
-            text->toolTip += u'\n' + texts::unseen(session.unseenSince, now);
+    // First of what follows, so that it always has room.
+    if (session.isUnseen()) {
+        if (RowPart *badge = titled.solidBadge(texts::newBadge(), rowcolors::news))
+            badge->toolTip = texts::unseen(session.unseenSince, now);
     }
     if (notice)
         SessionParts::addNotice(titled, *notice);
@@ -563,8 +597,9 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
             SessionParts::addTag(details, SessionParts::categoryTag(session.category));
         if (sessionlines::hasPullsBeside(look))
             SessionParts::addPulls(details, session, repos, now);
+        // At the right each row is for itself, as each has other numbers after them.
         if (!isAfterStatus)
-            FieldPills::add(details, row.fields, m_context.looks());
+            FieldPills::add(details, row.fields, m_context.looks(), look.pills);
     }
 }
 
@@ -657,7 +692,7 @@ void SessionDelegate::arrangeLine(RowLine line, const SessionLine &what, const S
         break;
     }
     case SessionLine::Kind::Pulls:
-        line.icon(icons::Icon::Branch, Look::SmallFaint);
+        line.icon(icons::Icon::Pulls, Look::SmallFaint);
         SessionParts::addPullsSummary(line, session, now);
         break;
     case SessionLine::Kind::Repository:

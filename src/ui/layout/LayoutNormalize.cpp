@@ -14,7 +14,8 @@
 // - a split with no children becomes an empty cell;
 // - split sizes with the wrong count, or with a value that is not positive and
 //   finite, become equal sizes;
-// - a tab group's titles are padded with empty titles, or cut, to one per tab;
+// - a tab group's titles are padded with empty titles, or cut, to one per tab, and so is which tabs
+//   show a count;
 // - a tab group's current tab is clamped into range.
 //
 // Empty cells are kept.
@@ -227,6 +228,7 @@ private:
             node.titles.resize(node.children.size());
             changed = true;
         }
+        node.counted.resize(node.children.size());
         const int last = toInt(node.children.size()) - 1;
         if (node.current < 0 || node.current > last) {
             node.current = node.current < 0 ? 0 : last;

@@ -126,18 +126,22 @@ bool hasProblem(const RepoLine &line)
                             (line.status->commit && isProblem(*line.status->commit))));
 }
 
-// What matters most comes first: where the session works, then an open pull request or a release
-// that goes on, then the rest. Of each, what it changed last, then what it looked at last, which is
-// the order they come in.
+// What matters most comes first: where checks run, then where the session works, then an open pull
+// request, then the rest. Of each, what it changed last, then what it looked at last, which is the
+// order they come in.
 void sortByImportance(std::vector<RepoLine> &lines)
 {
     const auto rankOf = [](const RepoLine &line) {
-        const bool isOpen =
-            std::ranges::any_of(line.pulls, &PullStatus::isOpen) ||
-            (line.status && std::ranges::any_of(line.status->tags, [](const TagStatus &tag) {
-                 return isRunning(tag.checks);
-             }));
-        return line.isActive ? 0 : isOpen ? 1 : 2;
+        const bool runs =
+            std::ranges::any_of(
+                line.pulls,
+                [](const PullStatus &pull) { return pull.isOpen() && isRunning(pull.checks); }) ||
+            (line.status &&
+             ((line.status->commit && isRunning(line.status->commit->checks)) ||
+              std::ranges::any_of(line.status->tags,
+                                  [](const TagStatus &tag) { return isRunning(tag.checks); })));
+        const bool isOpen = std::ranges::any_of(line.pulls, &PullStatus::isOpen);
+        return runs ? 0 : line.isActive ? 1 : isOpen ? 2 : 3;
     };
     std::ranges::stable_sort(lines, [&rankOf](const RepoLine &one, const RepoLine &other) {
         const int rank = rankOf(one);
@@ -337,6 +341,11 @@ QList<Chip> notesOf(const PullStatus &pull)
     return notes;
 }
 
+bool hasUnpushed(const PullStatus &pull)
+{
+    return pull.isOpen() && pull.isUnpushed;
+}
+
 // "merged". Empty for one that no forge told of.
 QString stateOf(const PullStatus &pull)
 {
@@ -357,6 +366,8 @@ QString toolTipOf(const PullStatus &pull)
     const QList<Chip> notes = notesOf(pull);
     for (const Chip &note : notes)
         parts << note.text;
+    if (hasUnpushed(pull))
+        parts << SessionParts::tr("unpushed commits");
     if (pull.status == "no_access"_L1)
         parts << SessionParts::tr("no access");
     return parts.join(u" · "_s) + "\n"_L1 + pull.url;
@@ -407,9 +418,13 @@ QString toolTipOf(const TagStatus &tag)
     return parts.join(u" · "_s) + "\n"_L1 + tag.url;
 }
 
+// Checks that run are polled every minute, or every 5 with little quota left. After longer than
+// this, nobody knows whether they still do.
+constexpr auto kChecksGoOn = std::chrono::minutes(10);
 constexpr int kBarWidth = 56;
 constexpr int kBarHeight = 5;
 constexpr int kStepsUnderHeight = 3; // so that both fit in a line of text
+constexpr int kBarsGap = 2;
 
 // A symbol that stands for a label is a little larger than a dot beside one.
 int dotSize(const SymbolLook &look)
@@ -455,6 +470,8 @@ void addChecks(RowLine &line, const std::optional<Checks> &checks, bool showsPas
         return; // the time left says nothing without it
     bar->segments = std::move(segments);
     bar->toolTip = toolTip;
+    // Those that only wait in a queue do not move it.
+    bar->isBusy = checks->running > 0 && now - polledAt < kChecksGoOn;
     // Whole or not at all.
     const auto add = [&](const QString &what, Look look) {
         if (line.room() < line.textWidth(what, look))
@@ -974,18 +991,26 @@ void addItemInFull(RowLine &line, const LineItem &item, int chipWidth, int state
     line.skip(chipWidth - line.badgeWidth(number));
     if (stateWidth > 0)
         line.column(stateOf(pull), Look::SmallDim, stateWidth);
-    const SessionParts::RepoLook look;
+    // A list does not say it, since work that goes on has such commits most of the time.
+    const auto addRest = [&](RowLine &to) {
+        if (hasUnpushed(pull)) {
+            if (RowPart *text = to.text(SessionParts::tr("unpushed commits"), Look::SmallDim))
+                text->toolTip = SessionParts::tr("The session has commits that are not pushed yet. "
+                                                 "The checks are of the last one that is.");
+        }
+        addPullState(to, pull, SessionParts::RepoLook(), now);
+    };
     constexpr int kPlenty = 10000;
     RowDrawing measured;
     RowLine rest = line.elsewhere(measured, kPlenty);
-    addPullState(rest, pull, look, now);
+    addRest(rest);
     // The rest gives way only where hardly a word of the title would be left: the tooltip has it.
     const int room = std::max(line.room() - (kPlenty - rest.room()), std::min(70, line.room() / 3));
     if (RowPart *title = line.text(pull.title, Look::Small, room)) {
         title->toolTip = toolTip;
         title->link = link;
     }
-    addPullState(line, pull, look, now);
+    addRest(line);
 }
 
 // "+5 more", in the longest form that leaves room for the line itself.
@@ -1161,6 +1186,14 @@ void SessionParts::addReposInFull(RowDrawing &drawing, const RowStyle &style, in
             drawing.height += height;
             addItemInFull(line, item, chipWidth, stateWidth, now);
         }
+    }
+}
+
+void SessionParts::stopChecks(RowDrawing &drawing)
+{
+    for (RowPart &part : drawing.parts) {
+        if (part.kind == RowPart::Kind::Segments)
+            part.isBusy = false;
     }
 }
 
@@ -1772,26 +1805,29 @@ QColor SessionParts::progressColor(int percent, bool isOld)
     return isOld ? rowcolors::neutral : percent == 100 ? rowcolors::good : rowcolors::busy;
 }
 
-RowPart SessionParts::stepsBar(const ShownProgress &shown, bool isBusy, int heightUnder)
+RowPart SessionParts::stepsBar(const ShownProgress &shown, bool isBusy,
+                               const StepsBarLook &look)
 {
     const auto pale = [](QColor color, float alpha) {
         color.setAlphaF(alpha);
         return color;
     };
-    const QColor &done = shown.isOld ? rowcolors::neutral : rowcolors::busy;
+    const QColor &done = shown.isOld ? rowcolors::neutral : look.done;
+    const QColor &current = shown.isOld ? rowcolors::neutral : rowcolors::busy;
     RowPart bar;
     bar.kind = RowPart::Kind::Steps;
     bar.isBusy = isBusy && !(shown.hasOwnShare() ? shown.isShareOld() : shown.isOld);
     for (const Task::Status step : shown.steps) {
         const QColor color = step == Task::Status::Completed    ? done
-                             : step == Task::Status::InProgress ? pale(done, 0.5F)
+                             : step == Task::Status::InProgress ? pale(current, 0.5F)
                              : step == Task::Status::Failed && !shown.isOld
                                  ? rowcolors::bad
                                  : pale(rowcolors::neutral, 0.3F);
         bar.segments.emplace_back(color, 1);
     }
     if (shown.hasOwnShare()) {
-        bar.stepsHeight = heightUnder;
+        bar.stepsHeight = look.heightUnder;
+        bar.stepsGap = look.gap;
         bar.share = *shown.percent / 100.0;
         bar.color = progressColor(*shown.percent, shown.isShareOld());
     }
@@ -1854,7 +1890,9 @@ void SessionParts::addProgress(RowLine &line, const Session &session, const Show
         const int height = kBarHeight + (shown.hasOwnShare() ? kBarsGap + kStepsUnderHeight : 0);
         if (RowPart *bar = line.shape(RowPart::Kind::Steps, kBarWidth, height)) {
             const QRect place = bar->rect;
-            *bar = stepsBar(shown, look.isBusy, kStepsUnderHeight);
+            *bar = stepsBar(
+                shown, look.isBusy,
+                {.done = rowcolors::busy, .heightUnder = kStepsUnderHeight, .gap = kBarsGap});
             bar->rect = place;
             bar->toolTip = toolTip;
         }

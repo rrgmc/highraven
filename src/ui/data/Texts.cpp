@@ -409,6 +409,11 @@ QString switchName(const AttentionChoices &choices, const QString &id)
     return known && !known->name.isEmpty() ? known->name : asWords(id);
 }
 
+QString newBadge()
+{
+    return tr("New");
+}
+
 QString unseen()
 {
     return tr("New since you last looked");
@@ -502,6 +507,11 @@ QString background(int subagents, const QString &waitPr, bool otherWork)
 QString needInput(int count)
 {
     return count == 1 ? tr("1 needs input") : tr("%1 need input").arg(count);
+}
+
+QString possiblyStuck(int count)
+{
+    return tr("%1 possibly stuck").arg(count);
 }
 
 QString forgeTrouble(const ForgeTrouble &trouble, Time now)

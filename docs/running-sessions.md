@@ -64,7 +64,7 @@ A smaller step, without running any session: I answer a question or an approval 
 
 - **A way back.** Today what a session does goes one way, from the watcher to the collector. An answer would go from the UI to the collector, to the right watcher, and into the session.
 - **An answer for one request only.** It names the session and the request, counts once, and is refused when the request is over, such as when it was answered in the terminal.
-- **The whole request on the screen.** Today only a tool's name, one line of a question and the names of its answers leave the machine. Nobody can approve a command that they do not see, so the command or the change would have to leave it too. That changes the list in [Security and privacy](design.md#security-and-privacy). Answering only on the computer that runs the session would avoid it.
+- **The whole request on the screen.** Today only [a few words on an approval](watcher.md#what-an-approval-is-for), one line of a question and the names of its answers leave the machine. Nobody can approve a command that they do not see, so the command or the change would have to leave it too. That changes the list in [Security and privacy](design.md#security-and-privacy). Answering only on the computer that runs the session would avoid it.
 - **A safe end for every failure.** With no answer, no network or a stopped watcher, Claude Code asks in its own window, as it does now. Nothing is ever allowed by itself.
 - **A time limit** for holding a request, since [a session is never slowed down by being watched](design.md). It should be held only when I asked for that, such as by a switch for the session.
 

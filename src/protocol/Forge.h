@@ -59,6 +59,8 @@ struct PullStatus {
     QString review;    // "approved", "changes_requested" or "review_required"
     QString mergeable; // "mergeable", "conflicting" or "unknown"
     int mergeQueue = 0;
+    // The session has commits for it that the forge does not have, so all this is of an older one.
+    bool isUnpushed = false;
     QString status; // "no_access"
     std::optional<Checks> checks;
     Time polledAt{};

@@ -177,7 +177,7 @@ The switch `favorite` marks a session that I want to find again. A session is a 
 
 - **The session is kept on the board,** as with On Hold. I can still archive it by hand, and it is a favorite in the archive too.
 - **It changes nothing else:** no notification, no count and no status. A merged favorite still reads "Merged" after my next prompt. For work that goes on after a merge there is [Ongoing](#ongoing), and a session can be both.
-- **A filter can ask for the favorites, or leave them out,** as for [any switch](protocol.md#attention).
+- **A filter can ask for the favorites, or leave them out,** as for [any switch](protocol.md#attention). A session list [can put them first](design.md#panel-types).
 
 ## Seen and unseen
 
@@ -244,7 +244,7 @@ One feed over all sessions, newest first: a session started, its state changed, 
 - **Only changes,** worked out from the event log with the rules for states, so tool use never floods it.
 - A possibly stuck entry is always followed by one when the session moves again, even to the same state, so a stuck spell has a visible end.
 - A late event is put in its place: the session's entries are built again.
-- It shows titles, projects, machines, states, summaries, and the question that a notice was about. Never prompts, replies or tool input.
+- It shows titles, projects, machines, states, summaries, and the question that a notice was about. Never prompts or replies, and of a tool's input only [what an approval is for](watcher.md#what-an-approval-is-for).
 - It reaches as far back as the log, and says so where that cuts a session's start.
 
 A session's timeline is the same entries for that session alone. An app can ask for [its details](protocol.md#the-details-of-a-timeline) too, which the feed never has: what the session asked, the steps it finished, its pull requests and tags, and its compactions.
@@ -405,6 +405,7 @@ Each session's repositories show their pull request and its checks. Sessions rep
 - **A session that is [kept on the board](#attention)** goes on after that hour, while a pull request of it is open: only those that are open, every 15 min. Its merge can be what I wait for.
 - **Every 60 s** while a check is queued or running, while it is in a merge queue, for the first two minutes of a head commit without checks, since they take a while to show, and while a session waits on it or the forge has not said yet whether it can be merged; **every 5 min** otherwise. A new head commit is looked up at once. A merged or closed one is polled once more, then left.
 - **When a session stops,** its open pull requests are asked about at the next tick, so that a push that mended a trouble is seen within [the minute after work](protocol.md#at-work-and-a-second-status) (M20).
+- **Commits that are not pushed:** when the head commit of a session's branch is another one than that of its open pull request, the forge is asked whether it has it, and every 5 min for as long as it does not. That it is another one is not enough: somebody else can have pushed, and then the session's is only older. While the forge does not have it, the pull request is [`unpushed`](protocol.md#pull-requests-in-a-session), and is polled every 60 s while the session is at work, since the push can come at any time.
 - A branch without an open pull request is looked up again every 5 min, so one made later, or after the last was merged, is found.
 - A merged or closed one is polled again when a session begins to wait on it.
 - **When it was merged** comes with the other fields, so it costs no request. A merged one that was stored without it gets no poll for that alone. Most were already polled once more and left, and [stay without a time](protocol.md#when-it-was-merged).
@@ -477,6 +478,8 @@ REST, at most 5 items and 40 requests per call, with the project's path as one e
 - When it was merged is its `merged_at`.
 - Review and mergeability come from `detailed_merge_status` and `has_conflicts`.
 - A failed job with `allow_failure` counts as passed. Manual jobs count as skipped.
+- A `created` job counts as skipped when its pipeline is `manual`: nothing runs there, and it waits for a manual job that nobody started. In any other pipeline it counts as queued.
+- Where GitLab does not merge without the pipeline (`ci_must_pass` or `ci_still_running` in `detailed_merge_status`), one that is `manual` makes `mergeable` `unknown`, so the merge request is not called ready.
 - A canceled job counts as failed only when the pipeline itself failed or was canceled, and the job is not `allow_failure`. Else it counts as skipped, as the pipeline went on without it.
 
 ### The checks

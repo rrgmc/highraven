@@ -67,7 +67,7 @@ private slots:
         QCOMPARE(shown().first(), (QStringList{"example/site", "Third"}));
         QVERIFY(column("Third")->x() < column("First")->x());
         // In one list it goes to the top.
-        begin({{"group_columns", false}});
+        begin({{"group_view", "list"}});
         QMenu other;
         sessions()->fillMenu(&other, indexOf(list(), "example/site"));
         QVERIFY(actionOf(other, "Pin to Top"));
@@ -95,7 +95,7 @@ private slots:
         const QStringList inside = shown().first();
         QVERIFY(inside.indexOf("example/site") < inside.indexOf("aaa/plain"));
 
-        begin({{"group_columns", false}});
+        begin({{"group_view", "list"}});
         QCOMPARE(list()->model()->index(0, 0).data().toString(), QStringLiteral("example/shop"));
     }
 
@@ -260,7 +260,8 @@ private slots:
         QCOMPARE(placeOf("Session 3"), before);
 
         // One alone has no more than the panel, however narrow.
-        panel->setSettings({{"group_columns", true}, {"filter", only("project", "example/site")}});
+        panel->setSettings(
+            {{"group_view", "columns"}, {"filter", only("project", "example/site")}});
         panel->resize(220, 400);
         QCOMPARE(column("Third")->width(), columns()->width());
         QCOMPARE(bar->maximum(), 0);
@@ -394,19 +395,19 @@ private slots:
         begin({{"later", 1}});
         clickRow("example/shop");
         const QJsonObject settings = panel->settings();
-        QCOMPARE(settings.value("group_columns"), QJsonValue(true));
+        QCOMPARE(settings.value("group_view"), QJsonValue("columns"));
         QCOMPARE(settings.value("later"), QJsonValue(1));
         panel = live->make("sessions", settings); // as after a restart
         show();
         QCOMPARE(shown(), (QList<QStringList>{{"example/shop"}, {"example/site", "Third"}}));
         // Off, nothing is written.
-        begin({{"group_columns", false}});
-        QVERIFY(!panel->settings().contains("group_columns"));
+        begin({{"group_view", "list"}});
+        QVERIFY(!panel->settings().contains("group_view"));
     }
 
     void onAndOffWithASelection()
     {
-        begin({{"group_columns", false}});
+        begin({{"group_view", "list"}});
         list()->setCurrentIndex(indexOf(list(), "Third"));
         list()->setFocus();
         QVERIFY(list()->hasFocus());
@@ -415,7 +416,7 @@ private slots:
         QCOMPARE(selected(), QStringList{"Third"});
         QCOMPARE(focused(), column("Third"));
         clickRow("Second");
-        begin({{"group_columns", false}});
+        begin({{"group_view", "list"}});
         QVERIFY(list()->isVisible() && !columns()->isVisible());
         QVERIFY(columns()->columns().empty());
         QVERIFY(list()->hasFocus());
@@ -454,7 +455,7 @@ private slots:
         QCOMPARE(selected(), QStringList{"Second"});
         QCOMPARE(focused(), columns()->columns().front());
         QVERIFY(chosen.isEmpty()); // the user did nothing
-        panel->setSettings({{"group_columns", true}, {"filter", only("project", "nothing")}});
+        panel->setSettings({{"group_view", "columns"}, {"filter", only("project", "nothing")}});
         QVERIFY(shown().isEmpty() && columns()->isVisible());
         QCOMPARE(sessions()->selectedSession(), QString());
         begin();
@@ -515,7 +516,7 @@ private slots:
                                      delegate->styleOf(*view));
         };
         QCOMPARE(drawing("example/shop").edge, QColor("#ff0000"));
-        panel->setSettings({{"group_columns", true}});
+        panel->setSettings({{"group_view", "columns"}});
         QVERIFY(!drawing("example/shop").edge.isValid());
         // Each column places its rows again.
         const auto heightOf = [this](const QString &title) {
@@ -531,8 +532,8 @@ private slots:
 private:
     void begin(QJsonObject settings = {})
     {
-        if (!settings.contains("group_columns"))
-            settings.insert("group_columns", true);
+        if (!settings.contains("group_view"))
+            settings.insert("group_view", "columns");
         if (panel) {
             panel->setSettings(settings);
             return;

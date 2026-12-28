@@ -63,6 +63,14 @@ void branch(QPainter *p)
     p->drawPath(path);
 }
 
+// Two lines that join into an arrow. Without circles, so that it is not taken for a branch.
+void merge(QPainter *p)
+{
+    p->drawPolyline(line({{2.4, 3.4}, {4.6, 3.4}, {9, 8}, {13.6, 8}}));
+    p->drawPolyline(line({{2.4, 12.6}, {4.6, 12.6}, {9, 8}}));
+    p->drawPolyline(line({{10.8, 5.2}, {13.6, 8}, {10.8, 10.8}}));
+}
+
 // An arrow that turns back to the left. Mirrored, it is redo.
 void undo(QPainter *p)
 {
@@ -95,6 +103,9 @@ void draw(QPainter *p, Icon which)
         break;
     case Icon::Branch:
         branch(p);
+        break;
+    case Icon::Pulls:
+        merge(p);
         break;
     case Icon::Undo:
         undo(p);
@@ -167,6 +178,12 @@ void draw(QPainter *p, Icon which)
         p->drawPolygon(funnel);
         break;
     }
+    case Icon::FilterClear:
+        p->drawPolygon(
+            line({{1.4, 2.6}, {12, 2.6}, {8.3, 7.4}, {8.3, 11}, {5.1, 12.6}, {5.1, 7.4}}));
+        p->drawLine(QPointF(10.8, 10.2), QPointF(14.4, 13.8));
+        p->drawLine(QPointF(14.4, 10.2), QPointF(10.8, 13.8));
+        break;
     case Icon::Back:
         p->drawPolyline(line({{9.8, 3.6}, {5.4, 8}, {9.8, 12.4}}));
         break;

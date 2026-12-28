@@ -338,9 +338,9 @@ private fun Reported(session: Session, progress: Progress, now: Instant) {
             }
         }
         if (shown != null && (shown.hasReport || shown.steps.isNotEmpty())) {
-            ProgressBars(shown, Modifier.fillMaxWidth(), stepsUnder = 5.dp)
+            ProgressBars(shown, BarsLook.Page, Modifier.fillMaxWidth())
         } else if (progress.percent != null) {
-            ProgressBar(progress.percent, isOld, Modifier.fillMaxWidth())
+            ProgressBar(progress.percent, isOld, BarsLook.Page, Modifier.fillMaxWidth())
         }
         if (known.leftAfter.isNotEmpty()) {
             Text(stringResource(R.string.left_starts, known.leftAfter), style = MaterialTheme.typography.bodyMedium)
@@ -503,6 +503,7 @@ private fun Pull(pull: PullStatus, now: Instant) {
                 if (pull.mergeQueue > 0) {
                     Badge(stringResource(R.string.pull_queue, pull.mergeQueue), Tone.Busy, form = BadgeForm.Outlined)
                 }
+                if (pull.isUnpushed) Badge(stringResource(R.string.pull_unpushed), Tone.Neutral, form = BadgeForm.Outlined)
             }
         }
     }
@@ -642,7 +643,7 @@ private fun About(session: Session, news: Instant?, now: Instant) = Section(stri
     if (news != null) News(news, isOver = !session.isUnseen, now)
 }
 
-/** What the bold title of its row says. It goes soon after the page was opened, and leaves its place empty, so that nothing moves. */
+/** What the badge "New" in its row says. It goes soon after the page was opened, and leaves its place empty, so that nothing moves. */
 @Composable
 private fun News(since: Instant, isOver: Boolean, now: Instant) {
     Column(if (isOver) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier) {

@@ -128,7 +128,9 @@ public:
     void setCollapsed(const QString &path, bool isCollapsed);
     void setAllCollapsed(bool areCollapsed);
     void setPinned(const QString &path, bool isPinned);
-    void setDetailsShare(int percent) { m_settings.detailsShare = percent; } // no row changes
+    // No row changes with these two.
+    void setDetailsShare(int percent) { m_settings.detailsShare = percent; }
+    void setGroupTab(const QString &path) { m_settings.groupTab = path; }
 
     // Whether the filters and the search let the session in, also while nobody sees the panel.
     bool letsIn(const QString &session) const;
@@ -137,6 +139,8 @@ public:
 
     // While nobody sees the panel, it does no work.
     void setActive(bool active);
+    // But then it still counts its sessions, for a tab that shows how many there are.
+    void setCounting(bool isCounting);
 
     int sessionCount() const { return m_sessionCount; } // also in collapsed groups
     int needsInputCount() const { return m_needsInputCount; }
@@ -157,6 +161,7 @@ signals:
 
 private:
     void refresh();
+    void count();
     void refreshLook();
     bool takeLook(); // false when it is as before
     std::vector<SessionRow> build();
@@ -168,6 +173,7 @@ private:
     int m_sessionCount = 0;
     int m_needsInputCount = 0;
     bool m_active = true;
+    bool m_isCounting = false;
     bool m_isOld = false;
 };
 

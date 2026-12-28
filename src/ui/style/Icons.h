@@ -31,6 +31,7 @@ enum class Icon {
     Close,
     Filter,
     FilterOn,
+    FilterClear, // a funnel with a cross
     Back,
     Forward,
     Reload,
@@ -53,6 +54,7 @@ enum class Icon {
     // What a session belongs to
     Project,
     Branch, // of a repository
+    Pulls,  // all pull requests of a session
     Machine,
     Account,
     Category,

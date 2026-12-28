@@ -164,7 +164,7 @@ import Testing
     }
 }
 
-/// Only what the line is made from: the line itself does not show it yet (docs/milestones.md, M26).
+/// Only what the line is made from. The line itself is in the tests of the app (`UnseenTests`).
 @Suite struct UnseenCases: CasesSuite {
     static let file = "unseen.json"
 
@@ -177,7 +177,7 @@ import Testing
         let words = Texts.unseen(session.unseenSince, now: now, in: zone(one.input.text("utc_offset")))
         one.expect(
             .object([
-                "bold": .bool(session.isUnseen),
+                "badge": session.isUnseen ? .text(Texts.newBadge) : .null,
                 "tooltip": session.isUnseen ? .text(words) : .null,
                 "said": session.isUnseen ? .text(Texts.unseen) : .null,
             ]))

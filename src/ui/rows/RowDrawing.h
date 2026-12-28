@@ -29,7 +29,7 @@ namespace highraven
 enum class Look {
     Plain,
     Strong,
-    Bold, // of a title with news, beside a plain one
+    Bold, // the title of a session
     Dim,
     Small,
     SmallStrong, // a number to find at a glance
@@ -119,11 +119,13 @@ struct RowPart {
     bool isGuess = false;   // a badge that is only a broken outline, or a dot that is a ring
     bool isOutline = false; // a badge or a dot that is only a whole outline: it does not count yet
                             // (a dot that is a guess too has a broken one)
+    bool isSolid = false;   // a badge in its full color, with white text
     bool isRight = false;   // the text ends at the right edge
-    bool isBusy = false;    // a badge with such a dot before its text, or a meter or steps that a
-                            // light band glides along
+    bool isBusy = false;    // a badge with such a dot before its text, or a meter, steps or
+                            // segments that a light band glides along
     qreal share = 0;
     int stepsHeight = 0; // of steps under a meter; 0 for steps alone
+    int stepsGap = 0;    // between the two
     std::vector<std::pair<QColor, int>> segments;
     QString toolTip;
     QUrl link;
@@ -143,9 +145,6 @@ struct RowDrawing {
     const RowPart *partAt(const QPoint &position) const; // relative to the row
 };
 
-// Between a meter and the steps under it.
-inline constexpr int kBarsGap = 2;
-
 // The state's color, of medium lightness: for both themes, through RowStyle::inked() and fill().
 QColor colorOf(SessionState state);
 QColor colorOf(SessionStatus::Kind kind);
@@ -159,6 +158,7 @@ inline const QColor busy{0x25, 0x63, 0xeb};
 inline const QColor merged{0x93, 0x33, 0xea};
 inline const QColor unlanded{0xa1, 0x62, 0x07}; // work without a pull request
 inline const QColor notified{0xea, 0xb3, 0x08}; // yellow, so that it is not the amber of a wait
+inline const QColor news{0x25, 0x63, 0xeb};     // I have not seen it: only in a solid badge
 inline const QColor neutral{0x78, 0x78, 0x80};
 // Of what a session belongs to: only in outlines and pale tints, since the
 // states have colors like these.
@@ -211,6 +211,9 @@ public:
     // Smaller, in an outline of its color with no fill: what does not count yet.
     RowPart *outlineBadge(const QString &text, const QColor &color);
     int outlineBadgeWidth(const QString &text) const;
+    // Stronger than a badge, to find at a glance.
+    RowPart *solidBadge(const QString &text, const QColor &color);
+    int solidBadgeWidth(const QString &text) const;
     // Quieter than a badge: it names something, and says nothing of how it goes.
     RowPart *pill(const PillFace &face, int maxWidth = -1);
     RowPart *dot(const QColor &color, Symbol symbol = Symbol::Circle, int size = kDot);

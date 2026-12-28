@@ -25,13 +25,18 @@ data class RepoLine(
     /** The session does not work in it, or only looks at it while it changes another. */
     val isFaded: Boolean = false,
 ) {
-    /** What matters most is first: where the session works, then an open pull request or a release that goes on. */
+    /** What matters most is first: where checks run, then where the session works, then an open pull request. */
     internal val rank: Int
         get() = when {
-            isActive -> 0
-            pulls.any { it.isOpen } || hasRunningTag -> 1
-            else -> 2
+            hasRunningChecks -> 0
+            isActive -> 1
+            pulls.any { it.isOpen } -> 2
+            else -> 3
         }
+
+    private val hasRunningChecks: Boolean
+        get() = pulls.any { it.isOpen && it.checks?.isRunning == true } ||
+            status?.commit?.checks?.isRunning == true || hasRunningTag
 
     private val hasRunningTag: Boolean get() = status?.tags.orEmpty().any { it.checks?.isRunning == true }
 

@@ -36,7 +36,7 @@ using namespace Qt::StringLiterals;
 namespace
 {
 
-constexpr int kPreviewHeight = 230;
+constexpr int kPreviewHeight = 190;
 
 } // namespace
 
@@ -264,16 +264,19 @@ void PanelSettingsDialog::addView()
     if (m_isList) {
         m_group = new GroupEditor(m_settings.group, content);
         form->addRow(tr("Group by"), m_group);
-        m_groupColumns = addSwitch(form, tr("Show the groups side by side"), u"groupColumns"_s,
-                                   m_settings.groupColumns);
-        m_groupColumns->setToolTip(tr("Each group of the first level is a column, and the other "
-                                      "levels are headings in it. Without groups there is "
-                                      "nothing to show side by side."));
-        const auto canShowColumns = [this] {
-            m_groupColumns->setEnabled(!m_group->group().isEmpty());
-        };
-        connect(m_group, &GroupEditor::changed, this, canShowColumns);
-        canShowColumns();
+        m_groupView = new QComboBox(content);
+        m_groupView->setObjectName(u"groupView"_s);
+        m_groupView->setAttribute(Qt::WA_LayoutUsesWidgetRect);
+        for (const GroupView view : kGroupViews)
+            m_groupView->addItem(nameOf(view), int(view));
+        m_groupView->setCurrentIndex(m_groupView->findData(int(m_settings.groupView)));
+        m_groupView->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+        m_groupView->setToolTip(tr("Each group of the first level can be a column or a tab. The "
+                                   "other levels are headings in it."));
+        const auto canChooseView = [this] { m_groupView->setEnabled(!m_group->group().isEmpty()); };
+        connect(m_group, &GroupEditor::changed, this, canChooseView);
+        canChooseView();
+        form->addRow(tr("Show groups"), m_groupView);
         m_groupIcons = addSwitch(form, tr("Show the icons of the groups"), u"groupIcons"_s,
                                  m_settings.groupIcons);
         m_groupIcons->setToolTip(tr("A project, a machine, an account or an agent has the icon of "
@@ -284,6 +287,11 @@ void PanelSettingsDialog::addView()
         m_needsInputFirst->setToolTip(tr("Sessions that need input go before the others, and "
                                          "ended ones after them, whatever the list is sorted "
                                          "by."));
+        m_favoritesFirst = addSwitch(form, tr("Favorites first"), u"favoritesFirst"_s,
+                                     m_settings.favoritesFirst);
+        m_favoritesFirst->setToolTip(tr("Sessions marked as Favorite go before the others, "
+                                        "whatever the list is sorted by. With \"Needs input "
+                                        "first\", they go after those that need input."));
         addLayout(form);
     } else {
         m_columns.clear();
@@ -347,8 +355,8 @@ void PanelSettingsDialog::addColors()
                                 u"detailsBeside"_s, m_settings.detailsBeside);
     m_detailsBeside->setToolTip(tr("They open at the right, inside of this panel. A double "
                                    "click opens them in a window of their own either way. While "
-                                   "a panel with the session details goes by this list, they "
-                                   "show there instead."));
+                                   "a panel with the session details goes by this list and is "
+                                   "in sight, they show there instead."));
     column->addWidget(form);
     column->addStretch(1);
 }
@@ -538,9 +546,10 @@ SessionListSettings PanelSettingsDialog::settings() const
     settings.usesDashboardFilter = !m_ignoresDashboard->isChecked();
     if (m_group) {
         settings.group = m_group->group();
-        settings.groupColumns = m_groupColumns->isChecked();
+        settings.groupView = GroupView(m_groupView->currentData().toInt());
         settings.groupIcons = m_groupIcons->isChecked();
         settings.needsInputFirst = m_needsInputFirst->isChecked();
+        settings.favoritesFirst = m_favoritesFirst->isChecked();
         settings.order = SessionOrder(m_order->currentData().toInt());
         settings.reversed = m_direction->currentData().toBool();
         settings.thenBy = SessionOrder(m_thenBy->currentData().toInt());

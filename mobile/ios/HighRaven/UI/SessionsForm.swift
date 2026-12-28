@@ -68,6 +68,7 @@ struct SessionsForm: View {
                 }
             }
             Toggle("Needs input first", isOn: $settings.needsInputFirst)
+            Toggle("Favorites first", isOn: $settings.favoritesFirst)
         }
     }
 

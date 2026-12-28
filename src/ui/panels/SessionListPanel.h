@@ -3,6 +3,7 @@
 #include "ui/data/SessionListModel.h"
 #include "ui/panels/DataPanel.h"
 
+#include <QList>
 #include <QTimer>
 
 class QShortcut;
@@ -26,6 +27,8 @@ public:
     void setSettings(const QJsonObject &settings) override;
     QJsonObject settings() const override { return m_model->settings().toJson(); }
     QString counts() const override;
+    std::optional<int> itemCount() const override { return m_model->sessionCount(); }
+    void setItemCountWanted(bool isWanted) override { m_model->setCounting(isWanted); }
     void edit() override;
     void fillCellMenu(QMenu *menu) override; // the layouts
     bool hasSession(const QString &session) const override { return m_model->letsIn(session); }
@@ -33,10 +36,12 @@ public:
 
     // The session that is selected, or empty for none. While several are, the one from before.
     const QString &selectedSession() const { return m_selectedSession; }
-    // A panel with the details that goes by this list. While there is one, the details do not open
-    // beside the list.
-    void addDetailsPanel();
-    void removeDetailsPanel() { --m_detailsPanels; }
+    // A panel with the details that goes by this list. While one is in sight, the details do not
+    // open beside the list.
+    void addDetailsPanel(const QWidget *panel);
+    void removeDetailsPanel(const QWidget *panel) { m_detailsPanels.removeOne(panel); }
+    // Call it when such a panel comes in sight: the details beside the list close.
+    void giveWaySoon();
 
     // The context menu of a row, or of the empty area.
     void fillMenu(QMenu *menu, const QModelIndex &index);
@@ -59,6 +64,7 @@ protected:
     Message emptyMessage() const override;
     bool isEmpty() const override { return m_model->rowCount() == 0; }
     bool isLoaded() const override { return true; }
+    void showEvent(QShowEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
     bool eventFilter(QObject *watched, QEvent *event) override;
 
@@ -69,7 +75,7 @@ private:
     // What is done in a view of the sessions: the list, or one of the columns.
     void listenTo(RowListView *view);
     void repaintRows();
-    // The groups side by side or one under the other, as the settings have it.
+    // The groups one under the other, side by side or in tabs, as the settings have it.
     void placeGroups();
     void focusList();
     // These and fillMenu() take rows of the whole list.
@@ -79,14 +85,20 @@ private:
     // The details beside the list, or over it where there is no room for both.
     void showBeside(const QString &session);
     void placeSide();
-    bool showsBeside() const { return m_model->settings().detailsBeside && m_detailsPanels == 0; }
+    void giveWay();
+    bool isDetailsPanelInSight() const;
+    bool showsBeside() const
+    {
+        return m_model->settings().detailsBeside && !isDetailsPanelInSight();
+    }
     void takeSelection();
     void tellSelectedByUser();
     bool isNarrow() const;
     QList<SessionPointer> selected() const;
 
     SessionListModel *m_model = nullptr;
-    // All rows in one list. While the groups are columns it is hidden, and still has the selection.
+    // All rows in one list. While the groups are columns or tabs it is hidden, and still has the
+    // selection.
     RowListView *m_view = nullptr;
     SessionColumns *m_columns = nullptr;
     QStackedWidget *m_lists = nullptr; // these two
@@ -96,7 +108,7 @@ private:
     QTimer m_besideSoon; // a click that can still become a double click
     QString m_clicked;
     QString m_selectedSession;
-    int m_detailsPanels = 0;
+    QList<const QWidget *> m_detailsPanels;
     bool m_areRowsChanging = false;
     bool m_hasClickOpenedSide = false; // the last one
 };

@@ -264,8 +264,8 @@ void drawNoticePictures(const QString &file)
         qWarning("cannot write %s", qPrintable(file));
 }
 
-// The user has looked at some of the sample sessions since their news, so that plain and bold
-// titles are side by side.
+// The user has looked at some of the sample sessions since their news, so that titles
+// with the badge "New" and without are side by side.
 void lookAtSome(Board &board)
 {
     for (const auto *id :
@@ -609,7 +609,24 @@ struct Pictures {
             return feed && feed->model()->rowCount() > 10;
         });
         take(window, "sessions");
+        {
+            // The sessions in a tab that shows how many there are, in front and behind another.
+            const LayoutNode before = *window.store().layout(window.current());
+            LayoutNode layout = before;
+            LayoutNode &tabs = layout.children[1];
+            tabs.children.insert(tabs.children.begin(), layout.children[0]);
+            tabs.titles.insert(tabs.titles.begin(), "Favorites");
+            tabs.counted.assign(tabs.children.size(), false);
+            tabs.counted[0] = true;
+            tabs.current = 0;
+            window.store().setLayout(window.current(), tabs);
+            take(window, "tab-count");
+            window.store().setLayout(window.current(), layout::setCurrentTab(tabs, {}, 1));
+            take(window, "tab-count-behind");
+            window.store().setLayout(window.current(), before);
+        }
         columns(window, panels);
+        groupTabs(window, panels);
         colorsAndDetails(window, panels);
         PillLooks looks;
         for (const SessionPointer &known : panels.data.sessions().values()) {
@@ -787,6 +804,7 @@ struct Pictures {
         }
         tasks(window, panels);
         secondStatus(window, panels);
+        pullsInDetails(panels);
         setAside(window, panels);
 
         SessionListSettings settings;
@@ -1149,7 +1167,7 @@ struct Pictures {
         window.resize(1700, 950);
         testing::useLook(panels.data, {});
         panel->setSettings({{"group", QJsonArray{"project"}},
-                            {"group_columns", true},
+                            {"group_view", "columns"},
                             {"group_icons", true},
                             {"order", "title"},
                             {"pinned", QJsonArray{"project=example%2Fsite"}}});
@@ -1157,12 +1175,12 @@ struct Pictures {
         take(window, "sessions-columns");
         testing::useLook(panels.data, {});
         panel->setSettings({{"group", QJsonArray{"state"}},
-                            {"group_columns", true},
+                            {"group_view", "columns"},
                             {"group_colouring", "each"},
                             {"collapsed", QJsonArray{"state=error", "state=working"}}});
         take(window, "sessions-columns-by-state");
         panel->setSettings({{"group", QJsonArray{"category", "project"}},
-                            {"group_columns", true},
+                            {"group_view", "columns"},
                             {"group_colouring", "each"}});
         window.resize(1700, 600);
         settle();
@@ -1171,9 +1189,40 @@ struct Pictures {
         take(window, "sessions-columns-headings");
         window.resize(1700, 950);
         panel->setSettings(
-            {{"group", QJsonArray{"state"}}, {"group_columns", true}, {"details_beside", true}});
+            {{"group", QJsonArray{"state"}}, {"group_view", "columns"}, {"details_beside", true}});
         panel->showSession("claude:checkout");
         take(window, "sessions-columns-details");
+        panel->setSettings(original);
+        testing::useLook(panels.data, {});
+        window.resize(size);
+        settle();
+    }
+
+    // The groups in tabs: with and without colors, more than fit, and with headings in them.
+    void groupTabs(MainWindow &window, testing::RealPanels &panels) const
+    {
+        auto *panel = window.findChild<SessionListPanel *>();
+        const QJsonObject original = panel->settings();
+        const QSize size = window.size();
+        window.resize(1500, 900);
+        testing::useLook(panels.data, {});
+        panel->setSettings({{"group", QJsonArray{"project"}},
+                            {"group_view", "tabs"},
+                            {"group_icons", true},
+                            {"order", "title"},
+                            {"pinned", QJsonArray{"project=example%2Fsite"}}});
+        panel->showSession("claude:checkout");
+        take(window, "sessions-tabs");
+        panel->setSettings({{"group", QJsonArray{"category", "project"}},
+                            {"group_view", "tabs"},
+                            {"group_colouring", "each"}});
+        take(window, "sessions-tabs-headings");
+        panel->setSettings({{"group", QJsonArray{"state"}},
+                            {"group_view", "tabs"},
+                            {"group_colouring", "each"},
+                            {"group_tab", "state=working"}});
+        window.resize(1000, 700);
+        take(window, "sessions-tabs-narrow");
         panel->setSettings(original);
         testing::useLook(panels.data, {});
         window.resize(size);
@@ -1355,6 +1404,51 @@ struct Pictures {
         panel->setSettings({});
         for (const Session &session : std::as_const(originals))
             panels.data.put(session);
+    }
+
+    // Checks that run, and some of an older commit, with a pull request for each branch.
+    void pullsInDetails(testing::RealPanels &panels) const
+    {
+        const QString id = QStringLiteral("claude:checkout");
+        const Session original = panels.data.find(id)->session;
+        Session session = original;
+        session.repos.clear();
+        session.forge.clear();
+        const auto add = [&](const QString &branch, int number, const QString &title, int passed,
+                             int running, int queued) -> PullStatus & {
+            Repo repo;
+            repo.dir = branch;
+            repo.repo = QStringLiteral("github.com/example/shop");
+            repo.branch = branch;
+            repo.touchedAt = panels.data.asOf();
+            repo.changedAt = panels.data.asOf();
+            session.repos.append(repo);
+            PullStatus pull;
+            pull.number = number;
+            pull.url = QStringLiteral("https://github.com/example/shop/pull/%1").arg(number);
+            pull.title = title;
+            pull.state = QStringLiteral("open");
+            pull.polledAt = panels.data.asOf();
+            Checks &checks = pull.checks.emplace();
+            checks.passed = passed;
+            checks.running = running;
+            checks.queued = queued;
+            checks.total = passed + running + queued;
+            session.forge.append({repo.dir, repo.repo, {}, {pull}, {}, {}});
+            return session.forge.last().pulls.last();
+        };
+        PullStatus &conflicting =
+            add("clock-report", 56, "Record the clock of each report", 79, 0, 0);
+        conflicting.mergeable = QStringLiteral("conflicting");
+        conflicting.isUnpushed = true;
+        add("price-filter", 57, "Filter the products by their price", 78, 0, 0).isUnpushed = true;
+        add("search-page", 70, "Search in the names and the descriptions", 5, 27, 90);
+        panels.data.put(session);
+        SessionDetails *details = panels.windows.open(id);
+        settle();
+        take(*details, "details-pull-requests");
+        details->close();
+        panels.data.put(original);
     }
 
     // A question that is set aside, in the list and in the details.

@@ -129,7 +129,7 @@ QWidget *SessionLayoutDialog::makeChoices()
                                {{tr("At the right"), SessionLook::Pills::Right},
                                 {tr("At the left"), SessionLook::Pills::Left}})
         ->setToolTip(tr("At the left they follow the title, or the status where the title is on a "
-                        "line of its own. A narrow panel always has them at the left."));
+                        "line of its own."));
 
     using Progress = SessionLook::Progress;
     using Branches = SessionLook::Branches;

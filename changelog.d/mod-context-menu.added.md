@@ -1,0 +1,1 @@
+- **Open in High Raven** in Claude's desktop app: a right click in a conversation opens the dashboard with that session selected. Press **Update Hooks** in **Coding Agents** to get it, for new sessions.

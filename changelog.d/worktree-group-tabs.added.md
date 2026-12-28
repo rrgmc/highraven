@@ -1,0 +1,1 @@
+- A session list can show each group of its first level in a tab, with the name, the counts and the color of the group on the tab. The other levels stay as headings in it. Choose **Each in a tab** at **Show groups** in **Edit Panel…**, under **View**.

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -30,7 +31,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -39,6 +39,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -87,6 +88,7 @@ import com.rangelreale.highraven.meaning.shownProgress
 import com.rangelreale.highraven.meaning.simplified
 import com.rangelreale.highraven.notices.NoticeText
 import java.time.Instant
+import kotlin.math.roundToInt
 
 /**
  * A session in a view: what the desktop's row has, in lines of their own (docs/mobile.md, "A session's row").
@@ -143,34 +145,58 @@ internal fun SessionRow(
 }
 
 /**
- * Bold for news that I have not seen, and else plain, so that the bold ones stand out. The collector
- * alone decides it (docs/design.md, "A session's line"). TalkBack says it with the title.
+ * Bold, so that it is found at a glance. While the session has news that I have not seen, the badge "New" is
+ * after it. The collector alone decides that (docs/design.md, "A session's line"). TalkBack says it with
+ * the title.
  */
 @Composable
 private fun Title(session: Session, color: Color, modifier: Modifier) {
     val text = titleOf(session)
-    val plain = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Normal)
-    if (!session.isUnseen) return Text(text, modifier, color, style = plain, maxLines = TITLE_LINES, overflow = TextOverflow.Ellipsis)
+    val style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+    if (!session.isUnseen) return Text(text, modifier, color, style = style, maxLines = TITLE_LINES, overflow = TextOverflow.Ellipsis)
     val measurer = rememberTextMeasurer()
-    Text(
-        text,
-        modifier
-            .semantics { contentDescription = "$text, ${Texts.UNSEEN}" }
-            // Bold letters are wider. A title that they would give another line is cut instead, so that
-            // the row has the same height with news and without.
-            .layout { measurable, constraints ->
-                val height = measurer.measure(
-                    text, plain, TextOverflow.Ellipsis, maxLines = TITLE_LINES, constraints = Constraints(maxWidth = constraints.maxWidth),
-                ).size.height
-                val box = measurable.measure(constraints.copy(minHeight = 0, maxHeight = minOf(height, constraints.maxHeight)))
-                layout(box.width, box.height) { box.place(0, 0) }
-            },
-        color,
-        style = plain.copy(fontWeight = FontWeight.Bold),
-        maxLines = TITLE_LINES,
-        overflow = TextOverflow.Ellipsis,
-    )
+    Layout(
+        {
+            Text(
+                text,
+                Modifier.semantics { contentDescription = "$text, ${Texts.UNSEEN}" },
+                color,
+                style = style,
+                maxLines = TITLE_LINES,
+                overflow = TextOverflow.Ellipsis,
+            )
+            NewBadge()
+        },
+        modifier,
+    ) { (titlePart, badgePart), constraints ->
+        val badge = badgePart.measure(Constraints())
+        val beside = badge.width + 6.dp.roundToPx()
+        // The two are as high as the title alone, or all rows below would move once the session is seen.
+        // A title that has no room beside the badge is cut.
+        val alone = measurer.measure(text, style, TextOverflow.Ellipsis, maxLines = TITLE_LINES, constraints = Constraints(maxWidth = constraints.maxWidth))
+        val room = if (constraints.hasBoundedWidth) maxOf(0, constraints.maxWidth - beside) else Constraints.Infinity
+        val title = titlePart.measure(Constraints(maxWidth = room, maxHeight = minOf(alone.size.height, constraints.maxHeight)))
+        layout(minOf(title.width + beside, constraints.maxWidth), title.height) {
+            title.placeRelative(0, 0)
+            // In the middle of the first line. A little of it can be above and below.
+            badge.placeRelative(title.width + beside - badge.width, ((alone.getLineBottom(0) - badge.height) / 2).roundToInt())
+        }
+    }
 }
+
+/** Stronger than the other badges, to find at a glance. */
+@Composable
+private fun NewBadge() = Text(
+    Texts.NEW_BADGE,
+    Modifier.clearAndSetSemantics { testTag = NEW_BADGE_TAG }.background(newsColor, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
+    color = Color.White,
+    fontWeight = FontWeight.SemiBold,
+    style = MaterialTheme.typography.labelMedium,
+    maxLines = 1,
+)
+
+/** For the tests: TalkBack has it with the title, and never alone. */
+internal const val NEW_BADGE_TAG = "new"
 
 private const val TITLE_LINES = 2
 
@@ -380,7 +406,7 @@ private fun ProgressLine(progress: ShownProgress, now: Instant) {
     IconLine(R.drawable.ic_tasks, quiet, height) {
         if (progress.steps.isNotEmpty() || progress.percent != null) {
             Box(Modifier.height(height), contentAlignment = Alignment.Center) {
-                ProgressBars(progress, Modifier.width(60.dp), stepsUnder = 3.dp)
+                ProgressBars(progress, BarsLook.Row, Modifier.width(60.dp))
             }
         }
         if (progress.percent != null && (progress.steps.isEmpty() || progress.hasOwnShare)) {
@@ -402,26 +428,34 @@ private fun ProgressLine(progress: ShownProgress, now: Instant) {
     }
 }
 
+/** How high the bars of a session's progress are, and the color of the steps that are done. */
+internal enum class BarsLook(val height: Dp, val stepsUnder: Dp, val gap: Dp, val done: Tone) {
+    /** Both fit in a line of text. */
+    Row(height = 6.dp, stepsUnder = 3.dp, gap = 2.dp, done = Tone.Busy),
+
+    /** There is more room, and the steps have the colors of the checklist under them. */
+    Page(height = 10.dp, stepsUnder = 8.dp, gap = 6.dp, done = Tone.Good),
+}
+
 /**
- * A whole bar, or one with a piece for each step of its list, or the pieces, [stepsUnder] high,
- * under the whole one when it has a share of its own. The pieces are gray when the list may be out of date.
+ * A whole bar, or one with a piece for each step of its list, or the pieces under the whole one when it has a
+ * share of its own. The pieces are gray when the list may be out of date.
  */
 @Composable
-internal fun ProgressBars(progress: ShownProgress, modifier: Modifier, stepsUnder: Dp) =
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+internal fun ProgressBars(progress: ShownProgress, look: BarsLook, modifier: Modifier) =
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(look.gap)) {
         val hasWhole = progress.steps.isEmpty() || progress.hasOwnShare
-        if (hasWhole && progress.percent != null) ProgressBar(progress.percent, progress.isShareOld, Modifier.fillMaxWidth())
+        if (hasWhole && progress.percent != null) ProgressBar(progress.percent, progress.isShareOld, look, Modifier.fillMaxWidth())
         if (progress.steps.isNotEmpty()) {
-            StepsBar(progress.steps, progress.isOld, Modifier.fillMaxWidth(), if (hasWhole) stepsUnder else 6.dp)
+            StepsBar(progress.steps, progress.isOld, look.done, if (hasWhole) look.stepsUnder else look.height, Modifier.fillMaxWidth())
         }
     }
 
 /** Only drawn: the percentage beside it says the same. */
 @Composable
-internal fun ProgressBar(percent: Int, isOld: Boolean, modifier: Modifier = Modifier) {
+internal fun ProgressBar(percent: Int, isOld: Boolean, look: BarsLook, modifier: Modifier = Modifier) {
     val tone = if (isOld) Tone.Neutral else if (percent == 100) Tone.Good else Tone.Busy
-    val shape = RoundedCornerShape(3.dp)
-    Box(modifier.height(6.dp).clip(shape).background(MaterialTheme.colorScheme.surfaceVariant)) {
+    Box(modifier.height(look.height).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)) {
         Box(Modifier.fillMaxHeight().fillMaxWidth(percent / 100f).background(tone.shades.mark))
     }
 }
@@ -658,7 +692,7 @@ private fun PullsSummaryLine(summary: PullsSummary) {
         checks?.failed?.takeIf { it > 0 }?.let { stringResource(R.string.checks_failed, it) },
         left?.let { stringResource(R.string.checks_left, it) },
     ) + (live + waits + tags + over).map { it.first }
-    IconLine(R.drawable.ic_branch, MaterialTheme.colorScheme.onSurfaceVariant, badgeHeight()) {
+    IconLine(R.drawable.ic_pulls, MaterialTheme.colorScheme.onSurfaceVariant, badgeHeight()) {
         SummaryParts(Modifier.weight(1f).heightIn(min = badgeHeight()).clearAndSetSemantics { contentDescription = spoken.joinToString(", ") }) {
             if (checks != null) {
                 ChecksBar(checks, Modifier.layoutId(SummaryPart.Bar).width(48.dp))

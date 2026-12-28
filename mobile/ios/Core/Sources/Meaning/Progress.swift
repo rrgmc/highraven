@@ -170,9 +170,13 @@ extension Session {
         return progress.total != tasks.count || progress.done != tasks.completed
     }
 
+    /// The age of its report counts from here. It paused its reports while it waited for me, and did no work
+    /// meanwhile, so the last one is as good as new when they go on.
+    var progressCountsFrom: Instant? { [progressAt, progressResumedAt].compactMap(\.self).max() }
+
     /// And no newer report is about to come: one that reports at an interval may leave out one.
     public func isProgressOutdated(now: Instant) -> Bool {
-        wasAskedSinceReport && now >= progressAt.orOldest.adding(seconds: 2 * (progress?.everySeconds ?? 0))
+        wasAskedSinceReport && now >= progressCountsFrom.orOldest.adding(seconds: 2 * (progress?.everySeconds ?? 0))
     }
 
     /// What it reported. Once I asked something else, one of 100% is dropped at once, as it says nothing of
@@ -180,32 +184,35 @@ extension Session {
     public func reportToShow(now: Instant) -> SessionProgress? {
         guard let progress, wasAskedSinceReport else { return progress }
         let shows = progress.everySeconds > 0 ? intervalsShown * progress.everySeconds : outdatedReportShows
-        return progress.percent == 100 || now >= progressAt.orOldest.adding(seconds: shows) ? nil : progress
+        return progress.percent == 100 || now >= progressCountsFrom.orOldest.adding(seconds: shows) ? nil : progress
     }
 
     /// How many seconds it may still need, by what it reported (docs/protocol.md, "Progress"). Nil when it did
     /// not say, when that time is over, or when the report says nothing of now.
     public func reportedLeft(now: Instant) -> Int? {
-        guard let progress, progress.etaSeconds > 0, progress.percent != 100, let progressAt, state != .ended,
-            !isProgressOutdated(now: now)
+        guard let progress, progress.etaSeconds > 0, progress.percent != 100, let from = progressCountsFrom,
+            state != .ended, !isProgressOutdated(now: now)
         else { return nil }
         // The work has not begun, and nobody knows when it will.
         if !progress.after.isEmpty { return progress.etaSeconds }
         // While nothing goes on, the work that is left stays as much as it was.
         let isStopped = [.finished, .idle, .needsInput, .error].contains(state)
         let until = isStopped ? min(stateSince ?? now, now) : now
-        let left = progress.etaSeconds - max(0, progressAt.seconds(to: until))
+        let left = progress.etaSeconds - max(0, from.seconds(to: until))
         return left > 0 ? left : nil
     }
 
     /// When its next progress report or summary comes, when they do at an interval.
     public func progressSchedule(now: Instant) -> ReportSchedule? {
         guard let progress, state != .ended else { return nil }
-        return ReportSchedule(after: progressAt, every: progress.everySeconds, until: progress.until, now: now)
+        return ReportSchedule(
+            after: progressCountsFrom, every: progress.everySeconds, until: progress.until, now: now)
     }
     public func summarySchedule(now: Instant) -> ReportSchedule? {
         if summary.isEmpty || state == .ended { return nil }
-        return ReportSchedule(after: summaryAt, every: summaryEverySeconds, until: summaryUntil, now: now)
+        return ReportSchedule(
+            after: [summaryAt, summaryResumedAt].compactMap(\.self).max(), every: summaryEverySeconds,
+            until: summaryUntil, now: now)
     }
 
     /// How many seconds the checks of its open pull requests still run, the longest of them. Nil for less than

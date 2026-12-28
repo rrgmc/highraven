@@ -299,9 +299,9 @@ private struct Reported: View {
                 }
             }
             if let shown, shown.hasReport || !shown.steps.isEmpty {
-                ProgressBars(progress: shown, stepsUnder: 5)
+                ProgressBars(progress: shown, look: .page)
             } else if let percent = progress.percent {
-                Meter(percent: percent, isOld: isOld)
+                Meter(percent: percent, isOld: isOld, look: .page)
             }
             if let wait = known.waitText { Text(wait).font(.subheadline) }
             ForEach(progress.lines, id: \.self) { Text($0).font(.subheadline).textSelection(.enabled) }
@@ -481,6 +481,7 @@ private struct Repositories: View {
                     }
                     if pull.mergeable == "conflicting" { Badge("conflict", .bad, form: .outlined) }
                     if pull.mergeQueue > 0 { Badge("queue \(pull.mergeQueue)", .busy, form: .outlined) }
+                    if pull.isUnpushed { Badge("unpushed commits", .neutral, form: .outlined) }
                 }
             }
         }

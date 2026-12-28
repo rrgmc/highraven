@@ -278,6 +278,7 @@ void SettingsDialog::addNotifications(const Parts &parts)
     m_onlyInUse = card->addSwitch(u"onlyInUse"_s, tr("Only when I use this computer"),
                                   m_notices->isOnlyInUse());
     m_onlyInUse->setToolTip(tr("While you use another computer, that one shows them."));
+    addSounds(*page);
 
     if (parts.openNoticeRules) {
         SettingsCard *all = page->addCard(tr("All computers"));
@@ -293,12 +294,45 @@ void SettingsDialog::addNotifications(const Parts &parts)
 
     const auto update = [this] {
         m_onlyInUse->setEnabled(m_notify->isChecked());
+        m_soundCard->setEnabled(m_notify->isChecked());
         m_whichMachines->setEnabled(m_notify->isChecked());
         for (QCheckBox *machine : std::as_const(m_machines))
             machine->setEnabled(m_notify->isChecked());
     };
     connect(m_notify, &QCheckBox::toggled, this, update);
     update();
+}
+
+void SettingsDialog::addSounds(SettingsPage &page)
+{
+    SettingsCard *card = page.addCard(tr("Sounds"));
+    m_soundCard = card;
+    const auto add = [this, card](const QString &name, const QString &text, const QString &chosen) {
+        auto *field = new QWidget(card);
+        auto *row = new QHBoxLayout(field);
+        row->setContentsMargins({});
+        auto *sounds = new QComboBox(field);
+        sounds->setObjectName(name);
+        sounds->addItem(tr("None"), QString());
+        sounds->addItem(tr("Default"), kDefaultSound);
+        for (const SystemSound &sound : systemSounds())
+            sounds->addItem(sound.text, sound.name);
+        sounds->setCurrentIndex(sounds->findData(knownSound(chosen)));
+        QPushButton *hear = makeButton(name + u"Try"_s, tr("Try"), field);
+        hear->setToolTip(tr("Shows an example of a notification, with this sound. You hear nothing "
+                            "when the system's settings turn the sound off."));
+        connect(hear, &QPushButton::clicked, this,
+                [this, sounds] { m_notices->showExample(sounds->currentData().toString()); });
+        row->addWidget(sounds);
+        row->addWidget(hear);
+        card->addRow(text, field);
+        return sounds;
+    };
+    const NoticeSounds &chosen = m_notices->sounds();
+    m_sounds.questions = add(u"soundOfQuestions"_s, tr("Questions"), chosen.questions);
+    m_sounds.failures =
+        add(u"soundOfFailures"_s, tr("Failed turns and stuck sessions"), chosen.failures);
+    m_sounds.others = add(u"soundOfOthers"_s, tr("Everything else"), chosen.others);
 }
 
 void SettingsDialog::addMachines(SettingsPage &page)
@@ -435,6 +469,11 @@ QString SettingsDialog::apply()
     QString error;
     if (m_onlyInUse->isChecked() != m_notices->isOnlyInUse() &&
         !m_notices->setOnlyInUse(m_onlyInUse->isChecked(), &error))
+        return error;
+    const NoticeSounds sounds{.questions = m_sounds.questions->currentData().toString(),
+                              .failures = m_sounds.failures->currentData().toString(),
+                              .others = m_sounds.others->currentData().toString()};
+    if (sounds != m_notices->sounds() && !m_notices->setSounds(sounds, &error))
         return error;
     // Turned off, the choice of machines cannot be changed, and one without any is not taken.
     if (m_notify->isChecked() && machines() != m_notices->machines() &&

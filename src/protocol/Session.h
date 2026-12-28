@@ -132,9 +132,13 @@ struct Session {
     // asked.
     int summaryEverySeconds = 0;
     Time summaryUntil{};
+    // When its summaries went on after a pause, if none came since. The next one is due one
+    // interval after it.
+    Time summaryResumedAt{};
 
     std::optional<Progress> progress; // the last one that it reported
     Time progressAt{};
+    Time progressResumedAt{}; // the same of its reports
 
     QList<Repo> repos;     // most recently touched first
     QList<PullLink> pulls; // most recently linked first
@@ -191,6 +195,7 @@ struct Session {
     // Its level keeps it out of my way: dimmed, and with nothing that counts. It goes after the
     // others then (docs/protocol.md, "Attention").
     bool isApart() const { return attention && attention->dimmed && !attention->counts; }
+    bool isFavorite() const { return switches.contains(kFavoriteSwitch); }
     // It has news from after I last looked. It says nothing of whose move it is.
     bool isUnseen() const { return isSet(unseenSince); }
     // The session was asked something after its summary was written.
@@ -206,6 +211,9 @@ struct Session {
     // I asked it something after it reported its progress. A prompt of its own goes on with the
     // same work.
     bool wasAskedSinceReport() const { return progress && progressAt < myPromptAt; }
+    // Its age counts from here. It paused its reports while it waited for me, and did no work
+    // meanwhile, so the last one is as good as new when they go on.
+    Time progressCountsFrom() const { return std::max(progressAt, progressResumedAt); }
     // It counted other things than the steps of its list, or its list as it stood at another time.
     bool reportsAnotherCount() const
     {

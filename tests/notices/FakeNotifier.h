@@ -44,6 +44,7 @@ struct Shown {
     QList<Notice> list;
     QStringList names;           // of those in `list`
     QList<NoticeAction> actions; // the same
+    QStringList sounds;          // the same
     QStringList withdrawn;
     std::atomic<Notifier::Setting> setting = Notifier::Setting::On;
     std::atomic<bool> fails = false;
@@ -83,7 +84,7 @@ public:
     }
 
     bool show(const Notice &notice, const NoticeAction &action, const QString &name,
-              QString *error) override
+              const QString &sound, QString *error) override
     {
         if (m_shown.fails) {
             *error = QStringLiteral("the system said no");
@@ -93,6 +94,7 @@ public:
         m_shown.list << notice;
         m_shown.names << name;
         m_shown.actions << action;
+        m_shown.sounds << sound;
         return true;
     }
     void withdraw(const QStringList &names) override

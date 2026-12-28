@@ -1,4 +1,5 @@
 #include "platform/notify/Notifier.h"
+#include "platform/notify/SystemSounds.h"
 
 #include "protocol/NoticeText.h"
 
@@ -25,7 +26,9 @@ const QString kPath = u"/org/freedesktop/Notifications"_s;
 // Of what the notification can do: its click, which has this name in the specification, and ours.
 const QString kDefault = u"default"_s;
 const QString kOpen = u"open"_s;
-const QString kPicture = u"image-path"_s; // a hint: the picture beside the text
+const QString kPicture = u"image-path"_s;     // a hint: the picture beside the text
+const QString kSound = u"sound-name"_s;       // a hint: one of the desktop's own sounds
+const QString kNoSound = u"suppress-sound"_s; // a hint, for a desktop that would make one by itself
 constexpr int kAnswerMs = 5000;
 // Why NotificationClosed came: the user did it. 1 is that its time was over, and 3 our own call.
 constexpr uint kDismissed = 2;
@@ -47,7 +50,7 @@ public:
     }
 
     bool show(const Notice &notice, const NoticeAction &action, const QString &name,
-              QString *error) override
+              const QString &sound, QString *error) override
     {
         QStringList actions{kDefault, u"Open"_s};
         if (!action.isEmpty())
@@ -59,6 +62,11 @@ public:
         QVariantMap hints;
         if (!file.isEmpty())
             hints.insert(kPicture, QUrl::fromLocalFile(file).toString(QUrl::FullyEncoded));
+        const QString known = knownSound(sound);
+        if (known.isEmpty())
+            hints.insert(kNoSound, true);
+        else
+            hints.insert(kSound, known == kDefaultSound ? u"message-new-instant"_s : known);
         QDBusMessage call = QDBusMessage::createMethodCall(kService, kPath, kService, u"Notify"_s);
         // The body may hold markup, so what looks like it is escaped.
         call << u"High Raven"_s << 0U << u""_s << lines.title << body.join(u'\n').toHtmlEscaped()

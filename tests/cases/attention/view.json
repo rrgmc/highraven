@@ -628,6 +628,173 @@
         "needs_input": 0,
         "list": ["d", "b", "c", "a"]
       }
+    },
+    {
+      "name": "favorites first: after what needs input",
+      "why": "A favorite that ended goes with the others of them, and one that is out of my way does not.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "attention": {
+          "levels": [
+            {"id": "normal", "name": "Normal", "about": "As the settings say.", "icon": "lucide:bell", "default": true},
+            {"id": "muted", "name": "Muted", "about": "Never counts.", "icon": "lucide:bell-off"}
+          ],
+          "switches": [
+            {"id": "ongoing", "name": "Ongoing", "about": "A merge does not finish it.", "icon": "lucide:infinity"},
+            {"id": "favorite", "name": "Favorite", "about": "Easy to find.", "icon": "lucide:star"}
+          ]
+        },
+        "settings": {"group": [], "needs_input_first": true, "favorites_first": true, "order": "last_activity"},
+        "sessions": [
+          {"id": "asks", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:50:00.000Z"},
+          {"id": "asks-favorite", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:49:00.000Z", "switches": ["favorite"]},
+          {"id": "may-ask", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:51:00.000Z", "state_confidence": "inferred"},
+          {"id": "working", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:58:00.000Z"},
+          {"id": "working-favorite", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:52:00.000Z", "switches": ["favorite"]},
+          {"id": "ongoing", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:57:00.000Z", "switches": ["ongoing"]},
+          {"id": "ended", "state": "ended", "project": "example/shop", "last_event_at": "2026-12-18T11:59:00.000Z"},
+          {"id": "ended-favorite", "state": "ended", "project": "example/shop", "last_event_at": "2026-12-18T11:53:00.000Z", "switches": ["favorite"]},
+          {"id": "muted-favorite", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:56:00.000Z", "attention": {"level": "muted", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": true}, "switches": ["favorite"]}
+        ]
+      },
+      "expected": {
+        "count": 9,
+        "needs_input": 3,
+        "list": ["asks", "asks-favorite", "may-ask", "ended-favorite", "working-favorite", "working", "ongoing", "muted-favorite", "ended"]
+      }
+    },
+    {
+      "name": "favorites first: alone",
+      "why": "Then one that needs input has no place of its own.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "attention": {
+          "levels": [
+            {"id": "normal", "name": "Normal", "about": "As the settings say.", "icon": "lucide:bell", "default": true},
+            {"id": "muted", "name": "Muted", "about": "Never counts.", "icon": "lucide:bell-off"}
+          ],
+          "switches": [
+            {"id": "ongoing", "name": "Ongoing", "about": "A merge does not finish it.", "icon": "lucide:infinity"},
+            {"id": "favorite", "name": "Favorite", "about": "Easy to find.", "icon": "lucide:star"}
+          ]
+        },
+        "settings": {"group": [], "needs_input_first": false, "favorites_first": true, "order": "last_activity"},
+        "sessions": [
+          {"id": "asks", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:50:00.000Z"},
+          {"id": "asks-favorite", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:49:00.000Z", "switches": ["favorite"]},
+          {"id": "may-ask", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:51:00.000Z", "state_confidence": "inferred"},
+          {"id": "working", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:58:00.000Z"},
+          {"id": "working-favorite", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:52:00.000Z", "switches": ["favorite"]},
+          {"id": "ongoing", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:57:00.000Z", "switches": ["ongoing"]},
+          {"id": "ended", "state": "ended", "project": "example/shop", "last_event_at": "2026-12-18T11:59:00.000Z"},
+          {"id": "ended-favorite", "state": "ended", "project": "example/shop", "last_event_at": "2026-12-18T11:53:00.000Z", "switches": ["favorite"]},
+          {"id": "muted-favorite", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:56:00.000Z", "attention": {"level": "muted", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": true}, "switches": ["favorite"]}
+        ]
+      },
+      "expected": {
+        "count": 9,
+        "needs_input": 3,
+        "list": ["ended-favorite", "working-favorite", "asks-favorite", "ended", "working", "ongoing", "may-ask", "asks", "muted-favorite"]
+      }
+    },
+    {
+      "name": "favorites first: the oldest activity first in each part",
+      "why": "Turning the order round never puts them last.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "attention": {
+          "levels": [
+            {"id": "normal", "name": "Normal", "about": "As the settings say.", "icon": "lucide:bell", "default": true},
+            {"id": "muted", "name": "Muted", "about": "Never counts.", "icon": "lucide:bell-off"}
+          ],
+          "switches": [
+            {"id": "ongoing", "name": "Ongoing", "about": "A merge does not finish it.", "icon": "lucide:infinity"},
+            {"id": "favorite", "name": "Favorite", "about": "Easy to find.", "icon": "lucide:star"}
+          ]
+        },
+        "settings": {"group": [], "needs_input_first": true, "favorites_first": true, "order": "last_activity", "reversed": true},
+        "sessions": [
+          {"id": "asks", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:50:00.000Z"},
+          {"id": "asks-favorite", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:49:00.000Z", "switches": ["favorite"]},
+          {"id": "may-ask", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:51:00.000Z", "state_confidence": "inferred"},
+          {"id": "working", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:58:00.000Z"},
+          {"id": "working-favorite", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:52:00.000Z", "switches": ["favorite"]},
+          {"id": "ongoing", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:57:00.000Z", "switches": ["ongoing"]},
+          {"id": "ended", "state": "ended", "project": "example/shop", "last_event_at": "2026-12-18T11:59:00.000Z"},
+          {"id": "ended-favorite", "state": "ended", "project": "example/shop", "last_event_at": "2026-12-18T11:53:00.000Z", "switches": ["favorite"]},
+          {"id": "muted-favorite", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:56:00.000Z", "attention": {"level": "muted", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": true}, "switches": ["favorite"]}
+        ]
+      },
+      "expected": {
+        "count": 9,
+        "needs_input": 3,
+        "list": ["asks-favorite", "asks", "may-ask", "working-favorite", "ended-favorite", "ongoing", "working", "muted-favorite", "ended"]
+      }
+    },
+    {
+      "name": "favorites first: not chosen",
+      "why": "It is off at first.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "attention": {
+          "levels": [
+            {"id": "normal", "name": "Normal", "about": "As the settings say.", "icon": "lucide:bell", "default": true},
+            {"id": "muted", "name": "Muted", "about": "Never counts.", "icon": "lucide:bell-off"}
+          ],
+          "switches": [
+            {"id": "ongoing", "name": "Ongoing", "about": "A merge does not finish it.", "icon": "lucide:infinity"},
+            {"id": "favorite", "name": "Favorite", "about": "Easy to find.", "icon": "lucide:star"}
+          ]
+        },
+        "settings": {"group": [], "needs_input_first": true, "order": "last_activity"},
+        "sessions": [
+          {"id": "asks", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:50:00.000Z"},
+          {"id": "asks-favorite", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:49:00.000Z", "switches": ["favorite"]},
+          {"id": "may-ask", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:51:00.000Z", "state_confidence": "inferred"},
+          {"id": "working", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:58:00.000Z"},
+          {"id": "working-favorite", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:52:00.000Z", "switches": ["favorite"]},
+          {"id": "ongoing", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:57:00.000Z", "switches": ["ongoing"]},
+          {"id": "ended", "state": "ended", "project": "example/shop", "last_event_at": "2026-12-18T11:59:00.000Z"},
+          {"id": "ended-favorite", "state": "ended", "project": "example/shop", "last_event_at": "2026-12-18T11:53:00.000Z", "switches": ["favorite"]},
+          {"id": "muted-favorite", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:56:00.000Z", "attention": {"level": "muted", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": true}, "switches": ["favorite"]}
+        ]
+      },
+      "expected": {
+        "count": 9,
+        "needs_input": 3,
+        "list": ["asks", "asks-favorite", "may-ask", "working", "ongoing", "working-favorite", "muted-favorite", "ended", "ended-favorite"]
+      }
+    },
+    {
+      "name": "favorites first: within each group",
+      "why": "The groups keep their own order.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "attention": {
+          "levels": [
+            {"id": "normal", "name": "Normal", "about": "As the settings say.", "icon": "lucide:bell", "default": true},
+            {"id": "muted", "name": "Muted", "about": "Never counts.", "icon": "lucide:bell-off"}
+          ],
+          "switches": [
+            {"id": "ongoing", "name": "Ongoing", "about": "A merge does not finish it.", "icon": "lucide:infinity"},
+            {"id": "favorite", "name": "Favorite", "about": "Easy to find.", "icon": "lucide:star"}
+          ]
+        },
+        "settings": {"group": ["project"], "needs_input_first": true, "favorites_first": true, "order": "last_activity"},
+        "sessions": [
+          {"id": "working", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:58:00.000Z"},
+          {"id": "working-favorite", "state": "working", "project": "example/site", "last_event_at": "2026-12-18T11:52:00.000Z", "switches": ["favorite"]},
+          {"id": "ongoing", "state": "working", "project": "example/site", "last_event_at": "2026-12-18T11:57:00.000Z", "switches": ["ongoing"]}
+        ]
+      },
+      "expected": {
+        "count": 3,
+        "needs_input": 0,
+        "list": [
+          {"group": "project", "value": "example/shop", "label": "example/shop", "path": "project=example%2Fshop", "count": 1, "list": ["working"]},
+          {"group": "project", "value": "example/site", "label": "example/site", "path": "project=example%2Fsite", "count": 2, "list": ["working-favorite", "ongoing"]}
+        ]
+      }
     }
   ]
 }
