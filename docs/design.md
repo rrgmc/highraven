@@ -252,7 +252,7 @@ Both may decide that the same session needs me.
 
 ### The toolbar
 
-Over the tabs, every window has a row for the whole program: **Pause Updates** (or Resume), **Accounts**, [**Usage**](#account-usage), [**Session Layouts**](#the-window-session-layouts), [**Customize Pills**](pills.md#where-looks-are-kept) and, while the tray is used, **Settings**. The next section has the switches of what shows, **Fold Branches** and **Stay on Top**. Then come the [quick filters](#quick-filters), and the search at its end. **View > Toolbar** hides it in every window, and `ui/state.json` keeps the choice. Its buttons have a border and a face, also without the mouse over them, and one with a filter chosen stays down in the highlight color. On macOS they look as the title bar's do and show only their icons. **A tooltip is the name of the button,** with no explanation: "Session Layouts". It adds only what the icon cannot show, such as a key or the filter that is chosen.
+Over the tabs, every window has a row for the whole program: **Pause Updates** (or Resume), **Accounts**, [**Usage**](#account-usage), [**Session Layouts**](#the-window-session-layouts), [**Customize Pills**](pills.md#where-looks-are-kept) and, while the tray is used, **Settings**. The next section has the switches of what shows, **Fold Branches**, **Fold Summaries** and **Stay on Top**. Then come the [quick filters](#quick-filters), and the search at its end. **View > Toolbar** hides it in every window, and `ui/state.json` keeps the choice. Its buttons have a border and a face, also without the mouse over them, and one with a filter chosen stays down in the highlight color. On macOS they look as the title bar's do and show only their icons. **A tooltip is the name of the button,** with no explanation: "Session Layouts". It adds only what the icon cannot show, such as a key or the filter that is chosen.
 
 **Each command is in the menu of the main window too:** Settings under **File** (on macOS in the app's own menu), the others under **View**. The quick filters are not. **Usage** opens its list under its button, or at the top of the window while the toolbar is hidden. The menu of a detached dashboard has only Stay on Top.
 
@@ -263,6 +263,8 @@ Over the tabs, every window has a row for the whole program: **Pause Updates** (
 - **On macOS a program in full screen** has a Space of its own, and the window does not show there.
 
 **Fold Branches** hides the [lines of the repositories and branches](#a-sessions-line) in every session list, and shows them again. The pull requests then go beside the titles. It changes no panel's settings, and `ui/state.json` keeps it.
+
+**Fold Summaries** does the same for the line of the summary in every session list. My own note goes too, as it takes the place of the summary. What a session asks, its progress and why it failed stay.
 
 ### Window color
 
@@ -641,7 +643,7 @@ A **session layout** says how [a session's line](#a-sessions-line) looks in a li
 - **No layout hides** the title, a question, why a session failed, the badges such as "possibly stuck", or the edge of a row. What a layout hides is still in the [details window](#session-details).
 - **Four layouts are built in.** Their choices can be changed, and **Reset** puts them back as they came. They cannot be renamed or deleted, as a list falls back to Full. [What they choose](#the-built-in-layouts) is below.
 - **One layout is the default,** at first Full. A list that has chosen none follows it, as a new one does, and so does a list whose layout is gone.
-- **[Fold Branches](#the-toolbar)** stays on top of any layout. The filter, groups, order, group colors, archived sessions and the details beside the list are the panel's own.
+- **[Fold Branches and Fold Summaries](#the-toolbar)** stay on top of any layout. The filter, groups, order, group colors, archived sessions and the details beside the list are the panel's own.
 - **One list of lines** (`SessionLines`) says which lines a row has, for the layout and the width. Both the height of the row and its drawing come from it. The delegate keeps it until the session, the layout or the time changes.
 
 #### The window Session Layouts

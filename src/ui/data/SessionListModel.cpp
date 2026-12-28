@@ -517,6 +517,7 @@ SessionListModel::SessionListModel(CollectorData &data, QObject *parent)
     connect(&data, &CollectorData::accountsChanged, this, &SessionListModel::refresh);
     connect(&data, &CollectorData::searchChanged, this, &SessionListModel::refresh);
     connect(&data, &CollectorData::foldsBranchesChanged, this, &SessionListModel::refreshLook);
+    connect(&data, &CollectorData::foldsSummariesChanged, this, &SessionListModel::refreshLook);
     connect(&data.layouts(), &SessionLayouts::changed, this, &SessionListModel::refreshLook);
     connect(&data, &CollectorData::clockTicked, this, [this] {
         if (m_settings.filter.maxAge.count() > 0 || m_outerFilter.maxAge.count() > 0 ||
@@ -554,6 +555,8 @@ bool SessionListModel::takeLook()
     SessionLook look = layouts.used(m_settings.layout).look;
     if (m_data.foldsBranches())
         look.branches = SessionLook::Branches::Hidden;
+    if (m_data.foldsSummaries())
+        look.summary = false;
     if (look == m_look && layouts.rows() == m_rowsLook)
         return false;
     m_look = look;
