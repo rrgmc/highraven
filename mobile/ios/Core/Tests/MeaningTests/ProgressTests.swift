@@ -49,15 +49,20 @@ import Testing
                 .hasUnfinishedTasks(now: time("2026-12-18T12:40:00Z")), "a report that was dropped")
     }
 
-    /// Its details drop it with its line. One that was all done stays there until then.
+    /// Its details drop it with its line: at once when it was all done, else after its three intervals or an hour.
     @Test func dropsAReportThatHasBeenOutOfDate() {
-        let asked = session(
-            #"{"id": "claude:1", "my_prompt_at": "2026-12-18T11:50:00Z", "progress": {"percent": 100}, "progress_at": "2026-12-18T11:40:00Z"}"#
-        )
-        #expect(asked.reportToShow(now: now) == asked.progress)
-        #expect(asked.shownProgress(now: now) == nil)
-        #expect(asked.reportToShow(now: time("2026-12-18T12:39:59Z")) == asked.progress)
-        #expect(asked.reportToShow(now: time("2026-12-18T12:40:00Z")) == nil)
+        func asked(_ progress: String) -> Session {
+            session(
+                #"{"id": "claude:1", "my_prompt_at": "2026-12-18T11:50:00Z", "progress": \#(progress), "progress_at": "2026-12-18T11:40:00Z"}"#
+            )
+        }
+        #expect(asked(#"{"percent": 100}"#).reportToShow(now: now) == nil)
+        let often = asked(#"{"percent": 60, "every_seconds": 600}"#)
+        #expect(often.reportToShow(now: time("2026-12-18T12:09:59Z")) == often.progress)
+        #expect(often.reportToShow(now: time("2026-12-18T12:10:00Z")) == nil)
+        let once = asked(#"{"percent": 60}"#)
+        #expect(once.reportToShow(now: time("2026-12-18T12:39:59Z")) == once.progress)
+        #expect(once.reportToShow(now: time("2026-12-18T12:40:00Z")) == nil)
         #expect(Session(id: "claude:1").reportToShow(now: now) == nil)
     }
 }
