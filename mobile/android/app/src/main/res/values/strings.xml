@@ -250,6 +250,7 @@
     <string name="form_then_by">Then by</string>
     <string name="form_finished">Finished</string>
     <string name="form_needs_input_first">Needs input first</string>
+    <string name="form_favorites_first">Favorites first</string>
     <string name="form_archived">Hidden</string>
     <string name="form_choose">Choose another</string>
     <plurals name="form_shows">

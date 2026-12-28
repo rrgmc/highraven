@@ -78,7 +78,7 @@ The status is read from the session. Without one, or with a kind that is not kno
 
 ### view.json
 
-`settings` is that of a [sessions panel](../../docs/design.md#storage): `filter`, `group`, `order`, `reversed`, `then_by`, `then_reversed`, `finished`, `archived`, `collapsed` and `pinned`. `list` has, in order, a session's ID, or a group:
+`settings` is that of a [sessions panel](../../docs/design.md#storage): `filter`, `group`, `needs_input_first`, `favorites_first`, `order`, `reversed`, `then_by`, `then_reversed`, `finished`, `archived`, `collapsed` and `pinned`. `list` has, in order, a session's ID, or a group:
 
 | Key | |
 |---|---|
@@ -94,7 +94,7 @@ Sessions, categories and settings are read as in `session.json`: with missing an
 
 ### attention/view.json
 
-- **The levels and switches** of its list are partly invented: an app must not know any by its ID.
+- **The levels and switches** of its list are partly invented: an app must not know any by its ID, but for the switch `favorite`, which `favorites_first` goes by.
 - **A group by status** can have the `value` `attention:` and the ID of a level: that of the sessions that are [out of my way](../../docs/protocol.md#attention).
 
 ### attention/text.json
