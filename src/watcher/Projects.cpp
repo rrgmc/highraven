@@ -10,6 +10,7 @@
 
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QRegularExpression>
@@ -56,6 +57,13 @@ QString withoutPort(const QString &host)
     const bool digits =
         std::all_of(port.begin(), port.end(), [](QChar c) { return c >= u'0' && c <= u'9'; });
     return digits ? host.first(colon) : host;
+}
+
+// Whether a folder is there and in no repository, as after its .git was deleted. False for a folder
+// that is gone itself, as a worktree is when its work is merged.
+bool isOutsideRepositories(const QString &folder)
+{
+    return QFileInfo(folder).isDir() && repositoryOf(folder).isEmpty();
 }
 
 } // namespace
@@ -191,7 +199,10 @@ std::optional<Project> Projects::known(const QString &folder, const QDateTime &n
         m_others.erase(other);
     }
     const auto entry = m_entries.find(key);
-    if (entry == m_entries.end() || now - entry->checked >= kAskAgain)
+    if (entry == m_entries.end())
+        return std::nullopt;
+    const auto age = now - entry->checked;
+    if (age >= kAskAgain || (age >= kAskAgainWithout && isOutsideRepositories(key)))
         return std::nullopt;
     if (now - entry->used > 1h) { // close enough to know which ones to forget
         entry->used = now;
@@ -211,7 +222,10 @@ Project Projects::remember(const QString &folder, const std::optional<QString> &
         save(now);
         return project;
     }
-    // Without a remote now, the name that it once gave is still the better one.
+    // Without a remote now, the name that it once gave is still the better one, unless its
+    // repository was deleted and the folder is used for something else.
+    if (remote && isOutsideRepositories(key) && m_entries.remove(key))
+        save(now);
     Project project;
     if (const auto entry = m_entries.find(key); entry != m_entries.end()) {
         entry->used = now;
