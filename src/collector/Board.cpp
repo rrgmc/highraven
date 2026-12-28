@@ -717,6 +717,7 @@ Session Board::described(const Member &member, Time now) const
     session.unseenSince = unseenSince(member, now);
     session.seenUntil = seenUntil(member);
     session.times = member.timeline.timesIn(kNoTime, now);
+    session.tasksRest = member.timeline.tasksRest();
     addShownStatus(session, member);
     return session;
 }

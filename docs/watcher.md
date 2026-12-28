@@ -275,6 +275,7 @@ The watcher says which account a session runs under, and the collector has [its 
 - Inside `<repo>/.claude/worktrees/<name>`, it is `<repo>`'s.
 - The full name is kept beside it (`github.com/example/shop`, `gitlab.example/group/sub/shop`), since GitLab groups nest: the remote without scheme, user and `.git`, with an http port kept and an ssh port dropped.
 - Both are remembered per folder, in `watcher/projects.json`, and asked again after a day, or after 10 minutes where there was no remote. `git` gets 2 s. When it times out, the event says no project, and the collector keeps the one it has.
+- A name found from a remote stays when the remote or the whole folder is gone, as after a merged worktree is deleted. A folder that is still there but in no repository any more, since its `.git` was deleted, gets its own name within 10 minutes, at the session's next event.
 
 ## Repositories
 
