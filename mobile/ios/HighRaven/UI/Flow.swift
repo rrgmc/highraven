@@ -1,3 +1,4 @@
+import Meaning
 import SwiftUI
 
 /// What is in it side by side, on as many lines as it needs, each in the middle of its line.
@@ -45,6 +46,39 @@ struct Flow: Layout {
         }
         if !line.parts.isEmpty { lines.append(line) }
         return (lines, CGSize(width: lines.map(\.width).max() ?? 0, height: lines.last.map { $0.y + $0.height } ?? 0))
+    }
+}
+
+/// One line of what has a `Part`, without what has no room (`SummaryPart.fitting`). The view that uses it has to
+/// clip it.
+struct SummaryLine: Layout {
+    struct Part: LayoutValueKey {
+        static let defaultValue = SummaryPart.over
+    }
+
+    private static let gap = 6.0
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let sizes = shown(subviews, width: proposal.width ?? .infinity).compactMap { $0 }
+        let gaps = Self.gap * Double(max(0, sizes.count - 1))
+        return CGSize(width: sizes.reduce(gaps) { $0 + $1.width }, height: sizes.map(\.height).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX
+        for (one, size) in zip(subviews, shown(subviews, width: bounds.width)) {
+            // One without a place would be drawn in the middle, so it is far outside, where it is clipped.
+            let place = CGPoint(x: size == nil ? bounds.maxX + 10_000 : x, y: bounds.midY)
+            one.place(at: place, anchor: .leading, proposal: size.map { ProposedViewSize($0) } ?? .unspecified)
+            if let size { x += size.width + Self.gap }
+        }
+    }
+
+    /// Nil for one that has no room.
+    private func shown(_ subviews: Subviews, width: Double) -> [CGSize?] {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let parts = zip(subviews, sizes).map { (part: $0[Part.self], width: Double($1.width)) }
+        return zip(sizes, SummaryPart.fitting(parts, gap: Self.gap, room: width)).map { $1 ? $0 : nil }
     }
 }
 

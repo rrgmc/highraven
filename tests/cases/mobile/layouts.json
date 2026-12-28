@@ -66,7 +66,7 @@
           "progress": "count",
           "summary": false,
           "branches": "hidden",
-          "pulls": "problems",
+          "pulls": "summary",
           "context": "from_80"
         }
       }
@@ -263,6 +263,60 @@
       "expected": {"name": "shop", "branch": "search", "pull": null, "others": 0}
     },
     {
+      "name": "only the repository: the pull requests have a line of their own above it",
+      "input": {
+        "rule": "one_line",
+        "now": "2026-12-18T12:00:00.000Z",
+        "choices": {"pulls": "summary"},
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "repos": [
+            {"dir": "../shop", "repo": "github.com/example/shop", "branch": "search", "touched_at": "2026-12-18T11:50:00.000Z"},
+            {"dir": "../docs", "repo": "github.com/example/docs", "branch": "guide", "touched_at": "2026-12-18T11:40:00.000Z"},
+            {"dir": "../api", "repo": "github.com/example/api", "branch": "limits", "touched_at": "2026-12-18T11:30:00.000Z"},
+            {"dir": "../site", "repo": "github.com/example/site", "branch": "home", "touched_at": "2026-12-18T11:20:00.000Z"},
+            {"dir": "../tools", "repo": "github.com/example/tools", "branch": "lint", "touched_at": "2026-12-18T11:10:00.000Z"}
+          ],
+          "forge": [
+            {
+              "dir": "../shop",
+              "repo": "github.com/example/shop",
+              "pulls": [{"url": "https://github.com/example/shop/pull/1", "number": 1, "state": "open"}]
+            },
+            {
+              "dir": "../docs",
+              "repo": "github.com/example/docs",
+              "pulls": [{"url": "https://github.com/example/docs/pull/2", "number": 2, "state": "open", "mergeable": "conflicting"}]
+            },
+            {
+              "dir": "../api",
+              "repo": "github.com/example/api",
+              "pulls": [{"url": "https://github.com/example/api/pull/3", "number": 3, "state": "open"}]
+            },
+            {
+              "dir": "../site",
+              "repo": "github.com/example/site",
+              "pulls": [{"url": "https://github.com/example/site/pull/4", "number": 4, "state": "open", "review": "changes_requested"}]
+            },
+            {
+              "dir": "../tools",
+              "repo": "github.com/example/tools",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/tools/pull/5",
+                  "number": 5,
+                  "state": "open",
+                  "checks": {"state": "failed", "total": 2, "passed": 1, "failed": 1}
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"name": "shop", "branch": "search", "pull": null, "others": 0}
+    },
+    {
       "name": "only the pull request",
       "why": "Without its branches a layout can still show the pull requests.",
       "input": {
@@ -371,6 +425,60 @@
         "rule": "one_line",
         "now": "2026-12-18T12:00:00.000Z",
         "choices": {"branches": "hidden", "pulls": "hidden"},
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "repos": [
+            {"dir": "../shop", "repo": "github.com/example/shop", "branch": "search", "touched_at": "2026-12-18T11:50:00.000Z"},
+            {"dir": "../docs", "repo": "github.com/example/docs", "branch": "guide", "touched_at": "2026-12-18T11:40:00.000Z"},
+            {"dir": "../api", "repo": "github.com/example/api", "branch": "limits", "touched_at": "2026-12-18T11:30:00.000Z"},
+            {"dir": "../site", "repo": "github.com/example/site", "branch": "home", "touched_at": "2026-12-18T11:20:00.000Z"},
+            {"dir": "../tools", "repo": "github.com/example/tools", "branch": "lint", "touched_at": "2026-12-18T11:10:00.000Z"}
+          ],
+          "forge": [
+            {
+              "dir": "../shop",
+              "repo": "github.com/example/shop",
+              "pulls": [{"url": "https://github.com/example/shop/pull/1", "number": 1, "state": "open"}]
+            },
+            {
+              "dir": "../docs",
+              "repo": "github.com/example/docs",
+              "pulls": [{"url": "https://github.com/example/docs/pull/2", "number": 2, "state": "open", "mergeable": "conflicting"}]
+            },
+            {
+              "dir": "../api",
+              "repo": "github.com/example/api",
+              "pulls": [{"url": "https://github.com/example/api/pull/3", "number": 3, "state": "open"}]
+            },
+            {
+              "dir": "../site",
+              "repo": "github.com/example/site",
+              "pulls": [{"url": "https://github.com/example/site/pull/4", "number": 4, "state": "open", "review": "changes_requested"}]
+            },
+            {
+              "dir": "../tools",
+              "repo": "github.com/example/tools",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/tools/pull/5",
+                  "number": 5,
+                  "state": "open",
+                  "checks": {"state": "failed", "total": 2, "passed": 1, "failed": 1}
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": null
+    },
+    {
+      "name": "neither: the pull requests have a line of their own",
+      "input": {
+        "rule": "one_line",
+        "now": "2026-12-18T12:00:00.000Z",
+        "choices": {"branches": "hidden", "pulls": "summary"},
         "session": {
           "id": "a",
           "last_prompt_at": "2026-12-18T11:00:00.000Z",
@@ -603,6 +711,100 @@
         }
       },
       "expected": null
+    },
+    {
+      "name": "the summary of pull requests with room for all of it",
+      "why": "They take 409, and the gaps 42.",
+      "input": {
+        "rule": "summary_room",
+        "room": 451,
+        "gap": 6,
+        "parts": [
+          {"part": "bar", "width": 48},
+          {"part": "percent", "width": 26},
+          {"part": "left", "width": 40},
+          {"part": "open", "width": 50},
+          {"part": "other_live", "width": 60},
+          {"part": "conflict", "width": 75},
+          {"part": "failing", "width": 52},
+          {"part": "over", "width": 58}
+        ]
+      },
+      "expected": ["bar", "percent", "left", "open", "other_live", "conflict", "failing", "over"]
+    },
+    {
+      "name": "the summary: the merged ones go first",
+      "input": {
+        "rule": "summary_room",
+        "room": 450,
+        "gap": 6,
+        "parts": [
+          {"part": "bar", "width": 48},
+          {"part": "percent", "width": 26},
+          {"part": "left", "width": 40},
+          {"part": "open", "width": 50},
+          {"part": "other_live", "width": 60},
+          {"part": "conflict", "width": 75},
+          {"part": "failing", "width": 52},
+          {"part": "over", "width": 58}
+        ]
+      },
+      "expected": ["bar", "percent", "left", "open", "other_live", "conflict", "failing"]
+    },
+    {
+      "name": "the summary: a conflict matters more than a draft",
+      "why": "The bar tells of the failed checks too.",
+      "input": {
+        "rule": "summary_room",
+        "room": 308,
+        "gap": 6,
+        "parts": [
+          {"part": "bar", "width": 48},
+          {"part": "percent", "width": 26},
+          {"part": "left", "width": 40},
+          {"part": "open", "width": 50},
+          {"part": "other_live", "width": 60},
+          {"part": "conflict", "width": 75},
+          {"part": "failing", "width": 52},
+          {"part": "over", "width": 58}
+        ]
+      },
+      "expected": ["bar", "percent", "left", "open", "conflict"]
+    },
+    {
+      "name": "the summary: the time left gives way to a problem",
+      "input": {
+        "rule": "summary_room",
+        "room": 240,
+        "gap": 6,
+        "parts": [
+          {"part": "bar", "width": 48},
+          {"part": "percent", "width": 26},
+          {"part": "left", "width": 40},
+          {"part": "open", "width": 50},
+          {"part": "changes_requested", "width": 90}
+        ]
+      },
+      "expected": ["bar", "percent", "open", "changes_requested"]
+    },
+    {
+      "name": "the summary: nothing less important takes the place of a problem",
+      "why": "\"1 approved\" alone would look as if that was all. The time left says nothing of that kind.",
+      "input": {
+        "rule": "summary_room",
+        "room": 308,
+        "gap": 6,
+        "parts": [
+          {"part": "bar", "width": 48},
+          {"part": "percent", "width": 26},
+          {"part": "left", "width": 40},
+          {"part": "open", "width": 50},
+          {"part": "conflict", "width": 75},
+          {"part": "changes_requested", "width": 150},
+          {"part": "approved", "width": 30}
+        ]
+      },
+      "expected": ["bar", "percent", "left", "open", "conflict"]
     }
   ]
 }

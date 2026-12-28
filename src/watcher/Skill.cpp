@@ -50,7 +50,7 @@ Moving the shop to the new checkout: 4 of 9 pages are done.
 
 Plain text only: no other markdown, no secrets, no file contents, no local folder paths (name the project or file instead). Run no command and use no tool%EXCEPT%: High Raven takes the status from your reply.
 
-%SCHEDULE%
+%QUESTION%%SCHEDULE%
 ## Link a pull request instead
 
 When the user asks to link a pull or merge request to this session because High Raven does not show it (it sees only those that gh, glab, git push or a GitHub or GitLab tool printed), run this command once in place of the above, and reply with the line it printed. Put the full URL that the user gave in place of URL and keep the single quotes. Do not run it when that URL holds a quote or a space.
@@ -85,7 +85,7 @@ Keep this cheap: spend few tokens on it, and do not think it over for long. Go f
 
 Plain text only: no list of the steps, no secrets, no file contents, no local folder paths (name the project or file instead). High Raven reads the line from your reply.
 
-%MILESTONES%%SCHEDULE%)");
+%QUESTION%%MILESTONES%%SCHEDULE%)");
 
 // The command prints only that it did it, or why not.
 const QString kOpenText = QStringLiteral(R"(---
@@ -109,7 +109,7 @@ It finds this session by itself and opens a window, so a sandbox can stop it. Th
 // Claude Code's own scheduler does it, so nothing runs when the session is closed.
 const QString kScheduleText = QStringLiteral(R"(## At an interval, or stop
 
-Only when the user gave an interval, such as `every 10 minutes`, or `stop`. Use the tools CronList, CronDelete and CronCreate for it, which may have to be loaded first, and no others but the command in step 3:
+Only when the user gave an interval, such as `every 10 minutes`, or `stop`. Use the tools CronList, CronDelete and CronCreate for it, which may have to be loaded first, and no others but the command in step 3 and the one for an open question:
 
 1. Delete each scheduled task of this session whose prompt is `%SIGN%%NAME%`, `%SIGN%%NAME% forever` or `%SIGN%%NAME% stop`. Leave all others.
 2. For an interval, create a recurring one whose prompt is exactly `%SIGN%%NAME%`, without the interval. Only when the user also wrote `forever`, the prompt is exactly `%SIGN%%NAME% forever`. The shortest interval is one minute.
@@ -122,6 +122,13 @@ Only when the user gave an interval, such as `every 10 minutes`, or `stop`. Use 
 Only when this skill was run as `%SIGN%%NAME%` with nothing after it, and nothing is left of the work that the user asked for: delete each scheduled task of this session whose prompt is exactly `%SIGN%%NAME%` or `%SIGN%%NAME% stop`, with CronList and CronDelete. Then reply as above, and do not mention the schedule.
 
 Work is left while a step is still to do, while something runs in the background, or while the work waits for a result or for an answer that it needs to go on. An offer to do more, which the user has not taken up, is not work that is left. When you are not sure, leave the schedule as it is.
+)");
+
+// The desktop app takes the box with the question away as soon as another prompt comes.
+const QString kQuestionText = QStringLiteral(R"(## When a question of yours is still open
+
+This report is no answer to it. When your last turn before this report, or before several reports in a row, ended with a question in the app's next-step box (the tool `mcp__ccd_turn__wrap_up` with an `ask`), and the user has not answered it since, the box is gone from the chat now. So put it back: call that tool once more, before your reply, with the same `ask`, word for word, and the same answers and other fields. Then reply as above, and do not write the question in the reply. In any other case do not call that tool for a report.
+
 )");
 
 // A scheduled prompt waits until the turn that runs is over, so a long one would say nothing.
@@ -166,6 +173,7 @@ QList<Part> partsOf(const QString &name, bool atIntervals)
                 {"%SHELLS%"_L1, u"agents use"_s},
                 {"%EXCEPT%"_L1, {}},
                 {"%EVERY_PART%"_L1, {}},
+                {"%QUESTION%"_L1, {}},
                 {"%MILESTONES%"_L1, {}},
                 {"%EVERY%"_L1, {}},
                 {"%SCHEDULE%"_L1, kOnceText}};
@@ -179,8 +187,9 @@ QList<Part> partsOf(const QString &name, bool atIntervals)
         {"%HINT%"_L1,
          u"argument-hint: \"[every <interval> [for <duration> | forever] | stop]\"\n"_s},
         {"%SHELLS%"_L1, u"Claude Code uses"_s},
-        {"%EXCEPT%"_L1, u", except those for an interval"_s},
+        {"%EXCEPT%"_L1, u", except those for an interval and for an open question"_s},
         {"%EVERY_PART%"_L1, u" · every 10m"_s},
+        {"%QUESTION%"_L1, kQuestionText},
         {"%MILESTONES%"_L1, kMilestoneText},
         {"%EVERY%"_L1,
          u"- `every 10m`: the interval, only while a scheduled task of this session runs this "

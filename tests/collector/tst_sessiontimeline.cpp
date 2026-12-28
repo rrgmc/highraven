@@ -83,6 +83,7 @@ private slots:
     void startsUnknown();
     void aSummaryAloneIsAPlaceholder();
     void keepsTheLastProgress();
+    void aReportLeavesTheQuestionOpen();
     void knowsMyLastPrompt_data();
     void knowsMyLastPrompt();
     void asidesLeaveTheClocksAlone();
@@ -771,6 +772,43 @@ void SessionTimelineTest::keepsTheLastProgress()
     QCOMPARE(timeline.session().progress->percent.value_or(-1), 55);
     timeline.apply(s.turn(kNoon + 11min), {});
     QVERIFY(timeline.session().wasAskedSinceReport());
+}
+
+// Its reply is only the report, so the question is still open as it was.
+void SessionTimelineTest::aReportLeavesTheQuestionOpen()
+{
+    Script s(u"s1"_s);
+    Event asks = s.question(kNoon + 1min, u"Which one?"_s);
+    asks.needs->options = {u"The first"_s, u"The second"_s};
+    asks.origin = EventOrigin::Text;
+    asks.confidence = Confidence::Inferred;
+    const auto inTurn = [](Event event) {
+        event.turnId = u"t2"_s;
+        return event;
+    };
+    const Event report = inTurn(s.reportTurn(kNoon + 5min));
+    const Event end = inTurn(s.turnEnd(kNoon + 6min));
+    Event again = inTurn(s.turnEnd(kNoon + 7min)); // which can come twice
+    const auto isOpen = [&](const SessionTimeline &timeline) {
+        const Session &session = timeline.session();
+        return session.state == State::NeedsInput && session.needs == asks.needs &&
+               session.stateSince == kNoon + 1min && session.mayNeedInput() && !session.stillAsks;
+    };
+    QVERIFY(isOpen(after({s.turn(kNoon), asks, report, end})));
+    QVERIFY(isOpen(after({s.turn(kNoon), asks, report, end, again})));
+    // Not one that I answered, nor one that the report went wrong after.
+    QCOMPARE(after({s.turn(kNoon), asks, s.turn(kNoon + 2min), s.turnEnd(kNoon + 3min), report,
+                    end})
+                 .session()
+                 .state,
+             State::Finished);
+    Event fails = end;
+    fails.stopReason = u"error"_s;
+    QCOMPARE(after({s.turn(kNoon), asks, report, fails}).session().state, State::Error);
+    // An approval has events of its own.
+    QCOMPARE(
+        after({s.turn(kNoon), s.ask(kNoon + 1min, u"May I?"_s), report, end}).session().state,
+        State::Finished);
 }
 
 // M25: 'm' is a prompt of mine, 'o' one of the agent's own, 'r' one for a report and 's' one of a

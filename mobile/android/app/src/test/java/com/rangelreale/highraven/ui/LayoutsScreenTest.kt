@@ -209,7 +209,7 @@ class LayoutsScreenTest {
         all("Work status", SessionLook.Mark.entries, listOf("Label", "Colored square")) { copy(status = it) }
         all("Progress", SessionLook.Progress.entries, listOf("On a line of its own", "Only the count", "Hidden")) { copy(progress = it) }
         all("Branches", SessionLook.Branches.entries, listOf("One line", "Up to 1", "Up to 2", "Up to 3", "Up to 5", "Hidden")) { copy(branches = it) }
-        all("Pull requests", SessionLook.Pulls.entries, listOf("With their checks", "With checks unless all passed", "Only with a problem", "Hidden")) { copy(pulls = it) }
+        all("Pull requests", SessionLook.Pulls.entries, listOf("With their checks", "With checks unless all passed", "Only with a problem", "Summary in one line", "Hidden")) { copy(pulls = it) }
         all("Context size", SessionLook.Context.entries, listOf("Always", "Only from 80%", "Hidden")) { copy(context = it) }
 
         val pills = listOf<Pair<String, SessionLook.(SessionLook.Field) -> SessionLook>>(
