@@ -269,6 +269,25 @@ class SessionRowTest {
         hasNot(places, "#7", "running")
     }
 
+    /** Whatever the branches show, which then have only their names. */
+    @Test
+    fun allPullRequestsCanBeOneLine() {
+        val summary = SessionLook(pulls = SessionLook.Pulls.Summary)
+        val keys = sample("claude:keys")
+        for (branches in SessionLook.Branches.entries) {
+            val text = said(keys, withAccounts(summary.copy(branches = branches)))
+            has(text, "of the checks are done", "3 failed", "~3 min left", "1 in conflict")
+            hasNot(text, "#21", "2 running")
+        }
+        val alone = hidesAll.copy(pulls = SessionLook.Pulls.Summary)
+        // What has no room is said, and takes no second line.
+        fun lineOf(one: Session) = height(one, alone) - height(one, hidesAll)
+        assertTrue(lineOf(keys) > 0)
+        assertEquals(lineOf(sample("claude:style")), lineOf(keys), 1f)
+        val none = keys.copy(pulls = emptyList(), forge = emptyList())
+        assertEquals(height(none, hidesAll), height(none, alone))
+    }
+
     @Test
     fun aRowHasOneOfThreeSpacings() {
         val heights = RowsLook.Spacing.entries.map { height(sample("claude:map"), ListLook(rows = RowsLook(spacing = it))) }

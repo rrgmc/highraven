@@ -133,6 +133,7 @@ extension SessionLook.Pulls {
         case .all: "With their checks"
         case .checksUnlessPassed: "With checks unless all passed"
         case .problems: "Only with a problem"
+        case .summary: "Summary in one line"
         case .hidden: "Hidden"
         }
     }

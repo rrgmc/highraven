@@ -106,6 +106,16 @@ extension Tone {
 
     init(_ problem: PullStatus.Problem) { self = problem == .changesRequested ? .attention : .bad }
 
+    init(_ wait: PullWait.Kind) {
+        self =
+            switch wait {
+            case .conflict, .checksFailed: .bad
+            case .changesRequested: .attention
+            case .approved: .good
+            case .queue: .busy
+            }
+    }
+
     init(_ pull: PullStatus) {
         if pull.isOpen {
             self = pull.isDraft ? .neutral : .good

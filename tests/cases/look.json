@@ -92,6 +92,11 @@
       "expected": {"shown": {"pulls": "problems"}, "written": {"pulls": "problems"}}
     },
     {
+      "name": "pull requests in one line",
+      "input": {"choices": {"pulls": "summary"}},
+      "expected": {"shown": {"pulls": "summary"}, "written": {"pulls": "summary"}}
+    },
+    {
       "name": "no pull requests",
       "input": {"choices": {"pulls": "hidden"}},
       "expected": {"shown": {"pulls": "hidden"}, "written": {"pulls": "hidden"}}
