@@ -71,6 +71,9 @@ struct AgentEvent {
     std::optional<Schedule> schedule;
     // ToolEnd: the agent took a prompt that it had scheduled off its list.
     bool endsSchedule = false;
+    // ToolEnd: the agent scheduled a prompt that asks for this report, as when it goes on with a
+    // schedule that it had paused.
+    Report schedules = Report::None;
     // TurnStart: the prompt runs one of our own skills, also only to end its schedule.
     bool isForReport = false;
     QString reply;                // TurnEnd: the whole last reply

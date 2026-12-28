@@ -123,7 +123,8 @@ std::optional<Event> reportFrom(const Event &end, const CachedSession &session,
     event.summary = summaryToSend(reply);
     event.summarySource = SummarySource::Manual;
     event.everySeconds = session.summarySchedule.everySeconds;
-    event.until = session.summarySchedule.until;
+    if (event.everySeconds > 0)
+        event.until = session.summarySchedule.until;
     return event.summary.isEmpty() ? std::nullopt : std::optional(event);
 }
 
@@ -1318,12 +1319,12 @@ void SessionQueues::finish(const WorkPointer &work)
                 safe = m_sink.send(*report) && safe;
                 if (report->progress) {
                     session->progressedByHand(*report->progress, QDateTime::currentDateTimeUtc());
-                    // It ends its schedule when its work is done, and says so by leaving it out.
-                    const int every = report->progress->everySeconds;
-                    if (every == 0)
-                        session->progressSchedule = {};
-                    else
+                    // It ends its schedule when its work is done, or pauses it while a question
+                    // waits for me, and says so by leaving it out.
+                    if (const int every = report->progress->everySeconds; every > 0)
                         session->progressSchedule.everySeconds = every;
+                    else
+                        session->progressSchedule.pause();
                 }
             }
             // Also after a reply without any number, as when there is no work yet.
