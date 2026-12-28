@@ -17,7 +17,8 @@ class SessionView;
 
 // The details of the session that is selected in a session list of the same dashboard. It goes by
 // all lists there, and shows the session that was selected last. The settings can name one list in
-// their place: {"list": "<the panel's ID>"}. With nothing selected, it is empty.
+// their place: {"list": "<the panel's ID>"}. With nothing selected, it is empty. They also say
+// whether and where the timeline shows (kTimelineKey).
 class SessionDetailsPanel : public PanelWidget
 {
     Q_OBJECT

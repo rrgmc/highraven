@@ -1,0 +1,1 @@
+- windows: the timeline settings of the panel Session details were never compiled or run. Look at `tst_detailspanel` and `tst_sessionwindows`.

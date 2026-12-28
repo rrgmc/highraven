@@ -1263,18 +1263,25 @@ void SessionView::showTimelineEnd()
 void SessionView::resizeEvent(QResizeEvent *event)
 {
     QWidget::resizeEvent(event);
-    const bool isBeside = event->size().width() >= kSideBySide;
-    if (m_isBeside == isBeside)
+    const bool isWide = event->size().width() >= kSideBySide;
+    if (m_isWide == isWide)
         return;
-    m_isBeside = isBeside;
-    m_header->setDirection(isBeside ? QBoxLayout::LeftToRight : QBoxLayout::TopToBottom);
-    placeTimeline(isBeside);
+    m_isWide = isWide;
+    m_header->setDirection(isWide ? QBoxLayout::LeftToRight : QBoxLayout::TopToBottom);
+    placeTimeline();
+}
+
+void SessionView::setTimelineOptions(const TimelineOptions &options)
+{
+    m_timelineOptions = options;
+    placeTimeline();
 }
 
 // While I look at the timeline, what changes above it does not move it.
 bool SessionView::eventFilter(QObject *watched, QEvent *event)
 {
-    if (watched == m_timelineSide && event->type() == QEvent::Move && !m_isBeside) {
+    if (watched == m_timelineSide && event->type() == QEvent::Move &&
+        m_timelinePlace == TimelinePlace::Under) {
         const int top = m_timelineSide->y();
         const int before = std::exchange(m_timelineTop, top).value_or(top);
         QScrollBar *bar = m_info->verticalScrollBar();
@@ -1284,28 +1291,38 @@ bool SessionView::eventFilter(QObject *watched, QEvent *event)
     return QWidget::eventFilter(watched, event);
 }
 
-void SessionView::placeTimeline(bool isBeside)
+void SessionView::placeTimeline()
 {
+    const TimelinePlace place = !m_timelineOptions.isShown                  ? TimelinePlace::Hidden
+                                : m_isWide && m_timelineOptions.mayBeBeside ? TimelinePlace::Beside
+                                                                            : TimelinePlace::Under;
+    if (place == m_timelinePlace)
+        return;
+    m_timelinePlace = place;
     m_timelineTop.reset();
-    if (isBeside) {
+    if (place == TimelinePlace::Under) {
+        m_timelineSide->layout()->setContentsMargins(0, 0, 0, 0);
+        m_infoColumn->insertWidget(m_infoColumn->count() - 1, m_timelineSide); // before the stretch
+        m_timelineView->setPage(m_info);
+    } else {
         m_timelineSide->layout()->setContentsMargins(kMargin / 2, 4, kMargin, kMargin);
         m_timelineView->setPage(nullptr);
         m_splitter->addWidget(m_timelineSide);
         m_splitter->setSizes({510, 470});
-    } else {
-        m_timelineSide->layout()->setContentsMargins(0, 0, 0, 0);
-        m_infoColumn->insertWidget(m_infoColumn->count() - 1, m_timelineSide); // before the stretch
-        m_timelineView->setPage(m_info);
     }
+    m_timelineSide->setVisible(place != TimelinePlace::Hidden);
     loadTimelineNearEnd();
 }
 
+// Hidden, it loads no more than its first page, which brings the days of the working time too.
 void SessionView::loadTimelineNearEnd()
 {
     const QScrollBar *bar = m_info->verticalScrollBar();
-    const bool isNear = m_isBeside || bar->value() + bar->pageStep() >= bar->maximum();
+    const bool isUnder = m_timelinePlace == TimelinePlace::Under;
+    const bool isNear = isUnder ? bar->value() + bar->pageStep() >= bar->maximum()
+                                : m_timelinePlace == TimelinePlace::Beside;
     m_timeline->setNearEnd(isNear);
-    if (!m_isBeside && isNear)
+    if (isUnder && isNear)
         m_timeline->fetchMore({});
 }
 

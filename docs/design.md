@@ -759,6 +759,7 @@ A panel **Session details** shows [the details](#session-details) of the session
 
 - **Which list:** a panel goes by all session lists of the dashboard, and shows the session that was selected last. A click on a session that is selected already counts too. **Edit Panel…** can choose one list in place of **All session lists**. Lists without a title are numbered in the order of the layout: "Sessions (1)". The choice is the ID of the list's panel, in the settings of the details panel. A copy or an import of the dashboard links the copies.
 - **Nothing selected, nothing shown:** when a list has no session selected any more, the panel goes back to the list where one was selected before that. When no list has one, it is empty. A selection ends with a click on the empty part of the list or on a group, and when the session leaves the list. While several are selected in a list, the one that was selected before them counts.
+- **The timeline:** **Edit Panel…** can leave it out with **Show the timeline**, and keep it under the other sections with **Timeline at the right when there is room**. Both are on at first, and hold for this panel alone: the details window and the details beside a list always have the timeline.
 - **The button in its header** opens the same details in a window.
 - **A session has been seen** ([collector.md](collector.md#seen-and-unseen)) once the panel showed it for a second after I selected it: the collector is told as when its window opens, and its notices are handled too (`SelectionSeen`). Sessions that the arrow keys pass by within the second are not. Neither is one that was selected before the panel was in sight, one that is selected because the rows changed, or one with news while it stays there, as an open panel does not say that somebody looks. A click on the session that is selected already counts.
 - **They do not open beside the list too:** while a panel goes by a list, [the list's own switch](#the-details-beside-the-list) for that waits. A double click opens the window, as ever.
@@ -967,7 +968,9 @@ Each dashboard is a JSON file in the app's own folder, `ui/dashboards/<id>.json`
             "group_colouring": "one", "group_colour": "#3b82f6", // or "each", without a color; only when not as at first, as all below
             "details_beside": true, "details_share": 40, // percent of the panel's width
             "group": ["project"], "order": "needs_input" } } },
-      { "type": "cell", "panel": { "id": "…", "type": "details", "settings": { "list": "…" } } }, // the ID of a session list's panel
+      { "type": "cell", "panel": { "id": "…", "type": "details", "settings": {
+          "list": "…", // the ID of a session list's panel
+          "timeline": false, "timeline_beside": false } } }, // only when off
       { "type": "tabs", "current": 0, "tabs": [
           { "title": "Activity", "node": { "type": "cell", "panel": { "id": "…", "type": "activity", "settings": {} } } },
           { "title": "Hours", "node": { "type": "cell", "panel": { "id": "…", "type": "hours", "settings": {} } } }
