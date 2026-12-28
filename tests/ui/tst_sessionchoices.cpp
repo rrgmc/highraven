@@ -464,8 +464,8 @@ private slots:
         look({.branches = Branches::Hidden, .pulls = Pulls::Summary});
         put(withRepositories({{.mergeable = "conflicting"}}));
         QCOMPARE(heightAt(kWide), heightOf(2));
-        const std::vector<RowPart> one = parts(kWide);
-        QVERIFY(partOf(one, "#1") && partOf(one, "conflict") && partOf(one, "100%"));
+        const std::vector<RowPart> all = parts(kWide);
+        QVERIFY(partOf(all, "#1") && partOf(all, "conflict") && partOf(all, "100%"));
 
         Session session = withRepositories({{}});
         session.forge.clear();
