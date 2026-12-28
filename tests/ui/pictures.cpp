@@ -790,6 +790,11 @@ struct Pictures {
         take(form, "filter-form-place");
         tabs->setCurrentIndex(2);
         take(form, "filter-form-view");
+        auto *order = form.findChild<QComboBox *>("order");
+        order->setCurrentIndex(order->findText("Work status"));
+        auto *finished = form.findChild<QComboBox *>("finished");
+        finished->setCurrentIndex(finished->findText("Finished last"));
+        take(form, "filter-form-view-status");
         tabs->setCurrentIndex(3);
         form.findChild<QComboBox *>("groupColoring")->setCurrentIndex(1);
         take(form, "filter-form-colors");

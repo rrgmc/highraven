@@ -58,6 +58,7 @@ private:
     FilterForm *addFilter(QVBoxLayout *column, FilterForm::Part part);
     void addView();
     void addColors();
+    void addSorting(CardForm *form);
     void addLayout(CardForm *form);
     // The choice of a layout, with this one chosen.
     void showLayouts(const QString &chosen);
@@ -88,6 +89,9 @@ private:
     QCheckBox *m_groupIcons = nullptr;
     QCheckBox *m_needsInputFirst = nullptr;
     QComboBox *m_direction = nullptr; // of an order that can go both ways
+    QComboBox *m_thenBy = nullptr;    // of the others, with its own direction
+    QComboBox *m_thenDirection = nullptr;
+    QComboBox *m_finished = nullptr;
     QComboBox *m_layout = nullptr;
     LayoutPreview *m_preview = nullptr;
     QCheckBox *m_detailsBeside = nullptr;

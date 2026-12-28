@@ -231,6 +231,32 @@ QString directionName(SessionOrder order, bool reversed)
     return reversed ? tr("Oldest first") : tr("Newest first");
 }
 
+QString toText(FinishedPlace place)
+{
+    switch (place) {
+    case FinishedPlace::First:
+        return u"first"_s;
+    case FinishedPlace::Last:
+        return u"last"_s;
+    case FinishedPlace::ByStatus:
+        break;
+    }
+    return u"by_status"_s;
+}
+
+QString nameOf(FinishedPlace place)
+{
+    switch (place) {
+    case FinishedPlace::First:
+        return tr("Finished first");
+    case FinishedPlace::Last:
+        return tr("Finished last");
+    case FinishedPlace::ByStatus:
+        break;
+    }
+    return tr("Finished by status");
+}
+
 QString toText(GroupColoring coloring)
 {
     switch (coloring) {
@@ -279,6 +305,11 @@ SessionListSettings SessionListSettings::fromJson(const QJsonObject &json)
     // That one had no other way, whatever was kept beside it.
     settings.reversed =
         orderText != "needs_input"_L1 && json.value("reversed"_L1).toBool(settings.reversed);
+    settings.thenBy =
+        fromText(kSecondOrders, json.value("then_by"_L1).toString()).value_or(settings.thenBy);
+    settings.thenReversed = json.value("then_reversed"_L1).toBool(settings.thenReversed);
+    settings.finished =
+        fromText(kFinishedPlaces, json.value("finished"_L1).toString()).value_or(settings.finished);
     settings.layout = json.value(kLayoutKey).toString();
     settings.groupIcons = json.value("group_icons"_L1).toBool(settings.groupIcons);
     settings.groupColoring = fromText(kGroupColorings, json.value("group_colouring"_L1).toString())
@@ -304,6 +335,9 @@ QJsonObject SessionListSettings::toJson() const
     putUnless(json, "reversed"_L1, reversed, false);
     putUnless(json, kLayoutKey, layout, QString());
     const SessionListSettings usual;
+    putUnless(json, "then_by"_L1, toText(thenBy), toText(usual.thenBy));
+    putUnless(json, "then_reversed"_L1, thenReversed, usual.thenReversed);
+    putUnless(json, "finished"_L1, toText(finished), toText(usual.finished));
     putUnless(json, "group_columns"_L1, groupColumns, usual.groupColumns);
     putUnless(json, "group_icons"_L1, groupIcons, usual.groupIcons);
     putUnless(json, "group_colouring"_L1, toText(groupColoring), toText(usual.groupColoring));

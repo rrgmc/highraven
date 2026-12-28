@@ -247,6 +247,8 @@
     <string name="form_no_subgroups">No subgroups</string>
     <string name="form_order">Sort by</string>
     <string name="form_direction">Direction</string>
+    <string name="form_then_by">Then by</string>
+    <string name="form_finished">Finished</string>
     <string name="form_needs_input_first">Needs input first</string>
     <string name="form_archived">Hidden</string>
     <string name="form_choose">Choose another</string>
@@ -284,6 +286,9 @@
     <string name="direction_oldest">Oldest first</string>
     <string name="direction_a_to_z">A to Z</string>
     <string name="direction_z_to_a">Z to A</string>
+    <string name="finished_by_status">By their status</string>
+    <string name="finished_first">First</string>
+    <string name="finished_last">Last</string>
     <string name="more">More</string>
     <string name="group_pin">Pin to top</string>
     <string name="group_unpin">Unpin</string>
