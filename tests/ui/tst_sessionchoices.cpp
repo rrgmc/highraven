@@ -398,7 +398,7 @@ private slots:
         Session session = withRepositories({well,
                                             {.mergeable = "conflicting"},
                                             {.review = "changes_requested", .failed = 1},
-                                            {.mergeable = "conflicting"},
+                                            {.review = "approved", .mergeable = "conflicting"},
                                             {.failed = 3, .state = "merged"},
                                             {.state = "merged"},
                                             {.state = "closed"}});
@@ -413,8 +413,8 @@ private slots:
         look({.branches = Branches::Hidden, .pulls = Pulls::Summary});
         QCOMPARE(heightAt(kWide), heightOf(2)); // the status, and all of them
         const std::vector<RowPart> all = parts(kWide);
-        for (const char *text :
-             {"4 open", "2 in conflict", "1 failing", "1 with changes requested", "2 merged", "#7"})
+        for (const char *text : {"4 open", "2 in conflict", "1 failing", "1 with changes requested",
+                                 "1 approved", "2 merged", "#7"})
             QVERIFY2(partOf(all, text), text);
         QVERIFY(!partOf(all, "#7")->link.isEmpty());
         QCOMPARE(partOf(all, "4 open")->toolTip.count("/pull/"), 4);
@@ -437,6 +437,8 @@ private slots:
         for (int width = 200; width < kWide; width += 25) {
             const std::vector<RowPart> some = parts(width);
             QVERIFY2(partOf(some, "85%"), qPrintable(QString::number(width)));
+            // Good news never stands without the trouble that had no room.
+            QVERIFY(!partOf(some, "1 approved") || partOf(some, "1 with changes requested"));
             for (const RowPart &part : some) {
                 QVERIFY(part.rect.left() >= 0 && part.rect.right() < width);
                 for (const RowPart &other : some)
