@@ -3,6 +3,7 @@
 #include "support/ShownText.h"
 #include "ui/data/Texts.h"
 #include "ui/rows/RowDelegate.h"
+#include "ui/rows/SessionDelegate.h"
 #include "ui/rows/SessionLines.h"
 #include "ui/rows/SessionParts.h"
 
@@ -588,6 +589,51 @@ private slots:
         const int before = pillOf(arranged("Second", kWide), "Agent: ")->rect.left();
         change(one->key(), "a-computer-with-an-even-longer-name", {}, 100);
         QVERIFY(pillOf(arranged("Second", kWide), "Agent: ")->rect.left() < before);
+    }
+
+    // In a narrow list too, with the title at either place, whatever is cut or left out.
+    void pillsAtTheRightOfANarrowList()
+    {
+        start({{"group", QJsonArray()}});
+        useTwoAccounts(live->data());
+        Session session = live->data().find(two->key())->session;
+        session.project = "shop";
+        session.machine = "a-laptop";
+        session.account = "work";
+        live->data().put(session);
+        QCoreApplication::processEvents();
+        const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
+        const RowStyle &style = delegate->styleOf(*list());
+
+        for (const auto title : {SessionLook::Title::Beside, SessionLook::Title::Below}) {
+            SessionLook look = everyPart();
+            look.title = title;
+            look.pills = SessionLook::Pills::Right;
+            useLook(live->data(), look);
+            for (int width = 200; width < SessionDelegate::kWideFrom; width += 10) {
+                std::vector<RowPart> parts =
+                    delegate->arrange(indexOf(list(), "Second"), width, width, style).parts;
+                sortFromLeft(parts);
+                const auto isPill = [](const RowPart &part) {
+                    return part.kind == RowPart::Kind::Pill;
+                };
+                const auto last = std::ranges::find_if(parts.rbegin(), parts.rend(), isPill);
+                if (last == parts.rend())
+                    continue; // no room for one
+                // What follows on the same line, or the end of the row.
+                int end = width - 10;
+                for (const RowPart &part : parts) {
+                    if (!isPill(part) && part.rect.left() > last->rect.right() &&
+                        part.rect.top() <= last->rect.bottom() &&
+                        part.rect.bottom() >= last->rect.top())
+                        end = std::min(end, part.rect.left() - RowLine::kGap);
+                }
+                const int hole = end - last->rect.right() - 1;
+                // The room divided among pills that are cut leaves less than a pixel for each.
+                QVERIFY2(hole >= 0 && hole < 4,
+                         qPrintable(QString("%1: %2").arg(width).arg(hole)));
+            }
+        }
     }
 
     // Left of the numbers, and right after the title or the status. With the title on a line of its

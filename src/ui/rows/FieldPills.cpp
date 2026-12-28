@@ -92,7 +92,8 @@ int FieldPills::width(const RowLine &line, const std::vector<SessionField> &fiel
     return fields.empty() ? 0 : total - kFieldGap;
 }
 
-void FieldPills::add(RowLine &line, const std::vector<SessionField> &fields, const PillLooks &looks)
+void FieldPills::add(RowLine &line, const std::vector<SessionField> &fields, const PillLooks &looks,
+                     SessionLook::Pills place)
 {
     std::vector<int> widths;
     for (const SessionField &field : fields)
@@ -102,6 +103,14 @@ void FieldPills::add(RowLine &line, const std::vector<SessionField> &fields, con
         const int widest = widestOf(widths, line.room(), kFieldGap);
         if (widest < line.leastPillWidth() && count > 1)
             continue;
+        if (place == SessionLook::Pills::Right) {
+            int total = (count - 1) * kFieldGap;
+            for (const int width : widths) {
+                const bool isIcon = widest < width && widest < line.leastPillWidth();
+                total += isIcon ? line.iconSize() : std::min(width, widest);
+            }
+            line.skip(std::max(0, line.room() - total));
+        }
         for (int i = 0; i < count; ++i) {
             const SessionField &field = fields[size_t(i)];
             const PillFace face = faceOf(field, looks);

@@ -567,8 +567,9 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
             SessionParts::addTag(details, SessionParts::categoryTag(session.category));
         if (sessionlines::hasPullsBeside(look))
             SessionParts::addPulls(details, session, repos, now);
+        // At the right each row is for itself, as each has other numbers after them.
         if (!isAfterStatus)
-            FieldPills::add(details, row.fields, m_context.looks());
+            FieldPills::add(details, row.fields, m_context.looks(), look.pills);
     }
 }
 

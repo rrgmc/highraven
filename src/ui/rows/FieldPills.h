@@ -26,8 +26,10 @@ public:
     static int width(const RowLine &line, const std::vector<SessionField> &fields,
                      const PillLooks &looks);
     // In the room that is left. The longest are cut first. When there is no room to say anything in
-    // each, the last ones are left out, and at the least the icon of the first one stays.
-    static void add(RowLine &line, const std::vector<SessionField> &fields, const PillLooks &looks);
+    // each, the last ones are left out, and at the least the icon of the first one stays. At the
+    // right, the last one that shows ends where the room does.
+    static void add(RowLine &line, const std::vector<SessionField> &fields, const PillLooks &looks,
+                    SessionLook::Pills place = SessionLook::Pills::Left);
 
     // In columns, so that they line up from row to row.
     struct Column {
