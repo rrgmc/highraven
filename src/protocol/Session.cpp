@@ -144,7 +144,6 @@ std::optional<ShownProgress> Session::shownProgress(Time now) const
     // In another state the list says where it stopped, not what goes on.
     const Task *step = state == SessionState::Working ? currentTask(tasks) : nullptr;
     const bool hasReport = hasReportToShow(now);
-    const bool listIsOld = tasksMayBeOutOfDate();
     if (!hasReport && !step)
         return std::nullopt;
 
@@ -154,7 +153,8 @@ std::optional<ShownProgress> Session::shownProgress(Time now) const
             shown.left = reportedLeft(now);
         if (shown.left)
             shown.leftAfter = progress->after;
-        if (!shown.left && !shown.isOld && shown.percent != 100 && state != SessionState::Ended) {
+        if (!shown.left && !shown.isShareOld() && shown.percent != 100 &&
+            state != SessionState::Ended) {
             shown.left = checksLeft(now);
             shown.isLeftAtLeast = shown.left.has_value();
         }
@@ -162,17 +162,17 @@ std::optional<ShownProgress> Session::shownProgress(Time now) const
     };
 
     ShownProgress shown;
-    // What may be out of date gives way to the other.
-    shown.source = !hasReport              ? Source::Tasks
-                   : !step || listIsOld    ? Source::Report
-                   : wasAskedSinceReport() ? Source::Tasks
-                                           : Source::Both;
+    // A report that is out of date gives way to the list.
+    shown.source = !hasReport                ? Source::Tasks
+                   : !step                   ? Source::Report
+                   : isProgressOutdated(now) ? Source::Tasks
+                                             : Source::Both;
     if (shown.hasTasks()) {
         shown.done = completedTasks(tasks);
         shown.total = int(tasks.size());
         shown.percent = percentOf(shown.done, shown.total);
         shown.step = step->text;
-        shown.isOld = listIsOld;
+        shown.isOld = tasksMayBeOutOfDate();
         if (shown.total <= kMostDrawnSteps) {
             for (const Task &task : tasks)
                 shown.steps.append(task.status);
@@ -181,25 +181,32 @@ std::optional<ShownProgress> Session::shownProgress(Time now) const
     if (!shown.hasReport())
         return withLeft(shown);
 
-    // Work of its list that goes on is not all done.
-    if (progress->percent && (!shown.hasTasks() || *progress->percent < 100)) {
-        shown.percent = progress->percent;
-        shown.isGuess = progress->isGuess;
-    }
+    std::optional<int> reported = progress->percent;
+    if (!reported && progress->total > 0)
+        reported = percentOf(progress->done, progress->total);
     if (shown.source == Source::Both) {
-        if (progressAt >= tasksAt && !progress->now.isEmpty()) {
-            shown.step = progress->now;
+        // The list counts for the share only when it is true, and work of it that goes on is not
+        // all done.
+        if (shown.isOld || (progress->percent && *progress->percent < 100)) {
+            shown.percent = reported;
+            shown.isGuess = progress->isGuess;
+        }
+        const QString said = shown.isOld               ? progress->current()
+                             : progressAt >= tasksAt ? progress->now
+                                                     : QString();
+        if (!said.isEmpty()) {
+            shown.step = said;
             shown.isStepReported = true;
         }
         return withLeft(shown);
     }
+    shown.percent = reported;
+    shown.isGuess = progress->isGuess;
     shown.done = progress->done;
     shown.total = progress->total;
     shown.step = progress->current();
     shown.isStepReported = true;
     shown.isOld = isProgressOutdated(now);
-    if (!shown.percent && shown.total > 0)
-        shown.percent = percentOf(shown.done, shown.total);
     return withLeft(shown);
 }
 

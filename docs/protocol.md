@@ -522,7 +522,7 @@ A session has the last one as `progress`, with `progress_at`:
 
 `Session::reportedLeft()`, `Session::isProgressOutdated()` and `Session::hasReportToShow()` in `src/protocol` are the rules.
 
-- **The least time left,** when the session reported none or its time has run out: that of the checks that still run on an open pull request of the session, the longest of them, less the time since `polled_at`. As work can follow the checks, the UI writes ">28 min", rounded down, and not "~28 min". It shows beside a list of tasks alone too, and goes down in every state, since the checks do not stop with the session. It does not show for less than a minute, for a list or a report that may be out of date, at 100%, or once the session ended. A session can also work on something that does not wait for its checks: nothing tells the two apart. `Session::checksLeft()` is the rule.
+- **The least time left,** when the session reported none or its time has run out: that of the checks that still run on an open pull request of the session, the longest of them, less the time since `polled_at`. As work can follow the checks, the UI writes ">28 min", rounded down, and not "~28 min". It shows beside a list of tasks alone too, and goes down in every state, since the checks do not stop with the session. It does not show for less than a minute, for a list that may be out of date without a report, for a report that is out of date, at 100%, or once the session ended. A session can also work on something that does not wait for its checks: nothing tells the two apart. `Session::checksLeft()` is the rule.
 
 **What the line of a session shows** is its agent's own list of tasks, the report, or both together. Only the apps merge them: the watcher sends both apart, and the collector keeps both. `tests/cases/progress.json` has the cases for all apps:
 
@@ -536,11 +536,11 @@ A session has the last one as `progress`, with `progress_at`:
   | the percentage | the report, as it knows how long a step is. One of 100% is not true while a step goes on, so then it is counted |
   | what it works on | whichever changed last |
 
-- **One that may be out of date gives way:** a list that [may be](#how-old-a-list-of-tasks-is) to the report, and a report to the list when I asked something else since.
-- A report that is out of date is grayed, until [it is dropped](#progress).
+- **A list that [may be out of date](#how-old-a-list-of-tasks-is)** stays beside the report, with its count and its pieces grayed. The percentage, the time left and what it works on are then the report's alone. Without a report, all of the line is grayed. *Why:* a compaction made the line swap a list from a minute ago for an older report, with another count.
+- **A report that is out of date gives way** to the list. A prompt of mine alone does not make it so: one at an interval still counts, as the next one is about to come. Without a list it is grayed, until [it is dropped](#progress).
 - **A bar has a piece for each step of the list,** when there are 12 at most. More would be too thin.
 - **A whole bar with the percentage** shows for a longer list, and for a report without a list. A report with only a count has the percentage of that.
-- **Both bars** show when the percentage is the agent's own figure (`guess`) and there is a list: the whole bar, with the pieces under it. The two can be far apart, as 70% with no step done. A percentage that was counted has only the pieces, which tell it.
+- **Both bars** show when the percentage is the agent's own figure (`guess`) and there is a list: the whole bar, with the pieces under it. The two can be far apart, as 70% with no step done. A percentage that was counted has only the pieces, which tell it, unless the list may be out of date.
 
 #### When the next report comes
 

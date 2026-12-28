@@ -1,0 +1,1 @@
+- windows: the progress and the list of tasks on one line were never compiled or run there. Look at `tst_protocolcases` (`showsTheProgress`), `tst_sessionrows` (`piecesOfTheProgress`) and `tst_sessionwindows` (`detailsHaveOneCountInTheirHeadings`).

@@ -338,7 +338,7 @@ private fun Reported(session: Session, progress: Progress, now: Instant) {
             }
         }
         if (shown != null && (shown.hasReport || shown.steps.isNotEmpty())) {
-            ProgressBars(shown, shown.isOld, Modifier.fillMaxWidth(), stepsUnder = 5.dp)
+            ProgressBars(shown, Modifier.fillMaxWidth(), stepsUnder = 5.dp)
         } else if (progress.percent != null) {
             ProgressBar(progress.percent, isOld, Modifier.fillMaxWidth())
         }

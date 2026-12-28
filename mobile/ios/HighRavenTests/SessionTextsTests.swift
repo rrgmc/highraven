@@ -131,6 +131,15 @@ import Testing
         let list = try #require(lost.shownProgress(now: moment.now))
         #expect(list.text(moment) == "1/3 Share the database (out of date?)")
         #expect(list.spoken(moment) == "Progress: 1 of 3 done, Share the database, maybe out of date")
+        // Beside a report only the count is old.
+        var progress = SessionProgress()
+        (progress.percent, progress.now) = (70, "The indexes")
+        (lost.progress, lost.progressAt) = (progress, SampleBoard.now.adding(seconds: -10 * 60))
+        let both = try #require(lost.shownProgress(now: moment.now))
+        #expect(both.text(moment) == "70% 1/3 The indexes · 10 min")
+        #expect(
+            both.spoken(moment)
+                == "Progress: 70%, 1 of 3 done (maybe out of date), The indexes, reported 10 min ago")
         var asked = try session("claude:draft")
         #expect(asked.shownProgress(now: moment.now) == nil) // from hours ago
         asked.progressAt = SampleBoard.now.adding(seconds: -50 * 60)

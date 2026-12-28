@@ -179,8 +179,9 @@ public:
     static void addProgress(RowLine &line, const Session &session, const ShownProgress &shown,
                             Time now, const ProgressLook &look);
     // Of the kind Steps. Blue is done, paler what goes on, red what failed, gray the rest.
-    // With a share of its own they are under a bar of it, and have `heightUnder`.
-    static RowPart stepsBar(const ShownProgress &shown, bool isBusy, bool isOld, int heightUnder);
+    // All are gray in a list that may be out of date. With a share of its own they are under a bar
+    // of it, and have `heightUnder`.
+    static RowPart stepsBar(const ShownProgress &shown, bool isBusy, int heightUnder);
     // "~60%".
     static QString percent(int percent, bool isGuess);
     static QColor progressColor(int percent, bool isOld);

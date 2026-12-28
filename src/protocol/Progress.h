@@ -82,7 +82,9 @@ struct ShownProgress {
     int total = 0;
     QString step = {};
     bool isStepReported = false; // else it is the one in progress in the list
-    bool isOld = false; // the list may be out of date, or I asked something else since the report
+    // The list may be out of date, or I asked something else since the report. With both it is only
+    // the list, as a report that is out of date gives way to it.
+    bool isOld = false;
     std::optional<std::chrono::seconds> left = {}; // Session::reportedLeft(), or else checksLeft()
     bool isLeftAtLeast = false;                    // of the checks: more work may follow them
     QString leftAfter = {};                        // Progress::after, when `left` is of the report
@@ -90,9 +92,15 @@ struct ShownProgress {
 
     bool hasReport() const { return source != Source::Tasks; }
     bool hasTasks() const { return source != Source::Report; }
+    // The report's percentage and time left are as old as the report, also beside an old list.
+    bool isShareOld() const { return isOld && source != Source::Both; }
+    bool isStepOld() const { return isOld && !(source == Source::Both && isStepReported); }
     // Its own figure says more than its steps do, so it has a bar over theirs. One that was
-    // counted does not.
-    bool hasOwnShare() const { return !steps.isEmpty() && percent && isGuess; }
+    // counted does not, unless the steps may be out of date.
+    bool hasOwnShare() const
+    {
+        return !steps.isEmpty() && percent && (isGuess || (isOld && source == Source::Both));
+    }
 
     bool operator==(const ShownProgress &) const = default;
 };
