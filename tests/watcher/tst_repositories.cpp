@@ -88,6 +88,7 @@ private slots:
     void namesFolders();
     void remembersProjects();
     void keepsANameThatWasKnown();
+    void forgetsADeletedRepository();
     void asksAgainSoonerWithoutARemote();
     void forgetsOldFolders();
     void asksTheRealGit();
@@ -619,6 +620,40 @@ void RepositoriesTest::keepsANameThatWasKnown()
     now = now.addSecs(120);
     remote = QString();
     QCOMPARE(projects.of(at("other"), now), (Project{"other", {}}));
+}
+
+// Its .git was deleted, and the folder is used for something else.
+void RepositoriesTest::forgetsADeletedRepository()
+{
+    const AppPaths paths(m_base);
+    QVERIFY(ensurePrivateFolder(paths.dataFolder(App::Watcher)));
+    const QString folder = at("sketches");
+    QVERIFY(QDir().mkpath(folder + "/.git"));
+    int asked = 0;
+    std::optional<QString> remote = QStringLiteral("https://github.com/example/shop");
+    const auto ask = [&](const QString &) {
+        ++asked;
+        return remote;
+    };
+    const QDateTime now(QDate(2026, 12, 18), QTime(10, 0), QTimeZone::UTC);
+    Projects projects(paths, ask);
+    const Project shop = projects.of(folder, now);
+    QCOMPARE(shop.name, QStringLiteral("example/shop"));
+
+    QVERIFY(QDir(folder + "/.git").removeRecursively());
+    QCOMPARE(projects.of(folder, now.addSecs(9 * 60)), shop);
+    QCOMPARE(asked, 1);
+    // A git that does not answer has not said that it is gone.
+    remote = std::nullopt;
+    QCOMPARE(projects.of(folder, now.addSecs(11 * 60)), shop);
+    QCOMPARE(asked, 2);
+    remote = QString();
+    const Project sketches{"sketches", {}};
+    QCOMPARE(projects.of(folder, now.addSecs(13 * 60)), sketches);
+    QCOMPARE(asked, 3);
+
+    Projects restarted(paths, ask);
+    QCOMPARE(restarted.of(folder, now.addSecs(14 * 60)), sketches);
 }
 
 void RepositoriesTest::asksAgainSoonerWithoutARemote()
