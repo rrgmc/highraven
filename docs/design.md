@@ -760,6 +760,7 @@ With **One click shows the details beside the list**, off at first, a click on a
 
 - **To close them:** the cross over them, or Esc. The button beside it moves them to a window.
 - **A double click opens the window,** as without the setting.
+- **While [a panel with the details](#the-details-in-a-panel) goes by the list and is in sight,** they show there instead.
 - **In a panel narrower than 720 pixels** they cover the list until they are closed. They come a moment after the click there, once it cannot become a double click.
 - **Their width** is saved with the panel, as a share of it.
 - **A session has been seen** once they showed it for a second, by [the rules of the panel](#the-details-in-a-panel). A click in a list without them is no look.
@@ -773,7 +774,7 @@ A panel **Session details** shows [the details](#session-details) of the session
 - **The timeline:** **Edit Panel…** can leave it out with **Show the timeline**, and keep it under the other sections with **Timeline at the right when there is room**. Both are on at first, and hold for this panel alone: the details window and the details beside a list always have the timeline.
 - **The button in its header** opens the same details in a window.
 - **A session has been seen** ([collector.md](collector.md#seen-and-unseen)) once the panel showed it for a second after I selected it: the collector is told as when its window opens, and its notices are handled too (`SelectionSeen`). Sessions that the arrow keys pass by within the second are not. Neither is one that was selected before the panel was in sight, one that is selected because the rows changed, or one with news while it stays there, as an open panel does not say that somebody looks. A click on the session that is selected already counts.
-- **They do not open beside the list too:** while a panel goes by a list, [the list's own switch](#the-details-beside-the-list) for that waits. A double click opens the window, as ever.
+- **They do not open beside the list too:** while a panel that goes by a list is in sight, [the list's own switch](#the-details-beside-the-list) for that waits, and details that are open beside the list close. A panel in a tab at the back, or behind a maximized list, does not count. A double click opens the window, as ever.
 - **When the chosen list is removed,** the panel goes by all the others. Undo brings the choice back.
 
 ### A click on a notification

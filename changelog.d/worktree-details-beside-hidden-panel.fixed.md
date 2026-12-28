@@ -1,0 +1,1 @@
+- **One click shows the details beside the list** now works in a dashboard whose **Session details** panel is out of sight, such as in a tab at the back. Before, a click then showed the details nowhere.
