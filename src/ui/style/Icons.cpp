@@ -63,20 +63,12 @@ void branch(QPainter *p)
     p->drawPath(path);
 }
 
-// A line of commits, and another that comes back to it with an arrow.
-void pullRequest(QPainter *p)
+// Two lines that join into an arrow. Without circles, so that it is not taken for a branch.
+void merge(QPainter *p)
 {
-    p->drawEllipse(QPointF(3.6, 3.6), 1.7, 1.7);
-    p->drawEllipse(QPointF(3.6, 12.4), 1.7, 1.7);
-    p->drawEllipse(QPointF(12.4, 12.4), 1.7, 1.7);
-    p->drawLine(QPointF(3.6, 5.3), QPointF(3.6, 10.7));
-    QPainterPath path;
-    path.moveTo(12.4, 10.7);
-    path.lineTo(12.4, 5.6);
-    path.arcTo(QRectF(8.4, 3.6, 4, 4), 0, 90);
-    path.lineTo(8.2, 3.6);
-    p->drawPath(path);
-    p->drawPolyline(line({{10, 1.8}, {8.2, 3.6}, {10, 5.4}}));
+    p->drawPolyline(line({{2.4, 3.4}, {4.6, 3.4}, {9, 8}, {13.6, 8}}));
+    p->drawPolyline(line({{2.4, 12.6}, {4.6, 12.6}, {9, 8}}));
+    p->drawPolyline(line({{10.8, 5.2}, {13.6, 8}, {10.8, 10.8}}));
 }
 
 // An arrow that turns back to the left. Mirrored, it is redo.
@@ -113,7 +105,7 @@ void draw(QPainter *p, Icon which)
         branch(p);
         break;
     case Icon::Pulls:
-        pullRequest(p);
+        merge(p);
         break;
     case Icon::Undo:
         undo(p);
