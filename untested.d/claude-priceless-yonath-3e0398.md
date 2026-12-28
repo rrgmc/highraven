@@ -1,0 +1,1 @@
+- windows: `tst_httplimits` waits for its connections after each refused request now. Look at `takesALargeBodyOnlyWithAToken`: it ran only on macOS.
