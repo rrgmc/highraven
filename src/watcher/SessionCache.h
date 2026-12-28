@@ -143,6 +143,9 @@ struct CachedSession {
     QString title;             // as Agent::titleOf() has it
     bool titleChanged = false; // since the collector was told of it
 
+    // The reports that go on with this event, after the agent had paused them. To be asked before
+    // record(), which takes them up again.
+    std::optional<ResumedReports> resumedBy(const AgentEvent &event) const;
     // Takes what an event says of the session. Keeps the last `maxPrompts` prompts.
     void record(const AgentEvent &event, int maxPrompts);
     // What was and what was not as it is known to be.

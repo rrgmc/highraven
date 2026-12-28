@@ -686,6 +686,7 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
         // By this machine's clock, not the event's time, which a queue can make old.
         session->lastEvent = QDateTime::currentDateTimeUtc();
         session->lastEventId = id;
+        event.resumes = session->resumedBy(read);
         session->record(read, m_config.summaries.prompts);
         noteFormats(*session, read.check);
         if (event.open)

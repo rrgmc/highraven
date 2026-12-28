@@ -83,6 +83,7 @@ private slots:
     void startsUnknown();
     void aSummaryAloneIsAPlaceholder();
     void keepsTheLastProgress();
+    void reportsGoOnAfterAPause();
     void aReportLeavesTheQuestionOpen();
     void knowsMyLastPrompt_data();
     void knowsMyLastPrompt();
@@ -772,6 +773,37 @@ void SessionTimelineTest::keepsTheLastProgress()
     QCOMPARE(timeline.session().progress->percent.value_or(-1), 55);
     timeline.apply(s.turn(kNoon + 11min), {});
     QVERIFY(timeline.session().wasAskedSinceReport());
+}
+
+// The last report before a pause names no interval, so the end of the pause does.
+void SessionTimelineTest::reportsGoOnAfterAPause()
+{
+    Script s(u"s1"_s);
+    const auto resumed = [&s](Time at, bool areSummaries) {
+        Event event = s.tool(at);
+        event.resumes = ResumedReports{.areSummaries = areSummaries, .everySeconds = 600};
+        return event;
+    };
+    SessionTimeline timeline =
+        after({s.turn(kNoon), s.progress(kNoon + 1min, 40), s.turnEnd(kNoon + 1min),
+               s.turn(kNoon + 1h), resumed(kNoon + 1h, false), resumed(kNoon + 1h, true)},
+              kNoon + 1h + 1min);
+    const Time now = kNoon + 1h + 1min;
+    QCOMPARE(timeline.session().progressSchedule(now),
+             (ReportSchedule{.due = kNoon + 1h + 10min, .ends = std::nullopt}));
+    QVERIFY(timeline.session().progressAt == kNoon + 1min); // it is still that report
+    QCOMPARE(timeline.session().summaryEverySeconds, 0);    // there is none
+    timeline = SessionTimeline::fromBase(timeline.toBase());
+    QVERIFY(timeline.session().progressSchedule(now).has_value());
+
+    timeline.apply(s.summary(kNoon + 1h + 2min, u"Adding a cart"_s), {});
+    timeline.apply(resumed(kNoon + 2h, true), {});
+    QCOMPARE(timeline.session().summarySchedule(kNoon + 2h),
+             (ReportSchedule{.due = kNoon + 2h + 10min, .ends = std::nullopt}));
+
+    timeline.apply(s.progress(kNoon + 3h, 50), {}); // the next pause
+    QVERIFY(!timeline.session().progressSchedule(kNoon + 3h));
+    QVERIFY(!isSet(timeline.session().progressResumedAt));
 }
 
 // Its reply is only the report, so the question is still open as it was.

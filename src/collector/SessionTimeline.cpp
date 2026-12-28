@@ -343,12 +343,14 @@ void SessionTimeline::apply(const Event &event, const Rules &rules)
         m_session.summarySource = event.summarySource;
         m_session.summaryEverySeconds = event.everySeconds;
         m_session.summaryUntil = event.until;
+        m_session.summaryResumedAt = kNoTime;
         Entry &entry = add(event.time, ActivityKind::Summary);
         entry.summary = event.summary;
         entry.summarySource = event.summarySource;
     } else if (event.type == EventType::ProgressReport) {
         m_session.progress = event.progress; // not in the feed: one can come every few minutes
         m_session.progressAt = event.time;
+        m_session.progressResumedAt = kNoTime;
     } else if (event.type == EventType::Details) {
         addDetails(event);
     } else if (event.type == EventType::PullRequestLink) {
@@ -358,6 +360,20 @@ void SessionTimeline::apply(const Event &event, const Rules &rules)
     } else if (!m_session.waitPr.isEmpty() &&
                (event.waitPr.isEmpty() || event.waitPr == m_session.waitPr)) {
         endCiWait(event.time, plainWord(event.reason));
+    }
+}
+
+// The last report named no interval, as they paused then.
+void SessionTimeline::resume(const ResumedReports &reports, Time at)
+{
+    if (reports.areSummaries && !m_session.summary.isEmpty()) {
+        m_session.summaryEverySeconds = reports.everySeconds;
+        m_session.summaryUntil = reports.until;
+        m_session.summaryResumedAt = at;
+    } else if (!reports.areSummaries && m_session.progress) {
+        m_session.progress->everySeconds = reports.everySeconds;
+        m_session.progress->until = reports.until;
+        m_session.progressResumedAt = at;
     }
 }
 
@@ -400,6 +416,8 @@ void SessionTimeline::act(const Event &event, const Rules &rules)
         m_session.tasks = *event.tasks;
         m_session.tasksAt = event.time;
     }
+    if (event.resumes)
+        resume(*event.resumes, event.time);
     if (isCompaction(event))
         m_session.compactedAt = event.time;
     // A turn moves the time all along, and its end says it anew.

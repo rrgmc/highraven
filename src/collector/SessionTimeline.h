@@ -218,6 +218,7 @@ private:
                m_session.subagents == 0 && !m_session.asksMeanwhile();
     }
     void quietTasks(Time time);
+    void resume(const ResumedReports &reports, Time at);
     void act(const Event &event, const Rules &rules);
     void endCiWait(Time time, const QString &reason);
 
