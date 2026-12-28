@@ -592,6 +592,17 @@ Seen on macOS 27.3 with Qt 6.10.3, for the [window color](design.md#window-color
 - **Qt's macOS style** draws the text of a tool button with a shadow, and that of a tab in document mode in gray when the system is dark, whatever the palette says. `AppStyle` draws both itself on a color.
 - **A press through accessibility** toggles a button that can be checked, and Qt sends `toggled` without `clicked`. So follow `toggled`, or a choice made with VoiceOver is lost.
 
+### macOS: a list under an icon in the menu bar
+
+Seen on macOS 27.3 with Qt 6.10.3, 2026-12-28, with [`probes/m27`](../probes/m27/README.md), for [M27](milestones.md#m27-a-session-list-under-an-icon). By script, with another app in front:
+
+- **A `Qt::Popup` shows without activating the app, but never gets the keyboard:** its window does not become the key one, also with `NSWindowStyleMaskNonactivatingPanel`. So what the user types goes on to the app in front.
+- **A `Qt::Tool` without a frame works,** with `NSWindowStyleMaskNonactivatingPanel` added before it first shows, and shown with `makeKeyAndOrderFront:`. It becomes the key window, takes the arrow keys and Esc, and the other app stays in front. The app's own main window does not become the key one. It is the same while the app is hidden and has no Dock icon.
+- **Not with `Qt::WA_ShowWithoutActivating`:** the window was then the key one, but its list got no key.
+- **`NSApp.active` is true meanwhile,** although the other app is in front. So it does not tell whether the user works in the app.
+- **It has to close by itself,** as only a `Qt::Popup` closes at a click elsewhere: when it is no longer the key window. After Esc the keyboard is back at the other app.
+- **An `NSStatusItem` has no place at first.** For a moment after it was made, its window is at the lower left corner of the screen.
+
 ## Qt
 
 - Qt's tray icon on Windows needs a window and a message loop, not a console.
