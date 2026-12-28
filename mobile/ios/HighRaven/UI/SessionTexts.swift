@@ -258,6 +258,51 @@ extension PullStatus.Problem {
     }
 }
 
+extension [PullStatus] {
+    /// Of those of one state: "3 open", or the number of a single one, "#8 closed".
+    var groupText: String {
+        guard let first else { return "" }
+        if count == 1 { return "#\(first.number) \(first.stateText)" }
+        return "\(count) " + (first.isOpen && first.isDraft ? "drafts" : first.stateText)
+    }
+}
+
+extension PullWait {
+    /// "2 in conflict", or "conflict" of a single one.
+    var text: String {
+        guard let count else {
+            return switch kind {
+            case .conflict: PullStatus.Problem.conflict.text
+            case .checksFailed: PullStatus.Problem.checksFailed.text
+            case .changesRequested: PullStatus.Problem.changesRequested.text
+            case .approved: "approved"
+            case .queue: "queue \(place)"
+            }
+        }
+        return switch kind {
+        case .conflict: "\(count) in conflict"
+        case .checksFailed: "\(count) failing"
+        case .changesRequested: "\(count) with changes requested"
+        case .approved: "\(count) approved"
+        case .queue: "\(count) in the queue"
+        }
+    }
+}
+
+extension PullsSummary {
+    /// All of it, also what the line has no room for.
+    var spoken: String {
+        var parts: [String] = []
+        if let checks {
+            parts.append("\(checks.percentDone)% of the checks are done")
+            if checks.failed > 0 { parts.append("\(checks.failed) failed") }
+        }
+        if let secondsLeft { parts.append("\(Texts.checksLeft(seconds: secondsLeft)) left") }
+        parts += live.map(\.groupText) + waits.map(\.text) + tags.map(\.name) + over.map(\.groupText)
+        return parts.joined(separator: ", ")
+    }
+}
+
 extension Checks {
     /// Each count, in full.
     var counts: [String] { texts([(passed, "passed")] + wrongOrGoingOn + [(skipped, "skipped")]) }

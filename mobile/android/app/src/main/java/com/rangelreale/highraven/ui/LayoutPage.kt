@@ -172,6 +172,7 @@ private val PULLS = listOf(
     SessionLook.Pulls.All to R.string.layout_with_checks,
     SessionLook.Pulls.ChecksUnlessPassed to R.string.layout_checks_unless_passed,
     SessionLook.Pulls.Problems to R.string.layout_problems,
+    SessionLook.Pulls.Summary to R.string.layout_pulls_summary,
     SessionLook.Pulls.Hidden to R.string.layout_hidden,
 )
 

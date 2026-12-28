@@ -446,6 +446,17 @@
     <string name="pull_conflict">conflict</string>
     <string name="pull_checks_failing">checks failing</string>
     <string name="pull_queue">queue %d</string>
+    <!-- Of several pull requests -->
+    <string name="pulls_open" tools:ignore="PluralsCandidate">%d open</string>
+    <string name="pulls_draft" tools:ignore="PluralsCandidate">%d drafts</string>
+    <string name="pulls_merged" tools:ignore="PluralsCandidate">%d merged</string>
+    <string name="pulls_closed" tools:ignore="PluralsCandidate">%d closed</string>
+    <string name="pulls_unread" tools:ignore="PluralsCandidate">%d not read yet</string>
+    <string name="pulls_conflict" tools:ignore="PluralsCandidate">%d in conflict</string>
+    <string name="pulls_failing" tools:ignore="PluralsCandidate">%d failing</string>
+    <string name="pulls_changes" tools:ignore="PluralsCandidate">%d with changes requested</string>
+    <string name="pulls_approved" tools:ignore="PluralsCandidate">%d approved</string>
+    <string name="pulls_queue" tools:ignore="PluralsCandidate">%d in the queue</string>
     <string name="tag_name">Tag %s</string>
     <string name="tag_no_checks">no checks yet</string>
     <string name="commit_checks">Checks of the last commit</string>
@@ -455,6 +466,7 @@
     <string name="checks_queued" tools:ignore="PluralsCandidate">%d queued</string>
     <string name="checks_skipped" tools:ignore="PluralsCandidate">%d skipped</string>
     <string name="checks_left">%s left</string>
+    <string name="checks_done_spoken">%d%% of the checks are done</string>
     <string name="check_failed">Failed: %s</string>
     <string name="check_no_name">a check</string>
     <string name="working_time">Working time</string>
@@ -712,6 +724,7 @@
     <string name="layout_with_checks">With their checks</string>
     <string name="layout_checks_unless_passed">With checks unless all passed</string>
     <string name="layout_problems">Only with a problem</string>
+    <string name="layout_pulls_summary">Summary in one line</string>
     <string name="layout_problem_hint">A problem is a conflict, a request for changes, or a failed check.</string>
     <string name="layout_context">Context size</string>
     <string name="layout_always_shown">Always</string>

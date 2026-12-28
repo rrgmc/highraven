@@ -48,13 +48,13 @@ private let longestName = 80
 /// built-in layouts show").
 private let builtIn = [
     SessionLayout(builtIn: SessionLayouts.full, "Full"),
-    // As many sessions as fit: two lines for most of them.
+    // As many sessions as fit: two lines for most of them, and a third for the pull requests.
     SessionLayout(builtIn: "compact", "Compact") {
         $0.status = .symbol
         $0.account = .hidden
         $0.progress = .count
         $0.summary = false
-        ($0.branches, $0.pulls) = (.hidden, .problems)
+        ($0.branches, $0.pulls) = (.hidden, .summary)
         $0.context = .from80
     },
     // What matters now. A pull request with a problem is told by the status, which stays in words.

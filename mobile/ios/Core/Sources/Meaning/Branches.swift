@@ -28,7 +28,7 @@ extension Session {
         guard look.mostBranches == nil else { return nil }
         let hasRepositories = look.branches == .oneLine
         guard look.pulls == .problems else {
-            return repoBrief(repositories: hasRepositories, pulls: look.pulls != .hidden, now: now)
+            return repoBrief(repositories: hasRepositories, pulls: look.pulls != .summary && look.pulls != .hidden, now: now)
         }
         let lines = lines(for: look.pulls, now: now)
         let found =
@@ -44,7 +44,7 @@ extension Session {
         switch pulls {
         case .all, .checksUnlessPassed: activeRepoLines(now: now)
         case .problems: repoLines.filter { !$0.isFaded || $0.hasProblem }
-        case .hidden: repoLines.filter { !$0.isFaded }
+        case .summary, .hidden: repoLines.filter { !$0.isFaded }
         }
     }
 }
@@ -56,12 +56,15 @@ extension RepoLine {
             || status?.tags.contains(where: \.isProblem) == true
     }
 
+    /// A tag that names the commit has the same checks.
+    var ownCommit: CommitStatus? {
+        guard let status, let commit = status.commit else { return nil }
+        return status.tags.contains { $0.sha == commit.sha } ? nil : commit
+    }
+
     fileprivate func showing(_ shown: SessionLook.Pulls) -> RepoLine {
         var line = self
-        // A tag that names the commit has the same checks.
-        if let sha = status?.commit?.sha, status?.tags.contains(where: { $0.sha == sha }) == true {
-            line.status?.commit = nil
-        }
+        line.status?.commit = ownCommit
         switch shown {
         case .all, .checksUnlessPassed:
             break
@@ -69,7 +72,7 @@ extension RepoLine {
             line.pulls.removeAll { !$0.isProblem }
             line.status?.tags.removeAll { !$0.isProblem }
             if line.status?.commit?.isProblem == false { line.status?.commit = nil }
-        case .hidden:
+        case .summary, .hidden:
             line.pulls = []
             line.status?.tags = []
             line.status?.commit = nil
@@ -101,11 +104,8 @@ extension RepoLine {
     /// In the order they show: those whose checks run, then the pull requests, the tags and the commit. In a
     /// row, the pull requests with a problem are before all of them.
     public func items(inRow: Bool = false) -> [ForgeItem] {
-        let tags = status?.tags ?? []
-        // A tag that names the commit has the same checks.
-        let commit = status?.commit.flatMap { commit in tags.contains { $0.sha == commit.sha } ? nil : commit }
-        var items = pulls.map(ForgeItem.pull) + tags.map(ForgeItem.tag)
-        if let commit { items.append(.commit(commit)) }
+        var items = pulls.map(ForgeItem.pull) + (status?.tags ?? []).map(ForgeItem.tag)
+        if let ownCommit { items.append(.commit(ownCommit)) }
         items = items.sorted(first: \.isRunning)
         return inRow ? items.sorted(first: \.isPullWithProblem) : items
     }
@@ -145,5 +145,5 @@ extension TagStatus {
 }
 
 extension Checks? {
-    fileprivate var hasFailed: Bool { map { $0.failed > 0 } ?? false }
+    var hasFailed: Bool { map { $0.failed > 0 } ?? false }
 }
