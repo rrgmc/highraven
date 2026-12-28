@@ -50,7 +50,7 @@ private let builtIn = [
     SessionLayout(builtIn: SessionLayouts.full, "Full"),
     // As many sessions as fit: two lines for most of them.
     SessionLayout(builtIn: "compact", "Compact") {
-        ($0.state, $0.status) = (.symbol, .symbol)
+        $0.status = .symbol
         $0.account = .hidden
         $0.progress = .count
         $0.summary = false
@@ -59,7 +59,6 @@ private let builtIn = [
     },
     // What matters now. A pull request with a problem is told by the status, which stays in words.
     SessionLayout(builtIn: "calm", "Calm") {
-        $0.state = .symbol
         ($0.account, $0.machine) = (.hidden, .hidden)
         $0.progress = .hidden
         ($0.branches, $0.pulls) = (.hidden, .hidden)
@@ -67,7 +66,6 @@ private let builtIn = [
     },
     // The branches and their checks, those with a problem first.
     SessionLayout(builtIn: "pull_requests", "Pull requests") {
-        $0.state = .symbol
         ($0.account, $0.machine) = (.hidden, .hidden)
         $0.progress = .hidden
         $0.summary = false

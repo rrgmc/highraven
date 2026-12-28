@@ -23,16 +23,16 @@ std::vector<std::pair<QString, SessionLook>> eachChoice()
 {
     using Field = SessionLook::Field;
     using Branches = SessionLook::Branches;
-    return {{"state", {.state = Mark::Symbol}},
+    return {{"state", {.state = Mark::Label}},
             {"status", {.status = Mark::Symbol}},
+            {"title", {.title = SessionLook::Title::Beside}},
             {"title", {.title = SessionLook::Title::Below}},
-            {"title", {.title = SessionLook::Title::BelowWithState}},
             {"project", {.project = Field::Icon}},
             {"project", {.project = Field::Hidden}},
             {"account", {.account = Field::Hidden}},
             {"agent", {.agent = Field::Icon}},
             {"machine", {.machine = Field::Hidden}},
-            {"pills", {.pills = SessionLook::Pills::Left}},
+            {"pills", {.pills = SessionLook::Pills::Right}},
             {"progress", {.progress = SessionLook::Progress::Count}},
             {"progress", {.progress = SessionLook::Progress::Hidden}},
             {"branches", {.branches = Branches::UpTo1}},
@@ -125,7 +125,18 @@ private slots:
         }
         // They are in the settings of the lists, so they stay as they are.
         QCOMPARE(ids, (QStringList{"full", "compact", "calm", "pull_requests"}));
-        QCOMPARE(set.find("full")->look, SessionLook());
+        const SessionLook full = set.find("full")->look;
+        QCOMPARE(full, SessionLook());
+        QCOMPARE(full.state, Mark::Symbol);
+        QCOMPARE(full.status, Mark::Label);
+        // Only Full has more than one line for every session.
+        for (const SessionLayout &layout : set.layouts()) {
+            const bool isFull = layout.id == "full";
+            QCOMPARE(layout.look.title,
+                     isFull ? SessionLook::Title::BelowWithState : SessionLook::Title::Beside);
+            QCOMPARE(layout.look.pills,
+                     isFull ? SessionLook::Pills::Left : SessionLook::Pills::Right);
+        }
         QCOMPARE(set.toJson().value("layouts").toArray().size(), 0);
         // The working time is a choice of one's own.
         QVERIFY(std::ranges::none_of(

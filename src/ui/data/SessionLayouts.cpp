@@ -35,11 +35,19 @@ QString baseOf(const QString &name)
     return QString(name).remove(ending);
 }
 
+// What the ones for less than Full begin with: the title and the pills in the first line.
+SessionLook shortLook()
+{
+    SessionLook look;
+    look.title = SessionLook::Title::Beside;
+    look.pills = SessionLook::Pills::Right;
+    return look;
+}
+
 // Much in few lines: a session with many branches takes three.
 SessionLook compactLook()
 {
-    SessionLook look;
-    look.state = SessionLook::Mark::Symbol;
+    SessionLook look = shortLook();
     look.status = SessionLook::Mark::Symbol;
     look.progress = SessionLook::Progress::Count;
     look.branches = SessionLook::Branches::UpTo2;
@@ -52,8 +60,7 @@ SessionLook compactLook()
 // the status, whose name stays in words.
 SessionLook calmLook()
 {
-    SessionLook look;
-    look.state = SessionLook::Mark::Symbol;
+    SessionLook look = shortLook();
     look.account = look.agent = look.machine = SessionLook::Field::Hidden;
     look.progress = SessionLook::Progress::Hidden;
     look.branches = SessionLook::Branches::Hidden;
@@ -65,8 +72,7 @@ SessionLook calmLook()
 // The branches and their checks, those with a problem first.
 SessionLook pullRequestsLook()
 {
-    SessionLook look;
-    look.state = SessionLook::Mark::Symbol;
+    SessionLook look = shortLook();
     look.account = look.agent = look.machine = SessionLook::Field::Hidden;
     look.progress = SessionLook::Progress::Hidden;
     look.branches = SessionLook::Branches::UpTo5;

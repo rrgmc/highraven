@@ -6,8 +6,8 @@
       "why": "Only what Full has in the same way on the desktop and on a phone.",
       "input": {"choices": {}},
       "expected": {
-        "shown": {"state": "label", "status": "label", "project": "name", "account": "name", "machine": "name", "progress": "line", "summary": true, "pulls": "all", "context": "pie", "last_activity": true},
-        "written": {"state": "label", "status": "label", "project": "name", "account": "name", "machine": "name", "progress": "line", "summary": true, "pulls": "all", "context": "pie", "last_activity": true}
+        "shown": {"state": "symbol", "status": "label", "project": "name", "account": "name", "machine": "name", "progress": "line", "summary": true, "pulls": "all", "context": "pie", "last_activity": true},
+        "written": {"state": "symbol", "status": "label", "project": "name", "account": "name", "machine": "name", "progress": "line", "summary": true, "pulls": "all", "context": "pie", "last_activity": true}
       }
     },
     {
@@ -116,7 +116,7 @@
       "why": "It shows as in Full, and is written back.",
       "input": {"choices": {"state": "picture", "project": "short", "pulls": "mine", "context": "dial"}},
       "expected": {
-        "shown": {"state": "label", "project": "name", "pulls": "all", "context": "pie"},
+        "shown": {"state": "symbol", "project": "name", "pulls": "all", "context": "pie"},
         "written": {"state": "picture", "project": "short", "pulls": "mine", "context": "dial"}
       }
     },

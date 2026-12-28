@@ -17,7 +17,7 @@
       "input": {"rule": "choices", "choices": {}},
       "expected": {
         "shown": {
-          "state": "label",
+          "state": "symbol",
           "status": "label",
           "project": "name",
           "account": "name",
@@ -31,7 +31,7 @@
           "last_activity": true
         },
         "written": {
-          "state": "label",
+          "state": "symbol",
           "status": "label",
           "project": "name",
           "account": "name",
@@ -61,7 +61,6 @@
       "expected": {
         "name": "Compact",
         "choices": {
-          "state": "symbol",
           "status": "symbol",
           "account": "hidden",
           "progress": "count",
@@ -79,7 +78,6 @@
       "expected": {
         "name": "Calm",
         "choices": {
-          "state": "symbol",
           "account": "hidden",
           "machine": "hidden",
           "progress": "hidden",
@@ -95,7 +93,6 @@
       "expected": {
         "name": "Pull requests",
         "choices": {
-          "state": "symbol",
           "account": "hidden",
           "machine": "hidden",
           "progress": "hidden",

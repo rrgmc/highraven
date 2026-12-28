@@ -12,7 +12,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * of the pills, the working time and a line for every branch are only the desktop's.
  */
 data class SessionLook(
-    val state: Mark = Mark.Label,
+    val state: Mark = Mark.Symbol,
     val status: Mark = Mark.Label,
     val project: Field = Field.Name,
     val account: Field = Field.Name,

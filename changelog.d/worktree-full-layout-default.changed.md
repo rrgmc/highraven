@@ -1,0 +1,1 @@
+- The session layout **Full**, which every session list has at first, looks different: the title is on a line of its own, after a colored circle for the agent's state, and the project, account, agent and machine are at the left, after the status. To have it as before, edit it in **View > Session Layouts…**. Layouts that you changed or made stay as they are.
