@@ -511,6 +511,18 @@ private slots:
         live->data().put(session);
         QTRY_VERIFY(hasHeading("Progress") && hasHeading("60%"));
 
+        // The two bars are apart, and a step that is done has not the color of the whole bar.
+        session.compactedAt = {};
+        session.progress->isGuess = true;
+        live->data().put(session);
+        const auto *bars = details->findChild<PartsWidget *>("progressBar");
+        const auto bar = [&] { return bars->shown().parts.front(); };
+        QTRY_COMPARE(bar().segments.front().first, rowcolors::good);
+        QCOMPARE(bar().segments.back().first.rgb(), rowcolors::busy.rgb());
+        QCOMPARE(bar().color, rowcolors::busy);
+        const int whole = bar().rect.height() - bar().stepsGap - bar().stepsHeight;
+        QVERIFY(bar().stepsGap >= 4 && bar().stepsHeight >= 8 && whole >= bar().stepsHeight);
+
         // Without a list there is no other count.
         session.tasks.clear();
         live->data().put(session);

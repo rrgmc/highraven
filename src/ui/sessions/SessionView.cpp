@@ -46,7 +46,10 @@ constexpr int kSideBySide = 760; // the timeline goes beside the rest from here 
 constexpr int kMostDays = 14;
 constexpr int kMargin = 16;
 constexpr int kBarHeight = 6;
-constexpr int kStepsUnderHeight = 5; // there is more room than in a row
+// Of the progress: there is more room than in a row.
+constexpr int kProgressHeight = 10;
+constexpr int kStepsUnderHeight = 8;
+constexpr int kProgressGap = 6;
 
 // What a session spends its time on, in the colors of its states: working, waiting, idle.
 const std::array<QColor, 3> &timeColors()
@@ -94,11 +97,11 @@ QLabel *number(QWidget *parent, const QString &name, qreal scale)
 }
 
 // Shows one part, such as a meter, over its whole width.
-void showBar(PartsWidget *widget, const RowPart &part)
+void showBar(PartsWidget *widget, const RowPart &part, int height = kBarHeight)
 {
-    widget->setArrange([part](int width, const RowStyle & /*style*/) {
+    widget->setArrange([part, height](int width, const RowStyle & /*style*/) {
         RowDrawing drawing;
-        drawing.height = kBarHeight + (part.stepsHeight > 0 ? kBarsGap + part.stepsHeight : 0);
+        drawing.height = height + part.stepsGap + part.stepsHeight;
         drawing.parts.push_back(part);
         drawing.parts.back().rect = QRect(0, 0, width, drawing.height);
         return drawing;
@@ -1069,14 +1072,18 @@ void SessionView::showProgress()
     if (hasBar) {
         RowPart bar;
         if (!shown.steps.isEmpty()) {
-            bar = SessionParts::stepsBar(shown, isBusy(), kStepsUnderHeight);
+            // In the colors of the checklist under it, so that it is not taken for the whole bar.
+            bar = SessionParts::stepsBar(shown, isBusy(),
+                                         {.done = rowcolors::good,
+                                          .heightUnder = kStepsUnderHeight,
+                                          .gap = kProgressGap});
         } else {
             bar.kind = RowPart::Kind::Meter;
             bar.share = *shown.percent / 100.0;
             bar.isBusy = isBusy() && !isOld;
             bar.color = SessionParts::progressColor(*shown.percent, isOld);
         }
-        showBar(m_progressBar, bar);
+        showBar(m_progressBar, bar, kProgressHeight);
         m_progressBar->setAccessibleName(tr("Progress"));
         m_progressBar->setAccessibleDescription(percent.isEmpty() ? count : percent);
     }
