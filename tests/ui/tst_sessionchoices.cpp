@@ -432,6 +432,15 @@ private slots:
         // With the branches, each keeps its line, without its pull request.
         look({.pulls = Pulls::Summary});
         QCOMPARE(heightAt(kWide), heightOf(9));
+        // An icon of its own tells it from them.
+        const std::vector<RowPart> withBranches = parts(kWide);
+        const auto hasIcon = [](icons::Icon icon) {
+            return [icon](const RowPart &part) {
+                return part.kind == RowPart::Kind::Icon && part.icon == icon;
+            };
+        };
+        QCOMPARE(std::ranges::count_if(withBranches, hasIcon(icons::Icon::Pulls)), 1);
+        QCOMPARE(std::ranges::count_if(withBranches, hasIcon(icons::Icon::Branch)), 7);
         QCOMPARE(countOf(parts(kWide), RowPart::Kind::Segments), 1);
         QVERIFY(partOf(parts(kWide), "4 open"));
 

@@ -662,7 +662,7 @@ void SessionDelegate::arrangeLine(RowLine line, const SessionLine &what, const S
         break;
     }
     case SessionLine::Kind::Pulls:
-        line.icon(icons::Icon::Branch, Look::SmallFaint);
+        line.icon(icons::Icon::Pulls, Look::SmallFaint);
         SessionParts::addPullsSummary(line, session, now);
         break;
     case SessionLine::Kind::Repository:

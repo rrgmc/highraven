@@ -347,8 +347,8 @@ void PanelSettingsDialog::addColors()
                                 u"detailsBeside"_s, m_settings.detailsBeside);
     m_detailsBeside->setToolTip(tr("They open at the right, inside of this panel. A double "
                                    "click opens them in a window of their own either way. While "
-                                   "a panel with the session details goes by this list, they "
-                                   "show there instead."));
+                                   "a panel with the session details goes by this list and is "
+                                   "in sight, they show there instead."));
     column->addWidget(form);
     column->addStretch(1);
 }
