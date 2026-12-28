@@ -656,7 +656,7 @@ QVariant SessionRowModel::data(const QModelIndex &index, int role) const
         const Session &session = row->session->session;
         QStringList said{session.title, texts::status(session)};
         if (session.isUnseen())
-            said << texts::unseen(); // the bold title
+            said << texts::unseen(); // the badge "New"
         if (session.attention)
             said << texts::attention(m_attention, *session.attention, currentTime());
         for (const QString &id : session.switches)

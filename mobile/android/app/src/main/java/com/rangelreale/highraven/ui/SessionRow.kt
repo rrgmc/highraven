@@ -30,7 +30,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -39,6 +38,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -87,6 +87,7 @@ import com.rangelreale.highraven.meaning.shownProgress
 import com.rangelreale.highraven.meaning.simplified
 import com.rangelreale.highraven.notices.NoticeText
 import java.time.Instant
+import kotlin.math.roundToInt
 
 /**
  * A session in a view: what the desktop's row has, in lines of their own (docs/mobile.md, "A session's row").
@@ -143,34 +144,58 @@ internal fun SessionRow(
 }
 
 /**
- * Bold for news that I have not seen, and else plain, so that the bold ones stand out. The collector
- * alone decides it (docs/design.md, "A session's line"). TalkBack says it with the title.
+ * Bold, so that it is found at a glance. While the session has news that I have not seen, the badge "New" is
+ * after it. The collector alone decides that (docs/design.md, "A session's line"). TalkBack says it with
+ * the title.
  */
 @Composable
 private fun Title(session: Session, color: Color, modifier: Modifier) {
     val text = titleOf(session)
-    val plain = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Normal)
-    if (!session.isUnseen) return Text(text, modifier, color, style = plain, maxLines = TITLE_LINES, overflow = TextOverflow.Ellipsis)
+    val style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+    if (!session.isUnseen) return Text(text, modifier, color, style = style, maxLines = TITLE_LINES, overflow = TextOverflow.Ellipsis)
     val measurer = rememberTextMeasurer()
-    Text(
-        text,
-        modifier
-            .semantics { contentDescription = "$text, ${Texts.UNSEEN}" }
-            // Bold letters are wider. A title that they would give another line is cut instead, so that
-            // the row has the same height with news and without.
-            .layout { measurable, constraints ->
-                val height = measurer.measure(
-                    text, plain, TextOverflow.Ellipsis, maxLines = TITLE_LINES, constraints = Constraints(maxWidth = constraints.maxWidth),
-                ).size.height
-                val box = measurable.measure(constraints.copy(minHeight = 0, maxHeight = minOf(height, constraints.maxHeight)))
-                layout(box.width, box.height) { box.place(0, 0) }
-            },
-        color,
-        style = plain.copy(fontWeight = FontWeight.Bold),
-        maxLines = TITLE_LINES,
-        overflow = TextOverflow.Ellipsis,
-    )
+    Layout(
+        {
+            Text(
+                text,
+                Modifier.semantics { contentDescription = "$text, ${Texts.UNSEEN}" },
+                color,
+                style = style,
+                maxLines = TITLE_LINES,
+                overflow = TextOverflow.Ellipsis,
+            )
+            NewBadge()
+        },
+        modifier,
+    ) { (titlePart, badgePart), constraints ->
+        val badge = badgePart.measure(Constraints())
+        val beside = badge.width + 6.dp.roundToPx()
+        // The two are as high as the title alone, or all rows below would move once the session is seen.
+        // A title that has no room beside the badge is cut.
+        val alone = measurer.measure(text, style, TextOverflow.Ellipsis, maxLines = TITLE_LINES, constraints = Constraints(maxWidth = constraints.maxWidth))
+        val room = if (constraints.hasBoundedWidth) maxOf(0, constraints.maxWidth - beside) else Constraints.Infinity
+        val title = titlePart.measure(Constraints(maxWidth = room, maxHeight = minOf(alone.size.height, constraints.maxHeight)))
+        layout(minOf(title.width + beside, constraints.maxWidth), title.height) {
+            title.placeRelative(0, 0)
+            // In the middle of the first line. A little of it can be above and below.
+            badge.placeRelative(title.width + beside - badge.width, ((alone.getLineBottom(0) - badge.height) / 2).roundToInt())
+        }
+    }
 }
+
+/** Stronger than the other badges, to find at a glance. */
+@Composable
+private fun NewBadge() = Text(
+    Texts.NEW_BADGE,
+    Modifier.clearAndSetSemantics { testTag = NEW_BADGE_TAG }.background(newsColor, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
+    color = Color.White,
+    fontWeight = FontWeight.SemiBold,
+    style = MaterialTheme.typography.labelMedium,
+    maxLines = 1,
+)
+
+/** For the tests: TalkBack has it with the title, and never alone. */
+internal const val NEW_BADGE_TAG = "new"
 
 private const val TITLE_LINES = 2
 
