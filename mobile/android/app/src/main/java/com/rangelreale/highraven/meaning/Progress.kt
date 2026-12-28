@@ -12,7 +12,11 @@ private const val MAX_COUNT = 1_000_000
 /** The longest time that a report may give, 7 days: more is no rough figure of a session's work. */
 private const val MAX_SECONDS = 7 * 24 * 60 * 60
 
-/** How long a report that is out of date still shows. */
+/**
+ * How long a report shows at most once I asked something else, counted from the report: so many of
+ * its intervals, or this time for one that names none.
+ */
+internal const val INTERVALS_SHOWN = 3L
 internal val OUTDATED_REPORT_SHOWS: Duration = Duration.ofHours(1)
 
 /**
@@ -149,15 +153,11 @@ fun Session.summarySchedule(now: Instant): ReportSchedule? =
     if (summary.isEmpty() || state == SessionState.Ended) null
     else ReportSchedule.after(summaryAt, summaryEverySeconds, summaryUntil, now)
 
-/** One that was all done says nothing of what I asked since. */
-private fun Session.currentReport(now: Instant): Progress? =
-    reportToShow(now)?.takeUnless { wasAskedSinceReport && it.percent == 100 }
-
 /** It stopped before its list was done, and what it reported since does not say more, on a line of its own. */
 fun Session.hasUnfinishedTasks(now: Instant): Boolean =
     state != SessionState.Working && state != SessionState.Ended &&
         tasks.any { it.status != TaskStatus.Completed } &&
-        (progressAt.orOldest() < tasksAt.orOldest() || currentReport(now) == null)
+        (progressAt.orOldest() < tasksAt.orOldest() || reportToShow(now) == null)
 
 /**
  * How many seconds it may still need, by what it reported (docs/protocol.md, "Progress"). Null when
@@ -195,7 +195,7 @@ fun Session.shownProgress(now: Instant): ShownProgress? {
 private fun Session.listOrReport(now: Instant): ShownProgress? {
     // In another state the list says where it stopped, not what goes on.
     val step = tasks.current?.takeIf { state == SessionState.Working }
-    val report = currentReport(now) ?: return step?.let(::shownTasks)
+    val report = reportToShow(now) ?: return step?.let(::shownTasks)
     // What may be out of date gives way to the other.
     if (step == null || tasksMayBeOutOfDate) return shownReport(report, now)
     val list = shownTasks(step)

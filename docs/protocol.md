@@ -514,7 +514,7 @@ A session has the last one as `progress`, with `progress_at`:
 
 - **It is out of date** when I asked the session something after it (`my_prompt_at`), other than a report (`for_report`). A prompt of the agent's own, such as the one after work in the background, goes on with the same work.
 - **At an interval** a newer report is about to come, so it is out of date only once one was left out: two intervals after it. A scheduled prompt can come late by half the interval, and later while a turn goes on. The UI says [when the next one is due](#when-the-next-report-comes).
-- **It is dropped** once it has been out of date for an hour: no app shows it any more, in the line of the session or in its details. The work that it tells of may be long over. One that is not out of date stays, however old it is. The collector keeps sending it, as this is a rule of the apps.
+- **It is dropped** once I asked something else and it is old: three intervals after it, or an hour after it when it names no interval. One of 100% is dropped as soon as I asked, also at an interval, as it says nothing of that. No app shows a dropped report, in the line of the session or in its details. While I asked nothing else, a report stays, however old it is. The collector keeps sending it, as this is a rule of the apps.
 - **The time left** is `eta_seconds`, less the time since the report. It goes down while the session works, or while work goes on in the background. While the session is stopped (`finished`, `idle`, `needs_input` or `error`), it stands still at what it was at `state_since`, since the work that is left stays as much. The UI writes "~45 min", as for the checks of a pull request.
 - **No time left** shows when it has run out, when the report is out of date, at 100%, and once the session ended. An app or a collector that does not know the two fields leaves them out, and shows the rest.
 
@@ -535,7 +535,7 @@ A session has the last one as `progress`, with `progress_at`:
   | what it works on | whichever changed last |
 
 - **One that may be out of date gives way:** a list that [may be](#how-old-a-list-of-tasks-is) to the report, and a report to the list when I asked something else since.
-- A report that is out of date is grayed, and dropped after an hour. One of 100% is left out as soon as I asked something else, also at an interval: it says nothing of that.
+- A report that is out of date is grayed, until [it is dropped](#progress).
 - **A bar has a piece for each step of the list,** when there are 12 at most. More would be too thin.
 - **A whole bar with the percentage** shows for a longer list, and for a report without a list. A report with only a count has the percentage of that.
 - **Both bars** show when the percentage is the agent's own figure (`guess`) and there is a list: the whole bar, with the pieces under it. The two can be far apart, as 70% with no step done. A percentage that was counted has only the pieces, which tell it.
