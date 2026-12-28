@@ -190,6 +190,16 @@ How it looks:
 - The end is a `turn.end` with `cancelled` and the origin `text`. It has the time of that line, and the same ID for the same turn, so one that is sent again after a crash counts once. When the session goes on meanwhile, nothing is sent.
 - **Not known:** whether Claude Code reports the end of the subagents that such a break takes with it. If it does not, the session shows "Background" until the collector [drops them](protocol.md#background).
 
+### What an approval is for
+
+An approval says in a few words what it is about, as the question of its `input.required` (`src/watcher/ApprovalText`): "Run git push?", "Edit main.cpp?", "Open github.com?", "Use WebSearch?". So the lists, the notifications and the phones show it as any other question. For Claude Code and Codex.
+
+- **Of a command line only names leave the machine:** those of its programs, at most three. For some known ones, such as `git`, `gh` and `npm`, also what they are told to do: "Run gh pr merge?". Of any other program the first word could be a password.
+- **Never an option, a path, or anything in quotes,** nor the lines of a here-document or a comment. A file has only its name, and a web page only its host.
+- **"…" says that there is more:** a fourth program, one whose name is in a variable, and a command inside another one, as in `echo $(…)`. When nothing can be named it reads "Run a command?". Only `cd`, conditions and loops go unsaid.
+- **It is not enough to approve by.** `git push` and `git push --force` read the same. The agent shows the whole command, and there it is answered.
+- **Antigravity has none:** its status line says that an approval is open, and not of which call. A [guessed wait](protocol.md#guessed-waits) has none either.
+
 ### An approval that was given
 
 Claude Code's hooks say that an approval is asked for, and then nothing until the tool has ended, well or with an error. So a session would show "Needs input" for as long as an approved command runs. Its program lists what its sessions do, so the watcher asks that (`src/watcher/AnsweredApprovals`, [the list](claude-code.md#the-list-of-this-computers-sessions)):
@@ -436,6 +446,8 @@ Titles, questions, the names of answers, the steps of a task list, summaries and
 - the value after a name such as `PASSWORD=`, `API_KEY=` or `?token=`, from 8 characters on, and after `Bearer`. The name stays. A value in quotes is hidden up to the closing quote. A variable (`PASSWORD=$DB_PASSWORD`) and a call (`token=read(file)`) stay.
 
 This finds the common ones, not every secret: "the password is …" stays as it is. A new text goes through `lineToSend()`, which also takes local paths out. Texts that a collector already has are not changed.
+
+Hidden characters are dropped from the same texts, by the watcher, the collector and every app (`cleanLine()` in `src/protocol/Text.cpp`): those that show nothing, such as a zero-width space, and those that turn the order of the others around. With them a text could read differently from what it holds. The two that join letters and emoji stay. So do names, IDs and folders as they are, since there a hidden character makes another one.
 
 ## Commands
 

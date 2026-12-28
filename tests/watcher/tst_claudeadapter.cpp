@@ -309,8 +309,22 @@ void ClaudeAdapterTest::questions()
                              {"tool_input"_L1, QJsonObject{{"command"_L1, "rm secret"_L1}}}}));
     QCOMPARE(shell->event.needs->reason, u"approval"_s);
     QCOMPARE(shell->event.needs->tool, u"Bash"_s);
-    QCOMPARE(shell->event.needs->message, QString());
+    QCOMPARE(shell->event.needs->message, u"Run rm?"_s);
     QCOMPARE(shell->event.needs->subagentId, u"a1"_s);
+    QVERIFY(!QJsonDocument(shell->event.toJson()).toJson().contains("secret"));
+
+    const auto page = readAgentEvent(hook(
+        1, u"PermissionRequest"_s,
+        {{"tool_name"_L1, "WebFetch"_L1},
+         {"tool_input"_L1, QJsonObject{{"url"_L1, "https://me:secret@example.com/secret?a=1"_L1},
+                                       {"prompt"_L1, "secret"_L1}}}}));
+    QCOMPARE(page->event.needs->message, u"Open example.com?"_s);
+    QVERIFY(!QJsonDocument(page->event.toJson()).toJson().contains("secret"));
+
+    // One whose question cannot be read says nothing of a tool.
+    const auto unknown =
+        readAgentEvent(hook(1, u"PermissionRequest"_s, {{"tool_name"_L1, "AskUserQuestion"_L1}}));
+    QCOMPARE(unknown->event.needs->message, QString());
 
     const auto wrapped = [](const QString &question) {
         return readAgentEvent(hook(1, u"PostToolUse"_s,

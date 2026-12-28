@@ -50,6 +50,7 @@ class NoticesTest : public QObject
 
 private slots:
     void tellsOfAWaitOnce();
+    void saysWhatAnApprovalIsFor();
     void saysThatAPlanWaits();
     void aQuestionThatCanWaitIsToldLater();
     void leavesAQuickAnswerAlone();
@@ -106,6 +107,22 @@ void NoticesTest::tellsOfAWaitOnce()
     QVERIFY(notice.time == kNoon + 15s);
     tickAt(board, kNoon + 5h);
     QCOMPARE(told(board), 1);
+}
+
+void NoticesTest::saysWhatAnApprovalIsFor()
+{
+    TestBoard board;
+    Script s(u"s1"_s);
+    Event approval = s.event(EventType::InputRequired, kNoon + 10s);
+    approval.needs = Needs{QString::fromLatin1(kReasonApproval), u"Run git push?"_s, u"Bash"_s, {}};
+    // The agent's own plain notice about the same wait.
+    Event plain = s.event(EventType::InputRequired, kNoon + 16s);
+    plain.needs = Needs{QString::fromLatin1(kReasonApproval), {}, {}, {}};
+    board->apply({s.turn(kNoon), approval, plain});
+    tickAt(board, kNoon + 70s);
+    const QList<Notice> notices = board->noticesAfter(0);
+    QCOMPARE(notices.size(), 1);
+    QCOMPARE(noticeAbout(notices.first()), u"Run git push?"_s);
 }
 
 void NoticesTest::saysThatAPlanWaits()

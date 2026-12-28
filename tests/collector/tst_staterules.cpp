@@ -47,6 +47,14 @@ Event planned()
     return event;
 }
 
+// One that says what it is for.
+Event approving(const QString &subagent = {})
+{
+    Event event = an(EventType::InputRequired, subagent);
+    event.needs = Needs{QString::fromLatin1(kReasonApproval), u"Run make?"_s, u"Bash"_s, subagent};
+    return event;
+}
+
 Event startedBy(const QString &source)
 {
     Event event = an(EventType::SessionStart);
@@ -80,6 +88,11 @@ Situation askedMeanwhile(int subagents = 0, bool waitsOnCi = false)
     situation.subagents = subagents;
     situation.waitsOnCi = waitsOnCi;
     return situation;
+}
+
+Situation askedToApprove(const QString &subagent = {})
+{
+    return {State::NeedsInput, approving(subagent).needs, true, 0, false};
 }
 
 // Waits only because it was silent for too long.
@@ -133,6 +146,16 @@ void StateRulesTest::leadsTo_data()
     row("a plain notice after a question", asking(InputRequired, {}), asked(), nothing);
     row("a plan is to be approved", planned(), in(State::Working), State::NeedsInput);
     row("a plain notice after a plan", asking(InputRequired, {}), asked(), nothing);
+    row("an approval beside a question", approving(), asked(), nothing);
+    row("an approval beside a question that can wait", approving(u"a1"_s), askedMeanwhile(1),
+        State::NeedsInput);
+    row("a plain notice after an approval", asking(InputRequired, {}), askedToApprove(), nothing);
+    row("another approval after an approval", approving(), askedToApprove(), State::NeedsInput);
+    row("a question after an approval", asking(InputRequired, u"Which?"_s), askedToApprove(),
+        State::NeedsInput);
+    row("another subagent works during an approval", an(ToolEnd, u"a2"_s), askedToApprove(u"a1"_s),
+        nothing);
+    row("the approved tool ends", an(ToolEnd, u"a1"_s), askedToApprove(u"a1"_s), State::Working);
     row("another question after a question", asking(InputRequired, u"Then?"_s), asked(),
         State::NeedsInput);
     row("a turn ends with a question", asking(TurnEnd, {}), in(State::Working, 1, true),

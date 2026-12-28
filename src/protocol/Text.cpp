@@ -32,6 +32,41 @@ QString withoutControls(const QString &text)
     return kept;
 }
 
+// Whether a character shows nothing, or changes the order in which the others show, so that a text
+// could read differently from what it holds. Not the two that join letters and emoji or keep them
+// apart (U+200C and U+200D).
+bool isHidden(char32_t c)
+{
+    return c == 0xad || c == 0x34f || c == 0x61c || c == 0x115f || c == 0x1160 || c == 0x17b4 ||
+           c == 0x17b5 || c == 0x180e || c == 0x200b || c == 0x200e || c == 0x200f ||
+           (c >= 0x202a && c <= 0x202e) || (c >= 0x2060 && c <= 0x206f) || c == 0x3164 ||
+           c == 0xfeff || c == 0xffa0 || (c >= 0xfff9 && c <= 0xfffb) ||
+           (c >= 0xe0000 && c <= 0xe007f);
+}
+
+QString withoutHidden(const QString &text)
+{
+    QString kept;
+    kept.reserve(text.size());
+    for (qsizetype i = 0; i < text.size(); ++i) {
+        const bool isPair =
+            text[i].isHighSurrogate() && i + 1 < text.size() && text[i + 1].isLowSurrogate();
+        const char32_t c =
+            isPair ? QChar::surrogateToUcs4(text[i], text[i + 1]) : char32_t(text[i].unicode());
+        if (!isHidden(c))
+            kept += QStringView(text).sliced(i, isPair ? 2 : 1);
+        if (isPair)
+            ++i;
+    }
+    return kept;
+}
+
+// What a line to read is made of.
+QString shown(const QString &text)
+{
+    return withoutHidden(withoutControls(text)).simplified();
+}
+
 QString cutTo(const QString &text, qsizetype maxLength)
 {
     if (firstCharacters(text, maxLength).size() == text.size())
@@ -43,14 +78,14 @@ QString cutTo(const QString &text, qsizetype maxLength)
 
 QString cleanLine(const QString &text, qsizetype maxLength)
 {
-    return cutTo(withoutControls(text).simplified(), maxLength);
+    return cutTo(shown(text), maxLength);
 }
 
 QString cleanSummary(const QString &text)
 {
     QStringList lines;
     for (const QStringView part : QStringTokenizer(text, u'\n')) {
-        QString line = withoutControls(part.toString()).simplified();
+        QString line = shown(part.toString());
         if (line.startsWith(u"- ") || line.startsWith(u"* "))
             line[0] = u'•';
         if (line.isEmpty() || line == u"-" || line == u"*" || line == u"•" ||

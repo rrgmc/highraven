@@ -3,6 +3,7 @@
 #include "watcher/Text.h"
 
 #include <QJsonArray>
+#include <QUrl>
 
 namespace highraven
 {
@@ -69,6 +70,8 @@ ToolCall claudeCall(const QString &tool, const QJsonObject &input, const QJsonVa
     // After EnterWorktree the hooks report the worktree as the folder.
     call.isWork = tool == u"Edit" || tool == u"MultiEdit" || tool == u"Write" ||
                   tool == u"NotebookEdit" || tool == u"EnterWorktree";
+    if (tool == u"WebFetch")
+        call.site = QUrl(input[u"url"].toString()).host();
     if (tool == u"mcp__ccd_turn__update_plan")
         call.tasks = taskChange(input, call.check);
     const bool wrapsUp = tool == u"mcp__ccd_turn__wrap_up";

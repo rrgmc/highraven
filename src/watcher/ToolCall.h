@@ -27,6 +27,7 @@ struct ToolCall {
     QStringList paths{};
     // Whether it edits them, or moves the session to its folder, and does not only read.
     bool isWork = false;
+    QString site{};              // the host of the web page that it opens
     QString pullRequest{};       // a link that the call makes the session's, whatever it answers
     QList<CiWaitChange> waits{}; // those on CI that the tool itself turns on or off
     std::optional<TaskChange> tasks{}; // when it changes the agent's list of its work
