@@ -1362,6 +1362,7 @@ private slots:
                              "settings",
                              "|",
                              "toolbarFoldBranches",
+                             "toolbarFoldSummaries",
                              "stayOnTop",
                              "|"};
         if (!desktop::canStayOnTop())
@@ -1375,7 +1376,8 @@ private slots:
         }
         QVERIFY(view);
         for (const char *name :
-             {"toolbarAccounts", "toolbarUsage", "toolbarCustomizePills", "toolbarFoldBranches"}) {
+             {"toolbarAccounts", "toolbarUsage", "toolbarCustomizePills", "toolbarFoldBranches",
+              "toolbarFoldSummaries"}) {
             auto *action = window.findChild<QAction *>(name);
             QVERIFY2(view->actions().contains(action), name);
             QVERIFY(!action->isIconVisibleInMenu());
@@ -1409,6 +1411,13 @@ private slots:
         QVERIFY(live->data().foldsBranches() && fold->isChecked());
         fold->trigger();
         QVERIFY(!live->data().foldsBranches() && !fold->isChecked());
+        auto *foldSummaries = window.findChild<QAction *>("toolbarFoldSummaries");
+        QVERIFY(foldSummaries && !foldSummaries->isChecked());
+        foldSummaries->trigger();
+        QVERIFY(live->data().foldsSummaries() && foldSummaries->isChecked());
+        QVERIFY(!live->data().foldsBranches());
+        foldSummaries->trigger();
+        QVERIFY(!live->data().foldsSummaries() && !foldSummaries->isChecked());
         auto *sessions = window.findChild<SessionListPanel *>();
         auto *list = window.findChild<RowListView *>("sessionList");
         QTRY_VERIFY(list->model()->rowCount() > 10);

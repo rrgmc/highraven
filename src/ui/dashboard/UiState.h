@@ -28,6 +28,7 @@ public:
     QString current;            // of the tabs
     bool toolbar = true;        // the row of the search and the commands, in every window
     bool foldsBranches = false; // in every session list
+    bool foldsSummaries = false;
     QStringList onTop;          // the windows that stay above the other programs, by name
 
     // Where a window was with this monitor setup, or else with the last one it was saved for.

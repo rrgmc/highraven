@@ -77,6 +77,9 @@ public:
     // its own settings say. For the whole program.
     void setFoldsBranches(bool folds);
     bool foldsBranches() const { return m_foldsBranches; }
+    // The same for the lines of the summaries, and of my notes, which take their place.
+    void setFoldsSummaries(bool folds);
+    bool foldsSummaries() const { return m_foldsSummaries; }
     // How the sessions look in the lists, which each choose one of these.
     SessionLayouts &layouts() { return m_layouts; }
     const SessionLayouts &layouts() const { return m_layouts; }
@@ -201,6 +204,7 @@ signals:
     void quickFilterChanged();
     void linkTemplatesChanged();
     void foldsBranchesChanged();
+    void foldsSummariesChanged();
     void commandFailed(const QString &message);
     // The user archived these here, and the collector did it. `title` is the first one's.
     void sessionsHidden(const QStringList &sessions, const QString &title);
@@ -252,6 +256,7 @@ private:
     bool m_middleClickCustom = true;
     GroupColors m_groupColors;
     bool m_foldsBranches = false;
+    bool m_foldsSummaries = false;
     Categories m_categories;
     PillLooks m_looks;
     bool m_hasLooks = false;

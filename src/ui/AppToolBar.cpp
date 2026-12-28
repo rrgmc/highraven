@@ -119,12 +119,24 @@ AppToolBar::AppToolBar(CollectorData &data, const PanelRegistry &registry, QMain
     connect(&data, &CollectorData::looksChanged, m_pills, showPills);
 
     m_switches = addSeparator();
-    m_fold = command(tr("Fold Branches"), u"toolbarFoldBranches"_s, icons::Icon::Branch);
-    m_fold->setCheckable(true);
-    const auto showFold = [this] { m_fold->setChecked(m_data.foldsBranches()); };
-    showFold();
-    connect(m_fold, &QAction::triggered, this, [this](bool on) { m_data.setFoldsBranches(on); });
-    connect(&data, &CollectorData::foldsBranchesChanged, m_fold, showFold);
+    m_foldBranches = command(tr("Fold Branches"), u"toolbarFoldBranches"_s, icons::Icon::Branch);
+    m_foldBranches->setCheckable(true);
+    const auto showFoldBranches = [this] { m_foldBranches->setChecked(m_data.foldsBranches()); };
+    showFoldBranches();
+    connect(m_foldBranches, &QAction::triggered, this,
+            [this](bool on) { m_data.setFoldsBranches(on); });
+    connect(&data, &CollectorData::foldsBranchesChanged, m_foldBranches, showFoldBranches);
+
+    m_foldSummaries =
+        command(tr("Fold Summaries"), u"toolbarFoldSummaries"_s, icons::Icon::Summary);
+    m_foldSummaries->setCheckable(true);
+    const auto showFoldSummaries = [this] {
+        m_foldSummaries->setChecked(m_data.foldsSummaries());
+    };
+    showFoldSummaries();
+    connect(m_foldSummaries, &QAction::triggered, this,
+            [this](bool on) { m_data.setFoldsSummaries(on); });
+    connect(&data, &CollectorData::foldsSummariesChanged, m_foldSummaries, showFoldSummaries);
 
     m_end = addSeparator();
     m_filters = new QuickFilters(data, look, this);
