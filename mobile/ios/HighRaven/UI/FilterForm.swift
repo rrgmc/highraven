@@ -50,7 +50,7 @@ struct FilterForm<Own: View>: View {
             let sessions = state.data.sessions + (state.data.archived ?? [])
             let values = FilterValues(
                 sessions: sessions, categories: state.data.categories, attention: state.data.attention,
-                oldProjects: oldProjects(sessions, looks: state.data.looks, now: .now))
+                oldProjects: state.data.looks.map { oldProjects(sessions, looks: $0, now: .now) } ?? [])
             if offered == nil { offered = OfferedValues(values, filter) } else { offered?.renew(values, filter) }
         }
     }
