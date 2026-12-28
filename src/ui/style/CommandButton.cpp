@@ -3,6 +3,7 @@
 #include "dialogs/Card.h"
 #include "dialogs/Colors.h"
 
+#include <QMouseEvent>
 #include <QPainter>
 #include <QStyleOptionToolButton>
 
@@ -27,7 +28,7 @@ void drawArrow(QPainter &painter, const QPointF &at)
 
 CommandButton::CommandButton(Kind kind, QWidget *parent) : QToolButton(parent), m_kind(kind)
 {
-    setAutoRaise(true); // flat for the style, which is asked only where the menu's part is
+    setAutoRaise(true);
     setFocusPolicy(Qt::TabFocus);
     setAttribute(Qt::WA_Hover);
 }
@@ -37,6 +38,22 @@ QSize CommandButton::sizeHint() const
     const int text = fontMetrics().size(Qt::TextShowMnemonic, this->text()).width();
     const int forMenu = !menu() ? 0 : popupMode() == MenuButtonPopup ? kMenuWidth : kArrow + 6;
     return {text + 2 * kPadding + forMenu, fontMetrics().height() + 12};
+}
+
+QRect CommandButton::menuPart() const
+{
+    if (!menu() || popupMode() != MenuButtonPopup)
+        return {};
+    return {width() - kMenuWidth, 0, kMenuWidth, height()};
+}
+
+void CommandButton::mousePressEvent(QMouseEvent *event)
+{
+    if (event->button() == Qt::LeftButton && menuPart().contains(event->position().toPoint())) {
+        showMenu();
+        return;
+    }
+    QToolButton::mousePressEvent(event);
 }
 
 void CommandButton::paintEvent(QPaintEvent * /*event*/)
@@ -65,10 +82,7 @@ void CommandButton::paintEvent(QPaintEvent * /*event*/)
 
     QRect label = rect();
     const QPen arrow(text, 1.3, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
-    if (menu() && popupMode() == MenuButtonPopup) {
-        // Where the style has it, since that is where a click opens the menu.
-        const QRect part = style()->subControlRect(QStyle::CC_ToolButton, &option,
-                                                   QStyle::SC_ToolButtonMenu, this);
+    if (const QRect part = menuPart(); !part.isEmpty()) {
         label.setRight(part.left() - 1);
         painter.setPen(colors::mix(isPrimary ? accent : surface, text, isPrimary ? 0.4 : 0.2));
         painter.drawLine(QPointF(part.left() + 0.5, 6), QPointF(part.left() + 0.5, height() - 6));
