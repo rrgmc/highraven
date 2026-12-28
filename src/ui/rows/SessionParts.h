@@ -84,6 +84,9 @@ public:
     // `9 merged`. The checks of tags and commits that run or failed are in the bar too.
     static void addPullsSummary(RowLine &line, const Session &session, Time now);
     static bool hasPullsSummary(const Session &session, Time now);
+    // The bars of checks that run move. Not while the collector does not answer: nobody knows then
+    // whether they still run.
+    static void stopChecks(RowDrawing &drawing);
 
     // What stands beside a title.
     struct Tag {

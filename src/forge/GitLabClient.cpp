@@ -31,6 +31,12 @@ struct ItemFailed {
     QString error; // empty when only the requests of this call are used up
 };
 
+// Nothing of the pipeline runs or will by itself: it waits for a manual job.
+bool isBlocked(const QString &pipelineStatus)
+{
+    return pipelineStatus == "manual"_L1;
+}
+
 State jobState(const QString &status, bool mayFail, const QString &pipelineStatus)
 {
     if (status == "success"_L1)
@@ -48,7 +54,7 @@ State jobState(const QString &status, bool mayFail, const QString &pipelineStatu
     if (status == "skipped"_L1 || status == "manual"_L1)
         return State::Skipped;
     // Nothing runs in such a pipeline: what is left waits for a manual job, maybe forever.
-    if (status == "created"_L1 && pipelineStatus == "manual"_L1)
+    if (status == "created"_L1 && isBlocked(pipelineStatus))
         return State::Skipped;
     return State::Queued; // created, pending, preparing, scheduled, waiting_for_…
 }
@@ -277,6 +283,11 @@ std::optional<ForgePull> Call::pull(const QString &project, int number)
         // That of a fork's merge request can be the fork's.
         const qint64 owner = pipeline["project_id"_L1].toInteger();
         pull.checks = checks(owner > 0 ? u"/projects/%1"_s.arg(owner) : project, pipeline);
+        // The checks do not tell of a blocked pipeline, so this does where it holds up the merge.
+        static const QStringList needsPipeline{u"ci_must_pass"_s, u"ci_still_running"_s};
+        if (isBlocked(pipeline["status"_L1].toString()) &&
+            needsPipeline.contains(json.value("detailed_merge_status"_L1).toString()))
+            pull.mergeable = u"unknown"_s;
     }
     const QString target = json.value("target_branch"_L1).toString();
     if (pull.state == "open"_L1 && json.value("merge_when_pipeline_succeeds"_L1).toBool() &&

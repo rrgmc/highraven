@@ -54,6 +54,7 @@ QList<RepoStatus> repoStatuses(const ForgeSession &session, const ForgeTables &t
         const auto link = std::ranges::find(session.links, key, &ForgeSession::Link::pull);
         if (link != session.links.end())
             status.url = link->url;
+        status.isUnpushed = session.hasUnpushed(key, tables);
         return status;
     };
     const QList<ForgeSession::Shown> shown = session.shown(tables);

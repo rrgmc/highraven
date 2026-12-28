@@ -102,6 +102,21 @@ bool covers(const PullStatus &pull, const ForgeSession::Line &line)
     return pull.isOpen() || line.headSha.isEmpty() || pull.headSha == line.headSha;
 }
 
+bool isElsewhere(const PullStatus &pull, const ForgeSession::Line &line)
+{
+    return pull.isOpen() && !pull.headSha.isEmpty() && !line.headSha.isEmpty() &&
+           pull.headSha != line.headSha;
+}
+
+bool ForgeSession::hasUnpushed(const ForgeTables::PullKey &key, const ForgeTables &tables) const
+{
+    const PullStatus pull = tables.pulls.value(key).status;
+    return std::ranges::any_of(lines, [&](const Line &line) {
+        return isElsewhere(pull, line) && pullOf(line, tables) == key &&
+               tables.commits.value({line.repo, line.headSha}).status == "not_pushed"_L1;
+    });
+}
+
 std::optional<ForgeTables::PullKey> ForgeSession::pullOf(const Line &line,
                                                          const ForgeTables &tables) const
 {

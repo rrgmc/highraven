@@ -994,12 +994,14 @@ void SessionView::showRepos()
 {
     const Session &session = m_known->session;
     const Time now = m_data.asOf();
-    m_repos->setArrange(
-        [known = m_known, now, showsOlder = m_showsOlderPulls](int width, const RowStyle &style) {
-            RowDrawing drawing;
-            SessionParts::addReposInFull(drawing, style, width, known->session, showsOlder, now);
-            return drawing;
-        });
+    m_repos->setArrange([known = m_known, now, showsOlder = m_showsOlderPulls,
+                         isLive = m_data.isLive()](int width, const RowStyle &style) {
+        RowDrawing drawing;
+        SessionParts::addReposInFull(drawing, style, width, known->session, showsOlder, now);
+        if (!isLive)
+            SessionParts::stopChecks(drawing);
+        return drawing;
+    });
     const int older = SessionParts::olderPulls(session, now);
     m_olderPulls->setText(m_showsOlderPulls ? tr("Show Fewer Pull Requests")
                           : older == 1

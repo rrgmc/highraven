@@ -481,6 +481,7 @@ private struct Repositories: View {
                     }
                     if pull.mergeable == "conflicting" { Badge("conflict", .bad, form: .outlined) }
                     if pull.mergeQueue > 0 { Badge("queue \(pull.mergeQueue)", .busy, form: .outlined) }
+                    if pull.isUnpushed { Badge("unpushed commits", .neutral, form: .outlined) }
                 }
             }
         }

@@ -704,6 +704,12 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
         }
         case RowPart::Kind::Segments:
             paintSegments(painter, rect, part.segments);
+            if (part.isBusy) {
+                painter.save();
+                painter.setClipRect(rect, Qt::IntersectClip);
+                paintSweep(painter, rect, style);
+                painter.restore();
+            }
             break;
         case RowPart::Kind::Question:
         case RowPart::Kind::Failure:

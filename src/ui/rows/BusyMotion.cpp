@@ -135,8 +135,8 @@ void BusyDots::painted(const RowDrawing &drawing, const QPoint &at)
         if (part.kind != RowPart::Kind::Busy && !part.isBusy)
             continue;
         moving.places += part.rect.translated(at).adjusted(-1, -1, 1, 1);
-        moving.hasBar =
-            moving.hasBar || part.kind == RowPart::Kind::Meter || part.kind == RowPart::Kind::Steps;
+        moving.hasBar = moving.hasBar || part.kind == RowPart::Kind::Meter ||
+                        part.kind == RowPart::Kind::Steps || part.kind == RowPart::Kind::Segments;
     }
     if (moving.places.isEmpty() || !busymotion::isOn())
         return;

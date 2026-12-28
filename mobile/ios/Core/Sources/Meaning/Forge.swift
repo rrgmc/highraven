@@ -83,6 +83,8 @@ public struct PullStatus: Hashable, Sendable {
     public var mergeable = ""
     /// Its place in the merge queue, or 0.
     public var mergeQueue = 0
+    /// The session has commits for it that the forge does not have, so all this is of an older one.
+    public var isUnpushed = false
     /// "no_access"
     public var status = ""
     public var checks: Checks?
@@ -106,6 +108,7 @@ public struct PullStatus: Hashable, Sendable {
         review = json.text("review")
         mergeable = json.text("mergeable")
         mergeQueue = json.count("merge_queue")
+        isUnpushed = json.flag("unpushed")
         status = json.text("status")
         checks = json.checks()
         polledAt = json.time("polled_at")
@@ -127,6 +130,7 @@ public struct PullStatus: Hashable, Sendable {
         json.say("review", review)
         json.say("mergeable", mergeable)
         json.say("merge_queue", mergeQueue)
+        json.say("unpushed", isUnpushed)
         json.say("status", status)
         json["checks"] = checks.map { .object($0.json) }
         json.say("polled_at", polledAt)

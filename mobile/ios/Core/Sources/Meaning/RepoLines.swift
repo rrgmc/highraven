@@ -30,11 +30,17 @@ public struct RepoLine: Hashable, Sendable {
         pulls.contains { $0.state != "merged" && $0.state != "closed" } || hasRunningTag
     }
 
-    /// What matters most is first: where the session works, then an open pull request or a release that
-    /// goes on.
+    /// What matters most is first: where checks run, then where the session works, then an open pull
+    /// request.
     fileprivate var rank: Int {
-        if isActive { return 0 }
-        return pulls.contains(where: \.isOpen) || hasRunningTag ? 1 : 2
+        if hasRunningChecks { return 0 }
+        if isActive { return 1 }
+        return pulls.contains(where: \.isOpen) ? 2 : 3
+    }
+
+    private var hasRunningChecks: Bool {
+        pulls.contains { $0.isOpen && $0.checks?.isRunning == true }
+            || status?.commit?.checks?.isRunning == true || hasRunningTag
     }
 
     private var hasRunningTag: Bool { status?.tags.contains { $0.checks?.isRunning == true } == true }

@@ -60,6 +60,7 @@ private slots:
     void readsTheStatesOfJobs();
     void readsJobsByTheirPipeline_data();
     void readsJobsByTheirPipeline();
+    void tellsWhenABlockedPipelineHoldsItUp();
     void readsWhatHoldsItUp_data();
     void readsWhatHoldsItUp();
     void findsTheMergeRequestOfABranch();
@@ -242,6 +243,21 @@ void GitLabClientTest::readsJobsByTheirPipeline()
     QVERIFY(result.commit);
     QCOMPARE(result.commit->checks.size(), 1);
     QTEST(result.commit->checks.first().state, "state");
+}
+
+void GitLabClientTest::tellsWhenABlockedPipelineHoldsItUp()
+{
+    auto &project = m_forge->projects[kPath];
+    const auto mergeable = [&](const QString &pipeline, const QString &status) {
+        project.pipelines[0].status = pipeline;
+        project.mergeRequests[7].mergeStatus = status;
+        return askOne(pullItem(kPath, 7)).pull->mergeable;
+    };
+    // Its checks all passed, so without this it would look ready to merge.
+    QCOMPARE(mergeable(u"manual"_s, u"ci_must_pass"_s), u"unknown"_s);
+    QCOMPARE(mergeable(u"manual"_s, u"ci_still_running"_s), u"unknown"_s);
+    QCOMPARE(mergeable(u"manual"_s, u"mergeable"_s), u"mergeable"_s);
+    QCOMPARE(mergeable(u"running"_s, u"ci_still_running"_s), u"mergeable"_s);
 }
 
 void GitLabClientTest::readsWhatHoldsItUp_data()

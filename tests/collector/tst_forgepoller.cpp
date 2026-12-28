@@ -27,6 +27,8 @@ private slots:
     void readsTheDefaultBranchOnceADay();
     void ignoresAForksPullOnTheDefaultBranch();
     void showsWhatIsNotPushed();
+    void tellsOfUnpushedCommitsOfAPull();
+    void isNotUnpushedWhenTheForgeIsAhead();
     void showsLinkedPulls();
     void followsAPushedTag();
     void looksForATagUntilItIsThere();
@@ -293,6 +295,55 @@ void ForgePollerTest::showsWhatIsNotPushed()
     m_rig->itemsAfter(5min);
     QCOMPARE(m_rig->forge(s).first().status, QString());
     QVERIFY(!m_rig->forge(s).first().commit->checks); // it has none
+}
+
+// The pull request shows what the forge has, which is not what the session has.
+void ForgePollerTest::tellsOfUnpushedCommitsOfAPull()
+{
+    Script s(u"s1"_s);
+    m_rig->shop().commits[kFixSha] = {FakeGitHub::passed(u"test"_s)};
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    m_rig->poll();
+    const auto pull = [&] { return m_rig->forge(s).first().pulls.first(); };
+    QVERIFY(!pull().isUnpushed);
+
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kNextSha)});
+    m_rig->itemsAfter(15s);
+    QVERIFY(pull().isUnpushed);
+    QCOMPARE(pull().headSha, kFixSha);
+    // It is the pull request that says it, not the branch.
+    QCOMPARE(m_rig->forge(s).first().status, QString());
+    QVERIFY(!m_rig->forge(s).first().commit);
+    QCOMPARE(m_rig->itemsAfter(15s), 0);
+
+    // At work it can push at any time, so the pull request is asked about every minute.
+    m_rig->shop().pulls[12].headSha = kNextSha;
+    m_rig->shop().commits[kNextSha] = {FakeGitHub::passed(u"test"_s)};
+    QVERIFY(m_rig->itemsAfter(45s) > 0);
+    QVERIFY(!pull().isUnpushed);
+    QCOMPARE(pull().headSha, kNextSha);
+    QCOMPARE(m_rig->itemsAfter(1min), 0);
+
+    // Once it has stopped, every 5 minutes will do.
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, QString(40, u'd'))});
+    m_rig->itemsAfter(15s);
+    m_rig->board->apply({s.turnEnd(m_rig->board.time())});
+    m_rig->itemsAfter(15s);
+    QVERIFY(pull().isUnpushed);
+    QCOMPARE(m_rig->itemsAfter(1min), 0);
+}
+
+// Another computer pushed to the branch: the commit of this one is only older.
+void ForgePollerTest::isNotUnpushedWhenTheForgeIsAhead()
+{
+    Script s(u"s1"_s);
+    m_rig->shop().commits[kFixSha] = {FakeGitHub::passed(u"test"_s)};
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kMainSha)});
+    m_rig->poll();
+    m_rig->itemsAfter(15s);
+    QVERIFY(!m_rig->forge(s).first().pulls.first().isUnpushed);
+    // The forge has it, so there is no need to ask again.
+    QCOMPARE(m_rig->itemsAfter(1min), 0);
 }
 
 void ForgePollerTest::showsLinkedPulls()

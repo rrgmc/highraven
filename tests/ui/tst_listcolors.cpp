@@ -452,12 +452,19 @@ private slots:
         works.tasksAt = live->now();
         works.progress = Progress{.percent = 40};
         works.progressAt = live->now();
+        PullStatus pull;
+        pull.number = 7;
+        pull.url = "https://github.com/example/shop/pull/7";
+        pull.state = "open";
+        pull.polledAt = live->now();
+        pull.checks.emplace().running = 1;
+        works.forge = {{".", "github.com/example/shop", {}, {pull}, {}, {}}};
         live->data().put(works);
         SessionDetails details(live->data(), two->key(), {});
         details.resize(900, 900);
         details.show();
         QVERIFY(waitForWindowExposed(&details));
-        for (const char *name : {"sessionTags", "progressBar", "tasks"}) {
+        for (const char *name : {"sessionTags", "progressBar", "tasks", "repositories"}) {
             auto *parts = details.findChild<PartsWidget *>(name);
             QVERIFY2(parts && parts->isVisible(), name);
             int paintings = 0;
