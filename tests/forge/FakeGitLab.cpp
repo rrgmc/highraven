@@ -122,7 +122,9 @@ FakeReply FakeGitLab::project(const QString &path, const QStringList &rest, cons
         QJsonArray all;
         for (const Pipeline &pipeline : project.pipelines) {
             if (pipeline.sha == value(u"sha"_s))
-                all.prepend(QJsonObject{{"id"_L1, pipeline.id}, {"sha"_L1, pipeline.sha}});
+                all.prepend(QJsonObject{{"id"_L1, pipeline.id},
+                                        {"sha"_L1, pipeline.sha},
+                                        {"status"_L1, pipeline.status}});
         }
         return page(all, query);
     }
@@ -202,10 +204,17 @@ QJsonObject FakeGitLab::mergeRequestJson(const QString &path, int number, bool i
         {"merge_when_pipeline_succeeds"_L1, request.autoMerge}};
     // The list does not have the pipeline, as GitLab's does not.
     if (isAlone && request.pipeline > 0) {
+        const int owner = request.pipelineProject > 0 ? request.pipelineProject : project.id;
+        QString status;
+        for (const Project &one : projects) {
+            for (const Pipeline &pipeline : one.pipelines) {
+                if (one.id == owner && pipeline.id == request.pipeline)
+                    status = pipeline.status;
+            }
+        }
         json.insert("head_pipeline"_L1, QJsonObject{{"id"_L1, request.pipeline},
-                                                    {"project_id"_L1, request.pipelineProject > 0
-                                                                          ? request.pipelineProject
-                                                                          : project.id}});
+                                                    {"project_id"_L1, owner},
+                                                    {"status"_L1, status}});
     }
     return json;
 }

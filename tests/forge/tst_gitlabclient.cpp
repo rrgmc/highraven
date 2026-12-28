@@ -58,6 +58,8 @@ private slots:
     void readsWhenItWasMerged();
     void readsTheStatesOfJobs_data();
     void readsTheStatesOfJobs();
+    void readsCanceledJobsByTheirPipeline_data();
+    void readsCanceledJobsByTheirPipeline();
     void readsWhatHoldsItUp_data();
     void readsWhatHoldsItUp();
     void findsTheMergeRequestOfABranch();
@@ -174,8 +176,6 @@ void GitLabClientTest::readsTheStatesOfJobs_data()
     row("success", false, State::Passed);
     row("failed", false, State::Failed);
     row("failed", true, State::Passed);
-    row("canceled", false, State::Failed);
-    row("canceled", true, State::Passed);
     row("running", false, State::Running);
     row("canceling", false, State::Running);
     row("manual", false, State::Skipped);
@@ -199,6 +199,41 @@ void GitLabClientTest::readsTheStatesOfJobs()
     QTEST(check.state, "state");
     // One that failed, but may, says nothing about the time it takes to pass.
     QCOMPARE(isSet(check.completedAt), status == "success"_L1);
+}
+
+void GitLabClientTest::readsCanceledJobsByTheirPipeline_data()
+{
+    QTest::addColumn<QString>("pipeline");
+    QTest::addColumn<bool>("mayFail");
+    QTest::addColumn<State>("state");
+    const auto row = [](const char *pipeline, bool mayFail, State state) {
+        QTest::addRow("%s%s", pipeline, mayFail ? ", may fail" : "")
+            << QString::fromLatin1(pipeline) << mayFail << state;
+    };
+    row("failed", false, State::Failed);
+    row("canceled", false, State::Failed);
+    row("failed", true, State::Skipped);
+    row("canceled", true, State::Skipped);
+    for (const char *goingOn : {"manual", "running", "success", "canceling", ""})
+        row(goingOn, false, State::Skipped);
+}
+
+void GitLabClientTest::readsCanceledJobsByTheirPipeline()
+{
+    QFETCH(const QString, pipeline);
+    QFETCH(const bool, mayFail);
+    auto &newest = m_forge->projects[kPath].pipelines[0];
+    newest.status = pipeline;
+    newest.jobs = {{u"one"_s, u"canceled"_s, mayFail, kNoon, kNoon + 1min, {}}};
+    const ForgeResult result = askOne(branchItem(kPath, u"cart"_s, kSha));
+    QVERIFY(result.pull);
+    QCOMPARE(result.pull->checks.size(), 1);
+    QTEST(result.pull->checks.first().state, "state");
+    QVERIFY(!isSet(result.pull->checks.first().completedAt));
+    // A commit's pipeline comes from another request.
+    QVERIFY(result.commit);
+    QCOMPARE(result.commit->checks.size(), 1);
+    QTEST(result.commit->checks.first().state, "state");
 }
 
 void GitLabClientTest::readsWhatHoldsItUp_data()
