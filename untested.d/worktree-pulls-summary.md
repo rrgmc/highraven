@@ -1,0 +1,1 @@
+- windows: the summary of pull requests in a session layout was built and run only on macOS. Look at `pullRequestsInOneLine` and `aSummaryOfOneOrNone` in `tst_sessionchoices`.

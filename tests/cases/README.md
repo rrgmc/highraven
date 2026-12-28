@@ -49,6 +49,7 @@ Sessions, settings, states and the other words are those of the [protocol](../..
 | `rows.json` | `rows`, how the [rows of all lists](../../docs/design.md#the-rows-of-all-lists) look, as a file has it; a `change` of some of it, when it matters | what is `shown`, and what is `written` back | `tst_lookcases` |
 | `pills.json` | `sessions`, in any order; `settings` of the view; `choices` of its layout; `now`; the `accounts` of the collector, when they matter | the pills of each session that has a row | `tst_lookcases` |
 | `branches.json` | `session`; `choices` of the layout, with a limit on the branches; `now` | the `lines` of its branches, how many `more` there are, and how many of those have `problems` | `tst_branchcases` |
+| `pulls_summary.json` | `session`, `now` | what [the line of all its pull requests](../../docs/design.md#the-choices) says ([below](#pulls_summaryjson)), or null for no line | `tst_branchcases` |
 
 The files of the folder `attention` are about [what I say of a session by hand](../../docs/protocol.md#attention). The tests of both phone apps read them too, with the file of the same name beside the folder.
 
@@ -138,6 +139,17 @@ The desktop has these rules in its drawing, so `tst_branchcases` draws the lines
 
 The desktop puts the branches of a repository that show only their names on one line, and the phone apps do not. So no case has two such branches of one repository; `tst_sessionchoices` has them.
 
+### pulls_summary.json
+
+What the line says with room for all of it. How much of it a narrow row leaves out is each app's own.
+
+| Key | |
+|---|---|
+| `bar` | how many checks `passed`, `failed`, are `running` and `queued`, without those that are 0; or null for no bar |
+| `percent` | how many of the checks are done; not there without a bar |
+| `left` | the time left, as `checks_left` of `text.json`; not there when it is not known |
+| `items` | what comes after them, in order and in the desktop's words. A state that only one pull request has is its number, to which a phone adds the word: "#8 closed" |
+
 ### mobile/layouts.json
 
 What the desktop does in another way, or not at all ([M24](../../docs/milestones.md#m24-session-layouts-on-phones-and-tablets)).
@@ -147,9 +159,10 @@ What the desktop does in another way, or not at all ([M24](../../docs/milestones
 | `choices` | `choices`, as in `look.json` | as there: what is not offered on a phone |
 | `rows` | `rows`, as in `rows.json` | as there: how they are at first |
 | `one_line` | `session`, `choices`, `now`, as in `branches.json`, for one line or for hidden branches | `name`, `branch`, the number of the `pull` or null, and how many `others`; or null for no line |
+| `summary_room` | the `parts` of the line that sums up the pull requests, each with its `width`; the `gap` between them; the `room` for all | those that show, in their order. [The most important ones](../../docs/mobile.md#a-sessions-row) do |
 | `built_in` | `id` of a built-in layout | its `name`, and its `choices` |
 
-- **`choices` in `expected`** are only those unlike Full, for the last two rules. The case "nothing is said" has those of Full.
+- **`choices` in `expected`** are only those unlike Full, for `built_in`. The case "nothing is said" has those of Full.
 - **The IDs of new layouts** are `new-1`, `new-2` and so on, as the test gives them.
 
 ### timeline.json

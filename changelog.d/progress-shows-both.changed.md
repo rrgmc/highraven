@@ -1,0 +1,1 @@
+- The line of a session shows its progress report and its list of tasks together in two more cases, where one hid the other. After a prompt of yours, a report at an interval stays while the next one is about to come. After the context was compacted, the list stays beside the report, with its count and its pieces grayed. On the desktop, Android and iOS.

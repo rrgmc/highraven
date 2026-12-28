@@ -132,15 +132,15 @@ extension ShownProgress {
     func text(_ moment: Moment) -> String {
         let count = total > 0 ? "\(done)/\(total)" : nil
         let known = joined(toldPercent.map { percentText($0, isGuess: isGuess) }, count, by: " ")
-        let left = leftText
+        let left = leftText.map(withWait)
         let text = left == nil ? joined(known, step, by: " ") : joined(known, left, step)
-        return isOld && !hasReport ? "\(text) (out of date?)" : joined(text, moment.age(since))
+        return isOld && !isStepReported ? "\(text) (out of date?)" : joined(text, moment.age(since))
     }
 
     /// The same, with what I look for standing out: the percentage and the time left, unless they are old.
     func markedText(_ moment: Moment) -> AttributedString {
         var text = AttributedString(text(moment))
-        if isOld { return text }
+        if isShareOld { return text }
         // Only the count is between them, so the first place is theirs.
         for part in [toldPercent.map { percentText($0, isGuess: isGuess) }, leftText].compactMap({ $0 }) {
             guard let place = text.range(of: part) else { continue }
@@ -149,6 +149,9 @@ extension ShownProgress {
         }
         return text
     }
+
+    /// The count alone may be out of date. Without a report beside it the step says it.
+    private var isOnlyCountOld: Bool { isOld && source == .both && isStepReported }
 
     /// The same for VoiceOver, which would read "2/4" as a fraction, and does not see that the bar is gray.
     func spoken(_ moment: Moment) -> String {
@@ -160,8 +163,9 @@ extension ShownProgress {
             ? age.map { "reported \($0)" } : isOld ? "maybe out of date" : age.map { "for \($0)" }
         let known = joined(
             toldPercent.map { spokenPercent($0, isGuess: isGuess) },
-            total > 0 ? "\(done) of \(total) done" : nil, spokenLeft, step, when,
-            hasReport && isOld ? "before your last prompt" : nil, by: ", ")
+            total > 0 ? "\(done) of \(total) done" + (isOnlyCountOld ? " (maybe out of date)" : "") : nil,
+            spokenLeft.map(withWait), step, when,
+            source == .report && isOld ? "before your last prompt" : nil, by: ", ")
         return "Progress: \(known)"
     }
 
@@ -169,6 +173,12 @@ extension ShownProgress {
     var leftText: String? {
         secondsLeft.map { "\(isLeftAtLeast ? Texts.leastLeft(seconds: $0) : Texts.checksLeft(seconds: $0)) left" }
     }
+
+    /// "~30 min left after !123 merges", when the work waits for something.
+    private func withWait(_ left: String) -> String { leftAfter.isEmpty ? left : "\(left) after \(leftAfter)" }
+
+    /// The same where the time left stands alone.
+    var waitText: String? { leftAfter.isEmpty ? nil : "The time left starts after \(leftAfter)." }
 
     var spokenLeft: String? {
         guard let secondsLeft else { return nil }
@@ -252,6 +262,51 @@ extension PullStatus.Problem {
         case .changesRequested: "changes requested"
         case .checksFailed: "checks failing"
         }
+    }
+}
+
+extension [PullStatus] {
+    /// Of those of one state: "3 open", or the number of a single one, "#8 closed".
+    var groupText: String {
+        guard let first else { return "" }
+        if count == 1 { return "#\(first.number) \(first.stateText)" }
+        return "\(count) " + (first.isOpen && first.isDraft ? "drafts" : first.stateText)
+    }
+}
+
+extension PullWait {
+    /// "2 in conflict", or "conflict" of a single one.
+    var text: String {
+        guard let count else {
+            return switch kind {
+            case .conflict: PullStatus.Problem.conflict.text
+            case .checksFailed: PullStatus.Problem.checksFailed.text
+            case .changesRequested: PullStatus.Problem.changesRequested.text
+            case .approved: "approved"
+            case .queue: "queue \(place)"
+            }
+        }
+        return switch kind {
+        case .conflict: "\(count) in conflict"
+        case .checksFailed: "\(count) failing"
+        case .changesRequested: "\(count) with changes requested"
+        case .approved: "\(count) approved"
+        case .queue: "\(count) in the queue"
+        }
+    }
+}
+
+extension PullsSummary {
+    /// All of it, also what the line has no room for.
+    var spoken: String {
+        var parts: [String] = []
+        if let checks {
+            parts.append("\(checks.percentDone)% of the checks are done")
+            if checks.failed > 0 { parts.append("\(checks.failed) failed") }
+        }
+        if let secondsLeft { parts.append("\(Texts.checksLeft(seconds: secondsLeft)) left") }
+        parts += live.map(\.groupText) + waits.map(\.text) + tags.map(\.name) + over.map(\.groupText)
+        return parts.joined(separator: ", ")
     }
 }
 

@@ -51,7 +51,7 @@ std::optional<ShownProgress> progressOf(const Session &session, const SessionLoo
 
 bool hasPullsBeside(const SessionLook &look)
 {
-    return look.pulls != SessionLook::Pulls::Hidden &&
+    return look.pulls != SessionLook::Pulls::Hidden && look.pulls != SessionLook::Pulls::Summary &&
            look.branches == SessionLook::Branches::Hidden;
 }
 
@@ -81,6 +81,8 @@ std::vector<SessionLine> linesOf(const SessionRow &row, const SessionLook &look,
         lines.push_back({Kind::Note});
     else if (hasSummary(session, look, progress))
         lines.push_back({Kind::Summary});
+    if (look.pulls == SessionLook::Pulls::Summary && SessionParts::hasPullsSummary(session, now))
+        lines.push_back({Kind::Pulls});
     const SessionParts::RepoLook repos(look);
     if (look.branches == SessionLook::Branches::All) {
         const int count = SessionParts::repoLines(session, repos, now);

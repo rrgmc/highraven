@@ -79,6 +79,12 @@ public:
     static int pullsWidth(const Session &session, const RepoLook &look, Time now,
                           const RowStyle &style);
 
+    // All of them in one line: one bar for the checks of all with the share that is done, `3 open`,
+    // `#12` for a state that only one has, how many have a conflict and the like, and last
+    // `9 merged`. The checks of tags and commits that run or failed are in the bar too.
+    static void addPullsSummary(RowLine &line, const Session &session, Time now);
+    static bool hasPullsSummary(const Session &session, Time now);
+
     // What stands beside a title.
     struct Tag {
         QString text;
@@ -168,11 +174,14 @@ public:
     };
     // "~45 min", or ">28 min" when more work may follow. Empty when it is not known.
     static QString timeLeft(const ShownProgress &shown);
+    // "The time left starts after !123 merges." Empty when it runs already.
+    static QString leftStarts(const QString &after);
     static void addProgress(RowLine &line, const Session &session, const ShownProgress &shown,
                             Time now, const ProgressLook &look);
     // Of the kind Steps. Blue is done, paler what goes on, red what failed, gray the rest.
-    // With a share of its own they are under a bar of it, and have `heightUnder`.
-    static RowPart stepsBar(const ShownProgress &shown, bool isBusy, bool isOld, int heightUnder);
+    // All are gray in a list that may be out of date. With a share of its own they are under a bar
+    // of it, and have `heightUnder`.
+    static RowPart stepsBar(const ShownProgress &shown, bool isBusy, int heightUnder);
     // "~60%".
     static QString percent(int percent, bool isGuess);
     static QColor progressColor(int percent, bool isOld);

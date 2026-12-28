@@ -195,6 +195,10 @@ class SessionRowTest {
         has(said("claude:colors", count), "Tasks: 1 of 2 done")
         has(said("claude:links", SessionLook()), "13/20 · ~30 min left · The pages about maps · 10 min")
         has(said("claude:links", count), "13 of 20 done, ~30 min left")
+        // It is only of the work that follows a wait.
+        val waits = sample("claude:links").let { it.copy(progress = it.progress?.copy(etaSeconds = 1800, after = "!123 merges")) }
+        has(said(waits, withAccounts(SessionLook())), "13/20 · ~30 min left after !123 merges · The pages about maps · 10 min")
+        has(said(waits, withAccounts(count)), "13 of 20 done, ~30 min left after !123 merges")
         // The time left stands out from the rest of its line, but not once it is old.
         fun marked(one: Session): List<String> {
             show(one, withAccounts(SessionLook()))
@@ -203,11 +207,16 @@ class SessionRowTest {
                 .flatMap { text -> text.spanStyles.map { text.text.substring(it.start, it.end) } }
         }
         assertEquals(listOf("~30 min left"), marked(sample("claude:links")))
+        assertEquals(listOf("~30 min left"), marked(waits))
         assertEquals(emptyList<String>(), marked(sample("claude:tests").copy(compactedAt = SampleBoard.now)))
         // Its own figure beside its list, but not one that was counted.
         val both = sample("claude:tests").copy(progress = Progress(percent = 70, isGuess = true), progressAt = sample("claude:links").progressAt)
         has(said(both, withAccounts(SessionLook())), "~70%", "1/3 Share the database")
         hasNot(said(both.copy(progress = Progress(percent = 70)), withAccounts(SessionLook())), "70%")
+        // After a compaction the pieces tell no percentage, and the rest is the report's.
+        val lost = both.copy(progress = Progress(percent = 70, etaSeconds = 2400, now = "The indexes"), compactedAt = SampleBoard.now)
+        has(said(lost, withAccounts(SessionLook())), "70%", "1/3 · ~30 min left · The indexes · 10 min")
+        assertEquals(listOf("~30 min left"), marked(lost))
         // Without a time of its own, the checks that run say the least that it takes.
         val links = sample("claude:links")
         val pull = PullStatus(state = "open", checks = Checks(running = 1, etaSeconds = 1700))
@@ -267,6 +276,25 @@ class SessionRowTest {
         val places = said("claude:style", SessionLook(pulls = SessionLook.Pulls.Hidden))
         has(places, "same-words")
         hasNot(places, "#7", "running")
+    }
+
+    /** Whatever the branches show, which then have only their names. */
+    @Test
+    fun allPullRequestsCanBeOneLine() {
+        val summary = SessionLook(pulls = SessionLook.Pulls.Summary)
+        val keys = sample("claude:keys")
+        for (branches in SessionLook.Branches.entries) {
+            val text = said(keys, withAccounts(summary.copy(branches = branches)))
+            has(text, "of the checks are done", "3 failed", "~3 min left", "1 in conflict")
+            hasNot(text, "#21", "2 running")
+        }
+        val alone = hidesAll.copy(pulls = SessionLook.Pulls.Summary)
+        // What has no room is said, and takes no second line.
+        fun lineOf(one: Session) = height(one, alone) - height(one, hidesAll)
+        assertTrue(lineOf(keys) > 0)
+        assertEquals(lineOf(sample("claude:style")), lineOf(keys), 1f)
+        val none = keys.copy(pulls = emptyList(), forge = emptyList())
+        assertEquals(height(none, hidesAll), height(none, alone))
     }
 
     @Test

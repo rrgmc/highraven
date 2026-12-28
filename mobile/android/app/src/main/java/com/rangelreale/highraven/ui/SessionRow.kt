@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -56,6 +57,8 @@ import com.rangelreale.highraven.meaning.ListLook
 import com.rangelreale.highraven.meaning.Notice
 import com.rangelreale.highraven.meaning.PullProblem
 import com.rangelreale.highraven.meaning.PullStatus
+import com.rangelreale.highraven.meaning.PullWait
+import com.rangelreale.highraven.meaning.PullsSummary
 import com.rangelreale.highraven.meaning.RepoBrief
 import com.rangelreale.highraven.meaning.RepoLine
 import com.rangelreale.highraven.meaning.RowGround
@@ -66,6 +69,7 @@ import com.rangelreale.highraven.meaning.SessionLook
 import com.rangelreale.highraven.meaning.SessionState
 import com.rangelreale.highraven.meaning.ShownProgress
 import com.rangelreale.highraven.meaning.StatusKind
+import com.rangelreale.highraven.meaning.SummaryPart
 import com.rangelreale.highraven.meaning.Texts
 import com.rangelreale.highraven.meaning.Tokens
 import com.rangelreale.highraven.meaning.branches
@@ -74,7 +78,9 @@ import com.rangelreale.highraven.meaning.hasFailingChecks
 import com.rangelreale.highraven.meaning.isApart
 import com.rangelreale.highraven.meaning.isLeftOut
 import com.rangelreale.highraven.meaning.items
+import com.rangelreale.highraven.meaning.percentDone
 import com.rangelreale.highraven.meaning.problem
+import com.rangelreale.highraven.meaning.pullsSummary
 import com.rangelreale.highraven.meaning.repoBrief
 import com.rangelreale.highraven.meaning.secondsLeft
 import com.rangelreale.highraven.meaning.shownProgress
@@ -374,14 +380,14 @@ private fun ProgressLine(progress: ShownProgress, now: Instant) {
     IconLine(R.drawable.ic_tasks, quiet, height) {
         if (progress.steps.isNotEmpty() || progress.percent != null) {
             Box(Modifier.height(height), contentAlignment = Alignment.Center) {
-                ProgressBars(progress, progress.isOld, Modifier.width(60.dp), stepsUnder = 3.dp)
+                ProgressBars(progress, Modifier.width(60.dp), stepsUnder = 3.dp)
             }
         }
         if (progress.percent != null && (progress.steps.isEmpty() || progress.hasOwnShare)) {
             Text(
                 percentText(progress.percent, progress.isGuess),
-                color = if (progress.isOld) quiet else MaterialTheme.colorScheme.onSurface,
-                fontWeight = if (progress.isOld) null else FontWeight.SemiBold,
+                color = if (progress.isShareOld) quiet else MaterialTheme.colorScheme.onSurface,
+                fontWeight = if (progress.isShareOld) null else FontWeight.SemiBold,
                 style = style,
             )
         }
@@ -398,15 +404,15 @@ private fun ProgressLine(progress: ShownProgress, now: Instant) {
 
 /**
  * A whole bar, or one with a piece for each step of its list, or the pieces, [stepsUnder] high,
- * under the whole one when it has a share of its own.
+ * under the whole one when it has a share of its own. The pieces are gray when the list may be out of date.
  */
 @Composable
-internal fun ProgressBars(progress: ShownProgress, isOld: Boolean, modifier: Modifier, stepsUnder: Dp) =
+internal fun ProgressBars(progress: ShownProgress, modifier: Modifier, stepsUnder: Dp) =
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         val hasWhole = progress.steps.isEmpty() || progress.hasOwnShare
-        if (hasWhole && progress.percent != null) ProgressBar(progress.percent, isOld, Modifier.fillMaxWidth())
+        if (hasWhole && progress.percent != null) ProgressBar(progress.percent, progress.isShareOld, Modifier.fillMaxWidth())
         if (progress.steps.isNotEmpty()) {
-            StepsBar(progress.steps, isOld, Modifier.fillMaxWidth(), if (hasWhole) stepsUnder else 6.dp)
+            StepsBar(progress.steps, progress.isOld, Modifier.fillMaxWidth(), if (hasWhole) stepsUnder else 6.dp)
         }
     }
 
@@ -431,6 +437,12 @@ internal fun leftText(progress: ShownProgress): String? = progress.secondsLeft?.
     stringResource(R.string.checks_left, if (progress.isLeftAtLeast) Texts.leastLeft(it) else Texts.checksLeft(it))
 }
 
+/** The same with what the work waits for: "~30 min left after !123 merges". */
+@Composable
+internal fun leftWithWait(progress: ShownProgress): String? = leftText(progress)?.let {
+    if (progress.leftAfter.isEmpty()) it else stringResource(R.string.left_after, it, progress.leftAfter)
+}
+
 /**
  * "2/4 Share the database · 3 min", or "2/4 · ~30 min left · Share the database · 3 min", without what is not
  * known. The time left has the style [marked] unless it is old.
@@ -439,10 +451,10 @@ internal fun leftText(progress: ShownProgress): String? = progress.secondsLeft?.
 internal fun progressText(progress: ShownProgress, now: Instant, marked: SpanStyle): AnnotatedString {
     val count = if (progress.total > 0) "${progress.done}/${progress.total}" else ""
     val left = leftText(progress)
-    val text = listOf(count, left.orEmpty(), progress.step).filter { it.isNotEmpty() }.joinToString(if (left == null) " " else " · ")
-    if (progress.isOld && !progress.hasReport) return AnnotatedString(stringResource(R.string.step_out_of_date, text))
+    val text = listOf(count, leftWithWait(progress).orEmpty(), progress.step).filter { it.isNotEmpty() }.joinToString(if (left == null) " " else " · ")
+    if (progress.isOld && !progress.isStepReported) return AnnotatedString(stringResource(R.string.step_out_of_date, text))
     val all = listOf(text, Texts.age(progress.since, now)).filter { it.isNotEmpty() }.joinToString(" · ")
-    if (left == null || progress.isOld) return AnnotatedString(all)
+    if (left == null || progress.isShareOld) return AnnotatedString(all)
     // Only the count is before it.
     val start = all.indexOf(left)
     return AnnotatedString(all, listOf(AnnotatedString.Range(marked, start, start + left.length)))
@@ -516,9 +528,10 @@ private fun ContextSize(tokens: Tokens) {
     }
 }
 
-/** A line for each branch, or one for all of them. */
+/** A line for each branch, or one for all of them. A summary of the pull requests is above them. */
 @Composable
 private fun BranchLines(session: Session, look: SessionLook, now: Instant) {
+    if (look.pulls == SessionLook.Pulls.Summary) session.pullsSummary(now)?.let { PullsSummaryLine(it) }
     session.repoBrief(look, now)?.let { BriefLine(it, look, now) }
     val branches = session.branches(look, now) ?: return
     branches.lines.forEachIndexed { at, line ->
@@ -611,7 +624,7 @@ private fun BriefLine(brief: RepoBrief, look: SessionLook, now: Instant) {
     BranchIconLine {
         if (hasName) BranchName(brief.line)
         when (look.pulls) {
-            SessionLook.Pulls.Hidden -> return@BranchIconLine
+            SessionLook.Pulls.Summary, SessionLook.Pulls.Hidden -> return@BranchIconLine
             SessionLook.Pulls.Problems -> if (pull != null) PullWithChecks(pull, look, now) else Forge(brief.line, look, now)
             SessionLook.Pulls.All, SessionLook.Pulls.ChecksUnlessPassed -> if (pull != null) {
                 PullBadge(pull)
@@ -627,8 +640,105 @@ private fun BriefLine(brief: RepoBrief, look: SessionLook, now: Instant) {
     }
 }
 
+/**
+ * One bar for the checks of all, "82%" and "~3 min", then "3 open", "2 in conflict", "2 merged". The bar is
+ * first, so that the bars of all rows are at one place, under those of the progress. TalkBack says all of
+ * it, also what has no room.
+ */
 @Composable
-internal fun PullBadge(pull: PullStatus) = Badge("#${pull.number} ${pullStateText(pull)}", toneOf(pull))
+private fun PullsSummaryLine(summary: PullsSummary) {
+    val checks = summary.checks
+    val left = summary.secondsLeft?.let { Texts.checksLeft(it) }
+    val waits = summary.waits.map { waitText(it) to toneOf(it.kind) }
+    val live = summary.live.map { groupText(it) to toneOf(it.first()) }
+    val tags = summary.tags.map { it.name to toneOf(it) }
+    val over = summary.over.map { groupText(it) to toneOf(it.first()) }
+    val spoken = listOfNotNull(
+        checks?.let { stringResource(R.string.checks_done_spoken, it.percentDone) },
+        checks?.failed?.takeIf { it > 0 }?.let { stringResource(R.string.checks_failed, it) },
+        left?.let { stringResource(R.string.checks_left, it) },
+    ) + (live + waits + tags + over).map { it.first }
+    IconLine(R.drawable.ic_branch, MaterialTheme.colorScheme.onSurfaceVariant, badgeHeight()) {
+        SummaryParts(Modifier.weight(1f).heightIn(min = badgeHeight()).clearAndSetSemantics { contentDescription = spoken.joinToString(", ") }) {
+            if (checks != null) {
+                ChecksBar(checks, Modifier.layoutId(SummaryPart.Bar).width(48.dp))
+                Text(
+                    percentText(checks.percentDone, isGuess = false),
+                    Modifier.layoutId(SummaryPart.Percent),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            if (left != null) SmallText(left, Modifier.layoutId(SummaryPart.TimeLeft))
+            summary.live.zip(live) { group, (text, tone) ->
+                val isOpen = group.first().let { it.isOpen && !it.isDraft }
+                Badge(text, tone, Modifier.layoutId(if (isOpen) SummaryPart.Open else SummaryPart.OtherLive))
+            }
+            summary.waits.zip(waits) { wait, (text, tone) -> SmallText(text, Modifier.layoutId(partOf(wait.kind)), color = tone.shades.mark) }
+            for ((text, tone) in tags) Badge(text, tone, Modifier.layoutId(SummaryPart.Tag))
+            for ((text, tone) in over) Badge(text, tone, Modifier.layoutId(SummaryPart.Over))
+        }
+    }
+}
+
+private fun partOf(wait: PullWait.Kind): SummaryPart = when (wait) {
+    PullWait.Kind.Conflict -> SummaryPart.Conflict
+    PullWait.Kind.ChecksFailed -> SummaryPart.ChecksFailed
+    PullWait.Kind.ChangesRequested -> SummaryPart.ChangesRequested
+    PullWait.Kind.Approved -> SummaryPart.Approved
+    PullWait.Kind.Queue -> SummaryPart.Queue
+}
+
+/** One line of what has a [SummaryPart] as its layout ID, without what has no room ([SummaryPart.fitting]). */
+@Composable
+private fun SummaryParts(modifier: Modifier, content: @Composable () -> Unit) = Layout(content, modifier) { parts, constraints ->
+    val gap = 6.dp.roundToPx()
+    val boxes = parts.map { it.measure(Constraints()) }
+    val fits = SummaryPart.fitting(parts.zip(boxes) { part, box -> part.layoutId as SummaryPart to box.width }, gap, constraints.maxWidth)
+    val shown = boxes.filterIndexed { at, _ -> fits[at] }
+    val height = maxOf(constraints.minHeight, shown.maxOfOrNull { it.height } ?: 0)
+    layout(constraints.maxWidth, height) {
+        var x = 0
+        for (box in shown) {
+            box.placeRelative(x, (height - box.height) / 2)
+            x += box.width + gap
+        }
+    }
+}
+
+/** "3 open", or the number of a single one: "#8 closed". */
+@Composable
+private fun groupText(group: List<PullStatus>): String {
+    val pull = group.first()
+    if (group.size == 1) return pullText(pull)
+    val text = when {
+        pull.isOpen -> if (pull.isDraft) R.string.pulls_draft else R.string.pulls_open
+        pull.state == "merged" -> R.string.pulls_merged
+        pull.state == "closed" -> R.string.pulls_closed
+        else -> R.string.pulls_unread
+    }
+    return stringResource(text, group.size)
+}
+
+/** "2 in conflict", or "conflict" of a single one. */
+@Composable
+private fun waitText(wait: PullWait): String {
+    val count = wait.count
+    return when (wait.kind) {
+        PullWait.Kind.Conflict -> if (count == null) stringResource(R.string.pull_conflict) else stringResource(R.string.pulls_conflict, count)
+        PullWait.Kind.ChecksFailed -> if (count == null) stringResource(R.string.pull_checks_failing) else stringResource(R.string.pulls_failing, count)
+        PullWait.Kind.ChangesRequested -> if (count == null) stringResource(R.string.review_changes) else stringResource(R.string.pulls_changes, count)
+        PullWait.Kind.Approved -> if (count == null) stringResource(R.string.review_approved) else stringResource(R.string.pulls_approved, count)
+        PullWait.Kind.Queue -> if (count == null) stringResource(R.string.pull_queue, wait.place) else stringResource(R.string.pulls_queue, count)
+    }
+}
+
+@Composable
+private fun pullText(pull: PullStatus): String = "#${pull.number} ${pullStateText(pull)}"
+
+@Composable
+internal fun PullBadge(pull: PullStatus) = Badge(pullText(pull), toneOf(pull))
 
 @Composable
 internal fun pullStateText(pull: PullStatus): String = stringResource(

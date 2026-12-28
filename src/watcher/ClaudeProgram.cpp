@@ -49,7 +49,9 @@ const QString kProgressSystemPrompt = QStringLiteral(
     "and the newest prompts decide what the goal is. Steps is only the count of its list of tasks: "
     "without that list in the material, leave it out, and count nothing else. ETA is the time "
     "until all of it is done. Give it only when the material names a time or a pace for the work "
-    "that is left: no ETA is better than a wrong one. When all is done, give 100 percent, the goal "
+    "that is left: no ETA is better than a wrong one. When it waits for something that nobody "
+    "knows the end of, such as a review or an answer, give only the time of the work that follows, "
+    "as in ETA: 45m after the review. When all is done, give 100 percent, the goal "
     "and nothing else. When there is no work to measure, such as a question that was answered, "
     "reply with the one word None. Goal, Now and Next are at most 100 "
     "characters each, plain text without markdown. No preamble. Never include secrets, "
@@ -173,7 +175,8 @@ QString linesOf(const Progress &progress)
     if (progress.total > 0)
         lines << u"Steps: %1/%2"_s.arg(progress.done).arg(progress.total);
     if (progress.etaSeconds > 0)
-        lines << u"ETA: %1m"_s.arg(std::max(1, progress.etaSeconds / 60));
+        lines << u"ETA: %1m"_s.arg(std::max(1, progress.etaSeconds / 60)) +
+                     (progress.after.isEmpty() ? QString() : u" after "_s + progress.after);
     if (!progress.goal.isEmpty())
         lines << u"Goal: "_s + progress.goal;
     if (!progress.now.isEmpty())

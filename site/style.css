@@ -78,8 +78,8 @@ section.night { padding-top: 24px; }
 .merged { background: light-dark(#ecdffb, #4a2470); color: light-dark(#6420a8, #dfc2ff); }
 
 .split { display: grid; grid-template-columns: 5fr 7fr; gap: clamp(28px, 5vw, 72px); align-items: center; }
-.split ul { padding-left: 20px; }
-.split li { margin-block: 8px; }
+.split ul, .points { padding-left: 20px; }
+.split li, .points li { margin-block: 8px; }
 
 .privacy { display: grid; grid-template-columns: 1fr 1fr; border-radius: 14px; overflow: hidden; margin-bottom: 28px; }
 .privacy > div { padding: clamp(22px, 3vw, 40px); background: var(--tint); }

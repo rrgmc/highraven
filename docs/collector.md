@@ -290,7 +290,7 @@ It comes from the same replay as the feed, so late events correct it, and nothin
 - A notice is also an entry of the activity feed and of the session's history, with its kind and its question. The Notifications panel shows these entries alone, for as long as the log is kept.
 - Set in `config.json`: `"notify": {"needs_input": true, "may_need_input": true, "may_need_input_after": "3m", "error": false, "stuck": false, "ci_failed": false, "pr_merged": false, "pr_blocked": true, "ready_to_merge": true, "all_merged": true, "not_landed": false, "after": "5s", "can_wait_after": "1m", "computers": "in_use", "phones": "always", "away_after": "5m"}`, which shows the defaults.
 - The same question asked again after an answer is a new wait, and notifies again.
-- **Not after a report** (`for_report`): when a turn that was only for a summary or for the progress ends with the question that was open before it, word for word, the same wait goes on. It keeps its start and its ID, so nothing notifies again, and a session that was set aside stays so. *Why:* a session that reports its progress every 15 minutes notified of one question six times in 75 minutes. Another question is a new wait. While the report is written the session has [`still_asks`](protocol.md#from-event-to-state), so the notification stays.
+- **Not after a report** (`for_report`): when a turn that was only for a summary or for the progress ends with the question that was open before it, word for word, or with no question at all, the same wait goes on: a report answers nothing. Only a question that a turn ended with is kept so, not an approval. It keeps its start and its ID, so nothing notifies again, and a session that was set aside stays so. *Why:* a session that reports its progress every 15 minutes notified of one question six times in 75 minutes. Another question is a new wait. While the report is written the session has [`still_asks`](protocol.md#from-event-to-state), so the notification stays.
 
 ### How long a wait is left alone
 
@@ -412,7 +412,7 @@ Each session's repositories show their pull request and its checks. Sessions rep
 - **A [secondary](one-app.md#when-it-works-and-when-it-is-quiet) asks only while somebody follows it** ([`PUT /following`](protocol.md#following)), or every token would be used twice at home. Quiet, it asks nothing, not even whether a token works, and shows what it knew. When the first one follows, it asks at once. A primary always asks.
 - The poller ticks every 15 s on its own, off the main tick, with at most one query per token. Each query runs on a thread of its own, for at most 60 s, and stopping the collector drops it.
 - With more to ask than fits in one query, the longest waiting comes first. What was asked in vain goes to the back.
-- **Time left:** how long each check took when it last passed, less how long it has run, and the longest of those. Shown only when every running check has one.
+- **Time left:** how long each check took when it last passed, less how long it has run, and the longest of those. Shown only when every running check has one. A check that runs longer than it last took has none, since nobody knows when it ends. Before, it counted as 0 s, and a job of 13 minutes at most said "<1 min" from then on, also after 22 minutes.
 
 ### Tags
 

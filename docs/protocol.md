@@ -286,7 +286,7 @@ A session is **at work** while its state is `working`, or `background` with a su
 
 Only an event newer than the one that set the state can change it.
 
-**`still_asks`** is `true` in a session that is `working` only on a report (`for_report`), when a question was open before it. That question was not answered, so its notification stays. When the report's turn ends with the same question, `state_since` and `wait` are again [what they were](collector.md#notifications).
+**`still_asks`** is `true` in a session that is `working` only on a report (`for_report`), when a question was open before it. That question was not answered, so its notification stays. When the report's turn ends with the same question, or asks nothing, the session waits on it again, and `state_since` and `wait` are [what they were](collector.md#notifications).
 
 ### Questions
 
@@ -505,6 +505,7 @@ What a session says of how far it is, when it is asked with [`/highraven-progres
 | `guess` | `true` when the percentage is the agent's own figure, and was not counted. The UI writes "~60%" |
 | `done`, `total` | "13 of 20", of its list of tasks, when it keeps one. `Session::reportsAnotherCount()` says that the count is not that of `tasks`, as when it counted something else |
 | `eta_seconds` | until all of it is done, as a rough figure of the agent's own, counted from the time of the report. From 1 to 604800 (7 days); any other is left out |
+| `after` | what the session waits for when nobody knows how long, such as "!123 merges", at most 160 characters. `eta_seconds` is then only of the work that follows. Only with `eta_seconds` |
 | `every_seconds` | how often the session reports, when it does so [at an interval](watcher.md#on-demand). The same limits. Alone it is no report |
 | `until` | when that ends by itself, for one that was given a duration. Only with `every_seconds` |
 | `goal`, `now`, `next` | one line each, at most 160 characters |
@@ -516,11 +517,12 @@ A session has the last one as `progress`, with `progress_at`:
 - **At an interval** a newer report is about to come, so it is out of date only once one was left out: two intervals after it. A scheduled prompt can come late by half the interval, and later while a turn goes on. The UI says [when the next one is due](#when-the-next-report-comes).
 - **It is dropped** once I asked something else and it is old: three intervals after it, or an hour after it when it names no interval. One of 100% is dropped as soon as I asked, also at an interval, as it says nothing of that. No app shows a dropped report, in the line of the session or in its details. While I asked nothing else, a report stays, however old it is. The collector keeps sending it, as this is a rule of the apps.
 - **The time left** is `eta_seconds`, less the time since the report. It goes down while the session works, or while work goes on in the background. While the session is stopped (`finished`, `idle`, `needs_input` or `error`), it stands still at what it was at `state_since`, since the work that is left stays as much. The UI writes "~45 min", as for the checks of a pull request.
+- **During a wait that nobody knows the end of,** named in `after`, it stands still in every state until the next report, since the work that it is of has not begun. The UI names the wait beside it: "~45 min after !123 merges". An app that does not know the field counts down.
 - **No time left** shows when it has run out, when the report is out of date, at 100%, and once the session ended. An app or a collector that does not know the two fields leaves them out, and shows the rest.
 
 `Session::reportedLeft()`, `Session::isProgressOutdated()` and `Session::hasReportToShow()` in `src/protocol` are the rules.
 
-- **The least time left,** when the session reported none or its time has run out: that of the checks that still run on an open pull request of the session, the longest of them, less the time since `polled_at`. As work can follow the checks, the UI writes ">28 min", rounded down, and not "~28 min". It shows beside a list of tasks alone too, and goes down in every state, since the checks do not stop with the session. It does not show for less than a minute, for a list or a report that may be out of date, at 100%, or once the session ended. A session can also work on something that does not wait for its checks: nothing tells the two apart. `Session::checksLeft()` is the rule.
+- **The least time left,** when the session reported none or its time has run out: that of the checks that still run on an open pull request of the session, the longest of them, less the time since `polled_at`. As work can follow the checks, the UI writes ">28 min", rounded down, and not "~28 min". It shows beside a list of tasks alone too, and goes down in every state, since the checks do not stop with the session. It does not show for less than a minute, for a list that may be out of date without a report, for a report that is out of date, at 100%, or once the session ended. A session can also work on something that does not wait for its checks: nothing tells the two apart. `Session::checksLeft()` is the rule.
 
 **What the line of a session shows** is its agent's own list of tasks, the report, or both together. Only the apps merge them: the watcher sends both apart, and the collector keeps both. `tests/cases/progress.json` has the cases for all apps:
 
@@ -534,11 +536,11 @@ A session has the last one as `progress`, with `progress_at`:
   | the percentage | the report, as it knows how long a step is. One of 100% is not true while a step goes on, so then it is counted |
   | what it works on | whichever changed last |
 
-- **One that may be out of date gives way:** a list that [may be](#how-old-a-list-of-tasks-is) to the report, and a report to the list when I asked something else since.
-- A report that is out of date is grayed, until [it is dropped](#progress).
+- **A list that [may be out of date](#how-old-a-list-of-tasks-is)** stays beside the report, with its count and its pieces grayed. The percentage, the time left and what it works on are then the report's alone. Without a report, all of the line is grayed. *Why:* a compaction made the line swap a list from a minute ago for an older report, with another count.
+- **A report that is out of date gives way** to the list. A prompt of mine alone does not make it so: one at an interval still counts, as the next one is about to come. Without a list it is grayed, until [it is dropped](#progress).
 - **A bar has a piece for each step of the list,** when there are 12 at most. More would be too thin.
 - **A whole bar with the percentage** shows for a longer list, and for a report without a list. A report with only a count has the percentage of that.
-- **Both bars** show when the percentage is the agent's own figure (`guess`) and there is a list: the whole bar, with the pieces under it. The two can be far apart, as 70% with no step done. A percentage that was counted has only the pieces, which tell it.
+- **Both bars** show when the percentage is the agent's own figure (`guess`) and there is a list: the whole bar, with the pieces under it. The two can be far apart, as 70% with no step done. A percentage that was counted has only the pieces, which tell it, unless the list may be out of date.
 
 #### When the next report comes
 

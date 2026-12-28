@@ -1252,6 +1252,24 @@ private slots:
         session.tasksAt = live->now() + std::chrono::seconds(1);
         shown = texts();
         QVERIFY(shown.contains("Build") && shown.contains("43 min") && shown.contains("~45 min"));
+
+        // A prompt of mine hides no report while the next one is about to come.
+        session.myPromptAt = session.tasksAt;
+        shown = texts();
+        QVERIFY2(shown.contains("1/3") && !shown.contains("~65%"), qPrintable(shown.join(" | ")));
+        progress.everySeconds = 10 * 60;
+        shown = texts();
+        QVERIFY2(shown.contains("1/3") && shown.contains("~65%") && shown.contains("~45 min"),
+                 qPrintable(shown.join(" | ")));
+        // Nor does a compaction hide the list.
+        session.compactedAt = session.tasksAt + std::chrono::seconds(1);
+        shown = texts();
+        QVERIFY2(shown.contains("1/3") && shown.contains("~65%") && shown.contains("~45 min") &&
+                     shown.contains("Accounts page") && !shown.contains("13/20") &&
+                     !shown.contains("out of date?"),
+                 qPrintable(shown.join(" | ")));
+        QVERIFY(toolTipOf("1/3").contains("Out of date?"));
+        session.compactedAt = kNoTime;
         session.progress.reset();
 
         session.state = SessionState::Finished;
@@ -1334,6 +1352,17 @@ private slots:
         QVERIFY(old && !old->isBusy);
         for (const auto &[color, size] : old->segments)
             QCOMPARE(color.rgb(), rowcolors::neutral.rgb());
+
+        // A report beside it is still true, also one that was counted.
+        session.progress.emplace().percent = 70;
+        session.progressAt = live->now();
+        const auto beside = bar(RowPart::Kind::Steps);
+        QVERIFY(beside && beside->isBusy && beside->stepsHeight > 0);
+        QCOMPARE(beside->share, 0.7);
+        QCOMPARE(beside->color, rowcolors::busy);
+        for (const auto &[color, size] : beside->segments)
+            QCOMPARE(color.rgb(), rowcolors::neutral.rgb());
+        session.progress.reset();
         session.compactedAt = kNoTime;
 
         while (session.tasks.size() <= kMostDrawnSteps)
@@ -1405,6 +1434,13 @@ private slots:
                  qPrintable(find({})->toolTip));
         session.state = SessionState::Working;
         QVERIFY(find("~40 min") && !find("~45 min"));
+        // It is only of the work that follows a wait, so it has not begun.
+        progress.after = "!123 merges";
+        QVERIFY(find("~45 min") && find("after !123 merges") && find("Accounts page"));
+        QVERIFY2(find({})->toolTip.contains("The time left starts after !123 merges."),
+                 qPrintable(find({})->toolTip));
+        progress.after.clear();
+        QVERIFY(!find("after !123 merges"));
         QCOMPARE(find("~40 min")->look, Look::SmallStrong);
         session.progressAt = live->now() - std::chrono::minutes(12);
         QVERIFY(find({})->toolTip.endsWith("The next report is due."));
@@ -1830,7 +1866,7 @@ private slots:
         change(&SessionLook::progress, SessionLook::Progress::Count);
         change(&SessionLook::branches, SessionLook::Branches::UpTo1);
         change(&SessionLook::pulls, SessionLook::Pulls::ChecksUnlessPassed,
-               SessionLook::Pulls::Problems);
+               SessionLook::Pulls::Problems, SessionLook::Pulls::Summary);
         change(&SessionLook::context, SessionLook::Context::From80);
         change(&SessionLook::summary);
         change(&SessionLook::lastActivity);

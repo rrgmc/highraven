@@ -316,10 +316,13 @@ private fun Reported(session: Session, progress: Progress, now: Instant) {
     // Another count than that of the tasks, which stand below, is only in the note.
     val hasCount = progress.total > 0 && !session.reportsAnotherCount
     val count = stringResource(R.string.progress_count, progress.done, progress.total)
+    val known = shown?.takeIf { it.hasReport } ?: session.reportedLeft(now).let {
+        ShownProgress(ShownProgress.Source.Report, secondsLeft = it, leftAfter = if (it == null) "" else progress.after)
+    }
     // What I look for first, so they are large.
     val numbers = listOfNotNull(
         progress.percent?.let { percentText(it, progress.isGuess) },
-        leftText(shown?.takeIf { it.hasReport } ?: ShownProgress(ShownProgress.Source.Report, secondsLeft = session.reportedLeft(now))),
+        leftText(known),
     )
     Section(if (hasCount) stringResource(R.string.progress_title, count) else stringResource(R.string.progress)) {
         if (numbers.isNotEmpty()) {
@@ -335,9 +338,12 @@ private fun Reported(session: Session, progress: Progress, now: Instant) {
             }
         }
         if (shown != null && (shown.hasReport || shown.steps.isNotEmpty())) {
-            ProgressBars(shown, shown.isOld, Modifier.fillMaxWidth(), stepsUnder = 5.dp)
+            ProgressBars(shown, Modifier.fillMaxWidth(), stepsUnder = 5.dp)
         } else if (progress.percent != null) {
             ProgressBar(progress.percent, isOld, Modifier.fillMaxWidth())
+        }
+        if (known.leftAfter.isNotEmpty()) {
+            Text(stringResource(R.string.left_starts, known.leftAfter), style = MaterialTheme.typography.bodyMedium)
         }
         val said = listOf(R.string.progress_goal to progress.goal, R.string.progress_now to progress.now, R.string.progress_next to progress.next)
         said.filter { (_, text) -> text.isNotEmpty() }.forEach { (label, text) ->

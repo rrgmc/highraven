@@ -131,6 +131,15 @@ import Testing
         let list = try #require(lost.shownProgress(now: moment.now))
         #expect(list.text(moment) == "1/3 Share the database (out of date?)")
         #expect(list.spoken(moment) == "Progress: 1 of 3 done, Share the database, maybe out of date")
+        // Beside a report only the count is old.
+        var progress = SessionProgress()
+        (progress.percent, progress.now) = (70, "The indexes")
+        (lost.progress, lost.progressAt) = (progress, SampleBoard.now.adding(seconds: -10 * 60))
+        let both = try #require(lost.shownProgress(now: moment.now))
+        #expect(both.text(moment) == "70% 1/3 The indexes · 10 min")
+        #expect(
+            both.spoken(moment)
+                == "Progress: 70%, 1 of 3 done (maybe out of date), The indexes, reported 10 min ago")
         var asked = try session("claude:draft")
         #expect(asked.shownProgress(now: moment.now) == nil) // from hours ago
         asked.progressAt = SampleBoard.now.adding(seconds: -50 * 60)
@@ -175,6 +184,16 @@ import Testing
         let least = ShownProgress(secondsLeft: 1680, isLeftAtLeast: true)
         #expect(progress.numbers(left: least).map(\.text) == ["~65%", ">28 min left"])
         #expect(progress.numbers(left: least).map(\.spoken) == ["about 65%", "at least 28 min left"])
+        // It is only of the work that follows a wait.
+        var waiting = session
+        waiting.progress?.etaSeconds = 1800
+        waiting.progress?.after = "!123 merges"
+        let waits = try #require(waiting.shownProgress(now: moment.now))
+        #expect(waits.text(moment).contains("~30 min left after !123 merges · "))
+        #expect(waits.spoken(moment).contains("about 30 min left after !123 merges, "))
+        #expect(waits.waitText == "The time left starts after !123 merges.")
+        #expect(progress.numbers(left: waits).map(\.text) == ["~65%", "~30 min left"])
+        #expect(left(1800).waitText == nil)
         #expect(
             progress.lines == [
                 "Goal: Every link of the guide leads somewhere", "Now: The pages about maps",

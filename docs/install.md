@@ -313,6 +313,7 @@ In Claude Code, the other two can go on by themselves, in the session where you 
 - Both end by themselves when the work is done, after a last report. Type the command again for new work. With `forever` after the interval, as in `/highraven-progress every 10 minutes forever`, it goes on until you stop it. With a duration, as in `every 10 minutes for 2 hours`, it ends after that time, or before it when the work is done.
 - The same with another interval replaces the first one, and `/highraven-progress stop` ends it.
 - The progress is what the session has at hand: a percentage, a count such as 13 of 20, a rough time left, the goal, the next step and a checklist, or only some of these.
+- While the session waits for something that nobody knows the end of, such as a review, the time left is only of the work that follows. It stands still, and says what it waits for: "~45 min after !123 merges".
 - After an update that changes these commands, High Raven says that the hooks are out of date. Press **Update Hooks**, or run `highraven-collector install --dir <config folder>` again.
 
 In Antigravity, those two send one report when you type them, and intervals do not work.

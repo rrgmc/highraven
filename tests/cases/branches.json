@@ -693,6 +693,60 @@
       "expected": {"lines": [{"name": "docs", "branch": "guide"}], "more": 4, "problems": 2}
     },
     {
+      "name": "with the pull requests in one line, one with a problem still comes first",
+      "why": "That line is above the branches, so they show nothing of their pull requests: pulls_summary.json.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "choices": {"branches": "up_to_1", "pulls": "summary"},
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "repos": [
+            {"dir": "../shop", "repo": "github.com/example/shop", "branch": "search", "touched_at": "2026-12-18T11:50:00.000Z"},
+            {"dir": "../docs", "repo": "github.com/example/docs", "branch": "guide", "touched_at": "2026-12-18T11:40:00.000Z"},
+            {"dir": "../api", "repo": "github.com/example/api", "branch": "limits", "touched_at": "2026-12-18T11:30:00.000Z"},
+            {"dir": "../site", "repo": "github.com/example/site", "branch": "home", "touched_at": "2026-12-18T11:20:00.000Z"},
+            {"dir": "../tools", "repo": "github.com/example/tools", "branch": "lint", "touched_at": "2026-12-18T11:10:00.000Z"}
+          ],
+          "forge": [
+            {
+              "dir": "../shop",
+              "repo": "github.com/example/shop",
+              "pulls": [{"url": "https://github.com/example/shop/pull/1", "number": 1, "state": "open"}]
+            },
+            {
+              "dir": "../docs",
+              "repo": "github.com/example/docs",
+              "pulls": [{"url": "https://github.com/example/docs/pull/2", "number": 2, "state": "open", "mergeable": "conflicting"}]
+            },
+            {
+              "dir": "../api",
+              "repo": "github.com/example/api",
+              "pulls": [{"url": "https://github.com/example/api/pull/3", "number": 3, "state": "open"}]
+            },
+            {
+              "dir": "../site",
+              "repo": "github.com/example/site",
+              "pulls": [{"url": "https://github.com/example/site/pull/4", "number": 4, "state": "open", "review": "changes_requested"}]
+            },
+            {
+              "dir": "../tools",
+              "repo": "github.com/example/tools",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/tools/pull/5",
+                  "number": 5,
+                  "state": "open",
+                  "checks": {"state": "failed", "total": 2, "passed": 1, "failed": 1}
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"lines": [{"name": "docs", "branch": "guide"}], "more": 4, "problems": 2}
+    },
+    {
       "name": "a pull request that no forge has told of",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",

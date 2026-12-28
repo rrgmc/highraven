@@ -174,6 +174,35 @@ private slots:
         QTEST(progress->now, "now");
     }
 
+    // The time is then only of the work that follows.
+    void readsWhatItWaitsFor_data()
+    {
+        QTest::addColumn<QString>("reply");
+        QTest::addColumn<int>("eta");
+        QTest::addColumn<QString>("after");
+        QTest::addColumn<QString>("now");
+        QTest::newRow("in one line") << u"15% · 45m left after !123 merges · every 10m · Tests"_s
+                                     << 45 * 60 << u"!123 merges"_s << u"Tests"_s;
+        QTest::newRow("in other words") << u"15% · ~1h left, once #7 is reviewed · Tests"_s
+                                        << 60 * 60 << u"#7 is reviewed"_s << u"Tests"_s;
+        QTest::newRow("in lines") << u"ETA: 45m after the review\nNow: Tests"_s << 45 * 60
+                                  << u"the review"_s << u"Tests"_s;
+        QTest::newRow("none") << u"15% · 45m left · Tests"_s << 45 * 60 << QString() << u"Tests"_s;
+        QTest::newRow("nothing named")
+            << u"15% · 45m left after · Tests"_s << 0 << QString() << u"45m left after · Tests"_s;
+        QTest::newRow("a part of the work")
+            << u"15% · 2h after midnight"_s << 0 << QString() << u"2h after midnight"_s;
+    }
+    void readsWhatItWaitsFor()
+    {
+        QFETCH(QString, reply);
+        const auto progress = progressIn(reply);
+        QVERIFY(progress);
+        QTEST(progress->etaSeconds, "eta");
+        QTEST(progress->after, "after");
+        QTEST(progress->now, "now");
+    }
+
     void noReportInWords()
     {
         for (const char *reply : {"The tests pass · all is well", "Every page is done.",

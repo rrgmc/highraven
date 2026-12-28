@@ -42,6 +42,7 @@ std::vector<std::pair<QString, SessionLook>> eachChoice()
             {"branches", {.branches = Branches::Hidden}},
             {"pulls", {.pulls = SessionLook::Pulls::ChecksUnlessPassed}},
             {"pulls", {.pulls = SessionLook::Pulls::Problems}},
+            {"pulls", {.pulls = SessionLook::Pulls::Summary}},
             {"pulls", {.pulls = SessionLook::Pulls::Hidden}},
             {"context", {.context = SessionLook::Context::From80}},
             {"context", {.context = SessionLook::Context::Hidden}},

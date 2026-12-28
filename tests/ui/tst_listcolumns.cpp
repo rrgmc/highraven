@@ -73,6 +73,32 @@ private slots:
         QVERIFY(actionOf(other, "Pin to Top"));
     }
 
+    // In one list, a group with a session that needs input goes before the others.
+    void needingInputMovesNoColumn()
+    {
+        add("plain", "aaa/plain", "Plain");
+        begin();
+        const auto headings = [this] {
+            QStringList all;
+            for (const QStringList &column : shown())
+                all << column.first();
+            return all;
+        };
+        const QStringList byName{"aaa/plain", "example/shop", "example/site"};
+        QCOMPARE(headings(), byName); // the second one needs input
+        live->board().apply({three->question(live->now(), "Which?")});
+        QCOMPARE(panel->counts(), QStringLiteral("4 · 2 need input"));
+        QCOMPARE(headings(), byName);
+
+        // The groups inside a column are one under the other, as in the list.
+        begin({{"group", QJsonArray{"agent", "project"}}});
+        const QStringList inside = shown().first();
+        QVERIFY(inside.indexOf("example/site") < inside.indexOf("aaa/plain"));
+
+        begin({{"group_columns", false}});
+        QCOMPARE(list()->model()->index(0, 0).data().toString(), QStringLiteral("example/shop"));
+    }
+
     // There is one selection, as in one list.
     void selecting()
     {

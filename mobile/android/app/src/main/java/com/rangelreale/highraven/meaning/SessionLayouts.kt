@@ -114,7 +114,7 @@ data class SessionLayouts(
          */
         private val BUILT_IN: List<SessionLayout> = listOf(
             SessionLayout(FULL, "Full", SessionLook(), isBuiltIn = true),
-            // As many sessions as fit: two lines for most of them.
+            // As many sessions as fit: two lines for most of them, and a third for the pull requests.
             SessionLayout(
                 "compact",
                 "Compact",
@@ -124,7 +124,7 @@ data class SessionLayouts(
                     progress = SessionLook.Progress.Count,
                     summary = false,
                     branches = SessionLook.Branches.Hidden,
-                    pulls = SessionLook.Pulls.Problems,
+                    pulls = SessionLook.Pulls.Summary,
                     context = SessionLook.Context.From80,
                 ),
                 isBuiltIn = true,

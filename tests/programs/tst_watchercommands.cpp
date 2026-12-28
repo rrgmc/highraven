@@ -479,6 +479,10 @@ void WatcherCommandsTest::writesTheSkill()
         QVERIFY(one.contains("description: "));
         // At an interval it ends with the work, unless it was told to go on.
         QVERIFY(one.contains("## When the work is done"));
+        // The app takes away the box of a question when a report comes.
+        QVERIFY(one.contains("## When a question of yours is still open"));
+        QVERIFY(one.contains("`mcp__ccd_turn__wrap_up`"));
+        QVERIFY(one.contains("Also pause the schedule then"));
     }
     QVERIFY(text.contains("`/highraven-summary forever`"));
     QVERIFY(text.contains("`/highraven-summary stop`"));

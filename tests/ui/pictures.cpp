@@ -1262,6 +1262,10 @@ struct Pictures {
         session.progressAt = now;
         show(session, "own-share");
         take(window, "sessions-tasks-own-share");
+        // Only the pieces and the count are gray, as the report still counts.
+        session.compactedAt = now - std::chrono::minutes(1);
+        show(session, "own-share-out-of-date");
+        take(window, "sessions-tasks-own-share-out-of-date");
         details->close();
         panels.data.put(original);
     }
@@ -1557,6 +1561,15 @@ struct Pictures {
         dialog.findChild<QRadioButton *>("previewWide")->click();
         dialog.resize(1000, 600); // of a small laptop
         take(dialog, "session-layout-small");
+        SessionLayoutDialog summary({.name = "Summary",
+                                     .look = {.branches = SessionLook::Branches::Hidden,
+                                              .pulls = SessionLook::Pulls::Summary}},
+                                    {}, set.rows(), 0, nullptr);
+        summary.show();
+        summary.resize(1040, 720);
+        take(summary, "session-layout-pulls-summary");
+        summary.findChild<QRadioButton *>("previewNarrow")->click();
+        take(summary, "session-layout-pulls-summary-narrow");
     }
 
     // Connecting to collectors and pairing machines, with short names and with the longest.
