@@ -57,6 +57,7 @@ private:
     void addDockCount(SettingsCard &card, DockCount DockCounts::*which, const QString &name,
                       const QString &text);
     void addNotifications(const Parts &parts);
+    void addSounds(SettingsPage &page);
     void addMachines(SettingsPage &page);
     void addOpening();
     // The machines that are chosen, empty for all.
@@ -85,6 +86,13 @@ private:
     QCheckBox *m_checkForUpdates = nullptr;
     QCheckBox *m_notify = nullptr;
     QCheckBox *m_onlyInUse = nullptr;
+    // The choices for the sounds, by what the notifications tell of.
+    struct SoundChoices {
+        QComboBox *questions = nullptr;
+        QComboBox *failures = nullptr;
+        QComboBox *others = nullptr;
+    } m_sounds;
+    QWidget *m_soundCard = nullptr;
     QComboBox *m_whichMachines = nullptr;
     QList<QCheckBox *> m_machines;
     QSpinBox *m_pagesLoaded = nullptr; // null without pages

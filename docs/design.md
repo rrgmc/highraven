@@ -863,6 +863,9 @@ It follows the live stream of one collector ([which one](#the-main-collector)) a
 - A wait that another computer got counts as shown here too, so it does not show after a move. When a collector tells again of a wait that was shown, the UI tells it so, and the other computers stay quiet.
 - A notice that is not decided yet when the UI ends is asked for again after the restart.
 - **How long ago a computer was used** comes from the system ([platforms.md](platforms.md#the-last-input)), only at that moment. On Linux it cannot be told, so a Linux desktop always shows the notice too.
+- **Sounds**, in its settings, has a choice for each of three groups: questions, failed turns and stuck sessions, and everything else. Each has none, the usual sound of the system, or one of a few others. At first the first two have the usual one, and the rest none. **Try** shows an example with the sound, so that the system's own settings count too.
+  - The choice is for one computer; the phones have the settings of their system.
+  - The other sounds are those that the system has a name for (`SystemSounds.h`), such as the alert sounds of macOS. The app brings none of its own. A name from another system is the usual sound.
 - **Only of sessions on** limits them to some machines, by their names, and **Show notifications**, in the settings and in the menu of the icon, turns all of them off. Notifications that are turned on again start from then on.
 - **It listens to every paired collector, and shows what the followed one says.** So after a move nothing has to be connected first. What the next one said in the 2 minutes before the move is shown then, unless it was shown already.
 - **It says once that the main collector is away,** when another one has been on offer for a minute. A restart, or a network that comes back after a sleep, takes less. A click brings the window, which asks. It goes when the main one is back, or the user has agreed to the other one. This notice is the UI's own (`main_away`), and no collector sends it.
@@ -874,7 +877,7 @@ It follows the live stream of one collector ([which one](#the-main-collector)) a
   - **After a restart too:** `ui/notices.json` keeps which ones may still show. Not on Linux, whose notifications have numbers that only count while the program runs.
 - **It also goes once I acted on it at another device,** and a click, a close or an opened session here [does the same there](collector.md#handled-on-one-device). An open window is none of these.
 - The streams go over the same connections as the rest, with the paired key and the UI's token, and the same `CollectorWatch` says which one is followed. A collector that is paired, removed or put in another order counts at once, with no restart.
-- `ui/notices.json` keeps the switches, the last 1,000 waits shown, the notifications that may still show, and the last notice of each collector, by its fingerprint. So a restart repeats nothing, and loses nothing of the last 10 minutes. Without it, what the watcher kept up to version 0.3, when it showed the notifications, is taken over once.
+- `ui/notices.json` keeps the switches and the sounds, the last 1,000 waits shown, the notifications that may still show, and the last notice of each collector, by its fingerprint. So a restart repeats nothing, and loses nothing of the last 10 minutes. Without it, what the watcher kept up to version 0.3, when it showed the notifications, is taken over once.
 - **A test copy shows none,** and registers nothing with the system.
 - Notices go through a short queue to one thread, so a slow system call never holds the stream.
 

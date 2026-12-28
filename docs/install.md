@@ -344,7 +344,7 @@ Codex keeps a list of its tasks only when that is turned on. Installing the hook
 
 ## Notifications
 
-High Raven shows one when a session waits for you, on the computer that you use: after 5 seconds when it is stopped until you answer, and after a minute when the answer can wait. **A session that waits for you** and **When the answer can wait** change these times: in the collector's settings, on the page **Notifications**, under **More options**. It does so while it runs, also with its window closed: its icon stays in the tray or the menu bar until you choose **Quit** there. What shows on a computer is under **Notifications** in **File > Settings…**, which also leads to what you are told of. A computer needs no coding agent for it, only High Raven, [connected to the collector](#more-computers).
+High Raven shows one when a session waits for you, on the computer that you use: after 5 seconds when it is stopped until you answer, and after a minute when the answer can wait. **A session that waits for you** and **When the answer can wait** change these times: in the collector's settings, on the page **Notifications**, under **More options**. It does so while it runs, also with its window closed: its icon stays in the tray or the menu bar until you choose **Quit** there. What shows on a computer is under **Notifications** in **File > Settings…**, which also leads to what you are told of. **Sounds** there gives questions, failed turns and stuck sessions, and everything else a sound of their own, or none. A computer needs no coding agent for it, only High Raven, [connected to the collector](#more-computers).
 
 ## More computers
 

@@ -40,7 +40,7 @@ public:
     }
 
     bool show(const Notice &notice, const NoticeAction &action, const QString &name,
-              QString *error) override
+              const QString &sound, QString *error) override
     {
         enterApartment();
         if (!m_registered &&
@@ -49,7 +49,7 @@ public:
         m_registered = true;
         try {
             winrt::Windows::Data::Xml::Dom::XmlDocument xml;
-            xml.LoadXml(toast::xml(notice, action, picture(notice)).toStdWString());
+            xml.LoadXml(toast::xml(notice, action, picture(notice), sound).toStdWString());
             const ToastNotification shown(xml);
             shown.Tag(toast::tag(name).toStdWString());
             shown.Group(toast::kGroup.toStdWString());

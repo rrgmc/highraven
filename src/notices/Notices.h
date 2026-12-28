@@ -81,6 +81,11 @@ public:
     // Whether it leaves a notice to another computer that is in use. Kept across restarts too.
     bool isOnlyInUse() const { return !m_state.isAlways(); }
     bool setOnlyInUse(bool only, QString *error = nullptr);
+    // Which sounds they make. Kept as well.
+    const NoticeSounds &sounds() const { return m_state.sounds(); }
+    bool setSounds(const NoticeSounds &sounds, QString *error = nullptr);
+    // Shows an example with this sound, in the place of the last one. It stands for no notice.
+    void showExample(const QString &sound);
 
     // The machines whose sessions' notices show here, empty for all. Kept as well.
     const QStringList &machines() const { return m_state.machines(); }
@@ -165,6 +170,7 @@ private:
     QTimer m_offer;
     bool m_hasToldOffer = false; // since the main collector went away
     QString m_lastError;
+    int m_examples = 0;            // shown so far
     bool m_isTellingOffer = false; // that notification may still show
     bool m_running = false;
     bool m_isPaused = false;

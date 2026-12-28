@@ -1,5 +1,6 @@
 #pragma once
 
+#include "notices/NoticeSounds.h"
 #include "notices/ShownNotice.h"
 
 #include <QHash>
@@ -15,8 +16,9 @@ namespace highraven
 class AppPaths;
 
 // What this computer must not forget about notices, in ui/notices.json: whether I turned them off
-// or want them all here, and of which machines, which waits it has shown, which of those
-// notifications may still show, and how far it read in each collector's, by their fingerprints.
+// or want them all here, of which machines, and their sounds, which waits it has shown, which of
+// those notifications may still show, and how far it read in each collector's, by their
+// fingerprints.
 class NoticeState
 {
 public:
@@ -27,6 +29,8 @@ public:
     // Also while another computer is in use.
     bool isAlways() const { return m_always; }
     void setAlways(bool always) { m_always = always; }
+    const NoticeSounds &sounds() const { return m_sounds; }
+    void setSounds(const NoticeSounds &sounds) { m_sounds = sounds; }
     // Whose sessions' notices show here; empty for all.
     const QStringList &machines() const { return m_machines; }
     void setMachines(const QStringList &machines) { m_machines = machines; }
@@ -52,6 +56,7 @@ private:
     const QString m_file;
     bool m_off = false;
     bool m_always = false;
+    NoticeSounds m_sounds;
     QStringList m_machines;
     QStringList m_shown; // the oldest first
     QList<ShownNotice> m_showing;

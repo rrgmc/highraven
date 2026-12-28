@@ -1,4 +1,5 @@
 #include "platform/notify/Notifier.h"
+#include "platform/notify/SystemSounds.h"
 
 #include "protocol/NoticeText.h"
 
@@ -55,7 +56,8 @@ NSString *const kOpen = @"open";
        willPresentNotification:(UNNotification *)notification
          withCompletionHandler:(void (^)(UNNotificationPresentationOptions))done
 {
-    done(UNNotificationPresentationOptionBanner | UNNotificationPresentationOptionList);
+    done(UNNotificationPresentationOptionBanner | UNNotificationPresentationOptionList |
+         UNNotificationPresentationOptionSound); // of one that has a sound
 }
 
 - (void)userNotificationCenter:(UNUserNotificationCenter *)center
@@ -124,6 +126,17 @@ UNNotificationAttachment *attachment(const QString &file)
         qWarning("macOS did not take the picture of a notification: %s",
                  error.localizedDescription.UTF8String);
     return made;
+}
+
+// macOS finds the file in its own folder, and would play another sound for a name without one.
+UNNotificationSound *systemSound(const QString &sound)
+{
+    const QString name = knownSound(sound);
+    if (name.isEmpty())
+        return nil;
+    if (name == kDefaultSound)
+        return UNNotificationSound.defaultSound;
+    return [UNNotificationSound soundNamed:name.toNSString()];
 }
 
 // The categories that macOS knows of us. An action belongs to a category, with its text, so each
@@ -210,7 +223,7 @@ public:
     }
 
     bool show(const Notice &notice, const NoticeAction &action, const QString &name,
-              QString *) override
+              const QString &sound, QString *) override
     {
         UNMutableNotificationContent *content = [UNMutableNotificationContent new];
         UNNotificationAttachment *shown = attachment(picture(notice));
@@ -220,6 +233,7 @@ public:
         content.title = lines.title.toNSString();
         content.subtitle = lines.subtitle.toNSString();
         content.body = lines.text.toNSString();
+        content.sound = systemSound(sound);                       // macOS adds none by itself
         content.threadIdentifier = notice.sessionId.toNSString(); // one stack for each session
         content.categoryIdentifier = m_categories->of(action);
         content.userInfo =

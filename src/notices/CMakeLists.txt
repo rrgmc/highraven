@@ -4,6 +4,7 @@ highraven_add_library(highraven_notices
     Log.cpp Log.h
     NoticeClaim.cpp NoticeClaim.h
     NoticePresenter.cpp NoticePresenter.h
+    NoticeSounds.cpp NoticeSounds.h
     NoticeState.cpp NoticeState.h
     NoticeStream.cpp NoticeStream.h
     Notices.cpp Notices.h
