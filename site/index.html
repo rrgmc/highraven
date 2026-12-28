@@ -113,6 +113,19 @@
   <p>High Raven asks GitHub for newer versions, and GitHub or GitLab about your pull requests when you give it a token. <a href="https://github.com/rrgmc/highraven/blob/master/docs/design.md#security-and-privacy">The full list of what goes where</a>.</p>
 </section>
 
+<section class="wrap">
+  <h2>Light, and native on every system</h2>
+  <p class="lead">High Raven runs all day beside your agents, so it needs little memory and almost no processor time. No app is a web page in a window: each is native code, written for its system.</p>
+  <table>
+    <tbody>
+      <tr><th scope="row">Windows, macOS, Linux</th><td>C++ and Qt</td></tr>
+      <tr><th scope="row">Android</th><td>Kotlin and Jetpack Compose</td></tr>
+      <tr><th scope="row">iPhone and iPad</th><td>Swift and SwiftUI</td></tr>
+    </tbody>
+  </table>
+  <p>On a Mac with an M2 Pro, the window takes 1.3% of one processor core while sessions work, less than 0.1% while it is hidden, and 82 MB of memory with a few sessions. The collector takes 0.4% and 36 MB. <a href="https://github.com/rrgmc/highraven#light-and-native">How this was measured</a>.</p>
+</section>
+
 <section class="tint" id="install">
   <div class="wrap">
     <h2>Install</h2>

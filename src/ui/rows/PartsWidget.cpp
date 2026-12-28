@@ -5,6 +5,7 @@
 #include <QDesktopServices>
 #include <QHelpEvent>
 #include <QMouseEvent>
+#include <QPaintEvent>
 #include <QPainter>
 #include <QToolTip>
 
@@ -24,13 +25,21 @@ PartsWidget::PartsWidget(QWidget *parent)
 void PartsWidget::setArrange(Arrange arrange)
 {
     m_arrange = std::move(arrange);
+    m_dots.forget();
     updateGeometry();
     update();
 }
 
+const RowStyle &PartsWidget::style() const
+{
+    if (!m_style || !m_style->isFor(font(), palette()))
+        m_style.emplace(font(), palette());
+    return *m_style;
+}
+
 RowDrawing PartsWidget::drawing(int width) const
 {
-    return m_arrange ? m_arrange(width, RowStyle(font(), palette())) : RowDrawing();
+    return m_arrange ? m_arrange(width, style()) : RowDrawing();
 }
 
 QSize PartsWidget::sizeHint() const
@@ -52,6 +61,15 @@ std::optional<RowPart> PartsWidget::partAt(const QPoint &position) const
 
 bool PartsWidget::event(QEvent *event)
 {
+    switch (event->type()) {
+    case QEvent::Resize:
+    case QEvent::FontChange:
+    case QEvent::PaletteChange:
+        m_dots.forget();
+        break;
+    default:
+        break;
+    }
     if (event->type() != QEvent::ToolTip)
         return QWidget::event(event);
     const auto *help = static_cast<QHelpEvent *>(event);
@@ -64,11 +82,15 @@ bool PartsWidget::event(QEvent *event)
     return true;
 }
 
-void PartsWidget::paintEvent(QPaintEvent * /*event*/)
+void PartsWidget::paintEvent(QPaintEvent *event)
 {
+    if (m_dots.paintStep(event->region(), style()))
+        return;
     QPainter painter(this);
-    const RowDrawing shown = drawing(width());
-    paintRow(painter, shown, {}, RowStyle(font(), palette()));
+    RowDrawing shown = drawing(width());
+    shown.hasLine = false; // only the lists have one
+    shown.fill = shown.edge = QColor();
+    paintRow(painter, shown, {}, style());
     m_dots.painted(shown, {});
 }
 

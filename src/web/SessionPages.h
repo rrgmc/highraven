@@ -16,8 +16,8 @@ struct Session;
 
 // The pages of sessions in tabs of the main window, one for each session, which
 // CollectorData::pageWanted() asks for (docs/design.md, "The page in a tab"). Only the ones looked
-// at last are loaded, and none for long while the window is out of sight. Nothing of Qt WebEngine
-// starts before the first one.
+// at last are loaded, and none for long while no page is in sight. Nothing of Qt WebEngine starts
+// before the first one.
 class SessionPages : public QObject
 {
     Q_OBJECT

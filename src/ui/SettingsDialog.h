@@ -67,6 +67,7 @@ private:
     const Apply m_apply;
     DockCounts m_dock;
     PageLimits m_pages;
+    bool m_isWorkAnimated;
     LinkTemplates m_linkTemplates;
     bool m_isMiddleClickCustom;
     AppLinksPage *m_appLinks = nullptr; // null without its page
@@ -74,6 +75,7 @@ private:
     QComboBox *m_highlight = nullptr; // null without the session lists
     QComboBox *m_spacing = nullptr;
     QCheckBox *m_stripes = nullptr;
+    QCheckBox *m_animatesWork = nullptr;
     QComboBox *m_keepInTray = nullptr;
     QCheckBox *m_startAtSignIn = nullptr;
     QKeySequenceEdit *m_key = nullptr;

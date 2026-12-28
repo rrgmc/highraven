@@ -225,6 +225,14 @@ private slots:
         QVERIFY(window->isVisible());
         QVERIFY(third->isLoaded());
 
+        // Nor while a dashboard is shown.
+        const QString dashboard = window->openTabs().first();
+        window->openDashboard(dashboard);
+        QVERIFY(third->isLoaded());
+        QTRY_VERIFY(!third->isLoaded());
+        QVERIFY(tabs.show(u"claude:3"_s));
+        QVERIFY(third->isLoaded());
+
         // Never, when the user wants that.
         tabs.setLimits({.loaded = 5, .unloadAfter = std::chrono::milliseconds(0)});
         window->hide();

@@ -24,10 +24,11 @@ const QString NextKeyKey = QStringLiteral("nextKey");
 const QString DockKey = QStringLiteral("dock");
 const QString CheckForUpdatesKey = QStringLiteral("checkForUpdates");
 const QString ConfirmCloseTabKey = QStringLiteral("confirmCloseTab");
-const QString PagesLoadedKey = QStringLiteral("pagesLoaded");
-const QString UnloadPagesAfterKey = QStringLiteral("unloadPagesAfter"); // in minutes
+const QString PagesLoadedKey = QStringLiteral("pagesKeptLoaded");
+const QString UnloadPagesAfterKey = QStringLiteral("unloadUnseenPagesAfter"); // in minutes
 const QString LinkTemplatesKey = QStringLiteral("linkTemplates");
 const QString MiddleClickCustomKey = QStringLiteral("middleClickCustomLink");
+const QString AnimatesWorkKey = QStringLiteral("animatesWork");
 const QString WindowColorKey = QStringLiteral("windowColor");
 const QString GroupColorsKey = QStringLiteral("groupColours");
 
@@ -61,6 +62,7 @@ UiSettings UiSettings::load(const QString &file)
     settings.linkTemplates = LinkTemplates::fromJson(json.value(LinkTemplatesKey).toObject());
     settings.middleClickCustom =
         json.value(MiddleClickCustomKey).toBool(settings.middleClickCustom);
+    settings.animatesWork = json.value(AnimatesWorkKey).toBool(settings.animatesWork);
     settings.windowColor = QColor(json.value(WindowColorKey).toString());
     settings.groupColors = GroupColors::fromJson(json.value(GroupColorsKey).toObject());
     return settings;
@@ -83,6 +85,7 @@ bool UiSettings::save(const QString &file, QString *error) const
                 int(duration_cast<std::chrono::minutes>(pages.unloadAfter).count()));
     json.insert(LinkTemplatesKey, linkTemplates.toJson());
     json.insert(MiddleClickCustomKey, middleClickCustom);
+    json.insert(AnimatesWorkKey, animatesWork);
     json.insert(WindowColorKey, windowColor.isValid() ? windowColor.name() : QString());
     json.insert(GroupColorsKey, groupColors.toJson());
     const QByteArray data = QJsonDocument(json).toJson();

@@ -678,8 +678,9 @@ How the rows themselves look is [one setting for all lists](#the-rows-of-all-lis
 | Highlight the last active session | off, for 15 seconds, or always | for 15 seconds |
 | Space between sessions | small, medium, or large | small |
 | Shade every other session | on or off | on |
+| Animate sessions at work | on or off | on |
 
-[The colors of the rows](#the-colors-of-the-rows) says what the highlight and the shade do. An exported dashboard has none of these.
+[The colors of the rows](#the-colors-of-the-rows) says what the highlight and the shade do. The animation is [what is at work](#a-line-of-activity-notifications-and-hours) in the lists and in the details, and is in `ui/config.json` as `animatesWork`. An exported dashboard has none of these.
 
 #### The built-in layouts
 
@@ -731,7 +732,7 @@ These lists have a line for everything that happened, so each line is quiet: pil
 - **The project** is a dim text in a column, without its owner. The machine and the account are in the title's tooltip, and have a column when the panel's settings say so (**Show the machine**, **Show the account**; the digest behind Hours has no account).
 - **One line high at every width**, and one more for a summary, or for the question or the reason of a notice. A narrow panel leaves out the last column first and the project last, then how long the turn took, and then cuts the title.
 
-- **What is at work fades down and up.** While a session works, the color of its state's dot fades to pale and back, and so does the dot of the step it works on, in the list of steps in its details. Down and up takes 2.4 s, and all dots fade together, so that several are as calm as one. The bar of its progress has a light band that glides along it, once in 1.8 s, in the list and in its details; the icon before the bar stays still, since a second dot under the state's was confusing. A bar whose numbers may be out of date does not move, nor do the bars of the context and of the usage, which show an amount and no work. Nothing turns: a turning ring distracted. The dot of a session that may be stuck, or that nothing was heard of for long, does not fade, and neither does any while the collector does not answer. Where the system is set to less motion, the dots keep their full color and the bars stay still. Only the rows whose fading dots or moving bars are in sight are drawn again: with two such rows that takes about 2 ms, 12 times a second, or 20 times where a bar moves.
+- **What is at work fades down and up.** While a session works, the color of its state's dot fades to pale and back, and so does the dot of the step it works on, in the list of steps in its details. The bar of its progress has a light band that glides along it, in the list and in its details. Down and up takes 2.4 s and the band 1.8 s. Both begin together and then rest for 5 s, in which nothing is painted (`kRest` in `src/ui/rows/BusyMotion.cpp`). All dots and bars of all windows do it at the same time, so that several are as calm as one; the icon before the bar stays still, since a second dot under the state's was confusing. A bar whose numbers may be out of date does not move, nor do the bars of the context and of the usage, which show an amount and no work. Nothing turns: a turning ring distracted. The dot of a session that may be stuck, or that nothing was heard of for long, does not fade, and neither does any while the collector does not answer. Where the system is set to less motion, or **Animate sessions at work** is off in [the settings](#the-rows-of-all-lists), the dots keep their full color and the bars stay still. A step paints only the dots and bars that are in sight, 10 times a second, or 17 times where a bar moves. It takes them from the last painting of the row: to arrange a row again costs many times more than its dot. A window that nobody sees paints nothing.
 
 ### The colors of the rows
 
@@ -904,16 +905,17 @@ An agent's app is signed in to one account. A program such as [AI Account Switch
 - **A session has one tab.** Opening it again goes to that tab, also from a details window or a detached dashboard: then the main window comes to the front.
 - **Close Tab** and a middle click close a page without a question. The next page is shown, or the one before it, or the dashboard that was shown last.
 - **They are not kept.** The next start has the dashboards only.
-- **Only 5 pages stay loaded,** as each can hold a few hundred MB. With more, the one not looked at for longest is unloaded: its tab stays, and it loads again, where it was, when the user goes to it. There is no limit on the tabs.
-- **All are unloaded when the window was minimized or hidden for 5 minutes.** The one that is shown loads again with the window. Text that was typed and not sent is lost with an unloaded page.
-- **Settings > Opening Sessions > More options** changes both numbers. They are in `ui/config.json`, as `pagesLoaded` and `unloadPagesAfter`, in minutes, where 0 is never.
+- **Only one page stays loaded,** as each can hold a few hundred MB, and to browse is not what High Raven is for. With more, the one not looked at for longest is unloaded: its tab stays, and it loads again, where it was, when the user goes to it. There is no limit on the tabs.
+- **It is unloaded when no page was looked at for a minute:** a dashboard is shown, or the window is minimized or hidden. It loads again when the user goes back to it. Text that was typed and not sent is lost with an unloaded page.
+- **Settings > Opening Sessions > More options** changes both numbers. They are in `ui/config.json`, as `pagesKeptLoaded` and `unloadUnseenPagesAfter`, in minutes, where 0 is never.
 - **Each account has its own web folder,** so the page is signed in to the account that owns the session, whatever the browser is signed in to. The user signs in once for each account, on each computer. The page's toolbar names the account.
 - **Where they are:** `ui/web/<name>` in the app's own folder, with the cookies, the site data and the answers about the clipboard, and `cache/ui/web/<name>`, which can be deleted. The name is a hash of the agent and [the account's ID](watcher.md#accounts), as both come from other computers. Sessions without an account share one folder for each agent. The folders are readable by their owner only.
 - **Signing in:** the window of a site that signs in for another opens beside it, in the same web folder. Google refuses to sign in some accounts in an embedded browser. The code that Claude sends by email works in its place, and so does **Open in the Browser**.
 - **What a page may do:** other links open in the browser. A page never starts another program. A download asks where to save it, and the clipboard is asked about once for each site. The camera, the microphone, the location and notifications are refused.
 - **The toolbar shows the host of the page,** since the address came from another computer.
 - **High Raven reads nothing of the page.** What is typed there goes to its site, as in a browser.
-- **Nothing of it runs before the first page is opened.** Closing the tab ends its page.
+- **Nothing of it runs before the first page is opened.** Closing the tab ends its page and Chromium's processes for it. About 70 MB stay in High Raven's own process until it ends, as Chromium does not give them back. Its web folder stays open too: Chromium writes the cookies of a sign-in only after that is closed, so a page opened soon after would find none.
+- **There is no switch for it.** The library is linked, but before the first page that costs no memory that could be measured (macOS 27.3, Qt 6.10.3).
 - **What it costs:** Qt WebEngine holds Chromium, and makes the installed app about 500 MB larger on macOS.
 - **No copy-protected video.** On macOS Qt WebEngine would look for the module for it in Google Chrome's folders, and macOS would [say that High Raven was blocked](platforms.md#qt-webengine).
 - **Not on Linux.** Chromium's sandbox needs a right that Ubuntu 24.04 and others give only to programs that an administrator allowed, and the archives are installed without one. There is only the browser. `HIGHRAVEN_WEB` builds it there too, untested.

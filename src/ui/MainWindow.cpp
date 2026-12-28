@@ -34,6 +34,7 @@
 #include "ui/data/CollectorData.h"
 #include "ui/layout/LockState.h"
 #include "ui/panels/PanelRegistry.h"
+#include "ui/rows/BusyMotion.h"
 #include "ui/sessions/SessionLayoutsDialog.h"
 #include "ui/sessions/TerminalShower.h"
 #include "ui/style/Icons.h"
@@ -274,6 +275,7 @@ void MainWindow::Private::load()
     if (onTopAction)
         onTopAction->setChecked(state.onTop.contains(mainWindow));
     settings = UiSettings::load(settingsFile());
+    busymotion::setWanted(settings.animatesWork);
     windowColor->setColor(settings.windowColor);
     if (services.data) {
         services.data->setGroupColors(settings.groupColors);
@@ -1166,6 +1168,7 @@ void MainWindow::showSettings()
             }
             d->settings = settings;
             d->pageTabs->setLimits(settings.pages);
+            busymotion::setWanted(settings.animatesWork);
             d->windowColor->setColor(settings.windowColor);
             if (d->services.data) // the lists set them
                 d->settings.groupColors = d->services.data->groupColors();

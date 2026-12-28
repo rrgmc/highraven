@@ -16,10 +16,11 @@ SessionPages::SessionPages(const AppPaths &paths, CollectorData &data, PageTabs 
 {
     data.setShowsPages(true);
     connect(&data, &CollectorData::pageWanted, this, &SessionPages::open);
-    connect(&tabs, &PageTabs::currentChanged, this, &SessionPages::loadCurrent);
+    connect(&tabs, &PageTabs::currentChanged, this, &SessionPages::look);
     connect(&tabs, &PageTabs::inSightChanged, this, &SessionPages::look);
     connect(&tabs, &PageTabs::limitsChanged, this, [this] {
         unloadMost();
+        m_unloadAll.stop(); // the time may be another one
         look();
     });
     m_unloadAll.setSingleShot(true);
@@ -87,11 +88,13 @@ void SessionPages::forget(SessionPage *page)
 
 void SessionPages::look()
 {
-    m_unloadAll.stop();
-    if (m_tabs.isInSight())
+    if (m_tabs.isInSight() && !m_tabs.current().isEmpty()) {
+        m_unloadAll.stop();
         loadCurrent();
-    else if (m_tabs.limits().unloadAfter.count() > 0)
+    } else if (m_tabs.limits().unloadAfter.count() > 0 && !m_unloadAll.isActive()) {
+        // From one dashboard to the next it goes on: no page was seen meanwhile.
         m_unloadAll.start(m_tabs.limits().unloadAfter);
+    }
 }
 
 } // namespace highraven

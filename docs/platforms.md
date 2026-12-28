@@ -486,6 +486,21 @@ The watcher alone had 15 MB (RSS) and no CPU while idle.
 
 So on macOS too a collector beside every watcher costs memory and under a second at the start, and nothing while nobody asks it. It changes nothing in the design.
 
+### The window: processor and memory (macOS, seen)
+
+On macOS 27.3 with an M2 Pro and Qt 6.10.3, Release builds, with a scratch collector and the sessions of `highraven_seed`, 15 s each. The processor time is that of one core:
+
+| | arranging each row at each step | painting only what moves, with a rest of 5 s |
+|---|---|---|
+| in sight | 13.95%, 397 M instructions/s | 1.3%, 12.5 M instructions/s |
+| hidden | 0.04% | 0.03% |
+| memory (footprint) | 82 MB | 82 MB |
+
+- **Compare instructions, not percentages.** The same build took from 1% to 14% in different runs, as macOS chooses the core and its speed. The instructions stayed the same.
+- **The mouse counts too.** Moving it over a list arranges the row under it.
+- **Updating a window does not reach what is in its scroll areas.** `QWidget::update()` on the window left the dots of the details still. Each widget has to be updated.
+- **Qt WebEngine costs no memory while it is only linked.** In a small program: 33 MB before the first page, 118 MB with one and 15 MB in a helper, and 102 MB after it was closed, also without its profile. The helper ends with the page.
+
 ### Ending with the app and at a sign-out (Windows)
 
 Seen:
