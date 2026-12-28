@@ -804,6 +804,7 @@ struct Pictures {
         }
         tasks(window, panels);
         secondStatus(window, panels);
+        pullsInDetails(panels);
         setAside(window, panels);
 
         SessionListSettings settings;
@@ -1403,6 +1404,51 @@ struct Pictures {
         panel->setSettings({});
         for (const Session &session : std::as_const(originals))
             panels.data.put(session);
+    }
+
+    // Checks that run, and some of an older commit, with a pull request for each branch.
+    void pullsInDetails(testing::RealPanels &panels) const
+    {
+        const QString id = QStringLiteral("claude:checkout");
+        const Session original = panels.data.find(id)->session;
+        Session session = original;
+        session.repos.clear();
+        session.forge.clear();
+        const auto add = [&](const QString &branch, int number, const QString &title, int passed,
+                             int running, int queued) -> PullStatus & {
+            Repo repo;
+            repo.dir = branch;
+            repo.repo = QStringLiteral("github.com/example/shop");
+            repo.branch = branch;
+            repo.touchedAt = panels.data.asOf();
+            repo.changedAt = panels.data.asOf();
+            session.repos.append(repo);
+            PullStatus pull;
+            pull.number = number;
+            pull.url = QStringLiteral("https://github.com/example/shop/pull/%1").arg(number);
+            pull.title = title;
+            pull.state = QStringLiteral("open");
+            pull.polledAt = panels.data.asOf();
+            Checks &checks = pull.checks.emplace();
+            checks.passed = passed;
+            checks.running = running;
+            checks.queued = queued;
+            checks.total = passed + running + queued;
+            session.forge.append({repo.dir, repo.repo, {}, {pull}, {}, {}});
+            return session.forge.last().pulls.last();
+        };
+        PullStatus &conflicting =
+            add("clock-report", 56, "Record the clock of each report", 79, 0, 0);
+        conflicting.mergeable = QStringLiteral("conflicting");
+        conflicting.isUnpushed = true;
+        add("price-filter", 57, "Filter the products by their price", 78, 0, 0).isUnpushed = true;
+        add("search-page", 70, "Search in the names and the descriptions", 5, 27, 90);
+        panels.data.put(session);
+        SessionDetails *details = panels.windows.open(id);
+        settle();
+        take(*details, "details-pull-requests");
+        details->close();
+        panels.data.put(original);
     }
 
     // A question that is set aside, in the list and in the details.
