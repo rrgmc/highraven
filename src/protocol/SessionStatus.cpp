@@ -274,8 +274,8 @@ SessionStatuses statusesOf(const Session &session, Time now, std::chrono::millis
         return {idle, std::nullopt};
     if (hasTrouble && isWithin(grace))
         return withTrouble(idle);
-    // What is merged leaves nothing to do, and the offer says so of the whole session. All else that
-    // the forges say comes before it: the agent may have missed that.
+    // What is merged leaves nothing to do, and the offer says so of the whole session. All else
+    // that the forges say comes before it: the agent may have missed that.
     if (isOffered && work && work->kind == Kind::Merged)
         return {{Kind::ReadyToArchive, Reason::None, work->pull, {}}, std::nullopt};
     // A finished turn asked nothing, and may never get another prompt.
