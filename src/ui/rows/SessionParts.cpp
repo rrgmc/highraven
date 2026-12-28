@@ -1871,9 +1871,9 @@ void SessionParts::addProgress(RowLine &line, const Session &session, const Show
     if (shown.left) {
         const QString left = SessionParts::timeLeft(shown);
         // Whole or not at all.
-        const Look look = shown.isShareOld() ? faint : Look::SmallStrong;
-        if (line.room() >= line.textWidth(left, look)) {
-            if (RowPart *text = line.text(left, look))
+        const Look leftLook = shown.isShareOld() ? faint : Look::SmallStrong;
+        if (line.room() >= line.textWidth(left, leftLook)) {
+            if (RowPart *text = line.text(left, leftLook))
                 text->toolTip = toolTip;
         }
     }
