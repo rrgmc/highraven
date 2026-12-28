@@ -11,9 +11,11 @@
 #include "ui/sessions/SessionDetails.h"
 #include "ui/sessions/SessionSide.h"
 
+#include <QCheckBox>
 #include <QComboBox>
 #include <QJsonArray>
 #include <QLabel>
+#include <QScrollArea>
 #include <QTemporaryDir>
 #include <QToolButton>
 
@@ -294,6 +296,57 @@ private slots:
         opened->close();
     }
 
+    // Beside the rest where there is room, unless the settings say otherwise.
+    void theTimeline()
+    {
+        window->resize(2200, 800);
+        const QString id = add({cell("a"), cell("d", {}, "details")});
+        click("Shop");
+        const auto isUnder = [this] {
+            return details()->findChild<QScrollArea *>("sessionInfo")->isAncestorOf(timeline());
+        };
+        const auto settings = [&] {
+            return layout::findPanel(*window->store().layout(id), "d")->settings;
+        };
+        QTRY_VERIFY(timeline()->model()->rowCount() > 0);
+        QVERIFY(details()->width() > 1000);
+        QVERIFY(timeline()->isVisible());
+        QVERIFY(!isUnder());
+
+        setTimeline(true, false);
+        QCOMPARE(settings(), (QJsonObject{{"timeline_beside", false}}));
+        QTRY_VERIFY(timeline()->isVisible());
+        QVERIFY(isUnder());
+
+        setTimeline(false, false);
+        QCOMPARE(settings(), (QJsonObject{{"timeline", false}, {"timeline_beside", false}}));
+        QVERIFY(!timeline()->isVisible());
+        QVERIFY(!says("Timeline"));
+        // Neither another session nor another width brings it back.
+        click("Site");
+        QCOMPARE(details()->session(), site->key());
+        QVERIFY(!timeline()->isVisible());
+        window->resize(1000, 800);
+        QTRY_VERIFY(details()->width() < 700);
+        QVERIFY(!timeline()->isVisible());
+        window->resize(2200, 800);
+        QTRY_VERIFY(details()->width() > 1000);
+        QVERIFY(!timeline()->isVisible());
+
+        setTimeline(true, false);
+        QTRY_VERIFY(timeline()->isVisible());
+        QVERIFY(isUnder());
+        setTimeline(true, true);
+        QCOMPARE(settings(), QJsonObject());
+        QTRY_VERIFY(timeline()->isVisible());
+        QVERIFY(!isUnder());
+        setTimeline(false, true);
+        QVERIFY(!timeline()->isVisible());
+        setTimeline(true, true);
+        QTRY_VERIFY(timeline()->isVisible());
+        QVERIFY(!isUnder());
+    }
+
     // The copy goes by its own list.
     void inACopyOfTheDashboard()
     {
@@ -377,6 +430,20 @@ private:
             for (int i = 0; names && i < choice->count(); ++i)
                 *names << choice->itemText(i);
             choice->setCurrentIndex(to);
+            qobject_cast<QDialog *>(dialog)->accept();
+        });
+        details()->edit();
+    }
+    RowListView *timeline() const { return details()->findChild<RowListView *>("timeline"); }
+    void setTimeline(bool isShown, bool mayBeBeside) const
+    {
+        inDialog("panelDialog", [&](QWidget *dialog) {
+            auto *shown = dialog->findChild<QCheckBox *>("showsTimeline");
+            auto *beside = dialog->findChild<QCheckBox *>("timelineBeside");
+            QCOMPARE(beside->isEnabled(), shown->isChecked());
+            beside->setChecked(mayBeBeside);
+            shown->setChecked(isShown);
+            QCOMPARE(beside->isEnabled(), isShown);
             qobject_cast<QDialog *>(dialog)->accept();
         });
         details()->edit();

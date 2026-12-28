@@ -47,6 +47,12 @@ public:
     // Its title, or "Session" while that is not known.
     QString title() const { return m_windowTitle; }
 
+    struct TimelineOptions {
+        bool isShown = true;
+        bool mayBeBeside = true; // when there is room. Otherwise it is always under the rest.
+    };
+    void setTimelineOptions(const TimelineOptions &options);
+
 signals:
     void titleChanged(const QString &title);
 
@@ -62,6 +68,8 @@ private:
 
         void setVisible(bool isVisible) const;
     };
+
+    enum class TimelinePlace { Beside, Under, Hidden };
 
     QWidget *makeHeader();
     QWidget *makeInfo();
@@ -85,7 +93,7 @@ private:
     void showTimelineEnd();
     // Under each other, the timeline is the last section and scrolls with the rest. Beside it, it
     // scrolls by itself.
-    void placeTimeline(bool isBeside);
+    void placeTimeline();
     void loadTimelineNearEnd();
     void showRepos();
 
@@ -104,7 +112,9 @@ private:
     QVBoxLayout *m_infoColumn = nullptr;
     QWidget *m_timelineSide = nullptr;
     RowListView *m_timelineView = nullptr;
-    bool m_isBeside = true;
+    TimelineOptions m_timelineOptions;
+    TimelinePlace m_timelinePlace = TimelinePlace::Beside;
+    bool m_isWide = true;
     std::optional<int> m_timelineTop; // where it began under the rest
     QWidget *m_message = nullptr;
     NoteBar *m_note = nullptr;
