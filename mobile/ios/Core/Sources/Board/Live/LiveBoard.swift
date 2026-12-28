@@ -49,7 +49,8 @@ public final class LiveBoard: SessionBoard {
     @ObservationIgnored private var showing: Task<Void, Never>?
     /// What `showing` is for.
     @ObservationIgnored private var wanted: Wanted?
-    @ObservationIgnored private var paired: Set<Fingerprint> = []
+    /// Whose copies may stay.
+    @ObservationIgnored private var kept: Set<Fingerprint> = []
 
     private struct Wanted: Equatable {
         var shown: PairedCollector?
@@ -108,12 +109,12 @@ public final class LiveBoard: SessionBoard {
         if state.collector != nil && state.collector?.isOneOfSeveral != isOneOfSeveral {
             state.collector?.isOneOfSeveral = isOneOfSeveral
         }
-        let now = Set(list.all.map(\.fingerprint))
+        let now = Set(list.all.map(\.fingerprint).filter(list.mayKeep))
         // Also after the start, for what an earlier run could not delete.
-        if list.isLoaded && (wanted?.isLoaded != true || !paired.isSubset(of: now)) {
+        if list.isLoaded && (wanted?.isLoaded != true || !kept.isSubset(of: now)) {
             Task { [copies] in await copies.sweep() }
         }
-        paired = now
+        kept = now
         update()
     }
 
@@ -137,6 +138,10 @@ public final class LiveBoard: SessionBoard {
         }
         let about = ShownCollector(
             fingerprint: shown.fingerprint, name: shown.name, isOneOfSeveral: collectors.state.all.count > 1)
+        if shown.ended == .removed {
+            state = BoardState(collector: about, link: .removed, isLoaded: true)
+            return
+        }
         if state.collector?.fingerprint == shown.fingerprint {
             state.collector = about
         } else {

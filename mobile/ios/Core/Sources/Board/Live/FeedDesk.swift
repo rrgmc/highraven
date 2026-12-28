@@ -67,8 +67,11 @@ public final class FeedDesk {
     private func start() -> [Task<Void, Never>] {
         news.clear()
         return [
-            Task { [board, collector, news] in
-                await watch({ Reach(board.state, collector) }) { if $0.isLive { news.set() } }
+            Task { [weak self, board, collector, news] in
+                await watch({ Reach(board.state, collector) }) {
+                    if $0.isLive { news.set() }
+                    if $0.isRemoved { self?.loaded = LoadedFeed() }
+                }
             },
             Task { [board, news] in
                 for await _ in board.activity() { news.set() }
@@ -131,6 +134,7 @@ public final class FeedDesk {
         let limit = isAtTop ? Self.page : min(max(had, Self.page), Self.largestPage)
         let page = await board.feed(of: collector, query, before: "", limit: limit)
         if Task.isCancelled { return 1 }
+        if Reach(board.state, collector).isRemoved { return 1 }
         guard let page else {
             // Without a connection the board says so already, and this asks again by itself.
             if isLive { loaded.failed = .newest }

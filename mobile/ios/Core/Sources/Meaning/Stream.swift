@@ -11,8 +11,6 @@ public enum StreamEvent: Hashable, Sendable {
     /// The feed has something new.
     case activityChanged
     case forgeTroublesChanged([ForgeTrouble])
-    /// The tokens for GitHub and GitLab that the app has may be old.
-    case forgeAccessChanged
     case noticed(Notice)
     /// The IDs of notices that I acted on at some device, so that no other one needs to show them.
     case noticesHandled(Set<Int>)
@@ -34,7 +32,6 @@ public enum StreamEvent: Hashable, Sendable {
             case "accounts": read().map { .accountsChanged(Account.list(from: $0)) }
             case "activity": .activityChanged
             case "forges": read().map { .forgeTroublesChanged(ForgeTrouble.list(from: $0)) }
-            case "forge_access": .forgeAccessChanged
             case "notice": read().map { .noticed(Notice(json: $0)) }
             case "handled": read().map { .noticesHandled(Set($0.integers("notices"))) }
             case "removed": .removed

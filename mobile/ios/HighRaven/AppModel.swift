@@ -50,7 +50,7 @@ final class AppModel {
         let collectors = CollectorList.stored()
         self.collectors = collectors
         self.tellOpened = tellOpened ?? { await collectors.tellOpened($0) }
-        let copies = LastCopies(folder: folder.appending(path: "copies")) { collectors.state[$0] != nil }
+        let copies = LastCopies(folder: folder.appending(path: "copies")) { collectors.state.mayKeep($0) }
         board = LiveBoard(collectors: collectors, copies: copies)
         // The system gives apps only "iPad" or "iPhone" for the name that a person gave the device.
         pairing = PairingDesk(collectors: collectors) { UIDevice.current.name }

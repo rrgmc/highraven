@@ -80,8 +80,11 @@ public final class HoursDesk {
     private func start() -> [Task<Void, Never>] {
         news.clear()
         var tasks = [
-            Task { [board, collector, news] in
-                await watch({ Reach(board.state, collector) }) { if $0.isLive { news.set() } }
+            Task { [weak self, board, collector, news] in
+                await watch({ Reach(board.state, collector) }) {
+                    if $0.isLive { news.set() }
+                    if $0.isRemoved { self?.loaded = LoadedHours() }
+                }
             },
             Task { [board, news] in
                 for await _ in board.activity() { news.set() }

@@ -78,15 +78,25 @@ import Testing
     }
 
     /// Each start costs the collector one of its few tries.
-    @Test(arguments: [(isOpen: true, why: PairingFailure.unreachable), (isOpen: false, why: .notOpen)])
-    func whatReachedTheCollectorIsNotTriedAgain(isOpen: Bool, why: PairingFailure) async throws {
+    @Test(arguments: ["start", "reveal", "status"])
+    func whatReachedTheCollectorIsNotTriedAgain(broken: String) async throws {
         let collector = try await FakeCollector()
-        collector.isOpen = isOpen
-        collector.pairs = { $0 == "status" ? .broken : nil }
+        collector.pairs = { $0 == broken ? .broken : nil }
         desk.start(target(collector))
-        try await waitUntil("it fails") { desk.state == .failed(target(collector), why) }
+        try await waitUntil("it fails") { desk.state == .failed(target(collector), .unreachable) }
         desk.becameActive()
-        #expect(desk.state == .failed(target(collector), why))
+        #expect(desk.state == .failed(target(collector), .unreachable))
+        #expect(collector.steps.count { $0 == "start" } == 1)
+        await collector.close()
+    }
+
+    @Test func aCollectorThatIsNotOpenIsNotTriedAgain() async throws {
+        let collector = try await FakeCollector()
+        collector.isOpen = false
+        desk.start(target(collector))
+        try await waitUntil("it fails") { desk.state == .failed(target(collector), .notOpen) }
+        desk.becameActive()
+        #expect(desk.state == .failed(target(collector), .notOpen))
         #expect(collector.steps.count { $0 == "start" } == 1)
         await collector.close()
     }
