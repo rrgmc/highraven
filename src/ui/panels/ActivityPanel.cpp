@@ -44,10 +44,7 @@ void ActivityPanel::open(const QModelIndex &index)
         return;
     const QString session = row->entry.sessionId;
     emit opening();
-    if (m_goesToList)
-        services().windows.show(session);
-    else
-        services().windows.open(session);
+    services().windows.show(session);
 }
 
 void ActivityPanel::openAtMiddleClick(const QModelIndex &index, Qt::KeyboardModifiers modifiers)
@@ -60,7 +57,6 @@ void ActivityPanel::openAtMiddleClick(const QModelIndex &index, Qt::KeyboardModi
 
 void ActivityPanel::openAtOneClick()
 {
-    m_goesToList = true;
     disconnect(m_view, &RowListView::rowOpened, this, &ActivityPanel::open);
     connect(m_view, &RowListView::clicked, this, &ActivityPanel::open);
 }

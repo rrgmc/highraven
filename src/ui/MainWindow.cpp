@@ -1030,28 +1030,27 @@ void MainWindow::closeTab(const QString &id)
 
 bool MainWindow::selectSession(const QString &session)
 {
-    const auto selectInTab = [&](const QString &id) {
-        if (id.isEmpty() || !d->pageOf(id)->hasSession(session))
-            return false;
-        showInFront();
-        openDashboard(id);
-        d->pageOf(id)->showSession(session);
-        return true;
-    };
-    if (selectInTab(current()))
-        return true;
-    for (const auto &[id, detached] : d->windows) {
-        DashboardPage *page = detached.window->page();
+    const auto selectInWindow = [&](DetachedWindow *window) {
+        DashboardPage *page = window->page();
         if (!page || !page->hasSession(session))
-            continue;
-        if (!detached.window->isVisible())
+            return false;
+        if (!window->isVisible())
             showInFront(); // it hid with this one, and comes back with it
-        desktop::showInFront(detached.window);
+        desktop::showInFront(window);
         page->showSession(session);
         return true;
+    };
+    // A click in a dashboard with a window of its own stays there when it can.
+    auto *active = qobject_cast<DetachedWindow *>(QApplication::activeWindow());
+    if (active && selectInWindow(active))
+        return true;
+    if (const QString id = current(); !id.isEmpty() && d->pageOf(id)->hasSession(session)) {
+        showInFront();
+        d->pageOf(id)->showSession(session);
+        return true;
     }
-    const QStringList tabs = openTabs();
-    return std::ranges::any_of(tabs, selectInTab);
+    return std::ranges::any_of(
+        d->windows, [&](const auto &entry) { return selectInWindow(entry.second.window); });
 }
 
 void MainWindow::detach(const QString &id)

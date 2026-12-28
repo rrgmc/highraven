@@ -19,7 +19,12 @@ public:
     QSize sizeHint() const override;
     QSize minimumSizeHint() const override { return sizeHint(); }
 
+    // The part that opens the menu beside the command, empty without one. The button's own, as that
+    // of the macOS style is too narrow for the arrow.
+    QRect menuPart() const;
+
 protected:
+    void mousePressEvent(QMouseEvent *event) override;
     void paintEvent(QPaintEvent *event) override;
 
 private:
