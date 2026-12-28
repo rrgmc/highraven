@@ -324,6 +324,9 @@ void followToCurrentSpace(QWidget *window)
 
 void bringToCurrentDesktop(QWidget *window)
 {
+    // Qt never puts such a window on the screen, but ordering its NSWindow to the front would.
+    if (window->testAttribute(Qt::WA_DontShowOnScreen))
+        return;
     NSWindow *native = nativeWindow(window);
     if (!native)
         return;

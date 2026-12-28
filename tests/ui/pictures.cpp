@@ -2033,6 +2033,8 @@ int main(int argc, char *argv[])
 {
     // On macOS: stay in the background, so that the user's program keeps the keyboard.
     qputenv("QT_MAC_DISABLE_FOREGROUND_APPLICATION_TRANSFORM", "1");
+    // The system shows its own dialogs itself, whatever OffScreen says.
+    QApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
     QApplication application(argc, argv);
     const std::vector<std::pair<QString, void (Pictures::*)() const>> parts{
         {"windows", &Pictures::all},
