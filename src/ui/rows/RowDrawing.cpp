@@ -657,7 +657,7 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
             if (part.stepsHeight > 0) {
                 steps.setTop(rect.y() + rect.height() - part.stepsHeight);
                 const QRectF meter(rect.x(), rect.y(), rect.width(),
-                                   rect.height() - part.stepsHeight - kBarsGap);
+                                   rect.height() - part.stepsHeight - part.stepsGap);
                 shape.addRoundedRect(meter, 2, 2);
                 painter.fillPath(shape, trackColor(style));
                 painter.save();
