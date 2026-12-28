@@ -1,4 +1,0 @@
-- The settings of High Raven and of the collector are simpler: a list of pages at the left, settings that belong together in one place, and what few people change under **More options**, which says how many of them you changed. The collector's pages say whether they are for this computer or for all of them.
-- Some settings are now one choice: what keeps High Raven in the menu bar or the notification area, the notifications of blocked and of merged pull requests and of sessions that need input, and how often summaries and progress are written. An interval of its own for progress no longer counts.
-- The machines whose sessions show notifications on a computer are chosen from a list, not typed.
-- The settings of High Raven lead to the session layouts, the pills, and what the collector tells you of.
