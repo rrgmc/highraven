@@ -13,6 +13,7 @@ import com.rangelreale.highraven.meaning.ActivityKind
 import com.rangelreale.highraven.meaning.Checks
 import com.rangelreale.highraven.meaning.PullProblem
 import com.rangelreale.highraven.meaning.PullStatus
+import com.rangelreale.highraven.meaning.PullWait
 import com.rangelreale.highraven.meaning.RowGround
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionState
@@ -95,6 +96,13 @@ internal fun toneOf(pull: PullStatus): Tone = when {
 }
 
 internal fun toneOf(problem: PullProblem): Tone = if (problem == PullProblem.ChangesRequested) Tone.Attention else Tone.Bad
+
+internal fun toneOf(wait: PullWait.Kind): Tone = when (wait) {
+    PullWait.Kind.Conflict, PullWait.Kind.ChecksFailed -> Tone.Bad
+    PullWait.Kind.ChangesRequested -> Tone.Attention
+    PullWait.Kind.Approved -> Tone.Good
+    PullWait.Kind.Queue -> Tone.Busy
+}
 
 internal fun toneOf(tag: TagStatus): Tone {
     val checks = tag.checks

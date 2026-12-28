@@ -56,6 +56,67 @@ import Testing
     func choosesBranches(_ one: SharedCase) throws { try one.expectBranches() }
 }
 
+/// The line of all pull requests, in the words of the desktop.
+@Suite struct PullsSummaryCases: CasesSuite {
+    static let file = "pulls_summary.json"
+
+    static func cases() throws -> [SharedCase] { try SharedCases.of(file, keys: ["now", "session"]) }
+
+    @Test(arguments: try cases())
+    func sumsUpPullRequests(_ one: SharedCase) throws {
+        let summary = Session(json: one.input.object("session")).pullsSummary(now: try #require(one.input.time("now")))
+        one.expect(summary.map { .object(json(of: $0)) } ?? .null)
+    }
+
+    private func json(of summary: PullsSummary) -> JSONObject {
+        var json: JSONObject = ["bar": .null]
+        if let checks = summary.checks {
+            var bar: JSONObject = [:]
+            bar.say("passed", checks.passed)
+            bar.say("failed", checks.failed)
+            bar.say("running", checks.running)
+            bar.say("queued", checks.queued)
+            json["bar"] = .object(bar)
+            json["percent"] = .integer(checks.percentDone)
+        }
+        if let left = summary.secondsLeft { json["left"] = .text(Texts.checksLeft(seconds: left)) }
+        json["items"] = .texts(
+            summary.live.map(text) + summary.waits.map(text) + summary.tags.map(\.name) + summary.over.map(text))
+        return json
+    }
+
+    private func text(_ group: [PullStatus]) -> String {
+        let first = group[0]
+        if group.count == 1 { return "#\(first.number)" }
+        let word =
+            switch first.state {
+            case "open": first.isDraft ? "drafts" : "open"
+            case "": "PRs"
+            default: first.state
+            }
+        return "\(group.count) \(word)"
+    }
+
+    private func text(_ wait: PullWait) -> String {
+        guard let count = wait.count else {
+            return switch wait.kind {
+            case .conflict: "conflict"
+            case .checksFailed: "failing"
+            case .changesRequested: "changes requested"
+            case .approved: "approved"
+            case .queue: "queue \(wait.place)"
+            }
+        }
+        return switch wait.kind {
+        case .conflict: "\(count) in conflict"
+        case .checksFailed: "\(count) failing"
+        case .changesRequested: "\(count) with changes requested"
+        case .approved: "\(count) approved"
+        case .queue: "\(count) in the queue"
+        }
+    }
+}
+
 /// What only the phones do: tests/cases/README.md, "mobile/layouts.json".
 @Suite struct LayoutCases: CasesSuite {
     static let file = "mobile/layouts.json"
@@ -65,7 +126,8 @@ import Testing
             file, by: "rule",
             keys: [
                 "choices": ["choices"], "rows": ["rows"],
-                "one_line": ["now", "choices", "session"], "built_in": ["id"],
+                "one_line": ["now", "choices", "session"],
+                "summary_room": ["room", "gap", "parts"], "built_in": ["id"],
             ])
     }
 
@@ -75,6 +137,7 @@ import Testing
         case "choices": one.expectChoices()
         case "rows": one.expectRows()
         case "one_line": try showsOneLine(one)
+        case "summary_room": try leavesOutWhatHasNoRoom(one)
         default: try isBuiltIn(one)
         }
     }
@@ -89,6 +152,14 @@ import Testing
                     "pull": $0.pull.map { .integer($0.number) } ?? .null, "others": .integer($0.others),
                 ])
             } ?? .null)
+    }
+
+    private func leavesOutWhatHasNoRoom(_ one: SharedCase) throws {
+        let parts = try one.input.objects("parts").map {
+            (part: try #require(SummaryPart(rawValue: $0.text("part"))), width: Double($0.int("width")))
+        }
+        let fits = SummaryPart.fitting(parts, gap: Double(one.input.int("gap")), room: Double(one.input.int("room")))
+        one.expect(.texts(zip(parts, fits).filter(\.1).map(\.0.part.rawValue)))
     }
 
     private func isBuiltIn(_ one: SharedCase) throws {

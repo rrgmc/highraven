@@ -21,6 +21,7 @@ class LayoutCasesTest(private val case: SharedCase) {
         "choices" -> case.expectChoices()
         "rows" -> case.expectRows()
         "one_line" -> showsOneLine()
+        "summary_room" -> leavesOutWhatHasNoRoom()
         else -> isBuiltIn()
     }
 
@@ -39,6 +40,12 @@ class LayoutCasesTest(private val case: SharedCase) {
                 }
             },
         )
+    }
+
+    private fun leavesOutWhatHasNoRoom() {
+        val parts = input.objects("parts").map { part -> checkNotNull(named<SummaryPart>(part.text("part"))) to part.int("width") }
+        val fits = SummaryPart.fitting(parts, input.int("gap"), input.int("room"))
+        case.expect(jsonTexts(parts.filterIndexed { at, _ -> fits[at] }.map { it.first.wire }))
     }
 
     private fun isBuiltIn() {
@@ -65,6 +72,7 @@ class LayoutCasesTest(private val case: SharedCase) {
                 "choices" to setOf("choices"),
                 "rows" to setOf("rows"),
                 "one_line" to setOf("now", "choices", "session"),
+                "summary_room" to setOf("room", "gap", "parts"),
                 "built_in" to setOf("id"),
             ),
         )
