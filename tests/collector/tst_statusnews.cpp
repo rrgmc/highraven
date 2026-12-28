@@ -105,12 +105,16 @@ void StatusNewsTest::tellsOfTheMergeBehindAnOfferToArchive()
     pass(3min);
     QCOMPARE(m_rig->board->session(s.key()).status.kind, SessionStatus::Kind::Merged);
     QCOMPARE(kinds().size(), 1);
+    // Any agent can make one.
     Script other(u"s2"_s);
     offer = other.turnEnd(m_rig->board.time());
+    offer.agent = u"codex"_s;
     offer.offersArchive = true;
     m_rig->board->apply({offer});
     pass(5min);
-    QCOMPARE(m_rig->board->session(other.key()).status.kind, SessionStatus::Kind::ReadyToArchive);
+    const Session ofCodex = m_rig->board->session(offer.sessionKey());
+    QCOMPARE(ofCodex.agent, u"codex"_s);
+    QCOMPARE(ofCodex.status.kind, SessionStatus::Kind::ReadyToArchive);
     QCOMPARE(kinds().size(), 1);
 }
 

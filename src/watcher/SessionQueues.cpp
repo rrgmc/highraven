@@ -937,10 +937,11 @@ void SessionQueues::forget(const QString &key)
 void SessionQueues::addTurnEnd(Event &event, const CachedSession &session,
                                const QList<CiWait> &watches) const
 {
-    // An offer to archive the session is no question: nothing is left to do there.
-    event.offersArchive =
+    // An offer to archive the session is no question: nothing is left to do there. A tool made it, or
+    // the turn's end itself, as the agent has it. Any other question wins over it.
+    const bool isOffer =
         session.offersArchive && !session.question.isEmpty() && !session.questionOpen;
-    if (!event.offersArchive && (!session.question.isEmpty() || session.questionOpen))
+    if (!isOffer && (!session.question.isEmpty() || session.questionOpen))
         event.needs = Needs{.reason = u"question"_s,
                             .message = session.question,
                             .tool = {},
@@ -948,6 +949,7 @@ void SessionQueues::addTurnEnd(Event &event, const CachedSession &session,
                             .canWait = session.questionCanWait && !session.questionOpen,
                             .options = session.options,
                             .questions = session.questions};
+    event.offersArchive = (event.offersArchive || isOffer) && !event.needs;
     // A watch is one only while it runs, so it ends with the turn that it was left by.
     event.waitPr = waitedFor(session.waits + watches);
 }
