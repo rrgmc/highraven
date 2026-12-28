@@ -73,7 +73,10 @@ private slots:
         QCOMPARE(layout.children[0].panel->type, QStringLiteral("sessions"));
         // It follows the default layout.
         QVERIFY(!layout.children[0].panel->settings.contains("layout"));
-        QCOMPARE(layout.children[1].titles, (std::vector<QString>{"Activity", "Hours"}));
+        QCOMPARE(layout.children[1].titles,
+                 (std::vector<QString>{"Session details", "Activity", "Hours"}));
+        QCOMPARE(layout.children[1].children[0].panel->type, QStringLiteral("details"));
+        QCOMPARE(layout.children[1].current, 0);
         QVERIFY(!window->locks().isUnlocked(window->current()));
         // The second start finds it.
         const QStringList ids = window->openTabs();
@@ -231,7 +234,8 @@ private slots:
         QCOMPARE(made.name, QStringLiteral("Sessions 2"));
         QCOMPARE(made.layout.kind, LayoutNode::Kind::Split);
         QCOMPARE(made.layout.children[0].panel->type, QStringLiteral("sessions"));
-        QCOMPARE(made.layout.children[1].titles, (std::vector<QString>{"Activity", "Hours"}));
+        QCOMPARE(made.layout.children[1].titles,
+                 (std::vector<QString>{"Session details", "Activity", "Hours"}));
         QVERIFY(!window->locks().isUnlocked(second));
 
         // Also in the menu of the tabs, and each one has panels of its own.
@@ -319,16 +323,17 @@ private slots:
         QVERIFY(page()->view()->editMode());
         QVERIFY(!undo->isEnabled());
 
+        const auto count = [&] { return layout::cellPaths(*window->store().layout(id)).size(); };
+        const std::size_t before = count();
         // The Add Panel button lists the types; a click adds one.
         window->findChild<QToolButton *>("addPanelButton")->click();
         auto *popup = window->findChild<QWidget *>("panelTypePopup");
         QVERIFY(popup && popup->isVisible());
         popup->findChild<QAbstractButton *>("panelType_alpha")->click();
-        const auto count = [&] { return layout::cellPaths(*window->store().layout(id)).size(); };
-        QCOMPARE(count(), std::size_t(4));
+        QCOMPARE(count(), before + 1);
         QVERIFY(undo->isEnabled());
         QTest::keySequence(window.get(), QKeySequence::Undo);
-        QCOMPARE(count(), std::size_t(3));
+        QCOMPARE(count(), before);
         QVERIFY(window->findChild<QToolButton *>("redoButton")->isEnabled());
 
         // Undo is part of editing.
@@ -336,7 +341,7 @@ private slots:
         QTest::keyClick(window.get(), Qt::Key_F2);
         QVERIFY(!window->locks().isUnlocked(id));
         QTest::keySequence(window.get(), QKeySequence::Undo);
-        QCOMPARE(count(), std::size_t(4));
+        QCOMPARE(count(), before + 1);
         // Locked again at the next start.
         window->locks().setUnlocked(id, true);
         start();

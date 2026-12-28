@@ -1,0 +1,1 @@
+- The dashboard of the first start, and each one that **New Standard Dashboard** makes, has a tab **Session details** on the right, before Activity and Hours. It shows the session that you select in the list. Dashboards that you have already stay as they are.

@@ -138,6 +138,7 @@ private slots:
     {
         auto *activity = window->findChild<ActivityPanel *>();
         auto *feed = window->findChild<RowListView *>("activityList");
+        QVERIFY(showTab(window.get(), "Activity"));
         QCOMPARE(entries(feed), 3);
         const QJsonObject before = sessions()->settings();
         auto *button = window->findChild<QToolButton *>("quickFilter-project");
@@ -207,6 +208,7 @@ private slots:
                  live->data().attention().switches.size());
         favorite->click();
         QCOMPARE(titles(), (QStringList{"example/shop", "Second"}));
+        QVERIFY(showTab(window.get(), "Activity"));
         QCOMPARE(entries(window->findChild<RowListView *>("activityList")), 1);
         QCOMPARE(button->text(), QStringLiteral("Favorite"));
         QCOMPARE(button->toolTip(), QStringLiteral("Marked as: Favorite"));
