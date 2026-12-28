@@ -1,0 +1,411 @@
+{
+  "about": "What a layout that sums up the pull requests of a session in one line says of them, when there is room for all of it.",
+  "cases": [
+    {
+      "name": "pull requests in every state",
+      "why": "24 of the 29 checks are done. A state that only one has shows its number.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "repos": [{"dir": "../shop", "repo": "github.com/example/shop", "branch": "search", "touched_at": "2026-12-18T11:50:00.000Z"}],
+          "forge": [
+            {
+              "dir": "../shop",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {"url": "https://github.com/example/shop/pull/6", "number": 6, "state": "merged"},
+                {"url": "https://github.com/example/shop/pull/1", "number": 1, "state": "open", "mergeable": "conflicting", "checks": {"state": "failed", "total": 11, "passed": 10, "failed": 1}},
+                {"url": "https://github.com/example/shop/pull/4", "number": 4, "state": "open", "draft": true, "checks": {"state": "queued", "total": 3, "queued": 3}},
+                {"url": "https://github.com/example/shop/pull/2", "number": 2, "state": "open", "mergeable": "conflicting", "review": "approved", "checks": {"state": "passed", "total": 8, "passed": 8}},
+                {"url": "https://github.com/example/shop/pull/8", "number": 8, "state": "closed"},
+                {"url": "https://github.com/example/shop/pull/3", "number": 3, "state": "open", "polled_at": "2026-12-18T12:00:00.000Z", "checks": {"state": "running", "total": 7, "passed": 5, "running": 2, "eta_seconds": 180}},
+                {"url": "https://github.com/example/shop/pull/5", "number": 5, "state": "open", "draft": true},
+                {"url": "https://github.com/example/shop/pull/7", "number": 7, "state": "merged"}
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"bar": {"passed": 23, "failed": 1, "running": 2, "queued": 3}, "percent": 82, "left": "~3 min", "items": ["3 open", "2 drafts", "2 in conflict", "1 failing", "1 approved", "2 merged", "#8"]}
+    },
+    {
+      "name": "everything that the open ones wait for",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "repos": [{"dir": "../shop", "repo": "github.com/example/shop", "branch": "search", "touched_at": "2026-12-18T11:50:00.000Z"}],
+          "forge": [
+            {
+              "dir": "../shop",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {"url": "https://github.com/example/shop/pull/1", "number": 1, "state": "open"},
+                {"url": "https://github.com/example/shop/pull/2", "number": 2, "state": "open", "mergeable": "conflicting"},
+                {"url": "https://github.com/example/shop/pull/3", "number": 3, "state": "open", "review": "changes_requested"},
+                {"url": "https://github.com/example/shop/pull/4", "number": 4, "state": "open", "review": "changes_requested"},
+                {"url": "https://github.com/example/shop/pull/5", "number": 5, "state": "open", "review": "approved", "merge_queue": 1},
+                {"url": "https://github.com/example/shop/pull/6", "number": 6, "state": "open", "merge_queue": 2}
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"bar": null, "items": ["6 open", "1 in conflict", "2 with changes requested", "1 approved", "2 in the queue"]}
+    },
+    {
+      "name": "a single open one says it without a count",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "repos": [{"dir": "../shop", "repo": "github.com/example/shop", "branch": "search", "touched_at": "2026-12-18T11:50:00.000Z"}],
+          "forge": [
+            {
+              "dir": "../shop",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {"url": "https://github.com/example/shop/pull/7", "number": 7, "state": "open", "review": "approved", "merge_queue": 3, "checks": {"state": "passed", "total": 4, "passed": 4}}
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"bar": {"passed": 4}, "percent": 100, "items": ["#7", "approved", "queue 3"]}
+    },
+    {
+      "name": "a single open one with two problems",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "repos": [{"dir": "../shop", "repo": "github.com/example/shop", "branch": "search", "touched_at": "2026-12-18T11:50:00.000Z"}],
+          "forge": [
+            {
+              "dir": "../shop",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {"url": "https://github.com/example/shop/pull/7", "number": 7, "state": "open", "review": "changes_requested", "mergeable": "conflicting"}
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"bar": null, "items": ["#7", "changes requested", "conflict"]}
+    },
+    {
+      "name": "a single open one whose checks failed",
+      "why": "The red in the bar says it. The failed checks are done too.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "repos": [{"dir": "../shop", "repo": "github.com/example/shop", "branch": "search", "touched_at": "2026-12-18T11:50:00.000Z"}],
+          "forge": [
+            {
+              "dir": "../shop",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {"url": "https://github.com/example/shop/pull/7", "number": 7, "state": "open", "checks": {"state": "failed", "total": 4, "passed": 1, "failed": 3}}
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"bar": {"passed": 1, "failed": 3}, "percent": 100, "items": ["#7"]}
+    },
+    {
+      "name": "an open one and a draft are two",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "repos": [{"dir": "../shop", "repo": "github.com/example/shop", "branch": "search", "touched_at": "2026-12-18T11:50:00.000Z"}],
+          "forge": [
+            {
+              "dir": "../shop",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {"url": "https://github.com/example/shop/pull/1", "number": 1, "state": "open"},
+                {"url": "https://github.com/example/shop/pull/2", "number": 2, "state": "open", "draft": true, "mergeable": "conflicting"}
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"bar": null, "items": ["#1", "#2", "1 in conflict"]}
+    },
+    {
+      "name": "the percentage is 100 only when all are done",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "repos": [{"dir": "../shop", "repo": "github.com/example/shop", "branch": "search", "touched_at": "2026-12-18T11:50:00.000Z"}],
+          "forge": [
+            {
+              "dir": "../shop",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {"url": "https://github.com/example/shop/pull/1", "number": 1, "state": "open", "checks": {"state": "queued", "total": 300, "passed": 299, "queued": 1}}
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"bar": {"passed": 299, "queued": 1}, "percent": 99, "items": ["#1"]}
+    },
+    {
+      "name": "the time left is that of the one that takes longest",
+      "why": "5 and 8 minutes, each since it was polled. The third does not tell.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "repos": [{"dir": "../shop", "repo": "github.com/example/shop", "branch": "search", "touched_at": "2026-12-18T11:50:00.000Z"}],
+          "forge": [
+            {
+              "dir": "../shop",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {"url": "https://github.com/example/shop/pull/1", "number": 1, "state": "open", "polled_at": "2026-12-18T11:50:00.000Z", "checks": {"state": "running", "total": 2, "passed": 1, "running": 1, "eta_seconds": 900}},
+                {"url": "https://github.com/example/shop/pull/2", "number": 2, "state": "open", "polled_at": "2026-12-18T11:58:00.000Z", "checks": {"state": "running", "total": 2, "passed": 1, "running": 1, "eta_seconds": 600}},
+                {"url": "https://github.com/example/shop/pull/3", "number": 3, "state": "open", "polled_at": "2026-12-18T12:00:00.000Z", "checks": {"state": "running", "total": 2, "passed": 1, "running": 1}}
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"bar": {"passed": 3, "running": 3}, "percent": 50, "left": "~8 min", "items": ["3 open"]}
+    },
+    {
+      "name": "checks that were only skipped have no bar",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "repos": [{"dir": "../shop", "repo": "github.com/example/shop", "branch": "search", "touched_at": "2026-12-18T11:50:00.000Z"}],
+          "forge": [
+            {
+              "dir": "../shop",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {"url": "https://github.com/example/shop/pull/1", "number": 1, "state": "open", "checks": {"state": "passed", "total": 2, "skipped": 2}}
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"bar": null, "items": ["#1"]}
+    },
+    {
+      "name": "the checks of those that are over do not count",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "repos": [{"dir": "../shop", "repo": "github.com/example/shop", "branch": "search", "touched_at": "2026-12-18T11:50:00.000Z"}],
+          "forge": [
+            {
+              "dir": "../shop",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {"url": "https://github.com/example/shop/pull/1", "number": 1, "state": "open", "checks": {"state": "passed", "total": 2, "passed": 2}},
+                {"url": "https://github.com/example/shop/pull/2", "number": 2, "state": "merged", "checks": {"state": "passed", "total": 5, "passed": 5}},
+                {"url": "https://github.com/example/shop/pull/3", "number": 3, "state": "closed", "checks": {"state": "failed", "total": 5, "failed": 5}}
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"bar": {"passed": 2}, "percent": 100, "items": ["#1", "#2", "#3"]}
+    },
+    {
+      "name": "only merged ones",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "repos": [{"dir": "../shop", "repo": "github.com/example/shop", "branch": "search", "touched_at": "2026-12-18T11:50:00.000Z"}],
+          "forge": [
+            {
+              "dir": "../shop",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {"url": "https://github.com/example/shop/pull/1", "number": 1, "state": "merged"},
+                {"url": "https://github.com/example/shop/pull/2", "number": 2, "state": "merged"}
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"bar": null, "items": ["2 merged"]}
+    },
+    {
+      "name": "the tags whose checks run or failed",
+      "why": "They are between the open and the merged pull requests. One whose checks all passed is no news.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "repos": [{"dir": "../shop", "repo": "github.com/example/shop", "branch": "search", "touched_at": "2026-12-18T11:50:00.000Z"}],
+          "forge": [
+            {
+              "dir": "../shop",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {"url": "https://github.com/example/shop/pull/1", "number": 1, "state": "open", "checks": {"state": "passed", "total": 1, "passed": 1}},
+                {"url": "https://github.com/example/shop/pull/2", "number": 2, "state": "merged"}
+              ],
+              "tags": [
+                {"name": "v1.2.0", "sha": "a3", "checks": {"state": "running", "total": 2, "passed": 1, "running": 1}},
+                {"name": "v1.1.0", "sha": "a2", "checks": {"state": "failed", "total": 2, "passed": 1, "failed": 1}},
+                {"name": "v1.0.0", "sha": "a1", "checks": {"state": "passed", "total": 9, "passed": 9}}
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"bar": {"passed": 3, "failed": 1, "running": 1}, "percent": 80, "items": ["#1", "v1.2.0", "v1.1.0", "#2"]}
+    },
+    {
+      "name": "the checks of a branch without a pull request",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "repos": [{"dir": "../shop", "repo": "github.com/example/shop", "branch": "search", "touched_at": "2026-12-18T11:50:00.000Z"}],
+          "forge": [
+            {
+              "dir": "../shop",
+              "repo": "github.com/example/shop",
+              "commit": {"sha": "a1", "checks": {"state": "running", "total": 3, "passed": 1, "running": 2}}
+            }
+          ]
+        }
+      },
+      "expected": {"bar": {"passed": 1, "running": 2}, "percent": 33, "items": []}
+    },
+    {
+      "name": "a tag that names the commit has the same checks",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "repos": [{"dir": "../shop", "repo": "github.com/example/shop", "branch": "search", "touched_at": "2026-12-18T11:50:00.000Z"}],
+          "forge": [
+            {
+              "dir": "../shop",
+              "repo": "github.com/example/shop",
+              "commit": {"sha": "a1", "checks": {"state": "running", "total": 2, "passed": 1, "running": 1}},
+              "tags": [
+                {"name": "v1.2.0", "sha": "a1", "checks": {"state": "running", "total": 2, "passed": 1, "running": 1}}
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"bar": {"passed": 1, "running": 1}, "percent": 50, "items": ["v1.2.0"]}
+    },
+    {
+      "name": "a branch whose checks all passed",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "repos": [{"dir": "../shop", "repo": "github.com/example/shop", "branch": "search", "touched_at": "2026-12-18T11:50:00.000Z"}],
+          "forge": [
+            {
+              "dir": "../shop",
+              "repo": "github.com/example/shop",
+              "commit": {"sha": "a1", "checks": {"state": "passed", "total": 3, "passed": 3}}
+            }
+          ]
+        }
+      },
+      "expected": null
+    },
+    {
+      "name": "nothing",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "repos": [{"dir": "../shop", "repo": "github.com/example/shop", "branch": "search", "touched_at": "2026-12-18T11:50:00.000Z"}]
+        }
+      },
+      "expected": null
+    },
+    {
+      "name": "ones that no forge has told of",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "pulls": [
+            {"url": "https://github.com/example/shop/pull/1", "number": 1, "repo": "github.com/example/shop", "linked_at": "2026-12-18T11:10:00.000Z"},
+            {"url": "https://github.com/example/shop/pull/2", "number": 2, "repo": "github.com/example/shop", "linked_at": "2026-12-18T11:20:00.000Z"},
+            {"url": "https://github.com/example/shop/pull/3", "number": 3, "repo": "github.com/example/shop", "linked_at": "2026-12-18T11:30:00.000Z"}
+          ],
+          "repos": [{"dir": "../shop", "repo": "github.com/example/shop", "branch": "search", "touched_at": "2026-12-18T11:50:00.000Z"}],
+          "forge": [
+            {
+              "dir": "../shop",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {"url": "https://github.com/example/shop/pull/1", "number": 1, "state": "open"}
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"bar": null, "items": ["#1", "2 PRs"]}
+    },
+    {
+      "name": "an old one that is merged",
+      "why": "It is left out a day after the session linked it, as in every row.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "pulls": [
+            {"url": "https://github.com/example/shop/pull/2", "number": 2, "repo": "github.com/example/shop", "linked_at": "2026-12-16T11:00:00.000Z"},
+            {"url": "https://github.com/example/shop/pull/3", "number": 3, "repo": "github.com/example/shop", "linked_at": "2026-12-18T11:30:00.000Z"}
+          ],
+          "repos": [{"dir": "../shop", "repo": "github.com/example/shop", "branch": "search", "touched_at": "2026-12-18T11:50:00.000Z"}],
+          "forge": [
+            {
+              "dir": "../shop",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {"url": "https://github.com/example/shop/pull/1", "number": 1, "state": "open"},
+                {"url": "https://github.com/example/shop/pull/2", "number": 2, "state": "merged"},
+                {"url": "https://github.com/example/shop/pull/3", "number": 3, "state": "merged"}
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"bar": null, "items": ["#1", "#3"]}
+    }
+  ]
+}
