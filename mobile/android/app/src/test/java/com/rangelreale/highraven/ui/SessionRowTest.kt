@@ -17,6 +17,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
@@ -392,21 +393,18 @@ class SessionRowTest {
         return results.single()
     }
 
-    private fun isBold(one: Session): Boolean = when (val weight = drawnTitle(one).layoutInput.style.fontWeight) {
-        FontWeight.Bold -> true
-        FontWeight.Normal -> false
-        else -> error("$weight is neither bold nor plain")
-    }
+    private fun hasNewBadge(): Boolean = compose.onAllNodesWithTag(NEW_BADGE_TAG, useUnmergedTree = true).fetchSemanticsNodes().size == 1
 
     /** By the shared cases, in every layout that comes with the app. */
     @Test
-    fun aTitleIsBoldForNewsThatIHaveNotSeen() {
+    fun aTitleHasABadgeForNewsThatIHaveNotSeen() {
         attention = sampleAttention
         for (case in SharedCases.of("unseen.json", setOf("session", "now", "utc_offset"))) {
             val one = Session.fromJson(case.input.obj("session"))
             val words = Texts.unseen(one.unseenSince, checkNotNull(case.input.time("now")), ZoneOffset.of(case.input.text("utc_offset")))
             for (layout in SessionLayouts().all) {
                 show(one, ListLook(layout.look))
+                assertEquals(FontWeight.Bold, drawnTitle(one).layoutInput.style.fontWeight)
                 // What TalkBack reads for the row, whose parts are one to it.
                 val spoken = compose.onNode(hasClickAction()).fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
                 val said = spoken.count { Texts.UNSEEN in it }
@@ -414,7 +412,7 @@ class SessionRowTest {
                 case.expect(
                     JsonObject(
                         mapOf(
-                            "bold" to JsonPrimitive(isBold(one)),
+                            "badge" to if (hasNewBadge()) JsonPrimitive(Texts.NEW_BADGE) else JsonNull,
                             // Without tooltips, the page of the session has it (ScreensTest).
                             "tooltip" to if (one.isUnseen) JsonPrimitive(words) else JsonNull,
                             "said" to if (said == 1) JsonPrimitive(Texts.UNSEEN) else JsonNull,
@@ -425,7 +423,7 @@ class SessionRowTest {
         }
     }
 
-    /** Bold letters are wider, and could need another line than plain ones. */
+    /** The badge takes room from the title, which could then need another line. */
     @Test
     fun aRowIsNoHigherForItsNews() {
         var cut = 0
@@ -434,10 +432,10 @@ class SessionRowTest {
             val seen = sample("claude:map").copy(title = "Move the words ".repeat(3) + "iiiiiiii ".repeat(20).take(length).trim())
             val unseen = seen.copy(unseenSince = SampleBoard.now)
             assertEquals("$length more letters", height(seen, SessionLook()), height(unseen, SessionLook()))
-            val bold = drawnTitle(unseen)
-            assertTrue(isBold(unseen))
+            val beside = drawnTitle(unseen)
+            assertTrue(hasNewBadge())
             show(seen, withAccounts(SessionLook()))
-            if (drawnTitle(seen).lineCount == 1 && bold.isLineEllipsized(0)) cut++
+            if (drawnTitle(seen).lineCount == 1 && beside.isLineEllipsized(0)) cut++
         }
         assertTrue("no title was where it matters", cut > 0)
     }

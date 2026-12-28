@@ -937,7 +937,7 @@ A session that is Muted or archived shows no mark. One that was on the board bef
 
 ### How it looks
 
-The title is bold, as in a mail program, in every session layout and on the phones. The tooltip, the details and the screen readers say it in words: "New since you last looked". The state's dot stays as it is, since a second dot beside it would say two things in one form.
+The title is bold, as in a mail program, in every session layout and on the phones. (Changed on 2026-12-28: a plain title was hard to find in the compact layouts, so every title is bold, and the badge "New" after it marks the news: [design.md](design.md#a-sessions-line).) The tooltip, the details and the screen readers say it in words: "New since you last looked". The state's dot stays as it is, since a second dot beside it would say two things in one form.
 
 ### On the wire
 

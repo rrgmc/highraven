@@ -1,1 +1,0 @@
-- The bell in a session's line no longer goes missing when a notification is sent while High Raven loads its sessions, such as right after it connects.

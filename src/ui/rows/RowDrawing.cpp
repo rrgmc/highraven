@@ -308,6 +308,23 @@ RowPart *RowLine::outlineBadge(const QString &text, const QColor &color)
                  std::min(m_height, m_style.metrics(Look::Small).height() - 1));
 }
 
+int RowLine::solidBadgeWidth(const QString &text) const
+{
+    return m_style.width(text, Look::SmallStrong) + 2 * kBadgePadding;
+}
+
+RowPart *RowLine::solidBadge(const QString &text, const QColor &color)
+{
+    RowPart part;
+    part.kind = RowPart::Kind::Badge;
+    part.text = text;
+    part.look = Look::SmallStrong;
+    part.color = color;
+    part.isSolid = true;
+    return place(std::move(part), solidBadgeWidth(text),
+                 std::min(m_height, m_style.metrics(Look::Small).height() + 2));
+}
+
 int RowLine::pillWidth(const QString &text) const
 {
     const int icon = pillIconSize(m_style) + 2 * kPillPadding;
@@ -543,7 +560,7 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
                 painter.drawRoundedRect(QRectF(rect).adjusted(0.5, 0.5, -0.5, -0.5), 4, 4);
             } else {
                 painter.setPen(Qt::NoPen);
-                painter.setBrush(style.fill(part.color));
+                painter.setBrush(part.isSolid ? part.color : style.fill(part.color));
                 painter.drawRoundedRect(rect, 4, 4);
             }
             const int padding = (part.isOutline ? kOutlinePadding : kBadgePadding) - 1;
@@ -555,7 +572,8 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
                 paintBusy(painter, dot, style.inked(part.color));
             }
             paintText(painter, part, rect.adjusted(padding + before, 0, -padding, 0), style,
-                      style.inked(part.color), Qt::AlignHCenter);
+                      part.isSolid ? QColor(Qt::white) : style.inked(part.color),
+                      Qt::AlignHCenter);
             break;
         }
         case RowPart::Kind::Icon:

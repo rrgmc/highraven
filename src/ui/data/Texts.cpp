@@ -409,6 +409,11 @@ QString switchName(const AttentionChoices &choices, const QString &id)
     return known && !known->name.isEmpty() ? known->name : asWords(id);
 }
 
+QString newBadge()
+{
+    return tr("New");
+}
+
 QString unseen()
 {
     return tr("New since you last looked");

@@ -1,2 +1,0 @@
-- windows: the shared cases of the summary of pull requests ran only on macOS. Look at `sumsUpPullRequests` in `tst_branchcases`.
-- linux: the same test, for the same reason.

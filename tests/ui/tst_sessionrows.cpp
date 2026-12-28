@@ -1478,7 +1478,8 @@ private slots:
         checks.state = "running";
         checks.total = 2;
         checks.passed = checks.running = 1;
-        checks.etaSeconds = 30 * 60;
+        // Half a minute more, as the time left is rounded down and the window's clock goes on.
+        checks.etaSeconds = 30 * 60 + 30;
         pull.polledAt = live->now() - std::chrono::minutes(2);
         RepoStatus &repo = session.forge.emplaceBack();
         repo.repo = "github.com/owner/project";

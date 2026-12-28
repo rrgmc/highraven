@@ -68,7 +68,9 @@ QString share(const std::optional<int> &of); // "24%", or "unknown"
 // "No answer"
 QString usageTrouble(UsageReading::Trouble trouble, const QString &agent);
 
-// Of a session with news: "New since you last looked".
+// After the title of a session with news: "New".
+QString newBadge();
+// In full: "New since you last looked".
 QString unseen();
 // The same with the time of the oldest of it: "New since you last looked (news from 14:02)".
 QString unseen(Time since, Time now);

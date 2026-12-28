@@ -1,2 +1,0 @@
-- A click on a notification stays in the dashboard that you see. It selects the session in a list there, or in a dashboard with a window of its own. When none of these lists has the session, its details window opens, and no other tab comes to the front. The same goes for the list under the bell.
-- A double click in the panels **Activity** and **Notifications** selects the session in a list in the same way. Until now it always opened the details window.

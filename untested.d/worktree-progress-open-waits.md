@@ -1,1 +1,0 @@
-- windows: the wait beside the time left was neither compiled nor tested there. Look at `tst_progresstext`, `tst_protocolcases` and `tst_sessionrows`.

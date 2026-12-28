@@ -1,1 +1,0 @@
-- `/highraven-progress` also says what comes after the current step when the time left covers much more than that step, such as "Accounts page, then 6 more pages". It does so once what High Raven installed for the agent is up to date: where the list of coding agents says "out of date", install it again.

@@ -1,1 +1,0 @@
-- A session in a folder whose `.git` was deleted no longer keeps the old repository's name as its project. It gets the folder's name within 10 minutes, the next time that the session does something.
