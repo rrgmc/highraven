@@ -109,6 +109,7 @@ void CachedSession::record(const AgentEvent &read, int maxPrompts)
         event.type != EventType::TurnError && event.type != EventType::ContextCompact)
         turn = event.turnId;
     noteTurn(read);
+    noteRest(event);
     if (event.subagentId.isEmpty())
         noteSchedule(read);
     switch (event.type) {
@@ -171,13 +172,17 @@ void CachedSession::record(const AgentEvent &read, int maxPrompts)
             reportAsked = read.report;
         if (read.call && read.call->tasks && event.subagentId.isEmpty()) {
             const QList<Task> before = tasks.tasks();
+            const Time doneBefore = onlyTasks().stepsDoneAt();
             if (tasks.apply(*read.call->tasks, event.time)) {
                 const QList<Task> now = tasks.tasks();
-                if (now.isEmpty())
-                    tasksSince = kNoTime;
-                else if (beginsAnew(before, now))
-                    tasksSince = event.time;
+                const bool isNew = now.isEmpty() || beginsAnew(before, now);
+                if (isNew)
+                    tasksSince = now.isEmpty() ? kNoTime : event.time;
                 tasksAt = event.time;
+                if (isNew)
+                    tasksRest = {};
+                else if (onlyTasks().stepsDoneAt() != doneBefore)
+                    tasksRest = {.done = tasksRest.done + tasksRest.step};
                 tasksChanged = true;
                 progressChanged = true;
             }
@@ -332,6 +337,36 @@ void CachedSession::noteTurn(const AgentEvent &read)
     }
 }
 
+// Roughly as the collector counts working time: it knows more of what goes on.
+void CachedSession::noteRest(const Event &event)
+{
+    switch (event.type) {
+    case EventType::TurnEnd:
+        if (event.background || event.runningSubagents.value_or(0) > 0)
+            return;
+        break;
+    case EventType::InputRequired:
+    case EventType::TurnError:
+    case EventType::SessionEnd:
+        break;
+    case EventType::TurnStart:
+    case EventType::ToolStart:
+    case EventType::ToolEnd:
+    case EventType::SubagentStart:
+    case EventType::SubagentEnd:
+        if (isSet(tasksRest.since) && tasksRest.since < event.time)
+            tasksRest.step +=
+                std::chrono::duration_cast<std::chrono::seconds>(event.time - tasksRest.since)
+                    .count();
+        tasksRest.since = kNoTime;
+        return;
+    default:
+        return;
+    }
+    if (!isSet(tasksRest.since))
+        tasksRest.since = event.time;
+}
+
 void CachedSession::touch(const QStringList &touched, const QDateTime &at,
                           const QStringList &edited)
 {
@@ -451,6 +486,7 @@ Session CachedSession::onlyTasks() const
     session.tasks = tasks.tasks();
     session.tasksSince = tasksSince;
     session.tasksAt = tasksAt;
+    session.tasksRest = tasksRest;
     session.compactedAt = compactedAt;
     return session;
 }
@@ -567,6 +603,11 @@ QJsonObject CachedSession::toJson() const
     put(json, "tasks_changed"_L1, tasksChanged);
     put(json, "tasks_since"_L1, tasksSince);
     put(json, "tasks_at"_L1, tasksAt);
+    if (tasksRest.done > 0)
+        json.insert("tasks_rest_seconds"_L1, tasksRest.done);
+    if (tasksRest.step > 0)
+        json.insert("step_rest_seconds"_L1, tasksRest.step);
+    put(json, "rest_since"_L1, tasksRest.since);
     put(json, "compacted_at"_L1, compactedAt);
     if (!unreadable.isEmpty())
         json.insert("unreadable"_L1, QJsonArray::fromStringList(unreadable));
@@ -668,6 +709,9 @@ CachedSession CachedSession::fromJson(const QJsonObject &json)
     session.tasksChanged = json.value("tasks_changed"_L1).toBool();
     session.tasksSince = momentAt(json, "tasks_since"_L1);
     session.tasksAt = momentAt(json, "tasks_at"_L1);
+    session.tasksRest = {json.value("tasks_rest_seconds"_L1).toInteger(),
+                         json.value("step_rest_seconds"_L1).toInteger(),
+                         momentAt(json, "rest_since"_L1)};
     session.compactedAt = momentAt(json, "compacted_at"_L1);
     session.unreadable = json.value("unreadable"_L1).toVariant().toStringList();
     session.unreadableChanged = json.value("unreadable_changed"_L1).toBool();

@@ -296,6 +296,28 @@ public struct WorkTimes: Hashable, Sendable {
     public var isEmpty: Bool { worked == 0 && waiting == 0 && idle == 0 }
 }
 
+/// How long a session rested since its list of tasks began: all that is no working time
+/// (docs/protocol.md, "When a list of tasks may end").
+public struct TasksRest: Hashable, Sendable {
+    /// Longer than any rest, and short enough to reckon with in milliseconds.
+    private static let most = 1_000_000_000
+
+    /// Seconds, while it was at the steps that are finished.
+    public var done = 0
+    /// Since then, in the rests that are over.
+    public var step = 0
+    /// When the rest that goes on now began.
+    public var since: Instant?
+
+    public init() {}
+
+    init(json: JSONObject) {
+        done = min(max(json.integer("tasks_rest_seconds"), 0), Self.most)
+        step = min(max(json.integer("step_rest_seconds"), 0), Self.most)
+        since = json.time("rest_since")
+    }
+}
+
 /// One session, as `GET /sessions` and the live stream give it. A text that is empty, a time that is
 /// nil and a count of 0 say nothing.
 ///
@@ -372,6 +394,8 @@ public struct Session: Hashable, Sendable, Identifiable {
     public var tasksAt: Instant?
     /// When this list began.
     public var tasksSince: Instant?
+    /// What the pace of its steps leaves out.
+    public var tasksRest = TasksRest()
     /// When the context of its own agent was last compacted.
     public var compactedAt: Instant?
     /// The oldest news of it that I have not seen. Nil when there is none (docs/protocol.md, "Seen and unseen").
@@ -447,6 +471,7 @@ public struct Session: Hashable, Sendable, Identifiable {
         tasks = SessionTask.list(from: json.objects("tasks"))
         tasksAt = tasks.isEmpty ? nil : json.time("tasks_at")
         tasksSince = tasks.isEmpty ? nil : json.time("tasks_since")
+        tasksRest = tasks.isEmpty ? TasksRest() : TasksRest(json: json)
         compactedAt = json.time("compacted_at")
         unseenSince = json.time("unseen_since")
         seenUntil = json.time("seen_until")
@@ -518,6 +543,9 @@ public struct Session: Hashable, Sendable, Identifiable {
         json.say("tasks", tasks.map(\.json))
         json.say("tasks_at", tasksAt)
         json.say("tasks_since", tasksSince)
+        json.say("tasks_rest_seconds", tasksRest.done)
+        json.say("step_rest_seconds", tasksRest.step)
+        json.say("rest_since", tasksRest.since)
         json.say("compacted_at", compactedAt)
         json.say("unseen_since", unseenSince)
         json.say("seen_until", seenUntil)
@@ -561,13 +589,14 @@ public struct Session: Hashable, Sendable, Identifiable {
     func millisecondsLeft(now: Instant) -> Int? {
         let done = tasks.completed
         guard state != .ended, let tasksSince, done > 0, !tasks.areOver, !tasksMayBeOutOfDate else { return nil }
-        // The finished steps took the time from the list's beginning to the start of the current one,
-        // or to the last change, when none goes on.
+        // Only the time that the session worked counts. The finished steps took it from the list's
+        // beginning to the start of the current one, or to the last change, when none goes on.
         let current = tasks.current
         let finished = current?.startedAt ?? tasksAt.orOldest
-        let perStep = milliseconds(from: tasksSince, to: finished) / done
+        let perStep = millisecondsWorked(from: tasksSince, to: finished, rest: tasksRest.done) / done
         let toDo = tasks.count { $0.status == .pending } + (current == nil ? 0 : 1)
-        let sinceStart = current?.startedAt.map { milliseconds(from: $0, to: now) } ?? 0
+        let until = tasksRest.since.map { min($0, now) } ?? now
+        let sinceStart = current?.startedAt.map { millisecondsWorked(from: $0, to: until, rest: tasksRest.step) } ?? 0
         return max(0, perStep * toDo - sinceStart)
     }
 
@@ -596,6 +625,7 @@ public struct Session: Hashable, Sendable, Identifiable {
 }
 
 /// At least 0: another computer's clock can be ahead.
-private func milliseconds(from start: Instant, to end: Instant) -> Int {
-    max(0, end.milliseconds - start.milliseconds)
+/// Between the two, without the seconds that it rested.
+private func millisecondsWorked(from start: Instant, to end: Instant, rest: Int) -> Int {
+    max(0, end.milliseconds - start.milliseconds - rest * 1000)
 }

@@ -21,6 +21,128 @@
       "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left_ms": 900000}
     },
     {
+      "name": "a night between two turns",
+      "why": "The first step took 13 h 55 min, and the session rested for all but 10 of them.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "claude:s1",
+          "state": "working",
+          "tasks": [
+            {"text": "Look", "status": "completed"},
+            {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:55:00.000Z"},
+            {"text": "Test", "status": "pending"}
+          ],
+          "tasks_at": "2026-12-18T11:55:00.000Z",
+          "tasks_since": "2026-12-17T22:00:00.000Z",
+          "tasks_rest_seconds": 49500
+        }
+      },
+      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left_ms": 900000}
+    },
+    {
+      "name": "a rest in the step that goes on",
+      "why": "It began an hour ago, and the session worked on it for 5 minutes.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "claude:s1",
+          "state": "working",
+          "tasks": [
+            {"text": "Look", "status": "completed"},
+            {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:00:00.000Z"},
+            {"text": "Test", "status": "pending"}
+          ],
+          "tasks_at": "2026-12-18T11:00:00.000Z",
+          "tasks_since": "2026-12-18T10:50:00.000Z",
+          "step_rest_seconds": 3300
+        }
+      },
+      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left_ms": 900000}
+    },
+    {
+      "name": "the session rests now",
+      "why": "What is left stays as it was after 2 minutes of the step.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "claude:s1",
+          "state": "finished",
+          "tasks": [
+            {"text": "Look", "status": "completed"},
+            {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:55:00.000Z"},
+            {"text": "Test", "status": "pending"}
+          ],
+          "tasks_at": "2026-12-18T11:55:00.000Z",
+          "tasks_since": "2026-12-18T11:45:00.000Z",
+          "rest_since": "2026-12-18T11:57:00.000Z"
+        }
+      },
+      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left_ms": 1080000}
+    },
+    {
+      "name": "a rest that is over, and one that goes on",
+      "why": "It worked for 10 of the 60 minutes before the last rest.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "claude:s1",
+          "state": "needs_input",
+          "tasks": [
+            {"text": "Look", "status": "completed"},
+            {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T10:30:00.000Z"},
+            {"text": "Test", "status": "pending"}
+          ],
+          "tasks_at": "2026-12-18T10:30:00.000Z",
+          "tasks_since": "2026-12-18T10:00:00.000Z",
+          "step_rest_seconds": 3000,
+          "rest_since": "2026-12-18T11:30:00.000Z"
+        }
+      },
+      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left_ms": 3000000}
+    },
+    {
+      "name": "a rest that begins in the future",
+      "why": "Another computer's clock is ahead.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "claude:s1",
+          "state": "finished",
+          "tasks": [
+            {"text": "Look", "status": "completed"},
+            {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:55:00.000Z"},
+            {"text": "Test", "status": "pending"}
+          ],
+          "tasks_at": "2026-12-18T11:55:00.000Z",
+          "tasks_since": "2026-12-18T11:45:00.000Z",
+          "rest_since": "2026-12-18T12:01:00.000Z"
+        }
+      },
+      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left_ms": 900000}
+    },
+    {
+      "name": "more rest than time",
+      "why": "Two clocks can say so. No step took less than nothing.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "claude:s1",
+          "state": "working",
+          "tasks": [
+            {"text": "Look", "status": "completed"},
+            {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:55:00.000Z"},
+            {"text": "Test", "status": "pending"}
+          ],
+          "tasks_at": "2026-12-18T11:55:00.000Z",
+          "tasks_since": "2026-12-18T11:45:00.000Z",
+          "tasks_rest_seconds": 3600,
+          "step_rest_seconds": 3600
+        }
+      },
+      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left_ms": 0}
+    },
+    {
       "name": "between two steps",
       "why": "Two steps took 10 minutes, up to the last change of the list.",
       "input": {

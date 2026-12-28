@@ -9,6 +9,19 @@ namespace highraven
 
 using namespace Qt::StringLiterals;
 
+namespace
+{
+
+// Longer than any rest, and short enough to reckon with in milliseconds.
+constexpr qint64 kMaxRest = 1'000'000'000;
+
+qint64 restAt(const QJsonObject &json, QLatin1StringView key)
+{
+    return std::clamp<qint64>(json.value(key).toInteger(), 0, kMaxRest);
+}
+
+} // namespace
+
 void WorkTimes::writeTo(QJsonObject &json) const
 {
     put(json, "worked_seconds"_L1, worked);
@@ -37,23 +50,30 @@ PullLink PullLink::fromJson(const QJsonObject &json)
             json.value("number"_L1).toInt(), timeAt(json, "linked_at"_L1)};
 }
 
+Time Session::stepsDoneAt() const
+{
+    const Task *current = currentTask(tasks);
+    return current && isSet(current->startedAt) ? current->startedAt : tasksAt;
+}
+
 std::optional<std::chrono::milliseconds> Session::timeLeft(Time now) const
 {
     using std::chrono::milliseconds;
+    using std::chrono::seconds;
     const int done = completedTasks(tasks);
     if (state == SessionState::Ended || !isSet(tasksSince) || done == 0 || isOver(tasks) ||
         tasksMayBeOutOfDate())
         return std::nullopt;
-    // The finished steps took the time from the list's beginning to the start of the current one,
-    // or to the last change, when none goes on.
+    // Only the time that the session worked counts, for the finished steps and for the current one.
     const Task *current = currentTask(tasks);
-    const bool goesOn = current && isSet(current->startedAt);
-    const Time finished = goesOn ? current->startedAt : tasksAt;
-    const milliseconds perStep = std::max(milliseconds(0), finished - tasksSince) / done;
+    const milliseconds perStep =
+        std::max(milliseconds(0), stepsDoneAt() - tasksSince - seconds(tasksRest.done)) / done;
     const auto pending = std::ranges::count(tasks, Task::Status::Pending, &Task::status);
     milliseconds left = perStep * (pending + (current ? 1 : 0));
-    if (goesOn)
-        left -= std::max(milliseconds(0), now - current->startedAt);
+    if (current && isSet(current->startedAt)) {
+        const Time until = isSet(tasksRest.since) ? std::min(tasksRest.since, now) : now;
+        left -= std::max(milliseconds(0), until - current->startedAt - seconds(tasksRest.step));
+    }
     return std::max(milliseconds(0), left);
 }
 
@@ -263,6 +283,9 @@ QJsonObject Session::toJson() const
         json.insert("tasks"_L1, toJsonArray(tasks));
         put(json, "tasks_at"_L1, tasksAt);
         put(json, "tasks_since"_L1, tasksSince);
+        put(json, "tasks_rest_seconds"_L1, tasksRest.done);
+        put(json, "step_rest_seconds"_L1, tasksRest.step);
+        put(json, "rest_since"_L1, tasksRest.since);
     }
     put(json, "compacted_at"_L1, compactedAt);
     put(json, "unreadable"_L1, unreadable);
@@ -348,6 +371,8 @@ Session Session::fromJson(const QJsonObject &json)
     if (!session.tasks.isEmpty()) {
         session.tasksAt = timeAt(json, "tasks_at"_L1);
         session.tasksSince = timeAt(json, "tasks_since"_L1);
+        session.tasksRest = {restAt(json, "tasks_rest_seconds"_L1),
+                             restAt(json, "step_rest_seconds"_L1), timeAt(json, "rest_since"_L1)};
     }
     session.compactedAt = timeAt(json, "compacted_at"_L1);
     session.unreadable = textsAt(json, "unreadable"_L1);
