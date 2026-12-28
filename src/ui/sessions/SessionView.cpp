@@ -1045,8 +1045,11 @@ void SessionView::showProgress()
                  .total = progress.total,
                  .left = session.reportedLeft(now)};
     }
-    // Another count than that of the tasks, which stand below, is only in the note.
-    const bool hasCount = shown.total > 0 && (shown.hasTasks() || !session.reportsAnotherCount());
+    // Another count than that of the tasks, which stand below, is only in the note. That of a list
+    // which may be out of date is only over the tasks.
+    const bool isListTrue = shown.hasTasks() && !shown.isOld;
+    const bool hasCount =
+        isListTrue || (progress.total > 0 && !session.reportsAnotherCount());
     const QString count = tr("%1 of %2 done").arg(shown.done).arg(shown.total);
     m_progressSection.heading->setText(hasCount ? tr("Progress: %1").arg(count) : tr("Progress"));
     const QString percent =
@@ -1064,7 +1067,7 @@ void SessionView::showProgress()
     if (hasBar) {
         RowPart bar;
         if (!shown.steps.isEmpty()) {
-            bar = SessionParts::stepsBar(shown, isBusy(), isOld, kStepsUnderHeight);
+            bar = SessionParts::stepsBar(shown, isBusy(), kStepsUnderHeight);
         } else {
             bar.kind = RowPart::Kind::Meter;
             bar.share = *shown.percent / 100.0;
