@@ -25,6 +25,7 @@ const QString TabsKey = QStringLiteral("tabs");
 const QString TitleKey = QStringLiteral("title");
 const QString ColorKey = QStringLiteral("colour");
 const QString NodeKey = QStringLiteral("node");
+const QString CountKey = QStringLiteral("count");
 const QString CurrentKey = QStringLiteral("current");
 const QString CollapseSingleKey = QStringLiteral("collapseSingle");
 
@@ -133,6 +134,7 @@ LayoutNode readNode(const QJsonObject &json, int depth, qsizetype &left)
         for (qsizetype i = 0; i < tabs.size(); ++i) {
             const QJsonObject object = tabs.at(i).toObject();
             node.titles.push_back(object.value(TitleKey).toString());
+            node.counted.push_back(object.value(CountKey).toBool());
             node.children.push_back(nodeFromValue(object.value(NodeKey), depth + 1, left));
         }
         const QJsonValue current = json.value(CurrentKey);
@@ -188,10 +190,13 @@ QJsonObject layoutToJson(const LayoutNode &node)
     case LayoutNode::Kind::Tabs: {
         QJsonArray tabs;
         for (std::size_t i = 0; i < node.children.size(); ++i) {
-            tabs.append(QJsonObject{
+            QJsonObject tab{
                 {TitleKey, i < node.titles.size() ? node.titles[i] : QString()},
                 {NodeKey, layoutToJson(node.children[i])},
-            });
+            };
+            if (layout::isTabCounted(node, static_cast<int>(i)))
+                tab.insert(CountKey, true);
+            tabs.append(tab);
         }
         json.insert(TypeKey, QStringLiteral("tabs"));
         json.insert(TabsKey, tabs);

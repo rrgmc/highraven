@@ -443,9 +443,17 @@ SessionField fieldOf(const Session &session, GroupLevel level)
     return {level, {}};
 }
 
-SessionRows rowsOf(const QHash<QString, SessionPointer> &sessions, const Categories &categories,
-                   const SessionListSettings &settings, const SessionSearch &search, Time now,
-                   const SessionFilter &outer, const AttentionChoices &attention)
+namespace
+{
+
+// The sessions of a list, in no order.
+struct Shown {
+    std::vector<SessionPointer> sessions;
+    int needsInputCount = 0;
+};
+
+Shown shownOf(const QHash<QString, SessionPointer> &sessions, const SessionListSettings &settings,
+              const SessionSearch &search, Time now, const SessionFilter &outer)
 {
     // Asked for alone, "Hidden" is one of the work statuses that the filter wants.
     SessionFilter ofArchived = settings.filter;
@@ -457,20 +465,29 @@ SessionRows rowsOf(const QHash<QString, SessionPointer> &sessions, const Categor
             return settings.archived && ofArchived.matches(session, now);
         return !isArchivedOnly && settings.filter.matches(session, now);
     };
-    std::vector<SessionPointer> shown;
-    shown.reserve(size_t(sessions.size()));
-    int needsInputCount = 0;
+    Shown shown;
+    shown.sessions.reserve(size_t(sessions.size()));
     for (const SessionPointer &known : sessions) {
         const Session &session = known->session;
         if (!letsIn(session) || !outer.matches(session, now) || !search.matches(session))
             continue;
-        shown.push_back(known);
-        needsInputCount += countsAsNeedingInput(session) ? 1 : 0;
+        shown.sessions.push_back(known);
+        shown.needsInputCount += countsAsNeedingInput(session) ? 1 : 0;
     }
-    std::ranges::sort(shown, Order(settings, now));
+    return shown;
+}
+
+} // namespace
+
+SessionRows rowsOf(const QHash<QString, SessionPointer> &sessions, const Categories &categories,
+                   const SessionListSettings &settings, const SessionSearch &search, Time now,
+                   const SessionFilter &outer, const AttentionChoices &attention)
+{
+    Shown shown = shownOf(sessions, settings, search, now, outer);
+    std::ranges::sort(shown.sessions, Order(settings, now));
     Builder builder(settings, categories, attention);
-    builder.add(shown, 0, {}, std::nullopt);
-    return {std::move(builder.rows), int(shown.size()), needsInputCount};
+    builder.add(shown.sessions, 0, {}, std::nullopt);
+    return {std::move(builder.rows), int(shown.sessions.size()), shown.needsInputCount};
 }
 
 void takeFields(SessionRows &built, const SessionLook &look, const QList<GroupLevel> &group,
@@ -584,11 +601,34 @@ void SessionListModel::setActive(bool active)
         refresh();
 }
 
+void SessionListModel::setCounting(bool isCounting)
+{
+    m_isCounting = isCounting;
+    if (isCounting && m_isOld)
+        count();
+}
+
+// The rows stay old.
+void SessionListModel::count()
+{
+    const Shown shown =
+        shownOf(m_data.sessions(), m_settings, m_data.search(), m_data.asOf(), m_outerFilter);
+    const int sessionCount = int(shown.sessions.size());
+    if (sessionCount == m_sessionCount && shown.needsInputCount == m_needsInputCount)
+        return;
+    m_sessionCount = sessionCount;
+    m_needsInputCount = shown.needsInputCount;
+    emit countsChanged();
+}
+
 void SessionListModel::refresh()
 {
     m_isOld = !m_active;
-    if (!m_active)
+    if (!m_active) {
+        if (m_isCounting)
+            count();
         return;
+    }
     setRows(build());
     emit countsChanged();
 }

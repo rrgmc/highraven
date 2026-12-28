@@ -609,6 +609,22 @@ struct Pictures {
             return feed && feed->model()->rowCount() > 10;
         });
         take(window, "sessions");
+        {
+            // The sessions in a tab that shows how many there are, in front and behind another.
+            const LayoutNode before = *window.store().layout(window.current());
+            LayoutNode layout = before;
+            LayoutNode &tabs = layout.children[1];
+            tabs.children.insert(tabs.children.begin(), layout.children[0]);
+            tabs.titles.insert(tabs.titles.begin(), "Favorites");
+            tabs.counted.assign(tabs.children.size(), false);
+            tabs.counted[0] = true;
+            tabs.current = 0;
+            window.store().setLayout(window.current(), tabs);
+            take(window, "tab-count");
+            window.store().setLayout(window.current(), layout::setCurrentTab(tabs, {}, 1));
+            take(window, "tab-count-behind");
+            window.store().setLayout(window.current(), before);
+        }
         columns(window, panels);
         colorsAndDetails(window, panels);
         PillLooks looks;
