@@ -1,0 +1,1 @@
+- On Android and iOS, the page of a session has its two progress bars higher and further apart too, with the steps that are done in green.
