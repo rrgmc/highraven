@@ -34,6 +34,7 @@
 #include "ui/data/CollectorData.h"
 #include "ui/layout/LockState.h"
 #include "ui/panels/PanelRegistry.h"
+#include "ui/rows/BusyMotion.h"
 #include "ui/sessions/SessionLayoutsDialog.h"
 #include "ui/sessions/TerminalShower.h"
 #include "ui/style/Icons.h"
@@ -228,6 +229,7 @@ struct MainWindow::Private {
     bool belongsOnTop(const QWidget *window) const;
     void applyOnTop();
     void lookIfInSight();
+    static void animateWork(bool isOn);
     void renewWindow();
     QString settingsFile() const
     {
@@ -274,6 +276,7 @@ void MainWindow::Private::load()
     if (onTopAction)
         onTopAction->setChecked(state.onTop.contains(mainWindow));
     settings = UiSettings::load(settingsFile());
+    busymotion::setWanted(settings.animatesWork);
     windowColor->setColor(settings.windowColor);
     if (services.data) {
         services.data->setGroupColors(settings.groupColors);
@@ -1167,6 +1170,7 @@ void MainWindow::showSettings()
             }
             d->settings = settings;
             d->pageTabs->setLimits(settings.pages);
+            d->animateWork(settings.animatesWork);
             d->windowColor->setColor(settings.windowColor);
             if (d->services.data) // the lists set them
                 d->settings.groupColors = d->services.data->groupColors();
@@ -1211,6 +1215,15 @@ QStringList MainWindow::detached() const
     for (const auto &[id, window] : d->windows)
         ids << id;
     return ids;
+}
+
+void MainWindow::Private::animateWork(bool isOn)
+{
+    busymotion::setWanted(isOn);
+    // A painting starts it. Without it, one shows the dots in their full color.
+    const auto windows = QApplication::topLevelWidgets();
+    for (QWidget *window : windows)
+        window->update();
 }
 
 void MainWindow::Private::lookIfInSight()

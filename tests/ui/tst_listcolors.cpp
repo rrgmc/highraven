@@ -3,6 +3,7 @@
 #include "support/VirtualTime.h"
 #include "ui/SettingsDialog.h"
 #include "ui/rows/BusyMotion.h"
+#include "ui/rows/PartsWidget.h"
 #include "ui/rows/RowDelegate.h"
 #include "ui/sessions/SessionDetails.h"
 
@@ -11,6 +12,7 @@
 #include <QJsonArray>
 #include <QPushButton>
 #include <QScopeGuard>
+#include <QScreen>
 
 #include <cstdlib>
 #include <functional>
@@ -285,21 +287,122 @@ private slots:
         PaintCounter counter(paintings);
         list()->viewport()->installEventFilter(&counter);
         paintings = 0;
-        m_time.advance(300ms);
-        QVERIFY(paintings >= 3); // nothing else changes
+        m_time.advance(8s);
+        QVERIFY(paintings >= 10); // nothing else changes
         const auto reach = [&](auto predicate) {
-            for (int step = 0; step < 30 && !predicate(); ++step)
+            for (int step = 0; step < 90 && !predicate(); ++step)
                 m_time.advance(100ms);
             return predicate();
         };
         QVERIFY(reach([] { return busymotion::strength() < 0.5; }));
         QVERIFY(reach([] { return busymotion::strength() > 0.9; }));
-        QVERIFY(reach([] { return busymotion::sweep() < 0.3; }));
+        QVERIFY(reach([] { return busymotion::sweep() && *busymotion::sweep() < 0.3; }));
         QVERIFY(reach([] { return busymotion::sweep() > 0.7; }));
-        busymotion::setOn(false);
-        m_time.advance(200ms); // what was under way
+        // Then they rest for some seconds, in their full color, and nothing is painted.
+        QVERIFY(reach([] { return !busymotion::sweep() && busymotion::strength() == 1; }));
+        m_time.advance(200ms); // the picture of the rest
         paintings = 0;
-        m_time.advance(400ms);
+        m_time.advance(4s);
+        QCOMPARE(paintings, 0);
+        QCOMPARE(busymotion::strength(), 1.0);
+        m_time.advance(1500ms);
+        QVERIFY(paintings > 0);
+        busymotion::setOn(false);
+        m_time.advance(8s); // what was under way
+        paintings = 0;
+        m_time.advance(8s);
+        QCOMPARE(paintings, 0);
+    }
+
+    // A step paints only the dots and the bars, and they look as in a painting of the whole list.
+    void aStepLooksLikeAPainting()
+    {
+        const auto again = qScopeGuard([] { busymotion::setOn(true); });
+        busymotion::setOn(true);
+        start();
+        Session works = session(*two);
+        works.tasks = {{"Build", Task::Status::InProgress, live->now()}, {"Test"}};
+        works.tasksAt = live->now();
+        live->data().put(works);
+        m_time.advance(1ms);
+        const auto shown = [this] {
+            QWidget *window = list()->window();
+            return window->screen()->grabWindow(window->winId()).toImage();
+        };
+        const auto advanceTo = [this](bool moves) {
+            for (int step = 0; step < 90; ++step) {
+                m_time.advance(100ms);
+                if (moves ? busymotion::sweep() > 0.4 : busymotion::strength() == 1)
+                    return true;
+            }
+            return false;
+        };
+        QVERIFY(advanceTo(false));
+        m_time.advance(200ms);
+        const QImage before = shown();
+        QVERIFY(!before.isNull());
+        int paintings = 0;
+        PaintCounter counter(paintings);
+        list()->viewport()->installEventFilter(&counter);
+        QVERIFY(advanceTo(true));
+        QVERIFY(paintings >= 5);
+        // To the moment of a step: later, a painting shows another one.
+        paintings = 0;
+        const auto hasStepped = [&paintings] { return paintings > 0; };
+        for (int wait = 0; wait < 300 && !hasStepped(); ++wait)
+            m_time.advance(1ms);
+        QVERIFY(hasStepped());
+        const QImage after = shown();
+        QVERIFY(after != before);
+        list()->viewport()->repaint();
+        QCOMPARE(shown(), after);
+    }
+
+    // It paints them from what it knows, as to arrange a row costs far more than its dot.
+    void aStepArrangesNothing()
+    {
+        const auto again = qScopeGuard([] { busymotion::setOn(true); });
+        busymotion::setOn(true);
+        start();
+        PartsWidget parts;
+        int arranged = 0;
+        QColor color(Qt::blue);
+        parts.setArrange([&](int width, const RowStyle &style) {
+            ++arranged;
+            RowDrawing drawing;
+            drawing.height = 20;
+            RowLine line(drawing, style, 0, width, 0, 20);
+            line.busy(color);
+            line.text("Build", Look::Plain);
+            return drawing;
+        });
+        parts.resize(200, 20);
+        parts.show();
+        QVERIFY(waitForWindowExposed(&parts));
+        parts.repaint();
+        int paintings = 0;
+        PaintCounter counter(paintings);
+        parts.installEventFilter(&counter);
+        arranged = 0;
+        m_time.advance(8s);
+        QVERIFY(paintings >= 4);
+        QCOMPARE(arranged, 0);
+        // Anything else is painted anew, and the next steps know it.
+        color = Qt::red;
+        parts.update();
+        m_time.advance(0ms);
+        QVERIFY(arranged > 0);
+        arranged = 0;
+        m_time.advance(8s);
+        QCOMPARE(arranged, 0);
+        const auto dot = [&parts] { return parts.grab().toImage().pixelColor(4, 10); };
+        QVERIFY(dot().red() > dot().blue());
+
+        // Turned off, the dot stays in its full color, and nothing is painted.
+        busymotion::setOn(false);
+        m_time.advance(8s);
+        paintings = 0;
+        m_time.advance(8s);
         QCOMPARE(paintings, 0);
     }
 

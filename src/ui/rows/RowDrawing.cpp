@@ -18,6 +18,7 @@ namespace highraven
 namespace
 {
 
+constexpr int kEdge = 3; // at the left of a row
 constexpr int kBadgePadding = 5;
 constexpr int kOutlinePadding = 4;
 constexpr int kBusyGap = 4; // after the dot of a badge
@@ -495,6 +496,20 @@ void paintSymbol(QPainter &painter, const QRectF &rect, Symbol symbol)
         painter.drawEllipse(rect);
     else
         painter.drawRoundedRect(rect, 1.5, 1.5);
+}
+
+void paintUnderRow(QPainter &painter, const RowDrawing &drawing, const QRect &rect,
+                   const RowStyle &style)
+{
+    const QColor base = style.palette().color(QPalette::Base);
+    if (drawing.fill.isValid() && drawing.fill != base)
+        painter.fillRect(rect, drawing.fill);
+    if (drawing.edge.isValid())
+        painter.fillRect(QRect(rect.topLeft(), QSize(kEdge, rect.height())), drawing.edge);
+    if (drawing.hasLine) {
+        painter.fillRect(QRect(rect.left(), rect.bottom(), rect.width(), 1),
+                         colors::mix(base, style.palette().color(QPalette::Text), 0.09));
+    }
 }
 
 void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, const RowStyle &style)

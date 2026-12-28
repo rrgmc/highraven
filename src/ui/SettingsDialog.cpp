@@ -75,6 +75,7 @@ SettingsDialog::SettingsDialog(const UiSettings &settings, const Parts &parts, A
       m_apply(std::move(apply)),
       m_dock(settings.dock),
       m_pages(settings.pages),
+      m_isWorkAnimated(settings.animatesWork),
       m_linkTemplates(settings.linkTemplates),
       m_isMiddleClickCustom(settings.middleClickCustom)
 {
@@ -192,6 +193,11 @@ void SettingsDialog::addSessionLists(SettingsPage &page)
                                                                 {tr("Large"), Spacing::Wide}},
                        rows.spacing);
     m_stripes = card->addSwitch(u"stripes"_s, tr("Shade every other session"), rows.stripes);
+    m_animatesWork =
+        card->addSwitch(u"animatesWork"_s, tr("Animate sessions at work"), m_isWorkAnimated);
+    m_animatesWork->setToolTip(tr("The dot of a session at work fades slowly, and a light glides "
+                                  "along its progress. Without it High Raven uses a little less "
+                                  "power. It is also off when the system asks for less motion."));
 
     // Both have a window of their own, whose changes count at once.
     auto *more = new QWidget(card);
@@ -366,8 +372,9 @@ void SettingsDialog::addOpening()
     m_unloadPagesAfter->setSpecialValueText(tr("Never"));
     m_unloadPagesAfter->setValue(
         int(std::chrono::duration_cast<std::chrono::minutes>(m_pages.unloadAfter).count()));
-    m_unloadPagesAfter->setToolTip(tr("While the window is minimized or hidden."));
-    pages->addRow(tr("Unload them all when hidden for"), m_unloadPagesAfter);
+    m_unloadPagesAfter->setToolTip(tr("While another tab is shown, or the window is minimized or "
+                                      "hidden."));
+    pages->addRow(tr("Unload them when not looked at for"), m_unloadPagesAfter);
     page->addChange([this] { return m_pagesLoaded->value() != PageLimits().loaded; });
     page->addChange([this] {
         return std::chrono::minutes(m_unloadPagesAfter->value()) != PageLimits().unloadAfter;
@@ -393,6 +400,8 @@ QString SettingsDialog::apply()
         showField(m_whichMachines);
         return tr("Choose at least one machine, or every machine.");
     }
+    if (m_animatesWork)
+        m_isWorkAnimated = m_animatesWork->isChecked();
     const int kept = m_keepInTray->currentData().toInt();
     const QString problem = m_apply({.closeToTray = (kept & kOnClose) != 0,
                                      .minimizeToTray = (kept & kOnMinimize) != 0,
@@ -404,6 +413,7 @@ QString SettingsDialog::apply()
                                      .pages = m_pages,
                                      .linkTemplates = m_linkTemplates,
                                      .middleClickCustom = m_isMiddleClickCustom,
+                                     .animatesWork = m_isWorkAnimated,
                                      .windowColor = QColor(m_windowColor->color())},
                                     m_startAtSignIn->isChecked());
     if (!problem.isEmpty()) {

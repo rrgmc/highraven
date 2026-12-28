@@ -245,6 +245,9 @@ private:
     int m_height;
 };
 
+// The fill of a row, its mark at the left and the line under it: all that is under its parts.
+void paintUnderRow(QPainter &painter, const RowDrawing &drawing, const QRect &rect,
+                   const RowStyle &style);
 void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at,
               const RowStyle &style);
 

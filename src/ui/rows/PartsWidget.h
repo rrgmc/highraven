@@ -39,12 +39,14 @@ protected:
     void timerEvent(QTimerEvent *event) override;
 
 private:
+    const RowStyle &style() const;
     RowDrawing drawing(int width) const;
     std::optional<RowPart> partAt(const QPoint &position) const;
 
     Arrange m_arrange;
     std::function<void(const QUrl &)> m_openLink;
     BusyDots m_dots{this, this};
+    mutable std::optional<RowStyle> m_style;
 };
 
 } // namespace highraven

@@ -295,6 +295,8 @@ void RowListView::scrollContentsBy(int dx, int dy)
 // rows are such places, many times a second, and most rows between them have none.
 void RowListView::paintEvent(QPaintEvent *event)
 {
+    if (m_dots.paintStep(event->region(), m_delegate->styleOf(*this)))
+        return;
     if (event->region().rectCount() < 2) {
         QListView::paintEvent(event);
         return;
