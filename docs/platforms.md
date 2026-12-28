@@ -594,6 +594,20 @@ Seen on macOS 27.3 with Qt 6.10.3, for the [window color](design.md#window-color
 - **Qt's macOS style** draws the text of a tool button with a shadow, and that of a tab in document mode in gray when the system is dark, whatever the palette says. `AppStyle` draws both itself on a color.
 - **A press through accessibility** toggles a button that can be checked, and Qt sends `toggled` without `clicked`. So follow `toggled`, or a choice made with VoiceOver is lost.
 
+### macOS: a list under an icon in the menu bar
+
+Seen on macOS 27.3 with Qt 6.10.3, 2026-12-28, with [`probes/m27`](../probes/m27/README.md), for [M27](milestones.md#m27-a-session-list-under-an-icon). By script, with another app in front:
+
+- **A `Qt::Popup` shows without activating the app, but never gets the keyboard:** its window does not become the key one, also with `NSWindowStyleMaskNonactivatingPanel`. So what the user types goes on to the app in front.
+- **A `Qt::Tool` without a frame works,** with `NSWindowStyleMaskNonactivatingPanel` added before it first shows, and shown with `makeKeyAndOrderFront:`. It becomes the key window, takes the arrow keys and Esc, and the other app stays in front. The app's own main window does not become the key one. It is the same while the app is hidden and has no Dock icon.
+- **Not with `Qt::WA_ShowWithoutActivating`:** the window was then the key one, but its list got no key.
+- **`NSApp.active` is true meanwhile,** although the other app is in front. So it does not tell whether the user works in the app.
+- **It has to close by itself,** as only a `Qt::Popup` closes at a click elsewhere: when it is no longer the key window. After Esc the keyboard is back at the other app.
+- **By hand,** with real clicks: the list opened under the icon, also over an app that fills the screen and on another Space, where the main window stayed on its own (as the user saw it: the log does not say). A click on a row arrived, and the other app stayed in front. A click elsewhere closed the list.
+- **A second click on the icon opens the list again,** three times out of three. The press closes it, as the menu bar counts as another app, and 5 to 11 ms later the icon tells of its click, when the list is closed. So a click right after the list closed must not open it. With clicks within 200 ms ignored it stayed closed, three times out of three.
+- **Not tried:** two monitors, and a right-click on the icon.
+- **An `NSStatusItem` has no place at first.** For a moment after it was made, its window is at the lower left corner of the screen.
+
 ## Qt
 
 - Qt's tray icon on Windows needs a window and a message loop, not a console.

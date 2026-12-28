@@ -31,6 +31,7 @@ The order of work for the first version of [the design](design.md). Tick a miles
 | [x] | [M24 Session layouts on phones and tablets](#m24-session-layouts-on-phones-and-tablets) | M12 (V3, V4), M23 |
 | [x] | [M25 Attention and ongoing sessions](#m25-attention-and-ongoing-sessions) | M15, M19, M20; M12 (V3, V4) for the phones |
 | [x] | [M26 Seen and unseen](#m26-seen-and-unseen) | M15, M25; M12 (V3, V4) for the phones |
+| [ ] | [M27 A session list under an icon](#m27-a-session-list-under-an-icon) | M7, M23; only the probe, not decided |
 
 No milestone is tested on a Linux desktop ([decision](design.md#decisions)): there, code only has to build. The headless collector is tested on Linux, in a container.
 
@@ -975,3 +976,44 @@ Each step is a pull request with its tests, and brings the documents that it cha
 **Later, if I miss them:** a filter and a quick filter for what is unseen, and a command that makes a session unseen again.
 
 Done when a turn that finished while I was away is bold on the computer and on the phone, and opening it on one of them makes it plain on both; when a session that I select in Claude's app after its turn ended is plain too, without a prompt; and when no notification, count or order is another one than before. On 2026-12-26 the tests of each part show this. Nobody had yet seen it with real sessions, a real phone and Claude's app together.
+
+## M27 A session list under an icon
+
+A second icon of High Raven, in the menu bar on macOS and in the notification area on Windows, that opens one session list for a quick look. The list is live, has the rows of every other list, and uses any [session layout](design.md#session-layouts). **Off by default.**
+
+**Not decided:** only the probe of step 1 is done. What follows is how it would be.
+
+A widget of macOS was looked at first (2026-12-28) and dropped: the system limits how often a widget is refreshed, to [about 40 to 70 times a day](https://developer.apple.com/documentation/widgetkit/keeping-a-widget-up-to-date) while its app is not in front, so it would say too late that a session needs me. It would also need its rows drawn a second time in SwiftUI, and a third time for Windows.
+
+### The icon
+
+- **A switch in File > Settings… > General** adds it, beside the tray options: **Show an icon for the session list**. It is kept in `ui/config.json`.
+- **It is High Raven's own,** also while [the collector's icon has High Raven's menu](design.md#one-icon-for-both). That icon and its clicks stay as they are, and the two programs have nothing new to say to each other.
+- **It is there while High Raven runs,** also hidden. It is no place to hide to: with no tray option on, closing the window still ends the program, and this icon with it.
+- **It looks different from the other icon,** as both can be beside each other.
+- **A click opens the list,** and another one closes it. So do a click outside of it and Esc.
+- **A right-click has a short menu:** Open High Raven, Edit List…, and Remove This Icon, which turns the switch off.
+- **Not on Linux.** Many desktops there do not say where an icon is, and Wayland lets no program place its windows.
+
+### The list
+
+- **It is a session list like those on a dashboard** (`SessionListPanel`), with its own filter, groups, order and layout in the usual dialog. They are kept in `ui/config.json` too, in the format of a panel's settings.
+- **At first** it has the layout Compact and no groups, puts the sessions that need input first, and leaves out the ended ones.
+- **The quick filters and the filters of dashboards** do not count here.
+- **Its header** has the title, the count of those that need input, a button that opens High Raven, and a menu with Edit List… and the layouts.
+- **A click on a session goes to it,** as [the key for the next session](design.md#the-next-session-that-needs-you) does: in its agent's app, else its terminal, else its details window. Enter does the same for the row that the arrow keys chose. A right-click has the menu of every session list.
+- **What opens a dialog closes the list first,** so that the dialog does not go with it.
+- **Size:** about 440 pixels wide, so the rows have their narrow form, and as high as the rows need, up to two thirds of the screen. Then it scrolls.
+- **The window Session Layouts counts it** among the lists that use a layout, while the icon is there.
+
+### Steps
+
+Each step after the first is a pull request with its tests, and brings the design up to date.
+
+1. [x] **A probe on macOS** (`probes/m27`), as the window was the risk: High Raven's main window comes to the Space that I look at whenever the app is activated, so the list must take clicks and keys without activating the app. It can ([what was seen](platforms.md#macos-a-list-under-an-icon-in-the-menu-bar)), as a tool window with some native code. Qt's own popup, which `PanelPopup` is, gets no keys there. A click on the icon that has just closed the list must not open it again. Two monitors were not tried.
+2. [ ] **The icon:** `TrayIcon` tells of a left click with the place of the icon, on macOS too, and shows its menu at a right click. The switch in the settings. Tests: the switch, both icons at once, and the collector's icon that comes and goes.
+3. [ ] **The list:** a window of its own kind on macOS beside a place instead of a button, the height that a session list needs, a click that goes to a session, and the settings. Tests: with `InMemoryPanels`, the place at each edge of a screen, the height as sessions come and go, a second click on the icon, a dialog from the menu, and pictures in both themes.
+
+There is no Windows machine for this now, so Windows is tried by me in daily use, and its tests run in CI.
+
+Done when a click on the icon shows what needs me while another app is in front, a click on a row goes to that session, and High Raven's own windows have not moved.
