@@ -73,6 +73,7 @@ QString toText(Confidence confidence);
 Confidence confidenceFromText(QStringView text);
 
 inline constexpr char kReasonPlan[] = "plan";
+inline constexpr char kReasonApproval[] = "approval";
 inline constexpr qsizetype kMaxOptions = 10;
 inline constexpr qsizetype kMaxOption = 80;
 

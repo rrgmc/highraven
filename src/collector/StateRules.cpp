@@ -26,6 +26,13 @@ SessionState afterTheTurn(const Situation &before)
     return isWorkLeft(before) ? SessionState::Background : SessionState::Finished;
 }
 
+// An approval that comes while a question is open, which goes on being what the session asks.
+bool isBesideAQuestion(const Event &event, const Situation &before)
+{
+    return before.asked && before.needs && before.needs->reason != QLatin1String(kReasonApproval) &&
+           event.needs && event.needs->reason == QLatin1String(kReasonApproval);
+}
+
 // Something in the session works.
 std::optional<SessionState> atWork(const Event &event, const Situation &before)
 {
@@ -55,9 +62,10 @@ std::optional<SessionState> stateByType(const Event &event, const Situation &bef
     case EventType::ToolEnd:
         return atWork(event, before);
     case EventType::InputRequired:
-        // A plain notice about the wait that a question began. In the background it is another
-        // wait: a subagent's.
-        if (before.asked && !isQuestion(event) && !isAnyOf(before.state, SessionState::Background))
+        // A plain notice about the wait that a question or an approval with words began, or an
+        // approval beside a question. In the background it is another wait: a subagent's.
+        if (before.asked && (!isQuestion(event) || isBesideAQuestion(event, before)) &&
+            !isAnyOf(before.state, SessionState::Background))
             return std::nullopt;
         return SessionState::NeedsInput;
     case EventType::TurnEnd:

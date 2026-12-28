@@ -308,6 +308,7 @@ A session can end its turn with a question and still have work that goes on, suc
 - **When that work is over, the session is `needs_input`,** from then on, and notifies [after a minute](collector.md#how-long-a-wait-is-left-alone). Usually the agent goes on by itself before, and may ask again.
 - **After 20 min of silence it is `needs_input` too** (`stuck` in the [rules](collector.md#clocks), or `background_stuck` where that is shorter), in place of possibly stuck: a server that was left running never ends. One that waits only on CI has the limit of [that wait](#waiting-on-ci).
 - A subagent that needs an approval meanwhile takes the place of the question.
+- An approval beside a question that the session waits on changes nothing: the question stays. So does an approval when the agent tells of it again without saying what it is for.
 - The UI shows the state as "Background", with the question in gray below the title, not in the color of what waits for me. It is not counted as one that needs input. "Needs input first" puts it after those, and before the rest.
 
 ### Guessed waits
