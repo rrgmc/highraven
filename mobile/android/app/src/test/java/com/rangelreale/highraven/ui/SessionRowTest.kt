@@ -290,8 +290,9 @@ class SessionRowTest {
         val two = SessionLook(branches = SessionLook.Branches.UpTo2)
         has(said("claude:keys", two), "and 5 more, 2 with a problem")
         val one = said("claude:keys", SessionLook())
-        has(one, "#21 open")
-        hasNot(one, "conflict", "#64")
+        // The one whose checks run.
+        has(one, "#64 open")
+        hasNot(one, "conflict", "#21")
         assertTrue(height(sample("claude:keys"), five) > height(sample("claude:keys"), two) + 40)
     }
 

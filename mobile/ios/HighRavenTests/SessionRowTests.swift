@@ -153,7 +153,8 @@ extension WindowTests {
             let two = try await said("claude:keys") { $0.branches = .upTo2 }
             #expect(two.contains("and 5 more, 2 with a problem"), "\(two)")
             let one = try await said("claude:keys") { _ in }
-            #expect(one.contains("#21 open") && !one.contains("conflict") && !one.contains("#64"), "\(one)")
+            // The one whose checks run.
+            #expect(one.contains("#64 open") && !one.contains("conflict") && !one.contains("#21"), "\(one)")
             let keys = try session("claude:keys")
             #expect(
                 try height(keys) { $0.branches = .upTo5 } > height(keys) { $0.branches = .upTo2 } + 40)
