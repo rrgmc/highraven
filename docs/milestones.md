@@ -987,20 +987,22 @@ A widget of macOS was looked at first (2026-12-28) and dropped: the system limit
 
 ### The icon
 
-- **A switch in File > Settings… > General** adds it, beside the tray options: **Show an icon for the session list**. It is kept in `ui/config.json`.
+- **A card of its own in File > Settings… > General** has all that can be chosen, as the numbers on the Dock icon have theirs, and is kept in `ui/config.json`:
+  - **Show an icon for the session list**, the switch. The other two show only while it is on.
+  - **Layout:** one of the [session layouts](design.md#session-layouts), or the default one. At first it is Compact.
+  - **Sessions:** the filter in words, and **Choose Sessions…**, which opens the same form as for a number on the Dock icon (`FilterDialog`). At first it leaves out the ended ones.
 - **It is High Raven's own,** also while [the collector's icon has High Raven's menu](design.md#one-icon-for-both). That icon and its clicks stay as they are, and the two programs have nothing new to say to each other.
 - **It is there while High Raven runs,** also hidden. It is no place to hide to: with no tray option on, closing the window still ends the program, and this icon with it.
 - **It looks different from the other icon,** as both can be beside each other.
-- **A click opens the list,** and another one closes it. So do a click outside of it and Esc.
-- **A right-click has a short menu:** Open High Raven, Edit List…, and Remove This Icon, which turns the switch off.
+- **A click shows the list at once,** with that layout and filter, and another one closes it. So do a click outside of it and Esc.
+- **A right-click has a short menu:** Open High Raven, Settings…, which opens that card, and Remove This Icon, which turns the switch off.
 - **Not on Linux.** Many desktops there do not say where an icon is, and Wayland lets no program place its windows.
 
 ### The list
 
-- **It is a session list like those on a dashboard** (`SessionListPanel`), with its own filter, groups, order and layout in the usual dialog. They are kept in `ui/config.json` too, in the format of a panel's settings.
-- **At first** it has the layout Compact and no groups, puts the sessions that need input first, and leaves out the ended ones.
+- **It has only the rows,** drawn as those of a session list on a dashboard (`SessionListPanel`): no title, no buttons, and nothing to set up. What it shows is chosen in the settings.
+- **No groups,** and the sessions that need input first, then by last activity. Neither can be chosen at first.
 - **The quick filters and the filters of dashboards** do not count here.
-- **Its header** has the title, the count of those that need input, a button that opens High Raven, and a menu with Edit List… and the layouts.
 - **A click on a session goes to it,** as [the key for the next session](design.md#the-next-session-that-needs-you) does: in its agent's app, else its terminal, else its details window. Enter does the same for the row that the arrow keys chose. A right-click has the menu of every session list.
 - **What opens a dialog closes the list first,** so that the dialog does not go with it.
 - **Size:** about 440 pixels wide, so the rows have their narrow form, and as high as the rows need, up to two thirds of the screen. Then it scrolls.
@@ -1011,8 +1013,8 @@ A widget of macOS was looked at first (2026-12-28) and dropped: the system limit
 Each step after the first is a pull request with its tests, and brings the design up to date.
 
 1. [x] **A probe on macOS** (`probes/m27`), as the window was the risk: High Raven's main window comes to the Space that I look at whenever the app is activated, so the list must take clicks and keys without activating the app. It can ([what was seen](platforms.md#macos-a-list-under-an-icon-in-the-menu-bar)), as a tool window with some native code. Qt's own popup, which `PanelPopup` is, gets no keys there. A click on the icon that has just closed the list must not open it again. Two monitors were not tried.
-2. [ ] **The icon:** `TrayIcon` tells of a left click with the place of the icon, on macOS too, and shows its menu at a right click. The switch in the settings. Tests: the switch, both icons at once, and the collector's icon that comes and goes.
-3. [ ] **The list:** a window of its own kind on macOS beside a place instead of a button, the height that a session list needs, a click that goes to a session, and the settings. Tests: with `InMemoryPanels`, the place at each edge of a screen, the height as sessions come and go, a second click on the icon, a dialog from the menu, and pictures in both themes.
+2. [ ] **The icon:** `TrayIcon` tells of a left click with the place of the icon, on macOS too, and shows its menu at a right click. Its card in the settings. Tests: the card, a layout that is gone, both icons at once, and the collector's icon that comes and goes.
+3. [ ] **The list:** a window of its own kind on macOS beside a place instead of a button, the height that a session list needs, a click that goes to a session. Tests, with `InMemoryPanels`: a change of the layout or the filter, the place at each edge of a screen, the height as sessions come and go, a second click on the icon, a dialog from the menu, and pictures in both themes.
 
 There is no Windows machine for this now, so Windows is tried by me in daily use, and its tests run in CI.
 
