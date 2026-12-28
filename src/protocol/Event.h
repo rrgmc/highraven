@@ -220,6 +220,9 @@ struct Event {
     // TurnEnd: something that it started, and that is neither a subagent nor a wait on CI, goes on.
     // The agent goes on by itself once that is over.
     bool background = false;
+    // TurnEnd: the agent says that nothing is left to do, and offers to archive the session in its
+    // own app.
+    bool offersArchive = false;
     // TurnEnd: how many subagents the agent says still run, when it says. It corrects the
     // collector's list, whose starts or ends can be lost.
     std::optional<int> runningSubagents;

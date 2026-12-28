@@ -151,6 +151,7 @@
     {"name": "status: your_turn", "input": {"text": "status", "kind": "your_turn"}, "expected": "Draft or no checks"},
     {"name": "status: not_landed", "input": {"text": "status", "kind": "not_landed"}, "expected": "Not landed"},
     {"name": "status: set_aside", "input": {"text": "status", "kind": "set_aside"}, "expected": "Set aside"},
+    {"name": "status: ready_to_archive", "input": {"text": "status", "kind": "ready_to_archive"}, "expected": "Ready to archive"},
     {"name": "status: merged", "input": {"text": "status", "kind": "merged"}, "expected": "Merged"},
     {"name": "status: waiting", "input": {"text": "status", "kind": "waiting"}, "expected": "Waiting"},
     {"name": "status: working", "input": {"text": "status", "kind": "working"}, "expected": "Working"},

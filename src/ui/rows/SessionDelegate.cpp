@@ -130,7 +130,7 @@ int SessionDelegate::widestStatus(bool isNarrow, const RowStyle &style) const
     int widest = 0;
     using Kind = SessionStatus::Kind;
     for (const Kind kind : {Kind::PullBlocked, Kind::ReadyToMerge, Kind::YourTurn, Kind::NotLanded,
-                            Kind::Merged, Kind::Waiting, Kind::Working}) {
+                            Kind::ReadyToArchive, Kind::Merged, Kind::Waiting, Kind::Working}) {
         Session usual;
         usual.state = kind == Kind::Working ? SessionState::Working : SessionState::Idle;
         usual.status.kind = kind;

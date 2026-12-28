@@ -35,6 +35,8 @@ bool isBrokenOff(const Event &event);
 
 // Why the last turn ended (Session::stopReason), given what was `current`.
 QString stopReasonAfter(const Event &event, const QString &current);
+// The same for whether it offered to archive the session (Session::offersArchive).
+bool offersArchiveAfter(const Event &event, bool current);
 
 // The state that `event` leads to. Nothing when it leaves the state, and an open question, alone.
 std::optional<SessionState> stateAfter(const Event &event, const Situation &before);

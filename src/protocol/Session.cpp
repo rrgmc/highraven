@@ -251,6 +251,7 @@ QJsonObject Session::toJson() const
         json.insert("subagent_runs"_L1, toJsonArray(subagentRuns));
     put(json, "wait_pr"_L1, waitPr);
     put(json, "background"_L1, background);
+    put(json, "offers_archive"_L1, offersArchive);
     put(json, "wait_since"_L1, waitSince);
     put(json, "started_at"_L1, startedAt);
     put(json, "last_event_at"_L1, lastEventAt);
@@ -341,6 +342,7 @@ Session Session::fromJson(const QJsonObject &json)
     session.subagentRuns = fromJsonArray<SubagentRun>(json.value("subagent_runs"_L1).toArray());
     session.waitPr = json.value("wait_pr"_L1).toString();
     session.background = json.value("background"_L1).toBool();
+    session.offersArchive = json.value("offers_archive"_L1).toBool();
     session.waitSince = timeAt(json, "wait_since"_L1);
     session.startedAt = timeAt(json, "started_at"_L1);
     session.lastEventAt = timeAt(json, "last_event_at"_L1);

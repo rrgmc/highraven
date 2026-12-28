@@ -90,8 +90,8 @@ int partOf(const Session &session)
 // Whether there is nothing left to do in it, for me or for the agent.
 bool isFinished(SessionStatus::Kind kind)
 {
-    return kind == SessionStatus::Kind::Merged || kind == SessionStatus::Kind::Idle ||
-           kind == SessionStatus::Kind::Ended;
+    return kind == SessionStatus::Kind::ReadyToArchive || kind == SessionStatus::Kind::Merged ||
+           kind == SessionStatus::Kind::Idle || kind == SessionStatus::Kind::Ended;
 }
 
 class Order

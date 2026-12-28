@@ -74,6 +74,10 @@ std::optional<StatusNews> statusNews(const Session &session)
                           atItsCommit(session, status.pull) + u' ' + toText(status.reason)};
     case Kind::ReadyToMerge:
         return StatusNews{u"ready_to_merge"_s, atItsCommit(session, status.pull)};
+    case Kind::ReadyToArchive: // which hides that all is merged
+        if (status.pull.isEmpty())
+            break;
+        [[fallthrough]];
     case Kind::Merged:
         return StatusNews{u"all_merged"_s, mergedOnes(session)};
     case Kind::NotLanded:

@@ -1,0 +1,1 @@
+- windows: the status "Ready to archive" was never compiled or run there. Look at `tst_claudeadapter`, `tst_sessionstatus` and `tst_statusnews`.

@@ -1851,6 +1851,10 @@ QString SessionParts::statusToolTip(const Session &session, Time now)
         lines.prepend(why.isEmpty() ? status : status + u" · "_s + why);
     if (session.isSetAside())
         lines << tr("It counts again when it asks something new.");
+    if (session.status.kind == SessionStatus::Kind::ReadyToArchive) {
+        lines << tr("It says that nothing is left to do, and offers to archive itself in %1.")
+                     .arg(texts::app(session.agent));
+    }
     if (session.state == SessionState::Unknown)
         lines << tr("Nothing has said yet what it is doing.");
     if (session.state == SessionState::Finished && session.capabilities &&

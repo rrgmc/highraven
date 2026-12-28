@@ -81,7 +81,7 @@ void SessionTest::sessionsGoBothWays()
                          {"id":"a2","type":"Explore","parent":"a1",
                           "started_at":"2026-12-18T10:22:00.000Z",
                           "ended_at":"2026-12-18T10:29:00.000Z"}],
-        "wait_pr":"ci","background":true,"wait_since":"2026-12-18T10:29:00.000Z",
+        "wait_pr":"ci","background":true,"offers_archive":true,"wait_since":"2026-12-18T10:29:00.000Z",
         "started_at":"2026-12-18T10:00:00.000Z","last_event_at":"2026-12-18T10:30:00.000Z",
         "last_prompt_at":"2026-12-18T10:20:00.000Z",
         "my_prompt_at":"2026-12-18T10:10:00.000Z","summary":"Adding a cart",

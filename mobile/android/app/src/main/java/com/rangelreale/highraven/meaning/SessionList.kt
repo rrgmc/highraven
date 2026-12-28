@@ -123,7 +123,7 @@ private fun eitherWay(order: SessionOrder, reversed: Boolean): Comparator<Sessio
 
 private fun finishedRank(session: Session, place: FinishedPlace): Int = when (session.status.kind) {
     // There is nothing left to do in it, for me or for the agent.
-    StatusKind.Merged, StatusKind.Idle, StatusKind.Ended -> when (place) {
+    StatusKind.ReadyToArchive, StatusKind.Merged, StatusKind.Idle, StatusKind.Ended -> when (place) {
         FinishedPlace.ByStatus -> 0
         FinishedPlace.First -> -1
         FinishedPlace.Last -> 1

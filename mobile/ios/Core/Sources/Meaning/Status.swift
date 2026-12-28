@@ -13,6 +13,8 @@ public enum StatusKind: String, CaseIterable, Sendable {
     case notLanded = "not_landed"
     /// It needs me, and I said that I see to it later.
     case setAside = "set_aside"
+    /// It stopped, says that nothing is left to do, and offers to be archived in its own app.
+    case readyToArchive = "ready_to_archive"
     /// Every pull request is merged, and nothing is left open.
     case merged
     /// On a forge, or on a review.
