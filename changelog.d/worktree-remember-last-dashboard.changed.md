@@ -1,0 +1,1 @@
+- The Android and iOS apps open on the view that showed last, also after they were closed or not used for a while. Until now they went back to the first view after 10 minutes. The way back from a notification leads to that view too.

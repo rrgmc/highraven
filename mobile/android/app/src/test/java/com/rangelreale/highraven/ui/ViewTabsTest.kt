@@ -90,6 +90,7 @@ class ViewTabsTest {
     private var views by mutableStateOf(Views(listOf(ViewList.byProjectView("By project"))))
     private val restoration = StateRestorationTester(compose)
     private lateinit var look: Look
+    private var lastView: String? = null
 
     private var timesLayoutsOpened = 0
 
@@ -110,6 +111,7 @@ class ViewTabsTest {
                         views = views.takeIf { hasRead },
                         look = rememberLook().also { look = it },
                         types = types,
+                        lastView = { lastView },
                     )
                 }
             }
@@ -237,7 +239,7 @@ class ViewTabsTest {
         assertEquals(listOf("By project", "Third", "Flat"), names)
     }
 
-    /** As Back does, and a notification, whatever covers the tabs by then. */
+    /** As Back does. */
     @Test
     fun theFirstViewShowsAgain() {
         show(more = arrayOf(flat("b", "Flat")))
@@ -248,12 +250,37 @@ class ViewTabsTest {
         compose.waitForIdle()
         isShown("By project")
         assertEquals("by-project" to null, look.view to look.nextView)
+    }
 
+    /** As with a notification, whatever covers the tabs by then. */
+    @Test
+    fun aResetKeepsTheView() {
+        show(more = arrayOf(flat("b", "Flat")))
         tab("Flat").performClick()
         openForm()
         compose.runOnIdle { look.reset() }
         compose.waitForIdle()
+        isShown("Flat")
+    }
+
+    @Test
+    fun itBeginsWithTheLastView() {
+        lastView = "b"
+        show(more = arrayOf(flat("b", "Flat")))
+        isShown("Flat")
+        assertEquals("b", look.view)
+        // From then on it is where one goes.
+        tab("By project").performClick()
+        comeBack()
         isShown("By project")
+    }
+
+    @Test
+    fun aLastViewThatIsGoneGivesWayToTheFirst() {
+        lastView = "gone"
+        show(more = arrayOf(flat("b", "Flat")))
+        isShown("By project")
+        assertEquals("by-project", look.view)
     }
 
     @Test
