@@ -6,18 +6,39 @@ See every AI coding session on all your computers in one window: which ones are 
 
 If you run several sessions of Claude Code, OpenAI Codex or Google Antigravity at once, on one computer or on many, High Raven tells you where you are needed, so you do not have to go from terminal to terminal to find out.
 
+It is also made against notification fatigue. It does not repeat the notifications of your agents, but [decides by rules of its own](#notifications-that-matter): fewer notifications that do not matter, and new ones for events that do, such as a pull request that is ready to merge.
+
 The [website](https://rrgmc.github.io/highraven/) gives a short tour.
 
 ## What it does
 
 - **Shows what depends on you.** A session that asks a question, waits for an approval or failed stands out from the others.
-- **Notifies you** when a session waits for you, on the computer that you are using, or on your phone through [ntfy](docs/collector.md#ntfy).
+- **Notifies you when it matters,** [by rules of its own](#notifications-that-matter): on the computer that you are using, or on your phone through its app or [ntfy](docs/collector.md#ntfy).
 - **Follows pull requests and checks.** With a read-only token for GitHub or GitLab, each session shows its pull requests, their reviews and their CI.
 - **Keeps the story of each session:** its summaries, its task list, its timeline, the tokens it used, and the hours it worked.
 - **Shows as much or as little as you want.** You choose [what each session shows](#as-much-or-as-little-as-you-want), from a title and one line to every branch and check.
 - **Fits the way you work.** Dashboards are made of panels that you arrange, with filters, groups and categories of your own.
 - **Is light, and native everywhere.** Every app is native code for its system, also on [Android and iOS](#light-and-native), and needs little memory and almost no processor time.
 - **Stays on your computers.** There is no account and no cloud service. Prompts, replies, transcripts and tool output never leave the computer where the session runs. [What does](docs/design.md#security-and-privacy) goes to your own collector: titles, states, short summaries, the questions that sessions ask, and the like.
+
+## Notifications that matter
+
+An agent notifies for its own session alone. With many sessions, you get too many notifications, and still miss events that matter. High Raven sees all your sessions and their pull requests, so it can decide better.
+
+**Fewer that do not matter:**
+
+- **It waits a moment first.** What you or the session settle within that time does not notify.
+- **It tells you once** for each wait, on the computer that you are using. Phones can be told only when you are away from your computers.
+- **It takes a notification away** when its matter is settled or you acted on it, also on your other devices.
+- **You can quiet a session.** On Hold tells you less of it, and Muted nothing.
+
+**More that do:**
+
+- **Pull requests:** one is blocked or ready to merge, or all of a session's are merged. This needs a token for GitHub or GitLab.
+- **Trouble, if you turn it on:** a session failed or may be stuck, or a check failed.
+- **A session that you wait for:** give it Priority, and you are told when its turn finishes.
+
+[The rules](docs/collector.md#notifications) are written down in full. Your agents' own notifications stay as they are: turn them off in each agent if you want only those of High Raven.
 
 ## As much or as little as you want
 

@@ -2,7 +2,11 @@
 
 Status: design, written 2026-12-18. What is built, and the order of work, is in [milestones.md](milestones.md).
 
-High Raven shows every AI coding session running across several computers: which ones are working, which are waiting for me, which are done, and what each is about. Its main aim is that I see at a glance which sessions depend on me and which do not ([what each is](milestones.md#depends-on-me-or-not)). It is a set of native C++ apps:
+High Raven shows every AI coding session running across several computers: which ones are working, which are waiting for me, which are done, and what each is about. Its main aim is that I see at a glance which sessions depend on me and which do not ([what each is](milestones.md#depends-on-me-or-not)).
+
+Its second aim is to end notification fatigue: fewer notifications that do not matter, and new ones for events that do, beyond an agent's questions, such as a pull request that is ready to merge. An agent notifies by its own rules, and knows only its own session. High Raven does not pass those notifications on. It takes the agents' events as signs of [what state a session is in](protocol.md#states), and [decides by rules of its own](collector.md#notifications) what to tell, when and where, from all that it knows: the state and how long it has held, the pull requests and their checks, how much I let a session disturb me, and which computer I use. So a new notification needs a reason, a way to turn it off, and must not repeat another one.
+
+It is a set of native C++ apps:
 
 - the main UI is a Qt 6 desktop app, with dashboards made of panels;
 - every machine runs one resident app, the collector, which watches the agents there;
@@ -52,7 +56,8 @@ In the tables and lists, **Decided** was chosen on purpose. **Proposed** is a de
 | Pairing | Pick a collector from a list, compare a six-digit number, say yes on both sides. No key or token is ever shown, copied or typed | Proposed |
 | Collector's key | RSA: Windows' own TLS refuses a server with an elliptic-curve key ([platforms.md](platforms.md#the-http-server)) | Proposed |
 | Where every app keeps its files | `.highraven` in the home folder, on every system ([why not AppData](platforms.md#the-desktop-apps-private-folders), [what is in it](#files-and-the-test-mode)) | Proposed |
-| Notifications | Simple ones in the first version; very customizable ones later ([M11](milestones.md#m11-custom-notifications)) | Decided |
+| When to notify | By [the collector's own rules](collector.md#notifications), never by passing on an agent's notification | Decided |
+| How notifications look | Simple in the first version; very customizable later ([M11](milestones.md#m11-custom-notifications)) | Decided |
 | Where they show | On the computer in use only, with a setting for all of them and a switch on each ([how](collector.md#the-computer-in-use)) | Decided |
 | Default ports | UDP 47610 for discovery, TCP 47611 for the collector, TCP 47612 for the watcher on loopback | Proposed |
 
