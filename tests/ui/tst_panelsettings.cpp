@@ -288,22 +288,27 @@ private slots:
         QVERIFY(!dialog.settings().toJson().contains("group_icons"));
         groupIcons->click();
         QVERIFY(SessionListSettings::fromJson(dialog.settings().toJson()).groupIcons);
-        auto *groupColumns = dialog.findChild<QCheckBox *>("groupColumns");
-        QVERIFY(groupColumns && !groupColumns->isChecked());
-        QVERIFY(!dialog.settings().toJson().contains("group_columns"));
-        groupColumns->click();
-        QVERIFY(SessionListSettings::fromJson(dialog.settings().toJson()).showsColumns());
+        auto *groupView = dialog.findChild<QComboBox *>("groupView");
+        QVERIFY(groupView);
+        QCOMPARE(groupView->currentText(), "One under the other");
+        QVERIFY(!dialog.settings().toJson().contains("group_view"));
+        for (const auto &[name, view] : {std::pair{"Side by side", GroupView::Columns},
+                                         std::pair{"Each in a tab", GroupView::Tabs}}) {
+            groupView->setCurrentText(name);
+            QCOMPARE(SessionListSettings::fromJson(dialog.settings().toJson()).shownView(), view);
+        }
         // Without groups it has nothing to do, and is kept.
         auto *firstLevel = dialog.findChild<QComboBox *>("groupLevel0");
         const int level = firstLevel->currentIndex();
         firstLevel->setCurrentIndex(firstLevel->findText("No groups"));
         emit firstLevel->activated(firstLevel->currentIndex());
         QVERIFY(dialog.settings().group.isEmpty());
-        QVERIFY(!groupColumns->isEnabled());
-        QVERIFY(dialog.settings().groupColumns && !dialog.settings().showsColumns());
+        QVERIFY(!groupView->isEnabled());
+        QCOMPARE(dialog.settings().groupView, GroupView::Tabs);
+        QCOMPARE(dialog.settings().shownView(), GroupView::List);
         firstLevel->setCurrentIndex(level);
         emit firstLevel->activated(level);
-        QVERIFY(groupColumns->isEnabled());
+        QVERIFY(groupView->isEnabled());
         order->setCurrentIndex(order->findData(int(SessionOrder::Title)));
         QVERIFY(dialog.settings().needsInputFirst);
         needsInputFirst->click();

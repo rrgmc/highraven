@@ -1,4 +1,4 @@
-foreach(test tst_antigravityadapter tst_antigravitytranscript
+foreach(test tst_antigravityadapter tst_antigravitytranscript tst_approvaltext
         tst_claudeadapter tst_claudehooks tst_claudemod tst_codexadapter tst_codextranscript tst_formats
         tst_hooklistener tst_intake tst_progresstext tst_pullrequests tst_pushedtags tst_watcher tst_watcherconfig
         tst_repositories tst_sendqueue tst_sessioncache tst_sessionprocess

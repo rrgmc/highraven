@@ -85,7 +85,7 @@ private:
     QCheckBox *m_ignoresDashboard = nullptr;
     GroupEditor *m_group = nullptr;
     QComboBox *m_order = nullptr;
-    QCheckBox *m_groupColumns = nullptr;
+    QComboBox *m_groupView = nullptr;
     QCheckBox *m_groupIcons = nullptr;
     QCheckBox *m_needsInputFirst = nullptr;
     QCheckBox *m_favoritesFirst = nullptr;

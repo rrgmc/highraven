@@ -244,7 +244,7 @@ One feed over all sessions, newest first: a session started, its state changed, 
 - **Only changes,** worked out from the event log with the rules for states, so tool use never floods it.
 - A possibly stuck entry is always followed by one when the session moves again, even to the same state, so a stuck spell has a visible end.
 - A late event is put in its place: the session's entries are built again.
-- It shows titles, projects, machines, states, summaries, and the question that a notice was about. Never prompts, replies or tool input.
+- It shows titles, projects, machines, states, summaries, and the question that a notice was about. Never prompts or replies, and of a tool's input only [what an approval is for](watcher.md#what-an-approval-is-for).
 - It reaches as far back as the log, and says so where that cuts a session's start.
 
 A session's timeline is the same entries for that session alone. An app can ask for [its details](protocol.md#the-details-of-a-timeline) too, which the feed never has: what the session asked, the steps it finished, its pull requests and tags, and its compactions.
@@ -477,6 +477,7 @@ REST, at most 5 items and 40 requests per call, with the project's path as one e
 - When it was merged is its `merged_at`.
 - Review and mergeability come from `detailed_merge_status` and `has_conflicts`.
 - A failed job with `allow_failure` counts as passed. Manual jobs count as skipped.
+- A `created` job counts as skipped when its pipeline is `manual`: nothing runs there, and it waits for a manual job that nobody started. In any other pipeline it counts as queued.
 - A canceled job counts as failed only when the pipeline itself failed or was canceled, and the job is not `allow_failure`. Else it counts as skipped, as the pipeline went on without it.
 
 ### The checks

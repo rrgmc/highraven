@@ -123,6 +123,12 @@
       "expected": {"source": "both", "percent": 5, "guess": true, "done": 1, "total": 3, "step": "Accounts page", "step_from": "report", "old": true, "left_s": 10200, "at_least": false, "left_after": "", "steps": ["completed", "in_progress", "pending"]}
     },
     {
+      "name": "a list beside a report from before a pause",
+      "why": "The session did no work while its reports paused, so the report and its time left count from when they went on.",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "my_prompt_at": "2026-12-18T11:55:00.000Z", "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:30:00.000Z"}, {"text": "Test", "status": "pending"}], "tasks_at": "2026-12-18T11:56:00.000Z", "progress": {"percent": 5, "guess": true, "done": 1, "total": 9, "eta_seconds": 10800, "every_seconds": 600, "now": "Accounts page"}, "progress_at": "2026-12-18T10:00:00.000Z", "progress_resumed_at": "2026-12-18T11:55:00.000Z"}},
+      "expected": {"source": "both", "percent": 5, "guess": true, "done": 1, "total": 3, "step": "Build", "step_from": "tasks", "old": false, "left_s": 10500, "at_least": false, "left_after": "", "steps": ["completed", "in_progress", "pending"]}
+    },
+    {
       "name": "a list goes before a report at an interval once one was left out",
       "why": "After two intervals it is out of date.",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "my_prompt_at": "2026-12-18T11:55:00.000Z", "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:30:00.000Z"}, {"text": "Test", "status": "pending"}], "tasks_at": "2026-12-18T11:56:00.000Z", "progress": {"percent": 5, "guess": true, "done": 1, "total": 9, "eta_seconds": 10800, "every_seconds": 600, "now": "Accounts page"}, "progress_at": "2026-12-18T11:40:00.000Z"}},

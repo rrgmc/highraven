@@ -13,8 +13,10 @@ inline constexpr qsizetype kMaxSummary = 600;
 inline constexpr qsizetype kMaxSummaryLines = 8;
 
 // `text` as one line of at most `maxLength` characters: runs of white space become one space, the
-// ends are trimmed, control characters are dropped, and a longer line is cut, ending in "…". Doing
-// it again changes nothing, so both sides of a connection can.
+// ends are trimmed, control characters and hidden ones are dropped, and a longer line is cut,
+// ending in "…". Hidden are those that show nothing or turn the order of the others around, so that
+// a text could read differently from what it holds. Doing it again changes nothing, so both sides
+// of a connection can.
 QString cleanLine(const QString &text, qsizetype maxLength = kMaxLine);
 
 // `text` as the few lines of a summary: each cleaned as cleanLine() does, without the empty ones
@@ -24,7 +26,7 @@ QString cleanLine(const QString &text, qsizetype maxLength = kMaxLine);
 QString cleanSummary(const QString &text);
 
 // `text` without control characters and the white space around it, cut to `maxLength` characters.
-// For names, IDs and folders.
+// For names, IDs and folders, which stay as they are otherwise: a hidden character is part of them.
 QString cleanName(const QString &text, qsizetype maxLength);
 
 } // namespace highraven

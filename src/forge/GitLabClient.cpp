@@ -47,6 +47,9 @@ State jobState(const QString &status, bool mayFail, const QString &pipelineStatu
     // A manual job that nobody started does not keep the checks going.
     if (status == "skipped"_L1 || status == "manual"_L1)
         return State::Skipped;
+    // Nothing runs in such a pipeline: what is left waits for a manual job, maybe forever.
+    if (status == "created"_L1 && pipelineStatus == "manual"_L1)
+        return State::Skipped;
     return State::Queued; // created, pending, preparing, scheduled, waiting_for_…
 }
 

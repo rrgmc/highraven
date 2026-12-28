@@ -347,9 +347,13 @@ data class Session(
     /** How often it sends one, or 0, and when that ends by itself. */
     val summaryEverySeconds: Int = 0,
     val summaryUntil: Instant? = null,
+    /** When its summaries went on after a pause, if none came since: the next is due one interval after it. */
+    val summaryResumedAt: Instant? = null,
     /** The last one that it reported. */
     val progress: Progress? = null,
     val progressAt: Instant? = null,
+    /** The same of its reports. */
+    val progressResumedAt: Instant? = null,
     /** Most recently touched first. */
     val repos: List<Repo> = emptyList(),
     /** Most recently linked first. */
@@ -414,9 +418,15 @@ data class Session(
         get() = progress != null && progress.total > 0 && tasks.isNotEmpty() &&
             (progress.total != tasks.size || progress.done != tasks.completed)
 
+    /**
+     * The age of its report counts from here. It paused its reports while it waited for me, and did no
+     * work meanwhile, so the last one is as good as new when they go on.
+     */
+    internal val progressCountsFrom: Instant? get() = listOfNotNull(progressAt, progressResumedAt).maxOrNull()
+
     /** And no newer report is about to come: one that reports at an interval may leave out one. */
     fun isProgressOutdated(now: Instant): Boolean =
-        wasAskedSinceReport && now >= progressAt.orOldest().plusSeconds(2L * (progress?.everySeconds ?: 0))
+        wasAskedSinceReport && now >= progressCountsFrom.orOldest().plusSeconds(2L * (progress?.everySeconds ?: 0))
 
     /**
      * What it reported. Once I asked something else, one of 100% is dropped at once, as it says
@@ -424,7 +434,7 @@ data class Session(
      */
     fun reportToShow(now: Instant): Progress? = progress?.takeUnless {
         val shows = if (it.everySeconds > 0) Duration.ofSeconds(INTERVALS_SHOWN * it.everySeconds) else OUTDATED_REPORT_SHOWS
-        wasAskedSinceReport && (it.percent == 100 || now >= progressAt.orOldest() + shows)
+        wasAskedSinceReport && (it.percent == 100 || now >= progressCountsFrom.orOldest() + shows)
     }
 
     /**
@@ -512,8 +522,10 @@ data class Session(
         say("summary_source", summarySource.wire)
         if (summaryEverySeconds > 0) put("summary_every_seconds", JsonPrimitive(summaryEverySeconds))
         say("summary_until", summaryUntil)
+        say("summary_resumed_at", summaryResumedAt)
         if (progress != null) put("progress", progress.toJson())
         say("progress_at", progressAt)
+        say("progress_resumed_at", progressResumedAt)
         say("repos", repos.map { it.toJson() })
         say("pulls", pulls.map { it.toJson() })
         say("tags", tags.map { it.toJson() })
@@ -583,8 +595,10 @@ data class Session(
                 summarySource = named<SummarySource>(json.text("summary_source")) ?: SummarySource.None,
                 summaryEverySeconds = json.reportSeconds("summary_every_seconds"),
                 summaryUntil = json.time("summary_until").takeIf { json.reportSeconds("summary_every_seconds") > 0 },
+                summaryResumedAt = json.time("summary_resumed_at"),
                 progress = progress,
                 progressAt = if (progress == null) null else json.time("progress_at"),
+                progressResumedAt = if (progress == null) null else json.time("progress_resumed_at"),
                 repos = json.objects("repos").map(Repo::fromJson),
                 pulls = json.objects("pulls").map(PullLink::fromJson),
                 tags = json.objects("tags").mapNotNull(TagLink::fromJson),

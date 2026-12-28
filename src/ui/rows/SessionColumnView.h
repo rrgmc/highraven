@@ -11,6 +11,7 @@ class SessionColumnModel;
 
 // One column of SessionColumns. Its first row, the heading of the group, stays at the top while the
 // others scroll under it. A collapsed group is a narrow strip, with its heading turned on its side.
+// In a tab there is no heading.
 class SessionColumnView : public RowListView
 {
     Q_OBJECT
@@ -19,7 +20,7 @@ public:
     SessionColumnView(SessionColumnModel *model, RowDelegate *delegate, QWidget *parent = nullptr);
 
     bool isStrip() const;
-    int headingHeight() const; // the width of a strip, too
+    int headingHeight() const; // the width of a strip, too; 0 in a tab
     // The row beside one at this height in another column. Under the heading, unless that is asked
     // for or there is nothing else.
     QModelIndex rowBeside(int y, bool isHeading) const;
@@ -50,6 +51,7 @@ protected:
     void dropEvent(QDropEvent *event) override;
 
 private:
+    bool isHeading(const QModelIndex &index) const;
     QRect headingRect() const;
     void paintHeading(QPainter &painter);
     void setDropTarget(bool isTarget);

@@ -1,0 +1,1 @@
+- GitLab jobs that wait behind a manual job no longer count as queued once the rest of the pipeline is done. They count as skipped, so the checks reach 100%.

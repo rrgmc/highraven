@@ -1,5 +1,6 @@
 #include "watcher/CodexAdapter.h"
 
+#include "watcher/ApprovalText.h"
 #include "watcher/CodexHooks.h"
 #include "watcher/CodexServer.h"
 #include "watcher/CodexTools.h"
@@ -273,7 +274,7 @@ std::optional<AgentEvent> readCodexEvent(const HandOver &handOver)
         break;
     case EventType::InputRequired:
         event.needs = Needs{.reason = u"approval"_s,
-                            .message = {},
+                            .message = approvalText(call),
                             .tool = call.tool,
                             .subagentId = event.subagentId};
         read.reviewInTranscript = true;

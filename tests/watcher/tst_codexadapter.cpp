@@ -229,8 +229,8 @@ void CodexAdapterTest::approvals()
     QVERIFY(read);
     QCOMPARE(read->event.needs->reason, u"approval"_s);
     QCOMPARE(read->event.needs->tool, u"Bash"_s);
-    QVERIFY(read->event.needs->message.isEmpty()); // the command stays on this machine
-    QVERIFY(read->reviewInTranscript);             // perhaps a model answers it
+    QCOMPARE(read->event.needs->message, u"Run rm?"_s); // the rest stays on this machine
+    QVERIFY(read->reviewInTranscript);                  // perhaps a model answers it
     QVERIFY(!read->question);
 
     // Which of several calls at once it was about: the hook of the approval has no ID.

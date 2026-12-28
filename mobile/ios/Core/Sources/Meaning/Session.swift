@@ -375,9 +375,13 @@ public struct Session: Hashable, Sendable, Identifiable {
     /// How often it sends one, or 0, and when that ends by itself.
     public var summaryEverySeconds = 0
     public var summaryUntil: Instant?
+    /// When its summaries went on after a pause, if none came since: the next is due one interval after it.
+    public var summaryResumedAt: Instant?
     /// The last one that it reported.
     public var progress: SessionProgress?
     public var progressAt: Instant?
+    /// The same of its reports.
+    public var progressResumedAt: Instant?
     /// Most recently touched first.
     public var repos: [Repo] = []
     /// Most recently linked first.
@@ -460,8 +464,10 @@ public struct Session: Hashable, Sendable, Identifiable {
         summarySource = json.named("summary_source") ?? .notSaid
         summaryEverySeconds = SessionProgress.seconds(json.int("summary_every_seconds"))
         summaryUntil = summaryEverySeconds > 0 ? json.time("summary_until") : nil
+        summaryResumedAt = json.time("summary_resumed_at")
         progress = SessionProgress(json: json.object("progress"))
         progressAt = progress == nil ? nil : json.time("progress_at")
+        progressResumedAt = progress == nil ? nil : json.time("progress_resumed_at")
         repos = json.objects("repos").map(Repo.init(json:))
         pulls = json.objects("pulls").map(PullLink.init(json:))
         tags = json.objects("tags").compactMap(TagLink.init(json:))
@@ -532,8 +538,10 @@ public struct Session: Hashable, Sendable, Identifiable {
         json.say("summary_source", summarySource.rawValue)
         if summaryEverySeconds > 0 { json["summary_every_seconds"] = .integer(summaryEverySeconds) }
         json.say("summary_until", summaryUntil)
+        json.say("summary_resumed_at", summaryResumedAt)
         if let progress { json["progress"] = .object(progress.json) }
         json.say("progress_at", progressAt)
+        json.say("progress_resumed_at", progressResumedAt)
         json.say("repos", repos.map(\.json))
         json.say("pulls", pulls.map(\.json))
         json.say("tags", tags.map(\.json))

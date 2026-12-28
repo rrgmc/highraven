@@ -436,6 +436,19 @@ void CachedSession::summarizedByHand(const QDateTime &at)
     changed = false;
 }
 
+std::optional<ResumedReports> CachedSession::resumedBy(const AgentEvent &read) const
+{
+    if (read.schedules == Report::None || !read.event.subagentId.isEmpty())
+        return std::nullopt;
+    const bool areSummaries = read.schedules == Report::Summary;
+    const Schedule &schedule = areSummaries ? summarySchedule : progressSchedule;
+    if (schedule.everySeconds > 0 || schedule.pausedSeconds == 0)
+        return std::nullopt;
+    return ResumedReports{.areSummaries = areSummaries,
+                          .everySeconds = schedule.pausedSeconds,
+                          .until = schedule.until};
+}
+
 void CachedSession::noteSchedule(const AgentEvent &read)
 {
     const bool begins = read.event.type == EventType::TurnStart;
@@ -455,10 +468,9 @@ void CachedSession::noteSchedule(const AgentEvent &read)
         // progress says so in its reply.
         summarySchedule.pause();
     } else if (read.schedules != Report::None) {
-        Schedule &schedule =
-            read.schedules == Report::Summary ? summarySchedule : progressSchedule;
-        if (schedule.everySeconds > 0 || schedule.pausedSeconds == 0)
+        if (!resumedBy(read))
             return; // it is the one that the prompt has just set up
+        Schedule &schedule = read.schedules == Report::Summary ? summarySchedule : progressSchedule;
         schedule.everySeconds = std::exchange(schedule.pausedSeconds, 0);
         if (read.schedules == Report::Progress)
             milestonesReadTo = tokens.readTo();
