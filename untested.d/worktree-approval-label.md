@@ -1,1 +1,0 @@
-- windows: `ApprovalText.cpp`, `Text.cpp` and `tst_approvaltext` were not compiled with MSVC.

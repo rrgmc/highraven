@@ -1,2 +1,0 @@
-- windows: `Notifier_windows.cpp` and `SystemSounds_windows.cpp` were never compiled there. Look at `tst_toastsetup` (`namesItsSound`) and `tst_systemsounds`.
-- linux: `Notifier_linux.cpp` with the hints for the sound and `SystemSounds_linux.cpp` were never compiled. Look at `tst_systemsounds`.

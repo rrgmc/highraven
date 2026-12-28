@@ -1,1 +1,0 @@
-- windows: the toolbar with the button "Fold Summaries" was never compiled or drawn there, where the buttons have names. Look at `tst_outerfilters` (`searchStaysInANarrowWindow`, `toolbarAtEveryWidth`) and `tst_sessionwindows` (`toolbarSections`).

@@ -1,1 +1,0 @@
-- windows: the count on a tab and the button "Clear Quick Filters", which now always takes room in the toolbar, were never compiled or drawn there. Look at `tst_layoutview` (`tabsShowCounts`), `tst_appstyle` and `tst_outerfilters` (`quickFilters`, `searchStaysInANarrowWindow`, `toolbarAtEveryWidth`).
