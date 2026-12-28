@@ -123,6 +123,7 @@ highraven_add_library(highraven_ui
     style/IconFinder.cpp style/IconFinder.h
     style/IconLibrary.cpp style/IconLibrary.h
     style/Icons.cpp style/Icons.h
+    style/ImageFile.cpp style/ImageFile.h
     style/ImageIcon.cpp style/ImageIcon.h
     style/MessageView.cpp style/MessageView.h
     style/NoteBar.cpp style/NoteBar.h
