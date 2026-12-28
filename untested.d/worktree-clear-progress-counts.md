@@ -1,1 +1,1 @@
-- windows: the headings of the progress and of the tasks were never compiled or run there. Look at `tst_sessionwindows` (`detailsHaveOneCountInTheirHeadings`) and `tst_watchercommands`.
+- windows: the headings of the progress and of the tasks were never compiled or run there. Look at `tst_sessionwindows` (`detailsHaveOneCountInTheirHeadings`) and `tst_watchercommands`. The list of a resumed session is in `tst_sessionqueues` (`dropsTheTasksOfAResumedSession`).
