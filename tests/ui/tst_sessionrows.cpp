@@ -1564,7 +1564,7 @@ private slots:
         const RowDrawing with = arranged(1000);
         QVERIFY(partOf(with, "#7").rect.top() > partOf(with, "Second").rect.bottom());
 
-        useLook(live->data(), {.branches = SessionLook::Branches::Hidden});
+        useLook(live->data(), onOneLine({.branches = SessionLook::Branches::Hidden}));
         for (const int width : {1000, 500}) {
             const RowDrawing beside = arranged(width);
             QVERIFY(partOf(beside, "feature-branch").text.isEmpty());
@@ -1773,13 +1773,13 @@ private slots:
                 }
             }
         };
-        change(&SessionLook::state);
+        change(&SessionLook::state, Mark::Label);
         change(&SessionLook::status);
-        change(&SessionLook::title, SessionLook::Title::BelowWithState);
+        change(&SessionLook::title, SessionLook::Title::Beside);
         for (const auto field : {&SessionLook::project, &SessionLook::account, &SessionLook::agent,
                                  &SessionLook::machine})
             change(field, Field::Icon);
-        change(&SessionLook::pills, SessionLook::Pills::Left);
+        change(&SessionLook::pills, SessionLook::Pills::Right);
         change(&SessionLook::progress, SessionLook::Progress::Count);
         change(&SessionLook::branches, SessionLook::Branches::UpTo1);
         change(&SessionLook::pulls, SessionLook::Pulls::ChecksUnlessPassed,

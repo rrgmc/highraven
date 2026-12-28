@@ -235,7 +235,7 @@ private slots:
         add("shop", "a", "not_pushed");
         add("docs", "guide", "not_pushed");
         put(session);
-        look({});
+        look(onOneLine());
         QCOMPARE(linesAt(kWide), (QStringList{"shop · a", "docs · guide"}));
 
         add("shop", "b", "not_pushed");
@@ -289,7 +289,7 @@ private slots:
         session.forge.first().status.clear();
         session.forge.first().pulls = {pull};
         put(session);
-        look({});
+        look(onOneLine());
         QCOMPARE(linesAt(kWide),
                  (QStringList{"shop · a", "docs · guide", "shop · 2 more branches"}));
         QVERIFY(partOf(parts(kWide), "#7"));
@@ -304,7 +304,7 @@ private slots:
         commit.checks->total = commit.checks->passed = 2;
         session.forge.first().commit = commit;
         put(session);
-        look({});
+        look(onOneLine());
         QCOMPARE(linesAt(kWide),
                  (QStringList{"shop · a", "docs · guide", "shop · 2 more branches"}));
         look({.pulls = Pulls::ChecksUnlessPassed});
@@ -345,7 +345,7 @@ private slots:
             {well, well, well, well, well, well, well, well, {.mergeable = "conflicting"}});
         session.tasks = {{"Build all of it", Task::Status::InProgress, live->now()}};
         put(session);
-        look({});
+        look(onOneLine());
         QCOMPARE(heightAt(kWide), heightOf(10));
         look(SessionLayoutSet().find("compact")->look);
         QCOMPARE(heightAt(kWide), heightOf(2));
@@ -606,14 +606,14 @@ private slots:
     void noEmptyLine()
     {
         start({{"group", QJsonArray()}});
-        SessionLook choice{.project = Field::Hidden,
-                           .account = Field::Hidden,
-                           .agent = Field::Hidden,
-                           .machine = Field::Hidden,
-                           .branches = Branches::Hidden,
-                           .pulls = Pulls::Hidden,
-                           .context = Context::From80,
-                           .workingTime = false};
+        SessionLook choice = onOneLine({.project = Field::Hidden,
+                                        .account = Field::Hidden,
+                                        .agent = Field::Hidden,
+                                        .machine = Field::Hidden,
+                                        .branches = Branches::Hidden,
+                                        .pulls = Pulls::Hidden,
+                                        .context = Context::From80,
+                                        .workingTime = false});
         Session session = this->session(*two);
         session.category = {1, "Errands", "#3366cc", SessionCategory::Source::Manual};
         session.tokens.emplace();

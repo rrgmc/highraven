@@ -32,14 +32,14 @@ struct SessionLook {
     // "46%" with a pie, always or from 80%.
     enum class Context { Pie, From80, Hidden };
 
-    Mark state = Mark::Label;
+    Mark state = Mark::Symbol;
     Mark status = Mark::Label;
-    Title title = Title::Beside;
+    Title title = Title::BelowWithState;
     Field project = Field::Name;
     Field account = Field::Name;
     Field agent = Field::Name;
     Field machine = Field::Name;
-    Pills pills = Pills::Right;
+    Pills pills = Pills::Left;
     Progress progress = Progress::Line;
     Branches branches = Branches::All;
     Pulls pulls = Pulls::All;

@@ -720,7 +720,7 @@ Done when the lists look the same after the update as before it, one change of a
 
 Decided: the preview shows only invented sessions, with no switch for my own.
 
-Changed in December 2026: [fewer choices](design.md#the-choices) on one page, and the rows look the same in [all lists](design.md#the-rows-of-all-lists).
+Changed in December 2026: [fewer choices](design.md#the-choices) on one page, and the rows look the same in [all lists](design.md#the-rows-of-all-lists). Full has the title on a line of its own with the state as a symbol, and the pills at the left ([the built-in layouts](design.md#the-built-in-layouts)). On the phones only its state changed to a symbol, as the title and the pills are there already.
 
 Changed after trying it: one layout is edited in a dialog of its own, the state and the status can be hidden, new and built-in layouts have stripes, and a panel's settings show the preview. [The design](design.md#session-layouts) has how it is now.
 
