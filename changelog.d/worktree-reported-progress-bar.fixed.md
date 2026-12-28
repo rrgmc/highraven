@@ -1,2 +1,0 @@
-- The percentage that a session reports of its own, such as "~70%", shows again when the session also has a list of tasks. It has a bar, with a thin piece for each task under it. On the desktop, Android and iOS.
-- A progress report without a list of tasks has one whole bar, and no pieces.

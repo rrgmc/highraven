@@ -4,6 +4,29 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.12.0] - 2026-12-28
+
+### Changed
+
+- Many pull requests in the same state share one pill in a session's row, such as "9 merged".
+- The session details give each pull request a line of its own, with its title. A button shows the older ones.
+- In a narrow window or panel, the timeline of the session details scrolls with the rest.
+- The settings of High Raven and of the collector are simpler: a list of pages at the left, settings that belong together in one place, and what few people change under **More options**, which says how many of them you changed. The collector's pages say whether they are for this computer or for all of them.
+- Some settings are now one choice: what keeps High Raven in the menu bar or the notification area, the notifications of blocked and of merged pull requests and of sessions that need input, and how often summaries and progress are written. An interval of its own for progress no longer counts.
+- The machines whose sessions show notifications on a computer are chosen from a list, not typed.
+- The settings of High Raven lead to the session layouts, the pills, and what the collector tells you of.
+- The timeline of a session has a line where you last looked: all above it is new. It replaces the box **Since you last looked** in the details, on the desktop, Android and iOS.
+
+### Removed
+
+- The collector's settings no longer have how often tool calls are sent, how many prompts a summary reads, and how often an account's usage is read. They stay in the collector's `config.json`.
+
+### Fixed
+
+- The percentage of `/highraven-progress` goes by the time that the work took and the time left, so it no longer stands still through a long last step. Run the agent setup again on each computer to get it.
+- The percentage that a session reports of its own, such as "~70%", shows again when the session also has a list of tasks. It has a bar, with a thin piece for each task under it. On the desktop, Android and iOS.
+- A progress report without a list of tasks has one whole bar, and no pieces.
+
 ## [1.11.0] - 2026-12-27
 
 ### Added
