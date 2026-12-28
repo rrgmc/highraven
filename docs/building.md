@@ -33,7 +33,7 @@ It is in `mobile/android`, and shows the sessions of a collector that it is pair
 
 The APK is then `app/build/outputs/apk/debug/app-debug.apk`.
 
-Gradle refuses a file whose SHA-256 is not the one written down. That of Gradle itself is `distributionSha256Sum` in `gradle/wrapper/gradle-wrapper.properties`, and those of the libraries and plugins are in `gradle/verification-metadata.xml`. After changing a version:
+Gradle refuses a file whose SHA-256 is not the one written down. That of Gradle itself is `distributionSha256Sum` in `gradle/wrapper/gradle-wrapper.properties`, and those of the libraries and plugins are in `gradle/verification-metadata.xml`. Not covered is the Android system that Robolectric downloads by itself for the tests, and compares only with a checksum from the same server. Nothing of it gets into the app. After changing a version:
 
 1. Copy the hash of a new Gradle from [its page of checksums](https://gradle.org/release-checksums/).
 2. Add the hashes of what is new, which believes what is downloaded now, and look at the difference in git:

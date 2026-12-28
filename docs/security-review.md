@@ -363,6 +363,6 @@ There was no critical or high finding, 2 were medium and 14 low. None let somebo
 | N-13 | Low | A request with marks had no limit on entries, nor a session on unknown switches. | 500 entries, and 32 rows for a session. |
 | N-14 | Low | A machine could send usage readings of any number of accounts. | The 50 read last are kept for each machine. |
 | N-15 | Low | A session kept every ended subagent. | The newest 100 are kept. |
-| N-16 | Low | The Android build did not check what it downloaded. | The hashes of Gradle, the plugins and the libraries [are in the repository](building.md#the-android-app). |
+| N-16 | Low | The Android build did not check what it downloaded. | The hashes of Gradle, the plugins and the libraries [are in the repository](building.md#the-android-app). What Robolectric downloads for the tests is not covered. |
 
 **For a phone that was lost before this:** its token could fetch the tokens for GitHub and GitLab from a primary, so revoke those there if it may be in other hands.
