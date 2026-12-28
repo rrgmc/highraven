@@ -125,6 +125,7 @@ struct RowPart {
                             // light band glides along
     qreal share = 0;
     int stepsHeight = 0; // of steps under a meter; 0 for steps alone
+    int stepsGap = 0;    // between the two
     std::vector<std::pair<QColor, int>> segments;
     QString toolTip;
     QUrl link;
@@ -143,9 +144,6 @@ struct RowDrawing {
 
     const RowPart *partAt(const QPoint &position) const; // relative to the row
 };
-
-// Between a meter and the steps under it.
-inline constexpr int kBarsGap = 2;
 
 // The state's color, of medium lightness: for both themes, through RowStyle::inked() and fill().
 QColor colorOf(SessionState state);

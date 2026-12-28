@@ -265,9 +265,7 @@ private slots:
                 box->setCurrentIndex(i);
                 seen << drawn();
             }
-            // A narrow list has them at the left anyway.
-            const int same = !isWide && box->objectName() == "pillsPlace" ? 1 : 0;
-            QVERIFY2(seen.removeDuplicates() == same, qPrintable(box->objectName()));
+            QVERIFY2(seen.removeDuplicates() == 0, qPrintable(box->objectName()));
             box->setCurrentIndex(0);
         }
         for (const auto &[pill, choice] : pillChoices) {
