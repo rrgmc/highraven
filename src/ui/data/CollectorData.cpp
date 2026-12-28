@@ -169,6 +169,14 @@ void CollectorData::setFoldsBranches(bool folds)
     emit foldsBranchesChanged();
 }
 
+void CollectorData::setFoldsSummaries(bool folds)
+{
+    if (folds == m_foldsSummaries)
+        return;
+    m_foldsSummaries = folds;
+    emit foldsSummariesChanged();
+}
+
 void CollectorData::setLinkTemplates(const LinkTemplates &templates)
 {
     if (templates == m_linkTemplates)

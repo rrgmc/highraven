@@ -285,6 +285,11 @@ void MainWindow::Private::load()
             state.foldsBranches = services.data->foldsBranches();
             saveSoon.start();
         });
+        services.data->setFoldsSummaries(state.foldsSummaries);
+        connect(services.data, &CollectorData::foldsSummariesChanged, q, [this] {
+            state.foldsSummaries = services.data->foldsSummaries();
+            saveSoon.start();
+        });
     }
     const QStringList open = state.open;
     const QString current = state.current;
@@ -477,7 +482,8 @@ void MainWindow::Private::buildMenus()
         });
         view->addAction(pause);
         if (appBar) {
-            view->addAction(appBar->foldAction());
+            view->addAction(appBar->foldBranchesAction());
+            view->addAction(appBar->foldSummariesAction());
             view->addSeparator();
             view->addAction(appBar->accountsAction());
             if (QAction *usage = appBar->usageAction())
