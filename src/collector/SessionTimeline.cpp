@@ -1183,6 +1183,36 @@ qint64 SessionTimeline::countedIn(Time from, Time to, const HoursCount &count) c
     return toSeconds(counted);
 }
 
+TasksRest SessionTimeline::tasksRest() const
+{
+    if (m_session.tasks.isEmpty() || !isSet(m_session.tasksSince))
+        return {};
+    const auto rests = [](const Stretch &stretch) {
+        return stretch.spent != Spent::Working && stretch.spent != Spent::Background;
+    };
+    // The rest that goes on: several stretches when a finished turn became idle.
+    auto open = m_stretches.end();
+    while (open != m_stretches.begin() && rests(*std::prev(open)))
+        --open;
+
+    const Time from = m_session.tasksSince;
+    const Time done = m_session.stepsDoneAt();
+    std::chrono::milliseconds before{0};
+    std::chrono::milliseconds after{0};
+    for (auto it = m_stretches.begin(); it != m_stretches.end(); ++it) {
+        if (!rests(*it))
+            continue;
+        // The one that goes on is over for the finished steps alone.
+        const bool isOpen = it >= open;
+        const auto next = it + 1;
+        const Time end = next == m_stretches.end() ? std::max(it->from, done) : next->from;
+        before += std::max(0ms, std::min(end, done) - std::max(it->from, from));
+        if (!isOpen)
+            after += std::max(0ms, end - std::max(it->from, std::max(from, done)));
+    }
+    return {toSeconds(before), toSeconds(after), open == m_stretches.end() ? kNoTime : open->from};
+}
+
 std::vector<SessionTimeline::Span>
 SessionTimeline::activeSpans(Time now, std::chrono::milliseconds quiet) const
 {

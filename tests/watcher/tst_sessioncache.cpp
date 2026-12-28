@@ -69,6 +69,7 @@ private slots:
     void changedRepositories();
     void whenASummaryIsDue();
     void whenItsProgressIsDue();
+    void leavesRestsOutOfThePace();
     void survivesARestart();
     void writesOnlyWhatChanged();
     void goesWithItsSession();
@@ -277,6 +278,48 @@ void SessionCacheTest::whenASummaryIsDue()
     QVERIFY(!session.isSummaryDue(15min, kMorning.addDays(1).addSecs(60)));
 }
 
+void SessionCacheTest::leavesRestsOutOfThePace()
+{
+    using namespace std::chrono_literals;
+    CachedSession session;
+    const auto record = [&session](AgentEvent event, std::chrono::minutes at) {
+        event.event.time = Time(at);
+        session.record(event, 5);
+    };
+    const auto plan = [](const QJsonObject &input) {
+        return *readAgentEvent(
+            hook(1, u"PostToolUse"_s,
+                 {{"tool_name"_L1, "mcp__ccd_turn__update_plan"_L1}, {"tool_input"_L1, input}}));
+    };
+    const auto step = [](const QString &text, const QString &status) {
+        return QJsonObject{{"content"_L1, text}, {"status"_L1, status}};
+    };
+    const QJsonObject next{{"advance"_L1, true}};
+
+    // It worked for 4 minutes, rested for 10 hours, and worked for 6 more.
+    record(prompt(u"build it"_s), 60min);
+    record(plan({{"items"_L1,
+                  QJsonArray{step(u"Build"_s, u"in_progress"_s), step(u"Test"_s, u"pending"_s),
+                             step(u"Ship"_s, u"pending"_s)}}}),
+           60min);
+    record(stop(u"half of it"_s), 64min);
+    QCOMPARE(session.tasksRest, (TasksRest{.since = Time(64min)}));
+    record(prompt(u"go on"_s), 664min);
+    QCOMPARE(session.tasksRest, (TasksRest{.step = 10 * 3600}));
+    record(plan(next), 670min);
+    QCOMPARE(session.tasksRest, (TasksRest{.done = 10 * 3600}));
+    QCOMPARE(session.tasksLeft(Time(672min)), std::chrono::milliseconds(18min));
+    // While it rests, what is left stays as it is.
+    record(stop(u"more of it"_s), 673min);
+    QCOMPARE(session.tasksLeft(Time(900min)), std::chrono::milliseconds(17min));
+    // Work in the background is no rest.
+    record(prompt(u"go on"_s), 673min);
+    AgentEvent atWork = stop(u"it runs"_s);
+    atWork.event.background = true;
+    record(atWork, 674min);
+    QVERIFY(!isSet(session.tasksRest.since));
+}
+
 void SessionCacheTest::survivesARestart()
 {
     QJsonObject before;
@@ -307,6 +350,7 @@ void SessionCacheTest::survivesARestart()
         session.progressChanged = true;
         session.tasksSince = Time(1s);
         session.tasksAt = Time(2s);
+        session.tasksRest = {.done = 4, .step = 5, .since = Time(6s)};
         session.compactedAt = Time(3s);
         session.reportAsked = Report::Progress;
         session.reportTurn = true;
