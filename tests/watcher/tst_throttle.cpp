@@ -48,6 +48,7 @@ private slots:
     void repositories();
     void pullRequests();
     void tasks();
+    void reportsThatGoOn();
     void aSubagentsQuestion();
     void afterAToolThatBegan();
     void aSubagentAfterTheTurn();
@@ -124,6 +125,16 @@ void ThrottleTest::tasks()
     Event changed = tool(kStart + 1s);
     changed.tasks.emplace(); // that there is none any more is news too
     QVERIFY(throttle.passes(changed));
+    QVERIFY(!throttle.passes(tool(kStart + 2s)));
+}
+
+void ThrottleTest::reportsThatGoOn()
+{
+    Throttle throttle(30s);
+    QVERIFY(throttle.passes(made(EventType::TurnStart, kStart)));
+    Event resumed = tool(kStart + 1s); // right after my answer
+    resumed.resumes = ResumedReports{.areSummaries = false, .everySeconds = 600};
+    QVERIFY(throttle.passes(resumed));
     QVERIFY(!throttle.passes(tool(kStart + 2s)));
 }
 

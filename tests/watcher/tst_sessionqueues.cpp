@@ -848,6 +848,8 @@ void SessionQueuesTest::theirPause()
     cron(u"CronCreate"_s, again);
     stop(u"60%"_s + every);
     const CachedSession::Schedule first = schedule();
+    for (const Event &event : std::as_const(m_fixture->sink.events))
+        QVERIFY(!event.resumes); // the prompt set it up, and the report says so
     QCOMPARE(schedule().everySeconds, skill.endsWith("summary"_L1) || !every.isEmpty() ? 300 : 0);
     QVERIFY(isSet(first.until));
 
@@ -867,8 +869,15 @@ void SessionQueuesTest::theirPause()
     cron(u"CronCreate"_s, again);
     QTRY_VERIFY(isDone());
     QCOMPARE(schedule().everySeconds, goesOn ? 300 : 0);
-    if (goesOn)
+    // The collector learns it at once: the next report can be a long turn away.
+    const std::optional<ResumedReports> resumes = m_fixture->sink.events.last().resumes;
+    QCOMPARE(resumes.has_value(), goesOn);
+    if (goesOn) {
         QCOMPARE(schedule(), first); // also when it ends
+        QCOMPARE(*resumes, (ResumedReports{.areSummaries = skill.endsWith("summary"_L1),
+                                           .everySeconds = 300,
+                                           .until = first.until}));
+    }
 }
 
 // What it writes between two tools, only while reports come at an interval.

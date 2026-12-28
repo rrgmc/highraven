@@ -55,12 +55,26 @@ struct ReportSchedule {
 
     bool operator==(const ReportSchedule &) const = default;
 };
-// By a report of `at`. Nothing when none is to come any more: the time is over, or one was left
-// out.
+// By a report of `at`, or by when they went on after a pause. Nothing when none is to come any
+// more: the time is over, or one was left out.
 std::optional<ReportSchedule> scheduleAfter(Time at, int everySeconds, Time until, Time now);
 
-// How long a report shows at most once I asked something else, counted from the report: so many of
-// its intervals, or this time for one that names none.
+// The reports of a session go on at their interval, after they paused while a question waited for
+// me.
+struct ResumedReports {
+    bool areSummaries = false; // else those of its progress
+    int everySeconds = 0;
+    Time until{}; // as in Progress
+
+    QJsonObject toJson() const;
+    // Nothing without an interval, or for reports that are not known.
+    static std::optional<ResumedReports> fromJson(const QJsonObject &json);
+    bool operator==(const ResumedReports &) const = default;
+};
+
+// How long a report shows at most once I asked something else, counted from the report,
+// or from when they went on after a pause: so many of its intervals, or this time for one that
+// names none.
 inline constexpr int kIntervalsShown = 3;
 inline constexpr std::chrono::hours kOutdatedReportShows{1};
 
