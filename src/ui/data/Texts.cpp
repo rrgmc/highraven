@@ -509,6 +509,11 @@ QString needInput(int count)
     return count == 1 ? tr("1 needs input") : tr("%1 need input").arg(count);
 }
 
+QString possiblyStuck(int count)
+{
+    return tr("%1 possibly stuck").arg(count);
+}
+
 QString forgeTrouble(const ForgeTrouble &trouble, Time now)
 {
     const QString owners = trouble.owners.join(", "_L1);

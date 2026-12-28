@@ -7,8 +7,9 @@ class QItemSelectionModel;
 namespace highraven
 {
 
-// One column of a session list whose groups are side by side: the rows of one group of the first
-// level, its heading first. The whole list makes the rows, and says what can be dropped where.
+// One column of a session list whose groups are side by side, or in tabs: the rows of one group of
+// the first level, its heading first, which a tab has in its place. The whole list makes the rows,
+// and says what can be dropped where.
 class SessionColumnModel : public SessionRowModel
 {
     Q_OBJECT
@@ -18,9 +19,12 @@ public:
     SessionColumnModel(SessionListModel &whole, const QItemSelectionModel &selection,
                        QObject *parent = nullptr);
 
-    // Shows these rows of the whole list, and what their drawing goes by.
-    void take(int first, int count);
-    int first() const { return m_first; }
+    // Shows the group with these rows of the whole list, and what their drawing goes by.
+    void take(int heading, int count, bool showsHeading);
+    void clear() { take(0, 0, true); }
+    int first() const { return m_first; } // of those that it shows
+    int heading() const { return m_heading; }
+    bool showsHeading() const { return m_first == m_heading; }
 
     QModelIndex inWhole(const QModelIndex &index) const;
     // Whether the whole list has a current row, in any column.
@@ -42,6 +46,7 @@ private:
     SessionListModel &m_whole;
     const QItemSelectionModel &m_selection;
     int m_first = 0;
+    int m_heading = 0;
 };
 
 } // namespace highraven

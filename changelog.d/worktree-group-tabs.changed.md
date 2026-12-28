@@ -1,0 +1,1 @@
+- **Show the groups side by side** in **Edit Panel…** is now a choice of three, **Show the groups**. A list that had its groups side by side shows them one under the other again: choose **Side by side** there once more.

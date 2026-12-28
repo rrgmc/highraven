@@ -94,6 +94,13 @@ SessionListPanel::SessionListPanel(const PanelServices &services, QWidget *paren
         view->setDragDropOverwriteMode(m_view->dragDropOverwriteMode());
         listenTo(view);
     });
+    connect(m_columns, &SessionColumns::tabChosen, this, &SessionListPanel::settingsChanged);
+    connect(m_columns, &SessionColumns::tabMenuWanted, this,
+            [this](const QModelIndex &heading, const QPoint &position) {
+                QMenu menu(this);
+                fillMenu(&menu, heading);
+                menu.exec(position);
+            });
     connect(m_view->selectionModel(), &QItemSelectionModel::selectionChanged, this,
             &SessionListPanel::takeSelection);
     // When the model starts again, a selected row that is gone tells nothing.
@@ -170,11 +177,12 @@ void SessionListPanel::repaintRows()
 
 void SessionListPanel::placeGroups()
 {
-    const bool areColumns = m_model->settings().showsColumns();
-    if (areColumns == m_columns->isOn())
+    const GroupView view = m_model->settings().shownView();
+    if (view == m_columns->shown())
         return;
+    const bool areColumns = view != GroupView::List;
     const bool hadFocus = m_lists->currentWidget()->hasFocus();
-    m_columns->setOn(areColumns);
+    m_columns->setShown(view);
     m_lists->setCurrentWidget(areColumns ? static_cast<QWidget *>(m_columns) : m_view);
     setFocusProxy(m_lists->currentWidget());
     if (hadFocus)
@@ -380,6 +388,7 @@ void SessionListPanel::resizeEvent(QResizeEvent *event)
 
 void SessionListPanel::showSession(const QString &session)
 {
+    const QString tab = m_model->settings().groupTab;
     if (m_model->expandTo(session))
         emit settingsChanged();
     const QModelIndex index = m_model->index(m_model->rowOf(session), 0);
@@ -390,6 +399,8 @@ void SessionListPanel::showSession(const QString &session)
         m_columns->reveal(index);
     else
         m_view->scrollTo(index);
+    if (m_model->settings().groupTab != tab)
+        emit settingsChanged();
     focusList();
     emit selectedSessionPicked();
     tellSelectedByUser();
@@ -469,13 +480,14 @@ void SessionListPanel::fillMenu(QMenu *menu, const QModelIndex &index)
 {
     const SessionRow *row = m_model->at(index);
     if (row && row->isGroup) {
-        menu->addAction(row->isCollapsed ? tr("Expand") : tr("Collapse"), this,
-                        [this, path = row->path, isCollapsed = row->isCollapsed] {
-                            collapse(path, !isCollapsed);
-                        });
-        const bool isColumn = m_columns->isOn() && row->depth == 0;
+        const bool isFirst = row->depth == 0;
+        if (!isFirst || m_columns->shown() != GroupView::Tabs)
+            menu->addAction(row->isCollapsed ? tr("Expand") : tr("Collapse"), this,
+                            [this, path = row->path, isCollapsed = row->isCollapsed] {
+                                collapse(path, !isCollapsed);
+                            });
         QAction *pinned = menu->addAction(
-            isColumn ? tr("Pin to the Left") : tr("Pin to Top"), this,
+            m_columns->isOn() && isFirst ? tr("Pin to the Left") : tr("Pin to Top"), this,
             [this, path = row->path, isPinned = row->isPinned] { pin(path, !isPinned); });
         pinned->setObjectName(u"pinGroup"_s);
         pinned->setCheckable(true);
@@ -511,7 +523,8 @@ void SessionListPanel::fillMenu(QMenu *menu, const QModelIndex &index)
                                       FieldPills::fieldsOf(sessions.first()->session));
         menu->addSeparator();
     }
-    if (!m_model->settings().group.isEmpty()) {
+    const qsizetype tabLevels = m_columns->shown() == GroupView::Tabs ? 1 : 0;
+    if (m_model->settings().group.size() > tabLevels) {
         const auto all = [&](const QString &text, bool areCollapsed) {
             menu->addAction(text, this, [this, areCollapsed] {
                 m_model->setAllCollapsed(areCollapsed);

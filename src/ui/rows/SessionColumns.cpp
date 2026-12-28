@@ -1,8 +1,10 @@
 #include "ui/rows/SessionColumns.h"
 
 #include "dialogs/Colors.h"
+#include "dialogs/TabList.h"
 #include "ui/data/SessionColumnModel.h"
 #include "ui/data/SessionContext.h"
+#include "ui/rows/GroupTabBar.h"
 #include "ui/rows/SessionColumnView.h"
 #include "ui/rows/SessionDelegate.h"
 
@@ -26,6 +28,7 @@ namespace
 {
 
 constexpr int kGap = 1;       // a line between two columns
+constexpr int kTabList = 18;  // the button that lists all tabs
 constexpr int kDragEdge = 36; // how near to an end a drag scrolls
 constexpr int kDragStep = 12;
 constexpr auto kDragPause = 20ms;
@@ -36,6 +39,7 @@ struct SessionColumns::Link {
     QItemSelectionModel &whole;
     QString anchor;        // the key of the row where a range begins
     bool isTaking = false; // the columns take what the whole list has, and tell it nothing
+    bool areTabs = false;
 };
 
 // The selection of one column's view. What the user does in it is done to that of the whole list,
@@ -66,6 +70,9 @@ public:
         if (!command.testFlag(Current) && !whole.isEmpty())
             m_link.anchor =
                 static_cast<const RowModel *>(m_link.whole.model())->keyAt(whole.first().top());
+        // Nothing is added to what is selected out of sight, in another tab.
+        if (m_link.areTabs && !hasSelection())
+            command |= Clear;
         m_link.whole.select(whole, command);
     }
 
@@ -109,20 +116,49 @@ protected:
     }
 };
 
+// The row of the tabs. They can be narrower than it.
+class SessionColumns::Strip : public QWidget
+{
+public:
+    using QWidget::QWidget;
+
+protected:
+    void paintEvent(QPaintEvent * /*event*/) override
+    {
+        QPainter painter(this);
+        GroupTabBar::paintBand(painter, rect(), palette());
+    }
+};
+
 SessionColumns::SessionColumns(SessionListModel &whole, QItemSelectionModel &selection,
                                const SessionContext &context, QWidget *parent)
     : QScrollArea(parent),
       m_whole(whole),
       m_selection(selection),
       m_context(context),
-      m_link(new Link{selection, {}, false}),
-      m_ground(new Ground)
+      m_link(new Link{selection, {}, false, false}),
+      m_ground(new Ground),
+      m_strip(new Strip(this)),
+      m_tabs(new GroupTabBar(whole, context, m_strip)),
+      m_tabList(new TabList(m_tabs, m_strip))
 {
     setFrameShape(QFrame::NoFrame);
     setFocusPolicy(Qt::NoFocus); // the columns have it
     setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     setWidget(m_ground);
+    m_strip->hide();
 
+    connect(m_tabs, &QTabBar::currentChanged, this, [this](int tab) {
+        goToTab(size_t(tab));
+        chooseTab(m_columns[size_t(tab)].view);
+    });
+    // Also when it was in front already, in place of the chosen one.
+    connect(m_tabs, &QTabBar::tabBarClicked, this, [this](int tab) {
+        if (tab >= 0 && tab == m_tabs->currentIndex())
+            chooseTab(m_columns[size_t(tab)].view);
+    });
+    connect(m_tabs, &GroupTabBar::menuWanted, this, &SessionColumns::tabMenuWanted);
+    connect(m_tabList, &TabList::neededChanged, this, &SessionColumns::placeTabs);
     connect(&whole, &RowModel::aboutToUpdate, this, [this] { m_isChanging = true; });
     // After every look at the sessions, also when only the settings are new.
     connect(&whole, &SessionListModel::countsChanged, this, &SessionColumns::takeRows);
@@ -180,19 +216,26 @@ SessionColumns::Column SessionColumns::make()
     connect(view, &SessionColumnView::sidewaysPressed, this,
             [this, view](int step, bool extends) { goSideways(view, step, extends); });
     connect(view, &SessionColumnView::rangeWanted, this, &SessionColumns::selectRange);
-    connect(view, &SessionColumnView::allWanted, this, [this] {
-        m_selection.select({m_whole.index(0), m_whole.index(m_whole.rowCount() - 1)},
+    connect(view, &SessionColumnView::allWanted, this, [this, model = column.model] {
+        const int first = areTabs() ? model->first() : 0;
+        const int count = areTabs() ? model->rowCount() : m_whole.rowCount();
+        m_selection.select({m_whole.index(first), m_whole.index(first + count - 1)},
                            QItemSelectionModel::ClearAndSelect);
     });
+    connect(view, &QListView::pressed, this, [this, view] { chooseTab(view); });
+    connect(view, &RowListView::currentMoved, this, [this, view] { chooseTab(view); });
     emit columnMade(view);
     return column;
 }
 
-void SessionColumns::setOn(bool on)
+void SessionColumns::setShown(GroupView view)
 {
-    if (on == m_isOn)
+    if (view == m_shown)
         return;
-    m_isOn = on;
+    m_shown = view;
+    m_link->areTabs = areTabs();
+    m_front = 0;
+    m_frontPath.clear();
     m_link->anchor = m_whole.keyAt(m_selection.currentIndex().row());
     takeRows();
 }
@@ -200,7 +243,7 @@ void SessionColumns::setOn(bool on)
 void SessionColumns::takeRows()
 {
     m_isChanging = false;
-    if (!m_isOn && m_columns.empty())
+    if (!isOn() && m_columns.empty())
         return;
 
     // What the user looks at stays where it is, also when a column comes before it.
@@ -220,11 +263,12 @@ void SessionColumns::takeRows()
     const bool hadFocus = focused < m_columns.size();
 
     std::vector<Column> before = std::exchange(m_columns, {});
+    const size_t countBefore = before.size();
     {
         const QScopedValueRollback taking(m_link->isTaking, true);
         const std::vector<SessionRow> &rows = m_whole.rows();
         const auto isHeading = [](const SessionRow &row) { return row.isGroup && row.depth == 0; };
-        auto start = m_isOn ? std::ranges::find_if(rows, isHeading) : rows.end();
+        auto start = isOn() ? std::ranges::find_if(rows, isHeading) : rows.end();
         while (start != rows.end()) {
             const auto end = std::find_if(start + 1, rows.end(), isHeading);
             const auto known = std::ranges::find(before, start->path, &Column::path);
@@ -236,13 +280,21 @@ void SessionColumns::takeRows()
                 column = make();
                 column.path = start->path;
             }
-            column.model->take(int(start - rows.begin()), int(end - start));
+            const int heading = int(start - rows.begin());
+            column.model->take(heading, int(end - start), !areTabs());
             column.view->setAccessibleName(
-                column.model->index(0).data(Qt::AccessibleTextRole).toString());
+                m_whole.index(heading).data(Qt::AccessibleTextRole).toString());
             m_columns.push_back(column);
             start = end;
         }
     }
+    if (areTabs() && !m_columns.empty()) {
+        if (before.size() == countBefore) // other groups altogether
+            m_front = 0;
+        m_front = frontOf();
+        m_frontPath = m_columns[m_front].path;
+    }
+    takeTabs();
     // By itself, a view would scroll to a row that is only new in its column.
     for (const Column &column : m_columns)
         column.view->setAutoScroll(false);
@@ -256,8 +308,10 @@ void SessionColumns::takeRows()
         horizontalScrollBar()->setValue(known->view->x() - offset);
 
     // As in one list, the keys go on with the current row, also when it is in another column now.
+    // From a tab they do not follow it.
     if (hadFocus && !m_columns.empty()) {
-        const Column *current = columnOf(m_selection.currentIndex().row());
+        const Column *current =
+            areTabs() ? &m_columns[m_front] : columnOf(m_selection.currentIndex().row());
         if (!current)
             current = &m_columns[std::min(focused, m_columns.size() - 1)];
         current->view->setFocus();
@@ -265,16 +319,75 @@ void SessionColumns::takeRows()
     const QScopedValueRollback taking(m_link->isTaking, true);
     for (Column &gone : before) {
         gone.view->hide();
-        gone.model->take(0, 0);
+        gone.model->clear();
         gone.view->verticalScrollBar()->setValue(0);
         gone.path.clear();
         m_spare.push_back(gone);
     }
 }
 
+size_t SessionColumns::frontOf() const
+{
+    for (const QString &path : {m_whole.settings().groupTab, m_frontPath}) {
+        const auto found = std::ranges::find(m_columns, path, &Column::path);
+        if (found != m_columns.end())
+            return size_t(found - m_columns.begin());
+    }
+    return std::min(m_front, m_columns.size() - 1);
+}
+
+void SessionColumns::takeTabs()
+{
+    const bool areShown = areTabs() && !m_columns.empty();
+    std::vector<int> headings;
+    if (areShown) {
+        for (const Column &column : m_columns)
+            headings.push_back(column.model->heading());
+        m_tabs->setFont(m_columns.front().view->font()); // as the headings of a list
+    }
+    m_tabs->take(headings, areShown ? int(m_front) : -1);
+    m_strip->setVisible(areShown);
+    placeTabs();
+}
+
+void SessionColumns::placeTabs()
+{
+    const QSize tabs = m_tabs->sizeHint();
+    const int height = m_strip->isHidden() ? 0 : tabs.height();
+    const int list = m_tabList->isHidden() ? 0 : kTabList;
+    m_strip->setGeometry(0, 0, width(), height);
+    // No wider than they need: with more room, the style of macOS puts them in the middle.
+    m_tabs->setGeometry(0, 0, std::min(tabs.width(), width() - list), height);
+    m_tabList->setGeometry(width() - list, (height - list) / 2, list, list);
+    setViewportMargins(0, height, 0, 0);
+}
+
+void SessionColumns::goToTab(size_t at)
+{
+    if (!areTabs() || at >= m_columns.size() || at == m_front)
+        return;
+    const bool hadFocus = m_columns[m_front].view->hasFocus();
+    m_front = at;
+    m_frontPath = m_columns[at].path;
+    takeTabs();
+    arrange();
+    placeFocus();
+    if (hadFocus)
+        m_columns[at].view->setFocus();
+}
+
+void SessionColumns::chooseTab(const SessionColumnView *view)
+{
+    const auto at = std::ranges::find(m_columns, view, &Column::view);
+    if (!areTabs() || at == m_columns.end() || at->path == m_whole.settings().groupTab)
+        return;
+    m_whole.setGroupTab(at->path);
+    emit tabChosen();
+}
+
 void SessionColumns::takeSelection()
 {
-    if (!m_isOn || m_isChanging)
+    if (!isOn() || m_isChanging)
         return;
     const QScopedValueRollback taking(m_link->isTaking, true);
     const QItemSelection selected = m_selection.selection();
@@ -294,7 +407,7 @@ void SessionColumns::takeSelection()
 
 void SessionColumns::takeCurrent()
 {
-    if (!m_isOn || m_isChanging)
+    if (!isOn() || m_isChanging)
         return;
     const QScopedValueRollback taking(m_link->isTaking, true);
     const int row = m_selection.currentIndex().row();
@@ -321,6 +434,8 @@ const SessionColumns::Column *SessionColumns::columnOf(int row) const
 void SessionColumns::placeFocus()
 {
     const Column *current = columnOf(m_selection.currentIndex().row());
+    if (areTabs() && !m_columns.empty())
+        current = &m_columns[m_front];
     if (!current && !m_columns.empty())
         current = &m_columns.front();
     for (const Column &column : m_columns)
@@ -334,6 +449,16 @@ void SessionColumns::arrange()
         m_ground->used = 0;
         m_ground->resize(viewport()->size());
         m_ground->update();
+        return;
+    }
+    if (areTabs()) {
+        m_ground->used = 0;
+        m_ground->resize(viewport()->size());
+        SessionColumnView *front = m_columns[m_front].view;
+        front->setGeometry(m_ground->rect());
+        front->show();
+        for (const Column &column : m_columns)
+            column.view->setVisible(column.view == front);
         return;
     }
     const int room = viewport()->width();
@@ -367,6 +492,7 @@ void SessionColumns::arrange()
 void SessionColumns::resizeEvent(QResizeEvent *event)
 {
     QScrollArea::resizeEvent(event);
+    placeTabs();
     arrange();
 }
 
@@ -379,6 +505,10 @@ void SessionColumns::showEvent(QShowEvent *event)
 
 void SessionColumns::bringInSight(const SessionColumnView &view)
 {
+    if (areTabs()) {
+        goToTab(size_t(std::ranges::find(m_columns, &view, &Column::view) - m_columns.begin()));
+        return;
+    }
     QScrollBar *bar = horizontalScrollBar();
     const int left = view.x();
     const int right = left + view.width() - viewport()->width();
@@ -396,6 +526,8 @@ void SessionColumns::reveal(const QModelIndex &index)
         return;
     }
     bringInSight(*column->view);
+    if (areTabs())
+        m_whole.setGroupTab(column->path);
     column->view->scrollTo(column->model->index(index.row() - column->model->first()));
 }
 
@@ -405,10 +537,15 @@ void SessionColumns::goSideways(const SessionColumnView *from, int step, bool ex
     const auto to = at - m_columns.begin() + step;
     if (at == m_columns.end() || to < 0 || to >= std::ssize(m_columns))
         return;
+    if (areTabs() && extends) // it would select what is out of sight
+        return;
     const Column column = m_columns[size_t(to)];
     const QModelIndex current = from->currentIndex();
+    const int height = from->visualRect(current).center().y();
+    if (areTabs())
+        bringInSight(*column.view); // it has no size before
     const QPersistentModelIndex target =
-        column.view->rowBeside(from->visualRect(current).center().y(), current.row() == 0);
+        column.view->rowBeside(height, !areTabs() && current.row() == 0);
     if (extends) {
         m_selection.setCurrentIndex(inWhole(target), QItemSelectionModel::NoUpdate);
         selectRange(QItemSelectionModel::SelectCurrent);
@@ -427,10 +564,14 @@ void SessionColumns::selectRange(QItemSelectionModel::SelectionFlags command)
     if (!current.isValid())
         return;
     int from = m_whole.rowOf(m_link->anchor);
-    if (from < 0) { // it is gone
+    if (from < 0 || (areTabs() && columnOf(from) != columnOf(current.row()))) { // out of reach
         from = current.row();
         m_link->anchor = m_whole.keyAt(from);
     }
+    // As in ColumnSelection::select().
+    if (const Column *column = columnOf(current.row());
+        areTabs() && column && !column->selection->hasSelection())
+        command |= QItemSelectionModel::Clear;
     m_selection.select({m_whole.index(std::min(from, current.row())),
                         m_whole.index(std::max(from, current.row()))},
                        command);
@@ -446,6 +587,7 @@ void SessionColumns::repaintAll()
 {
     for (const Column &column : m_columns)
         column.view->viewport()->update();
+    m_tabs->update();
 }
 
 // A drag scrolls a column down by itself, and here the columns sideways.

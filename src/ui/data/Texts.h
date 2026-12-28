@@ -97,6 +97,8 @@ QString background(int subagents, const QString &waitPr, bool otherWork);
 QString howToOpen(const QString &agent);
 // "1 needs input", "3 need input".
 QString needInput(int count);
+// "2 possibly stuck".
+QString possiblyStuck(int count);
 // Which token does not work, what that means and when it is tried again, in sentences.
 QString forgeTrouble(const ForgeTrouble &trouble, Time now);
 // "May need you", for an entry whose state is a guess.

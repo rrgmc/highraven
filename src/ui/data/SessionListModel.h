@@ -128,7 +128,9 @@ public:
     void setCollapsed(const QString &path, bool isCollapsed);
     void setAllCollapsed(bool areCollapsed);
     void setPinned(const QString &path, bool isPinned);
-    void setDetailsShare(int percent) { m_settings.detailsShare = percent; } // no row changes
+    // No row changes with these two.
+    void setDetailsShare(int percent) { m_settings.detailsShare = percent; }
+    void setGroupTab(const QString &path) { m_settings.groupTab = path; }
 
     // Whether the filters and the search let the session in, also while nobody sees the panel.
     bool letsIn(const QString &session) const;

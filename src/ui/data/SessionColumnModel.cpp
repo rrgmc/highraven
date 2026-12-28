@@ -14,16 +14,17 @@ SessionColumnModel::SessionColumnModel(SessionListModel &whole,
 {
 }
 
-void SessionColumnModel::take(int first, int count)
+void SessionColumnModel::take(int heading, int count, bool showsHeading)
 {
     const bool isNewLook = m_look != m_whole.look() || m_rowsLook != m_whole.rowsLook();
     m_settings = m_whole.settings();
     m_look = m_whole.look();
     m_rowsLook = m_whole.rowsLook();
     m_attention = m_whole.attention();
-    m_first = first;
-    const auto begin = m_whole.rows().begin() + first;
-    std::vector<SessionRow> rows(begin, begin + count);
+    m_heading = heading;
+    m_first = showsHeading ? heading : heading + 1;
+    const auto begin = m_whole.rows().begin();
+    std::vector<SessionRow> rows(begin + m_first, begin + heading + count);
     // Under its heading a column is a list of its own, so nothing in it is indented for that group.
     for (SessionRow &row : rows)
         row.depth = std::max(0, row.depth - 1);
@@ -46,7 +47,7 @@ Qt::ItemFlags SessionColumnModel::flags(const QModelIndex &index) const
 {
     if (index.isValid())
         return m_whole.flags(inWhole(index));
-    const SessionRow *heading = at(0);
+    const SessionRow *heading = rowCount() > 0 ? m_whole.at(m_heading) : nullptr;
     return heading && heading->category ? Qt::ItemIsDropEnabled : Qt::NoItemFlags;
 }
 
@@ -66,7 +67,9 @@ QMimeData *SessionColumnModel::mimeData(const QModelIndexList &indexes) const
 
 QModelIndex SessionColumnModel::dropTarget(int row, const QModelIndex &parent) const
 {
-    return inWhole(parent.isValid() ? parent : index(std::max(0, row - 1), 0));
+    if (parent.isValid())
+        return inWhole(parent);
+    return row > 0 ? inWhole(index(row - 1, 0)) : m_whole.index(m_heading, 0);
 }
 
 bool SessionColumnModel::canDropMimeData(const QMimeData *mime, Qt::DropAction action, int row,
