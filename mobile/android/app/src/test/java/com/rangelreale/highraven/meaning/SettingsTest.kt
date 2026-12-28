@@ -103,6 +103,25 @@ class SettingsTest {
     }
 
     @Test
+    fun theSecondOrderAndTheFinishedOnesAreNamedOnlyWhenChosen() {
+        fun read(stored: String) = SessionListSettings.fromJson(json(stored))
+        val keys = listOf("then_by", "then_reversed", "finished")
+        fun SessionListSettings.written() = toJson().filterKeys { it in keys }
+        assertEquals(emptyMap<String, Any>(), read("{}").written())
+        val chosen = read("{}").copy(thenBy = SessionOrder.Start, thenReversed = true, finished = FinishedPlace.Last)
+        val stored = json("""{"then_by": "start", "then_reversed": true, "finished": "last"}""")
+        assertEquals(stored.toMap(), chosen.written())
+        assertEquals(chosen, read(stored.toString()).copy(stored = NoJson))
+        assertEquals(JsonPrimitive("title"), chosen.copy(thenBy = SessionOrder.Title).written()["then_by"])
+        // Of a newer version, until another one is chosen.
+        val newer = read("""{"then_by": "luck", "finished": "middle"}""")
+        assertEquals(SessionOrder.LastActivity to FinishedPlace.ByStatus, newer.thenBy to newer.finished)
+        assertEquals(json("""{"then_by": "luck", "finished": "middle"}""").toMap(), newer.written())
+        // An order of one way decides nothing between two that are alike.
+        assertEquals(SessionOrder.LastActivity, read("""{"then_by": "status"}""").thenBy)
+    }
+
+    @Test
     fun aViewNamesItsLayoutOnlyWhenItHasOne() {
         fun read(stored: String) = SessionListSettings.fromJson(json(stored))
         assertEquals("" to false, read("{}").let { it.layout to ("layout" in it.toJson()) })

@@ -50,6 +50,7 @@ import com.rangelreale.highraven.R
 import com.rangelreale.highraven.live.BoardState
 import com.rangelreale.highraven.live.SampleBoard
 import com.rangelreale.highraven.live.busy
+import com.rangelreale.highraven.meaning.FinishedPlace
 import com.rangelreale.highraven.meaning.GroupLevel
 import com.rangelreale.highraven.meaning.RowsLook
 import com.rangelreale.highraven.meaning.Session
@@ -417,8 +418,19 @@ class ViewTabsTest {
         assertTrue(settings(0).isReversed)
         choose("Sort by", "Last activity")
         compose.onNodeWithText("Oldest first").assertExists()
+        compose.onAllNodesWithText("Then by").assertCountEquals(0)
+        choose("Sort by", "Work status")
+        choose("Finished", "Last")
+        choose("Then by", "Start")
+        choose("Direction", "Oldest first")
+        val byStatus = settings(0)
+        assertEquals(
+            listOf(SessionOrder.Status, FinishedPlace.Last, SessionOrder.Start, true),
+            listOf(byStatus.order, byStatus.finished, byStatus.thenBy, byStatus.thenReversed),
+        )
         choose("Sort by", "Finishes soonest")
-        compose.onAllNodesWithText("Direction").assertCountEquals(0)
+        row("Then by").assertExists()
+        compose.onAllNodesWithText("Finished").assertCountEquals(0)
         row("Needs input first").assertIsOn().performClick()
         assertEquals(false to SessionOrder.Finish, settings(0).needsInputFirst to settings(0).order)
     }

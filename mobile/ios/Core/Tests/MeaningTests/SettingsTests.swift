@@ -41,9 +41,12 @@ import Testing
             FilterField.allCases.flatMap { field in
                 [Choice.only, .not].map { choice in { $0.filter.choose(field, "x", choice) } }
             } + GroupLevel.allCases.map { level in { $0.group = $0.group.with(level, at: 1) } }
-            + SessionOrder.allCases.map { order in { $0.order = order } } + [
+            + SessionOrder.allCases.map { order in { $0.order = order } }
+            + SessionOrder.seconds.map { order in { $0.thenBy = order } }
+            + FinishedPlace.allCases.map { place in { $0.finished = place } } + [
                 { $0.filter.maxAge = .seconds(4 * 3600) }, { $0.filter = SessionFilter() }, { $0.group = [] },
                 { $0.needsInputFirst.toggle() }, { $0.reversed.toggle() }, { $0.archived.toggle() },
+                { $0.thenReversed.toggle() },
                 { $0.archivedChoice = .only }, { $0.layout = "calm" },
             ]
         for stored in [
@@ -59,6 +62,7 @@ import Testing
                 let read = SessionListSettings(json: settings)
                 #expect(read.json == wanted.json, "\(number)")
                 #expect((read.filter, read.group, read.order) == (wanted.filter, wanted.group, wanted.order))
+                #expect((read.thenBy, read.thenReversed, read.finished) == (wanted.thenBy, wanted.thenReversed, wanted.finished))
                 #expect(read.layout == wanted.layout && read.archivedChoice == wanted.archivedChoice)
                 for key in ["title_below", "dashboard_filter", "size"] { #expect(settings[key] == stored[key]) }
                 #expect(settings.object("filter")["mood"] == stored.object("filter")["mood"])
@@ -108,6 +112,22 @@ import Testing
         #expect(again.needsInputFirst && again.order == .lastActivity && again.isReversed)
         let off = SessionListSettings(json: changed(turned) { $0.needsInputFirst = false }.json)
         #expect(!off.needsInputFirst && off.order == .lastActivity && off.isReversed)
+    }
+
+    @Test func theSecondOrderAndTheFinishedOnesAreNamedOnlyWhenChosen() {
+        func read(_ stored: String) -> SessionListSettings { SessionListSettings(json: json(stored)) }
+        let keys = ["then_by", "then_reversed", "finished"]
+        #expect(keys.allSatisfy { read("{}").json[$0] == nil })
+        let chosen = changed(read("{}")) { ($0.thenBy, $0.thenReversed, $0.finished) = (.start, true, .last) }.json
+        #expect(chosen.text("then_by") == "start" && chosen["then_reversed"] == .bool(true))
+        #expect(chosen.text("finished") == "last")
+        // Of a newer version, until another one is chosen.
+        let newer = read(#"{"then_by": "luck", "finished": "middle"}"#)
+        #expect(newer.thenBy == .lastActivity && newer.finished == .byStatus)
+        #expect(newer.json.text("then_by") == "luck" && newer.json.text("finished") == "middle")
+        #expect(changed(newer) { $0.thenBy = .title }.json.text("then_by") == "title")
+        // An order of one way decides nothing between two that are alike.
+        #expect(read(#"{"then_by": "status"}"#).thenBy == .lastActivity)
     }
 
     @Test func aViewNamesItsLayoutOnlyWhenItHasOne() {

@@ -92,6 +92,8 @@ import Testing
         #expect(GroupLevel.text(.machine, at: 0) == "Machine" && GroupLevel.text(.machine, at: 2) == "then Machine")
         #expect(SessionOrder.title.direction(reversed: true) == "Z to A")
         #expect(SessionOrder.start.direction(reversed: false) == "Newest first")
+        #expect(SessionOrder.seconds.map(\.title) == ["Last activity", "Start", "Title"])
+        #expect(FinishedPlace.allCases.map(\.title) == ["By their status", "First", "Last"])
     }
 
     /// A tap on a notice comes while the form or the settings of the board are open.

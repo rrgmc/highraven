@@ -31,6 +31,22 @@ enum class SessionOrder(
     LastActivity("last_activity", canReverse = true),
     Start("start", canReverse = true),
     Title("title", canReverse = true),
+    ;
+
+    companion object {
+        /**
+         * What may decide between the sessions that an order of one way finds alike. The others leave
+         * hardly two alike themselves.
+         */
+        val seconds: List<SessionOrder> = entries.filter { it.canReverse }
+    }
+}
+
+/** Where the order by status puts the finished sessions: where their status is, or before or after all others. */
+enum class FinishedPlace(override val wire: String) : Named {
+    ByStatus("by_status"),
+    First("first"),
+    Last("last"),
 }
 
 /** The settings of a view of the sessions, in the format of the desktop's panels. */
@@ -46,6 +62,14 @@ data class SessionListSettings(
     val order: SessionOrder = SessionOrder.LastActivity,
     /** The oldest first, or Z to A. Kept with an order that cannot go the other way. */
     val reversed: Boolean = false,
+    /**
+     * Between those that are alike in an order that goes one way only: one of [SessionOrder.seconds].
+     * Kept, as [finished], with an order that it does not count with.
+     */
+    val thenBy: SessionOrder = SessionOrder.LastActivity,
+    val thenReversed: Boolean = false,
+    /** Only counts with the order by status. */
+    val finished: FinishedPlace = FinishedPlace.ByStatus,
     /** The ID of its [SessionLayout]; empty to follow the default. */
     val layout: String = "",
     val archived: Boolean = false,
@@ -77,6 +101,9 @@ data class SessionListSettings(
             put("needs_input_first", JsonPrimitive(needsInputFirst))
             put("order", stored["order"]?.takeIf { order == before.order && !hasOldOrder(stored) } ?: JsonPrimitive(order.wire))
             say("reversed", reversed)
+            if (thenBy == before.thenBy) stored[THEN_BY]?.let { put(THEN_BY, it) } else put(THEN_BY, JsonPrimitive(thenBy.wire))
+            say("then_reversed", thenReversed)
+            if (finished == before.finished) stored[FINISHED]?.let { put(FINISHED, it) } else put(FINISHED, JsonPrimitive(finished.wire))
             if (layout == before.layout) stored[LAYOUT]?.let { put(LAYOUT, it) } else say(LAYOUT, layout)
             put("archived", JsonPrimitive(archived))
             say("archived_only", archived && onlyArchived)
@@ -84,11 +111,13 @@ data class SessionListSettings(
             say("pinned", jsonTexts(pinned))
         }
         // Those that are left out when they say nothing.
-        return JsonObject(stored - setOf("filter", "reversed", "archived_only", "collapsed", "pinned", LAYOUT) + written)
+        return JsonObject(stored - setOf("filter", "reversed", "then_reversed", "archived_only", "collapsed", "pinned", LAYOUT) + written)
     }
 
     companion object {
         internal const val LAYOUT = "layout"
+        private const val THEN_BY = "then_by"
+        private const val FINISHED = "finished"
 
         fun fromJson(json: JsonObject): SessionListSettings {
             val default = SessionListSettings()
@@ -104,6 +133,9 @@ data class SessionListSettings(
                 order = order ?: default.order,
                 // The old order had no other way, whatever was kept beside it.
                 reversed = !hasOldOrder(json) && json.flagOrNull("reversed") ?: default.reversed,
+                thenBy = named<SessionOrder>(json.text(THEN_BY))?.takeIf { it in SessionOrder.seconds } ?: default.thenBy,
+                thenReversed = json.flagOrNull("then_reversed") ?: default.thenReversed,
+                finished = named<FinishedPlace>(json.text(FINISHED)) ?: default.finished,
                 layout = json.text(LAYOUT),
                 archived = json.flagOrNull("archived") ?: default.archived,
                 onlyArchived = json.flagOrNull("archived") == true && json.flagOrNull("archived_only") == true,

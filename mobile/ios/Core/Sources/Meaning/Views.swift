@@ -25,6 +25,16 @@ public enum SessionOrder: String, CaseIterable, Sendable {
         case .lastActivity, .start, .title: true
         }
     }
+
+    /// What may decide between the sessions that an order of one way finds alike. The others leave hardly
+    /// two alike themselves.
+    public static let seconds = allCases.filter(\.canReverse)
+}
+
+/// Where the order by status puts the finished sessions: where their status is, or before or after all others.
+public enum FinishedPlace: String, CaseIterable, Sendable {
+    case byStatus = "by_status"
+    case first, last
 }
 
 /// The settings of one type of view, which keep what they do not know of it.
@@ -44,6 +54,12 @@ public struct SessionListSettings: ViewSettings {
     public var order = SessionOrder.lastActivity
     /// The oldest first, or Z to A. Kept with an order that cannot go the other way.
     public var reversed = false
+    /// Between those that are alike in an order that goes one way only: one of `SessionOrder.seconds`. Kept,
+    /// as `finished`, with an order that it does not count with.
+    public var thenBy = SessionOrder.lastActivity
+    public var thenReversed = false
+    /// Only counts with the order by status.
+    public var finished = FinishedPlace.byStatus
     /// The ID of the `SessionLayout` that says how a session looks; empty to follow the default.
     public var layout = ""
     public var archived = false
@@ -69,6 +85,9 @@ public struct SessionListSettings: ViewSettings {
         needsInputFirst = json.flagOrNil("needs_input_first") ?? (known == nil)
         // The old order had no other way, whatever was kept beside it.
         if !Self.hasOldOrder(json) { reversed = json.flagOrNil("reversed") ?? reversed }
+        if let second: SessionOrder = json.named("then_by"), second.canReverse { thenBy = second }
+        thenReversed = json.flagOrNil("then_reversed") ?? thenReversed
+        finished = json.named("finished") ?? finished
         layout = json.text(Self.layoutKey)
         archived = json.flagOrNil("archived") ?? archived
         onlyArchived = archived && json.flagOrNil("archived_only") == true
@@ -105,6 +124,9 @@ public struct SessionListSettings: ViewSettings {
         }
         json["needs_input_first"] = .bool(needsInputFirst)
         json["reversed"] = reversed ? .bool(true) : nil
+        if thenBy != before.thenBy { json["then_by"] = .text(thenBy.rawValue) }
+        json["then_reversed"] = thenReversed ? .bool(true) : nil
+        if finished != before.finished { json["finished"] = .text(finished.rawValue) }
         if layout != before.layout { json[Self.layoutKey] = layout.isEmpty ? nil : .text(layout) }
         json["archived"] = .bool(archived)
         json["archived_only"] = archived && onlyArchived ? .bool(true) : nil
