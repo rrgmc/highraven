@@ -84,15 +84,17 @@ fun SessionListSettings.withoutFilter(): SessionListSettings =
     copy(filter = SessionFilter()).let { if (archivedChoice == Choice.Only) it.withArchived(Choice.Not) else it }
 
 /** What a filter can be made of now. */
-data class FilterValues(private val known: Map<FilterField, List<String>>) {
+data class FilterValues(private val known: Map<FilterField, List<String>>, private val oldProjects: Set<String> = emptySet()) {
     /**
      * Those of [field] that there are, and after them the ones that [filter] names, or that are in
-     * [seen], which nothing has any more.
+     * [seen], which nothing has any more, or which are old projects.
      */
     fun of(field: FilterField, filter: SessionFilter, seen: Collection<String> = emptyList()): List<FilterValue> {
         val values = known.getValue(field).map { FilterValue(it, isGone = false) }.toMutableList()
         for (value in field.of(filter).let { it.include + it.exclude } + seen) {
-            if (values.none { field.isSame(it.value, value) }) values += FilterValue(value, isGone = true)
+            if (values.none { field.isSame(it.value, value) }) {
+                values += FilterValue(value, isGone = field != FilterField.Project || value !in oldProjects)
+            }
         }
         return values
     }
@@ -110,6 +112,7 @@ data class FilterValues(private val known: Map<FilterField, List<String>>) {
             sessions: Collection<Session>,
             categories: Categories,
             attention: AttentionChoices = AttentionChoices(),
+            oldProjects: Set<String> = emptySet(),
         ): FilterValues {
             val byLetters = Collator.getInstance()
             fun values(of: (Session) -> String) =
@@ -123,11 +126,12 @@ data class FilterValues(private val known: Map<FilterField, List<String>>) {
                     FilterField.Attention to attention.levels.map { if (it.isDefault) "" else it.id },
                     FilterField.Switches to attention.switches.map { it.id },
                     FilterField.Category to categories.categories.map { it.name } + "",
-                    FilterField.Project to values(Session::project),
+                    FilterField.Project to values(Session::project) - oldProjects,
                     FilterField.Machine to values(Session::machine),
                     FilterField.Account to values(Session::account),
                     FilterField.Agent to values(Session::agent),
                 ),
+                oldProjects,
             )
         }
     }

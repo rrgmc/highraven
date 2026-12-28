@@ -136,6 +136,20 @@ import Testing
     }
 }
 
+@Suite struct OldProjectsCases: CasesSuite {
+    static let file = "old_projects.json"
+
+    static func cases() throws -> [SharedCase] { try SharedCases.of(file, keys: ["now", "sessions"], optional: ["looks"]) }
+
+    @Test(arguments: try cases())
+    func leavesOutOldProjects(_ one: SharedCase) throws {
+        let old = oldProjects(
+            one.input.objects("sessions").map { Session(json: $0) }, looks: PillLooks(json: one.input),
+            now: try #require(one.input.time("now")))
+        one.expect(.list(old.sorted().map { .text($0) }))
+    }
+}
+
 @Suite struct FailureCases: CasesSuite {
     static let file = "mobile/failure.json"
 

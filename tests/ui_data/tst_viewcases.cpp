@@ -7,6 +7,7 @@
 #include "support/TimeZoneOf.h"
 #include "ui/data/ActivityModel.h"
 #include "ui/data/HoursModel.h"
+#include "ui/data/OldProjects.h"
 #include "ui/data/PanelSettings.h"
 #include "ui/data/SessionListModel.h"
 #include "ui/data/Texts.h"
@@ -152,6 +153,8 @@ private slots:
     void foldsTheFeed();
     void readsTurns_data();
     void readsTurns();
+    void leavesOutOldProjects_data();
+    void leavesOutOldProjects();
     void searches_data();
     void searches();
     void searchesNotes_data();
@@ -253,6 +256,28 @@ void ViewCasesTest::readsTurns()
                                                timeFromText(input.value("look"_L1).toString())))
         rows.append(told(row, now));
     COMPARE_WITH_CASE(rows);
+}
+
+void ViewCasesTest::leavesOutOldProjects_data()
+{
+    addSharedCases(u"old_projects.json"_s, {u"now"_s, u"sessions"_s}, {u"looks"_s});
+}
+
+void ViewCasesTest::leavesOutOldProjects()
+{
+    const QJsonObject input = caseInput();
+    const Time now = timeFromText(input.value("now"_L1).toString());
+    QVERIFY(isSet(now));
+    QHash<QString, SessionPointer> sessions;
+    const QJsonArray given = input.value("sessions"_L1).toArray();
+    for (const auto &value : given) {
+        const Session session = Session::fromJson(value.toObject());
+        sessions.insert(session.id, std::make_shared<const KnownSession>(KnownSession{session}));
+    }
+    QStringList old =
+        oldProjects(sessions, PillLooks::fromJson(input.value("looks"_L1).toArray()), now).values();
+    old.sort();
+    COMPARE_WITH_CASE(QJsonArray::fromStringList(old));
 }
 
 void ViewCasesTest::searches_data()

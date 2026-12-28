@@ -392,6 +392,17 @@ Set Aside puts off one question. A **level** is about the session, and lasts: **
 - **An old one is deleted:** by default, 365 days after its last event ([collector.md](collector.md#old-sessions)).
 - **Hiding is not [Muted](#setting-a-session-aside):** a muted session stays in the lists, and the clocks do not hide it.
 
+### Old projects
+
+The sessions of a project that was only a test are hidden after some days, but the collector keeps them for a year. So its name would stay as long among the projects to choose from.
+
+- **A project is old** when all of its sessions are hidden and none had an event in the last 14 days (`src/ui/data/OldProjects.h`). A new event, or a session taken out of hiding, brings it back.
+- **One with [a look of its own](pills.md) is never old,** as I chose an icon or a short text for it. Neither is "No project".
+- **The filters leave it out:** those of the panels, of the dashboards and of the phones, and the quick filters. One that a filter already names stays in its form.
+- **[Customize Pills…](pills.md#where-looks-are-kept) leaves it out too,** until I search for it.
+- **Only projects:** machines, accounts and agents are few, and one that was away for a month is still mine.
+- **Nothing is deleted.** The sessions still show among the hidden ones, and the search finds them.
+
 ### The numbers on the Dock icon
 
 On macOS the icon in the Dock can have two numbers, one at each upper corner. **File > Settings… > Appearance** turns each on or off, and gives each a [filter](#panel-settings) of its own.
@@ -444,7 +455,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - **Filter:** a form. State, project, machine, account, category and age, plus the agent kind once there is more than one. Each field can include or exclude values. Values of one field are alternatives, fields narrow each other, and an exclusion always wins.
 - **Attention and "Marked as"** are for [what I say of a session](#setting-a-session-aside): its level, and the switches that are on. Their values are the collector's list. In the file they are `attention` and `switches`, with the IDs, and an empty text for the default level.
 - **Categories are matched by name,** because each collector has its own. When the current collector has no category of that name, the panel says so instead of looking empty.
-- **A value that no longer exists,** such as a project with no sessions left, stays in the filter and is marked in the form.
+- **A value that no longer exists,** such as a project with no sessions left, stays in the filter and is marked in the form. An [old project](#old-projects) is not offered.
 - **In the form,** each field shows its values as buttons. A click goes from "any" to "only this" to "not this". They are drawn by us: no native control has three such states, and Qt's check boxes in lists are misplaced on macOS 27. A state and a category have a dot of their color, and a status has a square, which the tick or the cross of a choice replaces.
 - **The form has tabs,** under the title and the color, as one page of it all was too much to look through:
   - **Agent and work:** the state of the agent, the status of its work, attention, the switches, age, and "Ignore the dashboard's filter".
