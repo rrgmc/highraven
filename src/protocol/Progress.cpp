@@ -54,6 +54,7 @@ QJsonObject Progress::toJson() const
         json.insert("total"_L1, total);
     }
     put(json, "eta_seconds"_L1, qint64(etaSeconds));
+    put(json, "after"_L1, after);
     put(json, "every_seconds"_L1, qint64(everySeconds));
     put(json, "until"_L1, until);
     put(json, "goal"_L1, goal);
@@ -74,6 +75,8 @@ std::optional<Progress> Progress::fromJson(const QJsonObject &json)
     progress.total = std::clamp(json.value("total"_L1).toInt(), 0, kMaxCount);
     progress.done = std::clamp(json.value("done"_L1).toInt(), 0, progress.total);
     progress.etaSeconds = reportSeconds(json, "eta_seconds"_L1);
+    if (progress.etaSeconds > 0)
+        progress.after = line(json, "after"_L1);
     progress.everySeconds = reportSeconds(json, "every_seconds"_L1);
     if (progress.everySeconds > 0)
         progress.until = timeAt(json, "until"_L1);

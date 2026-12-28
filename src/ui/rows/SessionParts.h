@@ -174,6 +174,8 @@ public:
     };
     // "~45 min", or ">28 min" when more work may follow. Empty when it is not known.
     static QString timeLeft(const ShownProgress &shown);
+    // "The time left starts after !123 merges." Empty when it runs already.
+    static QString leftStarts(const QString &after);
     static void addProgress(RowLine &line, const Session &session, const ShownProgress &shown,
                             Time now, const ProgressLook &look);
     // Of the kind Steps. Blue is done, paler what goes on, red what failed, gray the rest.

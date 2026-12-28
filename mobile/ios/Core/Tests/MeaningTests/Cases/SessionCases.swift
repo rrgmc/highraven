@@ -82,6 +82,7 @@ import Testing
                 "old": .bool(shown.isOld),
                 "left_s": shown.secondsLeft.map(JSON.integer) ?? .null,
                 "at_least": .bool(shown.isLeftAtLeast),
+                "left_after": .text(shown.leftAfter),
                 "steps": shown.steps.isEmpty ? .null : .list(shown.steps.map { .text($0.rawValue) }),
             ]))
     }

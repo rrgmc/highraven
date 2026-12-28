@@ -94,6 +94,14 @@ std::optional<FoundTime> timeIn(const QString &text)
                      QStringView(text).sliced(found.capturedEnd()).trimmed()};
 }
 
+// What the work waits for, of the "left after !123 merges" that stands behind a time.
+QString waitIn(QStringView behindTime)
+{
+    static const QRegularExpression pattern(uR"(\A(?:left)?\s*,?\s*(?:after|once)\s+(.+)\z)"_s,
+                                            QRegularExpression::CaseInsensitiveOption);
+    return clean(pattern.matchView(behindTime).captured(1));
+}
+
 // A line without what only makes it look better.
 QString plainLine(const QString &raw)
 {
@@ -132,8 +140,10 @@ std::optional<Progress> progressInLine(const QString &line)
             hasNumber = hasNumber || progress.everySeconds > 0;
         } else if (const auto time = timeIn(part);
                    time && progress.etaSeconds == 0 &&
-                   (time->rest.isEmpty() || time->rest == "left"_L1)) {
+                   (time->rest.isEmpty() || time->rest == "left"_L1 ||
+                    (time->rest.startsWith("left"_L1) && !waitIn(time->rest).isEmpty()))) {
             progress.etaSeconds = time->seconds;
+            progress.after = waitIn(time->rest);
             hasNumber = true;
         } else {
             rest << part;
@@ -223,7 +233,9 @@ std::optional<Progress> progressIn(const QString &reply)
                 progress.total = total;
             }
         } else if (name == "eta"_L1) {
-            progress.etaSeconds = reportTime(value).value_or(0);
+            const auto time = timeIn(value);
+            progress.etaSeconds = time ? time->seconds : 0;
+            progress.after = time ? waitIn(time->rest) : QString();
         } else if (name == "every"_L1) {
             progress.everySeconds = reportTime(value).value_or(0);
         } else {

@@ -195,6 +195,10 @@ class SessionRowTest {
         has(said("claude:colors", count), "Tasks: 1 of 2 done")
         has(said("claude:links", SessionLook()), "13/20 · ~30 min left · The pages about maps · 10 min")
         has(said("claude:links", count), "13 of 20 done, ~30 min left")
+        // It is only of the work that follows a wait.
+        val waits = sample("claude:links").let { it.copy(progress = it.progress?.copy(etaSeconds = 1800, after = "!123 merges")) }
+        has(said(waits, withAccounts(SessionLook())), "13/20 · ~30 min left after !123 merges · The pages about maps · 10 min")
+        has(said(waits, withAccounts(count)), "13 of 20 done, ~30 min left after !123 merges")
         // The time left stands out from the rest of its line, but not once it is old.
         fun marked(one: Session): List<String> {
             show(one, withAccounts(SessionLook()))
@@ -203,6 +207,7 @@ class SessionRowTest {
                 .flatMap { text -> text.spanStyles.map { text.text.substring(it.start, it.end) } }
         }
         assertEquals(listOf("~30 min left"), marked(sample("claude:links")))
+        assertEquals(listOf("~30 min left"), marked(waits))
         assertEquals(emptyList<String>(), marked(sample("claude:tests").copy(compactedAt = SampleBoard.now)))
         // Its own figure beside its list, but not one that was counted.
         val both = sample("claude:tests").copy(progress = Progress(percent = 70, isGuess = true), progressAt = sample("claude:links").progressAt)

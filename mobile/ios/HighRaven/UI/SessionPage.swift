@@ -284,7 +284,7 @@ private struct Reported: View {
         let shown = session.shownProgress(now: moment.now)
         let known =
             shown.flatMap { $0.hasReport ? $0 : nil }
-            ?? ShownProgress(secondsLeft: session.reportedLeft(now: moment.now))
+            ?? ShownProgress(secondsLeft: session.reportedLeft(now: moment.now), after: progress.after)
         let numbers = progress.numbers(left: known)
         Part(progress.title(hasCount: !session.reportsAnotherCount)) {
             // What I look for first, so they are large.
@@ -303,6 +303,7 @@ private struct Reported: View {
             } else if let percent = progress.percent {
                 Meter(percent: percent, isOld: isOld)
             }
+            if let wait = known.waitText { Text(wait).font(.subheadline) }
             ForEach(progress.lines, id: \.self) { Text($0).font(.subheadline).textSelection(.enabled) }
             ForEach(progress.steps.indices, id: \.self) {
                 TaskLine(task: progress.steps[$0], isWorking: !isOld, mayBeOver: isOld, moment: moment)

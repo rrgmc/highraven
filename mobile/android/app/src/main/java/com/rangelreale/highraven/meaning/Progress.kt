@@ -33,6 +33,11 @@ data class Progress(
     val total: Int = 0,
     /** Until all of it is done, from when it said so: 0 for not known. */
     val etaSeconds: Int = 0,
+    /**
+     * What the session waits for with nobody knowing how long, such as "!123 merges". The time left is then
+     * only of the work that follows, and stands still. Never without such a time.
+     */
+    val after: String = "",
     /** How often it reports: 0 when it does so only when it is asked. */
     val everySeconds: Int = 0,
     /** When that ends by itself. */
@@ -56,6 +61,7 @@ data class Progress(
             put("total", JsonPrimitive(total))
         }
         if (etaSeconds > 0) put("eta_seconds", JsonPrimitive(etaSeconds))
+        say("after", after)
         if (everySeconds > 0) put("every_seconds", JsonPrimitive(everySeconds))
         say("until", until)
         say("goal", goal)
@@ -75,6 +81,7 @@ data class Progress(
                 json.int("done").coerceIn(0, total),
                 total,
                 json.reportSeconds("eta_seconds"),
+                if (json.reportSeconds("eta_seconds") > 0) cleanLine(json.text("after"), MAX_TEXT) else "",
                 json.reportSeconds("every_seconds"),
                 json.time("until").takeIf { json.reportSeconds("every_seconds") > 0 },
                 cleanLine(json.text("goal"), MAX_TEXT),
@@ -113,6 +120,8 @@ data class ShownProgress(
     val secondsLeft: Long? = null,
     /** Of the checks: more work may follow them. */
     val isLeftAtLeast: Boolean = false,
+    /** [Progress.after], when the time left is of the report. */
+    val leftAfter: String = "",
     /** One for each step of the list, when they are few enough. */
     val steps: List<TaskStatus> = emptyList(),
 ) {
@@ -173,6 +182,8 @@ fun Session.reportedLeft(now: Instant): Long? {
         else -> now
     }
     if (isProgressOutdated(now)) return null
+    // The work has not begun, and nobody knows when it will.
+    if (progress?.after.orEmpty().isNotEmpty()) return eta.toLong()
     return (eta - Duration.between(progressAt, until).seconds.coerceAtLeast(0)).takeIf { it > 0 }
 }
 
@@ -185,7 +196,7 @@ fun Session.checksLeft(now: Instant): Long? =
 
 /** Null when neither its list of tasks nor a report says anything of now. */
 fun Session.shownProgress(now: Instant): ShownProgress? {
-    val shown = listOrReport(now) ?: return null
+    val shown = listOrReport(now)?.let { if (it.secondsLeft == null) it else it.copy(leftAfter = progress?.after.orEmpty()) } ?: return null
     if (shown.secondsLeft != null || shown.isOld || shown.percent == 100 || state == SessionState.Ended) return shown
     // Work goes on after the checks as a rule, so theirs is the least that it takes.
     val left = checksLeft(now) ?: return shown
