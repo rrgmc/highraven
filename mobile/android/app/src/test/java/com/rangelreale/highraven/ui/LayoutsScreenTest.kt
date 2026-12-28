@@ -313,7 +313,7 @@ class LayoutsScreenTest {
         fun has(title: String, vararg parts: String) = parts.forEach { assertTrue("$it: ${sample(title)}", it in sample(title)) }
         has(asking, "Should I change it?", "Needs input", "Project: shop", "Machine: air", "Account: work")
         has(atWork, "3/6 Use them in the code examples")
-        has(branches, "All seven repositories", "shop · tax-rates", "+6")
+        has(branches, "All seven repositories", "shop-api · tax-rates", "+6")
         has(failed, "5-hour limit, resets")
         compose.onNodeWithText("The title, a question and the reason of a failure always show.", substring = true).assertExists()
 
