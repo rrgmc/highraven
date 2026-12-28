@@ -275,7 +275,8 @@ Over the tabs, every window has a row for the whole program: **Pause Updates** (
 
 ### Quick filters
 
-- **A button for each of project, machine, account, category and status** (and agent, once there is more than one) opens the values of that field, as in [a panel's form](#panel-settings): a click goes from "any" to "only this" to "not this", and counts at once. The button then says what is chosen, and a cross after the last one clears them all.
+- **A button for each of project, machine, account, category and status** (and agent, once there is more than one) opens the values of that field, as in [a panel's form](#panel-settings): a click goes from "any" to "only this" to "not this", and counts at once. The button then says what is chosen.
+- **Clear Quick Filters,** a funnel with a cross after the last of them, clears them all. It is always there, and disabled while nothing is chosen.
 - **"Marked as"** is a button too, with a star. It has [the switches](#setting-a-session-aside) of the collector's list, so **Favorite** is two clicks away. With a collector that has none it does not show.
 - **They narrow every panel of every dashboard,** Activity, Notifications and Hours included, on top of what each panel and its dashboard filter. A session shows only when all of them let it in. The list under the bell always shows everything.
 - **They change no panel's settings** and are never saved: like the search they are for the program, show in every window, and end with it.

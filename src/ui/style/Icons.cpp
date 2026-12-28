@@ -178,6 +178,12 @@ void draw(QPainter *p, Icon which)
         p->drawPolygon(funnel);
         break;
     }
+    case Icon::FilterClear:
+        p->drawPolygon(
+            line({{1.4, 2.6}, {12, 2.6}, {8.3, 7.4}, {8.3, 11}, {5.1, 12.6}, {5.1, 7.4}}));
+        p->drawLine(QPointF(10.8, 10.2), QPointF(14.4, 13.8));
+        p->drawLine(QPointF(14.4, 10.2), QPointF(10.8, 13.8));
+        break;
     case Icon::Back:
         p->drawPolyline(line({{9.8, 3.6}, {5.4, 8}, {9.8, 12.4}}));
         break;

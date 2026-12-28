@@ -117,8 +117,8 @@ private slots:
         add(three.start(now - 30min), "Third");
         live->board().apply(events);
         folder = std::make_unique<QTemporaryDir>();
-        window = std::make_unique<MainWindow>(AppPaths(folder->path()), live->registry,
-                                              &live->data());
+        window =
+            std::make_unique<MainWindow>(AppPaths(folder->path()), live->registry, &live->data());
         window->resize(1500, 800);
         window->start();
         QVERIFY(waitForWindowExposed(window.get()));
@@ -143,7 +143,8 @@ private slots:
         const QJsonObject before = sessions()->settings();
         auto *button = window->findChild<QToolButton *>("quickFilter-project");
         auto *clear = window->findChild<QToolButton *>("clearQuickFilters");
-        QVERIFY(button && button->isVisible() && !clear->isVisible());
+        QVERIFY(button && button->isVisible());
+        QVERIFY(clear->isVisible() && !clear->isEnabled()); // nothing to clear
         QCOMPARE(button->text(), QStringLiteral("Project"));
 
         button->click();
@@ -156,7 +157,7 @@ private slots:
         QCOMPARE(titles(), (QStringList{"example/shop", "Second", "First"}));
         QCOMPARE(entries(feed), 2);
         QCOMPARE(button->text(), QStringLiteral("example/shop"));
-        QVERIFY(clear->isVisible());
+        QVERIFY(clear->isEnabled());
         shop->click(); // left out
         QCOMPARE(titles(), (QStringList{"example/site", "Third"}));
         QCOMPARE(entries(feed), 1);
@@ -184,7 +185,7 @@ private slots:
         clear->click();
         QCOMPARE(titles(), all);
         QCOMPARE(entries(feed), 3);
-        QVERIFY(!clear->isVisible());
+        QVERIFY(clear->isVisible() && !clear->isEnabled());
         QCOMPARE(button->text(), QStringLiteral("Project"));
     }
 
