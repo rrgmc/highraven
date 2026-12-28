@@ -577,6 +577,15 @@ struct Pictures {
         MainWindow window(AppPaths(data.path()), panels.registry, &panels.data);
         panels.data.start();
         window.start();
+        {
+            // The activity feed beside the sessions, and no details panel: only without one does
+            // the list show the details beside it.
+            LayoutNode layout = *window.store().layout(window.current());
+            LayoutNode &tabs = layout.children[1];
+            tabs.children.erase(tabs.children.begin());
+            tabs.titles.erase(tabs.titles.begin());
+            window.store().setLayout(window.current(), layout);
+        }
         wait([&] { return panels.data.isLive(); });
         // Only the UI knows these: whatever loads the sessions again takes them away.
         const auto addForges = [&panels] {
