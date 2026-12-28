@@ -77,7 +77,10 @@ private slots:
             delegate.arrange(model.index(0), 1000, 1000, RowStyle{QFont(), QPalette()});
         const auto title = std::ranges::find(drawing.parts, session.title, &RowPart::text);
         QVERIFY(title != drawing.parts.end());
-        QVERIFY(title->toolTip.startsWith(session.title));
+        QCOMPARE(title->look, Look::Bold);
+        QCOMPARE(title->toolTip, session.title);
+        const auto badge = std::ranges::find(drawing.parts, true, &RowPart::isSolid);
+        const RowPart news = badge == drawing.parts.end() ? RowPart() : *badge;
         const auto textOrNull = [](const QString &text) {
             return text.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(text);
         };
@@ -92,8 +95,8 @@ private slots:
         for (const QString &usual : saidOf(plain))
             QVERIFY(said.removeOne(usual));
         COMPARE_WITH_CASE((QJsonObject{
-            {"bold"_L1, title->look == Look::Bold},
-            {"tooltip"_L1, textOrNull(title->toolTip.sliced(session.title.size()).trimmed())},
+            {"badge"_L1, textOrNull(news.text)},
+            {"tooltip"_L1, textOrNull(news.toolTip)},
             {"said"_L1, textOrNull(said.join(u", "_s))}}));
     }
 };

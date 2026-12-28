@@ -436,7 +436,7 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
         // columns.
         const Widest &all = widest(line, style);
         const int letters = (isBelow ? kStatusLetters : kTitleLetters) *
-                            style.metrics(Look::Bold).averageCharWidth(); // the widest
+                            style.metrics(Look::Bold).averageCharWidth();
         const int forRight = line.room() - (isAfterStatus ? start : letters);
         columns.fitInto(forRight - FieldPills::width(all.fields) - RowLine::kGap,
                         all.isContextHigh);
@@ -503,6 +503,8 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
 
     const Notice *notice = m_context.noticeOf(session.id);
     int needed = SessionParts::attentionWidth(titled, session);
+    if (session.isUnseen())
+        needed += titled.solidBadgeWidth(texts::newBadge()) + RowLine::kGap;
     if (notice)
         needed += titled.iconSize() + RowLine::kGap;
     for (const SessionParts::Tag &tag : tags)
@@ -517,12 +519,14 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
         tags.pop_back();
     }
     const QString title = session.title.isEmpty() ? tr("(no title)") : session.title;
-    // As in a mail program. Nothing else in the row of a session is as bold.
-    if (RowPart *text = titled.text(title, session.isUnseen() ? Look::Bold : Look::Plain,
-                                    std::max(titled.room() / 3, titled.room() - needed))) {
+    // Nothing else in the row of a session is as bold, so that it is found at a glance.
+    if (RowPart *text = titled.text(title, Look::Bold,
+                                    std::max(titled.room() / 3, titled.room() - needed)))
         text->toolTip = title;
-        if (session.isUnseen())
-            text->toolTip += u'\n' + texts::unseen(session.unseenSince, now);
+    // First of what follows, so that it always has room.
+    if (session.isUnseen()) {
+        if (RowPart *badge = titled.solidBadge(texts::newBadge(), rowcolors::news))
+            badge->toolTip = texts::unseen(session.unseenSince, now);
     }
     if (notice)
         SessionParts::addNotice(titled, *notice);

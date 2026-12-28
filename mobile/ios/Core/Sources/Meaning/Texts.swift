@@ -6,7 +6,9 @@ public enum Texts {
     public static let uncategorized = "Uncategorized"
     /// The work status of an archived session.
     public static let hidden = "Hidden"
-    /// Of a session with news, as a screen reader says it.
+    /// The badge after the title of a session with news.
+    public static let newBadge = "New"
+    /// The same, as a screen reader says it.
     public static let unseen = "New since you last looked"
     /// Between what is new in a timeline and what I have seen.
     public static let lookedHere = "You last looked here"

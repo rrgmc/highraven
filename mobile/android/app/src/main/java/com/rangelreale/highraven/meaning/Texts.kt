@@ -15,7 +15,10 @@ object Texts {
     /** The work status of an archived session. */
     const val HIDDEN = "Hidden"
 
-    /** Of a session with news, as a screen reader says it. */
+    /** The badge after the title of a session with news. */
+    const val NEW_BADGE = "New"
+
+    /** The same, as a screen reader says it. */
     const val UNSEEN = "New since you last looked"
 
     /** Between what is new in a timeline and what I have seen. */
