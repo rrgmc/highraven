@@ -503,6 +503,15 @@ On macOS 27.3 with an M2 Pro and Qt 6.10.3, Release builds, with a scratch colle
 - **Updating a window does not reach what is in its scroll areas.** `QWidget::update()` on the window left the dots of the details still. Each widget has to be updated.
 - **Qt WebEngine costs no memory while it is only linked.** In a small program: 33 MB before the first page, 118 MB with one and 15 MB in a helper, and 102 MB after it was closed, also without its profile. The helper ends with the page.
 
+### The window: its images (macOS, seen)
+
+Qt draws a window into images of its whole size, 26 MB each for one that fills a 3456 x 2234 screen. Seen on macOS 27.3 with Qt 6.10.3:
+
+- **Each window holds about three,** also while it is hidden. The main window and a detached dashboard, both filling the screen, held 6 or 7: 157 to 183 MB of a footprint of 287 to 313 MB. The sessions are a small part of it.
+- **macOS compresses or swaps out those that are not drawn to.** That was 106 of 183 MB once.
+- **Do not limit them with `QSurfaceFormat::SingleBuffer`.** It took a test copy with two such windows from 206 to 102 MB, but the app could not be used: almost nothing moved on the screen, and some things at random. The likely reason, from Qt's code and not proved: Qt draws into the image that is shown, and macOS does not notice the change. Counting the images did not show this, only looking at the window did.
+- **Destroying the native window of a hidden one does not free them** (a small program). In Qt's code (`qcocoabackingstore.mm`) no other format limits them: `DoubleBuffer` is not looked at.
+
 ### Ending with the app and at a sign-out (Windows)
 
 Seen:
