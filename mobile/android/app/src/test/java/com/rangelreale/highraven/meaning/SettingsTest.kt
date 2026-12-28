@@ -4,6 +4,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** What is written back of a view's settings. */
@@ -38,6 +39,14 @@ class SettingsTest {
         )
         val idle = SessionListSettings.fromJson(json("""{"filter": {"state": {"include": ["idle"]}}}"""))
         assertFalse("an empty filter is left out", "filter" in idle.copy(filter = SessionFilter()).toJson())
+    }
+
+    /** As the desktop writes it. */
+    @Test
+    fun favoritesFirstIsAKeyOnlyWhenItIsOn() {
+        val on = SessionListSettings(favoritesFirst = true).toJson()
+        assertTrue(SessionListSettings.fromJson(on).favoritesFirst)
+        assertFalse("favorites_first" in SessionListSettings.fromJson(on).copy(favoritesFirst = false).toJson())
     }
 
     /** As the desktop writes it. */

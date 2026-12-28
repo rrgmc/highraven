@@ -89,8 +89,11 @@ public struct AttentionChoice: Hashable, Sendable, Identifiable {
 }
 
 /// `GET /attention`: what there is to choose from, in the order of the menu. This is all that the app knows of
-/// the levels and the switches, so that a newer collector can have others.
+/// the levels and the switches, so that a newer collector can have others. Only the favorites have a rule of
+/// their own here, as a list can put them first.
 public struct AttentionChoices: Hashable, Sendable {
+    static let favorite = "favorite"
+
     public var levels: [AttentionChoice]
     public var switches: [AttentionChoice]
 
