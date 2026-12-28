@@ -3,6 +3,7 @@
 #include "ui/data/SessionListModel.h"
 #include "ui/panels/DataPanel.h"
 
+#include <QList>
 #include <QTimer>
 
 class QShortcut;
@@ -33,10 +34,12 @@ public:
 
     // The session that is selected, or empty for none. While several are, the one from before.
     const QString &selectedSession() const { return m_selectedSession; }
-    // A panel with the details that goes by this list. While there is one, the details do not open
-    // beside the list.
-    void addDetailsPanel();
-    void removeDetailsPanel() { --m_detailsPanels; }
+    // A panel with the details that goes by this list. While one is in sight, the details do not
+    // open beside the list.
+    void addDetailsPanel(const QWidget *panel);
+    void removeDetailsPanel(const QWidget *panel) { m_detailsPanels.removeOne(panel); }
+    // Call it when such a panel comes in sight: the details beside the list close.
+    void giveWaySoon();
 
     // The context menu of a row, or of the empty area.
     void fillMenu(QMenu *menu, const QModelIndex &index);
@@ -59,6 +62,7 @@ protected:
     Message emptyMessage() const override;
     bool isEmpty() const override { return m_model->rowCount() == 0; }
     bool isLoaded() const override { return true; }
+    void showEvent(QShowEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
     bool eventFilter(QObject *watched, QEvent *event) override;
 
@@ -79,7 +83,12 @@ private:
     // The details beside the list, or over it where there is no room for both.
     void showBeside(const QString &session);
     void placeSide();
-    bool showsBeside() const { return m_model->settings().detailsBeside && m_detailsPanels == 0; }
+    void giveWay();
+    bool isDetailsPanelInSight() const;
+    bool showsBeside() const
+    {
+        return m_model->settings().detailsBeside && !isDetailsPanelInSight();
+    }
     void takeSelection();
     void tellSelectedByUser();
     bool isNarrow() const;
@@ -96,7 +105,7 @@ private:
     QTimer m_besideSoon; // a click that can still become a double click
     QString m_clicked;
     QString m_selectedSession;
-    int m_detailsPanels = 0;
+    QList<const QWidget *> m_detailsPanels;
     bool m_areRowsChanging = false;
     bool m_hasClickOpenedSide = false; // the last one
 };

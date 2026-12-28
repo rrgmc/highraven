@@ -15,6 +15,7 @@
 #include <QActionGroup>
 #include <QGuiApplication>
 #include <QMenu>
+#include <QPointer>
 #include <QShortcut>
 #include <QSplitter>
 #include <QStackedWidget>
@@ -80,7 +81,10 @@ SessionListPanel::SessionListPanel(const PanelServices &services, QWidget *paren
                                 Qt::WidgetWithChildrenShortcut);
     m_closeSide->setEnabled(false);
     m_besideSoon.setSingleShot(true);
-    connect(&m_besideSoon, &QTimer::timeout, this, [this] { showBeside(m_clicked); });
+    connect(&m_besideSoon, &QTimer::timeout, this, [this] {
+        if (showsBeside())
+            showBeside(m_clicked);
+    });
     listenTo(m_view);
     connect(m_columns, &SessionColumns::columnMade, this, [this](SessionColumnView *view) {
         view->setSelectionMode(m_view->selectionMode());
@@ -362,6 +366,12 @@ void SessionListPanel::placeSide()
     m_splitter->setSizes({all - all * share / 100, all * share / 100});
 }
 
+void SessionListPanel::showEvent(QShowEvent *event)
+{
+    DataPanel::showEvent(event);
+    giveWaySoon(); // a panel with the details can have come in sight meanwhile
+}
+
 void SessionListPanel::resizeEvent(QResizeEvent *event)
 {
     DataPanel::resizeEvent(event);
@@ -426,11 +436,33 @@ void SessionListPanel::tellSelectedByUser()
         emit selectedByUser(m_selectedSession);
 }
 
-void SessionListPanel::addDetailsPanel()
+void SessionListPanel::addDetailsPanel(const QWidget *panel)
 {
-    ++m_detailsPanels;
-    m_besideSoon.stop();
+    m_detailsPanels.append(panel);
+    giveWaySoon();
+}
+
+// Later: when a tab comes to the front, the one before it is still in sight for a moment.
+void SessionListPanel::giveWaySoon()
+{
+    QMetaObject::invokeMethod(this, &SessionListPanel::giveWay, Qt::QueuedConnection);
+}
+
+void SessionListPanel::giveWay()
+{
+    // Out of sight, the list keeps them for when it comes back.
+    if (!m_side->isOpen() || !isVisible() || !isDetailsPanelInSight())
+        return;
+    // Closing them gives the list the focus, which may be on the tab that was just chosen.
+    const QPointer<QWidget> focused = window()->focusWidget();
     m_side->close();
+    if (focused && !m_side->isAncestorOf(focused))
+        focused->setFocus();
+}
+
+bool SessionListPanel::isDetailsPanelInSight() const
+{
+    return std::ranges::any_of(m_detailsPanels, &QWidget::isVisible);
 }
 
 void SessionListPanel::fillMenu(QMenu *menu, const QModelIndex &index)
