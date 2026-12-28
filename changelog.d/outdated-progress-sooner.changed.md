@@ -1,0 +1,1 @@
+- The progress that a session reported goes away sooner once you ask the session something else. A report of 100% leaves the details at once, as it already did in the lists. Any other goes three intervals after it, such as 30 minutes for `/highraven-progress every 10 minutes`, or after an hour when it names no interval.

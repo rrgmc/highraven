@@ -443,12 +443,20 @@ private slots:
         QVERIFY(!part("progressBar")->isVisible());
         QVERIFY(!part("progressSteps")->isVisible());
 
-        // One that has been out of date for an hour is dropped.
+        // One without an interval is dropped an hour after it, once something else was asked.
         Session session = live->data().find("claude:release")->session;
         session.progressAt = live->now() - 61min;
         live->data().put(session);
         QVERIFY(part("progress")->isVisible());
         session.myPromptAt = live->now();
+        live->data().put(session);
+        QTRY_VERIFY(!part("progress")->isVisible());
+
+        // One that was all done is dropped at once.
+        session.progressAt = live->now() - 1min;
+        live->data().put(session);
+        QTRY_VERIFY(part("progress")->isVisible());
+        session.progress->percent = 100;
         live->data().put(session);
         QTRY_VERIFY(!part("progress")->isVisible());
     }

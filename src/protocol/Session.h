@@ -208,7 +208,8 @@ struct Session {
     bool wasAskedSinceReport() const { return progress && progressAt < myPromptAt; }
     // And no newer report is about to come: one that reports at an interval may leave out one.
     bool isProgressOutdated(Time now) const;
-    // There is a report to show: one that is out of date is dropped after a while.
+    // There is a report to show. Once I asked something else, one of 100% is dropped at once, and
+    // any other after a while (docs/protocol.md, "Progress").
     bool hasReportToShow(Time now) const;
     // When its next progress report or summary comes, when they do at an interval.
     std::optional<ReportSchedule> progressSchedule(Time now) const;

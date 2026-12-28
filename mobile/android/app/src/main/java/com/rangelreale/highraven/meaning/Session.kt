@@ -413,8 +413,14 @@ data class Session(
     fun isProgressOutdated(now: Instant): Boolean =
         wasAskedSinceReport && now >= progressAt.orOldest().plusSeconds(2L * (progress?.everySeconds ?: 0))
 
-    /** What it reported, unless that has been out of date for a while. */
-    fun reportToShow(now: Instant): Progress? = progress?.takeUnless { isProgressOutdated(now - OUTDATED_REPORT_SHOWS) }
+    /**
+     * What it reported. Once I asked something else, one of 100% is dropped at once, as it says
+     * nothing of that, and any other after a while (docs/protocol.md, "Progress").
+     */
+    fun reportToShow(now: Instant): Progress? = progress?.takeUnless {
+        val shows = if (it.everySeconds > 0) Duration.ofSeconds(INTERVALS_SHOWN * it.everySeconds) else OUTDATED_REPORT_SHOWS
+        wasAskedSinceReport && (it.percent == 100 || now >= progressAt.orOldest() + shows)
+    }
 
     /**
      * The agent may have lost its list of tasks with its context (docs/protocol.md, "How old a list
