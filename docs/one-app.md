@@ -51,7 +51,7 @@ A server that stores the board may have no agents, and a computer with agents ma
 | Watching | there are agents and tracking is not [paused](watcher.md#pausing), or nothing is stored, as then it is all there is to do |
 
 - **"There are agents"** means that hooks were installed, a collector was paired, an event was spooled, or the watcher has a `config.json`. A server or a container has none of these, so nothing for agents runs there or is written.
-- **`role`** says what runs. `role primary` and `role off` set the storing, as the page **Role** does. `pause` and `resume` set the watching.
+- **`role`** says what runs. `role primary` and `role off` set the storing, as **Role** in the settings does. `pause` and `resume` set the watching.
 - **`run`, `start`, `stop` and `status` take a part,** `watching` or `storing`, and then mean only that one, whatever the role says.
 - **With both,** `run` watches in its own process and keeps a second one for the storing, as the app does.
 - **No role stated** is right for a server and a container: `run` stores there.
@@ -71,8 +71,8 @@ A server that stores the board may have no agents, and a computer with agents ma
 
 - One icon, the watcher's, with a server under the raven while the collector's role is not Off. It shows the worse state of the two, and the first lines of the menu tell of each.
 - The menu: the app's name and version, those lines, High Raven, **Connect to a Collector…**, **Pair a Machine…** while the collector runs and listens beyond loopback (its `status` says `local_only`), **Pause tracking**, **Settings…** and **Stop Collector**, which stops both parts. While the UI runs, [its part](design.md#one-icon-for-both) comes first, with High Raven in it.
-- One settings window, **Collector Settings**. The watcher's pages come first: General, Coding Agents, Summaries, Account Usage. Then **Role**, and while it is not Off: Paired Machines, Categories, GitHub and GitLab, Notifications, Time Limits.
-- The page **Role** has the role, Primary, Secondary or Sends only, the collector's state, and its name, address and port. On a secondary also the primary it copies from and how the copying goes, the switch [for other computers](#a-secondary-for-other-computers), and [**Make This the Primary…**](#when-the-primary-is-gone-for-good). Changing the role starts or stops the collector at **OK**, and a change that needs a restart restarts it.
+- One settings window, **Collector Settings**, with a list of its pages. Under **This computer**: General, Coding Agents and Summaries. Under **All computers**, while the role is not Off: Paired Machines, Categories, GitHub and GitLab, Notifications and Time Limits.
+- The page General has **Role**, with the role, Primary, Secondary or Sends only, the collector's state and its name. On a secondary also the primary it copies from and how the copying goes, the switch [for other computers](#a-secondary-for-other-computers), and [**Make This the Primary…**](#when-the-primary-is-gone-for-good). The address and the port are under **More options**. Changing the role starts or stops the collector at **OK**, and a change that needs a restart restarts it.
 - On a secondary the copied pages are shown in gray, with the name of the primary and when they were last copied.
 
 ### Settings through the API
@@ -97,7 +97,7 @@ The app writes the role when the collector's `config.json` has none:
 |---|---|
 | a collector runs that is no service, such as one started by hand | Primary. The one that runs is used as it is |
 | there is a Windows service | Off here, and the service goes on |
-| no collector runs | Off. The data of one stays, and the page **Role** says that it is there |
+| no collector runs | Off. The data of one stays, and **Role** says that it is there |
 
 The file is made when there is none. When it cannot be written, the role counts for this run only, and the next start tries again. The headless collector takes a `config.json` without a role for a primary's, so a server and a container need none.
 
@@ -133,7 +133,7 @@ The file is made when there is none. When it cannot be written, the role counts 
 The wire is in [protocol.md](protocol.md#how-a-secondary-copies).
 
 - The secondary opens the primary's stream with a token of its own. It reads that token, and the primary's addresses, in its computer's list of collectors (`watcher/collectors.json`) itself, as a program of the same user, and finds the primary as the watcher does.
-- It asks for the settings at the start of each connection, and again at each `settings` event, and takes over the whole set in one transaction. A set with something wrong in it changes nothing and is named in the log and on the page **Role**, which also says when it copied last.
+- It asks for the settings at the start of each connection, and again at each `settings` event, and takes over the whole set in one transaction. A set with something wrong in it changes nothing and is named in the log and under **Role**, which also says when it copied last.
 - Its own categories go at its first copy. A session given one by hand keeps it where the primary has one of the same name, and otherwise follows its project's default again.
 - Without the primary it goes on with the last copy, for as long as that takes.
 - It is written to the collector's own files, with the tokens readable by the owner only, as today.
@@ -160,16 +160,16 @@ The wire, and what a secondary keeps for it, are in [protocol.md](protocol.md#ma
 
 ### Becoming a secondary
 
-1. The computer asks, in one of two ways. When it [pairs](design.md#pairing-a-machine) with the primary, **Connect to a Collector…** has the tick **Work without it too** on its first page, below the list, off at first; it is there and not at the end, as the question goes with the first message of pairing. Later, it is **Secondary** on the page **Role**, which shows **Copies from:** with the collectors that this computer is paired with, but its own. Only the collector's app offers either, not the UI, and not while the collector runs as a service.
+1. The computer asks, in one of two ways. When it [pairs](design.md#pairing-a-machine) with the primary, **Connect to a Collector…** has the tick **Work without it too** on its first page, below the list, off at first; it is there and not at the end, as the question goes with the first message of pairing. Later, it is **Secondary** under **Role**, which shows **Copies from** with the collectors that this computer is paired with, but its own. Only the collector's app offers either, not the UI, and not while the collector runs as a service.
 2. The primary asks: "Let Laptop work as a secondary? It gets a copy of the settings, with the tokens for GitHub and GitLab." During pairing it is a tick beside **Allow**, shown only for a machine that asks; later it is **Allow as Secondary…** in **Paired Machines…**.
 3. The yes gives the computer a third token, for its collector. It opens reading the settings with the tokens, the marks, and a stream of nothing else. The computer keeps it beside its other two in `watcher/collectors.json`, makes its collector a secondary of that primary, and starts it, or starts it again.
 
 - **The yes is the primary's owner's alone,** as for pairing. The UI's token of a paired machine does everything else, and gets the tokens for GitHub and GitLab from a primary, but not from a secondary. Where there is no screen, `highraven-collector machines allow-secondary <number or name>` gives it.
-- **Without the yes,** a computer that asked when pairing is paired all the same, and the dialog says so and where to ask again. From the page **Role**, **OK** asks every 3 s, with the window open and saying that it waits for the yes; Cancel stops asking, and the question stays on the primary.
+- **Without the yes,** a computer that asked when pairing is paired all the same, and the dialog says so and where to ask again. From there, **OK** asks every 3 s, with the window open and saying that it waits for the yes; Cancel stops asking, and the question stays on the primary.
 - **What cannot be copied from is grayed:** **Copies from:** asks each collector `GET /settings`, and grays a secondary, and one that refuses this computer, with the reason.
 - **A collector that was used before** has settings of its own. The question says that the primary's take their place. Sessions keep their category where the primary has one of the same name.
 - **Taking it back,** or removing the machine: the owner of the primary chooses **Take Back Secondary…** in **Paired Machines…**, or gives `machines deny-secondary`. The secondary is told, deletes the copied tokens, and keeps the rest. **One that is lost or offline keeps them,** so the question on the primary says to revoke them at GitHub and GitLab too.
-- **Taken back, it stays a secondary,** with its settings read-only, and copies nothing more until its computer has a new token. The page **Collector** and the icon's menu say why, and that Off or **Make This the Primary…** is what can be done. It also deletes [the list of the primary's machines](protocol.md#what-the-old-primary-prepares).
+- **Taken back, it stays a secondary,** with its settings read-only, and copies nothing more until its computer has a new token. **Role** and the icon's menu say why, and that Off or **Make This the Primary…** is what can be done. It also deletes [the list of the primary's machines](protocol.md#what-the-old-primary-prepares).
 
 The wire is in [protocol.md](protocol.md#a-secondarys-token).
 
@@ -199,7 +199,7 @@ A secondary always stores events, keeps the states and decides about notices; th
 
 *As built* (step 6 of M15):
 
-- **Make This the Primary…** is a button under the role on the page **Role** of a secondary, but not while the collector runs as a service. It asks first, and says what happens: the collector stops copying and keeps what it has, the sessions, the settings, the categories and the copied tokens for GitHub and GitLab, as a primary needs them to poll, and the click was the choice to keep them; its settings are its own from then on; it is reached from the network as its settings say; this computer moves to it at once, and each of the other computers that the old primary told of it asks its user once, while the old primary is silent; and while the old primary answers, it is asked first ([step 5 of M17](#when-the-primary-is-gone-for-good)).
+- **Make This the Primary…** is a button under **Role** on a secondary, but not while the collector runs as a service. It asks first, and says what happens: the collector stops copying and keeps what it has, the sessions, the settings, the categories and the copied tokens for GitHub and GitLab, as a primary needs them to poll, and the click was the choice to keep them; its settings are its own from then on; it is reached from the network as its settings say; this computer moves to it at once, and each of the other computers that the old primary told of it asks its user once, while the old primary is silent; and while the old primary answers, it is asked first ([step 5 of M17](#when-the-primary-is-gone-for-good)).
 - **The yes** writes `config.json`: `role` `primary`, and `replaces`, the old primary's name and fingerprint with `since`, in place of `primary` and `other_computers`. `replaces` is what [the move](protocol.md#a-computer-moving) of M17 goes by: `GET /healthz` answers it, and `POST /move` takes only the computers of that collector. The rules and notices that the secondary kept unused, as its primary knew more of them, go, as a primary refuses those. The collector then starts again, and the window shows its settings as changeable once it answers.
 - **What it kept for the old primary goes** as it first starts as the primary: whose category IDs these are, so the categories are its own; the `since` of its next `GET /marks`; and which of its marks the old primary had not taken, as they would go to no collector now. Its sessions and their marks stay.
 - **The list of the primary's machines** that a secondary keeps ([protocol.md](protocol.md#what-the-old-primary-prepares)) stays: it is what a new primary accepts the other computers by when they move, and it keeps when each one moved.
@@ -220,7 +220,7 @@ A secondary always stores events, keeps the states and decides about notices; th
 
 ## A secondary for other computers
 
-For a second home, or a trip with two laptops. **Let other computers report to this one** is a switch on the page **Role** of a secondary, off at first. It is `"other_computers"` in the secondary's `config.json`, which the owner changes through [`/settings/own`](protocol.md#its-own-settings), and counts after a restart, which **Save and Restart** makes. A primary has no such switch: it takes other computers wherever it listens.
+For a second home, or a trip with two laptops. **Let other computers report to this one** is a switch under **Role** of a secondary, off at first. It is `"other_computers"` in the secondary's `config.json`, which the owner changes through [`/settings/own`](protocol.md#its-own-settings), and counts after a restart, which **Save and Restart** makes. A primary has no such switch: it takes other computers wherever it listens.
 
 | | Off | On |
 |---|---|---|

@@ -1,0 +1,2 @@
+- windows: both settings windows were drawn on macOS only. Look at `tst_pageddialog`, `tst_programtrays`, `tst_hiding`, `tst_applinks`, `tst_dockcounts` and `tst_listcolors`, and at the rows and the height of the pages with Windows' fonts.
+- linux: the same tests, with the Fusion style.

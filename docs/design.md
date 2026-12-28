@@ -298,10 +298,12 @@ One UI runs per user and data folder. A second start asks the first one to show 
 
 ### Hiding to the tray
 
-**File > Settings…** has four choices for this, beside [a key of its own](#the-next-session-that-needs-you). Only the first is on at first, as [the notifications](#notifications) need the program to run. The first three are kept in `ui/config.json`, and starting at sign-in is kept by the system (the per-user `Run` key on Windows, a LaunchAgent on macOS, an XDG autostart file on Linux), so changes made in the system's settings show here (`ui/config.json` also takes an optional `"ecapplog"` setting — off by default; `true`, `"host:port"`, or `{"enabled": true, "address": "127.0.0.1", "port": 13991, "app": "highraven"}` — which **Settings…** preserves):
+**File > Settings… > General** has three settings for this, beside [a key of its own](#the-next-session-that-needs-you). At first the icon keeps High Raven when its window closes, as [the notifications](#notifications) need the program to run. All but starting at sign-in are kept in `ui/config.json`, and that one is kept by the system (the per-user `Run` key on Windows, a LaunchAgent on macOS, an XDG autostart file on Linux), so changes made in the system's settings show here (`ui/config.json` also takes an optional `"ecapplog"` setting — off by default; `true`, `"host:port"`, or `{"enabled": true, "address": "127.0.0.1", "port": 13991, "app": "highraven"}` — which **Settings…** preserves):
 
-- **Closing the window keeps High Raven in the tray.** The detached dashboards and the details windows hide with it, and come back with it. Quit still ends the program.
-- **Minimizing the window moves it to the tray.** Only that window: a detached dashboard may be there to stay in sight on another monitor. On Windows it hides instead of being minimized ([why](platforms.md#from-the-qt-6-guide)), so minimizing all windows at once (Win+D, Win+M) leaves it in the taskbar.
+**Keep it in the menu bar** (**in the notification area** on Windows and Linux) is never, when its window closes, or when it closes or is minimized. `ui/config.json` has a key for each of the two, and what it alone can say, only when minimized, is offered while it is so.
+
+- **When its window closes.** The detached dashboards and the details windows hide with it, and come back with it. Quit still ends the program.
+- **When it is minimized.** Only that window: a detached dashboard may be there to stay in sight on another monitor. On Windows it hides instead of being minimized ([why](platforms.md#from-the-qt-6-guide)), so minimizing all windows at once (Win+D, Win+M) leaves it in the taskbar.
 - **A key that works in every program.** When the user works in High Raven it hides all of it, otherwise it brings it to the front. There is no default, as any key could be one that another program uses. One without Ctrl, Alt or Win (Command, Option or Control), other than a function key, is refused: it could no longer be typed.
 - **Start High Raven when I sign in.** Starts High Raven with `--hidden`: when one of the tray options is on it waits in the tray until called (or shows minimized if the desktop has no tray), and otherwise opens its window. Also available in the tray icon's menu and via `highraven autostart on|off|status`. A test copy (`--data`) leaves the system's logon entries alone.
 
@@ -313,6 +315,15 @@ And what follows from them:
 - **A dialog that waits for an answer never hides.** The key and the icon bring it to the front, and Quit in the icon's menu does not end the program under it.
 - **On macOS the app leaves the Dock** while everything is hidden. Opening it again from the Finder shows it.
 - **On macOS the main window comes to the Space that the user looks at** whenever the app is activated, also by a click on its Dock icon. macOS would otherwise switch to the window's Space. It is so from the start of the app.
+
+### The settings windows
+
+High Raven's and the collector's have the same form (`src/dialogs/PagedDialog`, `SettingsPage`), and so should any that is added:
+
+- **The pages are in a list at the left,** as their names do not fit in a row of tabs. The collector's has two headings, **This computer** and **All computers**, so that each page says whom it is for. On a page the settings that belong together share a card with a heading.
+- **What few people change is folded** under **More options**. It says how many of them differ from how they come, so nothing is changed out of sight. A problem with one of them opens it.
+- **One question, one setting.** Two switches of which one is of no use without the other are one choice. A state that only a file can have made is offered while it is there, and one that nobody touched is not written.
+- **A value for tuning is in `config.json` alone.** A new one goes there first.
 
 ### One icon for both
 
@@ -329,7 +340,7 @@ A computer with the UI and the [collector's app](watcher.md#the-tray) shows one 
 
 The menu bar of the main window has **Collector**, with the menu of the [collector's app](watcher.md#the-tray) of this computer: the app's name with its version, its state in words, **Connect to a Collector…**, **Pair a Machine…**, **Settings…**, **Pause tracking** and **Stop Collector**. It is there with any choice in the settings of the tray, and also where the desktop has no place for icons.
 
-- **The collector's app does the work.** The UI knows none of the entries. It asks for them over the app's [local socket](watcher.md#commands) each time the menu opens, `{"do":"menu"}`, and sends a click back, `{"do":"runEntry","id":2}`. A dialog is the app's own, the same as from its icon. An entry that the app gets later is in this menu too, without a change here (`src/tray/MenuHost.h`, `src/ui/CollectorMenu.h`).
+- **The collector's app does the work.** The UI knows none of the entries. It asks for them over the app's [local socket](watcher.md#commands) each time the menu opens, `{"do":"menu"}`, and sends a click back, `{"do":"runEntry","id":2}`. The settings of the UI ask for a page of the app's own in the same way, `{"do":"settings","page":"notifications"}`. A dialog is the app's own, the same as from its icon. An entry that the app gets later is in this menu too, without a change here (`src/tray/MenuHost.h`, `src/ui/CollectorMenu.h`).
 - **The menu waits 200 ms at most** for the answer. One that comes later goes into the open menu.
 - **Without the app** it says only that the collector's app is not running. That is so with a headless watcher too, which has no dialogs.
 - **It is about the app of this computer,** also while the window shows the collector of another one. The button of the collector in the toolbar has the commands for the one that is shown.
@@ -383,7 +394,7 @@ Set Aside puts off one question. A **level** is about the session, and lasts: **
 
 ### The numbers on the Dock icon
 
-On macOS the icon in the Dock can have two numbers, one at each upper corner. **File > Settings… > Dock Icon** turns each on or off, and gives each a [filter](#panel-settings) of its own.
+On macOS the icon in the Dock can have two numbers, one at each upper corner. **File > Settings… > Appearance** turns each on or off, and gives each a [filter](#panel-settings) of its own.
 
 - **At first there is one:** at the right, in red, the sessions that need input and are neither [set aside](#setting-a-session-aside) nor left out by their level. The left one, in blue, is off, and set to the sessions whose pull request waits for me: blocked, or ready to merge. A draft, or one without checks, is not counted: that only says [how it stands](protocol.md#status).
 - **A number that is zero does not show,** and one above 99 shows as "99+".
@@ -441,12 +452,12 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
   - **View:** the groups, whether they are [side by side](#groups-side-by-side), the order and the [session layout](#session-layouts), with its preview and a button to edit the layouts. The other panels have their columns there.
   - **Colors and details:** the [colors of the rows](#the-colors-of-the-rows), and the switch for [the details beside the list](#the-details-beside-the-list). Only the session list has it.
   - **Time:** what the hours count, in their panel alone.
-- **The row of tabs is a tinted track** as wide as the cards, shared by all tabs (`AppStyle::setFormTabs`). Without it the tabs that are not in front read as plain text. The Settings windows of both apps have the same, and so do the tab groups in a dashboard, whose tabs keep their own width: the empty part of the bar drags the group. The dashboards' own tabs have none.
+- **The row of tabs is a tinted track** as wide as the cards, shared by all tabs (`AppStyle::setFormTabs`). Without it the tabs that are not in front read as plain text. The tab groups in a dashboard have the same. Their tabs keep their own width: the empty part of the bar drags the group. The dashboards' own tabs have none.
 - **A tab of the filter is marked** with a funnel while something is chosen in it. **Clear Filter** clears both. The window is as high as its highest tab needs, so it keeps its size from one to the other.
 - **"State" and "status" alone are easily confused,** so what the user reads is **Agent state** (what the agent is doing) and **Work status** (where its work stands), in the forms, the groups and the order.
 - **"Hidden" is among the work statuses** of a session list, and left out at first. One click shows [hidden sessions](#hiding-a-session) with the others, the next only them and those with the other work statuses that are asked for. The collector has no such status: a hidden session keeps the one it has, and the settings have it apart from the filter (`archived`, `archived_only`).
 - **Ended sessions have no switch:** "Ended" among the states, left out, hides them. A panel saved with the old switch off is read as one with that filter.
-- **The tabs are made of cards** (`src/ui/style/Card.h`), as the details window is.
+- **The tabs are made of cards** (`src/dialogs/Card.h`), as the details window is.
 
 ### Panel types
 
@@ -646,7 +657,7 @@ How the rows themselves look is [one setting for all lists](#the-rows-of-all-lis
 
 #### The rows of all lists
 
-**File > Settings…** has the page **Session Lists**, for every list of the program. These are about my taste and my screen, not about what a list is for:
+**File > Settings… > Appearance** has a part for every list of the program, beside the buttons for [the layouts](#session-layouts) and the pills. These are about my taste and my screen, not about what a list is for:
 
 | Setting | Choices | At first |
 |---|---|---|
@@ -855,7 +866,7 @@ Built in the desktop UI. On phones it comes with [M12](milestones.md#m12-phone-a
 
 ### Another program for an account's links
 
-An agent's app is signed in to one account. A program such as [AI Account Switch](https://github.com/rrgmc/ai-account-switch) runs a copy of the app for each account, and passes a link on to the right one. High Raven knows no such program: **Settings > App Links** has an address for each account (`ui/AppLinksPage.h`), which is opened in place of the link to the app.
+An agent's app is signed in to one account. A program such as [AI Account Switch](https://github.com/rrgmc/ai-account-switch) runs a copy of the app for each account, and passes a link on to the right one. High Raven knows no such program: **Settings > Opening Sessions** has an address for each account (`ui/AppLinksPage.h`), which is opened in place of the link to the app.
 
 | Placeholder | Becomes | Example |
 |---|---|---|
@@ -880,7 +891,7 @@ An agent's app is signed in to one account. A program such as [AI Account Switch
 - **They are not kept.** The next start has the dashboards only.
 - **Only 5 pages stay loaded,** as each can hold a few hundred MB. With more, the one not looked at for longest is unloaded: its tab stays, and it loads again, where it was, when the user goes to it. There is no limit on the tabs.
 - **All are unloaded when the window was minimized or hidden for 5 minutes.** The one that is shown loads again with the window. Text that was typed and not sent is lost with an unloaded page.
-- **Settings > Session Pages** changes both numbers. They are in `ui/config.json`, as `pagesLoaded` and `unloadPagesAfter`, in minutes, where 0 is never.
+- **Settings > Opening Sessions > More options** changes both numbers. They are in `ui/config.json`, as `pagesLoaded` and `unloadPagesAfter`, in minutes, where 0 is never.
 - **Each account has its own web folder,** so the page is signed in to the account that owns the session, whatever the browser is signed in to. The user signs in once for each account, on each computer. The page's toolbar names the account.
 - **Where they are:** `ui/web/<name>` in the app's own folder, with the cookies, the site data and the answers about the clipboard, and `cache/ui/web/<name>`, which can be deleted. The name is a hash of the agent and [the account's ID](watcher.md#accounts), as both come from other computers. Sessions without an account share one folder for each agent. The folders are readable by their owner only.
 - **Signing in:** the window of a site that signs in for another opens beside it, in the same web folder. Google refuses to sign in some accounts in an embedded browser. The code that Claude sends by email works in its place, and so does **Open in the Browser**.

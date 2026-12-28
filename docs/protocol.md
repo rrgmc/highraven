@@ -699,7 +699,7 @@ What a collector's settings window changes, through the API as every program bes
 | `other_computers` | a secondary's alone: whether [other computers may report to it](one-app.md#a-secondary-for-other-computers), `false` at first. A primary takes them wherever it listens, so its answer has no such key, and a `PUT` of `true` there is answered 409 |
 | `restart` | only in the answer: `true` while `config.json` says another name, address, port, whether it is a secondary, or whether it takes other computers, than the collector runs with |
 
-- **They count after a restart,** which the collector does not make by itself: whoever changed them stops it and starts it again. The collector's app does so with **Save and Restart** on its page **Role**, when the answer to its `PUT` says `restart`.
+- **They count after a restart,** which the collector does not make by itself: whoever changed them stops it and starts it again. The collector's app does so with **Save and Restart** under **Role** in its settings, when the answer to its `PUT` says `restart`.
 - **A `PUT` first tries** that the collector could listen there, and answers 409 with the reason if not. Nothing has changed then.
 
 ### A secondary's token
