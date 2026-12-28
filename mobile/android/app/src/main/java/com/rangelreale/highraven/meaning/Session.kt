@@ -270,6 +270,30 @@ data class WorkTimes(
 }
 
 /**
+ * How long a session rested since its list of tasks began: all that is no working time
+ * (docs/protocol.md, "When a list of tasks may end").
+ */
+data class TasksRest(
+    /** Seconds, while it was at the steps that are finished. */
+    val done: Long = 0,
+    /** Since then, in the rests that are over. */
+    val step: Long = 0,
+    /** When the rest that goes on now began. */
+    val since: Instant? = null,
+) {
+    companion object {
+        /** Longer than any rest, and short enough to reckon with in milliseconds. */
+        private const val MOST = 1_000_000_000L
+
+        fun fromJson(json: JsonObject) = TasksRest(
+            json.long("tasks_rest_seconds").coerceIn(0, MOST),
+            json.long("step_rest_seconds").coerceIn(0, MOST),
+            json.time("rest_since"),
+        )
+    }
+}
+
+/**
  * One session, as `GET /sessions` and the live stream give it. A text that is empty, a time that is
  * null and a count of 0 say nothing.
  *
@@ -342,6 +366,8 @@ data class Session(
     val tasksAt: Instant? = null,
     /** When this list began. */
     val tasksSince: Instant? = null,
+    /** What the pace of its steps leaves out. */
+    val tasksRest: TasksRest = TasksRest(),
     /** When the context of its own agent was last compacted. */
     val compactedAt: Instant? = null,
     /** The oldest news of it that I have not seen. Null when there is none (docs/protocol.md, "Seen and unseen"). */
@@ -406,13 +432,14 @@ data class Session(
         if (state == SessionState.Ended || tasksSince == null || done == 0 || tasks.areOver || tasksMayBeOutOfDate) {
             return null
         }
-        // The finished steps took the time from the list's beginning to the start of the current one,
-        // or to the last change, when none goes on.
+        // Only the time that the session worked counts. The finished steps took it from the list's
+        // beginning to the start of the current one, or to the last change, when none goes on.
         val current = tasks.current
         val finished = current?.startedAt ?: tasksAt.orOldest()
-        val perStep = millisBetween(tasksSince, finished) / done
+        val perStep = millisWorked(tasksSince, finished, tasksRest.done) / done
         val toDo = tasks.count { it.status == TaskStatus.Pending } + if (current != null) 1 else 0
-        val sinceStart = current?.startedAt?.let { millisBetween(it, now) } ?: 0
+        val until = tasksRest.since?.let { minOf(it, now) } ?: now
+        val sinceStart = current?.startedAt?.let { millisWorked(it, until, tasksRest.step) } ?: 0
         return Duration.ofMillis((perStep * toDo - sinceStart).coerceAtLeast(0))
     }
 
@@ -485,6 +512,9 @@ data class Session(
         say("tasks", tasks.map { it.toJson() })
         say("tasks_at", tasksAt)
         say("tasks_since", tasksSince)
+        say("tasks_rest_seconds", tasksRest.done)
+        say("step_rest_seconds", tasksRest.step)
+        say("rest_since", tasksRest.since)
         say("compacted_at", compactedAt)
         say("unseen_since", unseenSince)
         say("seen_until", seenUntil)
@@ -553,6 +583,7 @@ data class Session(
                 tasks = tasks,
                 tasksAt = if (tasks.isEmpty()) null else json.time("tasks_at"),
                 tasksSince = if (tasks.isEmpty()) null else json.time("tasks_since"),
+                tasksRest = if (tasks.isEmpty()) TasksRest() else TasksRest.fromJson(json),
                 compactedAt = json.time("compacted_at"),
                 unseenSince = json.time("unseen_since"),
                 seenUntil = json.time("seen_until"),
@@ -593,4 +624,6 @@ private const val MAX_REPO = 300
 private const val MAX_SHA = 64
 
 /** At least 0: another computer's clock can be ahead. */
-private fun millisBetween(from: Instant, to: Instant): Long = Duration.between(from, to).toMillis().coerceAtLeast(0)
+/** Between the two, without the seconds that it rested. */
+private fun millisWorked(from: Instant, to: Instant, rest: Long): Long =
+    (Duration.between(from, to).toMillis() - rest * 1000).coerceAtLeast(0)

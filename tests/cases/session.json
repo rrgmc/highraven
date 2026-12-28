@@ -132,6 +132,9 @@
           ],
           "tasks_at": "2026-12-18T10:27:00.000Z",
           "tasks_since": "2026-12-18T10:20:00.000Z",
+          "tasks_rest_seconds": 60,
+          "step_rest_seconds": 30,
+          "rest_since": "2026-12-18T10:30:00.000Z",
           "compacted_at": "2026-12-18T10:26:00.000Z",
           "unseen_since": "2026-12-18T10:28:00.000Z",
           "seen_until": "2026-12-18T10:20:00.000Z",
@@ -271,6 +274,9 @@
         ],
         "tasks_at": "2026-12-18T10:27:00.000Z",
         "tasks_since": "2026-12-18T10:20:00.000Z",
+        "tasks_rest_seconds": 60,
+        "step_rest_seconds": 30,
+        "rest_since": "2026-12-18T10:30:00.000Z",
         "compacted_at": "2026-12-18T10:26:00.000Z",
         "unseen_since": "2026-12-18T10:28:00.000Z",
         "seen_until": "2026-12-18T10:20:00.000Z",
@@ -732,8 +738,8 @@
     },
     {
       "name": "the times of a list are nothing without it",
-      "input": {"session": {"id": "claude:s1", "tasks": [], "tasks_at": "2026-12-18T11:55:00.000Z", "tasks_since": "2026-12-18T11:51:00.000Z"}},
-      "expected": {"tasks": null, "tasks_at": null, "tasks_since": null}
+      "input": {"session": {"id": "claude:s1", "tasks": [], "tasks_at": "2026-12-18T11:55:00.000Z", "tasks_since": "2026-12-18T11:51:00.000Z", "tasks_rest_seconds": 60, "step_rest_seconds": 30, "rest_since": "2026-12-18T11:54:00.000Z"}},
+      "expected": {"tasks": null, "tasks_at": null, "tasks_since": null, "tasks_rest_seconds": null, "step_rest_seconds": null, "rest_since": null}
     },
     {
       "name": "a tag with an odd name is left out",

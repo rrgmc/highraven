@@ -123,6 +123,7 @@ struct CachedSession {
     // As Session has them, for the pace of its steps.
     Time tasksSince{};
     Time tasksAt{};
+    TasksRest tasksRest;
     Time compactedAt{};
     QStringList unreadable; // what cannot be read of it, as Event::unreadable
     bool unreadableChanged = false;
@@ -184,6 +185,7 @@ struct CachedSession {
 private:
     void noteSchedule(const AgentEvent &event);
     void noteTurn(const AgentEvent &event);
+    void noteRest(const Event &event);
     Session onlyTasks() const;
 };
 

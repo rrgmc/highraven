@@ -473,12 +473,16 @@ A session also says when its list began, so that a UI can tell at what pace its 
 | Field | What |
 |---|---|
 | `tasks_since` | the time of the event that began the current list. There while the list is not empty and its beginning is known |
+| `tasks_rest_seconds` | how long the session rested from `tasks_since` until the step in progress began, or until `tasks_at` between two steps |
+| `step_rest_seconds` | how long it rested since then, without the rest that goes on now |
+| `rest_since` | when the rest that goes on now began. Left out while the session works |
 
 - **A list begins anew** when the one before was empty or over (every step done or failed), or when it has fewer steps done than the one before: the agent started on other work. Steps added or reworded on the way keep the beginning. A list that began before the collector kept `tasks_since` has none until the next one begins.
-- **The time left** is the time that the finished steps took, from `tasks_since` to the start of the step in progress (or to `tasks_at` between two steps), divided by how many are done, times the steps still to do, the one in progress included, less how long that one goes on already. Never below nothing: a step that takes longer than the others may end any moment.
+- **A rest** is all that is no [working time](collector.md#working-time): the time between two turns, a wait for my answer, a turn that waits only on CI, and a session that is possibly stuck. So a night between two turns does not make the steps look slow.
+- **The time left** is the time that the finished steps took, from `tasks_since` to the start of the step in progress (or to `tasks_at` between two steps) without `tasks_rest_seconds`, divided by how many are done, times the steps still to do, the one in progress included, less how long the session has worked on that one. Never below nothing: a step that takes longer than the others may end any moment.
 - **There is none** without a step done to go by, for a list that is over or [may be out of date](#how-old-a-list-of-tasks-is), and for a session that ended.
-- **It is time on the clock,** waits for an answer included: the list does not say what each step spent.
-- Like `tasks_at` it comes from events that the collector has already, and is kept in a session's base.
+- **While the session rests** it stands still, as the time left of a [report](#progress) does.
+- `tasks_since` comes from events that the collector has already, and is kept in a session's base. The rests are worked out with the working time, so they cover only what the log keeps. What it no longer has counts as work.
 
 `Session::timeLeft()` in `src/protocol` is the rule, for every app.
 

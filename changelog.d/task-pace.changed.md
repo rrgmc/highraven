@@ -1,0 +1,1 @@
+- When the steps of a session may end, and the order **Finishes soonest**, now go by the time that the session worked. The time between two turns, or while it waited for your answer, no longer makes its steps look slow.

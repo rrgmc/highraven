@@ -22,6 +22,16 @@
 namespace highraven
 {
 
+// How long a session rested since its list of tasks began: all that is no working time
+// (docs/protocol.md, "When a list of tasks may end").
+struct TasksRest {
+    qint64 done = 0; // seconds, while it was at the steps that are finished
+    qint64 step = 0; // since then, in the rests that are over
+    Time since{};    // when the rest that goes on now began
+
+    bool operator==(const TasksRest &) const = default;
+};
+
 // How a stretch of a session's life was spent, in seconds (docs/collector.md, "Working time").
 struct WorkTimes {
     qint64 worked = 0;
@@ -134,6 +144,7 @@ struct Session {
     QList<Task> tasks;       // the list that the agent keeps of its work
     Time tasksAt{};          // when the agent last changed it
     Time tasksSince{};       // when this list began: what its steps took is counted from here
+    TasksRest tasksRest;     // what the pace of its steps leaves out
     Time compactedAt{};      // when the context of its own agent was last compacted
     QStringList unreadable;  // what Watcher cannot read of it, as in Event
     QList<RepoStatus> forge; // what the forges say about them
@@ -211,6 +222,9 @@ struct Session {
     // of tasks nor a report says anything of now.
     std::optional<ShownProgress> shownProgress(Time now) const;
 
+    // Until when the pace of its list counts: the start of the step in progress, or the last change
+    // of the list when none goes on.
+    Time stepsDoneAt() const;
     // How long its list of tasks may still take, at the pace of the steps that it finished
     // (docs/protocol.md, "When a list of tasks may end"). Nothing without a list that goes on, a
     // finished step to go by, or with a list that may be out of date.

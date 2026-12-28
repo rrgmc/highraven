@@ -90,6 +90,7 @@ private slots:
     void keepsOnlySoMuch();
     void aCompactionMayLeaveTheTasksOutOfDate();
     void knowsWhenAListOfTasksBegan();
+    void leavesRestsOutOfThePace();
     void collectsPullRequests();
     void asksOnlyForWhatIsOpen();
     void remembersWhichEventSetTheState();
@@ -975,6 +976,65 @@ void SessionTimelineTest::knowsWhenAListOfTasksBegan()
     // No list, no beginning.
     events << listing(kNoon + 40min, {});
     QVERIFY(!isSet(after(events).session().tasksSince));
+}
+
+void SessionTimelineTest::leavesRestsOutOfThePace()
+{
+    Script s(u"s1"_s);
+    const auto listing = [&](Time time, QList<Task> tasks) {
+        Event event = s.tool(time);
+        event.tasks = std::move(tasks);
+        return event;
+    };
+    const Task build{u"Build"_s, Task::Status::InProgress, kNoon};
+    const Task built{u"Build"_s, Task::Status::Completed, {}};
+    const Task ship{u"Ship"_s, Task::Status::Pending, {}};
+    const Time second = kNoon + 10h + 10min;
+    const Task test{u"Test"_s, Task::Status::InProgress, second};
+
+    // It worked for 4 minutes, rested for 10 hours, and worked for 6 more. What it rested before
+    // the list began does not count.
+    QList<Event> events{
+        s.turn(kNoon - 3h),
+        s.turnEnd(kNoon - 2h),
+        s.turn(kNoon - 1min),
+        listing(kNoon, {build, {u"Test"_s, Task::Status::Pending, {}}, ship}),
+        s.turnEnd(kNoon + 4min),
+    };
+    QCOMPARE(after(events).tasksRest(), (TasksRest{.done = 0, .since = kNoon + 4min}));
+    events << s.turn(kNoon + 10h + 4min);
+    QCOMPARE(after(events).tasksRest(), (TasksRest{.step = 10 * 3600}));
+    events << listing(second, {built, test, ship});
+    QCOMPARE(after(events).tasksRest(), (TasksRest{.done = 10 * 3600}));
+    const auto left = [&events](Time now) {
+        const SessionTimeline timeline = after(events);
+        Session session = timeline.session();
+        session.tasksRest = timeline.tasksRest();
+        return session.timeLeft(now);
+    };
+    QCOMPARE(left(second + 2min), std::chrono::milliseconds(18min));
+
+    // A question in the second step: what is left stands still until I answer.
+    events << s.ask(second + 3min, u"Which one?"_s);
+    QCOMPARE(after(events).tasksRest(), (TasksRest{.done = 10 * 3600, .since = second + 3min}));
+    QCOMPARE(left(second + 5h), std::chrono::milliseconds(17min));
+    events << s.tool(second + 63min);
+    QCOMPARE(after(events).tasksRest(), (TasksRest{.done = 10 * 3600, .step = 3600}));
+    QCOMPARE(left(second + 65min), std::chrono::milliseconds(15min));
+
+    // Work in the background is no rest.
+    QList<Event> atWork = events;
+    atWork << s.turnEndAtWork(second + 66min);
+    QCOMPARE(after(atWork).tasksRest(), (TasksRest{.done = 10 * 3600, .step = 3600}));
+
+    // One that is over is not of the next list, and none is without a list.
+    events << listing(second + 70min, {built,
+                                       {u"Test"_s, Task::Status::Completed, {}},
+                                       {u"Ship"_s, Task::Status::Completed, {}}})
+           << listing(second + 80min, {{u"Rest"_s, Task::Status::InProgress, second + 80min}});
+    QCOMPARE(after(events).tasksRest(), TasksRest());
+    events << listing(second + 90min, {}) << s.turnEnd(second + 91min);
+    QCOMPARE(after(events).tasksRest(), TasksRest());
 }
 
 void SessionTimelineTest::collectsPullRequests()
