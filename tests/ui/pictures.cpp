@@ -17,6 +17,7 @@
 #include "dialogs/ForgeTokensDialog.h"
 #include "dialogs/MachinesDialog.h"
 #include "dialogs/PairMachineDialog.h"
+#include "dialogs/SettingsPage.h"
 #include "notices/Notices.h"
 #include "paired/CollectorPairer.h"
 #include "paired/CollectorWatch.h"
@@ -91,6 +92,7 @@
 #include <QJsonDocument>
 #include <QLabel>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QMenu>
 #include <QMessageBox>
 #include <QMimeData>
@@ -99,6 +101,7 @@
 #include <QRadioButton>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QStackedWidget>
 #include <QStyleHints>
 #include <QTabWidget>
 #include <QTemporaryDir>
@@ -379,22 +382,24 @@ struct Pictures {
             Notices notices(AppPaths(data.path()), watch,
                             std::make_unique<testing::FakeNotifier>(shown), {}, Notices::Options());
             SettingsDialog settings(
-                {.closeToTray = true, .globalKey = QKeySequence("Alt+Shift+H")}, true, true,
-                &notices, &panels.data, true, [](const UiSettings &, bool) { return QString(); },
-                &window);
-            settings.addSessionLists(panels.data.layouts());
-            settings.addAppLinks(panels.data);
+                {.closeToTray = true, .globalKey = QKeySequence("Alt+Shift+H")},
+                {.startAtSignIn = true,
+                 .notices = &notices,
+                 .data = &panels.data,
+                 .hasDock = true,
+                 .openNoticeRules = [] { return true; }},
+                [](const UiSettings &, bool) { return QString(); }, &window);
             settings.show();
             take(settings, "settings");
             settings.showPage("notifications");
             take(settings, "settings-notifications");
-            settings.showPage("dock");
-            take(settings, "settings-dock");
-            settings.showPage("pages");
-            take(settings, "settings-pages");
-            settings.showPage("sessionLists");
-            take(settings, "settings-session-lists");
-            settings.showPage("appLinks");
+            settings.showField(settings.findChild<QWidget *>("whichMachines"));
+            settings.findChild<QComboBox *>("whichMachines")->setCurrentIndex(1);
+            take(settings, "settings-notifications-more");
+            settings.findChild<QComboBox *>("whichMachines")->setCurrentIndex(0);
+            settings.showPage("appearance");
+            take(settings, "settings-appearance");
+            settings.showPage("opening");
             auto *links = settings.findChild<AppLinksPage *>();
             links->showAccounts(
                 {{"0a1b", "claude", "Work", {{"laptop", "~/.claude-work"}, {"desk", "~/.claude"}}},
@@ -403,11 +408,11 @@ struct Pictures {
             auto *address = links->findChild<QLineEdit *>("linkTemplate");
             address->selectAll();
             address->insert("switcher://open/work/{link}");
-            take(settings, "settings-app-links");
+            take(settings, "settings-opening");
             address->selectAll();
             address->insert("switcher://open/work");
             settings.okButton()->click();
-            take(settings, "settings-app-links-problem");
+            take(settings, "settings-opening-problem");
         }
         {
             const QString manifest = data.filePath("update.json");
@@ -1773,10 +1778,25 @@ struct Pictures {
     {
         const auto pages = [this](QDialog &dialog, const QString &name) {
             dialog.show();
-            auto *tabs = dialog.findChild<QTabWidget *>();
-            for (int i = 0; i < tabs->count(); ++i) {
-                tabs->setCurrentIndex(i);
-                take(dialog, name + QString::number(i + 1));
+            auto *list = dialog.findChild<QListWidget *>("pageList");
+            auto *shown = dialog.findChild<QStackedWidget *>("pages");
+            for (int i = 0, page = 0; i < list->count(); ++i) {
+                if (!list->item(i)->flags().testFlag(Qt::ItemIsSelectable))
+                    continue; // a heading
+                list->setCurrentRow(i);
+                const QString file = name + QString::number(++page);
+                take(dialog, file);
+                auto *cards = shown->currentWidget()->findChild<SettingsPage *>();
+                auto *more = cards ? cards->findChild<QToolButton *>("more") : nullptr;
+                if (!more)
+                    continue;
+                more->click();
+                take(dialog, file + "-more");
+                dialog.findChild<QScrollArea *>(shown->currentWidget()->objectName())
+                    ->verticalScrollBar()
+                    ->setValue(10000);
+                take(dialog, file + "-more-end");
+                more->click();
             }
         };
         const QTemporaryDir folderOfThem;
@@ -1813,7 +1833,7 @@ struct Pictures {
         computers->setCurrentIndex(1);
         take(ofApp, "settings-app-phones-off");
         ofApp.findChild<QLineEdit *>("name")->setText("Attic");
-        ofApp.showPage(WatcherSettingsDialog::kCollectorPage);
+        ofApp.showPage(WatcherSettingsDialog::kGeneralPage);
         take(ofApp, "settings-app-restart");
         ofApp.hide();
 
@@ -1835,7 +1855,7 @@ struct Pictures {
         WatcherSettingsDialog toSecondary(watcher, paths, home, &own);
         wait([&] { return toSecondary.isLoaded(); });
         toSecondary.show();
-        toSecondary.showPage(WatcherSettingsDialog::kCollectorPage);
+        toSecondary.showPage(WatcherSettingsDialog::kGeneralPage);
         auto *roles = toSecondary.findChild<QComboBox *>("role");
         roles->setCurrentIndex(roles->findData(int(CollectorRole::Secondary)));
         auto *primary = toSecondary.findChild<QComboBox *>("primary");
@@ -1854,7 +1874,7 @@ struct Pictures {
         OwnCollector off(elsewhere, options);
         WatcherSettingsDialog ofAppOff(watcher, elsewhere, home, &off);
         ofAppOff.show();
-        ofAppOff.showPage(WatcherSettingsDialog::kCollectorPage);
+        ofAppOff.showPage(WatcherSettingsDialog::kGeneralPage);
         take(ofAppOff, "settings-app-off");
         auto *role = ofAppOff.findChild<QComboBox *>("role");
         role->setCurrentIndex(role->findData(int(CollectorRole::Primary)));
@@ -1960,7 +1980,7 @@ struct Pictures {
             WatcherSettingsDialog dialog(watcher, paths, home, &own);
             wait([&] { return dialog.isLoaded(); });
             dialog.show();
-            dialog.showPage(WatcherSettingsDialog::kCollectorPage);
+            dialog.showPage(WatcherSettingsDialog::kGeneralPage);
             take(dialog, name);
             if (name == "settings-app-secondary") {
                 dialog.findChild<QAbstractButton *>("makePrimary")->click();

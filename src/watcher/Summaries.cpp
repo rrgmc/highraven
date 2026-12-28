@@ -120,7 +120,7 @@ void Summaries::considerProgress(const QString &key)
     if (!m_config.progress.automatic || !session || isTrackingPaused(m_paths))
         return;
     const auto left =
-        session->untilProgress(m_config.progress.interval, QDateTime::currentDateTimeUtc());
+        session->untilProgress(m_config.progressInterval(), QDateTime::currentDateTimeUtc());
     if (!left)
         return;
     if (left->count() > 0) {
@@ -212,7 +212,7 @@ bool Summaries::isDue(const Job &job, const CachedSession &session, const QDateT
     if (job.byHand)
         return true;
     if (job.kind == Report::Progress)
-        return session.untilProgress(m_config.progress.interval, now) ==
+        return session.untilProgress(m_config.progressInterval(), now) ==
                std::chrono::milliseconds(0);
     return session.isSummaryDue(m_config.summaries.interval, now);
 }

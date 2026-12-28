@@ -2,6 +2,7 @@
 #include "../platform_gui/FakeHotkey.h"
 #include "../tray/FakeTrayPlace.h"
 #include "FakePanels.h"
+#include "RealPanels.h"
 #include "notices/Notices.h"
 #include "paired/CollectorWatch.h"
 #include "platform/channel/ProgramChannel.h"
@@ -19,10 +20,10 @@
 
 #include <QAction>
 #include <QCheckBox>
+#include <QComboBox>
 #include <QDialogButtonBox>
 #include <QKeySequenceEdit>
 #include <QLabel>
-#include <QLineEdit>
 #include <QMenu>
 #include <QPointer>
 #include <QPushButton>
@@ -343,7 +344,7 @@ private slots:
             auto *problem = dialog->findChild<QLabel *>("problem");
             auto *edit = dialog->findChild<QKeySequenceEdit *>("globalKey");
             auto *ok = dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok);
-            dialog->findChild<QCheckBox *>("closeToTray")->click();
+            keepInTray(dialog, "When its window closes");
             edit->setKeySequence(keys.ofAnother);
             ok->click();
             QVERIFY(dialog->isVisible());
@@ -364,7 +365,7 @@ private slots:
         // All off: the icon goes.
         QTimer::singleShot(0, this, [&] {
             auto *dialog = window->findChild<SettingsDialog *>();
-            dialog->findChild<QCheckBox *>("closeToTray")->click();
+            keepInTray(dialog, "Never");
             dialog->findChild<QKeySequenceEdit *>("globalKey")->clear();
             dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->click();
         });
@@ -429,7 +430,7 @@ private slots:
             auto *box = dialog->findChild<QCheckBox *>("startAtSignIn");
             auto *problem = dialog->findChild<QLabel *>("problem");
             QVERIFY(box->isChecked());
-            dialog->findChild<QCheckBox *>("closeToTray")->click();
+            keepInTray(dialog, "When it closes or is minimized");
             box->click();
             dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->click();
             stayedOpen =
@@ -471,11 +472,26 @@ private slots:
             QVERIFY(!onlyInUse->isEnabled());
             notify->setChecked(true);
             onlyInUse->setChecked(false);
-            dialog->findChild<QLineEdit *>("machines")->setText(" laptop, ,desk ");
+        }));
+        QVERIFY(notices.isOn());
+        QCOMPARE(notices.machines(), QStringList());
+        // Those that are chosen are offered, also with no session of theirs.
+        QVERIFY(notices.setMachines({"laptop", "desk", "attic"}));
+        QVERIFY(inSettings([](SettingsDialog *dialog) {
+            const auto machines = dialog->findChildren<QCheckBox *>("machine");
+            QCOMPARE(machines.size(), 3);
+            for (QCheckBox *machine : machines)
+                machine->setChecked(false);
+            auto *ok = dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok);
+            ok->click();
+            QVERIFY(dialog->isVisible()); // none at all is no choice
+            QVERIFY(dialog->findChild<QWidget *>("whichMachines")->isVisible());
+            for (QCheckBox *machine : machines)
+                machine->setChecked(machine->text() != "attic");
         }));
         QVERIFY(notices.isOn());
         QVERIFY(!notices.isOnlyInUse());
-        QCOMPARE(notices.machines(), (QStringList{"laptop", "desk"}));
+        QCOMPARE(notices.machines(), (QStringList{"desk", "laptop"}));
 
         // The same switch in the menu of the icon.
         QAction *inMenu = nullptr;
@@ -491,7 +507,7 @@ private slots:
             dialog->findChild<QCheckBox *>("notify")->setChecked(true);
         }));
         QVERIFY(notices.isOn());
-        QCOMPARE(notices.machines(), (QStringList{"laptop", "desk"}));
+        QCOMPARE(notices.machines(), (QStringList{"desk", "laptop"}));
 
         shown.setting = Notifier::Setting::Off;
         QTRY_COMPARE(notices.system(), Notifier::Setting::Off);
@@ -598,6 +614,24 @@ private slots:
         QVERIFY(window->isVisible());
     }
 
+    // Two settings that are one choice. One that config.json alone can make stays.
+    void staysInTheTray()
+    {
+        UiSettings applied;
+        const auto apply = [&applied](const UiSettings &settings, bool) {
+            applied = settings;
+            return QString();
+        };
+        SettingsDialog usual({.closeToTray = true}, {}, apply);
+        QCOMPARE(usual.findChild<QComboBox *>("keepInTray")->count(), 3);
+        keepInTray(&usual, "When it closes or is minimized");
+        usual.okButton()->click();
+        QVERIFY(applied.closeToTray && applied.minimizeToTray);
+        SettingsDialog odd({.closeToTray = false, .minimizeToTray = true}, {}, apply);
+        odd.okButton()->click();
+        QVERIFY(!applied.closeToTray && applied.minimizeToTray);
+    }
+
     // Only a program that shows pages has their settings.
     void settingsOfPages()
     {
@@ -607,12 +641,14 @@ private slots:
             return QString();
         };
         const UiSettings before{.pages = {.loaded = 3}};
-        SettingsDialog without(before, {}, true, nullptr, nullptr, false, apply, nullptr);
+        SettingsDialog without(before, {}, apply);
         QVERIFY(!without.findChild<QSpinBox *>("pagesLoaded"));
         without.findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->click();
         QCOMPARE(applied.pages, before.pages);
 
-        SettingsDialog dialog(before, {}, true, nullptr, nullptr, true, apply, nullptr);
+        testing::RealPanels panels;
+        panels.data.setShowsPages(true);
+        SettingsDialog dialog(before, {.data = &panels.data}, apply);
         QCOMPARE(dialog.findChild<QSpinBox *>("pagesLoaded")->value(), 3);
         QCOMPARE(dialog.findChild<QSpinBox *>("unloadPagesAfter")->value(), 5);
         dialog.findChild<QSpinBox *>("pagesLoaded")->setValue(8);
@@ -645,6 +681,12 @@ private:
         window->useTray(place.place(), keys.hotkey(), nextKeys.hotkey(),
                         std::make_unique<FakeAutostart>(autostart));
         window->start(true);
+    }
+    static void keepInTray(const SettingsDialog *dialog, const QString &choice)
+    {
+        auto *box = dialog->findChild<QComboBox *>("keepInTray");
+        QVERIFY(box->findText(choice) >= 0);
+        box->setCurrentIndex(box->findText(choice));
     }
     static DetachedWindow *detached()
     {

@@ -28,6 +28,20 @@ void ask(QLocalSocket &socket, const QJsonObject &request)
     socket.flush();
 }
 
+// Asks for a window of the app, and says whether there is an app to ask.
+bool send(const AppPaths &paths, const QJsonObject &request, QObject *parent)
+{
+    auto *socket = new QLocalSocket(parent);
+    if (!connectToProgram(*socket, paths, App::Watcher, kConnectTime)) {
+        delete socket;
+        return false;
+    }
+    QObject::connect(socket, &QLocalSocket::disconnected, socket, &QObject::deleteLater);
+    allowForeground(serverProcessOf(*socket)); // for the window that opens there
+    ask(*socket, request);
+    return true;
+}
+
 // macOS would move an entry with a name such as "Settings..." into the app's own menu.
 void keepHere(QAction *action)
 {
@@ -136,14 +150,13 @@ void CollectorMenu::showLine(const QString &text)
 
 void CollectorMenu::run(int id, bool on)
 {
-    auto *socket = new QLocalSocket(this);
-    if (!connectToProgram(*socket, m_paths, App::Watcher, kConnectTime)) {
-        delete socket; // it has ended since, which the menu says when it opens next
-        return;
-    }
-    connect(socket, &QLocalSocket::disconnected, socket, &QObject::deleteLater);
-    allowForeground(serverProcessOf(*socket)); // for the window that the entry opens there
-    ask(*socket, {{"do"_L1, "runEntry"_L1}, {"id"_L1, id}, {"on"_L1, on}});
+    // Without the app nothing happens: it has ended since, which the menu says when it opens next.
+    send(m_paths, {{"do"_L1, "runEntry"_L1}, {"id"_L1, id}, {"on"_L1, on}}, this);
+}
+
+bool CollectorMenu::openSettings(const AppPaths &paths, const QString &page, QObject *parent)
+{
+    return send(paths, {{"do"_L1, "settings"_L1}, {"page"_L1, page}}, parent);
 }
 
 } // namespace highraven

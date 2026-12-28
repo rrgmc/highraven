@@ -5,6 +5,7 @@
 
 #include <QString>
 
+#include <algorithm>
 #include <chrono>
 #include <optional>
 
@@ -19,7 +20,7 @@ namespace highraven
 //     "heartbeat_seconds": 30,
 //     "summaries": {"automatic": true, "interval_minutes": 15, "model": "haiku", "claude": "",
 //                   "prompts": 5},
-//     "progress": {"automatic": true, "interval_minutes": 10},
+//     "progress": {"automatic": true},
 //     "usage": {"read": true, "interval_minutes": 10},
 //     "send_load": true
 //   }
@@ -36,12 +37,10 @@ struct WatcherConfig {
         bool operator==(const Summaries &) const = default;
     };
 
-    // How far the sessions are, written the same way and with the same model and program.
+    // How far the sessions are, written the same way: with the interval, the model and the program
+    // of the summaries.
     struct ProgressReports {
-        static constexpr int kLeastMinutes = 1;
-
         bool automatic = false;
-        std::chrono::minutes interval{10}; // between two of a session
 
         bool operator==(const ProgressReports &) const = default;
     };
@@ -61,6 +60,12 @@ struct WatcherConfig {
     std::chrono::seconds heartbeat{30}; // between two tool events of a session; 0 sends all
     Summaries summaries;
     ProgressReports progress;
+    // Between two reports of progress of a session: never without one, as they are not only written
+    // after a turn.
+    std::chrono::minutes progressInterval() const
+    {
+        return std::max(summaries.interval, std::chrono::minutes(1));
+    }
     Usage usage;
     bool sendLoad = true;      // how busy this computer is (LoadWatch)
     EcAppLogSettings ecapplog; // off by default

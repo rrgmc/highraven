@@ -199,13 +199,11 @@ private slots:
     void offersItsColors()
     {
         UiSettings applied;
-        SettingsDialog dialog(
-            {.windowColor = QColor("#123456")}, {}, true, nullptr, nullptr, false,
-            [&applied](const UiSettings &settings, bool) {
-                applied = settings;
-                return QString();
-            },
-            nullptr);
+        SettingsDialog dialog({.windowColor = QColor("#123456")}, {},
+                              [&applied](const UiSettings &settings, bool) {
+                                  applied = settings;
+                                  return QString();
+                              });
         auto *chooser = dialog.findChild<ColorChooser *>("windowColor");
         QCOMPARE(chooser->color(), "#123456"); // one of the user's own
         QStringList offered;

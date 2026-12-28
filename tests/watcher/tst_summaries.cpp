@@ -607,7 +607,7 @@ void SummariesTest::nothingToMeasure()
 void SummariesTest::progressComesLater()
 {
     CachedSession &one = onlyProgress("Progress: 100 percent\n");
-    one.progressSent = QDateTime::currentDateTimeUtc().addSecs(-10 * 60).addMSecs(300);
+    one.progressSent = QDateTime::currentDateTimeUtc().addSecs(-15 * 60).addMSecs(300);
     m_summaries->considerProgress(u"claude:s1"_s);
     QCOMPARE(m_summaries->running() + m_summaries->waiting(), 0);
     QTRY_COMPARE(m_fixture->sink.events.size(), 1); // with no other event
@@ -616,7 +616,7 @@ void SummariesTest::progressComesLater()
     m_summaries->considerProgress(u"claude:s1"_s);
     QCOMPARE(m_summaries->running(), 0);
     one.progressSent = one.progressTried = QDateTime::currentDateTimeUtc().addSecs(-60);
-    m_fixture->config.progress.interval = 1min;
+    m_fixture->config.summaries.interval = 0min; // progress still waits a minute
     m_summaries->considerProgress();
     QCOMPARE(m_summaries->running(), 1);
     QTRY_COMPARE(m_fixture->sink.events.size(), 2);

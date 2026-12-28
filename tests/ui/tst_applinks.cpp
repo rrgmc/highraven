@@ -31,17 +31,14 @@ private slots:
         before.linkTemplates.set("4e5f", "switcher://open/old/{link}"); // of another collector
         UiSettings applied;
         int calls = 0;
-        SettingsDialog dialog(
-            before, std::nullopt, true, nullptr, nullptr, false,
-            [&](const UiSettings &settings, bool) {
-                ++calls;
-                applied = settings;
-                return QString();
-            },
-            nullptr);
-        dialog.addAppLinks(live->data());
+        SettingsDialog dialog(before, {.data = &live->data()},
+                              [&](const UiSettings &settings, bool) {
+                                  ++calls;
+                                  applied = settings;
+                                  return QString();
+                              });
         dialog.show();
-        dialog.showPage("appLinks");
+        dialog.showPage("opening");
         auto *list = dialog.findChild<QTreeWidget *>("linkAccounts");
         auto *address = dialog.findChild<QLineEdit *>("linkTemplate");
         const auto *hint = dialog.findChild<QLabel *>("linkHint");
@@ -69,8 +66,7 @@ private slots:
         dialog.showPage("general");
         dialog.okButton()->click();
         QCOMPARE(calls, 0);
-        QCOMPARE(dialog.findChild<QTabWidget *>("pages")->currentWidget()->objectName(),
-                 QStringLiteral("appLinks"));
+        QCOMPARE(dialog.currentPage(), QStringLiteral("opening"));
         QCOMPARE(address->text(), QStringLiteral("switcher://open/home"));
         QVERIFY(dialog.findChild<QLabel *>("problem")->text().contains("Home"));
 
@@ -93,13 +89,10 @@ private slots:
         before.middleClickCustom = false;
         before.linkTemplates.set("0a1b", "switcher://open/work/{link}");
         UiSettings applied;
-        SettingsDialog dialog(
-            before, std::nullopt, true, nullptr, nullptr, false,
-            [&](const UiSettings &settings, bool) {
-                applied = settings;
-                return QString();
-            },
-            nullptr);
+        SettingsDialog dialog(before, {}, [&](const UiSettings &settings, bool) {
+            applied = settings;
+            return QString();
+        });
         dialog.okButton()->click();
         QCOMPARE(applied.linkTemplates, before.linkTemplates);
         QVERIFY(!applied.middleClickCustom);

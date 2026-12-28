@@ -24,6 +24,7 @@ highraven_add_library(highraven_dialogs
     PairMachineDialog.cpp PairMachineDialog.h
     PlainText.cpp PlainText.h
     QrCodeLabel.cpp QrCodeLabel.h
+    SettingsPage.cpp SettingsPage.h
     SwitchBox.cpp SwitchBox.h
     TabList.cpp TabList.h
     TabWheel.cpp TabWheel.h)

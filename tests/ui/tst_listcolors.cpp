@@ -127,10 +127,8 @@ private slots:
         };
         const int tight = heightOf();
         const auto change = [&](bool isOk) {
-            SettingsDialog dialog(
-                {}, std::nullopt, true, nullptr, nullptr, false,
-                [](const UiSettings &, bool) { return QString(); }, nullptr);
-            dialog.addSessionLists(layouts);
+            SettingsDialog dialog({}, {.data = &live->data()},
+                                  [](const UiSettings &, bool) { return QString(); });
             auto *highlight = dialog.findChild<QComboBox *>("highlight");
             QCOMPARE(highlight->currentText(), "For 15 seconds");
             highlight->setCurrentIndex(highlight->findText("Always"));

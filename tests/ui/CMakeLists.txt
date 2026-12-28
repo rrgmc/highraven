@@ -63,7 +63,7 @@ highraven_add_test(tst_noticecases
     LIBRARIES highraven_ui highraven_shared_cases)
 
 highraven_add_test(tst_hiding
-    SOURCES tst_hiding.cpp FakePanels.h ../platform_gui/FakeHotkey.h ../tray/FakeTrayPlace.h
+    SOURCES tst_hiding.cpp FakePanels.h RealPanels.h ../platform_gui/FakeHotkey.h ../tray/FakeTrayPlace.h
     LIBRARIES highraven_ui)
 
 highraven_add_test(tst_windowcolor
