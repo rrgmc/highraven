@@ -94,6 +94,7 @@ void SettledNoticesTest::cleanup()
 
 void SettledNoticesTest::start(Board *copy)
 {
+    stop(); // Qt calls no cleanup() after an init() that failed
     const AppPaths paths(m_folder->path());
     m_choice = std::make_unique<PairedChoice>(
         paths, CollectorLink::Timing{
@@ -195,7 +196,6 @@ void SettledNoticesTest::aSessionPutAway()
 // its session is then too old to say that its matter is settled.
 void SettledNoticesTest::aNoticeBeforeItsSession()
 {
-    stop();
     TestBoard copy({}, QTimeZone::UTC, rules());
     start(&*copy);
     Script unknown(u"s1"_s);
