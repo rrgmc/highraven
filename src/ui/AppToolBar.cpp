@@ -130,9 +130,7 @@ AppToolBar::AppToolBar(CollectorData &data, const PanelRegistry &registry, QMain
     m_foldSummaries =
         command(tr("Fold Summaries"), u"toolbarFoldSummaries"_s, icons::Icon::Summary);
     m_foldSummaries->setCheckable(true);
-    const auto showFoldSummaries = [this] {
-        m_foldSummaries->setChecked(m_data.foldsSummaries());
-    };
+    const auto showFoldSummaries = [this] { m_foldSummaries->setChecked(m_data.foldsSummaries()); };
     showFoldSummaries();
     connect(m_foldSummaries, &QAction::triggered, this,
             [this](bool on) { m_data.setFoldsSummaries(on); });

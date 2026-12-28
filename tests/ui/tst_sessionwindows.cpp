@@ -1375,9 +1375,8 @@ private slots:
                 view = menu->menu();
         }
         QVERIFY(view);
-        for (const char *name :
-             {"toolbarAccounts", "toolbarUsage", "toolbarCustomizePills", "toolbarFoldBranches",
-              "toolbarFoldSummaries"}) {
+        for (const char *name : {"toolbarAccounts", "toolbarUsage", "toolbarCustomizePills",
+                                 "toolbarFoldBranches", "toolbarFoldSummaries"}) {
             auto *action = window.findChild<QAction *>(name);
             QVERIFY2(view->actions().contains(action), name);
             QVERIFY(!action->isIconVisibleInMenu());
