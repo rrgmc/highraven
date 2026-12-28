@@ -1,0 +1,1 @@
+- In the details of a session, the bar of the progress and the bar of its steps are higher and further apart. Steps that are done are green there, as in the checklist, so the two bars no longer look like one.

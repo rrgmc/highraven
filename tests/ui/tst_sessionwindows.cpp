@@ -511,6 +511,18 @@ private slots:
         live->data().put(session);
         QTRY_VERIFY(hasHeading("Progress") && hasHeading("60%"));
 
+        // The two bars are apart, and a step that is done has not the color of the whole bar.
+        session.compactedAt = {};
+        session.progress->isGuess = true;
+        live->data().put(session);
+        const auto *bars = details->findChild<PartsWidget *>("progressBar");
+        const auto bar = [&] { return bars->shown().parts.front(); };
+        QTRY_COMPARE(bar().segments.front().first, rowcolors::good);
+        QCOMPARE(bar().segments.back().first.rgb(), rowcolors::busy.rgb());
+        QCOMPARE(bar().color, rowcolors::busy);
+        const int whole = bar().rect.height() - bar().stepsGap - bar().stepsHeight;
+        QVERIFY(bar().stepsGap >= 4 && bar().stepsHeight >= 8 && whole >= bar().stepsHeight);
+
         // Without a list there is no other count.
         session.tasks.clear();
         live->data().put(session);
@@ -1362,6 +1374,7 @@ private slots:
                              "settings",
                              "|",
                              "toolbarFoldBranches",
+                             "toolbarFoldSummaries",
                              "stayOnTop",
                              "|"};
         if (!desktop::canStayOnTop())
@@ -1374,8 +1387,8 @@ private slots:
                 view = menu->menu();
         }
         QVERIFY(view);
-        for (const char *name :
-             {"toolbarAccounts", "toolbarUsage", "toolbarCustomizePills", "toolbarFoldBranches"}) {
+        for (const char *name : {"toolbarAccounts", "toolbarUsage", "toolbarCustomizePills",
+                                 "toolbarFoldBranches", "toolbarFoldSummaries"}) {
             auto *action = window.findChild<QAction *>(name);
             QVERIFY2(view->actions().contains(action), name);
             QVERIFY(!action->isIconVisibleInMenu());
@@ -1409,6 +1422,13 @@ private slots:
         QVERIFY(live->data().foldsBranches() && fold->isChecked());
         fold->trigger();
         QVERIFY(!live->data().foldsBranches() && !fold->isChecked());
+        auto *foldSummaries = window.findChild<QAction *>("toolbarFoldSummaries");
+        QVERIFY(foldSummaries && !foldSummaries->isChecked());
+        foldSummaries->trigger();
+        QVERIFY(live->data().foldsSummaries() && foldSummaries->isChecked());
+        QVERIFY(!live->data().foldsBranches());
+        foldSummaries->trigger();
+        QVERIFY(!live->data().foldsSummaries() && !foldSummaries->isChecked());
         auto *sessions = window.findChild<SessionListPanel *>();
         auto *list = window.findChild<RowListView *>("sessionList");
         QTRY_VERIFY(list->model()->rowCount() > 10);

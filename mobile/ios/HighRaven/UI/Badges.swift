@@ -209,30 +209,33 @@ struct ChecksBar: View {
 struct Meter: View {
     let share: Double
     let tone: Tone
+    var height = 6.0
 
     var body: some View {
         GeometryReader { place in
             Capsule().fill(Color(.tertiarySystemFill))
             Capsule().fill(tone.mark).frame(width: place.size.width * min(max(share, 0), 1))
         }
-        .frame(height: 6)
+        .frame(height: height)
         .accessibilityHidden(true)
     }
 }
 
 extension Meter {
     /// How far a session is: gray for what may not be so any more.
-    init(percent: Int, isOld: Bool) {
-        self.init(share: Double(percent) / 100, tone: isOld ? .neutral : percent == 100 ? .good : .busy)
+    init(percent: Int, isOld: Bool, look: ProgressBars.Look) {
+        self.init(
+            share: Double(percent) / 100, tone: isOld ? .neutral : percent == 100 ? .good : .busy, height: look.height)
     }
 }
 
-/// A piece for each step of a session: blue for done, paler for the one that goes on, red for failed, and gray
-/// for to do, or for all of what may not be so any more.
+/// A piece for each step of a session: `done` for done, pale blue for the one that goes on, red for failed, and
+/// gray for to do, or for all of what may not be so any more.
 struct StepsBar: View {
     let steps: [TaskStatus]
     let isOld: Bool
-    var height = 6.0
+    let done: Tone
+    let height: Double
 
     var body: some View {
         HStack(spacing: 1.5) {
@@ -244,10 +247,9 @@ struct StepsBar: View {
     }
 
     private func color(_ step: TaskStatus) -> Color {
-        let busy = isOld ? Tone.neutral.mark : Tone.busy.mark
-        return switch step {
-        case .completed: busy
-        case .inProgress: busy.opacity(0.45)
+        switch step {
+        case .completed: (isOld ? .neutral : done).mark
+        case .inProgress: (isOld ? Tone.neutral : .busy).mark.opacity(0.45)
         case .failed: isOld ? Tone.neutral.mark : Tone.bad.mark
         case .pending: Color(.tertiarySystemFill)
         }
@@ -257,16 +259,32 @@ struct StepsBar: View {
 /// A whole bar, or one with a piece for each step of its list, or the pieces under the whole one when it has a
 /// share of its own. The pieces are gray when the list may be out of date.
 struct ProgressBars: View {
+    /// How high they are, and the color of the steps that are done.
+    struct Look {
+        let height: Double
+        let stepsUnder: Double
+        let gap: Double
+        let done: Tone
+
+        /// Both fit in a line of text.
+        static let row = Look(height: 6, stepsUnder: 3, gap: 2, done: .busy)
+        /// There is more room, and the steps have the colors of the checklist under them.
+        static let page = Look(height: 10, stepsUnder: 8, gap: 6, done: .good)
+    }
+
     let progress: ShownProgress
-    /// How high the pieces are under a whole bar.
-    let stepsUnder: Double
+    let look: Look
 
     var body: some View {
         let hasWhole = progress.steps.isEmpty || progress.hasOwnShare
-        VStack(spacing: 2) {
-            if hasWhole, let percent = progress.percent { Meter(percent: percent, isOld: progress.isShareOld) }
+        VStack(spacing: look.gap) {
+            if hasWhole, let percent = progress.percent {
+                Meter(percent: percent, isOld: progress.isShareOld, look: look)
+            }
             if !progress.steps.isEmpty {
-                StepsBar(steps: progress.steps, isOld: progress.isOld, height: hasWhole ? stepsUnder : 6)
+                StepsBar(
+                    steps: progress.steps, isOld: progress.isOld, done: look.done,
+                    height: hasWhole ? look.stepsUnder : look.height)
             }
         }
     }
