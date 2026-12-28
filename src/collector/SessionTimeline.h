@@ -202,6 +202,8 @@ private:
     void holdQuestion(const Event &event);
     // Whether the turn for a report ended with that question again.
     bool asksTheSame(const Event &event) const;
+    // Whether that turn ended without a word of the question, which it did not answer.
+    bool leavesItOpen(const Event &event) const;
     // What the event says that I did, once the state is that after it. `before` is the state
     // before, `needs` what the session needed me for then.
     void noteMyPart(const Event &event, SessionState before, bool wasGuessed,
@@ -233,16 +235,17 @@ private:
     Time m_unseenAt{}; // when it counted them
     // By subagent, with an empty ID for the session's own agent: one tool each, the last.
     QMap<QString, Call> m_calls;
-    // The question that a turn for a report interrupted: when that turn asks it again, the same
-    // wait goes on (docs/collector.md, "Notifications").
+    // The question that a turn for a report interrupted: when that turn asks it again, or asks
+    // nothing, the same wait goes on (docs/collector.md, "Notifications").
     struct HeldQuestion {
         SessionState state; // NeedsInput, or Background for one that can wait
         Time since;
         QString stateEventId;
         QString askEventId;
         Time askedAt;
-        QString reason;
-        QString message;
+        Needs needs;
+        EventOrigin origin;
+        Confidence confidence;
     };
     std::optional<HeldQuestion> m_held;
     std::optional<SessionState> m_guessedFrom; // the state that a guessed wait took the place of
