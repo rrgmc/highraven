@@ -37,7 +37,7 @@ You can also change these four, or make layouts of your own, in **View > Session
 
 ![The settings of a session layout, with the choices at the left and a preview of four sessions at the right](docs/images/layout-settings.png)
 
-Every session list can have a different layout. The highlight, the space and the shade of the rows are the same in all lists, in **File > Settings… > Session Lists**. A question that waits for you, and the reason why a session failed, show in all of them.
+Every session list can have a different layout. The highlight, the space and the shade of the rows are the same in all lists, in **File > Settings… > Appearance**. A question that waits for you, and the reason why a session failed, show in all of them.
 
 ## Screenshots
 
@@ -72,7 +72,7 @@ The [installation guide](docs/install.md) has every step for each system, and ho
 
 High Raven has two apps: **High Raven**, the window with the dashboards, and **High Raven Collector**, which runs beside the clock or in the menu bar and follows the sessions.
 
-1. **Choose where the sessions are kept.** On the computer that is always on, or your only one, open **Settings…** in the menu of the collector's icon and choose **Primary** on the page **Role**.
+1. **Choose where the sessions are kept.** On the computer that is always on, or your only one, open **Settings…** in the menu of the collector's icon and choose **Primary** under **Role**.
 2. **Connect your agents.** On the page **Coding Agents** of the same window, pick the folder of each agent and press **Install Hooks**. Codex then asks you to [trust them once](docs/install.md#the-hooks). Sessions that already run take part from their next start.
 3. **Open High Raven.** Your sessions show as they start.
 4. **Add your other computers.** Install it there too, and leave **Sends only** as their role. Choose **Pair a Machine…** on the first computer and **Connect to a Collector…** on the other, and confirm on both that they show the same number.

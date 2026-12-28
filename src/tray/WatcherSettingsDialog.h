@@ -17,23 +17,24 @@
 
 class QCheckBox;
 class QComboBox;
-class QFormLayout;
 class QLabel;
 class QLineEdit;
 class QPushButton;
-class QSpinBox;
 
 namespace highraven
 {
 
 class CollectorPages;
 class OwnCollector;
+class SettingsCard;
+class SettingsPage;
 class Watcher;
 
-// "Settings…" of the app: Watcher's pages, with what its config.json holds and what it keeps
-// elsewhere, and the hooks of the agents' accounts; then, with this computer's collector, the page
-// Collector with its role and its own settings, and while it is not Off, its other pages
-// (tray/CollectorPages.h). What is changed here counts at once.
+// "Settings…" of the app. Under "This computer" what counts for it alone: how it starts and what
+// Watcher sends, with the role and the own settings of this computer's collector, the hooks of the
+// agents' accounts, and the summaries. While the collector is not Off, its other pages follow under
+// "All computers" (tray/CollectorPages.h). What only config.json has is in docs/watcher.md,
+// "Configuration". What is changed here counts at once.
 class WatcherSettingsDialog : public PagedDialog
 {
     Q_OBJECT
@@ -42,8 +43,8 @@ public:
     // The name of the page with the hooks, for showPage().
     static const QString kAgentsPage;
 
-    // The name of the page with the collector's role, for showPage().
-    static const QString kCollectorPage;
+    // The name of the first page, which has the collector's role, for showPage().
+    static const QString kGeneralPage;
 
     // `home` is where the agents' config folders are looked for. Watcher must outlive this, and
     // so must `collector`, which may be null for a window without the collector's pages.
@@ -73,10 +74,10 @@ protected:
     void done(int result) override;
 
 private:
-    void addGeneral();
+    SettingsPage *addGeneral();
+    void addSent(SettingsPage &page);
     void addSummaries();
-    void addUsage();
-    void addCollector(const AppPaths &paths);
+    void addCollector(SettingsPage &page, const AppPaths &paths);
     void showCollector();
     void showRoleChange();
     // The paired collectors that it can copy from, as they answer.
@@ -97,17 +98,13 @@ private:
     bool m_startedAtSignIn = false;
 
     QCheckBox *m_startAtSignIn = nullptr;
-    QSpinBox *m_heartbeat = nullptr;
     QCheckBox *m_sendLoad = nullptr;
     QCheckBox *m_automatic = nullptr;
-    QSpinBox *m_interval = nullptr;
+    QComboBox *m_interval = nullptr;
     QCheckBox *m_automaticProgress = nullptr;
-    QSpinBox *m_progressInterval = nullptr;
     QCheckBox *m_readUsage = nullptr;
-    QSpinBox *m_usageInterval = nullptr;
     QLineEdit *m_model = nullptr;
     QLineEdit *m_claude = nullptr;
-    QSpinBox *m_prompts = nullptr;
 
     OwnCollector *const m_collector;
     const AppPaths m_paths;
@@ -119,7 +116,7 @@ private:
     std::vector<std::unique_ptr<CopiedFromAsk>> m_primaryAsks;
     SecondaryRequest::Options m_secondaryOptions;
     std::unique_ptr<SecondaryRequest> m_secondary; // while it waits for the yes
-    QFormLayout *m_collectorForm = nullptr;
+    SettingsCard *m_roleCard = nullptr;
     QPushButton *m_makePrimary = nullptr; // on a secondary
     QPushButton *m_anyway = nullptr;      // while the old primary does not answer
     StepDownOptions m_stepDownOptions;

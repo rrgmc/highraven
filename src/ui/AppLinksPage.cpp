@@ -48,8 +48,11 @@ AppLinksPage::AppLinksPage(CollectorData &collector, const LinkTemplates &templa
     m_template->setToolTip(tr("{link} becomes the link as it is, and {link_encoded} the link as a "
                               "part of a query, such as program://open?url={link_encoded}."));
     m_hint = dialogs::makeText(this, u"linkHint"_s);
+    // It stands in a page that scrolls, with room for a few accounts.
+    m_list->setFixedHeight(130);
+    setFocusProxy(m_template);
 
-    auto *label = new QLabel(tr("&Address to open:"), this);
+    auto *label = new QLabel(tr("Address to open"), this);
     label->setBuddy(m_template);
     auto *row = new QHBoxLayout;
     row->addWidget(label);
@@ -141,7 +144,6 @@ QString AppLinksPage::problem()
         if (text.isEmpty() || LinkTemplates::isValid(text))
             continue;
         m_list->setCurrentItem(m_list->topLevelItem(int(i)));
-        m_template->setFocus();
         return tr("The address for %1 cannot be opened. It must begin with the name of a "
                   "program's links and have {link} in it, such as program://open/work/{link}.")
             .arg(dialogs::shortName(this, nameOf(account)));

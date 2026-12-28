@@ -4,11 +4,13 @@
 # of both apps.
 highraven_add_library(highraven_dialogs
     AppStyle.cpp AppStyle.h
+    Card.cpp Card.h
     CategoriesDialog.cpp CategoriesDialog.h
     CategoryDialog.cpp CategoryDialog.h
     CollectorsDialog.cpp CollectorsDialog.h
     ColorChooser.cpp ColorChooser.h
     ColorDot.cpp ColorDot.h
+    Colors.h
     ConnectDialog.cpp ConnectDialog.h
     CopyCategoriesDialog.cpp CopyCategoriesDialog.h
     DialogParts.cpp DialogParts.h
@@ -22,6 +24,8 @@ highraven_add_library(highraven_dialogs
     PairMachineDialog.cpp PairMachineDialog.h
     PlainText.cpp PlainText.h
     QrCodeLabel.cpp QrCodeLabel.h
+    SettingsPage.cpp SettingsPage.h
+    SwitchBox.cpp SwitchBox.h
     TabList.cpp TabList.h
     TabWheel.cpp TabWheel.h)
 target_link_libraries(highraven_dialogs PUBLIC

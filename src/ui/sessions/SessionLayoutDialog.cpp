@@ -1,9 +1,9 @@
 #include "ui/sessions/SessionLayoutDialog.h"
 
+#include "dialogs/Card.h"
+#include "dialogs/SwitchBox.h"
 #include "ui/data/SessionLayouts.h"
 #include "ui/sessions/LayoutPreview.h"
-#include "ui/style/Card.h"
-#include "ui/style/SwitchBox.h"
 
 #include <QButtonGroup>
 #include <QComboBox>

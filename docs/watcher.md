@@ -337,7 +337,7 @@ The watcher asks each agent how much of an account's plan is used, and sends [th
 - **Claude Code's limit is long** because it answers in 2 to 9 s, but took 86 to 100 s on a computer with a load above 150 (macOS 27.3). Nothing waits for the answer.
 - **Only for folders that are noted,** or the usual one, as [for accounts](#accounts). The usual folder is not named in the call: Claude Code then looks for another sign-in.
 - **Only while the account is in use:** one of its sessions on this computer had an event in the last 30 minutes. A computer where nobody works asks nothing.
-- **Every 10 minutes** (a setting, from 5 to 60). Also a minute after a limit started again, and when a turn failed because of a limit, but never within a minute of the last call.
+- **Every 10 minutes** (from 5 to 60, in `config.json` only). Also a minute after a limit started again, and when a turn failed because of a limit, but never within a minute of the last call.
 - **One call at a time** on a computer, in the background. No event and no hook waits for it. It runs in the watcher's own folder, where no project's settings are.
 - **Whose reading it is:** Claude Code is asked for the account right before its usage, so that a new sign-in never gets the numbers of the one before. When it cannot say, there is no reading. A session of the Desktop app under [another account](#accounts) than its folder's has none either, unless a folder here is signed in to that account.
 - **What cannot be read** is `unreadable`, or a limit without `used`, and is told as [any other format that changed](#when-a-format-changes). A time without a year is the next one that fits the limit's length. One that does not fit is left out, with a year or without.
@@ -345,7 +345,7 @@ The watcher asks each agent how much of an account's plan is used, and sends [th
 - **After a call that failed** the pause doubles, up to an hour, until one works. The failure is sent only when this computer's last good reading is more than 30 minutes old: the collector keeps one reading of each account from each machine, and a fresh one is worth more.
 - **Sending:** the newest reading of each account is kept in memory and sent to every paired collector, over the connection that is there. It does not go through the queue on disk: an old reading is worth nothing. After a connection comes back, the newest one is sent again.
 - **`status`** says for each account when it was read last, or why not, and never the numbers.
-- **The setting** is `usage` in `config.json`: `read` (`true`) and `interval_minutes` (10), both in the window. A [test copy](design.md#files-and-the-test-mode) runs no agent's program that its config does not name.
+- **The setting** is `usage` in `config.json`: `read` (`true`), which is **How much of each account's plan is used** in the window, and `interval_minutes` (10). A [test copy](design.md#files-and-the-test-mode) runs no agent's program that its config does not name.
 
 ## Computer load
 
@@ -356,7 +356,7 @@ The watcher sends how much of the processor and of the memory of its computer is
 - **A number that the system does not give** is left out, and never sent as 0. The log says so once.
 - **Sending:** as [the usage of an account](#account-usage), past the queue on disk and over the connection that is there. Only the newest reading is kept, in memory. One older than 30 s is not sent, such as one from before the computer slept.
 - **While tracking is [paused](#pausing)** it reads and sends nothing.
-- **The setting** is `send_load` in `config.json`, on at first, and **Send the CPU and memory use of this computer** in the window. Off, it reads and sends nothing, and the panel dims the last reading within two minutes. `status` says whether it is on.
+- **The setting** is `send_load` in `config.json`, on at first, and **CPU and memory use of this computer** in the window. Off, it reads and sends nothing, and the panel dims the last reading within two minutes. `status` says whether it is on.
 - **A [test copy](design.md#files-and-the-test-mode)** does the same: it changes nothing on the computer.
 
 ## Summaries
@@ -378,7 +378,7 @@ One line per session, written on its own machine, saying what is being worked on
 
 The watcher can also write [how far a session is](protocol.md#progress), so that nothing shows in the session's chat. It is a call of `claude -p` like that for a summary, with the same model, program, account and limits, and one after the other for the same session.
 
-- **When:** after a turn's end, and while a turn goes on when the list of tasks changed. At most one for a session every **10 minutes** (a setting). What changes sooner is told once that time is over, without another event. A failed try counts.
+- **When:** after a turn's end, and while a turn goes on when the list of tasks changed. At most one for a session in the time that is set for summaries, **15 minutes** at first, and never within a minute. What changes sooner is told once that time is over, without another event. A failed try counts.
 - **Not when I only asked something:** nothing is known yet of how far that is. The report from before is then out of date, until the turn ends or the list changes.
 - **What it reads:** the cached prompts and the last reply, the list of tasks with how many are done and how long the rest takes [at the pace so far](protocol.md#when-a-list-of-tasks-may-end), and the last report with its age. Each is a part of its own, as for a summary.
 - **What it answers:** the lines of the [skill's reply](#on-demand), without a checklist. The percentage is written "65 percent", as a percent sign does not pass through `cmd.exe`. `ProgressText` reads them. The time left is asked for only when the texts name a time or a pace.
@@ -476,10 +476,10 @@ The exit code is 0 when the command did its work, 1 when it could not, and 2 whe
 | Key | What | Default | In the window |
 |---|---|---|---|
 | `machine` | this machine's name, which a collector learns when they pair | the system's | no |
-| `heartbeat_seconds` | the throttle; 0 sends every tool's end | 30 | yes |
-| `summaries` | `automatic`, `interval_minutes`, `model`, `claude` (the program), `prompts` (how many are kept) | off, 15, `haiku`, found, 5 | yes |
-| `progress` | `automatic`, `interval_minutes` (from 1). It uses the `model`, `claude` and `prompts` of `summaries` | off, 10 | yes |
-| `usage` | `read`, `interval_minutes` (from 5 to 60) | on, 10 | yes |
+| `heartbeat_seconds` | the throttle; 0 sends every tool's end | 30 | no |
+| `summaries` | `automatic`, `interval_minutes`, `model`, `claude` (the program), `prompts` (how many are kept) | off, 15, `haiku`, found, 5 | yes, but `prompts` |
+| `progress` | `automatic`. It uses the `interval_minutes`, `model`, `claude` and `prompts` of `summaries` | off | yes |
+| `usage` | `read`, `interval_minutes` (from 5 to 60) | on, 10 | `read` |
 | `send_load` | whether it sends [how busy this computer is](#computer-load) | on | yes |
 | `ecapplog` | send logs to [ECAppLog](https://github.com/RangelReale/ecapplog): `true`, `"host:port"`, or `{"enabled": true, "address": "127.0.0.1", "port": 13991, "app": "highraven-collector"}` | off (`false`) | no |
 
@@ -497,9 +497,10 @@ The app, `highraven-collector-tray`, has one icon for the watcher and for [this 
 - **Where this computer has a collector, the raven sits over a server.** With the role Off it is the raven alone.
 - The first lines of the menu say the same in words, the watcher's first and then the collector's: running, starting, stopping, a service, or when it starts again and why it ended. So does the tool tip. One also says what the watcher [cannot read](#when-a-format-changes), which changes no icon. A secondary says what it is for, "Stands in for Home when it cannot be reached", and not that it runs; how many other computers report to it follows only while it takes any. Above them is the app's name with its version. While this computer's collector runs, a line counts the sessions that [depend on me](milestones.md#depends-on-me-or-not): "2 sessions depend on you".
 - The menu opens High Raven, pairs (**Connect to a Collector…**, and **Pair a Machine…** while the collector runs and listens beyond this computer), has the switch [**Pause tracking**](#pausing), opens the settings, and stops. Stopping here keeps hooks from starting the watcher again. While a [new primary](install.md#a-new-primary) waits for this computer's yes, it has **Use Laptop in Place of Home…**, and while a secondary asks this computer's collector to [step down](protocol.md#stepping-down), **Answer Laptop About the Primary…**.
-- **Settings…** is one window with pages, and nothing in it counts before **OK**, but for the lists, whose own buttons act at once. Starting at logon is on the first page.
-  - The watcher's (`src/tray/WatcherSettingsDialog`): General, Coding Agents, Summaries.
-  - **Collector**: the role, Primary, Secondary or Off, the collector's state, and its name, address and port; on a secondary also the primary it copies from, how the copying goes, the switch for [other computers](one-app.md#a-secondary-for-other-computers) and [**Make This the Primary…**](one-app.md#when-the-primary-is-gone-for-good). While it is not Off, also [the collector's](collector.md#configuration-and-commands) Paired Machines, Categories, GitHub and GitLab, Notifications and Time Limits (`src/tray/CollectorPages`). They go through the collector's API with the owner's token. Changing the role starts or stops the collector at **OK**.
+- **Settings…** is one window with a list of pages (`src/dialogs/PagedDialog`), and nothing in it counts before **OK**, but for the lists, whose own buttons act at once.
+  - **This computer** (`src/tray/WatcherSettingsDialog`): General, Coding Agents and Summaries. General has starting at logon, what else the watcher sends, and the **Role**: Primary, Secondary or Off, the collector's state and its name, with the address and port under **More options**; on a secondary also the primary it copies from, how the copying goes, the switch for [other computers](one-app.md#a-secondary-for-other-computers) and [**Make This the Primary…**](one-app.md#when-the-primary-is-gone-for-good).
+  - **All computers**, while the role is not Off: [the collector's](collector.md#configuration-and-commands) Paired Machines, Categories, GitHub and GitLab, Notifications and Time Limits (`src/tray/CollectorPages`). They go through the collector's API with the owner's token. Changing the role starts or stops the collector at **OK**.
+  - What few people change is folded under **More options**, which says how many of them differ from how they come. Tuning values that hardly anyone needs are in `config.json` alone ([above](#configuration-and-log)).
 - In a test copy, starting at logon is gray.
 - **While High Raven runs on this computer, its menu is in this icon too,** above the app's own ([one icon for both](design.md#one-icon-for-both)).
 - **High Raven's menu bar has this menu too,** as [**Collector**](design.md#the-collector-menu). The app gives it over its [local socket](#commands) and does what is clicked there.

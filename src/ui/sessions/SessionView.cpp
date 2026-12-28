@@ -1,5 +1,6 @@
 #include "ui/sessions/SessionView.h"
 
+#include "dialogs/Card.h"
 #include "dialogs/PlainText.h"
 #include "protocol/NoticeText.h"
 #include "ui/data/Texts.h"
@@ -10,7 +11,6 @@
 #include "ui/rows/SessionParts.h"
 #include "ui/rows/TimelineDelegate.h"
 #include "ui/sessions/SessionCommands.h"
-#include "ui/style/Card.h"
 #include "ui/style/CommandButton.h"
 #include "ui/style/Icons.h"
 #include "ui/style/MessageView.h"

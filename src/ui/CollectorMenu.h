@@ -28,6 +28,9 @@ public:
                            std::chrono::milliseconds lookTime = kLookTime);
     ~CollectorMenu() override;
 
+    // Opens the settings of that app with this page in front. False when the app does not run.
+    static bool openSettings(const AppPaths &paths, const QString &page, QObject *parent);
+
 private:
     void look();
     void read();

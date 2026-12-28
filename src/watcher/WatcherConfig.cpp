@@ -62,7 +62,6 @@ std::optional<QJsonObject> readFile(const AppPaths &paths, QString &error)
 // What `json` says, over the defaults in `config`.
 std::optional<WatcherConfig> parsed(const QJsonObject &json, WatcherConfig config, QString &error)
 {
-    using ProgressReports = WatcherConfig::ProgressReports;
     using Usage = WatcherConfig::Usage;
     const auto fail = [&error](const QString &why) {
         error = why;
@@ -89,9 +88,6 @@ std::optional<WatcherConfig> parsed(const QJsonObject &json, WatcherConfig confi
         config.progress.automatic = isOn.toBool();
     else if (!isOn.isUndefined())
         return fail(u"\"automatic\" of \"progress\" is neither true nor false"_s);
-    if (!readNumber(progress, "interval_minutes"_L1, ProgressReports::kLeastMinutes,
-                    config.progress.interval))
-        return fail(u"\"interval_minutes\" of \"progress\" is not a number of minutes"_s);
 
     const QJsonObject usage = json.value("usage"_L1).toObject();
     if (const QJsonValue read = usage.value("read"_L1); read.isBool())
@@ -162,10 +158,7 @@ bool WatcherConfig::change(const AppPaths &paths, const WatcherConfig &before,
     }
     if (const ProgressReports &now = after.progress, &old = before.progress; now != old) {
         QJsonObject progress = json->value("progress"_L1).toObject();
-        if (now.automatic != old.automatic)
-            progress.insert("automatic"_L1, now.automatic);
-        if (now.interval != old.interval)
-            progress.insert("interval_minutes"_L1, qint64(now.interval.count()));
+        progress.insert("automatic"_L1, now.automatic);
         json->insert("progress"_L1, progress);
     }
     if (const Usage &now = after.usage, &old = before.usage; now != old) {
