@@ -204,6 +204,16 @@ extension SessionLayout {
     }
 }
 
+extension FinishedPlace {
+    var title: String {
+        switch self {
+        case .byStatus: "By their status"
+        case .first: "First"
+        case .last: "Last"
+        }
+    }
+}
+
 extension SessionOrder {
     var title: String {
         switch self {

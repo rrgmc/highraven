@@ -1,0 +1,1 @@
+- windows: the second order and the place of finished sessions were never compiled or run. Look at `tst_viewcases`, `tst_sessionlist` and `tst_panelsettings`, whose `settingsDialog` also checks that no tab of the form scrolls.

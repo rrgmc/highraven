@@ -54,6 +54,18 @@ struct SessionsForm: View {
                 Picker("Direction", selection: $settings.reversed) {
                     ForEach([false, true], id: \.self) { Text(settings.order.direction(reversed: $0)) }
                 }
+            } else {
+                Picker("Then by", selection: $settings.thenBy) {
+                    ForEach(SessionOrder.seconds, id: \.self) { Text($0.title) }
+                }
+                Picker("Direction", selection: $settings.thenReversed) {
+                    ForEach([false, true], id: \.self) { Text(settings.thenBy.direction(reversed: $0)) }
+                }
+            }
+            if settings.order == .status {
+                Picker("Finished", selection: $settings.finished) {
+                    ForEach(FinishedPlace.allCases, id: \.self) { Text($0.title) }
+                }
             }
             Toggle("Needs input first", isOn: $settings.needsInputFirst)
         }

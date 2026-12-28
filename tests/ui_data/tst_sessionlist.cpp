@@ -249,6 +249,8 @@ private slots:
         settings.layout.clear();
         QVERIFY(!settings.toJson().contains("layout"));
         QVERIFY(!settings.toJson().contains("reversed"));
+        for (const char *key : {"then_by", "then_reversed", "finished"})
+            QVERIFY2(!settings.toJson().contains(QLatin1StringView(key)), key);
 
         // No groups is not the same as nothing said about them.
         QVERIFY(SessionListSettings::fromJson({{"group", QJsonArray()}}).group.isEmpty());

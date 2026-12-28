@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import com.rangelreale.highraven.R
 import com.rangelreale.highraven.live.Board
 import com.rangelreale.highraven.live.BoardState
+import com.rangelreale.highraven.meaning.FinishedPlace
 import com.rangelreale.highraven.meaning.GroupLevel
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionListSettings
@@ -111,6 +112,21 @@ private fun SessionsForm(
                     settings.reversed,
                     { stringResource(directionOf(settings.order, it)) },
                 ) { reversed -> onChange { it.copy(reversed = reversed) } }
+            } else {
+                ChoiceRow(stringResource(R.string.form_then_by), SessionOrder.seconds, settings.thenBy, { stringResource(nameOf(it)) }) { order ->
+                    onChange { it.copy(thenBy = order) }
+                }
+                ChoiceRow(
+                    stringResource(R.string.form_direction),
+                    listOf(false, true),
+                    settings.thenReversed,
+                    { stringResource(directionOf(settings.thenBy, it)) },
+                ) { reversed -> onChange { it.copy(thenReversed = reversed) } }
+            }
+            if (settings.order == SessionOrder.Status) {
+                ChoiceRow(stringResource(R.string.form_finished), FinishedPlace.entries, settings.finished, { stringResource(nameOf(it)) }) { place ->
+                    onChange { it.copy(finished = place) }
+                }
             }
             SwitchRow(stringResource(R.string.form_needs_input_first), settings.needsInputFirst) { isOn ->
                 onChange { it.copy(needsInputFirst = isOn) }
@@ -177,6 +193,13 @@ private fun nameOf(order: SessionOrder): Int = when (order) {
     SessionOrder.LastActivity -> R.string.order_last_activity
     SessionOrder.Start -> R.string.order_start
     SessionOrder.Title -> R.string.order_title
+}
+
+@StringRes
+private fun nameOf(place: FinishedPlace): Int = when (place) {
+    FinishedPlace.ByStatus -> R.string.finished_by_status
+    FinishedPlace.First -> R.string.finished_first
+    FinishedPlace.Last -> R.string.finished_last
 }
 
 @StringRes

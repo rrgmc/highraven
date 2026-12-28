@@ -91,20 +91,44 @@ private val ByLetters: Comparator<String> = String.CASE_INSENSITIVE_ORDER
 
 private fun orderOf(settings: SessionListSettings, now: Instant): Comparator<Session> {
     val part: Comparator<Session> = compareBy { if (settings.needsInputFirst) needsInputRank(it) else 0 }
+    val then = eitherWay(settings.thenBy, settings.thenReversed)
     val chosen: Comparator<Session> = when (settings.order) {
         // What is certain goes before a guess.
-        SessionOrder.Status -> compareBy({ it.isArchived }, { it.status.kind }, { it.mayNeedInput })
-        SessionOrder.Finish -> compareBy(nullsLast<Duration>()) { it.timeLeft(now) }
-        SessionOrder.LastActivity -> compareByDescending { it.lastEventAt.orOldest() }
-        SessionOrder.Start -> compareByDescending { it.startedAt.orOldest() }
-        SessionOrder.Title -> compareBy(ByLetters) { it.title }
+        SessionOrder.Status -> compareBy<Session>(
+            { it.isArchived },
+            { finishedRank(it, settings.finished) },
+            { it.status.kind },
+            { it.mayNeedInput },
+        ).then(then)
+        SessionOrder.Finish -> compareBy<Session, Duration?>(nullsLast<Duration>()) { it.timeLeft(now) }.then(then)
+        SessionOrder.LastActivity, SessionOrder.Start, SessionOrder.Title -> eitherWay(settings.order, settings.reversed)
     }
     // Those that are out of my way are after the others in any order.
-    // Only the order itself is turned round, never its parts nor what decides between two that are alike.
+    // Only an order itself is turned round, never its parts nor what decides between two that are alike.
     val isApart: Comparator<Session> = compareBy { it.isApart }
-    return part.then(isApart).then(if (settings.isReversed) chosen.reversed() else chosen)
+    return part.then(isApart).then(chosen)
         .thenByDescending { it.lastEventAt.orOldest() }
         .thenBy { it.id }
+}
+
+/** One of [SessionOrder.seconds]. */
+private fun eitherWay(order: SessionOrder, reversed: Boolean): Comparator<Session> {
+    val usual: Comparator<Session> = when (order) {
+        SessionOrder.Title -> compareBy(ByLetters) { it.title }
+        SessionOrder.Start -> compareByDescending { it.startedAt.orOldest() }
+        else -> compareByDescending { it.lastEventAt.orOldest() }
+    }
+    return if (reversed) usual.reversed() else usual
+}
+
+private fun finishedRank(session: Session, place: FinishedPlace): Int = when (session.status.kind) {
+    // There is nothing left to do in it, for me or for the agent.
+    StatusKind.Merged, StatusKind.Idle, StatusKind.Ended -> when (place) {
+        FinishedPlace.ByStatus -> 0
+        FinishedPlace.First -> -1
+        FinishedPlace.Last -> 1
+    }
+    else -> 0
 }
 
 /** Not one that I set aside, or whose level leaves it out. */
