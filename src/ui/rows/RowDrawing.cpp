@@ -189,6 +189,7 @@ QColor colorOf(SessionStatus::Kind kind)
         return rowcolors::good;
     case Kind::NotLanded:
         return rowcolors::unlanded;
+    case Kind::ReadyToArchive: // it is done, as a merged one is
     case Kind::Merged:
         return rowcolors::merged;
     case Kind::Waiting:

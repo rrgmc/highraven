@@ -144,6 +144,11 @@ A turn can end by asking me something, and no hook says so. Three ways to see it
 
 The app's box wins when both are there.
 
+**An offer to archive the session is no question.** When all is done, the app shows a banner with the button "Archive session". It is the same `wrap_up`, with `"actions": [{"action": "archive"}]`, at times with a `label` too, and an `ask` such as "Archive this session?" in the language of the session. Of 1,996 calls in the transcripts of 2026-12-28 (2.1.358), 85 were such an offer. All had that one action alone, and none had `blocked`.
+
+- The watcher goes by the action, never by the words, and sends [`offers_archive`](protocol.md#fields-by-type) in place of the question. The reply ends with the same words, which are then no question either.
+- **Anything else is a question as before:** another action beside it, another name, a list of another form, or `blocked`. So a change in the app costs only the status "Ready to archive".
+
 **Whether the session stops for the answer:** `wrap_up` has `"blocked": true` when it does, and leaves it out when the answer can wait. Of 210 questions in the transcripts of one project (2026-12-20), 11 had it. So most questions come when all is done, and what goes on meanwhile has to be looked at too.
 
 ## Work in the background

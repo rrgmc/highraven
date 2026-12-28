@@ -146,6 +146,27 @@ QString stopReasonAfter(const Event &event, const QString &current)
     }
 }
 
+bool offersArchiveAfter(const Event &event, bool current)
+{
+    if (!event.subagentId.isEmpty())
+        return current;
+    switch (event.type) {
+    case EventType::TurnEnd:
+        return event.offersArchive && !event.needs;
+    case EventType::SessionStart:
+        return current && event.source == QLatin1String(kSourceCompact);
+    case EventType::TurnStart:
+    case EventType::ToolStart:
+    case EventType::ToolEnd:
+    case EventType::InputRequired:
+    case EventType::TurnError:
+    case EventType::SessionEnd:
+        return false;
+    default:
+        return current;
+    }
+}
+
 std::optional<SessionState> stateAfter(const Event &event, const Situation &before)
 {
     if (!before.guessedFrom)

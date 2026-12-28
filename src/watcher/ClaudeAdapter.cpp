@@ -495,6 +495,7 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
             read.options = askedOptions(call);
             read.questions = askedCount(call);
             read.questionCanWait = questionCanWait(call);
+            read.offersArchive = offersArchive(call);
         }
         break;
     case EventType::TurnEnd:

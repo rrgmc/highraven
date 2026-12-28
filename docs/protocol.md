@@ -135,6 +135,7 @@ The other agents' events are in [other-agents.md](other-agents.md#events). `tool
 | `pr_urls` | `tool.end`, `pr.link` | pull or merge request URLs, at most 5 |
 | `tags` | `tool.end`, `pr.link` | the tags that the session pushed ([watcher.md](watcher.md#tags)): `[{"repo", "name"}]`, at most 5. A session keeps the 5 pushed last, each with `linked_at`, when it was pushed |
 | `background` | `turn.end` | `true` when the agent says that something it began goes on, and that it will go on itself when that is over: a command, or anything else that has no events of its own. The watcher sends it at every turn's end, with a question or without (M20). Left out otherwise |
+| `offers_archive` | `turn.end` | `true` when the agent says that nothing is left to do, and [offers to archive the session](claude-code.md#questions-at-the-end-of-a-turn) in its own app. A `needs` beside it wins. A session has it until it goes on. Left out otherwise |
 | `running_subagents` | `turn.end` | how many subagents the agent says still run, `0` to `100`, when it says so: Claude Code's `Stop` lists them. Left out by an agent that does not say ([Background](#background)) |
 | `wait_pr` | `turn.end` | the CI wait the turn left armed: the pull request's URL, `ci` when it is not known, or `run` for a run of CI that no pull request is known to hold, such as a pushed tag's |
 | `tokens` | `turn.end`, `subagent.end` | `model`, `effort` (how hard it thinks, in the agent's own word, when it says so), `context`, `window`, and the totals `input`, `cache_write`, `cache_read`, `output`, subagents included |
@@ -241,11 +242,13 @@ A finished turn says little by itself: the work can be merged, stuck on a confli
 | `your_turn` | an open one is a draft (`draft`) or has no check that passed (`open`). The UI says "Draft PR" and "PR has no checks", and "Draft or no checks" of a group or a filter: how it stands, not that I have to do something now |
 | `waiting` | all that is open is in the merge queue (`queue`), runs checks or has none yet within two minutes of its head commit (`checks`), lacks a review (`review`), or the forge has not worked out yet whether it can be merged (`forge`). Also a turn that ended waiting on CI |
 | `not_landed` | none is open, and a branch that the session works on has a commit that no pull request has: `no_pr`, or `not_pushed`. Only [30 minutes after the session stopped](#at-work-and-a-second-status), or once it ended |
+| `ready_to_archive` | the turn ended with the agent's [offer to archive the session](claude-code.md#questions-at-the-end-of-a-turn) in its own app (`offers_archive`): it says that nothing is left to do. Only where the status would be `merged` or `idle`, and with the address of what was merged. Until the session goes on or ends |
 | `merged` | at least one is merged, none is open, and every linked one is known. Also after the session ended. With the switch [Ongoing](collector.md#ongoing) only until my next prompt |
 | `idle`, `ended` | nothing of this: `ended` for an ended session, else `idle`. A finished turn (`finished`) asked nothing, so it is `idle` too |
 | `unknown` | the state is `unknown` |
 
 - `your_turn` is said only of a pull request.
+- `ready_to_archive` does not depend on me and notifies of nothing itself. The merge behind it still does (`all_merged`).
 - **What depends on me:** `needs_you`, and a session that is possibly stuck and not ended: they wait for a decision of mine. The rest does not, `set_aside`, `pr_blocked`, `ready_to_merge`, `your_turn` and `not_landed` included: they say how a pull request or a branch stands, and can wait. Nor does a session whose [level](#attention) leaves it out: its `attention` has `counts: false`. The tray counts what depends on me, as `depend_on_you` in the collector's status (M19).
 - The words in brackets are its `reason`. A session has `"status": {"kind", "reason", "pull", "branch"}`, with the address of the pull request that it is about, or the branch. It is worked out for each answer and never stored, so its rules can change.
 - With several open pull requests, what is mine to do comes first: blocked, ready, then the rest.

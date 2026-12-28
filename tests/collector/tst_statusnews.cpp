@@ -13,6 +13,7 @@ class StatusNewsTest : public QObject
 private slots:
     void init();
     void tellsThatAllIsMergedOnce();
+    void tellsOfTheMergeBehindAnOfferToArchive();
     void waitsForTheTurnToEnd();
     void waitsForAllOfThem();
     void holdsForAWhile();
@@ -83,6 +84,34 @@ QStringList StatusNewsTest::kinds() const
     for (const Notice &notice : notices)
         kinds.append(notice.kind);
     return kinds;
+}
+
+void StatusNewsTest::tellsOfTheMergeBehindAnOfferToArchive()
+{
+    Script s(u"s1"_s);
+    makeAPull(s);
+    merge();
+    Event offer = s.turnEnd(m_rig->board.time());
+    offer.offersArchive = true;
+    m_rig->board->apply({offer});
+    pass(3min);
+    QCOMPARE(m_rig->board->session(s.key()).status.kind, SessionStatus::Kind::ReadyToArchive);
+    QCOMPARE(kinds(), QStringList{u"all_merged"_s});
+
+    // The same merge without the offer is no other news, nor is an offer with no merge.
+    m_rig->board->apply({s.turn(m_rig->board.time())});
+    pass(1min);
+    end(s);
+    pass(3min);
+    QCOMPARE(m_rig->board->session(s.key()).status.kind, SessionStatus::Kind::Merged);
+    QCOMPARE(kinds().size(), 1);
+    Script other(u"s2"_s);
+    offer = other.turnEnd(m_rig->board.time());
+    offer.offersArchive = true;
+    m_rig->board->apply({offer});
+    pass(5min);
+    QCOMPARE(m_rig->board->session(other.key()).status.kind, SessionStatus::Kind::ReadyToArchive);
+    QCOMPARE(kinds().size(), 1);
 }
 
 void StatusNewsTest::tellsThatAllIsMergedOnce()

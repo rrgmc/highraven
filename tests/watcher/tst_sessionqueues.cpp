@@ -48,6 +48,7 @@ private slots:
     void holdsATurnsEnd();
     void holdsNoLongerThanNeeded();
     void aQuestionCanWaitForWork();
+    void anOfferToArchiveIsNoQuestion();
     void saysWhatRunsWithoutAQuestion();
     void aWatchWaitsOnCi();
     void namesPushedTags();
@@ -286,6 +287,38 @@ void SessionQueuesTest::holdsATurnsEnd()
     QCOMPARE(end.needs->message, u"Merge it?"_s);
     // So that the collector, which goes by the time, does not see it work again.
     QCOMPARE(end.time, timeFromText(u"2026-12-18T09:00:00.130Z"));
+}
+
+void SessionQueuesTest::anOfferToArchiveIsNoQuestion()
+{
+    const auto endOf = [&](int from, const QJsonArray &actions) {
+        take(hook(from, u"UserPromptSubmit"_s, {}, u"s1"_s, kMorning.addSecs(from)));
+        take(hook(from + 1, u"PostToolUse"_s,
+                  {{"tool_name"_L1, "mcp__ccd_turn__wrap_up"_L1},
+                   {"tool_input"_L1, QJsonObject{{"ask"_L1, "Archive this session?"_L1},
+                                                 {"actions"_L1, actions}}}},
+                  u"s1"_s, kMorning.addSecs(from + 1)));
+        // The reply ends with the same words.
+        take(hook(from + 2, u"Stop"_s,
+                  {{"last_assistant_message"_L1, "It is merged.\n\nArchive this session?"_L1}},
+                  u"s1"_s, kMorning.addSecs(from + 2)));
+    };
+    const auto isOver = [&](int count) {
+        return isDone() &&
+               std::ranges::count(m_fixture->sink.events, EventType::TurnEnd, &Event::type) ==
+                   count;
+    };
+    endOf(1, {QJsonObject{{"action"_L1, "archive"_L1}}});
+    QTRY_VERIFY(isOver(1));
+    QVERIFY(m_fixture->sink.events.last().offersArchive);
+    QVERIFY(!m_fixture->sink.events.last().needs);
+
+    // An action that is not known leaves a question, as before.
+    endOf(4, {QJsonObject{{"action"_L1, "put_away"_L1}}});
+    QTRY_VERIFY(isOver(2));
+    QVERIFY(!m_fixture->sink.events.last().offersArchive);
+    QCOMPARE(m_fixture->sink.events.last().needs->message, u"Archive this session?"_s);
+    QCOMPARE(m_fixture->sink.events.last().needs->options, QStringList{u"Put away"_s});
 }
 
 void SessionQueuesTest::aQuestionCanWaitForWork()

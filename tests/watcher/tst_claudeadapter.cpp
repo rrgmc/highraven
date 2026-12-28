@@ -27,6 +27,8 @@ private slots:
     void links();
     void titles();
     void questions();
+    void theOfferToArchive_data();
+    void theOfferToArchive();
     void theTurnsEnd();
     void aStoppedTurn();
     void aFailedCall_data();
@@ -327,6 +329,67 @@ void ClaudeAdapterTest::questions()
     QCOMPARE(wrapped(u"Merge it?"_s), std::optional(u"Merge it?"_s));
     QCOMPARE(wrapped({}), std::optional(QString()));
     QVERIFY(!readAgentEvent(hook(1, u"PostToolUse"_s, {{"tool_name"_L1, "Read"_L1}}))->question);
+}
+
+void ClaudeAdapterTest::theOfferToArchive_data()
+{
+    QTest::addColumn<QJsonValue>("actions");
+    QTest::addColumn<bool>("isOffer");
+    const QJsonObject archive{{"action"_L1, "archive"_L1}};
+    const QJsonObject reply{{"label"_L1, "Fix it"_L1}};
+    QTest::newRow("as the app has it") << QJsonValue(QJsonArray{archive}) << true;
+    QTest::newRow("with a label")
+        << QJsonValue(QJsonArray{
+               QJsonObject{{"action"_L1, "archive"_L1}, {"label"_L1, "Archive"_L1}}})
+        << true;
+    QTest::newRow("another choice too") << QJsonValue(QJsonArray{archive, reply}) << false;
+    // What a later version may send is a question like any other.
+    QTest::newRow("another action")
+        << QJsonValue(QJsonArray{QJsonObject{{"action"_L1, "archive_session"_L1}}}) << false;
+    QTest::newRow("only a label")
+        << QJsonValue(QJsonArray{QJsonObject{{"label"_L1, "archive"_L1}}}) << false;
+    QTest::newRow("no actions") << QJsonValue(QJsonValue::Undefined) << false;
+    QTest::newRow("null") << QJsonValue() << false;
+    QTest::newRow("an empty list") << QJsonValue(QJsonArray{}) << false;
+    QTest::newRow("a text") << QJsonValue(u"[{\"action\":\"archive\"}]"_s) << false;
+    QTest::newRow("an object") << QJsonValue(archive) << false;
+    QTest::newRow("a list of texts") << QJsonValue(QJsonArray{"archive"_L1}) << false;
+    QTest::newRow("a list in a list") << QJsonValue(QJsonArray{QJsonArray{archive}}) << false;
+    QTest::newRow("an action that is a number")
+        << QJsonValue(QJsonArray{QJsonObject{{"action"_L1, 1}}}) << false;
+    QTest::newRow("an action that is an object")
+        << QJsonValue(QJsonArray{QJsonObject{{"action"_L1, archive}}}) << false;
+}
+
+void ClaudeAdapterTest::theOfferToArchive()
+{
+    QFETCH(const QJsonValue, actions);
+    QFETCH(const bool, isOffer);
+    const auto wrapped = [](const QJsonObject &input) {
+        return readAgentEvent(
+            hook(1, u"PostToolUse"_s,
+                 {{"tool_name"_L1, "mcp__ccd_turn__wrap_up"_L1}, {"tool_input"_L1, input}}));
+    };
+    QJsonObject input{{"ask"_L1, "Archive this session?"_L1}, {"recap"_L1, "Merged."_L1}};
+    if (!actions.isUndefined())
+        input.insert("actions"_L1, actions);
+    const auto read = wrapped(input);
+    QVERIFY(read);
+    QCOMPARE(read->offersArchive, isOffer);
+    // It is there in either case, for one that is no offer.
+    QCOMPARE(read->question, std::optional(u"Archive this session?"_s));
+
+    // One that it stops for is a question.
+    input.insert("blocked"_L1, true);
+    QVERIFY(!wrapped(input)->offersArchive);
+    // Without a text that can be read, the app has nothing to show either.
+    input.remove("blocked"_L1);
+    for (const QJsonValue &ask : {QJsonValue(), QJsonValue(5), QJsonValue(QJsonObject())}) {
+        input.insert("ask"_L1, ask);
+        const auto odd = wrapped(input);
+        QVERIFY(odd);
+        QVERIFY(!odd->offersArchive);
+    }
 }
 
 void ClaudeAdapterTest::theTurnsEnd()

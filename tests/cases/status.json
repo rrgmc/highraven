@@ -41,6 +41,14 @@
       "expected": {"status": {"kind": "not_landed", "reason": "no_pr", "branch": "cart"}, "depends_on_me": false}
     },
     {
+      "name": "the collector says ready_to_archive",
+      "why": "Nothing is left to do there, so it asks for no decision.",
+      "input": {
+        "session": {"id": "claude:s1", "state": "finished", "status": {"kind": "ready_to_archive", "pull": "https://github.com/example/shop/pull/8"}}
+      },
+      "expected": {"status": {"kind": "ready_to_archive", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}
+    },
+    {
       "name": "the collector says merged",
       "input": {"session": {"id": "claude:s1", "state": "finished", "status": {"kind": "merged", "pull": "https://github.com/example/shop/pull/8"}}},
       "expected": {"status": {"kind": "merged", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}

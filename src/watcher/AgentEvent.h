@@ -83,6 +83,8 @@ struct AgentEvent {
     int questions = 0;   // how many are asked at once, as Needs has it
     // ToolEnd: the agent does not stop for the answer to it.
     bool questionCanWait = false;
+    // ToolEnd: it only offers to archive the session, as nothing is left to do there.
+    bool offersArchive = false;
     // TurnEnd: the agent says that something other than a subagent goes on, and that it will go on
     // itself after that. Only for an agent whose Event::background does not say so already.
     bool leavesWork = false;

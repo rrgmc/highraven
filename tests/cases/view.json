@@ -320,6 +320,14 @@
             "status": {"kind": "waiting"}
           },
           {
+            "id": "ready_to_archive",
+            "state": "finished",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:55:00.000Z",
+            "status": {"kind": "ready_to_archive"}
+          },
+          {
             "id": "merged",
             "state": "finished",
             "project": "example/shop",
@@ -371,7 +379,7 @@
         ]
       },
       "expected": {
-        "count": 11,
+        "count": 12,
         "needs_input": 0,
         "list": [
           {"group": "status", "value": "needs_you", "label": "Needs you", "path": "status=needs_you", "count": 1, "list": ["needs_you"]},
@@ -386,6 +394,14 @@
           },
           {"group": "status", "value": "your_turn", "label": "Draft or no checks", "path": "status=your_turn", "count": 1, "list": ["your_turn"]},
           {"group": "status", "value": "not_landed", "label": "Not landed", "path": "status=not_landed", "count": 1, "list": ["not_landed"]},
+          {
+            "group": "status",
+            "value": "ready_to_archive",
+            "label": "Ready to archive",
+            "path": "status=ready_to_archive",
+            "count": 1,
+            "list": ["ready_to_archive"]
+          },
           {"group": "status", "value": "merged", "label": "Merged", "path": "status=merged", "count": 1, "list": ["merged"]},
           {"group": "status", "value": "waiting", "label": "Waiting", "path": "status=waiting", "count": 1, "list": ["waiting"]},
           {"group": "status", "value": "working", "label": "Working", "path": "status=working", "count": 1, "list": ["working"]},

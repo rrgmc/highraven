@@ -65,6 +65,7 @@ private slots:
     void comesFromAPull();
     void takesWhatIsMineToDo();
     void needsAllToBeMerged();
+    void offersToBeArchived();
     void knowsWorkWithoutAPull();
     void waitsOnWhatItArmed();
     void waitsBesideTheWork_data();
@@ -226,6 +227,36 @@ void SessionStatusTest::needsAllToBeMerged()
     session = withoutPull(u"not_pushed"_s);
     session.forge.first().pulls = {merged};
     QCOMPARE(statusOf(session).kind, Kind::NotLanded);
+}
+
+void SessionStatusTest::offersToBeArchived()
+{
+    const auto offered = [](Session session) {
+        session.offersArchive = true;
+        return session;
+    };
+    QCOMPARE(statusOf(offered(stopped({}))).kind, Kind::ReadyToArchive);
+    QVERIFY(!dependsOnMe(offered(stopped({}))));
+    const PullStatus merged = pull(8, u"merged"_s);
+    QCOMPARE(statusOf(offered(stopped({merged}))),
+             (SessionStatus{Kind::ReadyToArchive, Reason::None, merged.url, {}}));
+
+    // What the forges say is still open comes first.
+    PullStatus blocked = pull(6);
+    blocked.mergeable = u"conflicting"_s;
+    QCOMPARE(statusOf(offered(stopped({blocked}))).kind, Kind::PullBlocked);
+    QCOMPARE(statusOf(offered(stopped({merged, pull(9)}))).kind, Kind::ReadyToMerge);
+    QCOMPARE(statusOf(offered(withoutPull())).kind, Kind::NotLanded);
+
+    // Only a session that stopped offers it.
+    for (const SessionState state :
+         {SessionState::NeedsInput, SessionState::Error, SessionState::Working,
+          SessionState::Background, SessionState::Idle, SessionState::Ended,
+          SessionState::Unknown}) {
+        Session session = offered(stopped({}));
+        session.state = state;
+        QVERIFY2(statusOf(session).kind != Kind::ReadyToArchive, qPrintable(toText(state)));
+    }
 }
 
 void SessionStatusTest::knowsWorkWithoutAPull()

@@ -484,6 +484,7 @@ Every session reads as one or the other: in the list, the panels, the counts of 
 | | `merged`, and an ended session |
 | | a finished turn with none of the above (`ready`): it asked nothing |
 | | a session open with no prompt yet (`idle`) |
+| | an offer to archive the session (`ready_to_archive`): nothing is left to do there |
 | | a draft, or an open one with no check that passed (`your_turn`): it says how the pull request stands, and nothing has to be done now. It counted until December 2026 |
 | | a pull request that is blocked (`pr_blocked`) or ready to merge (`ready_to_merge`), and work left on a branch without one (`not_landed`): they ask for no decision, and can wait for as long as I like. They counted until December 2026. The lists have them under their status |
 

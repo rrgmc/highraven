@@ -68,7 +68,8 @@ internal fun toneOf(kind: StatusKind): Tone = when (kind) {
     StatusKind.PullBlocked -> Tone.Bad
     StatusKind.ReadyToMerge, StatusKind.YourTurn -> Tone.Good
     StatusKind.NotLanded -> Tone.NotLanded
-    StatusKind.Merged -> Tone.Merged
+    // It is done, as a merged one is.
+    StatusKind.ReadyToArchive, StatusKind.Merged -> Tone.Merged
     StatusKind.Waiting -> Tone.Elsewhere
     StatusKind.Working -> Tone.Busy
     // One that is set aside is not to stand out.

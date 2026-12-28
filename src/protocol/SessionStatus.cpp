@@ -26,6 +26,7 @@ constexpr NameOf<Kind> kKinds[] = {
     {Kind::YourTurn, "your_turn"_L1},
     {Kind::NotLanded, "not_landed"_L1},
     {Kind::SetAside, "set_aside"_L1},
+    {Kind::ReadyToArchive, "ready_to_archive"_L1},
     {Kind::Merged, "merged"_L1},
     {Kind::Waiting, "waiting"_L1},
     {Kind::Working, "working"_L1},
@@ -235,8 +236,13 @@ SessionStatuses statusesOf(const Session &session, Time now, std::chrono::millis
             statuses.afterWork.emplace(*work);
         return statuses;
     };
-    const SessionStatus idle{
-        session.state == SessionState::Ended ? Kind::Ended : Kind::Idle, Reason::None, {}, {}};
+    const bool isOffered = session.offersArchive && session.state == SessionState::Finished;
+    const SessionStatus idle{session.state == SessionState::Ended ? Kind::Ended
+                             : isOffered                          ? Kind::ReadyToArchive
+                                                                  : Kind::Idle,
+                             Reason::None,
+                             {},
+                             {}};
     switch (session.state) {
     case SessionState::NeedsInput:
     case SessionState::Error:
@@ -268,6 +274,10 @@ SessionStatuses statusesOf(const Session &session, Time now, std::chrono::millis
         return {idle, std::nullopt};
     if (hasTrouble && isWithin(grace))
         return withTrouble(idle);
+    // What is merged leaves nothing to do, and the offer says so of the whole session. All else that
+    // the forges say comes before it: the agent may have missed that.
+    if (isOffered && work && work->kind == Kind::Merged)
+        return {{Kind::ReadyToArchive, Reason::None, work->pull, {}}, std::nullopt};
     // A finished turn asked nothing, and may never get another prompt.
     return {work.value_or(idle), std::nullopt};
 }
