@@ -420,6 +420,8 @@ private slots:
         QCOMPARE(partOf(all, "4 open")->toolTip.count("/pull/"), 4);
         QCOMPARE(partOf(all, "2 in conflict")->toolTip.count("/pull/"), 2);
         QCOMPARE(countOf(all, RowPart::Kind::Segments), 1);
+        const QStringList order = textsOf(all);
+        QCOMPARE(order.mid(order.indexOf("85%"), 3), (QStringList{"85%", "~9 min", "4 open"}));
         const auto bar = std::ranges::find(all, RowPart::Kind::Segments, &RowPart::kind);
         // Those of the merged ones have no part in it.
         QVERIFY2(bar->toolTip.startsWith("Checks: 16 passed, 1 failed, 3 running"),

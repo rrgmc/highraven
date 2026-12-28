@@ -1220,13 +1220,8 @@ void SessionParts::addPullsSummary(RowLine &line, const Session &session, Time n
     for (const CommitStatus *commit : std::as_const(all.commits))
         checks.add(commit->checks, commit->polledAt, now);
 
-    // The bar has its place before all the counts.
-    constexpr int kPlenty = 10000;
-    RowDrawing measured;
-    RowLine alone = line.elsewhere(measured, kPlenty);
-    addChecks(alone, checks.checks, true, checks.polledAt, now, true);
-    const int forChecks = kPlenty - alone.room();
-    line.reserve(forChecks);
+    // First, so that the bars of all rows are at one place, under those of the progress.
+    addChecks(line, checks.checks, true, checks.polledAt, now, true);
     const auto isLive = [](const PullGroup &group) { return !isOver(*group.constFirst()); };
     for (const PullGroup &group : groups) {
         if (isLive(group))
@@ -1241,8 +1236,6 @@ void SessionParts::addPullsSummary(RowLine &line, const Session &session, Time n
             chip->link = tagLinkTo(tag->url);
         }
     }
-    line.reserve(-forChecks);
-    addChecks(line, checks.checks, true, checks.polledAt, now, true);
     for (const PullGroup &group : groups) {
         if (!isLive(group))
             addCount(line, group);

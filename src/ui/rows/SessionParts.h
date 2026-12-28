@@ -79,8 +79,8 @@ public:
     static int pullsWidth(const Session &session, const RepoLook &look, Time now,
                           const RowStyle &style);
 
-    // All of them in one line: `3 open`, `#12` for a state that only one has, how many have a
-    // conflict and the like, one bar for the checks of all with the share that is done, and last
+    // All of them in one line: one bar for the checks of all with the share that is done, `3 open`,
+    // `#12` for a state that only one has, how many have a conflict and the like, and last
     // `9 merged`. The checks of tags and commits that run or failed are in the bar too.
     static void addPullsSummary(RowLine &line, const Session &session, Time now);
     static bool hasPullsSummary(const Session &session, Time now);
