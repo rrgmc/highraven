@@ -1,1 +1,0 @@
-- The checks of a GitLab pipeline that waits for a manual job no longer look as if they still run. The jobs behind the manual one count as skipped.

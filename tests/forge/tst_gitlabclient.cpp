@@ -58,9 +58,8 @@ private slots:
     void readsWhenItWasMerged();
     void readsTheStatesOfJobs_data();
     void readsTheStatesOfJobs();
-    void readsCanceledJobsByTheirPipeline_data();
-    void readsCanceledJobsByTheirPipeline();
-    void leavesOutWhatWaitsForAManualJob();
+    void readsJobsByTheirPipeline_data();
+    void readsJobsByTheirPipeline();
     void tellsWhenABlockedPipelineHoldsItUp();
     void readsWhatHoldsItUp_data();
     void readsWhatHoldsItUp();
@@ -203,30 +202,38 @@ void GitLabClientTest::readsTheStatesOfJobs()
     QCOMPARE(isSet(check.completedAt), status == "success"_L1);
 }
 
-void GitLabClientTest::readsCanceledJobsByTheirPipeline_data()
+void GitLabClientTest::readsJobsByTheirPipeline_data()
 {
+    QTest::addColumn<QString>("status");
     QTest::addColumn<QString>("pipeline");
     QTest::addColumn<bool>("mayFail");
     QTest::addColumn<State>("state");
-    const auto row = [](const char *pipeline, bool mayFail, State state) {
-        QTest::addRow("%s%s", pipeline, mayFail ? ", may fail" : "")
-            << QString::fromLatin1(pipeline) << mayFail << state;
+    const auto row = [](const char *status, const char *pipeline, bool mayFail, State state) {
+        QTest::addRow("%s in \"%s\"%s", status, pipeline, mayFail ? ", may fail" : "")
+            << QString::fromLatin1(status) << QString::fromLatin1(pipeline) << mayFail << state;
     };
-    row("failed", false, State::Failed);
-    row("canceled", false, State::Failed);
-    row("failed", true, State::Skipped);
-    row("canceled", true, State::Skipped);
+    row("canceled", "failed", false, State::Failed);
+    row("canceled", "canceled", false, State::Failed);
+    row("canceled", "failed", true, State::Skipped);
+    row("canceled", "canceled", true, State::Skipped);
     for (const char *goingOn : {"manual", "running", "success", "canceling", ""})
-        row(goingOn, false, State::Skipped);
+        row("canceled", goingOn, false, State::Skipped);
+    // Those behind a manual job that nobody started.
+    row("created", "manual", false, State::Skipped);
+    row("created", "manual", true, State::Skipped);
+    for (const char *goingOn : {"created", "pending", "running", "success", ""})
+        row("created", goingOn, false, State::Queued);
+    row("pending", "manual", false, State::Queued);
 }
 
-void GitLabClientTest::readsCanceledJobsByTheirPipeline()
+void GitLabClientTest::readsJobsByTheirPipeline()
 {
+    QFETCH(const QString, status);
     QFETCH(const QString, pipeline);
     QFETCH(const bool, mayFail);
     auto &newest = m_forge->projects[kPath].pipelines[0];
     newest.status = pipeline;
-    newest.jobs = {{u"one"_s, u"canceled"_s, mayFail, kNoon, kNoon + 1min, {}}};
+    newest.jobs = {{u"one"_s, status, mayFail, kNoon, kNoon + 1min, {}}};
     const ForgeResult result = askOne(branchItem(kPath, u"cart"_s, kSha));
     QVERIFY(result.pull);
     QCOMPARE(result.pull->checks.size(), 1);
@@ -236,25 +243,6 @@ void GitLabClientTest::readsCanceledJobsByTheirPipeline()
     QVERIFY(result.commit);
     QCOMPARE(result.commit->checks.size(), 1);
     QTEST(result.commit->checks.first().state, "state");
-}
-
-void GitLabClientTest::leavesOutWhatWaitsForAManualJob()
-{
-    auto &newest = m_forge->projects[kPath].pipelines[0];
-    newest.jobs = {job(u"build"_s), job(u"deploy"_s, u"manual"_s),
-                   job(u"after deploy"_s, u"created"_s)};
-    const auto states = [this] {
-        QList<State> all;
-        const ForgeResult result = askOne(pullItem(kPath, 7));
-        for (const ForgeCheck &check : result.pull->checks)
-            all.append(check.state);
-        return all;
-    };
-    // While something else runs, it can still come to that job.
-    newest.status = u"running"_s;
-    QCOMPARE(states(), (QList{State::Passed, State::Skipped, State::Queued}));
-    newest.status = u"manual"_s;
-    QCOMPARE(states(), (QList{State::Passed, State::Skipped, State::Skipped}));
 }
 
 void GitLabClientTest::tellsWhenABlockedPipelineHoldsItUp()

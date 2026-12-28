@@ -478,8 +478,8 @@ REST, at most 5 items and 40 requests per call, with the project's path as one e
 - When it was merged is its `merged_at`.
 - Review and mergeability come from `detailed_merge_status` and `has_conflicts`.
 - A failed job with `allow_failure` counts as passed. Manual jobs count as skipped.
-- **A pipeline with the status `manual` is blocked:** nothing runs in it until somebody starts a job. Its jobs that are still `created` wait behind that job, so they count as skipped too. Before, they counted as queued, and the checks looked as if they went on for as long as nobody started it. Such a pipeline is polled every 5 min, as one that is over.
-- Where GitLab does not merge without the pipeline (`ci_must_pass` or `ci_still_running` in `detailed_merge_status`), a blocked one makes `mergeable` `unknown`, so the merge request is not called ready.
+- A `created` job counts as skipped when its pipeline is `manual`: nothing runs there, and it waits for a manual job that nobody started. In any other pipeline it counts as queued.
+- Where GitLab does not merge without the pipeline (`ci_must_pass` or `ci_still_running` in `detailed_merge_status`), one that is `manual` makes `mergeable` `unknown`, so the merge request is not called ready.
 - A canceled job counts as failed only when the pipeline itself failed or was canceled, and the job is not `allow_failure`. Else it counts as skipped, as the pipeline went on without it.
 
 ### The checks
