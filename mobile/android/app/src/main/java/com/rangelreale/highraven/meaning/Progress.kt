@@ -161,12 +161,12 @@ data class ReportSchedule(val due: Instant?, val ends: Instant?) {
 
 /** When its next progress report comes, when they do at an interval. */
 fun Session.progressSchedule(now: Instant): ReportSchedule? =
-    progress?.takeIf { state != SessionState.Ended }?.let { ReportSchedule.after(progressAt, it.everySeconds, it.until, now) }
+    progress?.takeIf { state != SessionState.Ended }?.let { ReportSchedule.after(progressCountsFrom, it.everySeconds, it.until, now) }
 
 /** The same of its summaries. */
 fun Session.summarySchedule(now: Instant): ReportSchedule? =
     if (summary.isEmpty() || state == SessionState.Ended) null
-    else ReportSchedule.after(summaryAt, summaryEverySeconds, summaryUntil, now)
+    else ReportSchedule.after(listOfNotNull(summaryAt, summaryResumedAt).maxOrNull(), summaryEverySeconds, summaryUntil, now)
 
 /** It stopped before its list was done, and what it reported since does not say more, on a line of its own. */
 fun Session.hasUnfinishedTasks(now: Instant): Boolean =
@@ -180,7 +180,8 @@ fun Session.hasUnfinishedTasks(now: Instant): Boolean =
  */
 fun Session.reportedLeft(now: Instant): Long? {
     val eta = progress?.etaSeconds ?: 0
-    if (eta == 0 || progress?.percent == 100 || progressAt == null) return null
+    val from = progressCountsFrom
+    if (eta == 0 || progress?.percent == 100 || from == null) return null
     val until = when (state) {
         SessionState.Ended -> return null
         // While nothing goes on, the work that is left stays as much as it was.
@@ -190,7 +191,7 @@ fun Session.reportedLeft(now: Instant): Long? {
     if (isProgressOutdated(now)) return null
     // The work has not begun, and nobody knows when it will.
     if (progress?.after.orEmpty().isNotEmpty()) return eta.toLong()
-    return (eta - Duration.between(progressAt, until).seconds.coerceAtLeast(0)).takeIf { it > 0 }
+    return (eta - Duration.between(from, until).seconds.coerceAtLeast(0)).takeIf { it > 0 }
 }
 
 /**
