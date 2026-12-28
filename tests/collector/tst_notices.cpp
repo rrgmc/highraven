@@ -227,10 +227,12 @@ void NoticesTest::aReportAsksNothingAnew()
         tickAt(board, time + 5min);
         QCOMPARE(told(board), expected);
         QVERIFY(!board->session(s.key()).stillAsks);
-        QCOMPARE(board->session(s.key()).wait == wait, expected == 1 && !second.isEmpty());
-        if (expected != 1 || second.isEmpty())
+        QCOMPARE(board->session(s.key()).state, SessionState::NeedsInput);
+        QCOMPARE(board->session(s.key()).wait == wait, expected == 1);
+        if (expected != 1)
             return;
         QCOMPARE(board->session(s.key()).stateSince, kNoon + 1min);
+        QCOMPARE(board->session(s.key()).needs->message, u"Which one?"_s);
     }
 }
 
