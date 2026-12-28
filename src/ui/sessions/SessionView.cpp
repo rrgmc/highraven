@@ -1044,6 +1044,8 @@ void SessionView::showProgress()
                  .done = progress.done,
                  .total = progress.total,
                  .left = session.reportedLeft(now)};
+        if (shown.left)
+            shown.leftAfter = progress.after;
     }
     // Another count than that of the tasks, which stand below, is only in the note. That of a list
     // which may be out of date is only over the tasks.
@@ -1080,6 +1082,8 @@ void SessionView::showProgress()
     }
 
     QStringList said;
+    if (const QString starts = SessionParts::leftStarts(shown.leftAfter); !starts.isEmpty())
+        said << starts;
     if (!progress.goal.isEmpty())
         said << tr("Goal: %1").arg(progress.goal);
     if (!progress.now.isEmpty())

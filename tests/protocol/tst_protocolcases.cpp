@@ -137,6 +137,7 @@ private slots:
                         {"steps"_L1, steps.isEmpty() ? QJsonValue() : QJsonValue(steps)},
                         {"old"_L1, shown->isOld},
                         {"at_least"_L1, shown->isLeftAtLeast},
+                        {"left_after"_L1, shown->leftAfter},
                         {"left_s"_L1,
                          shown->left ? QJsonValue(qint64(shown->left->count())) : QJsonValue()}})
                   : QJsonValue());

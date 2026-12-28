@@ -1689,8 +1689,11 @@ QString reportToolTip(const Session &session, Time now)
     if (progress.percent)
         lines << SessionParts::tr("Progress: %1")
                      .arg(SessionParts::percent(*progress.percent, progress.isGuess));
-    if (const auto left = session.reportedLeft(now))
+    const auto left = session.reportedLeft(now);
+    if (left)
         lines << SessionParts::tr("Time left: %1").arg(texts::timeLeft(int(left->count())));
+    if (left && !progress.after.isEmpty())
+        lines << SessionParts::leftStarts(progress.after);
     lines << SessionParts::aboutReport(session, now);
     return lines.join(u'\n');
 }
@@ -1834,6 +1837,11 @@ QString SessionParts::timeLeft(const ShownProgress &shown)
     return shown.isLeftAtLeast ? texts::leastLeft(seconds) : texts::timeLeft(seconds);
 }
 
+QString SessionParts::leftStarts(const QString &after)
+{
+    return after.isEmpty() ? QString() : tr("The time left starts after %1.").arg(after);
+}
+
 void SessionParts::addProgress(RowLine &line, const Session &session, const ShownProgress &shown,
                                Time now, const ProgressLook &look)
 {
@@ -1875,6 +1883,12 @@ void SessionParts::addProgress(RowLine &line, const Session &session, const Show
         if (line.room() >= line.textWidth(left, leftLook)) {
             if (RowPart *text = line.text(left, leftLook))
                 text->toolTip = toolTip;
+            // The step needs room too.
+            if (!shown.leftAfter.isEmpty()) {
+                if (RowPart *text = line.text(tr("after %1").arg(shown.leftAfter), Look::SmallDim,
+                                              line.room() / 2))
+                    text->toolTip = toolTip;
+            }
         }
     }
     // For how long it is at the step of its list, which may be long over, or how old its report is.

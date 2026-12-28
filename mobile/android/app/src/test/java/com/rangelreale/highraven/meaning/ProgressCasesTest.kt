@@ -32,6 +32,7 @@ class ProgressCasesTest(private val case: SharedCase) {
                 put("old", JsonPrimitive(shown.isOld))
                 put("left_s", JsonPrimitive(shown.secondsLeft))
                 put("at_least", JsonPrimitive(shown.isLeftAtLeast))
+                put("left_after", JsonPrimitive(shown.leftAfter))
             },
         )
     }

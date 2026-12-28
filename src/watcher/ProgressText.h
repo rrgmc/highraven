@@ -13,6 +13,7 @@ namespace highraven
 //
 //   65% · 13/20 · 1h 30m · every 10m · Accounts page
 //
+// The time can be only of the work that follows a wait: "1h left after !123 merges".
 // Any of the parts can be missing, and those that are none of the first four are what it works on.
 // The first line that has at least one of those four counts.
 //
@@ -20,7 +21,7 @@ namespace highraven
 //
 //   Progress: 65%
 //   Steps: 13/20
-//   ETA: 1h 30m
+//   ETA: 1h 30m after !123 merges
 //   Every: 10m
 //   Goal: Move the settings pages
 //   Now: Accounts page

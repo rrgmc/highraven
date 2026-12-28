@@ -12,7 +12,8 @@ namespace highraven
 using CheckDurations = QHash<QString, int>;
 
 // Counts the checks, as the API gives them. Nothing for a commit that has none. The time left is
-// the longest of the running ones', as of `now`, and not given when one of them has no duration.
+// the longest of the running ones', as of `now`, and not given when one of them has no duration or
+// runs longer than that.
 std::optional<Checks> summaryOf(const QList<ForgeCheck> &checks, const CheckDurations &durations,
                                 Time now);
 

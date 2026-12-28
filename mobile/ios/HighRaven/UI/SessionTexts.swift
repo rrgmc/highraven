@@ -132,7 +132,7 @@ extension ShownProgress {
     func text(_ moment: Moment) -> String {
         let count = total > 0 ? "\(done)/\(total)" : nil
         let known = joined(toldPercent.map { percentText($0, isGuess: isGuess) }, count, by: " ")
-        let left = leftText
+        let left = leftText.map(withWait)
         let text = left == nil ? joined(known, step, by: " ") : joined(known, left, step)
         return isOld && !isStepReported ? "\(text) (out of date?)" : joined(text, moment.age(since))
     }
@@ -163,7 +163,8 @@ extension ShownProgress {
             ? age.map { "reported \($0)" } : isOld ? "maybe out of date" : age.map { "for \($0)" }
         let known = joined(
             toldPercent.map { spokenPercent($0, isGuess: isGuess) },
-            total > 0 ? "\(done) of \(total) done" + (isOnlyCountOld ? " (maybe out of date)" : "") : nil, spokenLeft, step, when,
+            total > 0 ? "\(done) of \(total) done" + (isOnlyCountOld ? " (maybe out of date)" : "") : nil,
+            spokenLeft.map(withWait), step, when,
             source == .report && isOld ? "before your last prompt" : nil, by: ", ")
         return "Progress: \(known)"
     }
@@ -172,6 +173,12 @@ extension ShownProgress {
     var leftText: String? {
         secondsLeft.map { "\(isLeftAtLeast ? Texts.leastLeft(seconds: $0) : Texts.checksLeft(seconds: $0)) left" }
     }
+
+    /// "~30 min left after !123 merges", when the work waits for something.
+    private func withWait(_ left: String) -> String { leftAfter.isEmpty ? left : "\(left) after \(leftAfter)" }
+
+    /// The same where the time left stands alone.
+    var waitText: String? { leftAfter.isEmpty ? nil : "The time left starts after \(leftAfter)." }
 
     var spokenLeft: String? {
         guard let secondsLeft else { return nil }

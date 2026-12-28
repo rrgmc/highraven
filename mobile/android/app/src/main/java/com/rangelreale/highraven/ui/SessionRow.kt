@@ -437,6 +437,12 @@ internal fun leftText(progress: ShownProgress): String? = progress.secondsLeft?.
     stringResource(R.string.checks_left, if (progress.isLeftAtLeast) Texts.leastLeft(it) else Texts.checksLeft(it))
 }
 
+/** The same with what the work waits for: "~30 min left after !123 merges". */
+@Composable
+internal fun leftWithWait(progress: ShownProgress): String? = leftText(progress)?.let {
+    if (progress.leftAfter.isEmpty()) it else stringResource(R.string.left_after, it, progress.leftAfter)
+}
+
 /**
  * "2/4 Share the database · 3 min", or "2/4 · ~30 min left · Share the database · 3 min", without what is not
  * known. The time left has the style [marked] unless it is old.
@@ -445,7 +451,7 @@ internal fun leftText(progress: ShownProgress): String? = progress.secondsLeft?.
 internal fun progressText(progress: ShownProgress, now: Instant, marked: SpanStyle): AnnotatedString {
     val count = if (progress.total > 0) "${progress.done}/${progress.total}" else ""
     val left = leftText(progress)
-    val text = listOf(count, left.orEmpty(), progress.step).filter { it.isNotEmpty() }.joinToString(if (left == null) " " else " · ")
+    val text = listOf(count, leftWithWait(progress).orEmpty(), progress.step).filter { it.isNotEmpty() }.joinToString(if (left == null) " " else " · ")
     if (progress.isOld && !progress.isStepReported) return AnnotatedString(stringResource(R.string.step_out_of_date, text))
     val all = listOf(text, Texts.age(progress.since, now)).filter { it.isNotEmpty() }.joinToString(" · ")
     if (left == null || progress.isShareOld) return AnnotatedString(all)

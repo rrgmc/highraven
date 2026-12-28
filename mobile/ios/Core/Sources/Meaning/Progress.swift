@@ -21,6 +21,9 @@ public struct SessionProgress: Hashable, Sendable {
     public var total = 0
     /// Until all of it is done, from when it said so: 0 for not known.
     public var etaSeconds = 0
+    /// What the session waits for with nobody knowing how long, such as "!123 merges". The time left is then only
+    /// of the work that follows, and stands still. Never without such a time.
+    public var after = ""
     /// How often it reports: 0 when it does so only when it is asked.
     public var everySeconds = 0
     /// When that ends by itself.
@@ -40,6 +43,7 @@ public struct SessionProgress: Hashable, Sendable {
         total = min(max(json.int("total"), 0), maxCount)
         done = min(max(json.int("done"), 0), total)
         etaSeconds = Self.seconds(json.int("eta_seconds"))
+        after = etaSeconds > 0 ? cleanLine(json.text("after"), maxLength: maxText) : ""
         everySeconds = Self.seconds(json.int("every_seconds"))
         until = everySeconds > 0 ? json.time("until") : nil
         goal = cleanLine(json.text("goal"), maxLength: maxText)
@@ -65,6 +69,7 @@ public struct SessionProgress: Hashable, Sendable {
             json["total"] = .integer(total)
         }
         if etaSeconds > 0 { json["eta_seconds"] = .integer(etaSeconds) }
+        json.say("after", after)
         if everySeconds > 0 { json["every_seconds"] = .integer(everySeconds) }
         json.say("until", until)
         json.say("goal", goal)
@@ -108,6 +113,8 @@ public struct ShownProgress: Hashable, Sendable {
     public var secondsLeft: Int?
     /// Of the checks: more work may follow them.
     public var isLeftAtLeast = false
+    /// `SessionProgress.after`, when the time left is of the report.
+    public var leftAfter = ""
     /// One for each step of the list, when they are few enough.
     public var steps: [TaskStatus] = []
 
@@ -122,8 +129,10 @@ public struct ShownProgress: Hashable, Sendable {
 
 extension ShownProgress {
     /// Only the time left, for where a list or a report says the rest.
-    public init(secondsLeft: Int?, isLeftAtLeast: Bool = false) {
-        self.init(source: .report, percent: nil, secondsLeft: secondsLeft, isLeftAtLeast: isLeftAtLeast)
+    public init(secondsLeft: Int?, isLeftAtLeast: Bool = false, after: String = "") {
+        self.init(
+            source: .report, percent: nil, secondsLeft: secondsLeft, isLeftAtLeast: isLeftAtLeast,
+            leftAfter: secondsLeft == nil ? "" : after)
     }
 }
 
@@ -180,6 +189,8 @@ extension Session {
         guard let progress, progress.etaSeconds > 0, progress.percent != 100, let progressAt, state != .ended,
             !isProgressOutdated(now: now)
         else { return nil }
+        // The work has not begun, and nobody knows when it will.
+        if !progress.after.isEmpty { return progress.etaSeconds }
         // While nothing goes on, the work that is left stays as much as it was.
         let isStopped = [.finished, .idle, .needsInput, .error].contains(state)
         let until = isStopped ? min(stateSince ?? now, now) : now
@@ -209,6 +220,7 @@ extension Session {
     /// Nil when neither its list of tasks nor a report says anything of now.
     public func shownProgress(now: Instant) -> ShownProgress? {
         guard var shown = listOrReport(now: now) else { return nil }
+        if shown.secondsLeft != nil { shown.leftAfter = progress?.after ?? "" }
         // Work goes on after the checks as a rule, so theirs is the least that it takes.
         if shown.secondsLeft == nil, !shown.isShareOld, shown.percent != 100, state != .ended,
             let left = checksLeft(now: now)

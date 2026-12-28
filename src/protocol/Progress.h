@@ -20,6 +20,9 @@ struct Progress {
     int done = 0;               // "13/20": of how many things, when it has such a count
     int total = 0;              // 0 for no count
     int etaSeconds = 0;         // until all of it is done, from when it said so; 0 for not known
+    // What the session waits for with nobody knowing how long, such as "!123 merges". The time left
+    // is then only of the work that follows, and stands still. Never without such a time.
+    QString after = {};
     // How often it reports, and when that ends by itself. 0 when it does so only when it is asked.
     int everySeconds = 0;
     Time until{};
@@ -84,6 +87,7 @@ struct ShownProgress {
     bool isOld = false;
     std::optional<std::chrono::seconds> left = {}; // Session::reportedLeft(), or else checksLeft()
     bool isLeftAtLeast = false;                    // of the checks: more work may follow them
+    QString leftAfter = {};                        // Progress::after, when `left` is of the report
     QList<Task::Status> steps = {}; // one for each step of the list, when they are few enough
 
     bool hasReport() const { return source != Source::Tasks; }

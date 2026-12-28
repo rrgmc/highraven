@@ -505,6 +505,7 @@ What a session says of how far it is, when it is asked with [`/highraven-progres
 | `guess` | `true` when the percentage is the agent's own figure, and was not counted. The UI writes "~60%" |
 | `done`, `total` | "13 of 20", of its list of tasks, when it keeps one. `Session::reportsAnotherCount()` says that the count is not that of `tasks`, as when it counted something else |
 | `eta_seconds` | until all of it is done, as a rough figure of the agent's own, counted from the time of the report. From 1 to 604800 (7 days); any other is left out |
+| `after` | what the session waits for when nobody knows how long, such as "!123 merges", at most 160 characters. `eta_seconds` is then only of the work that follows. Only with `eta_seconds` |
 | `every_seconds` | how often the session reports, when it does so [at an interval](watcher.md#on-demand). The same limits. Alone it is no report |
 | `until` | when that ends by itself, for one that was given a duration. Only with `every_seconds` |
 | `goal`, `now`, `next` | one line each, at most 160 characters |
@@ -516,6 +517,7 @@ A session has the last one as `progress`, with `progress_at`:
 - **At an interval** a newer report is about to come, so it is out of date only once one was left out: two intervals after it. A scheduled prompt can come late by half the interval, and later while a turn goes on. The UI says [when the next one is due](#when-the-next-report-comes).
 - **It is dropped** once I asked something else and it is old: three intervals after it, or an hour after it when it names no interval. One of 100% is dropped as soon as I asked, also at an interval, as it says nothing of that. No app shows a dropped report, in the line of the session or in its details. While I asked nothing else, a report stays, however old it is. The collector keeps sending it, as this is a rule of the apps.
 - **The time left** is `eta_seconds`, less the time since the report. It goes down while the session works, or while work goes on in the background. While the session is stopped (`finished`, `idle`, `needs_input` or `error`), it stands still at what it was at `state_since`, since the work that is left stays as much. The UI writes "~45 min", as for the checks of a pull request.
+- **During a wait that nobody knows the end of,** named in `after`, it stands still in every state until the next report, since the work that it is of has not begun. The UI names the wait beside it: "~45 min after !123 merges". An app that does not know the field counts down.
 - **No time left** shows when it has run out, when the report is out of date, at 100%, and once the session ended. An app or a collector that does not know the two fields leaves them out, and shows the rest.
 
 `Session::reportedLeft()`, `Session::isProgressOutdated()` and `Session::hasReportToShow()` in `src/protocol` are the rules.

@@ -466,6 +466,8 @@
     <string name="checks_queued" tools:ignore="PluralsCandidate">%d queued</string>
     <string name="checks_skipped" tools:ignore="PluralsCandidate">%d skipped</string>
     <string name="checks_left">%s left</string>
+    <string name="left_after">%1$s after %2$s</string>
+    <string name="left_starts">The time left starts after %s.</string>
     <string name="checks_done_spoken">%d%% of the checks are done</string>
     <string name="check_failed">Failed: %s</string>
     <string name="check_no_name">a check</string>

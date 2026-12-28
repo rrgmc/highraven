@@ -113,6 +113,9 @@ std::optional<std::chrono::seconds> Session::reportedLeft(Time now) const
     if (!progress || progress->etaSeconds == 0 || progress->percent == 100 || !isSet(progressAt) ||
         state == SessionState::Ended || isProgressOutdated(now))
         return std::nullopt;
+    // The work has not begun, and nobody knows when it will.
+    if (!progress->after.isEmpty())
+        return std::chrono::seconds(progress->etaSeconds);
     // While nothing goes on, the work that is left stays as much as it was.
     const bool isStopped = state == SessionState::Finished || state == SessionState::Idle ||
                            state == SessionState::NeedsInput || state == SessionState::Error;
@@ -148,6 +151,8 @@ std::optional<ShownProgress> Session::shownProgress(Time now) const
     const auto withLeft = [this, now](ShownProgress shown) {
         if (shown.hasReport())
             shown.left = reportedLeft(now);
+        if (shown.left)
+            shown.leftAfter = progress->after;
         if (!shown.left && !shown.isShareOld() && shown.percent != 100 &&
             state != SessionState::Ended) {
             shown.left = checksLeft(now);

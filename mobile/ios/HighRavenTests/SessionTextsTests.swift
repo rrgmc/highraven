@@ -184,6 +184,16 @@ import Testing
         let least = ShownProgress(secondsLeft: 1680, isLeftAtLeast: true)
         #expect(progress.numbers(left: least).map(\.text) == ["~65%", ">28 min left"])
         #expect(progress.numbers(left: least).map(\.spoken) == ["about 65%", "at least 28 min left"])
+        // It is only of the work that follows a wait.
+        var waiting = session
+        waiting.progress?.etaSeconds = 1800
+        waiting.progress?.after = "!123 merges"
+        let waits = try #require(waiting.shownProgress(now: moment.now))
+        #expect(waits.text(moment).contains("~30 min left after !123 merges · "))
+        #expect(waits.spoken(moment).contains("about 30 min left after !123 merges, "))
+        #expect(waits.waitText == "The time left starts after !123 merges.")
+        #expect(progress.numbers(left: waits).map(\.text) == ["~65%", "~30 min left"])
+        #expect(left(1800).waitText == nil)
         #expect(
             progress.lines == [
                 "Goal: Every link of the guide leads somewhere", "Now: The pages about maps",
