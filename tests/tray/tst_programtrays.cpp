@@ -818,6 +818,12 @@ void ProgramTraysTest::collectorPages()
     QVERIFY(restart->isVisible()); // its page is in front
     QCOMPARE(file(), before);
     QVERIFY(isTheFirst());
+    // What went before the port counts already, so taking it back is a change too.
+    choose(*dialog, "blocked", 1);
+    ok->click();
+    QVERIFY(waitUntil([ok] { return ok->isEnabled(); }, kLong));
+    QVERIFY(settings()["notify"_L1]["pr_blocked"_L1].toBool());
+    choose(*dialog, "blocked", 0);
     part<QSpinBox>(dialog.get(), "port")->setValue(0);
     QVERIFY(!restart->isVisible());
 
@@ -827,6 +833,7 @@ void ProgramTraysTest::collectorPages()
     ok->click();
     QVERIFY(isClosed(*dialog));
     QCOMPARE(QJsonDocument::fromJson(file())["name"_L1].toString(), u"Attic"_s);
+    QCOMPARE(QJsonDocument::fromJson(file())["notify"_L1]["pr_blocked"_L1], QJsonValue(false));
     QTRY_VERIFY_WITH_TIMEOUT(collector.starter().state() == State::Running &&
                                  collector.starter().processId() != first,
                              kLongMs);

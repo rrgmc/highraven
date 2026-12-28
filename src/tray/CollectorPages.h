@@ -71,7 +71,8 @@ private:
         bool NoticeRules::*second;
         QStringList texts; // by the value; an empty one means the same as 0
         int rare;          // the one that is offered only while it is the one that is set, or -1
-        int shown;         // the value that the collector told
+
+        int of(const NoticeRules &notices) const;
     };
     struct Limit {
         DurationField *field;
@@ -82,7 +83,7 @@ private:
     void addOwn(SettingsPage &page, SettingsCard &card);
     void addLists(const QString &name);
     void addNotifications();
-    static void showPair(Pair &pair, int value);
+    static void showPair(const Pair &pair, int value);
     void addLimits();
     void ask(const QByteArray &method, const QByteArray &path, const QJsonObject &body,
              const Then &then);

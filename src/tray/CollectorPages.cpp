@@ -162,7 +162,7 @@ void CollectorPages::addNotifications()
                                 bool NoticeRules::*first, bool NoticeRules::*second,
                                 const QStringList &texts, int rare = -1) {
         QComboBox *box = card->addChoice(name, text);
-        m_pairs.append({box, first, second, texts, rare, -1});
+        m_pairs.append({box, first, second, texts, rare});
         return box;
     };
     const auto addKind = [this](SettingsCard *card, const QString &name, const QString &text,
@@ -265,18 +265,21 @@ void CollectorPages::addNotifications()
     m_pages << page;
 }
 
-void CollectorPages::showPair(Pair &pair, int value)
+int CollectorPages::Pair::of(const NoticeRules &notices) const
 {
+    const int value = (notices.*first ? 1 : 0) + (notices.*second ? 2 : 0);
     // Told of nothing, whatever it says of the guess.
-    if (pair.texts.at(value).isEmpty())
-        value = 0;
+    return texts.at(value).isEmpty() ? 0 : value;
+}
+
+void CollectorPages::showPair(const Pair &pair, int value)
+{
     pair.box->clear();
     for (int i = 0; i < pair.texts.size(); ++i) {
         if (!pair.texts.at(i).isEmpty() && (i != pair.rare || i == value))
             pair.box->addItem(pair.texts.at(i), i);
     }
     pair.box->setCurrentIndex(pair.box->findData(value));
-    pair.shown = value;
 }
 
 void CollectorPages::addLimits()
@@ -430,8 +433,8 @@ void CollectorPages::showSettings()
     const NoticeRules &notices = m_shared->notices;
     for (const Kind &kind : std::as_const(m_kinds))
         kind.box->setChecked(notices.*(kind.value));
-    for (Pair &pair : m_pairs)
-        showPair(pair, (notices.*(pair.first) ? 1 : 0) + (notices.*(pair.second) ? 2 : 0));
+    for (const Pair &pair : std::as_const(m_pairs))
+        showPair(pair, pair.of(notices));
     m_after->setValue(notices.after);
     m_canWaitAfter->setValue(notices.canWaitAfter);
     m_guessAfter->setValue(notices.mayNeedInputAfter);
@@ -555,9 +558,9 @@ QJsonObject CollectorPages::sharedChanges() const
     for (const Kind &kind : m_kinds)
         notices.*(kind.value) = kind.box->isChecked();
     for (const Pair &pair : m_pairs) {
-        // One that nobody touched keeps both of its switches as they are.
+        // One that stays as the collector has it keeps both of its switches.
         const int value = pair.box->currentData().toInt();
-        if (value == pair.shown)
+        if (value == pair.of(m_shared->notices))
             continue;
         notices.*(pair.first) = (value & 1) != 0;
         notices.*(pair.second) = (value & 2) != 0;
