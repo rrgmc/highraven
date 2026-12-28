@@ -194,18 +194,12 @@ final class ScreenKeeper {
 
 struct SectionTitle: View {
     let text: String
-    /// When the text is not one to read aloud.
-    var spoken: String?
 
-    init(_ text: String, spoken: String? = nil) {
-        self.text = text
-        self.spoken = spoken
-    }
+    init(_ text: String) { self.text = text }
 
     var body: some View {
         Text(text)
             .font(.headline)
-            .accessibilityLabel(spoken ?? text)
             .accessibilityAddTraits(.isHeader)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)

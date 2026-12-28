@@ -195,6 +195,15 @@ class SessionRowTest {
         has(said("claude:colors", count), "Tasks: 1 of 2 done")
         has(said("claude:links", SessionLook()), "13/20 · ~30 min left · The pages about maps · 10 min")
         has(said("claude:links", count), "13 of 20 done, ~30 min left")
+        // The time left stands out from the rest of its line, but not once it is old.
+        fun marked(one: Session): List<String> {
+            show(one, withAccounts(SessionLook()))
+            return compose.onAllNodes(SemanticsMatcher("any") { true }, useUnmergedTree = true).fetchSemanticsNodes()
+                .flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }
+                .flatMap { text -> text.spanStyles.map { text.text.substring(it.start, it.end) } }
+        }
+        assertEquals(listOf("~30 min left"), marked(sample("claude:links")))
+        assertEquals(emptyList<String>(), marked(sample("claude:tests").copy(compactedAt = SampleBoard.now)))
         // Its own figure beside its list, but not one that was counted.
         val both = sample("claude:tests").copy(progress = Progress(percent = 70, isGuess = true), progressAt = sample("claude:links").progressAt)
         has(said(both, withAccounts(SessionLook())), "~70%", "1/3 Share the database")

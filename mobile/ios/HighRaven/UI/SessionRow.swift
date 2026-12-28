@@ -325,7 +325,7 @@ private struct ProgressLine: View {
                     // One bar is 6 high, and stands that far above the line. Two are around the same middle.
                     .alignmentGuide(.firstTextBaseline) { [lift] in $0[VerticalAlignment.center] + 3 + lift }
             }
-            Text(progress.text(moment))
+            Text(progress.markedText(moment))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .atMost(2)
