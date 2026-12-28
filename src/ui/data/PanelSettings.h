@@ -87,6 +87,10 @@ inline constexpr QLatin1StringView kLayoutKey{"layout"};
 // of the dashboard gives both panels new IDs.
 inline constexpr QLatin1StringView kSessionDetailsType{"details"};
 inline constexpr QLatin1StringView kListKey{"list"};
+// Whether they have the timeline, and whether it goes beside the rest where there is room. Written
+// only when they do not: {"timeline": false, "timeline_beside": false}.
+inline constexpr QLatin1StringView kTimelineKey{"timeline"};
+inline constexpr QLatin1StringView kTimelineBesideKey{"timeline_beside"};
 
 // The settings of a session list (docs/design.md, "Panel types").
 struct SessionListSettings {

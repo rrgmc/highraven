@@ -59,6 +59,7 @@
 #include "ui/layout/LockState.h"
 #include "ui/layout/Presets.h"
 #include "ui/panels/PanelRegistry.h"
+#include "ui/panels/SessionDetailsPanel.h"
 #include "ui/panels/SessionListPanel.h"
 #include "ui/rows/FieldPills.h"
 #include "ui/rows/NoticePicture.h"
@@ -1198,6 +1199,22 @@ struct Pictures {
         take(window, "details-panel-empty");
         window.selectSession("claude:checkout");
         take(window, "details-panel");
+        const QSize size = window.size();
+        window.resize(2 * size.width(), size.height());
+        const auto panels = window.findChildren<SessionDetailsPanel *>();
+        // Other dashboards can have one too.
+        auto *panel = *std::ranges::find_if(panels, &QWidget::isVisible);
+        take(window, "details-panel-wide");
+        panel->setSettings({{"timeline_beside", false}});
+        take(window, "details-panel-timeline-under");
+        panel->setSettings({{"timeline", false}});
+        take(window, "details-panel-no-timeline");
+        testing::onDialogShown("panelDialog", [this](QWidget *dialog) {
+            take(*dialog, "details-panel-settings");
+            qobject_cast<QDialog *>(dialog)->reject();
+        });
+        panel->edit();
+        window.resize(size);
         window.openDashboard(before);
         window.store().remove(id);
     }
