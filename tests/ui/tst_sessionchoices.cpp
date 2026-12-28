@@ -337,7 +337,7 @@ private slots:
     }
 
     // The user's complaint: such a session took eleven lines.
-    void nineBranchesInThreeLines()
+    void nineBranchesInTwoLines()
     {
         start({{"group", QJsonArray()}});
         const Trouble well;
@@ -348,10 +348,10 @@ private slots:
         look(onOneLine());
         QCOMPARE(heightAt(kWide), heightOf(10));
         look(SessionLayoutSet().find("compact")->look);
-        QCOMPARE(heightAt(kWide), heightOf(2));
-        QCOMPARE(namesOf(parts(kWide)), (QStringList{"r9", "r1"}));
+        QCOMPARE(heightAt(kWide), heightOf(1));
+        QVERIFY(partOf(parts(kWide), "9 open") && partOf(parts(kWide), "1 in conflict"));
         QVERIFY(partOf(parts(kWide), "0/1")); // how far it is
-        QVERIFY(heightAt(kNarrow) <= heightOf(3));
+        QVERIFY(heightAt(kNarrow) <= heightOf(2));
         look(SessionLayoutSet().find("calm")->look);
         QVERIFY(heightAt(kWide) <= heightOf(1) + 6);
     }

@@ -692,7 +692,7 @@ How the rows themselves look is [one setting for all lists](#the-rows-of-all-lis
 - **None has the working time.** That is in the [details window](#session-details).
 - **Full** has every other part. The title has a line of its own, after the state's circle, under the status as a label and the pills at the left. The pills show unless the list is grouped by them, and the account's when there are also several. A new layout begins with the same choices.
 - **The other three** have the title beside the status and the pills at the right, so that the title takes no line of its own.
-- **Compact** has the most in the fewest lines. The state and the status are symbols. The progress is a count beside the title, and the context a percentage. The pills are those of Full. There is no summary. At most two branches show, and no checks that all passed, so a session with nine branches takes three lines.
+- **Compact** has the most in the fewest lines. The state and the status are symbols. The progress is a count beside the title, and the context a percentage. The pills are those of Full. There is no summary of the session, and no line for a branch. The pull requests are summed up in one line, so a session with nine branches takes two lines.
 - **Calm** is a dot, the status in words and the title, the last activity at the right, and one dim line with the summary. The status is in words, such as "PR blocked", as the branches and pull requests are hidden. The context shows from 80%.
 - **Pull requests** is for following branches and checks: at most five branches, those with a problem first, with all their pull requests and checks. There are no pills but the project, no progress, summary or context.
 
