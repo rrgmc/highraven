@@ -1,4 +1,4 @@
-// A session with news that I have not seen: its bold title in each layout, the words for it, and
+// A session with news that I have not seen: its badge in each layout, the words for it, and
 // that its details count as a look at it after a second (docs/collector.md, "Seen and unseen").
 #include "InMemorySessionPanelFixture.h"
 #include "support/VirtualTime.h"
@@ -65,63 +65,67 @@ private slots:
         start({{"group", QJsonArray()}, {"layout", layout}});
         Session session = live->data().find(three->key())->session;
         session.unseenSince = kNoTime;
-        const RowDrawing plain = drawn(session, width);
-        QCOMPARE(titleIn(plain, "Third").look, Look::Plain);
-        QCOMPARE(titleIn(plain, "Third").toolTip, QStringLiteral("Third"));
+        const RowDrawing seen = drawn(session, width);
+        QCOMPARE(titleIn(seen, "Third").look, Look::Bold);
+        QVERIFY(newsIn(seen).text.isEmpty());
 
         session.unseenSince = live->now() - 3min;
-        const RowDrawing bold = drawn(session, width);
-        const RowPart title = titleIn(bold, "Third");
+        const RowDrawing unseen = drawn(session, width);
+        const RowPart badge = newsIn(unseen);
+        QCOMPARE(badge.text, QStringLiteral("New"));
+        QCOMPARE(badge.color, rowcolors::news);
+        QCOMPARE(badge.toolTip, texts::unseen(session.unseenSince, live->data().asOf()));
+        // Right after the title, which stays as it is, in a row that is as high.
+        const RowPart title = titleIn(unseen, "Third");
         QCOMPARE(title.look, Look::Bold);
-        QCOMPARE(title.toolTip,
-                 "Third\n" + texts::unseen(session.unseenSince, live->data().asOf()));
-        // Whole, in a row that is as high, with the same marks and colors.
-        QCOMPARE(title.rect.width(), style().width("Third", Look::Bold));
-        QCOMPARE(title.rect.topLeft(), titleIn(plain, "Third").rect.topLeft());
-        QCOMPARE(bold.height, plain.height);
-        QCOMPARE(bold.parts.size(), plain.parts.size());
-        QCOMPARE(bold.edge, plain.edge);
-        QCOMPARE(bold.fill, plain.fill);
-        QCOMPARE(bold.isFaded, plain.isFaded);
-        for (size_t i = 0; i < bold.parts.size(); ++i) {
-            QCOMPARE(bold.parts[i].kind, plain.parts[i].kind);
-            QCOMPARE(bold.parts[i].text, plain.parts[i].text);
-            QCOMPARE(bold.parts[i].color, plain.parts[i].color);
-            if (bold.parts[i].text != "Third")
-                QCOMPARE(bold.parts[i].look, plain.parts[i].look);
-        }
+        QCOMPARE(title.toolTip, QStringLiteral("Third"));
+        QCOMPARE(title.rect, titleIn(seen, "Third").rect);
+        QCOMPARE(badge.rect.left(), title.rect.left() + title.rect.width() + RowLine::kGap);
+        QCOMPARE(unseen.height, seen.height);
+        QCOMPARE(unseen.edge, seen.edge);
+        QCOMPARE(unseen.fill, seen.fill);
+        QCOMPARE(unseen.isFaded, seen.isFaded);
 
-        // Of a long one, no more is cut than has no room, and what is at the right stays there.
+        // A long title is cut before the badge.
         session.title = QStringLiteral("A title that is far too long for its line ").repeated(9);
-        const RowDrawing longBold = drawn(session, width);
-        session.unseenSince = kNoTime;
-        const RowDrawing longPlain = drawn(session, width);
-        QCOMPARE(titleIn(longBold, session.title).rect, titleIn(longPlain, session.title).rect);
-        QCOMPARE(longBold.height, longPlain.height);
+        const RowDrawing longUnseen = drawn(session, width);
+        const RowPart longBadge = newsIn(longUnseen);
+        const QRect longTitle = titleIn(longUnseen, session.title).rect;
+        QCOMPARE(longBadge.rect.width(), badge.rect.width());
+        QCOMPARE(longBadge.rect.left(), longTitle.left() + longTitle.width() + RowLine::kGap);
+        QCOMPARE(longUnseen.height, seen.height);
     }
 
-    // A bold title goes by the collector's field alone.
+    // The badge goes by the collector's field alone, and every title is bold.
     void whateverElseItIs()
     {
         start({{"group", QJsonArray()}});
-        const auto isBold = [this](const Session &session) {
-            return titleIn(drawn(session, 1000), "Third").look == Look::Bold;
+        const auto hasBadge = [this](const Session &session) {
+            const RowDrawing drawing = drawn(session, 1000);
+            return titleIn(drawing, "Third").look == Look::Bold && !newsIn(drawing).text.isEmpty();
         };
         const Session before = live->data().find(three->key())->session;
         for (const bool isUnseen : {false, true}) {
             Session session = before;
             session.unseenSince = isUnseen ? live->now() - 3min : kNoTime;
-            QCOMPARE(isBold(session), isUnseen);
+            QCOMPARE(hasBadge(session), isUnseen);
             session.stale = true;
-            QCOMPARE(isBold(session), isUnseen);
+            QCOMPARE(hasBadge(session), isUnseen);
             session.state = SessionState::Ended;
-            QCOMPARE(isBold(session), isUnseen);
+            QCOMPARE(hasBadge(session), isUnseen);
             session.attention = SessionAttention{.level = "muted", .dimmed = true};
-            QCOMPARE(isBold(session), isUnseen);
+            QCOMPARE(hasBadge(session), isUnseen);
+        }
+        // Also where there is hardly room for anything.
+        for (int width = 160; width < 420; width += 20) {
+            Session session = before;
+            session.title = QStringLiteral("A title that is too long for its line");
+            session.unseenSince = live->now() - 3min;
+            QCOMPARE(newsIn(drawn(session, width)).text, QStringLiteral("New"));
         }
     }
 
-    // The highlight of the last active one is a color, which a bold title leaves alone.
+    // The highlight of the last active one is a color, which the badge leaves alone.
     void besideTheLastActiveOne()
     {
         start({{"group", QJsonArray()}});
@@ -131,11 +135,11 @@ private slots:
         session.unseenSince = kNoTime;
         const RowDrawing seen = drawn(session, 1000);
         QVERIFY(seen.fill.isValid());
-        QCOMPARE(titleIn(seen, "Third").look, Look::Plain);
+        QVERIFY(newsIn(seen).text.isEmpty());
         session.unseenSince = live->now();
         const RowDrawing unseen = drawn(session, 1000);
         QCOMPARE(unseen.fill, seen.fill);
-        QCOMPARE(titleIn(unseen, "Third").look, Look::Bold);
+        QCOMPARE(newsIn(unseen).text, QStringLiteral("New"));
     }
 
     void aBoldTextIsWider()
@@ -155,7 +159,7 @@ private slots:
     {
         start({{"group", QJsonArray()}});
         QVERIFY(live->data().find(one->key())->session.isUnseen()); // it asks something
-        QCOMPARE(titleIn(arranged("First", 1000), "First").look, Look::Bold);
+        QVERIFY(!newsIn(arranged("First", 1000)).text.isEmpty());
         const QModelIndex index = indexOf(list(), "First");
         const QString words = "New since you last looked";
         QVERIFY(saidOf("First").contains(words));
@@ -163,7 +167,7 @@ private slots:
         live->board().handleNoticesOf(one->key());
         QVERIFY(!changed.isEmpty());
         QCOMPARE(changed.first().first().toModelIndex(), index);
-        QCOMPARE(titleIn(arranged("First", 1000), "First").look, Look::Plain);
+        QVERIFY(newsIn(arranged("First", 1000)).text.isEmpty());
         QVERIFY(!saidOf("First").contains(words));
         QCOMPARE(live->data().find(one->key())->session.state, SessionState::NeedsInput);
         QCOMPARE(panel->counts(), QStringLiteral("3 · 1 needs input"));
@@ -241,7 +245,7 @@ private slots:
         m_time.advance(1ms);
         QCOMPARE(m_opened, QStringList{one->key()});
         QVERIFY(!live->data().find(one->key())->session.isUnseen());
-        QCOMPARE(titleIn(arranged("First", 1000), "First").look, Look::Plain);
+        QVERIFY(newsIn(arranged("First", 1000)).text.isEmpty());
 
         // Once only, whatever comes while it stays there.
         live->setTime(live->now() + 1min);
@@ -441,6 +445,12 @@ private:
     static RowPart titleIn(const RowDrawing &drawing, const QString &title)
     {
         const auto found = std::ranges::find(drawing.parts, title, &RowPart::text);
+        return found == drawing.parts.end() ? RowPart() : *found;
+    }
+    // The badge "New", the only solid one.
+    static RowPart newsIn(const RowDrawing &drawing)
+    {
+        const auto found = std::ranges::find(drawing.parts, true, &RowPart::isSolid);
         return found == drawing.parts.end() ? RowPart() : *found;
     }
 

@@ -68,7 +68,7 @@ extension WindowTests {
                     let (inked, plain) = (
                         try ink(row(session, layout.look, now: now)), try ink(row(seen, layout.look, now: now))
                     )
-                    #expect(expected["bold"] == .bool(inked > plain), name)
+                    #expect((expected["badge"] == .text(Texts.newBadge)) == (inked > plain), name)
                     #expect(inked >= plain, name)
                     let text = try await Spoken.text(of: row(session, layout.look, now: now))
                     #expect(count(Texts.unseen, in: text) == (expected["said"] == .null ? 0 : 1), name)
@@ -80,8 +80,8 @@ extension WindowTests {
             }
         }
 
-        /// Bold letters are wider, and could need one more line.
-        @Test(arguments: [DynamicTypeSize.large, .xSmall, .xxxLarge, .accessibility2])
+        /// The badge takes room from the title, which could then need one more line.
+        @Test(arguments: [DynamicTypeSize.large, .xSmall, .xxxLarge])
         func noRowIsHigherForItsNews(_ size: DynamicTypeSize) throws {
             let titles = [
                 "Fix the login", "Use the same words everywhere in the app",
@@ -98,16 +98,7 @@ extension WindowTests {
             }
         }
 
-        /// The setting of the system, with which all text is heavier.
-        @Test func boldTextLeavesADifference() throws {
-            func ink(_ isUnseen: Bool, _ weight: LegibilityWeight) throws -> Int {
-                try self.ink(row(session(isUnseen: isUnseen)).environment(\.legibilityWeight, weight))
-            }
-            #expect(try ink(false, .bold) > ink(false, .regular), "the setting is not taken")
-            #expect(try ink(true, .bold) > ink(false, .bold))
-        }
-
-        /// The bell stays beside a bold title.
+        /// The bell stays after the badge.
         @Test func theBellIsSpokenAfterTheNews() async throws {
             var notice = Notice(id: 1, kind: "needs_input", sessionId: "claude:1")
             notice.time = SampleBoard.now

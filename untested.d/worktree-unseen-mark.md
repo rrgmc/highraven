@@ -1,0 +1,1 @@
+- windows: the badge "New" after a title, and its room in narrow rows, were built and run only on macOS. Look at `tst_unseen` and `tst_unseencases`.

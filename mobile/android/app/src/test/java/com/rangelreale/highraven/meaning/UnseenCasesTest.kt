@@ -25,7 +25,7 @@ class UnseenCasesTest(private val case: SharedCase) {
         case.expect(
             JsonObject(
                 mapOf(
-                    "bold" to JsonPrimitive(session.isUnseen),
+                    "badge" to if (session.isUnseen) JsonPrimitive(Texts.NEW_BADGE) else JsonNull,
                     "tooltip" to if (session.isUnseen) JsonPrimitive(words) else JsonNull,
                     "said" to if (session.isUnseen) JsonPrimitive(Texts.UNSEEN) else JsonNull,
                 ),

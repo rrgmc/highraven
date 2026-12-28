@@ -3,18 +3,16 @@ package com.rangelreale.highraven.ui
 import android.content.Intent
 import android.net.Uri
 import android.os.Looper
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.font.FontWeight
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.rangelreale.highraven.FakeCollector
@@ -110,12 +108,7 @@ class OpenedSessionTest {
 
     private fun waitForPage() = waitFor("the page") { compose.onAllNodesWithText("Session").fetchSemanticsNodes().isNotEmpty() }
 
-    private fun isBold(title: String): Boolean {
-        val results = mutableListOf<TextLayoutResult>()
-        val node = compose.onNode(hasText(title), useUnmergedTree = true).fetchSemanticsNode()
-        node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
-        return results.single().layoutInput.style.fontWeight == FontWeight.Bold
-    }
+    private fun hasNewBadge(): Boolean = compose.onAllNodesWithTag(NEW_BADGE_TAG, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
 
     private val seen = """{"session":"claude:1"}"""
 
@@ -128,10 +121,10 @@ class OpenedSessionTest {
     }
 
     @Test
-    fun aTapOnItsRowSaysSoAndTheRowIsPlainOnceTheCollectorSaysSo() {
+    fun aTapOnItsRowSaysSoAndTheBadgeGoesOnceTheCollectorSaysSo() {
         start()
         waitForText("One")
-        assertEquals(true, isBold("One"))
+        assertEquals(true, hasNewBadge())
         assertEquals("a list is no look", emptyList<String>(), said())
         compose.onNodeWithText("One").performClick()
         waitForPage()
@@ -140,7 +133,7 @@ class OpenedSessionTest {
         waitFor("no news on the page") { app.board.state.value.data.sessions.single().unseenSince == null }
         compose.onNodeWithContentDescription("Back").performClick()
         waitForText("One")
-        assertEquals(false, isBold("One"))
+        assertEquals(false, hasNewBadge())
         compose.onNode(hasContentDescription(Texts.UNSEEN, substring = true), useUnmergedTree = true).assertDoesNotExist()
         assertEquals(listOf(seen), said())
     }
@@ -166,11 +159,11 @@ class OpenedSessionTest {
     fun aRowFollowsWhatOthersHaveSeen() {
         start()
         waitForText("One")
-        assertEquals(true, isBold("One"))
+        assertEquals(true, hasNewBadge())
         stream.event("session", session())
-        waitFor("it is plain") { !isBold("One") }
+        waitFor("the badge is gone") { !hasNewBadge() }
         stream.event("session", session(news))
-        waitFor("it is bold") { isBold("One") }
+        waitFor("the badge is back") { hasNewBadge() }
         assertEquals(emptyList<String>(), said())
     }
 

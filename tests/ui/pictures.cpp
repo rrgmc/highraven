@@ -264,8 +264,8 @@ void drawNoticePictures(const QString &file)
         qWarning("cannot write %s", qPrintable(file));
 }
 
-// The user has looked at some of the sample sessions since their news, so that plain and bold
-// titles are side by side.
+// The user has looked at some of the sample sessions since their news, so that titles
+// with the badge "New" and without are side by side.
 void lookAtSome(Board &board)
 {
     for (const auto *id :
