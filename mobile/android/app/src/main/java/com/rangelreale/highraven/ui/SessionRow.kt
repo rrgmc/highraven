@@ -76,6 +76,7 @@ import com.rangelreale.highraven.meaning.problem
 import com.rangelreale.highraven.meaning.repoBrief
 import com.rangelreale.highraven.meaning.secondsLeft
 import com.rangelreale.highraven.meaning.shownProgress
+import com.rangelreale.highraven.meaning.simplified
 import com.rangelreale.highraven.notices.NoticeText
 import java.time.Instant
 
@@ -310,9 +311,9 @@ private fun AgentsLine(session: Session, look: SessionLook, now: Instant, hasSum
         progress != null -> {
             ProgressLine(progress, now)
             if (progress.hasTasks || !hasSummary) return
-            R.drawable.ic_summary to session.summary
+            R.drawable.ic_summary to session.summary.simplified()
         }
-        hasSummary -> R.drawable.ic_summary to session.summary
+        hasSummary -> R.drawable.ic_summary to session.summary.simplified()
         else -> return
     }
     val style = MaterialTheme.typography.bodyMedium

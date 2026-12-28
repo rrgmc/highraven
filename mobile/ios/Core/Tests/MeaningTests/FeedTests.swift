@@ -97,11 +97,13 @@ import Testing
         #expect(Texts.feed(changed(Activity()) { $0.kind = .stuck }, worked: nil, in: .gmt) == "Possibly stuck")
     }
 
-    /// The plan itself never leaves its computer.
-    @Test func aPlanIsSaidToWait() {
+    /// The plan itself never leaves its computer. A summary is one line here.
+    @Test func whatAnEntrySaysBesides() {
         let notice = changed(Activity()) { ($0.kind, $0.reason) = (.notice, "plan") }
         #expect(notice.longText == "Plan to approve")
         #expect(changed(notice) { ($0.reason, $0.question) = ("question", "Which one?") }.longText == "Which one?")
+        let summary = changed(Activity()) { ($0.kind, $0.summary) = (.summary, "It works\n• Tests next") }
+        #expect(summary.longText == "It works • Tests next")
     }
 
     @Test func whatAsksForMe() {

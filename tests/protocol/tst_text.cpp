@@ -21,6 +21,9 @@ private slots:
     void cleansLines();
     void cutsLongLines();
     void neverCutsACharacterInHalf();
+    void cleansSummaries_data();
+    void cleansSummaries();
+    void cutsLongSummaries();
     void readsPullRequests_data();
     void readsPullRequests();
     void refusesOtherAddresses_data();
@@ -103,6 +106,45 @@ void TextTest::neverCutsACharacterInHalf()
     QCOMPARE(cleanLine(wide, 3), wide);
     QCOMPARE(cleanLine(wide, 2), u"😀…"_s);
     QCOMPARE(cleanName(wide, 2), u"😀😀"_s);
+}
+
+void TextTest::cleansSummaries_data()
+{
+    QTest::addColumn<QString>("text");
+    QTest::addColumn<QString>("expected");
+    QTest::newRow("one line") << u"  The cart\tworks. "_s << u"The cart works."_s;
+    QTest::newRow("lines") << u"The cart works.\r\n\n  Tests  next.\n"_s
+                           << u"The cart works.\nTests next."_s;
+    QTest::newRow("bullets") << u"It works:\n- cart\n  * form\n• page"_s
+                             << u"It works:\n• cart\n• form\n• page"_s;
+    QTest::newRow("no bullets") << u"-5 degrees\n--all\n*new*"_s << u"-5 degrees\n--all\n*new*"_s;
+    QTest::newRow("empty bullets") << u"-\n* \nIt works\n•"_s << u"It works"_s;
+    QTest::newRow("a block") << u"```text\nIt works\n- cart\n```"_s << u"It works\n• cart"_s;
+    QTest::newRow("nothing") << u" \n\n"_s << QString();
+}
+
+void TextTest::cleansSummaries()
+{
+    QFETCH(const QString, text);
+    QFETCH(const QString, expected);
+    QCOMPARE(cleanSummary(text), expected);
+    QCOMPARE(cleanSummary(cleanSummary(text)), expected);
+}
+
+void TextTest::cutsLongSummaries()
+{
+    QString lines = u"Many"_s;
+    for (int i = 1; i < kMaxSummaryLines; ++i)
+        lines += u"\n• %1"_s.arg(i);
+    QCOMPARE(cleanSummary(lines), lines);
+    const QString fewer = cleanSummary(lines + u"\n- one more\n- and another"_s);
+    QCOMPARE(fewer, lines + u" …"_s);
+    QCOMPARE(cleanSummary(fewer), fewer);
+
+    const QString shorter = cleanSummary(u"Long\n- "_s + QString(2 * kMaxSummary, u'x'));
+    QCOMPARE(shorter.size(), kMaxSummary);
+    QVERIFY(shorter.startsWith(u"Long\n• x"_s) && shorter.endsWith(u'…'));
+    QCOMPARE(cleanSummary(shorter), shorter);
 }
 
 void TextTest::readsPullRequests_data()

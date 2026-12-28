@@ -1,5 +1,8 @@
 #include "protocol/Text.h"
 
+#include <QStringList>
+#include <QStringTokenizer>
+
 namespace highraven
 {
 
@@ -29,14 +32,38 @@ QString withoutControls(const QString &text)
     return kept;
 }
 
+QString cutTo(const QString &text, qsizetype maxLength)
+{
+    if (firstCharacters(text, maxLength).size() == text.size())
+        return text;
+    return firstCharacters(text, maxLength - 1).trimmed() + QStringLiteral("…");
+}
+
 } // namespace
 
 QString cleanLine(const QString &text, qsizetype maxLength)
 {
-    const QString line = withoutControls(text).simplified();
-    if (firstCharacters(line, maxLength).size() == line.size())
-        return line;
-    return firstCharacters(line, maxLength - 1).trimmed() + QStringLiteral("…");
+    return cutTo(withoutControls(text).simplified(), maxLength);
+}
+
+QString cleanSummary(const QString &text)
+{
+    QStringList lines;
+    for (const QStringView part : QStringTokenizer(text, u'\n')) {
+        QString line = withoutControls(part.toString()).simplified();
+        if (line.startsWith(u"- ") || line.startsWith(u"* "))
+            line[0] = u'•';
+        if (line.isEmpty() || line == u"-" || line == u"*" || line == u"•" ||
+            line.startsWith(u"```")) // an agent can put its reply in a block of code
+            continue;
+        if (lines.size() == kMaxSummaryLines) {
+            if (!lines.last().endsWith(u'…'))
+                lines.last() += QStringLiteral(" …");
+            break;
+        }
+        lines.append(line);
+    }
+    return cutTo(lines.join(u'\n'), kMaxSummary);
 }
 
 QString cleanName(const QString &text, qsizetype maxLength)

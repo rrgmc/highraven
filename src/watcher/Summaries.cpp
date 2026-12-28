@@ -46,7 +46,8 @@ QString whyNothing(const ChildResult &result, std::chrono::milliseconds limit)
     default:
         error = u"claude crashed"_s;
     }
-    if (const QString said = shortened(summaryIn(result.errorOutput), 200); !said.isEmpty())
+    if (const QString said = shortened(summaryIn(result.errorOutput).section(u'\n', 0, 0), 200);
+        !said.isEmpty())
         error += u": "_s + said;
     return error;
 }
@@ -295,7 +296,7 @@ void Summaries::finish(ChildProcess *process, const ChildResult &result)
 void Summaries::take(const Run &run, const ChildResult &result)
 {
     const Job &job = run.job;
-    // Its first line, so that an answer of nothing is known as one of either kind.
+    // Also of a progress report, so that an answer of nothing is known as one of either kind.
     QString text = result.succeeded() ? summaryIn(result.output) : QString();
     if (text.isEmpty()) {
         fail(job, whyNothing(result, m_options.limit));

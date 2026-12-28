@@ -151,12 +151,13 @@ QStringList SummariesTest::summarized() const
 
 void SummariesTest::writesOne()
 {
+    tell(u"answer"_s, "The cart works.\n\n- Next: tests\n");
     consider(u"s1"_s);
     QCOMPARE(m_summaries->running(), 1);
     QTRY_COMPARE(m_fixture->sink.events.size(), 1);
     const Event &event = m_fixture->sink.events[0];
     QCOMPARE(event.type, EventType::Summary);
-    QCOMPARE(event.summary, u"The cart works."_s);
+    QCOMPARE(event.summary, u"The cart works.\n• Next: tests"_s);
     QCOMPARE(event.summarySource, SummarySource::Auto);
     QCOMPARE(event.id, u"00000000000000000000000000000002-auto-summary"_s);
     QCOMPARE(event.sessionKey(), u"claude:s1"_s);

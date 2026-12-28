@@ -284,7 +284,7 @@ private struct Doing: View {
                 ProgressLine(progress: progress, moment: moment)
             }
             if look.summary, note == nil, !session.summary.isEmpty, progress?.hasTasks != true {
-                line(.summary, session.summary, tint: .secondary, ink: Color.secondary)
+                line(.summary, oneLine(session.summary), tint: .secondary, ink: Color.secondary)
             }
         }
         if look.summary, let note {

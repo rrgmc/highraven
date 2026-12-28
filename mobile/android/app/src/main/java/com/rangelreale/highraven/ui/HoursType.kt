@@ -68,6 +68,7 @@ import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionFilter
 import com.rangelreale.highraven.meaning.Texts
 import com.rangelreale.highraven.meaning.missingFrom
+import com.rangelreale.highraven.meaning.simplified
 import com.rangelreale.highraven.meaning.span
 import java.time.LocalDate
 import java.time.ZoneId
@@ -407,12 +408,10 @@ private fun HourRow(one: HourSession, isCurrent: Boolean, showsMachine: Boolean,
             if (one.counted > 0) SmallText(Texts.duration(one.counted), Modifier.alignByBaseline())
         }
         StateAndPlace(one, isCurrent, showsMachine)
-        val summary = remember(one.summary) { one.summary.trim().replace(Whitespace, " ") }
+        val summary = remember(one.summary) { one.summary.simplified() }
         if (summary.isNotEmpty()) SmallText(summary, maxLines = 2)
     }
 }
-
-private val Whitespace = Regex("\\s+")
 
 /** With how it was at the end of the hour, where its summary changed in it. */
 @Composable
