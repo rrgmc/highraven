@@ -43,6 +43,7 @@ QWidget *PanelCellFactory::createCell(const std::optional<Panel> &panel, QWidget
     frame->setBody(widget);
     frame->setHeaderWidget(widget->headerWidget());
     frame->setCounts(widget->counts());
+    frame->setItemCount(widget->itemCount());
     frame->setMaximizeButtonVisible(true);
     showLook(frame, widget, *panel);
 
@@ -72,8 +73,11 @@ QWidget *PanelCellFactory::createCell(const std::optional<Panel> &panel, QWidget
     if (m_data)
         connect(m_data, &CollectorData::quickFilterChanged, widget,
                 [this, widget] { setFilters(widget); });
-    connect(widget, &PanelWidget::countsChanged, frame,
-            [frame, widget] { frame->setCounts(widget->counts()); });
+    connect(widget, &PanelWidget::countsChanged, frame, [frame, widget] {
+        frame->setCounts(widget->counts());
+        frame->setItemCount(widget->itemCount());
+    });
+    connect(frame, &CellFrame::itemCountWantedChanged, widget, &PanelWidget::setItemCountWanted);
     connect(frame, &CellFrame::maximizeRequested, this,
             [this, frame] { emit maximizeRequested(frame); });
     return frame;

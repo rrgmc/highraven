@@ -31,6 +31,7 @@ enum class Icon {
     Close,
     Filter,
     FilterOn,
+    FilterClear, // a funnel with a cross
     Back,
     Forward,
     Reload,

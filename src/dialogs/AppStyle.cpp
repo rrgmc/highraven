@@ -112,6 +112,17 @@ bool isFormTabs(const QWidget *widget)
     return widget && widget->property(formTabsProperty).isValid();
 }
 
+// A tab of a track with a pill after its name (ui/layout/TabCount.h). The macOS style leaves a wide
+// gap before such a name, and nearly none after it.
+constexpr int pillTabMargin = 12;
+constexpr int pillTabGap = 6;
+constexpr int pillTabEnd = 8;
+
+bool hasPill(const QStyleOptionTab *tab, const QWidget *bar)
+{
+    return tab && hasTrack(bar) && !tab->rightButtonSize.isEmpty();
+}
+
 // For the fills of tabs. The macOS style gives a tab bar a dark text color in the dark too, which
 // leaves nothing to see of them (Qt 6.10).
 QPalette aroundTabs(const QStyleOption &option, const QWidget *bar)
@@ -483,7 +494,11 @@ QSize AppStyle::sizeFromContents(ContentsType type, const QStyleOption *option, 
         tabSize.setHeight(qMax(tabSize.height(), size.height() + 12));
         // The macOS style asks for less than the name then needs, most of all beside an icon.
         const auto *tab = qstyleoption_cast<const QStyleOptionTab *>(option);
-        if (tab && !verticalTabs(tab->shape)) {
+        if (hasPill(tab, widget)) {
+            const int text = tab->fontMetrics.size(Qt::TextShowMnemonic, tab->text).width();
+            tabSize.setWidth(pillTabMargin + text + pillTabGap + tab->rightButtonSize.width() +
+                             pillTabEnd);
+        } else if (tab && !verticalTabs(tab->shape)) {
             QStyleOptionTab whole = *tab;
             whole.rect = QRect(QPoint(), tabSize);
             const int room = subElementRect(SE_TabBarTabText, &whole, widget).width();
@@ -508,6 +523,18 @@ QRect AppStyle::subElementRect(SubElement element, const QStyleOption *option,
             return row.adjusted(0, 0, -std::max(0, corner.width()), 0);
         if (element == SE_TabWidgetRightCorner)
             return alignedRect(Qt::LeftToRight, Qt::AlignRight | Qt::AlignVCenter, corner, row);
+    }
+    const auto *tab = qstyleoption_cast<const QStyleOptionTab *>(option);
+    if ((element == SE_TabBarTabText || element == SE_TabBarTabRightButton) &&
+        hasPill(tab, widget)) {
+        const QSize pill = tab->rightButtonSize;
+        const QRect whole = tab->rect;
+        const QRect at(whole.right() + 1 - pillTabEnd - pill.width(),
+                       whole.top() + (whole.height() - pill.height()) / 2, pill.width(),
+                       pill.height());
+        const QRect text(whole.left() + pillTabMargin, whole.top(),
+                         at.left() - pillTabGap - whole.left() - pillTabMargin, whole.height());
+        return visualRect(tab->direction, whole, element == SE_TabBarTabText ? text : at);
     }
     const QRect rect = QProxyStyle::subElementRect(element, option, widget);
     if (element == SE_TabWidgetTabContents && !isFormTabs(widget)) { // a form has its own margins

@@ -39,10 +39,11 @@ LayoutNode *mutableAt(LayoutNode &tree, const NodePath &path)
     return node;
 }
 
-// Keeps titles as long as children, so tab edits can index both.
-void fitTitles(LayoutNode &tabs)
+// Keeps what each tab has as long as children, so tab edits can index all of them.
+void fitTabs(LayoutNode &tabs)
 {
     tabs.titles.resize(tabs.children.size());
+    tabs.counted.resize(tabs.children.size());
 }
 
 LayoutNode cell(const std::optional<Panel> &panel)
@@ -59,6 +60,7 @@ LayoutNode tabsOf(LayoutNode child, const QString &title)
     tabs.kind = Kind::Tabs;
     tabs.children.push_back(std::move(child));
     tabs.titles.push_back(title);
+    tabs.counted.push_back(false);
     return tabs;
 }
 
@@ -82,13 +84,14 @@ bool isPrefix(const NodePath &prefix, const NodePath &path)
 void removeChild(LayoutNode &parent, int index)
 {
     if (parent.kind == Kind::Tabs)
-        fitTitles(parent);
+        fitTabs(parent);
     parent.children.erase(parent.children.begin() + index);
     if (parent.kind == Kind::Split) {
         if (idx(index) < parent.sizes.size())
             parent.sizes.erase(parent.sizes.begin() + index);
     } else {
         parent.titles.erase(parent.titles.begin() + index);
+        parent.counted.erase(parent.counted.begin() + index);
         if (index < parent.current)
             --parent.current;
         parent.current = std::clamp(parent.current, 0, std::max(0, count(parent.children) - 1));
@@ -96,11 +99,13 @@ void removeChild(LayoutNode &parent, int index)
 }
 
 // Inserts a tab at index, which must be in [0, size], and makes it current.
-void insertTabAt(LayoutNode &tabs, int index, LayoutNode node, const QString &title)
+void insertTabAt(LayoutNode &tabs, int index, LayoutNode node, const QString &title,
+                 bool isCounted = false)
 {
-    fitTitles(tabs);
+    fitTabs(tabs);
     tabs.children.insert(tabs.children.begin() + index, std::move(node));
     tabs.titles.insert(tabs.titles.begin() + index, title);
+    tabs.counted.insert(tabs.counted.begin() + index, isCounted);
     tabs.current = index;
 }
 
@@ -129,20 +134,21 @@ NodePath splitAt(LayoutNode &tree, const NodePath &path, Edge edge, LayoutNode n
 
 // Adds node as a tab after the node at path if its parent is a tab group, or
 // wraps the node at path in a tab group with an empty title first.
-NodePath addTabAt(LayoutNode &tree, const NodePath &path, LayoutNode node, const QString &title)
+NodePath addTabAt(LayoutNode &tree, const NodePath &path, LayoutNode node, const QString &title,
+                  bool isCounted = false)
 {
     if (!path.empty()) {
         const NodePath parentPath = parentOf(path);
         LayoutNode *parent = mutableAt(tree, parentPath);
         if (parent->kind == Kind::Tabs) {
             const int index = path.back() + 1;
-            insertTabAt(*parent, index, std::move(node), title);
+            insertTabAt(*parent, index, std::move(node), title, isCounted);
             return childOf(parentPath, index);
         }
     }
     LayoutNode *target = mutableAt(tree, path);
     *target = tabsOf(std::move(*target), QString());
-    insertTabAt(*target, 1, std::move(node), title);
+    insertTabAt(*target, 1, std::move(node), title, isCounted);
     return childOf(path, 1);
 }
 
@@ -277,7 +283,7 @@ LayoutNode removeNode(const LayoutNode &tree, const NodePath &path)
 //   index in the tree before the move.
 // - Replace puts the moved node in place of the target cell, whose content
 //   is dropped. The target must be a cell.
-// A node moved out of a tab group keeps its tab title.
+// A node moved out of a tab group keeps its tab title, and whether the tab shows a count.
 EditResult moveNode(const LayoutNode &tree, const NodePath &from, const NodePath &to,
                     const DropZone &zone)
 {
@@ -297,6 +303,7 @@ EditResult moveNode(const LayoutNode &tree, const NodePath &from, const NodePath
     const LayoutNode *sourceParent = nodeAt(tree, fromParent);
     if (sourceParent->kind == Kind::Tabs && idx(fromIndex) < sourceParent->titles.size())
         title = sourceParent->titles[idx(fromIndex)];
+    const bool isCounted = isTabCounted(*sourceParent, fromIndex);
 
     // Removing the source shifts later siblings, and so the target path, back by one.
     NodePath target2 = to;
@@ -322,12 +329,12 @@ EditResult moveNode(const LayoutNode &tree, const NodePath &from, const NodePath
             *dest = std::move(moved);
             newPath = target2;
         } else {
-            newPath = addTabAt(result, target2, std::move(moved), title);
+            newPath = addTabAt(result, target2, std::move(moved), title, isCounted);
         }
         break;
     }
     case DropZone::Kind::TabBar:
-        insertTabAt(*mutableAt(result, target2), tabIndex, std::move(moved), title);
+        insertTabAt(*mutableAt(result, target2), tabIndex, std::move(moved), title, isCounted);
         newPath = childOf(target2, tabIndex);
         break;
     case DropZone::Kind::Replace:
@@ -346,9 +353,27 @@ LayoutNode renameTab(const LayoutNode &tree, const NodePath &tabsPath, int index
         return tree;
     LayoutNode result = tree;
     LayoutNode *target = mutableAt(result, tabsPath);
-    fitTitles(*target);
+    fitTabs(*target);
     target->titles[idx(index)] = title;
     return result;
+}
+
+LayoutNode setTabCounted(const LayoutNode &tree, const NodePath &tabsPath, int index,
+                         bool isCounted)
+{
+    const LayoutNode *tabs = nodeAt(tree, tabsPath);
+    if (!tabs || tabs->kind != Kind::Tabs || !inRange(index, count(tabs->children)))
+        return tree;
+    LayoutNode result = tree;
+    LayoutNode *target = mutableAt(result, tabsPath);
+    fitTabs(*target);
+    target->counted[idx(index)] = isCounted;
+    return result;
+}
+
+bool isTabCounted(const LayoutNode &tabs, int index)
+{
+    return index >= 0 && idx(index) < tabs.counted.size() && tabs.counted[idx(index)];
 }
 
 // The current tab stays current, wherever it moves to.
@@ -360,13 +385,16 @@ LayoutNode moveTab(const LayoutNode &tree, const NodePath &tabsPath, int from, i
         return tree;
     LayoutNode result = tree;
     LayoutNode *target = mutableAt(result, tabsPath);
-    fitTitles(*target);
+    fitTabs(*target);
     LayoutNode node = std::move(target->children[idx(from)]);
     QString title = target->titles[idx(from)];
+    const bool isCounted = target->counted[idx(from)];
     target->children.erase(target->children.begin() + from);
     target->titles.erase(target->titles.begin() + from);
+    target->counted.erase(target->counted.begin() + from);
     target->children.insert(target->children.begin() + to, std::move(node));
     target->titles.insert(target->titles.begin() + to, title);
+    target->counted.insert(target->counted.begin() + to, isCounted);
 
     int &current = target->current;
     if (current == from)
@@ -435,12 +463,16 @@ bool sameShape(const LayoutNode &a, const LayoutNode &b)
 
 bool sameLayout(const LayoutNode &a, const LayoutNode &b)
 {
-    const std::function<bool(const LayoutNode &, const LayoutNode &)> sameSizes =
+    const std::function<bool(const LayoutNode &, const LayoutNode &)> sameDetails =
         [&](const LayoutNode &x, const LayoutNode &y) {
-            return x.sizes == y.sizes &&
-                   std::equal(x.children.begin(), x.children.end(), y.children.begin(), sameSizes);
+            for (int i = 0; i < count(x.children); ++i) {
+                if (isTabCounted(x, i) != isTabCounted(y, i))
+                    return false;
+            }
+            return x.sizes == y.sizes && std::equal(x.children.begin(), x.children.end(),
+                                                    y.children.begin(), sameDetails);
         };
-    return sameShape(a, b) && sameSizes(a, b);
+    return sameShape(a, b) && sameDetails(a, b);
 }
 
 } // namespace highraven::layout

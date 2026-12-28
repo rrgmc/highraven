@@ -256,6 +256,16 @@ private slots:
                  1);
     }
 
+    void tabCounts()
+    {
+        const QJsonObject json = parse(R"({ "type": "tabs", "current": 0, "tabs": [
+            { "title": "a", "count": true, "node": { "type": "cell", "panel": null } },
+            { "title": "b", "node": { "type": "cell", "panel": null } } ] })");
+        const LayoutNode tabs = layoutFromJson(json);
+        QCOMPARE(tabs.counted, (std::vector<bool>{true, false}));
+        QCOMPARE(layoutToJson(tabs), json);
+    }
+
     void writesMissingSizesAndTitles()
     {
         // A tree built in code with too few sizes or titles is still written whole.

@@ -277,7 +277,8 @@ Over the tabs, every window has a row for the whole program: **Pause Updates** (
 
 ### Quick filters
 
-- **A button for each of project, machine, account, category and status** (and agent, once there is more than one) opens the values of that field, as in [a panel's form](#panel-settings): a click goes from "any" to "only this" to "not this", and counts at once. The button then says what is chosen, and a cross after the last one clears them all.
+- **A button for each of project, machine, account, category and status** (and agent, once there is more than one) opens the values of that field, as in [a panel's form](#panel-settings): a click goes from "any" to "only this" to "not this", and counts at once. The button then says what is chosen.
+- **Clear Quick Filters,** a funnel with a cross after the last of them, clears them all. It is always there, and disabled while nothing is chosen.
 - **"Marked as"** is a button too, with a star. It has [the switches](#setting-a-session-aside) of the collector's list, so **Favorite** is two clicks away. With a collector that has none it does not show.
 - **They narrow every panel of every dashboard,** Activity, Notifications and Hours included, on top of what each panel and its dashboard filter. A session shows only when all of them let it in. The list under the bell always shows everything.
 - **They change no panel's settings** and are never saved: like the search they are for the program, show in every window, and end with it.
@@ -443,7 +444,7 @@ A dashboard's layout is a tree of three kinds of node, nested in any combination
 - **Locked by default.** The pencil or `F2` turns editing on for the current dashboard. A bar in the accent color above it says so, and has the buttons for it: **Add Panel**, the starting layouts, undo, redo and **Done**. Splits can be resized while locked.
 - **One dashboard at a time.** Going to another tab ends editing, and so does starting it in another window. Going to another window does not, as the dashboard stays in sight.
 - **Dragging.** A cell is dragged by its header, a tab by its tab, a tab group by the empty part of its bar. Five zones show on the cell under the cursor: an edge splits it on that side, and the center makes a tab, or fills an empty cell. Holding `Ctrl` replaces the cell's content. Dropping on a tab bar inserts a tab there, and holding over a tab opens it; holding over a dashboard's tab opens that dashboard, so a panel can move there. Editing goes with the panel, to a dashboard in a window of its own too.
-- **Menus.** Split right, split down, wrap in tabs, add tab, duplicate panel, clear cell and remove cell; on a tab, rename, move, delete and ungroup. The menu of a panel also has **Edit Panel…**, for [all its settings](#panel-settings), for a session list **[Session Layout](#session-layouts)**, and **Maximize**, locked or not.
+- **Menus.** Split right, split down, wrap in tabs, add tab, duplicate panel, clear cell and remove cell; on a tab, rename, [show session count](#the-count-on-a-tab), move, delete and ungroup. The menu of a panel also has **Edit Panel…**, for [all its settings](#panel-settings), for a session list **[Session Layout](#session-layouts)**, and **Maximize**, locked or not.
 - **Maximize** shows one cell over the whole dashboard, and back.
 - **Starting layouts:** full, two side by side, two stacked, grid of four, one large with two small, tabs.
 
@@ -453,6 +454,16 @@ Two things differ from Mirante:
 - **The panel belongs to its cell.** In Mirante a cell refers to an item that exists by itself. Here the panel's type, title and settings are saved in the layout, so duplicating a panel makes an independent copy, and removing the cell removes its settings. The confirmation stays, and layout edits can be undone while editing is on. Undo brings back where the panels were, not their settings, and a panel moved between two dashboards goes back in both.
 
 The lock protects only the layout: a panel's filter, grouping and order can be changed while it is on.
+
+#### The count on a tab
+
+**Show Session Count**, in the menu of a tab in a tab group, puts a pill after the tab's title with the number of sessions in its session list. It is off at first, and offered while the dashboard is locked too.
+
+- **The number is the list's own,** as in the header of its panel: what the filters and the search let in, also in closed groups.
+- **With several session lists in one tab,** it is that of the first one, in the order of the layout.
+- **There is no pill** while the tab has no session list, or its list has no session.
+- **A list behind another tab goes on counting for it,** and does nothing else. It stops while the dashboard is out of sight.
+- The setting is the tab's: it goes with the tab to another group or dashboard.
 
 ### Panel settings
 
@@ -956,7 +967,7 @@ The tabs and the web folders follow [Mirante Pages](https://github.com/rrgmc/mir
 - Activity and Notifications are loaded in pages, so their filter is applied by the collector, through the API. It is sent as one, made of the panel's, the dashboard's and the quick filters (`SessionFilter::narrowedBy()`).
 - With no collector reachable, the panels keep what they last showed, marked with its time. What would change something is disabled until it answers.
 - **Pause Updates**, in the collector button's menu and under View, is for a time without a network. The UI closes its connection, tries none, searches for no collector and asks about none, and the panels say that they are paused and since when. **Resume Updates** loads everything again, and which collectors answer is found out anew, as after a start. A pause ends with the program. No notification shows meanwhile; afterwards those of the last 10 minutes do. It is the UI's alone: the watcher goes on, and keeps the events for later.
-- **Hidden panels do no work.** A panel in another tab, or on another dashboard, is brought up to date when it is shown.
+- **Hidden panels do no work.** A panel in another tab, or on another dashboard, is brought up to date when it is shown. A session list only counts its sessions while [its tab shows the number](#the-count-on-a-tab).
 - **What the user looks at stays in its place** when sessions come, go or move, and so does the selection.
 - **A change shows when the collector tells it,** never before, so every window and every computer shows the same.
 - **Archived sessions** are in the copy only while a panel shows them. The details window asks the collector for a session that the copy does not have.
@@ -987,7 +998,7 @@ Each dashboard is a JSON file in the app's own folder, `ui/dashboards/<id>.json`
       { "type": "cell", "panel": { "id": "…", "type": "details", "settings": {
           "list": "…", // the ID of a session list's panel
           "timeline": false, "timeline_beside": false } } }, // only when off
-      { "type": "tabs", "current": 0, "tabs": [
+      { "type": "tabs", "current": 0, "tabs": [ // a tab that shows its session count also has "count": true
           { "title": "Activity", "node": { "type": "cell", "panel": { "id": "…", "type": "activity", "settings": {} } } },
           { "title": "Hours", "node": { "type": "cell", "panel": { "id": "…", "type": "hours", "settings": {} } } }
       ] }

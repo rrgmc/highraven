@@ -446,6 +446,41 @@ private slots:
         QCOMPARE(list()->selectionModel()->selectedIndexes().size(), 1);
     }
 
+    // For a tab that shows how many sessions there are, also of a list behind another tab.
+    void countsWhileHidden()
+    {
+        start();
+        QCOMPARE(panel->itemCount().value_or(-1), 3);
+        panel->hide();
+        const auto add = [&](const QString &id) {
+            Script script(id);
+            live->board().apply({script.start(live->now())});
+        };
+        QSignalSpy counted(panel.get(), &PanelWidget::countsChanged);
+        add("four");
+        QCOMPARE(panel->itemCount().value_or(-1), 3); // nobody asks
+        QCOMPARE(counted.size(), 0);
+
+        panel->setItemCountWanted(true);
+        QCOMPARE(panel->itemCount().value_or(-1), 4);
+        QCOMPARE(counted.size(), 1);
+        const int rows = list()->model()->rowCount();
+        add("five");
+        QCOMPARE(panel->itemCount().value_or(-1), 5);
+        QCOMPARE(list()->model()->rowCount(), rows); // the rows wait until it is shown
+        panel->setOuterFilters({{"project", QJsonObject{{"include", QJsonArray{"example/site"}}}}},
+                               {});
+        QCOMPARE(panel->itemCount().value_or(-1), 1);
+        panel->setOuterFilters({}, {});
+
+        panel->setItemCountWanted(false);
+        add("six");
+        QCOMPARE(panel->itemCount().value_or(-1), 5);
+        panel->show();
+        QCOMPARE(panel->itemCount().value_or(-1), 6);
+        QCOMPARE(list()->model()->rowCount(), rows + 3);
+    }
+
     void withoutTheCollector()
     {
         start();

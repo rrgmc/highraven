@@ -7,6 +7,7 @@
 #include "dialogs/TabList.h"
 #include "ui/layout/CellFactory.h"
 #include "ui/layout/CellFrame.h"
+#include "ui/layout/TabCount.h"
 
 #include <QApplication>
 #include <QEvent>
@@ -199,6 +200,7 @@ struct LayoutView::Private {
     LayoutNode tree;
     bool editMode = false;
     QColor frameColor;
+    bool isInSight = false;
 
     QVBoxLayout *layout = nullptr;
     QWidget *root = nullptr;                  // the widget of the tree's root
@@ -224,6 +226,8 @@ struct LayoutView::Private {
     void replace(const NodePath &path, QWidget *current, QWidget *replacement);
     void blockContainerSignals();
     void onTabMoved(QTabWidget *tabWidget, int from, int to);
+    CellFrame *listIn(const LayoutNode &node, NodePath &path) const;
+    void showCounts();
 };
 
 void LayoutView::Private::blockContainerSignals()
@@ -279,6 +283,7 @@ void LayoutView::Private::rebuild(const LayoutNode &newTree)
 
     layout->addWidget(root);
     root->show();
+    showCounts();
 }
 
 QWidget *LayoutView::Private::build(const LayoutNode &node, NodePath &path,
@@ -423,6 +428,7 @@ void LayoutView::Private::setUpNewCell(QWidget *cell)
             if (const auto path = q->pathOf(frame))
                 emit q->cellDragStarted(*path);
         });
+        QObject::connect(frame, &CellFrame::itemCountChanged, q, [this] { showCounts(); });
     }
 }
 
@@ -590,6 +596,56 @@ void LayoutView::Private::replace(const NodePath &path, QWidget *current, QWidge
         current->setParent(q);
         tabWidget->insertTab(index, replacement, title);
         tabWidget->setCurrentIndex(currentIndex);
+        showCounts(); // the tab is a new one
+    }
+}
+
+// The first cell with a list of items, in the order of the layout.
+CellFrame *LayoutView::Private::listIn(const LayoutNode &node, NodePath &path) const
+{
+    if (node.kind == LayoutNode::Kind::Cell) {
+        auto *frame = qobject_cast<CellFrame *>(q->cellAt(path));
+        return frame && frame->itemCount() ? frame : nullptr;
+    }
+    CellFrame *found = nullptr;
+    for (int i = 0; !found && i < int(node.children.size()); ++i) {
+        path.push_back(i);
+        found = listIn(node.children[std::size_t(i)], path);
+        path.pop_back();
+    }
+    return found;
+}
+
+// On the tabs that are to show how many items the list in them has.
+void LayoutView::Private::showCounts()
+{
+    std::map<std::pair<QTabWidget *, int>, CellFrame *> counted;
+    std::set<QWidget *> wanted;
+    for (const auto &[tabWidget, tabsPath] : tabs) {
+        const LayoutNode *node = layout::nodeAt(tree, tabsPath);
+        const int count = node ? std::min(int(node->children.size()), tabWidget->count()) : 0;
+        for (int i = 0; i < count; ++i) {
+            if (!layout::isTabCounted(*node, i))
+                continue;
+            NodePath path = tabsPath;
+            path.push_back(i);
+            if (CellFrame *frame = listIn(node->children[std::size_t(i)], path)) {
+                counted[{tabWidget, i}] = frame;
+                wanted.insert(frame);
+            }
+        }
+    }
+    // First, as a list that was not counting has an old number.
+    for (const auto &[path, cell] : cells) {
+        if (auto *frame = qobject_cast<CellFrame *>(cell))
+            frame->setItemCountWanted(isInSight && wanted.contains(frame));
+    }
+    for (const auto &[tabWidget, tabsPath] : tabs) {
+        for (int i = 0; i < tabWidget->count(); ++i) {
+            const auto found = counted.find({tabWidget, i});
+            TabCount::showOn(tabWidget->tabBar(), i,
+                             found == counted.end() ? 0 : found->second->itemCount().value_or(0));
+        }
     }
 }
 
@@ -642,6 +698,7 @@ void LayoutView::setTree(const LayoutNode &tree)
         d->updatePanels(old);
         NodePath path;
         d->applyInPlace(d->tree, path);
+        d->showCounts();
         return;
     }
     d->rebuild(tree);
@@ -650,6 +707,21 @@ void LayoutView::setTree(const LayoutNode &tree)
 const LayoutNode &LayoutView::tree() const
 {
     return d->tree;
+}
+
+void LayoutView::showEvent(QShowEvent *event)
+{
+    d->isInSight = true;
+    d->showCounts();
+    QWidget::showEvent(event);
+}
+
+// Nobody sees the tabs, so no list needs to count for them.
+void LayoutView::hideEvent(QHideEvent *event)
+{
+    d->isInSight = false;
+    d->showCounts();
+    QWidget::hideEvent(event);
 }
 
 void LayoutView::setEditMode(bool on)

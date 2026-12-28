@@ -137,6 +137,8 @@ public:
 
     // While nobody sees the panel, it does no work.
     void setActive(bool active);
+    // But then it still counts its sessions, for a tab that shows how many there are.
+    void setCounting(bool isCounting);
 
     int sessionCount() const { return m_sessionCount; } // also in collapsed groups
     int needsInputCount() const { return m_needsInputCount; }
@@ -157,6 +159,7 @@ signals:
 
 private:
     void refresh();
+    void count();
     void refreshLook();
     bool takeLook(); // false when it is as before
     std::vector<SessionRow> build();
@@ -168,6 +171,7 @@ private:
     int m_sessionCount = 0;
     int m_needsInputCount = 0;
     bool m_active = true;
+    bool m_isCounting = false;
     bool m_isOld = false;
 };
 
