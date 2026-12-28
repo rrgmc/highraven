@@ -331,7 +331,12 @@ private slots:
 
     void previewIsOnlyToLookAt()
     {
-        open({}, "full");
+        SessionLayoutSet set;
+        SessionLook two = set.find("compact")->look;
+        two.branches = SessionLook::Branches::UpTo2;
+        two.pulls = SessionLook::Pulls::ChecksUnlessPassed;
+        set.add("Two", two);
+        open(set, "full");
         QCOMPARE(preview()->model()->rowCount(), 4);
         QCOMPARE(preview()->selectionMode(), QAbstractItemView::NoSelection);
         int pulls = 0;
@@ -351,12 +356,20 @@ private slots:
         QTest::keyClick(preview(), Qt::Key_Down);
         QTest::keyClick(preview(), Qt::Key_Return);
         QVERIFY(dialog->isVisible());
+        const auto textsIn = [this](const QString &layout) {
+            list()->setCurrentItem(list()->findItems(layout, Qt::MatchStartsWith).first());
+            QStringList texts;
+            for (const RowPart &part : drawingOf(2).parts)
+                texts << part.text;
+            return texts;
+        };
         // With a limit, one of the problems is not in sight, and the last line says so.
-        list()->setCurrentRow(1);
-        QString compact;
-        for (const RowPart &part : drawingOf(2).parts)
-            compact += part.text + '\n';
-        QVERIFY2(compact.contains("+5 more, 2 with a problem"), qPrintable(compact));
+        const QStringList limited = textsIn("Two");
+        QVERIFY2(limited.contains("+5 more, 2 with a problem"), qPrintable(limited.join(u'\n')));
+        // In one line, all of them are.
+        const QStringList summedUp = textsIn("Compact");
+        for (const char *text : {"7 open", "1 in conflict", "2 failing"})
+            QVERIFY2(summedUp.contains(text), qPrintable(summedUp.join(u'\n')));
     }
 
     // As the user configured them.
