@@ -206,6 +206,12 @@ struct Session {
     // I asked it something after it reported its progress. A prompt of its own goes on with the
     // same work.
     bool wasAskedSinceReport() const { return progress && progressAt < myPromptAt; }
+    // It counted other things than the steps of its list, or its list as it stood at another time.
+    bool reportsAnotherCount() const
+    {
+        return progress && progress->total > 0 && !tasks.isEmpty() &&
+               (progress->total != tasks.size() || progress->done != completedTasks(tasks));
+    }
     // And no newer report is about to come: one that reports at an interval may leave out one.
     bool isProgressOutdated(Time now) const;
     // There is a report to show. Once I asked something else, one of 100% is dropped at once, and

@@ -461,6 +461,52 @@ private slots:
         QTRY_VERIFY(!part("progress")->isVisible());
     }
 
+    // A report can count something else than the steps of the list, which may be out of date.
+    void detailsHaveOneCountInTheirHeadings()
+    {
+        QVERIFY(live->connect());
+        SessionDetails *details = live->windows.open("claude:release");
+        QVERIFY(waitForWindowExposed(details));
+        const auto hasHeading = [&](const QString &text) {
+            const auto labels = details->findChildren<QLabel *>();
+            return std::ranges::any_of(labels, [&](const QLabel *label) {
+                return label->isVisible() && label->text() == text;
+            });
+        };
+        const auto note = [&] { return details->findChild<QLabel *>("progressNote")->text(); };
+        const Time now = live->now();
+        Session session = live->data().find("claude:release")->session;
+        session.state = SessionState::Idle;
+        session.forge.clear();
+        session.tasks = {{"Look", Task::Status::Completed, {}},
+                         {"Build", Task::Status::Pending, {}}};
+        session.tasksAt = now - 1h;
+        session.compactedAt = {};
+        session.progress = Progress{};
+        session.progress->percent = 50;
+        session.progress->done = 1;
+        session.progress->total = 2;
+        session.progressAt = now;
+        live->data().put(session);
+        QTRY_VERIFY(hasHeading("Progress: 50%, 1 of 2 done"));
+        QVERIFY(hasHeading("Tasks: 1 of 2 done"));
+        QVERIFY2(!note().contains("It counted"), qPrintable(note()));
+
+        session.compactedAt = now - 30min;
+        session.progress->percent = 100;
+        session.progress->done = 5;
+        session.progress->total = 5;
+        live->data().put(session);
+        QTRY_VERIFY(hasHeading("Progress: 100%"));
+        QVERIFY(hasHeading("Tasks: 1 of 2 done, out of date?"));
+        QVERIFY2(note().contains("It counted 5 of 5 done."), qPrintable(note()));
+
+        // Without a list there is no other count.
+        session.tasks.clear();
+        live->data().put(session);
+        QTRY_VERIFY(hasHeading("Progress: 100%, 5 of 5 done"));
+    }
+
     // From my last prompt, which is a look too. Opening the details is the next one.
     void timelineSaysWhereILastLooked()
     {

@@ -485,6 +485,8 @@ void WatcherCommandsTest::writesTheSkill()
     // It says so by itself at a milestone, only while it comes at an interval.
     QVERIFY(other.contains("65% · 13/20 · 45m left · every 10m · Accounts page"));
     QVERIFY(other.contains("\nHigh Raven: 65% · 13/20 · 45m left · Accounts page\n"));
+    // The count is of its list of tasks, which it is shown beside, and of nothing else.
+    QVERIFY(other.contains("- `13/20`: ") && other.contains("only of the list of tasks"));
     // It asks for the time left, which was mostly left out when it was one more choice.
     QVERIFY(other.contains("- `45m left`: ") && other.contains("send it whenever work is left"));
     // The percentage goes with that time: by steps alone, it stood still through a long one.

@@ -128,6 +128,27 @@ import Testing
                 == "Progress: 40%, 2 of 5 done, Read the old headers, reported 50 min ago, before your last prompt")
     }
 
+    /// A report can count something else than the steps of the list, which may be out of date.
+    @Test func theDetailsHaveOneCountInTheirTitles() throws {
+        var session = try session("claude:tests") // with 1 of 3 done
+        #expect(session.tasksTitle == "Tasks: 1 of 3 done")
+        var progress = SessionProgress()
+        (progress.percent, progress.done, progress.total) = (40, 1, 3)
+        (session.progress, session.progressAt) = (progress, SampleBoard.now)
+        #expect(!session.reportsAnotherCount)
+        #expect(session.reportText(moment) == "Reported just now.")
+        (progress.done, progress.total) = (5, 5)
+        session.progress = progress
+        session.compactedAt = SampleBoard.now
+        #expect(session.reportsAnotherCount)
+        #expect(progress.title(hasCount: false) == "Progress: 40%")
+        #expect(progress.spokenTitle(left: "about 5 min left", hasCount: false) == "Progress: 40%, about 5 min left")
+        #expect(session.reportText(moment) == "Reported just now. It counted 5 of 5 done.")
+        #expect(session.tasksTitle == "Tasks: 1 of 3 done, out of date?")
+        session.tasks = []
+        #expect(!session.reportsAnotherCount)
+    }
+
     @Test func theDetailsHaveAllThatWasReported() throws {
         let session = try session("claude:links")
         let progress = try #require(session.progress)

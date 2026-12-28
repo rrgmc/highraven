@@ -503,7 +503,7 @@ What a session says of how far it is, when it is asked with [`/highraven-progres
 |---|---|
 | `percent` | 0 to 100 |
 | `guess` | `true` when the percentage is the agent's own figure, and was not counted. The UI writes "~60%" |
-| `done`, `total` | "13 of 20", when the session has such a count |
+| `done`, `total` | "13 of 20", of its list of tasks, when it keeps one. `Session::reportsAnotherCount()` says that the count is not that of `tasks`, as when it counted something else |
 | `eta_seconds` | until all of it is done, as a rough figure of the agent's own, counted from the time of the report. From 1 to 604800 (7 days); any other is left out |
 | `every_seconds` | how often the session reports, when it does so [at an interval](watcher.md#on-demand). The same limits. Alone it is no report |
 | `until` | when that ends by itself, for one that was given a duration. Only with `every_seconds` |

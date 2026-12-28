@@ -121,6 +121,9 @@ struct CachedSession {
     QList<CiWait> waits;
     TaskList tasks;
     bool tasksChanged = false; // since the collector was told of them
+    // The session was resumed, and its list went with its entry when it ended. The collector may
+    // still have one, which nobody can follow any more.
+    bool tasksLost = false;
     // As Session has them, for the pace of its steps.
     Time tasksSince{};
     Time tasksAt{};

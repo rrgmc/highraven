@@ -56,11 +56,17 @@ extension Session {
             ? Texts.background(subagents: subagents, waitPr: waitPr, background: background).nonEmpty : nil
     }
 
+    /// "Tasks: 2 of 4 done", with a word when the list may be out of date.
+    var tasksTitle: String {
+        "Tasks: \(tasks.completed) of \(tasks.count) done" + (tasksMayBeOutOfDate ? ", out of date?" : "")
+    }
+
     /// How old its report is, and how far it can be trusted.
     func reportText(_ moment: Moment) -> String {
         joined(
             progressAt.map { moment.isJustNow($0) ? "Reported just now." : "Reported \(moment.age($0)) ago." },
             progress?.isGuess == true ? "The percentage is its own guess." : nil,
+            reportsAnotherCount ? progress.map { "It counted \($0.done) of \($0.total) done." } : nil,
             wasAskedSinceReport ? "It was asked something else since." : nil,
             progressSchedule(now: moment.now).map { scheduleText($0, "report", moment) }, by: " ")
     }
@@ -159,16 +165,17 @@ extension ShownProgress {
 }
 
 extension SessionProgress {
-    /// "Progress: ~65%, 13 of 20 done, ~30 min left"
-    func title(left: String? = nil) -> String {
-        title(percent.map { percentText($0, isGuess: isGuess) }, left)
+    /// "Progress: ~65%, 13 of 20 done, ~30 min left". Without the count when it is another than that of the
+    /// tasks, which stand below: then it is only in the note.
+    func title(left: String? = nil, hasCount: Bool = true) -> String {
+        title(percent.map { percentText($0, isGuess: isGuess) }, left, hasCount)
     }
-    func spokenTitle(left: String? = nil) -> String {
-        title(percent.map { spokenPercent($0, isGuess: isGuess) }, left)
+    func spokenTitle(left: String? = nil, hasCount: Bool = true) -> String {
+        title(percent.map { spokenPercent($0, isGuess: isGuess) }, left, hasCount)
     }
 
-    private func title(_ percent: String?, _ left: String?) -> String {
-        let known = joined(percent, total > 0 ? "\(done) of \(total) done" : nil, left, by: ", ")
+    private func title(_ percent: String?, _ left: String?, _ hasCount: Bool) -> String {
+        let known = joined(percent, hasCount && total > 0 ? "\(done) of \(total) done" : nil, left, by: ", ")
         return known.isEmpty ? "Progress" : "Progress: \(known)"
     }
 
