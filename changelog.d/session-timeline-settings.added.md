@@ -1,0 +1,1 @@
+- A panel **Session details** can leave out the timeline, or keep it under the other sections when there is room beside them. Both are in **Edit Panel…**.

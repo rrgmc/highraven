@@ -1,5 +1,6 @@
 #include "ui/panels/SessionDetailsPanel.h"
 
+#include "dialogs/SwitchBox.h"
 #include "ui/data/PanelSettings.h"
 #include "ui/panels/PanelDialog.h"
 #include "ui/panels/PanelLookForm.h"
@@ -20,6 +21,17 @@ namespace highraven
 {
 
 using namespace Qt::StringLiterals;
+
+namespace
+{
+
+SessionView::TimelineOptions timelineOptions(const QJsonObject &settings)
+{
+    return {.isShown = settings.value(kTimelineKey).toBool(true),
+            .mayBeBeside = settings.value(kTimelineBesideKey).toBool(true)};
+}
+
+} // namespace
 
 SessionDetailsPanel::SessionDetailsPanel(const PanelServices &services, QWidget *parent)
     : PanelWidget(parent), m_services(services), m_seen(services.data, *this)
@@ -67,6 +79,8 @@ QString SessionDetailsPanel::session() const
 void SessionDetailsPanel::setSettings(const QJsonObject &settings)
 {
     m_settings = settings;
+    if (m_view)
+        m_view->setTimelineOptions(timelineOptions(m_settings));
     follow();
 }
 
@@ -162,6 +176,7 @@ void SessionDetailsPanel::showSelected()
         showMessage();
     } else if (session != this->session()) {
         auto *view = new SessionView(m_services.data, session, this);
+        view->setTimelineOptions(timelineOptions(m_settings));
         setContent(view);
         m_view = view;
         m_shownMessage.clear();
@@ -218,15 +233,39 @@ void SessionDetailsPanel::edit()
     choice->setToolTip(tr("A click on a session in this list shows its details here. With all "
                           "lists, the session that was selected last shows."));
     dialog.form()->addRow(tr("Session list"), choice);
+    const auto addSwitch = [&dialog](const QString &text, const QString &name, bool isOn) {
+        auto *box = new SwitchBox(text, dialog.form());
+        box->setObjectName(name);
+        box->setChecked(isOn);
+        dialog.form()->addRow(box);
+        return box;
+    };
+    const SessionView::TimelineOptions timeline = timelineOptions(m_settings);
+    auto *shown = addSwitch(tr("Show the timeline"), u"showsTimeline"_s, timeline.isShown);
+    auto *beside = addSwitch(tr("Timeline at the right when there is room"), u"timelineBeside"_s,
+                             timeline.mayBeBeside);
+    beside->setToolTip(tr("When this is off, the timeline is always under the other sections."));
+    beside->setEnabled(timeline.isShown);
+    connect(shown, &QCheckBox::toggled, beside, &QWidget::setEnabled);
     if (dialog.exec() != QDialog::Accepted)
         return;
+    QJsonObject settings = m_settings;
     // Unchanged, a list that is gone stays chosen, for when Undo brings it back.
     if (choice->currentIndex() != before) {
-        QJsonObject settings = m_settings;
         if (const QString id = choice->currentData().toString(); !id.isEmpty())
             settings.insert(kListKey, id);
         else
             settings.remove(kListKey);
+    }
+    const auto setSwitch = [&settings](QLatin1StringView key, bool isOn) {
+        if (isOn)
+            settings.remove(key);
+        else
+            settings.insert(key, false);
+    };
+    setSwitch(kTimelineKey, shown->isChecked());
+    setSwitch(kTimelineBesideKey, beside->isChecked());
+    if (settings != m_settings) {
         setSettings(settings);
         emit settingsChanged();
     }
