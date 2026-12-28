@@ -1,1 +1,0 @@
-- windows: `cleanSummary()` and the new instruction of the automatic summary were never compiled or run there. Look at `tst_text`, `tst_summaries` (`throughAScript`) and `tst_watchercommands`.

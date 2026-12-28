@@ -75,6 +75,14 @@ After the last request nothing used the spare connection any more. The warning `
 
 **The fix:** the test waits for 0 connections after each request, so none starts while an older connection is closing. With the relay, that left no connection. A test that counts connections should not send a request with a `QNetworkAccessManager` while a refused one may still be closing.
 
+### `tst_livestream`, `tellsAViewerWhatItMayRead`
+
+It crashed once on 2026-12-28, under the thread sanitizer in CI. The likely cause, from reading: the test went through `ui.messages()` by reference and called `server.get()` in the loop. That call handles events, so a message that came meanwhile could move the list. The test now goes through a copy.
+
+### `tst_sessionrows`, `reportedProgress`
+
+It failed once on 2026-12-28, in the same run: `>28 min` was not in the row. The likely cause, from reading: the board's time stands still in this test, but the clock of the window goes on. The least time left is rounded down, so one second of delay made it `>27 min`. The test now gives half a minute more.
+
 ## The gaps
 
 ### A condition that holds only for a moment

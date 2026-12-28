@@ -1,2 +1,0 @@
-- A session list sorted by work status or by what finishes soonest has a second order, such as the oldest start first. It is beside "Sort by", on the desktop and in the phone apps.
-- A session list sorted by work status can put the finished sessions (merged, idle or ended) first or last.

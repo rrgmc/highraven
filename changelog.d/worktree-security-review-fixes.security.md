@@ -1,7 +1,0 @@
-- A second security review looked at what was added since the first one: the phone apps, the pages of sessions and the newer parts of the collector. It found no serious fault, and all 16 findings are fixed ([the list](https://github.com/rrgmc/highraven/blob/master/docs/security-review.md#the-second-review)). The points below are the ones that you may notice.
-- Phones and tablets can no longer get the tokens for GitHub and GitLab. Their apps never used them. If you lost a paired phone earlier, revoke those tokens at GitHub and GitLab.
-- A phone or tablet that you remove from **Paired machines…** deletes its copy of the sessions, and what it shows of them, the next time that it connects.
-- On Windows, an icon from a cloned project, or a command that names a folder on a server, can no longer make High Raven sign in to that server.
-- A file that you download from a session's page is marked as one from the internet, so macOS and Windows check it before it runs.
-- The built-in browser shows a web address with foreign letters in its encoded form, so that it cannot pass for another one. The window for signing in always shows the end of the site's name.
-- More passwords are hidden in titles and questions, such as those in quotes with spaces in them.

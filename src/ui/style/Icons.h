@@ -53,6 +53,7 @@ enum class Icon {
     // What a session belongs to
     Project,
     Branch, // of a repository
+    Pulls,  // all pull requests of a session
     Machine,
     Account,
     Category,

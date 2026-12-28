@@ -354,7 +354,10 @@ void ClaudeAdapterTest::theOfferToArchive_data()
     QTest::newRow("a text") << QJsonValue(u"[{\"action\":\"archive\"}]"_s) << false;
     QTest::newRow("an object") << QJsonValue(archive) << false;
     QTest::newRow("a list of texts") << QJsonValue(QJsonArray{"archive"_L1}) << false;
-    QTest::newRow("a list in a list") << QJsonValue(QJsonArray{QJsonArray{archive}}) << false;
+    // Not QJsonArray{QJsonArray{...}}, which MSVC takes for a copy of the inner one.
+    QJsonArray nested;
+    nested.append(QJsonArray{archive});
+    QTest::newRow("a list in a list") << QJsonValue(nested) << false;
     QTest::newRow("an action that is a number")
         << QJsonValue(QJsonArray{QJsonObject{{"action"_L1, 1}}}) << false;
     QTest::newRow("an action that is an object")

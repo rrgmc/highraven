@@ -1,1 +1,0 @@
-- windows: the rests in the pace of a list of tasks were compiled only with clang and checked with GCC. Look at `tst_protocolcases`, `tst_session`, `tst_sessiontimeline` and `tst_sessioncache`.
