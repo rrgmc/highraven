@@ -1,5 +1,6 @@
 #include "watcher/ClaudeAdapter.h"
 
+#include "watcher/ApprovalText.h"
 #include "watcher/ClaudeDesktop.h"
 #include "watcher/ClaudeHooks.h"
 #include "watcher/ClaudeMod.h"
@@ -469,6 +470,8 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
             needs.options = askedOptions(call);
             needs.questions = askedCount(call);
             needs.tool = call.tool;
+            if (needs.reason == "approval"_L1 && call.tool != "AskUserQuestion"_L1)
+                needs.message = approvalText(call);
         }
         needs.subagentId = event.subagentId;
         event.needs = needs;
