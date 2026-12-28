@@ -386,6 +386,13 @@ Tried on Windows with app 19.39161.1 and Claude Code 2.1.353, unless it says oth
 - **`claude://resume?session=<Claude Code's id>`** goes to a session that is already in the app, with no duplicate. **Do not use it for a terminal session.** The app takes the session over even while the terminal has it open, both when idle and when waiting on a question. The question stays in the terminal, and both can then write to one transcript. From the app's code, it refuses only while Claude is working.
 - `~/.claude/sessions/<pid>.json` has `entrypoint`, `status`, `hostSessionId` (the app's ID) and `bridgeSessionId` (the Remote Control ID) of each running session, in terminal and Desktop alike. It is not documented.
 
+### The menus of the desktop app
+
+Read in the code of app 20.3155.2 on macOS on 2026-12-28, and in the types of Claude Code 2.1.358. None of it was tried in the app.
+
+- **"Open in", in the menu of a session in the list, takes no other app.** Its programs are two fixed lists: VS Code, Cursor, Zed, Windsurf and Xcode, found by the kind of link that they open, and Terminal, iTerm2 and Ghostty. No setting adds one. Requests for that were closed as not planned, such as [#53427](https://github.com/anthropics/claude-code/issues/53427).
+- **A mod can add rows to the menu of a right click in the conversation,** with a hook on `ui.render` for the component `ContextMenu`. A `Button` runs a function of the mod, and a `Link` opens an `https:` address. Only the desktop app asks for them. A row is missing from a menu that opened before the mod answered.
+
 ### When the desktop app had a session in front
 
 The app keeps a file for each of its sessions, `claude-code-sessions/…/*.json` in its data folder. Seen on a Mac on 2026-12-26 with app 19.56994.1, by reading alone. It is not documented.

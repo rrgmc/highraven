@@ -52,6 +52,7 @@ public:
     struct Setup {
         QString hook;           // the hook's program, an absolute path
         QStringList dataOption; // AppPaths::arguments()
+        QString collector{};    // highraven-collector, which only the mod of Claude Code runs
     };
 
     // `configFolder` is the one that holds the file: ~/.claude, or another account's.

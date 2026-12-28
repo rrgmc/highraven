@@ -25,7 +25,7 @@ private slots:
     void isPutRight();
     void leavesAnothersAlone();
     void leavesOtherFiles();
-    void writesTheCommand();
+    void writesTheCommands();
 
 private:
     QString at(const QString &name) const { return m_folder->filePath(name); }
@@ -42,7 +42,9 @@ private:
         QCOMPARE(file.write(text), text.size());
     }
 
-    const AgentHooks::Setup m_setup{.hook = u"/opt/high raven/highraven-hook"_s, .dataOption = {}};
+    const AgentHooks::Setup m_setup{.hook = u"/opt/high raven/highraven-hook"_s,
+                                    .dataOption = {},
+                                    .collector = u"/opt/high raven/highraven-collector"_s};
     std::unique_ptr<QTemporaryDir> m_folder;
 };
 
@@ -107,19 +109,25 @@ void ClaudeModTest::leavesOtherFiles()
 }
 
 // Whatever the paths have in them.
-void ClaudeModTest::writesTheCommand()
+void ClaudeModTest::writesTheCommands()
 {
-    const QString data = u"/it's \"mine\" \\ %STATE%"_s;
-    const QByteArray module =
-        claudeModFiles(m_folder->path(), {.hook = m_setup.hook, .dataOption = {u"--data"_s, data}})
-            .first()
-            .text;
-    const qsizetype begin = module.indexOf("const HOOK = ") + 13;
-    const QJsonArray words =
-        QJsonDocument::fromJson(module.sliced(begin, module.indexOf('\n', begin) - begin)).array();
-    QCOMPARE(words.toVariantList(),
-             (QVariantList{QDir::toNativeSeparators(m_setup.hook), u"--agent"_s, u"claude"_s,
-                           u"--live-only"_s, u"--data"_s, data}));
+    const QString data = u"/it's \"mine\" \\ %STATE% %COMMANDS%"_s;
+    const QByteArray module = claudeModFiles(m_folder->path(), {.hook = m_setup.hook,
+                                                                .dataOption = {u"--data"_s, data},
+                                                                .collector = m_setup.collector})
+                                  .first()
+                                  .text;
+    const auto words = [&module](const QByteArray &name) {
+        const QByteArray start = "const " + name + " = ";
+        const qsizetype begin = module.indexOf(start) + start.size();
+        return QJsonDocument::fromJson(module.sliced(begin, module.indexOf('\n', begin) - begin))
+            .array()
+            .toVariantList();
+    };
+    QCOMPARE(words("HOOK"), (QVariantList{QDir::toNativeSeparators(m_setup.hook), u"--agent"_s,
+                                          u"claude"_s, u"--live-only"_s, u"--data"_s, data}));
+    QCOMPARE(words("OPEN"), (QVariantList{QDir::toNativeSeparators(m_setup.collector), u"open"_s,
+                                          u"--agent"_s, u"claude"_s, u"--data"_s, data}));
 }
 
 QTEST_GUILESS_MAIN(ClaudeModTest)
