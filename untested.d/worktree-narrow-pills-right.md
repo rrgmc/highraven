@@ -1,0 +1,1 @@
+- windows: the pills at the right end of a narrow row were built and run only on macOS. Look at `tst_sessionrows` and `tst_sessionlayoutsdialog`.
