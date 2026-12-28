@@ -42,6 +42,8 @@ highraven_add_test(tst_repositorypages SOURCES tst_repositorypages.cpp LIBRARIES
 
 highraven_add_test(tst_appstyle SOURCES tst_appstyle.cpp LIBRARIES highraven_ui)
 
+highraven_add_test(tst_commandbutton SOURCES tst_commandbutton.cpp LIBRARIES highraven_ui)
+
 highraven_add_test(tst_groupcolors SOURCES tst_groupcolors.cpp LIBRARIES highraven_ui)
 
 highraven_add_test(tst_uisettings SOURCES tst_uisettings.cpp LIBRARIES highraven_ui)
