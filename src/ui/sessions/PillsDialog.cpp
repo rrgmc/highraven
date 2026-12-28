@@ -2,6 +2,7 @@
 
 #include "dialogs/DialogParts.h"
 #include "ui/data/CollectorChoice.h"
+#include "ui/data/OldProjects.h"
 #include "ui/rows/FieldPills.h"
 #include "ui/rows/RowDelegate.h"
 #include "ui/sessions/PillLookEditor.h"
@@ -36,6 +37,7 @@ constexpr auto kRefresh = 500ms;
 constexpr int kLevelRole = Qt::UserRole; // none for a heading
 constexpr int kValueRole = Qt::UserRole + 1;
 constexpr int kChangedRole = Qt::UserRole + 2;
+constexpr int kOldRole = Qt::UserRole + 3;
 
 QString headingOf(GroupLevel level)
 {
@@ -213,6 +215,12 @@ std::vector<PillsDialog::Row> PillsDialog::rows() const
     for (auto it = m_drafts.cbegin(); it != m_drafts.cend(); ++it)
         known[it.key().first].insert(it.key().second);
 
+    QSet<QString> old = oldProjects(m_data.sessions(), m_data.looks(), m_data.asOf());
+    for (const SessionField &field : m_first) {
+        if (field.level == GroupLevel::Project)
+            old.remove(field.text);
+    }
+
     std::vector<Row> rows;
     if (m_first.size() > 1) {
         rows.push_back({tr("This Session"), {}});
@@ -229,7 +237,8 @@ std::vector<PillsDialog::Row> PillsDialog::rows() const
         std::vector<Row> found;
         for (const QString &value : std::as_const(known[toText(level)])) {
             const SessionField field{level, value};
-            found.push_back({fullName(field), field});
+            const bool isOld = level == GroupLevel::Project && old.contains(value);
+            found.push_back({fullName(field), field, isOld});
         }
         if (found.empty())
             continue;
@@ -257,11 +266,15 @@ void PillsDialog::fill()
                 if (row.field) {
                     item->setData(kLevelRole, int(row.field->level));
                     item->setData(kValueRole, row.field->text);
+                    item->setData(kOldRole, row.isOld);
                 } else {
                     item->setFlags(Qt::NoItemFlags);
                 }
             }
         }
+        m_search->setPlaceholderText(std::ranges::any_of(m_rows, &Row::isOld)
+                                         ? tr("Search by name, also in old projects")
+                                         : tr("Search by name"));
         showLooks();
         if (current)
             select(*current);
@@ -282,7 +295,10 @@ void PillsDialog::filter()
             heading->setHidden(true); // until it has something
             continue;
         }
-        const bool isFound = fullName(*field).contains(wanted, Qt::CaseInsensitive);
+        // One that was found and changed stays when the search goes.
+        const bool isLeftOut =
+            wanted.isEmpty() && item->data(kOldRole).toBool() && !m_drafts.contains(keyOf(*field));
+        const bool isFound = !isLeftOut && fullName(*field).contains(wanted, Qt::CaseInsensitive);
         item->setHidden(!isFound);
         if (!isFound)
             continue;

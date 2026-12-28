@@ -106,10 +106,13 @@ extension SessionListSettings {
 /// What a filter can be made of now.
 public struct FilterValues: Hashable, Sendable {
     private let known: [FilterField: [String]]
+    private let oldProjects: Set<String>
 
     public init(
-        sessions: some Collection<Session>, categories: Categories, attention: AttentionChoices = AttentionChoices()
+        sessions: some Collection<Session>, categories: Categories, attention: AttentionChoices = AttentionChoices(),
+        oldProjects: Set<String> = []
     ) {
+        self.oldProjects = oldProjects
         func values(_ of: (Session) -> String) -> [String] {
             // The one thing here that follows the language of the system, as on the desktop.
             sessions.map(of).distinct { Letters($0) }.sorted { a, b in
@@ -125,7 +128,7 @@ public struct FilterValues: Hashable, Sendable {
             .attention: attention.levels.map { $0.isDefault ? "" : $0.id },
             .switches: attention.switches.map(\.id),
             .category: categories.categories.map(\.name) + [""],
-            .project: values(\.project),
+            .project: values(\.project).filter { !oldProjects.contains($0) },
             .machine: values(\.machine),
             .account: values(\.account),
             .agent: values(\.agent),
@@ -133,13 +136,13 @@ public struct FilterValues: Hashable, Sendable {
     }
 
     /// Those of the field that there are, and after them the ones that the filter names, or that are
-    /// in `seen`, which nothing has any more.
+    /// in `seen`, which nothing has any more, or which are old projects.
     public func values(of field: FilterField, in filter: SessionFilter, seen: [String] = []) -> [FilterValue] {
         var values = known[field, default: []].map { FilterValue(value: $0, isGone: false) }
         let chosen = filter[keyPath: field.path]
         for value in chosen.include + chosen.exclude + seen
         where !values.contains(where: { field.isSame($0.value, value) }) {
-            values.append(FilterValue(value: value, isGone: true))
+            values.append(FilterValue(value: value, isGone: field != .project || !oldProjects.contains(value)))
         }
         return values
     }

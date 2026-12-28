@@ -32,6 +32,17 @@ class FilterFormTest {
     }
 
     @Test
+    fun anOldProjectIsOnlyThereWhileItIsChosen() {
+        val some = FilterValues.from(sessions, categories, oldProjects = setOf("Docs"))
+        assertEquals(listOf("", "shop"), some.texts(FilterField.Project))
+        val filter = SessionFilter(project = SessionFilter.Field(include = listOf("Docs", "gone")))
+        assertEquals(
+            listOf("" to false, "shop" to false, "Docs" to false, "gone" to true),
+            some.of(FilterField.Project, filter).map { it.value to it.isGone },
+        )
+    }
+
+    @Test
     fun theAgentIsAskedForOnlyWhenThereAreSeveral() {
         assertFalse(values.offers(FilterField.Agent, SessionFilter()))
         assertTrue(values.offers(FilterField.Agent, SessionFilter(agent = SessionFilter.Field(exclude = listOf("codex")))))
