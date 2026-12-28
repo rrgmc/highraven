@@ -1,0 +1,1 @@
+- The percentage and the time left of a session's progress stand out: they are semibold in the list, and large numbers in the details.

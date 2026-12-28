@@ -428,9 +428,11 @@ private slots:
                  qPrintable(text("progressNote")));
         const auto headings = details->findChildren<QLabel *>();
         QVERIFY(std::ranges::any_of(headings, [](const QLabel *label) {
-            return label->text().startsWith("Progress: 65%, 13 of 20 done, ~") &&
-                   label->text().endsWith(" min left");
+            return label->text() == "Progress: 13 of 20 done";
         }));
+        QCOMPARE(text("progressPercent"), QStringLiteral("65%"));
+        QVERIFY2(text("progressLeft").startsWith("~") && text("progressLeft").endsWith(" min left"),
+                 qPrintable(text("progressLeft")));
 
         // Without a percentage there is no bar.
         Script script("release");
@@ -441,6 +443,7 @@ private slots:
         live->board().apply({report});
         QTRY_COMPARE(text("progress"), QStringLiteral("Now: Writes the notes"));
         QVERIFY(!part("progressBar")->isVisible());
+        QVERIFY(!part("progressPercent")->isVisible() && !part("progressLeft")->isVisible());
         QVERIFY(!part("progressSteps")->isVisible());
 
         // One without an interval is dropped an hour after it, once something else was asked.
@@ -488,7 +491,7 @@ private slots:
         session.progress->total = 2;
         session.progressAt = now;
         live->data().put(session);
-        QTRY_VERIFY(hasHeading("Progress: 50%, 1 of 2 done"));
+        QTRY_VERIFY(hasHeading("Progress: 1 of 2 done"));
         QVERIFY(hasHeading("Tasks: 1 of 2 done"));
         QVERIFY2(!note().contains("It counted"), qPrintable(note()));
 
@@ -497,14 +500,14 @@ private slots:
         session.progress->done = 5;
         session.progress->total = 5;
         live->data().put(session);
-        QTRY_VERIFY(hasHeading("Progress: 100%"));
+        QTRY_VERIFY(hasHeading("Progress") && hasHeading("100%"));
         QVERIFY(hasHeading("Tasks: 1 of 2 done, out of date?"));
         QVERIFY2(note().contains("It counted 5 of 5 done."), qPrintable(note()));
 
         // Without a list there is no other count.
         session.tasks.clear();
         live->data().put(session);
-        QTRY_VERIFY(hasHeading("Progress: 100%, 5 of 5 done"));
+        QTRY_VERIFY(hasHeading("Progress: 5 of 5 done"));
     }
 
     // From my last prompt, which is a look too. Opening the details is the next one.
