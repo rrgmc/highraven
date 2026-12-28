@@ -1,0 +1,1 @@
+- sanitizers: `SessionQueues::isIdle()` now also waits for the reads for milestones, which run on other threads. Look at `tst_sessionqueues` and at the tests that stop a watcher.

@@ -805,12 +805,13 @@ void SessionQueuesTest::milestones()
     take(hook(2, u"UserPromptSubmit"_s, with({{"prompt"_L1, "/highraven-progress every 5m"_L1}})));
     write(u"every 5m"_s); // which is no report
     take(hook(3, u"Stop"_s, with({{"last_assistant_message"_L1, u"every 5m"_s}})));
-    QTRY_VERIFY(isDone()); // it reads what is there by then
+    QTRY_VERIFY(isDone()); // so it does not read what is written from here on
 
     take(hook(4, u"UserPromptSubmit"_s, with({{"prompt"_L1, "Build it"_L1}})));
     write(u"The pages work.\n\nHigh Raven: 50% · 45m · Build"_s);
     take(hook(5, u"PostToolUse"_s, with(tool)));
-    QTRY_COMPARE(reports(), QStringList{u"Build"_s});
+    QTRY_VERIFY(isDone()); // with the report, which the event did not wait for
+    QCOMPARE(reports(), QStringList{u"Build"_s});
     const Event &milestone = m_fixture->sink.events.last();
     QCOMPARE(milestone.id, u"00000000000000000000000000000005-milestone"_s);
     QCOMPARE(milestone.progress->everySeconds, 300);
