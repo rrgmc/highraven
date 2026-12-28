@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -405,7 +406,7 @@ private fun ProgressLine(progress: ShownProgress, now: Instant) {
     IconLine(R.drawable.ic_tasks, quiet, height) {
         if (progress.steps.isNotEmpty() || progress.percent != null) {
             Box(Modifier.height(height), contentAlignment = Alignment.Center) {
-                ProgressBars(progress, Modifier.width(60.dp), stepsUnder = 3.dp)
+                ProgressBars(progress, BarsLook.Row, Modifier.width(60.dp))
             }
         }
         if (progress.percent != null && (progress.steps.isEmpty() || progress.hasOwnShare)) {
@@ -427,26 +428,34 @@ private fun ProgressLine(progress: ShownProgress, now: Instant) {
     }
 }
 
+/** How high the bars of a session's progress are, and the color of the steps that are done. */
+internal enum class BarsLook(val height: Dp, val stepsUnder: Dp, val gap: Dp, val done: Tone) {
+    /** Both fit in a line of text. */
+    Row(height = 6.dp, stepsUnder = 3.dp, gap = 2.dp, done = Tone.Busy),
+
+    /** There is more room, and the steps have the colors of the checklist under them. */
+    Page(height = 10.dp, stepsUnder = 8.dp, gap = 6.dp, done = Tone.Good),
+}
+
 /**
- * A whole bar, or one with a piece for each step of its list, or the pieces, [stepsUnder] high,
- * under the whole one when it has a share of its own. The pieces are gray when the list may be out of date.
+ * A whole bar, or one with a piece for each step of its list, or the pieces under the whole one when it has a
+ * share of its own. The pieces are gray when the list may be out of date.
  */
 @Composable
-internal fun ProgressBars(progress: ShownProgress, modifier: Modifier, stepsUnder: Dp) =
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+internal fun ProgressBars(progress: ShownProgress, look: BarsLook, modifier: Modifier) =
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(look.gap)) {
         val hasWhole = progress.steps.isEmpty() || progress.hasOwnShare
-        if (hasWhole && progress.percent != null) ProgressBar(progress.percent, progress.isShareOld, Modifier.fillMaxWidth())
+        if (hasWhole && progress.percent != null) ProgressBar(progress.percent, progress.isShareOld, look, Modifier.fillMaxWidth())
         if (progress.steps.isNotEmpty()) {
-            StepsBar(progress.steps, progress.isOld, Modifier.fillMaxWidth(), if (hasWhole) stepsUnder else 6.dp)
+            StepsBar(progress.steps, progress.isOld, look.done, if (hasWhole) look.stepsUnder else look.height, Modifier.fillMaxWidth())
         }
     }
 
 /** Only drawn: the percentage beside it says the same. */
 @Composable
-internal fun ProgressBar(percent: Int, isOld: Boolean, modifier: Modifier = Modifier) {
+internal fun ProgressBar(percent: Int, isOld: Boolean, look: BarsLook, modifier: Modifier = Modifier) {
     val tone = if (isOld) Tone.Neutral else if (percent == 100) Tone.Good else Tone.Busy
-    val shape = RoundedCornerShape(3.dp)
-    Box(modifier.height(6.dp).clip(shape).background(MaterialTheme.colorScheme.surfaceVariant)) {
+    Box(modifier.height(look.height).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)) {
         Box(Modifier.fillMaxHeight().fillMaxWidth(percent / 100f).background(tone.shades.mark))
     }
 }

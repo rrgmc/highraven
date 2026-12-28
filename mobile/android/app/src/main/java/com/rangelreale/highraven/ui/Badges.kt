@@ -224,18 +224,19 @@ internal fun PartsBar(parts: List<Pair<Color, Long>>, modifier: Modifier = Modif
 private fun RowScope.Part(color: Color, weight: Float) = Box(Modifier.weight(weight).fillMaxHeight().background(color))
 
 /**
- * A piece for each step of a session: blue for done, paler for the one that goes on, red for failed,
+ * A piece for each step of a session: [done] for done, pale blue for the one that goes on, red for failed,
  * and gray for to do, or for all of what may not be so any more.
  */
 @Composable
-internal fun StepsBar(steps: List<TaskStatus>, isOld: Boolean, modifier: Modifier = Modifier, height: Dp = 6.dp) {
+internal fun StepsBar(steps: List<TaskStatus>, isOld: Boolean, done: Tone, height: Dp, modifier: Modifier = Modifier) {
+    val completed = (if (isOld) Tone.Neutral else done).shades.mark
     val busy = (if (isOld) Tone.Neutral else Tone.Busy).shades.mark
     val failed = (if (isOld) Tone.Neutral else Tone.Bad).shades.mark
     val track = MaterialTheme.colorScheme.surfaceVariant
     Row(modifier.height(height).clip(CircleShape), horizontalArrangement = Arrangement.spacedBy(1.5.dp)) {
         steps.forEach {
             val color = when (it) {
-                TaskStatus.Completed -> busy
+                TaskStatus.Completed -> completed
                 TaskStatus.InProgress -> busy.copy(alpha = 0.45f)
                 TaskStatus.Failed -> failed
                 TaskStatus.Pending -> track

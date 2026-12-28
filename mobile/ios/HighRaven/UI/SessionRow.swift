@@ -353,7 +353,7 @@ private struct ProgressLine: View {
     var body: some View {
         IconLine(icon: .tasks, tint: .secondary) {
             if progress.percent != nil || !progress.steps.isEmpty {
-                ProgressBars(progress: progress, stepsUnder: 3)
+                ProgressBars(progress: progress, look: .row)
                     .frame(width: 60)
                     // One bar is 6 high, and stands that far above the line. Two are around the same middle.
                     .alignmentGuide(.firstTextBaseline) { [lift] in $0[VerticalAlignment.center] + 3 + lift }
