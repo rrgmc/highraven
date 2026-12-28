@@ -99,7 +99,8 @@ public:
     // The same of what was asked beside the events.
     void noteFormats(const QString &agent, const FormatCheck &check);
 
-    // Whether nothing waits and nothing is being handled.
+    // Whether nothing waits, nothing is being handled, and no transcript is being read for a
+    // milestone, which no event waits for.
     bool isIdle() const;
     // The events that wait or are being handled.
     int count() const;
@@ -208,6 +209,7 @@ private:
     QHash<QString, End> m_ends; // of the last day
     QElapsedTimer m_clock;
     QTimer m_prune;
+    int m_milestoneReads = 0; // the ones that go on
     Aside m_aside; // ends first, so nothing comes back to a half-gone object
 };
 

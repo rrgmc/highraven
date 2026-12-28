@@ -18,6 +18,7 @@
 
 #include <QCryptographicHash>
 #include <QDir>
+#include <QScopeGuard>
 #include <QSet>
 #include <QTimeZone>
 
@@ -389,7 +390,7 @@ bool SessionQueues::sendSeen(const QString &key, Time until, Time at)
 
 bool SessionQueues::isIdle() const
 {
-    return count() == 0;
+    return count() == 0 && m_milestoneReads == 0;
 }
 
 int SessionQueues::count() const
@@ -764,6 +765,7 @@ void SessionQueues::lookForMilestone(const Work &work)
     from.offset = session->milestonesReadTo;
     Event report = reportOf(read.event, "milestone"_L1);
     report.type = EventType::ProgressReport;
+    ++m_milestoneReads;
     m_aside.run(
         m_options.transcriptLimit,
         [path = read.transcript, from, format] {
@@ -771,6 +773,11 @@ void SessionQueues::lookForMilestone(const Work &work)
         },
         [this, key = work.key, from = from.offset,
          report](std::optional<std::optional<TranscriptRead>> found) mutable {
+            --m_milestoneReads;
+            const auto tellIdle = qScopeGuard([this] {
+                if (isIdle())
+                    emit becameIdle();
+            });
             CachedSession *known = m_cache.find(key);
             // Another one that looked at the same time was first, or the schedule is over.
             if (!found || !*found || !known || known->milestonesReadTo != from)
