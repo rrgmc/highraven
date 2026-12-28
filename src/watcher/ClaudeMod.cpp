@@ -113,9 +113,9 @@ QList<ClaudeModFile> claudeModFiles(const QString &configFolder, const AgentHook
     const QStringList hook =
         QStringList{native(setup.hook), u"--agent"_s, u"claude"_s, u"--live-only"_s} +
         setup.dataOption;
-    const QStringList open =
-        QStringList{native(setup.collector), u"open"_s, u"--agent"_s, u"claude"_s} +
-        setup.dataOption;
+    // The data option belongs to the program and stands before the command.
+    const QStringList open = QStringList{native(setup.collector)} + setup.dataOption +
+                             QStringList{u"open"_s, u"--agent"_s, u"claude"_s};
     const QByteArray commands =
         "const HOOK = " + jsonTexts(hook) + "\nconst OPEN = " + jsonTexts(open);
     const auto filled = [&commands](QByteArrayView text) {

@@ -126,8 +126,8 @@ void ClaudeModTest::writesTheCommands()
     };
     QCOMPARE(words("HOOK"), (QVariantList{QDir::toNativeSeparators(m_setup.hook), u"--agent"_s,
                                           u"claude"_s, u"--live-only"_s, u"--data"_s, data}));
-    QCOMPARE(words("OPEN"), (QVariantList{QDir::toNativeSeparators(m_setup.collector), u"open"_s,
-                                          u"--agent"_s, u"claude"_s, u"--data"_s, data}));
+    QCOMPARE(words("OPEN"), (QVariantList{QDir::toNativeSeparators(m_setup.collector), u"--data"_s,
+                                          data, u"open"_s, u"--agent"_s, u"claude"_s}));
 }
 
 QTEST_GUILESS_MAIN(ClaudeModTest)
