@@ -1,11 +1,12 @@
-// A click on a notification: to the session's row in a list, wherever one has it, and to its
-// details window when none does.
+// A click on a notification: to the session's row in a list of the dashboards in sight, and to its
+// details window when none of them has it.
 #include "InMemoryPanels.h"
 #include "samples/SampleSessions.h"
 #include "ui/MainWindow.h"
 #include "ui/dashboard/DashboardPage.h"
 #include "ui/dashboard/DashboardStore.h"
 #include "ui/dashboard/DetachedWindow.h"
+#include "ui/data/ActivityModel.h"
 #include "ui/data/SessionListModel.h"
 #include "ui/layout/LayoutView.h"
 #include "ui/sessions/SessionDetails.h"
@@ -13,6 +14,8 @@
 
 #include <QJsonArray>
 #include <QTemporaryDir>
+
+#include <algorithm>
 
 using namespace highraven;
 using namespace highraven::testing;
@@ -59,13 +62,16 @@ private slots:
         Q_UNUSED(id)
     }
 
+    // The dashboard that the user sees stays, and the details window opens.
     void inAnotherTab()
     {
-        const QString id = add({cell("a", only("example/shop"))});
-        window->openDashboard(add({cell("b", only("example/site"))}));
+        add({cell("a", only("example/shop"))});
+        const QString current = add({cell("b", only("example/site"))});
         live->windows.show(shop->key());
-        QCOMPARE(window->current(), id);
-        QCOMPARE(selected(), shop->key());
+        QCOMPARE(window->current(), current);
+        const auto *details = qobject_cast<SessionDetails *>(windowNamed("sessionDetails"));
+        QVERIFY(details);
+        QCOMPARE(details->session(), shop->key());
     }
 
     void inAWindowOfItsOwn()
@@ -81,6 +87,91 @@ private slots:
                          ->findChild<RowListView *>("sessionList");
         QCOMPARE(list->currentIndex().data().toString(),
                  list->model()->index(1, 0).data().toString());
+    }
+
+    // The user works in a dashboard with a window of its own, and both have the session.
+    void inTheActiveWindow()
+    {
+        const QString id = add({cell("a")});
+        window->openDashboard(add({cell("b")}));
+        window->detach(id);
+        auto *detached = qobject_cast<DetachedWindow *>(windowNamed("detachedWindow"));
+        detached->activateWindow();
+        QVERIFY(waitForWindowActive(detached));
+        live->windows.show(shop->key());
+        QVERIFY(detached->findChild<RowListView *>("sessionList")->currentIndex().isValid());
+        QVERIFY(!list()->currentIndex().isValid());
+        QCOMPARE(QApplication::activeWindow(), detached);
+    }
+
+    // A list of ended sessions in this dashboard, behind a tab and beside another panel.
+    void endedInTheCurrentDashboard()
+    {
+        live->board().apply({shop->turn(live->now() - 3min), shop->turnEnd(live->now() - 2min),
+                             shop->end(live->now() - 1min)});
+        window->openDashboard(add(withEndedBehind()));
+        live->windows.show(shop->key());
+        QVERIFY(!windowNamed("sessionDetails"));
+        QTRY_VERIFY(isSelectedInSight(shop->key()));
+    }
+
+    // The dashboard in front lets no ended session in, and another tab does.
+    void endedInAnotherTab()
+    {
+        live->board().apply({shop->turn(live->now() - 3min), shop->turnEnd(live->now() - 2min),
+                             shop->end(live->now() - 1min)});
+        add(withEndedBehind());
+        const QString current = add({cell("a", state("exclude"))});
+        live->windows.show(shop->key());
+        QCOMPARE(window->current(), current);
+        const auto *details = qobject_cast<SessionDetails *>(windowNamed("sessionDetails"));
+        QVERIFY(details);
+        QCOMPARE(details->session(), shop->key());
+        QVERIFY(details->isVisible());
+    }
+
+    // A double click on a line of these panels does as a click on a notification.
+    void fromAPanel_data()
+    {
+        QTest::addColumn<QString>("type");
+        QTest::addColumn<QString>("name");
+        QTest::addColumn<bool>("isListed");
+        QTest::newRow("activity") << "activity" << "activityList" << true;
+        QTest::newRow("notifications") << "notifications" << "notificationList" << true;
+        QTest::newRow("activity, not listed") << "activity" << "activityList" << false;
+    }
+    void fromAPanel()
+    {
+        QFETCH(QString, type);
+        QFETCH(QString, name);
+        QFETCH(bool, isListed);
+        live->board().apply({shop->ask(live->now() - 3min, "Merge?")});
+        live->board().tick();
+        LayoutNode split;
+        split.kind = LayoutNode::Kind::Split;
+        split.children = {cell("a", only(isListed ? "example/shop" : "example/site")),
+                          cell("b", {}, type)};
+        split.sizes = {0.5, 0.5};
+        const QString current = add(split);
+        auto *feed = page()->findChild<RowListView *>(name);
+        QVERIFY(feed);
+        const auto *model = qobject_cast<ActivityModel *>(feed->model());
+        int row = -1;
+        const auto find = [&] {
+            for (int i = 0; i < model->rowCount(); ++i) {
+                if (!model->at(i)->isDay() && model->at(i)->entry.sessionId == shop->key())
+                    row = i;
+            }
+            return row >= 0;
+        };
+        QTRY_VERIFY(find());
+        const QModelIndex index = model->index(row, 0);
+        feed->scrollTo(index);
+        QTest::mouseDClick(feed->viewport(), Qt::LeftButton, Qt::NoModifier,
+                           feed->visualRect(index).center());
+        QCOMPARE(window->current(), current);
+        QCOMPARE(isSelectedInSight(shop->key()), isListed);
+        QCOMPARE(windowNamed("sessionDetails") != nullptr, !isListed);
     }
 
     // Behind another tab of the dashboard, in a group that is closed.
@@ -154,6 +245,26 @@ private:
         return {
             {"filter", QJsonObject{{"project", QJsonObject{{"include", QJsonArray{project}}}}}}};
     }
+    static QJsonObject state(const QString &how)
+    {
+        return {{"filter", QJsonObject{{"state", QJsonObject{{how, QJsonArray{"ended"}}}}}}};
+    }
+    static LayoutNode withEndedBehind()
+    {
+        LayoutNode split;
+        split.kind = LayoutNode::Kind::Split;
+        split.children = {cell("feed", {}, "activity"), cell("ended", state("include"))};
+        split.sizes = {0.5, 0.5};
+        LayoutNode tabs;
+        tabs.kind = LayoutNode::Kind::Tabs;
+        tabs.children = {cell("hours", {}, "hours"), split};
+        tabs.titles = {"One", "Two"};
+        LayoutNode all;
+        all.kind = LayoutNode::Kind::Split;
+        all.children = {cell("open", state("exclude")), tabs};
+        all.sizes = {0.5, 0.5};
+        return all;
+    }
     static LayoutNode cell(const QString &id, const QJsonObject &settings = {},
                            const QString &type = "sessions")
     {
@@ -183,6 +294,17 @@ private:
         return nullptr;
     }
     RowListView *list() const { return page()->findChild<RowListView *>("sessionList"); }
+    // Whether a list in sight in the current dashboard has this session selected.
+    bool isSelectedInSight(const QString &session) const
+    {
+        return std::ranges::any_of(
+            page()->findChildren<RowListView *>("sessionList"), [&](const RowListView *view) {
+                const auto *model = qobject_cast<SessionListModel *>(view->model());
+                const SessionRow *row = model ? model->at(view->currentIndex()) : nullptr;
+                return view->isVisible() && row && row->session &&
+                       row->session->session.id == session;
+            });
+    }
     // The session of the row that is selected in the current dashboard.
     QString selected() const
     {

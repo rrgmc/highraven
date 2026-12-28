@@ -9,8 +9,9 @@ namespace highraven
 
 class ActivityDelegate;
 
-// What happened, newest first. A double click opens the session, a middle click opens it in the
-// agent's app, and with Shift in the browser.
+// What happened, newest first. A double click goes to the session, as a click on a notification
+// does: to its row in a list, or to its details window. A middle click opens it in the agent's app,
+// and with Shift in the browser.
 class ActivityPanel : public DataPanel
 {
     Q_OBJECT
@@ -22,13 +23,13 @@ public:
     QJsonObject settings() const override { return m_settings.toJson(); }
     void edit() override { editFilter(m_settings, {GroupLevel::Machine, GroupLevel::Account}); }
 
-    // For a list that opens for a moment, as in a pop-up: one click opens the session, not two.
+    // For a list that opens for a moment, as in a pop-up: one click goes to the session, not two.
     void openAtOneClick();
     // To the newest, with nothing selected.
     void goToStart();
 
 signals:
-    void opening(); // the window of a session comes next, or the agent's app or page
+    void opening(); // the session comes next, or the agent's app or page
 
 protected:
     ActivityPanel(const PanelServices &services, ActivityModel::Shows shows, QWidget *parent);
@@ -50,7 +51,6 @@ private:
     ActivityModel *m_model = nullptr;
     ActivityDelegate *m_delegate = nullptr;
     RowListView *m_view = nullptr;
-    bool m_goesToList = false; // a click goes to the session's row, not to its window
 };
 
 } // namespace highraven

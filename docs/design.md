@@ -763,7 +763,7 @@ A panel **Session details** shows [the details](#session-details) of the session
 
 ### A click on a notification
 
-It selects the session in a session list, and brings that list to the front. It looks in the dashboard in front first, then in the dashboards in windows of their own, then in the other tabs. There it goes before the others to a list that is in sight, opens the tab that the list is in, and opens the session's group when it is closed. A list with the details beside it shows them, and so does [a panel that goes by the list](#the-details-in-a-panel). When no list lets the session in, its details window opens. A click that starts the program waits up to 5 s for the sessions first.
+It selects the session in a session list, and brings that list to the front. It looks in the dashboard in front first, then in the dashboards in windows of their own. It never goes to another tab, so the main window keeps the dashboard that it shows. In a dashboard it goes before the others to a list that is in sight, opens the tab that the list is in, and opens the session's group when it is closed. A list with the details beside it shows them, and so does [a panel that goes by the list](#the-details-in-a-panel). When none of these lists lets the session in, its details window opens, also when a list in another tab has it. A double click on a line of the panels Activity and Notifications does the same. A click that starts the program waits up to 5 s for the sessions first.
 
 ### Session details
 
