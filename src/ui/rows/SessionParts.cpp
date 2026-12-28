@@ -1670,8 +1670,7 @@ QString SessionParts::aboutReport(const Session &session, Time now)
     if (session.progress->isGuess)
         said << tr("The percentage is its own guess.");
     const Progress &progress = *session.progress;
-    if (progress.total > 0 && !session.tasks.isEmpty() &&
-        (progress.total != session.tasks.size() || progress.done != completedTasks(session.tasks)))
+    if (session.reportsAnotherCount())
         said << tr("It counted %1 of %2 done.").arg(progress.done).arg(progress.total);
     if (session.wasAskedSinceReport())
         said << tr("It was asked something else since.");

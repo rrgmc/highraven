@@ -146,6 +146,12 @@ extension Session {
         progress != nil && progressAt.orOldest < myPromptAt.orOldest
     }
 
+    /// It counted other things than the steps of its list, or its list as it stood at another time.
+    public var reportsAnotherCount: Bool {
+        guard let progress, progress.total > 0, !tasks.isEmpty else { return false }
+        return progress.total != tasks.count || progress.done != tasks.completed
+    }
+
     /// And no newer report is about to come: one that reports at an interval may leave out one.
     public func isProgressOutdated(now: Instant) -> Bool {
         wasAskedSinceReport && now >= progressAt.orOldest.adding(seconds: 2 * (progress?.everySeconds ?? 0))

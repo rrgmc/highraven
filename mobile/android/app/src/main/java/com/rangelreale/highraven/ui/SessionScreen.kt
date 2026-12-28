@@ -314,7 +314,8 @@ private fun Reported(session: Session, progress: Progress, now: Instant) {
     val shown = session.shownProgress(now)
     val known = listOfNotNull(
         progress.percent?.let { percentText(it, progress.isGuess) },
-        if (progress.total > 0) stringResource(R.string.progress_count, progress.done, progress.total) else null,
+        // Another count than that of the tasks, which stand below, is only in the note.
+        if (progress.total > 0 && !session.reportsAnotherCount) stringResource(R.string.progress_count, progress.done, progress.total) else null,
         leftText(shown?.takeIf { it.hasReport } ?: ShownProgress(ShownProgress.Source.Report, secondsLeft = session.reportedLeft(now))),
     ).joinToString(", ")
     Section(if (known.isEmpty()) stringResource(R.string.progress) else stringResource(R.string.progress_title, known)) {
@@ -333,6 +334,7 @@ private fun Reported(session: Session, progress: Progress, now: Instant) {
                 if (isJustNow(it, now)) stringResource(R.string.progress_reported_now) else stringResource(R.string.progress_reported, Texts.age(it, now))
             },
             if (progress.isGuess) stringResource(R.string.progress_guess) else null,
+            if (session.reportsAnotherCount) stringResource(R.string.progress_counted, progress.done, progress.total) else null,
             if (session.wasAskedSinceReport) stringResource(R.string.progress_outdated) else null,
             session.progressSchedule(now)?.let {
                 scheduleText(it, R.string.progress_next_due, R.string.progress_next_in, R.string.progress_ends, now)
@@ -344,7 +346,8 @@ private fun Reported(session: Session, progress: Progress, now: Instant) {
 
 @Composable
 private fun Tasks(session: Session, now: Instant) {
-    Section(stringResource(R.string.tasks_title, session.tasks.completed, session.tasks.size)) {
+    val title = if (session.tasksMayBeOutOfDate) R.string.tasks_title_old else R.string.tasks_title
+    Section(stringResource(title, session.tasks.completed, session.tasks.size)) {
         session.tasks.forEach { TaskLine(it, isWorking = session.state == SessionState.Working, session.tasksMayBeOutOfDate, now) }
         val notes = listOfNotNull(
             if (session.tasksMayBeOutOfDate) stringResource(R.string.tasks_out_of_date, momentText(session.compactedAt, now)) else null,

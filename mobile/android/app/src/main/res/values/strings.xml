@@ -399,6 +399,7 @@
     <string name="guess_tool">a tool</string>
     <!-- The words after a number here are the same for one and for many. -->
     <string name="tasks_title" tools:ignore="PluralsCandidate">Tasks: %1$d of %2$d done</string>
+    <string name="tasks_title_old" tools:ignore="PluralsCandidate">Tasks: %1$d of %2$d done, out of date?</string>
     <string name="task_done">Done: %s</string>
     <string name="task_failed">Failed: %s</string>
     <string name="task_current">In progress: %s</string>
@@ -419,6 +420,7 @@
     <string name="progress_reported">Reported %s ago.</string>
     <string name="progress_reported_now">Reported just now.</string>
     <string name="progress_guess">The percentage is its own guess.</string>
+    <string name="progress_counted" tools:ignore="PluralsCandidate">It counted %1$d of %2$d done.</string>
     <string name="progress_outdated">It was asked something else since.</string>
     <string name="progress_next_in">The next report is due in %s.</string>
     <string name="progress_next_due">The next report is due.</string>
