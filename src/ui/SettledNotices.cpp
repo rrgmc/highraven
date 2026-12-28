@@ -18,6 +18,8 @@ SettledNotices::SettledNotices(CollectorData &data, Notices &notices,
     connect(&m_look, &QTimer::timeout, this, &SettledNotices::look);
     connect(&data, &CollectorData::reloaded, this, &SettledNotices::lookSoon);
     connect(&data, &CollectorData::sessionsChanged, this, &SettledNotices::lookSoon);
+    // After the session that a notice is about, which may have waited for this.
+    connect(&data, &CollectorData::upToNoticeChanged, this, &SettledNotices::lookSoon);
     // The answer can have come while it was decided which computer shows the notice.
     connect(&notices, &Notices::presented, this, &SettledNotices::lookSoon);
     connect(&data, &CollectorData::sessionOpened, this, [this](const QString &session) {
@@ -55,10 +57,11 @@ void SettledNotices::look()
     const auto collector = m_data.choice().current();
     if (!collector || !m_data.isLive())
         return; // it tells when all is loaded again
-    m_notices.settle(collector->id, [this](const QString &id) -> const Session * {
+    const auto find = [this](const QString &id) -> const Session * {
         const SessionPointer known = m_data.find(id); // which its copy keeps
         return known && !known->session.archived ? &known->session : nullptr;
-    });
+    };
+    m_notices.settle(collector->id, m_data.upToNotice(), find);
 }
 
 } // namespace highraven

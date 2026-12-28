@@ -244,15 +244,24 @@ void Notices::present(const QString &collector, const Notice &notice, const QStr
     emit presented();
 }
 
-void Notices::settle(const QString &collector,
+void Notices::settle(const QString &collector, qint64 upToNotice,
                      const std::function<const Session *(const QString &)> &find)
 {
     if (!m_presenter)
         return;
+    // One from after the newest that the collector has is of a database that it had before. No
+    // session will ever be as new as that.
+    const auto source = std::ranges::find(m_sources, collector,
+                                          [](const Source &one) { return one.id.toString(); });
+    const std::optional<qint64> newest =
+        source != m_sources.end() ? source->stream->lastId() : std::nullopt;
+    const auto isTooNew = [&](const ShownNotice &one) {
+        return one.id > upToNotice && (!newest || one.id <= *newest);
+    };
     QList<ShownNotice> showing;
     QStringList over;
     for (ShownNotice one : m_state.showing()) {
-        if (one.collector == collector && !one.sessionId.isEmpty()) {
+        if (one.collector == collector && !one.sessionId.isEmpty() && !isTooNew(one)) {
             if (isMatterOver(one.kind, find(one.sessionId), one.wasTrue)) {
                 over.append(one.name);
                 continue;

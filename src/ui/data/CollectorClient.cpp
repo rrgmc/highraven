@@ -203,7 +203,7 @@ void CollectorClient::take(const EventStreamParser::Message &message)
             tellFollowing(now->id, true);
         }
         setState(State::Connected);
-        emit reset();
+        emit reset(message.id ? message.id->toLongLong() : 0);
     } else if (message.event == "session") {
         emit sessionChanged(Session::fromJson(data));
     } else if (message.event == "categories") {

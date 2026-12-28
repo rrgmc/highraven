@@ -141,6 +141,11 @@ public:
         return m_notices.of(session, asOf());
     }
 
+    // The sessions here are at least as new as this notice of the collector. A newer one can be
+    // known already, as Notices has a stream of its own: then its session may be missing here, or
+    // be as it was before.
+    qint64 upToNotice() const { return m_upToNotice; }
+
     // The copy holds the archived sessions too while anyone keeps what this gives: they are many,
     // and most of the time nobody looks.
     std::shared_ptr<void> needArchived();
@@ -184,6 +189,7 @@ signals:
     // Anything can be different: after connecting, and for another collector.
     void reloaded();
     void sessionsChanged(const QSet<QString> &ids);
+    void upToNoticeChanged();
     void categoriesChanged();
     void accountsChanged();
     void usageChanged();
@@ -226,6 +232,7 @@ private:
     void stopLoading();
     void loaded();
     void setLive(bool live);
+    void setUpToNotice(qint64 notice);
     void forget();
     void send(const QByteArray &method, const QString &path, const QJsonObject &body,
               const Done &done = {});
@@ -256,6 +263,8 @@ private:
     QList<MachineLoad> m_machineLoads;
     PartState m_machineLoadsState = PartState::Loading;
     NoticeMarks m_notices;
+    qint64 m_newestNotice = 0; // that the stream told of
+    qint64 m_upToNotice = 0;   // the same, once the sessions are loaded
     Time m_loadedAt{};
     Time m_lostAt{};
     bool m_live = false;
