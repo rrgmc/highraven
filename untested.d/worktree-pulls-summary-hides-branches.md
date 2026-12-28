@@ -1,0 +1,2 @@
+- windows: the icon of the line that sums up the pull requests was built and run only on macOS. Look at `pullRequestsInOneLine` in `tst_sessionchoices`.
+- linux: the same test, for the same reason.
