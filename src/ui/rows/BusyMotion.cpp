@@ -3,6 +3,7 @@
 #include "platform/core/SteadyClock.h"
 #include "platform/gui/Desktop.h"
 
+#include <QApplication>
 #include <QPainter>
 #include <QTimerEvent>
 #include <QWidget>
@@ -54,6 +55,15 @@ std::chrono::milliseconds untilNext(bool hasBar)
     return now < kFade ? kStep : kFade + kRest - now;
 }
 
+// A painting starts the motion. Without it, one shows the dots in their full color. The update of a
+// window does not reach what is in its scroll areas.
+void paintAll()
+{
+    const auto widgets = QApplication::allWidgets();
+    for (QWidget *widget : widgets)
+        widget->update();
+}
+
 } // namespace
 
 qreal busymotion::strength()
@@ -62,7 +72,8 @@ qreal busymotion::strength()
     if (now >= kFade || !isOn())
         return 1;
     // A wave, so that it rests for a moment at both ends.
-    const qreal wave = (1 + std::cos(2 * std::numbers::pi * qreal(now.count()) / qreal(kFade.count()))) / 2;
+    const qreal wave =
+        (1 + std::cos(2 * std::numbers::pi * qreal(now.count()) / qreal(kFade.count()))) / 2;
     return kPalest + (1 - kPalest) * wave;
 }
 
@@ -81,12 +92,14 @@ bool busymotion::isOn()
 
 void busymotion::setWanted(bool wanted)
 {
-    isWanted = wanted;
+    if (std::exchange(isWanted, wanted) != wanted)
+        paintAll();
 }
 
 void busymotion::setOn(bool on)
 {
     chosen() = on;
+    paintAll();
 }
 
 bool BusyDots::paintStep(const QRegion &region, const RowStyle &style)
@@ -122,8 +135,8 @@ void BusyDots::painted(const RowDrawing &drawing, const QPoint &at)
         if (part.kind != RowPart::Kind::Busy && !part.isBusy)
             continue;
         moving.places += part.rect.translated(at).adjusted(-1, -1, 1, 1);
-        moving.hasBar = moving.hasBar || part.kind == RowPart::Kind::Meter ||
-                        part.kind == RowPart::Kind::Steps;
+        moving.hasBar =
+            moving.hasBar || part.kind == RowPart::Kind::Meter || part.kind == RowPart::Kind::Steps;
     }
     if (moving.places.isEmpty() || !busymotion::isOn())
         return;
@@ -151,10 +164,15 @@ void BusyDots::follow(const Moving &moving)
     m_timer.start(wait, Qt::PreciseTimer, m_owner);
 }
 
-void BusyDots::moved()
+void BusyDots::forget()
 {
     m_step = {};
     m_moving.clear();
+}
+
+void BusyDots::moved()
+{
+    forget();
     if (m_dots.isEmpty())
         return;
     m_dots = {};

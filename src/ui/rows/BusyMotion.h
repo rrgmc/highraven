@@ -28,7 +28,7 @@ qreal strength();
 std::optional<qreal> sweep();
 // False when the user turned it off, or asked the system for less motion.
 bool isOn();
-// What the settings of the app say.
+// What the settings of the app say. All windows show it at once.
 void setWanted(bool wanted);
 // For tests, in place of both.
 void setOn(bool on);
@@ -50,6 +50,9 @@ public:
     void painted(const RowDrawing &drawing, const QPoint &at);
     // Before what is painted moves without being painted again.
     void moved();
+    // When there is something else to show, so that no step paints the old one. A bar can be as
+    // large as its widget, and then its step looks like a whole painting.
+    void forget();
     // True when it was the event of these dots.
     bool tick(const QTimerEvent *event);
 

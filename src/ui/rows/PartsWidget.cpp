@@ -25,6 +25,7 @@ PartsWidget::PartsWidget(QWidget *parent)
 void PartsWidget::setArrange(Arrange arrange)
 {
     m_arrange = std::move(arrange);
+    m_dots.forget();
     updateGeometry();
     update();
 }
@@ -60,6 +61,15 @@ std::optional<RowPart> PartsWidget::partAt(const QPoint &position) const
 
 bool PartsWidget::event(QEvent *event)
 {
+    switch (event->type()) {
+    case QEvent::Resize:
+    case QEvent::FontChange:
+    case QEvent::PaletteChange:
+        m_dots.forget();
+        break;
+    default:
+        break;
+    }
     if (event->type() != QEvent::ToolTip)
         return QWidget::event(event);
     const auto *help = static_cast<QHelpEvent *>(event);

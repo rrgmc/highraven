@@ -406,6 +406,81 @@ private slots:
         QCOMPARE(paintings, 0);
     }
 
+    // A bar as large as its widget, as in the details of a session: its step is not taken for the
+    // painting of what came after it.
+    void aNewBarIsNoStep()
+    {
+        const auto again = qScopeGuard([] { busymotion::setOn(true); });
+        busymotion::setOn(true);
+        start();
+        PartsWidget parts;
+        const auto show = [&parts](const QColor &color) {
+            parts.setArrange([color](int width, const RowStyle &) {
+                RowDrawing drawing;
+                drawing.height = 10;
+                RowPart bar;
+                bar.kind = RowPart::Kind::Meter;
+                bar.share = 1;
+                bar.isBusy = true;
+                bar.color = color;
+                bar.rect = QRect(0, 0, width, 10);
+                drawing.parts.push_back(bar);
+                return drawing;
+            });
+        };
+        show(Qt::blue);
+        parts.resize(200, 10);
+        parts.show();
+        QVERIFY(waitForWindowExposed(&parts));
+        parts.repaint();
+        // The timer of the step ends while nothing can be painted.
+        parts.hide();
+        m_time.advance(8s);
+        show(Qt::red);
+        const QColor shown = parts.grab().toImage().pixelColor(100, 5);
+        QVERIFY2(shown.red() > shown.blue(), qPrintable(shown.name()));
+    }
+
+    // The details of a session move as the lists do: once, and then they rest.
+    void theDetailsRestToo()
+    {
+        const auto again = qScopeGuard([] { busymotion::setOn(true); });
+        busymotion::setOn(true);
+        start();
+        Session works = session(*two);
+        works.tasks = {{"Build", Task::Status::InProgress, live->now()}, {"Test"}};
+        works.tasksAt = live->now();
+        works.progress = Progress{.percent = 40};
+        works.progressAt = live->now();
+        live->data().put(works);
+        SessionDetails details(live->data(), two->key(), {});
+        details.resize(900, 900);
+        details.show();
+        QVERIFY(waitForWindowExposed(&details));
+        for (const char *name : {"sessionTags", "progressBar", "tasks"}) {
+            auto *parts = details.findChild<PartsWidget *>(name);
+            QVERIFY2(parts && parts->isVisible(), name);
+            int paintings = 0;
+            PaintCounter counter(paintings);
+            parts->installEventFilter(&counter);
+            const auto paintedIn = [&](std::chrono::milliseconds time) {
+                paintings = 0;
+                m_time.advance(time);
+                return paintings;
+            };
+            for (int step = 0; step < 90 && busymotion::strength() != 1; ++step)
+                m_time.advance(100ms);
+            m_time.advance(200ms);
+            QVERIFY2(paintedIn(2s) <= 1, name); // at most what the clock of the window redraws
+            QVERIFY2(paintedIn(7400ms) >= 10, name);
+            busymotion::setOn(false);
+            m_time.advance(8s);
+            QVERIFY2(paintedIn(3s) <= 1, name);
+            busymotion::setOn(true); // it starts again by itself
+            m_time.advance(0ms);
+        }
+    }
+
     // Two places far apart are painted without the rows between them.
     void paintsOnlyWhatFades()
     {
