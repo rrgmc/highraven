@@ -1769,20 +1769,20 @@ QColor SessionParts::progressColor(int percent, bool isOld)
     return isOld ? rowcolors::neutral : percent == 100 ? rowcolors::good : rowcolors::busy;
 }
 
-RowPart SessionParts::stepsBar(const ShownProgress &shown, bool isBusy, bool isOld, int heightUnder)
+RowPart SessionParts::stepsBar(const ShownProgress &shown, bool isBusy, int heightUnder)
 {
     const auto pale = [](QColor color, float alpha) {
         color.setAlphaF(alpha);
         return color;
     };
-    const QColor &done = isOld ? rowcolors::neutral : rowcolors::busy;
+    const QColor &done = shown.isOld ? rowcolors::neutral : rowcolors::busy;
     RowPart bar;
     bar.kind = RowPart::Kind::Steps;
-    bar.isBusy = isBusy && !isOld;
+    bar.isBusy = isBusy && !(shown.hasOwnShare() ? shown.isShareOld() : shown.isOld);
     for (const Task::Status step : shown.steps) {
         const QColor color = step == Task::Status::Completed    ? done
                              : step == Task::Status::InProgress ? pale(done, 0.5F)
-                             : step == Task::Status::Failed && !isOld
+                             : step == Task::Status::Failed && !shown.isOld
                                  ? rowcolors::bad
                                  : pale(rowcolors::neutral, 0.3F);
         bar.segments.emplace_back(color, 1);
@@ -1790,7 +1790,7 @@ RowPart SessionParts::stepsBar(const ShownProgress &shown, bool isBusy, bool isO
     if (shown.hasOwnShare()) {
         bar.stepsHeight = heightUnder;
         bar.share = *shown.percent / 100.0;
-        bar.color = progressColor(*shown.percent, isOld);
+        bar.color = progressColor(*shown.percent, shown.isShareOld());
     }
     return bar;
 }
@@ -1846,21 +1846,21 @@ void SessionParts::addProgress(RowLine &line, const Session &session, const Show
         const int height = kBarHeight + (shown.hasOwnShare() ? kBarsGap + kStepsUnderHeight : 0);
         if (RowPart *bar = line.shape(RowPart::Kind::Steps, kBarWidth, height)) {
             const QRect place = bar->rect;
-            *bar = stepsBar(shown, look.isBusy, shown.isOld, kStepsUnderHeight);
+            *bar = stepsBar(shown, look.isBusy, kStepsUnderHeight);
             bar->rect = place;
             bar->toolTip = toolTip;
         }
     } else if (shown.percent) {
         if (RowPart *bar = line.shape(RowPart::Kind::Meter, kBarWidth, kBarHeight)) {
             bar->share = *shown.percent / 100.0;
-            bar->isBusy = look.isBusy && !shown.isOld;
-            bar->color = progressColor(*shown.percent, shown.isOld);
+            bar->isBusy = look.isBusy && !shown.isShareOld();
+            bar->color = progressColor(*shown.percent, shown.isShareOld());
             bar->toolTip = toolTip;
         }
     }
     if (shown.percent && (shown.steps.isEmpty() || shown.hasOwnShare())) {
         if (RowPart *text = line.text(percent(*shown.percent, shown.isGuess),
-                                      shown.isOld ? faint : Look::SmallStrong))
+                                      shown.isShareOld() ? faint : Look::SmallStrong))
             text->toolTip = toolTip;
     }
     if (shown.total > 0) {
@@ -1871,9 +1871,9 @@ void SessionParts::addProgress(RowLine &line, const Session &session, const Show
     if (shown.left) {
         const QString left = SessionParts::timeLeft(shown);
         // Whole or not at all.
-        const Look look = shown.isOld ? faint : Look::SmallStrong;
-        if (line.room() >= line.textWidth(left, look)) {
-            if (RowPart *text = line.text(left, look))
+        const Look leftLook = shown.isShareOld() ? faint : Look::SmallStrong;
+        if (line.room() >= line.textWidth(left, leftLook)) {
+            if (RowPart *text = line.text(left, leftLook))
                 text->toolTip = toolTip;
         }
     }
@@ -1885,7 +1885,7 @@ void SessionParts::addProgress(RowLine &line, const Session &session, const Show
                                                            : QString();
     const int beside = line.textWidth(lasts, faint) + RowLine::kGap;
     if (RowPart *text =
-            line.text(shown.step, shown.isOld ? faint : Look::Small, line.room() - beside))
+            line.text(shown.step, shown.isStepOld() ? faint : Look::Small, line.room() - beside))
         text->toolTip = toolTip;
     if (RowPart *text = line.text(lasts, faint)) {
         text->toolTip =

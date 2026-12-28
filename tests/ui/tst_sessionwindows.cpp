@@ -504,6 +504,13 @@ private slots:
         QVERIFY(hasHeading("Tasks: 1 of 2 done, out of date?"));
         QVERIFY2(note().contains("It counted 5 of 5 done."), qPrintable(note()));
 
+        // At work the bar has the steps of the list, but the heading not its count.
+        session.state = SessionState::Working;
+        session.tasks[1].status = Task::Status::InProgress;
+        session.progress->percent = 60;
+        live->data().put(session);
+        QTRY_VERIFY(hasHeading("Progress") && hasHeading("60%"));
+
         // Without a list there is no other count.
         session.tasks.clear();
         live->data().put(session);

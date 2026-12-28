@@ -78,6 +78,9 @@ public struct SessionProgress: Hashable, Sendable {
     public var current: String {
         [now, steps.current?.text ?? "", next].first { !$0.isEmpty } ?? goal
     }
+
+    /// Its percentage, or else that of its count.
+    var share: Int? { percent ?? (total > 0 ? done * 100 / total : nil) }
 }
 
 /// What a session's line of progress shows: its agent's own list of tasks while it works, what it reported, or
@@ -96,7 +99,8 @@ public struct ShownProgress: Hashable, Sendable {
     public var step = ""
     /// Else it is the one in progress in the list.
     public var isStepReported = false
-    /// The list may be out of date, or I asked something else since the report.
+    /// The list may be out of date, or I asked something else since the report. With both it is only the list,
+    /// as a report that is out of date gives way to it.
     public var isOld = false
     /// When the step of the list began, or the report was made.
     public var since: Instant?
@@ -109,8 +113,11 @@ public struct ShownProgress: Hashable, Sendable {
 
     public var hasReport: Bool { source != .tasks }
     public var hasTasks: Bool { source != .report }
-    /// Its own figure says more than its steps do, so it has a bar over theirs. One that was counted does not.
-    public var hasOwnShare: Bool { !steps.isEmpty && percent != nil && isGuess }
+    /// The report's percentage and time left are as old as the report, also beside an old list.
+    public var isShareOld: Bool { isOld && source != .both }
+    /// Its own figure says more than its steps do, so it has a bar over theirs. One that was counted does not,
+    /// unless the steps may be out of date.
+    public var hasOwnShare: Bool { !steps.isEmpty && percent != nil && (isGuess || (isOld && source == .both)) }
 }
 
 extension ShownProgress {
@@ -203,7 +210,7 @@ extension Session {
     public func shownProgress(now: Instant) -> ShownProgress? {
         guard var shown = listOrReport(now: now) else { return nil }
         // Work goes on after the checks as a rule, so theirs is the least that it takes.
-        if shown.secondsLeft == nil, !shown.isOld, shown.percent != 100, state != .ended,
+        if shown.secondsLeft == nil, !shown.isShareOld, shown.percent != 100, state != .ended,
             let left = checksLeft(now: now)
         {
             (shown.secondsLeft, shown.isLeftAtLeast) = (left, true)
@@ -215,18 +222,19 @@ extension Session {
         // In another state the list says where it stopped, not what goes on.
         let step = state == .working ? tasks.current : nil
         let report = reportToShow(now: now)
-        // What may be out of date gives way to the other.
         guard let report else { return step.map(shownTasks) }
-        guard let step, !tasksMayBeOutOfDate else { return shown(report, now: now) }
+        guard let step else { return shown(report, now: now) }
         var shown = shownTasks(step)
-        if wasAskedSinceReport { return shown }
+        // A report that is out of date gives way to the list.
+        if isProgressOutdated(now: now) { return shown }
         shown.source = .both
-        // Work of its list that goes on is not all done.
-        if let percent = report.percent, percent < 100 { (shown.percent, shown.isGuess) = (percent, report.isGuess) }
-        shown.secondsLeft = reportedLeft(now: now)
-        if progressAt.orOldest >= tasksAt.orOldest, !report.now.isEmpty {
-            (shown.step, shown.isStepReported, shown.since) = (report.now, true, progressAt)
+        // The list counts for the share only when it is true, and work of it that goes on is not all done.
+        if shown.isOld || report.percent.map({ $0 < 100 }) == true {
+            (shown.percent, shown.isGuess) = (report.share, report.isGuess)
         }
+        shown.secondsLeft = reportedLeft(now: now)
+        let said = shown.isOld ? report.current : progressAt.orOldest >= tasksAt.orOldest ? report.now : ""
+        if !said.isEmpty { (shown.step, shown.isStepReported, shown.since) = (said, true, progressAt) }
         return shown
     }
 
@@ -239,9 +247,8 @@ extension Session {
     }
 
     private func shown(_ report: SessionProgress, now: Instant) -> ShownProgress {
-        let counted = report.total > 0 ? report.done * 100 / report.total : nil
-        return ShownProgress(
-            source: .report, percent: report.percent ?? counted, isGuess: report.isGuess, done: report.done,
+        ShownProgress(
+            source: .report, percent: report.share, isGuess: report.isGuess, done: report.done,
             total: report.total, step: report.current, isStepReported: true, isOld: isProgressOutdated(now: now),
             since: progressAt, secondsLeft: reportedLeft(now: now))
     }

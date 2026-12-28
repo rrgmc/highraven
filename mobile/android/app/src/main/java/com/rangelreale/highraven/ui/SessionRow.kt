@@ -380,14 +380,14 @@ private fun ProgressLine(progress: ShownProgress, now: Instant) {
     IconLine(R.drawable.ic_tasks, quiet, height) {
         if (progress.steps.isNotEmpty() || progress.percent != null) {
             Box(Modifier.height(height), contentAlignment = Alignment.Center) {
-                ProgressBars(progress, progress.isOld, Modifier.width(60.dp), stepsUnder = 3.dp)
+                ProgressBars(progress, Modifier.width(60.dp), stepsUnder = 3.dp)
             }
         }
         if (progress.percent != null && (progress.steps.isEmpty() || progress.hasOwnShare)) {
             Text(
                 percentText(progress.percent, progress.isGuess),
-                color = if (progress.isOld) quiet else MaterialTheme.colorScheme.onSurface,
-                fontWeight = if (progress.isOld) null else FontWeight.SemiBold,
+                color = if (progress.isShareOld) quiet else MaterialTheme.colorScheme.onSurface,
+                fontWeight = if (progress.isShareOld) null else FontWeight.SemiBold,
                 style = style,
             )
         }
@@ -404,15 +404,15 @@ private fun ProgressLine(progress: ShownProgress, now: Instant) {
 
 /**
  * A whole bar, or one with a piece for each step of its list, or the pieces, [stepsUnder] high,
- * under the whole one when it has a share of its own.
+ * under the whole one when it has a share of its own. The pieces are gray when the list may be out of date.
  */
 @Composable
-internal fun ProgressBars(progress: ShownProgress, isOld: Boolean, modifier: Modifier, stepsUnder: Dp) =
+internal fun ProgressBars(progress: ShownProgress, modifier: Modifier, stepsUnder: Dp) =
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         val hasWhole = progress.steps.isEmpty() || progress.hasOwnShare
-        if (hasWhole && progress.percent != null) ProgressBar(progress.percent, isOld, Modifier.fillMaxWidth())
+        if (hasWhole && progress.percent != null) ProgressBar(progress.percent, progress.isShareOld, Modifier.fillMaxWidth())
         if (progress.steps.isNotEmpty()) {
-            StepsBar(progress.steps, isOld, Modifier.fillMaxWidth(), if (hasWhole) stepsUnder else 6.dp)
+            StepsBar(progress.steps, progress.isOld, Modifier.fillMaxWidth(), if (hasWhole) stepsUnder else 6.dp)
         }
     }
 
@@ -446,9 +446,9 @@ internal fun progressText(progress: ShownProgress, now: Instant, marked: SpanSty
     val count = if (progress.total > 0) "${progress.done}/${progress.total}" else ""
     val left = leftText(progress)
     val text = listOf(count, left.orEmpty(), progress.step).filter { it.isNotEmpty() }.joinToString(if (left == null) " " else " · ")
-    if (progress.isOld && !progress.hasReport) return AnnotatedString(stringResource(R.string.step_out_of_date, text))
+    if (progress.isOld && !progress.isStepReported) return AnnotatedString(stringResource(R.string.step_out_of_date, text))
     val all = listOf(text, Texts.age(progress.since, now)).filter { it.isNotEmpty() }.joinToString(" · ")
-    if (left == null || progress.isOld) return AnnotatedString(all)
+    if (left == null || progress.isShareOld) return AnnotatedString(all)
     // Only the count is before it.
     val start = all.indexOf(left)
     return AnnotatedString(all, listOf(AnnotatedString.Range(marked, start, start + left.length)))
