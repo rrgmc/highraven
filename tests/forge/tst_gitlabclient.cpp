@@ -60,6 +60,8 @@ private slots:
     void readsTheStatesOfJobs();
     void readsCanceledJobsByTheirPipeline_data();
     void readsCanceledJobsByTheirPipeline();
+    void leavesOutWhatWaitsForAManualJob();
+    void tellsWhenABlockedPipelineHoldsItUp();
     void readsWhatHoldsItUp_data();
     void readsWhatHoldsItUp();
     void findsTheMergeRequestOfABranch();
@@ -234,6 +236,40 @@ void GitLabClientTest::readsCanceledJobsByTheirPipeline()
     QVERIFY(result.commit);
     QCOMPARE(result.commit->checks.size(), 1);
     QTEST(result.commit->checks.first().state, "state");
+}
+
+void GitLabClientTest::leavesOutWhatWaitsForAManualJob()
+{
+    auto &newest = m_forge->projects[kPath].pipelines[0];
+    newest.jobs = {job(u"build"_s), job(u"deploy"_s, u"manual"_s),
+                   job(u"after deploy"_s, u"created"_s)};
+    const auto states = [this] {
+        QList<State> all;
+        const ForgeResult result = askOne(pullItem(kPath, 7));
+        for (const ForgeCheck &check : result.pull->checks)
+            all.append(check.state);
+        return all;
+    };
+    // While something else runs, it can still come to that job.
+    newest.status = u"running"_s;
+    QCOMPARE(states(), (QList{State::Passed, State::Skipped, State::Queued}));
+    newest.status = u"manual"_s;
+    QCOMPARE(states(), (QList{State::Passed, State::Skipped, State::Skipped}));
+}
+
+void GitLabClientTest::tellsWhenABlockedPipelineHoldsItUp()
+{
+    auto &project = m_forge->projects[kPath];
+    const auto mergeable = [&](const QString &pipeline, const QString &status) {
+        project.pipelines[0].status = pipeline;
+        project.mergeRequests[7].mergeStatus = status;
+        return askOne(pullItem(kPath, 7)).pull->mergeable;
+    };
+    // Its checks all passed, so without this it would look ready to merge.
+    QCOMPARE(mergeable(u"manual"_s, u"ci_must_pass"_s), u"unknown"_s);
+    QCOMPARE(mergeable(u"manual"_s, u"ci_still_running"_s), u"unknown"_s);
+    QCOMPARE(mergeable(u"manual"_s, u"mergeable"_s), u"mergeable"_s);
+    QCOMPARE(mergeable(u"running"_s, u"ci_still_running"_s), u"mergeable"_s);
 }
 
 void GitLabClientTest::readsWhatHoldsItUp_data()
