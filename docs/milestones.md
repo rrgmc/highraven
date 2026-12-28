@@ -981,7 +981,7 @@ Done when a turn that finished while I was away is bold on the computer and on t
 
 A second icon of High Raven, in the menu bar on macOS and in the notification area on Windows, that opens one session list for a quick look. The list is live, has the rows of every other list, and uses any [session layout](design.md#session-layouts). **Off by default.**
 
-**Not decided:** only the probe of step 1 is to be done now. What follows is how it would be, for the decision after that.
+**Not decided:** only the probe of step 1 is done. What follows is how it would be.
 
 A widget of macOS was looked at first (2026-12-28) and dropped: the system limits how often a widget is refreshed, to [about 40 to 70 times a day](https://developer.apple.com/documentation/widgetkit/keeping-a-widget-up-to-date) while its app is not in front, so it would say too late that a session needs me. It would also need its rows drawn a second time in SwiftUI, and a third time for Windows.
 
@@ -1010,9 +1010,9 @@ A widget of macOS was looked at first (2026-12-28) and dropped: the system limit
 
 Each step after the first is a pull request with its tests, and brings the design up to date.
 
-1. [ ] **A probe on macOS** (`probes/m27`), as the window is the risk. High Raven's main window comes to the Space that I look at whenever the app is activated, so the list must take clicks and keys without activating the app. To find out: whether Qt's popup does that or needs native code, whether it shows over an app that fills the screen, where it opens with two monitors, and how it closes, also by a second click on the icon.
+1. [x] **A probe on macOS** (`probes/m27`), as the window was the risk: High Raven's main window comes to the Space that I look at whenever the app is activated, so the list must take clicks and keys without activating the app. It can ([what was seen](platforms.md#macos-a-list-under-an-icon-in-the-menu-bar)), as a tool window with some native code. Qt's own popup, which `PanelPopup` is, gets no keys there. A click on the icon that has just closed the list must not open it again. Two monitors were not tried.
 2. [ ] **The icon:** `TrayIcon` tells of a left click with the place of the icon, on macOS too, and shows its menu at a right click. The switch in the settings. Tests: the switch, both icons at once, and the collector's icon that comes and goes.
-3. [ ] **The list:** a popup beside a place instead of a button, the height that a session list needs, a click that goes to a session, and the settings. Tests: with `InMemoryPanels`, the place at each edge of a screen, the height as sessions come and go, a second click on the icon, a dialog from the menu, and pictures in both themes.
+3. [ ] **The list:** a window of its own kind on macOS beside a place instead of a button, the height that a session list needs, a click that goes to a session, and the settings. Tests: with `InMemoryPanels`, the place at each edge of a screen, the height as sessions come and go, a second click on the icon, a dialog from the menu, and pictures in both themes.
 
 There is no Windows machine for this now, so Windows is tried by me in daily use, and its tests run in CI.
 

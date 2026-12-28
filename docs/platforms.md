@@ -603,7 +603,7 @@ Seen on macOS 27.3 with Qt 6.10.3, 2026-12-28, with [`probes/m27`](../probes/m27
 - **Not with `Qt::WA_ShowWithoutActivating`:** the window was then the key one, but its list got no key.
 - **`NSApp.active` is true meanwhile,** although the other app is in front. So it does not tell whether the user works in the app.
 - **It has to close by itself,** as only a `Qt::Popup` closes at a click elsewhere: when it is no longer the key window. After Esc the keyboard is back at the other app.
-- **By hand,** with real clicks: the list opened under the icon, also over an app that fills the screen and on another Space, where the main window stayed on its own. A click on a row arrived, and the other app stayed in front. A click elsewhere closed the list.
+- **By hand,** with real clicks: the list opened under the icon, also over an app that fills the screen and on another Space, where the main window stayed on its own (as the user saw it: the log does not say). A click on a row arrived, and the other app stayed in front. A click elsewhere closed the list.
 - **A second click on the icon opens the list again,** three times out of three. The press closes it, as the menu bar counts as another app, and 5 to 7 ms later the icon tells of its click, when the list is closed. So a click right after the list closed must not open it. The probe now ignores one within 200 ms.
 - **Not tried:** two monitors, and a right-click on the icon.
 - **An `NSStatusItem` has no place at first.** For a moment after it was made, its window is at the lower left corner of the screen.
