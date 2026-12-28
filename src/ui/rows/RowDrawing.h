@@ -121,8 +121,8 @@ struct RowPart {
                             // (a dot that is a guess too has a broken one)
     bool isSolid = false;   // a badge in its full color, with white text
     bool isRight = false;   // the text ends at the right edge
-    bool isBusy = false;    // a badge with such a dot before its text, or a meter or steps that a
-                            // light band glides along
+    bool isBusy = false;    // a badge with such a dot before its text, or a meter, steps or
+                            // segments that a light band glides along
     qreal share = 0;
     int stepsHeight = 0; // of steps under a meter; 0 for steps alone
     int stepsGap = 0;    // between the two

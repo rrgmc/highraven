@@ -1,0 +1,1 @@
+- The bar of a pull request's checks moves while one of them runs, as the bar of a session's progress does. **Animate sessions at work** in the settings turns off both.

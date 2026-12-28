@@ -373,6 +373,8 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
                 width, isNarrow, style);
     for (size_t i = hasSecond ? 2 : 1; i < lines.size(); ++i)
         arrangeLine(next(lines[i]), lines[i], row, style);
+    if (!m_context.isLive())
+        SessionParts::stopChecks(drawing);
 }
 
 void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,

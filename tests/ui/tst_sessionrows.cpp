@@ -1064,6 +1064,51 @@ private slots:
         QCOMPARE(SessionParts::olderPulls(session, now), 0);
     }
 
+    // The bar moves only while a check runs, and somebody heard of it lately.
+    void barsOfRunningChecksMove()
+    {
+        const Time now = timeFromText(u"2026-03-02T10:00:00Z");
+        PullStatus pull;
+        pull.number = 7;
+        pull.url = "https://github.com/example/shop/pull/7";
+        pull.state = "open";
+        pull.polledAt = now;
+        const RowStyle style{QFont(), QPalette()};
+        const auto moves = [&](int running, int queued) {
+            Checks checks;
+            checks.passed = 2;
+            checks.running = running;
+            checks.queued = queued;
+            checks.total = 2 + running + queued;
+            pull.checks = checks;
+            Session session;
+            session.forge = {{".", "github.com/example/shop", {}, {pull}, {}, {}}};
+            RowDrawing inFull;
+            SessionParts::addReposInFull(inFull, style, 900, session, false, now);
+            RowDrawing summary;
+            RowLine line(summary, style, 0, 900, 0, 20);
+            SessionParts::addPullsSummary(line, session, now);
+            const auto isMoving = [](const RowDrawing &drawing) {
+                const auto bar =
+                    std::ranges::find(drawing.parts, RowPart::Kind::Segments, &RowPart::kind);
+                return bar != drawing.parts.end() && bar->isBusy;
+            };
+            const bool inDetails = isMoving(inFull);
+            if (inDetails != isMoving(summary))
+                qFatal("the list and the details do not agree");
+            SessionParts::stopChecks(inFull);
+            if (isMoving(inFull))
+                qFatal("it moves without a collector");
+            return inDetails;
+        };
+        QVERIFY(moves(1, 0));
+        QVERIFY(moves(1, 5));
+        QVERIFY(!moves(0, 5));
+        QVERIFY(!moves(0, 0));
+        pull.polledAt = now - std::chrono::minutes(11);
+        QVERIFY(!moves(1, 0));
+    }
+
     // Commits that are not pushed: the details say so, and a list only in the tooltip.
     void unpushedCommits()
     {

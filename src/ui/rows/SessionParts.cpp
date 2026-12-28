@@ -414,6 +414,9 @@ QString toolTipOf(const TagStatus &tag)
     return parts.join(u" · "_s) + "\n"_L1 + tag.url;
 }
 
+// Checks that run are polled every minute, or every 5 with little quota left. After longer than
+// this, nobody knows whether they still do.
+constexpr auto kChecksGoOn = std::chrono::minutes(10);
 constexpr int kBarWidth = 56;
 constexpr int kBarHeight = 5;
 constexpr int kStepsUnderHeight = 3; // so that both fit in a line of text
@@ -463,6 +466,8 @@ void addChecks(RowLine &line, const std::optional<Checks> &checks, bool showsPas
         return; // the time left says nothing without it
     bar->segments = std::move(segments);
     bar->toolTip = toolTip;
+    // Those that only wait in a queue do not move it.
+    bar->isBusy = checks->running > 0 && now - polledAt < kChecksGoOn;
     // Whole or not at all.
     const auto add = [&](const QString &what, Look look) {
         if (line.room() < line.textWidth(what, look))
@@ -1177,6 +1182,14 @@ void SessionParts::addReposInFull(RowDrawing &drawing, const RowStyle &style, in
             drawing.height += height;
             addItemInFull(line, item, chipWidth, stateWidth, now);
         }
+    }
+}
+
+void SessionParts::stopChecks(RowDrawing &drawing)
+{
+    for (RowPart &part : drawing.parts) {
+        if (part.kind == RowPart::Kind::Segments)
+            part.isBusy = false;
     }
 }
 
