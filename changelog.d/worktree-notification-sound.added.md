@@ -1,0 +1,1 @@
+- The notifications of a computer have sounds that I can choose: **Sounds**, under **Notifications** in **File > Settings…**, has one for questions, one for failed turns and stuck sessions, and one for everything else. **Try** shows an example. On macOS notifications were always silent before.

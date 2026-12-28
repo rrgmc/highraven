@@ -1,0 +1,1 @@
+- On Windows, only the notifications of questions, failed turns and stuck sessions make a sound at first, no longer all of them.

@@ -470,10 +470,28 @@ private slots:
             QVERIFY(notify->isChecked() && onlyInUse->isChecked());
             notify->setChecked(false);
             QVERIFY(!onlyInUse->isEnabled());
+            auto *questions = dialog->findChild<QComboBox *>("soundOfQuestions");
+            auto *tryIt = dialog->findChild<QPushButton *>("soundOfQuestionsTry");
+            QCOMPARE(questions->currentText(), "Default");
+            QVERIFY(!questions->isEnabled() && !tryIt->isEnabled());
             notify->setChecked(true);
             onlyInUse->setChecked(false);
+            questions->setCurrentIndex(2); // the first of the system's list
+            tryIt->click();
+            auto *others = dialog->findChild<QComboBox *>("soundOfOthers");
+            QCOMPARE(others->currentText(), "None");
+            others->setCurrentText("Default");
+            dialog->findChild<QComboBox *>("soundOfFailures")->setCurrentText("None");
         }));
         QVERIFY(notices.isOn());
+        const QString first = systemSounds().first().name;
+        QCOMPARE(notices.sounds(),
+                 (NoticeSounds{.questions = first, .failures = {}, .others = kDefaultSound}));
+        QTRY_COMPARE(shown.titles(), QStringList{"An example"});
+        {
+            const QMutexLocker lock(&shown.mutex);
+            QCOMPARE(shown.sounds, QStringList{first});
+        }
         QCOMPARE(notices.machines(), QStringList());
         // Those that are chosen are offered, also with no session of theirs.
         QVERIFY(notices.setMachines({"laptop", "desk", "attic"}));
