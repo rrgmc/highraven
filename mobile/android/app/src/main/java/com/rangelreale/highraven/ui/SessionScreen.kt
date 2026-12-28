@@ -642,7 +642,7 @@ private fun About(session: Session, news: Instant?, now: Instant) = Section(stri
     if (news != null) News(news, isOver = !session.isUnseen, now)
 }
 
-/** What the bold title of its row says. It goes soon after the page was opened, and leaves its place empty, so that nothing moves. */
+/** What the badge "New" in its row says. It goes soon after the page was opened, and leaves its place empty, so that nothing moves. */
 @Composable
 private fun News(since: Instant, isOver: Boolean, now: Instant) {
     Column(if (isOver) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier) {

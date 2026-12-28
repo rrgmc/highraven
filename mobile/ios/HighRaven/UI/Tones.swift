@@ -64,6 +64,8 @@ extension Color {
     /// Of the bell of a session that sent a notification: yellow, not the amber of `Tone.attention`, and dark
     /// enough on white.
     static let notified = Color(light: 0xB88700, dark: 0xFACC15)
+    /// Of the badge "New", under white text.
+    static let news = Color(light: 0x2563EB, dark: 0x2563EB)
 }
 
 extension Tone {

@@ -8,7 +8,7 @@
         "now": "2026-12-18T12:00:00.000Z",
         "utc_offset": "+01:00"
       },
-      "expected": {"bold": true, "tooltip": "New since you last looked (news from 11:26)", "said": "New since you last looked"}
+      "expected": {"badge": "New", "tooltip": "New since you last looked (news from 11:26)", "said": "New since you last looked"}
     },
     {
       "name": "a finished turn that I have seen",
@@ -17,7 +17,7 @@
         "now": "2026-12-18T12:00:00.000Z",
         "utc_offset": "+01:00"
       },
-      "expected": {"bold": false, "tooltip": null, "said": null}
+      "expected": {"badge": null, "tooltip": null, "said": null}
     },
     {
       "name": "it needs me, and I have not seen it",
@@ -26,7 +26,7 @@
         "now": "2026-12-18T12:00:00.000Z",
         "utc_offset": "+01:00"
       },
-      "expected": {"bold": true, "tooltip": "New since you last looked (news from 11:26)", "said": "New since you last looked"}
+      "expected": {"badge": "New", "tooltip": "New since you last looked (news from 11:26)", "said": "New since you last looked"}
     },
     {
       "name": "it needs me, and I have seen it",
@@ -36,7 +36,7 @@
         "now": "2026-12-18T12:00:00.000Z",
         "utc_offset": "+01:00"
       },
-      "expected": {"bold": false, "tooltip": null, "said": null}
+      "expected": {"badge": null, "tooltip": null, "said": null}
     },
     {
       "name": "it is at work again since the news",
@@ -45,7 +45,7 @@
         "now": "2026-12-18T12:00:00.000Z",
         "utc_offset": "+01:00"
       },
-      "expected": {"bold": true, "tooltip": "New since you last looked (news from 11:26)", "said": "New since you last looked"}
+      "expected": {"badge": "New", "tooltip": "New since you last looked (news from 11:26)", "said": "New since you last looked"}
     },
     {
       "name": "the news is from another day",
@@ -54,7 +54,7 @@
         "now": "2026-12-18T12:00:00.000Z",
         "utc_offset": "+01:00"
       },
-      "expected": {"bold": true, "tooltip": "New since you last looked (news from Dec 17 23:59)", "said": "New since you last looked"}
+      "expected": {"badge": "New", "tooltip": "New since you last looked (news from Dec 17 23:59)", "said": "New since you last looked"}
     },
     {
       "name": "a stale session",
@@ -63,7 +63,7 @@
         "now": "2026-12-18T12:00:00.000Z",
         "utc_offset": "+01:00"
       },
-      "expected": {"bold": true, "tooltip": "New since you last looked (news from Dec 17 11:00)", "said": "New since you last looked"}
+      "expected": {"badge": "New", "tooltip": "New since you last looked (news from Dec 17 11:00)", "said": "New since you last looked"}
     },
     {
       "name": "an ended session",
@@ -72,7 +72,7 @@
         "now": "2026-12-18T12:00:00.000Z",
         "utc_offset": "+01:00"
       },
-      "expected": {"bold": true, "tooltip": "New since you last looked (news from 11:26)", "said": "New since you last looked"}
+      "expected": {"badge": "New", "tooltip": "New since you last looked (news from 11:26)", "said": "New since you last looked"}
     },
     {
       "name": "a muted session with news",
@@ -82,7 +82,7 @@
         "now": "2026-12-18T12:00:00.000Z",
         "utc_offset": "+01:00"
       },
-      "expected": {"bold": true, "tooltip": "New since you last looked (news from 11:26)", "said": "New since you last looked"}
+      "expected": {"badge": "New", "tooltip": "New since you last looked (news from 11:26)", "said": "New since you last looked"}
     },
     {
       "name": "a muted session",
@@ -91,7 +91,7 @@
         "now": "2026-12-18T12:00:00.000Z",
         "utc_offset": "+01:00"
       },
-      "expected": {"bold": false, "tooltip": null, "said": null}
+      "expected": {"badge": null, "tooltip": null, "said": null}
     }
   ]
 }
