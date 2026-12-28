@@ -82,19 +82,22 @@ For a laptop that leaves home, a second home, or a move to another computer, see
 
 ## Token use
 
-High Raven adds little to what your sessions use. Over 284 sessions of Claude Code on one Mac, in December 2026, it added about 0.7% to the tokens, and about 0.4% to their cost at API prices:
+**Following your sessions costs next to nothing.** The hooks add no tokens. Only the short descriptions of High Raven's three commands do, about 200 in the context of each session. That is all that most sessions ever get: **about 0.06% more tokens**.
 
-| What | Tokens it adds |
-|---|---|
-| Following a session | none |
-| The descriptions of its three commands | about 200 in the context of each session |
-| One report of `/highraven-progress` | one more reading of the whole conversation, nearly all of it from the cache, and about 1,500 that stay in the context |
+**The commands cost more, and only in the sessions where you use them.** Each report of `/highraven-progress` or `/highraven-summary` is a turn of that session, so it reads the whole conversation again, nearly all of it from the cache.
 
-Nearly all of the 0.7% came from `/highraven-progress`. The nine sessions that used the commands in real work cost about 2% more. A session that mostly waits can go far above that, as the reports are then most of what it does.
+Measured in Claude Code on one Mac, in December 2026:
+
+| Sessions | Added tokens | Added cost, at API prices |
+|---|---|---|
+| 255 that used no command | 0.06% | 0.05% |
+| 9 that used the commands, mostly `/highraven-progress` every 10 minutes | 2.8% | 1.5% |
+
+Among those nine, the added cost went from 0.1% in long, busy sessions to 19% in a short one that mostly waited.
 
 To use less, choose a longer interval, such as `/highraven-progress every 30 minutes`. Or have the collector write the reports, with a short call to a small model outside the session: in its **Settings…**, on the page **Summaries**, turn on **How far it is, and the time left**. It knows less about the session than the command does.
 
-These figures were read from the transcripts of the sessions, and the one for the descriptions is an estimate. Codex and Antigravity were not measured.
+These figures were read from the transcripts of the sessions, and the size of the descriptions is an estimate. Codex and Antigravity were not measured.
 
 ## What works today
 
