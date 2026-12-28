@@ -85,7 +85,13 @@ bool Session::isProgressOutdated(Time now) const
 
 bool Session::hasReportToShow(Time now) const
 {
-    return progress && !isProgressOutdated(now - kOutdatedReportShows);
+    if (!progress || !wasAskedSinceReport())
+        return progress.has_value();
+    const std::chrono::seconds every(progress->everySeconds);
+    const std::chrono::seconds shows =
+        every.count() > 0 ? kIntervalsShown * every : kOutdatedReportShows;
+    // One that was all done says nothing of what I asked since.
+    return progress->percent != 100 && now < progressAt + shows;
 }
 
 std::optional<ReportSchedule> Session::progressSchedule(Time now) const
@@ -134,9 +140,7 @@ std::optional<ShownProgress> Session::shownProgress(Time now) const
     using Source = ShownProgress::Source;
     // In another state the list says where it stopped, not what goes on.
     const Task *step = state == SessionState::Working ? currentTask(tasks) : nullptr;
-    // One that was all done says nothing of what I asked since.
-    const bool hasReport =
-        hasReportToShow(now) && !(wasAskedSinceReport() && progress->percent == 100);
+    const bool hasReport = hasReportToShow(now);
     const bool listIsOld = tasksMayBeOutOfDate();
     if (!hasReport && !step)
         return std::nullopt;
