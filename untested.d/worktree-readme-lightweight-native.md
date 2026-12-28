@@ -1,0 +1,2 @@
+- windows: the steps of the animation, which now paint only the dots and bars, were never compiled or run. Look at `tst_listcolors`, `tst_uisettings` and `tst_hiding`.
+- windows: pages that unload while a dashboard is shown were never compiled or run. Look at `tst_sessionpages`.

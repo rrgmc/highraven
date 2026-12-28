@@ -16,6 +16,7 @@ The [website](https://rrgmc.github.io/highraven/) gives a short tour.
 - **Keeps the story of each session:** its summaries, its task list, its timeline, the tokens it used, and the hours it worked.
 - **Shows as much or as little as you want.** You choose [what each session shows](#as-much-or-as-little-as-you-want), from a title and one line to every branch and check.
 - **Fits the way you work.** Dashboards are made of panels that you arrange, with filters, groups and categories of your own.
+- **Is light, and native everywhere.** Every app is native code for its system, also on [Android and iOS](#light-and-native), and needs little memory and almost no processor time.
 - **Stays on your computers.** There is no account and no cloud service. Prompts, replies, transcripts and tool output never leave the computer where the session runs. [What does](docs/design.md#security-and-privacy) goes to your own collector: titles, states, one-line summaries, the questions that sessions ask, and the like.
 
 ## As much or as little as you want
@@ -79,6 +80,33 @@ High Raven has two apps: **High Raven**, the window with the dashboards, and **H
 5. **Add pull requests and checks**, if you want them: [give the collector a token](docs/install.md#pull-requests-and-checks) for GitHub or GitLab.
 
 For a laptop that leaves home, a second home, or a move to another computer, see [the guide](docs/install.md#a-laptop-away-from-home).
+
+## Light and native
+
+High Raven runs all day beside your agents, so it is made to stay out of their way. No app is a web page in a window: each is native code, written for its system.
+
+| System | Made with |
+|---|---|
+| Windows, macOS, Linux | C++ and Qt, for the window and the collector |
+| Android | Kotlin and Jetpack Compose |
+| iPhone and iPad | Swift and SwiftUI |
+
+The hook that your agents call is a small C++ program of its own, without Qt.
+
+Measured on a Mac with an M2 Pro, in December 2026:
+
+| | Processor, of one core | Memory |
+|---|---|---|
+| The window, in sight, with sessions at work | 1.3% | 82 MB |
+| The window, hidden | less than 0.1% | 82 MB |
+| The collector | 0.4% | 36 MB |
+| The collector's icon in the menu bar | 0.6% | 61 MB |
+
+The window had a small set of invented sessions, and needs more memory with many: 192 MB in one real case, with version 1.12.0. The collector and its icon are those of 1.12.0, following real sessions. The other systems and the phone apps were not measured.
+
+On Windows and macOS, the window can also show [a session's page in a tab](docs/design.md#the-page-in-a-tab). Only that uses a browser engine, Chromium. It makes the installed app about 500 MB larger on macOS, but does not run before you open a page, and a page is unloaded a minute after you leave it. About 70 MB of memory then stay in use until you quit High Raven.
+
+To save a little more, turn off **Animate sessions at work** in **File > Settings… > Appearance**.
 
 ## Token use
 
