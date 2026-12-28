@@ -37,11 +37,12 @@ bool NoticeMarks::remove(const QList<qint64> &notices)
     return m_marks.removeIf(isOver) > 0;
 }
 
-bool NoticeMarks::look(const QString &id, const Session *session)
+bool NoticeMarks::look(const QString &id, const Session *session, qint64 upToNotice)
 {
     QList<qint64> over;
     for (Mark &mark : m_marks) {
-        if (mark.notice.sessionId == id && isMatterOver(mark.notice.kind, session, mark.wasTrue))
+        if (mark.notice.sessionId == id && mark.notice.id <= upToNotice &&
+            isMatterOver(mark.notice.kind, session, mark.wasTrue))
             over.append(mark.notice.id);
     }
     return !over.isEmpty() && remove(over);

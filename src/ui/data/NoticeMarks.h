@@ -26,8 +26,9 @@ public:
     bool add(const Notice &notice, Time now);
     // The user acted on them, on any device (docs/collector.md, "Handled on one device").
     bool remove(const QList<qint64> &notices);
-    // Takes away what is over, by the session as it is now: null for one that is hidden or gone.
-    bool look(const QString &id, const Session *session);
+    // Takes away what is over, by the session: null for one that is hidden or gone. It is as new as
+    // the notice `upToNotice`, so it says nothing of a later one.
+    bool look(const QString &id, const Session *session, qint64 upToNotice);
 
     // Those that may have a mark.
     QSet<QString> sessions() const;
