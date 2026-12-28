@@ -46,9 +46,10 @@ public:
 
     // The notice comes as it is, and is made into text here, at the last moment. On failure gives
     // false and says why in `error`. `name` is for withdraw(), and of none that shows now. The
-    // action takes no room where the system has a place for it that is out of sight.
+    // action takes no room where the system has a place for it that is out of sight. `sound` is one
+    // of SystemSounds.h, and empty for none. The user can turn sounds off in the system too.
     virtual bool show(const Notice &notice, const NoticeAction &action, const QString &name,
-                      QString *error) = 0;
+                      const QString &sound, QString *error) = 0;
     // Takes away those that still show, on the screen or in the system's list. Also those of an
     // earlier run, but not on Linux.
     virtual void withdraw(const QStringList &names) = 0;

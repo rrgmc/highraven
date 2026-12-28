@@ -55,6 +55,7 @@ private slots:
     void aRestartLosesAndRepeatsNothing();
     void eachWaitOnce();
     void onlySomeMachines();
+    void makesTheSoundOfItsKind();
     void leavesOutWhatIsOld();
     void isTurnedOff();
     void worksAtOnceAfterAMove();
@@ -131,6 +132,7 @@ void ShownNoticesTest::init()
     m_known.clear();
     m_shown.list.clear();
     m_shown.names.clear();
+    m_shown.sounds.clear();
     m_shown.withdrawn.clear();
     m_shown.setting = Notifier::Setting::On;
     m_shown.fails = false;
@@ -244,6 +246,38 @@ void ShownNoticesTest::onlySomeMachines()
     QTRY_COMPARE(m_shown.titles(), QStringList{u"here"_s});
     startAndWait(); // it is remembered
     QCOMPARE(m_notices->machines(), QStringList{u"Laptop"_s});
+}
+
+void ShownNoticesTest::makesTheSoundOfItsKind()
+{
+    addCollector(u"home"_s);
+    startAndWait();
+    int count = 0;
+    // The sound of the next one of this kind.
+    const auto soundOf = [&](const QString &kind) {
+        const QString name = u"n%1"_s.arg(++count);
+        Notice next = notice(name, name);
+        next.kind = kind;
+        m_collectors[0]->board->addNotice(next);
+        const auto isThere = [&] { return m_shown.titles().contains(name); };
+        if (!waitUntil(isThere))
+            return u"it did not show"_s;
+        const QMutexLocker lock(&m_shown.mutex);
+        return m_shown.sounds.last();
+    };
+    // At first, those that need the user.
+    for (const QString &kind : {u"needs_input"_s, u"may_need_input"_s, u"error"_s, u"stuck"_s})
+        QCOMPARE(soundOf(kind), kDefaultSound);
+    for (const QString &kind : {u"pr_merged"_s, u"ci_failed"_s, u"turn_finished"_s})
+        QCOMPARE(soundOf(kind), QString());
+    const NoticeSounds chosen{.questions = u"one"_s, .failures = {}, .others = u"two"_s};
+    QVERIFY(m_notices->setSounds(chosen));
+    QCOMPARE(soundOf(u"needs_input"_s), u"one"_s);
+    QCOMPARE(soundOf(u"may_need_input"_s), u"one"_s);
+    QCOMPARE(soundOf(u"error"_s), QString());
+    QCOMPARE(soundOf(u"pr_merged"_s), u"two"_s);
+    startAndWait(); // they are remembered
+    QCOMPARE(m_notices->sounds(), chosen);
 }
 
 // After a sleep, the collector tells of the last hour.

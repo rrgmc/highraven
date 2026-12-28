@@ -41,6 +41,7 @@ private slots:
     void registersTheApp();
     void writesTheToast();
     void offersTheActionInItsMenu();
+    void namesItsSound();
     void leavesOutWhatXmlCannotHold();
     void leavesOutWhatIsMissing();
     void tagsAreShort();
@@ -117,6 +118,24 @@ void ToastSetupTest::offersTheActionInItsMenu()
     QVERIFY2(!xml.hasError(), qPrintable(xml.errorString()));
     QCOMPARE(count, 1);
     QVERIFY(!toast::xml(notice).contains("<action"_L1));
+}
+
+void ToastSetupTest::namesItsSound()
+{
+    Notice notice;
+    notice.kind = u"pr_merged"_s;
+    notice.sessionId = u"claude:1"_s;
+    QVERIFY(!toast::xml(notice).contains("<audio"_L1)); // the usual one
+    QVERIFY(!toast::xml(notice, {}, {}, u"of another system"_s).contains("<audio"_L1));
+    QVERIFY(toast::xml(notice, {}, {}, u"Notification.IM"_s)
+                .contains("<audio src=\"ms-winsoundevent:Notification.IM\"/>"_L1));
+    const NoticeAction action{u"Open in Claude"_s, u"claude://b"_s};
+    const QString text = toast::xml(notice, action, {}, QString());
+    QXmlStreamReader xml(text);
+    while (!xml.atEnd())
+        xml.readNext();
+    QVERIFY2(!xml.hasError(), qPrintable(xml.errorString()));
+    QVERIFY2(text.contains("<audio silent=\"true\"/>"_L1), qPrintable(text));
 }
 
 void ToastSetupTest::leavesOutWhatXmlCannotHold()

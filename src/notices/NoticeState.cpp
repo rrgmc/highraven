@@ -50,6 +50,7 @@ NoticeState::NoticeState(const AppPaths &paths)
     const QJsonObject json = read(m_file);
     m_off = json.value("off"_L1).toBool();
     m_always = json.value("always"_L1).toBool();
+    m_sounds = NoticeSounds::fromJson(json.value("sounds"_L1).toObject());
     m_machines = toTexts(json.value("machines"_L1));
     m_shown = toTexts(json.value("shown"_L1));
     const QJsonArray showing = json.value("showing"_L1).toArray();
@@ -108,6 +109,7 @@ bool NoticeState::save(QString *error)
         showing.append(one.toJson());
     const QJsonObject json{{"off"_L1, m_off},
                            {"always"_L1, m_always},
+                           {"sounds"_L1, m_sounds.toJson()},
                            {"machines"_L1, QJsonArray::fromStringList(m_machines)},
                            {"shown"_L1, QJsonArray::fromStringList(m_shown)},
                            {"showing"_L1, showing},
