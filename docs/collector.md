@@ -412,7 +412,7 @@ Each session's repositories show their pull request and its checks. Sessions rep
 - **A [secondary](one-app.md#when-it-works-and-when-it-is-quiet) asks only while somebody follows it** ([`PUT /following`](protocol.md#following)), or every token would be used twice at home. Quiet, it asks nothing, not even whether a token works, and shows what it knew. When the first one follows, it asks at once. A primary always asks.
 - The poller ticks every 15 s on its own, off the main tick, with at most one query per token. Each query runs on a thread of its own, for at most 60 s, and stopping the collector drops it.
 - With more to ask than fits in one query, the longest waiting comes first. What was asked in vain goes to the back.
-- **Time left:** how long each check took when it last passed, less how long it has run, and the longest of those. Shown only when every running check has one.
+- **Time left:** how long each check took when it last passed, less how long it has run, and the longest of those. Shown only when every running check has one. A check that runs longer than it last took has none, since nobody knows when it ends. Before, it counted as 0 s, and a job of 13 minutes at most said "<1 min" from then on, also after 22 minutes.
 
 ### Tags
 

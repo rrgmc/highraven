@@ -57,7 +57,7 @@ void CheckSummaryTest::knowsTheTimeLeftOnlyWhenAllDo()
 {
     QVERIFY(!summaryOf(kChecks, {{u"build"_s, 120}}, kNow)->etaSeconds);
     const QList<ForgeCheck> one{kChecks.at(2)};
-    QCOMPARE(summaryOf(one, {{u"test (linux)"_s, 60}}, kNow)->etaSeconds, 0); // overdue
+    QVERIFY(!summaryOf(one, {{u"test (linux)"_s, 60}}, kNow)->etaSeconds); // overdue
     QCOMPARE(summaryOf(one, {{u"test (linux)"_s, 60}}, kNow - 10min)->etaSeconds, 60);
     ForgeCheck noStart = kChecks.at(2);
     noStart.startedAt = kNoTime;
