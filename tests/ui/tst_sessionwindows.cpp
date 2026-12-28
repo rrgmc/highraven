@@ -1514,6 +1514,7 @@ private slots:
         auto *sessions = window.findChild<RowListView *>("sessionList");
         auto *activity = window.findChild<RowListView *>("activityList");
         QVERIFY(sessions && activity);
+        QVERIFY(showTab(&window, "Activity"));
         QTRY_VERIFY(sessions->model()->rowCount() > 10 && activity->model()->rowCount() > 10);
         QVERIFY(window.findChild<CollectorButton *>()->isVisible());
 

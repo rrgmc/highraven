@@ -9,6 +9,7 @@
 #include <QMenu>
 #include <QModelIndex>
 #include <QPoint>
+#include <QTabWidget>
 #include <QTimeZone>
 
 #include <chrono>
@@ -46,6 +47,21 @@ inline QModelIndex indexOf(const QAbstractItemView *view, const QString &text)
 inline QPoint middleOf(const QAbstractItemView *view, const QString &text)
 {
     return view->visualRect(indexOf(view, text)).center();
+}
+
+// Brings the tab with this title to the front. A panel loads nothing while its tab is behind
+// another.
+inline bool showTab(const QWidget *window, const QString &title)
+{
+    for (QTabWidget *tabs : window->findChildren<QTabWidget *>()) {
+        for (int index = 0; index < tabs->count(); ++index) {
+            if (tabs->tabText(index) == title) {
+                tabs->setCurrentIndex(index);
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 // The action with this text in a menu or in the menus in it.
