@@ -80,6 +80,25 @@ High Raven has two apps: **High Raven**, the window with the dashboards, and **H
 
 For a laptop that leaves home, a second home, or a move to another computer, see [the guide](docs/install.md#a-laptop-away-from-home).
 
+## Token use
+
+**Following your sessions costs next to nothing.** The hooks add no tokens. Only the short descriptions of High Raven's three commands do, about 200 in the context of each session. That is all that most sessions ever get: **about 0.06% more tokens**.
+
+**The commands cost more, and only in the sessions where you use them.** Each report of `/highraven-progress` or `/highraven-summary` is a turn of that session, so it reads the whole conversation again, nearly all of it from the cache.
+
+Measured in Claude Code on one Mac, in December 2026:
+
+| Sessions | Added tokens | Added cost, at API prices |
+|---|---|---|
+| 255 that used no command | 0.06% | 0.05% |
+| 9 that used the commands, mostly `/highraven-progress` every 10 minutes | 2.8% | 1.5% |
+
+Among those nine, the added cost went from 0.1% in long, busy sessions to 19% in a short one that mostly waited.
+
+To use less, choose a longer interval, such as `/highraven-progress every 30 minutes`. Or have the collector write the reports, with a short call to a small model outside the session: in its **Settings…**, on the page **Summaries**, turn on **How far it is, and the time left**. It knows less about the session than the command does.
+
+These figures were read from the transcripts of the sessions, and the size of the descriptions is an estimate. Codex and Antigravity were not measured.
+
 ## What works today
 
 High Raven is young, and still changes from release to release.
