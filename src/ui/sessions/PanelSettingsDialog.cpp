@@ -36,7 +36,7 @@ using namespace Qt::StringLiterals;
 namespace
 {
 
-constexpr int kPreviewHeight = 230;
+constexpr int kPreviewHeight = 190;
 
 } // namespace
 
