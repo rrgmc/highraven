@@ -126,7 +126,7 @@ The other agents' events are in [other-agents.md](other-agents.md#events). `tool
 | Field | On | What |
 |---|---|---|
 | `stop_reason` | `turn.end` | `end_turn`, `cancelled`, `max_tokens`, `max_turn_requests`, `refusal` or `error` (the Agent Client Protocol's names, plus `error`) |
-| `needs` | `input.required`, `turn.end` | `reason` (`approval`, `plan`, `question`, `confirmation`, `auth`, `other`; an agent's own are prefixed, such as `claude:elicitation`), `message` (the question), `tool`, `subagent_id`, and `can_wait`, `true` when the agent does not stop for the answer ([below](#questions-that-can-wait)). Also `options` and `questions` ([below](#questions)) |
+| `needs` | `input.required`, `turn.end` | `reason` (`approval`, `plan`, `question`, `confirmation`, `auth`, `other`; an agent's own are prefixed, such as `claude:elicitation`), `message` (the question, or [what an approval is for](watcher.md#what-an-approval-is-for)), `tool`, `subagent_id`, and `can_wait`, `true` when the agent does not stop for the answer ([below](#questions-that-can-wait)). Also `options` and `questions` ([below](#questions)) |
 | `failure` | `turn.error`, `turn.end` | [why the turn failed](#why-a-turn-failed) |
 | `tool` | `tool.start`, `tool.end` | the tool's name, as the agent has it |
 | `worry_after_ms` | `tool.start` | for how long silence after it means nothing, when the agent says how long it waits for the tool. Between 1 s and 1 h. The watcher adds what the agent needs beyond its own limit |
