@@ -276,7 +276,7 @@ void PanelSettingsDialog::addView()
         const auto canChooseView = [this] { m_groupView->setEnabled(!m_group->group().isEmpty()); };
         connect(m_group, &GroupEditor::changed, this, canChooseView);
         canChooseView();
-        form->addRow(tr("Show the groups"), m_groupView);
+        form->addRow(tr("Show groups"), m_groupView);
         m_groupIcons = addSwitch(form, tr("Show the icons of the groups"), u"groupIcons"_s,
                                  m_settings.groupIcons);
         m_groupIcons->setToolTip(tr("A project, a machine, an account or an agent has the icon of "

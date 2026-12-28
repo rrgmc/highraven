@@ -498,7 +498,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - **Finished sessions can go first or last** in the order by status (`finished`: `first` or `last`). They are those with the status Ready to archive, Merged, Idle or Ended, and keep the order of their status among themselves. At first each is where its status puts it, so Merged goes before Waiting and Working. It holds within each part of "needs input first", whose last part is always the ended ones. Sessions that are out of my way or hidden stay after the others. It does not move groups by status.
 - **Finishes soonest** puts first the session whose [list of tasks](protocol.md#when-a-list-of-tasks-may-end) may end soonest, at the pace of the steps that it finished, and after them those that it cannot tell of (no list, nothing done yet, a list that is over or may be out of date), by the second order. It goes one way only: the longest first is of no use. The estimate is in the steps' tooltip and the details window ("Its steps may end in about 20 min, at the pace so far"). It counts the time on the clock, waits for me included, since the agent's list does not say what each step spent.
 - **A group can be pinned to the top** from its menu (**Pin to Top**): it goes before the others at its level, whatever their order, with a pin beside its name. An inner group is pinned within the group that holds it. Pinned groups keep the level's order among themselves.
-- **The groups can be columns or tabs:** **Show the groups** has **One under the other** at first, [**Side by side**](#groups-side-by-side), where each group of the first level is a column of its own, and [**Each in a tab**](#groups-in-tabs).
+- **The groups can be columns or tabs:** **Show groups** has **One under the other** at first, [**Side by side**](#groups-side-by-side), where each group of the first level is a column of its own, and [**Each in a tab**](#groups-in-tabs).
 - **The groups can have icons:** with **Show the icons of the groups**, off at first, the heading of a project, a machine, an account or an agent has the icon of its [pill](pills.md) before its name. The other groups have no pill: a category has the dot of its color, and a level of attention always has its icon.
 - **A line of Notifications has the picture** that [the notification](#what-a-notification-looks-like) had, in place of the dot. It is drawn again from the kind and the project of the notice, so a new icon of the project shows in the old lines too.
 - **Panel types are classes behind one interface** (create the widget, read and write settings, describe the filter), listed in a registry, so a new type touches no layout code. Pull requests with CI are the likely next one.
@@ -532,7 +532,7 @@ work   Claude Code                  2 sessions · read 4 min ago
 
 ### Groups side by side
 
-With **Show the groups: Side by side**, the session list shows each group of its first level as a column, as on a board. Any level can make the columns. The other levels stay as headings inside a column. Without groups the choice is disabled, and the list is as ever.
+With **Show groups: Side by side**, the session list shows each group of its first level as a column, as on a board. Any level can make the columns. The other levels stay as headings inside a column. Without groups the choice is disabled, and the list is as ever.
 
 - **Same rows, another place:** the filter, the order, the pinned groups, the menus, the colors, the session layout and the counts are those of the list. A pinned group goes to the left in place of the top, and its menu says **Pin to the Left**. A category without sessions has no column, as it has no heading in the list.
 - **A column keeps its place** when a session starts to need input. The list puts such a group first, but a column that moves sideways is hard to find again, and its heading has the badge. Columns of projects, machines, accounts and agents go by name. The groups inside a column still go as in the list.
@@ -549,7 +549,7 @@ With **Show the groups: Side by side**, the session list shows each group of its
 
 ### Groups in tabs
 
-With **Show the groups: Each in a tab**, the session list shows one group of its first level at a time, with a tab for each. The other levels stay as headings in the tab. What is said of [the columns](#groups-side-by-side) holds here too, except for this:
+With **Show groups: Each in a tab**, the session list shows one group of its first level at a time, with a tab for each. The other levels stay as headings in the tab. What is said of [the columns](#groups-side-by-side) holds here too, except for this:
 
 - **A tab is the heading of its group:** the name, the count, the badges, the color, the icon, the pin and the menu. So the group has no heading in the list under it, and a badge says which tabs have a session that needs input.
 - **They look like no other tabs.** Those of dashboards and panels are blue and round. These are square, in the gray of a heading, and joined to the list, with an edge along the top. A group that has a color in the list has it in its tab too: strong in front, and pale behind.
