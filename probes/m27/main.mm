@@ -222,6 +222,9 @@ int main(int argc, char **argv)
     const auto toggle = [&] {
         if (list.isVisible())
             list.close();
+        // The press on the icon has closed it already, some 5 ms before it comes here.
+        else if (sinceClosed.isValid() && sinceClosed.elapsed() < 200)
+            note(u"the click that closed it"_s);
         else
             list.openAt(iconPlace());
     };
