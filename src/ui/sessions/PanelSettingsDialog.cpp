@@ -11,6 +11,7 @@
 #include "ui/sessions/LayoutPreview.h"
 #include "ui/sessions/SessionLayoutsDialog.h"
 #include "ui/sessions/ValueChip.h"
+#include "ui/style/FlowLayout.h"
 #include "ui/style/Icons.h"
 
 #include <QComboBox>
@@ -190,6 +191,70 @@ void PanelSettingsDialog::addPages()
         addTime(*m_filterSettings.count);
 }
 
+// The order, and what it needs beside it: its direction, or what decides between those that are
+// alike in an order of one way, and for the status where the finished ones go.
+void PanelSettingsDialog::addSorting(CardForm *form)
+{
+    auto *sorting = new QWidget(form);
+    auto *flow = new FlowLayout(sorting, 6); // as the groups above it
+    const auto addBox = [sorting, flow](const QString &name) {
+        auto *box = new QComboBox(sorting);
+        box->setObjectName(name);
+        box->setAttribute(Qt::WA_LayoutUsesWidgetRect);        // in line with the groups
+        box->setSizeAdjustPolicy(QComboBox::AdjustToContents); // "Z to A" becomes "Newest first"
+        flow->addWidget(box);
+        return box;
+    };
+    m_order = addBox(u"order"_s);
+    for (const SessionOrder order : kSessionOrders)
+        m_order->addItem(nameOf(order), int(order));
+    m_order->setCurrentIndex(m_order->findData(int(m_settings.order)));
+    m_direction = addBox(u"direction"_s);
+    m_direction->setAccessibleName(tr("Direction"));
+    m_thenBy = addBox(u"thenBy"_s);
+    m_thenBy->setAccessibleName(tr("Then by"));
+    m_thenBy->setToolTip(tr("What decides between sessions that the first order finds alike."));
+    for (const SessionOrder order : kSecondOrders)
+        m_thenBy->addItem(tr("then %1").arg(nameOf(order)), int(order));
+    m_thenBy->setCurrentIndex(m_thenBy->findData(int(m_settings.thenBy)));
+    m_thenDirection = addBox(u"thenDirection"_s);
+    m_thenDirection->setAccessibleName(tr("Direction of the second order"));
+    m_finished = addBox(u"finished"_s);
+    m_finished->setAccessibleName(tr("Finished sessions"));
+    m_finished->setToolTip(tr("Where the sessions go that are merged, idle or ended."));
+    for (const FinishedPlace place : kFinishedPlaces)
+        m_finished->addItem(nameOf(place), int(place));
+    m_finished->setCurrentIndex(m_finished->findData(int(m_settings.finished)));
+    QSizePolicy policy(QSizePolicy::Preferred, QSizePolicy::Preferred);
+    policy.setHeightForWidth(true);
+    sorting->setSizePolicy(policy);
+    sorting->setFocusProxy(m_order);
+
+    // The names of a direction follow its order: the newest first, or A to Z.
+    const auto showDirection = [](QComboBox *box, SessionOrder order, bool stored) {
+        const bool reversed = box->count() > 0 ? box->currentData().toBool() : stored;
+        const QSignalBlocker quiet(box);
+        box->clear();
+        for (const bool way : {false, true})
+            box->addItem(directionName(order, way), way);
+        box->setCurrentIndex(reversed ? 1 : 0);
+    };
+    const auto showSorting = [this, showDirection] {
+        const auto order = SessionOrder(m_order->currentData().toInt());
+        showDirection(m_direction, order, m_settings.reversed);
+        showDirection(m_thenDirection, SessionOrder(m_thenBy->currentData().toInt()),
+                      m_settings.thenReversed);
+        m_direction->setVisible(canReverse(order));
+        m_thenBy->setVisible(!canReverse(order));
+        m_thenDirection->setVisible(!canReverse(order));
+        m_finished->setVisible(order == SessionOrder::Status);
+    };
+    showSorting();
+    connect(m_order, &QComboBox::currentIndexChanged, this, showSorting);
+    connect(m_thenBy, &QComboBox::currentIndexChanged, this, showSorting);
+    form->addRow(tr("Sort by"), sorting);
+}
+
 // What the lines say, and for a session list its groups and its order.
 void PanelSettingsDialog::addView()
 {
@@ -213,41 +278,7 @@ void PanelSettingsDialog::addView()
                                  m_settings.groupIcons);
         m_groupIcons->setToolTip(tr("A project, a machine, an account or an agent has the icon of "
                                     "its pill beside its name. Customize Pills... changes it."));
-        m_order = new QComboBox(content);
-        m_order->setObjectName(u"order"_s);
-        m_order->setAttribute(Qt::WA_LayoutUsesWidgetRect); // in line with the groups
-        for (const SessionOrder order : kSessionOrders) {
-            m_order->addItem(nameOf(order), int(order));
-            if (order == m_settings.order)
-                m_order->setCurrentIndex(m_order->count() - 1);
-        }
-        m_order->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-        m_direction = new QComboBox(content);
-        m_direction->setObjectName(u"direction"_s);
-        m_direction->setAttribute(Qt::WA_LayoutUsesWidgetRect);
-        m_direction->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-        // Its names follow the order: the newest first, or A to Z.
-        const auto showDirection = [this] {
-            const auto order = SessionOrder(m_order->currentData().toInt());
-            const bool reversed = m_direction->count() > 0 ? m_direction->currentData().toBool()
-                                                           : m_settings.reversed;
-            const QSignalBlocker quiet(m_direction);
-            m_direction->clear();
-            for (const bool way : {false, true})
-                m_direction->addItem(directionName(order, way), way);
-            m_direction->setCurrentIndex(reversed ? 1 : 0);
-            m_direction->setVisible(canReverse(order));
-        };
-        showDirection();
-        connect(m_order, &QComboBox::currentIndexChanged, this, showDirection);
-        auto *sorting = new QWidget(content);
-        auto *sortRow = new QHBoxLayout(sorting);
-        sortRow->setContentsMargins(0, 0, 0, 0);
-        sortRow->addWidget(m_order);
-        sortRow->addWidget(m_direction);
-        sortRow->addStretch(1);
-        sorting->setFocusProxy(m_order);
-        form->addRow(tr("Sort by"), sorting);
+        addSorting(form);
         m_needsInputFirst = addSwitch(form, tr("Needs input first"), u"needsInputFirst"_s,
                                       m_settings.needsInputFirst);
         m_needsInputFirst->setToolTip(tr("Sessions that need input go before the others, and "
@@ -512,6 +543,9 @@ SessionListSettings PanelSettingsDialog::settings() const
         settings.needsInputFirst = m_needsInputFirst->isChecked();
         settings.order = SessionOrder(m_order->currentData().toInt());
         settings.reversed = m_direction->currentData().toBool();
+        settings.thenBy = SessionOrder(m_thenBy->currentData().toInt());
+        settings.thenReversed = m_thenDirection->currentData().toBool();
+        settings.finished = FinishedPlace(m_finished->currentData().toInt());
         settings.layout = m_layout->currentData().toString();
         settings.archived = m_stateFilter->archived() != ValueChip::Choice::Not;
         settings.onlyArchived = m_stateFilter->archived() == ValueChip::Choice::Only;

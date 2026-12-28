@@ -56,6 +56,7 @@ import Testing
         for depth in wanted.group.indices { made.group = made.group.with(wanted.group[depth], at: depth) }
         made.group = made.group.with(nil, at: wanted.group.count)
         (made.order, made.reversed) = (wanted.order, wanted.reversed)
+        (made.thenBy, made.thenReversed, made.finished) = (wanted.thenBy, wanted.thenReversed, wanted.finished)
         made.needsInputFirst = wanted.needsInputFirst
         while made.archivedChoice != wanted.archivedChoice { made.archivedChoice = made.archivedChoice.next }
         for path in wanted.collapsed { made.setCollapsed(path, true) }
