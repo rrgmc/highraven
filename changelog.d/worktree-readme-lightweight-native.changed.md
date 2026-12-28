@@ -1,2 +1,0 @@
-- The window needs far less of the processor while sessions work. The fading dots and the moving bars, in the lists and in the details, now move once and then rest for five seconds.
-- Pages in the built-in browser are unloaded sooner: one stays loaded, and only until no page was looked at for a minute. Both numbers start anew, in **Settings > Opening Sessions > More options**.

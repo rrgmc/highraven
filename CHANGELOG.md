@@ -4,6 +4,65 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.13.0] - 2026-12-28
+
+### Added
+
+- The Android and iOS apps can sum up all pull requests of a session in one line too: choose "Summary in one line" under "Pull requests" in a session layout. Where the line has no room for all of it, problems stay before drafts and merged ones.
+- A session list sorted by work status or by what finishes soonest has a second order, such as the oldest start first. It is beside "Sort by", on the desktop and in the phone apps.
+- A session list sorted by work status can put the finished sessions (merged, idle or ended) first or last.
+- A panel **Session details** can leave out the timeline, or keep it under the other sections when there is room beside them. Both are in **Edit Panel…**.
+- A session layout can sum up all pull requests of a session in one line: how many are open, have a problem or are merged, and one bar with a percentage for the checks of all. Choose "Summary in one line" under "Pull requests".
+- **Animate sessions at work**, in **Settings > Appearance**, turns off the fading dots and the moving bars.
+
+### Changed
+
+- The bar of a pull request's checks shows when CI is done: checks that passed are blue while others still run or wait, and green once all have ended. So are the bars of tags and branches, on the desktop and in the phone apps.
+- A project that nobody worked on for 14 days, and whose sessions are all hidden, is no longer in the filters and in **Customize Pills…**, where a search still finds it. One with an icon or a short text of its own stays. On Android and iOS the filters do the same.
+- The progress that a session reported goes away sooner once you ask the session something else. A report of 100% leaves the details at once, as it already did in the lists. Any other goes three intervals after it, such as 30 minutes for `/highraven-progress every 10 minutes`, or after an hour when it names no interval.
+- Reports of `/highraven-progress` and `/highraven-summary` at an interval pause while a question of the session waits for you in Claude Code's desktop app, so that they do not take it out of the chat again and again. They go on once you answered. It does so once what High Raven installed for the agent is up to date: where the list of coding agents says "out of date", install it again.
+- The layout Compact of the Android and iOS apps shows the pull requests of a session in one line, with one bar for all their checks, and no longer only one with a problem. A Compact that you changed stays as it is.
+- The line of a session shows its progress report and its list of tasks together in two more cases, where one hid the other. After a prompt of yours, a report at an interval stays while the next one is about to come. After the context was compacted, the list stays beside the report, with its count and its pieces grayed. On the desktop, Android and iOS.
+- When the steps of a session may end, and the order **Finishes soonest**, now go by the time that the session worked. The time between two turns, or while it waited for your answer, no longer makes its steps look slow.
+- A session of the Claude app that is done and shows the "Archive session" button now has the status "Ready to archive", in place of "Needs input". It is not counted as one that needs you, and sends no notification for it.
+- A click on a notification stays in the dashboard that you see. It selects the session in a list there, or in a dashboard with a window of its own. When none of these lists has the session, its details window opens, and no other tab comes to the front. The same goes for the list under the bell.
+- A double click in the panels **Activity** and **Notifications** selects the session in a list in the same way. Until now it always opened the details window.
+- The session layout **Full**, which every session list has at first, looks different: the title is on a line of its own, after a colored circle for the agent's state, and the project, account, agent and machine are at the left, after the status. To have it as before, edit it in **View > Session Layouts…**. Layouts that you changed or made stay as they are.
+- The percentage and the time left of a session's progress stand out, in the desktop app and on phones: they are semibold in the list, and large numbers in the details.
+- The time left of a session no longer counts a wait that nobody knows the end of, such as one for a review. It is only of the work that follows, stands still during the wait, and says what it waits for: "~45 min after !123 merges". `/highraven-progress` also asks for a better estimate: from how long the same kind of step took before, worked out anew for each report, with a wait that can be looked up, such as a merge queue, counted by how long it usually takes. This needs what High Raven installed for the agent to be up to date: where the list of coding agents says "out of date", install it again.
+- `/highraven-progress` also says what comes after the current step when the time left covers much more than that step, such as "Accounts page, then 6 more pages". It does so once what High Raven installed for the agent is up to date: where the list of coding agents says "out of date", install it again.
+- The layout Compact shows the pull requests of a session in one line, with one bar for all their checks, and no longer has lines for the branches. A Compact that you changed stays as it is.
+- The window needs far less of the processor while sessions work. The fading dots and the moving bars, in the lists and in the details, now move once and then rest for five seconds.
+- Pages in the built-in browser are unloaded sooner: one stays loaded, and only until no page was looked at for a minute. Both numbers start anew, in **Settings > Opening Sessions > More options**.
+- The Android and iOS apps open on the view that showed last, also after they were closed or not used for a while. Until now they went back to the first view after 10 minutes. The way back from a notification leads to that view too.
+- The dashboard of the first start, and each one that **New Standard Dashboard** makes, has a tab **Session details** on the right, before Activity and Hours. It shows the session that you select in the list. Dashboards that you have already stay as they are.
+- The summary of a session can have a few short lines and bullets, in place of one long paragraph. The details show them as they are, and the lists keep one line. `/highraven-summary` writes them once what High Raven installed for the agent is up to date: where the list of coding agents says "out of date", install it again.
+
+### Fixed
+
+- A report of `/highraven-progress` or `/highraven-summary` no longer makes a question of the session go away. In Claude Code's desktop app the box with the question comes back after the report, and High Raven goes on showing that the session waits for your answer. The box comes back once what High Raven installed for the agent is up to date: where the list of coding agents says "out of date", install it again.
+- The bell in a session's line no longer goes missing when a notification is sent while High Raven loads its sessions, such as right after it connects.
+- The details of a session no longer show two counts that contradict each other, such as "Progress: 5 of 5 done" above "Tasks: 5 of 10 done". A reported count that differs from the list of tasks is only in the note below, and the heading of a list that may be old says "out of date?". On the desktop, Android and iOS.
+- `/highraven-progress` counts only the steps of the session's own list of tasks, and no longer branches or pull requests. Run the agent setup again on each computer to get it.
+- The list of tasks of a session that was closed and opened again no longer stays on the board, half done, after the session went on or finished its work.
+- With the groups side by side, a column no longer moves when one of its sessions needs input. Columns of projects, machines, accounts and agents stay in the order of their names, after the pinned ones.
+- A session in a folder whose `.git` was deleted no longer keeps the old repository's name as its project. It gets the folder's name within 10 minutes, the next time that the session does something.
+- Canceled GitLab jobs no longer show as failed checks while their pipeline goes on without them, such
+  as one that waits for a manual job. They are red only when the pipeline failed or was canceled.
+- On the desktop, a notification no longer disappears right after it shows when the windows hear of its session a moment later than of the notification.
+- On macOS, the arrow beside "Open in Claude" in the session details is no longer cut off at the edge of the button, and the part that opens the menu is wider.
+- The checks of a pull request no longer say "<1 min" for as long as a check runs past its usual time. They then show no time left, since nobody knows it.
+
+### Security
+
+- A second security review looked at what was added since the first one: the phone apps, the pages of sessions and the newer parts of the collector. It found no serious fault, and all 16 findings are fixed ([the list](https://github.com/rrgmc/highraven/blob/master/docs/security-review.md#the-second-review)). The points below are the ones that you may notice.
+- Phones and tablets can no longer get the tokens for GitHub and GitLab. Their apps never used them. If you lost a paired phone earlier, revoke those tokens at GitHub and GitLab.
+- A phone or tablet that you remove from **Paired machines…** deletes its copy of the sessions, and what it shows of them, the next time that it connects.
+- On Windows, an icon from a cloned project, or a command that names a folder on a server, can no longer make High Raven sign in to that server.
+- A file that you download from a session's page is marked as one from the internet, so macOS and Windows check it before it runs.
+- The built-in browser shows a web address with foreign letters in its encoded form, so that it cannot pass for another one. The window for signing in always shows the end of the site's name.
+- More passwords are hidden in titles and questions, such as those in quotes with spaces in them.
+
 ## [1.12.0] - 2026-12-28
 
 ### Changed
