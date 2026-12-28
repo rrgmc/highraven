@@ -1,1 +1,0 @@
-- windows: the two progress bars of the details window were built and drawn only on macOS. Look at `tst_sessionwindows` (`detailsHaveOneCountInTheirHeadings`) and `tst_sessionrows`.

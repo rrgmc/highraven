@@ -1,1 +1,0 @@
-- windows: `ResumedReports` in `src/protocol/Progress` and its use in the watcher and the collector were never compiled there. Look at `tst_event`, `tst_protocolcases`, `tst_sessionqueues` (`theirPause`), `tst_throttle` and `tst_sessiontimeline` (`reportsGoOnAfterAPause`).
