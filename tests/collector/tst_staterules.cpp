@@ -100,6 +100,7 @@ private slots:
     void leadsTo();
     void followsTheWaitOnCi();
     void followsOtherWork();
+    void followsTheOfferToArchive();
     void readsRules();
     void refusesOddRules();
     void looksOftenEnough();
@@ -242,6 +243,23 @@ void StateRulesTest::followsTheWaitOnCi()
     QCOMPARE(ciWaitAfter(end, {}), wait);
     end.stopReason = u"error"_s;
     QCOMPARE(ciWaitAfter(end, {}), QString());
+}
+
+void StateRulesTest::followsTheOfferToArchive()
+{
+    Event end = an(EventType::TurnEnd);
+    end.offersArchive = true;
+    QVERIFY(offersArchiveAfter(end, false));
+    QVERIFY(!offersArchiveAfter(an(EventType::TurnEnd), true));
+    QVERIFY(offersArchiveAfter(an(EventType::TurnIdle), true));
+    QVERIFY(offersArchiveAfter(an(EventType::Summary), true));
+    QVERIFY(offersArchiveAfter(an(EventType::ToolEnd, u"a1"_s), true));
+    for (const EventType type :
+         {EventType::TurnStart, EventType::ToolStart, EventType::ToolEnd, EventType::InputRequired,
+          EventType::TurnError, EventType::SessionStart, EventType::SessionEnd})
+        QVERIFY2(!offersArchiveAfter(an(type), true), qPrintable(toText(type)));
+    end.needs = Needs{u"question"_s, u"Which one?"_s, {}, {}}; // which wins
+    QVERIFY(!offersArchiveAfter(end, false));
 }
 
 void StateRulesTest::followsOtherWork()

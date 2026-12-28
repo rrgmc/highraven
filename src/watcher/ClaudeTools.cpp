@@ -139,4 +139,13 @@ bool questionCanWait(const ToolCall &call)
     return call.tool == u"mcp__ccd_turn__wrap_up" && !call.input[u"blocked"].toBool();
 }
 
+bool offersArchive(const ToolCall &call)
+{
+    if (!questionCanWait(call) || askedQuestion(call).isEmpty())
+        return false;
+    // With another button there is something to decide.
+    const QJsonArray actions = call.input[u"actions"].toArray();
+    return actions.size() == 1 && actions.at(0)[u"action"].toString() == u"archive";
+}
+
 } // namespace highraven

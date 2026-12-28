@@ -104,6 +104,7 @@ QString saying(const Event &event)
     put(said, "stop_reason"_L1, event.stopReason);
     put(said, "wait_pr"_L1, event.waitPr);
     put(said, "background"_L1, event.background);
+    put(said, "offers_archive"_L1, event.offersArchive);
     if (event.runningSubagents)
         said.insert("running_subagents"_L1, *event.runningSubagents);
     if (event.needs)
@@ -415,6 +416,7 @@ void SessionTimeline::act(const Event &event, const Rules &rules)
     m_session.waitPr = wait;
     m_session.background = hasOtherWorkAfter(event, m_session.background);
     m_session.stopReason = stopReasonAfter(event, m_session.stopReason);
+    m_session.offersArchive = offersArchiveAfter(event, m_session.offersArchive);
 
     Situation before;
     if (!isFirst)

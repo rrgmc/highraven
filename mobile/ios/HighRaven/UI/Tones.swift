@@ -85,7 +85,8 @@ extension Tone {
             case .pullBlocked: .bad
             case .readyToMerge, .yourTurn: .good
             case .notLanded: .notLanded
-            case .merged: .merged
+            // It is done, as a merged one is.
+            case .readyToArchive, .merged: .merged
             case .waiting: .elsewhere
             case .working: .busy
             // One that is set aside is not to stand out.

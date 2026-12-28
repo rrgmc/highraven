@@ -65,6 +65,7 @@ private slots:
     void anEndBeforeItsStartLeavesNoneOpen();
     void endsAWaitOnCiAtItsLimit();
     void endsAWaitOnCiForAReason();
+    void offersToBeArchived();
     void otherWorkKeepsItInTheBackground();
     void aQuestionCanWaitForASubagent();
     void aQuestionCanWaitForCi();
@@ -378,6 +379,21 @@ void SessionTimelineTest::endsAWaitOnCiForAReason()
     // About another pull request than the one it waits for now.
     merged.waitPr = u"https://github.com/example/shop/pull/3"_s;
     QCOMPARE(after(events + QList{merged}).session().state, State::Background);
+}
+
+void SessionTimelineTest::offersToBeArchived()
+{
+    Script s(u"s1"_s);
+    Event end = s.turnEnd(kNoon + 1min);
+    end.offersArchive = true;
+    QList<Event> events{s.turn(kNoon), end};
+    const SessionTimeline before = after(events);
+    QCOMPARE(before.session().state, State::Finished);
+    QVERIFY(before.session().offersArchive);
+    QVERIFY(!before.session().needs);
+    QVERIFY(SessionTimeline::fromBase(before.toBase()).session().offersArchive);
+    events << s.turn(kNoon + 2min);
+    QVERIFY(!after(events).session().offersArchive);
 }
 
 void SessionTimelineTest::otherWorkKeepsItInTheBackground()

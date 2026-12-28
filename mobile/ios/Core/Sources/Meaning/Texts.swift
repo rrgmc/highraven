@@ -41,6 +41,7 @@ public enum Texts {
         case .yourTurn: "Draft or no checks"
         case .notLanded: "Not landed"
         case .setAside: "Set aside"
+        case .readyToArchive: "Ready to archive"
         case .merged: "Merged"
         case .waiting: "Waiting"
         case .working: "Working"

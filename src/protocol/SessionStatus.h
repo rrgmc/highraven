@@ -18,17 +18,18 @@ struct Session;
 // status is made from it and from what the forges say of the session's work.
 struct SessionStatus {
     enum class Kind {
-        NeedsYou,     // it asks something, or its turn failed
-        PullBlocked,  // it stopped, and its pull request cannot go on
-        ReadyToMerge, // a pull request only has to be merged
-        YourTurn,     // a pull request that is a draft, or has no check that passed
-        NotLanded,    // it stopped, with work on a branch that has no pull request
-        SetAside,     // it needs me, and I said that I see to it later
-        Merged,       // every pull request is merged, and nothing is left open
-        Waiting,      // on a forge, or on a review
-        Working,      // a turn, a subagent or something in the background
-        Idle,         // a finished turn with nothing more to say, or open with no turn yet
-        Ended,        // closed, and there is nothing more to say of it
+        NeedsYou,       // it asks something, or its turn failed
+        PullBlocked,    // it stopped, and its pull request cannot go on
+        ReadyToMerge,   // a pull request only has to be merged
+        YourTurn,       // a pull request that is a draft, or has no check that passed
+        NotLanded,      // it stopped, with work on a branch that has no pull request
+        SetAside,       // it needs me, and I said that I see to it later
+        ReadyToArchive, // it stopped, says that nothing is left to do, and offers to be archived
+        Merged,         // every pull request is merged, and nothing is left open
+        Waiting,        // on a forge, or on a review
+        Working,        // a turn, a subagent or something in the background
+        Idle,           // a finished turn with nothing more to say, or open with no turn yet
+        Ended,          // closed, and there is nothing more to say of it
         Unknown
     };
     enum class Reason {

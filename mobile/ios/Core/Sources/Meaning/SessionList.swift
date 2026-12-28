@@ -121,7 +121,7 @@ extension Session {
         let number = 2 * status.kind.rank + (mayNeedInput ? 1 : 0)
         switch status.kind {
         // There is nothing left to do in it, for me or for the agent.
-        case .merged, .idle, .ended:
+        case .readyToArchive, .merged, .idle, .ended:
             // Further than the ranks of all kinds.
             switch finished {
             case .byStatus: return number

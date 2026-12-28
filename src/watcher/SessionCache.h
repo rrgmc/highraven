@@ -89,6 +89,7 @@ struct CachedSession {
     QStringList options; // as AgentEvent has it, and so the next two
     int questions = 0;
     bool questionCanWait = false;
+    bool offersArchive = false;
     // It was announced already, and waits for its answer while the session goes on.
     bool questionOpen = false;
     // The approvals that wait, with the ID of the call that each is about.

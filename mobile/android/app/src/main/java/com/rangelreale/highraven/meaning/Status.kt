@@ -23,6 +23,9 @@ enum class StatusKind(override val wire: String) : Named {
     /** It needs me, and I said that I see to it later. */
     SetAside("set_aside"),
 
+    /** It stopped, says that nothing is left to do, and offers to be archived in its own app. */
+    ReadyToArchive("ready_to_archive"),
+
     /** Every pull request is merged, and nothing is left open. */
     Merged("merged"),
 

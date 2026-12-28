@@ -114,6 +114,7 @@ struct Session {
     QList<SubagentRun> subagentRuns;
     QString waitPr;          // the CI wait: an address, kWaitOnCi, kWaitOnRun, or empty
     bool background = false; // something else that the last turn started goes on
+    bool offersArchive = false; // as Event has it, until the session goes on
     Time waitSince{};
 
     // Not set for a session that is known only from a summary.

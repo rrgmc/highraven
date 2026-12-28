@@ -1,0 +1,1 @@
+- A session of the Claude app that is done and shows the "Archive session" button now has the status "Ready to archive", in place of "Needs input". It is not counted as one that needs you, and sends no notification for it.
