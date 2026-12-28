@@ -25,14 +25,21 @@ SessionColumnView::SessionColumnView(SessionColumnModel *model, RowDelegate *del
 {
 }
 
+bool SessionColumnView::isHeading(const QModelIndex &index) const
+{
+    return index.isValid() && index.row() == 0 && m_column->showsHeading();
+}
+
 bool SessionColumnView::isStrip() const
 {
-    const SessionRow *heading = m_column->at(0);
+    const SessionRow *heading = m_column->showsHeading() ? m_column->at(0) : nullptr;
     return heading && heading->isCollapsed;
 }
 
 int SessionColumnView::headingHeight() const
 {
+    if (!m_column->showsHeading())
+        return 0;
     return m_rowDelegate->heightOf(m_column->index(0), width(), m_rowDelegate->styleOf(*this));
 }
 
@@ -56,7 +63,7 @@ QModelIndex SessionColumnView::rowBeside(int y, bool isHeading) const
 
 QRect SessionColumnView::visualRect(const QModelIndex &index) const
 {
-    return index.isValid() && index.row() == 0 ? headingRect() : RowListView::visualRect(index);
+    return isHeading(index) ? headingRect() : RowListView::visualRect(index);
 }
 
 QModelIndex SessionColumnView::indexAt(const QPoint &position) const
@@ -68,7 +75,7 @@ void SessionColumnView::scrollTo(const QModelIndex &index, ScrollHint hint)
 {
     if (!index.isValid())
         return;
-    if (index.row() == 0) {
+    if (isHeading(index)) {
         verticalScrollBar()->setValue(0);
         return;
     }
@@ -100,13 +107,15 @@ void SessionColumnView::keyPressEvent(QKeyEvent *event)
     const Qt::KeyboardModifiers modifiers = event->modifiers() & ~Qt::KeypadModifier;
     const bool extends = modifiers == Qt::ShiftModifier;
     const QModelIndex current = currentIndex();
-    if ((!isRight && event->key() != Qt::Key_Left) || !current.isValid() ||
+    // The current row can be in another tab.
+    if ((!isRight && event->key() != Qt::Key_Left) ||
+        (!current.isValid() && m_column->showsHeading()) ||
         (modifiers != Qt::NoModifier && !extends)) {
         RowListView::keyPressEvent(event);
         return;
     }
     const SessionRow *row = m_column->at(current);
-    if (!extends && current.row() > 0 && row->isGroup && row->isCollapsed == isRight)
+    if (!extends && row && !isHeading(current) && row->isGroup && row->isCollapsed == isRight)
         emit expandRequested(current, isRight);
     else
         emit sidewaysPressed(isRight ? 1 : -1, extends);

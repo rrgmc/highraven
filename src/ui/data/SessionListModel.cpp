@@ -259,8 +259,8 @@ private:
             groups.push_back(std::move(group));
         const bool hasOrder = level == GroupLevel::Category || level == GroupLevel::Status ||
                               level == GroupLevel::State || level == GroupLevel::Attention;
-        // A column stays in its place: one that moves sideways is lost from sight.
-        const bool needsInputFirst = !m_settings.isColumn(level);
+        // A column or a tab stays in its place: one that moves sideways is lost from sight.
+        const bool needsInputFirst = !m_settings.isColumn(level) && !m_settings.isTab(level);
         std::ranges::sort(groups, [hasOrder, needsInputFirst](const Group &a, const Group &b) {
             if (a.header.isPinned != b.header.isPinned)
                 return a.header.isPinned;
@@ -365,7 +365,8 @@ private:
             header.path = path + "/"_L1;
         header.path += toText(level) + "="_L1 + QString::fromLatin1(QUrl::toPercentEncoding(value));
         header.key = "/"_L1 + header.path; // no session's ID begins like this
-        header.isCollapsed = m_settings.collapsed.contains(header.path);
+        // A tab is closed by going to another one. In the list the group is as it was.
+        header.isCollapsed = !m_settings.isTab(level) && m_settings.collapsed.contains(header.path);
         header.isPinned = m_settings.pinned.contains(header.path);
     }
 
@@ -584,7 +585,7 @@ void SessionListModel::setAllCollapsed(bool areCollapsed)
     if (areCollapsed) {
         // The inner ones too, so that opening one shows only its groups.
         for (const SessionRow &row : build()) {
-            if (row.isGroup)
+            if (row.isGroup && !m_settings.isTab(row.level))
                 m_settings.setCollapsed(row.path, true);
         }
     }
