@@ -213,10 +213,23 @@ void SessionTextTest::hidesSecrets_data()
     named("--password='hunter2hunter2' fails", "--password='[secret]' fails");
     named("open https://shop.example/a?token=abcd1234&page=2",
           "open https://shop.example/a?token=[secret]&page=2");
+    named("use redis://:hunter2hunter2@db:6379/0", "use redis://[secret]@db:6379/0");
+    named("PASSWORD=Ab$cdefgh1234567 is wrong", "PASSWORD=[secret] is wrong");
+    named("PASSWORD=abcdefgh$MORE(of)it, or not", "PASSWORD=[secret], or not");
+    named("PASSWORD=longenough(99 fails", "PASSWORD=[secret] fails");
+    named("PASSWORD=\"four words, one secret\" fails", "PASSWORD=\"[secret]\" fails");
+    named("PASSWORD=\"a \\\"quoted\\\" one\" fails", "PASSWORD=\"[secret]\" fails");
+    named("PASSWORD='never closed", "PASSWORD='never closed"); // no word of it is long enough
+    named("PASSWORD=\"neverclosed", "PASSWORD=\"[secret]");
+    named("PASSWORD=passw0r! fails", "PASSWORD=[secret] fails");
+    named("(TOKEN=abcd1234)", "(TOKEN=[secret])");
     named("curl -H 'Authorization: Bearer abcdefgh12345678'",
           "curl -H 'Authorization: Bearer [secret]'");
     stays("why does token=readToken(file) fail?");
     stays("PASSWORD=$DB_PASSWORD and token=<your token>");
+    stays("PASSWORD=\"${DB_PASSWORD}\" and token=$(cat token.txt)");
+    stays("TOKEN=[secret] and TOKEN=\"[secret]\", as it was");
+    stays("token=tokens[index] is empty");
     stays("max_tokens=100000000 is too much");
     stays("add bearer authentication-scheme to the API");
     stays("fix the password: reset does nothing");
