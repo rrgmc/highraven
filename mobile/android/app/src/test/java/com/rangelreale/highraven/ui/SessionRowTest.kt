@@ -208,6 +208,10 @@ class SessionRowTest {
         val both = sample("claude:tests").copy(progress = Progress(percent = 70, isGuess = true), progressAt = sample("claude:links").progressAt)
         has(said(both, withAccounts(SessionLook())), "~70%", "1/3 Share the database")
         hasNot(said(both.copy(progress = Progress(percent = 70)), withAccounts(SessionLook())), "70%")
+        // After a compaction the pieces tell no percentage, and the rest is the report's.
+        val lost = both.copy(progress = Progress(percent = 70, etaSeconds = 2400, now = "The indexes"), compactedAt = SampleBoard.now)
+        has(said(lost, withAccounts(SessionLook())), "70%", "1/3 · ~30 min left · The indexes · 10 min")
+        assertEquals(listOf("~30 min left"), marked(lost))
         // Without a time of its own, the checks that run say the least that it takes.
         val links = sample("claude:links")
         val pull = PullStatus(state = "open", checks = Checks(running = 1, etaSeconds = 1700))

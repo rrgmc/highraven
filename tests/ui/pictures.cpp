@@ -1262,6 +1262,10 @@ struct Pictures {
         session.progressAt = now;
         show(session, "own-share");
         take(window, "sessions-tasks-own-share");
+        // Only the pieces and the count are gray, as the report still counts.
+        session.compactedAt = now - std::chrono::minutes(1);
+        show(session, "own-share-out-of-date");
+        take(window, "sessions-tasks-own-share-out-of-date");
         details->close();
         panels.data.put(original);
     }

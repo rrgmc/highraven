@@ -134,13 +134,13 @@ extension ShownProgress {
         let known = joined(toldPercent.map { percentText($0, isGuess: isGuess) }, count, by: " ")
         let left = leftText
         let text = left == nil ? joined(known, step, by: " ") : joined(known, left, step)
-        return isOld && !hasReport ? "\(text) (out of date?)" : joined(text, moment.age(since))
+        return isOld && !isStepReported ? "\(text) (out of date?)" : joined(text, moment.age(since))
     }
 
     /// The same, with what I look for standing out: the percentage and the time left, unless they are old.
     func markedText(_ moment: Moment) -> AttributedString {
         var text = AttributedString(text(moment))
-        if isOld { return text }
+        if isShareOld { return text }
         // Only the count is between them, so the first place is theirs.
         for part in [toldPercent.map { percentText($0, isGuess: isGuess) }, leftText].compactMap({ $0 }) {
             guard let place = text.range(of: part) else { continue }
@@ -149,6 +149,9 @@ extension ShownProgress {
         }
         return text
     }
+
+    /// The count alone may be out of date. Without a report beside it the step says it.
+    private var isOnlyCountOld: Bool { isOld && source == .both && isStepReported }
 
     /// The same for VoiceOver, which would read "2/4" as a fraction, and does not see that the bar is gray.
     func spoken(_ moment: Moment) -> String {
@@ -160,8 +163,8 @@ extension ShownProgress {
             ? age.map { "reported \($0)" } : isOld ? "maybe out of date" : age.map { "for \($0)" }
         let known = joined(
             toldPercent.map { spokenPercent($0, isGuess: isGuess) },
-            total > 0 ? "\(done) of \(total) done" : nil, spokenLeft, step, when,
-            hasReport && isOld ? "before your last prompt" : nil, by: ", ")
+            total > 0 ? "\(done) of \(total) done" + (isOnlyCountOld ? " (maybe out of date)" : "") : nil, spokenLeft, step, when,
+            source == .report && isOld ? "before your last prompt" : nil, by: ", ")
         return "Progress: \(known)"
     }
 
