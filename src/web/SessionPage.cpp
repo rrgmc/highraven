@@ -120,7 +120,7 @@ QWidget *SessionPage::makeRow(const QString &account)
     connect(m_reload, &QAction::triggered, this, &SessionPage::reload);
 
     // Whose page this is: the address came from another computer, and the user may sign in here.
-    m_host = new QLabel(m_address.host(), bar);
+    m_host = new QLabel(shownHost(m_address), bar);
     m_host->setObjectName(u"pageHost"_s);
     m_host->setTextFormat(Qt::PlainText);
     m_host->setContentsMargins(8, 0, 8, 0);
@@ -153,8 +153,8 @@ void SessionPage::showTitle()
     const QString title = m_page->title();
     if (!title.isEmpty() && !url.toString().contains(title))
         setWindowTitle(title);
-    m_host->setText(shownAddress().host());
-    m_host->setToolTip(url.toDisplayString());
+    m_host->setText(shownHost(shownAddress()));
+    m_host->setToolTip(QString::fromLatin1(url.toEncoded(QUrl::RemoveUserInfo)));
 }
 
 void SessionPage::showFailure(const QString &reason)
