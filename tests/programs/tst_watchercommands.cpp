@@ -482,6 +482,7 @@ void WatcherCommandsTest::writesTheSkill()
         // The app takes away the box of a question when a report comes.
         QVERIFY(one.contains("## When a question of yours is still open"));
         QVERIFY(one.contains("`mcp__ccd_turn__wrap_up`"));
+        QVERIFY(one.contains("Also pause the schedule then"));
     }
     QVERIFY(text.contains("`/highraven-summary forever`"));
     QVERIFY(text.contains("`/highraven-summary stop`"));

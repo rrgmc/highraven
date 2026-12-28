@@ -73,6 +73,10 @@ struct CachedSession {
     struct Schedule {
         int everySeconds = 0;
         Time until{}; // or not set, for one that goes on
+        // The interval of one that the agent took off its list, as while a question waits for me.
+        // It counts again when the agent puts it back, which does not say how often.
+        int pausedSeconds = 0;
+        void pause();
         friend bool operator==(const Schedule &, const Schedule &) = default;
     };
     Schedule summarySchedule;

@@ -489,6 +489,10 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
             read.schedule = scheduleOf(skill);
         }
         read.endsSchedule = call.tool == "CronDelete"_L1;
+        if (call.tool == "CronCreate"_L1) {
+            const QJsonObject its = input.value("tool_input"_L1).toObject();
+            read.schedules = ourSkillIn(its.value("prompt"_L1).toString()).report;
+        }
         // The other tool with a question, AskUserQuestion, has its answer once it ends.
         if (call.tool == "mcp__ccd_turn__wrap_up"_L1) {
             read.question = askedQuestion(call);

@@ -146,6 +146,8 @@ The app's box wins when both are there.
 
 **The box goes away when the next prompt comes,** also a scheduled one, and nothing brings it back but another call of the tool. In the transcripts of 2026-12-28, 13 reports of `/highraven-progress` came while such a question was open, 10 of them scheduled. None asked it again, as the skill wanted one line and nothing else. So [the skills](watcher.md#on-demand) now have Claude call the tool again. `AskUserQuestion` is safe: the turn goes on while it waits, and a scheduled prompt comes only between turns.
 
+Tried on 2026-12-28 with `claude -p`, Sonnet and Opus, and a stand-in for the tool, in 10 sessions that stayed open: with a question open, the scheduled run took its task off the list and asked again word for word. After an answer that left work, Claude first put back the same cron line and prompt. It did not after `stop`, nor when nothing was left. Without a question it paused nothing. Not tried in the desktop app.
+
 **An offer to archive the session is no question.** When all is done, the app shows a banner with the button "Archive session". It is the same `wrap_up`, with `"actions": [{"action": "archive"}]`, at times with a `label` too, and an `ask` such as "Archive this session?" in the language of the session. Of 1,996 calls in the transcripts of 2026-12-28 (2.1.358), 85 were such an offer. All had that one action alone, and none had `blocked`.
 
 - The watcher goes by the action, never by the words, and sends [`offers_archive`](protocol.md#fields-by-type) in place of the question. The reply ends with the same words, which are then no question either.

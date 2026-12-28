@@ -113,19 +113,24 @@ Only when the user gave an interval, such as `every 10 minutes`, or `stop`. Use 
 2. For an interval, create a recurring one whose prompt is exactly `%SIGN%%NAME%`, without the interval. Only when the user also wrote `forever`, the prompt is exactly `%SIGN%%NAME% forever`. The shortest interval is one minute.
 3. Only when the user also gave a duration, such as `for 2 hours`: run the command `date` once for the time now, and create a second task that runs once, not recurring, when the duration is over. Its prompt is exactly `%SIGN%%NAME% stop`.
 4. For an interval, reply as above, and do not mention the schedule: all of the reply is shown in High Raven. Only when it could not be set up, add one last line that says so.
-5. For `stop`, reply only with whether there was one to stop.
+5. For `stop`, reply only with whether there was one to stop. One that is paused for an open question counts, and does not go on later.
 
 ## When the work is done
 
-Only when this skill was run as `%SIGN%%NAME%` with nothing after it, and nothing is left of the work that the user asked for: delete each scheduled task of this session whose prompt is exactly `%SIGN%%NAME%` or `%SIGN%%NAME% stop`, with CronList and CronDelete. Then reply as above, and do not mention the schedule.
+Only when this skill was run as `%SIGN%%NAME%` with nothing after it, and nothing is left of the work that the user asked for: delete each scheduled task of this session whose prompt is exactly `%SIGN%%NAME%` or `%SIGN%%NAME% stop`, with CronList and CronDelete. Then reply as above, and do not mention the schedule. While a question of yours is still open, pause it instead, as that section says.
 
 Work is left while a step is still to do, while something runs in the background, or while the work waits for a result or for an answer that it needs to go on. An offer to do more, which the user has not taken up, is not work that is left. When you are not sure, leave the schedule as it is.
 )");
 
-// The desktop app takes the box with the question away as soon as another prompt comes.
+// The desktop app takes the box with the question away as soon as another prompt comes. So the
+// first scheduled report that finds one pauses the schedule: the next ones would do it again.
 const QString kQuestionText = QStringLiteral(R"(## When a question of yours is still open
 
 This report is no answer to it. When your last turn before this report, or before several reports in a row, ended with a question in the app's next-step box (the tool `mcp__ccd_turn__wrap_up` with an `ask`), and the user has not answered it since, the box is gone from the chat now. So put it back: call that tool once more, before your reply, with the same `ask`, word for word, and the same answers and other fields. Then reply as above, and do not write the question in the reply. In any other case do not call that tool for a report.
+
+Also pause the schedule then, as each scheduled report would take the box away again. Only when this skill was run as `%SIGN%%NAME%` or `%SIGN%%NAME% forever` with nothing after it, and before you put the box back: look with CronList for the recurring task of this session with exactly that prompt, note its cron line, and delete it with CronDelete. Leave one for `stop`. With no such task there is nothing to pause. Reply as above, as one that runs at no interval, and do not mention the pause.
+
+It goes on with the next prompt of the user that is not for a report, whatever it says. When work is left after that prompt, or comes with it, the first thing you do in that turn is to create the task again with CronCreate, recurring, with the same cron line and the same prompt. Then do the work, and do not mention it. Do not create it when nothing is left to do, or when `%SIGN%%NAME% stop` or a new interval came meanwhile.
 
 )");
 

@@ -451,9 +451,24 @@ void CachedSession::noteSchedule(const AgentEvent &read)
         if (progressSchedule.everySeconds == 0)
             milestonesReadTo = -1;
     } else if (read.endsSchedule && reportAsked == Report::Summary && !setsSchedule) {
-        // A scheduled run found that the work is done. One of the progress says so in its reply.
-        summarySchedule = {};
+        // A scheduled run found that the work is done, or a question that waits for me. One of the
+        // progress says so in its reply.
+        summarySchedule.pause();
+    } else if (read.schedules != Report::None) {
+        Schedule &schedule =
+            read.schedules == Report::Summary ? summarySchedule : progressSchedule;
+        if (schedule.everySeconds > 0 || schedule.pausedSeconds == 0)
+            return; // it is the one that the prompt has just set up
+        schedule.everySeconds = std::exchange(schedule.pausedSeconds, 0);
+        if (read.schedules == Report::Progress)
+            milestonesReadTo = tokens.readTo();
     }
+}
+
+void CachedSession::Schedule::pause()
+{
+    if (everySeconds > 0)
+        pausedSeconds = std::exchange(everySeconds, 0);
 }
 
 std::optional<std::chrono::milliseconds> CachedSession::untilProgress(std::chrono::minutes interval,
@@ -558,9 +573,11 @@ QJsonObject CachedSession::toJson() const
         json.insert("progress"_L1, progress->toJson());
     put(json, "report_asked"_L1, toText(reportAsked));
     const auto putSchedule = [&json](QLatin1StringView key, const Schedule &schedule) {
-        if (schedule.everySeconds == 0)
+        if (schedule.everySeconds == 0 && schedule.pausedSeconds == 0)
             return;
         QJsonObject its{{"every_seconds"_L1, schedule.everySeconds}};
+        if (schedule.pausedSeconds > 0)
+            its.insert("paused_seconds"_L1, schedule.pausedSeconds);
         put(its, "until"_L1, schedule.until);
         json.insert(key, its);
     };
@@ -678,7 +695,9 @@ CachedSession CachedSession::fromJson(const QJsonObject &json)
     session.reportAsked = reportFromText(json.value("report_asked"_L1).toString());
     const auto scheduleAt = [&json](QLatin1StringView key) {
         const QJsonObject its = json.value(key).toObject();
-        return Schedule{its.value("every_seconds"_L1).toInt(), momentAt(its, "until"_L1)};
+        return Schedule{.everySeconds = its.value("every_seconds"_L1).toInt(),
+                        .until = momentAt(its, "until"_L1),
+                        .pausedSeconds = its.value("paused_seconds"_L1).toInt()};
     };
     session.summarySchedule = scheduleAt("summary_schedule"_L1);
     session.progressSchedule = scheduleAt("progress_schedule"_L1);

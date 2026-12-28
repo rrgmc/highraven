@@ -67,6 +67,8 @@ private slots:
     void theSkillsReply();
     void theProgressSkillsReply();
     void theirSchedule();
+    void theirPause_data();
+    void theirPause();
     void milestones();
     void theSkillsCommand();
     void theSkillWithoutItsName();
@@ -803,6 +805,70 @@ void SessionQueuesTest::theirSchedule()
     QTRY_VERIFY(isDone());
     QCOMPARE(last().progress->until, kNoTime);
     QCOMPARE(m_fixture->cache.find(u"claude:s1"_s)->progressSchedule.everySeconds, 0);
+}
+
+// A question waits for me, so the agent takes the schedule off its list, and puts it back later.
+void SessionQueuesTest::theirPause_data()
+{
+    QTest::addColumn<QString>("skill");
+    QTest::addColumn<QString>("every");  // what its reply says of the interval
+    QTest::addColumn<QString>("before"); // I typed this while it was paused
+    QTest::addColumn<bool>("goesOn");
+    QTest::newRow("progress") << u"/highraven-progress"_s << u" · every 5m"_s << QString() << true;
+    QTest::newRow("summary") << u"/highraven-summary"_s << QString() << QString() << true;
+    QTest::newRow("progress, stopped") << u"/highraven-progress"_s << QString() << u" stop"_s
+                                       << false;
+    QTest::newRow("summary, stopped") << u"/highraven-summary"_s << QString() << u" stop"_s
+                                      << false;
+}
+
+void SessionQueuesTest::theirPause()
+{
+    QFETCH(QString, skill);
+    QFETCH(QString, every);
+    QFETCH(QString, before);
+    QFETCH(bool, goesOn);
+    int number = 0;
+    const auto prompt = [&](const QString &text) {
+        take(hook(++number, u"UserPromptSubmit"_s, {{"prompt"_L1, text}}));
+    };
+    const auto cron = [&](const QString &tool, const QJsonObject &input) {
+        take(hook(++number, u"PostToolUse"_s, {{"tool_name"_L1, tool}, {"tool_input"_L1, input}}));
+    };
+    const auto stop = [&](const QString &reply) {
+        take(hook(++number, u"Stop"_s, {{"last_assistant_message"_L1, reply}}));
+        QTRY_VERIFY(isDone());
+    };
+    const QJsonObject again{{"cron"_L1, "*/5 * * * *"_L1}, {"prompt"_L1, skill}};
+    const auto schedule = [&] {
+        const CachedSession *session = m_fixture->cache.find(u"claude:s1"_s);
+        return skill.endsWith("summary"_L1) ? session->summarySchedule : session->progressSchedule;
+    };
+    prompt(skill + u" every 5m for 2h"_s);
+    cron(u"CronCreate"_s, again);
+    stop(u"60%"_s + every);
+    const CachedSession::Schedule first = schedule();
+    QCOMPARE(schedule().everySeconds, skill.endsWith("summary"_L1) || !every.isEmpty() ? 300 : 0);
+    QVERIFY(isSet(first.until));
+
+    prompt(skill);
+    cron(u"CronDelete"_s, {{"id"_L1, "1"_L1}});
+    stop(u"60%"_s);
+    QCOMPARE(schedule().everySeconds, 0);
+    const Event &paused = m_fixture->sink.events.last();
+    QCOMPARE(paused.progress ? paused.progress->everySeconds : paused.everySeconds, 0);
+    QCOMPARE(paused.progress ? paused.progress->until : paused.until, kNoTime);
+    if (!before.isEmpty()) {
+        prompt(skill + before);
+        stop(u"It is stopped."_s);
+    }
+
+    prompt(u"The first one"_s);
+    cron(u"CronCreate"_s, again);
+    QTRY_VERIFY(isDone());
+    QCOMPARE(schedule().everySeconds, goesOn ? 300 : 0);
+    if (goesOn)
+        QCOMPARE(schedule(), first); // also when it ends
 }
 
 // What it writes between two tools, only while reports come at an interval.
