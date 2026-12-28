@@ -503,6 +503,7 @@ private fun Pull(pull: PullStatus, now: Instant) {
                 if (pull.mergeQueue > 0) {
                     Badge(stringResource(R.string.pull_queue, pull.mergeQueue), Tone.Busy, form = BadgeForm.Outlined)
                 }
+                if (pull.isUnpushed) Badge(stringResource(R.string.pull_unpushed), Tone.Neutral, form = BadgeForm.Outlined)
             }
         }
     }

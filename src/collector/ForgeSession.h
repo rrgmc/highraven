@@ -47,6 +47,8 @@ struct ForgeSession {
     QList<Shown> shown(const ForgeTables &tables) const;
     // Those that are open, and the linked ones that no forge was asked about yet.
     QList<Link> openPulls(const ForgeTables &tables) const;
+    // Whether a line has commits for this pull request that the forge does not have.
+    bool hasUnpushed(const ForgeTables::PullKey &key, const ForgeTables &tables) const;
     // The one that the session waits on: the one that the wait names, or else the only one of its
     // lines. With several the wait cannot be tied to one, and its limit ends it.
     std::optional<ForgeTables::PullKey> waitedPull(const ForgeTables &tables) const;
@@ -72,6 +74,9 @@ QString forgeRepo(const QString &name);
 // Whether the pull request speaks for the line's head commit, so that the commit's own checks say
 // nothing more.
 bool covers(const PullStatus &pull, const ForgeSession::Line &line);
+// Whether the line's head commit is another one than that of its open pull request: one that is not
+// pushed yet, or an older one.
+bool isElsewhere(const PullStatus &pull, const ForgeSession::Line &line);
 bool isOnDefaultBranch(const ForgeSession::Line &line, const ForgeTables &tables);
 
 } // namespace highraven

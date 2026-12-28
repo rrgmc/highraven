@@ -76,6 +76,8 @@ data class PullStatus(
     val mergeable: String = "",
     /** Its place in the merge queue, or 0. */
     val mergeQueue: Int = 0,
+    /** The session has commits for it that the forge does not have, so all this is of an older one. */
+    val isUnpushed: Boolean = false,
     /** "no_access" */
     val status: String = "",
     val checks: Checks? = null,
@@ -99,6 +101,7 @@ data class PullStatus(
         say("review", review)
         say("mergeable", mergeable)
         say("merge_queue", mergeQueue)
+        say("unpushed", isUnpushed)
         say("status", status)
         if (checks != null) put("checks", checks.toJson())
         say("polled_at", polledAt)
@@ -116,6 +119,7 @@ data class PullStatus(
             review = json.text("review"),
             mergeable = json.text("mergeable"),
             mergeQueue = json.count("merge_queue"),
+            isUnpushed = json.flag("unpushed"),
             status = json.text("status"),
             checks = json.checks(),
             polledAt = json.time("polled_at"),

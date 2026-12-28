@@ -124,6 +124,7 @@ QJsonObject PullStatus::toJson() const
     put(json, "review"_L1, review);
     put(json, "mergeable"_L1, mergeable);
     put(json, "merge_queue"_L1, qint64(mergeQueue));
+    put(json, "unpushed"_L1, isUnpushed);
     put(json, "status"_L1, status);
     putChecks(json, checks);
     put(json, "polled_at"_L1, polledAt);
@@ -146,6 +147,7 @@ PullStatus PullStatus::fromJson(const QJsonObject &json)
     pull.review = json.value("review"_L1).toString();
     pull.mergeable = json.value("mergeable"_L1).toString();
     pull.mergeQueue = countAt(json, "merge_queue"_L1);
+    pull.isUnpushed = json.value("unpushed"_L1).toBool();
     pull.status = json.value("status"_L1).toString();
     pull.checks = checksAt(json);
     pull.polledAt = timeAt(json, "polled_at"_L1);

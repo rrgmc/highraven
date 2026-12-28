@@ -337,6 +337,11 @@ QList<Chip> notesOf(const PullStatus &pull)
     return notes;
 }
 
+bool hasUnpushed(const PullStatus &pull)
+{
+    return pull.isOpen() && pull.isUnpushed;
+}
+
 // "merged". Empty for one that no forge told of.
 QString stateOf(const PullStatus &pull)
 {
@@ -357,6 +362,8 @@ QString toolTipOf(const PullStatus &pull)
     const QList<Chip> notes = notesOf(pull);
     for (const Chip &note : notes)
         parts << note.text;
+    if (hasUnpushed(pull))
+        parts << SessionParts::tr("unpushed commits");
     if (pull.status == "no_access"_L1)
         parts << SessionParts::tr("no access");
     return parts.join(u" · "_s) + "\n"_L1 + pull.url;
@@ -975,18 +982,26 @@ void addItemInFull(RowLine &line, const LineItem &item, int chipWidth, int state
     line.skip(chipWidth - line.badgeWidth(number));
     if (stateWidth > 0)
         line.column(stateOf(pull), Look::SmallDim, stateWidth);
-    const SessionParts::RepoLook look;
+    // A list does not say it, since work that goes on has such commits most of the time.
+    const auto addRest = [&](RowLine &to) {
+        if (hasUnpushed(pull)) {
+            if (RowPart *text = to.text(SessionParts::tr("unpushed commits"), Look::SmallDim))
+                text->toolTip = SessionParts::tr("The session has commits that are not pushed yet. "
+                                                 "The checks are of the last one that is.");
+        }
+        addPullState(to, pull, SessionParts::RepoLook(), now);
+    };
     constexpr int kPlenty = 10000;
     RowDrawing measured;
     RowLine rest = line.elsewhere(measured, kPlenty);
-    addPullState(rest, pull, look, now);
+    addRest(rest);
     // The rest gives way only where hardly a word of the title would be left: the tooltip has it.
     const int room = std::max(line.room() - (kPlenty - rest.room()), std::min(70, line.room() / 3));
     if (RowPart *title = line.text(pull.title, Look::Small, room)) {
         title->toolTip = toolTip;
         title->link = link;
     }
-    addPullState(line, pull, look, now);
+    addRest(line);
 }
 
 // "+5 more", in the longest form that leaves room for the line itself.

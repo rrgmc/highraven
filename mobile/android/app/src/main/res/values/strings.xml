@@ -444,6 +444,7 @@
     <string name="review_changes">changes requested</string>
     <string name="review_required">review required</string>
     <string name="pull_conflict">conflict</string>
+    <string name="pull_unpushed">unpushed commits</string>
     <string name="pull_checks_failing">checks failing</string>
     <string name="pull_queue">queue %d</string>
     <!-- Of several pull requests -->

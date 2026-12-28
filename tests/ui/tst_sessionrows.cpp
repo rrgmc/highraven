@@ -1064,6 +1064,47 @@ private slots:
         QCOMPARE(SessionParts::olderPulls(session, now), 0);
     }
 
+    // Commits that are not pushed: the details say so, and a list only in the tooltip.
+    void unpushedCommits()
+    {
+        const Time now = timeFromText(u"2026-03-02T10:00:00Z");
+        PullStatus pull;
+        pull.number = 7;
+        pull.url = "https://github.com/example/shop/pull/7";
+        pull.title = "Search";
+        pull.state = "open";
+        Session session;
+        const RowStyle style{QFont(), QPalette()};
+        const QString said = "unpushed commits";
+        const auto show = [&](bool isInFull) {
+            session.forge = {{".", "github.com/example/shop", {}, {pull}, {}, {}}};
+            RowDrawing drawing;
+            if (isInFull) {
+                SessionParts::addReposInFull(drawing, style, 900, session, false, now);
+            } else {
+                RowLine line(drawing, style, 0, 900, 0, 20);
+                SessionParts::addRepoLine(line, session, {}, 0, now);
+            }
+            return drawing.parts;
+        };
+        const auto says = [&](const std::vector<RowPart> &parts) {
+            return std::ranges::count(parts, said, &RowPart::text);
+        };
+        const auto toolTip = [](const std::vector<RowPart> &parts) {
+            return std::ranges::find(parts, QStringLiteral("#7"), &RowPart::text)->toolTip;
+        };
+        QCOMPARE(says(show(true)), 0);
+        pull.isUnpushed = true;
+        QCOMPARE(says(show(true)), 1);
+        QCOMPARE(says(show(false)), 0);
+        QVERIFY(toolTip(show(true)).contains(said));
+        QVERIFY(toolTip(show(false)).contains(said));
+        // One that is over is not waited for.
+        pull.state = "merged";
+        QCOMPARE(says(show(true)), 0);
+        QVERIFY(!toolTip(show(true)).contains(said));
+    }
+
     // The list has the repositories that the session works in now, and the details window all.
     void activeRepositories()
     {

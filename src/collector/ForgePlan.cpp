@@ -68,8 +68,9 @@ private:
     void addCommit(const QString &repo, const QString &name, const QString &sha, int entry,
                    Time since);
     // `waitSince` is set when a session waits on it, `stoppedAt` when the session has stopped.
+    // `mayBePushed` when one at work has commits for it that are not pushed yet.
     void addPull(const ForgeTables::PullKey &key, const QString &name, int entry, Time waitSince,
-                 Time stoppedAt);
+                 Time stoppedAt, bool mayBePushed = false);
     // `since` is when it was last asked about.
     void askPull(const ForgeTables::PullKey &key, const QString &name, int entry, Time since);
     std::chrono::milliseconds interval(int entry, bool isActive) const
@@ -103,7 +104,8 @@ void Planner::add(const ForgeSession &session)
         const auto own = session.pullOf(line, m_tables);
         addLine(line, own);
         if (own)
-            addPull(*own, line.name, line.entry, waitSince(*own), stoppedAt);
+            addPull(*own, line.name, line.entry, waitSince(*own), stoppedAt,
+                    !isSet(stoppedAt) && session.hasUnpushed(*own, m_tables));
     }
     for (const ForgeSession::Link &link : session.links)
         addPull(link.pull, link.name, link.entry, waitSince(link.pull), stoppedAt);
@@ -165,7 +167,7 @@ void Planner::addCommit(const QString &repo, const QString &name, const QString 
 }
 
 void Planner::addPull(const ForgeTables::PullKey &key, const QString &name, int entry,
-                      Time waitSince, Time stoppedAt)
+                      Time waitSince, Time stoppedAt, bool mayBePushed)
 {
     Time since{};
     if (const auto pull = m_tables.pulls.constFind(key); pull != m_tables.pulls.constEnd()) {
@@ -179,7 +181,8 @@ void Planner::addPull(const ForgeTables::PullKey &key, const QString &name, int 
         if (pull->isSettled
                 ? !(isSet(waitSince) && since < waitSince)
                 : !isAfterStop &&
-                      !isDue(since, interval(entry, isWaitedFor || isMoving(status)), m_now))
+                      !isDue(since, interval(entry, isWaitedFor || mayBePushed || isMoving(status)),
+                             m_now))
             return;
     }
     askPull(key, name, entry, since);
@@ -221,6 +224,14 @@ void Planner::addLine(const ForgeSession::Line &line,
         const bool isKnown = commit != m_tables.commits.constEnd();
         if (!isKnown ||
             isDue(commit->polledAt, interval(line.entry, isActive(commit->checks)), m_now)) {
+            item.wantsCommit = true;
+            since = std::min(since, isKnown ? commit->polledAt : kNoTime);
+        }
+    } else if (own && isElsewhere(pull, line)) {
+        // Only whether it is pushed, which stays so once it is.
+        const auto commit = m_tables.commits.constFind({line.repo, line.headSha});
+        const bool isKnown = commit != m_tables.commits.constEnd();
+        if (!isKnown || (!commit->status.isEmpty() && isDue(commit->polledAt, kQuiet, m_now))) {
             item.wantsCommit = true;
             since = std::min(since, isKnown ? commit->polledAt : kNoTime);
         }
