@@ -1,1 +1,0 @@
-- A project that nobody worked on for 14 days, and whose sessions are all hidden, is no longer in the filters and in **Customize Pills…**, where a search still finds it. One with an icon or a short text of its own stays. On Android and iOS the filters do the same.

@@ -1,1 +1,0 @@
-- **Animate sessions at work**, in **Settings > Appearance**, turns off the fading dots and the moving bars.
