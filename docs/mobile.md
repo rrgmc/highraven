@@ -117,14 +117,14 @@ Turning the device or resizing the window keeps the view, the selected session a
 
 ### Phone
 
-- **The tabs of the views are the main screen.** The app opens on the first one, or where it was when one comes back within 10 minutes.
+- **The tabs of the views are the main screen.** The app opens on the one that showed last, however long ago, also after it was closed. It opens on the first one when none has shown yet or that one is deleted. A session that was open is open again only when one comes back within 10 minutes. `look.json`, beside `views.json`, keeps this on the device.
 - **The top bar** has the search and the settings, and names the collector when several are paired. A line under it says when the data is old, and why.
 - **The search** is for every view, by the same words as on the desktop: what was typed stays from one to the other. A folded group stays folded, with the number that was found.
 - **Back** ends the search, then leads to the first view, then out. iOS has no such button.
 - **Each view has a tab** along the top, and the tabs scroll when they do not fit. A swipe goes to the next. The filter's button opens the settings of the tab that shows; a long press on a tab renames, moves, duplicates or deletes it, and `+` at the end adds one, by its type first, once there is more than one type. TalkBack has each of these as an action of the tab. Deleting asks first.
 - Each tab keeps its place in its list, and one that does not show does no work.
 - A tap on a session, in any of them, opens its [details](#a-session) over the whole screen.
-- A tap on a notification opens the session's details, and Back leads to the first view. So does the link in ntfy's message, `highraven:session/<id>`. When it is of another paired collector, the details say so and offer to show that one: it is never changed without asking.
+- A tap on a notification opens the session's details, and Back leads to the view where one was. So does the link in ntfy's message, `highraven:session/<id>`. When it is of another paired collector, the details say so and offer to show that one: it is never changed without asking.
 
 ### Tablet: browse
 
@@ -305,7 +305,7 @@ On a computer High Raven stays in the tray and keeps a connection to the collect
 | **iOS** | the app | [ntfy](#ntfy), when set up; else nothing |
 
 - **The collector still decides alone** what notifies and when ([the rules](collector.md#notifications)). A viewer gets the notices with the live stream and shows them. It never claims one, so it never counts as a computer in use.
-- **A tap opens the session's details,** and takes the notification away. Back leads to the first view. When another collector shows by then, the details offer to change to it, and a session that the collector does not know any more says so. The notice shows the question too, as it comes straight from the collector. What the lock screen shows of it is up to the system's settings.
+- **A tap opens the session's details,** and takes the notification away. Back leads to the view where one was. When another collector shows by then, the details offer to change to it, and a session that the collector does not know any more says so. The notice shows the question too, as it comes straight from the collector. What the lock screen shows of it is up to the system's settings.
 - Only the notices of the shown collector, each once, by its ID. After a lost connection, `Last-Event-ID` brings those of the last hour.
 - Every viewer that is connected shows the notice. A device can turn its own off.
 - **One for each session,** which a newer one takes the place of, with [the texts and the picture of the desktop](design.md#what-a-notification-looks-like). It goes when the matter is settled, or when I [acted on it at another device](collector.md#handled-on-one-device). While the app is closed only a question goes, as [`waiting`](protocol.md#the-live-stream) says that it was answered; the rest waits until the app is open.

@@ -190,6 +190,6 @@ import Testing
         #expect(look.shownView(of: views)?.name == "By project")
         look.view = "b"
         look.reset()
-        #expect(look.shownView(of: views)?.name == "By project")
+        #expect(look.shownView(of: views)?.name == "B")
     }
 }

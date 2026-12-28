@@ -8,7 +8,7 @@ import Observation
 @MainActor
 @Observable
 public final class BoardLook {
-    /// The ID of the view that shows. Nil for the first one, where the app opens.
+    /// The ID of the view that shows. Nil for the first one.
     public var view: String?
     /// As it is typed, for every view.
     public var search = ""
@@ -24,9 +24,8 @@ public final class BoardLook {
 
     public init(view: String? = nil) { self.view = view }
 
-    /// As at a start.
+    /// As at a start, where the last view shows again.
     public func reset() {
-        view = nil
         search = ""
         isSearching = false
         column = 0
@@ -40,7 +39,7 @@ public final class BoardLook {
 
 /// Where one was when one left. The system may end the app soon after that, so it is in a file.
 public struct LastLook: Hashable, Sendable {
-    /// After this many seconds one has forgotten where one was, and the app opens on the first view.
+    /// After this many seconds one has forgotten which session was open. The view stays.
     private static let aWhile = 600
 
     public var at: Instant
@@ -68,7 +67,7 @@ public struct LastLook: Hashable, Sendable {
         }
     }
 
-    /// On a full disk the app opens on the first view.
+    /// On a full disk the app opens on the view before.
     public func write(to file: URL) {
         var json: JSONObject = ["at": .text(at.text)]
         json["view"] = view.map(JSON.text)

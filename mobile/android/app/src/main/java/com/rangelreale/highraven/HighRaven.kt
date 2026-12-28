@@ -14,6 +14,7 @@ import com.rangelreale.highraven.notices.Notices
 import com.rangelreale.highraven.store.CollectorList
 import com.rangelreale.highraven.store.KeystoreKeys
 import com.rangelreale.highraven.store.LastCopies
+import com.rangelreale.highraven.store.LastView
 import com.rangelreale.highraven.store.LayoutList
 import com.rangelreale.highraven.store.Pause
 import com.rangelreale.highraven.store.TokenSeal
@@ -64,6 +65,8 @@ class HighRaven : Application() {
         private set
     lateinit var views: ViewList
         private set
+    lateinit var lastView: LastView
+        private set
     lateinit var layouts: LayoutList
         private set
     lateinit var updates: Updates
@@ -100,12 +103,14 @@ class HighRaven : Application() {
                 ViewList.activityView(getString(R.string.type_activity)),
             ),
         )
+        lastView = LastView(folder.resolve("look.json"))
         layouts = LayoutList(folder.resolve("layouts.json"))
         val version = packageManager.getPackageInfo(packageName, 0).versionName ?: Updates.UNVERSIONED
         updates = Updates(scope, folder.resolve("updates.json"), version, fetch = ManifestSource(version)::fetch)
         session = SessionDesk(scope, board)
         marks = SessionMarks(scope, board, session::tryAgain)
         scope.launch {
+            withContext(Dispatchers.IO) { lastView.load() }
             layouts.load()
             views.load()
         }
