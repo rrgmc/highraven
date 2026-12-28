@@ -326,6 +326,19 @@ class ScreensTest {
         for (part in listOf("Progress: ~65%, 13 of 20 done, ~30 min left", "The next report is due in ~5 min.")) scrollTo(part)
     }
 
+    /** A report can count something else than the steps of the list, which may be out of date. */
+    @Test
+    fun theDetailsHaveOneCountInTheirTitles() {
+        val shown = session(
+            """{"id": "claude:1", "title": "One", "state": "idle", "progress": {"percent": 100, "guess": true, "done": 5, "total": 5},
+                "progress_at": "2026-12-01T11:50:00Z", "tasks_at": "2026-12-01T10:00:00Z", "compacted_at": "2026-12-01T10:30:00Z",
+                "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress"}]}""",
+        )
+        show { SessionScreen(board, OpenSession(SessionTarget("claude:1"), Found.Here, shown, SampleBoard.now, null), "Office", SessionActions()) }
+        for (part in listOf("Progress: ~100%", "It counted 5 of 5 done.", "Tasks: 1 of 2 done, out of date?")) scrollTo(part)
+        text("Progress: ~100%, 5 of 5 done").assertDoesNotExist()
+    }
+
     @Test
     fun theTimelineSaysWhereILastLooked() {
         val shown = session("""{"id": "claude:1", "title": "One", "state": "working"}""")

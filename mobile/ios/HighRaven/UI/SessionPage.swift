@@ -287,7 +287,11 @@ private struct Reported: View {
         let known =
             shown.flatMap { $0.hasReport ? $0 : nil }
             ?? ShownProgress(secondsLeft: session.reportedLeft(now: moment.now))
-        Part(progress.title(left: known.leftText), spoken: progress.spokenTitle(left: known.spokenLeft)) {
+        let hasCount = !session.reportsAnotherCount
+        Part(
+            progress.title(left: known.leftText, hasCount: hasCount),
+            spoken: progress.spokenTitle(left: known.spokenLeft, hasCount: hasCount)
+        ) {
             if let shown, shown.hasReport || !shown.steps.isEmpty {
                 ProgressBars(progress: shown, stepsUnder: 5)
             } else if let percent = progress.percent {
@@ -308,7 +312,7 @@ private struct Tasks: View {
     let moment: Moment
 
     var body: some View {
-        Part("Tasks: \(session.tasks.completed) of \(session.tasks.count) done") {
+        Part(session.tasksTitle) {
             ForEach(session.tasks.indices, id: \.self) {
                 TaskLine(
                     task: session.tasks[$0], isWorking: session.state == .working,

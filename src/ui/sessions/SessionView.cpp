@@ -1039,7 +1039,8 @@ void SessionView::showProgress()
     QStringList known;
     if (shown.percent)
         known << SessionParts::percent(*shown.percent, shown.isGuess);
-    if (shown.total > 0)
+    // Another count than that of the tasks, which stand below, is only in the note.
+    if (shown.total > 0 && (shown.hasTasks() || !session.reportsAnotherCount()))
         known << tr("%1 of %2 done").arg(shown.done).arg(shown.total);
     if (const QString left = SessionParts::timeLeft(shown); !left.isEmpty())
         known << tr("%1 left").arg(left);
@@ -1086,13 +1087,14 @@ void SessionView::showTasks()
     m_tasksSection.setVisible(!tasks.isEmpty());
     if (tasks.isEmpty())
         return;
-    m_tasksSection.heading->setText(
-        tr("Tasks: %1 of %2 done").arg(completedTasks(tasks)).arg(tasks.size()));
     const Session &session = m_known->session;
     const Time asOf = m_data.asOf();
     const bool isWorking = session.state == SessionState::Working;
     // Grayed, ticks and dots too: the agent may have lost it with its context.
     const bool mayBeOver = session.tasksMayBeOutOfDate();
+    const QString heading =
+        mayBeOver ? tr("Tasks: %1 of %2 done, out of date?") : tr("Tasks: %1 of %2 done");
+    m_tasksSection.heading->setText(heading.arg(completedTasks(tasks)).arg(tasks.size()));
     showSteps(m_tasks, tasks, tr("Tasks"),
               {.isBusy = isBusy(), .isWorking = isWorking, .mayBeOver = mayBeOver, .now = asOf});
     QStringList notes;

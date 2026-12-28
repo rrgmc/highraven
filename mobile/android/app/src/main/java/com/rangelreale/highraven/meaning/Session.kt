@@ -409,6 +409,11 @@ data class Session(
     val wasAskedSinceReport: Boolean
         get() = progress != null && progressAt.orOldest() < myPromptAt.orOldest()
 
+    /** It counted other things than the steps of its list, or its list as it stood at another time. */
+    val reportsAnotherCount: Boolean
+        get() = progress != null && progress.total > 0 && tasks.isNotEmpty() &&
+            (progress.total != tasks.size || progress.done != tasks.completed)
+
     /** And no newer report is about to come: one that reports at an interval may leave out one. */
     fun isProgressOutdated(now: Instant): Boolean =
         wasAskedSinceReport && now >= progressAt.orOldest().plusSeconds(2L * (progress?.everySeconds ?: 0))
