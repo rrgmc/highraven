@@ -2,6 +2,7 @@
 
 #include <QDialog>
 
+class QLabel;
 class QWebEngineProfile;
 class QWebEngineView;
 
@@ -22,9 +23,14 @@ public:
 
     WebPage *page() const { return m_page; }
 
+protected:
+    void resizeEvent(QResizeEvent *event) override;
+
 private:
     void showTitle();
+    void showHost();
 
+    QLabel *m_host = nullptr; // whose page it is, in a line that the page cannot write in
     QWebEngineView *m_view = nullptr;
     WebPage *m_page = nullptr;
 };

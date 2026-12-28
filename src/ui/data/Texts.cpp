@@ -108,6 +108,8 @@ QString status(SessionStatus::Kind kind)
         return tr("Not landed");
     case Kind::SetAside:
         return tr("Set aside");
+    case Kind::ReadyToArchive:
+        return tr("Ready to archive");
     case Kind::Merged:
         return tr("Merged");
     case Kind::Waiting:

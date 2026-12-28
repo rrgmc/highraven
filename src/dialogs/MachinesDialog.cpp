@@ -231,8 +231,7 @@ void MachinesDialog::remove()
             ? tr("This computer then sends it nothing more and cannot see its sessions, until it "
                  "is paired again. What it has sent stays.")
         : machine.isViewer
-            ? tr("It then cannot see the sessions, until it is paired again. It had the tokens for "
-                 "GitHub and GitLab: if it is lost, revoke them there.")
+            ? tr("It then cannot see the sessions, until it is paired again.")
             : tr("It then sends nothing more and cannot see the sessions, until it is paired "
                  "again. What it has sent stays. It had the tokens for GitHub and GitLab: if it is "
                  "lost, revoke them there."));

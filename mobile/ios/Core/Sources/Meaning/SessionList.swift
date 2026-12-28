@@ -85,23 +85,15 @@ extension [Session] {
         // By a number or by a text, and each worked out once.
         // One that is out of the way comes after the others, in any order.
         let parts = map { (settings.needsInputFirst ? 2 * needsInputRank($0) : 0) + ($0.isApart ? 1 : 0) }
-        let keys = map { session -> (number: Int, letters: Letters) in
-            let number =
-                switch settings.order {
-                // What is certain goes before a guess.
-                case .status:
-                    session.isArchived ? .max : 2 * session.status.kind.rank + (session.mayNeedInput ? 1 : 0)
-                case .finish: session.millisecondsLeft(now: now) ?? .max
-                case .lastActivity: -session.lastEventAt.orOldest.milliseconds
-                case .start: -session.startedAt.orOldest.milliseconds
-                case .title: 0
-                }
-            return (number, Letters(ignoringCase: settings.order == .title ? session.title : ""))
-        }
+        let keys = map { $0.key(settings.order, finished: settings.finished, now: now) }
+        // An order that goes both ways leaves hardly two alike, and has no second one.
+        let isSecondUsed = !settings.order.canReverse
+        let seconds = isSecondUsed ? map { $0.key(settings.thenBy, finished: .byStatus, now: now) } : keys
         return indices.sorted { a, b in
             if parts[a] != parts[b] { return parts[a] < parts[b] }
-            // Only the order itself is turned round, never its parts nor what decides between two that are alike.
+            // Only an order itself is turned round, never its parts nor what decides between two that are alike.
             if keys[a] != keys[b] { return (keys[a] < keys[b]) != settings.isReversed }
+            if isSecondUsed, seconds[a] != seconds[b] { return (seconds[a] < seconds[b]) != settings.thenReversed }
             let (aLast, bLast) = (self[a].lastEventAt.orOldest, self[b].lastEventAt.orOldest)
             return aLast == bLast ? self[a].id < self[b].id : aLast > bLast
         }.map { self[$0] }
@@ -109,6 +101,37 @@ extension [Session] {
 }
 
 extension Session {
+    /// What an order goes by, the lowest first.
+    fileprivate func key(
+        _ order: SessionOrder, finished: FinishedPlace, now: Instant
+    ) -> (number: Int, letters: Letters) {
+        let number =
+            switch order {
+            case .status: isArchived ? .max : statusNumber(finished)
+            case .finish: millisecondsLeft(now: now) ?? .max
+            case .lastActivity: -lastEventAt.orOldest.milliseconds
+            case .start: -startedAt.orOldest.milliseconds
+            case .title: 0
+            }
+        return (number, Letters(ignoringCase: order == .title ? title : ""))
+    }
+
+    private func statusNumber(_ finished: FinishedPlace) -> Int {
+        // What is certain goes before a guess.
+        let number = 2 * status.kind.rank + (mayNeedInput ? 1 : 0)
+        switch status.kind {
+        // There is nothing left to do in it, for me or for the agent.
+        case .readyToArchive, .merged, .idle, .ended:
+            // Further than the ranks of all kinds.
+            switch finished {
+            case .byStatus: return number
+            case .first: return number - 1000
+            case .last: return number + 1000
+            }
+        default: return number
+        }
+    }
+
     /// Not one that I set aside, or whose level leaves it out.
     fileprivate var countsAsNeedingInput: Bool { state == .needsInput && !isLeftOut }
 }

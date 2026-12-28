@@ -107,13 +107,19 @@ QString withoutSecrets(const QString &text)
                        R"(|GOCSPX-[A-Za-z0-9_-]{20,})"
                        R"(|SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,})"
                        R"(|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]*))"));
-    // https://user:password@host keeps its host.
+    // https://user:password@host keeps its host. Some have no user, as redis://:password@host.
     static const QRegularExpression password(
-        QStringLiteral(R"((?<=://)[^\s/:@]{1,200}:[^\s/@]{1,200}(?=@))"));
-    // API_KEY=..., --password=... and ?token=... keep the name. Not a call, as in token=read(file).
+        QStringLiteral(R"((?<=://)[^\s/:@]{0,200}:[^\s/@]{1,200}(?=@))"));
+    // API_KEY=..., --password=... and ?token=... keep the name. A value in quotes goes up to the
+    // closing one, and another up to a space or a "&", but without the end of the sentence. Not a
+    // variable, as in PASSWORD=$DB_PASSWORD, nor a call, as in token=read(file).
     static const QRegularExpression value(
-        QStringLiteral(R"(((?:password|passwd|secret|token|(?:api|access|account|private|secret))"
-                       R"([_-]?key)=["']?)[^\s"'`&;,<>(){}\[\]$]{8,}+(?![(\[{]))"),
+        QStringLiteral(
+            R"re(((?:password|passwd|secret|token|(?:api|access|account|private|secret))re"
+            R"re([_-]?key)=)(?!["']?(?:\$\{?\w+\}?(?![^\s"'&;,)])|\$[({]))re"
+            R"re(|["']?[A-Za-z_][\w.:>-]{0,100}[(\[{][^)\]}\n]{0,200}[)\]}]))re"
+            R"re((?|(")(?:[^"\\\n]|\\.){8,}(?=")|(')(?:[^'\\\n]|\\.){8,}(?=')|(["']?))re"
+            R"re((?:[^\s"'`&]{7,}[^\s"'`&;,.:!?<>(){}\[\]]|[^\s"'`&;,<>(){}\[\]$]{8,})))re"),
         QRegularExpression::CaseInsensitiveOption);
     // With a digit, as "bearer authentication-scheme" is no token.
     static const QRegularExpression bearer(
@@ -122,7 +128,7 @@ QString withoutSecrets(const QString &text)
     QString result = text;
     result.replace(secret, kHidden);
     result.replace(password, kHidden);
-    result.replace(value, u"\\1"_s + kHidden);
+    result.replace(value, u"\\1\\2"_s + kHidden);
     result.replace(bearer, u"\\1"_s + kHidden);
     return result;
 }
@@ -131,6 +137,11 @@ QString lineToSend(const QString &text, qsizetype maxLength)
 {
     // Secrets first: one with a "/" in it would lose its first part as a path, and stay.
     return cleanLine(withoutLocalPaths(withoutSecrets(text)), maxLength);
+}
+
+QString summaryToSend(const QString &text)
+{
+    return cleanSummary(withoutLocalPaths(withoutSecrets(text)));
 }
 
 namespace

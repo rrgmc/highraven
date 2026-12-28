@@ -225,6 +225,14 @@ private slots:
         QVERIFY(window->isVisible());
         QVERIFY(third->isLoaded());
 
+        // Nor while a dashboard is shown.
+        const QString dashboard = window->openTabs().first();
+        window->openDashboard(dashboard);
+        QVERIFY(third->isLoaded());
+        QTRY_VERIFY(!third->isLoaded());
+        QVERIFY(tabs.show(u"claude:3"_s));
+        QVERIFY(third->isLoaded());
+
         // Never, when the user wants that.
         tabs.setLimits({.loaded = 5, .unloadAfter = std::chrono::milliseconds(0)});
         window->hide();
@@ -276,7 +284,8 @@ private slots:
                       site->address(u"/sign-in"_s)));
         QPointer<PageDialog> dialog;
         QTRY_VERIFY((dialog = window->findChild<PageDialog *>()));
-        QTRY_COMPARE(dialog->windowTitle(), u"signed in (127.0.0.1)"_s);
+        QTRY_COMPARE(dialog->windowTitle(), u"127.0.0.1: signed in"_s);
+        QCOMPARE(dialog->findChild<QLabel *>(u"pageHost"_s)->text(), u"127.0.0.1"_s);
         QCOMPARE(dialog->page()->profile(), page->page()->profile());
         QVERIFY(sink.opened.isEmpty());
         dialog->page()->runJavaScript(u"window.close()"_s);
@@ -292,6 +301,14 @@ private slots:
         run(page, u"open('https://example.com/last', '_blank'); 0"_s);
         QTRY_VERIFY(!sink.opened.isEmpty());
         QCOMPARE(sink.opened, QUrl(u"https://example.com/last"_s));
+    }
+
+    // Some letters of other alphabets look like Latin ones.
+    void aHostThatLooksLikeAnother()
+    {
+        QCOMPARE(shownHost(QUrl(u"https://cl\u0430ude.com/code"_s)), u"xn--clude-5ve.com"_s);
+        QCOMPARE(shownHost(QUrl(u"https://xn--clude-5ve.com/code"_s)), u"xn--clude-5ve.com"_s);
+        QCOMPARE(shownHost(QUrl(u"https://Claude.ai:443/code"_s)), u"claude.ai"_s);
     }
 
     // Qt WebEngine would take Google Chrome's module for copy-protected video, and macOS tells the

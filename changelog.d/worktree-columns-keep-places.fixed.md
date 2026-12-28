@@ -1,0 +1,1 @@
+- With the groups side by side, a column no longer moves when one of its sessions needs input. Columns of projects, machines, accounts and agents stay in the order of their names, after the pinned ones.

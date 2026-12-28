@@ -113,7 +113,7 @@ One hook call can make two events, such as a turn's end and the summary taken fr
 | `subagent.start`, `subagent.end` | a subagent started, finished | `SubagentStart`, `SubagentStop` |
 | `context.compact` | the context was compacted | `PreCompact` |
 | `session.end` | the session closed; `reason` says why. Two are the watcher's own: `process_exit`, [the agent's process is gone](watcher.md#when-the-process-ends), and `archived`, [I archived it in the agent](watcher.md#a-session-that-was-archived) | `SessionEnd`, the watcher |
-| `summary` | a one-line summary | the watcher |
+| `summary` | a summary of a few short lines | the watcher |
 | `progress` | [how far the session says that it is](#progress) | the watcher |
 | `pr.link` | pull requests linked by hand | the watcher |
 | `details` | [more of the session or of a subagent](#details), which changes no state | [the mod](watcher.md#the-mod) |
@@ -135,6 +135,7 @@ The other agents' events are in [other-agents.md](other-agents.md#events). `tool
 | `pr_urls` | `tool.end`, `pr.link` | pull or merge request URLs, at most 5 |
 | `tags` | `tool.end`, `pr.link` | the tags that the session pushed ([watcher.md](watcher.md#tags)): `[{"repo", "name"}]`, at most 5. A session keeps the 5 pushed last, each with `linked_at`, when it was pushed |
 | `background` | `turn.end` | `true` when the agent says that something it began goes on, and that it will go on itself when that is over: a command, or anything else that has no events of its own. The watcher sends it at every turn's end, with a question or without (M20). Left out otherwise |
+| `offers_archive` | `turn.end` | `true` when the agent says that nothing is left to do, and [offers to archive the session](claude-code.md#questions-at-the-end-of-a-turn) in its own app. A `needs` beside it wins. A session has it until it goes on. Left out otherwise |
 | `running_subagents` | `turn.end` | how many subagents the agent says still run, `0` to `100`, when it says so: Claude Code's `Stop` lists them. Left out by an agent that does not say ([Background](#background)) |
 | `wait_pr` | `turn.end` | the CI wait the turn left armed: the pull request's URL, `ci` when it is not known, or `run` for a run of CI that no pull request is known to hold, such as a pushed tag's |
 | `tokens` | `turn.end`, `subagent.end` | `model`, `effort` (how hard it thinks, in the agent's own word, when it says so), `context`, `window`, and the totals `input`, `cache_write`, `cache_read`, `output`, subagents included |
@@ -146,7 +147,7 @@ The other agents' events are in [other-agents.md](other-agents.md#events). `tool
 | `progress` | `progress` | [below](#progress) |
 | `for_report` | `turn.start` | `true` when the prompt only asks for a summary or for the progress, by hand or [at an interval](watcher.md#on-demand), or to open the window. The session works, but it was asked nothing new: what it reported before is not out of date for it |
 | `own` | `turn.start` | `true` when the prompt is [the agent's own](watcher.md#a-turns-end) and not mine, such as the one with which it goes on after work in the background, or a message of another session. Left out otherwise: then the prompt counts as mine |
-| `summary`, `summary_source` | `summary` | one line of at most 300 characters; `auto` or `manual` |
+| `summary`, `summary_source` | `summary` | [a few short lines](#a-summary), at most 8 with 600 characters in all; `auto` or `manual` |
 | `every_seconds`, `until` | `summary` | how often one comes [at an interval](watcher.md#on-demand), and when that ends by itself, as in [`progress`](#progress). A session has them as `summary_every_seconds` and `summary_until` |
 
 "The session's own" are all but `summary`, `progress`, `details`, `seen`, `pr.link` and `session.end`. `GET /sessions` gives `tasks` and `unreadable` as they are, and leaves out empty ones, with [how old the list is](#how-old-a-list-of-tasks-is).
@@ -190,6 +191,12 @@ A reason that is not known is shown as none. The UI writes the time in its own z
 A turn that I broke off did not fail: its session is `finished`, and `GET /sessions` gives its `stop_reason`, `cancelled`, until the session goes on. The desktop's tooltip then says "You stopped it". `end_turn` is left out there.
 
 The question, the steps and the summary are cleaned the same way on both sides: runs of white space become one space, the ends are trimmed, and a longer line is cut to 300 characters, ending in "…". The watcher also cuts any absolute local path in them to its last part.
+
+### A summary
+
+A summary keeps its line breaks (`cleanSummary()` in `src/protocol/Text.cpp`). Each line is cleaned as above, and empty ones and the marks around a block of code go. A line that starts with `-`, `*` or `•` and a space is a bullet, and is sent with `•`. More than 8 lines, or more than 600 characters in all, are cut, ending in "…".
+
+The details of a session show the lines as they are. A list, a feed and the timeline make one line of them, where the bullets keep the parts apart: "4 of 9 pages are done. • Now: the address page".
 
 ## States
 
@@ -235,11 +242,13 @@ A finished turn says little by itself: the work can be merged, stuck on a confli
 | `your_turn` | an open one is a draft (`draft`) or has no check that passed (`open`). The UI says "Draft PR" and "PR has no checks", and "Draft or no checks" of a group or a filter: how it stands, not that I have to do something now |
 | `waiting` | all that is open is in the merge queue (`queue`), runs checks or has none yet within two minutes of its head commit (`checks`), lacks a review (`review`), or the forge has not worked out yet whether it can be merged (`forge`). Also a turn that ended waiting on CI |
 | `not_landed` | none is open, and a branch that the session works on has a commit that no pull request has: `no_pr`, or `not_pushed`. Only [30 minutes after the session stopped](#at-work-and-a-second-status), or once it ended |
+| `ready_to_archive` | the turn ended with the agent's [offer to archive the session](claude-code.md#questions-at-the-end-of-a-turn) in its own app (`offers_archive`): it says that nothing is left to do. Only where the status would be `merged` or `idle`, and with the address of what was merged. Until the session goes on or ends |
 | `merged` | at least one is merged, none is open, and every linked one is known. Also after the session ended. With the switch [Ongoing](collector.md#ongoing) only until my next prompt |
 | `idle`, `ended` | nothing of this: `ended` for an ended session, else `idle`. A finished turn (`finished`) asked nothing, so it is `idle` too |
 | `unknown` | the state is `unknown` |
 
 - `your_turn` is said only of a pull request.
+- `ready_to_archive` does not depend on me and notifies of nothing itself. The merge behind it still does (`all_merged`).
 - **What depends on me:** `needs_you`, and a session that is possibly stuck and not ended: they wait for a decision of mine. The rest does not, `set_aside`, `pr_blocked`, `ready_to_merge`, `your_turn` and `not_landed` included: they say how a pull request or a branch stands, and can wait. Nor does a session whose [level](#attention) leaves it out: its `attention` has `counts: false`. The tray counts what depends on me, as `depend_on_you` in the collector's status (M19).
 - The words in brackets are its `reason`. A session has `"status": {"kind", "reason", "pull", "branch"}`, with the address of the pull request that it is about, or the branch. It is worked out for each answer and never stored, so its rules can change.
 - With several open pull requests, what is mine to do comes first: blocked, ready, then the rest.
@@ -277,7 +286,7 @@ A session is **at work** while its state is `working`, or `background` with a su
 
 Only an event newer than the one that set the state can change it.
 
-**`still_asks`** is `true` in a session that is `working` only on a report (`for_report`), when a question was open before it. That question was not answered, so its notification stays. When the report's turn ends with the same question, `state_since` and `wait` are again [what they were](collector.md#notifications).
+**`still_asks`** is `true` in a session that is `working` only on a report (`for_report`), when a question was open before it. That question was not answered, so its notification stays. When the report's turn ends with the same question, or asks nothing, the session waits on it again, and `state_since` and `wait` are [what they were](collector.md#notifications).
 
 ### Questions
 
@@ -388,7 +397,7 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 | `POST /notices/{id}/claim` | [whether this machine shows the notice](#claiming-a-notice) |
 | `GET /forges` | the forge tokens that do not work now: `{"troubles": [{"host", "kind", "owners", "trouble", "until"}]}`. `trouble` is `rejected` or `rate_limited`, no `owners` means the host's fallback, and `until` is when it is tried again |
 | `GET`, `POST /forges/tokens`, `PUT`, `DELETE /forges/tokens/{id}` | [the tokens for GitHub and GitLab](#the-tokens-for-github-and-gitlab): what they are for, never the tokens themselves |
-| `GET /forges/access` | [the tokens themselves](#the-tokens-for-a-paired-computer), for the UI of a paired computer, and a viewer |
+| `GET /forges/access` | [the tokens themselves](#the-tokens-for-a-paired-computer), for the UI of a paired computer |
 | `GET`, `PUT /settings` | [the shared settings](#settings), with their revision |
 | `GET`, `PUT /settings/own` | [this collector's own settings](#its-own-settings): name, address, port and role |
 | `GET /stream` | [the live stream](#the-live-stream), or the notices alone with `?only=notices` |
@@ -473,12 +482,16 @@ A session also says when its list began, so that a UI can tell at what pace its 
 | Field | What |
 |---|---|
 | `tasks_since` | the time of the event that began the current list. There while the list is not empty and its beginning is known |
+| `tasks_rest_seconds` | how long the session rested from `tasks_since` until the step in progress began, or until `tasks_at` between two steps |
+| `step_rest_seconds` | how long it rested since then, without the rest that goes on now |
+| `rest_since` | when the rest that goes on now began. Left out while the session works |
 
 - **A list begins anew** when the one before was empty or over (every step done or failed), or when it has fewer steps done than the one before: the agent started on other work. Steps added or reworded on the way keep the beginning. A list that began before the collector kept `tasks_since` has none until the next one begins.
-- **The time left** is the time that the finished steps took, from `tasks_since` to the start of the step in progress (or to `tasks_at` between two steps), divided by how many are done, times the steps still to do, the one in progress included, less how long that one goes on already. Never below nothing: a step that takes longer than the others may end any moment.
+- **A rest** is all that is no [working time](collector.md#working-time): the time between two turns, a wait for my answer, a turn that waits only on CI, and a session that is possibly stuck. So a night between two turns does not make the steps look slow.
+- **The time left** is the time that the finished steps took, from `tasks_since` to the start of the step in progress (or to `tasks_at` between two steps) without `tasks_rest_seconds`, divided by how many are done, times the steps still to do, the one in progress included, less how long the session has worked on that one. Never below nothing: a step that takes longer than the others may end any moment.
 - **There is none** without a step done to go by, for a list that is over or [may be out of date](#how-old-a-list-of-tasks-is), and for a session that ended.
-- **It is time on the clock,** waits for an answer included: the list does not say what each step spent.
-- Like `tasks_at` it comes from events that the collector has already, and is kept in a session's base.
+- **While the session rests** it stands still, as the time left of a [report](#progress) does.
+- `tasks_since` comes from events that the collector has already, and is kept in a session's base. The rests are worked out with the working time, so they cover only what the log keeps. What it no longer has counts as work.
 
 `Session::timeLeft()` in `src/protocol` is the rule, for every app.
 
@@ -490,8 +503,9 @@ What a session says of how far it is, when it is asked with [`/highraven-progres
 |---|---|
 | `percent` | 0 to 100 |
 | `guess` | `true` when the percentage is the agent's own figure, and was not counted. The UI writes "~60%" |
-| `done`, `total` | "13 of 20", when the session has such a count |
+| `done`, `total` | "13 of 20", of its list of tasks, when it keeps one. `Session::reportsAnotherCount()` says that the count is not that of `tasks`, as when it counted something else |
 | `eta_seconds` | until all of it is done, as a rough figure of the agent's own, counted from the time of the report. From 1 to 604800 (7 days); any other is left out |
+| `after` | what the session waits for when nobody knows how long, such as "!123 merges", at most 160 characters. `eta_seconds` is then only of the work that follows. Only with `eta_seconds` |
 | `every_seconds` | how often the session reports, when it does so [at an interval](watcher.md#on-demand). The same limits. Alone it is no report |
 | `until` | when that ends by itself, for one that was given a duration. Only with `every_seconds` |
 | `goal`, `now`, `next` | one line each, at most 160 characters |
@@ -501,13 +515,14 @@ A session has the last one as `progress`, with `progress_at`:
 
 - **It is out of date** when I asked the session something after it (`my_prompt_at`), other than a report (`for_report`). A prompt of the agent's own, such as the one after work in the background, goes on with the same work.
 - **At an interval** a newer report is about to come, so it is out of date only once one was left out: two intervals after it. A scheduled prompt can come late by half the interval, and later while a turn goes on. The UI says [when the next one is due](#when-the-next-report-comes).
-- **It is dropped** once it has been out of date for an hour: no app shows it any more, in the line of the session or in its details. The work that it tells of may be long over. One that is not out of date stays, however old it is. The collector keeps sending it, as this is a rule of the apps.
+- **It is dropped** once I asked something else and it is old: three intervals after it, or an hour after it when it names no interval. One of 100% is dropped as soon as I asked, also at an interval, as it says nothing of that. No app shows a dropped report, in the line of the session or in its details. While I asked nothing else, a report stays, however old it is. The collector keeps sending it, as this is a rule of the apps.
 - **The time left** is `eta_seconds`, less the time since the report. It goes down while the session works, or while work goes on in the background. While the session is stopped (`finished`, `idle`, `needs_input` or `error`), it stands still at what it was at `state_since`, since the work that is left stays as much. The UI writes "~45 min", as for the checks of a pull request.
+- **During a wait that nobody knows the end of,** named in `after`, it stands still in every state until the next report, since the work that it is of has not begun. The UI names the wait beside it: "~45 min after !123 merges". An app that does not know the field counts down.
 - **No time left** shows when it has run out, when the report is out of date, at 100%, and once the session ended. An app or a collector that does not know the two fields leaves them out, and shows the rest.
 
 `Session::reportedLeft()`, `Session::isProgressOutdated()` and `Session::hasReportToShow()` in `src/protocol` are the rules.
 
-- **The least time left,** when the session reported none or its time has run out: that of the checks that still run on an open pull request of the session, the longest of them, less the time since `polled_at`. As work can follow the checks, the UI writes ">28 min", rounded down, and not "~28 min". It shows beside a list of tasks alone too, and goes down in every state, since the checks do not stop with the session. It does not show for less than a minute, for a list or a report that may be out of date, at 100%, or once the session ended. A session can also work on something that does not wait for its checks: nothing tells the two apart. `Session::checksLeft()` is the rule.
+- **The least time left,** when the session reported none or its time has run out: that of the checks that still run on an open pull request of the session, the longest of them, less the time since `polled_at`. As work can follow the checks, the UI writes ">28 min", rounded down, and not "~28 min". It shows beside a list of tasks alone too, and goes down in every state, since the checks do not stop with the session. It does not show for less than a minute, for a list that may be out of date without a report, for a report that is out of date, at 100%, or once the session ended. A session can also work on something that does not wait for its checks: nothing tells the two apart. `Session::checksLeft()` is the rule.
 
 **What the line of a session shows** is its agent's own list of tasks, the report, or both together. Only the apps merge them: the watcher sends both apart, and the collector keeps both. `tests/cases/progress.json` has the cases for all apps:
 
@@ -521,11 +536,11 @@ A session has the last one as `progress`, with `progress_at`:
   | the percentage | the report, as it knows how long a step is. One of 100% is not true while a step goes on, so then it is counted |
   | what it works on | whichever changed last |
 
-- **One that may be out of date gives way:** a list that [may be](#how-old-a-list-of-tasks-is) to the report, and a report to the list when I asked something else since.
-- A report that is out of date is grayed, and dropped after an hour. One of 100% is left out as soon as I asked something else, also at an interval: it says nothing of that.
+- **A list that [may be out of date](#how-old-a-list-of-tasks-is)** stays beside the report, with its count and its pieces grayed. The percentage, the time left and what it works on are then the report's alone. Without a report, all of the line is grayed. *Why:* a compaction made the line swap a list from a minute ago for an older report, with another count.
+- **A report that is out of date gives way** to the list. A prompt of mine alone does not make it so: one at an interval still counts, as the next one is about to come. Without a list it is grayed, until [it is dropped](#progress).
 - **A bar has a piece for each step of the list,** when there are 12 at most. More would be too thin.
 - **A whole bar with the percentage** shows for a longer list, and for a report without a list. A report with only a count has the percentage of that.
-- **Both bars** show when the percentage is the agent's own figure (`guess`) and there is a list: the whole bar, with the pieces under it. The two can be far apart, as 70% with no step done. A percentage that was counted has only the pieces, which tell it.
+- **Both bars** show when the percentage is the agent's own figure (`guess`) and there is a list: the whole bar, with the pieces under it. The two can be far apart, as 70% with no step done. A percentage that was counted has only the pieces, which tell it, unless the list may be out of date.
 
 #### When the next report comes
 
@@ -568,12 +583,12 @@ Each request answers with all of them, as they are after it: `{"tokens": [{"id",
 
 ### The tokens for a paired computer
 
-`GET /forges/access` answers `{"forges": [{"host", "kind", "token", "owners", "api"}]}`, the entries as the config file has them. With them the UI asks GitHub and GitLab from its own computer, for what the user looks at now and the collector would poll too seldom. A viewer may do the same.
+`GET /forges/access` answers `{"forges": [{"host", "kind", "token", "owners", "api"}]}`, the entries as the config file has them. With them the UI asks GitHub and GitLab from its own computer, for what the user looks at now and the collector would poll too seldom.
 
-- **Who may ask:** the UI's token of a paired computer, the owner's, and [a viewer's](#a-viewers-token). The watcher's token does not open it.
-- **A secondary answers another computer 403,** and a viewer too. Its tokens are a copy, and the primary's owner did not pair that computer. Its own computer's UI gets them.
-- **The UI keeps them in memory alone,** in no file and no log. It asks again when the stream says `settings`, a viewer when it says `forge_access`, and forgets them when the collector refuses it or another collector is shown.
-- **A removed computer or viewer** cannot ask again, but may have kept what it got, so the question before removing it says to revoke the tokens at GitHub and GitLab when it is lost.
+- **Who may ask:** the UI's token of a paired computer, and the owner's. The watcher's token does not open it, nor does [a viewer's](#a-viewers-token): a phone is lost more easily, and its app does not use them.
+- **A secondary answers another computer 403.** Its tokens are a copy, and the primary's owner did not pair that computer. Its own computer's UI gets them.
+- **The UI keeps them in memory alone,** in no file and no log. It asks again when the stream says `settings`, and forgets them when the collector refuses it or another collector is shown.
+- **A removed computer** cannot ask again, but may have kept what it got, so the question before removing it says to revoke the tokens at GitHub and GitLab when it is lost.
 - **A token that a forge rejects** is left alone for an hour, and one that is rate limited until the forge takes it again, as the collector does.
 
 ### Looks
@@ -615,7 +630,7 @@ The watchers send these to the collector, and the [Account usage panel](design.m
 | `resets_at` | when it starts again. Left out when the agent does not say, or when nothing is used and the time means nothing |
 
 - **`trouble`** stands in place of `limits` when there are none: `no_plan` (the account has no such limits, as with an API key), `unreadable` (an answer in another form than is known) or `no_answer`. A trouble that is not known is shown as `no_answer`.
-- **`POST /usage`** is `{"readings": […]}`, from a watcher, at most 20 with at most 20 limits each. `name` and `scope` are one line of at most 64 characters. The machine is that of the token. It answers 204, or 400 for a malformed request, and then nothing changes. A reading that is not newer than the one there from the same machine changes nothing.
+- **`POST /usage`** is `{"readings": […]}`, from a watcher, at most 20 with at most 20 limits each. The collector keeps those of the 50 accounts of a machine that were read last. `name` and `scope` are one line of at most 64 characters. The machine is that of the token. It answers 204, or 400 for a malformed request, and then nothing changes. A reading that is not newer than the one there from the same machine changes nothing.
 - **A `taken_at` more than 10 minutes ahead** of the collector's clock counts as the time it arrived, as [for events](#the-event).
 - **`GET /usage`** is `{"usage": […]}`: one reading for each account, [chosen by the collector](collector.md#account-usage), with `machine`, the name of the one that took it. The UI's, the owner's and a viewer's token may read it.
 - **The stream** says `usage` with the same data when one changes, to whoever sees the board.
@@ -774,7 +789,8 @@ A mark is `{"session", "at"}` with one of these kinds. An entry may hold several
 - **A mark that cannot count is skipped:** for a session of another computer, or for a category that is not there, deleted meanwhile. The rest of the request counts.
 - **A mark for a session that the primary does not know** is in `unknown`. The secondary keeps it and sends it again, until the session's events have arrived, and for 30 days at most after it was made. A level, a switch or a look that waited longer is sent once all the same. Sending a mark again changes nothing.
 - **A session that was deleted for its age** is one that the collector does not know ([collector.md](collector.md#old-sessions)). `GET /marks` has none of its marks, and a secondary passes over a mark for one that it does not have.
-- **A malformed entry** refuses the whole request with 400, and nothing changes.
+- **A malformed entry** refuses the whole request with 400, and nothing changes. So do more than 500 entries, and a `session` or a `wait` over 400 characters.
+- **A switch that the collector does not know** is kept for a newer version, but a session has 32 switches and levels at most. A mark of one more is skipped.
 - **A mark that does not count, as the primary's is later or as late, and says something else,** makes the primary give its own again with the next `GET /marks`, so that both end the same: the secondary may have fetched that one already, before it sent its own.
 
 #### A level as a mark
@@ -912,13 +928,12 @@ A **viewer** is a phone or tablet ([mobile.md](mobile.md)): it shows the board a
 
 | A viewer may | |
 |---|---|
-| `GET /sessions`, `/sessions/{id}`, `/sessions/{id}/history`, `/attention`, `/categories`, `/accounts`, `/looks`, `/activity`, `/hours`, `/forges` | read the board |
+| `GET /sessions`, `/sessions/{id}`, `/sessions/{id}/history`, `/attention`, `/categories`, `/accounts`, `/looks`, `/activity`, `/hours`, `/usage`, `/forges` | read the board |
 | `GET /stream`, and `GET /stream?only=notices` | [follow it](#the-live-stream), or its notices alone |
 | `GET /notices` | the notices of the last hour that its stream has too, without those [held back](collector.md#phones-only-when-away). `newest` is the last one that is decided. For [the bell](mobile.md#a-sessions-row) of what came while the app was closed |
 | `PUT /following` | say that it [follows](#following) this collector |
 | `POST /notices/handled` | say that its user [acted on a notice](#handling-a-notice) |
 | `PUT /sessions/{id}/archived`, `PUT /sessions/{id}/aside`, `PUT /sessions/{id}/attention`, `PUT /sessions/{id}/switches`, `PUT /sessions/{id}/category`, `PUT /looks` | the six things that it may change |
-| `GET /forges/access` | [the tokens for GitHub and GitLab](#the-tokens-for-a-paired-computer), under the rules for a paired computer |
 | `DELETE /machines/this` | remove itself |
 
 **Every other request is answered 403 `forbidden`**, but `/healthz` and `/pair`, which need no token, and `POST /move`, for which its token is no proof. So it sends no events, claims no notice, sees and changes no settings, and neither sees, pairs nor removes other machines.
@@ -1003,7 +1018,6 @@ Server-sent events:
 | `activity` | empty: the feed has something new |
 | `forges` | the tokens that do not work now, as `GET /forges` gives them. Only when that changes |
 | `settings` | empty: [the shared settings](#settings) have changed. Not to a viewer |
-| `forge_access` | empty, and only to [a viewer](#a-viewers-token), which reads no settings: a token for GitHub or GitLab was added, changed or removed, so [the ones it has](#the-tokens-for-a-paired-computer) may be old |
 | `successors` | empty, and only to [a secondary's token](#a-secondarys-token): the list of [machines](#what-the-old-primary-prepares) has a new revision |
 | `notice` | one notice, with its ID as the event's |
 | `handled` | `{"notices": […]}`, the IDs of notices that the user [acted on](#handling-a-notice) at some device: take their notifications away. After the `reset` and the notices that were missed it has the newest 200, if there are any, then the new ones |

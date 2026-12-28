@@ -18,6 +18,7 @@ namespace highraven
 namespace
 {
 
+constexpr int kEdge = 3; // at the left of a row
 constexpr int kBadgePadding = 5;
 constexpr int kOutlinePadding = 4;
 constexpr int kBusyGap = 4; // after the dot of a badge
@@ -55,10 +56,12 @@ RowStyle::RowStyle(const QFont &font, const QPalette &palette)
       m_strong(weighted(font, QFont::DemiBold)),
       m_bold(weighted(font, QFont::Bold)),
       m_small(scaled(font, 0.9)),
+      m_smallStrong(weighted(m_small, QFont::DemiBold)),
       m_metrics(m_font),
       m_strongMetrics(m_strong),
       m_boldMetrics(m_bold),
       m_smallMetrics(m_small),
+      m_smallStrongMetrics(m_smallStrong),
       m_lineHeight(m_metrics.height() + 4),
       m_smallLineHeight(m_smallMetrics.height() + 4)
 {
@@ -81,6 +84,8 @@ const QFont &RowStyle::font(Look look) const
         return m_strong;
     case Look::Bold:
         return m_bold;
+    case Look::SmallStrong:
+        return m_smallStrong;
     case Look::Small:
     case Look::SmallDim:
     case Look::SmallFaint:
@@ -95,10 +100,11 @@ const QFont &RowStyle::font(Look look) const
 const QFontMetrics &RowStyle::metrics(Look look) const
 {
     const QFont &its = font(look);
-    return &its == &m_strong  ? m_strongMetrics
-           : &its == &m_bold  ? m_boldMetrics
-           : &its == &m_small ? m_smallMetrics
-                              : m_metrics;
+    return &its == &m_strong        ? m_strongMetrics
+           : &its == &m_bold        ? m_boldMetrics
+           : &its == &m_small       ? m_smallMetrics
+           : &its == &m_smallStrong ? m_smallStrongMetrics
+                                    : m_metrics;
 }
 
 QColor RowStyle::color(Look look) const
@@ -115,6 +121,7 @@ QColor RowStyle::color(Look look) const
     case Look::Strong:
     case Look::Bold:
     case Look::Small:
+    case Look::SmallStrong:
         break;
     }
     return text;
@@ -188,6 +195,7 @@ QColor colorOf(SessionStatus::Kind kind)
         return rowcolors::good;
     case Kind::NotLanded:
         return rowcolors::unlanded;
+    case Kind::ReadyToArchive: // it is done, as a merged one is
     case Kind::Merged:
         return rowcolors::merged;
     case Kind::Waiting:
@@ -495,6 +503,20 @@ void paintSymbol(QPainter &painter, const QRectF &rect, Symbol symbol)
         painter.drawEllipse(rect);
     else
         painter.drawRoundedRect(rect, 1.5, 1.5);
+}
+
+void paintUnderRow(QPainter &painter, const RowDrawing &drawing, const QRect &rect,
+                   const RowStyle &style)
+{
+    const QColor base = style.palette().color(QPalette::Base);
+    if (drawing.fill.isValid() && drawing.fill != base)
+        painter.fillRect(rect, drawing.fill);
+    if (drawing.edge.isValid())
+        painter.fillRect(QRect(rect.topLeft(), QSize(kEdge, rect.height())), drawing.edge);
+    if (drawing.hasLine) {
+        painter.fillRect(QRect(rect.left(), rect.bottom(), rect.width(), 1),
+                         colors::mix(base, style.palette().color(QPalette::Text), 0.09));
+    }
 }
 
 void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, const RowStyle &style)

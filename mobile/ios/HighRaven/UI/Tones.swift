@@ -85,7 +85,8 @@ extension Tone {
             case .pullBlocked: .bad
             case .readyToMerge, .yourTurn: .good
             case .notLanded: .notLanded
-            case .merged: .merged
+            // It is done, as a merged one is.
+            case .readyToArchive, .merged: .merged
             case .waiting: .elsewhere
             case .working: .busy
             // One that is set aside is not to stand out.
@@ -104,6 +105,16 @@ extension Tone {
     }
 
     init(_ problem: PullStatus.Problem) { self = problem == .changesRequested ? .attention : .bad }
+
+    init(_ wait: PullWait.Kind) {
+        self =
+            switch wait {
+            case .conflict, .checksFailed: .bad
+            case .changesRequested: .attention
+            case .approved: .good
+            case .queue: .busy
+            }
+    }
 
     init(_ pull: PullStatus) {
         if pull.isOpen {
@@ -124,6 +135,11 @@ extension Tone {
             return
         }
         self = checks.failed > 0 ? .bad : checks.isRunning ? .busy : .good
+    }
+
+    /// Of the checks that passed: green only once none runs or waits, so that green says that CI is done.
+    init(passedIn checks: Checks) {
+        self = checks.isRunning ? .busy : .good
     }
 
     init(_ entry: Activity) {

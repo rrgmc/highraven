@@ -1,0 +1,1 @@
+- On the desktop, a notification no longer disappears right after it shows when the windows hear of its session a moment later than of the notification.

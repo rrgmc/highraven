@@ -34,8 +34,8 @@ struct AppModelTests {
         model.open(target)
         #expect(model.sheet == nil)
         #expect(model.parts.desk.open?.target == target)
-        // The way back leads to the first view.
-        #expect(model.parts.look.view == nil)
+        // The way back leads to the view where one was.
+        #expect(model.parts.look.view == "by-project")
         #expect(model.parts.look.search == "")
     }
 
@@ -59,6 +59,22 @@ struct AppModelTests {
         next.parts.desk.close()
         next.phaseChanged(to: .background)
         #expect(AppModel().parts.desk.open == nil)
+    }
+
+    /// The session is forgotten after a while, and the view never.
+    @Test func opensOnTheLastViewAlsoAfterALongTime() throws {
+        let file = try storageFolder().appending(path: "look.json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        LastLook(at: .now.adding(seconds: -86_400), view: "activity", session: SessionTarget("claude:1")).write(to: file)
+        let model = AppModel()
+        #expect(model.parts.look.view == "activity")
+        #expect(model.parts.desk.open == nil)
+
+        // The same when the app was there all the time.
+        model.phaseChanged(to: .background)
+        model.leftAt = .now.adding(seconds: -3600)
+        model.phaseChanged(to: .active)
+        #expect(model.parts.look.view == "activity")
     }
 
     /// A page that is only there again is no look at its session, and nothing else opens one by itself.
@@ -104,7 +120,7 @@ struct AppModelTests {
         try open("highraven:session/claude%3A7", in: model)
         // Of the collector that shows now, also when another one shows later.
         #expect(model.parts.desk.open?.target == SessionTarget("claude:7", of: shown.shown?.fingerprint))
-        #expect(model.parts.look.view == nil)
+        #expect(model.parts.look.view == "by-project")
         #expect(model.sheet == nil)
         #expect(model.collectors.state == shown)
 

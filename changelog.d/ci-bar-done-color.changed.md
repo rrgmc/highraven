@@ -1,0 +1,1 @@
+- The bar of a pull request's checks shows when CI is done: checks that passed are blue while others still run or wait, and green once all have ended. So are the bars of tags and branches, on the desktop and in the phone apps.

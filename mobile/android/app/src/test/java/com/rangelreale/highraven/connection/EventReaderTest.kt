@@ -57,6 +57,15 @@ class EventReaderTest {
         assertEquals(listOf("5"), read("id: 5\nid: 6\u0000\ndata: 1\n\n").map { it.id })
     }
 
+    /** It goes back in a header, which takes no such thing. */
+    @Test
+    fun anIdIsANumber() {
+        for (id in listOf("é", "7\u0007", "-7", "7 ", "x", "1".repeat(20))) {
+            assertEquals(id, listOf("5"), read("id: 5\nid: $id\ndata: 1\n\n").map { it.id })
+        }
+        assertEquals(listOf("9223372036854775807"), read("id: 9223372036854775807\ndata: 1\n\n").map { it.id })
+    }
+
     @Test
     fun anEndlessEventEndsTheStream() {
         val reader = EventReader(longest = 100)

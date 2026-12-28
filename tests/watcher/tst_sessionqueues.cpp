@@ -48,6 +48,7 @@ private slots:
     void holdsATurnsEnd();
     void holdsNoLongerThanNeeded();
     void aQuestionCanWaitForWork();
+    void anOfferToArchiveIsNoQuestion();
     void saysWhatRunsWithoutAQuestion();
     void aWatchWaitsOnCi();
     void namesPushedTags();
@@ -66,6 +67,8 @@ private slots:
     void theSkillsReply();
     void theProgressSkillsReply();
     void theirSchedule();
+    void theirPause_data();
+    void theirPause();
     void milestones();
     void theSkillsCommand();
     void theSkillWithoutItsName();
@@ -73,6 +76,7 @@ private slots:
     void commandsOfUnknownSessions();
     void theSameEventAgain();
     void followsTheTasks();
+    void dropsTheTasksOfAResumedSession();
     void saysWhatItCannotRead();
     void aTranscriptWithoutReplies();
     void aQueueThatIsFull();
@@ -286,6 +290,38 @@ void SessionQueuesTest::holdsATurnsEnd()
     QCOMPARE(end.needs->message, u"Merge it?"_s);
     // So that the collector, which goes by the time, does not see it work again.
     QCOMPARE(end.time, timeFromText(u"2026-12-18T09:00:00.130Z"));
+}
+
+void SessionQueuesTest::anOfferToArchiveIsNoQuestion()
+{
+    const auto endOf = [&](int from, const QJsonArray &actions) {
+        take(hook(from, u"UserPromptSubmit"_s, {}, u"s1"_s, kMorning.addSecs(from)));
+        take(hook(from + 1, u"PostToolUse"_s,
+                  {{"tool_name"_L1, "mcp__ccd_turn__wrap_up"_L1},
+                   {"tool_input"_L1, QJsonObject{{"ask"_L1, "Archive this session?"_L1},
+                                                 {"actions"_L1, actions}}}},
+                  u"s1"_s, kMorning.addSecs(from + 1)));
+        // The reply ends with the same words.
+        take(hook(from + 2, u"Stop"_s,
+                  {{"last_assistant_message"_L1, "It is merged.\n\nArchive this session?"_L1}},
+                  u"s1"_s, kMorning.addSecs(from + 2)));
+    };
+    const auto isOver = [&](int count) {
+        return isDone() &&
+               std::ranges::count(m_fixture->sink.events, EventType::TurnEnd, &Event::type) ==
+                   count;
+    };
+    endOf(1, {QJsonObject{{"action"_L1, "archive"_L1}}});
+    QTRY_VERIFY(isOver(1));
+    QVERIFY(m_fixture->sink.events.last().offersArchive);
+    QVERIFY(!m_fixture->sink.events.last().needs);
+
+    // An action that is not known leaves a question, as before.
+    endOf(4, {QJsonObject{{"action"_L1, "put_away"_L1}}});
+    QTRY_VERIFY(isOver(2));
+    QVERIFY(!m_fixture->sink.events.last().offersArchive);
+    QCOMPARE(m_fixture->sink.events.last().needs->message, u"Archive this session?"_s);
+    QCOMPARE(m_fixture->sink.events.last().needs->options, QStringList{u"Put away"_s});
 }
 
 void SessionQueuesTest::aQuestionCanWaitForWork()
@@ -693,12 +729,14 @@ void SessionQueuesTest::anEndForgets()
 void SessionQueuesTest::theSkillsReply()
 {
     take(hook(1, u"UserPromptSubmit"_s, {{"prompt"_L1, "/highraven-summary"_L1}}));
-    take(hook(2, u"Stop"_s, {{"last_assistant_message"_L1, "The cart works.\nTests next."_L1}}));
+    take(hook(
+        2, u"Stop"_s,
+        {{"last_assistant_message"_L1, "The cart works.\n\n- Tests next: /Users/me/shop"_L1}}));
     take(hook(3, u"Stop"_s, {{"last_assistant_message"_L1, "Something else."_L1}}));
     QTRY_VERIFY(isDone());
     QCOMPARE(m_fixture->sink.types(), u"turn.start turn.end summary turn.end"_s);
     const Event &summary = m_fixture->sink.events[2];
-    QCOMPARE(summary.summary, u"The cart works. Tests next."_s);
+    QCOMPARE(summary.summary, u"The cart works.\n• Tests next: shop"_s);
     QCOMPARE(summary.summarySource, SummarySource::Manual);
     QCOMPARE(summary.id, u"00000000000000000000000000000002-summary"_s);
     QCOMPARE(summary.accountPlace, u"~/.claude"_s);
@@ -769,6 +807,70 @@ void SessionQueuesTest::theirSchedule()
     QCOMPARE(m_fixture->cache.find(u"claude:s1"_s)->progressSchedule.everySeconds, 0);
 }
 
+// A question waits for me, so the agent takes the schedule off its list, and puts it back later.
+void SessionQueuesTest::theirPause_data()
+{
+    QTest::addColumn<QString>("skill");
+    QTest::addColumn<QString>("every");  // what its reply says of the interval
+    QTest::addColumn<QString>("before"); // I typed this while it was paused
+    QTest::addColumn<bool>("goesOn");
+    QTest::newRow("progress") << u"/highraven-progress"_s << u" · every 5m"_s << QString() << true;
+    QTest::newRow("summary") << u"/highraven-summary"_s << QString() << QString() << true;
+    QTest::newRow("progress, stopped") << u"/highraven-progress"_s << QString() << u" stop"_s
+                                       << false;
+    QTest::newRow("summary, stopped") << u"/highraven-summary"_s << QString() << u" stop"_s
+                                      << false;
+}
+
+void SessionQueuesTest::theirPause()
+{
+    QFETCH(QString, skill);
+    QFETCH(QString, every);
+    QFETCH(QString, before);
+    QFETCH(bool, goesOn);
+    int number = 0;
+    const auto prompt = [&](const QString &text) {
+        take(hook(++number, u"UserPromptSubmit"_s, {{"prompt"_L1, text}}));
+    };
+    const auto cron = [&](const QString &tool, const QJsonObject &input) {
+        take(hook(++number, u"PostToolUse"_s, {{"tool_name"_L1, tool}, {"tool_input"_L1, input}}));
+    };
+    const auto stop = [&](const QString &reply) {
+        take(hook(++number, u"Stop"_s, {{"last_assistant_message"_L1, reply}}));
+        QTRY_VERIFY(isDone());
+    };
+    const QJsonObject again{{"cron"_L1, "*/5 * * * *"_L1}, {"prompt"_L1, skill}};
+    const auto schedule = [&] {
+        const CachedSession *session = m_fixture->cache.find(u"claude:s1"_s);
+        return skill.endsWith("summary"_L1) ? session->summarySchedule : session->progressSchedule;
+    };
+    prompt(skill + u" every 5m for 2h"_s);
+    cron(u"CronCreate"_s, again);
+    stop(u"60%"_s + every);
+    const CachedSession::Schedule first = schedule();
+    QCOMPARE(schedule().everySeconds, skill.endsWith("summary"_L1) || !every.isEmpty() ? 300 : 0);
+    QVERIFY(isSet(first.until));
+
+    prompt(skill);
+    cron(u"CronDelete"_s, {{"id"_L1, "1"_L1}});
+    stop(u"60%"_s);
+    QCOMPARE(schedule().everySeconds, 0);
+    const Event &paused = m_fixture->sink.events.last();
+    QCOMPARE(paused.progress ? paused.progress->everySeconds : paused.everySeconds, 0);
+    QCOMPARE(paused.progress ? paused.progress->until : paused.until, kNoTime);
+    if (!before.isEmpty()) {
+        prompt(skill + before);
+        stop(u"It is stopped."_s);
+    }
+
+    prompt(u"The first one"_s);
+    cron(u"CronCreate"_s, again);
+    QTRY_VERIFY(isDone());
+    QCOMPARE(schedule().everySeconds, goesOn ? 300 : 0);
+    if (goesOn)
+        QCOMPARE(schedule(), first); // also when it ends
+}
+
 // What it writes between two tools, only while reports come at an interval.
 void SessionQueuesTest::milestones()
 {
@@ -805,12 +907,13 @@ void SessionQueuesTest::milestones()
     take(hook(2, u"UserPromptSubmit"_s, with({{"prompt"_L1, "/highraven-progress every 5m"_L1}})));
     write(u"every 5m"_s); // which is no report
     take(hook(3, u"Stop"_s, with({{"last_assistant_message"_L1, u"every 5m"_s}})));
-    QTRY_VERIFY(isDone()); // it reads what is there by then
+    QTRY_VERIFY(isDone()); // so it does not read what is written from here on
 
     take(hook(4, u"UserPromptSubmit"_s, with({{"prompt"_L1, "Build it"_L1}})));
     write(u"The pages work.\n\nHigh Raven: 50% · 45m · Build"_s);
     take(hook(5, u"PostToolUse"_s, with(tool)));
-    QTRY_COMPARE(reports(), QStringList{u"Build"_s});
+    QTRY_VERIFY(isDone()); // with the report, which the event did not wait for
+    QCOMPARE(reports(), QStringList{u"Build"_s});
     const Event &milestone = m_fixture->sink.events.last();
     QCOMPARE(milestone.id, u"00000000000000000000000000000005-milestone"_s);
     QCOMPARE(milestone.progress->everySeconds, 300);
@@ -985,6 +1088,54 @@ void SessionQueuesTest::followsTheTasks()
     QCOMPARE(told(), u"nothing"_s);
     QVERIFY(tool(plan, {{"advance"_L1, true}}));
     QCOMPARE(told(), u"Build completed, Ship in_progress"_s);
+}
+
+// The list goes with the session's end, but the collector keeps it. When the session is resumed and
+// goes on with it, nobody knows its steps, and the collector is told that there is none.
+void SessionQueuesTest::dropsTheTasksOfAResumedSession()
+{
+    int number = 0;
+    const auto send = [&](const QString &name, const QJsonObject &input) {
+        ++number;
+        take(hook(number, name, input, u"s1"_s, kMorning.addSecs(number)));
+        return waitUntil([this] { return isDone(); });
+    };
+    const auto tool = [&](const QString &name, const QJsonObject &input) {
+        return send(u"PostToolUse"_s, {{"tool_name"_L1, name}, {"tool_input"_L1, input}});
+    };
+    const QString plan = u"mcp__ccd_turn__update_plan"_s;
+    const QString wrapUp = u"mcp__ccd_turn__wrap_up"_s;
+    const QJsonObject recap{{"recap"_L1, "Done."_L1}};
+    const QJsonObject list{{"items"_L1, QJsonArray{QJsonObject{{"content"_L1, "Test"_L1},
+                                                               {"status"_L1, "in_progress"_L1}}}}};
+    const QList<Event> &events = m_fixture->sink.events;
+    const auto isDropped = [&] { return events.last().tasks && events.last().tasks->isEmpty(); };
+    const auto resume = [&] {
+        return tool(plan, list) && send(u"SessionEnd"_s, {{"reason"_L1, "other"_L1}}) &&
+               send(u"SessionStart"_s, {{"source"_L1, "resume"_L1}}) && !events.last().tasks;
+    };
+
+    QVERIFY(resume()); // what it had to do still shows
+    QVERIFY(tool(wrapUp, recap));
+    QVERIFY(isDropped());
+    const qsizetype sent = events.size();
+    QVERIFY(tool(wrapUp, recap));
+    QCOMPARE(events.size(), sent); // once
+
+    QVERIFY(resume());
+    QVERIFY(tool(plan, {{"advance"_L1, true}}));
+    QVERIFY(isDropped());
+
+    QVERIFY(resume());
+    QVERIFY(send(u"UserPromptSubmit"_s, {{"prompt"_L1, "Something else"_L1}}));
+    QVERIFY(isDropped());
+
+    // One that it sends whole again is known.
+    QVERIFY(resume());
+    QVERIFY(tool(plan, list));
+    QCOMPARE(events.last().tasks.value_or(QList<Task>()).size(), 1);
+    QVERIFY(tool(plan, {{"advance"_L1, true}}));
+    QCOMPARE(events.last().tasks.value_or(QList<Task>()).size(), 1);
 }
 
 // A tool that writes in another way costs what it said, and no event.

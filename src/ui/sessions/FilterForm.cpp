@@ -1,6 +1,7 @@
 #include "ui/sessions/FilterForm.h"
 
 #include "ui/data/CollectorData.h"
+#include "ui/data/OldProjects.h"
 #include "ui/data/Texts.h"
 #include "ui/rows/RowDrawing.h"
 #include "ui/sessions/ValueChip.h"
@@ -64,8 +65,8 @@ FilterForm::FilterForm(const CollectorData &collector, const SessionFilter &filt
     QList<Value> statuses;
     using Kind = SessionStatus::Kind;
     for (const Kind kind : {Kind::NeedsYou, Kind::PullBlocked, Kind::ReadyToMerge, Kind::YourTurn,
-                            Kind::NotLanded, Kind::SetAside, Kind::Merged, Kind::Waiting,
-                            Kind::Working, Kind::Idle, Kind::Ended, Kind::Unknown})
+                            Kind::NotLanded, Kind::SetAside, Kind::ReadyToArchive, Kind::Merged,
+                            Kind::Waiting, Kind::Working, Kind::Idle, Kind::Ended, Kind::Unknown})
         statuses.append({toText(kind), texts::status(kind), colorOf(kind), Symbol::Square});
     addField(tr("Work status"), u"filterStatus"_s, statuses, &SessionFilter::status);
 
@@ -81,6 +82,15 @@ FilterForm::FilterForm(const CollectorData &collector, const SessionFilter &filt
                          SessionFilter::Field SessionFilter::*member, const QString &none) {
         QList<Value> values;
         QStringList known = valuesOf(collector, of);
+        if (member == &SessionFilter::project) {
+            const QSet<QString> old =
+                oldProjects(collector.sessions(), collector.looks(), collector.asOf());
+            const SessionFilter::Field &chosen = m_filter.*member;
+            known.removeIf([&](const QString &value) {
+                return old.contains(value) && !chosen.include.contains(value) &&
+                       !chosen.exclude.contains(value);
+            });
+        }
         // On its own it is also for the panel with the computers, which has those without a session
         // too.
         if (m_only == &SessionFilter::machine) {

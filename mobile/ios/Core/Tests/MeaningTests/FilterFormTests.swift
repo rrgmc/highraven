@@ -33,6 +33,17 @@ import Testing
         #expect(texts(.account) == ["", "home", "work"])
     }
 
+    @Test func anOldProjectIsOnlyThereWhileItIsChosen() {
+        let some = FilterValues(sessions: sessions, categories: categories, oldProjects: ["Docs"])
+        #expect(some.values(of: .project, in: SessionFilter()).map(\.value) == ["", "shop"])
+        let filter = changed(SessionFilter()) { $0.project = Field(include: ["Docs", "gone"]) }
+        #expect(
+            some.values(of: .project, in: filter) == [
+                FilterValue(value: "", isGone: false), FilterValue(value: "shop", isGone: false),
+                FilterValue(value: "Docs", isGone: false), FilterValue(value: "gone", isGone: true),
+            ])
+    }
+
     @Test func theAgentIsAskedForOnlyWhenThereAreSeveral() {
         #expect(!values.offers(.agent, in: SessionFilter()))
         #expect(values.offers(.agent, in: changed(SessionFilter()) { $0.agent.exclude = ["codex"] }))

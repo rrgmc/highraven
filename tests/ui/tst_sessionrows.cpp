@@ -782,6 +782,51 @@ private slots:
         QCOMPARE(SessionParts::repoLines(session, Repos::All, now), 1);
     }
 
+    // Green says that CI is done: what passed is blue while others run or wait.
+    void colorsTheChecks()
+    {
+        const Time now = timeFromText(u"2026-03-02T10:00:00Z");
+        Session session;
+        Repo repo;
+        repo.dir = ".";
+        repo.repo = "github.com/example/shop";
+        repo.branch = "main";
+        repo.touchedAt = now;
+        session.repos = {repo};
+        CommitStatus commit;
+        commit.sha = QString(40, u'a');
+        RepoStatus status;
+        status.dir = ".";
+        status.repo = repo.repo;
+        const auto colors = [&](int passed, int failed, int running, int queued) {
+            Checks checks;
+            checks.passed = passed;
+            checks.failed = failed;
+            checks.running = running;
+            checks.queued = queued;
+            checks.total = passed + failed + running + queued;
+            commit.checks = checks;
+            status.commit = commit;
+            session.forge = {status};
+            RowDrawing drawing;
+            const RowStyle style{QFont(), QPalette()};
+            RowLine line(drawing, style, 0, 600, 0, 20);
+            SessionParts::addRepoLine(line, session, SessionParts::Repos::All, 0, now);
+            QList<QColor> shown;
+            for (const RowPart &part : drawing.parts) {
+                for (const auto &[color, count] : part.segments)
+                    shown << color;
+            }
+            return shown;
+        };
+        using namespace rowcolors;
+        QCOMPARE(colors(8, 0, 1, 1), QList<QColor>({busy, attention, neutral}));
+        QCOMPARE(colors(8, 0, 0, 1), QList<QColor>({busy, neutral}));
+        QCOMPARE(colors(8, 1, 1, 0), QList<QColor>({busy, bad, attention}));
+        QCOMPARE(colors(8, 0, 0, 0), QList<QColor>({good}));
+        QCOMPARE(colors(8, 1, 0, 0), QList<QColor>({good, bad}));
+    }
+
     // What runs now is what one looks for: it is before the pull requests that are done, and so it
     // is not what a narrow row leaves out.
     void showsRunningChecksFirst()
@@ -1207,6 +1252,24 @@ private slots:
         session.tasksAt = live->now() + std::chrono::seconds(1);
         shown = texts();
         QVERIFY(shown.contains("Build") && shown.contains("43 min") && shown.contains("~45 min"));
+
+        // A prompt of mine hides no report while the next one is about to come.
+        session.myPromptAt = session.tasksAt;
+        shown = texts();
+        QVERIFY2(shown.contains("1/3") && !shown.contains("~65%"), qPrintable(shown.join(" | ")));
+        progress.everySeconds = 10 * 60;
+        shown = texts();
+        QVERIFY2(shown.contains("1/3") && shown.contains("~65%") && shown.contains("~45 min"),
+                 qPrintable(shown.join(" | ")));
+        // Nor does a compaction hide the list.
+        session.compactedAt = session.tasksAt + std::chrono::seconds(1);
+        shown = texts();
+        QVERIFY2(shown.contains("1/3") && shown.contains("~65%") && shown.contains("~45 min") &&
+                     shown.contains("Accounts page") && !shown.contains("13/20") &&
+                     !shown.contains("out of date?"),
+                 qPrintable(shown.join(" | ")));
+        QVERIFY(toolTipOf("1/3").contains("Out of date?"));
+        session.compactedAt = kNoTime;
         session.progress.reset();
 
         session.state = SessionState::Finished;
@@ -1289,6 +1352,17 @@ private slots:
         QVERIFY(old && !old->isBusy);
         for (const auto &[color, size] : old->segments)
             QCOMPARE(color.rgb(), rowcolors::neutral.rgb());
+
+        // A report beside it is still true, also one that was counted.
+        session.progress.emplace().percent = 70;
+        session.progressAt = live->now();
+        const auto beside = bar(RowPart::Kind::Steps);
+        QVERIFY(beside && beside->isBusy && beside->stepsHeight > 0);
+        QCOMPARE(beside->share, 0.7);
+        QCOMPARE(beside->color, rowcolors::busy);
+        for (const auto &[color, size] : beside->segments)
+            QCOMPARE(color.rgb(), rowcolors::neutral.rgb());
+        session.progress.reset();
         session.compactedAt = kNoTime;
 
         while (session.tasks.size() <= kMostDrawnSteps)
@@ -1360,12 +1434,20 @@ private slots:
                  qPrintable(find({})->toolTip));
         session.state = SessionState::Working;
         QVERIFY(find("~40 min") && !find("~45 min"));
+        // It is only of the work that follows a wait, so it has not begun.
+        progress.after = "!123 merges";
+        QVERIFY(find("~45 min") && find("after !123 merges") && find("Accounts page"));
+        QVERIFY2(find({})->toolTip.contains("The time left starts after !123 merges."),
+                 qPrintable(find({})->toolTip));
+        progress.after.clear();
+        QVERIFY(!find("after !123 merges"));
+        QCOMPARE(find("~40 min")->look, Look::SmallStrong);
         session.progressAt = live->now() - std::chrono::minutes(12);
         QVERIFY(find({})->toolTip.endsWith("The next report is due."));
 
         // I asked something else since, and the next report comes soon.
         session.lastPromptAt = session.myPromptAt = live->now();
-        QVERIFY(find("~33 min") && find("~65%")->look == Look::Small);
+        QVERIFY(find("~33 min") && find("~65%")->look == Look::SmallStrong);
         QVERIFY(find({})->toolTip.contains("It was asked something else since."));
         progress.everySeconds = 0;
         QVERIFY(!find("~33 min"));
@@ -1396,7 +1478,8 @@ private slots:
         checks.state = "running";
         checks.total = 2;
         checks.passed = checks.running = 1;
-        checks.etaSeconds = 30 * 60;
+        // Half a minute more, as the time left is rounded down and the window's clock goes on.
+        checks.etaSeconds = 30 * 60 + 30;
         pull.polledAt = live->now() - std::chrono::minutes(2);
         RepoStatus &repo = session.forge.emplaceBack();
         repo.repo = "github.com/owner/project";
@@ -1564,7 +1647,7 @@ private slots:
         const RowDrawing with = arranged(1000);
         QVERIFY(partOf(with, "#7").rect.top() > partOf(with, "Second").rect.bottom());
 
-        useLook(live->data(), {.branches = SessionLook::Branches::Hidden});
+        useLook(live->data(), onOneLine({.branches = SessionLook::Branches::Hidden}));
         for (const int width : {1000, 500}) {
             const RowDrawing beside = arranged(width);
             QVERIFY(partOf(beside, "feature-branch").text.isEmpty());
@@ -1773,17 +1856,17 @@ private slots:
                 }
             }
         };
-        change(&SessionLook::state);
+        change(&SessionLook::state, Mark::Label);
         change(&SessionLook::status);
-        change(&SessionLook::title, SessionLook::Title::BelowWithState);
+        change(&SessionLook::title, SessionLook::Title::Beside);
         for (const auto field : {&SessionLook::project, &SessionLook::account, &SessionLook::agent,
                                  &SessionLook::machine})
             change(field, Field::Icon);
-        change(&SessionLook::pills, SessionLook::Pills::Left);
+        change(&SessionLook::pills, SessionLook::Pills::Right);
         change(&SessionLook::progress, SessionLook::Progress::Count);
         change(&SessionLook::branches, SessionLook::Branches::UpTo1);
         change(&SessionLook::pulls, SessionLook::Pulls::ChecksUnlessPassed,
-               SessionLook::Pulls::Problems);
+               SessionLook::Pulls::Problems, SessionLook::Pulls::Summary);
         change(&SessionLook::context, SessionLook::Context::From80);
         change(&SessionLook::summary);
         change(&SessionLook::lastActivity);

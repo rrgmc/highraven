@@ -50,7 +50,7 @@ final class AppModel {
         let collectors = CollectorList.stored()
         self.collectors = collectors
         self.tellOpened = tellOpened ?? { await collectors.tellOpened($0) }
-        let copies = LastCopies(folder: folder.appending(path: "copies")) { collectors.state[$0] != nil }
+        let copies = LastCopies(folder: folder.appending(path: "copies")) { collectors.state.mayKeep($0) }
         board = LiveBoard(collectors: collectors, copies: copies)
         // The system gives apps only "iPad" or "iPhone" for the name that a person gave the device.
         pairing = PairingDesk(collectors: collectors) { UIDevice.current.name }
@@ -92,15 +92,15 @@ final class AppModel {
 
     private var lastLook: URL { folder.appending(path: "look.json") }
 
-    /// To where one was, when the system ended the app meanwhile.
+    /// To the view where one was, however long ago, and to the session when the system ended the app meanwhile.
     private func comeBack() {
-        guard let last = LastLook(file: lastLook), last.isRecent(.now) else { return }
+        guard let last = LastLook(file: lastLook) else { return }
         parts.look.view = last.view
-        if let session = last.session { parts.show(session) }
+        if last.isRecent(.now), let session = last.session { parts.show(session) }
     }
 
     /// Opens a session's details, as a tap on a notice does. It can be one of another collector, which the
-    /// details then offer to show. The way back from them leads to the first view.
+    /// details then offer to show. The way back from them leads to the view where one was.
     func open(_ session: SessionTarget) {
         // It can come just before the app is in front, which then must not begin anew.
         leftAt = nil

@@ -20,8 +20,11 @@ std::optional<int> secondsLeft(const ForgeCheck &check, const CheckDurations &du
     if (known == durations.constEnd() || !isSet(check.startedAt))
         return std::nullopt;
     const auto left = seconds(*known) - duration_cast<seconds>(now - check.startedAt);
-    // 0 for one that takes longer than usual, and no more than usual when the clocks differ.
-    return static_cast<int>(std::clamp<qint64>(left.count(), 0, *known));
+    // Nobody knows when one ends that takes longer than usual.
+    if (left <= 0s)
+        return std::nullopt;
+    // No more than usual when the clocks differ.
+    return static_cast<int>(std::min<qint64>(left.count(), *known));
 }
 
 } // namespace

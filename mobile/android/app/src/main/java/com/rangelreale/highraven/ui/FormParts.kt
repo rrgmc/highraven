@@ -76,8 +76,10 @@ import com.rangelreale.highraven.meaning.Texts
 import com.rangelreale.highraven.meaning.choiceOf
 import com.rangelreale.highraven.meaning.filterAges
 import com.rangelreale.highraven.meaning.named
+import com.rangelreale.highraven.meaning.oldProjects
 import com.rangelreale.highraven.meaning.with
 import com.rangelreale.highraven.store.BoardData
+import java.time.Instant
 
 // The parts of the forms of every type of view.
 
@@ -138,7 +140,10 @@ internal fun filterTabs(
 ): List<FormTab> {
     // As they were when it opened, or when they were loaded: no button moves under the finger.
     val values = remember(state.isLive, state.data.archived != null) {
-        FilterValues.from(state.data.sessions + state.data.archived.orEmpty(), state.data.categories, state.data.attention)
+        val sessions = state.data.sessions + state.data.archived.orEmpty()
+        FilterValues.from(
+            sessions, state.data.categories, state.data.attention, oldProjects(sessions, state.data.looks, Instant.now()),
+        )
     }
     // One that only the filter had does not go with the tap that lets go of it.
     val seen = remember { FilterField.entries.associateWith { mutableSetOf<String>() } }

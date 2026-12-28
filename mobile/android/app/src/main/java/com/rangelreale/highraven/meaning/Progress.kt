@@ -12,7 +12,11 @@ private const val MAX_COUNT = 1_000_000
 /** The longest time that a report may give, 7 days: more is no rough figure of a session's work. */
 private const val MAX_SECONDS = 7 * 24 * 60 * 60
 
-/** How long a report that is out of date still shows. */
+/**
+ * How long a report shows at most once I asked something else, counted from the report: so many of
+ * its intervals, or this time for one that names none.
+ */
+internal const val INTERVALS_SHOWN = 3L
 internal val OUTDATED_REPORT_SHOWS: Duration = Duration.ofHours(1)
 
 /**
@@ -29,6 +33,11 @@ data class Progress(
     val total: Int = 0,
     /** Until all of it is done, from when it said so: 0 for not known. */
     val etaSeconds: Int = 0,
+    /**
+     * What the session waits for with nobody knowing how long, such as "!123 merges". The time left is then
+     * only of the work that follows, and stands still. Never without such a time.
+     */
+    val after: String = "",
     /** How often it reports: 0 when it does so only when it is asked. */
     val everySeconds: Int = 0,
     /** When that ends by itself. */
@@ -52,6 +61,7 @@ data class Progress(
             put("total", JsonPrimitive(total))
         }
         if (etaSeconds > 0) put("eta_seconds", JsonPrimitive(etaSeconds))
+        say("after", after)
         if (everySeconds > 0) put("every_seconds", JsonPrimitive(everySeconds))
         say("until", until)
         say("goal", goal)
@@ -71,6 +81,7 @@ data class Progress(
                 json.int("done").coerceIn(0, total),
                 total,
                 json.reportSeconds("eta_seconds"),
+                if (json.reportSeconds("eta_seconds") > 0) cleanLine(json.text("after"), MAX_TEXT) else "",
                 json.reportSeconds("every_seconds"),
                 json.time("until").takeIf { json.reportSeconds("every_seconds") > 0 },
                 cleanLine(json.text("goal"), MAX_TEXT),
@@ -101,7 +112,10 @@ data class ShownProgress(
     val step: String = "",
     /** Else it is the one in progress in the list. */
     val isStepReported: Boolean = false,
-    /** The list may be out of date, or I asked something else since the report. */
+    /**
+     * The list may be out of date, or I asked something else since the report. With both it is only the list,
+     * as a report that is out of date gives way to it.
+     */
     val isOld: Boolean = false,
     /** When the step of the list began, or the report was made. */
     val since: Instant? = null,
@@ -109,6 +123,8 @@ data class ShownProgress(
     val secondsLeft: Long? = null,
     /** Of the checks: more work may follow them. */
     val isLeftAtLeast: Boolean = false,
+    /** [Progress.after], when the time left is of the report. */
+    val leftAfter: String = "",
     /** One for each step of the list, when they are few enough. */
     val steps: List<TaskStatus> = emptyList(),
 ) {
@@ -117,11 +133,14 @@ data class ShownProgress(
     val hasReport: Boolean get() = source != Source.Tasks
     val hasTasks: Boolean get() = source != Source.Report
 
+    /** The report's percentage and time left are as old as the report, also beside an old list. */
+    val isShareOld: Boolean get() = isOld && source != Source.Both
+
     /**
      * Its own figure says more than its steps do, so it has a bar over theirs. One that was counted
-     * does not.
+     * does not, unless the steps may be out of date.
      */
-    val hasOwnShare: Boolean get() = steps.isNotEmpty() && percent != null && isGuess
+    val hasOwnShare: Boolean get() = steps.isNotEmpty() && percent != null && (isGuess || (isOld && source == Source.Both))
 }
 
 /**
@@ -149,15 +168,11 @@ fun Session.summarySchedule(now: Instant): ReportSchedule? =
     if (summary.isEmpty() || state == SessionState.Ended) null
     else ReportSchedule.after(summaryAt, summaryEverySeconds, summaryUntil, now)
 
-/** One that was all done says nothing of what I asked since. */
-private fun Session.currentReport(now: Instant): Progress? =
-    reportToShow(now)?.takeUnless { wasAskedSinceReport && it.percent == 100 }
-
 /** It stopped before its list was done, and what it reported since does not say more, on a line of its own. */
 fun Session.hasUnfinishedTasks(now: Instant): Boolean =
     state != SessionState.Working && state != SessionState.Ended &&
         tasks.any { it.status != TaskStatus.Completed } &&
-        (progressAt.orOldest() < tasksAt.orOldest() || currentReport(now) == null)
+        (progressAt.orOldest() < tasksAt.orOldest() || reportToShow(now) == null)
 
 /**
  * How many seconds it may still need, by what it reported (docs/protocol.md, "Progress"). Null when
@@ -173,6 +188,8 @@ fun Session.reportedLeft(now: Instant): Long? {
         else -> now
     }
     if (isProgressOutdated(now)) return null
+    // The work has not begun, and nobody knows when it will.
+    if (progress?.after.orEmpty().isNotEmpty()) return eta.toLong()
     return (eta - Duration.between(progressAt, until).seconds.coerceAtLeast(0)).takeIf { it > 0 }
 }
 
@@ -185,8 +202,8 @@ fun Session.checksLeft(now: Instant): Long? =
 
 /** Null when neither its list of tasks nor a report says anything of now. */
 fun Session.shownProgress(now: Instant): ShownProgress? {
-    val shown = listOrReport(now) ?: return null
-    if (shown.secondsLeft != null || shown.isOld || shown.percent == 100 || state == SessionState.Ended) return shown
+    val shown = listOrReport(now)?.let { if (it.secondsLeft == null) it else it.copy(leftAfter = progress?.after.orEmpty()) } ?: return null
+    if (shown.secondsLeft != null || shown.isShareOld || shown.percent == 100 || state == SessionState.Ended) return shown
     // Work goes on after the checks as a rule, so theirs is the least that it takes.
     val left = checksLeft(now) ?: return shown
     return shown.copy(secondsLeft = left, isLeftAtLeast = true)
@@ -195,19 +212,20 @@ fun Session.shownProgress(now: Instant): ShownProgress? {
 private fun Session.listOrReport(now: Instant): ShownProgress? {
     // In another state the list says where it stopped, not what goes on.
     val step = tasks.current?.takeIf { state == SessionState.Working }
-    val report = currentReport(now) ?: return step?.let(::shownTasks)
-    // What may be out of date gives way to the other.
-    if (step == null || tasksMayBeOutOfDate) return shownReport(report, now)
+    val report = reportToShow(now) ?: return step?.let(::shownTasks)
+    if (step == null) return shownReport(report, now)
     val list = shownTasks(step)
-    if (wasAskedSinceReport) return list
-    // Work of its list that goes on is not all done.
-    val hasPercent = report.percent != null && report.percent < 100
-    val isStepReported = progressAt.orOldest() >= tasksAt.orOldest() && report.now.isNotEmpty()
+    // A report that is out of date gives way to the list.
+    if (isProgressOutdated(now)) return list
+    // The list counts for the share only when it is true, and work of it that goes on is not all done.
+    val hasPercent = list.isOld || (report.percent != null && report.percent < 100)
+    val said = if (list.isOld) report.current else if (progressAt.orOldest() >= tasksAt.orOldest()) report.now else ""
+    val isStepReported = said.isNotEmpty()
     return list.copy(
         source = ShownProgress.Source.Both,
-        percent = if (hasPercent) report.percent else list.percent,
+        percent = if (hasPercent) report.share else list.percent,
         isGuess = hasPercent && report.isGuess,
-        step = if (isStepReported) report.now else list.step,
+        step = said.ifEmpty { list.step },
         isStepReported = isStepReported,
         since = if (isStepReported) progressAt else list.since,
         secondsLeft = reportedLeft(now),
@@ -225,9 +243,12 @@ private fun Session.shownTasks(step: Task): ShownProgress = ShownProgress(
     steps = if (tasks.size <= MOST_DRAWN_STEPS) tasks.map { it.status } else emptyList(),
 )
 
+/** Its percentage, or else that of its count. */
+private val Progress.share: Int? get() = percent ?: if (total > 0) (done * 100L / total).toInt() else null
+
 private fun Session.shownReport(report: Progress, now: Instant): ShownProgress = ShownProgress(
     source = ShownProgress.Source.Report,
-    percent = report.percent ?: if (report.total > 0) (report.done * 100L / report.total).toInt() else null,
+    percent = report.share,
     isGuess = report.isGuess,
     done = report.done,
     total = report.total,

@@ -71,6 +71,9 @@ struct AgentEvent {
     std::optional<Schedule> schedule;
     // ToolEnd: the agent took a prompt that it had scheduled off its list.
     bool endsSchedule = false;
+    // ToolEnd: the agent scheduled a prompt that asks for this report, as when it goes on with a
+    // schedule that it had paused.
+    Report schedules = Report::None;
     // TurnStart: the prompt runs one of our own skills, also only to end its schedule.
     bool isForReport = false;
     QString reply;                // TurnEnd: the whole last reply
@@ -83,6 +86,9 @@ struct AgentEvent {
     int questions = 0;   // how many are asked at once, as Needs has it
     // ToolEnd: the agent does not stop for the answer to it.
     bool questionCanWait = false;
+    // ToolEnd: that question only offers to archive the session, as nothing is left to do there. An
+    // agent whose turn's end says so itself sets Event::offersArchive.
+    bool offersArchive = false;
     // TurnEnd: the agent says that something other than a subagent goes on, and that it will go on
     // itself after that. Only for an agent whose Event::background does not say so already.
     bool leavesWork = false;

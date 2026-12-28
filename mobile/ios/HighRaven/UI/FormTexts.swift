@@ -133,6 +133,7 @@ extension SessionLook.Pulls {
         case .all: "With their checks"
         case .checksUnlessPassed: "With checks unless all passed"
         case .problems: "Only with a problem"
+        case .summary: "Summary in one line"
         case .hidden: "Hidden"
         }
     }
@@ -200,6 +201,16 @@ extension SessionLayout {
         case 0: "No view uses it. \(always)"
         case 1: "The view that uses it follows the default layout then. \(always)"
         default: "The \(uses) views that use it follow the default layout then. \(always)"
+        }
+    }
+}
+
+extension FinishedPlace {
+    var title: String {
+        switch self {
+        case .byStatus: "By their status"
+        case .first: "First"
+        case .last: "Last"
         }
     }
 }

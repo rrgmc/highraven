@@ -15,7 +15,7 @@ ctest --preset macos
 
 With [go-task](https://taskfile.dev), `task test` does all of it, and `task run` starts a test copy that keeps its files in the build folder. `task linux` builds and tests in a Linux container for the computer's own processor, and `task linux-package` makes the Linux archives in one.
 
-When Claude Code sessions build in several worktrees at once, they can take turns: `/personal-rules:build-queue on`, a command of the plugin [personal-rules](https://github.com/RangelReale/personal-ai-rules), turns that on for your computer. The commands that wait are listed in `.github/personal-rules.yml`.
+When Claude Code sessions build in several worktrees at once, they can take turns: `/personal-rules:build-queue on`, a command of the plugin [personal-rules](https://github.com/RangelReale/personal-ai-rules), turns that on for your computer. The commands that wait are listed in `.github/personal-rules.yml`. There, one worktree at a time also tests and merges, so that no session tests again after the merge of another one, and `build-queue --report` says how long the commands waited and ran.
 
 On macOS, `brew install ccache` makes builds in a new worktree or build folder much faster: when it is there, it is used by itself.
 
@@ -32,6 +32,18 @@ It is in `mobile/android`, and shows the sessions of a collector that it is pair
 ```
 
 The APK is then `app/build/outputs/apk/debug/app-debug.apk`.
+
+Gradle refuses a file whose SHA-256 is not the one written down. That of Gradle itself is `distributionSha256Sum` in `gradle/wrapper/gradle-wrapper.properties`, and those of the libraries and plugins are in `gradle/verification-metadata.xml`. Not covered is the Android system that Robolectric downloads by itself for the tests, and compares only with a checksum from the same server. Nothing of it gets into the app. After changing a version:
+
+1. Copy the hash of a new Gradle from [its page of checksums](https://gradle.org/release-checksums/).
+2. Add the hashes of what is new, which believes what is downloaded now, and look at the difference in git:
+
+   ```sh
+   ./gradlew --write-verification-metadata sha256 testDebugUnitTest lintDebug assembleDebug assembleRelease
+   ```
+
+3. A new version of the Android plugin has a new `aapt2`, a program for each system, and Gradle writes down only the one of this computer. Add the `-linux.jar`, `-osx.jar` and `-windows.jar` of `com.android.tools.build:aapt2` by hand, from Google's Maven repository. CI needs the one for Linux.
+4. Delete what belongs to versions that are not used any more.
 
 ## The iOS app
 

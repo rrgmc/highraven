@@ -541,6 +541,9 @@ QWidget *SessionView::makeInfo()
     m_questionSection = addSection(column, tr("Waits for an answer"), question);
 
     auto *progress = new Card(info);
+    // What I look for first, so they are large.
+    m_progressPercent = number(progress, u"progressPercent"_s, 1.35);
+    m_progressLeft = number(progress, u"progressLeft"_s, 1.35);
     m_progressBar = new PartsWidget(progress);
     m_progressBar->setObjectName(u"progressBar"_s);
     m_progressSaid = textLabel(progress, u"progress"_s);
@@ -550,6 +553,12 @@ QWidget *SessionView::makeInfo()
     m_progressNote->setObjectName(u"progressNote"_s);
     m_progressNote->setWordWrap(true);
     QVBoxLayout *progressColumn = inside(progress);
+    auto *progressNumbers = new QHBoxLayout;
+    progressNumbers->setSpacing(16);
+    progressNumbers->addWidget(m_progressPercent);
+    progressNumbers->addWidget(m_progressLeft);
+    progressNumbers->addStretch(1);
+    progressColumn->addLayout(progressNumbers);
     progressColumn->addWidget(m_progressBar);
     progressColumn->addWidget(m_progressSaid);
     progressColumn->addWidget(m_progressSteps);
@@ -1035,22 +1044,32 @@ void SessionView::showProgress()
                  .done = progress.done,
                  .total = progress.total,
                  .left = session.reportedLeft(now)};
+        if (shown.left)
+            shown.leftAfter = progress.after;
     }
-    QStringList known;
-    if (shown.percent)
-        known << SessionParts::percent(*shown.percent, shown.isGuess);
-    if (shown.total > 0)
-        known << tr("%1 of %2 done").arg(shown.done).arg(shown.total);
-    if (const QString left = SessionParts::timeLeft(shown); !left.isEmpty())
-        known << tr("%1 left").arg(left);
-    m_progressSection.heading->setText(
-        known.isEmpty() ? tr("Progress") : tr("Progress: %1").arg(known.join(", "_L1)));
+    // Another count than that of the tasks, which stand below, is only in the note. That of a list
+    // which may be out of date is only over the tasks.
+    const bool isListTrue = shown.hasTasks() && !shown.isOld;
+    const bool hasCount =
+        isListTrue || (progress.total > 0 && !session.reportsAnotherCount());
+    const QString count = tr("%1 of %2 done").arg(shown.done).arg(shown.total);
+    m_progressSection.heading->setText(hasCount ? tr("Progress: %1").arg(count) : tr("Progress"));
+    const QString percent =
+        shown.percent ? SessionParts::percent(*shown.percent, shown.isGuess) : QString();
+    const QString left = SessionParts::timeLeft(shown);
+    const auto showNumber = [isOld](QLabel *label, const QString &text) {
+        label->setText(text);
+        label->setVisible(!text.isEmpty());
+        label->setForegroundRole(isOld ? QPalette::PlaceholderText : QPalette::WindowText);
+    };
+    showNumber(m_progressPercent, percent);
+    showNumber(m_progressLeft, left.isEmpty() ? QString() : tr("%1 left").arg(left));
     const bool hasBar = shown.percent || !shown.steps.isEmpty();
     m_progressBar->setVisible(hasBar);
     if (hasBar) {
         RowPart bar;
         if (!shown.steps.isEmpty()) {
-            bar = SessionParts::stepsBar(shown, isBusy(), isOld, kStepsUnderHeight);
+            bar = SessionParts::stepsBar(shown, isBusy(), kStepsUnderHeight);
         } else {
             bar.kind = RowPart::Kind::Meter;
             bar.share = *shown.percent / 100.0;
@@ -1059,10 +1078,12 @@ void SessionView::showProgress()
         }
         showBar(m_progressBar, bar);
         m_progressBar->setAccessibleName(tr("Progress"));
-        m_progressBar->setAccessibleDescription(known.first());
+        m_progressBar->setAccessibleDescription(percent.isEmpty() ? count : percent);
     }
 
     QStringList said;
+    if (const QString starts = SessionParts::leftStarts(shown.leftAfter); !starts.isEmpty())
+        said << starts;
     if (!progress.goal.isEmpty())
         said << tr("Goal: %1").arg(progress.goal);
     if (!progress.now.isEmpty())
@@ -1086,13 +1107,14 @@ void SessionView::showTasks()
     m_tasksSection.setVisible(!tasks.isEmpty());
     if (tasks.isEmpty())
         return;
-    m_tasksSection.heading->setText(
-        tr("Tasks: %1 of %2 done").arg(completedTasks(tasks)).arg(tasks.size()));
     const Session &session = m_known->session;
     const Time asOf = m_data.asOf();
     const bool isWorking = session.state == SessionState::Working;
     // Grayed, ticks and dots too: the agent may have lost it with its context.
     const bool mayBeOver = session.tasksMayBeOutOfDate();
+    const QString heading =
+        mayBeOver ? tr("Tasks: %1 of %2 done, out of date?") : tr("Tasks: %1 of %2 done");
+    m_tasksSection.heading->setText(heading.arg(completedTasks(tasks)).arg(tasks.size()));
     showSteps(m_tasks, tasks, tr("Tasks"),
               {.isBusy = isBusy(), .isWorking = isWorking, .mayBeOver = mayBeOver, .now = asOf});
     QStringList notes;
@@ -1263,18 +1285,25 @@ void SessionView::showTimelineEnd()
 void SessionView::resizeEvent(QResizeEvent *event)
 {
     QWidget::resizeEvent(event);
-    const bool isBeside = event->size().width() >= kSideBySide;
-    if (m_isBeside == isBeside)
+    const bool isWide = event->size().width() >= kSideBySide;
+    if (m_isWide == isWide)
         return;
-    m_isBeside = isBeside;
-    m_header->setDirection(isBeside ? QBoxLayout::LeftToRight : QBoxLayout::TopToBottom);
-    placeTimeline(isBeside);
+    m_isWide = isWide;
+    m_header->setDirection(isWide ? QBoxLayout::LeftToRight : QBoxLayout::TopToBottom);
+    placeTimeline();
+}
+
+void SessionView::setTimelineOptions(const TimelineOptions &options)
+{
+    m_timelineOptions = options;
+    placeTimeline();
 }
 
 // While I look at the timeline, what changes above it does not move it.
 bool SessionView::eventFilter(QObject *watched, QEvent *event)
 {
-    if (watched == m_timelineSide && event->type() == QEvent::Move && !m_isBeside) {
+    if (watched == m_timelineSide && event->type() == QEvent::Move &&
+        m_timelinePlace == TimelinePlace::Under) {
         const int top = m_timelineSide->y();
         const int before = std::exchange(m_timelineTop, top).value_or(top);
         QScrollBar *bar = m_info->verticalScrollBar();
@@ -1284,28 +1313,38 @@ bool SessionView::eventFilter(QObject *watched, QEvent *event)
     return QWidget::eventFilter(watched, event);
 }
 
-void SessionView::placeTimeline(bool isBeside)
+void SessionView::placeTimeline()
 {
+    const TimelinePlace place = !m_timelineOptions.isShown                  ? TimelinePlace::Hidden
+                                : m_isWide && m_timelineOptions.mayBeBeside ? TimelinePlace::Beside
+                                                                            : TimelinePlace::Under;
+    if (place == m_timelinePlace)
+        return;
+    m_timelinePlace = place;
     m_timelineTop.reset();
-    if (isBeside) {
+    if (place == TimelinePlace::Under) {
+        m_timelineSide->layout()->setContentsMargins(0, 0, 0, 0);
+        m_infoColumn->insertWidget(m_infoColumn->count() - 1, m_timelineSide); // before the stretch
+        m_timelineView->setPage(m_info);
+    } else {
         m_timelineSide->layout()->setContentsMargins(kMargin / 2, 4, kMargin, kMargin);
         m_timelineView->setPage(nullptr);
         m_splitter->addWidget(m_timelineSide);
         m_splitter->setSizes({510, 470});
-    } else {
-        m_timelineSide->layout()->setContentsMargins(0, 0, 0, 0);
-        m_infoColumn->insertWidget(m_infoColumn->count() - 1, m_timelineSide); // before the stretch
-        m_timelineView->setPage(m_info);
     }
+    m_timelineSide->setVisible(place != TimelinePlace::Hidden);
     loadTimelineNearEnd();
 }
 
+// Hidden, it loads no more than its first page, which brings the days of the working time too.
 void SessionView::loadTimelineNearEnd()
 {
     const QScrollBar *bar = m_info->verticalScrollBar();
-    const bool isNear = m_isBeside || bar->value() + bar->pageStep() >= bar->maximum();
+    const bool isUnder = m_timelinePlace == TimelinePlace::Under;
+    const bool isNear = isUnder ? bar->value() + bar->pageStep() >= bar->maximum()
+                                : m_timelinePlace == TimelinePlace::Beside;
     m_timeline->setNearEnd(isNear);
-    if (!m_isBeside && isNear)
+    if (isUnder && isNear)
         m_timeline->fetchMore({});
 }
 

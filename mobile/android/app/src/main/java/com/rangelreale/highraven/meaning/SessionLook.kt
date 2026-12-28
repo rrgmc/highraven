@@ -12,7 +12,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * of the pills, the working time and a line for every branch are only the desktop's.
  */
 data class SessionLook(
-    val state: Mark = Mark.Label,
+    val state: Mark = Mark.Symbol,
     val status: Mark = Mark.Label,
     val project: Field = Field.Name,
     val account: Field = Field.Name,
@@ -73,6 +73,9 @@ data class SessionLook(
 
         /** Only those with one, also with the checks that run or failed. */
         Problems("problems"),
+
+        /** All of them on one line of their own ([pullsSummary]), whatever the branches show. */
+        Summary("summary"),
         Hidden("hidden"),
     }
 
@@ -94,11 +97,11 @@ data class SessionLook(
         GroupLevel.Category, GroupLevel.Status, GroupLevel.State, GroupLevel.Attention -> Field.Hidden
     }
 
-    /** Of the pull requests, tags and commits that show. */
+    /** Of the pull requests, tags and commits that show with their branch, or alone. */
     fun shows(checks: Checks?): Boolean = checks != null && when (pulls) {
         Pulls.All -> true
         Pulls.ChecksUnlessPassed, Pulls.Problems -> checks.isRunning || checks.failed > 0
-        Pulls.Hidden -> false
+        Pulls.Summary, Pulls.Hidden -> false
     }
 
     /** Over [stored], what was read. */

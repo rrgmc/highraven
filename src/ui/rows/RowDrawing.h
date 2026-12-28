@@ -32,6 +32,7 @@ enum class Look {
     Bold, // of a title with news, beside a plain one
     Dim,
     Small,
+    SmallStrong, // a number to find at a glance
     SmallDim,
     SmallFaint // said, but no longer true
 };
@@ -67,10 +68,12 @@ private:
     QFont m_strong;
     QFont m_bold;
     QFont m_small;
+    QFont m_smallStrong;
     QFontMetrics m_metrics;
     QFontMetrics m_strongMetrics;
     QFontMetrics m_boldMetrics;
     QFontMetrics m_smallMetrics;
+    QFontMetrics m_smallStrongMetrics;
     int m_lineHeight = 0;
     int m_smallLineHeight = 0;
     int m_clockWidth = 0;
@@ -245,6 +248,9 @@ private:
     int m_height;
 };
 
+// The fill of a row, its mark at the left and the line under it: all that is under its parts.
+void paintUnderRow(QPainter &painter, const RowDrawing &drawing, const QRect &rect,
+                   const RowStyle &style);
 void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at,
               const RowStyle &style);
 

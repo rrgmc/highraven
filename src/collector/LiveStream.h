@@ -61,9 +61,6 @@ public:
     void moveAway(const QJsonObject &data);
     // The shared settings have changed (collector/SettingsDesk.h).
     void tellSettings();
-    // The tokens for GitHub and GitLab have changed (collector/ForgeSettings.h): for the viewers
-    // alone, which may ask for them but read no settings. The others hear it as `settings`.
-    void tellForgeAccess();
     // The lists of successors and of machines have a new revision (collector/Machines.h): for the
     // collectors of secondaries alone, which ask for the machines again.
     void tellSuccessors();
@@ -110,7 +107,6 @@ private:
         bool activity = false;
         bool forges = false;
         bool settings = false;
-        bool forgeAccess = false;
         bool successors = false;
         bool waiting = false;
         QSet<QString> sessions;
@@ -131,8 +127,8 @@ private:
         bool hasNews() const
         {
             return reset || notices || categories || looks || accounts || usage || load ||
-                   activity || forges || settings || forgeAccess || successors || waiting ||
-                   allHandled || !sessions.isEmpty() || !handled.isEmpty();
+                   activity || forges || settings || successors || waiting || allHandled ||
+                   !sessions.isEmpty() || !handled.isEmpty();
         }
     };
     using Clients = std::vector<std::shared_ptr<Client>>;

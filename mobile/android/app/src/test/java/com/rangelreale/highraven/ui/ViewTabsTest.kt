@@ -50,6 +50,7 @@ import com.rangelreale.highraven.R
 import com.rangelreale.highraven.live.BoardState
 import com.rangelreale.highraven.live.SampleBoard
 import com.rangelreale.highraven.live.busy
+import com.rangelreale.highraven.meaning.FinishedPlace
 import com.rangelreale.highraven.meaning.GroupLevel
 import com.rangelreale.highraven.meaning.RowsLook
 import com.rangelreale.highraven.meaning.Session
@@ -89,6 +90,7 @@ class ViewTabsTest {
     private var views by mutableStateOf(Views(listOf(ViewList.byProjectView("By project"))))
     private val restoration = StateRestorationTester(compose)
     private lateinit var look: Look
+    private var lastView: String? = null
 
     private var timesLayoutsOpened = 0
 
@@ -109,6 +111,7 @@ class ViewTabsTest {
                         views = views.takeIf { hasRead },
                         look = rememberLook().also { look = it },
                         types = types,
+                        lastView = { lastView },
                     )
                 }
             }
@@ -236,7 +239,7 @@ class ViewTabsTest {
         assertEquals(listOf("By project", "Third", "Flat"), names)
     }
 
-    /** As Back does, and a notification, whatever covers the tabs by then. */
+    /** As Back does. */
     @Test
     fun theFirstViewShowsAgain() {
         show(more = arrayOf(flat("b", "Flat")))
@@ -247,12 +250,37 @@ class ViewTabsTest {
         compose.waitForIdle()
         isShown("By project")
         assertEquals("by-project" to null, look.view to look.nextView)
+    }
 
+    /** As with a notification, whatever covers the tabs by then. */
+    @Test
+    fun aResetKeepsTheView() {
+        show(more = arrayOf(flat("b", "Flat")))
         tab("Flat").performClick()
         openForm()
         compose.runOnIdle { look.reset() }
         compose.waitForIdle()
+        isShown("Flat")
+    }
+
+    @Test
+    fun itBeginsWithTheLastView() {
+        lastView = "b"
+        show(more = arrayOf(flat("b", "Flat")))
+        isShown("Flat")
+        assertEquals("b", look.view)
+        // From then on it is where one goes.
+        tab("By project").performClick()
+        comeBack()
         isShown("By project")
+    }
+
+    @Test
+    fun aLastViewThatIsGoneGivesWayToTheFirst() {
+        lastView = "gone"
+        show(more = arrayOf(flat("b", "Flat")))
+        isShown("By project")
+        assertEquals("by-project", look.view)
     }
 
     @Test
@@ -417,8 +445,19 @@ class ViewTabsTest {
         assertTrue(settings(0).isReversed)
         choose("Sort by", "Last activity")
         compose.onNodeWithText("Oldest first").assertExists()
+        compose.onAllNodesWithText("Then by").assertCountEquals(0)
+        choose("Sort by", "Work status")
+        choose("Finished", "Last")
+        choose("Then by", "Start")
+        choose("Direction", "Oldest first")
+        val byStatus = settings(0)
+        assertEquals(
+            listOf(SessionOrder.Status, FinishedPlace.Last, SessionOrder.Start, true),
+            listOf(byStatus.order, byStatus.finished, byStatus.thenBy, byStatus.thenReversed),
+        )
         choose("Sort by", "Finishes soonest")
-        compose.onAllNodesWithText("Direction").assertCountEquals(0)
+        row("Then by").assertExists()
+        compose.onAllNodesWithText("Finished").assertCountEquals(0)
         row("Needs input first").assertIsOn().performClick()
         assertEquals(false to SessionOrder.Finish, settings(0).needsInputFirst to settings(0).order)
     }

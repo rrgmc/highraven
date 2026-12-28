@@ -29,7 +29,7 @@ The agent, project, machine and account of a session are [pills](design.md#a-ses
 - **[`PUT /looks`](protocol.md#looks)** changes one look. They are one entry of the table `settings`, as they are few and always read together.
 - **A change reaches every window at once,** as `looks` in [the live stream](protocol.md#the-live-stream).
 - **Customize Pills…** opens one window with every project, account, agent and machine, each with its pill as it will be (`ui/sessions/PillsDialog.h`). It is in the toolbar, in the **View** menu, and in the menu of the collector's button, of a session, of a group, and of the pills in the details window. From a session, its pills come first; from a group, its pill is selected.
-- **It lists** what the sessions have, the archived ones too, and what has a look but no session any more, so that the look can be taken away.
+- **It lists** what the sessions have, the archived ones too, and what has a look but no session any more, so that the look can be taken away. An [old project](design.md#old-projects) without a look shows only when the search finds it.
 - **OK saves what I changed,** one request for each pill. When some fail, the window stays open, says why, and keeps those marked as changed. Cancel drops the changes, and so does going on to another collector, which has looks of its own.
 - **On a secondary** the window only shows the looks, and says where they are changed.
 - **The heading of a group** in a session list has the icon too, when [the list shows them](design.md#panel-types), and always the full name.
@@ -48,7 +48,7 @@ The agent, project, machine and account of a session are [pills](design.md#a-ses
 
 The icon of a pill can be an image of my own, such as a project's logo. **Customize Pills…** has two buttons for it, beside the one for the icon set:
 
-- **Image File…** takes any image: PNG, SVG, ICO, ICNS, WebP, JPEG, GIF, BMP, and Android's vector drawables and adaptive icons.
+- **Image File…** takes any image: PNG, SVG, ICO, ICNS, WebP, JPEG, GIF, BMP, and Android's vector drawables and adaptive icons. An SVG shows without what it names in other files, which are never opened (`ImageFile` in `src/ui/style`).
 - **Find in Folder…** asks for a folder and lists the images in it that look like its icon, the likeliest first. It has favdir's rules (`ui/style/IconFinder.h`): files named like `icon`, `logo`, `favicon` or the folder, files in folders named that way, and an Android app's `ic_launcher`. It goes a few levels deep, and skips hidden folders and those of builds and dependencies.
 
 For a project with a session on this computer, both begin in its folder.

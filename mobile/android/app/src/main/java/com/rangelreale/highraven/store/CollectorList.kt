@@ -56,6 +56,9 @@ data class Collectors(
     val isLoaded: Boolean = false,
 ) {
     operator fun get(fingerprint: Fingerprint) = all.find { it.fingerprint == fingerprint }
+
+    /** Whether its sessions may stay on this device: not once it was taken off that collector's list. */
+    fun mayKeep(fingerprint: Fingerprint) = get(fingerprint)?.let { it.ended != Ended.Removed } ?: false
 }
 
 /** The paired collectors, in one file, with their tokens encrypted. */
@@ -90,9 +93,12 @@ class CollectorList(private val file: File, private val seal: TokenSeal) {
 
     suspend fun show(fingerprint: Fingerprint) = change(isVital = false) { shown = fingerprint }
 
-    /** It may be at these too now. They come first, and the older ones stay behind them. */
+    /**
+     * It may be at these too now, and has just answered at the first. That one comes first. The others
+     * come after those known already, as only the link names them, and it proves nothing.
+     */
     suspend fun addAddresses(fingerprint: Fingerprint, addresses: List<Address>) = changeOne(fingerprint) {
-        it.copy(addresses = (addresses + it.addresses).distinct().take(MOST_ADDRESSES))
+        it.copy(addresses = (addresses.take(1) + it.addresses + addresses).distinct().take(MOST_ADDRESSES))
     }
 
     suspend fun end(fingerprint: Fingerprint, ended: Ended) = changeOne(fingerprint) { it.copy(ended = ended) }

@@ -56,6 +56,7 @@ import com.rangelreale.highraven.live.BoardState
 import com.rangelreale.highraven.live.HoursAnswer
 import com.rangelreale.highraven.live.HoursDesk
 import com.rangelreale.highraven.live.KnownDays
+import com.rangelreale.highraven.live.Link
 import com.rangelreale.highraven.live.LoadedHours
 import com.rangelreale.highraven.meaning.Hour
 import com.rangelreale.highraven.meaning.HourSession
@@ -67,6 +68,7 @@ import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionFilter
 import com.rangelreale.highraven.meaning.Texts
 import com.rangelreale.highraven.meaning.missingFrom
+import com.rangelreale.highraven.meaning.simplified
 import com.rangelreale.highraven.meaning.span
 import java.time.LocalDate
 import java.time.ZoneId
@@ -107,6 +109,8 @@ internal fun loadedHours(desk: HoursDesk, state: BoardState, request: HoursReque
     // With every load of the sessions, as what was missed before is not known.
     val loadedAt = state.dataAt.takeIf { state.isLive }
     LaunchedEffect(desk, subject, loadedAt, attempt) { if (loadedAt != null) desk.follow(subject, clock) }
+    val isRemoved = state.link == Link.Removed
+    LaunchedEffect(desk, collector, isRemoved) { if (isRemoved) desk.forget(collector) }
     val loaded by remember(desk, subject) { desk.state(subject) }.collectAsStateWithLifecycle()
     return loaded
 }
@@ -404,12 +408,10 @@ private fun HourRow(one: HourSession, isCurrent: Boolean, showsMachine: Boolean,
             if (one.counted > 0) SmallText(Texts.duration(one.counted), Modifier.alignByBaseline())
         }
         StateAndPlace(one, isCurrent, showsMachine)
-        val summary = remember(one.summary) { one.summary.trim().replace(Whitespace, " ") }
+        val summary = remember(one.summary) { one.summary.simplified() }
         if (summary.isNotEmpty()) SmallText(summary, maxLines = 2)
     }
 }
-
-private val Whitespace = Regex("\\s+")
 
 /** With how it was at the end of the hour, where its summary changed in it. */
 @Composable

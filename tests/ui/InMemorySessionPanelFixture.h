@@ -52,6 +52,14 @@ protected:
         live->board().apply(events);
     }
 
+    // The only session of "example/try", hidden and with nothing for 20 days.
+    void addOldProject()
+    {
+        Script old("old", "example/try");
+        live->board().apply({old.start(live->now() - std::chrono::days(20))});
+        live->board().setArchived(old.key(), true);
+    }
+
     void start(const QJsonObject &settings = {})
     {
         QVERIFY(live->connect());

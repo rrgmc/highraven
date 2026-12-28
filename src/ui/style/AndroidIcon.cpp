@@ -2,6 +2,8 @@
 // Copyright (c) 2026 Rangel Reale, MIT license: licenses/favdir.txt
 #include "ui/style/AndroidIcon.h"
 
+#include "ui/style/ImageFile.h"
+
 #include <QBuffer>
 #include <QColor>
 #include <QDir>
@@ -281,7 +283,7 @@ private:
     // A PNG, WebP or JPEG layer, embedded as PNG.
     QString image(const QString &path, const QRectF &box)
     {
-        const QImage img(path);
+        const QImage img = ImageFile(path).reader().read();
         if (img.isNull())
             return {};
         QByteArray png;

@@ -12,6 +12,7 @@ highraven_add_library(highraven_ui_data
     HoursModel.cpp HoursModel.h
     LinkTemplates.cpp LinkTemplates.h
     NoticeMarks.cpp NoticeMarks.h
+    OldProjects.cpp OldProjects.h
     PairedChoice.cpp PairedChoice.h
     PanelSettings.cpp PanelSettings.h
     Refresher.cpp Refresher.h

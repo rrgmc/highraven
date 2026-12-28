@@ -163,7 +163,7 @@ internal fun CountBadge(session: Session, progress: SessionLook.Progress, now: I
     val known = listOfNotNull(
         percent,
         if (shown.total > 0) stringResource(R.string.progress_count, shown.done, shown.total) else null,
-        leftText(shown),
+        leftWithWait(shown),
     )
     Badge(count, Tone.Neutral, spoken = stringResource(R.string.progress_title, known.joinToString(", ")))
 }
@@ -262,7 +262,7 @@ internal fun Pie(share: Float, tone: Tone, modifier: Modifier = Modifier) {
 @Composable
 internal fun ChecksBar(checks: Checks, modifier: Modifier = Modifier) = PartsBar(
     listOf(
-        Tone.Good.shades.mark to checks.passed.toLong(),
+        toneOfPassed(checks).shades.mark to checks.passed.toLong(),
         Tone.Bad.shades.mark to checks.failed.toLong(),
         Tone.Attention.shades.mark to checks.running.toLong(),
         Tone.Neutral.shades.mark to checks.queued.toLong(),

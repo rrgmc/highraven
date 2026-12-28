@@ -1,6 +1,6 @@
 # Flaky tests: review against Qt's advice
 
-Status: review of commit `73750dc9` of `next`, written 2026-12-25. Nothing in it has been changed yet. A flaky test fails now and then with the same code.
+Status: review of commit `73750dc9` of `next`, written 2026-12-25, before anything in it was changed. Later cases are in [Since this review](#since-this-review). A flaky test fails now and then with the same code.
 
 The question: do two pages of Qt hold a fix for our flaky tests that we missed?
 
@@ -53,6 +53,35 @@ These failures were about timing:
 | `tst_machinepairer_openssl`, `pairs` | No number to compare after 30 s, in the same run. The second try passed. | The same |
 
 The rest were not about timing: no font or no Qt found on Windows, sizes in pixels, a file that was still open, and an empty value that a test read (`tst_sessionrows`). `tst_listlayouts` found a fault in the product, memory used after it was freed, which `39edb738` fixed.
+
+## Since this review
+
+### `tst_httplimits`, `takesALargeBodyOnlyWithAToken`
+
+Seen once on 2026-12-28, in one of three full runs of `task test` on a loaded Mac: `connectionCount()` stayed at 1 for the 30 s of the wait, where the test expected 0. Alone, the test passed.
+
+**The cause is in Qt's client (6.10.3), and in the order of the test.** The collector refuses a large body as soon as it has read the head. The test sent four such requests one after another, with one `QNetworkAccessManager`:
+
+1. Qt's client looks at an early answer only after it has handed the whole body to its socket. Then it closes the connection. On a loaded computer the last bytes, 48 KB at most, may still wait to be sent, so the socket stays in `ClosingState`.
+2. The next request comes. The first connection is still closing, so the client opens a second one.
+3. The first one finishes closing while the second one is still setting up TLS. The request still waits in the queue, so the client connects the first one again. It does not see that the second one is already on its way (`_q_startNextRequest()` in `qhttpnetworkconnection.cpp`).
+4. One of the two gets the request. The other stays open and unused.
+
+After the last request nothing used the spare connection any more. The warning `QIODevice::write (QTcpSocket): device not open` comes from the same late closing.
+
+**The collector is not at fault.** It ends such a connection after 10 s, as that of any idle stranger. In this test the time stands still, so those 10 s never passed.
+
+**How it was found.** Repeating did not show it: 240 runs under load passed, and so did more than 1,000 rounds of this step alone. A relay between the client and the unchanged server, which held bytes back, produced this order every time: one connection stayed, and it was gone once the test's time had moved by 11 s. The count and the warning are those of the failed run, whose log says nothing more.
+
+**The fix:** the test waits for 0 connections after each request, so none starts while an older connection is closing. With the relay, that left no connection. A test that counts connections should not send a request with a `QNetworkAccessManager` while a refused one may still be closing.
+
+### `tst_livestream`, `tellsAViewerWhatItMayRead`
+
+It crashed once on 2026-12-28, under the thread sanitizer in CI. The likely cause, from reading: the test went through `ui.messages()` by reference and called `server.get()` in the loop. That call handles events, so a message that came meanwhile could move the list. The test now goes through a copy.
+
+### `tst_sessionrows`, `reportedProgress`
+
+It failed once on 2026-12-28, in the same run: `>28 min` was not in the row. The likely cause, from reading: the board's time stands still in this test, but the clock of the window goes on. The least time left is rounded down, so one second of delay made it `>27 min`. The test now gives half a minute more.
 
 ## The gaps
 

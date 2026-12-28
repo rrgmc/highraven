@@ -10,8 +10,10 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import com.rangelreale.highraven.meaning.Activity
 import com.rangelreale.highraven.meaning.ActivityKind
+import com.rangelreale.highraven.meaning.Checks
 import com.rangelreale.highraven.meaning.PullProblem
 import com.rangelreale.highraven.meaning.PullStatus
+import com.rangelreale.highraven.meaning.PullWait
 import com.rangelreale.highraven.meaning.RowGround
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionState
@@ -68,7 +70,8 @@ internal fun toneOf(kind: StatusKind): Tone = when (kind) {
     StatusKind.PullBlocked -> Tone.Bad
     StatusKind.ReadyToMerge, StatusKind.YourTurn -> Tone.Good
     StatusKind.NotLanded -> Tone.NotLanded
-    StatusKind.Merged -> Tone.Merged
+    // It is done, as a merged one is.
+    StatusKind.ReadyToArchive, StatusKind.Merged -> Tone.Merged
     StatusKind.Waiting -> Tone.Elsewhere
     StatusKind.Working -> Tone.Busy
     // One that is set aside is not to stand out.
@@ -94,6 +97,13 @@ internal fun toneOf(pull: PullStatus): Tone = when {
 
 internal fun toneOf(problem: PullProblem): Tone = if (problem == PullProblem.ChangesRequested) Tone.Attention else Tone.Bad
 
+internal fun toneOf(wait: PullWait.Kind): Tone = when (wait) {
+    PullWait.Kind.Conflict, PullWait.Kind.ChecksFailed -> Tone.Bad
+    PullWait.Kind.ChangesRequested -> Tone.Attention
+    PullWait.Kind.Approved -> Tone.Good
+    PullWait.Kind.Queue -> Tone.Busy
+}
+
 internal fun toneOf(tag: TagStatus): Tone {
     val checks = tag.checks
     return when {
@@ -103,6 +113,9 @@ internal fun toneOf(tag: TagStatus): Tone {
         else -> Tone.Good
     }
 }
+
+/** Of the checks that passed: green only once none runs or waits, so that green says that CI is done. */
+internal fun toneOfPassed(checks: Checks): Tone = if (checks.isRunning) Tone.Busy else Tone.Good
 
 internal fun toneOf(entry: Activity): Tone = when (entry.kind) {
     ActivityKind.Stuck -> Tone.Attention

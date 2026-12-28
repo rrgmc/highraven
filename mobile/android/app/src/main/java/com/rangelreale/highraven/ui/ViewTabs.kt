@@ -102,11 +102,12 @@ internal fun ViewsScreen(
     onOpen: (Session) -> Unit,
     onViews: ((Views) -> Views) -> Unit,
     modifier: Modifier = Modifier,
+    lastView: () -> String? = { null },
 ) {
     val tabs = views.views
     val ids = tabs.map { it.id }
     val latest by rememberUpdatedState(ids)
-    val pager = rememberPagerState(ids.indexOf(look.view).coerceAtLeast(0)) { latest.size }
+    val pager = rememberPagerState(ids.indexOf(look.view ?: lastView()).coerceAtLeast(0)) { latest.size }
     val scope = rememberCoroutineScope()
     LaunchedEffect(pager, ids) { snapshotFlow { pager.currentPage }.collect { look.view = ids.getOrNull(it) } }
     LaunchedEffect(look.nextView, ids) {

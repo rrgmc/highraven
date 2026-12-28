@@ -428,9 +428,11 @@ private slots:
                  qPrintable(text("progressNote")));
         const auto headings = details->findChildren<QLabel *>();
         QVERIFY(std::ranges::any_of(headings, [](const QLabel *label) {
-            return label->text().startsWith("Progress: 65%, 13 of 20 done, ~") &&
-                   label->text().endsWith(" min left");
+            return label->text() == "Progress: 13 of 20 done";
         }));
+        QCOMPARE(text("progressPercent"), QStringLiteral("65%"));
+        QVERIFY2(text("progressLeft").startsWith("~") && text("progressLeft").endsWith(" min left"),
+                 qPrintable(text("progressLeft")));
 
         // Without a percentage there is no bar.
         Script script("release");
@@ -441,9 +443,10 @@ private slots:
         live->board().apply({report});
         QTRY_COMPARE(text("progress"), QStringLiteral("Now: Writes the notes"));
         QVERIFY(!part("progressBar")->isVisible());
+        QVERIFY(!part("progressPercent")->isVisible() && !part("progressLeft")->isVisible());
         QVERIFY(!part("progressSteps")->isVisible());
 
-        // One that has been out of date for an hour is dropped.
+        // One without an interval is dropped an hour after it, once something else was asked.
         Session session = live->data().find("claude:release")->session;
         session.progressAt = live->now() - 61min;
         live->data().put(session);
@@ -451,6 +454,67 @@ private slots:
         session.myPromptAt = live->now();
         live->data().put(session);
         QTRY_VERIFY(!part("progress")->isVisible());
+
+        // One that was all done is dropped at once.
+        session.progressAt = live->now() - 1min;
+        live->data().put(session);
+        QTRY_VERIFY(part("progress")->isVisible());
+        session.progress->percent = 100;
+        live->data().put(session);
+        QTRY_VERIFY(!part("progress")->isVisible());
+    }
+
+    // A report can count something else than the steps of the list, which may be out of date.
+    void detailsHaveOneCountInTheirHeadings()
+    {
+        QVERIFY(live->connect());
+        SessionDetails *details = live->windows.open("claude:release");
+        QVERIFY(waitForWindowExposed(details));
+        const auto hasHeading = [&](const QString &text) {
+            const auto labels = details->findChildren<QLabel *>();
+            return std::ranges::any_of(labels, [&](const QLabel *label) {
+                return label->isVisible() && label->text() == text;
+            });
+        };
+        const auto note = [&] { return details->findChild<QLabel *>("progressNote")->text(); };
+        const Time now = live->now();
+        Session session = live->data().find("claude:release")->session;
+        session.state = SessionState::Idle;
+        session.forge.clear();
+        session.tasks = {{"Look", Task::Status::Completed, {}},
+                         {"Build", Task::Status::Pending, {}}};
+        session.tasksAt = now - 1h;
+        session.compactedAt = {};
+        session.progress = Progress{};
+        session.progress->percent = 50;
+        session.progress->done = 1;
+        session.progress->total = 2;
+        session.progressAt = now;
+        live->data().put(session);
+        QTRY_VERIFY(hasHeading("Progress: 1 of 2 done"));
+        QVERIFY(hasHeading("Tasks: 1 of 2 done"));
+        QVERIFY2(!note().contains("It counted"), qPrintable(note()));
+
+        session.compactedAt = now - 30min;
+        session.progress->percent = 100;
+        session.progress->done = 5;
+        session.progress->total = 5;
+        live->data().put(session);
+        QTRY_VERIFY(hasHeading("Progress") && hasHeading("100%"));
+        QVERIFY(hasHeading("Tasks: 1 of 2 done, out of date?"));
+        QVERIFY2(note().contains("It counted 5 of 5 done."), qPrintable(note()));
+
+        // At work the bar has the steps of the list, but the heading not its count.
+        session.state = SessionState::Working;
+        session.tasks[1].status = Task::Status::InProgress;
+        session.progress->percent = 60;
+        live->data().put(session);
+        QTRY_VERIFY(hasHeading("Progress") && hasHeading("60%"));
+
+        // Without a list there is no other count.
+        session.tasks.clear();
+        live->data().put(session);
+        QTRY_VERIFY(hasHeading("Progress: 5 of 5 done"));
     }
 
     // From my last prompt, which is a look too. Opening the details is the next one.
@@ -459,7 +523,7 @@ private slots:
         QVERIFY(live->connect());
         Script script("shop");
         Event summary = script.event(EventType::Summary, live->now() - 5min);
-        summary.summary = "The cart works";
+        summary.summary = "The cart works\n• Tests next";
         summary.summarySource = SummarySource::Manual;
         summary.everySeconds = 600;
         summary.until = live->now() + 1h;
@@ -479,6 +543,7 @@ private slots:
         using Kind = TimelineRow::Kind;
         const QList<Kind> withLine{Kind::Day, Kind::Turn, Kind::Idle, Kind::Look, Kind::Turn};
         QTRY_COMPARE(kinds(), withLine);
+        QCOMPARE(details->findChild<QLabel *>("summary")->text(), summary.summary);
         const QString note = details->findChild<QLabel *>("summaryNote")->text();
         QVERIFY2(note.contains("The next summary is due in ~") &&
                      note.contains("The summaries end"),
@@ -1514,6 +1579,7 @@ private slots:
         auto *sessions = window.findChild<RowListView *>("sessionList");
         auto *activity = window.findChild<RowListView *>("activityList");
         QVERIFY(sessions && activity);
+        QVERIFY(showTab(&window, "Activity"));
         QTRY_VERIFY(sessions->model()->rowCount() > 10 && activity->model()->rowCount() > 10);
         QVERIFY(window.findChild<CollectorButton *>()->isVisible());
 

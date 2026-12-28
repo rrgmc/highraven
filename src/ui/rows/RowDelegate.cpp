@@ -11,13 +11,6 @@
 namespace highraven
 {
 
-namespace
-{
-
-constexpr int kEdge = 3;
-
-} // namespace
-
 const RowStyle &RowDelegate::styleOf(const QWidget &view) const
 {
     if (!m_style || !m_style->isFor(view.font(), view.palette()))
@@ -37,7 +30,7 @@ void RowDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option,
                         const QModelIndex &index) const
 {
     const RowStyle &style = styleOf(*option.widget);
-    const RowDrawing drawing = arrange(index, option.rect.width(), option.widget->width(), style);
+    RowDrawing drawing = arrange(index, option.rect.width(), option.widget->width(), style);
     const QPalette &palette = style.palette();
     const QColor base = palette.color(QPalette::Base);
     const QColor text = palette.color(QPalette::Text);
@@ -56,14 +49,8 @@ void RowDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option,
     } else if (option.state & QStyle::State_MouseOver) {
         fill = colors::mix(fill, text, drawing.isHeading ? 0.037 : 0.03);
     }
-    if (fill != base)
-        painter->fillRect(rect, fill);
-    if (drawing.edge.isValid())
-        painter->fillRect(QRect(rect.topLeft(), QSize(kEdge, rect.height())), drawing.edge);
-    if (drawing.hasLine) {
-        painter->fillRect(QRect(rect.left(), rect.bottom(), rect.width(), 1),
-                          colors::mix(base, text, 0.09));
-    }
+    drawing.fill = fill;
+    paintUnderRow(*painter, drawing, rect, style);
     paintRow(*painter, drawing, rect.topLeft(), style);
     if (m_painted)
         m_painted(drawing, rect.topLeft());

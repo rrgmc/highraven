@@ -190,6 +190,20 @@ private slots:
         QVERIFY(form.filter().isEmpty());
     }
 
+    // docs/design.md, "Old projects".
+    void filterFormLeavesOutOldProjects()
+    {
+        addOldProject();
+        const auto archived = live->data().needArchived();
+        QVERIFY(live->connect());
+        QCOMPARE(chipsOf(FilterForm(live->data(), {}), "filterProject"),
+                 (QStringList{"example/shop", "example/site"}));
+        SessionFilter filter;
+        filter.project.exclude = {"example/try"};
+        QCOMPARE(chipsOf(FilterForm(live->data(), filter), "filterProject"),
+                 (QStringList{"example/shop", "example/site", "-example/try"}));
+    }
+
     void groupEditor()
     {
         GroupEditor editor({GroupLevel::Project, GroupLevel::Machine});
@@ -307,6 +321,54 @@ private slots:
         QCOMPARE(FilterSettings::fromJson(kept).columns, QList{GroupLevel::Account});
         account->click();
         QCOMPARE(lines.filterSettings().toJson(), stored.stored);
+    }
+
+    void orderOfAList()
+    {
+        QVERIFY(live->connect());
+        const PanelSettingsDialog dialog(live->data(), {}, nullptr);
+        const auto box = [&dialog](const char *name) {
+            return dialog.findChild<QComboBox *>(QString::fromLatin1(name));
+        };
+        auto *order = box("order");
+        const QComboBox *direction = box("direction");
+        auto *thenBy = box("thenBy");
+        auto *thenDirection = box("thenDirection");
+        auto *finished = box("finished");
+        QVERIFY(order && direction && thenBy && thenDirection && finished);
+        // An order that goes both ways has its direction, and needs no second one.
+        QVERIFY(!direction->isHidden() && thenBy->isHidden());
+        QVERIFY(thenDirection->isHidden() && finished->isHidden());
+
+        order->setCurrentIndex(order->findText("Work status"));
+        QVERIFY(direction->isHidden() && !thenBy->isHidden());
+        QVERIFY(!thenDirection->isHidden() && !finished->isHidden());
+        QCOMPARE(thenBy->currentText(), "then Last activity");
+        QCOMPARE(thenDirection->currentText(), "Newest first");
+        QCOMPARE(finished->currentText(), "Finished by status");
+        for (const char *key : {"then_by", "then_reversed", "finished"})
+            QVERIFY2(!dialog.settings().toJson().contains(QLatin1StringView(key)), key);
+
+        thenBy->setCurrentIndex(thenBy->findText("then Title"));
+        QCOMPARE(thenDirection->currentText(), "A to Z");
+        thenBy->setCurrentIndex(thenBy->findText("then Start"));
+        thenDirection->setCurrentIndex(thenDirection->findText("Oldest first"));
+        finished->setCurrentIndex(finished->findText("Finished last"));
+        const QJsonObject json = dialog.settings().toJson();
+        QCOMPARE(json.value("then_by"), QJsonValue("start"));
+        QCOMPARE(json.value("then_reversed"), QJsonValue(true));
+        QCOMPARE(json.value("finished"), QJsonValue("last"));
+        QVERIFY(!json.contains("reversed"));
+
+        // Another dialog shows them, and they are kept with an order that they do not count with.
+        const PanelSettingsDialog again(live->data(), SessionListSettings::fromJson(json), nullptr);
+        QCOMPARE(again.settings().toJson(), json);
+        order->setCurrentIndex(order->findText("Finishes soonest"));
+        QVERIFY(!thenBy->isHidden() && finished->isHidden());
+        order->setCurrentIndex(order->findText("Title"));
+        QVERIFY(thenBy->isHidden());
+        QCOMPARE(dialog.settings().thenBy, SessionOrder::Start);
+        QCOMPARE(dialog.settings().finished, FinishedPlace::Last);
     }
 
     void layoutOfAList()

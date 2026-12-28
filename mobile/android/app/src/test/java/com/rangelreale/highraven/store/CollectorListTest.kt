@@ -121,7 +121,7 @@ class CollectorListTest {
     }
 
     @Test
-    fun newAddressesComeFirst() = runBlocking {
+    fun whereItAnsweredComesFirst() = runBlocking {
         val list = open()
         list.add(newlyPaired("1", "Home"))
         val old = list.state.value.shown?.addresses.orEmpty()
@@ -129,7 +129,10 @@ class CollectorListTest {
         list.addAddresses(fingerprint("1"), listOf(new[0]) + old)
         assertEquals(listOf(new[0]) + old, list.state.value.shown?.addresses)
         list.addAddresses(fingerprint("1"), new)
-        assertEquals(new.take(8), list.state.value.shown?.addresses)
+        // The link alone names the others, so they push out none of those that are known.
+        assertEquals(listOf(new[0]) + old + new.subList(1, 7), list.state.value.shown?.addresses)
+        list.addAddresses(fingerprint("1"), List(8) { Address("203.0.113.$it", 1) })
+        assertEquals(listOf(Address("203.0.113.0", 1), new[0]) + old + new.subList(1, 6), list.state.value.shown?.addresses)
     }
 
     @Test

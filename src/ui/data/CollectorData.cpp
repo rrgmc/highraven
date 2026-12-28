@@ -54,7 +54,10 @@ CollectorData::CollectorData(CollectorChoice &choice, std::unique_ptr<CollectorC
             [this](const Session &session) { emit sessionOpened(session.id); });
     connect(this, &CollectorData::terminalWanted, this, &CollectorData::sessionOpened);
 
-    connect(m_client.get(), &CollectorClient::reset, this, &CollectorData::load);
+    connect(m_client.get(), &CollectorClient::reset, this, [this](qint64 newestNotice) {
+        m_newestNotice = newestNotice;
+        load();
+    });
     connect(m_client.get(), &CollectorClient::sessionChanged, this, [this](const Session &session) {
         if (m_loading)
             m_meanwhile.insert(session.id, session);
@@ -97,6 +100,12 @@ CollectorData::CollectorData(CollectorChoice &choice, std::unique_ptr<CollectorC
     connect(m_client.get(), &CollectorClient::noticeSent, this, [this](const Notice &notice) {
         if (m_notices.add(notice, currentTime()))
             emit noticesChanged();
+        // The stream tells of the sessions first, and what it tells while they load is kept.
+        m_newestNotice = std::max(m_newestNotice, notice.id);
+        if (!m_loading) {
+            setUpToNotice(m_newestNotice);
+            lookAtNotices(); // GET /notices can have told of it before its session came
+        }
     });
     connect(m_client.get(), &CollectorClient::noticesHandled, this,
             [this](const QList<qint64> &notices) {
@@ -406,7 +415,8 @@ void CollectorData::lookAtNotices()
     bool isAnyOver = false;
     for (const QString &id : m_notices.sessions()) {
         const SessionPointer known = find(id);
-        isAnyOver = m_notices.look(id, known ? &known->session : nullptr) || isAnyOver;
+        isAnyOver = m_notices.look(id, known ? &known->session : nullptr, m_upToNotice) ||
+                    isAnyOver;
     }
     if (isAnyOver)
         emit noticesChanged();
@@ -489,6 +499,7 @@ void CollectorData::loaded()
     m_loadedAt = now;
     m_live = true;
     m_lostAt = kNoTime;
+    setUpToNotice(m_newestNotice);
     lookAtNotices();
     emit reloaded();
     emit stateChanged();
@@ -499,7 +510,7 @@ void CollectorData::loaded()
 
 void CollectorData::put(const Session &session)
 {
-    if (m_notices.look(session.id, session.archived ? nullptr : &session))
+    if (m_notices.look(session.id, session.archived ? nullptr : &session, m_upToNotice))
         emit noticesChanged();
     if (session.archived && !m_hasArchived) {
         if (!m_sessions.remove(session.id))
@@ -529,6 +540,12 @@ void CollectorData::setLive(bool live)
         m_lostAt = currentTime();
 }
 
+void CollectorData::setUpToNotice(qint64 notice)
+{
+    if (std::exchange(m_upToNotice, notice) != notice)
+        emit upToNoticeChanged();
+}
+
 void CollectorData::forget()
 {
     stopLoading();
@@ -543,6 +560,7 @@ void CollectorData::forget()
     setAccounts({});
     setAttentionChoices({}); // the next collector has its own
     m_notices = {};          // and its own IDs
+    m_newestNotice = m_upToNotice = 0;
     setUsage(PartState::Loading);
     setMachineLoads(PartState::Loading);
     emit reloaded();

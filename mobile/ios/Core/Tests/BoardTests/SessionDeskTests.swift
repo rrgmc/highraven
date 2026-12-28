@@ -117,6 +117,14 @@ import Testing
         #expect(open.session == nil && open.timeline == nil)
     }
 
+    @Test func nothingOfItStaysWhenThisDeviceWasRemoved() async throws {
+        desk.open(target)
+        _ = try await waitFor("all of it is there") { $0.session != nil && $0.timeline != nil }
+        board.state = BoardState(collector: SampleBoard.home, link: .removed, isLoaded: true)
+        let open = try await waitFor("it is gone") { $0.found == .unknown }
+        #expect(open.session == nil && open.timeline == nil)
+    }
+
     @Test func loadsOlderPagesAndKeepsThem() async throws {
         let (newest, older) = (page([9, 8, 7], more: "7"), page([6, 5]))
         board.histories = { _, before in before.isEmpty ? newest : older }

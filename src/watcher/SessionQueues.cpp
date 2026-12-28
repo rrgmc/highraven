@@ -18,6 +18,7 @@
 
 #include <QCryptographicHash>
 #include <QDir>
+#include <QScopeGuard>
 #include <QSet>
 #include <QTimeZone>
 
@@ -119,10 +120,11 @@ std::optional<Event> reportFrom(const Event &end, const CachedSession &session,
     }
     Event event = reportOf(end, "summary"_L1);
     event.type = EventType::Summary;
-    event.summary = lineToSend(reply);
+    event.summary = summaryToSend(reply);
     event.summarySource = SummarySource::Manual;
     event.everySeconds = session.summarySchedule.everySeconds;
-    event.until = session.summarySchedule.until;
+    if (event.everySeconds > 0)
+        event.until = session.summarySchedule.until;
     return event.summary.isEmpty() ? std::nullopt : std::optional(event);
 }
 
@@ -389,7 +391,7 @@ bool SessionQueues::sendSeen(const QString &key, Time until, Time at)
 
 bool SessionQueues::isIdle() const
 {
-    return count() == 0;
+    return count() == 0 && m_milestoneReads == 0;
 }
 
 int SessionQueues::count() const
@@ -764,6 +766,7 @@ void SessionQueues::lookForMilestone(const Work &work)
     from.offset = session->milestonesReadTo;
     Event report = reportOf(read.event, "milestone"_L1);
     report.type = EventType::ProgressReport;
+    ++m_milestoneReads;
     m_aside.run(
         m_options.transcriptLimit,
         [path = read.transcript, from, format] {
@@ -771,6 +774,11 @@ void SessionQueues::lookForMilestone(const Work &work)
         },
         [this, key = work.key, from = from.offset,
          report](std::optional<std::optional<TranscriptRead>> found) mutable {
+            --m_milestoneReads;
+            const auto tellIdle = qScopeGuard([this] {
+                if (isIdle())
+                    emit becameIdle();
+            });
             CachedSession *known = m_cache.find(key);
             // Another one that looked at the same time was first, or the schedule is over.
             if (!found || !*found || !known || known->milestonesReadTo != from)
@@ -930,7 +938,11 @@ void SessionQueues::forget(const QString &key)
 void SessionQueues::addTurnEnd(Event &event, const CachedSession &session,
                                const QList<CiWait> &watches) const
 {
-    if (!session.question.isEmpty() || session.questionOpen)
+    // An offer to archive the session is no question: nothing is left to do there. A tool made it,
+    // or the turn's end itself, as the agent has it. Any other question wins over it.
+    const bool isOffer =
+        session.offersArchive && !session.question.isEmpty() && !session.questionOpen;
+    if (!isOffer && (!session.question.isEmpty() || session.questionOpen))
         event.needs = Needs{.reason = u"question"_s,
                             .message = session.question,
                             .tool = {},
@@ -938,6 +950,7 @@ void SessionQueues::addTurnEnd(Event &event, const CachedSession &session,
                             .canWait = session.questionCanWait && !session.questionOpen,
                             .options = session.options,
                             .questions = session.questions};
+    event.offersArchive = (event.offersArchive || isOffer) && !event.needs;
     // A watch is one only while it runs, so it ends with the turn that it was left by.
     event.waitPr = waitedFor(session.waits + watches);
 }
@@ -946,7 +959,9 @@ void SessionQueues::addTurnEnd(Event &event, const CachedSession &session,
 void SessionQueues::addReplyQuestion(Event &event, const CachedSession &session,
                                      const QString &reply) const
 {
-    if (event.type != EventType::TurnEnd || event.needs || session.isOfReport(event))
+    // The reply ends with the words of the offer too.
+    if (event.type != EventType::TurnEnd || event.needs || event.offersArchive ||
+        session.isOfReport(event))
         return;
     const QString question = replyQuestion(withoutMilestones(reply));
     if (question.isEmpty())
@@ -1304,12 +1319,12 @@ void SessionQueues::finish(const WorkPointer &work)
                 safe = m_sink.send(*report) && safe;
                 if (report->progress) {
                     session->progressedByHand(*report->progress, QDateTime::currentDateTimeUtc());
-                    // It ends its schedule when its work is done, and says so by leaving it out.
-                    const int every = report->progress->everySeconds;
-                    if (every == 0)
-                        session->progressSchedule = {};
-                    else
+                    // It ends its schedule when its work is done, or pauses it while a question
+                    // waits for me, and says so by leaving it out.
+                    if (const int every = report->progress->everySeconds; every > 0)
                         session->progressSchedule.everySeconds = every;
+                    else
+                        session->progressSchedule.pause();
                 }
             }
             // Also after a reply without any number, as when there is no work yet.

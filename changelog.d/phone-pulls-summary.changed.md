@@ -1,0 +1,1 @@
+- The layout Compact of the Android and iOS apps shows the pull requests of a session in one line, with one bar for all their checks, and no longer only one with a problem. A Compact that you changed stays as it is.

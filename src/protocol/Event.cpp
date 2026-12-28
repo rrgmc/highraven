@@ -347,6 +347,7 @@ QJsonObject Event::toJson() const
         json.insert("tags"_L1, toJsonArray(tags));
     put(json, "wait_pr"_L1, waitPr);
     put(json, "background"_L1, background);
+    put(json, "offers_archive"_L1, offersArchive);
     if (runningSubagents)
         json.insert("running_subagents"_L1, *runningSubagents);
     if (tokens)
@@ -447,6 +448,7 @@ std::optional<Event> Event::fromJson(const QJsonObject &json, QString *error)
     if (is(EventType::TurnEnd)) {
         event.stopReason = text(json, "stop_reason"_L1, kMaxWord);
         event.background = json.value("background"_L1).toBool();
+        event.offersArchive = json.value("offers_archive"_L1).toBool();
         if (const QJsonValue running = json.value("running_subagents"_L1); running.isDouble())
             event.runningSubagents = std::clamp(running.toInt(), 0, kMaxRunningSubagents);
     }
@@ -497,7 +499,7 @@ std::optional<Event> Event::fromJson(const QJsonObject &json, QString *error)
         }
     }
     if (is(EventType::Summary)) {
-        event.summary = cleanLine(json.value("summary"_L1).toString());
+        event.summary = cleanSummary(json.value("summary"_L1).toString());
         event.summarySource = summarySourceFromText(json.value("summary_source"_L1).toString());
         if (event.summary.isEmpty())
             return refuse(u"a summary needs its text"_s);

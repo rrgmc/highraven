@@ -14,6 +14,7 @@
 #include <QJsonDocument>
 
 #include <algorithm>
+#include <utility>
 
 namespace highraven
 {
@@ -109,6 +110,7 @@ void CachedSession::record(const AgentEvent &read, int maxPrompts)
         event.type != EventType::TurnError && event.type != EventType::ContextCompact)
         turn = event.turnId;
     noteTurn(read);
+    noteRest(event);
     if (event.subagentId.isEmpty())
         noteSchedule(read);
     switch (event.type) {
@@ -117,6 +119,9 @@ void CachedSession::record(const AgentEvent &read, int maxPrompts)
         if (event.subagentId.isEmpty() && (event.type == EventType::ContextCompact ||
                                            event.source == QLatin1StringView(kSourceCompact)))
             compactedAt = event.time;
+        if (event.type == EventType::SessionStart && event.subagentId.isEmpty() &&
+            event.source == "resume"_L1 && tasks.isEmpty())
+            tasksLost = true;
         return;
     case EventType::TurnStart:
         if (read.isForReport) { // not a turn of the session's work, so its waits go on
@@ -144,7 +149,7 @@ void CachedSession::record(const AgentEvent &read, int maxPrompts)
         waits.clear();
         reportAsked = Report::None;
         reportTurn = false;
-        if (tasks.beginTurn())
+        if (tasks.beginTurn() || std::exchange(tasksLost, false))
             tasksChanged = true;
         if (const QString prompt = shortened(read.prompt, kMaxPrompt); !prompt.isEmpty()) {
             prompts.append(prompt);
@@ -162,6 +167,7 @@ void CachedSession::record(const AgentEvent &read, int maxPrompts)
             questions = read.questions;
             questionOpen = false;
             questionCanWait = read.questionCanWait;
+            offersArchive = read.offersArchive;
         }
         if (!read.callId.isEmpty())
             approvals.removeOne({event.subagentId, read.callId});
@@ -170,14 +176,22 @@ void CachedSession::record(const AgentEvent &read, int maxPrompts)
         if (read.report != Report::None && event.subagentId.isEmpty())
             reportAsked = read.report;
         if (read.call && read.call->tasks && event.subagentId.isEmpty()) {
+            // Also when it only goes on with the list: then the collector is told that there is
+            // none, as one that stands still is wrong from here on.
+            if (std::exchange(tasksLost, false))
+                tasksChanged = true;
             const QList<Task> before = tasks.tasks();
+            const Time doneBefore = onlyTasks().stepsDoneAt();
             if (tasks.apply(*read.call->tasks, event.time)) {
                 const QList<Task> now = tasks.tasks();
-                if (now.isEmpty())
-                    tasksSince = kNoTime;
-                else if (beginsAnew(before, now))
-                    tasksSince = event.time;
+                const bool isNew = now.isEmpty() || beginsAnew(before, now);
+                if (isNew)
+                    tasksSince = now.isEmpty() ? kNoTime : event.time;
                 tasksAt = event.time;
+                if (isNew)
+                    tasksRest = {};
+                else if (onlyTasks().stepsDoneAt() != doneBefore)
+                    tasksRest = {.done = tasksRest.done + tasksRest.step};
                 tasksChanged = true;
                 progressChanged = true;
             }
@@ -190,6 +204,7 @@ void CachedSession::record(const AgentEvent &read, int maxPrompts)
             questions = read.questions;
             questionOpen = true;
             questionCanWait = false;
+            offersArchive = false;
         } else if (!read.callId.isEmpty()) {
             approvals.append({event.subagentId, read.callId});
         }
@@ -332,6 +347,36 @@ void CachedSession::noteTurn(const AgentEvent &read)
     }
 }
 
+// Roughly as the collector counts working time: it knows more of what goes on.
+void CachedSession::noteRest(const Event &event)
+{
+    switch (event.type) {
+    case EventType::TurnEnd:
+        if (event.background || event.runningSubagents.value_or(0) > 0)
+            return;
+        break;
+    case EventType::InputRequired:
+    case EventType::TurnError:
+    case EventType::SessionEnd:
+        break;
+    case EventType::TurnStart:
+    case EventType::ToolStart:
+    case EventType::ToolEnd:
+    case EventType::SubagentStart:
+    case EventType::SubagentEnd:
+        if (isSet(tasksRest.since) && tasksRest.since < event.time)
+            tasksRest.step +=
+                std::chrono::duration_cast<std::chrono::seconds>(event.time - tasksRest.since)
+                    .count();
+        tasksRest.since = kNoTime;
+        return;
+    default:
+        return;
+    }
+    if (!isSet(tasksRest.since))
+        tasksRest.since = event.time;
+}
+
 void CachedSession::touch(const QStringList &touched, const QDateTime &at,
                           const QStringList &edited)
 {
@@ -406,9 +451,24 @@ void CachedSession::noteSchedule(const AgentEvent &read)
         if (progressSchedule.everySeconds == 0)
             milestonesReadTo = -1;
     } else if (read.endsSchedule && reportAsked == Report::Summary && !setsSchedule) {
-        // A scheduled run found that the work is done. One of the progress says so in its reply.
-        summarySchedule = {};
+        // A scheduled run found that the work is done, or a question that waits for me. One of the
+        // progress says so in its reply.
+        summarySchedule.pause();
+    } else if (read.schedules != Report::None) {
+        Schedule &schedule =
+            read.schedules == Report::Summary ? summarySchedule : progressSchedule;
+        if (schedule.everySeconds > 0 || schedule.pausedSeconds == 0)
+            return; // it is the one that the prompt has just set up
+        schedule.everySeconds = std::exchange(schedule.pausedSeconds, 0);
+        if (read.schedules == Report::Progress)
+            milestonesReadTo = tokens.readTo();
     }
+}
+
+void CachedSession::Schedule::pause()
+{
+    if (everySeconds > 0)
+        pausedSeconds = std::exchange(everySeconds, 0);
 }
 
 std::optional<std::chrono::milliseconds> CachedSession::untilProgress(std::chrono::minutes interval,
@@ -451,6 +511,7 @@ Session CachedSession::onlyTasks() const
     session.tasks = tasks.tasks();
     session.tasksSince = tasksSince;
     session.tasksAt = tasksAt;
+    session.tasksRest = tasksRest;
     session.compactedAt = compactedAt;
     return session;
 }
@@ -470,7 +531,7 @@ bool CachedSession::isWorthAFile() const
     return hasSomethingToSummarize() || reportAsked != Report::None || reportTurn ||
            !question.isEmpty() || process || openTurn || turnLeftWork || !news.isEmpty() ||
            !waits.isEmpty() || !repositories.isEmpty() || !tasks.isEmpty() || tasksChanged ||
-           unreadableChanged || !unreadable.isEmpty() || tokens.total() != TokenUse();
+           tasksLost || unreadableChanged || !unreadable.isEmpty() || tokens.total() != TokenUse();
 }
 
 QJsonObject CachedSession::toJson() const
@@ -512,9 +573,11 @@ QJsonObject CachedSession::toJson() const
         json.insert("progress"_L1, progress->toJson());
     put(json, "report_asked"_L1, toText(reportAsked));
     const auto putSchedule = [&json](QLatin1StringView key, const Schedule &schedule) {
-        if (schedule.everySeconds == 0)
+        if (schedule.everySeconds == 0 && schedule.pausedSeconds == 0)
             return;
         QJsonObject its{{"every_seconds"_L1, schedule.everySeconds}};
+        if (schedule.pausedSeconds > 0)
+            its.insert("paused_seconds"_L1, schedule.pausedSeconds);
         put(its, "until"_L1, schedule.until);
         json.insert(key, its);
     };
@@ -533,6 +596,7 @@ QJsonObject CachedSession::toJson() const
         json.insert("questions"_L1, questions);
     put(json, "question_open"_L1, questionOpen);
     put(json, "question_can_wait"_L1, questionCanWait);
+    put(json, "offers_archive"_L1, offersArchive);
     QJsonArray asked;
     for (const Approval &one : approvals)
         asked.append(QJsonObject{{"subagent"_L1, one.subagentId}, {"call"_L1, one.callId}});
@@ -565,8 +629,14 @@ QJsonObject CachedSession::toJson() const
     if (!tasks.isEmpty())
         json.insert("tasks"_L1, tasks.toJson());
     put(json, "tasks_changed"_L1, tasksChanged);
+    put(json, "tasks_lost"_L1, tasksLost);
     put(json, "tasks_since"_L1, tasksSince);
     put(json, "tasks_at"_L1, tasksAt);
+    if (tasksRest.done > 0)
+        json.insert("tasks_rest_seconds"_L1, tasksRest.done);
+    if (tasksRest.step > 0)
+        json.insert("step_rest_seconds"_L1, tasksRest.step);
+    put(json, "rest_since"_L1, tasksRest.since);
     put(json, "compacted_at"_L1, compactedAt);
     if (!unreadable.isEmpty())
         json.insert("unreadable"_L1, QJsonArray::fromStringList(unreadable));
@@ -625,7 +695,9 @@ CachedSession CachedSession::fromJson(const QJsonObject &json)
     session.reportAsked = reportFromText(json.value("report_asked"_L1).toString());
     const auto scheduleAt = [&json](QLatin1StringView key) {
         const QJsonObject its = json.value(key).toObject();
-        return Schedule{its.value("every_seconds"_L1).toInt(), momentAt(its, "until"_L1)};
+        return Schedule{.everySeconds = its.value("every_seconds"_L1).toInt(),
+                        .until = momentAt(its, "until"_L1),
+                        .pausedSeconds = its.value("paused_seconds"_L1).toInt()};
     };
     session.summarySchedule = scheduleAt("summary_schedule"_L1);
     session.progressSchedule = scheduleAt("progress_schedule"_L1);
@@ -639,6 +711,7 @@ CachedSession CachedSession::fromJson(const QJsonObject &json)
     session.questions = json.value("questions"_L1).toInt();
     session.questionOpen = json.value("question_open"_L1).toBool();
     session.questionCanWait = json.value("question_can_wait"_L1).toBool();
+    session.offersArchive = json.value("offers_archive"_L1).toBool();
     const QJsonArray asked = json.value("approvals"_L1).toArray();
     for (const QJsonValue &one : asked)
         session.approvals.append({one["subagent"_L1].toString(), one["call"_L1].toString()});
@@ -666,8 +739,12 @@ CachedSession CachedSession::fromJson(const QJsonObject &json)
     }
     session.tasks = TaskList::fromJson(json.value("tasks"_L1).toObject());
     session.tasksChanged = json.value("tasks_changed"_L1).toBool();
+    session.tasksLost = json.value("tasks_lost"_L1).toBool();
     session.tasksSince = momentAt(json, "tasks_since"_L1);
     session.tasksAt = momentAt(json, "tasks_at"_L1);
+    session.tasksRest = {json.value("tasks_rest_seconds"_L1).toInteger(),
+                         json.value("step_rest_seconds"_L1).toInteger(),
+                         momentAt(json, "rest_since"_L1)};
     session.compactedAt = momentAt(json, "compacted_at"_L1);
     session.unreadable = json.value("unreadable"_L1).toVariant().toStringList();
     session.unreadableChanged = json.value("unreadable_changed"_L1).toBool();

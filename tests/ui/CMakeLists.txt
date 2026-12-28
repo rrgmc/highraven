@@ -42,6 +42,8 @@ highraven_add_test(tst_repositorypages SOURCES tst_repositorypages.cpp LIBRARIES
 
 highraven_add_test(tst_appstyle SOURCES tst_appstyle.cpp LIBRARIES highraven_ui)
 
+highraven_add_test(tst_commandbutton SOURCES tst_commandbutton.cpp LIBRARIES highraven_ui)
+
 highraven_add_test(tst_groupcolors SOURCES tst_groupcolors.cpp LIBRARIES highraven_ui)
 
 highraven_add_test(tst_uisettings SOURCES tst_uisettings.cpp LIBRARIES highraven_ui)
@@ -109,8 +111,9 @@ endif()
 
 # From the answer to a question to the notification that goes away.
 highraven_add_test(tst_settlednotices LABELS slow
-    SOURCES tst_settlednotices.cpp ../notices/FakeNotifier.h
-    LIBRARIES highraven_ui highraven_collector_core highraven_secure_test_support)
+    SOURCES tst_settlednotices.cpp ../notices/FakeNotifier.h InMemoryPanels.h PanelTestHelpers.h
+    LIBRARIES highraven_ui highraven_collector_core highraven_secure_test_support
+        highraven_test_samples)
 
 # One file for each topic of the session list. A test of something new gets its own.
 foreach(test tst_applinks tst_attentionpanel tst_dockcounts tst_paneldialogs tst_panelsettings

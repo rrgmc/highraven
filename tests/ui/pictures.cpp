@@ -59,6 +59,7 @@
 #include "ui/layout/LockState.h"
 #include "ui/layout/Presets.h"
 #include "ui/panels/PanelRegistry.h"
+#include "ui/panels/SessionDetailsPanel.h"
 #include "ui/panels/SessionListPanel.h"
 #include "ui/rows/FieldPills.h"
 #include "ui/rows/NoticePicture.h"
@@ -577,6 +578,15 @@ struct Pictures {
         MainWindow window(AppPaths(data.path()), panels.registry, &panels.data);
         panels.data.start();
         window.start();
+        {
+            // The activity feed beside the sessions, and no details panel: only without one does
+            // the list show the details beside it.
+            LayoutNode layout = *window.store().layout(window.current());
+            LayoutNode &tabs = layout.children[1];
+            tabs.children.erase(tabs.children.begin());
+            tabs.titles.erase(tabs.titles.begin());
+            window.store().setLayout(window.current(), layout);
+        }
         wait([&] { return panels.data.isLive(); });
         // Only the UI knows these: whatever loads the sessions again takes them away.
         const auto addForges = [&panels] {
@@ -790,6 +800,11 @@ struct Pictures {
         take(form, "filter-form-place");
         tabs->setCurrentIndex(2);
         take(form, "filter-form-view");
+        auto *order = form.findChild<QComboBox *>("order");
+        order->setCurrentIndex(order->findText("Work status"));
+        auto *finished = form.findChild<QComboBox *>("finished");
+        finished->setCurrentIndex(finished->findText("Finished last"));
+        take(form, "filter-form-view-status");
         tabs->setCurrentIndex(3);
         form.findChild<QComboBox *>("groupColoring")->setCurrentIndex(1);
         take(form, "filter-form-colors");
@@ -1184,6 +1199,22 @@ struct Pictures {
         take(window, "details-panel-empty");
         window.selectSession("claude:checkout");
         take(window, "details-panel");
+        const QSize size = window.size();
+        window.resize(2 * size.width(), size.height());
+        const auto panels = window.findChildren<SessionDetailsPanel *>();
+        // Other dashboards can have one too.
+        auto *panel = *std::ranges::find_if(panels, &QWidget::isVisible);
+        take(window, "details-panel-wide");
+        panel->setSettings({{"timeline_beside", false}});
+        take(window, "details-panel-timeline-under");
+        panel->setSettings({{"timeline", false}});
+        take(window, "details-panel-no-timeline");
+        testing::onDialogShown("panelDialog", [this](QWidget *dialog) {
+            take(*dialog, "details-panel-settings");
+            qobject_cast<QDialog *>(dialog)->reject();
+        });
+        panel->edit();
+        window.resize(size);
         window.openDashboard(before);
         window.store().remove(id);
     }
@@ -1231,6 +1262,10 @@ struct Pictures {
         session.progressAt = now;
         show(session, "own-share");
         take(window, "sessions-tasks-own-share");
+        // Only the pieces and the count are gray, as the report still counts.
+        session.compactedAt = now - std::chrono::minutes(1);
+        show(session, "own-share-out-of-date");
+        take(window, "sessions-tasks-own-share-out-of-date");
         details->close();
         panels.data.put(original);
     }
@@ -1274,20 +1309,21 @@ struct Pictures {
         });
         auto *panel = window.findChild<SessionListPanel *>();
         using Mark = SessionLook::Mark;
+        const SessionLook inWords = testing::onOneLine({.state = Mark::Label, .summary = false});
+        SessionLook below = inWords;
+        below.title = SessionLook::Title::Below;
         panel->setSettings({{"group", QJsonArray()}});
-        testing::useLook(panels.data, {.summary = false});
+        testing::useLook(panels.data, inWords);
         take(window, "sessions-second-status");
-        testing::useLook(panels.data, {.state = Mark::Symbol, .summary = false});
+        testing::useLook(panels.data, testing::onOneLine({.summary = false}));
         take(window, "sessions-second-status-state-symbols");
-        testing::useLook(panels.data, {.title = SessionLook::Title::Below, .summary = false});
+        testing::useLook(panels.data, below);
         take(window, "sessions-title-below");
-        const SessionLook byTitle{
-            .state = Mark::Symbol, .title = SessionLook::Title::BelowWithState, .summary = false};
-        testing::useLook(panels.data, byTitle);
+        testing::useLook(panels.data, {.summary = false});
         take(window, "sessions-state-by-title");
         window.resize(560, 800);
         take(window, "sessions-state-by-title-narrow");
-        testing::useLook(panels.data, {.title = SessionLook::Title::Below, .summary = false});
+        testing::useLook(panels.data, below);
         take(window, "sessions-title-below-narrow");
         SessionLook left = testing::everyPart();
         left.title = SessionLook::Title::Below;
@@ -1300,16 +1336,15 @@ struct Pictures {
         testing::useLook(panels.data, left);
         take(window, "sessions-pills-left-beside");
         window.resize(560, 800);
-        testing::useLook(panels.data, {.summary = false});
+        testing::useLook(panels.data, inWords);
         take(window, "sessions-second-status-narrow");
         testing::useLook(panels.data,
-                         {.state = Mark::Symbol, .status = Mark::Symbol, .summary = false});
+                         testing::onOneLine({.status = Mark::Symbol, .summary = false}));
         take(window, "sessions-symbols-narrow");
         window.resize(1200, 760);
         take(window, "sessions-symbols");
-        testing::useLook(panels.data, {.state = Mark::Symbol,
-                                       .context = SessionLook::Context::Hidden,
-                                       .lastActivity = false});
+        testing::useLook(panels.data, testing::onOneLine({.context = SessionLook::Context::Hidden,
+                                                          .lastActivity = false}));
         take(window, "sessions-state-symbols-no-numbers");
         testing::useLook(panels.data, {});
         SessionDetails *details = panels.windows.open("claude:prices");
@@ -1526,6 +1561,15 @@ struct Pictures {
         dialog.findChild<QRadioButton *>("previewWide")->click();
         dialog.resize(1000, 600); // of a small laptop
         take(dialog, "session-layout-small");
+        SessionLayoutDialog summary({.name = "Summary",
+                                     .look = {.branches = SessionLook::Branches::Hidden,
+                                              .pulls = SessionLook::Pulls::Summary}},
+                                    {}, set.rows(), 0, nullptr);
+        summary.show();
+        summary.resize(1040, 720);
+        take(summary, "session-layout-pulls-summary");
+        summary.findChild<QRadioButton *>("previewNarrow")->click();
+        take(summary, "session-layout-pulls-summary-narrow");
     }
 
     // Connecting to collectors and pairing machines, with short names and with the longest.
@@ -2033,6 +2077,8 @@ int main(int argc, char *argv[])
 {
     // On macOS: stay in the background, so that the user's program keeps the keyboard.
     qputenv("QT_MAC_DISABLE_FOREGROUND_APPLICATION_TRANSFORM", "1");
+    // The system shows its own dialogs itself, whatever OffScreen says.
+    QApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
     QApplication application(argc, argv);
     const std::vector<std::pair<QString, void (Pictures::*)() const>> parts{
         {"windows", &Pictures::all},

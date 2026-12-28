@@ -73,6 +73,15 @@ import Testing
         await end(task)
     }
 
+    @Test func nothingStaysWhenThisDeviceWasRemoved() async throws {
+        let desk = desk()
+        let task = follow(desk)
+        try await has(desk, 151...250)
+        board.state = BoardState(collector: SampleBoard.home, link: .removed, isLoaded: true)
+        try await waitUntil("it is empty") { desk.loaded == LoadedFeed() }
+        await end(task)
+    }
+
     /// Whoever is there needs nothing older, and it is asked for again when it is wanted.
     @Test func atTheTopOnlyThePageOfTheNewestIsAskedFor() async throws {
         let desk = desk()

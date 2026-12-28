@@ -82,7 +82,7 @@ void EventTest::keepsEveryField()
             "turn_id":"t1","time":"2026-12-18T10:30:00.125Z","cwd":"/code/shop",
             "project":"example/shop","title":"Add a cart","title_source":"custom",
             "stop_reason":"end_turn","wait_pr":"https://github.com/example/shop/pull/4",
-            "background":true,"running_subagents":2,
+            "background":true,"offers_archive":true,"running_subagents":2,
             "needs":{"reason":"question","message":"Which one?","tool":"Ask","subagent_id":"a1",
                 "can_wait":true},
             "repos":[{"dir":".","repo":"github.com/example/shop","branch":"cart",
@@ -120,7 +120,7 @@ void EventTest::keepsEveryField()
             "tags":[{"repo":"github.com/example/shop","name":"v1.2.0"}],
             "time":"2026-12-18T10:30:00.000Z"})",
         R"({"v":1,"id":"e6","type":"summary","agent":"claude","machine":"laptop",
-            "session_id":"s1","summary":"Adding a cart","summary_source":"manual",
+            "session_id":"s1","summary":"Adding a cart\n• Tests next","summary_source":"manual",
             "time":"2026-12-18T10:30:00.000Z"})",
         R"({"v":1,"id":"e9","type":"turn.start","agent":"claude","machine":"laptop",
             "session_id":"s1","own":true,"time":"2026-12-18T10:30:00.000Z"})",
@@ -208,6 +208,7 @@ void EventTest::dropsWhatTheTypeDoesNotHave()
     json.insert("summary"_L1, u"x"_s);
     json.insert("wait_pr"_L1, u"ci"_s);
     json.insert("background"_L1, true);
+    json.insert("offers_archive"_L1, true);
     json.insert("running_subagents"_L1, 2);
     json.insert("needs"_L1, QJsonObject{{"reason"_L1, "question"_L1}});
     json.insert("tokens"_L1, QJsonObject{{"input"_L1, 5}});

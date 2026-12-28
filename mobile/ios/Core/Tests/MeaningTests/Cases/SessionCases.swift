@@ -82,6 +82,7 @@ import Testing
                 "old": .bool(shown.isOld),
                 "left_s": shown.secondsLeft.map(JSON.integer) ?? .null,
                 "at_least": .bool(shown.isLeftAtLeast),
+                "left_after": .text(shown.leftAfter),
                 "steps": shown.steps.isEmpty ? .null : .list(shown.steps.map { .text($0.rawValue) }),
             ]))
     }
@@ -133,6 +134,20 @@ import Testing
     @Test(arguments: try cases())
     func finds(_ one: SharedCase) {
         one.expect(.bool(SessionSearch(one.input.text("search")).matches(Session(json: one.input.object("session")))))
+    }
+}
+
+@Suite struct OldProjectsCases: CasesSuite {
+    static let file = "old_projects.json"
+
+    static func cases() throws -> [SharedCase] { try SharedCases.of(file, keys: ["now", "sessions"], optional: ["looks"]) }
+
+    @Test(arguments: try cases())
+    func leavesOutOldProjects(_ one: SharedCase) throws {
+        let old = oldProjects(
+            one.input.objects("sessions").map { Session(json: $0) }, looks: PillLooks(json: one.input),
+            now: try #require(one.input.time("now")))
+        one.expect(.list(old.sorted().map { .text($0) }))
     }
 }
 

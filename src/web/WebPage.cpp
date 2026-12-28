@@ -78,10 +78,10 @@ void WebPage::decide(QWebEnginePermission permission)
         permission.deny();
         return;
     }
-    auto *question =
-        new QMessageBox(QMessageBox::Question, tr("Use the Clipboard"),
-                        tr("May %1 read and change the clipboard?").arg(permission.origin().host()),
-                        QMessageBox::Yes | QMessageBox::No, asker);
+    auto *question = new QMessageBox(
+        QMessageBox::Question, tr("Use the Clipboard"),
+        tr("May %1 read and change the clipboard?").arg(shownHost(permission.origin())),
+        QMessageBox::Yes | QMessageBox::No, asker);
     question->setObjectName(u"clipboardQuestion"_s);
     question->setAttribute(Qt::WA_DeleteOnClose);
     question->setTextFormat(Qt::PlainText);
@@ -95,6 +95,11 @@ void WebPage::decide(QWebEnginePermission permission)
     });
     connect(this, &QObject::destroyed, question, &QWidget::close);
     question->open();
+}
+
+QString shownHost(const QUrl &url)
+{
+    return url.host(QUrl::FullyEncoded);
 }
 
 } // namespace highraven

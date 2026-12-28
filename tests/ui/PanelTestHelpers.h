@@ -9,6 +9,7 @@
 #include <QMenu>
 #include <QModelIndex>
 #include <QPoint>
+#include <QTabWidget>
 #include <QTimeZone>
 
 #include <chrono>
@@ -48,6 +49,21 @@ inline QPoint middleOf(const QAbstractItemView *view, const QString &text)
     return view->visualRect(indexOf(view, text)).center();
 }
 
+// Brings the tab with this title to the front. A panel loads nothing while its tab is behind
+// another.
+inline bool showTab(const QWidget *window, const QString &title)
+{
+    for (QTabWidget *tabs : window->findChildren<QTabWidget *>()) {
+        for (int index = 0; index < tabs->count(); ++index) {
+            if (tabs->tabText(index) == title) {
+                tabs->setCurrentIndex(index);
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 // The action with this text in a menu or in the menus in it.
 inline QAction *actionOf(const QMenu &menu, const QString &text)
 {
@@ -80,10 +96,19 @@ void inDialog(const QString &name, Does does)
     onDialogShown(name, std::move(does));
 }
 
-// With every pill and number, also those that a new layout leaves out.
+// The state in words beside the status, then the title, and the pills at the right. Full has them
+// on two lines, with the state as a symbol.
+inline SessionLook onOneLine(SessionLook look = {.state = SessionLook::Mark::Label})
+{
+    look.title = SessionLook::Title::Beside;
+    look.pills = SessionLook::Pills::Right;
+    return look;
+}
+
+// So, with every pill and number, also those that a new layout leaves out.
 inline SessionLook everyPart()
 {
-    return {.workingTime = true};
+    return onOneLine({.state = SessionLook::Mark::Label, .workingTime = true});
 }
 
 // Of one account alone there is no pill.

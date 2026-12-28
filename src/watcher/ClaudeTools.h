@@ -21,5 +21,8 @@ int askedCount(const ToolCall &call);
 
 // Whether the session goes on without the answer, as far as it can: the app's tool says when not.
 bool questionCanWait(const ToolCall &call);
+// Whether all that it asks is whether to archive the session, with the app's own button. False for
+// anything that does not look just like that, which is then a question like any other.
+bool offersArchive(const ToolCall &call);
 
 } // namespace highraven

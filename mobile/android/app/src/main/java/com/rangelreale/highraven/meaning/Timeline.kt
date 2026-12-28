@@ -172,7 +172,7 @@ val Activity.changesState: Boolean
     get() = kind == ActivityKind.State || kind == ActivityKind.Start || kind == ActivityKind.End
 
 /** What it says besides its heading: a summary, a question, or what a notice was about. */
-val Activity.longText: String get() = summary.ifEmpty { Texts.asked(reason, question).ifEmpty { Texts.reason(status) } }
+val Activity.longText: String get() = summary.simplified().ifEmpty { Texts.asked(reason, question).ifEmpty { Texts.reason(status) } }
 
 /**
  * The same in the timeline, where a question and a failure are in the heads of their own entries. What a

@@ -31,12 +31,17 @@ struct ItemFailed {
     QString error; // empty when only the requests of this call are used up
 };
 
-State jobState(const QString &status, bool mayFail)
+State jobState(const QString &status, bool mayFail, const QString &pipelineStatus)
 {
     if (status == "success"_L1)
         return State::Passed;
-    if (status == "failed"_L1 || status == "canceled"_L1)
+    if (status == "failed"_L1)
         return mayFail ? State::Passed : State::Failed;
+    // A canceled job is a failure only when it stopped the pipeline, which can go on without it.
+    if (status == "canceled"_L1) {
+        const bool isStopped = pipelineStatus == "failed"_L1 || pipelineStatus == "canceled"_L1;
+        return isStopped && !mayFail ? State::Failed : State::Skipped;
+    }
     if (status == "running"_L1 || status == "canceling"_L1)
         return State::Running;
     // A manual job that nobody started does not keep the checks going.
@@ -45,13 +50,13 @@ State jobState(const QString &status, bool mayFail)
     return State::Queued; // created, pending, preparing, scheduled, waiting_for_…
 }
 
-ForgeCheck checkOf(const QJsonObject &job)
+ForgeCheck checkOf(const QJsonObject &job, const QString &pipelineStatus)
 {
     const QString status = job.value("status"_L1).toString();
     ForgeCheck check;
     check.name = cleanText(job.value("name"_L1).toString());
     check.url = cleanUrl(job.value("web_url"_L1).toString());
-    check.state = jobState(status, job.value("allow_failure"_L1).toBool());
+    check.state = jobState(status, job.value("allow_failure"_L1).toBool(), pipelineStatus);
     check.startedAt = timeFromText(job.value("started_at"_L1).toString());
     // How long a job took to fail says nothing about how long it takes.
     if (status == "success"_L1)
@@ -133,7 +138,8 @@ private:
     ForgeCommit commit(const QString &project, const QString &sha);
     // Nothing when the project cannot be read.
     std::optional<ForgeCommit> tag(const QString &project, const QString &name);
-    QList<ForgeCheck> checks(const QString &project, qint64 pipeline);
+    // `pipeline` is what GitLab says of it: its "id" and "status".
+    QList<ForgeCheck> checks(const QString &project, const QJsonValue &pipeline);
     int placeInTrain(const QString &project, const QString &target, int number);
 
     const ForgeEntry &m_entry;
@@ -264,10 +270,10 @@ std::optional<ForgePull> Call::pull(const QString &project, int number)
     if (pull.number != number)
         throw ItemFailed{u"the answer is not the merge request"_s};
     const QJsonValue pipeline = json.value("head_pipeline"_L1);
-    if (const qint64 id = pipeline["id"_L1].toInteger(); id > 0) {
+    if (pipeline["id"_L1].toInteger() > 0) {
         // That of a fork's merge request can be the fork's.
         const qint64 owner = pipeline["project_id"_L1].toInteger();
-        pull.checks = checks(owner > 0 ? u"/projects/%1"_s.arg(owner) : project, id);
+        pull.checks = checks(owner > 0 ? u"/projects/%1"_s.arg(owner) : project, pipeline);
     }
     const QString target = json.value("target_branch"_L1).toString();
     if (pull.state == "open"_L1 && json.value("merge_when_pipeline_succeeds"_L1).toBool() &&
@@ -317,8 +323,8 @@ ForgeCommit Call::commit(const QString &project, const QString &sha)
         commit.status = ForgeCommit::Status::NoAccess;
         return commit;
     }
-    if (const qint64 id = pipelines.list().at(0)["id"_L1].toInteger(); id > 0) {
-        commit.checks = checks(project, id);
+    if (const QJsonValue newest = pipelines.list().at(0); newest["id"_L1].toInteger() > 0) {
+        commit.checks = checks(project, newest);
         return commit;
     }
     const Page known = get(project + "/repository/commits/"_L1 + sha);
@@ -350,15 +356,18 @@ std::optional<ForgeCommit> Call::tag(const QString &project, const QString &name
 }
 
 // The pipeline's jobs, in the order in which they were made, which is that of the stages.
-QList<ForgeCheck> Call::checks(const QString &project, qint64 pipeline)
+QList<ForgeCheck> Call::checks(const QString &project, const QJsonValue &pipeline)
 {
+    const QString path =
+        project + "/pipelines/"_L1 + QString::number(pipeline["id"_L1].toInteger()) + "/jobs"_L1;
+    const QString status = pipeline["status"_L1].toString();
     std::vector<std::pair<qint64, ForgeCheck>> jobs;
     for (int number = 1; number <= kMaxJobPages; ++number) {
-        const Page page = get(project + "/pipelines/"_L1 + QString::number(pipeline) + "/jobs"_L1,
-                              {{u"per_page"_s, u"100"_s}, {u"page"_s, QString::number(number)}});
+        const Page page =
+            get(path, {{u"per_page"_s, u"100"_s}, {u"page"_s, QString::number(number)}});
         const QJsonArray array = page.list();
         for (const auto &job : array)
-            jobs.emplace_back(job["id"_L1].toInteger(), checkOf(job.toObject()));
+            jobs.emplace_back(job["id"_L1].toInteger(), checkOf(job.toObject(), status));
         if (!page.hasMore || array.isEmpty())
             break;
     }

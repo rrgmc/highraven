@@ -1,4 +1,5 @@
 import Meaning
+import SwiftUI
 
 // The sentences about a session that more than one screen has. The short texts are in `Texts`. They are
 // those of the Android app.
@@ -56,11 +57,17 @@ extension Session {
             ? Texts.background(subagents: subagents, waitPr: waitPr, background: background).nonEmpty : nil
     }
 
+    /// "Tasks: 2 of 4 done", with a word when the list may be out of date.
+    var tasksTitle: String {
+        "Tasks: \(tasks.completed) of \(tasks.count) done" + (tasksMayBeOutOfDate ? ", out of date?" : "")
+    }
+
     /// How old its report is, and how far it can be trusted.
     func reportText(_ moment: Moment) -> String {
         joined(
             progressAt.map { moment.isJustNow($0) ? "Reported just now." : "Reported \(moment.age($0)) ago." },
             progress?.isGuess == true ? "The percentage is its own guess." : nil,
+            reportsAnotherCount ? progress.map { "It counted \($0.done) of \($0.total) done." } : nil,
             wasAskedSinceReport ? "It was asked something else since." : nil,
             progressSchedule(now: moment.now).map { scheduleText($0, "report", moment) }, by: " ")
     }
@@ -125,10 +132,26 @@ extension ShownProgress {
     func text(_ moment: Moment) -> String {
         let count = total > 0 ? "\(done)/\(total)" : nil
         let known = joined(toldPercent.map { percentText($0, isGuess: isGuess) }, count, by: " ")
-        let left = leftText
+        let left = leftText.map(withWait)
         let text = left == nil ? joined(known, step, by: " ") : joined(known, left, step)
-        return isOld && !hasReport ? "\(text) (out of date?)" : joined(text, moment.age(since))
+        return isOld && !isStepReported ? "\(text) (out of date?)" : joined(text, moment.age(since))
     }
+
+    /// The same, with what I look for standing out: the percentage and the time left, unless they are old.
+    func markedText(_ moment: Moment) -> AttributedString {
+        var text = AttributedString(text(moment))
+        if isShareOld { return text }
+        // Only the count is between them, so the first place is theirs.
+        for part in [toldPercent.map { percentText($0, isGuess: isGuess) }, leftText].compactMap({ $0 }) {
+            guard let place = text.range(of: part) else { continue }
+            text[place].font = .subheadline.weight(.semibold)
+            text[place].foregroundColor = .primary
+        }
+        return text
+    }
+
+    /// The count alone may be out of date. Without a report beside it the step says it.
+    private var isOnlyCountOld: Bool { isOld && source == .both && isStepReported }
 
     /// The same for VoiceOver, which would read "2/4" as a fraction, and does not see that the bar is gray.
     func spoken(_ moment: Moment) -> String {
@@ -140,8 +163,9 @@ extension ShownProgress {
             ? age.map { "reported \($0)" } : isOld ? "maybe out of date" : age.map { "for \($0)" }
         let known = joined(
             toldPercent.map { spokenPercent($0, isGuess: isGuess) },
-            total > 0 ? "\(done) of \(total) done" : nil, spokenLeft, step, when,
-            hasReport && isOld ? "before your last prompt" : nil, by: ", ")
+            total > 0 ? "\(done) of \(total) done" + (isOnlyCountOld ? " (maybe out of date)" : "") : nil,
+            spokenLeft.map(withWait), step, when,
+            source == .report && isOld ? "before your last prompt" : nil, by: ", ")
         return "Progress: \(known)"
     }
 
@@ -149,6 +173,12 @@ extension ShownProgress {
     var leftText: String? {
         secondsLeft.map { "\(isLeftAtLeast ? Texts.leastLeft(seconds: $0) : Texts.checksLeft(seconds: $0)) left" }
     }
+
+    /// "~30 min left after !123 merges", when the work waits for something.
+    private func withWait(_ left: String) -> String { leftAfter.isEmpty ? left : "\(left) after \(leftAfter)" }
+
+    /// The same where the time left stands alone.
+    var waitText: String? { leftAfter.isEmpty ? nil : "The time left starts after \(leftAfter)." }
 
     var spokenLeft: String? {
         guard let secondsLeft else { return nil }
@@ -159,17 +189,20 @@ extension ShownProgress {
 }
 
 extension SessionProgress {
-    /// "Progress: ~65%, 13 of 20 done, ~30 min left"
-    func title(left: String? = nil) -> String {
-        title(percent.map { percentText($0, isGuess: isGuess) }, left)
-    }
-    func spokenTitle(left: String? = nil) -> String {
-        title(percent.map { spokenPercent($0, isGuess: isGuess) }, left)
+    /// "Progress: 13 of 20 done". Without the count when it is another than that of the tasks, which stand
+    /// below: then it is only in the note.
+    func title(hasCount: Bool = true) -> String {
+        hasCount && total > 0 ? "Progress: \(done) of \(total) done" : "Progress"
     }
 
-    private func title(_ percent: String?, _ left: String?) -> String {
-        let known = joined(percent, total > 0 ? "\(done) of \(total) done" : nil, left, by: ", ")
-        return known.isEmpty ? "Progress" : "Progress: \(known)"
+    /// "~65%" and "~30 min left", each only when it is known, and the same for VoiceOver.
+    func numbers(left known: ShownProgress) -> [(text: String, spoken: String)] {
+        var numbers: [(text: String, spoken: String)] = []
+        if let percent {
+            numbers.append((percentText(percent, isGuess: isGuess), spokenPercent(percent, isGuess: isGuess)))
+        }
+        if let left = known.leftText, let spoken = known.spokenLeft { numbers.append((left, spoken)) }
+        return numbers
     }
 
     /// The goal, what it works on and what comes next, each only when it said so.
@@ -229,6 +262,51 @@ extension PullStatus.Problem {
         case .changesRequested: "changes requested"
         case .checksFailed: "checks failing"
         }
+    }
+}
+
+extension [PullStatus] {
+    /// Of those of one state: "3 open", or the number of a single one, "#8 closed".
+    var groupText: String {
+        guard let first else { return "" }
+        if count == 1 { return "#\(first.number) \(first.stateText)" }
+        return "\(count) " + (first.isOpen && first.isDraft ? "drafts" : first.stateText)
+    }
+}
+
+extension PullWait {
+    /// "2 in conflict", or "conflict" of a single one.
+    var text: String {
+        guard let count else {
+            return switch kind {
+            case .conflict: PullStatus.Problem.conflict.text
+            case .checksFailed: PullStatus.Problem.checksFailed.text
+            case .changesRequested: PullStatus.Problem.changesRequested.text
+            case .approved: "approved"
+            case .queue: "queue \(place)"
+            }
+        }
+        return switch kind {
+        case .conflict: "\(count) in conflict"
+        case .checksFailed: "\(count) failing"
+        case .changesRequested: "\(count) with changes requested"
+        case .approved: "\(count) approved"
+        case .queue: "\(count) in the queue"
+        }
+    }
+}
+
+extension PullsSummary {
+    /// All of it, also what the line has no room for.
+    var spoken: String {
+        var parts: [String] = []
+        if let checks {
+            parts.append("\(checks.percentDone)% of the checks are done")
+            if checks.failed > 0 { parts.append("\(checks.failed) failed") }
+        }
+        if let secondsLeft { parts.append("\(Texts.checksLeft(seconds: secondsLeft)) left") }
+        parts += live.map(\.groupText) + waits.map(\.text) + tags.map(\.name) + over.map(\.groupText)
+        return parts.joined(separator: ", ")
     }
 }
 

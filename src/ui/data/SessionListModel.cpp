@@ -87,55 +87,85 @@ int partOf(const Session &session)
                                                        : 3;
 }
 
-struct Order {
-    bool needsInputFirst;
-    SessionOrder order;
-    bool reversed = false; // only of the orders that canReverse()
-    Time now{};            // of the order of what may finish soonest
+// Whether there is nothing left to do in it, for me or for the agent.
+bool isFinished(SessionStatus::Kind kind)
+{
+    return kind == SessionStatus::Kind::ReadyToArchive || kind == SessionStatus::Kind::Merged ||
+           kind == SessionStatus::Kind::Idle || kind == SessionStatus::Kind::Ended;
+}
+
+class Order
+{
+public:
+    Order(const SessionListSettings &settings, Time now) : m_settings(settings), m_now(now) {}
 
     bool operator()(const SessionPointer &left, const SessionPointer &right) const
     {
         const Session &a = left->session;
         const Session &b = right->session;
-        if (needsInputFirst && partOf(a) != partOf(b))
+        if (m_settings.needsInputFirst && partOf(a) != partOf(b))
             return partOf(a) < partOf(b);
         if (a.isApart() != b.isApart()) // after the others in any order
             return b.isApart();
-        switch (order) {
-        case SessionOrder::Status:
-            if (a.archived != b.archived)
-                return b.archived;
-            if (a.status.kind != b.status.kind)
-                return rankOf(a.status.kind) < rankOf(b.status.kind);
-            if (a.mayNeedInput() != b.mayNeedInput())
-                return b.mayNeedInput(); // after what is certain
-            break;
-        case SessionOrder::Finish: {
-            const auto leftOfA = a.timeLeft(now);
-            const auto leftOfB = b.timeLeft(now);
-            if (leftOfA.has_value() != leftOfB.has_value())
-                return leftOfA.has_value(); // then those that it cannot tell of
-            if (leftOfA && *leftOfA != *leftOfB)
-                return *leftOfA < *leftOfB;
-            break;
-        }
-        case SessionOrder::LastActivity:
-            if (reversed && a.lastEventAt != b.lastEventAt)
-                return a.lastEventAt < b.lastEventAt;
-            break;
-        case SessionOrder::Start:
-            if (a.startedAt != b.startedAt)
-                return reversed ? a.startedAt < b.startedAt : a.startedAt > b.startedAt;
-            break;
-        case SessionOrder::Title:
-            if (const int compared = a.title.compare(b.title, Qt::CaseInsensitive))
-                return reversed ? compared > 0 : compared < 0;
-            break;
-        }
+        if (const int compared = compare(a, b))
+            return compared < 0;
         if (a.lastEventAt != b.lastEventAt)
             return a.lastEventAt > b.lastEventAt;
         return a.id < b.id;
     }
+
+private:
+    // Below 0 when `a` goes first, and 0 when they are alike.
+    int compare(const Session &a, const Session &b) const
+    {
+        if (canReverse(m_settings.order))
+            return compareEitherWay(m_settings.order, m_settings.reversed, a, b);
+        const int compared =
+            m_settings.order == SessionOrder::Status ? compareStatus(a, b) : compareTimeLeft(a, b);
+        return compared != 0 ? compared
+                             : compareEitherWay(m_settings.thenBy, m_settings.thenReversed, a, b);
+    }
+
+    int compareStatus(const Session &a, const Session &b) const
+    {
+        if (a.archived != b.archived)
+            return b.archived ? -1 : 1;
+        if (m_settings.finished != FinishedPlace::ByStatus &&
+            isFinished(a.status.kind) != isFinished(b.status.kind))
+            return isFinished(a.status.kind) == (m_settings.finished == FinishedPlace::First) ? -1
+                                                                                              : 1;
+        if (a.status.kind != b.status.kind)
+            return rankOf(a.status.kind) < rankOf(b.status.kind) ? -1 : 1;
+        if (a.mayNeedInput() != b.mayNeedInput())
+            return b.mayNeedInput() ? -1 : 1; // after what is certain
+        return 0;
+    }
+
+    int compareTimeLeft(const Session &a, const Session &b) const
+    {
+        const auto leftOfA = a.timeLeft(m_now);
+        const auto leftOfB = b.timeLeft(m_now);
+        if (leftOfA.has_value() != leftOfB.has_value())
+            return leftOfA ? -1 : 1; // then those that it cannot tell of
+        if (leftOfA && *leftOfA != *leftOfB)
+            return *leftOfA < *leftOfB ? -1 : 1;
+        return 0;
+    }
+
+    static int compareEitherWay(SessionOrder order, bool reversed, const Session &a,
+                                const Session &b)
+    {
+        if (reversed)
+            return compareEitherWay(order, false, b, a);
+        if (order == SessionOrder::Title)
+            return a.title.compare(b.title, Qt::CaseInsensitive);
+        const Time timeOfA = order == SessionOrder::Start ? a.startedAt : a.lastEventAt;
+        const Time timeOfB = order == SessionOrder::Start ? b.startedAt : b.lastEventAt;
+        return timeOfA == timeOfB ? 0 : timeOfA > timeOfB ? -1 : 1;
+    }
+
+    const SessionListSettings &m_settings;
+    Time m_now; // of the order of what may finish soonest
 };
 
 struct Group {
@@ -229,14 +259,16 @@ private:
             groups.push_back(std::move(group));
         const bool hasOrder = level == GroupLevel::Category || level == GroupLevel::Status ||
                               level == GroupLevel::State || level == GroupLevel::Attention;
-        std::ranges::sort(groups, [hasOrder](const Group &a, const Group &b) {
+        // A column stays in its place: one that moves sideways is lost from sight.
+        const bool needsInputFirst = !m_settings.isColumn(level);
+        std::ranges::sort(groups, [hasOrder, needsInputFirst](const Group &a, const Group &b) {
             if (a.header.isPinned != b.header.isPinned)
                 return a.header.isPinned;
             if (hasOrder) {
                 if (a.rank != b.rank)
                     return a.rank < b.rank;
             } else {
-                if ((a.header.needsInput > 0) != (b.header.needsInput > 0))
+                if (needsInputFirst && (a.header.needsInput > 0) != (b.header.needsInput > 0))
                     return a.header.needsInput > 0;
                 if (a.header.value.isEmpty() != b.header.value.isEmpty())
                     return b.header.value.isEmpty();
@@ -435,8 +467,7 @@ SessionRows rowsOf(const QHash<QString, SessionPointer> &sessions, const Categor
         shown.push_back(known);
         needsInputCount += countsAsNeedingInput(session) ? 1 : 0;
     }
-    std::ranges::sort(shown,
-                      Order{settings.needsInputFirst, settings.order, settings.isReversed(), now});
+    std::ranges::sort(shown, Order(settings, now));
     Builder builder(settings, categories, attention);
     builder.add(shown, 0, {}, std::nullopt);
     return {std::move(builder.rows), int(shown.size()), needsInputCount};

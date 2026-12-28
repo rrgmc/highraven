@@ -1,6 +1,7 @@
 #include "watcher/PushedTags.h"
 
 #include "protocol/TagLink.h"
+#include "watcher/OutsideFiles.h"
 #include "watcher/Projects.h"
 #include "watcher/ShellCommand.h"
 #include "watcher/ToolCall.h"
@@ -105,15 +106,25 @@ void add(QList<TagPush> &pushes, const TagPush &push)
         pushes.append(push);
 }
 
+// The folder that a command names, seen from `base`. On another server than `cwd` it counts as not
+// known: a command can hold text that never ran, such as a file that it writes, and only to look at
+// a server signs in to it on Windows.
+QString namedFolder(const QString &path, const QString &base, const QString &cwd)
+{
+    // As it is written too: outside Windows, //server becomes /server when it is resolved.
+    const QString folder = resolvedPath(path, base);
+    return isElsewhere(path, {cwd}) || isElsewhere(folder, {cwd}) ? QString() : folder;
+}
+
 // git [-C folder]… push …, from words[at], which is git. `folder` is empty when it is not known.
-void readGitPush(const QStringList &words, qsizetype at, const QString &folder,
+void readGitPush(const QStringList &words, qsizetype at, const QString &folder, const QString &cwd,
                  const QStringList &output, QList<TagPush> &pushes)
 {
     QString where = folder;
     qsizetype i = at + 1;
     while (i < words.size() && words[i].startsWith(u'-')) {
         if (words[i] == u"-C" && i + 1 < words.size()) {
-            where = resolvedPath(words[i + 1], where);
+            where = namedFolder(words[i + 1], where, cwd);
             i += 2;
         } else if (words[i] == u"-c" && i + 1 < words.size()) {
             i += 2;
@@ -248,11 +259,11 @@ QList<TagPush> tagPushesOf(const ToolCall &call, const QString &cwd)
         for (qsizetype i = 0; i < words.size(); ++i) {
             const QString name = commandName(words[i]);
             if (isChangeOfFolder(name) && i + 1 < words.size() && !cwd.isEmpty()) {
-                folder = resolvedPath(changedFolder(words.sliced(i + 1)), folder);
+                folder = namedFolder(changedFolder(words.sliced(i + 1)), folder, cwd);
                 break;
             }
             if (name == u"git") {
-                readGitPush(words, i, folder, output, pushes);
+                readGitPush(words, i, folder, cwd, output, pushes);
                 break;
             }
             if (name == u"gh" || name == u"glab") {

@@ -204,18 +204,16 @@ private struct Header: View {
 /// A part of the details, with its name above it.
 private struct Part<Content: View>: View {
     let title: String
-    let spoken: String?
     @ViewBuilder var content: Content
 
-    init(_ title: String, spoken: String? = nil, @ViewBuilder content: () -> Content) {
+    init(_ title: String, @ViewBuilder content: () -> Content) {
         self.title = title
-        self.spoken = spoken
         self.content = content()
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SectionTitle(title, spoken: spoken)
+            SectionTitle(title)
             VStack(alignment: .leading, spacing: 8) { content }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(16)
@@ -286,13 +284,26 @@ private struct Reported: View {
         let shown = session.shownProgress(now: moment.now)
         let known =
             shown.flatMap { $0.hasReport ? $0 : nil }
-            ?? ShownProgress(secondsLeft: session.reportedLeft(now: moment.now))
-        Part(progress.title(left: known.leftText), spoken: progress.spokenTitle(left: known.spokenLeft)) {
+            ?? ShownProgress(secondsLeft: session.reportedLeft(now: moment.now), after: progress.after)
+        let numbers = progress.numbers(left: known)
+        Part(progress.title(hasCount: !session.reportsAnotherCount)) {
+            // What I look for first, so they are large.
+            if !numbers.isEmpty {
+                Flow(spacing: 16) {
+                    ForEach(numbers, id: \.text) {
+                        Text($0.text)
+                            .font(.title3.weight(.semibold))
+                            .foregroundStyle(isOld ? .secondary : .primary)
+                            .accessibilityLabel($0.spoken)
+                    }
+                }
+            }
             if let shown, shown.hasReport || !shown.steps.isEmpty {
                 ProgressBars(progress: shown, stepsUnder: 5)
             } else if let percent = progress.percent {
                 Meter(percent: percent, isOld: isOld)
             }
+            if let wait = known.waitText { Text(wait).font(.subheadline) }
             ForEach(progress.lines, id: \.self) { Text($0).font(.subheadline).textSelection(.enabled) }
             ForEach(progress.steps.indices, id: \.self) {
                 TaskLine(task: progress.steps[$0], isWorking: !isOld, mayBeOver: isOld, moment: moment)
@@ -308,7 +319,7 @@ private struct Tasks: View {
     let moment: Moment
 
     var body: some View {
-        Part("Tasks: \(session.tasks.completed) of \(session.tasks.count) done") {
+        Part(session.tasksTitle) {
             ForEach(session.tasks.indices, id: \.self) {
                 TaskLine(
                     task: session.tasks[$0], isWorking: session.state == .working,

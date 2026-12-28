@@ -65,6 +65,7 @@ private slots:
     void anEndBeforeItsStartLeavesNoneOpen();
     void endsAWaitOnCiAtItsLimit();
     void endsAWaitOnCiForAReason();
+    void offersToBeArchived();
     void otherWorkKeepsItInTheBackground();
     void aQuestionCanWaitForASubagent();
     void aQuestionCanWaitForCi();
@@ -82,6 +83,7 @@ private slots:
     void startsUnknown();
     void aSummaryAloneIsAPlaceholder();
     void keepsTheLastProgress();
+    void aReportLeavesTheQuestionOpen();
     void knowsMyLastPrompt_data();
     void knowsMyLastPrompt();
     void asidesLeaveTheClocksAlone();
@@ -90,6 +92,7 @@ private slots:
     void keepsOnlySoMuch();
     void aCompactionMayLeaveTheTasksOutOfDate();
     void knowsWhenAListOfTasksBegan();
+    void leavesRestsOutOfThePace();
     void collectsPullRequests();
     void asksOnlyForWhatIsOpen();
     void remembersWhichEventSetTheState();
@@ -279,6 +282,17 @@ void SessionTimelineTest::subagentsThatAreManyOrUnseen()
     QCOMPARE(runs.size(), kMaxSubagentRuns);
     QCOMPARE(runs.first().id, u"a10"_s); // the newest ten of those that ended
     QCOMPARE(std::ranges::count_if(runs, [](const auto &run) { return !isSet(run.endedAt); }), 20);
+
+    // Of those that ended only the newest are kept, however many come at once.
+    events = {s.turn(kNoon)};
+    for (int i = 0; i < 300; ++i) {
+        events << s.subagent(EventType::SubagentStart, kNoon + 1min, u"b%1"_s.arg(i))
+               << s.subagent(EventType::SubagentEnd, kNoon + 1min, u"b%1"_s.arg(i));
+    }
+    timeline = after(events);
+    QCOMPARE(timeline.toBase()["subagents"_L1].toArray().size(), 100);
+    QCOMPARE(timeline.session().subagentRuns.size(), kMaxSubagentRuns);
+    QCOMPARE(std::ranges::count(timeline.session().subagentRuns, u"b299"_s, &SubagentRun::id), 1);
 }
 
 void SessionTimelineTest::theCacheIsThatOfTheLastTurn()
@@ -366,6 +380,21 @@ void SessionTimelineTest::endsAWaitOnCiForAReason()
     // About another pull request than the one it waits for now.
     merged.waitPr = u"https://github.com/example/shop/pull/3"_s;
     QCOMPARE(after(events + QList{merged}).session().state, State::Background);
+}
+
+void SessionTimelineTest::offersToBeArchived()
+{
+    Script s(u"s1"_s);
+    Event end = s.turnEnd(kNoon + 1min);
+    end.offersArchive = true;
+    QList<Event> events{s.turn(kNoon), end};
+    const SessionTimeline before = after(events);
+    QCOMPARE(before.session().state, State::Finished);
+    QVERIFY(before.session().offersArchive);
+    QVERIFY(!before.session().needs);
+    QVERIFY(SessionTimeline::fromBase(before.toBase()).session().offersArchive);
+    events << s.turn(kNoon + 2min);
+    QVERIFY(!after(events).session().offersArchive);
 }
 
 void SessionTimelineTest::otherWorkKeepsItInTheBackground()
@@ -745,6 +774,43 @@ void SessionTimelineTest::keepsTheLastProgress()
     QVERIFY(timeline.session().wasAskedSinceReport());
 }
 
+// Its reply is only the report, so the question is still open as it was.
+void SessionTimelineTest::aReportLeavesTheQuestionOpen()
+{
+    Script s(u"s1"_s);
+    Event asks = s.question(kNoon + 1min, u"Which one?"_s);
+    asks.needs->options = {u"The first"_s, u"The second"_s};
+    asks.origin = EventOrigin::Text;
+    asks.confidence = Confidence::Inferred;
+    const auto inTurn = [](Event event) {
+        event.turnId = u"t2"_s;
+        return event;
+    };
+    const Event report = inTurn(s.reportTurn(kNoon + 5min));
+    const Event end = inTurn(s.turnEnd(kNoon + 6min));
+    Event again = inTurn(s.turnEnd(kNoon + 7min)); // which can come twice
+    const auto isOpen = [&](const SessionTimeline &timeline) {
+        const Session &session = timeline.session();
+        return session.state == State::NeedsInput && session.needs == asks.needs &&
+               session.stateSince == kNoon + 1min && session.mayNeedInput() && !session.stillAsks;
+    };
+    QVERIFY(isOpen(after({s.turn(kNoon), asks, report, end})));
+    QVERIFY(isOpen(after({s.turn(kNoon), asks, report, end, again})));
+    // Not one that I answered, nor one that the report went wrong after.
+    QCOMPARE(after({s.turn(kNoon), asks, s.turn(kNoon + 2min), s.turnEnd(kNoon + 3min), report,
+                    end})
+                 .session()
+                 .state,
+             State::Finished);
+    Event fails = end;
+    fails.stopReason = u"error"_s;
+    QCOMPARE(after({s.turn(kNoon), asks, report, fails}).session().state, State::Error);
+    // An approval has events of its own.
+    QCOMPARE(
+        after({s.turn(kNoon), s.ask(kNoon + 1min, u"May I?"_s), report, end}).session().state,
+        State::Finished);
+}
+
 // M25: 'm' is a prompt of mine, 'o' one of the agent's own, 'r' one for a report and 's' one of a
 // subagent, a minute apart.
 void SessionTimelineTest::knowsMyLastPrompt_data()
@@ -975,6 +1041,65 @@ void SessionTimelineTest::knowsWhenAListOfTasksBegan()
     // No list, no beginning.
     events << listing(kNoon + 40min, {});
     QVERIFY(!isSet(after(events).session().tasksSince));
+}
+
+void SessionTimelineTest::leavesRestsOutOfThePace()
+{
+    Script s(u"s1"_s);
+    const auto listing = [&](Time time, QList<Task> tasks) {
+        Event event = s.tool(time);
+        event.tasks = std::move(tasks);
+        return event;
+    };
+    const Task build{u"Build"_s, Task::Status::InProgress, kNoon};
+    const Task built{u"Build"_s, Task::Status::Completed, {}};
+    const Task ship{u"Ship"_s, Task::Status::Pending, {}};
+    const Time second = kNoon + 10h + 10min;
+    const Task test{u"Test"_s, Task::Status::InProgress, second};
+
+    // It worked for 4 minutes, rested for 10 hours, and worked for 6 more. What it rested before
+    // the list began does not count.
+    QList<Event> events{
+        s.turn(kNoon - 3h),
+        s.turnEnd(kNoon - 2h),
+        s.turn(kNoon - 1min),
+        listing(kNoon, {build, {u"Test"_s, Task::Status::Pending, {}}, ship}),
+        s.turnEnd(kNoon + 4min),
+    };
+    QCOMPARE(after(events).tasksRest(), (TasksRest{.done = 0, .since = kNoon + 4min}));
+    events << s.turn(kNoon + 10h + 4min);
+    QCOMPARE(after(events).tasksRest(), (TasksRest{.step = 10 * 3600}));
+    events << listing(second, {built, test, ship});
+    QCOMPARE(after(events).tasksRest(), (TasksRest{.done = 10 * 3600}));
+    const auto left = [&events](Time now) {
+        const SessionTimeline timeline = after(events);
+        Session session = timeline.session();
+        session.tasksRest = timeline.tasksRest();
+        return session.timeLeft(now);
+    };
+    QCOMPARE(left(second + 2min), std::chrono::milliseconds(18min));
+
+    // A question in the second step: what is left stands still until I answer.
+    events << s.ask(second + 3min, u"Which one?"_s);
+    QCOMPARE(after(events).tasksRest(), (TasksRest{.done = 10 * 3600, .since = second + 3min}));
+    QCOMPARE(left(second + 5h), std::chrono::milliseconds(17min));
+    events << s.tool(second + 63min);
+    QCOMPARE(after(events).tasksRest(), (TasksRest{.done = 10 * 3600, .step = 3600}));
+    QCOMPARE(left(second + 65min), std::chrono::milliseconds(15min));
+
+    // Work in the background is no rest.
+    QList<Event> atWork = events;
+    atWork << s.turnEndAtWork(second + 66min);
+    QCOMPARE(after(atWork).tasksRest(), (TasksRest{.done = 10 * 3600, .step = 3600}));
+
+    // One that is over is not of the next list, and none is without a list.
+    events << listing(second + 70min, {built,
+                                       {u"Test"_s, Task::Status::Completed, {}},
+                                       {u"Ship"_s, Task::Status::Completed, {}}})
+           << listing(second + 80min, {{u"Rest"_s, Task::Status::InProgress, second + 80min}});
+    QCOMPARE(after(events).tasksRest(), TasksRest());
+    events << listing(second + 90min, {}) << s.turnEnd(second + 91min);
+    QCOMPARE(after(events).tasksRest(), TasksRest());
 }
 
 void SessionTimelineTest::collectsPullRequests()

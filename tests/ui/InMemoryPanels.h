@@ -195,7 +195,7 @@ public:
             m_activeCopiedFrom = it->copiedFrom;
         m_lastNotice = m_activeBoard->newestNoticeId();
         setState(State::Connected);
-        emit reset();
+        emit reset(m_lastNotice);
     }
 
     // Holds outgoing requests instead of running them immediately, so a test can assert what the UI
@@ -271,7 +271,7 @@ private:
             }));
         m_boardConnections.push_back(connect(board, &Board::sessionsDeleted, this, [this] {
             if (state() == State::Connected)
-                emit reset();
+                emit reset(m_lastNotice);
         }));
         m_boardConnections.push_back(connect(board, &Board::categoriesChanged, this, [this] {
             if (state() == State::Connected && m_activeBoard)

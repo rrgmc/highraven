@@ -65,6 +65,18 @@
 </section>
 
 <section class="wrap">
+  <h2>Notifications that matter</h2>
+  <p class="lead">High Raven does not repeat the notifications of your agents. It decides by rules of its own: fewer that do not matter, and new ones for events that do.</p>
+  <ul class="points">
+    <li><b>Not at once:</b> it waits a moment, and what is settled within that time does not notify.</li>
+    <li><b>Once, where you are:</b> on the computer that you are using. Phones can be told only when you are away.</li>
+    <li><b>Gone when it is settled,</b> on your other devices too.</li>
+    <li><b>More than questions:</b> also a pull request that is blocked or ready to merge, or a finished turn of a session that has priority.</li>
+    <li><b>Quiet when you want:</b> put a session on hold, or mute it.</li>
+  </ul>
+</section>
+
+<section class="wrap">
   <h2>As much or as little as you want</h2>
   <p class="lead">The picture at the top shows almost every part of a session at once. If that is too much, choose a calmer layout from the menu of the list, change it, or make your own.</p>
   <div class="pair">
@@ -73,7 +85,7 @@
       <figcaption><b>Calm</b> is one of four layouts to choose from: the status, the title, and one line with the summary. The others are Full, Compact and Pull requests.</figcaption>
     </figure>
     <figure>
-      <a class="shot" href="images/layout-settings.png"><img src="images/layout-settings.png" width="2040" height="1440" loading="lazy" alt="The settings of a session layout, with the choices at the left and a preview of four sessions at the right"></a>
+      <a class="shot" href="images/layout-settings.png"><img src="images/layout-settings.png" width="2080" height="1440" loading="lazy" alt="The settings of a session layout, with the choices at the left and a preview of four sessions at the right"></a>
       <figcaption><b>Your own layout</b> shows, shortens or hides each part of a session. The preview follows each choice.</figcaption>
     </figure>
   </div>
@@ -107,10 +119,23 @@
     </div>
     <div>
       <h3>Goes to your own collector</h3>
-      <ul><li>Titles and states</li><li>One-line summaries</li><li>The questions that sessions ask</li><li>Projects, branches and token counts</li></ul>
+      <ul><li>Titles and states</li><li>Short summaries</li><li>The questions that sessions ask</li><li>Projects, branches and token counts</li></ul>
     </div>
   </div>
   <p>High Raven asks GitHub for newer versions, and GitHub or GitLab about your pull requests when you give it a token. <a href="https://github.com/rrgmc/highraven/blob/master/docs/design.md#security-and-privacy">The full list of what goes where</a>.</p>
+</section>
+
+<section class="wrap">
+  <h2>Light, and native on every system</h2>
+  <p class="lead">High Raven runs all day beside your agents, so it needs little memory and almost no processor time. No app is a web page in a window: each is native code, written for its system.</p>
+  <table>
+    <tbody>
+      <tr><th scope="row">Windows, macOS, Linux</th><td>C++ and Qt</td></tr>
+      <tr><th scope="row">Android</th><td>Kotlin and Jetpack Compose</td></tr>
+      <tr><th scope="row">iPhone and iPad</th><td>Swift and SwiftUI</td></tr>
+    </tbody>
+  </table>
+  <p>On a Mac with an M2 Pro, the window takes 1.3% of one processor core while sessions work, less than 0.1% while it is hidden, and 82 MB of memory with a few sessions. The collector takes 0.4% and 36 MB. <a href="https://github.com/rrgmc/highraven#light-and-native">How this was measured</a>.</p>
 </section>
 
 <section class="tint" id="install">

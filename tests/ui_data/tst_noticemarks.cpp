@@ -66,11 +66,11 @@ private slots:
         NoticeMarks marks;
         marks.add(notice(1, u"needs_input"_s), kNow);
         const Session asks = session(SessionState::NeedsInput);
-        QVERIFY(!marks.look(kOne, &asks));
+        QVERIFY(!marks.look(kOne, &asks, 1));
         QCOMPARE(shown(marks), 1);
         const Session works = session(SessionState::Working);
-        QVERIFY(!marks.look(u"claude:2"_s, &works));
-        QVERIFY(marks.look(kOne, &works));
+        QVERIFY(!marks.look(u"claude:2"_s, &works, 1));
+        QVERIFY(marks.look(kOne, &works, 1));
         QCOMPARE(shown(marks), 0);
         // The collector tells again of it when all is loaded again, and the session asks anew.
         QVERIFY(!marks.add(notice(1, u"needs_input"_s), kNow));
@@ -78,14 +78,27 @@ private slots:
         QCOMPARE(shown(marks), 2);
     }
 
+    // The session is from before the notice.
+    void oneThatTheSessionIsTooOldFor()
+    {
+        NoticeMarks marks;
+        marks.add(notice(2, u"needs_input"_s), kNow);
+        const Session works = session(SessionState::Working);
+        QVERIFY(!marks.look(kOne, &works, 1));
+        QVERIFY(!marks.look(kOne, nullptr, 1));
+        QCOMPARE(shown(marks), 2);
+        QVERIFY(marks.look(kOne, &works, 2));
+        QCOMPARE(shown(marks), 0);
+    }
+
     void whatOnlyHappenedStays()
     {
         NoticeMarks marks;
         marks.add(notice(1, u"turn_finished"_s), kNow);
         const Session works = session(SessionState::Working);
-        QVERIFY(!marks.look(kOne, &works));
+        QVERIFY(!marks.look(kOne, &works, 1));
         QCOMPARE(shown(marks), 1);
-        QVERIFY(marks.look(kOne, nullptr)); // hidden, or gone
+        QVERIFY(marks.look(kOne, nullptr, 1)); // hidden, or gone
         QCOMPARE(shown(marks), 0);
     }
 
@@ -124,10 +137,10 @@ private slots:
         marks.add(notice(1, u"ci_failed"_s), kNow);
         const Session fine = session(SessionState::Finished, Kind::ReadyToMerge);
         const Session blocked = session(SessionState::Finished, Kind::PullBlocked);
-        QVERIFY(!marks.look(kOne, &fine));
-        QVERIFY(!marks.look(kOne, &blocked));
+        QVERIFY(!marks.look(kOne, &fine, 1));
+        QVERIFY(!marks.look(kOne, &blocked, 1));
         QCOMPARE(shown(marks), 1);
-        QVERIFY(marks.look(kOne, &fine));
+        QVERIFY(marks.look(kOne, &fine, 1));
         QCOMPARE(shown(marks), 0);
     }
 };

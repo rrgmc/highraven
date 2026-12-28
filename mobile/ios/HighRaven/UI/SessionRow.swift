@@ -284,7 +284,7 @@ private struct Doing: View {
                 ProgressLine(progress: progress, moment: moment)
             }
             if look.summary, note == nil, !session.summary.isEmpty, progress?.hasTasks != true {
-                line(.summary, session.summary, tint: .secondary, ink: Color.secondary)
+                line(.summary, oneLine(session.summary), tint: .secondary, ink: Color.secondary)
             }
         }
         if look.summary, let note {
@@ -325,7 +325,7 @@ private struct ProgressLine: View {
                     // One bar is 6 high, and stands that far above the line. Two are around the same middle.
                     .alignmentGuide(.firstTextBaseline) { [lift] in $0[VerticalAlignment.center] + 3 + lift }
             }
-            Text(progress.text(moment))
+            Text(progress.markedText(moment))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .atMost(2)
@@ -382,24 +382,27 @@ private struct ContextSize: View {
     }
 }
 
-/// A line for each branch, or one for all of them.
+/// A line for each branch, or one for all of them. A summary of the pull requests is above them.
 private struct BranchLines: View {
     let session: Session
     let look: SessionLook
     let moment: Moment
 
     var body: some View {
-        if let branches = session.branches(look, now: moment.now) {
-            VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 4) {
+            if look.pulls == .summary, let summary = session.pullsSummary(now: moment.now) {
+                PullsSummaryLine(summary: summary)
+            }
+            if let branches = session.branches(look, now: moment.now) {
                 ForEach(branches.lines.indices, id: \.self) { at in
                     let isLast = at == branches.lines.count - 1
                     BranchLine(
                         line: branches.lines[at], look: look, moment: moment, more: isLast ? branches.more : 0,
                         problems: branches.problems)
                 }
+            } else if let brief = session.repoBrief(look, now: moment.now) {
+                BriefLine(brief: brief, look: look, moment: moment)
             }
-        } else if let brief = session.repoBrief(look, now: moment.now) {
-            BriefLine(brief: brief, look: look, moment: moment)
         }
     }
 }
@@ -499,7 +502,7 @@ private struct BriefLine: View {
                     switch look.pulls {
                     case .all, .checksUnlessPassed: pulls
                     case .problems: problems
-                    case .hidden: EmptyView()
+                    case .summary, .hidden: EmptyView()
                     }
                 }
             }
@@ -541,6 +544,45 @@ private struct BriefLine: View {
                 .accessibilityLabel("and \(counted(brief.others, "more pull request", "more pull requests"))")
         }
     }
+}
+
+/// One bar for the checks of all, "82%" and "~3 min", then "3 open", "2 in conflict", "2 merged". The bar is
+/// first, so that the bars of all rows are at one place, under those of the progress.
+private struct PullsSummaryLine: View {
+    let summary: PullsSummary
+
+    var body: some View {
+        IconLine(icon: .branch, tint: .secondary) {
+            SummaryLine {
+                if let checks = summary.checks {
+                    ChecksBar(checks: checks).frame(width: 48).part(.bar)
+                    Text("\(checks.percentDone)%").font(.footnote.weight(.semibold)).lineLimit(1).part(.percent)
+                }
+                if let left = summary.secondsLeft { Text(Texts.checksLeft(seconds: left)).quiet().part(.timeLeft) }
+                ForEach(summary.live, id: \.self) { group in
+                    badge(group).part(group[0].isOpen && !group[0].isDraft ? .open : .otherLive)
+                }
+                ForEach(summary.waits, id: \.self) { wait in
+                    Text(wait.text)
+                        .font(.footnote)
+                        .foregroundStyle(Tone(wait.kind).mark)
+                        .lineLimit(1)
+                        .part(SummaryPart(wait.kind))
+                }
+                ForEach(summary.tags, id: \.self) { Badge($0.name, Tone($0)).part(.tag) }
+                ForEach(summary.over, id: \.self) { badge($0).part(.over) }
+            }
+            .clipped()
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(summary.spoken)
+        }
+    }
+
+    private func badge(_ group: [PullStatus]) -> Badge { Badge(group.groupText, Tone(group[0])) }
+}
+
+extension View {
+    fileprivate func part(_ part: SummaryPart) -> some View { layoutValue(key: SummaryLine.Part.self, value: part) }
 }
 
 struct PullBadge: View {

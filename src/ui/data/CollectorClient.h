@@ -89,7 +89,9 @@ public:
 
 signals:
     void stateChanged();
-    void reset(); // load everything: also right after connecting
+    // Load everything: also right after connecting. `newestNotice` is the last notice before it:
+    // what is loaded now is at least as new.
+    void reset(qint64 newestNotice);
     void sessionChanged(const highraven::Session &session);
     void categoriesChanged(const highraven::Categories &categories);
     void looksChanged(const highraven::PillLooks &looks);

@@ -144,6 +144,15 @@ A turn can end by asking me something, and no hook says so. Three ways to see it
 
 The app's box wins when both are there.
 
+**The box goes away when the next prompt comes,** also a scheduled one, and nothing brings it back but another call of the tool. In the transcripts of 2026-12-28, 13 reports of `/highraven-progress` came while such a question was open, 10 of them scheduled. None asked it again, as the skill wanted one line and nothing else. So [the skills](watcher.md#on-demand) now have Claude call the tool again. `AskUserQuestion` is safe: the turn goes on while it waits, and a scheduled prompt comes only between turns.
+
+Tried on 2026-12-28 with `claude -p`, Sonnet and Opus, and a stand-in for the tool, in 10 sessions that stayed open: with a question open, the scheduled run took its task off the list and asked again word for word. After an answer that left work, Claude first put back the same cron line and prompt. It did not after `stop`, nor when nothing was left. Without a question it paused nothing. Not tried in the desktop app.
+
+**An offer to archive the session is no question.** When all is done, the app shows a banner with the button "Archive session". It is the same `wrap_up`, with `"actions": [{"action": "archive"}]`, at times with a `label` too, and an `ask` such as "Archive this session?" in the language of the session. Of 1,996 calls in the transcripts of 2026-12-28 (2.1.358), 85 were such an offer. All had that one action alone, and none had `blocked`.
+
+- The watcher goes by the action, never by the words, and sends [`offers_archive`](protocol.md#fields-by-type) in place of the question. The reply ends with the same words, which are then no question either.
+- **Anything else is a question as before:** another action beside it, another name, a list of another form, or `blocked`. So a change in the app costs only the status "Ready to archive".
+
 **Whether the session stops for the answer:** `wrap_up` has `"blocked": true` when it does, and leaves it out when the answer can wait. Of 210 questions in the transcripts of one project (2026-12-20), 11 had it. So most questions come when all is done, and what goes on meanwhile has to be looked at too.
 
 ## Work in the background
@@ -169,6 +178,8 @@ The Desktop app shows a list of steps under the last reply, which the session ke
 So the watcher has to keep the list itself. A list that it never saw whole stays unknown, and numbers outside of it are ignored. A new prompt takes away a list that is done, and leaves one that is not. One that `wrap_up` ticked off while it stopped for my answer is kept for the turn of the answer, and goes at the prompt after it unless that turn went on with it.
 
 **After a compaction a session may stop keeping its list** (Desktop app, December 2026): it went on with its work, and the list stood for hours with a step in progress that was long done. Nothing says that the session forgot it, so the collector [marks such a list](protocol.md#how-old-a-list-of-tasks-is) as possibly out of date until it changes again.
+
+**Closing the Desktop app ends its sessions,** with `SessionEnd` and the reason `other`, and opening it again resumes them, with `SessionStart` and the source `resume` (December 2026). The session goes on with its list, and does not send it whole again, so the watcher [has to say that it lost it](watcher.md#the-session-cache).
 
 ## Accounts
 

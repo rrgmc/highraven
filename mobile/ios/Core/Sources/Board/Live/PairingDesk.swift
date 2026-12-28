@@ -31,8 +31,8 @@ public final class PairingDesk {
     @ObservationIgnored private var hasBecomeActive = false
     /// The try that runs, or that failed, was begun by the app and not by a person.
     @ObservationIgnored private var isSecondTry = false
-    /// How far the last one was at its end.
-    @ObservationIgnored private var failedAt = PairingStep.connecting
+    /// The collector may have heard of the last try.
+    @ObservationIgnored private var hadBegun = false
 
     public convenience init(collectors: CollectorList, deviceName: @escaping () -> String) {
         self.init(collectors: collectors, deviceName: deviceName, timing: ViewerPairing.Timing())
@@ -72,14 +72,14 @@ public final class PairingDesk {
 
     private func finish(_ target: PairingTarget, _ pairing: ViewerPairing, _ end: PairingEnd) {
         self.pairing = nil
-        failedAt = pairing.step
+        hadBegun = pairing.hasBegun
         switch end {
         case .paired(_, let name): state = .paired(name: name)
         case .knownAlready(let fingerprint, let addresses):
             collectors.addAddresses(addresses, of: fingerprint)
             state = .addressTaken(name: collectors.state[fingerprint]?.name ?? "")
         case .failed(let why):
-            state = why == .notAllowed ? .notAllowed(target) : .failed(target, why)
+            state = why == .notAllowed && !hadBegun ? .notAllowed(target) : .failed(target, why)
             // By name, the first try can still fail after the system's question was answered.
             if hasBecomeActive { tryAgain() }
         }
@@ -94,7 +94,7 @@ public final class PairingDesk {
     /// What fails while the system asks about the local network is no failure. Once for one that was only
     /// not reached, and never for one that had begun, as each start costs the collector a try.
     private func tryAgain() {
-        guard failedAt == .connecting else { return }
+        guard !hadBegun else { return }
         switch state {
         case .notAllowed(let target): begin(target)
         case .failed(let target, .unreachable) where !isSecondTry:

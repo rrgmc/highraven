@@ -27,19 +27,20 @@ struct SessionLook {
     // Those with a problem come first, unless all of them show.
     enum class Branches { All, UpTo1, UpTo2, UpTo3, UpTo5, Hidden };
     // Under it with their branches, or beside its title without. A problem is a conflict, a request
-    // for changes, or a failed check. Those with one show their checks unless all passed.
-    enum class Pulls { All, ChecksUnlessPassed, Problems, Hidden };
+    // for changes, or a failed check. Those with one show their checks unless all passed. The
+    // summary is a line of its own for all of them, whatever the branches show.
+    enum class Pulls { All, ChecksUnlessPassed, Problems, Summary, Hidden };
     // "46%" with a pie, always or from 80%.
     enum class Context { Pie, From80, Hidden };
 
-    Mark state = Mark::Label;
+    Mark state = Mark::Symbol;
     Mark status = Mark::Label;
-    Title title = Title::Beside;
+    Title title = Title::BelowWithState;
     Field project = Field::Name;
     Field account = Field::Name;
     Field agent = Field::Name;
     Field machine = Field::Name;
-    Pills pills = Pills::Right;
+    Pills pills = Pills::Left;
     Progress progress = Progress::Line;
     Branches branches = Branches::All;
     Pulls pulls = Pulls::All;

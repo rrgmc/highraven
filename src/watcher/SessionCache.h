@@ -73,6 +73,10 @@ struct CachedSession {
     struct Schedule {
         int everySeconds = 0;
         Time until{}; // or not set, for one that goes on
+        // The interval of one that the agent took off its list, as while a question waits for me.
+        // It counts again when the agent puts it back, which does not say how often.
+        int pausedSeconds = 0;
+        void pause();
         friend bool operator==(const Schedule &, const Schedule &) = default;
     };
     Schedule summarySchedule;
@@ -89,6 +93,7 @@ struct CachedSession {
     QStringList options; // as AgentEvent has it, and so the next two
     int questions = 0;
     bool questionCanWait = false;
+    bool offersArchive = false;
     // It was announced already, and waits for its answer while the session goes on.
     bool questionOpen = false;
     // The approvals that wait, with the ID of the call that each is about.
@@ -120,9 +125,13 @@ struct CachedSession {
     QList<CiWait> waits;
     TaskList tasks;
     bool tasksChanged = false; // since the collector was told of them
+    // The session was resumed, and its list went with its entry when it ended. The collector may
+    // still have one, which nobody can follow any more.
+    bool tasksLost = false;
     // As Session has them, for the pace of its steps.
     Time tasksSince{};
     Time tasksAt{};
+    TasksRest tasksRest;
     Time compactedAt{};
     QStringList unreadable; // what cannot be read of it, as Event::unreadable
     bool unreadableChanged = false;
@@ -184,6 +193,7 @@ struct CachedSession {
 private:
     void noteSchedule(const AgentEvent &event);
     void noteTurn(const AgentEvent &event);
+    void noteRest(const Event &event);
     Session onlyTasks() const;
 };
 

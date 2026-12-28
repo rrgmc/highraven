@@ -136,6 +136,8 @@ final class ViewerPairing {
         didSet { onStep(step) }
     }
     var onStep: (PairingStep) -> Void = { _ in }
+    /// The collector may have heard of this try, which then cost it one.
+    private(set) var hasBegun = false
 
     init(
         deviceName: String, target: PairingTarget,
@@ -205,6 +207,7 @@ final class ViewerPairing {
 
         let machineKey = machineKey(proof: proof)
         let commitment = pairingCommitment(machineName: name, machineKey: machineKey, machineRandom: machineRandom)
+        hasBegun = true
         let answer = await ask(
             address, "start",
             [

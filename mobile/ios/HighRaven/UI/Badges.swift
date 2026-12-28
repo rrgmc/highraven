@@ -199,7 +199,8 @@ struct ChecksBar: View {
 
     var body: some View {
         PartsBar(parts: [
-            (.good, checks.passed), (.bad, checks.failed), (.attention, checks.running), (.neutral, checks.queued),
+            (Tone(passedIn: checks), checks.passed), (.bad, checks.failed),
+            (.attention, checks.running), (.neutral, checks.queued),
         ])
     }
 }
@@ -254,7 +255,7 @@ struct StepsBar: View {
 }
 
 /// A whole bar, or one with a piece for each step of its list, or the pieces under the whole one when it has a
-/// share of its own.
+/// share of its own. The pieces are gray when the list may be out of date.
 struct ProgressBars: View {
     let progress: ShownProgress
     /// How high the pieces are under a whole bar.
@@ -263,7 +264,7 @@ struct ProgressBars: View {
     var body: some View {
         let hasWhole = progress.steps.isEmpty || progress.hasOwnShare
         VStack(spacing: 2) {
-            if hasWhole, let percent = progress.percent { Meter(percent: percent, isOld: progress.isOld) }
+            if hasWhole, let percent = progress.percent { Meter(percent: percent, isOld: progress.isShareOld) }
             if !progress.steps.isEmpty {
                 StepsBar(steps: progress.steps, isOld: progress.isOld, height: hasWhole ? stepsUnder : 6)
             }

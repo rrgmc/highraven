@@ -156,6 +156,31 @@ extension WindowTests {
             #expect(places.contains("same-words") && !places.contains("#7"), "\(places)")
         }
 
+        /// Whatever the branches show, which then have only their names.
+        @Test func allPullRequestsCanBeOneLine() async throws {
+            for branches in SessionLook.BranchesShown.allCases {
+                let text = try await said("claude:keys") { ($0.pulls, $0.branches) = (.summary, branches) }
+                for part in ["of the checks are done", "3 failed", "~3 min left", "1 in conflict"] {
+                    #expect(text.contains(part), "\(branches): \(text)")
+                }
+                #expect(!text.contains("#21") && !text.contains("2 running"), "\(branches): \(text)")
+            }
+            func alone(_ session: Session, _ pulls: SessionLook.Pulls) throws -> Double {
+                try height(session) {
+                    hidingAll(&$0)
+                    $0.pulls = pulls
+                }
+            }
+            func lineOf(_ session: Session) throws -> Double { try alone(session, .summary) - alone(session, .hidden) }
+            let keys = try session("claude:keys")
+            // What has no room is said, and takes no second line.
+            #expect(try lineOf(keys) > 0)
+            #expect(try abs(lineOf(keys) - lineOf(session("claude:style"))) < 1)
+            var none = keys
+            (none.pulls, none.forge) = ([], [])
+            #expect(try alone(none, .summary) == alone(none, .hidden))
+        }
+
         @Test func aRowHasOneOfThreeSpacings() throws {
             let map = try session("claude:map")
             let heights = try RowsLook.Spacing.allCases.map { spacing in
@@ -290,6 +315,20 @@ extension WindowTests {
             #expect(try edge(marked("claude:keys")) != white && edge(marked("claude:keys", dimmed: true)) == white)
             for id in ["claude:search", "claude:export"] { #expect(Tone(try marked(id)) == .neutral, "\(id)") }
             #expect(Tone(try marked("claude:search", counts: true)) == .attention)
+        }
+
+        /// Green says that CI is done: what passed is blue while others run or wait.
+        @Test func whatPassedIsGreenOnceNoCheckRuns() {
+            func tone(_ change: (inout Checks) -> Void) -> Tone {
+                var checks = Checks()
+                checks.passed = 8
+                change(&checks)
+                return Tone(passedIn: checks)
+            }
+            #expect(tone { $0.running = 1 } == .busy)
+            #expect(tone { $0.queued = 1 } == .busy)
+            #expect(tone { _ in } == .good)
+            #expect(tone { $0.failed = 1 } == .good)
         }
 
         /// The one is behind the row and the other in its text, so both show.

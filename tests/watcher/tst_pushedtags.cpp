@@ -1,6 +1,7 @@
 #include "watcher/ClaudeTools.h"
 #include "watcher/PushedTags.h"
 #include "watcher/ToolCall.h"
+#include "watcher/ToolPaths.h"
 
 #include <QDir>
 #include <QTest>
@@ -44,6 +45,7 @@ private slots:
     void knowsVersions_data();
     void knowsVersions();
     void needsAFolder();
+    void staysOnTheServerOfTheSession();
 };
 
 void PushedTagsTest::findsPushes_data()
@@ -96,6 +98,14 @@ void PushedTagsTest::findsPushes_data()
         {at(kShop, u"v1.7.0"_s)}, newTag);
     row("not known, and cut from the output", u"cd $R && git push origin v1.7.0 2>&1 | tail -1"_s,
         {}, u" * [new tag]         v1.7.0 -> v1.7.0\n"_s);
+    // Only to look there would sign in to that server on Windows.
+    row("after cd to a server, in a file that the command writes",
+        u"cat > notes.md <<'EOF'\ncd //server.invalid/share\ngit push origin v3.0.0\nEOF"_s, {});
+    row("git -C on a server", u"git -C //server.invalid/share push origin v3.0.0"_s, {});
+    row("on a server from a variable",
+        u"R=//server.invalid/share; cd \"$R\" && git push origin v3.0.0"_s, {});
+    row("on a server, but named in the output",
+        u"cd //server.invalid/share && git push origin v1.7.0"_s, {at(kShop, u"v1.7.0"_s)}, newTag);
     row("another remote, named in the output", u"git push upstream v1.7.0"_s,
         {at(kShop, u"v1.7.0"_s)}, newTag);
     row("another remote, not named", u"git push -q upstream v1.7.0"_s, {});
@@ -158,6 +168,18 @@ void PushedTagsTest::needsAFolder()
                                u"https://github.com/example/shop/releases/tag/v1.0.0"_s),
                          {}),
              (QList<TagPush>{at(kShop, u"v1.0.0"_s)}));
+}
+
+// A session that works on a server may go on there.
+void PushedTagsTest::staysOnTheServerOfTheSession()
+{
+    const QString cwd = u"//server.invalid/share/shop"_s;
+    const QString near = resolvedPath(u"//Server.invalid/share/other"_s, cwd);
+    QCOMPARE(
+        tagPushesOf(shell(u"cd //Server.invalid/share/other && git push origin v1.0.0"_s), cwd),
+        (QList<TagPush>{here(u"v1.0.0"_s, near)}));
+    QVERIFY(tagPushesOf(shell(u"cd //another.invalid/share && git push origin v1.0.0"_s), cwd)
+                .isEmpty());
 }
 
 QTEST_GUILESS_MAIN(PushedTagsTest)

@@ -123,6 +123,9 @@ public:
     // Of the same, in seconds, what `count` counts: working time, without the background when it
     // says so, and each wait for my answer up to its longest, when it says so.
     qint64 countedIn(Time from, Time to, const HoursCount &count) const;
+    // How long it rested since its list of tasks began, as of the last advance(). Nothing without a
+    // list whose beginning is known. What the log forgot counts as work.
+    TasksRest tasksRest() const;
     // Where the session can have spent time, up to `now`, oldest first: from the beginning of each
     // state to its end, but no longer than `quiet` after its last event.
     struct Span {
@@ -199,6 +202,8 @@ private:
     void holdQuestion(const Event &event);
     // Whether the turn for a report ended with that question again.
     bool asksTheSame(const Event &event) const;
+    // Whether that turn ended without a word of the question, which it did not answer.
+    bool leavesItOpen(const Event &event) const;
     // What the event says that I did, once the state is that after it. `before` is the state
     // before, `needs` what the session needed me for then.
     void noteMyPart(const Event &event, SessionState before, bool wasGuessed,
@@ -230,16 +235,17 @@ private:
     Time m_unseenAt{}; // when it counted them
     // By subagent, with an empty ID for the session's own agent: one tool each, the last.
     QMap<QString, Call> m_calls;
-    // The question that a turn for a report interrupted: when that turn asks it again, the same
-    // wait goes on (docs/collector.md, "Notifications").
+    // The question that a turn for a report interrupted: when that turn asks it again, or asks
+    // nothing, the same wait goes on (docs/collector.md, "Notifications").
     struct HeldQuestion {
         SessionState state; // NeedsInput, or Background for one that can wait
         Time since;
         QString stateEventId;
         QString askEventId;
         Time askedAt;
-        QString reason;
-        QString message;
+        Needs needs;
+        EventOrigin origin;
+        Confidence confidence;
     };
     std::optional<HeldQuestion> m_held;
     std::optional<SessionState> m_guessedFrom; // the state that a guessed wait took the place of

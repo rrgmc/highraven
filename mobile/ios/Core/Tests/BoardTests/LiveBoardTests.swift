@@ -17,7 +17,7 @@ import os
     init() async throws {
         list = CollectorList(file: folder.url.appending(path: "collectors.json"), tokens: MemoryTokens())
         list.load()
-        copies = LastCopies(folder: folder.url.appending(path: "copies")) { [list] in list.state[$0] != nil }
+        copies = LastCopies(folder: folder.url.appending(path: "copies")) { [list] in list.state.mayKeep($0) }
         collector = try await FakeCollector()
     }
 
@@ -105,12 +105,10 @@ import os
         stream.event("settings")
         stream.event("later", "[1")
         stream.event("session", "hello")
-        stream.event("forge_access")
 
         collector.sessions = list(session(9, "All new"))
         stream.event("reset")
         try await shows(board, "All new")
-        #expect(!collector.asked.contains { $0.contains("forges/access") })
         await end(board)
     }
 
@@ -608,6 +606,26 @@ import os
         await board.settle()
         #expect(board.state.link == .removed)
         #expect(collector.asked.count == before)
+        await end(board)
+    }
+
+    /// What it showed of the sessions goes, from the screen and from the disk.
+    @Test func aRemovedDeviceKeepsNoSessions() async throws {
+        try pair()
+        collector.sessions = list(session(1, "Shop"))
+        let board = board()
+        board.setLookedAt(true)
+        let stream = try await connected(board)
+        try await shows(board, "Shop")
+        stream.event("removed")
+        try await waitUntil("it is removed") { board.state.link == .removed }
+        #expect(board.state.data == BoardData() && board.state.dataAt == nil)
+        #expect(board.state.collector?.name == "Home", "to pair again")
+        #expect(list.state.shown?.token == nil)
+        try await waitUntil("the copy is gone") {
+            let copies = folder.url.appending(path: "copies").path
+            return (try? FileManager.default.contentsOfDirectory(atPath: copies))?.isEmpty ?? true
+        }
         await end(board)
     }
 

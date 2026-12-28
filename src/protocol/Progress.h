@@ -20,6 +20,9 @@ struct Progress {
     int done = 0;               // "13/20": of how many things, when it has such a count
     int total = 0;              // 0 for no count
     int etaSeconds = 0;         // until all of it is done, from when it said so; 0 for not known
+    // What the session waits for with nobody knowing how long, such as "!123 merges". The time left
+    // is then only of the work that follows, and stands still. Never without such a time.
+    QString after = {};
     // How often it reports, and when that ends by itself. 0 when it does so only when it is asked.
     int everySeconds = 0;
     Time until{};
@@ -56,7 +59,9 @@ struct ReportSchedule {
 // out.
 std::optional<ReportSchedule> scheduleAfter(Time at, int everySeconds, Time until, Time now);
 
-// How long a report that is out of date still shows.
+// How long a report shows at most once I asked something else, counted from the report: so many of
+// its intervals, or this time for one that names none.
+inline constexpr int kIntervalsShown = 3;
 inline constexpr std::chrono::hours kOutdatedReportShows{1};
 
 // The share of `done` in `total`, rounded down: only what is all done is 100 %.
@@ -77,16 +82,25 @@ struct ShownProgress {
     int total = 0;
     QString step = {};
     bool isStepReported = false; // else it is the one in progress in the list
-    bool isOld = false; // the list may be out of date, or I asked something else since the report
+    // The list may be out of date, or I asked something else since the report. With both it is only
+    // the list, as a report that is out of date gives way to it.
+    bool isOld = false;
     std::optional<std::chrono::seconds> left = {}; // Session::reportedLeft(), or else checksLeft()
     bool isLeftAtLeast = false;                    // of the checks: more work may follow them
+    QString leftAfter = {};                        // Progress::after, when `left` is of the report
     QList<Task::Status> steps = {}; // one for each step of the list, when they are few enough
 
     bool hasReport() const { return source != Source::Tasks; }
     bool hasTasks() const { return source != Source::Report; }
+    // The report's percentage and time left are as old as the report, also beside an old list.
+    bool isShareOld() const { return isOld && source != Source::Both; }
+    bool isStepOld() const { return isOld && !(source == Source::Both && isStepReported); }
     // Its own figure says more than its steps do, so it has a bar over theirs. One that was
-    // counted does not.
-    bool hasOwnShare() const { return !steps.isEmpty() && percent && isGuess; }
+    // counted does not, unless the steps may be out of date.
+    bool hasOwnShare() const
+    {
+        return !steps.isEmpty() && percent && (isGuess || (isOld && source == Source::Both));
+    }
 
     bool operator==(const ShownProgress &) const = default;
 };

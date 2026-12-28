@@ -59,6 +59,19 @@ bool canReverse(SessionOrder order);
 // "Newest first" and "Oldest first", or "A to Z" and "Z to A".
 QString directionName(SessionOrder order, bool reversed);
 
+// What may decide between the sessions that an order of one way finds alike: the orders that can go
+// both ways, which leave hardly two alike themselves.
+inline constexpr SessionOrder kSecondOrders[] = {SessionOrder::LastActivity, SessionOrder::Start,
+                                                 SessionOrder::Title};
+
+// Where the order by status puts the finished sessions, whose status isFinished(): where that
+// status is, or before or after all others.
+enum class FinishedPlace { ByStatus, First, Last };
+inline constexpr FinishedPlace kFinishedPlaces[] = {FinishedPlace::ByStatus, FinishedPlace::First,
+                                                    FinishedPlace::Last};
+QString toText(FinishedPlace place);
+QString nameOf(FinishedPlace place);
+
 // The color of the rows of groups: none, the same for all, or another for each. One that was
 // chosen for a group (GroupColors) goes before all of them.
 enum class GroupColoring { None, One, Each };
@@ -74,6 +87,10 @@ inline constexpr QLatin1StringView kLayoutKey{"layout"};
 // of the dashboard gives both panels new IDs.
 inline constexpr QLatin1StringView kSessionDetailsType{"details"};
 inline constexpr QLatin1StringView kListKey{"list"};
+// Whether they have the timeline, and whether it goes beside the rest where there is room. Written
+// only when they do not: {"timeline": false, "timeline_beside": false}.
+inline constexpr QLatin1StringView kTimelineKey{"timeline"};
+inline constexpr QLatin1StringView kTimelineBesideKey{"timeline_beside"};
 
 // The settings of a session list (docs/design.md, "Panel types").
 struct SessionListSettings {
@@ -90,6 +107,13 @@ struct SessionListSettings {
     // The other way than the order's own: the oldest first, or Z to A. Kept when the order cannot
     // go the other way, and only counts with one that can.
     bool reversed = false;
+    // Between those that are alike in an order that goes one way only: one of kSecondOrders, and
+    // whether it goes the other way. Written only when they are not as here: {"then_by": "start",
+    // "then_reversed": true}. Kept, as `finished`, with an order that they do not count with.
+    SessionOrder thenBy = SessionOrder::LastActivity;
+    bool thenReversed = false;
+    // Only counts with the order by status: {"finished": "last"}.
+    FinishedPlace finished = FinishedPlace::ByStatus;
     // How its sessions look: the ID of a layout (SessionLayouts), or empty for the default one.
     QString layout;
     // Written only when they are not as here: {"group_icons": true, "group_colouring": "one",

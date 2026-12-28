@@ -12,6 +12,8 @@ namespace
 
 // Longer than the ID of any level or switch.
 constexpr qsizetype kMaxId = 64;
+// Longer than a session's ID, which has its agent before it, and an event's.
+constexpr qsizetype kMaxLongId = 400;
 
 bool isId(const QString &id)
 {
@@ -57,7 +59,8 @@ QList<SessionMark> SessionMark::fromJson(const QJsonObject &json, QString *error
         return QList<SessionMark>();
     };
     const QJsonValue session = json.value("session"_L1);
-    if (!session.isString() || session.toString().isEmpty())
+    if (!session.isString() || session.toString().isEmpty() ||
+        session.toString().size() > kMaxLongId)
         return fail(u"\"session\" is not a session's ID"_s);
     const Time at = timeAt(json, "at"_L1);
     if (!isSet(at))
@@ -89,6 +92,8 @@ QList<SessionMark> SessionMark::fromJson(const QJsonObject &json, QString *error
         mark.note = said.value("note"_L1).toString();
         mark.since = timeAt(said, "since"_L1);
         mark.wait = said.value("wait"_L1).toString();
+        if (mark.wait.size() > kMaxLongId)
+            return fail(u"\"wait\" is not an event's ID"_s);
         mark.knownUntil = timeAt(said, "known_until"_L1);
         if (!isSet(mark.since))
             return fail(u"\"attention\" has no \"since\""_s);

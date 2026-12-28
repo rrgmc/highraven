@@ -479,16 +479,25 @@ void WatcherCommandsTest::writesTheSkill()
         QVERIFY(one.contains("description: "));
         // At an interval it ends with the work, unless it was told to go on.
         QVERIFY(one.contains("## When the work is done"));
+        // The app takes away the box of a question when a report comes.
+        QVERIFY(one.contains("## When a question of yours is still open"));
+        QVERIFY(one.contains("`mcp__ccd_turn__wrap_up`"));
+        QVERIFY(one.contains("Also pause the schedule then"));
     }
     QVERIFY(text.contains("`/highraven-summary forever`"));
     QVERIFY(text.contains("`/highraven-summary stop`"));
     // It says so by itself at a milestone, only while it comes at an interval.
     QVERIFY(other.contains("65% · 13/20 · 45m left · every 10m · Accounts page"));
     QVERIFY(other.contains("\nHigh Raven: 65% · 13/20 · 45m left · Accounts page\n"));
+    // The count is of its list of tasks, which it is shown beside, and of nothing else.
+    QVERIFY(other.contains("- `13/20`: ") && other.contains("only of the list of tasks"));
     // It asks for the time left, which was mostly left out when it was one more choice.
     QVERIFY(other.contains("- `45m left`: ") && other.contains("send it whenever work is left"));
     // The percentage goes with that time: by steps alone, it stood still through a long one.
     QVERIFY(other.contains("- `65%`: ") && other.contains("by time and not by steps"));
+    // The time left is of all the work, so the text says what comes after the current step.
+    QVERIFY(other.contains("- `Accounts page`: ") &&
+            other.contains("`Accounts page, then 6 more pages`"));
     // It may take a quick look for better figures, but stays cheap.
     QVERIFY(other.contains("Keep this cheap") && other.contains("A little effort is fine"));
     QVERIFY(!text.contains("milestone") && !text.contains("every 10m"));

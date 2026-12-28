@@ -35,15 +35,23 @@ QString baseOf(const QString &name)
     return QString(name).remove(ending);
 }
 
-// Much in few lines: a session with many branches takes three.
-SessionLook compactLook()
+// What the ones for less than Full begin with: the title and the pills in the first line.
+SessionLook shortLook()
 {
     SessionLook look;
-    look.state = SessionLook::Mark::Symbol;
+    look.title = SessionLook::Title::Beside;
+    look.pills = SessionLook::Pills::Right;
+    return look;
+}
+
+// Much in few lines: one for all pull requests of a session, and none for its branches.
+SessionLook compactLook()
+{
+    SessionLook look = shortLook();
     look.status = SessionLook::Mark::Symbol;
     look.progress = SessionLook::Progress::Count;
-    look.branches = SessionLook::Branches::UpTo2;
-    look.pulls = SessionLook::Pulls::ChecksUnlessPassed;
+    look.branches = SessionLook::Branches::Hidden;
+    look.pulls = SessionLook::Pulls::Summary;
     look.summary = false;
     return look;
 }
@@ -52,8 +60,7 @@ SessionLook compactLook()
 // the status, whose name stays in words.
 SessionLook calmLook()
 {
-    SessionLook look;
-    look.state = SessionLook::Mark::Symbol;
+    SessionLook look = shortLook();
     look.account = look.agent = look.machine = SessionLook::Field::Hidden;
     look.progress = SessionLook::Progress::Hidden;
     look.branches = SessionLook::Branches::Hidden;
@@ -65,8 +72,7 @@ SessionLook calmLook()
 // The branches and their checks, those with a problem first.
 SessionLook pullRequestsLook()
 {
-    SessionLook look;
-    look.state = SessionLook::Mark::Symbol;
+    SessionLook look = shortLook();
     look.account = look.agent = look.machine = SessionLook::Field::Hidden;
     look.progress = SessionLook::Progress::Hidden;
     look.branches = SessionLook::Branches::UpTo5;

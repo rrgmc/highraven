@@ -47,6 +47,8 @@ public struct SessionLook: Hashable, Sendable {
         case checksUnlessPassed = "checks_unless_passed"
         /// Only those with a problem. Their checks show unless all passed.
         case problems
+        /// All of them on one line of their own (`Session.pullsSummary`), whatever the branches show.
+        case summary
         case hidden
     }
 
@@ -58,7 +60,7 @@ public struct SessionLook: Hashable, Sendable {
         case hidden
     }
 
-    public var state = Mark.label
+    public var state = Mark.symbol
     public var status = Mark.label
     public var project = Field.name
     public var account = Field.name
@@ -125,13 +127,13 @@ public struct SessionLook: Hashable, Sendable {
         }
     }
 
-    /// Those of the pull requests, tags and branches that show.
+    /// Those of the pull requests, tags and commits that show with their branch, or alone.
     public func shows(_ checks: Checks?) -> Bool {
         guard let checks else { return false }
         return switch pulls {
         case .all: true
         case .checksUnlessPassed, .problems: checks.isRunning || checks.failed > 0
-        case .hidden: false
+        case .summary, .hidden: false
         }
     }
 }

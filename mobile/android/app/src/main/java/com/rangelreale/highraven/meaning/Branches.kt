@@ -30,7 +30,7 @@ fun Session.branches(look: SessionLook, now: Instant): Branches? {
 fun Session.repoBrief(look: SessionLook, now: Instant): RepoBrief? {
     if (look.branches.most != null) return null
     val repositories = look.branches == SessionLook.Branches.OneLine
-    if (look.pulls != SessionLook.Pulls.Problems) return repoBrief(repositories, look.pulls != SessionLook.Pulls.Hidden, now)
+    if (look.pulls != SessionLook.Pulls.Problems) return repoBrief(repositories, look.pulls.areWithBranches, now)
     val lines = linesFor(look.pulls, now)
     val line = lines.find { line -> line.pulls.any { it.isProblem } }
         ?: lines.find { it.hasProblem }
@@ -40,23 +40,30 @@ fun Session.repoBrief(look: SessionLook, now: Instant): RepoBrief? {
     return line.showing(look.pulls).let { RepoBrief(it, it.pulls.firstOrNull(), others.coerceAtLeast(0)) }
 }
 
+/** Else a branch says nothing of its own. */
+private val SessionLook.Pulls.areWithBranches: Boolean
+    get() = this != SessionLook.Pulls.Hidden && this != SessionLook.Pulls.Summary
+
 /** Those that the session is busy with, and the others only for what shows of them. */
 private fun Session.linesFor(pulls: SessionLook.Pulls, now: Instant): List<RepoLine> = when (pulls) {
     SessionLook.Pulls.All, SessionLook.Pulls.ChecksUnlessPassed -> activeRepoLines(now)
     SessionLook.Pulls.Problems -> repoLines.filter { !it.isFaded || it.hasProblem }
-    SessionLook.Pulls.Hidden -> repoLines.filter { !it.isFaded }
+    SessionLook.Pulls.Summary, SessionLook.Pulls.Hidden -> repoLines.filter { !it.isFaded }
 }
 
+/** A tag that names the commit has the same checks. */
+internal val RepoLine.ownCommit: CommitStatus?
+    get() = status?.commit?.takeIf { commit -> status.tags.none { it.sha == commit.sha } }
+
 private fun RepoLine.showing(shown: SessionLook.Pulls): RepoLine {
-    // A tag that names the commit has the same checks.
-    val commit = status?.commit?.takeIf { commit -> status.tags.none { it.sha == commit.sha } }
+    val commit = ownCommit
     return when (shown) {
         SessionLook.Pulls.All, SessionLook.Pulls.ChecksUnlessPassed -> copy(status = status?.copy(commit = commit))
         SessionLook.Pulls.Problems -> copy(
             pulls = pulls.filter { it.isProblem },
             status = status?.copy(commit = commit?.takeIf { it.isProblem }, tags = status.tags.filter { it.isProblem }),
         )
-        SessionLook.Pulls.Hidden -> copy(pulls = emptyList(), status = status?.copy(commit = null, tags = emptyList()))
+        SessionLook.Pulls.Summary, SessionLook.Pulls.Hidden -> copy(pulls = emptyList(), status = status?.copy(commit = null, tags = emptyList()))
     }
 }
 
@@ -82,9 +89,7 @@ private val ForgeItem.isRunning: Boolean
  */
 fun RepoLine.items(isInRow: Boolean): List<ForgeItem> {
     val tags = status?.tags.orEmpty()
-    // A tag that names the commit has the same checks.
-    val commit = status?.commit?.takeIf { commit -> tags.none { it.sha == commit.sha } }
-    val all = pulls.map(ForgeItem::Pull) + tags.map(ForgeItem::Tag) + listOfNotNull(commit?.let(ForgeItem::Commit))
+    val all = pulls.map(ForgeItem::Pull) + tags.map(ForgeItem::Tag) + listOfNotNull(ownCommit?.let(ForgeItem::Commit))
     val items = all.startingWith { it.isRunning }
     return if (isInRow) items.startingWith { it is ForgeItem.Pull && it.pull.isProblem } else items
 }

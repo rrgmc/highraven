@@ -71,4 +71,5 @@ private fun textOf(entry: Activity, zone: ZoneId): String =
 
 private val Whitespace = Regex("\\s+")
 
-private fun String.simplified() = trim().replace(Whitespace, " ")
+/** As one line. The bullets of a summary keep its lines apart. */
+internal fun String.simplified() = trim().replace(Whitespace, " ")

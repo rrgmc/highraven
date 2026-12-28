@@ -26,6 +26,7 @@ struct SessionLine {
         Progress,
         Note, // mine, in place of the summary
         Summary,
+        Pulls, // all pull requests, summed up
         Repository
     };
     Kind kind = Kind::Head;
