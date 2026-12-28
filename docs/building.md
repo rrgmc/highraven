@@ -33,6 +33,18 @@ It is in `mobile/android`, and shows the sessions of a collector that it is pair
 
 The APK is then `app/build/outputs/apk/debug/app-debug.apk`.
 
+Gradle refuses a file whose SHA-256 is not the one written down. That of Gradle itself is `distributionSha256Sum` in `gradle/wrapper/gradle-wrapper.properties`, and those of the libraries and plugins are in `gradle/verification-metadata.xml`. After changing a version:
+
+1. Copy the hash of a new Gradle from [its page of checksums](https://gradle.org/release-checksums/).
+2. Add the hashes of what is new, which believes what is downloaded now, and look at the difference in git:
+
+   ```sh
+   ./gradlew --write-verification-metadata sha256 testDebugUnitTest lintDebug assembleDebug assembleRelease
+   ```
+
+3. A new version of the Android plugin has a new `aapt2`, a program for each system, and Gradle writes down only the one of this computer. Add the `-linux.jar`, `-osx.jar` and `-windows.jar` of `com.android.tools.build:aapt2` by hand, from Google's Maven repository. CI needs the one for Linux.
+4. Delete what belongs to versions that are not used any more.
+
 ## The iOS app
 
 It is in `mobile/ios`, for iPhone and iPad with iOS 17 or later. It shows the sessions of a collector that it is paired with, and their details. It needs a Mac with Xcode 27. `task ios` tests its rules and its connection on the Mac, builds the app for the simulator, and runs the app's own tests in a simulator that it makes and deletes. Without go-task, run `mobile/ios/build.sh`. `task ios -- core` runs only the tests on the Mac.

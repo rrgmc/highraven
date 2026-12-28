@@ -388,7 +388,7 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 | `POST /notices/{id}/claim` | [whether this machine shows the notice](#claiming-a-notice) |
 | `GET /forges` | the forge tokens that do not work now: `{"troubles": [{"host", "kind", "owners", "trouble", "until"}]}`. `trouble` is `rejected` or `rate_limited`, no `owners` means the host's fallback, and `until` is when it is tried again |
 | `GET`, `POST /forges/tokens`, `PUT`, `DELETE /forges/tokens/{id}` | [the tokens for GitHub and GitLab](#the-tokens-for-github-and-gitlab): what they are for, never the tokens themselves |
-| `GET /forges/access` | [the tokens themselves](#the-tokens-for-a-paired-computer), for the UI of a paired computer, and a viewer |
+| `GET /forges/access` | [the tokens themselves](#the-tokens-for-a-paired-computer), for the UI of a paired computer |
 | `GET`, `PUT /settings` | [the shared settings](#settings), with their revision |
 | `GET`, `PUT /settings/own` | [this collector's own settings](#its-own-settings): name, address, port and role |
 | `GET /stream` | [the live stream](#the-live-stream), or the notices alone with `?only=notices` |
@@ -572,12 +572,12 @@ Each request answers with all of them, as they are after it: `{"tokens": [{"id",
 
 ### The tokens for a paired computer
 
-`GET /forges/access` answers `{"forges": [{"host", "kind", "token", "owners", "api"}]}`, the entries as the config file has them. With them the UI asks GitHub and GitLab from its own computer, for what the user looks at now and the collector would poll too seldom. A viewer may do the same.
+`GET /forges/access` answers `{"forges": [{"host", "kind", "token", "owners", "api"}]}`, the entries as the config file has them. With them the UI asks GitHub and GitLab from its own computer, for what the user looks at now and the collector would poll too seldom.
 
-- **Who may ask:** the UI's token of a paired computer, the owner's, and [a viewer's](#a-viewers-token). The watcher's token does not open it.
-- **A secondary answers another computer 403,** and a viewer too. Its tokens are a copy, and the primary's owner did not pair that computer. Its own computer's UI gets them.
-- **The UI keeps them in memory alone,** in no file and no log. It asks again when the stream says `settings`, a viewer when it says `forge_access`, and forgets them when the collector refuses it or another collector is shown.
-- **A removed computer or viewer** cannot ask again, but may have kept what it got, so the question before removing it says to revoke the tokens at GitHub and GitLab when it is lost.
+- **Who may ask:** the UI's token of a paired computer, and the owner's. The watcher's token does not open it, nor does [a viewer's](#a-viewers-token): a phone is lost more easily, and its app does not use them.
+- **A secondary answers another computer 403.** Its tokens are a copy, and the primary's owner did not pair that computer. Its own computer's UI gets them.
+- **The UI keeps them in memory alone,** in no file and no log. It asks again when the stream says `settings`, and forgets them when the collector refuses it or another collector is shown.
+- **A removed computer** cannot ask again, but may have kept what it got, so the question before removing it says to revoke the tokens at GitHub and GitLab when it is lost.
 - **A token that a forge rejects** is left alone for an hour, and one that is rate limited until the forge takes it again, as the collector does.
 
 ### Looks
@@ -619,7 +619,7 @@ The watchers send these to the collector, and the [Account usage panel](design.m
 | `resets_at` | when it starts again. Left out when the agent does not say, or when nothing is used and the time means nothing |
 
 - **`trouble`** stands in place of `limits` when there are none: `no_plan` (the account has no such limits, as with an API key), `unreadable` (an answer in another form than is known) or `no_answer`. A trouble that is not known is shown as `no_answer`.
-- **`POST /usage`** is `{"readings": […]}`, from a watcher, at most 20 with at most 20 limits each. `name` and `scope` are one line of at most 64 characters. The machine is that of the token. It answers 204, or 400 for a malformed request, and then nothing changes. A reading that is not newer than the one there from the same machine changes nothing.
+- **`POST /usage`** is `{"readings": […]}`, from a watcher, at most 20 with at most 20 limits each. The collector keeps those of the 50 accounts of a machine that were read last. `name` and `scope` are one line of at most 64 characters. The machine is that of the token. It answers 204, or 400 for a malformed request, and then nothing changes. A reading that is not newer than the one there from the same machine changes nothing.
 - **A `taken_at` more than 10 minutes ahead** of the collector's clock counts as the time it arrived, as [for events](#the-event).
 - **`GET /usage`** is `{"usage": […]}`: one reading for each account, [chosen by the collector](collector.md#account-usage), with `machine`, the name of the one that took it. The UI's, the owner's and a viewer's token may read it.
 - **The stream** says `usage` with the same data when one changes, to whoever sees the board.
@@ -778,7 +778,8 @@ A mark is `{"session", "at"}` with one of these kinds. An entry may hold several
 - **A mark that cannot count is skipped:** for a session of another computer, or for a category that is not there, deleted meanwhile. The rest of the request counts.
 - **A mark for a session that the primary does not know** is in `unknown`. The secondary keeps it and sends it again, until the session's events have arrived, and for 30 days at most after it was made. A level, a switch or a look that waited longer is sent once all the same. Sending a mark again changes nothing.
 - **A session that was deleted for its age** is one that the collector does not know ([collector.md](collector.md#old-sessions)). `GET /marks` has none of its marks, and a secondary passes over a mark for one that it does not have.
-- **A malformed entry** refuses the whole request with 400, and nothing changes.
+- **A malformed entry** refuses the whole request with 400, and nothing changes. So do more than 500 entries, and a `session` or a `wait` over 400 characters.
+- **A switch that the collector does not know** is kept for a newer version, but a session has 32 switches and levels at most. A mark of one more is skipped.
 - **A mark that does not count, as the primary's is later or as late, and says something else,** makes the primary give its own again with the next `GET /marks`, so that both end the same: the secondary may have fetched that one already, before it sent its own.
 
 #### A level as a mark
@@ -916,13 +917,12 @@ A **viewer** is a phone or tablet ([mobile.md](mobile.md)): it shows the board a
 
 | A viewer may | |
 |---|---|
-| `GET /sessions`, `/sessions/{id}`, `/sessions/{id}/history`, `/attention`, `/categories`, `/accounts`, `/looks`, `/activity`, `/hours`, `/forges` | read the board |
+| `GET /sessions`, `/sessions/{id}`, `/sessions/{id}/history`, `/attention`, `/categories`, `/accounts`, `/looks`, `/activity`, `/hours`, `/usage`, `/forges` | read the board |
 | `GET /stream`, and `GET /stream?only=notices` | [follow it](#the-live-stream), or its notices alone |
 | `GET /notices` | the notices of the last hour that its stream has too, without those [held back](collector.md#phones-only-when-away). `newest` is the last one that is decided. For [the bell](mobile.md#a-sessions-row) of what came while the app was closed |
 | `PUT /following` | say that it [follows](#following) this collector |
 | `POST /notices/handled` | say that its user [acted on a notice](#handling-a-notice) |
 | `PUT /sessions/{id}/archived`, `PUT /sessions/{id}/aside`, `PUT /sessions/{id}/attention`, `PUT /sessions/{id}/switches`, `PUT /sessions/{id}/category`, `PUT /looks` | the six things that it may change |
-| `GET /forges/access` | [the tokens for GitHub and GitLab](#the-tokens-for-a-paired-computer), under the rules for a paired computer |
 | `DELETE /machines/this` | remove itself |
 
 **Every other request is answered 403 `forbidden`**, but `/healthz` and `/pair`, which need no token, and `POST /move`, for which its token is no proof. So it sends no events, claims no notice, sees and changes no settings, and neither sees, pairs nor removes other machines.
@@ -1007,7 +1007,6 @@ Server-sent events:
 | `activity` | empty: the feed has something new |
 | `forges` | the tokens that do not work now, as `GET /forges` gives them. Only when that changes |
 | `settings` | empty: [the shared settings](#settings) have changed. Not to a viewer |
-| `forge_access` | empty, and only to [a viewer](#a-viewers-token), which reads no settings: a token for GitHub or GitLab was added, changed or removed, so [the ones it has](#the-tokens-for-a-paired-computer) may be old |
 | `successors` | empty, and only to [a secondary's token](#a-secondarys-token): the list of [machines](#what-the-old-primary-prepares) has a new revision |
 | `notice` | one notice, with its ID as the event's |
 | `handled` | `{"notices": […]}`, the IDs of notices that the user [acted on](#handling-a-notice) at some device: take their notifications away. After the `reset` and the notices that were missed it has the newest 200, if there are any, then the new ones |

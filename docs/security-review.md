@@ -1,5 +1,7 @@
 # Security Review
 
+There are two: the first, of the whole repository, begins here, and [the second](#the-second-review), of what was added since, is at the end.
+
 Status: review of commit `539c463`, written 2026-12-19. What became of each finding is in [the next section](#what-was-done). The findings below it are as they were written, for the code of that day.
 
 This document records an in-depth source-code security review of High Raven against the threat model and invariants described in [design.md](design.md), [protocol.md](protocol.md), [collector.md](collector.md), and [watcher.md](watcher.md).
@@ -335,3 +337,32 @@ The review left these open. They were decided on 2026-12-22:
 3. **Hardening and polish:**
    - `M-08`, `M-09`: Stdin heredoc for `/highraven-summary`, `CLAUDE_CONFIG_DIR` allowlisting, and prompt-injection delimiters/secret scrubbing for automatic summaries.
    - `L-01`–`L-15`: Compiler hardening flags, `ASFW_ANY` fix, `ForgeTokenDialog` validation, `EventStreamParser` incremental cap, `Ntfy` response cap, `CollectorConfig` strict key allowlist, and key/proof memory zeroization.
+
+## The second review
+
+Status: review of commit `52c9c312`, on 2026-12-28. All 16 findings are fixed, in the change that added this section.
+
+**Scope:** what was added since the first review. That is the apps for Android and iOS (`mobile/`), the pages of sessions (`src/web/`), `src/notices/`, `src/qrcode/`, and the new parts of the collector, the watcher, the UI and the release. The code was read, and the findings N-02, N-03 and N-05 were also seen with small programs on macOS. Nothing was run on Windows or on a phone.
+
+There was no critical or high finding, 2 were medium and 14 low. None let somebody on the network read the board or get a token. The pinned certificates, the pairing, how tokens are kept, the rights of each kind of token, the move to a new primary, the update check and the website's workflow had none.
+
+| ID | Severity | What was found | What was done |
+|---|---|---|---|
+| N-01 | Medium | To find a pushed tag, the watcher looked at the folder that a command names, also on another server. Windows signs in to that server. | A folder on another server than the session's own counts as not known. |
+| N-02 | Medium | Qt opens the files that an SVG names. An icon in a cloned project could make Windows sign in to a server. | An SVG is read without what it names outside of itself (`ImageFile`). A compressed one (`.svgz`) is no longer read. |
+| N-03 | Low | The toolbar of a page showed a host's name in Unicode, so it could look like another one. | The name shows in its encoded form. |
+| N-04 | Low | A long title or name pushed the host of a sign-in window out of sight. | The host comes first in the title, and has a line of its own that keeps its end. |
+| N-05 | Low | A file downloaded from a page had no mark of the internet, so the system did not check it. | It gets one on macOS and Windows. |
+| N-06 | Low | `withoutSecrets()` missed passwords with spaces or signs in quotes, and those in a URL without a user. | Both are hidden. |
+| N-07 | Low | On Android, a malformed address in a pairing link was looked up in the DNS on the main thread, which ends the app. | The form is checked first. |
+| N-08 | Low | On Android, a paired collector that turned hostile could give a notice an ID that made the app crash at each start. | Only a number is taken, from the stream and from the file. |
+| N-09 | Low | On both phones, the addresses in a pairing link of a known collector could push out the ones that work. | Only the address that answered goes first. The others come after the known ones. |
+| N-10 | Low | On iOS, a pairing that had begun could start again by itself, which cost the collector one of its few tries. | It is tried again only when nothing was sent. |
+| N-11 | Low | A phone's token could fetch the tokens for GitHub and GitLab, which no app used. | It cannot any more, and the stream's `forge_access` is gone. |
+| N-12 | Low | A phone that was removed went on showing its last copy of the board. | It deletes the copy, and what it shows, when the collector tells it. |
+| N-13 | Low | A request with marks had no limit on entries, nor a session on unknown switches. | 500 entries, and 32 rows for a session. |
+| N-14 | Low | A machine could send usage readings of any number of accounts. | The 50 read last are kept for each machine. |
+| N-15 | Low | A session kept every ended subagent. | The newest 100 are kept. |
+| N-16 | Low | The Android build did not check what it downloaded. | The hashes of Gradle, the plugins and the libraries [are in the repository](building.md#the-android-app). |
+
+**For a phone that was lost before this:** its token could fetch the tokens for GitHub and GitLab from a primary, so revoke those there if it may be in other hands.
