@@ -1,1 +1,0 @@
-- windows: a folder whose `.git` was deleted gets its own name back. Look at `tst_repositories` (`forgetsADeletedRepository`).

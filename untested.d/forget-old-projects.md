@@ -1,1 +1,0 @@
-- windows: the search field of **Customize Pills…** has a longer hint when there are old projects. Look at `tst_paneldialogs` (`leavesOutOldProjects`) and `tst_panelsettings` (`filterFormLeavesOutOldProjects`).
