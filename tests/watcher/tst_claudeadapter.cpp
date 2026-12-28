@@ -567,7 +567,7 @@ void ClaudeAdapterTest::commands()
     QVERIFY(read);
     QCOMPARE(read->event.type, EventType::Summary);
     QCOMPARE(read->event.sessionKey(), u"claude:s1"_s);
-    QCOMPARE(read->event.summary, u"The cart works; tests are left in tests"_s);
+    QCOMPARE(read->event.summary, u"The cart works;\ntests are left in tests"_s);
     QCOMPARE(read->event.summarySource, SummarySource::Manual);
 
     command.summary.clear();
