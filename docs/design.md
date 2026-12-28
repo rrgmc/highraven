@@ -648,7 +648,7 @@ It opens from **Edit Layouts…** in the panel's menu, with the layout of that p
 | Place of the pills | at the right, or at the left |
 | Progress | on a line of its own, only the count beside the title, or hidden |
 | Branches | all, up to 1, 2, 3 or 5, or hidden |
-| Pull requests | with their checks, with checks unless all passed, only with a problem, or hidden |
+| Pull requests | with their checks, with checks unless all passed, only with a problem, summed up in one line, or hidden |
 | Context size | always, only from 80%, or hidden |
 | Summary, last activity, and working time | shown or hidden, for each |
 
@@ -660,6 +660,10 @@ How the rows themselves look is [one setting for all lists](#the-rows-of-all-lis
 - **A problem** is an open pull request with a conflict, a request for changes or a failed check, or a failed check of a tag or of a branch with no pull request. The default branch does not count, as for the badge "checks failing".
 - **Only with a problem:** the other pull requests and tags have no chip. The repositories that the session works in keep their lines. The checks show unless all passed.
 - **Checks unless all passed** shows those that run or failed.
+- **The summary in one line** is for a session with many pull requests: `4 open`, `2 in conflict`, `1 failing`, one bar with `85%` and the time left, and `2 merged`. It is a line of its own above the branches, also when those are hidden, and the branches show nothing of their pull requests. A state that only one pull request has shows its number, which opens it. The tooltip of each count names its pull requests.
+  - **The bar and the percentage** are of the checks of all open pull requests together, and of tags and branches whose checks run or failed. Every check counts the same, so a pull request with many checks weighs more. The percentage is of the checks that are done, passed or failed, and is 100 only when all are. Red in the bar tells of the failed ones.
+  - **Where room is short,** the merged and closed ones go first, then what the open ones wait for, problems last. The bar stays.
+  - **Only the desktop has it.** The phone apps show such a layout with the checks of each, and keep the choice.
 - **A pill is left out when the list is grouped by it,** at any level, as the heading says it already. It does not go by the sessions: a pill shows also when all of them have the same one.
 - **The account's pill also goes by the accounts that the collector has:** it shows only when there are several. So it shows while a single one of them is at work. Accounts with one name count as one, and so do all those without a name.
 - **Pills at the left** follow the status, or the title when that is beside the status. The numbers stay at the right.
@@ -710,7 +714,7 @@ The layouts are in `ui/layouts.json`, one file for the program. Choices are save
         "pills": "right", // or "left"
         "progress": "line", // or "count", "hidden"
         "branches": "up_to_3", // or "all", "up_to_1", "up_to_2", "up_to_5", "hidden"
-        "pulls": "all", // with their checks; or "checks_unless_passed", "problems", "hidden"
+        "pulls": "all", // with their checks; or "checks_unless_passed", "problems", "summary", "hidden"
         "context": "pie", // or "from_80", "hidden"
         "summary": false, "last_activity": true, "working_time": false } }
   ]

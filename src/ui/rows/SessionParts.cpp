@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <iterator>
 #include <numeric>
 #include <utility>
 #include <variant>
@@ -431,8 +432,9 @@ bool hasBar(const std::optional<Checks> &checks, bool showsPassed)
 
 // The bar, and the time left. Skipped checks get no segment, and a bar of nothing but them none.
 // Those that passed are green only once none runs or waits, so that green says that CI is done.
+// The percentage is of those that are done, so it is 100 only when all are.
 void addChecks(RowLine &line, const std::optional<Checks> &checks, bool showsPassed, Time polledAt,
-               Time now)
+               Time now, bool hasPercent = false)
 {
     if (!showsChecks(checks, showsPassed))
         return;
@@ -453,14 +455,53 @@ void addChecks(RowLine &line, const std::optional<Checks> &checks, bool showsPas
         return; // the time left says nothing without it
     bar->segments = std::move(segments);
     bar->toolTip = toolTip;
-    if (const auto left = checks->left(polledAt, now)) {
-        const QString time = texts::timeLeft(int(left->count()));
-        if (line.room() < line.textWidth(time, Look::SmallDim))
-            return; // whole or not at all
-        if (RowPart *text = line.text(time, Look::SmallDim))
+    // Whole or not at all.
+    const auto add = [&](const QString &what, Look look) {
+        if (line.room() < line.textWidth(what, look))
+            return;
+        if (RowPart *text = line.text(what, look))
             text->toolTip = toolTip;
+    };
+    if (hasPercent) {
+        const qint64 done = qint64(checks->passed) + checks->failed;
+        const qint64 all = done + checks->running + checks->queued;
+        add(SessionParts::percent(int(done * 100 / all), false), Look::SmallStrong);
     }
+    if (const auto left = checks->left(polledAt, now))
+        add(texts::timeLeft(int(left->count())), Look::SmallDim);
 }
+
+// The checks of several as if they were of one. It is as old as the oldest, and takes as long as
+// the one that takes longest, of those that tell.
+struct CombinedChecks {
+    std::optional<Checks> checks;
+    Time polledAt{};
+
+    void add(const std::optional<Checks> &more, Time morePolledAt, Time now)
+    {
+        if (!more)
+            return;
+        const auto left = more->left(morePolledAt, now);
+        const auto leftBefore = checks ? checks->left(polledAt, now) : std::nullopt;
+        polledAt = checks ? std::min(polledAt, morePolledAt) : morePolledAt;
+        if (!checks)
+            checks.emplace();
+        checks->total += more->total;
+        checks->passed += more->passed;
+        checks->failed += more->failed;
+        checks->running += more->running;
+        checks->queued += more->queued;
+        checks->skipped += more->skipped;
+        checks->failing += more->failing;
+        checks->etaSeconds.reset();
+        if (const auto longest = std::max(left, leftBefore)) {
+            const auto since =
+                isSet(polledAt) ? std::chrono::duration_cast<std::chrono::seconds>(now - polledAt)
+                                : std::chrono::seconds(0);
+            checks->etaSeconds = int((*longest + since).count());
+        }
+    }
+};
 
 // Pull requests that share a chip, or a single one.
 using PullGroup = QList<const PullStatus *>;
@@ -600,17 +641,12 @@ void addGroupChip(RowLine &line, const PullGroup &group, const SessionParts::Rep
     }
     if (RowPart *chip = line.badge(groupText(group), colorOf(*group.constFirst())))
         chip->toolTip = toolTipOf(group);
-    if (!group.constFirst()->isOpen() || !group.constFirst()->checks)
+    if (!group.constFirst()->isOpen())
         return;
-    Checks all;
-    Time polledAt = group.constFirst()->polledAt;
-    for (const PullStatus *pull : group) {
-        all.total += pull->checks->total;
-        all.passed += pull->checks->passed;
-        all.skipped += pull->checks->skipped;
-        polledAt = std::min(polledAt, pull->polledAt);
-    }
-    addChecks(line, all, look.showsPassedChecks, polledAt, now);
+    CombinedChecks all;
+    for (const PullStatus *pull : group)
+        all.add(pull->checks, pull->polledAt, now);
+    addChecks(line, all.checks, look.showsPassedChecks, all.polledAt, now);
 }
 
 void addTagChip(RowLine &line, const TagStatus &tag, bool showsPassed, Time now)
@@ -783,6 +819,68 @@ PullsBeside pullsBeside(const Session &session, const SessionParts::RepoLook &lo
     return beside;
 }
 
+// Of the summary: those of one state together, in this order.
+int placeOf(const PullStatus &pull)
+{
+    if (pull.isOpen())
+        return pull.draft ? 1 : 0;
+    return !isOver(pull) ? 2 : pull.state == "merged"_L1 ? 3 : 4;
+}
+
+// A number that can be opened says as much as "1 open". Whole or not at all.
+void addCount(RowLine &line, const PullGroup &group)
+{
+    const PullStatus &first = *group.constFirst();
+    const bool isOne = group.size() == 1;
+    const QString text = isOne ? "#"_L1 + QString::number(first.number) : groupText(group);
+    if (line.room() < line.badgeWidth(text))
+        return;
+    if (RowPart *chip = line.badge(text, colorOf(first))) {
+        chip->toolTip = toolTipOf(group);
+        if (isOne)
+            chip->link = linkTo(first.url);
+    }
+}
+
+// What the open ones wait for, and how many of them do: "2 in conflict". Problems come first, and
+// after one that has no room there is nothing more, or "1 approved" would hide it.
+void addOpenNotes(RowLine &line, const PullGroup &open)
+{
+    bool isFull = false;
+    const auto add = [&](const PullGroup &which, const QString &text, const QColor &color) {
+        if (which.isEmpty())
+            return;
+        isFull = isFull || line.room() < line.textWidth(text, Look::Small);
+        if (isFull)
+            return;
+        if (RowPart *part = line.text(text, Look::Small)) {
+            part->color = color;
+            part->toolTip = toolTipOf(which);
+        }
+    };
+    if (open.size() == 1) {
+        const QList<Chip> notes = notesOf(*open.constFirst());
+        for (const Chip &note : notes)
+            add(open, note.text, note.color);
+        return;
+    }
+    const auto addCounted = [&](const QString &text, const QColor &color, auto isOne) {
+        PullGroup which;
+        std::ranges::copy_if(open, std::back_inserter(which), isOne);
+        add(which, text.arg(which.size()), color);
+    };
+    addCounted(SessionParts::tr("%1 in conflict"), rowcolors::bad,
+               [](const PullStatus *pull) { return pull->mergeable == "conflicting"_L1; });
+    addCounted(SessionParts::tr("%1 failing"), rowcolors::bad,
+               [](const PullStatus *pull) { return hasFailed(pull->checks); });
+    addCounted(SessionParts::tr("%1 with changes requested"), rowcolors::attention,
+               [](const PullStatus *pull) { return pull->review == "changes_requested"_L1; });
+    addCounted(SessionParts::tr("%1 approved"), rowcolors::good,
+               [](const PullStatus *pull) { return pull->review == "approved"_L1; });
+    addCounted(SessionParts::tr("%1 in the queue"), rowcolors::busy,
+               [](const PullStatus *pull) { return pull->mergeQueue > 0; });
+}
+
 QString titleOf(const RepoLine &repo)
 {
     if (!repo.folded.empty()) {
@@ -932,7 +1030,8 @@ MoreRepos moreOf(const std::vector<RepoLine> &lines, const std::vector<int> &res
 
 SessionParts::RepoLook::RepoLook(const SessionLook &look)
     : which(Repos::Active),
-      pulls(look.pulls == SessionLook::Pulls::Hidden     ? Pulls::Hidden
+      pulls(look.pulls == SessionLook::Pulls::Hidden || look.pulls == SessionLook::Pulls::Summary
+                ? Pulls::Hidden
             : look.pulls == SessionLook::Pulls::Problems ? Pulls::Problems
                                                          : Pulls::All),
       showsPassedChecks(look.pulls == SessionLook::Pulls::All),
@@ -1098,6 +1197,61 @@ int SessionParts::pullsWidth(const Session &session, const RepoLook &look, Time 
     RowLine line(measured, style, 0, kPlenty, 0, style.lineHeight());
     addPulls(line, session, look, now);
     return kPlenty - line.room();
+}
+
+void SessionParts::addPullsSummary(RowLine &line, const Session &session, Time now)
+{
+    PullsBeside all = pullsBeside(session, Repos::Active, now);
+    std::ranges::stable_sort(all.pulls, {}, placeOf);
+    std::vector<PullGroup> groups; // of one state each
+    PullGroup open;
+    CombinedChecks checks;
+    for (const PullStatus &pull : std::as_const(all.pulls)) {
+        if (groups.empty() || placeOf(*groups.back().constFirst()) != placeOf(pull))
+            groups.emplace_back();
+        groups.back() << &pull;
+        if (!pull.isOpen())
+            continue;
+        open << &pull;
+        checks.add(pull.checks, pull.polledAt, now);
+    }
+    for (const TagStatus *tag : std::as_const(all.tags))
+        checks.add(tag->checks, tag->polledAt, now);
+    for (const CommitStatus *commit : std::as_const(all.commits))
+        checks.add(commit->checks, commit->polledAt, now);
+
+    // The bar has its place before all the counts.
+    constexpr int kPlenty = 10000;
+    RowDrawing measured;
+    RowLine alone = line.elsewhere(measured, kPlenty);
+    addChecks(alone, checks.checks, true, checks.polledAt, now, true);
+    const int forChecks = kPlenty - alone.room();
+    line.reserve(forChecks);
+    const auto isLive = [](const PullGroup &group) { return !isOver(*group.constFirst()); };
+    for (const PullGroup &group : groups) {
+        if (isLive(group))
+            addCount(line, group);
+    }
+    addOpenNotes(line, open);
+    for (const TagStatus *tag : std::as_const(all.tags)) {
+        if (line.room() < line.badgeWidth(tag->name))
+            continue;
+        if (RowPart *chip = line.badge(tag->name, colorOf(*tag))) {
+            chip->toolTip = toolTipOf(*tag);
+            chip->link = tagLinkTo(tag->url);
+        }
+    }
+    line.reserve(-forChecks);
+    addChecks(line, checks.checks, true, checks.polledAt, now, true);
+    for (const PullGroup &group : groups) {
+        if (!isLive(group))
+            addCount(line, group);
+    }
+}
+
+bool SessionParts::hasPullsSummary(const Session &session, Time now)
+{
+    return hasPulls(session, Repos::Active, now);
 }
 
 std::vector<SessionParts::Tag> SessionParts::tagsOf(const Session &session)

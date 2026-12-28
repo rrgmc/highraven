@@ -1829,7 +1829,7 @@ private slots:
         change(&SessionLook::progress, SessionLook::Progress::Count);
         change(&SessionLook::branches, SessionLook::Branches::UpTo1);
         change(&SessionLook::pulls, SessionLook::Pulls::ChecksUnlessPassed,
-               SessionLook::Pulls::Problems);
+               SessionLook::Pulls::Problems, SessionLook::Pulls::Summary);
         change(&SessionLook::context, SessionLook::Context::From80);
         change(&SessionLook::summary);
         change(&SessionLook::lastActivity);

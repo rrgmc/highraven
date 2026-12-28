@@ -1557,6 +1557,15 @@ struct Pictures {
         dialog.findChild<QRadioButton *>("previewWide")->click();
         dialog.resize(1000, 600); // of a small laptop
         take(dialog, "session-layout-small");
+        SessionLayoutDialog summary({.name = "Summary",
+                                     .look = {.branches = SessionLook::Branches::Hidden,
+                                              .pulls = SessionLook::Pulls::Summary}},
+                                    {}, set.rows(), 0, nullptr);
+        summary.show();
+        summary.resize(1040, 720);
+        take(summary, "session-layout-pulls-summary");
+        summary.findChild<QRadioButton *>("previewNarrow")->click();
+        take(summary, "session-layout-pulls-summary-narrow");
     }
 
     // Connecting to collectors and pairing machines, with short names and with the longest.

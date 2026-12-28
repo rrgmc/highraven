@@ -79,7 +79,7 @@ private slots:
                        Branches::UpTo2, Branches::UpTo3, Branches::UpTo5, Branches::Hidden));
         using Pulls = SessionLook::Pulls;
         QVERIFY(choose("pulls", &SessionLook::pulls, Pulls::All, Pulls::ChecksUnlessPassed,
-                       Pulls::Problems, Pulls::Hidden));
+                       Pulls::Problems, Pulls::Summary, Pulls::Hidden));
         using Context = SessionLook::Context;
         QVERIFY(choose("context", &SessionLook::context, Context::Pie, Context::From80,
                        Context::Hidden));
