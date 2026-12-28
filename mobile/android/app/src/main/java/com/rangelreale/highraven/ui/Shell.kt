@@ -68,6 +68,8 @@ internal fun Shell(
     views: Views? = null,
     look: Look = rememberLook(),
     types: ViewTypes = remember { viewTypesOf(SampleBoard()) },
+    /** The ID of the view to begin with. Asked once the views are there. */
+    lastView: () -> String? = { null },
 ) {
     // Each view is where it was when its form closes, which takes the whole page.
     val behind = rememberSaveableStateHolder()
@@ -123,7 +125,7 @@ internal fun Shell(
                 // Null for a moment, as the app starts.
                 if (views != null) {
                     behind.SaveableStateProvider("views") {
-                        ViewsScreen(state, views, types, search, look, actions.onOpen, actions.onViews)
+                        ViewsScreen(state, views, types, search, look, actions.onOpen, actions.onViews, lastView = lastView)
                     }
                 }
             }

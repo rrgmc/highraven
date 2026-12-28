@@ -4,8 +4,10 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Looper
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -24,6 +26,7 @@ import com.rangelreale.highraven.connection.NewlyPaired
 import com.rangelreale.highraven.connection.Token
 import com.rangelreale.highraven.meaning.Texts
 import com.rangelreale.highraven.notices.HandledWord
+import com.rangelreale.highraven.store.LastView
 import java.io.InputStream
 import java.io.OutputStream
 import java.security.Key
@@ -140,6 +143,22 @@ class OpenedSessionTest {
         assertEquals(false, isBold("One"))
         compose.onNode(hasContentDescription(Texts.UNSEEN, substring = true), useUnmergedTree = true).assertDoesNotExist()
         assertEquals(listOf(seen), said())
+    }
+
+    /** Closed by the user, so that the system has saved nothing of the screen. */
+    @Test
+    fun theAppOpensOnTheLastView() {
+        fun tab(name: String) = compose.onNode(hasText(name) and isSelectable())
+        start()
+        waitForText("One")
+        tab("Activity").performClick()
+        waitFor("it is kept") { app.lastView.id == "activity" }
+        activity.close()
+        app.board.setLookedAt(false)
+        start()
+        waitFor("the tabs") { compose.onAllNodes(hasText("Activity") and isSelectable()).fetchSemanticsNodes().isNotEmpty() }
+        tab("Activity").assertIsSelected()
+        assertEquals("activity", LastView(app.noBackupFilesDir.resolve("look.json")).apply { load() }.id)
     }
 
     /** As when it was opened on another device: the row changes where it is. */

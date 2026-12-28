@@ -21,6 +21,7 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -44,6 +45,8 @@ import com.rangelreale.highraven.meaning.readPairingLink
 import java.time.Instant
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -118,7 +121,7 @@ fun App(
         if (target == null) return@LaunchedEffect
         onTargetTaken()
         app.pairing.close()
-        // Back leads to the first view, wherever one was before.
+        // Back leads to the view where one was before.
         look.reset()
         opened = target
         over = Over.Session
@@ -132,7 +135,11 @@ fun App(
     }
     val shownTarget = opened.takeIf { over == Over.Session }
     LaunchedEffect(shownTarget) { if (shownTarget != null) app.session.open(shownTarget) else app.session.close() }
-    // After a while away it opens on the first view again.
+    LaunchedEffect(look) {
+        // While one is written, only the newest of those that follow waits.
+        snapshotFlow { look.view }.filterNotNull().conflate().collect { withContext(Dispatchers.IO) { app.lastView.set(it) } }
+    }
+    // After a while away it opens on the same view, without the session and the search.
     AfterAWhile {
         if (target == null && (over == Over.Nothing || over == Over.Session)) {
             look.reset()
@@ -164,7 +171,7 @@ fun App(
         }
     }
 
-    // Back from the board: the search first, then to the view where the app opens.
+    // Back from the board: the search first, then to the first view.
     val isElsewhere = look.view != null && look.view != views?.views?.firstOrNull()?.id
     BackHandler(enabled = over == Over.Nothing && (look.isSearching || isElsewhere)) {
         if (look.isSearching) look.search = null else look.showFirst()
@@ -218,7 +225,9 @@ fun App(
         // another one in each process, and what was saved would not be found again.
         Over.Nothing -> behind.SaveableStateProvider(Over.Nothing.name) {
             CompositionLocalProvider(LocalLinks provides links, LocalLayouts provides shownLayouts) {
-                WithSessionMenu(board, app.marks, setLook = app.board::setLook) { Shell(board, shellActions, messages, views.takeIf { layouts != null }, look, types) }
+                WithSessionMenu(board, app.marks, setLook = app.board::setLook) {
+                    Shell(board, shellActions, messages, views.takeIf { layouts != null }, look, types, lastView = { app.lastView.id })
+                }
             }
         }
         Over.Session -> opened?.let { session ->

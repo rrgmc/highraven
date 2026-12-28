@@ -43,15 +43,14 @@ internal class Look(nextView: String? = null, search: String? = null, view: Stri
 
     val isSearching: Boolean get() = search != null
 
-    /** The place where the app opens. */
     fun showFirst() {
         // Also where no tab shows that could say so, as without a collector.
         view = null
         nextView = FIRST
     }
 
+    /** As at a start, where the last view shows again. */
     fun reset() {
-        showFirst()
         search = null
         editing = null
     }
