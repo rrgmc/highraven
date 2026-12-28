@@ -1,1 +1,0 @@
-- A tab in a dashboard can show how many sessions its session list has: **Show Session Count** in the menu of the tab.

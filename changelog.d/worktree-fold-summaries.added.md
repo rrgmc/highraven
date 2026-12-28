@@ -1,1 +1,0 @@
-- **Fold Summaries**, a new button in the toolbar and in the **View** menu, hides the summaries in every session list, and shows them again.

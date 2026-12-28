@@ -1,1 +1,0 @@
-- When a session's progress reports or summaries at an interval go on after they paused for a question, its details say again when the next one is due. Before, they said nothing until it came, which a long turn can hold back for a long time.

@@ -1,1 +1,0 @@
-- **Favorites first**, a new switch in the settings of a session list, puts your favorites before the other sessions. With **Needs input first** on, they come right after the sessions that need input. The Android and iOS apps have it too.
