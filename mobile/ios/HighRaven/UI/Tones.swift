@@ -126,6 +126,11 @@ extension Tone {
         self = checks.failed > 0 ? .bad : checks.isRunning ? .busy : .good
     }
 
+    /// Of the checks that passed: green only once none runs or waits, so that green says that CI is done.
+    init(passedIn checks: Checks) {
+        self = checks.isRunning ? .busy : .good
+    }
+
     init(_ entry: Activity) {
         switch entry.kind {
         case .stuck: self = .attention

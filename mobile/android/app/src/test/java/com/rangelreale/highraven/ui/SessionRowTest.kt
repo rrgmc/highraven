@@ -555,4 +555,13 @@ class SessionRowTest {
         pass(1)
         assertEquals(true, isHighlighted())
     }
+
+    /** Green says that CI is done: what passed is blue while others run or wait. */
+    @Test
+    fun whatPassedIsGreenOnceNoCheckRuns() {
+        assertEquals(Tone.Busy, toneOfPassed(Checks(passed = 8, running = 1)))
+        assertEquals(Tone.Busy, toneOfPassed(Checks(passed = 8, queued = 1)))
+        assertEquals(Tone.Good, toneOfPassed(Checks(passed = 8)))
+        assertEquals(Tone.Good, toneOfPassed(Checks(passed = 8, failed = 1)))
+    }
 }

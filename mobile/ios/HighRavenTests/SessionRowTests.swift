@@ -292,6 +292,20 @@ extension WindowTests {
             #expect(Tone(try marked("claude:search", counts: true)) == .attention)
         }
 
+        /// Green says that CI is done: what passed is blue while others run or wait.
+        @Test func whatPassedIsGreenOnceNoCheckRuns() {
+            func tone(_ change: (inout Checks) -> Void) -> Tone {
+                var checks = Checks()
+                checks.passed = 8
+                change(&checks)
+                return Tone(passedIn: checks)
+            }
+            #expect(tone { $0.running = 1 } == .busy)
+            #expect(tone { $0.queued = 1 } == .busy)
+            #expect(tone { _ in } == .good)
+            #expect(tone { $0.failed = 1 } == .good)
+        }
+
         /// The one is behind the row and the other in its text, so both show.
         @Test func aFadedSessionCanHaveTheHighlight() throws {
             func picture(_ session: Session, _ strength: Double?) throws -> Data {
