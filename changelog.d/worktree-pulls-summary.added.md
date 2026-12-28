@@ -1,1 +1,0 @@
-- A session layout can sum up all pull requests of a session in one line: how many are open, have a problem or are merged, and one bar with a percentage for the checks of all. Choose "Summary in one line" under "Pull requests".

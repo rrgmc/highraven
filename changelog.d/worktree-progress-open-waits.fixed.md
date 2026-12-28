@@ -1,1 +1,0 @@
-- The checks of a pull request no longer say "<1 min" for as long as a check runs past its usual time. They then show no time left, since nobody knows it.

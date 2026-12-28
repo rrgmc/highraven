@@ -1,1 +1,0 @@
-- On macOS, the arrow beside "Open in Claude" in the session details is no longer cut off at the edge of the button, and the part that opens the menu is wider.
