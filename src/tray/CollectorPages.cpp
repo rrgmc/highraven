@@ -6,12 +6,12 @@
 #include "dialogs/ForgeTokensDialog.h"
 #include "dialogs/MachinesDialog.h"
 #include "dialogs/PairMachineDialog.h"
+#include "dialogs/SettingsPage.h"
 #include "secure/ShownName.h"
 
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDateTime>
-#include <QFormLayout>
 #include <QHostAddress>
 #include <QJsonObject>
 #include <QLabel>
@@ -30,6 +30,7 @@ using namespace Qt::StringLiterals;
 namespace
 {
 
+constexpr int kBoth = 3;                  // both switches of a pair
 const QString kOnlyHere = u"127.0.0.1"_s; // what CollectorConfig makes of "localhost"
 
 // Where a token for ntfy goes.
@@ -41,15 +42,12 @@ bool isSameServer(const NtfyAddress &a, const NtfyAddress &b)
 
 } // namespace
 
-CollectorPages::CollectorPages(PagedDialog &window, QFormLayout *own, const AppPaths &paths,
-                               const QString &name)
-    : QObject(&window),
-      m_window(window),
-      m_paths(paths),
-      m_ownPage(own->parentWidget()->objectName()),
-      m_owner(PairMachineDialog::ownerOf(paths))
+CollectorPages::CollectorPages(PagedDialog &window, SettingsPage &own, SettingsCard &card,
+                               const AppPaths &paths, const QString &name)
+    : QObject(&window), m_window(window), m_paths(paths), m_owner(PairMachineDialog::ownerOf(paths))
 {
-    addOwn(own);
+    addOwn(own, card);
+    m_window.addHeading(tr("All computers"));
     addLists(name);
     addNotifications();
     addLimits();
@@ -67,57 +65,55 @@ CollectorPages::~CollectorPages()
         m_owner->stopTelling(this);
 }
 
-void CollectorPages::addOwn(QFormLayout *form)
+void CollectorPages::addOwn(SettingsPage &page, SettingsCard &card)
 {
-    QWidget *page = form->parentWidget();
-    m_name = new QLineEdit(page);
+    m_name = new QLineEdit(&card);
     m_name->setObjectName(u"name"_s);
     m_name->setMaxLength(64);
     m_name->setToolTip(tr("What people see for this collector when they pair a machine."));
-    form->addRow(tr("&Name:"), m_name);
+    card.addRow(tr("Name"), m_name);
 
     // A secondary's switch (docs/one-app.md, "A secondary for other computers").
-    m_others = new QCheckBox(tr("Let &other computers report to this one"), page);
-    m_others->setObjectName(u"otherComputers"_s);
+    m_others = card.addSwitch(u"otherComputers"_s, tr("Let other computers report to this one"));
     m_others->setToolTip(
         tr("They pair with this collector as with any, with the number, and are not those of the "
            "primary. Turned off, they stay paired, and their events wait until it is on again."));
     m_others->hide();
-    form->addRow(m_others);
-
-    m_listen = new QComboBox(page);
-    m_listen->setObjectName(u"listen"_s);
-    m_listen->addItem(tr("every network of this computer"), QString());
-    m_listen->addItem(tr("only programs of this computer"), kOnlyHere);
-    const QList<QHostAddress> all = QNetworkInterface::allAddresses();
-    for (const QHostAddress &address : all) {
-        if (!address.isLoopback() && !address.isLinkLocal())
-            m_listen->addItem(tr("only %1").arg(address.toString()), address.toString());
-    }
-    form->addRow(tr("&Reached from:"), m_listen);
-    m_listenHere = dialogs::makeText(
-        page, u"listenHere"_s,
-        tr("A secondary is reached from this computer only, until other computers may report "
-           "to it."));
-    m_listenHere->hide();
-    form->addRow(m_listenHere);
     // A secondary's copying, with what went wrong (docs/one-app.md, "Copying").
-    m_copyState = dialogs::makeText(page, u"copyState"_s);
+    m_copyState = card.addText(u"copyState"_s);
     m_copyState->hide();
-    form->addRow(m_copyState);
-
-    m_port = new QSpinBox(page);
-    m_port->setObjectName(u"port"_s);
-    m_port->setRange(0, 65535);
-    m_port->setSpecialValueText(tr("any free one"));
-    form->addRow(tr("&Port:"), m_port);
-
-    m_restart = dialogs::makeText(
-        page, u"restart"_s,
+    m_restart = page.addText(
+        u"restart"_s,
         tr("The collector restarts for this, which takes a moment. The machines stay paired, and "
            "keep their events until it is back."));
     m_restart->hide();
-    form->addRow(m_restart);
+
+    SettingsCard *network = page.addMore(tr("Network"));
+    m_listen = network->addChoice(u"listen"_s, tr("Reached from"));
+    m_listen->addItem(tr("Every network of this computer"), QString());
+    m_listen->addItem(tr("Only programs of this computer"), kOnlyHere);
+    const QList<QHostAddress> all = QNetworkInterface::allAddresses();
+    for (const QHostAddress &address : all) {
+        if (!address.isLoopback() && !address.isLinkLocal())
+            m_listen->addItem(tr("Only %1").arg(address.toString()), address.toString());
+    }
+    m_listenHere = network->addText(
+        u"listenHere"_s,
+        tr("A secondary is reached from this computer only, until other computers may report "
+           "to it."));
+    m_listenHere->hide();
+    m_port = new QSpinBox(network);
+    m_port->setObjectName(u"port"_s);
+    m_port->setRange(0, 65535);
+    m_port->setSpecialValueText(tr("any free one"));
+    network->addRow(tr("Port"), m_port);
+    const QString standardListen = m_paths.isTest() ? kOnlyHere : QString();
+    const quint16 standardPort = m_paths.ports().collector;
+    page.addChange([this, standardListen] {
+        return isLoaded() && m_listen->currentData().toString() != standardListen;
+    });
+    page.addChange([this, standardPort] { return isLoaded() && m_port->value() != standardPort; });
+
     connect(m_name, &QLineEdit::textChanged, this, &CollectorPages::update);
     connect(m_listen, &QComboBox::currentIndexChanged, this, &CollectorPages::update);
     connect(m_port, &QSpinBox::valueChanged, this, &CollectorPages::update);
@@ -126,6 +122,7 @@ void CollectorPages::addOwn(QFormLayout *form)
         update();
     });
     m_forms << m_name << m_others << m_listen << m_port;
+    m_pages << &page;
 }
 
 // These speak to the collector by themselves, with a token of its owner each.
@@ -154,81 +151,100 @@ void CollectorPages::addLists(const QString &name)
 
 void CollectorPages::addNotifications()
 {
-    QFormLayout *form =
-        m_window.addForm(u"notifications"_s, tr("Notifications"),
+    SettingsPage *page =
+        m_window.addPage(u"notifications"_s, tr("Notifications"),
                          tr("What you are told of. Whether a computer shows it at all is set in "
-                            "its own settings."));
-    QWidget *page = form->parentWidget();
-    m_copied << dialogs::makeText(page, u"copiedNotifications"_s);
-    form->addRow(m_copied.last());
-    const auto addKind = [&](const QString &name, const QString &text, bool NoticeRules::*value) {
-        auto *box = new QCheckBox(text, page);
-        box->setObjectName(name);
-        form->addRow(box);
+                            "the settings of High Raven there."));
+    m_copied << page->addText(u"copiedNotifications"_s);
+
+    // One field for two switches, whose four states are not all of use.
+    const auto addPair = [this](SettingsCard *card, const QString &name, const QString &text,
+                                bool NoticeRules::*first, bool NoticeRules::*second,
+                                const QStringList &texts, int rare = -1) {
+        QComboBox *box = card->addChoice(name, text);
+        m_pairs.append({box, first, second, texts, rare});
+        return box;
+    };
+    const auto addKind = [this](SettingsCard *card, const QString &name, const QString &text,
+                                bool NoticeRules::*value) {
+        QCheckBox *box = card->addSwitch(name, text);
         m_kinds.append({box, value});
         return box;
     };
-    const QCheckBox *needs =
-        addKind(u"needsInput"_s, tr("A session &needs input"), &NoticeRules::needsInput);
-    QCheckBox *guess =
-        addKind(u"mayNeedInput"_s, tr("A session &may need input"), &NoticeRules::mayNeedInput);
-    guess->setToolTip(tr("For agents that do not say when they wait."));
-    addKind(u"error"_s, tr("A turn ended with an &error"), &NoticeRules::error);
-    addKind(u"stuck"_s, tr("A session is possibly &stuck"), &NoticeRules::stuck);
-    addKind(u"ciFailed"_s, tr("The &checks of a pull request failed"), &NoticeRules::ciFailed);
-    addKind(u"prMerged"_s, tr("A pull request was mer&ged"), &NoticeRules::prMerged);
-    addKind(u"prBlocked"_s, tr("A session stopped, and its pull request is &blocked"),
-            &NoticeRules::prBlocked)
+    SettingsCard *sessions = page->addCard(tr("Sessions"));
+    const QString never = tr("Do not tell me");
+    QComboBox *needs = addPair(sessions, u"needsInput"_s, tr("Needs input"),
+                               &NoticeRules::needsInput, &NoticeRules::mayNeedInput,
+                               {never, tr("When it says so"), {}, tr("Also when it may need it")});
+    needs->setToolTip(tr("Some agents do not say when they wait. High Raven then guesses it from "
+                         "their silence."));
+    addKind(sessions, u"error"_s, tr("A turn ended with an error"), &NoticeRules::error);
+    addKind(sessions, u"stuck"_s, tr("Possibly stuck"), &NoticeRules::stuck);
+
+    SettingsCard *pulls = page->addCard(tr("Pull requests"));
+    addPair(pulls, u"blocked"_s, tr("Blocked"), &NoticeRules::prBlocked, &NoticeRules::ciFailed,
+            {never, tr("Once the session stops"), tr("Only failed checks, at once"),
+             tr("Also failed checks, at once")},
+            2)
         ->setToolTip(tr("A check failed, it has a conflict, or changes were requested."));
-    addKind(u"readyToMerge"_s, tr("A pull request is rea&dy to merge"), &NoticeRules::readyToMerge);
-    addKind(u"allMerged"_s, tr("&All pull requests of a session are merged"),
-            &NoticeRules::allMerged)
-        ->setToolTip(tr("Once nothing of the session is left open and it has stopped."));
-    addKind(u"notLanded"_s, tr("Work was &left on a branch without a pull request"),
+    addKind(pulls, u"readyToMerge"_s, tr("Ready to merge"), &NoticeRules::readyToMerge);
+    addPair(pulls, u"merged"_s, tr("Merged"), &NoticeRules::allMerged, &NoticeRules::prMerged,
+            {never, tr("When all of a session are"), tr("Each one"),
+             tr("Each one, and all of a session")},
+            kBoth)
+        ->setToolTip(tr("All of a session: once nothing of it is left open and it has stopped."));
+    addKind(pulls, u"notLanded"_s, tr("Work was left on a branch without one"),
             &NoticeRules::notLanded)
         ->setToolTip(tr("Half an hour after the session stopped."));
 
-    const auto addTime = [&](const QString &name, const QString &text) {
-        auto *field = new DurationField(tr("at once"), page);
+    const NoticeRules standard;
+    const auto addTime = [&](SettingsCard *card, const QString &name, const QString &text) {
+        auto *field = new DurationField(tr("at once"), card);
         field->setObjectName(name);
-        form->addRow(text, field);
+        card->addRow(text, field);
         return field;
     };
-    m_after = addTime(u"after"_s, tr("Tell me when it &waits for:"));
+    SettingsCard *phones = page->addCard(tr("Phones and ntfy"));
+    m_phones = phones->addChoice(u"phones"_s, tr("Send it there"));
+    m_phones->addItems({tr("Always"), tr("Only when I am away")});
+    m_awayAfter = addTime(phones, u"awayAfter"_s, tr("Away when no computer is used for"));
+
+    SettingsCard *delays = page->addMore(tr("How soon"));
+    m_after = addTime(delays, u"after"_s, tr("A session that waits for you"));
     m_after->setToolTip(tr("While it is stopped until you answer."));
-    m_canWaitAfter = addTime(u"canWaitAfter"_s, tr("When the answe&r can wait:"));
+    m_canWaitAfter = addTime(delays, u"canWaitAfter"_s, tr("When the answer can wait"));
     m_canWaitAfter->setToolTip(
         tr("For a question that nothing stops for, and for pull requests that are ready to merge "
            "or merged. Never sooner than the time above."));
-    m_guessAfter = addTime(u"guessAfter"_s, tr("When it ma&y wait for:"));
-    m_computers = new QComboBox(page);
-    m_computers->setObjectName(u"computers"_s);
-    m_computers->addItems({tr("the computer I use"), tr("every computer")});
-    form->addRow(tr("S&how it on:"), m_computers);
-    m_phones = new QComboBox(page);
-    m_phones->setObjectName(u"phones"_s);
-    m_phones->addItems({tr("always"), tr("only when I am away")});
-    form->addRow(tr("Send it to &phones and ntfy:"), m_phones);
-    m_awayAfter = addTime(u"awayAfter"_s, tr("Away when no computer is &used for:"));
-
-    m_ntfy = new QLineEdit(page);
+    m_guessAfter = addTime(delays, u"guessAfter"_s, tr("One that may wait for you"));
+    SettingsCard *where = page->addMore(tr("Where"));
+    m_computers = where->addChoice(u"computers"_s, tr("Show it on"));
+    m_computers->addItems({tr("The computer I use"), tr("Every computer")});
+    SettingsCard *ntfy = page->addMore(tr("ntfy"), tr("A service that sends notifications to a "
+                                                      "phone, also without High Raven's app."));
+    m_ntfy = new QLineEdit(ntfy);
     m_ntfy->setObjectName(u"ntfy"_s);
     m_ntfy->setPlaceholderText(u"https://ntfy.example/topic"_s);
     m_ntfy->setToolTip(tr("The address of an ntfy topic, for a phone. Empty sends nothing there."));
-    form->addRow(tr("Address for n&tfy:"), m_ntfy);
-    m_ntfyToken = new QLineEdit(page);
+    ntfy->addRow(tr("Address"), m_ntfy);
+    m_ntfyToken = new QLineEdit(ntfy);
     m_ntfyToken->setObjectName(u"ntfyToken"_s);
     m_ntfyToken->setEchoMode(QLineEdit::Password);
-    form->addRow(tr("Token f&or ntfy:"), m_ntfyToken);
-    m_ntfyUnused = dialogs::makeText(
-        page, u"ntfyUnused"_s,
+    ntfy->addRow(tr("Token"), m_ntfyToken);
+    m_ntfyUnused = ntfy->addText(
+        u"ntfyUnused"_s,
         tr("Only the primary sends to ntfy, or both would. This one keeps its address, for when it "
            "is the primary."));
-    form->addRow(m_ntfyUnused);
 
-    m_follow = [this, needs, guess] {
-        guess->setEnabled(needs->isChecked());
-        m_guessAfter->setEnabled(needs->isChecked() && guess->isChecked());
+    page->addChange([this, standard] { return m_after->value() != standard.after; });
+    page->addChange([this, standard] { return m_canWaitAfter->value() != standard.canWaitAfter; });
+    page->addChange(
+        [this, standard] { return m_guessAfter->value() != standard.mayNeedInputAfter; });
+    page->addChange([this] { return m_computers->currentIndex() != 0; });
+    page->addChange([this] { return !m_ntfy->text().isEmpty(); });
+
+    m_follow = [this, needs, phones] {
+        m_guessAfter->setEnabled(needs->currentData().toInt() == kBoth);
         // The computers say when they were used only when one of them is chosen.
         const bool canTell = m_computers->currentIndex() == 0;
         if (!canTell)
@@ -236,61 +252,91 @@ void CollectorPages::addNotifications()
         m_phones->setEnabled(canTell);
         m_phones->setToolTip(
             canTell ? tr("The phones and tablets paired with this collector, and ntfy.")
-                    : tr("\"Only when I am away\" needs \"the computer I use\" above: else no "
-                         "computer says when it was used."));
+                    : tr("\"Only when I am away\" needs \"The computer I use\" under More "
+                         "options: else no computer says when it was used."));
         m_awayAfter->setEnabled(m_phones->currentIndex() == 1);
+        phones->setRowVisible(m_awayAfter, m_phones->currentIndex() == 1);
     };
-    connect(needs, &QCheckBox::toggled, this, m_follow);
-    connect(guess, &QCheckBox::toggled, this, m_follow);
+    connect(needs, &QComboBox::currentIndexChanged, this, m_follow);
     connect(m_computers, &QComboBox::currentIndexChanged, this, m_follow);
     connect(m_phones, &QComboBox::currentIndexChanged, this, m_follow);
     m_follow();
     m_forms.append(page);
+    m_pages << page;
+}
+
+int CollectorPages::Pair::of(const NoticeRules &notices) const
+{
+    const int value = (notices.*first ? 1 : 0) + (notices.*second ? 2 : 0);
+    // Told of nothing, whatever it says of the guess.
+    return texts.at(value).isEmpty() ? 0 : value;
+}
+
+void CollectorPages::showPair(const Pair &pair, int value)
+{
+    pair.box->clear();
+    for (int i = 0; i < pair.texts.size(); ++i) {
+        if (!pair.texts.at(i).isEmpty() && (i != pair.rare || i == value))
+            pair.box->addItem(pair.texts.at(i), i);
+    }
+    pair.box->setCurrentIndex(pair.box->findData(value));
 }
 
 void CollectorPages::addLimits()
 {
-    QFormLayout *form = m_window.addForm(
-        u"limits"_s, tr("Time Limits"),
-        tr("Old events and sessions are deleted for good, after the times in the last two "
-           "lines."));
-    QWidget *page = form->parentWidget();
-    m_copied << dialogs::makeText(page, u"copiedLimits"_s);
-    form->addRow(m_copied.last());
-    const auto add = [&](const QString &name, const QString &text, const QString &whenNone,
-                         Rules::Duration Rules::*value, const QString &more = {}) {
-        auto *field = new DurationField(whenNone, page);
+    SettingsPage *page = m_window.addPage(u"limits"_s, tr("Time Limits"));
+    m_copied << page->addText(u"copiedLimits"_s);
+    const QString never = tr("never");
+    const auto add = [&](SettingsCard *card, const QString &name, const QString &text,
+                         const QString &whenNone, Rules::Duration Rules::*value,
+                         const QString &more = {}) {
+        auto *field = new DurationField(whenNone, card);
         field->setObjectName(name);
         field->setToolTip(more);
-        form->addRow(text, field);
+        card->addRow(text, field);
         m_limits.append({field, value});
+        return field;
     };
-    const QString never = tr("never");
-    add(u"stuckLimit"_s, tr("A &working session is possibly stuck after:"), never, &Rules::stuck);
-    add(u"backgroundStuck"_s, tr("One that works in the &background, after:"), never,
-        &Rules::backgroundStuck,
-        tr("With subagents. One that has only left a command or a server running counts as "
-           "idle after it."));
-    add(u"prAfterWork"_s, tr("A pull request &needs you, after its session stops:"), tr("at once"),
-        &Rules::prAfterWork,
+    SettingsCard *needs = page->addCard(tr("When something needs you"));
+    add(needs, u"stuckLimit"_s, tr("A working session is possibly stuck after"), never,
+        &Rules::stuck);
+    add(needs, u"prAfterWork"_s, tr("A pull request, once its session stopped, after"),
+        tr("at once"), &Rules::prAfterWork,
         tr("While a session works, a pull request of it that is blocked or ready to merge shows "
            "beside it, as the session may still see to it. It needs you this long after the "
            "session stops."));
-    add(u"silentTool"_s, tr("A silent &tool may wait for you after:"), never, &Rules::silentTool,
-        tr("For agents that do not say when they wait."));
-    add(u"subagentQuiet"_s, tr("A silent s&ubagent has ended after:"), never,
-        &Rules::subagentQuiet);
-    add(u"ciWait"_s, tr("Stop waiting for &checks after:"), never, &Rules::ciWait);
-    add(u"stale"_s, tr("A &silent session is stale after:"), never, &Rules::stale);
-    add(u"archiveEnded"_s, tr("&Hide an ended session after:"), never, &Rules::archiveEnded);
-    add(u"archiveIdle"_s, tr("Hide any s&ilent session after:"), never, &Rules::archiveIdle);
-    add(u"keepEvents"_s, tr("&Keep events for:"), tr("ever"), &Rules::keepEvents,
-        tr("More than 30 days: a machine can still send what it kept for so long."));
-    add(u"keepSessions"_s, tr("&Delete a hidden session after:"), never, &Rules::keepSessions,
+    SettingsCard *old = page->addCard(
+        tr("Old sessions"), tr("A hidden session is out of the lists, and can be shown again. One "
+                               "that is deleted is gone for good."));
+    add(old, u"archiveEnded"_s, tr("Hide an ended session after"), never, &Rules::archiveEnded);
+    add(old, u"archiveIdle"_s, tr("Hide any silent session after"), never, &Rules::archiveIdle);
+    add(old, u"keepSessions"_s, tr("Delete a hidden session after"), never, &Rules::keepSessions,
         tr("Counted from its last event. A session that is on hold, muted, ongoing or a favorite "
            "stays. None is deleted before its events are, so none is while events are kept for "
            "ever."));
+
+    const qsizetype first = m_limits.size();
+    SettingsCard *guesses = page->addMore(tr("What silence means"));
+    add(guesses, u"backgroundStuck"_s, tr("Work in the background is possibly stuck after"), never,
+        &Rules::backgroundStuck,
+        tr("With subagents. One that has only left a command or a server running counts as "
+           "idle after it."));
+    add(guesses, u"silentTool"_s, tr("A silent tool may wait for you after"), never,
+        &Rules::silentTool, tr("For agents that do not say when they wait."));
+    add(guesses, u"subagentQuiet"_s, tr("A silent subagent has ended after"), never,
+        &Rules::subagentQuiet);
+    add(guesses, u"ciWait"_s, tr("Stop waiting for checks after"), never, &Rules::ciWait);
+    add(guesses, u"stale"_s, tr("A silent session is stale after"), never, &Rules::stale);
+    SettingsCard *events = page->addMore(tr("Events"), tr("What the sessions did, for the panels "
+                                                          "Activity and Hours. Older ones are "
+                                                          "deleted for good."));
+    add(events, u"keepEvents"_s, tr("Keep events for"), tr("ever"), &Rules::keepEvents,
+        tr("More than 30 days: a machine can still send what it kept for so long."));
+    for (const Limit &limit : std::as_const(m_limits).sliced(first)) {
+        page->addChange([limit] { return limit.field->value() != Rules().*(limit.value); });
+    }
     m_forms.append(page);
+    m_pages << page;
 }
 
 void CollectorPages::ask(const QByteArray &method, const QByteArray &path, const QJsonObject &body,
@@ -379,7 +425,7 @@ void CollectorPages::showSettings()
         say({}); // from a try before this one
     m_name->setText(m_own->name);
     if (m_listen->findData(m_own->listen) < 0)
-        m_listen->addItem(tr("only %1").arg(m_own->listen), m_own->listen);
+        m_listen->addItem(tr("Only %1").arg(m_own->listen), m_own->listen);
     m_listen->setCurrentIndex(m_listen->findData(m_own->listen));
     m_port->setValue(m_own->port);
     m_others->setChecked(m_own->otherComputers);
@@ -387,6 +433,8 @@ void CollectorPages::showSettings()
     const NoticeRules &notices = m_shared->notices;
     for (const Kind &kind : std::as_const(m_kinds))
         kind.box->setChecked(notices.*(kind.value));
+    for (const Pair &pair : std::as_const(m_pairs))
+        showPair(pair, pair.of(notices));
     m_after->setValue(notices.after);
     m_canWaitAfter->setValue(notices.canWaitAfter);
     m_guessAfter->setValue(notices.mayNeedInputAfter);
@@ -410,6 +458,8 @@ void CollectorPages::showSettings()
         form->setEnabled(true);
     showCopied();
     update();
+    for (SettingsPage *page : std::as_const(m_pages))
+        page->countChanges();
     emit loaded();
 }
 
@@ -420,6 +470,8 @@ void CollectorPages::showCopied()
     // Their own again on one that was made the primary.
     for (const Kind &kind : std::as_const(m_kinds))
         kind.box->setEnabled(!isCopy);
+    for (const Pair &pair : std::as_const(m_pairs))
+        pair.box->setEnabled(!isCopy);
     const QList<QWidget *> fields{m_after,     m_canWaitAfter, m_guessAfter,
                                   m_computers, m_phones,       m_awayAfter};
     for (QWidget *field : fields)
@@ -505,6 +557,14 @@ QJsonObject CollectorPages::sharedChanges() const
     NoticeRules notices = m_shared->notices;
     for (const Kind &kind : m_kinds)
         notices.*(kind.value) = kind.box->isChecked();
+    for (const Pair &pair : m_pairs) {
+        // One that stays as the collector has it keeps both of its switches.
+        const int value = pair.box->currentData().toInt();
+        if (value == pair.of(m_shared->notices))
+            continue;
+        notices.*(pair.first) = (value & 1) != 0;
+        notices.*(pair.second) = (value & 2) != 0;
+    }
     notices.after = m_after->value();
     notices.canWaitAfter = m_canWaitAfter->value();
     notices.mayNeedInputAfter = m_guessAfter->value();
@@ -561,13 +621,13 @@ void CollectorPages::applyThen(const PagedDialog::Done &done)
         return;
     }
     if (!isShownName(wantedOwn().name)) {
-        m_window.showPage(m_ownPage);
+        m_window.showField(m_name);
         done(tr("The collector needs a name of one line."));
         return;
     }
     QString error;
     if (!NtfyAddress::fromJson(QJsonObject{{"address"_L1, m_ntfy->text()}}, error)) {
-        m_window.showPage(u"notifications"_s);
+        m_window.showField(m_ntfy);
         done(error);
         return;
     }
@@ -598,10 +658,11 @@ void CollectorPages::saveOwn(const PagedDialog::Done &done)
         finish(done);
         return;
     }
+    const bool isNetwork = changes.contains("port"_L1) || changes.contains("listen"_L1);
     ask("PUT", "/settings/own", changes,
-        [this, done](const PinnedAnswer &answer, const QString &problem) {
+        [this, done, isNetwork](const PinnedAnswer &answer, const QString &problem) {
             if (!problem.isEmpty()) {
-                m_window.showPage(m_ownPage);
+                m_window.showField(isNetwork ? static_cast<QWidget *>(m_port) : m_name);
                 done(problem);
                 return;
             }

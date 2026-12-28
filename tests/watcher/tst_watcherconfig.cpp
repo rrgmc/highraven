@@ -49,7 +49,7 @@ void WatcherConfigTest::withoutAFile()
     QVERIFY(!config->summaries.automatic);
     QCOMPARE(config->summaries.interval, 15min);
     QVERIFY(!config->progress.automatic);
-    QCOMPARE(config->progress.interval, 10min);
+    QCOMPARE(config->progressInterval(), 15min);
     QCOMPARE(config->heartbeat, 30s);
     QVERIFY(config->usage.read);
     QCOMPARE(config->usage.interval, 10min);
@@ -64,7 +64,7 @@ void WatcherConfigTest::everything()
         "heartbeat_seconds": 0,
         "summaries": {"automatic": true, "interval_minutes": 5, "model": "small",
                       "claude": "/opt/claude", "prompts": 3},
-        "progress": {"automatic": true, "interval_minutes": 7},
+        "progress": {"automatic": true},
         "usage": {"read": false, "interval_minutes": 60},
         "send_load": false,
         "ecapplog": "127.0.0.1:14200",
@@ -78,7 +78,7 @@ void WatcherConfigTest::everything()
     QCOMPARE(config->summaries.claude, u"/opt/claude"_s);
     QCOMPARE(config->summaries.prompts, 3);
     QVERIFY(config->progress.automatic);
-    QCOMPARE(config->progress.interval, 7min);
+    QCOMPARE(config->progressInterval(), 5min); // that of the summaries
     QVERIFY(!config->usage.read);
     QCOMPARE(config->usage.interval, 60min);
     QVERIFY(!config->sendLoad);
@@ -98,8 +98,6 @@ void WatcherConfigTest::mistakesShow_data()
     QTest::newRow("interval") << QByteArray(R"({"summaries": {"interval_minutes": -1}})")
                               << u"interval"_s;
     QTest::newRow("progress") << QByteArray(R"({"progress": {"automatic": 1}})") << u"progress"_s;
-    QTest::newRow("progress all the time")
-        << QByteArray(R"({"progress": {"interval_minutes": 0}})") << u"progress"_s;
     QTest::newRow("read") << QByteArray(R"({"usage": {"read": 1}})") << u"\"read\""_s;
     QTest::newRow("too often") << QByteArray(R"({"usage": {"interval_minutes": 4}})")
                                << u"from 5 to 60"_s;

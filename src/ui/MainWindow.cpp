@@ -1143,8 +1143,17 @@ void MainWindow::showSettings()
         d->autostart ? std::optional<bool>(d->autostart->state() == Autostart::State::On)
                      : std::nullopt;
     SettingsDialog dialog(
-        d->settings, wasAtSignIn, d->tray->isPossible(), d->notices,
-        d->dock ? d->services.data : nullptr, d->services.data && d->services.data->showsPages(),
+        d->settings,
+        {.startAtSignIn = wasAtSignIn,
+         .hasTray = d->tray->isPossible(),
+         .notices = d->notices,
+         .data = d->services.data,
+         .hasDock = d->dock != nullptr,
+         .openNoticeRules =
+             [this] {
+                 return CollectorMenu::openSettings(d->paths, QStringLiteral("notifications"),
+                                                    this);
+             }},
         [this, wasAtSignIn](const UiSettings &settings, bool startAtSignIn) {
             if (const QString problem = d->tray->apply(settings); !problem.isEmpty())
                 return problem;
@@ -1173,10 +1182,6 @@ void MainWindow::showSettings()
                        : tr("The settings could not be saved: %1").arg(error);
         },
         this);
-    if (SessionLayouts *layouts = d->layouts())
-        dialog.addSessionLists(*layouts);
-    if (d->services.data)
-        dialog.addAppLinks(*d->services.data);
     dialog.exec();
 }
 

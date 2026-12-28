@@ -1,0 +1,1 @@
+- The collector's settings no longer have how often tool calls are sent, how many prompts a summary reads, and how often an account's usage is read. They stay in the collector's `config.json`.

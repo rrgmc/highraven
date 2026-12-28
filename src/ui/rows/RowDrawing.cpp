@@ -1,7 +1,7 @@
 #include "ui/rows/RowDrawing.h"
 
+#include "dialogs/Colors.h"
 #include "ui/rows/BusyMotion.h"
-#include "ui/style/Colors.h"
 #include "ui/style/IconLibrary.h"
 
 #include <QLinearGradient>
@@ -612,11 +612,26 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
             paintArrow(painter, rect, part.share, style.color(Look::Dim));
             break;
         case RowPart::Kind::Steps: {
+            QRectF steps(rect);
             QPainterPath shape;
-            shape.addRoundedRect(rect, 2, 2);
+            if (part.stepsHeight > 0) {
+                steps.setTop(rect.y() + rect.height() - part.stepsHeight);
+                const QRectF meter(rect.x(), rect.y(), rect.width(),
+                                   rect.height() - part.stepsHeight - kBarsGap);
+                shape.addRoundedRect(meter, 2, 2);
+                painter.fillPath(shape, trackColor(style));
+                painter.save();
+                painter.setClipPath(shape);
+                painter.fillRect(
+                    QRectF(meter.x(), meter.y(), meter.width() * part.share, meter.height()),
+                    part.color);
+                painter.restore();
+            }
+            const qreal round = std::min<qreal>(2, steps.height() / 2);
+            shape.addRoundedRect(steps, round, round);
             painter.save();
             painter.setClipPath(shape);
-            paintSegments(painter, rect, part.segments);
+            paintSegments(painter, steps, part.segments);
             if (part.isBusy)
                 paintSweep(painter, rect, style);
             painter.restore();

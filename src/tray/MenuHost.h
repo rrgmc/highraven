@@ -14,6 +14,7 @@ namespace highraven
 //
 //   {"do":"menu"}                       {"ok":true,"menu":{...}}, as in SharedMenu.h
 //   {"do":"runEntry","id":0,"on":true}  {"ok":true}; "on" is what a switch becomes
+//   {"do":"settings","page":"notifications"}  {"ok":true}; opens the settings with that page
 //
 // The app does the work and opens its own dialogs, as after a click in its icon's menu. It does so
 // without an icon too. A headless Watcher has no menu, and does not know these.

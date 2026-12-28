@@ -1,12 +1,12 @@
 #include "ui/sessions/LayoutPreview.h"
 
+#include "dialogs/Card.h"
 #include "protocol/Account.h"
 #include "ui/data/SessionContext.h"
 #include "ui/data/SessionListModel.h"
 #include "ui/rows/RowListView.h"
 #include "ui/rows/SessionDelegate.h"
 #include "ui/sessions/PreviewSessions.h"
-#include "ui/style/Card.h"
 
 #include <QHBoxLayout>
 #include <QLabel>

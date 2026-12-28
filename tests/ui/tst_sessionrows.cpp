@@ -867,6 +867,112 @@ private slots:
         QCOMPARE(draw(2000, look).mid(0, 4), (QStringList{"#432", "conflict", "bar", "v1.9.0"}));
     }
 
+    // Many that say the same share a chip in a list, and the details have a line for each.
+    void groupsPullRequests()
+    {
+        const Time now = timeFromText(u"2026-03-02T10:00:00Z");
+        Repo repo;
+        repo.dir = ".";
+        repo.repo = "github.com/example/shop";
+        repo.branch = "main";
+        repo.touchedAt = now;
+        RepoStatus status;
+        status.dir = ".";
+        status.repo = repo.repo;
+        const auto add = [&status](int number, const QString &state) -> PullStatus & {
+            PullStatus pull;
+            pull.number = number;
+            pull.url = QStringLiteral("https://github.com/example/shop/pull/%1").arg(number);
+            pull.title = QStringLiteral("Change %1").arg(number);
+            pull.state = state;
+            status.pulls.append(pull);
+            return status.pulls.last();
+        };
+        Checks passed;
+        passed.total = passed.passed = 2;
+        add(20, "open").checks = passed;
+        for (int number = 19; number > 10; --number)
+            add(number, "merged");
+        add(10, "closed");
+        add(9, "closed");
+        Session session;
+        session.repos = {repo};
+        const RowStyle style{QFont(), QPalette()};
+        SessionParts::RepoLook look;
+        look.groupsPulls = true;
+        const auto parts = [&](int width) {
+            session.forge = {status};
+            RowDrawing drawing;
+            RowLine line(drawing, style, 0, width, 0, 20);
+            SessionParts::addRepoLine(line, session, look, 0, now);
+            return drawing.parts;
+        };
+        const auto draw = [&](int width) {
+            QStringList shown;
+            for (const RowPart &part : parts(width) | std::views::drop(1)) // the name
+                shown << (part.kind == RowPart::Kind::Segments ? QStringLiteral("bar") : part.text);
+            return shown;
+        };
+        QCOMPARE(draw(2000), (QStringList{"#20", "bar", "9 merged", "#10", "#9"}));
+        const std::vector<RowPart> all = parts(2000);
+        const auto group = std::ranges::find(all, QStringLiteral("9 merged"), &RowPart::text);
+        QCOMPARE(group->color, rowcolors::merged);
+        QVERIFY(group->link.isEmpty());
+        QCOMPARE(group->toolTip.count("/pull/"), 9);
+        QVERIFY(group->toolTip.contains("#11 Change 11"));
+
+        // What finds no place is counted by the pull request.
+        bool wasCut = false;
+        for (int width = 150; width < 600; width += 10) {
+            const QStringList shown = draw(width);
+            int count = int(shown.filter(QStringLiteral("#")).size());
+            if (shown.contains("9 merged"))
+                count += 9;
+            for (const QString &more : shown.filter(QStringLiteral("+"))) {
+                count += more.toInt();
+                wasCut = true;
+            }
+            QCOMPARE(count, 12);
+        }
+        QVERIFY(wasCut);
+
+        // One with something of its own to say is not among them, and those with checks have a bar.
+        for (const int number : {8, 7, 6, 5})
+            add(number, "open").checks = passed;
+        status.pulls.last().mergeable = "conflicting";
+        QCOMPARE(draw(2000),
+                 (QStringList{"4 open", "bar", "9 merged", "#10", "#9", "#5", "conflict", "bar"}));
+        look.groupsPulls = false;
+        QCOMPARE(draw(2000).filter(QStringLiteral("#")).size(), 16);
+
+        // In the details: those that are not open are cut to the newest five, until I ask.
+        const auto titles = [&](int width, bool showsOlder) {
+            RowDrawing drawing;
+            SessionParts::addReposInFull(drawing, style, width, session, showsOlder, now);
+            QStringList shown;
+            for (const RowPart &part : drawing.parts) {
+                if (part.rect.right() >= width || part.rect.bottom() >= drawing.height)
+                    shown << "outside: " + part.text;
+                if (!part.text.startsWith("Change "))
+                    continue;
+                shown << part.text;
+                if (part.link.path() != "/example/shop/pull/" + part.text.section(' ', 1))
+                    shown << "wrong link: " + part.link.toString();
+            }
+            return shown;
+        };
+        QCOMPARE(SessionParts::olderPulls(session, now), 6);
+        for (const int width : {260, 500, 900}) {
+            QCOMPARE(titles(width, false),
+                     (QStringList{"Change 20", "Change 19", "Change 18", "Change 17", "Change 16",
+                                  "Change 15", "Change 8", "Change 7", "Change 6", "Change 5"}));
+            QCOMPARE(titles(width, true).size(), 16);
+        }
+        status.pulls.resize(6);
+        session.forge = {status};
+        QCOMPARE(SessionParts::olderPulls(session, now), 0);
+    }
+
     // The list has the repositories that the session works in now, and the details window all.
     void activeRepositories()
     {
@@ -1076,7 +1182,7 @@ private slots:
         session.compactedAt = kNoTime;
 
         // What it reported goes into the same line: its time left, and what it works on when that
-        // is newer. The pieces of the bar take the place of the percentage.
+        // is newer, and its own figure of the share.
         Progress &progress = session.progress.emplace();
         progress.percent = 65;
         progress.isGuess = true;
@@ -1088,12 +1194,16 @@ private slots:
         shown = texts();
         QVERIFY2(shown.contains("1/3") && shown.contains("~45 min") &&
                      shown.contains("Accounts page") && !shown.contains("Build") &&
-                     !shown.contains("~65%") && !shown.contains("13/20") &&
+                     shown.contains("~65%") && !shown.contains("13/20") &&
                      !shown.contains("Something was done."),
                  qPrintable(shown.join(" | ")));
         QVERIFY2(toolTipOf("1/3").contains("Build") &&
+                     toolTipOf("1/3").contains("Progress: ~65%") &&
                      toolTipOf("1/3").contains("It counted 13 of 20 done."),
                  qPrintable(toolTipOf("1/3")));
+        progress.isGuess = false; // counted, so the pieces tell it
+        QVERIFY(!texts().contains("65%"));
+        progress.isGuess = true;
         session.tasksAt = live->now() + std::chrono::seconds(1);
         shown = texts();
         QVERIFY(shown.contains("Build") && shown.contains("43 min") && shown.contains("~45 min"));
@@ -1151,6 +1261,27 @@ private slots:
         QVERIFY(pieces->segments[2].first.alphaF() < 1);
         QCOMPARE(pieces->segments[3].first.rgb(), rowcolors::neutral.rgb());
         QVERIFY(!bar(RowPart::Kind::Meter));
+        QCOMPARE(pieces->stepsHeight, 0);
+
+        // Its own figure has a whole bar, with the pieces under it, in a row as high as before.
+        const auto height = [&] {
+            return delegate
+                ->arrange(indexOf(list(), "Second"), 800, 800, delegate->styleOf(*list()))
+                .height;
+        };
+        const int before = height();
+        Progress &progress = session.progress.emplace();
+        progress.percent = 70;
+        progress.isGuess = true;
+        session.progressAt = live->now();
+        const auto both = bar(RowPart::Kind::Steps);
+        QVERIFY(both && both->stepsHeight > 0 && both->rect.height() > pieces->rect.height());
+        QCOMPARE(both->share, 0.7);
+        QCOMPARE(both->segments.size(), size_t(4));
+        QCOMPARE(height(), before);
+        progress.isGuess = false; // counted
+        QCOMPARE(bar(RowPart::Kind::Steps)->stepsHeight, 0);
+        session.progress.reset();
 
         // One that may be out of date is gray, and does not move.
         session.compactedAt = live->now() + std::chrono::seconds(1);

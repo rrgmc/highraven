@@ -305,7 +305,7 @@ void WatcherCommandsTest::installsForCodex()
         for (const QByteArray &before : {" /"_ba, "`/"_ba}) // the program's path may have it
             QVERIFY(!skill.contains(before + one.toUtf8()));
         QVERIFY(!skill.contains("Cron") && !skill.contains("milestone"));
-        QCOMPARE(skill.count('%'), one == kProgressSkill ? 2 : 0); // of "65%"
+        QCOMPARE(skill.count('%'), one == kProgressSkill ? 3 : 0); // of "65%" and "75%"
     }
 
     const QString claude = at(u"claude home"_s);
@@ -430,7 +430,7 @@ void WatcherCommandsTest::installsForAntigravity()
         QVERIFY(skill.startsWith("---\nname: " + one.toUtf8() + "\ndescription: "));
         QVERIFY(!skill.contains("Cron") && !skill.contains("argument-hint"));
         QVERIFY(!skill.contains("every 10m") && !skill.contains("scheduled"));
-        QCOMPARE(skill.count('%'), one == kProgressSkill ? 2 : 0); // of "65%"
+        QCOMPARE(skill.count('%'), one == kProgressSkill ? 3 : 0); // of "65%" and "75%"
         QCOMPARE(
             run({u"skill"_s, u"--agent"_s, u"antigravity"_s, u"--name"_s, one}).output.toUtf8(),
             skill.trimmed());
@@ -487,6 +487,10 @@ void WatcherCommandsTest::writesTheSkill()
     QVERIFY(other.contains("\nHigh Raven: 65% · 13/20 · 45m left · Accounts page\n"));
     // It asks for the time left, which was mostly left out when it was one more choice.
     QVERIFY(other.contains("- `45m left`: ") && other.contains("send it whenever work is left"));
+    // The percentage goes with that time: by steps alone, it stood still through a long one.
+    QVERIFY(other.contains("- `65%`: ") && other.contains("by time and not by steps"));
+    // It may take a quick look for better figures, but stays cheap.
+    QVERIFY(other.contains("Keep this cheap") && other.contains("A little effort is fine"));
     QVERIFY(!text.contains("milestone") && !text.contains("every 10m"));
     QVERIFY(other.contains("`/highraven-progress forever`"));
     QVERIFY(other.contains("`/highraven-progress stop`"));

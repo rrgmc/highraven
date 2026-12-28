@@ -98,11 +98,12 @@ DataPanel::Message UsagePanel::emptyMessage() const
     }
     if (!collector().usage().isEmpty())
         return {}; // the filter leaves them out
-    return {tr("No usage was read yet"),
-            tr("Each computer asks Claude Code, Codex and Antigravity how much of an account's "
-               "plan is used while a session of that account is at work there. \"Account Usage\" "
-               "in the Collector Settings of the computer turns this on and off."),
-            false};
+    return {
+        tr("No usage was read yet"),
+        tr("Each computer asks Claude Code, Codex and Antigravity how much of an account's "
+           "plan is used while a session of that account is at work there. The page \"General\" "
+           "of the Collector Settings of the computer turns this on and off."),
+        false};
 }
 
 } // namespace highraven

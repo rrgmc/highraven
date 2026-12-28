@@ -117,18 +117,21 @@ extension ShownProgress {
         total > 0 ? "\(done)/\(total)" : percent.map { percentText($0, isGuess: isGuess) }
     }
 
-    /// "50% 2/4 Share the database · 3 min", or "2/4 · ~30 min left · Share the database · 3 min" beside a bar
+    /// The bar has the steps, which tell a percentage that was counted, but not one of its own.
+    private var toldPercent: Int? { steps.isEmpty || hasOwnShare ? percent : nil }
+
+    /// "~50% 2/4 Share the database · 3 min", or "2/4 · ~30 min left · Share the database · 3 min" beside a bar
     /// that has the steps, without what is not known.
-    func text(_ moment: Moment, hasSteps: Bool = false) -> String {
+    func text(_ moment: Moment) -> String {
         let count = total > 0 ? "\(done)/\(total)" : nil
-        let known = joined(hasSteps ? nil : percent.map { percentText($0, isGuess: isGuess) }, count, by: " ")
+        let known = joined(toldPercent.map { percentText($0, isGuess: isGuess) }, count, by: " ")
         let left = leftText
         let text = left == nil ? joined(known, step, by: " ") : joined(known, left, step)
         return isOld && !hasReport ? "\(text) (out of date?)" : joined(text, moment.age(since))
     }
 
     /// The same for VoiceOver, which would read "2/4" as a fraction, and does not see that the bar is gray.
-    func spoken(_ moment: Moment, hasSteps: Bool = false) -> String {
+    func spoken(_ moment: Moment) -> String {
         let age = since.map { at in
             moment.isJustNow(at) ? "just now" : isStepReported ? "\(moment.age(at)) ago" : moment.age(at)
         }
@@ -136,7 +139,7 @@ extension ShownProgress {
             isStepReported
             ? age.map { "reported \($0)" } : isOld ? "maybe out of date" : age.map { "for \($0)" }
         let known = joined(
-            hasSteps ? nil : percent.map { spokenPercent($0, isGuess: isGuess) },
+            toldPercent.map { spokenPercent($0, isGuess: isGuess) },
             total > 0 ? "\(done) of \(total) done" : nil, spokenLeft, step, when,
             hasReport && isOld ? "before your last prompt" : nil, by: ", ")
         return "Progress: \(known)"

@@ -1,8 +1,8 @@
 #include "ui/HiddenBanner.h"
 
+#include "dialogs/Colors.h"
 #include "ui/data/CollectorChoice.h"
 #include "ui/data/CollectorData.h"
-#include "ui/style/Colors.h"
 
 #include <QPainter>
 #include <QPushButton>

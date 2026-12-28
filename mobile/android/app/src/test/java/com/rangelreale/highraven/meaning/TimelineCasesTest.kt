@@ -20,7 +20,7 @@ class TimelineCasesTest(private val case: SharedCase) {
         val page = ActivityPage.fromJson(case.input)
         val timeline = Timeline(page.entries, more = if (case.input.flagOrNull("is_complete") == false) "1" else "")
         val open = case.input.texts("open").map { "t:$it" }.toSet()
-        case.expect(JsonArray(timeline.rows(ZoneOffset.of(case.input.text("utc_offset")), open).map { told(it, now) }))
+        case.expect(JsonArray(timeline.rows(ZoneOffset.of(case.input.text("utc_offset")), open, case.input.time("look")).map { told(it, now) }))
     }
 
     private fun told(row: Timeline.Row, now: Instant): JsonObject = buildJsonObject {
@@ -64,6 +64,7 @@ class TimelineCasesTest(private val case: SharedCase) {
                 row.lasted?.let { put("seconds", JsonPrimitive(it)) }
             }
             is Timeline.Row.Idle -> say("idle", Texts.idleFor(row.seconds))
+            Timeline.Row.Look -> say("look", Texts.LOOKED_HERE)
             is Timeline.Row.Moment -> {
                 say("moment", row.entry.cursor)
                 say("text", Texts.activity(row.entry, ZoneOffset.UTC))
@@ -74,6 +75,6 @@ class TimelineCasesTest(private val case: SharedCase) {
     companion object {
         @JvmStatic
         @Parameterized.Parameters(name = "{0}")
-        fun cases() = SharedCases.of("timeline.json", setOf("entries", "now", "utc_offset"), optional = setOf("is_complete", "open"))
+        fun cases() = SharedCases.of("timeline.json", setOf("entries", "now", "utc_offset"), optional = setOf("is_complete", "open", "look"))
     }
 }

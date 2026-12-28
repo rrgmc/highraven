@@ -1,10 +1,10 @@
 #pragma once
 
+#include "dialogs/Card.h"
 #include "protocol/Attention.h"
 #include "protocol/SessionFilter.h"
 #include "ui/rows/RowDrawing.h"
 #include "ui/sessions/ValueChip.h"
-#include "ui/style/Card.h"
 
 #include <functional>
 

@@ -42,6 +42,9 @@ public:
         // The branches of a repository that have nothing to show but their names share a line,
         // `shop · 5 branches`. Only a list does this.
         bool foldsQuiet = false;
+        // Three or more pull requests that say the same share a chip, `9 merged`. Only a list does
+        // this, in its lines and not beside a title.
+        bool groupsPulls = false;
     };
     // How many lines its repositories take. The most important one is first (docs/design.md, "The
     // order of repositories").
@@ -60,6 +63,13 @@ public:
     // branches count one by one.
     static void addRepoLine(RowLine &line, const Session &session, const RepoLook &look, int index,
                             Time now, const std::vector<int> &rest = {});
+
+    // All of them for the details: a heading for each repository, and under it a line for each pull
+    // request, with its title, and for each tag. Of those that are not open only the newest few,
+    // unless it `showsOlder`.
+    static void addReposInFull(RowDrawing &drawing, const RowStyle &style, int width,
+                               const Session &session, bool showsOlder, Time now);
+    static int olderPulls(const Session &session, Time now); // how many that leaves out
 
     // Beside a title, in place of those lines: the chips of the pull requests that are not over, or
     // else of one that is, and "+2" for the others. Then the tags and commits whose checks failed.
@@ -150,7 +160,8 @@ public:
     // A bar with "87%", when that is known, "7/8", "~45 min" for the time left, the step that it
     // works on, and for how long or how old: from its agent's list of tasks or from what it
     // reported, or both (Session::shownProgress()). Grayed when that may no longer be true. "~60%"
-    // is a guess. A bar with a piece for each step has no percentage: the pieces tell it.
+    // is a guess. A bar with a piece for each step is under a whole one for such a guess, and
+    // has no percentage that was counted: the pieces tell it.
     struct ProgressLook {
         bool isBusy = false; // a light band glides along the bar
     };
@@ -159,7 +170,8 @@ public:
     static void addProgress(RowLine &line, const Session &session, const ShownProgress &shown,
                             Time now, const ProgressLook &look);
     // Of the kind Steps. Blue is done, paler what goes on, red what failed, gray the rest.
-    static RowPart stepsBar(const QList<Task::Status> &steps, bool isBusy, bool isOld);
+    // With a share of its own they are under a bar of it, and have `heightUnder`.
+    static RowPart stepsBar(const ShownProgress &shown, bool isBusy, bool isOld, int heightUnder);
     // "~60%".
     static QString percent(int percent, bool isGuess);
     static QColor progressColor(int percent, bool isOld);

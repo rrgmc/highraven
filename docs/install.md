@@ -7,7 +7,7 @@ The installers for Windows and macOS and the archives for Linux are the files of
 Windows 10 (version 1809) or newer, 64 bits.
 
 1. Start `highraven-<version>-windows-x64.exe`. SmartScreen warns about a program that it does not know: choose **More info**, then **Run anyway**.
-2. Every computer gets a collector, with an icon beside the clock. It watches the agents of its computer, and sends their sessions to the **primary** collector, which keeps those of all. On the computer that is always on, which is also the one when there is only one, choose **Primary** on the page **Role** of the collector's settings. The others stay at **Sends only**.
+2. Every computer gets a collector, with an icon beside the clock. It watches the agents of its computer, and sends their sessions to the **primary** collector, which keeps those of all. On the computer that is always on, which is also the one when there is only one, choose **Primary** under **Role** in the collector's settings. The others stay at **Sends only**.
 3. Leave **Start High Raven when I sign in** ticked: notifications show only while it runs. It starts without its window, beside the clock.
 4. On the last page, leave **Start High Raven** ticked. When the collector starts for the first time, Windows asks whether other computers may reach it. Allow it on private networks, or only this computer's own sessions will show: until somebody answers, other computers get no answer at all. The setup cannot allow it for you, as that needs an administrator.
 
@@ -21,7 +21,7 @@ To remove it, use **Settings > Apps**. That takes the hooks out of the settings 
 
 ### The collector as a Windows service
 
-For a computer that is always on, where nobody may be signed in. Install High Raven first, and leave **Sends only** on the page **Role** of the collector's settings. Then open a terminal with **Run as administrator**:
+For a computer that is always on, where nobody may be signed in. Install High Raven first, and leave **Sends only** under **Role** in the collector's settings. Then open a terminal with **Run as administrator**:
 
 1. With a collector that you use already, choose **Sends only** there, which stops it, and move it, so that the computers stay paired:
 
@@ -39,7 +39,7 @@ After an upgrade of High Raven, give `service install` again, which the setup re
 macOS 13 or newer, Apple silicon or Intel.
 
 1. Open `highraven-<version>-macos.pkg`. It asks for an administrator's password, as it installs in `/Applications`.
-2. Every computer gets a collector, High Raven Collector, with an icon in the menu bar. It watches the agents of its computer, and sends their sessions to the **primary** collector, which keeps those of all. On the computer that is always on, which is also the one when there is only one, choose **Primary** on the page **Role** of the collector's settings. The others stay at **Sends only**.
+2. Every computer gets a collector, High Raven Collector, with an icon in the menu bar. It watches the agents of its computer, and sends their sessions to the **primary** collector, which keeps those of all. On the computer that is always on, which is also the one when there is only one, choose **Primary** under **Role** in the collector's settings. The others stay at **Sends only**.
 3. Leave **Start High Raven when I sign in** ticked: notifications show only while it runs. It starts without its window, in the menu bar.
 4. High Raven starts. Allow its notifications, and the connections to the local network.
 
@@ -114,7 +114,7 @@ tar -xzf highraven-<version>-linux-x86_64.tar.gz -C ~
 sh ~/highraven/install.sh
 ```
 
-That also puts **High Raven** and **High Raven Collector** into your own menu. Start the collector, and on the computer that is always on choose **Primary** on the page **Role** of its settings. Start High Raven too. Whether they start when you sign in is in the settings of each. High Raven shows the notifications, so let it start too. GNOME shows such icons only with an extension. Without one, closing High Raven's window ends it, and `~/highraven/highraven autostart on` and `~/highraven/highraven-collector autostart on` do the same. After moving the folder, run `install-desktop.sh` in it, and put the [hooks](#the-hooks) in again.
+That also puts **High Raven** and **High Raven Collector** into your own menu. Start the collector, and on the computer that is always on choose **Primary** under **Role** in its settings. Start High Raven too. Whether they start when you sign in is in the settings of each. High Raven shows the notifications, so let it start too. GNOME shows such icons only with an extension. Without one, closing High Raven's window ends it, and `~/highraven/highraven autostart on` and `~/highraven/highraven-collector autostart on` do the same. After moving the folder, run `install-desktop.sh` in it, and put the [hooks](#the-hooks) in again.
 
 A desktop nearly always has what the windows need. When one does not open, install these on Debian and Ubuntu:
 
@@ -276,7 +276,7 @@ iOS ends the app's connection soon after you leave it, so nothing comes from it 
 1. Set up an [ntfy server](https://docs.ntfy.sh/install/) of your own that the iPhone or iPad can reach. On a public server, others could read the titles of your sessions and the names of your projects.
 2. In the server's `server.yml`, set `base-url` to its own address and `upstream-base-url` to `https://ntfy.sh`. Without the second one, notices can come hours late. Only Apple can wake the app, and ntfy.sh passes that on. It gets the message's ID and a checksum of the topic's address, and no text.
 3. Install ntfy from the App Store. In its settings, enter as the default server exactly what `base-url` has, and subscribe to a topic with a name of your choice.
-4. On the primary collector's computer, open **Settings…** in the menu of its icon. On the page **Notifications**, enter the topic's address under **Address for ntfy**, such as `https://ntfy.example/topic`, and a token if your server asks for one.
+4. On the primary collector's computer, open **Settings…** in the menu of its icon. On the page **Notifications**, open **More options** and enter the topic's **Address**, such as `https://ntfy.example/topic`, and a token if your server asks for one.
 
 A tap on a notice opens its session in High Raven, which has to show the collector that the session is on. A notice that says only "New message" means that the device could not reach your server. What is sent is in [collector.md](collector.md#ntfy).
 
@@ -321,7 +321,7 @@ In Codex, type `$highraven-summary`, `$highraven-progress` or `$highraven-open`:
 
 With more than one account, give each a name in a dashboard: **Name Accounts…** in the menu of its collector. The window lists an account once it has had a session, with the computers and folders where it is signed in. The same Claude account is one entry, whatever its folder is called on each computer, and every dashboard of that collector shows the names.
 
-If a program on your computer keeps several accounts of Claude's desktop app, **Open in Claude** can go through it. Open **Settings…** in the dashboard, then **App Links**, choose an account, and type what to open, with `{link}` where the link goes. For [AI Account Switch](https://github.com/rrgmc/ai-account-switch), an account with the ID `work` has `ai-account-switch://open/work/{link}`. This is set on each computer, on Windows and macOS. The menu of a session then has both: **Open in Claude with the Custom Link** and **Open in Claude**, which opens the app itself. A middle click on a session takes the custom link, unless you turn that off on the same page.
+If a program on your computer keeps several accounts of Claude's desktop app, **Open in Claude** can go through it. Open **Settings…** in the dashboard, then **Opening Sessions**, choose an account, and type what to open, with `{link}` where the link goes. For [AI Account Switch](https://github.com/rrgmc/ai-account-switch), an account with the ID `work` has `ai-account-switch://open/work/{link}`. This is set on each computer, on Windows and macOS. The menu of a session then has both: **Open in Claude with the Custom Link** and **Open in Claude**, which opens the app itself. A middle click on a session takes the custom link, unless you turn that off on the same page.
 
 On a computer without a display, or in a script, the command `install` does the same.
 
@@ -343,7 +343,7 @@ Codex keeps a list of its tasks only when that is turned on. Installing the hook
 
 ## Notifications
 
-High Raven shows one when a session waits for you, on the computer that you use: after 5 seconds when it is stopped until you answer, and after a minute when the answer can wait. **Tell me when it waits for** and **When the answer can wait**, under **Notifications** in the collector's settings, change these times. It does so while it runs, also with its window closed: its icon stays in the tray or the menu bar until you choose **Quit** there. What shows on a computer is under **Notifications** in **File > Settings…**. A computer needs no coding agent for it, only High Raven, [connected to the collector](#more-computers).
+High Raven shows one when a session waits for you, on the computer that you use: after 5 seconds when it is stopped until you answer, and after a minute when the answer can wait. **A session that waits for you** and **When the answer can wait** change these times: in the collector's settings, on the page **Notifications**, under **More options**. It does so while it runs, also with its window closed: its icon stays in the tray or the menu bar until you choose **Quit** there. What shows on a computer is under **Notifications** in **File > Settings…**, which also leads to what you are told of. A computer needs no coding agent for it, only High Raven, [connected to the collector](#more-computers).
 
 ## More computers
 
@@ -357,16 +357,16 @@ A computer that keeps its own sessions needs nothing here. To send them to the c
 
 A laptop that leaves the network of the collector can have a collector of its own, a **secondary**. It copies the settings of the one at home, the **primary**, with the tokens for GitHub and GitLab, and shows the laptop's sessions while the primary cannot be reached. Archiving a session or giving it a category there reaches the primary when the laptop is back. [How it works](one-app.md#primary-and-secondary).
 
-1. On the laptop, choose **Connect to a Collector…**, tick **Work without it too**, and pick the primary. A laptop that is paired already chooses **Secondary** on the page **Role** of the collector's settings instead, picks the primary under **Copies from:**, and presses **OK**: the window waits for the yes.
+1. On the laptop, choose **Connect to a Collector…**, tick **Work without it too**, and pick the primary. A laptop that is paired already chooses **Secondary** under **Role** in the collector's settings instead, picks the primary under **Copies from**, and presses **OK**: the window waits for the yes.
 2. On the primary's computer, tick **Let "Laptop" work as a secondary** beside **Allow** while pairing, or later choose the laptop in **Paired Machines…** and **Allow as Secondary…**. Without a desktop, `highraven-collector machines allow-secondary <number or name>`.
-3. The laptop's collector starts as a secondary. Its page **Role** says when it last copied, and the copied pages are gray: change them on the primary.
+3. The laptop's collector starts as a secondary. **Role** in its settings says when it last copied, and the copied pages are gray: change them on the primary.
 
 - **Going over** to the laptop's collector needs a yes, and coming back happens by itself, as for [any other collector](design.md#the-main-collector).
 - **Its pull requests and checks** are asked of GitHub and GitLab only while High Raven shows that collector, so the tokens are not used twice at home.
 - **Notifications to ntfy** come from the primary alone.
 - **A collector that ran before** on the laptop loses its own settings to the primary's. Its sessions keep their category where the primary has one of the same name.
 
-**To take it back**, choose the laptop in **Paired Machines…** on the primary's computer and **Take Back Secondary…**, or give `machines deny-secondary <number or name>`. The laptop's collector deletes the copied tokens for GitHub and GitLab, and keeps the rest. A laptop that is lost or away keeps them until it hears of it, so revoke those tokens at GitHub and GitLab too. On the laptop, choose **Sends only** on the page **Role** to end its board.
+**To take it back**, choose the laptop in **Paired Machines…** on the primary's computer and **Take Back Secondary…**, or give `machines deny-secondary <number or name>`. The laptop's collector deletes the copied tokens for GitHub and GitLab, and keeps the rest. A laptop that is lost or away keeps them until it hears of it, so revoke those tokens at GitHub and GitLab too. On the laptop, choose **Sends only** under **Role** to end its board.
 
 **When the primary is gone for good,** or the collector is to live on the laptop from now on, the laptop's secondary can take its place, and the other computers move to it without pairing again: see [A new primary](#a-new-primary).
 
@@ -375,7 +375,7 @@ A laptop that leaves the network of the collector can have a collector of its ow
 When two homes share no private network, a computer that stays in the second home can be a secondary that the other computers there report to. Their sessions show there, with the categories of the primary. [How it works](one-app.md#a-secondary-for-other-computers).
 
 1. Make that computer a secondary of the primary, as [for a laptop](#a-laptop-away-from-home).
-2. On its page **Role**, tick **Let other computers report to this one**, and press **Save and Restart**, as **OK** now reads. Its collector now listens on the address and port shown there. Windows asks whether other computers may reach "High Raven Collector": allow it on private networks. macOS asks for the local network the first time another computer looks for it: allow it. Until then the others find nothing ([what was seen](platforms.md#one-app-m14)).
+2. Under **Role** in its settings, tick **Let other computers report to this one**, and press **Save and Restart**, as **OK** now reads. Its collector now listens on the address and port under **More options** there. Windows asks whether other computers may reach "High Raven Collector": allow it on private networks. macOS asks for the local network the first time another computer looks for it: allow it. Until then the others find nothing ([what was seen](platforms.md#one-app-m14)).
 3. Pair each other computer in that home with it, as under [More computers](#more-computers): **Pair a Machine…** in the menu of the secondary's icon, then **Connect to a Collector…** on the other computer, where the list names it "Den, secondary of Home", and the number on both.
 
 What the others get:
@@ -399,7 +399,7 @@ Make the new primary on **one computer only**. Two secondaries that both became 
 
 The names below: **Home** is the primary of today, **Laptop** the computer whose secondary becomes the primary, **Desk** any other computer.
 
-1. **On Laptop,** whose collector is a secondary of Home ([as for a laptop](#a-laptop-away-from-home)): on the page **Role** of the collector's settings, choose **Make This the Primary…**. The question says what follows. Choose **Make It the Primary**. The page says "Waiting for the yes of "Home"".
+1. **On Laptop,** whose collector is a secondary of Home ([as for a laptop](#a-laptop-away-from-home)): under **Role** in the collector's settings, choose **Make This the Primary…**. The question says what follows. Choose **Make It the Primary**. The page says "Waiting for the yes of "Home"".
 2. **On Home,** the collector's icon says that "Laptop" asks to become the primary in place of this computer's collector, and its menu has **Answer Laptop About the Primary…**, which opens **Paired Machines…** at it. Pick the line "Laptop, asks to become the primary", and **Step Down…**. The question is "Laptop asks to become the primary in place of this one. This one then becomes its secondary. Step down?", with three answers:
    - **Step Down:** Home's collector becomes a secondary of Laptop, with its sessions, and copies Laptop's settings from then on.
    - **Turn It Off:** Home's collector stops, and keeps its folder.
@@ -427,14 +427,14 @@ What is lost with Home: the history of the other computers from before it went, 
 
 - **Off while the others moved:** when it is back, it finds Home silent, or told that Home moved, and asks the same question then. Its events have waited for Home, 30 days at most, and go to the new primary. One that was off for longer loses those events, as with any collector, and still moves.
 - **Home off when Laptop became the primary,** but not lost: for 30 days the new primary looks for it once a minute, and tells it when it is back. Home's icon then says ""Laptop" took the place of this computer's collector on …", and its menu's **Answer Laptop About the Primary…** asks "Laptop took the place of this one on …. Make this a secondary of "Laptop", or turn it off?", with **Make It a Secondary** and **Turn It Off**, and no third answer. Until you answer it takes no change of its settings, and still takes the events of the computers that have not moved. Then it tells them, as in step 4 above.
-- **Home back after those 30 days,** or where the new primary cannot reach it, is not told, and the computers that never moved still use it. Choose **Sends only** on its page **Role**.
+- **Home back after those 30 days,** or where the new primary cannot reach it, is not told, and the computers that never moved still use it. Choose **Sends only** under **Role** in its settings.
 
 ### What cannot be undone
 
 - **Before the yes,** everything can be: **Cancel** on Laptop, **Refuse** on Home, **Not Now** on each other computer.
 - **A step down cannot be undone.** The old primary takes no change of its settings any more, and only becomes a secondary of the new one or Off: never a primary again by itself. Its computers have been told to move.
 - **A computer that moved** uses the new primary, and its tokens for the old one go after 30 days.
-- **A new primary** stays the primary. It can be set to **Sends only** on its page **Role**; it does not become a secondary again by itself.
+- **A new primary** stays the primary. It can be set to **Sends only** under **Role** in its settings; it does not become a secondary again by itself.
 
 ### Keeping a secondary as a backup
 

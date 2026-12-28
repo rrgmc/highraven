@@ -13,6 +13,7 @@ class QFormLayout;
 class QGridLayout;
 class QLabel;
 class QMenu;
+class QScrollArea;
 class QSplitter;
 class QStackedWidget;
 class QToolButton;
@@ -26,6 +27,7 @@ class Hairline;
 class NoteBar;
 class TimelineModel;
 class PartsWidget;
+class RowListView;
 
 // Everything about one session: what it is, its summary, repositories, pull requests, tokens and
 // working time, and its timeline. It follows the collector, also to another one. It is in a window
@@ -49,6 +51,7 @@ signals:
     void titleChanged(const QString &title);
 
 protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
 
 private:
@@ -73,7 +76,6 @@ private:
     void showMessage(const QString &title, const QString &text);
     void showNote();
     void showAttention();
-    void showSinceLook();
     void showProgress();
     void showTasks();
     void showSubagents();
@@ -81,6 +83,11 @@ private:
     void showTokens();
     void showTimes();
     void showTimelineEnd();
+    // Under each other, the timeline is the last section and scrolls with the rest. Beside it, it
+    // scrolls by itself.
+    void placeTimeline(bool isBeside);
+    void loadTimelineNearEnd();
+    void showRepos();
 
     CollectorData &m_data;
     const QString m_session;
@@ -93,6 +100,12 @@ private:
     QWidget *m_content = nullptr; // the header and the splitter
     QBoxLayout *m_header = nullptr;
     QSplitter *m_splitter = nullptr;
+    QScrollArea *m_info = nullptr;
+    QVBoxLayout *m_infoColumn = nullptr;
+    QWidget *m_timelineSide = nullptr;
+    RowListView *m_timelineView = nullptr;
+    bool m_isBeside = true;
+    std::optional<int> m_timelineTop; // where it began under the rest
     QWidget *m_message = nullptr;
     NoteBar *m_note = nullptr;
     NoteBar *m_terminalNote = nullptr; // why its terminal, or the tab, could not be shown
@@ -112,7 +125,6 @@ private:
     QToolButton *m_archiveButton = nullptr;
     // How far I had seen it when it was opened, which is a look too. Not set until it is known.
     std::optional<Time> m_look;
-    QLabel *m_sinceLook = nullptr;
     QLabel *m_question = nullptr;
     QLabel *m_progressSaid = nullptr; // the goal, and what it does now and next
     PartsWidget *m_progressBar = nullptr;
@@ -137,7 +149,8 @@ private:
     QGridLayout *m_days = nullptr;
     QFormLayout *m_facts = nullptr;
     PartsWidget *m_repos = nullptr;
-    Section m_sinceLookSection;
+    QToolButton *m_olderPulls = nullptr;
+    bool m_showsOlderPulls = false;
     Section m_questionSection;
     Section m_progressSection;
     Section m_tasksSection;

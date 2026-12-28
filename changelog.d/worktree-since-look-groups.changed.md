@@ -1,0 +1,1 @@
+- The timeline of a session has a line where you last looked: all above it is new. It replaces the box **Since you last looked** in the details, on the desktop, Android and iOS.

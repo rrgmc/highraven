@@ -1,7 +1,7 @@
 #include "ui/dashboard/PanelTypeList.h"
 
+#include "dialogs/Colors.h"
 #include "ui/panels/PanelRegistry.h"
-#include "ui/style/Colors.h"
 
 #include <QAbstractButton>
 #include <QApplication>

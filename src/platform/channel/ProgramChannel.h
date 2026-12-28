@@ -22,8 +22,8 @@ namespace highraven
 //
 // Both programs know "status", whose answer has "tray": whether it has an icon. Watcher knows
 // "giveWay": it ends in order, and is not marked as stopped on purpose. The app with the icon also
-// takes "shareIcon", which keeps its connection (SharedIcon.h), and "menu" and "runEntry"
-// (tray/MenuHost.h).
+// takes "shareIcon", which keeps its connection (SharedIcon.h), and "menu", "runEntry" and
+// "settings" (tray/MenuHost.h).
 
 // Nothing when no such program answers within `limit`.
 std::optional<QJsonObject> askProgram(const AppPaths &paths, App app, const QJsonObject &request,

@@ -59,6 +59,8 @@ public:
         std::function<QString()> changingStopText = {};
         QString version = {}; // behind the name, in the menu alone: the tool tip has little room
         QString stopTextBeside = {}; // as a switch's
+        // Opens its settings with the page of that name in front, for another program.
+        std::function<void(const QString &page)> openSettings = {};
         // Takes the UI's menu into this one, while the icon shows. It may be null.
         IconHost *host = nullptr;
 

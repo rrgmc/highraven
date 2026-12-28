@@ -79,6 +79,14 @@ private:
     std::vector<Counted> m_lines;
 };
 
+// When the last of it happened, its end too.
+Time newestOf(const SessionTurns::Item &item)
+{
+    if (!item.turn)
+        return item.moment.time;
+    return std::max(item.turn->entries.back().time, item.turn->end);
+}
+
 std::vector<TimelineRow> entryRows(const SessionTurn &turn)
 {
     std::vector<TimelineRow> rows;
@@ -174,18 +182,29 @@ std::vector<TimelineLine> linesOf(const SessionTurn &turn)
 }
 
 std::vector<TimelineRow> timelineRows(const QList<Activity> &entries, bool isComplete,
-                                      const QSet<QString> &open)
+                                      const QSet<QString> &open, Time look)
 {
     using Kind = TimelineRow::Kind;
     const SessionTurns read = turnsOf(entries);
     std::vector<TimelineRow> rows;
     qsizetype heading = -1; // the place of the last one
+    bool isSeen = false;    // the rest, from here on
     for (size_t i = read.items.size(); i-- > 0;) {
         const SessionTurns::Item &item = read.items[i];
         // It belongs to a turn whose beginning is not loaded yet.
         if (!isComplete && !item.turn && item.moment.kind != ActivityKind::Start &&
             item.moment.kind != ActivityKind::End)
             continue;
+        // A turn that went on after the look is new as a whole.
+        if (isSet(look) && !isSeen && newestOf(item) <= look) {
+            isSeen = true;
+            if (!rows.empty()) {
+                TimelineRow row;
+                row.kind = Kind::Look;
+                row.key = u"look"_s;
+                rows.push_back(std::move(row));
+            }
+        }
         if (const QDate day = texts::dayOf(item.time());
             heading < 0 || rows[size_t(heading)].day != day) {
             TimelineRow row;
@@ -252,7 +271,7 @@ TimelineModel::TimelineModel(CollectorData &data, const QString &session, QObjec
 
 void TimelineModel::show()
 {
-    setRows(timelineRows(m_loader.entries(), m_loader.isComplete(), m_open));
+    setRows(timelineRows(m_loader.entries(), m_loader.isComplete(), m_open, m_look));
 }
 
 void TimelineModel::setOpen(const QModelIndex &turn, bool isOpen)
@@ -267,6 +286,12 @@ void TimelineModel::setOpen(const QModelIndex &turn, bool isOpen)
     show();
 }
 
+void TimelineModel::setLook(Time look)
+{
+    m_look = look;
+    show();
+}
+
 QVariant TimelineModel::data(const QModelIndex &index, int role) const
 {
     const TimelineRow *row = at(index);
@@ -277,6 +302,8 @@ QVariant TimelineModel::data(const QModelIndex &index, int role) const
         return texts::day(row->day, texts::dayOf(currentTime()));
     case TimelineRow::Kind::Idle:
         return texts::idleFor(row->seconds);
+    case TimelineRow::Kind::Look:
+        return texts::lookedHere();
     case TimelineRow::Kind::Turn: {
         QStringList parts{texts::clock(row->turn.start) + u' ' +
                           texts::turn(row->turn, currentTime())};
@@ -298,7 +325,7 @@ QVariant TimelineModel::data(const QModelIndex &index, int role) const
 
 bool TimelineModel::canFetchMore(const QModelIndex &parent) const
 {
-    return !parent.isValid() && m_loader.canLoadMore();
+    return !parent.isValid() && (m_isNearEnd || rowCount() == 0) && m_loader.canLoadMore();
 }
 
 void TimelineModel::fetchMore(const QModelIndex &parent)

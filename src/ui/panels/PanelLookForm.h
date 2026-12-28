@@ -1,7 +1,7 @@
 #pragma once
 
+#include "dialogs/Card.h"
 #include "ui/panels/PanelLook.h"
-#include "ui/style/Card.h"
 
 class QLineEdit;
 

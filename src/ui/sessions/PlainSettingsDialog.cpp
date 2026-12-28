@@ -1,10 +1,10 @@
 #include "ui/sessions/PlainSettingsDialog.h"
 
+#include "dialogs/Card.h"
+#include "dialogs/SwitchBox.h"
 #include "ui/panels/PanelLookForm.h"
 #include "ui/sessions/FilterForm.h"
 #include "ui/sessions/ValueChip.h"
-#include "ui/style/Card.h"
-#include "ui/style/SwitchBox.h"
 
 #include <QDialogButtonBox>
 #include <QLabel>

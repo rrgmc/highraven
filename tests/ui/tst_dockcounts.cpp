@@ -136,21 +136,20 @@ private slots:
             applied = settings;
             return QString();
         };
-        SettingsDialog dialog({}, std::nullopt, true, nullptr, &live->data(), false, apply,
-                              nullptr);
+        SettingsDialog dialog({}, {.data = &live->data(), .hasDock = true}, apply);
         dialog.show();
-        dialog.showPage("dock");
+        dialog.showPage("appearance");
         auto *left = dialog.findChild<QCheckBox *>("dockLeft");
         auto *right = dialog.findChild<QCheckBox *>("dockRight");
         auto *choose = dialog.findChild<QPushButton *>("dockLeftFilter");
         const auto *chosen = dialog.findChild<QLabel *>("dockLeftChosen");
         QVERIFY(left && right && choose && chosen);
-        QVERIFY(right->isChecked() && !left->isChecked() && !choose->isEnabled());
+        QVERIFY(right->isChecked() && !left->isChecked() && !choose->isVisible());
         QCOMPARE(dialog.findChild<QLabel *>("dockRightChosen")->text(),
                  QStringLiteral("Counts: needs input"));
 
         left->click();
-        QVERIFY(choose->isEnabled());
+        QVERIFY(choose->isVisible());
         inDialog("filterDialog", [](QWidget *filter) {
             filter->findChild<QPushButton *>("clearFilter")->click();
             const auto chips = filter->findChildren<ValueChip *>();
@@ -174,9 +173,9 @@ private slots:
         QCOMPARE(applied.dock, wanted);
     }
 
-    void noPageWithoutADock()
+    void noNumbersWithoutADock()
     {
-        const SettingsDialog dialog({}, std::nullopt, true, nullptr, nullptr, false, {}, nullptr);
+        const SettingsDialog dialog({}, {.data = &live->data()}, {});
         QVERIFY(!dialog.findChild<QCheckBox *>("dockLeft"));
     }
 };

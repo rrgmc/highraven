@@ -118,8 +118,6 @@ highraven_add_library(highraven_ui
     sessions/UsageSettingsDialog.cpp sessions/UsageSettingsDialog.h
     sessions/ValueChip.cpp sessions/ValueChip.h
     style/AndroidIcon.cpp style/AndroidIcon.h
-    style/Card.cpp style/Card.h
-    style/Colors.h
     style/CommandButton.cpp style/CommandButton.h
     style/FlowLayout.cpp style/FlowLayout.h
     style/IconFinder.cpp style/IconFinder.h
@@ -128,8 +126,7 @@ highraven_add_library(highraven_ui
     style/ImageIcon.cpp style/ImageIcon.h
     style/MessageView.cpp style/MessageView.h
     style/NoteBar.cpp style/NoteBar.h
-    style/PopupFrame.cpp style/PopupFrame.h
-    style/SwitchBox.cpp style/SwitchBox.h)
+    style/PopupFrame.cpp style/PopupFrame.h)
 target_link_libraries(highraven_ui PUBLIC
     highraven_dialogs highraven_notices highraven_platform_channel highraven_platform_gui
     highraven_platform_terminal

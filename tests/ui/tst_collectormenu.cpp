@@ -41,6 +41,7 @@ private slots:
         m_on = false;
         m_canPair = true;
         m_problem.clear();
+        m_settingsPage.clear();
         m_connects = m_pairs = m_stops = 0;
         // The app is in this thread, so it cannot answer while the menu waits.
         m_menu = std::make_unique<CollectorMenu>(*m_paths, nullptr, 0ms);
@@ -102,6 +103,15 @@ private slots:
         entry(u"Stop"_s)->trigger();
         QTRY_COMPARE(m_stops, 1);
         QCOMPARE(m_pairs, 0);
+    }
+
+    // The settings of the UI lead to those of the app.
+    void opensTheAppsSettings()
+    {
+        QVERIFY(!CollectorMenu::openSettings(*m_paths, u"notifications"_s, this));
+        startApp();
+        QVERIFY(CollectorMenu::openSettings(*m_paths, u"notifications"_s, this));
+        QTRY_COMPARE(m_settingsPage, u"notifications"_s);
     }
 
     void switchThatFails()
@@ -212,6 +222,7 @@ private:
         program.stopText = u"Stop"_s;
         program.stop = [this] { ++m_stops; };
         program.version = u"1.2.3"_s;
+        program.openSettings = [this](const QString &page) { m_settingsPage = page; };
         m_tried = false;
         m_host = std::make_unique<MenuHost>(*m_channel, std::move(program));
     }
@@ -221,6 +232,7 @@ private:
     std::unique_ptr<ProgramChannel> m_channel;
     std::unique_ptr<MenuHost> m_host;
     std::unique_ptr<CollectorMenu> m_menu;
+    QString m_settingsPage;
     std::optional<bool> m_on;
     bool m_canPair = true;
     bool m_tried = false;

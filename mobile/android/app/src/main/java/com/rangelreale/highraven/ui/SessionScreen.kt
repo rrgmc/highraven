@@ -48,8 +48,6 @@ import com.rangelreale.highraven.OpenSession
 import com.rangelreale.highraven.OpenSession.Found
 import com.rangelreale.highraven.R
 import com.rangelreale.highraven.live.BoardState
-import com.rangelreale.highraven.meaning.Activity
-import com.rangelreale.highraven.meaning.ActivityKind
 import com.rangelreale.highraven.meaning.Checks
 import com.rangelreale.highraven.meaning.ForgeItem
 import com.rangelreale.highraven.meaning.LinkKind
@@ -173,11 +171,9 @@ private fun Details(state: BoardState, open: OpenSession, session: Session, acti
     if (session.isUnseen && news != session.unseenSince) news = session.unseenSince
     // The keys of the turns that show their entries.
     var openTurns by rememberSaveable(session.id) { mutableStateOf(emptySet<String>()) }
-    val rows = remember(timeline, zone, openTurns) { timeline?.rows(zone, openTurns).orEmpty() }
+    val rows = remember(timeline, zone, openTurns, open.look) { timeline?.rows(zone, openTurns, open.look).orEmpty() }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item("header") { Header(session, now) }
-        val since = open.sinceLook
-        if (since.isNotEmpty()) item("since") { SinceLook(since, zone) }
         item("attention") { AttentionOnPage(session, canChange = open.found != Found.Unknown, now) }
         item("ask") { Question(session, state.data.sessions, now) }
         session.reportToShow(now)?.let { progress -> item("progress") { Reported(session, progress, now) } }
@@ -302,15 +298,6 @@ private fun guessText(session: Session, now: Instant): String {
     )
 }
 
-/** What happened since I looked at it before. */
-@Composable
-private fun SinceLook(entries: List<Activity>, zone: ZoneId) = Section(stringResource(R.string.since_look)) {
-    entries.forEach {
-        val text = if (it.kind == ActivityKind.Summary) stringResource(R.string.since_look_summary, it.summary) else Texts.activity(it, zone)
-        Text(text, style = MaterialTheme.typography.bodyMedium)
-    }
-}
-
 /** "The next report is due in ~5 min. The reports end at 16:40.", by the words for one that is due, that comes, and for the end. */
 @Composable
 private fun scheduleText(schedule: ReportSchedule, isDue: Int, comes: Int, ends: Int, now: Instant): String = listOfNotNull(
@@ -331,8 +318,8 @@ private fun Reported(session: Session, progress: Progress, now: Instant) {
         leftText(shown?.takeIf { it.hasReport } ?: ShownProgress(ShownProgress.Source.Report, secondsLeft = session.reportedLeft(now))),
     ).joinToString(", ")
     Section(if (known.isEmpty()) stringResource(R.string.progress) else stringResource(R.string.progress_title, known)) {
-        if (shown != null && shown.steps.isNotEmpty()) {
-            StepsBar(shown.steps, shown.isOld, Modifier.fillMaxWidth())
+        if (shown != null && (shown.hasReport || shown.steps.isNotEmpty())) {
+            ProgressBars(shown, shown.isOld, Modifier.fillMaxWidth(), stepsUnder = 5.dp)
         } else if (progress.percent != null) {
             ProgressBar(progress.percent, isOld, Modifier.fillMaxWidth())
         }

@@ -46,12 +46,12 @@
 #include <QJsonDocument>
 #include <QLabel>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QSignalSpy>
 #include <QSpinBox>
 #include <QStandardItemModel>
-#include <QTabWidget>
 #include <QTcpServer>
 
 #include <algorithm>
@@ -278,6 +278,26 @@ QList<Dialog *> shownOf()
     return shown;
 }
 
+// What the list at the left has, with its headings in brackets.
+QStringList titlesOf(const QDialog &dialog)
+{
+    const auto *list = dialog.findChild<QListWidget *>(u"pageList"_s);
+    QStringList titles;
+    for (int i = 0; list && i < list->count(); ++i) {
+        const QListWidgetItem *item = list->item(i);
+        titles << (item->flags().testFlag(Qt::ItemIsSelectable) ? item->text()
+                                                                : u"[%1]"_s.arg(item->text()));
+    }
+    return titles;
+}
+
+// Chooses one of the states of two switches: 1 for the first, 2 for the second.
+void choose(const QDialog &dialog, const char *name, int value)
+{
+    auto *box = part<QComboBox>(&dialog, name);
+    box->setCurrentIndex(box->findData(value));
+}
+
 } // namespace
 
 class ProgramTraysTest : public QObject
@@ -363,14 +383,11 @@ void ProgramTraysTest::watcherSettings()
 
     dialog = open();
     part<QCheckBox>(dialog, "automatic")->setChecked(true);
-    part<QSpinBox>(dialog, "interval")->setValue(0);
+    auto *interval = part<QComboBox>(dialog, "interval");
+    QCOMPARE(interval->currentData().toInt(), 15);
+    interval->setCurrentIndex(interval->findData(30));
     part<QCheckBox>(dialog, "automaticProgress")->setChecked(true);
-    QCOMPARE(part<QSpinBox>(dialog, "progressInterval")->minimum(), 1);
-    part<QSpinBox>(dialog, "progressInterval")->setValue(7);
-    part<QSpinBox>(dialog, "heartbeat")->setValue(5);
     QVERIFY(part<QCheckBox>(dialog, "readUsage")->isChecked());
-    QCOMPARE(part<QSpinBox>(dialog, "usageInterval")->minimum(), 5);
-    part<QSpinBox>(dialog, "usageInterval")->setValue(20);
     QVERIFY(part<QCheckBox>(dialog, "sendLoad")->isChecked());
     part<QCheckBox>(dialog, "sendLoad")->setChecked(false);
     auto *claude = part<QLineEdit>(dialog, "claude");
@@ -384,14 +401,17 @@ void ProgramTraysTest::watcherSettings()
     part<QPushButton>(dialog, "ok")->click();
     QVERIFY(!dialog->isVisible());
 
-    QCOMPARE(watcher.config().heartbeat, std::chrono::seconds(5));
-    QCOMPARE(watcher.config().usage.interval, std::chrono::minutes(20));
+    // What only config.json has stays as it was.
+    QCOMPARE(watcher.config().heartbeat, WatcherConfig().heartbeat);
+    QCOMPARE(watcher.config().usage, WatcherConfig().usage);
+    QCOMPARE(watcher.config().summaries.prompts, WatcherConfig().summaries.prompts);
     QCOMPARE(watcher.status()["usage"_L1]["on"_L1], QJsonValue(true));
     QVERIFY(!watcher.config().sendLoad);
     QCOMPARE(watcher.status()["sends_load"_L1], QJsonValue(false));
     QCOMPARE(watcher.status()["summaries"_L1]["automatic"_L1], QJsonValue(true));
     QCOMPARE(watcher.status()["progress"_L1]["automatic"_L1], QJsonValue(true));
-    QCOMPARE(watcher.config().progress.interval, std::chrono::minutes(7));
+    QCOMPARE(watcher.config().summaries.interval, std::chrono::minutes(30));
+    QCOMPARE(watcher.config().progressInterval(), std::chrono::minutes(30)); // the same for both
     QString error;
     const auto written = WatcherConfig::load(*m_paths, error);
     QVERIFY2(written, qPrintable(error));
@@ -593,18 +613,14 @@ void ProgramTraysTest::oneApp()
                                             : QJsonObject();
     };
 
-    // Watcher's pages, then the collector's.
+    // This computer's pages, then those of all computers.
     WatcherSettingsDialog *dialog = open();
     QVERIFY(dialog);
     QVERIFY(waitUntil([dialog] { return dialog->isLoaded(); }, kLong));
-    const auto *pages = dialog->findChild<QTabWidget *>();
-    QStringList titles;
-    for (int i = 0; i < pages->count(); ++i)
-        titles << pages->tabText(i);
-    QCOMPARE(titles,
-             (QStringList{u"General"_s, u"Coding Agents"_s, u"Summaries"_s, u"Account Usage"_s,
-                          u"Role"_s, u"Paired Machines"_s, u"Categories"_s, u"GitHub and GitLab"_s,
-                          u"Notifications"_s, u"Time Limits"_s}));
+    QCOMPARE(titlesOf(*dialog),
+             (QStringList{u"[This computer]"_s, u"General"_s, u"Coding Agents"_s, u"Summaries"_s,
+                          u"[All computers]"_s, u"Paired Machines"_s, u"Categories"_s,
+                          u"GitHub and GitLab"_s, u"Notifications"_s, u"Time Limits"_s}));
     QCOMPARE(part<QLineEdit>(dialog, "name")->text(), u"Attic"_s);
 
     // Off stops it, and keeps its settings.
@@ -613,7 +629,7 @@ void ProgramTraysTest::oneApp()
     const auto *change = part<QLabel>(dialog, "roleChange");
     QVERIFY(!change->isVisible());
     role->setCurrentIndex(role->findData(int(CollectorRole::Off)));
-    dialog->showPage(WatcherSettingsDialog::kCollectorPage);
+    dialog->showPage(WatcherSettingsDialog::kGeneralPage);
     QVERIFY(change->isVisible());
     part<QPushButton>(dialog, "ok")->click();
     QVERIFY(isClosed(dialog));
@@ -629,7 +645,8 @@ void ProgramTraysTest::oneApp()
     // While it is Off, only its role shows; choosing Primary starts it.
     dialog = open();
     QVERIFY(dialog->isLoaded());
-    QVERIFY(!dialog->findChild<QWidget *>(u"notifications"_s));
+    QCOMPARE(titlesOf(*dialog),
+             (QStringList{u"[This computer]"_s, u"General"_s, u"Coding Agents"_s, u"Summaries"_s}));
     QVERIFY(!dialog->findChild<QLineEdit *>(u"name"_s));
     QVERIFY(dialog->findChild<QLabel *>(u"collectorData"_s)); // what it stored stays
     role = part<QComboBox>(dialog, "role");
@@ -657,7 +674,7 @@ void ProgramTraysTest::collectorPages()
         auto dialog = std::make_unique<WatcherSettingsDialog>(watcher, *m_paths, QDir::homePath(),
                                                               &collector);
         dialog->show();
-        dialog->showPage(WatcherSettingsDialog::kCollectorPage);
+        dialog->showPage(WatcherSettingsDialog::kGeneralPage);
         return dialog;
     };
     const auto isLoaded = [](const WatcherSettingsDialog &dialog) {
@@ -700,16 +717,21 @@ void ProgramTraysTest::collectorPages()
     part<DurationField>(dialog.get(), "after")->setValue(std::chrono::seconds(90));
     QVERIFY(part<DurationField>(dialog.get(), "canWaitAfter")->value() == std::chrono::minutes(1));
     part<DurationField>(dialog.get(), "canWaitAfter")->setValue(std::chrono::minutes(2));
+    // Two switches that are one choice, of which the odd state is not offered.
+    auto *merged = part<QComboBox>(dialog.get(), "merged");
+    QCOMPARE(merged->currentData().toInt(), 1);
+    QCOMPARE(merged->count(), 3);
+    choose(*dialog, "blocked", 0);
     // Phones only when away, which one computer alone can tell.
     auto *computers = part<QComboBox>(dialog.get(), "computers");
     auto *phones = part<QComboBox>(dialog.get(), "phones");
     auto *awayAfter = part<DurationField>(dialog.get(), "awayAfter");
     QCOMPARE(phones->currentIndex(), 0);
     QVERIFY(phones->isEnabled());
-    QVERIFY(!awayAfter->isEnabled());
+    QVERIFY(awayAfter->parentWidget()->isHidden());
     QVERIFY(awayAfter->value() == std::chrono::minutes(5));
     phones->setCurrentIndex(1);
-    QVERIFY(awayAfter->isEnabled());
+    QVERIFY(awayAfter->isEnabled() && !awayAfter->parentWidget()->isHidden());
     computers->setCurrentIndex(1);
     QCOMPARE(phones->currentIndex(), 0);
     QVERIFY(!phones->isEnabled() && !awayAfter->isEnabled());
@@ -739,6 +761,7 @@ void ProgramTraysTest::collectorPages()
     QCOMPARE(written["role"_L1].toString(), u"primary"_s);
     QCOMPARE(written["listen"_L1].toString(), u"127.0.0.1"_s);
     QCOMPARE(written["notify"_L1].toObject(), (QJsonObject{{"error"_L1, true},
+                                                           {"pr_blocked"_L1, false},
                                                            {"after"_L1, "90s"_L1},
                                                            {"can_wait_after"_L1, "2m"_L1},
                                                            {"phones"_L1, "away"_L1},
@@ -795,6 +818,12 @@ void ProgramTraysTest::collectorPages()
     QVERIFY(restart->isVisible()); // its page is in front
     QCOMPARE(file(), before);
     QVERIFY(isTheFirst());
+    // What went before the port counts already, so taking it back is a change too.
+    choose(*dialog, "blocked", 1);
+    ok->click();
+    QVERIFY(waitUntil([ok] { return ok->isEnabled(); }, kLong));
+    QVERIFY(settings()["notify"_L1]["pr_blocked"_L1].toBool());
+    choose(*dialog, "blocked", 0);
     part<QSpinBox>(dialog.get(), "port")->setValue(0);
     QVERIFY(!restart->isVisible());
 
@@ -804,6 +833,7 @@ void ProgramTraysTest::collectorPages()
     ok->click();
     QVERIFY(isClosed(*dialog));
     QCOMPARE(QJsonDocument::fromJson(file())["name"_L1].toString(), u"Attic"_s);
+    QCOMPARE(QJsonDocument::fromJson(file())["notify"_L1]["pr_blocked"_L1], QJsonValue(false));
     QTRY_VERIFY_WITH_TIMEOUT(collector.starter().state() == State::Running &&
                                  collector.starter().processId() != first,
                              kLongMs);
@@ -814,10 +844,9 @@ void ProgramTraysTest::collectorPages()
 
     // Its other pages speak to it too.
     QVERIFY(dialog->findChild<MachinesDialog *>());
-    auto *pages = dialog->findChild<QTabWidget *>();
     const auto *tokens = dialog->findChild<ForgeTokensDialog *>();
     QVERIFY(tokens);
-    pages->setCurrentIndex(pages->indexOf(tokens));
+    dialog->showPage(tokens->objectName());
     QTRY_VERIFY_WITH_TIMEOUT(part<QPushButton>(tokens, "addToken")->isEnabled(), kLongMs);
     dialog.reset();
     collector.stopNow();
@@ -851,7 +880,7 @@ void ProgramTraysTest::pagesOfASecondary()
     auto dialog =
         std::make_unique<WatcherSettingsDialog>(watcher, *m_paths, QDir::homePath(), &collector);
     dialog->show();
-    dialog->showPage(WatcherSettingsDialog::kCollectorPage);
+    dialog->showPage(WatcherSettingsDialog::kGeneralPage);
     QVERIFY(waitUntil([&dialog] { return dialog->isLoaded(); }, kLong));
 
     // It stays a secondary here.
@@ -887,13 +916,12 @@ void ProgramTraysTest::pagesOfASecondary()
     QVERIFY(part<QLabel>(dialog.get(), "restart")->isHidden());
 
     // The copied pages are off, and say where they are changed.
-    for (const char *name : {"needsInput", "error", "ciFailed"})
+    for (const char *name : {"error", "stuck", "readyToMerge", "notLanded"})
         QVERIFY2(!part<QCheckBox>(dialog.get(), name)->isEnabled(), name);
-    for (const char *name :
-         {"after", "canWaitAfter", "guessAfter", "awayAfter", "stuckLimit", "keepEvents",
-          "keepSessions"})
+    for (const char *name : {"after", "canWaitAfter", "guessAfter", "awayAfter", "stuckLimit",
+                             "keepEvents", "keepSessions"})
         QVERIFY2(!part<DurationField>(dialog.get(), name)->isEnabled(), name);
-    for (const char *name : {"computers", "phones"})
+    for (const char *name : {"needsInput", "blocked", "merged", "computers", "phones"})
         QVERIFY2(!part<QComboBox>(dialog.get(), name)->isEnabled(), name);
     for (const char *name : {"copiedNotifications", "copiedLimits"}) {
         const auto *copied = part<QLabel>(dialog.get(), name);
@@ -905,17 +933,16 @@ void ProgramTraysTest::pagesOfASecondary()
     QVERIFY(part<QLineEdit>(dialog.get(), "ntfy")->isEnabled());
     QVERIFY(!part<QLabel>(dialog.get(), "ntfyUnused")->isHidden());
 
-    auto *pages = dialog->findChild<QTabWidget *>();
     auto *tokens = dialog->findChild<ForgeTokensDialog *>();
     QVERIFY(tokens);
-    pages->setCurrentIndex(pages->indexOf(tokens));
+    dialog->showPage(tokens->objectName());
     const auto *copied = part<QLabel>(tokens, "copied");
     QTRY_VERIFY_WITH_TIMEOUT(!copied->isHidden(), kLongMs);
     QVERIFY(copied->text().contains("Home"_L1));
     QVERIFY(!part<QPushButton>(tokens, "addToken")->isEnabled());
     auto *categories = dialog->findChild<CategoriesDialog *>();
     QVERIFY(categories);
-    pages->setCurrentIndex(pages->indexOf(categories));
+    dialog->showPage(categories->objectName());
     QTRY_VERIFY_WITH_TIMEOUT(!part<QLabel>(categories, "copied")->isHidden(), kLongMs);
     QVERIFY(!part<QPushButton>(categories, "newCategory")->isEnabled());
 
@@ -931,7 +958,7 @@ void ProgramTraysTest::pagesOfASecondary()
     dialog =
         std::make_unique<WatcherSettingsDialog>(watcher, *m_paths, QDir::homePath(), &collector);
     dialog->show();
-    dialog->showPage(WatcherSettingsDialog::kCollectorPage);
+    dialog->showPage(WatcherSettingsDialog::kGeneralPage);
     QVERIFY(waitUntil([&dialog] { return dialog->isLoaded(); }, kLong));
     part<QCheckBox>(dialog.get(), "otherComputers")->setChecked(true);
     part<QPushButton>(dialog.get(), "ok")->click();
@@ -944,7 +971,7 @@ void ProgramTraysTest::pagesOfASecondary()
     dialog =
         std::make_unique<WatcherSettingsDialog>(watcher, *m_paths, QDir::homePath(), &collector);
     dialog->show();
-    dialog->showPage(WatcherSettingsDialog::kCollectorPage);
+    dialog->showPage(WatcherSettingsDialog::kGeneralPage);
     QVERIFY(waitUntil([&dialog] { return dialog->isLoaded(); }, kLong));
     QVERIFY(part<QCheckBox>(dialog.get(), "otherComputers")->isChecked());
     QVERIFY(part<QComboBox>(dialog.get(), "listen")->isEnabled());
@@ -1075,7 +1102,7 @@ void ProgramTraysTest::becomesASecondaryOnThePage()
     often.askEvery = std::chrono::milliseconds(50);
     dialog->setSecondaryOptions(often);
     dialog->show();
-    dialog->showPage(WatcherSettingsDialog::kCollectorPage);
+    dialog->showPage(WatcherSettingsDialog::kGeneralPage);
     QVERIFY(waitUntil([&dialog] { return dialog->isLoaded(); }, kLong));
 
     auto *role = part<QComboBox>(dialog.get(), "role");
@@ -1173,7 +1200,7 @@ void ProgramTraysTest::makesThisThePrimary()
         auto dialog = std::make_unique<WatcherSettingsDialog>(watcher, *m_paths, QDir::homePath(),
                                                               &collector);
         dialog->show();
-        dialog->showPage(WatcherSettingsDialog::kCollectorPage);
+        dialog->showPage(WatcherSettingsDialog::kGeneralPage);
         return dialog;
     };
     auto dialog = open();
@@ -1300,7 +1327,7 @@ void ProgramTraysTest::asksTheOldPrimaryFirst()
     dialog->setStepDownOptions({.ask = {.askEvery = std::chrono::milliseconds(200),
                                         .answerLimit = std::chrono::seconds(5)}});
     dialog->show();
-    dialog->showPage(WatcherSettingsDialog::kCollectorPage);
+    dialog->showPage(WatcherSettingsDialog::kGeneralPage);
     QVERIFY(waitUntil([&dialog] { return dialog->isLoaded(); }, kLong));
     auto *makePrimary = part<QPushButton>(dialog.get(), "makePrimary");
     auto *anyway = part<QPushButton>(dialog.get(), "makePrimaryAnyway");

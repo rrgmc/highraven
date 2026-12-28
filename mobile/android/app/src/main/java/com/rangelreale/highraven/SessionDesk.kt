@@ -3,10 +3,8 @@ package com.rangelreale.highraven
 import com.rangelreale.highraven.live.Board
 import com.rangelreale.highraven.live.BoardState
 import com.rangelreale.highraven.live.FoundSession
-import com.rangelreale.highraven.meaning.Activity
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.Timeline
-import com.rangelreale.highraven.meaning.sinceLook
 import java.time.Instant
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -44,10 +42,6 @@ data class OpenSession(
     val timelineFailed: Boolean = false,
     val isLoadingOlder: Boolean = false,
 ) {
-    /** What happened since then, by the part of the timeline that is loaded. */
-    val sinceLook: List<Activity>
-        get() = sinceLook(timeline?.entries.orEmpty(), session?.forge.orEmpty(), look)
-
     internal fun with(told: Session, receivedAt: Instant?) = copy(
         found = Found.Here,
         session = told,

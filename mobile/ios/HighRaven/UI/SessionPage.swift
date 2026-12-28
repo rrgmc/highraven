@@ -113,6 +113,7 @@ private struct Details: View {
         var timeline: Timeline?
         var zone: TimeZone
         var open: Set<String>
+        var look: Instant?
     }
 
     var body: some View {
@@ -120,8 +121,6 @@ private struct Details: View {
             KeptScroll(name: SessionPage.list, look: parts.look) {
                 Group {
                     Header(session: session, moment: moment).id("header")
-                    let since = open.sinceLook
-                    if !since.isEmpty { SinceLook(entries: since, moment: moment).id("since") }
                     Question(session: session, others: state.data.sessions, moment: moment).id("ask")
                     if let progress = session.reportToShow(now: moment.now) {
                         Reported(session: session, progress: progress, moment: moment).id("progress")
@@ -146,8 +145,8 @@ private struct Details: View {
                 }
                 .inColumn()
                 ForEach(
-                    timelineRows(TimelineKey(timeline: open.timeline, zone: moment.zone, open: openTurns)) {
-                        open.timeline?.rows(in: moment.zone, open: openTurns) ?? []
+                    timelineRows(TimelineKey(timeline: open.timeline, zone: moment.zone, open: openTurns, look: open.look)) {
+                        open.timeline?.rows(in: moment.zone, open: openTurns, look: open.look) ?? []
                     }
                 ) { row in
                     TimelineRow(row: row, moment: moment) { openTurns.formSymmetricDifference([row.id]) }.inColumn()
@@ -289,8 +288,8 @@ private struct Reported: View {
             shown.flatMap { $0.hasReport ? $0 : nil }
             ?? ShownProgress(secondsLeft: session.reportedLeft(now: moment.now))
         Part(progress.title(left: known.leftText), spoken: progress.spokenTitle(left: known.spokenLeft)) {
-            if let shown, !shown.steps.isEmpty {
-                StepsBar(steps: shown.steps, isOld: shown.isOld)
+            if let shown, shown.hasReport || !shown.steps.isEmpty {
+                ProgressBars(progress: shown, stepsUnder: 5)
             } else if let percent = progress.percent {
                 Meter(percent: percent, isOld: isOld)
             }
@@ -408,22 +407,6 @@ private struct Summary: View {
                 session.isSummaryOutdated ? "older than your last prompt" : nil)
             if !notes.isEmpty { Text(notes).quiet(lines: 3) }
             if let next = session.nextSummaryText(moment) { Text(next).quiet(lines: nil) }
-        }
-    }
-}
-
-/// What happened since I looked at it before.
-private struct SinceLook: View {
-    let entries: [Activity]
-    let moment: Moment
-
-    var body: some View {
-        Part("Since you last looked") {
-            ForEach(entries.indices, id: \.self) { at in
-                let entry = entries[at]
-                let what = Texts.activity(entry, in: moment.zone)
-                Text(entry.kind == .summary ? "\(what): \(entry.summary)" : what).font(.subheadline)
-            }
         }
     }
 }

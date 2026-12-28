@@ -237,7 +237,7 @@ Tray::Command stepDownQuestion(const AppPaths &paths, const OwnCollector &collec
 
 // It opens by itself, at the hooks, when nobody has chosen an account yet, as after the first
 // install, and when the hooks have to be put right.
-Tray::Command settings(Watcher &watcher, const AppPaths &paths, OwnCollector *collector)
+TrayDialog settings(Watcher &watcher, const AppPaths &paths, OwnCollector *collector)
 {
     const TrayDialog dialog([&watcher, paths, collector] {
         return std::make_unique<WatcherSettingsDialog>(watcher, paths, QDir::homePath(), collector);
@@ -251,7 +251,7 @@ Tray::Command settings(Watcher &watcher, const AppPaths &paths, OwnCollector *co
                 shown->showPage(WatcherSettingsDialog::kAgentsPage);
         });
     }
-    return {.text = Tr::tr("&Settings..."), .run = dialog};
+    return dialog;
 }
 
 // Stopping the app stops both. With computers that report to this one, it asks first.
@@ -290,7 +290,8 @@ Tray::Program watcherTray(Watcher &watcher, const AppPaths &paths, OwnCollector 
         commands.append(stepDownQuestion(paths, *collector));
         commands.append(pairMachine(paths, *collector));
     }
-    commands.append(settings(watcher, paths, collector));
+    const TrayDialog ofSettings = settings(watcher, paths, collector);
+    commands.append({.text = Tr::tr("&Settings..."), .run = ofSettings});
     return {.app = App::Watcher,
             .name = paths.titled(QStringLiteral("High Raven Collector")),
             .look =
@@ -306,7 +307,12 @@ Tray::Program watcherTray(Watcher &watcher, const AppPaths &paths, OwnCollector 
             .switches = {pause(paths)},
             .stopText = Tr::tr("S&top Collector"),
             .stop = stop(watcher, collector, paths),
-            .version = QLatin1String(kVersion)};
+            .version = QLatin1String(kVersion),
+            .openSettings =
+                [ofSettings](const QString &page) {
+                    if (auto *shown = qobject_cast<WatcherSettingsDialog *>(ofSettings()))
+                        shown->showPage(page);
+                }};
 }
 
 } // namespace highraven

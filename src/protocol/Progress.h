@@ -79,13 +79,14 @@ struct ShownProgress {
     bool isStepReported = false; // else it is the one in progress in the list
     bool isOld = false; // the list may be out of date, or I asked something else since the report
     std::optional<std::chrono::seconds> left = {}; // Session::reportedLeft(), or else checksLeft()
-    bool isLeftAtLeast = false; // of the checks: more work may follow them
-    // One for each step, when they are few enough. Those of a report's count are in no order of
-    // their own: the first ones are done, and the next one goes on.
-    QList<Task::Status> steps = {};
+    bool isLeftAtLeast = false;                    // of the checks: more work may follow them
+    QList<Task::Status> steps = {}; // one for each step of the list, when they are few enough
 
     bool hasReport() const { return source != Source::Tasks; }
     bool hasTasks() const { return source != Source::Report; }
+    // Its own figure says more than its steps do, so it has a bar over theirs. One that was
+    // counted does not.
+    bool hasOwnShare() const { return !steps.isEmpty() && percent && isGuess; }
 
     bool operator==(const ShownProgress &) const = default;
 };
