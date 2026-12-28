@@ -239,6 +239,7 @@ An agent that is killed or crashes says nothing, and some never do. So the watch
 
 - the first after any state but `working`, so that approving a permission clears the wait at once;
 - one that carries a pull request link, or a changed list of repositories, branches or tasks;
+- one with which [paused reports](#on-demand) go on;
 - a subagent's first after its own question, which the tools of the others do not use up;
 - the end of a tool whose [start went out](#a-tool-that-is-about-to-run);
 - the session's own first after its turn ended, also when a subagent has worked since.
