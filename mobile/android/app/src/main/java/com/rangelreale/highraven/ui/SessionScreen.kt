@@ -338,9 +338,9 @@ private fun Reported(session: Session, progress: Progress, now: Instant) {
             }
         }
         if (shown != null && (shown.hasReport || shown.steps.isNotEmpty())) {
-            ProgressBars(shown, Modifier.fillMaxWidth(), stepsUnder = 5.dp)
+            ProgressBars(shown, BarsLook.Page, Modifier.fillMaxWidth())
         } else if (progress.percent != null) {
-            ProgressBar(progress.percent, isOld, Modifier.fillMaxWidth())
+            ProgressBar(progress.percent, isOld, BarsLook.Page, Modifier.fillMaxWidth())
         }
         if (known.leftAfter.isNotEmpty()) {
             Text(stringResource(R.string.left_starts, known.leftAfter), style = MaterialTheme.typography.bodyMedium)

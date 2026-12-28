@@ -113,6 +113,8 @@ struct CellFrame::Private {
     HeaderPill *type = nullptr;
     HeaderPill *title = nullptr;
     HeaderPill *counts = nullptr;
+    std::optional<int> itemCount;
+    bool isItemCountWanted = false;
     QPointer<QWidget> headerWidget; // not owned
     QToolButton *menuButton = nullptr;
     QToolButton *maximizeButton = nullptr;
@@ -225,6 +227,32 @@ void CellFrame::setCounts(const QString &text)
 QString CellFrame::counts() const
 {
     return d->counts->text();
+}
+
+void CellFrame::setItemCount(std::optional<int> count)
+{
+    if (count == d->itemCount)
+        return;
+    d->itemCount = count;
+    emit itemCountChanged();
+}
+
+std::optional<int> CellFrame::itemCount() const
+{
+    return d->itemCount;
+}
+
+void CellFrame::setItemCountWanted(bool isWanted)
+{
+    if (isWanted == d->isItemCountWanted)
+        return;
+    d->isItemCountWanted = isWanted;
+    emit itemCountWantedChanged(isWanted);
+}
+
+bool CellFrame::isItemCountWanted() const
+{
+    return d->isItemCountWanted;
 }
 
 void CellFrame::setEditMode(bool on)

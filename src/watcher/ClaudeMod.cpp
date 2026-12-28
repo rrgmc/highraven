@@ -22,11 +22,12 @@ constexpr QByteArrayView
     kModule(R"(// %MARK%. Running that again replaces this file, and edits here are lost then.
 //
 // Tells High Raven whether this session works, waits or is idle, when its prompt cache goes cold,
-// and what each subagent was started for. It only watches: it answers nothing and sends nothing into
-// the session. The few words that describe a subagent's task are the only text it hands over.
+// and what each subagent was started for. The few words that describe a subagent's task are the only
+// text it hands over. It answers nothing and sends nothing into the session. All that it adds is the
+// row "Open in High Raven", in the menu of a right click in the desktop app.
 import type { EngineInterface, Register } from 'claude-code'
 
-const HOOK = %WORDS%
+%COMMANDS%
 
 let last: Promise<unknown> = Promise.resolve()
 
@@ -37,6 +38,15 @@ async function run($: EngineInterface, name: string, news: object) {
 
 function tell($: EngineInterface, name: string, news: object) {
   last = last.then(() => run($, name, news)).catch(() => {})
+}
+
+async function open($: EngineInterface) {
+  try {
+    const { exitCode, stderr } = await $.process.run([...OPEN, '--session', await $.session.id()])
+    if (exitCode !== 0) $.ui.toast(stderr.trim() || 'High Raven did not open')
+  } catch {
+    $.ui.toast('High Raven did not open')
+  }
 }
 
 export const register: Register = on => {
@@ -56,13 +66,17 @@ export const register: Register = on => {
       tell($, '%DETAILS%', { agent_id: started.agentId, task: e.description, parent_id: e.parentAgentId })
     return started
   })
+  on('ui.render', { component: 'ContextMenu' }, ($, e) => {
+    const { Button } = $.ui.resolve(e)
+    return Button({ key: 'open', label: 'Open in High Raven', onPress: () => open($) })
+  })
 }
 )");
 
 constexpr QByteArrayView kManifest(R"({
   "name": "highraven",
   "version": "1.0.0",
-  "description": "Tells High Raven when an approval was given, when the prompt cache goes cold, and what subagents do. %MARK%."
+  "description": "Tells High Raven when an approval was given, when the prompt cache goes cold, and what subagents do, and opens a session there. %MARK%."
 }
 )");
 
@@ -96,14 +110,20 @@ QString native(const QString &path)
 
 QList<ClaudeModFile> claudeModFiles(const QString &configFolder, const AgentHooks::Setup &setup)
 {
-    QStringList words{native(setup.hook), u"--agent"_s, u"claude"_s, u"--live-only"_s};
-    words += setup.dataOption;
-    const auto filled = [&words](QByteArrayView text) {
+    const QStringList hook =
+        QStringList{native(setup.hook), u"--agent"_s, u"claude"_s, u"--live-only"_s} +
+        setup.dataOption;
+    // The data option belongs to the program and stands before the command.
+    const QStringList open = QStringList{native(setup.collector)} + setup.dataOption +
+                             QStringList{u"open"_s, u"--agent"_s, u"claude"_s};
+    const QByteArray commands =
+        "const HOOK = " + jsonTexts(hook) + "\nconst OPEN = " + jsonTexts(open);
+    const auto filled = [&commands](QByteArrayView text) {
         QByteArray result = text.toByteArray();
         result.replace("%MARK%", kMark);
         result.replace("%STATE%", kModState.toUtf8());
         result.replace("%DETAILS%", kModDetails.toUtf8());
-        result.replace("%WORDS%", jsonTexts(words)); // last: a path can hold anything
+        result.replace("%COMMANDS%", commands); // last: a path can hold anything
         return result;
     };
     const QString folder =

@@ -383,6 +383,34 @@ private slots:
         QVERIFY(layout::sameShape(layout::moveTab(tree, {2}, 0, 3), tree));
     }
 
+    // The count stays with its tab, wherever that goes.
+    void setTabCounted()
+    {
+        const LayoutNode tree = layout::setTabCounted(sample(), {2}, 0, true);
+        const auto counted = [](const LayoutNode &of, const NodePath &path) {
+            return layout::nodeAt(of, path)->counted;
+        };
+        QVERIFY(counted(tree, {2}) == std::vector<bool>({true, false}));
+        QVERIFY(!layout::isTabCounted(sample().children[2], 0));
+        QVERIFY(!layout::isTabCounted(tree.children[2], 7));
+        QVERIFY(layout::setTabCounted(sample(), {2}, 2, true).children[2].counted.empty());
+
+        // Nothing is made again for it, but it can be undone.
+        QVERIFY(layout::sameShape(sample(), tree));
+        QVERIFY(!layout::sameLayout(sample(), tree));
+        QVERIFY(layout::sameLayout(sample(), layout::setTabCounted(tree, {2}, 0, false)));
+
+        QVERIFY(counted(layout::moveTab(tree, {2}, 0, 1), {2}) == std::vector<bool>({false, true}));
+        QVERIFY(counted(layout::insertTab(tree, {2}, 0, item("x"), "X").tree, {2}) ==
+                std::vector<bool>({false, true, false}));
+        QVERIFY(counted(layout::removeNode(tree, {2, 1}), {2}) == std::vector<bool>({true}));
+        QVERIFY(counted(layout::moveNode(tree, {2, 0}, {0}, centerZone()).tree, {0}) ==
+                std::vector<bool>({false, true}));
+        QVERIFY(counted(layout::moveNode(tree, {2, 0}, {2}, tabBarZone(2)).tree, {2}) ==
+                std::vector<bool>({false, true}));
+        QVERIFY(counted(layout::normalize(sample()), {2}) == std::vector<bool>({false, false}));
+    }
+
     void setCurrentTab()
     {
         QCOMPARE(layout::setCurrentTab(sample(), {2}, 0).children[2].current, 0);

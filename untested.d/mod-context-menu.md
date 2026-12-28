@@ -1,0 +1,1 @@
+- windows: no session has started `highraven-collector open` from the mod's row there. `tst_claudemod` only checks the command that is written.
