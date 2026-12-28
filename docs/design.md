@@ -604,7 +604,7 @@ This is the line with the [layout](#session-layouts) Full, which has every part.
 - **Attention:** a blocked pull request gives the row the same edge as an error, and a failing check on an open one also a "checks failing" badge, without changing the state. Not while the trouble is only beside the work: then neither the edge, nor the badge where the second badge says the same. The exception is a head commit on the default branch: that failure is the branch's, and would mark every session whose checkout sits on it. A tag that the session pushed, such as a release, counts on any branch, and shows as a chip with its own checks.
 - **Possibly stuck** and **stale** badges; stale and ended rows are faded.
 - **When room is short** the numbers go before the pills are cut: first the context's pie, then its number, then the working time. The age always stays. From 80% of the window the context's number stays too, and the working time goes in its place. In a wide panel all rows leave out the same ones, so that the columns line up, and one such context keeps the number in all of them.
-- **In a narrow panel** (below 600 pixels) the category, the pills and the numbers go to a line of their own, so that the title keeps its room. There the pills start at the left, under the title, and each row leaves out the numbers that it has no room for.
+- **In a narrow panel** (below 600 pixels) the category, the pills and the numbers go to a line of their own, so that the title keeps its room. There the pills are at the side that [the layout](#the-choices) says, and each row leaves out the numbers that it has no room for. Pills at the right end before the numbers, each row for itself and not in columns, as each has other numbers.
 
 Default grouping: by project alone. Groups holding a session that needs input come first, except as [columns](#groups-side-by-side), then by name; status groups go needs you, PR blocked, ready to merge, draft or no checks, not landed, set aside, merged, waiting, working, idle, ended; state groups go needs input, error, working, background, idle (a finished turn with it), ended; category groups follow my own order, with Uncategorized last. Groups by attention are in the order of the collector's list. Group headers count their sessions, and those needing input or possibly stuck, without the ones that are set aside or that their level leaves out.
 
@@ -674,7 +674,7 @@ How the rows themselves look is [one setting for all lists](#the-rows-of-all-lis
 - **A pill is left out when the list is grouped by it,** at any level, as the heading says it already. It does not go by the sessions: a pill shows also when all of them have the same one.
 - **The account's pill also goes by the accounts that the collector has:** it shows only when there are several. So it shows while a single one of them is at work. Accounts with one name count as one, and so do all those without a name.
 - **Pills at the left** follow the status, or the title when that is beside the status. The numbers stay at the right.
-- **With the title on a line of its own,** pills at the left start at one place in all rows. It is the width of the widest usual label of a status, so that it is known before a session has it. A wider one moves the place for all rows, and it does not move back while the list is open. It is never past half of the row. A narrow panel has its pills at the left with either choice, and the common start only with "left".
+- **With the title on a line of its own,** pills at the left start at one place in all rows. It is the width of the widest usual label of a status, so that it is known before a session has it. A wider one moves the place for all rows, and it does not move back while the list is open. It is never past half of the row. A narrow panel has this common start too.
 - **As an icon,** a pill has no name. Its tooltip has it.
 - **Only the count** is the "4/6" beside the title that a session with an unfinished list has anyway, or "~60%". The summary then shows, unless it is hidden too.
 - **A hidden column takes no room.** With "only from 80%" the context has a column only while a session of the list is that full.
@@ -760,6 +760,7 @@ With **One click shows the details beside the list**, off at first, a click on a
 
 - **To close them:** the cross over them, or Esc. The button beside it moves them to a window.
 - **A double click opens the window,** as without the setting.
+- **While [a panel with the details](#the-details-in-a-panel) goes by the list and is in sight,** they show there instead.
 - **In a panel narrower than 720 pixels** they cover the list until they are closed. They come a moment after the click there, once it cannot become a double click.
 - **Their width** is saved with the panel, as a share of it.
 - **A session has been seen** once they showed it for a second, by [the rules of the panel](#the-details-in-a-panel). A click in a list without them is no look.
@@ -773,7 +774,7 @@ A panel **Session details** shows [the details](#session-details) of the session
 - **The timeline:** **Edit Panel…** can leave it out with **Show the timeline**, and keep it under the other sections with **Timeline at the right when there is room**. Both are on at first, and hold for this panel alone: the details window and the details beside a list always have the timeline.
 - **The button in its header** opens the same details in a window.
 - **A session has been seen** ([collector.md](collector.md#seen-and-unseen)) once the panel showed it for a second after I selected it: the collector is told as when its window opens, and its notices are handled too (`SelectionSeen`). Sessions that the arrow keys pass by within the second are not. Neither is one that was selected before the panel was in sight, one that is selected because the rows changed, or one with news while it stays there, as an open panel does not say that somebody looks. A click on the session that is selected already counts.
-- **They do not open beside the list too:** while a panel goes by a list, [the list's own switch](#the-details-beside-the-list) for that waits. A double click opens the window, as ever.
+- **They do not open beside the list too:** while a panel that goes by a list is in sight, [the list's own switch](#the-details-beside-the-list) for that waits, and details that are open beside the list close. A panel in a tab at the back, or behind a maximized list, does not count. A double click opens the window, as ever.
 - **When the chosen list is removed,** the panel goes by all the others. Undo brings the choice back.
 
 ### A click on a notification

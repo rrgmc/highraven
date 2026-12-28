@@ -258,19 +258,52 @@ private slots:
         QTRY_COMPARE(side()->session(), site->key());
     }
 
+    // A panel in a tab at the back shows nobody the details, so they open beside the list.
+    void besideWhileItIsHidden()
+    {
+        const QString id = add({cell("a", {{"details_beside", true}}),
+                                tabs({cell("x", {}, "activity"), cell("d", {}, "details")})});
+        click("Shop");
+        QVERIFY(side()->isVisible());
+        QCOMPARE(side()->session(), shop->key());
+
+        bringToFront(id, 1);
+        QTRY_VERIFY(!side()->isOpen());
+        QCOMPARE(details()->session(), shop->key());
+        click("Site");
+        QCOMPARE(details()->session(), site->key());
+        QVERIFY(!side()->isOpen());
+
+        bringToFront(id, 0);
+        QVERIFY(!side()->isOpen()); // until the next click
+        click("Shop");
+        QCOMPARE(side()->session(), shop->key());
+    }
+
+    // The two are never in sight together. The list keeps its details while it is at the back.
+    void inTheTabsOfTheList()
+    {
+        const QString id =
+            add({cell("x", {}, "activity"),
+                 tabs({cell("a", {{"details_beside", true}}), cell("d", {}, "details")})});
+        click("Shop");
+        QCOMPARE(side()->session(), shop->key());
+        bringToFront(id, 1);
+        QTRY_COMPARE(details()->session(), shop->key());
+        bringToFront(id, 0);
+        QTRY_VERIFY(side()->isVisible());
+        QVERIFY(staysFalse([this] { return !side()->isOpen(); }, 100ms));
+        QCOMPARE(side()->session(), shop->key());
+    }
+
     // In a tab that nobody sees, it loads nothing until it is shown.
     void inAHiddenTab()
     {
-        LayoutNode tabs;
-        tabs.kind = LayoutNode::Kind::Tabs;
-        tabs.children = {cell("x", {}, "activity"), cell("d", {}, "details")};
-        tabs.titles = {"One", "Two"};
-        const QString id = add({cell("a"), tabs});
+        const QString id =
+            add({cell("a"), tabs({cell("x", {}, "activity"), cell("d", {}, "details")})});
         click("Shop");
         QCOMPARE(details()->session(), QString());
-        LayoutNode turned = *window->store().layout(id);
-        turned.children[1].current = 1;
-        window->store().setLayout(id, turned);
+        bringToFront(id, 1);
         QTRY_COMPARE(details()->session(), shop->key());
     }
 
@@ -365,6 +398,21 @@ private:
         LayoutNode node;
         node.panel = Panel{id, type, QString(), settings};
         return node;
+    }
+    static LayoutNode tabs(const std::vector<LayoutNode> &cells)
+    {
+        LayoutNode node;
+        node.kind = LayoutNode::Kind::Tabs;
+        node.children = cells;
+        node.titles = {"One", "Two"};
+        return node;
+    }
+    // One of the tabs that are the second part of the dashboard.
+    void bringToFront(const QString &dashboard, int tab) const
+    {
+        LayoutNode turned = *window->store().layout(dashboard);
+        turned.children[1].current = tab;
+        window->store().setLayout(dashboard, turned);
     }
     QString add(const std::vector<LayoutNode> &cells)
     {

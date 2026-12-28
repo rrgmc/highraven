@@ -1,0 +1,1 @@
+- windows: which panels are in sight when a tab changes was only tested on macOS. Look at `tst_detailspanel` and `tst_detailsbeside`.
