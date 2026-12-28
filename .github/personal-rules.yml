@@ -38,6 +38,9 @@ build-queue:
   - bash mobile/ios/build.sh
   - '!bash mobile/ios/build.sh core'
   - bash mobile/ios/package.sh
+# There, one worktree at a time brings its branch up to date, tests and merges into `next`, so that no
+# merge makes the tests of another one worthless (personal-rules 1.14.0 or newer).
+merge-turn: true
 # Other parts of the repository, each in its own folder, built on the main code:
 # components:
 #   - name: android         # job and artifact name
