@@ -1,2 +1,0 @@
-- The bar of a pull request's checks moves while one of them runs, as the bar of a session's progress does. **Animate sessions at work** in the settings turns off both.
-- A session's repositories whose checks run are above the others, in the list, the details and the apps for phones and tablets.

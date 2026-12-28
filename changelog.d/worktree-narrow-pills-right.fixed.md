@@ -1,1 +1,0 @@
-- The pills of a session stay at the right in a narrow list too, when the layout has them there. Below a width of 600 pixels they went to the left.

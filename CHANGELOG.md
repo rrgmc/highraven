@@ -4,6 +4,39 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.14.0] - 2026-12-28
+
+### Added
+
+- **Favorites first**, a new switch in the settings of a session list, puts your favorites before the other sessions. With **Needs input first** on, they come right after the sessions that need input. The Android and iOS apps have it too.
+- **Open in High Raven** in Claude's desktop app: a right click in a conversation opens the dashboard with that session selected. Press **Update Hooks** in **Coding Agents** to get it, for new sessions.
+- An approval of Claude Code or Codex says what it is for, such as "Run git push?" or "Edit main.cpp?", in the lists, the notifications and the phone apps. Only the names of programs, files and web sites leave the computer, never the whole command.
+- **Fold Summaries**, a new button in the toolbar and in the **View** menu, hides the summaries in every session list, and shows them again.
+- A session list can show each group of its first level in a tab, with the name, the counts and the color of the group on the tab. The other levels stay as headings in it. Choose **Each in a tab** at **Show groups** in **Edit Panel…**, under **View**.
+- The notifications of a computer have sounds that I can choose: **Sounds**, under **Notifications** in **File > Settings…**, has one for questions, one for failed turns and stuck sessions, and one for everything else. **Try** shows an example. On macOS notifications were always silent before.
+- A tab in a dashboard can show how many sessions its session list has: **Show Session Count** in the menu of the tab.
+- The details of a session say "unpushed commits" beside a pull request when the session has commits for it that are not pushed yet. Its checks are of an older commit then. The apps for phones and tablets say it too.
+
+### Changed
+
+- In the details of a session, the bar of the progress and the bar of its steps are higher and further apart. Steps that are done are green there, as in the checklist, so the two bars no longer look like one.
+- **Show the groups side by side** in **Edit Panel…** is now a choice of three, **Show groups**. A list that had its groups side by side shows them one under the other again: choose **Side by side** there once more.
+- On Windows, only the notifications of questions, failed turns and stuck sessions make a sound at first, no longer all of them.
+- On Android and iOS, the page of a session has its two progress bars higher and further apart too, with the steps that are done in green.
+- The line that sums up all pull requests of a session has an icon of its own, two lines that join into an arrow, in the desktop, Android and iOS apps. It had the icon of a branch, so the branches below it looked like more pull requests.
+- The toolbar always has the button that clears all quick filters, with an icon of its own. Before, it was a cross that showed only while a filter was chosen.
+- The bar of a pull request's checks moves while one of them runs, as the bar of a session's progress does. **Animate sessions at work** in the settings turns off both.
+- A session's repositories whose checks run are above the others, in the list, the details and the apps for phones and tablets.
+- The title of every session is bold again, in the desktop app and on phones, so that it is easy to find in compact layouts. A session with news that you have not seen has a blue "New" badge after its title.
+
+### Fixed
+
+- When a session's progress reports or summaries at an interval go on after they paused for a question, its details say again when the next one is due. Before, they said nothing until it came, which a long turn can hold back for a long time.
+- Titles, questions and summaries no longer keep hidden characters, such as those that turn the order of a text around. With them a text could read differently from what it holds.
+- **One click shows the details beside the list** now works in a dashboard whose **Session details** panel is out of sight, such as in a tab at the back. Before, a click then showed the details nowhere.
+- GitLab jobs that wait behind a manual job no longer count as queued once the rest of the pipeline is done. They count as skipped, so the checks reach 100%.
+- The pills of a session stay at the right in a narrow list too, when the layout has them there. Below a width of 600 pixels they went to the left.
+
 ## [1.13.0] - 2026-12-28
 
 ### Added
