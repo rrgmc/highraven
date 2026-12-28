@@ -7,6 +7,7 @@
 #include "ui/layout/CellFactory.h"
 #include "ui/layout/CellFrame.h"
 #include "ui/layout/LayoutView.h"
+#include "ui/layout/TabCount.h"
 
 #include <QApplication>
 #include <QKeySequence>
@@ -123,6 +124,8 @@ private slots:
     void buildsWidgets();
     void sizesOnlyKeepsWidgets();
     void settingsChangeKeepsWidgets();
+    void tabsShowCounts();
+    void countsOnlyInSight();
     void structuralChangeReusesCells();
     void equalRefsKeepOrder();
     void leftoverCellsAreDestroyed();
@@ -755,6 +758,84 @@ void TestLayoutView::settingsChangeKeepsWidgets()
     QCOMPARE(view.cellAt({0, 1, 0}), b);
     QCOMPARE(factory.created, created);
     QCOMPARE(b->property("title").toString(), QStringLiteral("Again"));
+}
+
+// A tab that is to show it has the number of the first list in it.
+void TestLayoutView::tabsShowCounts()
+{
+    FakeFactory factory;
+    factory.frames = true;
+    LayoutView view(&factory);
+    // tabs[ c, h[ d, e ] ]
+    LayoutNode tree = tabs({cell("c"), split(Qt::Horizontal, {cell("d"), cell("e")})});
+    view.setTree(tree);
+    view.resize(600, 300);
+    view.show();
+    QVERIFY(waitForWindowExposed(&view));
+    const QTabBar *bar = qobject_cast<QTabWidget *>(view.widgetAt({}))->tabBar();
+    const auto frameAt = [&](const NodePath &path) {
+        return qobject_cast<CellFrame *>(view.cellAt(path));
+    };
+    frameAt({0})->setItemCount(4);
+    frameAt({1, 1})->setItemCount(12);
+    QCOMPARE(TabCount::at(bar, 0), 0); // not asked for
+    const int width = bar->tabRect(1).width();
+
+    tree = layout::setTabCounted(tree, {}, 1, true);
+    view.setTree(tree);
+    QCOMPARE(TabCount::at(bar, 0), 0);
+    QCOMPARE(TabCount::at(bar, 1), 12); // the first cell has no list
+    QVERIFY(bar->tabRect(1).width() > width);
+    const QWidget *pill = bar->tabButton(1, QTabBar::RightSide);
+    QVERIFY(pill->isVisible());
+    QVERIFY(bar->tabRect(1).contains(pill->geometry()));
+    QCOMPARE(pill->size(), pill->sizeHint());
+
+    frameAt({1, 1})->setItemCount(7);
+    QCOMPARE(TabCount::at(bar, 1), 7);
+    frameAt({1, 1})->setItemCount(0);
+    QCOMPARE(TabCount::at(bar, 1), 0);
+    QCOMPARE(bar->tabRect(1).width(), width);
+    frameAt({1, 1})->setItemCount(std::nullopt); // no list any more
+    QCOMPARE(TabCount::at(bar, 1), 0);
+    frameAt({1, 0})->setItemCount(3);
+    QCOMPARE(TabCount::at(bar, 1), 3);
+
+    // It goes with its tab, and stays when the cell is taken out to be maximized.
+    view.setTree(layout::moveTab(tree, {}, 1, 0));
+    bar = qobject_cast<QTabWidget *>(view.widgetAt({}))->tabBar();
+    QCOMPARE(TabCount::at(bar, 0), 3);
+    QCOMPARE(TabCount::at(bar, 1), 0);
+    view.setTree(layout::setTabCounted(tree, {}, 0, true));
+    bar = qobject_cast<QTabWidget *>(view.widgetAt({}))->tabBar();
+    QCOMPARE(TabCount::at(bar, 0), 4);
+    QWidget *taken = view.detachCell({0});
+    QCOMPARE(TabCount::at(bar, 0), 4);
+    view.reattachCell(taken);
+    QCOMPARE(TabCount::at(bar, 0), 4);
+
+    view.setTree(layout::setTabCounted(view.tree(), {}, 0, false));
+    QCOMPARE(TabCount::at(bar, 0), 0);
+    QCOMPARE(TabCount::at(bar, 1), 3);
+}
+
+// No list counts for tabs that nobody sees.
+void TestLayoutView::countsOnlyInSight()
+{
+    FakeFactory factory;
+    factory.frames = true;
+    LayoutView view(&factory);
+    view.setTree(layout::setTabCounted(tabs({cell("c"), cell("d")}), {}, 1, true));
+    auto *shown = qobject_cast<CellFrame *>(view.cellAt({0}));
+    auto *behind = qobject_cast<CellFrame *>(view.cellAt({1}));
+    shown->setItemCount(1);
+    behind->setItemCount(2);
+    QVERIFY(!behind->isItemCountWanted());
+    view.show();
+    QVERIFY(behind->isItemCountWanted());
+    QVERIFY(!shown->isItemCountWanted());
+    view.hide();
+    QVERIFY(!behind->isItemCountWanted());
 }
 
 QTEST_MAIN(TestLayoutView)

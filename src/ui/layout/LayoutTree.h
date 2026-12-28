@@ -45,6 +45,8 @@ struct LayoutNode {
 
     // Tabs
     std::vector<QString> titles; // one per child
+    // One per child: whether the tab shows how many sessions the list in it has.
+    std::vector<bool> counted;
     int current = 0;
     bool collapseSingle = false;
 
@@ -117,6 +119,10 @@ EditResult moveNode(const LayoutNode &tree, const NodePath &from, const NodePath
                     const DropZone &zone);
 LayoutNode renameTab(const LayoutNode &tree, const NodePath &tabsPath, int index,
                      const QString &title);
+LayoutNode setTabCounted(const LayoutNode &tree, const NodePath &tabsPath, int index,
+                         bool isCounted);
+// False also for a tab that is not there.
+bool isTabCounted(const LayoutNode &tabs, int index);
 LayoutNode moveTab(const LayoutNode &tree, const NodePath &tabsPath, int from, int to);
 LayoutNode setCurrentTab(const LayoutNode &tree, const NodePath &tabsPath, int index);
 LayoutNode setCollapseSingle(const LayoutNode &tree, const NodePath &tabsPath, bool collapse);
@@ -124,11 +130,12 @@ LayoutNode setSizes(const LayoutNode &tree, const NodePath &splitPath,
                     const std::vector<double> &sizes);
 
 // True if both trees have the same nodes and the same panels, by their IDs. It ignores sizes,
-// current tabs, and the titles and settings of panels: none of them needs the widgets rebuilt, and
-// a change of a filter must not rebuild its panel.
+// current tabs, which tabs show a count, and the titles and settings of panels: none of them needs
+// the widgets rebuilt, and a change of a filter must not rebuild its panel.
 bool sameShape(const LayoutNode &a, const LayoutNode &b);
 
-// True if both trees also have the same sizes: what is left is not a layout edit.
+// True if both trees also have the same sizes, and show a count on the same tabs: what is left is
+// not a layout edit.
 bool sameLayout(const LayoutNode &a, const LayoutNode &b);
 
 // Applies the normalization rules of LayoutNormalize.cpp until nothing changes. If track is given,

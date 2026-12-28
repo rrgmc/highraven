@@ -67,7 +67,7 @@ The hook posts this to the watcher on `127.0.0.1`, with the local token:
 
 ### The mod
 
-A mod is a plugin for Claude Code whose module runs inside the session ([what it can see](claude-code.md#mods)). Ours (`src/watcher/ClaudeMod`) only watches. It is installed with the hooks, and without it everything works, as with a Claude Code that is too old for it. It says three things:
+A mod is a plugin for Claude Code whose module runs inside the session ([what it can see](claude-code.md#mods)). Ours (`src/watcher/ClaudeMod`) watches, and adds one row to a menu. It is installed with the hooks, and without it everything works, as with a Claude Code that is too old for it. It says three things:
 
 | News | When | What for |
 |---|---|---|
@@ -75,6 +75,7 @@ A mod is a plugin for Claude Code whose module runs inside the session ([what it
 | `HighRavenDetails` with `cache`: when the prompt cache goes cold (`until`), and how many tokens the next prompt would then write again | after each turn | the section **Tokens** of the details window |
 | `HighRavenDetails` with `agent_id`: a subagent's `task`, the few words that Claude wrote for it, and `parent_id`, the subagent that started it | when one starts | the section **Subagents** there |
 
+- **The row "Open in High Raven"** is in the menu of a right click in the conversation, in Claude's desktop app only. It runs [`highraven-collector open`](#on-demand) with the session's ID, so it takes no turn as `/highraven-open` does. When that fails, the app shows the command's error for a moment. The menu of the session list, with its **Open in**, [takes no row from anybody](claude-code.md#the-menus-of-the-desktop-app). For a session over SSH the window is on the other computer.
 - **It speaks through the hook's program,** started with `--live-only`. So the limit of 200 ms, the token and the pause are the same, and the mod has no connection of its own. Its input is that of a hook, with one of the names above as `hook_event_name`. The task is the only text of the session in it, and is cleaned [as any other](#what-is-hidden-in-a-text).
 - **It is never spooled,** and does not start the watcher: old news of this kind is none.
 - **The state is no event:** nothing goes out for it by itself. The details go out as [`details`](protocol.md#details). An unknown session stays unknown with both.

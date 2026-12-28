@@ -59,6 +59,9 @@ public:
                     TabCommand command);
     void renameTab(const QString &dashboard, const NodePath &tabsPath, int index,
                    const QString &title);
+    // Whether the tab shows how many sessions the first session list in it has.
+    void setTabCounted(const QString &dashboard, const NodePath &tabsPath, int index,
+                       bool isCounted);
 
     // Applies a drop, or a click in the list of panel types. False if it is not possible there.
     bool drop(const QString &dashboard, const DropTarget &target, const DragPayload &payload);

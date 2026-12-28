@@ -27,6 +27,8 @@ public:
     void setSettings(const QJsonObject &settings) override;
     QJsonObject settings() const override { return m_model->settings().toJson(); }
     QString counts() const override;
+    std::optional<int> itemCount() const override { return m_model->sessionCount(); }
+    void setItemCountWanted(bool isWanted) override { m_model->setCounting(isWanted); }
     void edit() override;
     void fillCellMenu(QMenu *menu) override; // the layouts
     bool hasSession(const QString &session) const override { return m_model->letsIn(session); }

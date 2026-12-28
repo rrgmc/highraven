@@ -52,7 +52,9 @@ SkillSetup skillFor(const AppPaths &paths, const AgentFolder &folder)
 
 AgentHooks::Setup hookSetup(const AppPaths &paths)
 {
-    return {.hook = programFile(u"highraven-hook"_s), .dataOption = paths.arguments()};
+    return {.hook = programFile(u"highraven-hook"_s),
+            .dataOption = paths.arguments(),
+            .collector = programFile(u"highraven-collector"_s)};
 }
 
 void add(AgentChange &all, const FileChange &one)

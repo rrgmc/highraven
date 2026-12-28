@@ -73,6 +73,10 @@ signals:
     // turned on now, the drag goes on as if it had been on.
     void draggedOverLocked();
 
+protected:
+    void showEvent(QShowEvent *event) override;
+    void hideEvent(QHideEvent *event) override;
+
 private:
     struct Private;
     std::unique_ptr<Private> d;

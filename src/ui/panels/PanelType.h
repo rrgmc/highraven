@@ -78,6 +78,12 @@ public:
     // A few words for the header, such as "3 running". Empty for none.
     virtual QString counts() const { return {}; }
 
+    // How many sessions its list has, for the tab that the panel is in. None for a panel that is no
+    // session list. countsChanged() tells of a change of it too.
+    virtual std::optional<int> itemCount() const { return std::nullopt; }
+    // Whether a tab shows it. Then it is kept up to date while the panel is hidden too.
+    virtual void setItemCountWanted(bool /*isWanted*/) {}
+
     // A small widget for the header, such as a filter button. The panel keeps it.
     virtual QWidget *headerWidget() { return nullptr; }
 

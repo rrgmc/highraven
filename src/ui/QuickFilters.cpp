@@ -231,13 +231,13 @@ QuickFilters::QuickFilters(CollectorData &data, ToolBarLook look, QWidget *paren
     m_agents = add(fieldOf(GroupLevel::Agent, icons::Icon::Agent));
     m_clear = new QToolButton(this);
     m_clear->setObjectName(u"clearQuickFilters"_s);
-    m_clear->setIcon(icons::icon(icons::Icon::Close));
+    m_clear->setIcon(icons::icon(icons::Icon::FilterClear));
     m_clear->setIconSize(QSize(kIcon, kIcon));
     m_clear->setAutoRaise(true);
     if (look == ToolBarLook::Names)
         AppStyle::setRaised(m_clear);
     m_clear->setFocusPolicy(Qt::TabFocus);
-    m_clear->setToolTip(tr("Clear the quick filters"));
+    m_clear->setToolTip(tr("Clear Quick Filters"));
     m_clear->setAccessibleName(m_clear->toolTip());
     row->addWidget(m_clear);
     row->addStretch(1);
@@ -254,7 +254,7 @@ void QuickFilters::showChosen()
 {
     for (QuickFilterButton *button : std::as_const(m_buttons))
         button->showChosen();
-    m_clear->setVisible(!m_data.quickFilter().isEmpty());
+    m_clear->setEnabled(!m_data.quickFilter().isEmpty()); // in its place, so that nothing moves
     showOffered();
     updateGeometry();
     fit();
@@ -287,7 +287,7 @@ void QuickFilters::showOffered()
 
 int QuickFilters::widthWith(Names names) const
 {
-    int width = m_clear->isHidden() ? 0 : m_clear->sizeHint().width() + kSpacing;
+    int width = m_clear->sizeHint().width() + kSpacing;
     for (const QuickFilterButton *button : m_buttons) {
         if (!button->isHidden())
             width += kSpacing + button->widthWith(names == Names::All ||
