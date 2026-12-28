@@ -1587,6 +1587,41 @@ private slots:
         QVERIFY(shows(arranged(), "feature-branch"));
     }
 
+    // The summaries are folded in every list, on top of the layout, which stays.
+    void foldingSummaries()
+    {
+        start();
+        Session session = live->data().find(two->key())->session;
+        session.summary = "Something was done.";
+        session.summaryAt = live->now();
+        const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
+        const auto arranged = [&] {
+            live->data().put(session);
+            QCoreApplication::processEvents();
+            return delegate->arrange(indexOf(list(), "Second"), 800, 800,
+                                     delegate->styleOf(*list()));
+        };
+        const auto shows = [](const RowDrawing &drawing, const QString &text) {
+            return std::ranges::any_of(
+                drawing.parts, [&](const RowPart &part) { return part.text.contains(text); });
+        };
+        const RowDrawing with = arranged();
+        QVERIFY(shows(with, "Something was done."));
+
+        const QJsonObject settings = panel->settings();
+        live->data().setFoldsSummaries(true);
+        const RowDrawing folded = arranged();
+        QVERIFY(!shows(folded, "Something was done."));
+        QVERIFY(folded.height < with.height);
+        QCOMPARE(delegate->heightOf(indexOf(list(), "Second"), 800, delegate->styleOf(*list())),
+                 folded.height);
+        QCOMPARE(live->data().layouts().set().standard().look, SessionLook());
+        QCOMPARE(panel->settings(), settings);
+
+        live->data().setFoldsSummaries(false);
+        QCOMPARE(arranged().height, with.height);
+    }
+
     // What each line below the title is about can be told from its icon, and the icons are in one
     // column.
     void iconsOfLines()
