@@ -82,7 +82,7 @@ class HighRaven : Application() {
         val folder = noBackupFilesDir
         localNetwork = LocalNetwork(this)
         collectors = CollectorList(folder.resolve("collectors.json"), TokenSeal(KeystoreKeys()))
-        copies = LastCopies(folder.resolve("copies")) { collectors.state.value[it] != null }
+        copies = LastCopies(folder.resolve("copies")) { collectors.state.value.mayKeep(it) }
         pause = Pause(folder.resolve("pause.json"))
         board = LiveBoard(scope, collectors, copies, networkChanges(this), localNetwork::mayReach, pausedSince = pause.since)
         pairing = PairingDesk(scope, collectors, localNetwork::mayReach, ::deviceName)

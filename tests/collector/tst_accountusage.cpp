@@ -163,6 +163,27 @@ private slots:
         QVERIFY(board->usage().current().isEmpty());
     }
 
+    void keepsOnlySoManyOfAMachine()
+    {
+        TestBoard board;
+        fromDesktop(board, reading(kNoon - 2h, 10, u"desktops"_s));
+        const int most = int(AccountUsage::kMostOfMachine);
+        for (int i = 0; i < most + 5; ++i)
+            fromLaptop(board, reading(kNoon - 1h + std::chrono::seconds(i), 20, u"a%1"_s.arg(i)));
+        for (int i = 0; i < 2; ++i) {
+            QStringList accounts;
+            for (const UsageReading &one : board->usage().current())
+                accounts.append(one.accountId);
+            QCOMPARE(accounts.size(), most + 1);
+            QVERIFY(accounts.contains(u"desktops"_s)); // the oldest, but another machine's
+            QVERIFY(!accounts.contains(u"a4"_s) && accounts.contains(u"a5"_s));
+            board.reopen();
+        }
+        // One that is known already takes no place of another.
+        fromLaptop(board, reading(kNoon, 30, u"a5"_s));
+        QCOMPARE(board->usage().current().size(), most + 1);
+    }
+
     void goesWithItsMachine()
     {
         TestBoard board;
@@ -186,9 +207,8 @@ private slots:
                   "'broken' BEGIN SELECT RAISE(ABORT, 'broken'); END"_s);
         const QSignalSpy changed(&board->usage(), &AccountUsage::changed);
         QVERIFY_THROWS_EXCEPTION(
-            StoreError,
-            board->usage().take({reading(kNoon, 20), reading(kNoon, 20, u"broken"_s)}, kLaptop,
-                                u"laptop"_s));
+            StoreError, board->usage().take({reading(kNoon, 20), reading(kNoon, 20, u"broken"_s)},
+                                            kLaptop, u"laptop"_s));
         for (int i = 0; i < 2; ++i) {
             QCOMPARE(board->usage().current().size(), 1);
             QCOMPARE(board->usage().current().first().limits.first().used, std::optional(10));

@@ -60,7 +60,7 @@ const QList<ApiRoute> &apiRoutes()
         {"DELETE", u"/pairing"_s, Owner},
         {"PUT", u"/pairing/{id}"_s, Owner},
         {"GET", u"/forges"_s, Viewer},
-        {"GET", u"/forges/access"_s, Viewer},
+        {"GET", u"/forges/access"_s, Everything},
         {"GET", u"/forges/tokens"_s, Everything},
         {"POST", u"/forges/tokens"_s, Everything},
         {"PUT", u"/forges/tokens/{id}"_s, Everything},

@@ -199,7 +199,7 @@ void PairMachineDialog::showState(const PairingState &state)
                         : request.isViewer
                             ? tr("Refuse it when the numbers differ, or when nobody is at that "
                                  "device. Once paired, it sees every session, can hide one and "
-                                 "set its category, and gets the tokens for GitHub and GitLab.")
+                                 "set its category.")
                             : tr("Refuse it when the numbers differ, or when nobody is at that "
                                  "machine. Once paired, it sees every session and gets the tokens "
                                  "for GitHub and GitLab."));

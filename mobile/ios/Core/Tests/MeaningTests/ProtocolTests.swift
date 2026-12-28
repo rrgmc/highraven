@@ -10,7 +10,6 @@ import Testing
     @Test func theStream() throws {
         #expect(StreamEvent(event: "reset", data: "") == .reset)
         #expect(StreamEvent(event: "activity", data: "{}") == .activityChanged)
-        #expect(StreamEvent(event: "forge_access", data: "{}") == .forgeAccessChanged)
         #expect(StreamEvent(event: "removed", data: "{}") == .removed)
         #expect(
             StreamEvent(event: "handled", data: #"{"notices": [7, "8", 5000000000]}"#)

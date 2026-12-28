@@ -8,6 +8,7 @@ import com.rangelreale.highraven.connection.Address
 import com.rangelreale.highraven.live.Board
 import com.rangelreale.highraven.live.CollectorNotice
 import com.rangelreale.highraven.live.HandledNotices
+import com.rangelreale.highraven.meaning.Fingerprint
 import com.rangelreale.highraven.meaning.isSettled
 import com.rangelreale.highraven.store.CollectorList
 import java.io.File
@@ -84,8 +85,9 @@ class Notices(
             }
         }
         scope.launch {
-            collectors.state.filter { it.isLoaded }.map { it.all.map { one -> one.fingerprint.text } }.distinctUntilChanged()
-                .collect { paired -> system.withdraw { it.collector !in paired } }
+            collectors.state.filter { it.isLoaded }
+                .map { it.all.map { one -> one.fingerprint }.filter(it::mayKeep).map(Fingerprint::text) }.distinctUntilChanged()
+                .collect { kept -> system.withdraw { it.collector !in kept } }
         }
         scope.launch {
             var wasPaused = false

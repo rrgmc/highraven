@@ -67,6 +67,16 @@ class FeedDeskTest {
         job.cancelAndJoin()
     }
 
+    @Test
+    fun nothingStaysWhenThisDeviceWasRemoved() = test {
+        val desk = desk()
+        val job = launch { desk.follow(atTop) }
+        desk.waitForNumbers(250 downTo 151)
+        board.state.value = BoardState(SampleBoard.connected.collector, Link.Removed, isLoaded = true)
+        desk.state.waitFor { it == LoadedFeed() }
+        job.cancelAndJoin()
+    }
+
     /** Whoever is there needs nothing older, and it is asked for again when it is wanted. */
     @Test
     fun atTheTopOnlyThePageOfTheNewestIsAskedFor() = test {

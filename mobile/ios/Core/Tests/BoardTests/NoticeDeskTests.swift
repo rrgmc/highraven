@@ -275,9 +275,12 @@ import Testing
         try await told("claude:2 needs_input", "claude:1 needs_input")
         try await settle()
         #expect(system.notices.count == 2)
-        // One that this device is paired with no more.
-        try list.remove(laptop)
+        // One that has taken this device off its list, and stays in the list here.
+        list.end(laptop, .removed)
         try await shows("claude:1 needs_input")
+        // One that this device is paired with no more.
+        try list.remove(home)
+        try await shows()
         withExtendedLifetime(desk) {}
     }
 

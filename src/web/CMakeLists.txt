@@ -3,6 +3,7 @@
 highraven_add_library(highraven_web
     AccessibilityGuard.h
     ChromeFolders.h
+    DownloadMark.h
     PageDialog.cpp PageDialog.h
     SessionPage.cpp SessionPage.h
     SessionPages.cpp SessionPages.h
@@ -15,11 +16,12 @@ target_link_libraries(highraven_web PUBLIC
 
 if(WIN32)
     target_sources(highraven_web PRIVATE
-        AccessibilityGuard.cpp ChromeFolders.cpp WorkingFolder_windows.cpp)
+        AccessibilityGuard.cpp ChromeFolders.cpp DownloadMark_windows.cpp WorkingFolder_windows.cpp)
 elseif(APPLE)
     target_sources(highraven_web PRIVATE
-        AccessibilityGuard_mac.mm ChromeFolders_mac.cpp WorkingFolder.cpp)
+        AccessibilityGuard_mac.mm ChromeFolders_mac.cpp DownloadMark_mac.cpp WorkingFolder.cpp)
+    target_link_libraries(highraven_web PRIVATE "-framework CoreServices")
 else()
     target_sources(highraven_web PRIVATE
-        AccessibilityGuard.cpp ChromeFolders.cpp WorkingFolder.cpp)
+        AccessibilityGuard.cpp ChromeFolders.cpp DownloadMark.cpp WorkingFolder.cpp)
 endif()

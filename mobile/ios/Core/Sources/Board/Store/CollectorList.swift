@@ -48,6 +48,11 @@ public struct Collectors: Hashable, Sendable {
     }
 
     public subscript(_ fingerprint: Fingerprint) -> PairedCollector? { all.first { $0.fingerprint == fingerprint } }
+
+    /// Whether its sessions may stay on this device: not once it was taken off that collector's list.
+    public func mayKeep(_ fingerprint: Fingerprint) -> Bool {
+        self[fingerprint].map { $0.ended != .removed } ?? false
+    }
 }
 
 /// The paired collectors, in one file, with their tokens in the Keychain.
@@ -89,7 +94,7 @@ public final class CollectorList {
         // done for a file that cannot be read now, whose tokens are still good.
         if case .nothing = stored { try? tokens.removeAll(but: []) }
         if case .unreadable = stored { isUnreadable = true } else { isUnreadable = false }
-        if json != nil { try? tokens.removeAll(but: Set(all.map(\.fingerprint))) }
+        if json != nil { try? tokens.removeAll(but: Set(all.filter { $0.ended != .removed }.map(\.fingerprint))) }
         set(all, shown: Fingerprint(text: json?.text("shown") ?? ""))
     }
 
@@ -139,15 +144,22 @@ public final class CollectorList {
         change(state.all, shown: fingerprint)
     }
 
-    /// It may be at these too now. They come first, and the older ones stay behind them.
+    /// It may be at these too now, and has just answered at the first. That one comes first. The others
+    /// come after those known already, as only the link names them, and it proves nothing.
     public func addAddresses(_ addresses: [Address], of fingerprint: Fingerprint) {
         changeOne(fingerprint) {
-            $0.addresses = Array((addresses + $0.addresses).withoutRepeats.prefix(Self.mostAddresses))
+            $0.addresses = Array(
+                (addresses.prefix(1) + $0.addresses + addresses).withoutRepeats.prefix(Self.mostAddresses))
         }
     }
 
+    /// The token of a device that was removed opens nothing any more, so it goes.
     public func end(_ fingerprint: Fingerprint, _ ended: PairedCollector.Ended) {
-        changeOne(fingerprint) { $0.ended = ended }
+        changeOne(fingerprint) {
+            $0.ended = ended
+            if ended == .removed { $0.token = nil }
+        }
+        if ended == .removed { try? tokens.remove(of: fingerprint) }
     }
 
     /// With its token.

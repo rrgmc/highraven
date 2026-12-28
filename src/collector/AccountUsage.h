@@ -25,6 +25,8 @@ public:
 
     // From then on a reading is deleted.
     static constexpr std::chrono::days kKeep{7};
+    // Of one machine, far more than anybody has. Its oldest readings go first.
+    static constexpr std::size_t kMostOfMachine = 50;
 
     AccountUsage(Store &store, Clock clock, QObject *parent = nullptr);
 
@@ -52,6 +54,8 @@ private:
     };
 
     void tellChange();
+    // Those of `machine` that are too many with `news`.
+    QList<Key> tooMany(const std::map<Key, UsageReading> &news, qint64 machine) const;
 
     Store &m_store;
     const Clock m_clock;

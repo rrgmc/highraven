@@ -152,6 +152,7 @@ private slots:
     void aNoteAloneIsAMark_data() { directions(); }
     void aNoteAloneIsAMark();
     void switchesCountEachForItself();
+    void keepsOnlySoManySwitches();
     void aFavoriteIsOneOnBoth_data() { directions(); }
     void aFavoriteIsOneOnBoth();
     void aLevelThatOnlyOneHas_data() { directions(); }
@@ -382,6 +383,32 @@ void AttentionMarksTest::switchesCountEachForItself()
     QCOMPARE(both.primary->session(s.key()).switches, QStringList{u"other"_s});
     QCOMPARE(saidOf(both.primary, s), saidOf(both.secondary, s));
     QVERIFY(both.isSettled());
+}
+
+// Of switches that the board does not have, as those of a newer collector.
+void AttentionMarksTest::keepsOnlySoManySwitches()
+{
+    Script s(u"s1"_s);
+    Pair both;
+    both.apply({s.turn(kNoon)});
+    QList<SessionMark> marks;
+    for (int i = 0; i < 100; ++i) {
+        SessionMark mark{s.key(), SessionMark::Kind::Switch, false, std::nullopt, kNoon + 1min};
+        mark.id = u"new%1"_s.arg(i);
+        mark.isOn = true;
+        marks.append(mark);
+    }
+    both.setTime(kNoon + 1min);
+    both.primary->takeSecondaryMarks(marks, kLaptop);
+    QCOMPARE(both.primary->marksAfter(0, kLaptop).marks.size(), 32);
+    // One that is there still changes.
+    marks.first().isOn = false;
+    marks.first().at = kNoon + 2min;
+    both.setTime(kNoon + 2min);
+    both.primary->takeSecondaryMarks({marks.first()}, kLaptop);
+    const QList<SessionMark> now = both.primary->marksAfter(0, kLaptop).marks;
+    QCOMPARE(now.size(), 32);
+    QVERIFY(now.contains(marks.first()));
 }
 
 void AttentionMarksTest::aFavoriteIsOneOnBoth()

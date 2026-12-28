@@ -1,0 +1,4 @@
+- windows: `DownloadMark_windows.cpp` was never compiled. Look at `tst_downloadmark`.
+- windows: that a folder on a server, and an SVG that names a file there, are left alone was tested on macOS only. Look at `tst_pushedtags`, `tst_sessiontext` and `tst_iconfinder`.
+- android: that a malformed address does not end the app was seen in `LiteralAddressTest` on the JVM only, not in the emulator.
+- sanitizers: the end of a download in `WebProfiles.cpp` runs a function of ours that outlives the question where to save it. Neither the address nor the thread sanitizer ran.

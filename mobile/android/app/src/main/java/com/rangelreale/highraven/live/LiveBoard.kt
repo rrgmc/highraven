@@ -229,6 +229,11 @@ class LiveBoard(
             return
         }
         val about = ShownCollector(shown.fingerprint, shown.name, collectors.all.size > 1)
+        if (shown.ended == Ended.Removed) {
+            told.value = BoardState(about, Link.Removed, isLoaded = true)
+            withContext(Dispatchers.IO) { copies.sweep() }
+            return
+        }
         if (told.value.collector?.fingerprint == shown.fingerprint) {
             told.update { it.copy(collector = about) }
         } else {
@@ -238,7 +243,6 @@ class LiveBoard(
         val ended = shown.ended
         when {
             ended is Ended.Moved -> setLink(Link.Moved(ended.primary))
-            ended is Ended.Removed -> setLink(Link.Removed)
             shown.token == null -> setLink(Link.KeyLost)
             paused != null -> setLink(Link.Paused(paused))
             !looks -> setLink(Link.Closed)
@@ -383,8 +387,6 @@ class LiveBoard(
                     mark { it.without(change.ids) }
                 }
                 StreamEvent.ActivityChanged -> happened.tryEmit(Unit)
-                // Nothing here uses it yet.
-                StreamEvent.ForgeAccessChanged -> Unit
                 else -> if (loading?.isActive == true) meanwhile += change else apply(change)
             }
         }

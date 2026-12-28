@@ -18,6 +18,7 @@ import com.rangelreale.highraven.meaning.ChosenLook
 import com.rangelreale.highraven.meaning.SessionFilter
 import com.rangelreale.highraven.newKey
 import com.rangelreale.highraven.sampleAttention
+import com.rangelreale.highraven.store.BoardData
 import com.rangelreale.highraven.store.CollectorList
 import com.rangelreale.highraven.store.Ended
 import com.rangelreale.highraven.store.LastCopies
@@ -75,7 +76,7 @@ class LiveBoardTest {
     private val collector = FakeCollector()
     private val closing = mutableListOf<AutoCloseable>(collector)
     private val list by lazy { CollectorList(File(folder.root, "collectors.json"), TokenSeal(MemoryKeys())) }
-    private val copies by lazy { LastCopies(File(folder.root, "copies")) { list.state.value[it] != null } }
+    private val copies by lazy { LastCopies(File(folder.root, "copies")) { list.state.value.mayKeep(it) } }
     private val network = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
 
     @Volatile
@@ -187,7 +188,6 @@ class LiveBoardTest {
         collector.sessions = """{"sessions": [${session(9, "All new")}]}"""
         stream.event("reset")
         board.titles("All new")
-        assertFalse("${collector.asked}", collector.asked.any { "forges/access" in it })
     }
 
     /** They are many, so only while something shows them, and never on disk. */
@@ -625,6 +625,22 @@ class LiveBoardTest {
         board.tryNow()
         kotlinx.coroutines.delay(300)
         assertEquals(before, collector.requests)
+    }
+
+    /** What it showed of the sessions goes, from the screen and from the disk. */
+    @Test
+    fun aRemovedDeviceKeepsNoSessions() = test {
+        pair()
+        collector.sessions = """{"sessions": [${session(1, "Shop")}]}"""
+        val board = board()
+        board.setLookedAt(true)
+        val stream = connected(board)
+        board.titles("Shop")
+        waitUntil("the copy is written") { copies.read(collector.fingerprint) != null }
+        stream.event("removed")
+        board.state.waitFor { it.link == Link.Removed && it.data == BoardData() && it.dataAt == null }
+        waitUntil("the copy is deleted") { File(folder.root, "copies").list().orEmpty().isEmpty() }
+        assertEquals(collector.name, list.state.value.shown?.name) // to pair again
     }
 
     @Test

@@ -48,7 +48,7 @@ The agent, project, machine and account of a session are [pills](design.md#a-ses
 
 The icon of a pill can be an image of my own, such as a project's logo. **Customize Pills…** has two buttons for it, beside the one for the icon set:
 
-- **Image File…** takes any image: PNG, SVG, ICO, ICNS, WebP, JPEG, GIF, BMP, and Android's vector drawables and adaptive icons.
+- **Image File…** takes any image: PNG, SVG, ICO, ICNS, WebP, JPEG, GIF, BMP, and Android's vector drawables and adaptive icons. An SVG shows without what it names in other files, which are never opened (`ImageFile` in `src/ui/style`).
 - **Find in Folder…** asks for a folder and lists the images in it that look like its icon, the likeliest first. It has favdir's rules (`ui/style/IconFinder.h`): files named like `icon`, `logo`, `favicon` or the folder, files in folders named that way, and an Android app's `ic_launcher`. It goes a few levels deep, and skips hidden folders and those of builds and dependencies.
 
 For a project with a session on this computer, both begin in its folder.

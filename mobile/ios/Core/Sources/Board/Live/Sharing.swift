@@ -44,10 +44,14 @@ func watch<Value: Equatable>(_ read: () -> Value, _ take: (Value) -> Void) async
 /// before that is not known.
 struct Reach: Equatable {
     var isLive: Bool
+    /// This device was taken off its list, so nothing of it stays.
+    var isRemoved: Bool
     var since: Instant?
 
     init(_ state: BoardState, _ collector: Fingerprint) {
-        isLive = state.isLive && state.collector?.fingerprint == collector
+        let isShown = state.collector?.fingerprint == collector
+        isLive = isShown && state.isLive
+        isRemoved = isShown && state.link == .removed
         since = state.dataAt
     }
 }

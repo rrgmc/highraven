@@ -914,6 +914,8 @@ HttpResponse Api::marksRoute(const HttpRequest &request, const Access &access)
               const QJsonValue value = bodyOf(request).value("marks"_L1);
               if (!value.isArray())
                   refuse(u"\"marks\" is not a list"_s);
+              if (value.toArray().size() > SessionMark::kMostInRequest)
+                  refuse(u"\"marks\" has too many entries"_s);
               QList<SessionMark> marks;
               for (const auto &entry : value.toArray()) {
                   QString error;
@@ -1289,7 +1291,7 @@ HttpResponse Api::forgeRoute(const HttpRequest &request, const Access &access)
     if (request.path == "/forges/access"_L1) {
         return byMethod(request,
                         {{"GET", [&] {
-                              // Its primary's owner did not pair those computers, or phones.
+                              // Its primary's owner did not pair those computers.
                               if (m_settings.running().isSecondary() && access.isOtherComputer) {
                                   return failure(403, "forbidden"_L1,
                                                  u"a secondary gives no tokens"_s);
@@ -1300,10 +1302,7 @@ HttpResponse Api::forgeRoute(const HttpRequest &request, const Access &access)
     const auto tokens = [this](int status = 200) {
         return json({{"tokens"_L1, toJsonArray(m_forges.tokens())}}, status);
     };
-    const auto noteChange = [this] {
-        m_settings.noteChange();
-        m_stream.tellForgeAccess();
-    };
+    const auto noteChange = [this] { m_settings.noteChange(); };
     if (request.path == "/forges/tokens"_L1) {
         return byMethod(request, {{"GET", [&] { return tokens(); }},
                                   {"POST", [&] {

@@ -2,6 +2,9 @@
 // Copyright (c) 2026 Rangel Reale, MIT license: licenses/favdir.txt
 #include "ui/style/IconFinder.h"
 
+#include "ui/style/ImageIcon.h"
+
+#include <QBuffer>
 #include <QDir>
 #include <QFile>
 #include <QImage>
@@ -50,6 +53,82 @@ private slots:
         m_root = m_tmp.filePath(QStringLiteral("myproj"));
         QDir(m_root).removeRecursively();
         QVERIFY(QDir().mkpath(m_root));
+    }
+
+    // Such as one on a server, which Windows would sign in to.
+    void anSvgOpensNoOtherFile_data()
+    {
+        QTest::addColumn<QByteArray>("before");
+        QTest::addColumn<QByteArray>("inside");
+        const QByteArray image = "<image width='8' height='8' %1='%2'/>";
+        const auto linked = [&image](const char *attribute, const char *link) {
+            return QByteArray(image).replace("%1", attribute).replace("%2", link);
+        };
+        QTest::newRow("a path") << QByteArray() << linked("xlink:href", "FOLDER/red.png");
+        QTest::newRow("without a prefix") << QByteArray() << linked("href", "FOLDER/red.png");
+        QTest::newRow("beside it") << QByteArray() << linked("xlink:href", "red.png");
+        QTest::newRow("an address")
+            << QByteArray() << linked("xlink:href", "file://FOLDER/red.png");
+        QTest::newRow("in an entity") << QByteArray("<!DOCTYPE svg [<!ENTITY at 'FOLDER'>]>")
+                                      << linked("xlink:href", "&at;/red.png");
+        const QByteArray other =
+            "<svg xmlns='http://www.w3.org/2000/svg' "
+            "xmlns:xlink='http://www.w3.org/1999/xlink' width='8' height='8'>" +
+            linked("xlink:href", "FOLDER/red.png") + "</svg>";
+        QTest::newRow("in an SVG that it holds") << QByteArray() << QByteArray("NESTED" + other);
+        QTest::newRow("a style sheet")
+            << QByteArray("<?xml-stylesheet type=\"text/css\" href=\"FOLDER/red.css\"?>")
+            << QByteArray();
+        // Qt does not take it for an SVG by its first bytes then, and reads it as one by its name.
+        QTest::newRow("after many spaces")
+            << QByteArray(200, ' ') << linked("xlink:href", "FOLDER/red.png");
+    }
+
+    void anSvgOpensNoOtherFile()
+    {
+        QFETCH(QByteArray, before);
+        QFETCH(QByteArray, inside);
+        const QByteArray folder = m_root.toUtf8();
+        QImage red(8, 8, QImage::Format_ARGB32);
+        red.fill(Qt::red);
+        QVERIFY(red.save(m_root + QStringLiteral("/red.png")));
+        writeFile(m_root + QStringLiteral("/red.css"), "rect { fill: #ff0000 }");
+        inside.replace("FOLDER", folder);
+        if (inside.startsWith("NESTED"))
+            inside = "<image width='8' height='8' xlink:href='data:image/svg+xml;base64," +
+                     inside.sliced(6).toBase64() + "'/>";
+        const QString path = m_root + QStringLiteral("/icon.svg");
+        writeFile(path, before.replace("FOLDER", folder) +
+                            "<svg xmlns='http://www.w3.org/2000/svg' "
+                            "xmlns:xlink='http://www.w3.org/1999/xlink' width='8' height='8'>"
+                            "<rect width='8' height='8' fill='#0000ff'/>" +
+                            inside + "</svg>");
+        const QImage image = imageicon::read(path, 8);
+        QVERIFY(!image.isNull());
+        QCOMPARE(image.pixelColor(4, 4), QColor(Qt::blue));
+        QCOMPARE(iconfinder::imageSizes(path), QList<QSize>{QSize(8, 8)});
+    }
+
+    void anSvgKeepsWhatItHolds()
+    {
+        QImage red(8, 8, QImage::Format_ARGB32);
+        red.fill(Qt::red);
+        QByteArray png;
+        QBuffer buffer(&png);
+        buffer.open(QIODevice::WriteOnly);
+        QVERIFY(red.save(&buffer, "PNG"));
+        const QString path = m_root + QStringLiteral("/icon.svg");
+        writeFile(path, "<?xml version='1.0'?><!-- one --><s:svg "
+                        "xmlns:s='http://www.w3.org/2000/svg' "
+                        "xmlns:l='http://www.w3.org/1999/xlink' "
+                        "xmlns:xlink='http://www.w3.org/1999/xlink' width='16' height='8'>"
+                        "<s:defs><s:rect id='a' width='8' height='8' fill='#0000ff'/></s:defs>"
+                        "<s:use xlink:href='#a'/><s:image x='8' width='8' height='8' "
+                        "xlink:href='data:image/png;base64," +
+                            png.toBase64() + "'/></s:svg>");
+        const QImage image = imageicon::read(path, 16);
+        QCOMPARE(image.pixelColor(4, 8), QColor(Qt::blue));
+        QCOMPARE(image.pixelColor(12, 8), QColor(Qt::red));
     }
 
     void ranksLikelyIconsFirst()

@@ -270,6 +270,7 @@ What differs here, by our code:
 - **Closing any handle on a file gives up all the `fcntl` locks of the process on it,** on macOS and Linux. SQLite uses those, so never open a database that is in use, also not to change its mode.
 - **On macOS a file has a list of users too,** which goes before its mode, and a new file can inherit one from its folder. Our files lose such a list, unless it only forbids (not tried there yet). On Linux mode 600 closes that list as well.
 - Paths in hook input on Windows have backslashes.
+- **`QDir::cleanPath("//server/share")` gives `/server/share`** on macOS and Linux (Qt 6.10.3), so whether a path leads to a server has to be asked before it is cleaned.
 - **Windows signs in to a server** as soon as a program looks at a path on it (`\\server\share`), and waits seconds for one that is not there. Never look at such a path just because a text names it.
 
 ## Local sockets
@@ -356,6 +357,7 @@ The app is made for API 37, with OkHttp 5.3.2. What names no version was seen on
 - **With the app in front and the screen on, a stream stays open:** 50 minutes over Wi-Fi without an end, until the app was left.
 - **A change of network:** the default network's callback told of it at once. When the phone's Wi-Fi came back, the stream was there 0.5 s later, and the full list 2.6 s later. Over mobile data the collector's local address only ran into the time limit, as expected. In the emulator, where both networks reached it, the stream was back after 0.1 s (mobile) and 0.9 s (Wi-Fi).
 - **In the background a stream lives 5 s** (Android 17, the phone on its charger, with the screen on). Both times the system then ended it with `Software caused connection abort`, and new connections failed like one to a computer that is off. Later it froze the app, with no more lines in its log. The app was still there after 10 minutes. Back in front, it was connected 0.1 s after a new try, and had the full list 0.5 and 1.9 s after. So close the stream on leaving, and open a new one on coming back without waiting for the old one to fail.
+- **`InetAddress.getByName()` looks up what is no valid address,** also a text with colons in it that looks like one of IPv6, and on the main thread that ends the app (from the documentation and a JVM test, not tried on a device). So `literalAddress()` checks the form first.
 - **A link `highraven:session/<id>`** opens the app, and the one that runs gets it in `onNewIntent` (`singleTask`). The colon in the session's ID needs no encoding.
 - **A link without `//` has no host and no path,** so an intent filter for `highraven:pair?…` matches it with `android:sspPrefix="pair?"` (Android 14).
 - **The Keystore's keys go with the app's data, not with its files** (Android 14): with the files put back after `pm clear`, the sealed token could not be opened, and the app asked to pair again.
@@ -601,6 +603,8 @@ Seen on macOS 27.3 with Qt 6.10.3, for the [window color](design.md#window-color
 - With `AUTOMOC`, list `TrayIcon.h` among the sources: moc finds a header by itself only beside a source of the same name, and `TrayIcon_mac.mm` is not one.
 - `QSystemTrayIcon::messageClicked` does not say which message it was.
 - **Tooltips take text that looks like HTML for HTML**, with no way to turn it off (Qt 6.10.3). An `<img>` in a name from another computer would be fetched, on Windows also from a file server. So every tooltip with such a text goes through `dialogs::plainToolTip()`. A `QLabel` and a `QMessageBox` need `setTextFormat(Qt::PlainText)`, which in a `QMessageBox` also reaches the informative text, whichever of the two is set first.
+- **`QUrl::host()` gives a name with its Unicode letters** (Qt 6.10.3), such as a Cyrillic "а" in place of the Latin one. Show `host(QUrl::FullyEncoded)` where the name says whom to trust.
+- **QtSvg opens the files that an SVG names** (Qt 6.10.3): an `<image>` with a path, also of a server on Windows, and style sheets. `ImageFile` reads an SVG without them.
 - Check again after every Qt upgrade whatever needed a workaround.
 - **`QSettings` with an organization's name** always uses the system's own format, so on Windows the registry, whatever `setDefaultFormat` says. Only a `QSettings()` without arguments follows it (M1).
 - **`QCommandLineParser` shows a message box** for `--version` and for errors in a program without a console on Windows. The programs read their common options themselves, before the application object, so `--version` also works with no display.
@@ -611,6 +615,7 @@ Seen with Qt 6.10.3 in Mirante Pages, and taken over from there for [the pages o
 
 - **Windows: the program ends when Qt WebEngine starts in `C:\Windows\System32`,** the working folder that the Explorer gives a program which it starts by its path. `leaveSystemFolder()` changes the folder first.
 - **macOS: a click in a page can end the program** while another one reads its windows through accessibility: Qt takes the table of a table's cell without looking whether there is one. `installAccessibilityGuard()` wraps that method. After an upgrade of Qt, look whether it still needs to.
+- **A download gets no mark of the internet** (seen on macOS 27.3: no `com.apple.quarantine`), so Gatekeeper and SmartScreen would not look at it. `markAsDownload()` sets it.
 - **A profile that gets its folder after it was made** first makes one in the system's folder for the app's data. `QWebEngineProfileBuilder` (Qt 6.9) takes the folder at once.
 - **The window blinks when it gets its first web page.** The page needs a window that is drawn through the GPU, so Qt makes the system's window anew ([QTBUG-136743](https://bugreports.qt.io/browse/QTBUG-136743)). What was set on that window outside Qt is gone, so `MainWindow` sets **Stay on Top**, the move to the current Space and the one area of title bar and toolbars again on `QEvent::WinIdChange`.
 - **macOS: Qt WebEngine looks into Google Chrome's folders when it starts,** for Widevine, the module for copy-protected video. One of them is in `~/Library/Application Support`, so macOS 27.3 refuses it and shows "Data Access Blocked" with High Raven's name. With `--widevine-path` Qt looks only at the place that this names. `leaveChromeFoldersAlone()` gives one that cannot exist, through `QTWEBENGINE_CHROMIUM_FLAGS`.

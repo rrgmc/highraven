@@ -6,6 +6,7 @@
 #include "protocol/PillLook.h"
 #include "ui/style/AndroidIcon.h"
 #include "ui/style/IconFinder.h"
+#include "ui/style/ImageFile.h"
 
 #include <QBuffer>
 #include <QCoreApplication>
@@ -28,7 +29,8 @@ QImage readImage(const QString &path, int target)
 {
     if (path.endsWith(".xml"_L1, Qt::CaseInsensitive))
         return androidicon::render(path, target);
-    QImageReader reader(path);
+    ImageFile file(path);
+    QImageReader &reader = file.reader();
     reader.setAutoTransform(true);
     if (reader.imageCount() > 1) {
         const QList<QSize> sizes = iconfinder::imageSizes(path);
@@ -47,10 +49,8 @@ QImage readImage(const QString &path, int target)
     }
     // Vector images are sharp at any size when asked for it up front.
     const QSize natural = reader.size();
-    if (reader.format() == "svg" || reader.format() == "svgz") {
-        if (natural.isValid() && !natural.isEmpty())
-            reader.setScaledSize(natural.scaled(target, target, Qt::KeepAspectRatio));
-    }
+    if (reader.format() == "svg" && natural.isValid() && !natural.isEmpty())
+        reader.setScaledSize(natural.scaled(target, target, Qt::KeepAspectRatio));
     return reader.read();
 }
 

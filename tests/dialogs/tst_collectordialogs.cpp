@@ -352,7 +352,7 @@ void CollectorDialogsTest::saysThatAViewerAsks()
     state.request = {u"r2"_s, u"phone"_s, u"123456"_s, false, false, true};
     there.showState(state);
     QVERIFY(textOf(there, u"text"_s).contains("\"phone\", a phone or tablet"_L1));
-    QVERIFY(textOf(there, u"note"_s).contains("tokens for GitHub"_L1));
+    QVERIFY(!textOf(there, u"note"_s).contains("GitHub"_L1)); // it gets no such token
     QCOMPARE(textOf(there, u"number"_s), u"123456"_s);
     QVERIFY(button(there, u"allow"_s)->isVisible());
     QVERIFY(!there.findChild<QCheckBox *>(u"secondary"_s)->isVisible());
@@ -375,7 +375,7 @@ void CollectorDialogsTest::saysThatAViewerAsks()
     answerNext(u"confirmRemove"_s, QMessageBox::DestructiveRole, question);
     button(dialog, u"removeMachine"_s)->click();
     QTRY_COMPARE(found->topLevelItemCount(), 0);
-    QVERIFY2(question->contains("revoke them there"_L1), qPrintable(*question));
+    QVERIFY2(!question->contains("GitHub"_L1), qPrintable(*question)); // it never got those tokens
 }
 
 // For the app of a phone or tablet: there while pairing is open, and gone when it is not.

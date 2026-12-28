@@ -54,12 +54,13 @@ data class LastCopy(
 
 /**
  * The last copy of each collector's board, a file each. They hold titles, questions and summaries,
- * so they are in the app's own storage alone, and go when their collector does.
+ * so they are in the app's own storage alone, and go when their collector does, or takes this device
+ * off its list.
  */
 class LastCopies(
     private val folder: File,
-    /** Whether this device still has that collector. */
-    private val isPaired: (Fingerprint) -> Boolean,
+    /** Whether this device may keep what that collector told it. */
+    private val mayKeep: (Fingerprint) -> Boolean,
 ) {
     @Synchronized
     fun read(fingerprint: Fingerprint): LastCopy? {
@@ -75,18 +76,18 @@ class LastCopies(
         return LastCopy(json.time("at") ?: return null, data)
     }
 
-    /** Writes nothing for a collector that has left the list meanwhile. */
+    /** Writes nothing for a collector whose copy may not stay. */
     @Synchronized
     fun write(fingerprint: Fingerprint, copy: LastCopy) {
-        if (isPaired(fingerprint)) writeWhole(fileOf(fingerprint), jsonOf(copy).toString())
+        if (mayKeep(fingerprint)) writeWhole(fileOf(fingerprint), jsonOf(copy).toString())
     }
 
-    /** Deletes those of every collector that this device has no more. */
+    /** Deletes those that may not stay. */
     @Synchronized
     fun sweep() {
         folder.listFiles().orEmpty().forEach { file ->
             val fingerprint = Fingerprint.fromText(file.name.removeSuffix(".json"))
-            if (fingerprint == null || !isPaired(fingerprint)) file.delete()
+            if (fingerprint == null || !mayKeep(fingerprint)) file.delete()
         }
     }
 

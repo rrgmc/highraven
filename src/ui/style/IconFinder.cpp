@@ -3,6 +3,7 @@
 #include "ui/style/IconFinder.h"
 
 #include "ui/style/AndroidIcon.h"
+#include "ui/style/ImageFile.h"
 
 #include <QDir>
 #include <QFileInfo>
@@ -133,7 +134,7 @@ int formatScore(const QString &suffix)
         return macOS ? 8 : 10;
     if (suffix == "icns"_L1)
         return macOS ? 10 : 8;
-    if (suffix == "svg"_L1 || suffix == "svgz"_L1)
+    if (suffix == "svg"_L1)
         return 10;
     if (suffix == "png"_L1)
         return 6;
@@ -176,11 +177,11 @@ struct Candidate {
 
 QList<QSize> iconfinder::imageSizes(const QString &path)
 {
-    QImageReader reader(path);
-    const int count = std::max(reader.imageCount(), 1);
+    const int count = std::max(ImageFile(path).reader().imageCount(), 1);
     QList<QSize> sizes;
     for (int i = 0; i < count; ++i) {
-        QImageReader one(path);
+        ImageFile file(path);
+        QImageReader &one = file.reader();
         if (i > 0 && !one.jumpToImage(i)) {
             sizes.append(QSize());
             continue;
@@ -196,8 +197,7 @@ QList<QSize> iconfinder::imageSizes(const QString &path)
 QStringList iconfinder::readableSuffixes()
 {
     static const QStringList iconFormats{
-        u"png"_s,  u"svg"_s, u"svgz"_s, u"ico"_s, u"icns"_s,
-        u"webp"_s, u"jpg"_s, u"jpeg"_s, u"gif"_s, u"bmp"_s,
+        u"png"_s, u"svg"_s, u"ico"_s, u"icns"_s, u"webp"_s, u"jpg"_s, u"jpeg"_s, u"gif"_s, u"bmp"_s,
     };
     QSet<QString> supported;
     for (const QByteArray &format : QImageReader::supportedImageFormats())

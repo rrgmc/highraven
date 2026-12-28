@@ -29,7 +29,7 @@ What was seen on real devices is in [platforms.md](platforms.md#phones-and-table
 | First APK | Pairing, Now, a first view of the sessions, the details, and the notifications with their service. The rest of the phone app follows in later ones | Decided |
 | Wide layouts on Android | After iOS, since the real tablet is an iPad. Until then a wide window has the phone's layout | Decided |
 | A [new primary](one-app.md#when-the-primary-is-gone-for-good) | The phone pairs again with it, by its code. It has no events to lose | Decided |
-| Tokens for GitHub and GitLab | A phone may get them, [as a paired computer's UI does](protocol.md#the-tokens-for-a-paired-computer): read only, not from a secondary, and in memory alone | Decided |
+| Tokens for GitHub and GitLab | A phone does not get them (2026-12-28). It could before, but its app never used them, and a phone is lost more easily than a computer | Decided |
 | Pairing | A QR code says where the primary is and which key it has; then the same six digits and two yeses as [any machine](design.md#pairing-a-machine) | Decided |
 | Collector shown | Chosen by hand, and kept | Decided |
 | Oldest Android | Android 14 | Decided |
@@ -273,7 +273,7 @@ The desktop finds collectors by [UDP broadcast](collector.md#discovery). On iOS 
 
 Built, and described in [protocol.md](protocol.md#a-viewers-token): `"kind": "viewer"` in `start`, one `viewer_token` from `collect`, and `GET /stream?only=notices`. What the app has to do with it:
 
-- **A lost phone** is taken off with **Remove** under **Paired machines…**, where viewers are marked as such. Its tokens for GitHub and GitLab are then revoked at GitHub and GitLab.
+- **A lost phone** is taken off with **Remove** under **Paired machines…**, where viewers are marked as such. It shows nothing of the board from its next connection on, and deletes its last copy then.
 
 ## What a viewer may do
 
@@ -285,16 +285,15 @@ Built. Decided by its token in `AccessList`, as for the others, with [each reque
 | follow the live stream, with its notices, or the notices alone | claim notices, so it never counts as [the computer in use](collector.md#the-computer-in-use) |
 | say that it [follows](protocol.md#following) this collector | read or change the settings |
 | archive a session, set it aside, set its [level and switches](protocol.md#attention), set its category, change [the look of a pill](pills.md) | change the categories themselves, or a project's default |
-| get the tokens for GitHub and GitLab, to read with, where a paired computer does | add, change or remove one |
-| remove itself | see, pair or remove other machines |
+| remove itself | get, add, change or remove a token for GitHub or GitLab |
+| | see, pair or remove other machines |
 
 It is a right of its own in `Access`, never `everything` with exceptions: a new request is then closed to viewers until the table of routes opens it.
 
 **On the device:**
 
 - The token is in the Keychain, or encrypted with a key from the Android Keystore.
-- **The tokens for GitHub and GitLab are in memory alone,** in no file, no log and no backup. The app asks for them again when it starts and when the stream says `forge_access`, and forgets them when the collector refuses it or another one is shown.
-- The last copy of the sessions holds titles, questions and summaries. It is in the app's own storage and left out of backups. Removing the collector deletes it.
+- The last copy of the sessions holds titles, questions and summaries. It is in the app's own storage and left out of backups. It is deleted when the collector is removed, and when the collector answers that this device was taken off its list. What shows of the sessions, the activity and the hours goes then too, with the notifications. A phone that never connects again keeps its copy.
 
 ## Notifications
 
@@ -517,7 +516,6 @@ What other work leaves for the app is in the bullets `- ios:` of `untested.d/`.
    - **A list is a `ScrollView`, not a `List`,** as a `List` does not say which row is at its top. `KeptScroll` keeps that row, and `TouchWatch` holds changes back while a finger is on the list.
    - **The icons** come from `resources/icons/icons.tsv`, which the project takes from there. `pathSteps` in `Meaning` reads their paths, and a test reads all of them.
    - **Session layouts** are under **Collectors**, and the form of a view leads there too.
-   - **The tokens for GitHub and GitLab** are not used, as on Android.
 5. **The notifications,** while the app is open: asked for once after the first pairing, one for each session, and gone when the matter is settled. A tap opens the details, and so does the link in ntfy's message. The app says plainly that nothing comes while it is closed, and that ntfy can do that. The licenses are here too.
 
    **Built** (December 2026): what shows and what is settled is in `Core`, as `NoticeDesk`, `NoticeMemory` (`notices.json`) and `isSettled`. The app has `SystemNotices`, which is all that asks the system, and the pages for the question, the notifications and the licenses. It was tried in the simulator of an iPhone with iOS 27.0, against an invented collector: the question after the first pairing and not after the second, a notice over Now and over another session, one that takes the place of the one before, and one that goes when its matter is settled, also while the app was away. A notice and a link opened the right session with the app open and closed, one of another collector offered to show that one, and bad links did nothing. On a real iPad with iPadOS 17, **Open the settings** led to the app's page. A notice first came there without a banner while the app was open, and a list froze after a touch: [both were faults with that version](platforms.md#ios). With both mended, the banner of a real question showed over the open app, and its row went on once it was answered on the computer. ntfy's own app was not tried.

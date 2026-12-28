@@ -96,7 +96,28 @@ internal fun decoded(text: String): String? {
 }
 
 private val Ipv4 = Regex("(0|[1-9][0-9]{0,2})\\.(0|[1-9][0-9]{0,2})\\.(0|[1-9][0-9]{0,2})\\.(0|[1-9][0-9]{0,2})")
-private val Ipv6 = Regex("[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*")
+private val Ipv6Group = Regex("[0-9A-Fa-f]{1,4}")
+
+private fun isIpv4(text: String) = Ipv4.matchEntire(text)?.groupValues?.drop(1)?.all { it.toInt() <= 255 } == true
+
+/** How many of the eight groups these are. Null when one is none. IPv4 at the end of the address takes the place of two. */
+private fun groupsIn(text: String, isEnd: Boolean): Int? {
+    if (text.isEmpty()) return 0
+    val groups = text.split(':')
+    val hasIpv4 = isEnd && isIpv4(groups.last())
+    if (!(if (hasIpv4) groups.dropLast(1) else groups).all(Ipv6Group::matches)) return null
+    return groups.size + (if (hasIpv4) 1 else 0)
+}
+
+private fun isIpv6(text: String): Boolean {
+    if (':' !in text) return false
+    val sides = text.split("::") // which stands for one group at least
+    return when (sides.size) {
+        1 -> groupsIn(text, isEnd = true) == 8
+        2 -> (groupsIn(sides[0], isEnd = false) ?: 8) + (groupsIn(sides[1], isEnd = true) ?: 8) < 8
+        else -> false
+    }
+}
 
 /**
  * The address that a text writes out, or null for a name and for what is neither. It never asks the
@@ -107,7 +128,8 @@ fun literalAddress(text: String): InetAddress? {
         val bytes = numbers.groupValues.drop(1).map { it.toInt() }
         return if (bytes.all { it <= 255 }) InetAddress.getByAddress(ByteArray(4) { bytes[it].toByte() }) else null
     }
-    if (!Ipv6.matches(text)) return null
+    // Android looks up whatever is no address, such as "192.0.2.10:47611", as a name.
+    if (!isIpv6(text)) return null
     return try {
         // IPv4 written as IPv6 comes back as IPv4, which is no address to connect to.
         InetAddress.getByName(text) as? Inet6Address

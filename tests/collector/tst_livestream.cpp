@@ -532,8 +532,8 @@ void LiveStreamTest::tellsWhichAccountsThereAre()
     QCOMPARE(last(phone), server.get(u"/accounts"_s).json);
 }
 
-// docs/protocol.md, "A viewer's token": the board and the notices, and that the tokens for GitHub
-// and GitLab changed, which it may ask for. Not that a setting did, which it may not read.
+// docs/protocol.md, "A viewer's token": the board and the notices, and nothing of a
+// setting or a token for GitHub or GitLab that changed, which it may not read.
 void LiveStreamTest::tellsAViewerWhatItMayRead()
 {
     Script s(u"s1"_s);
@@ -559,6 +559,8 @@ void LiveStreamTest::tellsAViewerWhatItMayRead()
              200);
     server.machines.add({u"desk"_s, TokenHash::of("another"), TokenHash::of("one more"), false});
     QTRY_VERIFY(ui.count("settings") >= 1 && ui.count("notice") == 1);
+    QTRY_COMPARE(phone.count("notice"), 1);
+    const qsizetype settings = ui.count("settings");
     QCOMPARE(server
                  .send("POST", u"/forges/tokens"_s,
                        {{"host"_L1, "github.com"_L1},
@@ -566,20 +568,18 @@ void LiveStreamTest::tellsAViewerWhatItMayRead()
                         {"token"_L1, "SECRET-1"_L1}})
                  .status,
              201);
-    QTRY_COMPARE(phone.count("forge_access"), 1);
+    QTRY_VERIFY(ui.count("settings") > settings);
     QSet<QByteArray> events;
     for (const Reader::Message &message : phone.messages()) {
         events.insert(message.event);
         QVERIFY(!QJsonDocument(message.data).toJson().contains("SECRET-1"));
     }
     QCOMPARE(events, (QSet<QByteArray>{"reset", "session", "categories", "looks", "usage",
-                                       "activity", "forges", "notice", "forge_access"}));
+                                       "activity", "forges", "notice"}));
     for (const Reader::Message &message : phone.messages()) {
         if (message.event == "usage")
             QCOMPARE(message.data, server.get(u"/usage"_s).json);
     }
-    QCOMPARE(phone.messages().last().data, QJsonObject());
-    QCOMPARE(ui.count("forge_access"), 0); // it hears it as `settings`
     // No app for phones shows how busy a computer is, so no message about it wakes one.
     QCOMPARE(phone.count("load"), 0);
     QCOMPARE(ui.count("load"), 1);
@@ -603,7 +603,6 @@ void LiveStreamTest::givesTheNoticesAlone()
     server.board->apply({s.turn(kNoon)});
     server.board->addCategory(u"Work"_s, {});
     server.board->tellForgeTroubles();
-    server.stream.tellForgeAccess();
     const Notice first = server.board->addNotice(aNotice(kNoon));
     for (const Reader *reader : {&std::as_const(phone), &ui}) {
         QTRY_COMPARE(reader->count("notice"), 1);
