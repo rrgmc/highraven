@@ -4,7 +4,9 @@ private let maxText = 160
 private let maxCount = 1_000_000
 /// The longest time that a report may give, 7 days: more is no rough figure of a session's work.
 private let maxSeconds = 7 * 24 * 60 * 60
-/// How long a report that is out of date still shows.
+/// How long a report shows at most once I asked something else, counted from the report: so many of its
+/// intervals, or this time for one that names none.
+private let intervalsShown = 3
 private let outdatedReportShows = 60 * 60
 
 /// How far a session says that it is, when it is asked (docs/protocol.md, "Progress"). It sends what it has
@@ -138,7 +140,7 @@ extension Session {
     /// It stopped before its list was done. What it reported since says more, on a line of its own.
     public func hasUnfinishedTasks(now: Instant) -> Bool {
         state != .working && state != .ended && tasks.completed < tasks.count
-            && (progressAt.orOldest < tasksAt.orOldest || currentReport(now: now) == nil)
+            && (progressAt.orOldest < tasksAt.orOldest || reportToShow(now: now) == nil)
     }
 
     /// I asked it something after it reported its progress. A prompt of its own goes on with the same work.
@@ -157,14 +159,12 @@ extension Session {
         wasAskedSinceReport && now >= progressAt.orOldest.adding(seconds: 2 * (progress?.everySeconds ?? 0))
     }
 
-    /// What it reported, unless that has been out of date for a while.
+    /// What it reported. Once I asked something else, one of 100% is dropped at once, as it says nothing of
+    /// that, and any other after a while (docs/protocol.md, "Progress").
     public func reportToShow(now: Instant) -> SessionProgress? {
-        isProgressOutdated(now: now.adding(seconds: -outdatedReportShows)) ? nil : progress
-    }
-
-    /// One that was all done says nothing of what I asked since.
-    private func currentReport(now: Instant) -> SessionProgress? {
-        wasAskedSinceReport && progress?.percent == 100 ? nil : reportToShow(now: now)
+        guard let progress, wasAskedSinceReport else { return progress }
+        let shows = progress.everySeconds > 0 ? intervalsShown * progress.everySeconds : outdatedReportShows
+        return progress.percent == 100 || now >= progressAt.orOldest.adding(seconds: shows) ? nil : progress
     }
 
     /// How many seconds it may still need, by what it reported (docs/protocol.md, "Progress"). Nil when it did
@@ -214,7 +214,7 @@ extension Session {
     private func listOrReport(now: Instant) -> ShownProgress? {
         // In another state the list says where it stopped, not what goes on.
         let step = state == .working ? tasks.current : nil
-        let report = currentReport(now: now)
+        let report = reportToShow(now: now)
         // What may be out of date gives way to the other.
         guard let report else { return step.map(shownTasks) }
         guard let step, !tasksMayBeOutOfDate else { return shown(report, now: now) }

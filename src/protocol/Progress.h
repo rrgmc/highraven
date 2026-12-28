@@ -56,7 +56,9 @@ struct ReportSchedule {
 // out.
 std::optional<ReportSchedule> scheduleAfter(Time at, int everySeconds, Time until, Time now);
 
-// How long a report that is out of date still shows.
+// How long a report shows at most once I asked something else, counted from the report: so many of
+// its intervals, or this time for one that names none.
+inline constexpr int kIntervalsShown = 3;
 inline constexpr std::chrono::hours kOutdatedReportShows{1};
 
 // The share of `done` in `total`, rounded down: only what is all done is 100 %.

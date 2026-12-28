@@ -197,21 +197,26 @@
       "expected": {"source": "report", "percent": 60, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": true, "left_s": null, "at_least": false, "steps": null}
     },
     {
-      "name": "one that is out of date is dropped after an hour",
+      "name": "one without an interval is dropped an hour after it",
       "why": "The work that it tells of may be long over.",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "my_prompt_at": "2026-12-18T11:50:00.000Z", "progress": {"percent": 60}, "progress_at": "2026-12-18T11:00:00.000Z"}},
       "expected": null
     },
     {
       "name": "one at an interval, just before it is dropped",
-      "why": "It is out of date only after two intervals, and the hour begins then.",
-      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "my_prompt_at": "2026-12-18T11:50:00.000Z", "progress": {"percent": 60, "every_seconds": 900}, "progress_at": "2026-12-18T10:31:00.000Z"}},
+      "why": "It shows for three intervals, and is out of date after two.",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "my_prompt_at": "2026-12-18T11:50:00.000Z", "progress": {"percent": 60, "every_seconds": 900}, "progress_at": "2026-12-18T11:16:00.000Z"}},
       "expected": {"source": "report", "percent": 60, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": true, "left_s": null, "at_least": false, "steps": null}
     },
     {
-      "name": "one at an interval is dropped too",
-      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "my_prompt_at": "2026-12-18T11:50:00.000Z", "progress": {"percent": 60, "every_seconds": 900}, "progress_at": "2026-12-18T10:30:00.000Z"}},
+      "name": "one at an interval is dropped after three",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "my_prompt_at": "2026-12-18T11:50:00.000Z", "progress": {"percent": 60, "every_seconds": 900}, "progress_at": "2026-12-18T11:15:00.000Z"}},
       "expected": null
+    },
+    {
+      "name": "one at a long interval shows for more than an hour",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "my_prompt_at": "2026-12-18T11:50:00.000Z", "progress": {"percent": 60, "every_seconds": 3600}, "progress_at": "2026-12-18T09:01:00.000Z"}},
+      "expected": {"source": "report", "percent": 60, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": true, "left_s": null, "at_least": false, "steps": null}
     },
     {
       "name": "an old report stays while nothing else was asked",
