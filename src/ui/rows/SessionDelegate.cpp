@@ -1,11 +1,11 @@
 #include "ui/rows/SessionDelegate.h"
 
+#include "dialogs/Colors.h"
 #include "ui/data/NoticeMarks.h"
 #include "ui/data/Texts.h"
 #include "ui/rows/BusyMotion.h"
 #include "ui/rows/SessionLines.h"
 #include "ui/rows/SessionParts.h"
-#include "ui/style/Colors.h"
 
 #include <algorithm>
 #include <chrono>

@@ -1,6 +1,6 @@
 #include "ui/dashboard/EditBar.h"
 
-#include "ui/style/Colors.h"
+#include "dialogs/Colors.h"
 
 #include <QHBoxLayout>
 #include <QLabel>

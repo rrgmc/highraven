@@ -1,7 +1,7 @@
 #include "ui/rows/RowDrawing.h"
 
+#include "dialogs/Colors.h"
 #include "ui/rows/BusyMotion.h"
-#include "ui/style/Colors.h"
 #include "ui/style/IconLibrary.h"
 
 #include <QLinearGradient>

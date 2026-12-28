@@ -1,7 +1,7 @@
 #include "ui/sessions/SessionSide.h"
 
+#include "dialogs/Card.h"
 #include "ui/sessions/SessionView.h"
-#include "ui/style/Card.h"
 #include "ui/style/Icons.h"
 
 #include <QHBoxLayout>

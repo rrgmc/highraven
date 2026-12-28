@@ -1,10 +1,10 @@
 #include "ui/rows/SessionColumns.h"
 
+#include "dialogs/Colors.h"
 #include "ui/data/SessionColumnModel.h"
 #include "ui/data/SessionContext.h"
 #include "ui/rows/SessionColumnView.h"
 #include "ui/rows/SessionDelegate.h"
-#include "ui/style/Colors.h"
 
 #include <QDropEvent>
 #include <QPainter>

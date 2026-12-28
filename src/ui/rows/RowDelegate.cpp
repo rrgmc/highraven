@@ -1,7 +1,7 @@
 #include "ui/rows/RowDelegate.h"
 
+#include "dialogs/Colors.h"
 #include "dialogs/PlainText.h"
-#include "ui/style/Colors.h"
 
 #include <QAbstractItemView>
 #include <QHelpEvent>
