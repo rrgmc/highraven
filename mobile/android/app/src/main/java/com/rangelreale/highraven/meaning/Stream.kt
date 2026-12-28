@@ -15,8 +15,6 @@ sealed interface StreamEvent {
     data object ActivityChanged : StreamEvent
     data class ForgeTroublesChanged(val troubles: List<ForgeTrouble>) : StreamEvent
 
-    /** The tokens for GitHub and GitLab that the app has may be old. */
-    data object ForgeAccessChanged : StreamEvent
     data class Noticed(val notice: Notice) : StreamEvent
 
     /** The IDs of notices that I acted on at some device, so that no other one needs to show them. */
@@ -53,7 +51,6 @@ fun streamEventOf(event: String, data: String): StreamEvent? {
         "accounts" -> read(::accountsFrom)?.let(StreamEvent::AccountsChanged)
         "activity" -> StreamEvent.ActivityChanged
         "forges" -> read(::forgeTroublesFrom)?.let(StreamEvent::ForgeTroublesChanged)
-        "forge_access" -> StreamEvent.ForgeAccessChanged
         "notice" -> read(Notice::fromJson)?.let(StreamEvent::Noticed)
         "handled" -> read { StreamEvent.NoticesHandled(it.longs("notices").toSet()) }
         "waiting" -> read(Waiting::fromJson)?.let(StreamEvent::WaitingChanged)

@@ -17,7 +17,6 @@ class ProtocolTest {
     fun theStream() {
         assertEquals(StreamEvent.Reset, streamEventOf("reset", ""))
         assertEquals(StreamEvent.ActivityChanged, streamEventOf("activity", "{}"))
-        assertEquals(StreamEvent.ForgeAccessChanged, streamEventOf("forge_access", "{}"))
         assertEquals(StreamEvent.Removed, streamEventOf("removed", "{}"))
         assertEquals(
             StreamEvent.WaitingChanged(Waiting(setOf("claude:s1", "codex:s2"), setOf("claude:s3"))),

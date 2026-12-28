@@ -3,6 +3,7 @@ package com.rangelreale.highraven
 import com.rangelreale.highraven.live.Board
 import com.rangelreale.highraven.live.BoardState
 import com.rangelreale.highraven.live.FoundSession
+import com.rangelreale.highraven.live.Link
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.Timeline
 import java.time.Instant
@@ -140,7 +141,7 @@ class SessionDesk(
 
         suspend fun run() = coroutineScope {
             launch {
-                board.state.map { state -> Triple(state.isLoaded && isShown(state), state.isLive, inCopy(state)) }
+                board.state.map { state -> listOf(state.isLoaded && isShown(state), state.link == Link.Removed, state.isLive, inCopy(state)) }
                     .distinctUntilChanged()
                     .collect { take(board.state.value) }
             }
@@ -156,6 +157,11 @@ class SessionDesk(
             if (!isShown(state)) {
                 copy = null
                 change(target) { OpenSession(target, OpenSession.Found.OtherCollector) }
+                return
+            }
+            if (state.link == Link.Removed) {
+                copy = null
+                change(target) { OpenSession(target, OpenSession.Found.Unknown) }
                 return
             }
             val session = inCopy(state)

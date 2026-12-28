@@ -1,5 +1,6 @@
 package com.rangelreale.highraven.notices
 
+import com.rangelreale.highraven.connection.isNoticeId
 import com.rangelreale.highraven.meaning.Fingerprint
 import com.rangelreale.highraven.meaning.flag
 import com.rangelreale.highraven.meaning.jsonObjectOf
@@ -50,7 +51,8 @@ class NoticeMemory(private val file: File) {
     fun load() {
         val json = readWhole(file)?.let(::jsonObjectOf) ?: return
         shown += json.texts("shown").takeLast(MOST_SHOWN)
-        place = json.obj("read").let { Place(it.text("collector"), it.text("id")) }.takeIf { it.id.isNotEmpty() }
+        place = json.obj("read").let { Place(it.text("collector"), it.text("id")) }
+            .takeIf { it.id.isNotEmpty() && isNoticeId(it.id) }
         isOffered = json.flag("offered")
         isRefused = json.flag("refused")
         told.value = json.flag("background")
