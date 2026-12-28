@@ -1279,20 +1279,21 @@ struct Pictures {
         });
         auto *panel = window.findChild<SessionListPanel *>();
         using Mark = SessionLook::Mark;
+        const SessionLook inWords = testing::onOneLine({.state = Mark::Label, .summary = false});
+        SessionLook below = inWords;
+        below.title = SessionLook::Title::Below;
         panel->setSettings({{"group", QJsonArray()}});
-        testing::useLook(panels.data, {.summary = false});
+        testing::useLook(panels.data, inWords);
         take(window, "sessions-second-status");
-        testing::useLook(panels.data, {.state = Mark::Symbol, .summary = false});
+        testing::useLook(panels.data, testing::onOneLine({.summary = false}));
         take(window, "sessions-second-status-state-symbols");
-        testing::useLook(panels.data, {.title = SessionLook::Title::Below, .summary = false});
+        testing::useLook(panels.data, below);
         take(window, "sessions-title-below");
-        const SessionLook byTitle{
-            .state = Mark::Symbol, .title = SessionLook::Title::BelowWithState, .summary = false};
-        testing::useLook(panels.data, byTitle);
+        testing::useLook(panels.data, {.summary = false});
         take(window, "sessions-state-by-title");
         window.resize(560, 800);
         take(window, "sessions-state-by-title-narrow");
-        testing::useLook(panels.data, {.title = SessionLook::Title::Below, .summary = false});
+        testing::useLook(panels.data, below);
         take(window, "sessions-title-below-narrow");
         SessionLook left = testing::everyPart();
         left.title = SessionLook::Title::Below;
@@ -1305,16 +1306,15 @@ struct Pictures {
         testing::useLook(panels.data, left);
         take(window, "sessions-pills-left-beside");
         window.resize(560, 800);
-        testing::useLook(panels.data, {.summary = false});
+        testing::useLook(panels.data, inWords);
         take(window, "sessions-second-status-narrow");
         testing::useLook(panels.data,
-                         {.state = Mark::Symbol, .status = Mark::Symbol, .summary = false});
+                         testing::onOneLine({.status = Mark::Symbol, .summary = false}));
         take(window, "sessions-symbols-narrow");
         window.resize(1200, 760);
         take(window, "sessions-symbols");
-        testing::useLook(panels.data, {.state = Mark::Symbol,
-                                       .context = SessionLook::Context::Hidden,
-                                       .lastActivity = false});
+        testing::useLook(panels.data, testing::onOneLine({.context = SessionLook::Context::Hidden,
+                                                          .lastActivity = false}));
         take(window, "sessions-state-symbols-no-numbers");
         testing::useLook(panels.data, {});
         SessionDetails *details = panels.windows.open("claude:prices");

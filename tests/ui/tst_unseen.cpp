@@ -92,7 +92,7 @@ private slots:
         }
 
         // Of a long one, no more is cut than has no room, and what is at the right stays there.
-        session.title = QStringLiteral("A title that is far too long for its line ").repeated(6);
+        session.title = QStringLiteral("A title that is far too long for its line ").repeated(9);
         const RowDrawing longBold = drawn(session, width);
         session.unseenSince = kNoTime;
         const RowDrawing longPlain = drawn(session, width);

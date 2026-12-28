@@ -217,6 +217,40 @@ private slots:
         QVERIFY(rowsOf(&dialog).contains("example/site"));
     }
 
+    // docs/design.md, "Old projects".
+    void leavesOutOldProjects()
+    {
+        addOldProject();
+        start();
+        QVERIFY(live->data().hasLooks());
+        {
+            PillsDialog dialog(live->data());
+            dialog.show();
+            auto *search = dialog.findChild<QLineEdit *>("search");
+            QVERIFY(rowsOf(&dialog).contains("example/shop"));
+            QVERIFY(!rowsOf(&dialog).contains("example/try"));
+            QVERIFY(search->placeholderText().contains("old projects"));
+            search->setText("try");
+            QCOMPARE(rowsOf(&dialog), (QStringList{"Projects", "example/try"}));
+            // One that was changed stays, so that it is seen before OK.
+            dialog.findChild<QRadioButton *>("showsIcon")->click();
+            search->clear();
+            QVERIFY(rowsOf(&dialog).contains("example/try"));
+            dialog.findChild<QRadioButton *>("showsName")->click();
+            search->setText("shop");
+            search->clear();
+            QVERIFY(!rowsOf(&dialog).contains("example/try"));
+        }
+        {
+            // It is what the window was opened for.
+            PillsDialog dialog(live->data(), {{GroupLevel::Project, "example/try"}});
+            QVERIFY(rowsOf(&dialog).contains("example/try"));
+        }
+        live->board().setLook({"project", "example/try", {{}, PillLook::Shows::Icon, {}}});
+        PillsDialog dialog(live->data());
+        QVERIFY(rowsOf(&dialog).contains("example/try"));
+    }
+
     void keepsThePillsThatFailed()
     {
         start();

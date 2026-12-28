@@ -119,7 +119,6 @@ data class SessionLayouts(
                 "compact",
                 "Compact",
                 SessionLook(
-                    state = SessionLook.Mark.Symbol,
                     status = SessionLook.Mark.Symbol,
                     account = SessionLook.Field.Hidden,
                     progress = SessionLook.Progress.Count,
@@ -135,7 +134,6 @@ data class SessionLayouts(
                 "calm",
                 "Calm",
                 SessionLook(
-                    state = SessionLook.Mark.Symbol,
                     account = SessionLook.Field.Hidden,
                     machine = SessionLook.Field.Hidden,
                     progress = SessionLook.Progress.Hidden,
@@ -150,7 +148,6 @@ data class SessionLayouts(
                 "pull_requests",
                 "Pull requests",
                 SessionLook(
-                    state = SessionLook.Mark.Symbol,
                     account = SessionLook.Field.Hidden,
                     machine = SessionLook.Field.Hidden,
                     progress = SessionLook.Progress.Hidden,

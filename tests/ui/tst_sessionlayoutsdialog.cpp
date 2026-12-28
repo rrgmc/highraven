@@ -1,5 +1,6 @@
 // The window "Session Layouts" with its commands, the dialog that changes one layout, and the
 // preview of both. Nothing here has a collector.
+#include "PanelTestHelpers.h"
 #include "dialogs/AppStyle.h"
 #include "support/Wait.h"
 #include "ui/data/SessionLayouts.h"
@@ -312,7 +313,7 @@ private slots:
     // The two forms of a real list, whatever the size of the window.
     void wideAndNarrow()
     {
-        edit({});
+        edit(testing::onOneLine());
         for (const QSize &size : {QSize(1240, 740), QSize(900, 600), QSize(1800, 1000)}) {
             dialog->resize(size);
             find<QRadioButton>("previewWide")->click();
@@ -600,8 +601,8 @@ private:
         return delegate->arrange(view->model()->index(row, 0), view->viewport()->width(),
                                  view->width(), delegate->styleOf(*view));
     }
-    // All that is drawn, as a text to compare. Without the times of day in the tooltips: each dialog
-    // has those of its own making, which can be a second later.
+    // All that is drawn, as a text to compare. Without the times of day in the tooltips: each
+    // dialog has those of its own making, which can be a second later.
     QString drawn() const
     {
         QCoreApplication::processEvents(); // the size of the list

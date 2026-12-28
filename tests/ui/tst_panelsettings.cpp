@@ -190,6 +190,20 @@ private slots:
         QVERIFY(form.filter().isEmpty());
     }
 
+    // docs/design.md, "Old projects".
+    void filterFormLeavesOutOldProjects()
+    {
+        addOldProject();
+        const auto archived = live->data().needArchived();
+        QVERIFY(live->connect());
+        QCOMPARE(chipsOf(FilterForm(live->data(), {}), "filterProject"),
+                 (QStringList{"example/shop", "example/site"}));
+        SessionFilter filter;
+        filter.project.exclude = {"example/try"};
+        QCOMPARE(chipsOf(FilterForm(live->data(), filter), "filterProject"),
+                 (QStringList{"example/shop", "example/site", "-example/try"}));
+    }
+
     void groupEditor()
     {
         GroupEditor editor({GroupLevel::Project, GroupLevel::Machine});

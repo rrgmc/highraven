@@ -36,6 +36,7 @@ private slots:
     void labelsOrSymbols()
     {
         start({{"group", QJsonArray()}});
+        useLook(live->data(), onOneLine());
         session = live->data().find(two->key())->session;
         session.state = SessionState::Working;
         session.status = {Kind::Working, Reason::None, {}, {}};
@@ -45,14 +46,14 @@ private slots:
         QCOMPARE(labels(), (QStringList{"Working", "PR blocked"}));
         QVERIFY(symbols().empty());
 
-        useLook(live->data(), {.state = Mark::Symbol});
+        useLook(live->data(), onOneLine({.state = Mark::Symbol}));
         QCOMPARE(labels(), (QStringList{"Working", "PR blocked"}));
         QCOMPARE(symbols().size(), size_t(1));
         QCOMPARE(symbols()[0].symbol, Symbol::Circle);
         QCOMPARE(symbols()[0].color, colorOf(SessionState::Working));
         QVERIFY(symbols()[0].toolTip.startsWith("Working"));
 
-        useLook(live->data(), {.status = Mark::Symbol});
+        useLook(live->data(), onOneLine({.state = Mark::Label, .status = Mark::Symbol}));
         QCOMPARE(labels(), QStringList{"Working"});
         QCOMPARE(symbols().size(), size_t(1));
         QCOMPARE(symbols()[0].symbol, Symbol::Square);
@@ -65,7 +66,7 @@ private slots:
         session.statusAfterWork.reset();
         QCOMPARE(labels(), QStringList{"Idle"});
         QVERIFY(!symbols()[0].isOutline);
-        useLook(live->data(), {.state = Mark::Symbol, .status = Mark::Symbol});
+        useLook(live->data(), onOneLine({.state = Mark::Symbol, .status = Mark::Symbol}));
         QCOMPARE(labels(), QStringList());
         QCOMPARE(symbols().size(), size_t(2));
         QCOMPARE(symbols()[0].symbol, Symbol::Circle);
@@ -86,7 +87,7 @@ private slots:
     {
         start({{"group", QJsonArray()}});
         session = live->data().find(two->key())->session;
-        useLook(live->data(), {.state = Mark::Symbol});
+        useLook(live->data(), onOneLine({.state = Mark::Symbol}));
         const std::vector<std::tuple<SessionState, Kind, QString>> same{
             {SessionState::Finished, Kind::Idle, "Idle"},
             {SessionState::Working, Kind::Working, "Working"},
@@ -114,9 +115,9 @@ private slots:
 
         // Not where the status is a symbol, nor twice where the state is in words.
         session.state = SessionState::NeedsInput;
-        useLook(live->data(), {.state = Mark::Symbol, .status = Mark::Symbol});
+        useLook(live->data(), onOneLine({.state = Mark::Symbol, .status = Mark::Symbol}));
         QCOMPARE(order(), (QStringList{"circle", "square"}));
-        useLook(live->data(), {});
+        useLook(live->data(), onOneLine());
         QCOMPARE(order(), (QStringList{"Needs input", "PR blocked"}));
     }
 
@@ -124,17 +125,18 @@ private slots:
     void symbolsFirst()
     {
         start({{"group", QJsonArray()}});
+        useLook(live->data(), onOneLine());
         session = live->data().find(two->key())->session;
         session.state = SessionState::Finished;
         session.status = {Kind::PullBlocked, Reason::Conflict, {}, {}};
         QCOMPARE(order(), (QStringList{"PR blocked", "Idle"}));
-        useLook(live->data(), {.state = Mark::Symbol});
+        useLook(live->data(), onOneLine({.state = Mark::Symbol}));
         QCOMPARE(order(), (QStringList{"circle", "PR blocked"}));
-        useLook(live->data(), {.status = Mark::Symbol});
+        useLook(live->data(), onOneLine({.state = Mark::Label, .status = Mark::Symbol}));
         QCOMPARE(order(), (QStringList{"square", "Idle"}));
-        useLook(live->data(), {.state = Mark::Symbol, .status = Mark::Symbol});
+        useLook(live->data(), onOneLine({.state = Mark::Symbol, .status = Mark::Symbol}));
         QCOMPARE(order(), (QStringList{"circle", "square"}));
-        useLook(live->data(), {});
+        useLook(live->data(), onOneLine());
         QCOMPARE(order(500), (QStringList{"circle", "PR blocked"})); // narrow
 
         // What waits beside the work, too.
@@ -142,11 +144,11 @@ private slots:
         session.statusAfterWork = session.status;
         session.status = {Kind::Working, Reason::None, {}, {}};
         QCOMPARE(order(), (QStringList{"Working", "PR blocked"}));
-        useLook(live->data(), {.state = Mark::Symbol});
+        useLook(live->data(), onOneLine({.state = Mark::Symbol}));
         QCOMPARE(order(), (QStringList{"circle", "Working", "PR blocked"}));
-        useLook(live->data(), {.status = Mark::Symbol});
+        useLook(live->data(), onOneLine({.state = Mark::Label, .status = Mark::Symbol}));
         QCOMPARE(order(), (QStringList{"square", "Working"}));
-        useLook(live->data(), {.state = Mark::Symbol, .status = Mark::Symbol});
+        useLook(live->data(), onOneLine({.state = Mark::Symbol, .status = Mark::Symbol}));
         QCOMPARE(order(), (QStringList{"circle", "square"}));
     }
 
@@ -158,7 +160,8 @@ private slots:
         session.state = SessionState::Finished;
         session.status = {Kind::PullBlocked, Reason::Conflict, {}, {}};
         SessionLayoutSet set;
-        const QString calm = set.add("Calm", {.status = Mark::Symbol});
+        const QString calm =
+            set.add("Calm", onOneLine({.state = Mark::Label, .status = Mark::Symbol}));
         live->data().layouts().change(set);
         const auto second = live->make("sessions", {{"layout", calm}, {"group", QJsonArray()}});
         const auto third = live->make("sessions", {{"group", QJsonArray()}});
@@ -172,26 +175,28 @@ private slots:
             other->show();
             QVERIFY(waitForWindowExposed(other));
         }
-        QCOMPARE(labels(), (QStringList{"PR blocked", "Idle"})); // the default is Full
+        QCOMPARE(labels(), QStringList{"PR blocked"}); // the default is Full
+        const int full = heightAt(1400);
         sessions()->setSettings({{"layout", calm}, {"group", QJsonArray()}});
         QCOMPARE(labels(), QStringList{"Idle"});
         QCOMPARE(symbols()[0].symbol, Symbol::Square);
         const int height = heightAt(1400);
+        QVERIFY(height < full);
         QCOMPARE(heightIn(*second), height);
-        QCOMPARE(heightIn(*third), height);
+        QCOMPARE(heightIn(*third), full);
 
-        set.setLook(calm, {.state = Mark::Symbol, .title = SessionLook::Title::Below});
+        set.setLook(calm, {.state = Mark::Label, .title = SessionLook::Title::Below});
         live->data().layouts().change(set);
-        QCOMPARE(labels(), QStringList{"PR blocked"});
+        QCOMPARE(labels(), (QStringList{"PR blocked", "Idle"}));
         QVERIFY(heightAt(1400) > height);
         QCOMPARE(heightIn(*second), heightAt(1400));
-        QCOMPARE(heightIn(*third), height);
+        QCOMPARE(heightIn(*third), full);
 
         // Without it, the default.
         set.remove(calm);
         live->data().layouts().change(set);
-        QCOMPARE(labels(), (QStringList{"PR blocked", "Idle"}));
-        QCOMPARE(heightIn(*second), height);
+        QCOMPARE(labels(), QStringList{"PR blocked"});
+        QCOMPARE(heightIn(*second), full);
         QCOMPARE(panel->settings().value("layout").toString(), calm);
     }
 
@@ -203,7 +208,7 @@ private slots:
         session.state = SessionState::NeedsInput;
         session.status = {Kind::NeedsYou, Reason::None, {}, {}};
         session.stateConfidence = Confidence::Inferred;
-        useLook(live->data(), {.state = Mark::Symbol});
+        useLook(live->data(), onOneLine({.state = Mark::Symbol}));
         const auto checkCircle = [this] {
             QCOMPARE(symbols()[0].symbol, Symbol::Circle);
             QVERIFY(symbols()[0].isGuess && symbols()[0].isOutline);
@@ -236,6 +241,7 @@ private slots:
     void titleBelow()
     {
         start({{"group", QJsonArray()}});
+        useLook(live->data(), onOneLine());
         session = live->data().find(two->key())->session;
         session.state = SessionState::Working;
         session.status = {Kind::Working, Reason::None, {}, {}};
@@ -245,7 +251,9 @@ private slots:
             QVERIFY(beside.rect.left() > part(width, {}).rect.left());
             const int height = heightAt(width);
 
-            useLook(live->data(), {.title = SessionLook::Title::Below});
+            useLook(live->data(), {.state = Mark::Label,
+                                   .title = SessionLook::Title::Below,
+                                   .pills = SessionLook::Pills::Right});
             session.statusAfterWork = SessionStatus{
                 Kind::PullBlocked, Reason::Conflict, "https://github.com/example/shop/pull/7", {}};
             const RowPart status = part(width, {}); // the first of all
@@ -261,7 +269,7 @@ private slots:
                 QVERIFY(heightAt(width) > height);
 
             session.statusAfterWork.reset();
-            useLook(live->data(), {});
+            useLook(live->data(), onOneLine());
             QCOMPARE(part(width, "Second").rect, beside.rect);
         }
     }
@@ -271,7 +279,7 @@ private slots:
     {
         start({{"group", QJsonArray()}});
         session = live->data().find(two->key())->session;
-        SessionLook look{.title = SessionLook::Title::BelowWithState};
+        SessionLook look{.state = Mark::Label};
         // What is on the line of the title, and what is above it.
         const auto lines = [&](int width) {
             useLook(live->data(), look);
@@ -334,6 +342,7 @@ private slots:
     void placesOfTheRows()
     {
         start({{"group", QJsonArray()}});
+        useLook(live->data(), onOneLine());
         panel->resize(1000, 400);
         const auto second = [this] {
             return list()->visualRect(list()->model()->index(1, 0)).top();
@@ -345,18 +354,20 @@ private slots:
         };
         QTRY_COMPARE(second(), first());
         const int beside = second();
-        useLook(live->data(), {.title = SessionLook::Title::Below});
+        useLook(live->data(), {.state = Mark::Label,
+                               .title = SessionLook::Title::Below,
+                               .pills = SessionLook::Pills::Right});
         QCOMPARE(second(), first());
         QVERIFY(second() > beside);
         SessionLayoutSet set = live->data().layouts().set();
-        const QString own = set.add("Own", {});
+        const QString own = set.add("Own", onOneLine());
         live->data().layouts().change(set);
         sessions()->setSettings({{"group", QJsonArray()}, {"layout", own}});
         QCOMPARE(second(), beside);
         sessions()->setSettings({{"group", QJsonArray()}});
         QCOMPARE(second(), first());
         QVERIFY(second() > beside);
-        useLook(live->data(), {});
+        useLook(live->data(), onOneLine());
         QCOMPARE(second(), beside);
     }
 

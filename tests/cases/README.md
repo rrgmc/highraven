@@ -37,6 +37,7 @@ Sessions, settings, states and the other words are those of the [protocol](../..
 | `view.json` | `sessions`, in any order; `settings` of the view; `now`; `categories` in my order, when it matters | `count` and `needs_input`, over all that show, and the `list` | `tst_viewcases` |
 | `feed.json` | `entries` of the activity, newest first; `utc_offset` of the place | the lines, from the top | `tst_viewcases` |
 | `timeline.json` | `entries` of one session's [timeline](../../docs/design.md#the-timeline) with its details, newest first; `now`; `utc_offset` of the place; `is_complete`, whether nothing older can be loaded, which is so when it is missing; `open`, the cursors of the first entries of the turns that are open; `look`, the `seen_until` of the session, when I looked at it before | its rows, from the top ([below](#timelinejson)) | `tst_viewcases` |
+| `old_projects.json` | `sessions`, in any order; `now`; the `looks` of pills, when they matter | the [old projects](../../docs/design.md#old-projects), sorted | `tst_viewcases` |
 | `search.json` | `search`, as it was typed; `session` | whether it is found | `tst_viewcases` |
 | `times.json` | `session`, when it was received (`received_at`), `now` | the seconds of its life until now: `worked`, `waiting`, `idle`, and `background`, which is a part of `worked` | `tst_viewcases` |
 | `hours_settings.json` | `settings` of a view of the hours | what it asks the collector for: `filter` and `count`, whole; and its `columns` | `tst_viewcases` |

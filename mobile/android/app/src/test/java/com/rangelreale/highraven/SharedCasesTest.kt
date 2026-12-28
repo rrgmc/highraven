@@ -9,6 +9,7 @@ import com.rangelreale.highraven.meaning.HoursSettingsCasesTest
 import com.rangelreale.highraven.meaning.LayoutCasesTest
 import com.rangelreale.highraven.meaning.LinkCasesTest
 import com.rangelreale.highraven.meaning.LookCasesTest
+import com.rangelreale.highraven.meaning.OldProjectsCasesTest
 import com.rangelreale.highraven.meaning.PairingCasesTest
 import com.rangelreale.highraven.meaning.PairingLinkCasesTest
 import com.rangelreale.highraven.meaning.PillCasesTest
@@ -54,6 +55,7 @@ class SharedCasesTest {
             "mobile/failure.json" to FailureCasesTest.cases(),
             "mobile/layouts.json" to LayoutCasesTest.cases(),
             "notice.json" to NoticeCasesTest.cases(),
+            "old_projects.json" to OldProjectsCasesTest.cases(),
             "pairing.json" to PairingCasesTest.cases(),
             "pairing_link.json" to PairingLinkCasesTest.cases(),
             "pills.json" to PillCasesTest.cases(),

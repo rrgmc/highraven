@@ -1,0 +1,77 @@
+{
+  "about": "Which projects nobody works on any more, by their letters. The lists of projects to choose from leave them out.",
+  "cases": [
+    {
+      "name": "nothing for 14 days",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "sessions": [
+          {"id": "a", "state": "ended", "project": "try", "last_event_at": "2026-12-04T12:00:00.000Z", "archived": true},
+          {"id": "b", "state": "ended", "project": "example/shop", "last_event_at": "2026-12-04T12:00:00.001Z", "archived": true}
+        ]
+      },
+      "expected": ["try"]
+    },
+    {
+      "name": "one newer session is enough",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "sessions": [
+          {"id": "a", "state": "ended", "project": "example/shop", "last_event_at": "2026-10-02T09:00:00.000Z", "archived": true},
+          {"id": "b", "state": "ended", "project": "example/shop", "last_event_at": "2026-12-04T12:00:00.001Z", "archived": true}
+        ]
+      },
+      "expected": []
+    },
+    {
+      "name": "a session that is not hidden is enough",
+      "why": "I kept it on the board, so I want to choose its project.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "sessions": [
+          {"id": "a", "state": "ended", "project": "example/shop", "last_event_at": "2026-10-02T09:00:00.000Z", "archived": true},
+          {"id": "b", "state": "ended", "project": "example/shop", "last_event_at": "2026-10-02T09:00:00.000Z"}
+        ]
+      },
+      "expected": []
+    },
+    {
+      "name": "one with a look of its own stays",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "looks": [
+          {"field": "project", "value": "example/shop", "icon": "lucide:store", "shows": "name"}
+        ],
+        "sessions": [
+          {"id": "a", "state": "ended", "project": "example/shop", "last_event_at": "2026-10-02T09:00:00.000Z", "archived": true},
+          {"id": "b", "state": "ended", "project": "try", "last_event_at": "2026-10-02T09:00:00.000Z", "archived": true}
+        ]
+      },
+      "expected": ["try"]
+    },
+    {
+      "name": "a look of another field with the same name",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "looks": [
+          {"field": "machine", "value": "try", "icon": "lucide:laptop", "shows": "name"}
+        ],
+        "sessions": [
+          {"id": "a", "state": "ended", "project": "try", "last_event_at": "2026-10-02T09:00:00.000Z", "archived": true}
+        ]
+      },
+      "expected": ["try"]
+    },
+    {
+      "name": "without a project",
+      "why": "It is no project, and other sessions can always be without one.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "sessions": [
+          {"id": "a", "state": "ended", "last_event_at": "2026-10-02T09:00:00.000Z", "archived": true}
+        ]
+      },
+      "expected": []
+    }
+  ]
+}

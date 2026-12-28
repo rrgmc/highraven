@@ -48,6 +48,7 @@ private:
     struct Row {
         QString text;
         std::optional<SessionField> field; // none of a heading
+        bool isOld = false;                // a project that only a search shows
 
         bool operator==(const Row &) const = default;
     };

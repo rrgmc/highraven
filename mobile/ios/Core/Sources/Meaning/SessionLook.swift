@@ -58,7 +58,7 @@ public struct SessionLook: Hashable, Sendable {
         case hidden
     }
 
-    public var state = Mark.label
+    public var state = Mark.symbol
     public var status = Mark.label
     public var project = Field.name
     public var account = Field.name
