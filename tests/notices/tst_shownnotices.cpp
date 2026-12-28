@@ -63,6 +63,7 @@ private slots:
     void saysOnceThatTheMainOneIsAway();
     void tellsOfAClick();
     void takesAwayWhatIsSettled();
+    void keepsWhatTheSessionsAreTooOldFor();
     void aNewerOneTakesTheOldOneAway();
     void failedChecksThatNoStatusTellsOf();
     void takesAwayWhatWasHandledElsewhere();
@@ -398,14 +399,39 @@ void ShownNoticesTest::takesAwayWhatIsSettled()
     Session works;
     works.state = SessionState::Working;
     const auto find = [&](const QString &id) { return id == "claude:one"_L1 ? &works : &waits; };
-    m_notices->settle(u"another collector"_s, find);
-    m_notices->settle(m_known[0].id.toString(), find);
+    m_notices->settle(u"another collector"_s, 2, find);
+    m_notices->settle(m_known[0].id.toString(), 2, find);
     QTRY_COMPARE(m_shown.stillThere(), QStringList{u"two"_s});
     QCOMPARE(m_shown.withdrawn, QStringList{u"e1"_s});
     // Archived, or gone.
-    m_notices->settle(m_known[0].id.toString(), [](const QString &) { return nullptr; });
+    m_notices->settle(m_known[0].id.toString(), 2, [](const QString &) { return nullptr; });
     QTRY_COMPARE(m_shown.stillThere(), QStringList());
     QVERIFY(!m_notices->mayShowAny());
+}
+
+void ShownNoticesTest::keepsWhatTheSessionsAreTooOldFor()
+{
+    addCollector(u"home"_s);
+    startAndWait();
+    const qint64 one = m_collectors[0]->board->addNotice(notice(u"one"_s, u"e1"_s)).id;
+    const qint64 two = m_collectors[0]->board->addNotice(notice(u"two"_s, u"e2"_s)).id;
+    QTRY_COMPARE(m_shown.stillThere(), (QStringList{u"one"_s, u"two"_s}));
+    const QString home = m_known[0].id.toString();
+    const auto none = [](const QString &) { return nullptr; };
+    m_notices->settle(home, one, none);
+    QTRY_COMPARE(m_shown.stillThere(), QStringList{u"two"_s});
+
+    // The collector has started with an empty database, whose notices begin again. So no session
+    // can ever be as new as the notice.
+    const quint16 port = m_collectors[0]->server.port();
+    m_notices.reset();
+    m_watch.reset();
+    m_collectors[0].reset();
+    m_collectors[0] = serve(u"home"_s, port);
+    startAndWait();
+    QVERIFY(m_collectors[0]->board->newestNoticeId() < two);
+    m_notices->settle(home, 0, none);
+    QTRY_COMPARE(m_shown.stillThere(), QStringList());
 }
 
 void ShownNoticesTest::aNewerOneTakesTheOldOneAway()
@@ -434,20 +460,20 @@ void ShownNoticesTest::failedChecksThatNoStatusTellsOf()
     startAndWait();
     Notice failed = notice(u"one"_s, u"e1"_s);
     failed.kind = u"ci_failed"_s;
-    m_collectors[0]->board->addNotice(failed);
+    const qint64 failedId = m_collectors[0]->board->addNotice(failed).id;
     QTRY_COMPARE(m_shown.stillThere(), QStringList{u"one"_s});
 
     Session session;
     session.status.kind = SessionStatus::Kind::Working;
     const QString home = m_known[0].id.toString();
     const auto find = [&session](const QString &) { return &session; };
-    m_notices->settle(home, find);
+    m_notices->settle(home, failedId, find);
     QVERIFY(m_notices->mayShowAny());
     session.status.kind = SessionStatus::Kind::PullBlocked;
-    m_notices->settle(home, find);
+    m_notices->settle(home, failedId, find);
     QVERIFY(m_notices->mayShowAny());
     session.status.kind = SessionStatus::Kind::Working;
-    m_notices->settle(home, find);
+    m_notices->settle(home, failedId, find);
     QTRY_COMPARE(m_shown.stillThere(), QStringList());
 }
 

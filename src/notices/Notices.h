@@ -87,9 +87,10 @@ public:
     bool setMachines(const QStringList &machines, QString *error = nullptr);
 
     // Takes away the notifications whose matter is over, of those that `collector` told of, which
-    // is a fingerprint. `find` gives a session as that collector has it now, null for one that is
-    // archived or gone.
-    void settle(const QString &collector,
+    // is a fingerprint. `find` gives a session as that collector has it, null for one that is
+    // archived or gone. Those sessions are as new as the notice `upToNotice`. A later notice stays
+    // for now: its session may not be there yet, or be as it was before.
+    void settle(const QString &collector, qint64 upToNotice,
                 const std::function<const Session *(const QString &id)> &find);
     // The user has opened this session, in High Raven or from a notification. So its notifications
     // go, here and on the user's other devices, of which `collector` tells: the fingerprint of the
