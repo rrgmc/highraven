@@ -1001,6 +1001,7 @@ A widget of macOS was looked at first (2026-12-28) and dropped: the system limit
 ### The list
 
 - **It has only the rows,** drawn as those of a session list on a dashboard (`SessionListPanel`): no title, no buttons, and nothing to set up. What it shows is chosen in the settings.
+- **Drawn by Qt, not by the iPad app's SwiftUI rows** (decided on 2026-12-28). Those would work only on the Mac, and the built-in layouts have other values there, so the same layout would look different here and on a dashboard.
 - **No groups,** and the sessions that need input first, then by last activity. Neither can be chosen at first.
 - **The quick filters and the filters of dashboards** do not count here.
 - **A click on a session goes to it,** as [the key for the next session](design.md#the-next-session-that-needs-you) does: in its agent's app, else its terminal, else its details window. Enter does the same for the row that the arrow keys chose. A right-click has the menu of every session list.
