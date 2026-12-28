@@ -1,0 +1,1 @@
+- windows: the moving bar of running checks was painted only on macOS. Look at `tst_listcolors` (`theDetailsRestToo`) and `tst_sessionrows` (`barsOfRunningChecksMove`, `unpushedCommits`).

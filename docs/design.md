@@ -642,9 +642,10 @@ A session that is [out of my way](#setting-a-session-aside) comes after the othe
 
 The list, the details window and the phone apps have the same order:
 
-1. those that the session works in: since its last prompt, or else the last one it worked in;
-2. those with an open pull request, or a pushed tag whose checks run;
-3. the rest, such as the main checkout while the session works in a worktree of it.
+1. those whose checks run or wait in a queue: of an open pull request, a pushed tag or the branch itself;
+2. those that the session works in: since its last prompt, or else the last one it worked in;
+3. those with an open pull request;
+4. the rest, such as the main checkout while the session works in a worktree of it.
 
 Within each, the one that the session changed last comes first, then those that it only looked at, the last one first. To change is to edit a file with a tool or to commit or push there (`changed_at`, [watcher.md](watcher.md#repositories)). So a look at another repository does not move it above the one that the work is in. A layout with "at most" a number of branches still puts those with a problem before all others.
 

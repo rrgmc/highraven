@@ -126,18 +126,22 @@ bool hasProblem(const RepoLine &line)
                             (line.status->commit && isProblem(*line.status->commit))));
 }
 
-// What matters most comes first: where the session works, then an open pull request or a release
-// that goes on, then the rest. Of each, what it changed last, then what it looked at last, which is
-// the order they come in.
+// What matters most comes first: where checks run, then where the session works, then an open pull
+// request, then the rest. Of each, what it changed last, then what it looked at last, which is the
+// order they come in.
 void sortByImportance(std::vector<RepoLine> &lines)
 {
     const auto rankOf = [](const RepoLine &line) {
-        const bool isOpen =
-            std::ranges::any_of(line.pulls, &PullStatus::isOpen) ||
-            (line.status && std::ranges::any_of(line.status->tags, [](const TagStatus &tag) {
-                 return isRunning(tag.checks);
-             }));
-        return line.isActive ? 0 : isOpen ? 1 : 2;
+        const bool runs =
+            std::ranges::any_of(
+                line.pulls,
+                [](const PullStatus &pull) { return pull.isOpen() && isRunning(pull.checks); }) ||
+            (line.status &&
+             ((line.status->commit && isRunning(line.status->commit->checks)) ||
+              std::ranges::any_of(line.status->tags,
+                                  [](const TagStatus &tag) { return isRunning(tag.checks); })));
+        const bool isOpen = std::ranges::any_of(line.pulls, &PullStatus::isOpen);
+        return runs ? 0 : line.isActive ? 1 : isOpen ? 2 : 3;
     };
     std::ranges::stable_sort(lines, [&rankOf](const RepoLine &one, const RepoLine &other) {
         const int rank = rankOf(one);
