@@ -10,6 +10,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import com.rangelreale.highraven.meaning.Activity
 import com.rangelreale.highraven.meaning.ActivityKind
+import com.rangelreale.highraven.meaning.Checks
 import com.rangelreale.highraven.meaning.PullProblem
 import com.rangelreale.highraven.meaning.PullStatus
 import com.rangelreale.highraven.meaning.RowGround
@@ -104,6 +105,9 @@ internal fun toneOf(tag: TagStatus): Tone {
         else -> Tone.Good
     }
 }
+
+/** Of the checks that passed: green only once none runs or waits, so that green says that CI is done. */
+internal fun toneOfPassed(checks: Checks): Tone = if (checks.isRunning) Tone.Busy else Tone.Good
 
 internal fun toneOf(entry: Activity): Tone = when (entry.kind) {
     ActivityKind.Stuck -> Tone.Attention

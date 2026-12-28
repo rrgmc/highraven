@@ -430,6 +430,7 @@ bool hasBar(const std::optional<Checks> &checks, bool showsPassed)
 }
 
 // The bar, and the time left. Skipped checks get no segment, and a bar of nothing but them none.
+// Those that passed are green only once none runs or waits, so that green says that CI is done.
 void addChecks(RowLine &line, const std::optional<Checks> &checks, bool showsPassed, Time polledAt,
                Time now)
 {
@@ -437,7 +438,8 @@ void addChecks(RowLine &line, const std::optional<Checks> &checks, bool showsPas
         return;
     std::vector<std::pair<QColor, int>> segments;
     for (const auto &[color, count] :
-         {std::pair{rowcolors::good, checks->passed}, std::pair{rowcolors::bad, checks->failed},
+         {std::pair{isRunning(checks) ? rowcolors::busy : rowcolors::good, checks->passed},
+          std::pair{rowcolors::bad, checks->failed},
           std::pair{rowcolors::attention, checks->running},
           std::pair{rowcolors::neutral, checks->queued}}) {
         if (count > 0)
