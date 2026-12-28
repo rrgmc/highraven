@@ -175,7 +175,7 @@ public final class NoticeDesk {
         let state = board.state
         let over = shown.filter {
             let one = latest[$0.id] ?? $0
-            if collectors.state[one.collector] == nil { return true }
+            if !collectors.state.mayKeep(one.collector) { return true }
             if handled[one.collector]?.contains(one.noticeId) == true { return true }
             // An archived session is over in any case.
             let isKept = untold.contains(one.id) && state.data.session(one.sessionId) != nil

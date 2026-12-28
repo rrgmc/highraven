@@ -102,4 +102,13 @@ class NoticeDeskTest {
         assertEquals("", memory.readTo(home))
         assertTrue(memory.wasOffered)
     }
+
+    /** An older version of the app kept what no request can say. */
+    @Test
+    fun aPlaceThatIsNoNumberIsForgotten() {
+        file.writeText("""{"read": {"collector": "${home.text}", "id": "\u0007é"}}""")
+        assertEquals("", memory().readTo(home))
+        file.writeText("""{"read": {"collector": "${home.text}", "id": "7"}}""")
+        assertEquals("7", memory().readTo(home))
+    }
 }

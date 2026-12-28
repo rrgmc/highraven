@@ -50,7 +50,8 @@ public struct LastCopy: Hashable, Sendable {
 }
 
 /// The last copy of each collector's board, a file each. They hold titles, questions and summaries,
-/// so they are in the app's own storage alone, and go when their collector does.
+/// so they are in the app's own storage alone, and go when their collector does, or takes this device
+/// off its list.
 public actor LastCopies {
     // It can be written just after the device was locked, and is read only while it is unlocked.
     #if os(macOS)
@@ -61,12 +62,12 @@ public actor LastCopies {
     #endif
 
     private let folder: URL
-    /// Whether this device still has that collector.
-    private let isPaired: @MainActor @Sendable (Fingerprint) -> Bool
+    /// Whether this device may keep what that collector told it.
+    private let mayKeep: @MainActor @Sendable (Fingerprint) -> Bool
 
-    public init(folder: URL, isPaired: @escaping @MainActor @Sendable (Fingerprint) -> Bool) {
+    public init(folder: URL, mayKeep: @escaping @MainActor @Sendable (Fingerprint) -> Bool) {
         self.folder = folder
-        self.isPaired = isPaired
+        self.mayKeep = mayKeep
     }
 
     func read(_ fingerprint: Fingerprint) -> LastCopy? {
@@ -82,21 +83,21 @@ public actor LastCopies {
                 attention: AttentionChoices(json: json.object("attention"))))
     }
 
-    /// Leaves nothing of a collector that has left the list meanwhile.
+    /// Leaves nothing of a collector whose copy may not stay.
     func write(_ copy: LastCopy, of fingerprint: Fingerprint) async {
         let file = file(of: fingerprint)
         // On a full disk the older copy stays.
         try? writeWhole(file, copy.json.jsonText, Self.protection)
-        // Asked after it is written: one that leaves the list later than this is swept.
-        if await !isPaired(fingerprint) { try? FileManager.default.removeItem(at: file) }
+        // Asked after it is written: what may not stay from later than this on is swept.
+        if await !mayKeep(fingerprint) { try? FileManager.default.removeItem(at: file) }
     }
 
-    /// Deletes those of every collector that this device has no more.
+    /// Deletes those that may not stay.
     func sweep() async {
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
         for file in files {
             if let fingerprint = Fingerprint(text: file.deletingPathExtension().lastPathComponent),
-                await isPaired(fingerprint)
+                await mayKeep(fingerprint)
             {
                 continue
             }

@@ -11,6 +11,14 @@ data class ServerEvent(
     val id: String,
 )
 
+/**
+ * Whether a stream can have given it, or it is empty. It goes back in a header, which throws at what no
+ * header may hold.
+ */
+fun isNoticeId(text: String) = text.length <= LONGEST_ID && text.all { it in '0'..'9' }
+
+private const val LONGEST_ID = 19 // digits, of 64 bits
+
 /** Reads server-sent events from bytes that are cut anywhere. One for each connection. */
 class EventReader(private val longest: Int = LONGEST_EVENT) {
     private val line = ByteArrayOutputStream()
@@ -51,7 +59,7 @@ class EventReader(private val longest: Int = LONGEST_EVENT) {
         when (line.substringBefore(':')) { // nothing before it is a comment
             "event" -> name = value
             "data" -> data = data?.append('\n')?.append(value) ?: StringBuilder(value)
-            "id" -> if ('\u0000' !in value) id = value
+            "id" -> if (isNoticeId(value)) id = value
         }
         return null
     }

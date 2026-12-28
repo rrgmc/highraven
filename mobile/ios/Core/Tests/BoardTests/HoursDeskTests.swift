@@ -56,6 +56,15 @@ import Testing
         #expect(await staysFalse { log.asked.count != count }, "nobody looks")
     }
 
+    @Test func nothingStaysWhenThisDeviceWasRemoved() async throws {
+        let desk = desks().desk(of: home, HoursRequest())
+        let task = follow(desk)
+        try await waitUntil("the day is there") { desk.loaded.day != nil }
+        board.state = BoardState(collector: SampleBoard.home, link: .removed, isLoaded: true)
+        try await waitUntil("it is empty") { desk.loaded == LoadedHours() }
+        await end(task)
+    }
+
     @Test func anotherDayIsAskedForWhenSomethingHappens() async throws {
         let task = follow(desks(tick: .milliseconds(5)).desk(of: home, yesterday))
         try await isAsked(1)

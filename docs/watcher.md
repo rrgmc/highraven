@@ -427,7 +427,7 @@ Titles, questions, the names of answers, the steps of a task list, summaries and
 
 - what has the form of a known kind of key or token, such as those of Anthropic, GitHub, GitLab, AWS, Google, Slack and Stripe, a JSON Web Token or a private key;
 - the password in a URL;
-- the value after a name such as `PASSWORD=`, `API_KEY=` or `?token=`, from 8 characters on, and after `Bearer`. The name stays.
+- the value after a name such as `PASSWORD=`, `API_KEY=` or `?token=`, from 8 characters on, and after `Bearer`. The name stays. A value in quotes is hidden up to the closing quote. A variable (`PASSWORD=$DB_PASSWORD`) and a call (`token=read(file)`) stay.
 
 This finds the common ones, not every secret: "the password is …" stays as it is. A new text goes through `lineToSend()`, which also takes local paths out. Texts that a collector already has are not changed.
 

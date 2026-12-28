@@ -51,6 +51,12 @@ internal class HoursDesk(private val board: Board) {
     /** By its last answer, to any request. */
     fun daysOf(collector: Fingerprint): KnownDays? = days[collector]
 
+    /** This device was taken off its list, so nothing of it stays. */
+    fun forget(collector: Fingerprint) {
+        kept.forEach { (subject, hours) -> if (subject.collector == collector) hours.value = LoadedHours() }
+        days.remove(collector)
+    }
+
     /** Asks now, and then again and again. End it when nobody looks, or without a connection. */
     suspend fun follow(of: Subject, clock: () -> Instant) = coroutineScope {
         val told = flowOf(of)

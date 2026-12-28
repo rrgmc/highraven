@@ -3,6 +3,7 @@
 #include "platform/core/PrivateFiles.h"
 #include "web/AccessibilityGuard.h"
 #include "web/ChromeFolders.h"
+#include "web/DownloadMark.h"
 #include "web/WorkingFolder.h"
 
 #include <QCryptographicHash>
@@ -18,6 +19,7 @@
 #include <QWebEngineProfileBuilder>
 #include <QWebEngineSettings>
 #include <QWebEngineView>
+#include <QtLogging>
 
 #include <utility>
 
@@ -50,6 +52,12 @@ void askWhereTo(QWebEngineDownloadRequest *download)
         return;
     }
     const QFileInfo place(file);
+    QObject::connect(asked, &QWebEngineDownloadRequest::isFinishedChanged, asked,
+                     [request = asked.data(), path = place.absoluteFilePath()] {
+                         if (request->state() == QWebEngineDownloadRequest::DownloadCompleted &&
+                             !markAsDownload(path))
+                             qWarning("web: a download could not be marked as one");
+                     });
     asked->setDownloadDirectory(place.absolutePath());
     asked->setDownloadFileName(place.fileName());
     asked->accept();

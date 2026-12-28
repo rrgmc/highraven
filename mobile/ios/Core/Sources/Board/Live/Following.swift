@@ -201,9 +201,6 @@ final class Following {
             board.news.send(.handled(notices, of: collector.fingerprint))
             mark { $0.remove(notices) }
         case .activityChanged: board.happened.send(())
-        // Nothing here uses the tokens for GitHub and GitLab yet. What will use them keeps them in
-        // memory alone, and asks for them again here (docs/mobile.md, "What a viewer may do").
-        case .forgeAccessChanged: break
         case .sessionChanged, .categoriesChanged, .looksChanged, .accountsChanged, .forgeTroublesChanged:
             if loading == nil { apply(change) } else { meanwhile.append(change) }
         }

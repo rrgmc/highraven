@@ -145,6 +145,16 @@ class SessionDeskTest {
     }
 
     @Test
+    fun closesWhenThisDeviceWasRemoved() = test {
+        desk.open(target)
+        waitFor { it.session != null && it.timeline != null }
+        board.state.value = BoardState(board.state.value.collector, Link.Removed, isLoaded = true)
+        val open = waitFor { it.found == Found.Unknown }
+        assertNull(open.session)
+        assertNull(open.timeline)
+    }
+
+    @Test
     fun loadsOlderPagesAndKeepsThem() = test {
         board.histories = { _, before -> if (before.isEmpty()) page(9 downTo 7, "7") else page(6 downTo 5) }
         desk.open(target)

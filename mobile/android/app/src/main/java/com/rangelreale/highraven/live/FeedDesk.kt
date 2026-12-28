@@ -64,9 +64,12 @@ class FeedDesk(
         try {
             launch {
                 // When it was loaded anew, this may have changed too.
-                board.state.map { (it.isLive && it.collector?.fingerprint == collector) to it.dataAt }
+                board.state.map { Triple(isLive(it), isRemoved(it), it.dataAt) }
                     .distinctUntilChanged()
-                    .collect { (isLive, _) -> if (isLive) news.trySend(Unit) }
+                    .collect { (isLive, isRemoved, _) ->
+                        if (isLive) news.trySend(Unit)
+                        if (isRemoved) told.value = LoadedFeed()
+                    }
             }
             launch { board.activity.collect { news.trySend(Unit) } }
             launch { for (one in older) asking.withLock { loadOlder() } }
@@ -99,6 +102,7 @@ class FeedDesk(
         val page = board.feed(collector, query, limit = limit)
         told.update {
             when {
+                isRemoved() -> LoadedFeed()
                 page != null -> it.copy(feed = (it.feed ?: Feed()).withNewest(page, cut = isAtTop), failed = null)
                 // Without a connection it says so already, and asks again by itself.
                 isLive() -> it.copy(failed = LoadedFeed.Part.Newest)
@@ -116,6 +120,7 @@ class FeedDesk(
             val page = board.feed(collector, query, feed.more, PAGE)
             told.update {
                 when {
+                    isRemoved() -> LoadedFeed()
                     page != null -> it.copy(feed = feed.withOlder(page))
                     isLive() -> it.copy(failed = LoadedFeed.Part.Older)
                     else -> it
@@ -126,7 +131,11 @@ class FeedDesk(
         }
     }
 
-    private fun isLive() = board.state.value.let { it.isLive && it.collector?.fingerprint == collector }
+    private fun isLive(state: BoardState = board.state.value) = state.isLive && state.collector?.fingerprint == collector
+
+    /** This device was taken off its list, so nothing of it stays. */
+    private fun isRemoved(state: BoardState = board.state.value) =
+        state.link == Link.Removed && state.collector?.fingerprint == collector
 
     companion object {
         const val PAGE = 100

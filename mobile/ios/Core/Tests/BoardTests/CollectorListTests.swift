@@ -124,7 +124,7 @@ import Testing
         #expect(list.state.shown?.ended == nil)
     }
 
-    @Test func newAddressesComeFirst() throws {
+    @Test func whereItAnsweredComesFirst() throws {
         let list = open()
         try list.add(newlyPaired("1", "Home"))
         let old = try #require(list.state.shown).addresses
@@ -132,7 +132,10 @@ import Testing
         list.addAddresses([new[0]] + old, of: fingerprint("1"))
         #expect(list.state.shown?.addresses == [new[0]] + old)
         list.addAddresses(new, of: fingerprint("1"))
-        #expect(list.state.shown?.addresses == Array(new.prefix(8)))
+        // The link alone names the others, so they push out none of those that are known.
+        #expect(list.state.shown?.addresses == [new[0]] + old + new[1..<7])
+        list.addAddresses((0..<8).map { Address(host: "203.0.113.\($0)", port: 1) }, of: fingerprint("1"))
+        #expect(list.state.shown?.addresses == [Address(host: "203.0.113.0", port: 1), new[0]] + old + new[1..<6])
     }
 
     @Test func removingTakesTheTokenAndShowsAnother() throws {

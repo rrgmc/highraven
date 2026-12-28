@@ -76,6 +76,7 @@ public final class SessionDesk {
     private struct Seen: Equatable {
         var isShown: Bool
         var isLive: Bool
+        var isRemoved: Bool
         var copy: Session?
     }
 
@@ -177,12 +178,18 @@ public final class SessionDesk {
     private func take(_ state: BoardState, for target: SessionTarget) {
         guard state.isLoaded else { return }
         let isShown = isShown(target, in: state)
-        let now = Seen(isShown: isShown, isLive: state.isLive, copy: isShown ? copy(of: target, in: state) : nil)
+        let now = Seen(
+            isShown: isShown, isLive: state.isLive, isRemoved: state.link == .removed,
+            copy: isShown ? copy(of: target, in: state) : nil)
         if now == seen { return }
         let before = seen
         seen = now
         guard isShown else {
             open = OpenSession(target, found: .otherCollector)
+            return
+        }
+        if now.isRemoved {
+            open = OpenSession(target, found: .unknown)
             return
         }
         change(target) {

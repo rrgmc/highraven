@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QString>
 #include <QWebEnginePage>
 
 class QWebEngineNewWindowRequest;
@@ -28,5 +29,9 @@ private:
     void decide(QWebEnginePermission permission);
     QWidget *window() const;
 };
+
+// The host of a page as its user has to see it, to know whose it is. Not with the letters of
+// another alphabet, some of which look like Latin ones: "xn--..." in their place.
+QString shownHost(const QUrl &url);
 
 } // namespace highraven

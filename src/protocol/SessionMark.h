@@ -18,6 +18,9 @@ namespace highraven
 // the latest one counts, and of each switch for itself. Of Kind::Seen the later `seenUntil` counts,
 // whatever `at` says.
 struct SessionMark {
+    // The most entries of one POST /marks.
+    static constexpr qsizetype kMostInRequest = 500;
+
     enum class Kind { Archived, Category, Attention, Switch, Seen };
 
     QString session; // its ID, as Session::id

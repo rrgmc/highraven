@@ -64,6 +64,18 @@ class HoursDeskTest {
     }
 
     @Test
+    fun forgetsWhatACollectorSaid() = runTest {
+        answers { of("2026-12-01") }
+        val today = follow(subject())
+        runCurrent()
+        assertEquals(LocalDate.parse("2026-12-01"), desk.state(subject()).value.day?.day)
+        today.cancel()
+        desk.forget(home)
+        assertEquals(LoadedHours(), desk.state(subject()).value)
+        assertEquals(null, desk.daysOf(home))
+    }
+
+    @Test
     fun isNotAskedForMoreThanOnceASecondNorTwiceAtOnce() = runTest {
         var isSlow = false
         val slow = CompletableDeferred<Unit>()
