@@ -84,7 +84,7 @@ extension [Session] {
     fileprivate func ordered(by settings: SessionListSettings, now: Instant) -> [Session] {
         // By a number or by a text, and each worked out once.
         // One that is out of the way comes after the others, in any order.
-        let parts = map { (settings.needsInputFirst ? 2 * needsInputRank($0) : 0) + ($0.isApart ? 1 : 0) }
+        let parts = map { 2 * part(of: $0, settings) + ($0.isApart ? 1 : 0) }
         let keys = map { $0.key(settings.order, finished: settings.finished, now: now) }
         // An order that goes both ways leaves hardly two alike, and has no second one.
         let isSecondUsed = !settings.order.canReverse
@@ -134,6 +134,14 @@ extension Session {
 
     /// Not one that I set aside, or whose level leaves it out.
     fileprivate var countsAsNeedingInput: Bool { state == .needsInput && !isLeftOut }
+}
+
+/// The part of the list that it is in, whatever the order.
+private func part(of session: Session, _ settings: SessionListSettings) -> Int {
+    let part = settings.needsInputFirst ? 2 * needsInputRank(session) : 6
+    // Before all those that do not need input, also when it ended.
+    let isRaised = settings.favoritesFirst && session.isFavorite && !session.isApart
+    return isRaised ? min(part, 5) : part
 }
 
 private func needsInputRank(_ session: Session) -> Int {

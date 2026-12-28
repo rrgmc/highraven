@@ -1,0 +1,2 @@
+- windows: the View tab of a panel's settings has one more switch and a lower preview, and its height was not seen there. Look at `tst_panelsettings` (`settingsDialog`), which wants no scroll bar.
+- linux: the same test, with the fonts of that system.

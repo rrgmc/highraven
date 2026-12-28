@@ -106,6 +106,8 @@ extension Session {
     /// that counts again is among the others until I have answered.
     public var isApart: Bool { attention.map { $0.isDimmed && !$0.counts } ?? false }
 
+    var isFavorite: Bool { switches.contains(AttentionChoices.favorite) }
+
     /// Whether it waits for something that needs me.
     public var canBeSetAside: Bool { !wait.isEmpty && dependsOnMe }
 

@@ -45,7 +45,7 @@ import Testing
             + SessionOrder.seconds.map { order in { $0.thenBy = order } }
             + FinishedPlace.allCases.map { place in { $0.finished = place } } + [
                 { $0.filter.maxAge = .seconds(4 * 3600) }, { $0.filter = SessionFilter() }, { $0.group = [] },
-                { $0.needsInputFirst.toggle() }, { $0.reversed.toggle() }, { $0.archived.toggle() },
+                { $0.needsInputFirst.toggle() }, { $0.favoritesFirst.toggle() }, { $0.reversed.toggle() }, { $0.archived.toggle() },
                 { $0.thenReversed.toggle() },
                 { $0.archivedChoice = .only }, { $0.layout = "calm" },
             ]

@@ -861,6 +861,7 @@ How much a session may disturb me ([collector.md](collector.md#attention)). It h
    "icon": "lucide:star"}]}
 ```
 
+- **An app knows none of them by its ID,** but for the switch `favorite`: a session list [can put the favorites first](design.md#panel-types).
 - `default` marks the level of a session that has no `attention`. `icon` is a name of [the icon set](pills.md#the-icon-set). An app that does not have it shows a plain one.
 
 **`PUT /sessions/{id}/attention`** takes `{"level": "on_hold", "note": "The vendor"}`, and answers 204.
