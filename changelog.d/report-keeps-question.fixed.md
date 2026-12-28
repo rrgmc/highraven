@@ -1,0 +1,1 @@
+- A report of `/highraven-progress` or `/highraven-summary` no longer makes a question of the session go away. In Claude Code's desktop app the box with the question comes back after the report, and High Raven goes on showing that the session waits for your answer. For the box, update the setup of Claude Code in High Raven once.
