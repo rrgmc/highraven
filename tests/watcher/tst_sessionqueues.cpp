@@ -693,12 +693,14 @@ void SessionQueuesTest::anEndForgets()
 void SessionQueuesTest::theSkillsReply()
 {
     take(hook(1, u"UserPromptSubmit"_s, {{"prompt"_L1, "/highraven-summary"_L1}}));
-    take(hook(2, u"Stop"_s, {{"last_assistant_message"_L1, "The cart works.\nTests next."_L1}}));
+    take(hook(
+        2, u"Stop"_s,
+        {{"last_assistant_message"_L1, "The cart works.\n\n- Tests next: /Users/me/shop"_L1}}));
     take(hook(3, u"Stop"_s, {{"last_assistant_message"_L1, "Something else."_L1}}));
     QTRY_VERIFY(isDone());
     QCOMPARE(m_fixture->sink.types(), u"turn.start turn.end summary turn.end"_s);
     const Event &summary = m_fixture->sink.events[2];
-    QCOMPARE(summary.summary, u"The cart works. Tests next."_s);
+    QCOMPARE(summary.summary, u"The cart works.\n• Tests next: shop"_s);
     QCOMPARE(summary.summarySource, SummarySource::Manual);
     QCOMPARE(summary.id, u"00000000000000000000000000000002-summary"_s);
     QCOMPARE(summary.accountPlace, u"~/.claude"_s);

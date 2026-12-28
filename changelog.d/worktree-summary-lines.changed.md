@@ -1,0 +1,1 @@
+- The summary of a session can have a few short lines and bullets, in place of one long paragraph. The details show them as they are, and the lists keep one line. `/highraven-summary` writes them once what High Raven installed for the agent is up to date: where the list of coding agents says "out of date", install it again.

@@ -497,7 +497,7 @@ std::optional<Event> Event::fromJson(const QJsonObject &json, QString *error)
         }
     }
     if (is(EventType::Summary)) {
-        event.summary = cleanLine(json.value("summary"_L1).toString());
+        event.summary = cleanSummary(json.value("summary"_L1).toString());
         event.summarySource = summarySourceFromText(json.value("summary_source"_L1).toString());
         if (event.summary.isEmpty())
             return refuse(u"a summary needs its text"_s);

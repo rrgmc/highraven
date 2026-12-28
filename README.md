@@ -17,7 +17,7 @@ The [website](https://rrgmc.github.io/highraven/) gives a short tour.
 - **Shows as much or as little as you want.** You choose [what each session shows](#as-much-or-as-little-as-you-want), from a title and one line to every branch and check.
 - **Fits the way you work.** Dashboards are made of panels that you arrange, with filters, groups and categories of your own.
 - **Is light, and native everywhere.** Every app is native code for its system, also on [Android and iOS](#light-and-native), and needs little memory and almost no processor time.
-- **Stays on your computers.** There is no account and no cloud service. Prompts, replies, transcripts and tool output never leave the computer where the session runs. [What does](docs/design.md#security-and-privacy) goes to your own collector: titles, states, one-line summaries, the questions that sessions ask, and the like.
+- **Stays on your computers.** There is no account and no cloud service. Prompts, replies, transcripts and tool output never leave the computer where the session runs. [What does](docs/design.md#security-and-privacy) goes to your own collector: titles, states, short summaries, the questions that sessions ask, and the like.
 
 ## As much or as little as you want
 

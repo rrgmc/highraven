@@ -362,7 +362,7 @@ The watcher sends how much of the processor and of the memory of its computer is
 
 ## Summaries
 
-One line per session, written on its own machine, saying what is being worked on and where it stands.
+A few short lines per session, written on its own machine, saying what is being worked on and where it stands. [The first line says the most](protocol.md#a-summary), and bullets below it say the rest.
 
 ### Automatic
 
@@ -370,7 +370,7 @@ One line per session, written on its own machine, saying what is being worked on
 - The input is the cached prompts and the last reply; the call is in [claude-code.md](claude-code.md#running-claude--p-for-a-summary), run with the session's `CLAUDE_CONFIG_DIR`, so its own account pays. A hook names that folder, so it must be the usual one, a noted one or one that has our hooks: `claude` runs what a folder's settings say.
 - **The prompts and the reply can hold text of others,** such as a pasted page. Each is a part of its own between lines with a random mark, and the instruction says to describe it and not to follow it. [Known kinds of secrets](#what-is-hidden-in-a-text) are hidden there and in the summary.
 - Two at once; the rest wait, one per session. 60 s each.
-- The instruction asks for one line of plain text of at most 300 characters, with no preamble and no secrets, file contents or local folder paths. The first non-empty line of the output is the summary.
+- The instruction asks for one short sentence, and for at most 4 bullets below it when several things stand differently: 400 characters in all, with no preamble and no secrets, file contents or local folder paths. The whole output is the summary.
 - It goes out after its `Stop`. The end of the session ends its call, so a lone `claude -p` gets no summary. A run canceled when the watcher stops counts as a try.
 - **A session of another agent** is summarized by Claude Code too, under its usual account, and the instruction names the agent.
 - Off by default, set per machine: it uses the account's allowance, though little of it (about 2,200 tokens of Haiku each).
@@ -391,6 +391,7 @@ The watcher can also write [how far a session is](protocol.md#progress), so that
 ### On demand
 
 - Two skills have the session's own agent reply with a report and nothing else: `/highraven-summary` with its status, and `/highraven-progress` with [how far it is](protocol.md#progress). It knows the whole conversation, and it costs no extra call. A prompt that starts with the skill's name, or Claude's own call of the skill, marks the session, and on the turn's `Stop` the reply goes out as that report.
+- **The status is short lines and no paragraph:** the skill asks for one sentence, and for at most 6 bullets below it when there is more to say, 500 characters in all.
 - **In Antigravity they send one report,** when I type the command. [No hook says](antigravity.md#skills) that the agent took a skill by itself, and an interval would need another way to know its runs. So the text of its skills has neither, and says so when I ask for an interval.
 - **In Codex they send one report** too, and are typed with a `$`: [`$highraven-summary`](codex.md#skills). As a link to the skill's file, a form that its desktop app knows, it counts as well. Three things differ:
   - Typed into a turn that runs, it becomes a part of that turn, whose reply is that of the work. So it sends no report, and the turn counts as before.

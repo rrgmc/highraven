@@ -5,14 +5,23 @@
 namespace highraven
 {
 
-// The longest question and summary, and the longest title, in characters.
+// The longest question and the longest title, in characters.
 inline constexpr qsizetype kMaxLine = 300;
 inline constexpr qsizetype kMaxTitle = 80;
+// The longest summary, in characters and in lines.
+inline constexpr qsizetype kMaxSummary = 600;
+inline constexpr qsizetype kMaxSummaryLines = 8;
 
 // `text` as one line of at most `maxLength` characters: runs of white space become one space, the
 // ends are trimmed, control characters are dropped, and a longer line is cut, ending in "…". Doing
 // it again changes nothing, so both sides of a connection can.
 QString cleanLine(const QString &text, qsizetype maxLength = kMaxLine);
+
+// `text` as the few lines of a summary: each cleaned as cleanLine() does, without the empty ones
+// and the marks around a block of code. A line that starts with "-", "*" or "•" and a space is a
+// bullet, and starts with "• " here, so that the lines stay apart where simplified() makes one of
+// them. What is too much is cut, ending in "…". Doing it again changes nothing.
+QString cleanSummary(const QString &text);
 
 // `text` without control characters and the white space around it, cut to `maxLength` characters.
 // For names, IDs and folders.

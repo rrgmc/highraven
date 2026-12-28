@@ -459,7 +459,7 @@ private slots:
         QVERIFY(live->connect());
         Script script("shop");
         Event summary = script.event(EventType::Summary, live->now() - 5min);
-        summary.summary = "The cart works";
+        summary.summary = "The cart works\n• Tests next";
         summary.summarySource = SummarySource::Manual;
         summary.everySeconds = 600;
         summary.until = live->now() + 1h;
@@ -479,6 +479,7 @@ private slots:
         using Kind = TimelineRow::Kind;
         const QList<Kind> withLine{Kind::Day, Kind::Turn, Kind::Idle, Kind::Look, Kind::Turn};
         QTRY_COMPARE(kinds(), withLine);
+        QCOMPARE(details->findChild<QLabel *>("summary")->text(), summary.summary);
         const QString note = details->findChild<QLabel *>("summaryNote")->text();
         QVERIFY2(note.contains("The next summary is due in ~") &&
                      note.contains("The summaries end"),
