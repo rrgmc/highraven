@@ -23,6 +23,7 @@ public:
         int id = 0;
         QString sha;
         QList<Job> jobs;
+        QString status = QStringLiteral("running");
     };
     struct MergeRequest {
         QString title;

@@ -54,7 +54,10 @@ CollectorData::CollectorData(CollectorChoice &choice, std::unique_ptr<CollectorC
             [this](const Session &session) { emit sessionOpened(session.id); });
     connect(this, &CollectorData::terminalWanted, this, &CollectorData::sessionOpened);
 
-    connect(m_client.get(), &CollectorClient::reset, this, &CollectorData::load);
+    connect(m_client.get(), &CollectorClient::reset, this, [this](qint64 newestNotice) {
+        m_newestNotice = newestNotice;
+        load();
+    });
     connect(m_client.get(), &CollectorClient::sessionChanged, this, [this](const Session &session) {
         if (m_loading)
             m_meanwhile.insert(session.id, session);
@@ -97,6 +100,10 @@ CollectorData::CollectorData(CollectorChoice &choice, std::unique_ptr<CollectorC
     connect(m_client.get(), &CollectorClient::noticeSent, this, [this](const Notice &notice) {
         if (m_notices.add(notice, currentTime()))
             emit noticesChanged();
+        // The stream tells of the sessions first, and what it tells while they load is kept.
+        m_newestNotice = std::max(m_newestNotice, notice.id);
+        if (!m_loading)
+            setUpToNotice(m_newestNotice);
     });
     connect(m_client.get(), &CollectorClient::noticesHandled, this,
             [this](const QList<qint64> &notices) {
@@ -490,6 +497,7 @@ void CollectorData::loaded()
     m_live = true;
     m_lostAt = kNoTime;
     lookAtNotices();
+    setUpToNotice(m_newestNotice);
     emit reloaded();
     emit stateChanged();
     // Asked for while this was under way.
@@ -529,6 +537,12 @@ void CollectorData::setLive(bool live)
         m_lostAt = currentTime();
 }
 
+void CollectorData::setUpToNotice(qint64 notice)
+{
+    if (std::exchange(m_upToNotice, notice) != notice)
+        emit upToNoticeChanged();
+}
+
 void CollectorData::forget()
 {
     stopLoading();
@@ -543,6 +557,7 @@ void CollectorData::forget()
     setAccounts({});
     setAttentionChoices({}); // the next collector has its own
     m_notices = {};          // and its own IDs
+    m_newestNotice = m_upToNotice = 0;
     setUsage(PartState::Loading);
     setMachineLoads(PartState::Loading);
     emit reloaded();

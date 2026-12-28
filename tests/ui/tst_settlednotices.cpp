@@ -2,6 +2,7 @@
 // the session of the UI's copy says that it was answered.
 #include "../collector/TestServer.h"
 #include "../notices/FakeNotifier.h"
+#include "InMemoryPanels.h"
 #include "notices/Notices.h"
 #include "paired/CollectorWatch.h"
 #include "secure/TestTls.h"
@@ -29,6 +30,7 @@ private slots:
     void aReportIsNoAnswer();
     void anAnswerWhileThisProgramWasClosed();
     void aSessionPutAway();
+    void aNoticeBeforeItsSession();
     void aSessionThatIsOpened();
     void aFinishedTurnThatIsOpened();
     void offersToOpenTheSession();
@@ -37,9 +39,11 @@ public slots:
     void open(const QUrl &url) { m_opened << url; } // in place of the browser
 
 private:
-    void start();
+    // The windows get their sessions from `copy`, when there is one, in place of the collector.
+    void start(Board *copy = nullptr);
     void stop();
     void ask(Script &session, Time time);
+    static NoticeRules rules();
 
     std::unique_ptr<QTemporaryDir> m_folder;
     std::unique_ptr<TestServer> m_collector;
@@ -51,14 +55,19 @@ private:
     std::unique_ptr<SettledNotices> m_settled;
 };
 
+NoticeRules SettledNoticesTest::rules()
+{
+    NoticeRules rules;
+    rules.computers = NoticeRules::Computers::All;
+    return rules;
+}
+
 void SettledNoticesTest::init()
 {
     m_folder = std::make_unique<QTemporaryDir>();
-    NoticeRules rules;
-    rules.computers = NoticeRules::Computers::All;
     m_collector =
         std::make_unique<TestServer>(LiveStream::Timing{}, QTimeZone::UTC, QtHttpServer::Limits{},
-                                     quint16(0), TestServer::identity(), rules);
+                                     quint16(0), TestServer::identity(), rules());
     KnownCollector known;
     known.id = TestServer::identity().fingerprint();
     known.name = u"Home"_s; // as it calls itself
@@ -83,8 +92,9 @@ void SettledNoticesTest::cleanup()
     m_collector.reset();
 }
 
-void SettledNoticesTest::start()
+void SettledNoticesTest::start(Board *copy)
 {
+    stop(); // Qt calls no cleanup() after an init() that failed
     const AppPaths paths(m_folder->path());
     m_choice = std::make_unique<PairedChoice>(
         paths, CollectorLink::Timing{
@@ -93,7 +103,14 @@ void SettledNoticesTest::start()
     options.now = [] { return kNoon; };
     m_notices = std::make_unique<Notices>(
         paths, *m_choice->watch(), std::make_unique<FakeNotifier>(m_shown), QString(), options);
-    m_data = std::make_unique<CollectorData>(*m_choice);
+    if (copy) {
+        const QString address = u"127.0.0.1:%1"_s.arg(m_collector->server.port());
+        m_data = std::make_unique<CollectorData>(
+            *m_choice, std::make_unique<InMemoryCollectorClient>(
+                           *m_choice, *copy, InMemoryClientOptions{.place = address}));
+    } else {
+        m_data = std::make_unique<CollectorData>(*m_choice);
+    }
     m_settled = std::make_unique<SettledNotices>(*m_data, *m_notices, 10ms);
     m_data->start();
     m_notices->start();
@@ -173,6 +190,48 @@ void SettledNoticesTest::aSessionPutAway()
     const auto archived = m_data->needArchived(); // then the copy still has it
     m_data->setArchived(session.key(), true);
     QTRY_COMPARE(m_shown.stillThere().size(), 0);
+}
+
+// Each comes over a stream of its own, so the notice can be there first. What the windows know of
+// its session is then too old to say that its matter is settled.
+void SettledNoticesTest::aNoticeBeforeItsSession()
+{
+    TestBoard copy({}, QTimeZone::UTC, rules());
+    start(&*copy);
+    Script unknown(u"s1"_s);
+    Script working(u"s2"_s);
+    const QList<Event> known{working.turn(kNoon)};
+    const QList<Event> news{unknown.turn(kNoon), unknown.question(kNoon, u"Which one?"_s),
+                            working.question(kNoon, u"Which one?"_s)};
+    copy->apply(known);
+    QTRY_VERIFY(m_data->find(working.key()));
+
+    m_collector->board->apply(known);
+    m_collector->board->apply(news);
+    m_collector->board.setTime(kNoon + 1min);
+    m_collector->board->tick();
+    QTRY_COMPARE(m_shown.stillThere().size(), 2);
+    QVERIFY(staysFalse([this] { return m_shown.stillThere().size() != 2; }, 200ms));
+
+    // The sessions come, then the notices, and nothing is settled yet.
+    copy->apply(news);
+    QCOMPARE(m_data->find(working.key())->session.state, SessionState::NeedsInput);
+    copy.setTime(kNoon + 1min);
+    copy->tick();
+    QCOMPARE(m_data->upToNotice(), m_collector->board->newestNoticeId());
+    QVERIFY(staysFalse([this] { return m_shown.stillThere().size() != 2; }, 200ms));
+    copy->apply({working.turn(kNoon + 2min)});
+    QTRY_COMPARE(m_shown.stillThere().size(), 1);
+    QCOMPARE(m_shown.withdrawn.size(), 1);
+
+    // An answer that comes together with the question, before the notice that it settles.
+    Script answered(u"s3"_s);
+    ask(answered, kNoon + 3min);
+    QTRY_COMPARE(m_shown.stillThere().size(), 2);
+    copy->apply({answered.turn(kNoon + 3min)});
+    QVERIFY(staysFalse([this] { return m_shown.stillThere().size() != 2; }, 200ms));
+    emit m_data->client().noticeSent(m_shown.notices().last());
+    QTRY_COMPARE(m_shown.stillThere().size(), 1);
 }
 
 // Its notification goes, here and in what the other devices are told, though it still waits.
