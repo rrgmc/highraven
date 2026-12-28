@@ -477,6 +477,7 @@ REST, at most 5 items and 40 requests per call, with the project's path as one e
 - When it was merged is its `merged_at`.
 - Review and mergeability come from `detailed_merge_status` and `has_conflicts`.
 - A failed job with `allow_failure` counts as passed. Manual jobs count as skipped.
+- A canceled job counts as failed only when the pipeline itself failed or was canceled, and the job is not `allow_failure`. Else it counts as skipped, as the pipeline went on without it.
 
 ### The checks
 
