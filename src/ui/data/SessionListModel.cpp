@@ -259,14 +259,16 @@ private:
             groups.push_back(std::move(group));
         const bool hasOrder = level == GroupLevel::Category || level == GroupLevel::Status ||
                               level == GroupLevel::State || level == GroupLevel::Attention;
-        std::ranges::sort(groups, [hasOrder](const Group &a, const Group &b) {
+        // A column stays in its place: one that moves sideways is lost from sight.
+        const bool needsInputFirst = !m_settings.isColumn(level);
+        std::ranges::sort(groups, [hasOrder, needsInputFirst](const Group &a, const Group &b) {
             if (a.header.isPinned != b.header.isPinned)
                 return a.header.isPinned;
             if (hasOrder) {
                 if (a.rank != b.rank)
                     return a.rank < b.rank;
             } else {
-                if ((a.header.needsInput > 0) != (b.header.needsInput > 0))
+                if (needsInputFirst && (a.header.needsInput > 0) != (b.header.needsInput > 0))
                     return a.header.needsInput > 0;
                 if (a.header.value.isEmpty() != b.header.value.isEmpty())
                     return b.header.value.isEmpty();
