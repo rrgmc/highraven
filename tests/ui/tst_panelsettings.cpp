@@ -278,6 +278,11 @@ private slots:
         QCOMPARE(order->findText("Needs input first"), -1); // a switch, beside any order
         auto *needsInputFirst = dialog.findChild<QCheckBox *>("needsInputFirst");
         QVERIFY(needsInputFirst && needsInputFirst->isChecked());
+        auto *favoritesFirst = dialog.findChild<QCheckBox *>("favoritesFirst");
+        QVERIFY(favoritesFirst && !favoritesFirst->isChecked());
+        QVERIFY(!dialog.settings().toJson().contains("favorites_first"));
+        favoritesFirst->click();
+        QVERIFY(SessionListSettings::fromJson(dialog.settings().toJson()).favoritesFirst);
         auto *groupIcons = dialog.findChild<QCheckBox *>("groupIcons");
         QVERIFY(groupIcons && !groupIcons->isChecked());
         QVERIFY(!dialog.settings().toJson().contains("group_icons"));

@@ -72,7 +72,7 @@ bool countsAsNeedingInput(const Session &session)
 }
 
 // The parts of a list with what needs input first.
-int partOf(const Session &session)
+int needsInputPart(const Session &session)
 {
     if (session.state == SessionState::Ended)
         return 5;
@@ -85,6 +85,15 @@ int partOf(const Session &session)
            : session.state == SessionState::NeedsInput ? 0
            : session.asksMeanwhile()                   ? 2
                                                        : 3;
+}
+
+// The part of the list that it is in, whatever the order.
+int partOf(const Session &session, const SessionListSettings &settings)
+{
+    const int part = settings.needsInputFirst ? 2 * needsInputPart(session) : 6;
+    // Before all those that do not need input, also when it ended.
+    const bool isRaised = settings.favoritesFirst && session.isFavorite() && !session.isApart();
+    return isRaised ? std::min(part, 5) : part;
 }
 
 // Whether there is nothing left to do in it, for me or for the agent.
@@ -103,8 +112,10 @@ public:
     {
         const Session &a = left->session;
         const Session &b = right->session;
-        if (m_settings.needsInputFirst && partOf(a) != partOf(b))
-            return partOf(a) < partOf(b);
+        const int partOfA = partOf(a, m_settings);
+        const int partOfB = partOf(b, m_settings);
+        if (partOfA != partOfB)
+            return partOfA < partOfB;
         if (a.isApart() != b.isApart()) // after the others in any order
             return b.isApart();
         if (const int compared = compare(a, b))

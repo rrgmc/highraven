@@ -177,7 +177,7 @@ The switch `favorite` marks a session that I want to find again. A session is a 
 
 - **The session is kept on the board,** as with On Hold. I can still archive it by hand, and it is a favorite in the archive too.
 - **It changes nothing else:** no notification, no count and no status. A merged favorite still reads "Merged" after my next prompt. For work that goes on after a merge there is [Ongoing](#ongoing), and a session can be both.
-- **A filter can ask for the favorites, or leave them out,** as for [any switch](protocol.md#attention).
+- **A filter can ask for the favorites, or leave them out,** as for [any switch](protocol.md#attention). A session list [can put them first](design.md#panel-types).
 
 ## Seen and unseen
 

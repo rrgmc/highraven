@@ -284,6 +284,11 @@ void PanelSettingsDialog::addView()
         m_needsInputFirst->setToolTip(tr("Sessions that need input go before the others, and "
                                          "ended ones after them, whatever the list is sorted "
                                          "by."));
+        m_favoritesFirst = addSwitch(form, tr("Favorites first"), u"favoritesFirst"_s,
+                                     m_settings.favoritesFirst);
+        m_favoritesFirst->setToolTip(tr("Sessions marked as Favorite go before the others, "
+                                        "whatever the list is sorted by. With \"Needs input "
+                                        "first\", they go after those that need input."));
         addLayout(form);
     } else {
         m_columns.clear();
@@ -541,6 +546,7 @@ SessionListSettings PanelSettingsDialog::settings() const
         settings.groupColumns = m_groupColumns->isChecked();
         settings.groupIcons = m_groupIcons->isChecked();
         settings.needsInputFirst = m_needsInputFirst->isChecked();
+        settings.favoritesFirst = m_favoritesFirst->isChecked();
         settings.order = SessionOrder(m_order->currentData().toInt());
         settings.reversed = m_direction->currentData().toBool();
         settings.thenBy = SessionOrder(m_thenBy->currentData().toInt());

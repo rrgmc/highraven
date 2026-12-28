@@ -103,6 +103,10 @@ struct SessionListSettings {
     // Those that need input go before the others and the ended ones after them, whatever the order
     // and its direction, which then hold within each part.
     bool needsInputFirst = true;
+    // The favorites go before the others too, after those that need input where these are first.
+    // One that is out of my way stays after the others. Written only when they do:
+    // {"favorites_first": true}.
+    bool favoritesFirst = false;
     SessionOrder order = SessionOrder::LastActivity;
     // The other way than the order's own: the oldest first, or Z to A. Kept when the order cannot
     // go the other way, and only counts with one that can.

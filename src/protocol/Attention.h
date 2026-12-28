@@ -30,6 +30,10 @@ struct SessionAttention {
     bool operator==(const SessionAttention &) const = default;
 };
 
+// The switch of a session that I want to find again (docs/protocol.md, "Attention"): the only one
+// that an app knows by its ID, as a list can put these sessions first.
+inline constexpr QLatin1StringView kFavoriteSwitch{"favorite"};
+
 // One level or one switch that the collector has, for the menus.
 struct AttentionChoice {
     QString id;

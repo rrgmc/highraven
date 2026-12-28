@@ -88,6 +88,7 @@ private:
     QCheckBox *m_groupColumns = nullptr;
     QCheckBox *m_groupIcons = nullptr;
     QCheckBox *m_needsInputFirst = nullptr;
+    QCheckBox *m_favoritesFirst = nullptr;
     QComboBox *m_direction = nullptr; // of an order that can go both ways
     QComboBox *m_thenBy = nullptr;    // of the others, with its own direction
     QComboBox *m_thenDirection = nullptr;

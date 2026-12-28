@@ -59,6 +59,11 @@ data class SessionListSettings(
      * and its direction, which then hold within each part.
      */
     val needsInputFirst: Boolean = true,
+    /**
+     * The favorites go before the others too, after those that need input where these are first.
+     * One that is out of my way stays after the others.
+     */
+    val favoritesFirst: Boolean = false,
     val order: SessionOrder = SessionOrder.LastActivity,
     /** The oldest first, or Z to A. Kept with an order that cannot go the other way. */
     val reversed: Boolean = false,
@@ -99,6 +104,7 @@ data class SessionListSettings(
             // What was not changed stays as a newer version wrote it, with the names that are not known here.
             put("group", stored["group"]?.takeIf { group == before.group } ?: jsonTexts(group.map { it.wire }))
             put("needs_input_first", JsonPrimitive(needsInputFirst))
+            say("favorites_first", favoritesFirst)
             put("order", stored["order"]?.takeIf { order == before.order && !hasOldOrder(stored) } ?: JsonPrimitive(order.wire))
             say("reversed", reversed)
             if (thenBy == before.thenBy) stored[THEN_BY]?.let { put(THEN_BY, it) } else put(THEN_BY, JsonPrimitive(thenBy.wire))
@@ -111,7 +117,7 @@ data class SessionListSettings(
             say("pinned", jsonTexts(pinned))
         }
         // Those that are left out when they say nothing.
-        return JsonObject(stored - setOf("filter", "reversed", "then_reversed", "archived_only", "collapsed", "pinned", LAYOUT) + written)
+        return JsonObject(stored - setOf("filter", "favorites_first", "reversed", "then_reversed", "archived_only", "collapsed", "pinned", LAYOUT) + written)
     }
 
     companion object {
@@ -130,6 +136,7 @@ data class SessionListSettings(
                     default.group
                 },
                 needsInputFirst = json.flagOrNull("needs_input_first") ?: (order == null),
+                favoritesFirst = json.flagOrNull("favorites_first") ?: default.favoritesFirst,
                 order = order ?: default.order,
                 // The old order had no other way, whatever was kept beside it.
                 reversed = !hasOldOrder(json) && json.flagOrNull("reversed") ?: default.reversed,

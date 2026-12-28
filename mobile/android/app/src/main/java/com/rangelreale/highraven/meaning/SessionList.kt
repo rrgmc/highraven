@@ -90,7 +90,7 @@ private fun SessionListSettings.letsIn(session: Session, now: Instant): Boolean 
 private val ByLetters: Comparator<String> = String.CASE_INSENSITIVE_ORDER
 
 private fun orderOf(settings: SessionListSettings, now: Instant): Comparator<Session> {
-    val part: Comparator<Session> = compareBy { if (settings.needsInputFirst) needsInputRank(it) else 0 }
+    val part: Comparator<Session> = compareBy { partOf(it, settings) }
     val then = eitherWay(settings.thenBy, settings.thenReversed)
     val chosen: Comparator<Session> = when (settings.order) {
         // What is certain goes before a guess.
@@ -133,6 +133,14 @@ private fun finishedRank(session: Session, place: FinishedPlace): Int = when (se
 
 /** Not one that I set aside, or whose level leaves it out. */
 private val Session.countsAsNeedingInput: Boolean get() = state == SessionState.NeedsInput && !isLeftOut
+
+/** The part of the list that it is in, whatever the order. */
+private fun partOf(session: Session, settings: SessionListSettings): Int {
+    val part = if (settings.needsInputFirst) 2 * needsInputRank(session) else 6
+    // Before all those that do not need input, also when it ended.
+    val isRaised = settings.favoritesFirst && session.isFavorite && !session.isApart
+    return if (isRaised) minOf(part, 5) else part
+}
 
 private fun needsInputRank(session: Session): Int = when {
     session.state == SessionState.Ended -> 5

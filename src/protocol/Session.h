@@ -191,6 +191,7 @@ struct Session {
     // Its level keeps it out of my way: dimmed, and with nothing that counts. It goes after the
     // others then (docs/protocol.md, "Attention").
     bool isApart() const { return attention && attention->dimmed && !attention->counts; }
+    bool isFavorite() const { return switches.contains(kFavoriteSwitch); }
     // It has news from after I last looked. It says nothing of whose move it is.
     bool isUnseen() const { return isSet(unseenSince); }
     // The session was asked something after its summary was written.

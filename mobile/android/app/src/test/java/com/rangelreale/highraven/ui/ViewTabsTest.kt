@@ -23,6 +23,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
@@ -460,6 +461,8 @@ class ViewTabsTest {
         compose.onAllNodesWithText("Finished").assertCountEquals(0)
         row("Needs input first").assertIsOn().performClick()
         assertEquals(false to SessionOrder.Finish, settings(0).needsInputFirst to settings(0).order)
+        row("Favorites first").performScrollTo().assertIsOff().performClick()
+        assertTrue(settings(0).favoritesFirst)
     }
 
     private val layouts = SessionLayouts().added("mine", "Mine", SessionLook(summary = false))
