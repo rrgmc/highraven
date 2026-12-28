@@ -34,6 +34,8 @@ constexpr auto kSameCompaction = 10min;
 constexpr qsizetype kMaxAgentData = 16 * 1024; // of JSON
 constexpr qsizetype kMaxSubagents = 1000;
 constexpr qsizetype kMaxEarlyDetails = 100;
+// The newest stay: more than are ever listed.
+constexpr qsizetype kMaxEndedSubagents = 100;
 
 // `before` with what the event says instead. It stays as it is when that would be too much.
 QJsonObject withAgentData(const QJsonObject &before, const QJsonObject &said)
@@ -564,6 +566,8 @@ void SessionTimeline::follow(const Event &event, const Rules &rules)
             if (event.type == EventType::SubagentEnd) {
                 it->run.endedAt = event.time;
                 m_endedSubagents.append(it->run);
+                if (m_endedSubagents.size() > kMaxEndedSubagents)
+                    m_endedSubagents.removeFirst();
                 m_subagents.erase(it);
             }
         } else if (event.type == EventType::SubagentStart) {

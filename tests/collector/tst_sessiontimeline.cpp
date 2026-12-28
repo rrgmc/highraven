@@ -280,6 +280,17 @@ void SessionTimelineTest::subagentsThatAreManyOrUnseen()
     QCOMPARE(runs.size(), kMaxSubagentRuns);
     QCOMPARE(runs.first().id, u"a10"_s); // the newest ten of those that ended
     QCOMPARE(std::ranges::count_if(runs, [](const auto &run) { return !isSet(run.endedAt); }), 20);
+
+    // Of those that ended only the newest are kept, however many come at once.
+    events = {s.turn(kNoon)};
+    for (int i = 0; i < 300; ++i) {
+        events << s.subagent(EventType::SubagentStart, kNoon + 1min, u"b%1"_s.arg(i))
+               << s.subagent(EventType::SubagentEnd, kNoon + 1min, u"b%1"_s.arg(i));
+    }
+    timeline = after(events);
+    QCOMPARE(timeline.toBase()["subagents"_L1].toArray().size(), 100);
+    QCOMPARE(timeline.session().subagentRuns.size(), kMaxSubagentRuns);
+    QCOMPARE(std::ranges::count(timeline.session().subagentRuns, u"b299"_s, &SubagentRun::id), 1);
 }
 
 void SessionTimelineTest::theCacheIsThatOfTheLastTurn()

@@ -53,7 +53,7 @@ public:
         // Of each request, connecting included.
         std::chrono::milliseconds limit = std::chrono::seconds(30);
         // The most marks in one POST /marks.
-        qsizetype batch = 500;
+        qsizetype batch = SessionMark::kMostInRequest;
     };
 
     // All of them must outlive this. `primary` is the primary's fingerprint as Board's

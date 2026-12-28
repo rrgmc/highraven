@@ -1620,7 +1620,7 @@ const QMap<QString, int> &whoMayAsk()
         {u"DELETE /pairing"_s, Owner},
         {u"PUT /pairing/{id}"_s, Owner},
         {u"GET /forges"_s, Ui | Owner | Viewer},
-        {u"GET /forges/access"_s, Ui | Owner | Viewer},
+        {u"GET /forges/access"_s, Ui | Owner},
         {u"GET /forges/tokens"_s, Ui | Owner},
         {u"POST /forges/tokens"_s, Ui | Owner},
         {u"PUT /forges/tokens/{id}"_s, Ui | Owner},
@@ -1797,9 +1797,8 @@ void ApiTest::letsEachTokenDoItsPart()
                      (whoMayAsk().value(name) & Viewer) != 0);
             // The tokens for GitHub and GitLab, in two answers alone.
             const bool hasForgeToken = seen.body.contains("SECRET-1");
-            const bool mayHave =
-                (name == "GET /settings"_L1 && caller == Secondary) ||
-                (name == "GET /forges/access"_L1 && (caller & (Ui | Owner | Viewer)));
+            const bool mayHave = (name == "GET /settings"_L1 && caller == Secondary) ||
+                                 (name == "GET /forges/access"_L1 && (caller & (Ui | Owner)));
             QVERIFY2(hasForgeToken == mayHave, qPrintable(what));
             forgeTokensSeen += hasForgeToken ? 1 : 0;
             // The hashes of the machines' tokens, in one answer alone (docs/protocol.md, "Moving
@@ -1810,7 +1809,7 @@ void ApiTest::letsEachTokenDoItsPart()
             tokenHashesSeen += hasTokenHash ? 1 : 0;
         }
     }
-    QCOMPARE(forgeTokensSeen, 4);
+    QCOMPARE(forgeTokensSeen, 3);
     QCOMPARE(tokenHashesSeen, 1);
     // Nothing of it was changed by a viewer, but that one of them left.
     QCOMPARE(server.machines.list().size(), 3);
@@ -2565,8 +2564,7 @@ void ApiTest::refusesOtherComputersWhileOff()
         {"POST", u"/events"_s, watcher, QJsonDocument(batch({s.turn(kNoon)})).toJson()},
         {"GET", u"/healthz"_s, kViewerToken, {}},
         {"GET", u"/sessions"_s, kViewerToken, {}},
-        {"GET", u"/stream"_s, kViewerToken, {}},
-        {"GET", u"/forges/access"_s, kViewerToken, {}}};
+        {"GET", u"/stream"_s, kViewerToken, {}}};
     for (const auto &[method, path, token, body] : asked) {
         const Seen seen = ask(server, method, path, token, body);
         QVERIFY2(seen.status == 503, qPrintable(path));
@@ -2827,6 +2825,16 @@ void ApiTest::tradesMarksWithASecondary()
         QCOMPARE(answer.status, 400);
     }
     QCOMPARE(asSecondary("POST", u"/marks"_s, {{"marks"_L1, 1}}).status, 400);
+    QJsonArray many;
+    for (qsizetype i = 0; i <= SessionMark::kMostInRequest; ++i)
+        many.append(marks.at(2));
+    QCOMPARE(asSecondary("POST", u"/marks"_s, {{"marks"_L1, many}}).status, 400);
+    many.removeFirst();
+    QCOMPARE(asSecondary("POST", u"/marks"_s, {{"marks"_L1, many}}).json,
+             (QJsonObject{{"unknown"_L1, QJsonArray{"claude:s9"_L1}}}));
+    QJsonObject longer = marks.at(2).toObject();
+    longer["session"_L1] = QString(401, u'x');
+    QCOMPARE(asSecondary("POST", u"/marks"_s, {{"marks"_L1, QJsonArray{longer}}}).status, 400);
     QCOMPARE(asSecondary("GET", u"/marks?since=0"_s, {}).json["newest"_L1].toInteger(), newest);
 
     // How far I have seen a session: one that is opened here is given, and not what was taken.

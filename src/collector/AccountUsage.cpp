@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <utility>
+#include <vector>
 
 namespace highraven
 {
@@ -62,19 +63,46 @@ void AccountUsage::take(const QList<UsageReading> &readings, qint64 machine,
     }
     if (news.empty())
         return;
+    const QList<Key> gone = tooMany(news, machine);
     Store::Transaction transaction(m_store);
     for (const auto &[key, reading] : news) {
-        m_store.run(u"INSERT INTO usage_readings (agent, account_id, machine, taken_at, payload)"
-                    " VALUES (?, ?, ?, ?, ?) ON CONFLICT(agent, account_id, machine) DO UPDATE SET"
-                    " taken_at = excluded.taken_at, payload = excluded.payload"_s,
-                    {key.agent, key.accountId, key.machine, timeToText(reading.takenAt),
-                     QString::fromUtf8(
-                         QJsonDocument(reading.toJson()).toJson(QJsonDocument::Compact))});
+        m_store.run(
+            u"INSERT INTO usage_readings (agent, account_id, machine, taken_at, payload)"
+            " VALUES (?, ?, ?, ?, ?) ON CONFLICT(agent, account_id, machine) DO UPDATE SET"
+            " taken_at = excluded.taken_at, payload = excluded.payload"_s,
+            {key.agent, key.accountId, key.machine, timeToText(reading.takenAt),
+             QString::fromUtf8(QJsonDocument(reading.toJson()).toJson(QJsonDocument::Compact))});
+    }
+    for (const Key &key : gone) {
+        m_store.run(
+            u"DELETE FROM usage_readings WHERE agent = ? AND account_id = ? AND machine = ?"_s,
+            {key.agent, key.accountId, key.machine});
     }
     transaction.commit();
     for (auto &[key, reading] : news)
         m_readings.insert_or_assign(key, std::move(reading));
+    for (const Key &key : gone)
+        m_readings.erase(key);
     tellChange();
+}
+
+QList<AccountUsage::Key> AccountUsage::tooMany(const std::map<Key, UsageReading> &news,
+                                               qint64 machine) const
+{
+    std::vector<std::pair<Time, Key>> all;
+    for (const auto &[key, reading] : news)
+        all.emplace_back(reading.takenAt, key);
+    for (const auto &[key, reading] : m_readings) {
+        if (key.machine == machine && !news.contains(key))
+            all.emplace_back(reading.takenAt, key);
+    }
+    if (all.size() <= kMostOfMachine)
+        return {};
+    std::ranges::sort(all);
+    QList<Key> oldest;
+    for (std::size_t i = 0; i < all.size() - kMostOfMachine; ++i)
+        oldest.append(all[i].second);
+    return oldest;
 }
 
 QList<UsageReading> AccountUsage::current() const
@@ -93,9 +121,8 @@ QList<UsageReading> AccountUsage::current() const
 
 void AccountUsage::forget(qint64 machine)
 {
-    std::erase_if(m_readings, [machine](const auto &entry) {
-        return entry.first.machine == machine;
-    });
+    std::erase_if(m_readings,
+                  [machine](const auto &entry) { return entry.first.machine == machine; });
     tellChange();
 }
 

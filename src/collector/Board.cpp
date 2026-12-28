@@ -33,6 +33,9 @@ constexpr qsizetype kDeleteSessions = 100;
 constexpr auto kNoticesFor = 1h;
 // A device keeps no more notifications than this (NoticeState), and most far fewer.
 constexpr int kHandledTold = 200;
+// The level and the switches of one session. A newer collector may send marks of switches that this
+// one does not have, and they are kept for it, but no more than this.
+constexpr qsizetype kMaxAttentionRows = 32;
 // A status is news only when the session, or what a forge said of it, is no older than this.
 constexpr auto kFreshStatus = 30min;
 // A session that said nothing for longer than this did nothing on the days after it either.
@@ -1246,14 +1249,17 @@ QStringList Board::applyMarks(const QList<SessionMark> &marks, const QString &ma
         bool isSeenToTell = false; // the same of what I have seen
     };
     const Time time = now();
-    QStringList unknown;
+    QStringList unknown; // in the order of the marks
+    QSet<QString> isUnknown;
     std::map<QString, Change> changes;
     QList<SessionMark> attention;
     for (const SessionMark &mark : marks) {
         const auto found = m_members.find(mark.session);
         if (found == m_members.end()) {
-            if (!unknown.contains(mark.session))
+            if (!isUnknown.contains(mark.session)) {
+                isUnknown.insert(mark.session);
                 unknown.append(mark.session);
+            }
             continue;
         }
         const Member &member = found->second;
@@ -1391,6 +1397,8 @@ void Board::applyAttention(const SessionMark &mark, Tie tie, Time now)
     const QString name = isLevel ? Store::Attention::kLevel : mark.id;
     // No switch has that name, which is the level's.
     if (!isLevel && name == Store::Attention::kLevel)
+        return;
+    if (!isLevel && !found.attention.contains(name) && found.attention.size() >= kMaxAttentionRows)
         return;
     Store::Attention next;
     next.setAt = mark.at;
