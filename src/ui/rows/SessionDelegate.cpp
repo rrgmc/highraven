@@ -27,8 +27,10 @@ constexpr int kIndent = 14;
 constexpr int kTiny = 280;        // the state is only a dot
 constexpr int kLeastOptions = 60; // for the answers after a question
 constexpr int kPieSize = 12;
-constexpr int kTitleLetters = 40;  // that the status and the title keep, before what is in columns
-constexpr int kStatusLetters = 26; // that the status keeps when the title is below it
+constexpr int kTabPadding = 12;     // at both ends of a group's tab
+constexpr int kWidestTabName = 200; // a longer one is cut
+constexpr int kTitleLetters = 40;   // that the status and the title keep, before what is in columns
+constexpr int kStatusLetters = 26;  // that the status keeps when the title is below it
 
 // Under the session that was active last. No state has this color.
 const QColor kLatest{0x06, 0xb6, 0xd4};
@@ -277,6 +279,29 @@ void SessionDelegate::arrangeGroup(RowDrawing &drawing, const SessionRow &row, i
     // That of a closed column points up, as the view turns it: then it is to the right.
     if (RowPart *arrow = line.shape(RowPart::Kind::Arrow, 10, 10))
         arrow->share = !row.isCollapsed ? 1 : isColumn ? -1 : 0;
+    addHeading(line, row, width, style);
+}
+
+SessionDelegate::Tab SessionDelegate::arrangeTab(const QModelIndex &index,
+                                                 const RowStyle &style) const
+{
+    constexpr int kAnyWidth = 100000;
+    Tab tab;
+    const SessionRow *row = m_model.at(index);
+    if (!row || !row->isGroup)
+        return tab;
+    tab.drawing.isHeading = true;
+    tab.drawing.height = style.lineHeight() + 2 * kPadding;
+    tab.drawing.edge = tintOf(*row);
+    RowLine line(tab.drawing, style, kTabPadding, kAnyWidth, kPadding, style.lineHeight());
+    addHeading(line, *row, kWidestTabName, style);
+    tab.width = kAnyWidth - line.room() - RowLine::kGap + kTabPadding;
+    return tab;
+}
+
+void SessionDelegate::addHeading(RowLine &line, const SessionRow &row, int widestName,
+                                 const RowStyle &style) const
+{
     if (!row.color.isEmpty())
         line.dot(QColor(row.color));
     if (row.icon) {
@@ -292,19 +317,22 @@ void SessionDelegate::arrangeGroup(RowDrawing &drawing, const SessionRow &row, i
     }
     if (row.isPinned) {
         if (RowPart *pin = line.icon(icons::Icon::Pin, Look::Dim))
-            pin->toolTip = isColumn ? tr("Pinned to the left") : tr("Pinned to the top");
+            pin->toolTip =
+                m_model.settings().isColumn(row.level) || m_model.settings().isTab(row.level)
+                    ? tr("Pinned to the left")
+                    : tr("Pinned to the top");
     }
     // The counts matter more than the end of a long name.
     const QString count = QString::number(row.count);
     int needed = style.width(count, Look::Dim) + RowLine::kGap;
     const QString waiting = row.needsInput > 0 ? texts::needInput(row.needsInput) : QString();
-    const QString stuck = row.stuck > 0 ? tr("%1 possibly stuck").arg(row.stuck) : QString();
+    const QString stuck = row.stuck > 0 ? texts::possiblyStuck(row.stuck) : QString();
     for (const QString &badge : {waiting, stuck}) {
         if (!badge.isEmpty())
             needed += line.badgeWidth(badge) + RowLine::kGap;
     }
-    if (RowPart *label =
-            line.text(row.label, Look::Strong, std::max(line.room() / 2, line.room() - needed)))
+    const int most = std::max(line.room() / 2, line.room() - needed);
+    if (RowPart *label = line.text(row.label, Look::Strong, std::min(most, widestName)))
         label->toolTip = row.label;
     line.text(count, Look::Dim);
     if (!waiting.isEmpty())
@@ -520,8 +548,8 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
     }
     const QString title = session.title.isEmpty() ? tr("(no title)") : session.title;
     // Nothing else in the row of a session is as bold, so that it is found at a glance.
-    if (RowPart *text = titled.text(title, Look::Bold,
-                                    std::max(titled.room() / 3, titled.room() - needed)))
+    if (RowPart *text =
+            titled.text(title, Look::Bold, std::max(titled.room() / 3, titled.room() - needed)))
         text->toolTip = title;
     // First of what follows, so that it always has room.
     if (session.isUnseen()) {

@@ -257,6 +257,32 @@ QString nameOf(FinishedPlace place)
     return tr("Finished by status");
 }
 
+QString toText(GroupView view)
+{
+    switch (view) {
+    case GroupView::Columns:
+        return u"columns"_s;
+    case GroupView::Tabs:
+        return u"tabs"_s;
+    case GroupView::List:
+        break;
+    }
+    return u"list"_s;
+}
+
+QString nameOf(GroupView view)
+{
+    switch (view) {
+    case GroupView::Columns:
+        return tr("Side by side");
+    case GroupView::Tabs:
+        return tr("Each in a tab");
+    case GroupView::List:
+        break;
+    }
+    return tr("One under the other");
+}
+
 QString toText(GroupColoring coloring)
 {
     switch (coloring) {
@@ -296,7 +322,9 @@ SessionListSettings SessionListSettings::fromJson(const QJsonObject &json)
     settings.usesDashboardFilter = json.value("dashboard_filter"_L1).toBool(true);
     if (json.value("group"_L1).isArray())
         settings.group = levelsAt(json, "group"_L1);
-    settings.groupColumns = json.value("group_columns"_L1).toBool(settings.groupColumns);
+    settings.groupView =
+        fromText(kGroupViews, json.value("group_view"_L1).toString()).value_or(settings.groupView);
+    settings.groupTab = json.value("group_tab"_L1).toString();
     const QString orderText = json.value("order"_L1).toString();
     const std::optional<SessionOrder> order = fromText(kSessionOrders, orderText);
     settings.order = order.value_or(settings.order);
@@ -338,7 +366,8 @@ QJsonObject SessionListSettings::toJson() const
     putUnless(json, "then_by"_L1, toText(thenBy), toText(usual.thenBy));
     putUnless(json, "then_reversed"_L1, thenReversed, usual.thenReversed);
     putUnless(json, "finished"_L1, toText(finished), toText(usual.finished));
-    putUnless(json, "group_columns"_L1, groupColumns, usual.groupColumns);
+    putUnless(json, "group_view"_L1, toText(groupView), toText(usual.groupView));
+    putUnless(json, "group_tab"_L1, groupTab, QString());
     putUnless(json, "group_icons"_L1, groupIcons, usual.groupIcons);
     putUnless(json, "group_colouring"_L1, toText(groupColoring), toText(usual.groupColoring));
     putUnless(json, "group_colour"_L1, groupColor, QString());

@@ -1,0 +1,1 @@
+- windows: the tabs of the groups were built and drawn only on macOS. Look at `tst_listtabs`, `tst_listcolumns` and `tst_panelsettings`.
