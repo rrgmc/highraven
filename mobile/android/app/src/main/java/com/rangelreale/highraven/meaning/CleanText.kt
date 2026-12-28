@@ -14,6 +14,27 @@ internal fun isSpace(c: Char): Boolean = when (c) {
 
 private fun withoutControls(text: String) = text.filter { it.category != CharCategory.CONTROL || isSpace(it) }
 
+/**
+ * Whether a character shows nothing, or changes the order in which the others show, so that a text
+ * could read differently from what it holds. Not the two that join letters and emoji or keep them
+ * apart (U+200C and U+200D). The same as on the desktop (src/protocol/Text.cpp).
+ */
+private fun isHidden(character: Int): Boolean = when (character) {
+    0xad, 0x34f, 0x61c, 0x115f, 0x1160, 0x17b4, 0x17b5, 0x180e, 0x200b, 0x200e, 0x200f, in 0x202a..0x202e,
+    in 0x2060..0x206f, 0x3164, 0xfeff, 0xffa0, in 0xfff9..0xfffb, in 0xe0000..0xe007f,
+    -> true
+    else -> false
+}
+
+private fun withoutHidden(text: String): String = buildString(text.length) {
+    var at = 0
+    while (at < text.length) {
+        val character = text.codePointAt(at)
+        if (!isHidden(character)) appendCodePoint(character)
+        at += Character.charCount(character)
+    }
+}
+
 /** Runs of white space as one space, and none at the ends. */
 private fun oneLine(text: String): String = buildString {
     for (c in text) {
@@ -26,11 +47,11 @@ private fun firstCharacters(text: String, count: Int): String =
     if (text.codePointCount(0, text.length) <= count) text else text.take(text.offsetByCodePoints(0, count))
 
 /**
- * [text] as one line of at most [maxLength] characters: control characters are dropped, and a longer
- * line is cut, ending in "…". Doing it again changes nothing.
+ * [text] as one line of at most [maxLength] characters: control characters and hidden ones are
+ * dropped, and a longer line is cut, ending in "…". Doing it again changes nothing.
  */
 fun cleanLine(text: String, maxLength: Int = MAX_LINE): String {
-    val line = oneLine(withoutControls(text))
+    val line = oneLine(withoutHidden(withoutControls(text)))
     if (firstCharacters(line, maxLength) == line) return line
     return firstCharacters(line, maxLength - 1).trim(::isSpace) + "…"
 }

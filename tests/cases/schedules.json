@@ -50,6 +50,22 @@
       "expected": {"progress": null, "summary": {"due": "2026-12-18T12:05:00.000Z", "ends": "2026-12-18T13:00:00.000Z"}}
     },
     {
+      "name": "one that went on after a pause",
+      "why": "It paused while a question waited for me. The next one is due an interval after it went on.",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "progress": {"percent": 50, "every_seconds": 600}, "progress_at": "2026-12-18T10:00:00.000Z", "progress_resumed_at": "2026-12-18T11:58:00.000Z"}},
+      "expected": {"progress": {"due": "2026-12-18T12:08:00.000Z", "ends": null}, "summary": null}
+    },
+    {
+      "name": "one that was left out after a pause",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "progress": {"percent": 50, "every_seconds": 600}, "progress_at": "2026-12-18T10:00:00.000Z", "progress_resumed_at": "2026-12-18T11:40:00.000Z"}},
+      "expected": {"progress": null, "summary": null}
+    },
+    {
+      "name": "a summary that went on after a pause",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "summary": "Adding a cart", "summary_at": "2026-12-18T10:00:00.000Z", "summary_every_seconds": 600, "summary_resumed_at": "2026-12-18T11:58:00.000Z"}},
+      "expected": {"progress": null, "summary": {"due": "2026-12-18T12:08:00.000Z", "ends": null}}
+    },
+    {
       "name": "a summary that was asked for",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "summary": "Adding a cart", "summary_at": "2026-12-18T11:55:00.000Z"}},
       "expected": {"progress": null, "summary": null}

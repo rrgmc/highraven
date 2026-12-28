@@ -1,0 +1,1 @@
+- Titles, questions and summaries no longer keep hidden characters, such as those that turn the order of a text around. With them a text could read differently from what it holds.

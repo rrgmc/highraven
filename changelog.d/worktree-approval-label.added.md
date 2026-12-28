@@ -1,0 +1,1 @@
+- An approval of Claude Code or Codex says what it is for, such as "Run git push?" or "Edit main.cpp?", in the lists, the notifications and the phone apps. Only the names of programs, files and web sites leave the computer, never the whole command.

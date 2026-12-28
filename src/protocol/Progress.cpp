@@ -101,6 +101,25 @@ std::optional<ReportSchedule> scheduleAfter(Time at, int everySeconds, Time unti
     return schedule;
 }
 
+QJsonObject ResumedReports::toJson() const
+{
+    QJsonObject json{{"of"_L1, areSummaries ? "summary"_L1 : "progress"_L1},
+                     {"every_seconds"_L1, everySeconds}};
+    put(json, "until"_L1, until);
+    return json;
+}
+
+std::optional<ResumedReports> ResumedReports::fromJson(const QJsonObject &json)
+{
+    const QString of = json.value("of"_L1).toString();
+    const ResumedReports resumed{.areSummaries = of == "summary"_L1,
+                                 .everySeconds = reportSeconds(json, "every_seconds"_L1),
+                                 .until = timeAt(json, "until"_L1)};
+    if (resumed.everySeconds == 0 || (!resumed.areSummaries && of != "progress"_L1))
+        return std::nullopt;
+    return resumed;
+}
+
 int percentOf(qint64 done, qint64 total)
 {
     return total <= 0 ? 0 : int(std::clamp<qint64>(done, 0, total) * 100 / total);
