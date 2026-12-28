@@ -14,6 +14,7 @@
 #include <QJsonDocument>
 
 #include <algorithm>
+#include <utility>
 
 namespace highraven
 {
@@ -118,6 +119,9 @@ void CachedSession::record(const AgentEvent &read, int maxPrompts)
         if (event.subagentId.isEmpty() && (event.type == EventType::ContextCompact ||
                                            event.source == QLatin1StringView(kSourceCompact)))
             compactedAt = event.time;
+        if (event.type == EventType::SessionStart && event.subagentId.isEmpty() &&
+            event.source == "resume"_L1 && tasks.isEmpty())
+            tasksLost = true;
         return;
     case EventType::TurnStart:
         if (read.isForReport) { // not a turn of the session's work, so its waits go on
@@ -145,7 +149,7 @@ void CachedSession::record(const AgentEvent &read, int maxPrompts)
         waits.clear();
         reportAsked = Report::None;
         reportTurn = false;
-        if (tasks.beginTurn())
+        if (tasks.beginTurn() || std::exchange(tasksLost, false))
             tasksChanged = true;
         if (const QString prompt = shortened(read.prompt, kMaxPrompt); !prompt.isEmpty()) {
             prompts.append(prompt);
@@ -171,6 +175,10 @@ void CachedSession::record(const AgentEvent &read, int maxPrompts)
         if (read.report != Report::None && event.subagentId.isEmpty())
             reportAsked = read.report;
         if (read.call && read.call->tasks && event.subagentId.isEmpty()) {
+            // Also when it only goes on with the list: then the collector is told that there is
+            // none, as one that stands still is wrong from here on.
+            if (std::exchange(tasksLost, false))
+                tasksChanged = true;
             const QList<Task> before = tasks.tasks();
             const Time doneBefore = onlyTasks().stepsDoneAt();
             if (tasks.apply(*read.call->tasks, event.time)) {
@@ -506,7 +514,7 @@ bool CachedSession::isWorthAFile() const
     return hasSomethingToSummarize() || reportAsked != Report::None || reportTurn ||
            !question.isEmpty() || process || openTurn || turnLeftWork || !news.isEmpty() ||
            !waits.isEmpty() || !repositories.isEmpty() || !tasks.isEmpty() || tasksChanged ||
-           unreadableChanged || !unreadable.isEmpty() || tokens.total() != TokenUse();
+           tasksLost || unreadableChanged || !unreadable.isEmpty() || tokens.total() != TokenUse();
 }
 
 QJsonObject CachedSession::toJson() const
@@ -601,6 +609,7 @@ QJsonObject CachedSession::toJson() const
     if (!tasks.isEmpty())
         json.insert("tasks"_L1, tasks.toJson());
     put(json, "tasks_changed"_L1, tasksChanged);
+    put(json, "tasks_lost"_L1, tasksLost);
     put(json, "tasks_since"_L1, tasksSince);
     put(json, "tasks_at"_L1, tasksAt);
     if (tasksRest.done > 0)
@@ -707,6 +716,7 @@ CachedSession CachedSession::fromJson(const QJsonObject &json)
     }
     session.tasks = TaskList::fromJson(json.value("tasks"_L1).toObject());
     session.tasksChanged = json.value("tasks_changed"_L1).toBool();
+    session.tasksLost = json.value("tasks_lost"_L1).toBool();
     session.tasksSince = momentAt(json, "tasks_since"_L1);
     session.tasksAt = momentAt(json, "tasks_at"_L1);
     session.tasksRest = {json.value("tasks_rest_seconds"_L1).toInteger(),

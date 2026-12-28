@@ -73,6 +73,7 @@ private slots:
     void commandsOfUnknownSessions();
     void theSameEventAgain();
     void followsTheTasks();
+    void dropsTheTasksOfAResumedSession();
     void saysWhatItCannotRead();
     void aTranscriptWithoutReplies();
     void aQueueThatIsFull();
@@ -988,6 +989,54 @@ void SessionQueuesTest::followsTheTasks()
     QCOMPARE(told(), u"nothing"_s);
     QVERIFY(tool(plan, {{"advance"_L1, true}}));
     QCOMPARE(told(), u"Build completed, Ship in_progress"_s);
+}
+
+// The list goes with the session's end, but the collector keeps it. When the session is resumed and
+// goes on with it, nobody knows its steps, and the collector is told that there is none.
+void SessionQueuesTest::dropsTheTasksOfAResumedSession()
+{
+    int number = 0;
+    const auto send = [&](const QString &name, const QJsonObject &input) {
+        ++number;
+        take(hook(number, name, input, u"s1"_s, kMorning.addSecs(number)));
+        return waitUntil([this] { return isDone(); });
+    };
+    const auto tool = [&](const QString &name, const QJsonObject &input) {
+        return send(u"PostToolUse"_s, {{"tool_name"_L1, name}, {"tool_input"_L1, input}});
+    };
+    const QString plan = u"mcp__ccd_turn__update_plan"_s;
+    const QString wrapUp = u"mcp__ccd_turn__wrap_up"_s;
+    const QJsonObject recap{{"recap"_L1, "Done."_L1}};
+    const QJsonObject list{{"items"_L1, QJsonArray{QJsonObject{{"content"_L1, "Test"_L1},
+                                                               {"status"_L1, "in_progress"_L1}}}}};
+    const QList<Event> &events = m_fixture->sink.events;
+    const auto isDropped = [&] { return events.last().tasks && events.last().tasks->isEmpty(); };
+    const auto resume = [&] {
+        return tool(plan, list) && send(u"SessionEnd"_s, {{"reason"_L1, "other"_L1}}) &&
+               send(u"SessionStart"_s, {{"source"_L1, "resume"_L1}}) && !events.last().tasks;
+    };
+
+    QVERIFY(resume()); // what it had to do still shows
+    QVERIFY(tool(wrapUp, recap));
+    QVERIFY(isDropped());
+    const qsizetype sent = events.size();
+    QVERIFY(tool(wrapUp, recap));
+    QCOMPARE(events.size(), sent); // once
+
+    QVERIFY(resume());
+    QVERIFY(tool(plan, {{"advance"_L1, true}}));
+    QVERIFY(isDropped());
+
+    QVERIFY(resume());
+    QVERIFY(send(u"UserPromptSubmit"_s, {{"prompt"_L1, "Something else"_L1}}));
+    QVERIFY(isDropped());
+
+    // One that it sends whole again is known.
+    QVERIFY(resume());
+    QVERIFY(tool(plan, list));
+    QCOMPARE(events.last().tasks.value_or(QList<Task>()).size(), 1);
+    QVERIFY(tool(plan, {{"advance"_L1, true}}));
+    QCOMPARE(events.last().tasks.value_or(QList<Task>()).size(), 1);
 }
 
 // A tool that writes in another way costs what it said, and no event.
