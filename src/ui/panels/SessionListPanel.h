@@ -75,7 +75,7 @@ private:
     // What is done in a view of the sessions: the list, or one of the columns.
     void listenTo(RowListView *view);
     void repaintRows();
-    // The groups side by side or one under the other, as the settings have it.
+    // The groups one under the other, side by side or in tabs, as the settings have it.
     void placeGroups();
     void focusList();
     // These and fillMenu() take rows of the whole list.
@@ -97,7 +97,8 @@ private:
     QList<SessionPointer> selected() const;
 
     SessionListModel *m_model = nullptr;
-    // All rows in one list. While the groups are columns it is hidden, and still has the selection.
+    // All rows in one list. While the groups are columns or tabs it is hidden, and still has the
+    // selection.
     RowListView *m_view = nullptr;
     SessionColumns *m_columns = nullptr;
     QStackedWidget *m_lists = nullptr; // these two

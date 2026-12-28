@@ -626,6 +626,7 @@ struct Pictures {
             window.store().setLayout(window.current(), before);
         }
         columns(window, panels);
+        groupTabs(window, panels);
         colorsAndDetails(window, panels);
         PillLooks looks;
         for (const SessionPointer &known : panels.data.sessions().values()) {
@@ -1165,7 +1166,7 @@ struct Pictures {
         window.resize(1700, 950);
         testing::useLook(panels.data, {});
         panel->setSettings({{"group", QJsonArray{"project"}},
-                            {"group_columns", true},
+                            {"group_view", "columns"},
                             {"group_icons", true},
                             {"order", "title"},
                             {"pinned", QJsonArray{"project=example%2Fsite"}}});
@@ -1173,12 +1174,12 @@ struct Pictures {
         take(window, "sessions-columns");
         testing::useLook(panels.data, {});
         panel->setSettings({{"group", QJsonArray{"state"}},
-                            {"group_columns", true},
+                            {"group_view", "columns"},
                             {"group_colouring", "each"},
                             {"collapsed", QJsonArray{"state=error", "state=working"}}});
         take(window, "sessions-columns-by-state");
         panel->setSettings({{"group", QJsonArray{"category", "project"}},
-                            {"group_columns", true},
+                            {"group_view", "columns"},
                             {"group_colouring", "each"}});
         window.resize(1700, 600);
         settle();
@@ -1187,9 +1188,40 @@ struct Pictures {
         take(window, "sessions-columns-headings");
         window.resize(1700, 950);
         panel->setSettings(
-            {{"group", QJsonArray{"state"}}, {"group_columns", true}, {"details_beside", true}});
+            {{"group", QJsonArray{"state"}}, {"group_view", "columns"}, {"details_beside", true}});
         panel->showSession("claude:checkout");
         take(window, "sessions-columns-details");
+        panel->setSettings(original);
+        testing::useLook(panels.data, {});
+        window.resize(size);
+        settle();
+    }
+
+    // The groups in tabs: with and without colors, more than fit, and with headings in them.
+    void groupTabs(MainWindow &window, testing::RealPanels &panels) const
+    {
+        auto *panel = window.findChild<SessionListPanel *>();
+        const QJsonObject original = panel->settings();
+        const QSize size = window.size();
+        window.resize(1500, 900);
+        testing::useLook(panels.data, {});
+        panel->setSettings({{"group", QJsonArray{"project"}},
+                            {"group_view", "tabs"},
+                            {"group_icons", true},
+                            {"order", "title"},
+                            {"pinned", QJsonArray{"project=example%2Fsite"}}});
+        panel->showSession("claude:checkout");
+        take(window, "sessions-tabs");
+        panel->setSettings({{"group", QJsonArray{"category", "project"}},
+                            {"group_view", "tabs"},
+                            {"group_colouring", "each"}});
+        take(window, "sessions-tabs-headings");
+        panel->setSettings({{"group", QJsonArray{"state"}},
+                            {"group_view", "tabs"},
+                            {"group_colouring", "each"},
+                            {"group_tab", "state=working"}});
+        window.resize(1000, 700);
+        take(window, "sessions-tabs-narrow");
         panel->setSettings(original);
         testing::useLook(panels.data, {});
         window.resize(size);

@@ -478,7 +478,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - **The form has tabs,** under the title and the color, as one page of it all was too much to look through:
   - **Agent and work:** the state of the agent, the status of its work, attention, the switches, age, and "Ignore the dashboard's filter".
   - **Project and machine:** category, project, machine, account and agent.
-  - **View:** the groups, whether they are [side by side](#groups-side-by-side), the order and the [session layout](#session-layouts), with its preview and a button to edit the layouts. The other panels have their columns there.
+  - **View:** the groups, whether they are [side by side](#groups-side-by-side) or [in tabs](#groups-in-tabs), the order and the [session layout](#session-layouts), with its preview and a button to edit the layouts. The other panels have their columns there.
   - **Colors and details:** the [colors of the rows](#the-colors-of-the-rows), and the switch for [the details beside the list](#the-details-beside-the-list). Only the session list has it.
   - **Time:** what the hours count, in their panel alone.
 - **The row of tabs is a tinted track** as wide as the cards, shared by all tabs (`AppStyle::setFormTabs`). Without it the tabs that are not in front read as plain text. The tab groups in a dashboard have the same. Their tabs keep their own width: the empty part of the bar drags the group. The dashboards' own tabs have none.
@@ -509,7 +509,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - **Finished sessions can go first or last** in the order by status (`finished`: `first` or `last`). They are those with the status Ready to archive, Merged, Idle or Ended, and keep the order of their status among themselves. At first each is where its status puts it, so Merged goes before Waiting and Working. It holds within each part of "needs input first", whose last part is always the ended ones. Sessions that are out of my way or hidden stay after the others. It does not move groups by status.
 - **Finishes soonest** puts first the session whose [list of tasks](protocol.md#when-a-list-of-tasks-may-end) may end soonest, at the pace of the steps that it finished, and after them those that it cannot tell of (no list, nothing done yet, a list that is over or may be out of date), by the second order. It goes one way only: the longest first is of no use. The estimate is in the steps' tooltip and the details window ("Its steps may end in about 20 min, at the pace so far"). It counts the time on the clock, waits for me included, since the agent's list does not say what each step spent.
 - **A group can be pinned to the top** from its menu (**Pin to Top**): it goes before the others at its level, whatever their order, with a pin beside its name. An inner group is pinned within the group that holds it. Pinned groups keep the level's order among themselves.
-- **The groups can be columns:** with [**Show the groups side by side**](#groups-side-by-side), off at first, each group of the first level is a column of its own.
+- **The groups can be columns or tabs:** **Show groups** has **One under the other** at first, [**Side by side**](#groups-side-by-side), where each group of the first level is a column of its own, and [**Each in a tab**](#groups-in-tabs).
 - **The groups can have icons:** with **Show the icons of the groups**, off at first, the heading of a project, a machine, an account or an agent has the icon of its [pill](pills.md) before its name. The other groups have no pill: a category has the dot of its color, and a level of attention always has its icon.
 - **A line of Notifications has the picture** that [the notification](#what-a-notification-looks-like) had, in place of the dot. It is drawn again from the kind and the project of the notice, so a new icon of the project shows in the old lines too.
 - **Panel types are classes behind one interface** (create the widget, read and write settings, describe the filter), listed in a registry, so a new type touches no layout code. Pull requests with CI are the likely next one.
@@ -543,7 +543,7 @@ work   Claude Code                  2 sessions · read 4 min ago
 
 ### Groups side by side
 
-With **Show the groups side by side**, the session list shows each group of its first level as a column, as on a board. Any level can make the columns. The other levels stay as headings inside a column. Without groups the switch is disabled, and the list is as ever.
+With **Show groups: Side by side**, the session list shows each group of its first level as a column, as on a board. Any level can make the columns. The other levels stay as headings inside a column. Without groups the choice is disabled, and the list is as ever.
 
 - **Same rows, another place:** the filter, the order, the pinned groups, the menus, the colors, the session layout and the counts are those of the list. A pinned group goes to the left in place of the top, and its menu says **Pin to the Left**. A category without sessions has no column, as it has no heading in the list.
 - **A column keeps its place** when a session starts to need input. The list puts such a group first, but a column that moves sideways is hard to find again, and its heading has the badge. Columns of projects, machines, accounts and agents go by name. The groups inside a column still go as in the list.
@@ -557,6 +557,21 @@ With **Show the groups side by side**, the session list shows each group of its 
 - **With [the details beside the list](#the-details-beside-the-list),** the columns have the rest of the width, and scroll to that of the session when the details open.
 - **Only on the desktop.** The phone apps have lists of their own.
 - **How it is built:** `SessionListModel` makes all rows as ever, and the hidden list keeps the one selection. A `SessionColumnModel` for each column has a copy of its part of the rows, and tells its view what is different in it. `SessionColumns` places the views and passes what is selected both ways.
+
+### Groups in tabs
+
+With **Show groups: Each in a tab**, the session list shows one group of its first level at a time, with a tab for each. The other levels stay as headings in the tab. What is said of [the columns](#groups-side-by-side) holds here too, except for this:
+
+- **A tab is the heading of its group:** the name, the count, the badges, the color, the icon, the pin and the menu. So the group has no heading in the list under it, and a badge says which tabs have a session that needs input.
+- **They look like no other tabs.** Those of dashboards and panels are blue and round. These are square, in the gray of a heading, and joined to the list, with an edge along the top. A group that has a color in the list has it in its tab too: strong in front, and pale behind.
+- **A tab has no closed form.** A group that is collapsed in the list shows its sessions in its tab, and is collapsed again back in the list. **Collapse All Groups** closes only the headings inside the tabs.
+- **The tab in front is saved** with the panel (`group_tab`) when the user goes to it, or does something in it. While its group is gone, the tab that takes its place is in front, and the chosen one comes back with its group.
+- **A session that changes its group** leaves the tab, and the tab in front stays. A click on a notification goes to the session's tab.
+- **What is selected stays selected** in a tab that is no longer in front, so the details stay too. `Ctrl` or `Shift` with a click in another tab begins a new selection there, so that a command never takes sessions of a tab that is out of sight by accident.
+- **The arrow keys** left and right go to the next tab. `Shift` does nothing with them.
+- **A drag to another category** ends on its tab.
+- **More tabs than fit** scroll with the wheel and two arrows, and a button at the end lists all of them.
+- **How it is built:** `SessionColumns` shows one of its columns at a time, whose `SessionColumnModel` leaves out the heading. `GroupTabBar` draws the headings, with the parts that `SessionDelegate` gives.
 
 ### Computers
 
@@ -990,7 +1005,8 @@ Each dashboard is a JSON file in the app's own folder, `ui/dashboards/<id>.json`
             "filter": { "state": { "exclude": ["ended"] }, "category": { "include": ["Work"] } },
             "dashboard_filter": false, // only in a panel that does without the dashboard's
             "layout": "…", // the ID of a session layout; left out when it follows the default
-            "group_columns": true, // the groups side by side; only when on
+            "group_view": "columns", // the groups side by side, or "tabs"; only when not one under the other
+            "group_tab": "project=example%2Fshop", // the tab that was chosen last
             "group_icons": true, // only when on
             "group_colouring": "one", "group_colour": "#3b82f6", // or "each", without a color; only when not as at first, as all below
             "details_beside": true, "details_share": 40, // percent of the panel's width
