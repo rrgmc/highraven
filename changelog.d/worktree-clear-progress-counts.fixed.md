@@ -1,3 +1,0 @@
-- The details of a session no longer show two counts that contradict each other, such as "Progress: 5 of 5 done" above "Tasks: 5 of 10 done". A reported count that differs from the list of tasks is only in the note below, and the heading of a list that may be old says "out of date?". On the desktop, Android and iOS.
-- `/highraven-progress` counts only the steps of the session's own list of tasks, and no longer branches or pull requests. Run the agent setup again on each computer to get it.
-- The list of tasks of a session that was closed and opened again no longer stays on the board, half done, after the session went on or finished its work.

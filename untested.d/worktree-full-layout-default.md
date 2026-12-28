@@ -1,2 +1,0 @@
-- windows: the new look of the layout Full, whose places go by the widths of the system's font. Look at `tst_sessionrows`, `tst_sessionsymbols`, `tst_sessionchoices`, `tst_sessionlayoutsdialog` and `tst_unseen`.
-- linux: the same tests, for the same reason.

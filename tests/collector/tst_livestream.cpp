@@ -576,14 +576,17 @@ void LiveStreamTest::tellsAViewerWhatItMayRead()
     }
     QCOMPARE(events, (QSet<QByteArray>{"reset", "session", "categories", "looks", "usage",
                                        "activity", "forges", "notice"}));
-    for (const Reader::Message &message : phone.messages()) {
+    // Copies: get() handles events, and a message that comes meanwhile moves the reader's list.
+    const QList<Reader::Message> phoneMessages = phone.messages();
+    for (const Reader::Message &message : phoneMessages) {
         if (message.event == "usage")
             QCOMPARE(message.data, server.get(u"/usage"_s).json);
     }
     // No app for phones shows how busy a computer is, so no message about it wakes one.
     QCOMPARE(phone.count("load"), 0);
     QCOMPARE(ui.count("load"), 1);
-    for (const Reader::Message &message : ui.messages()) {
+    const QList<Reader::Message> uiMessages = ui.messages();
+    for (const Reader::Message &message : uiMessages) {
         if (message.event == "load")
             QCOMPARE(message.data, server.get(u"/load"_s).json);
     }
