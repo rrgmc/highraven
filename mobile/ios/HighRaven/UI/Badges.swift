@@ -199,7 +199,8 @@ struct ChecksBar: View {
 
     var body: some View {
         PartsBar(parts: [
-            (.good, checks.passed), (.bad, checks.failed), (.attention, checks.running), (.neutral, checks.queued),
+            (Tone(passedIn: checks), checks.passed), (.bad, checks.failed),
+            (.attention, checks.running), (.neutral, checks.queued),
         ])
     }
 }

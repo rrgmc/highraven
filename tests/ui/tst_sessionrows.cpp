@@ -782,6 +782,51 @@ private slots:
         QCOMPARE(SessionParts::repoLines(session, Repos::All, now), 1);
     }
 
+    // Green says that CI is done: what passed is blue while others run or wait.
+    void colorsTheChecks()
+    {
+        const Time now = timeFromText(u"2026-03-02T10:00:00Z");
+        Session session;
+        Repo repo;
+        repo.dir = ".";
+        repo.repo = "github.com/example/shop";
+        repo.branch = "main";
+        repo.touchedAt = now;
+        session.repos = {repo};
+        CommitStatus commit;
+        commit.sha = QString(40, u'a');
+        RepoStatus status;
+        status.dir = ".";
+        status.repo = repo.repo;
+        const auto colors = [&](int passed, int failed, int running, int queued) {
+            Checks checks;
+            checks.passed = passed;
+            checks.failed = failed;
+            checks.running = running;
+            checks.queued = queued;
+            checks.total = passed + failed + running + queued;
+            commit.checks = checks;
+            status.commit = commit;
+            session.forge = {status};
+            RowDrawing drawing;
+            const RowStyle style{QFont(), QPalette()};
+            RowLine line(drawing, style, 0, 600, 0, 20);
+            SessionParts::addRepoLine(line, session, SessionParts::Repos::All, 0, now);
+            QList<QColor> shown;
+            for (const RowPart &part : drawing.parts) {
+                for (const auto &[color, count] : part.segments)
+                    shown << color;
+            }
+            return shown;
+        };
+        using namespace rowcolors;
+        QCOMPARE(colors(8, 0, 1, 1), QList<QColor>({busy, attention, neutral}));
+        QCOMPARE(colors(8, 0, 0, 1), QList<QColor>({busy, neutral}));
+        QCOMPARE(colors(8, 1, 1, 0), QList<QColor>({busy, bad, attention}));
+        QCOMPARE(colors(8, 0, 0, 0), QList<QColor>({good}));
+        QCOMPARE(colors(8, 1, 0, 0), QList<QColor>({good, bad}));
+    }
+
     // What runs now is what one looks for: it is before the pull requests that are done, and so it
     // is not what a narrow row leaves out.
     void showsRunningChecksFirst()
