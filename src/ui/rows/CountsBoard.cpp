@@ -13,6 +13,7 @@
 #include <QScrollBar>
 
 #include <algorithm>
+#include <limits>
 #include <utility>
 
 namespace highraven
@@ -76,10 +77,20 @@ int nameWidth(const SessionRow &group, bool hasIcon, const RowStyle &style)
            style.width(QString::number(group.count), Look::Dim);
 }
 
-// The width that a box needs for its number and its name. A long name is cut.
-int neededWidth(const SessionRow &group, bool hasIcon, Shape shape, const RowStyle &style)
+// The width in which about 8 letters of a name show, as of "Ready to archive". With less, names are
+// hard to tell apart. The font's own average letter is wider than those of most names.
+int readableWidth(const RowStyle &style)
 {
-    const int label = iconRoom(hasIcon, style) + style.width(group.label, Look::Small);
+    return style.width(u"Ready to\u2026"_s, Look::Small);
+}
+
+// The width that a box needs for its number and its name, of which it shows `mostName` at most. A
+// long name is cut.
+int neededWidth(const SessionRow &group, bool hasIcon, Shape shape, const RowStyle &style,
+                int mostName = std::numeric_limits<int>::max())
+{
+    const int label =
+        iconRoom(hasIcon, style) + std::min(mostName, style.width(group.label, Look::Small));
     const int most = 11 * style.lineHeight();
     const QString number = QString::number(group.count);
     if (shape == Shape::Line)
@@ -179,18 +190,26 @@ private:
         m_arranged.items.push_back({shape, group, around, rect, iconOf(group)});
     }
 
-    // Boxes as wide as each other. Gives where they end.
+    // Boxes as wide as each other, in one line for as long as the names can be read there, if need
+    // be cut. Otherwise in several, with whole names. Gives where they end.
     int addBoxes(size_t begin, size_t end, QRect line, Shape shape, const QStringList &around)
     {
+        const int count = int(end - begin);
         int least = 1;
-        for (size_t row = begin; row < end; ++row)
-            least = std::max(least, neededWidth(m_rows[row], iconOf(m_rows[row]).has_value(),
-                                                shape, m_style));
+        int leastCut = 1;
+        for (size_t row = begin; row < end; ++row) {
+            const bool hasIcon = iconOf(m_rows[row]).has_value();
+            least = std::max(least, neededWidth(m_rows[row], hasIcon, shape, m_style));
+            leastCut = std::max(leastCut, neededWidth(m_rows[row], hasIcon, shape, m_style,
+                                                      readableWidth(m_style)));
+        }
+        const bool fitsCut = count * (leastCut + kGap) - kGap <= line.width();
         line.setHeight(shape == Shape::Line ? lineBoxHeight(m_style) : boxHeight(m_style));
         size_t row = begin;
-        for (const int count : linesFor(int(end - begin), least, line.width(), kGap)) {
-            for (int at = 0; at < count; ++at)
-                add(shape, m_rows[row++], around, placeIn(at, count, line, kGap));
+        for (const int inLine :
+             fitsCut ? std::vector{count} : linesFor(count, least, line.width(), kGap)) {
+            for (int at = 0; at < inLine; ++at)
+                add(shape, m_rows[row++], around, placeIn(at, inLine, line, kGap));
             line.translate(0, line.height() + kGap);
         }
         return line.top() - kGap;
@@ -206,7 +225,7 @@ private:
             const QRect heading(left, top, m_width + kMargin - left, m_style.lineHeight() + 4);
             add(Shape::Heading, m_rows[row], around, heading);
             top = addLevel(row + 1, next, heading.bottom() + 1 + kGap + 2,
-                           around + QStringList{m_rows[row].label});
+                           around + QStringList{m_rows[row].fullLabel()});
             row = next;
             if (row < end)
                 top += kApart;
@@ -245,7 +264,8 @@ private:
         room.setHeight(m_style.lineHeight());
         add(Shape::Name, m_rows[row], around, room);
         room.translate(0, room.height() + 3);
-        return addBoxes(row + 1, last, room, Shape::Box, around + QStringList{m_rows[row].label});
+        return addBoxes(row + 1, last, room, Shape::Box,
+                        around + QStringList{m_rows[row].fullLabel()});
     }
 
     int addLines(const Groups &groups, int top, const QStringList &around)
@@ -258,7 +278,7 @@ private:
                 m_arranged.lines.emplace_back(kMargin, top + kGap, m_width, 1);
                 top += 2 * kGap + 1;
             }
-            const QStringList inside = around + QStringList{m_rows[row].label};
+            const QStringList inside = around + QStringList{m_rows[row].fullLabel()};
             add(Shape::Name, m_rows[row], around,
                 {kMargin, top, isBeside ? m_names : m_width, height});
             const int left = isBeside ? m_names + kApart : 0;
@@ -308,7 +328,7 @@ private:
         line.setHeight(m_style.lineHeight() + 2);
         for (const auto &[row, last] : groups) {
             add(Shape::Name, m_rows[row], around, {kMargin, line.top(), m_names, line.height()});
-            const QStringList inside = around + QStringList{m_rows[row].label};
+            const QStringList inside = around + QStringList{m_rows[row].fullLabel()};
             for (int at = 0; at < count; ++at) {
                 const QRect place = placeIn(at, count, line, kGap);
                 const auto from = m_rows.begin() + std::ptrdiff_t(row) + 1;
@@ -351,7 +371,7 @@ public:
         m_group = placed.group;
         m_icon = placed.icon;
         m_color = color;
-        const QStringList names = placed.around + QStringList{m_group.label};
+        const QStringList names = placed.around + QStringList{m_group.fullLabel()};
         const QString said = u"%1: %2"_s.arg(names.join(u", "_s), texts::sessions(m_group.count));
         setAccessibleName(said);
         QStringList lines{said};

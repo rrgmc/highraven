@@ -39,7 +39,7 @@ public:
         };
         Shape shape = Shape::Box;
         SessionRow group;
-        QStringList around; // the names of the groups that it is in, outermost first
+        QStringList around; // the full names of the groups that it is in, outermost first
         QRect rect;
         std::optional<PillFace> icon; // before its name, for a group that has one
     };
