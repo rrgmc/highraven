@@ -156,6 +156,9 @@ private slots:
         QTest::newRow("work with a number in it")
             << u"65% · 2h timeouts · 5 of 6 pages"_s << 65 << u"0/0"_s << 0 << 0
             << u"2h timeouts · 5 of 6 pages"_s;
+        QTest::newRow("the count of a test run")
+            << u"65% · 45m left · desktop tests 120/250, then iOS"_s << 65 << u"0/0"_s
+            << 45 * minute << 0 << u"desktop tests 120/250, then iOS"_s;
         QTest::newRow("a count that cannot be")
             << u"65% · 9/4 · Tests"_s << 65 << u"0/0"_s << 0 << 0 << u"Tests"_s;
         QTest::newRow("in a block")

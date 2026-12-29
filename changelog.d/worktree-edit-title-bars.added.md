@@ -1,1 +1,2 @@
 - A button beside **Layout**, while you edit a dashboard, shows or hides the title bars that are hidden outside of editing. High Raven remembers your choice. With them hidden, rest the mouse at the top edge of a panel to drag it.
+- `/highraven-progress` says which test run or build goes on, and how far it is when its output has a count, such as "desktop tests 120/250". At an interval, a session also reports when a long one starts and ends.

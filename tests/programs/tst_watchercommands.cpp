@@ -498,6 +498,7 @@ void WatcherCommandsTest::writesTheSkill()
     // The time left is of all the work, so the text says what comes after the current step.
     QVERIFY(other.contains("- `Accounts page`: ") &&
             other.contains("`Accounts page, then 6 more pages`"));
+    QVERIFY(other.contains("`desktop tests 120/250, then iOS`"));
     // It may take a quick look for better figures, but stays cheap.
     QVERIFY(other.contains("Keep this cheap") && other.contains("A little effort is fine"));
     QVERIFY(!text.contains("milestone") && !text.contains("every 10m"));
