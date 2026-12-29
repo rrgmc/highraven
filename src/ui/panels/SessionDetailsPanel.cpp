@@ -239,9 +239,9 @@ void SessionDetailsPanel::updateButtons()
     // One that is pinned can always be let go.
     m_pinButton->setEnabled(m_view || isPinned());
     m_pinButton->setChecked(isPinned());
-    m_pinButton->setToolTip(isPinned()
-                                ? tr("Pinned to this session. Click to show the selected one again.")
-                                : tr("Pin this session, so that it stays here whatever is selected"));
+    m_pinButton->setToolTip(
+        isPinned() ? tr("Pinned to this session. Click to show the selected one again.")
+                   : tr("Pin this session, so that it stays here whatever is selected"));
 }
 
 void SessionDetailsPanel::showMessage()
