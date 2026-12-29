@@ -135,6 +135,7 @@ void forEachChoice(auto &look, Visit visit)
         visit("machine"_L1, look.machine);
         visit("pills"_L1, look.pills);
         visit("progress"_L1, look.progress);
+        visit("progress_without_text"_L1, look.progressWithoutText);
         visit("wide_bars"_L1, look.wideBars);
         visit("branches"_L1, look.branches);
         visit("pulls"_L1, look.pulls);
@@ -173,6 +174,12 @@ QJsonObject jsonOf(const Look &look, const QJsonObject &stored)
     return json;
 }
 
+// As this version saves it.
+QJsonObject currentLayout(const QJsonObject &json)
+{
+    return layoutWithTextChoice(layoutWithOneStatus(json));
+}
+
 } // namespace
 
 std::optional<int> SessionLook::mostBranches() const
@@ -202,12 +209,12 @@ SymbolLook SessionLook::symbols() const
 
 SessionLook SessionLook::fromJson(const QJsonObject &json)
 {
-    return lookFrom<SessionLook>(layoutWithOneStatus(json));
+    return lookFrom<SessionLook>(currentLayout(json));
 }
 
 QJsonObject SessionLook::toJson(const QJsonObject &stored) const
 {
-    return jsonOf(*this, layoutWithOneStatus(stored));
+    return jsonOf(*this, currentLayout(stored));
 }
 
 RowsLook RowsLook::fromJson(const QJsonObject &json)

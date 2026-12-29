@@ -22,4 +22,9 @@ QJsonObject panelWithOneStatus(QJsonObject settings);
 // line above it would be empty at the left.
 QJsonObject layoutWithOneStatus(QJsonObject choices);
 
+// The choices of a session layout, which says whether the progress has its text. Until December
+// 2026 the numbers in the first line never had it, so a layout with them and no such choice goes
+// without.
+QJsonObject layoutWithTextChoice(QJsonObject choices);
+
 } // namespace highraven

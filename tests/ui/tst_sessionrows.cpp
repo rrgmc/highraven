@@ -1635,6 +1635,7 @@ private slots:
         };
         const auto look = [&](Look progress, bool isWide) {
             useLook(live->data(), {.progress = progress,
+                                   .progressWithoutText = progress != Look::Line,
                                    .wideBars = isWide,
                                    .branches = SessionLook::Branches::Hidden,
                                    .context = SessionLook::Context::Hidden});
@@ -1696,6 +1697,96 @@ private slots:
         QVERIFY(shows("First", "Accounts page"));
     }
 
+    // Whether the progress has its text is a choice of its own: on its line, and with the bar and
+    // the numbers in the first line, where the text has the line under the title.
+    void textOfTheProgress()
+    {
+        using Status = Task::Status;
+        using Look = SessionLook::Progress;
+        start();
+        Session session = live->data().find(two->key())->session;
+        session.state = SessionState::Working;
+        session.lastPromptAt = live->now() - std::chrono::hours(1);
+        session.summary = "Something was done.";
+        session.summaryAt = live->now();
+        session.tasks = {{"Look", Status::Completed, {}},
+                         {"Build", Status::InProgress, live->now() - std::chrono::minutes(12)},
+                         {"Try", Status::Pending, {}}};
+        session.tasksAt = live->now();
+        const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
+        const RowStyle &style = delegate->styleOf(*list());
+        int width = 1000;
+        const auto drawn = [&] {
+            live->data().put(session);
+            QCoreApplication::processEvents();
+            return delegate->arrange(indexOf(list(), "Second"), width, width, style);
+        };
+        // Where a text is, or the bar for an empty one.
+        const auto place = [&](const QString &text) {
+            for (const RowPart &part : drawn().parts) {
+                if (text.isEmpty() ? part.kind == RowPart::Kind::Steps : part.text == text)
+                    return part.rect;
+            }
+            return QRect();
+        };
+        const auto look = [&](Look progress, bool isWithoutText, bool isWide = false) {
+            useLook(live->data(), {.progress = progress,
+                                   .progressWithoutText = isWithoutText,
+                                   .wideBars = isWide,
+                                   .branches = SessionLook::Branches::Hidden,
+                                   .context = SessionLook::Context::Hidden});
+        };
+        const int firstLine = style.lineHeight();
+
+        // On a line of its own, without the text, also in a wide list. The summary is back.
+        look(Look::Line, false);
+        const int withText = drawn().height;
+        QVERIFY(place("Build").isValid() && place("12 min").isValid());
+        QVERIFY(place("").top() > firstLine && !place("Something was done.").isValid());
+        look(Look::Line, true);
+        QVERIFY(place("").top() > firstLine && place("1/3").top() > firstLine);
+        QVERIFY(!place("Build").isValid() && !place("12 min").isValid());
+        QVERIFY(place("Something was done.").isValid());
+        const int usual = place("").width();
+        look(Look::Line, true, true);
+        QVERIFY(place("").width() > usual);
+        QCOMPARE(place("").width(), 400);
+
+        // In the first line, with the text on a line under the title in place of the summary.
+        look(Look::Numbers, false);
+        QVERIFY(place("").isValid() && place("").top() < firstLine);
+        QVERIFY(place("1/3").top() < firstLine);
+        QVERIFY(place("Build").top() > firstLine);
+        QCOMPARE(place("12 min").center().y(), place("Build").center().y());
+        QVERIFY(!place("Something was done.").isValid());
+        QCOMPARE(drawn().height, withText);
+        look(Look::Numbers, true);
+        QVERIFY(place("").top() < firstLine && !place("Build").isValid());
+        QVERIFY(place("Something was done.").isValid());
+
+        // A narrow list has all of it on one line.
+        look(Look::Numbers, false);
+        width = 500;
+        QVERIFY(place("").top() > firstLine);
+        QCOMPARE(place("Build").center().y(), place("1/3").center().y());
+
+        // A report with a text alone has nothing in the column, and what the time waits for is by
+        // the text.
+        width = 1000;
+        session.tasks.clear();
+        session.progress.emplace().now = "Accounts page";
+        session.progressAt = live->now();
+        QVERIFY(place("Accounts page").top() > firstLine);
+        session.progress->percent = 40;
+        session.progress->etaSeconds = 45 * 60;
+        session.progress->after = "the review";
+        QVERIFY(place("40%").isValid() && place("40%").top() < firstLine);
+        QCOMPARE(place("after the review").center().y(), place("Accounts page").center().y());
+        QVERIFY(place("after the review").right() < place("Accounts page").left());
+        look(Look::Numbers, true);
+        QVERIFY(!place("Accounts page").isValid() && !place("after the review").isValid());
+    }
+
     // Without its text the progress is in a column of the first line, for all rows at one place.
     void progressInAColumn()
     {
@@ -1742,6 +1833,7 @@ private slots:
                     useLook(live->data(), {.title = title,
                                            .pills = pills,
                                            .progress = Look::Numbers,
+                                           .progressWithoutText = true,
                                            .wideBars = isWide,
                                            .branches = SessionLook::Branches::Hidden,
                                            .summary = false});
@@ -1834,6 +1926,7 @@ private slots:
         repo.repo = "github.com/owner/project";
         repo.pulls = {pull};
         useLook(live->data(), {.progress = SessionLook::Progress::Numbers,
+                               .progressWithoutText = true,
                                .branches = SessionLook::Branches::Hidden,
                                .summary = false});
         const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
@@ -1948,6 +2041,7 @@ private slots:
                     useLook(live->data(), {.title = title,
                                            .pills = pills,
                                            .progress = SessionLook::Progress::Numbers,
+                                           .progressWithoutText = true,
                                            .branches = SessionLook::Branches::Hidden,
                                            .pulls = SessionLook::Pulls::Hidden,
                                            .summary = false});
@@ -2028,6 +2122,7 @@ private slots:
             SessionLook look{.title = SessionLook::Title::Beside,
                              .pills = pills,
                              .progress = SessionLook::Progress::Numbers,
+                             .progressWithoutText = true,
                              .wideBars = true,
                              .branches = SessionLook::Branches::Hidden,
                              .context = SessionLook::Context::Hidden,
@@ -2497,6 +2592,9 @@ private slots:
         change(&SessionLook::pills, SessionLook::Pills::Right);
         change(&SessionLook::progress, SessionLook::Progress::Numbers,
                SessionLook::Progress::Count);
+        change(&SessionLook::progressWithoutText, true);
+        for (const auto progress : {SessionLook::Progress::Numbers, SessionLook::Progress::Line})
+            looks.push_back({.progress = progress, .progressWithoutText = true});
         change(&SessionLook::branches, SessionLook::Branches::UpTo1);
         change(&SessionLook::pulls, SessionLook::Pulls::ChecksUnlessPassed,
                SessionLook::Pulls::Problems, SessionLook::Pulls::Summary);

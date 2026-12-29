@@ -35,6 +35,7 @@ std::vector<std::pair<QString, SessionLook>> eachChoice()
             {"progress", {.progress = SessionLook::Progress::Numbers}},
             {"progress", {.progress = SessionLook::Progress::Count}},
             {"progress", {.progress = SessionLook::Progress::Hidden}},
+            {"progress_without_text", {.progressWithoutText = true}},
             {"wide_bars", {.wideBars = true}},
             {"branches", {.branches = Branches::UpTo1}},
             {"branches", {.branches = Branches::UpTo2}},
@@ -127,6 +128,24 @@ private slots:
             look.status = chosen;
             QCOMPARE(SessionLook::fromJson(look.toJson(stored)), look);
         }
+    }
+
+    // The numbers in the first line had no text before that was a choice, and stay so.
+    void readsTheProgressOfAnEarlierVersion()
+    {
+        const auto isWithoutText = [](const QJsonObject &stored) {
+            const SessionLook look = SessionLook::fromJson(stored);
+            // It is written, so that it holds also once the progress shows another way.
+            return look.progressWithoutText &&
+                   look.toJson(stored).value("progress_without_text") == true;
+        };
+        QVERIFY(isWithoutText({{"progress", "numbers"}}));
+        QVERIFY(!isWithoutText({{"progress", "numbers"}, {"progress_without_text", false}}));
+        QVERIFY(!isWithoutText({{"progress", "line"}}));
+        QVERIFY(!isWithoutText({}));
+        // A look with the text keeps it over a layout of that version.
+        const SessionLook withText{.progress = SessionLook::Progress::Numbers};
+        QCOMPARE(SessionLook::fromJson(withText.toJson({{"progress", "numbers"}})), withText);
     }
 
     void everyChoiceIsSaved()

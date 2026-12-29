@@ -121,4 +121,12 @@ QJsonObject layoutWithOneStatus(QJsonObject choices)
     return choices;
 }
 
+QJsonObject layoutWithTextChoice(QJsonObject choices)
+{
+    constexpr auto kWithoutText = "progress_without_text"_L1;
+    if (choices.value("progress"_L1) == "numbers"_L1 && !choices.contains(kWithoutText))
+        choices.insert(kWithoutText, true);
+    return choices;
+}
+
 } // namespace highraven

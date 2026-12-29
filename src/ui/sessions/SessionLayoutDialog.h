@@ -57,7 +57,9 @@ private:
     QWidget *m_page = nullptr;     // with the choices
     QFormLayout *m_form = nullptr; // of the group that is being filled
     std::vector<QLabel *> m_names;
-    SwitchBox *m_wideBars = nullptr; // only for a look with a line of progress
+    // Only for a look with a bar.
+    SwitchBox *m_withoutText = nullptr;
+    SwitchBox *m_wideBars = nullptr;
     LayoutPreview *m_preview = nullptr;
 };
 
