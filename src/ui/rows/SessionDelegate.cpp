@@ -289,18 +289,53 @@ SessionDelegate::HeadColumns SessionDelegate::headColumns(const RowLine &line, b
     return columns;
 }
 
-int SessionDelegate::headWidth(const RowLine &line, const SessionRow &row,
-                               const RowStyle &style) const
+void SessionDelegate::addChecksLeft(RowLine &line, const SessionRow &row,
+                                    const HeadColumns &columns, const RowStyle &style) const
+{
+    const SessionLook &look = m_model.look();
+    const Session &session = row.session->session;
+    const Time now = m_context.asOf();
+    if (sessionlines::progressInColumn(session, look, now))
+        return;
+    const auto left = SessionParts::checksProgress(session, now);
+    if (!left)
+        return;
+    // With the other numbers when it is no wider, and else to the same end.
+    const int width =
+        std::max(SessionParts::progressNumbersWidth(style, *left), columns.progressNumbers);
+    int needed = 0;
+    if (!look.isTitleBelow())
+        needed = headWidth(line, row, style);
+    else if (look.pills == SessionLook::Pills::Left)
+        needed = std::max(columns.pillsStart, statusWidth(line, session)) +
+                 FieldPills::width(columns.pills);
+    else
+        needed = statusWidth(line, session);
+    if (line.room() < needed + RowLine::kGap + width)
+        return;
+    RowLine place = line.takeEnd(width);
+    SessionParts::addProgressNumbers(place, *left, false,
+                                     SessionParts::checksLeftToolTip(*left->left));
+}
+
+int SessionDelegate::statusWidth(const RowLine &line, const Session &session) const
 {
     constexpr int kAnyWidth = 100000;
-    const Session &session = row.session->session;
     const SessionLook &look = m_model.look();
     RowDrawing drawing;
     RowLine status = line.elsewhere(drawing, kAnyWidth);
     SessionParts::addStatus(status, session, m_context.asOf(), SessionParts::AgentState::Badge,
                             {look.state, look.status}, SessionParts::isBusy(session),
                             SessionParts::Marks::Both);
-    int width = kAnyWidth - status.room() + style.width(titleOf(session), Look::Bold) +
+    return kAnyWidth - status.room();
+}
+
+int SessionDelegate::headWidth(const RowLine &line, const SessionRow &row,
+                               const RowStyle &style) const
+{
+    const Session &session = row.session->session;
+    const SessionLook &look = m_model.look();
+    int width = statusWidth(line, session) + style.width(titleOf(session), Look::Bold) +
                 afterTitle(line, row, {.hasProgressColumn = true}, false, style).width;
     // The bell comes and goes by itself, and must not move anything.
     if (!m_context.noticeOf(session.id))
@@ -754,6 +789,8 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
                                        .barWidth = progressBar,
                                        .isColumn = true,
                                        .toolTip = unfinished ? unfinished->toolTip : QString()});
+        } else if (sessionlines::formOf(look, viewWidth).hasProgressColumn) {
+            addChecksLeft(line, row, shared, style);
         }
     } else if (!hasDetails) {
         columns.fitInto(line.room() / 2, isHigh);

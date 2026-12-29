@@ -1901,9 +1901,15 @@ private slots:
                  qPrintable(beside->toolTip));
         QCOMPARE(text("0/2")->look, Look::SmallFaint);
 
-        // Without a list there is nothing in the column, and the title has its room.
+        // Without a list there is only the time.
         const QList<Task> tasks = std::exchange(session.tasks, {});
+        const auto alone = text(">28 min");
+        QVERIFY(alone);
+        QCOMPARE(alone->look, Look::SmallStrong);
+        QCOMPARE(alone->toolTip, why);
+        session.state = SessionState::Ended;
         QVERIFY(!text(">28 min"));
+        session.state = SessionState::Background;
         session.tasks = tasks;
 
         // The session's own word is better.
@@ -1921,6 +1927,98 @@ private slots:
         done.running = 0;
         done.passed = 1;
         QVERIFY(text("0/2") && !text(">28 min"));
+    }
+
+    // That time alone shows only where nothing else gives way to it: not a title, nor a bar.
+    void checksLeftWhereItFits()
+    {
+        using Status = Task::Status;
+        start();
+        Session session = live->data().find(two->key())->session;
+        session.state = SessionState::Background;
+        session.background = true;
+        PullStatus pull;
+        pull.url = "https://github.com/owner/project/pull/7";
+        pull.number = 7;
+        pull.state = "open";
+        Checks &checks = pull.checks.emplace();
+        checks.state = "running";
+        checks.total = checks.running = 1;
+        pull.polledAt = live->now();
+        RepoStatus &repo = session.forge.emplaceBack();
+        repo.repo = "github.com/owner/project";
+        repo.pulls = {pull};
+        Session other = live->data().find(one->key())->session;
+        other.state = SessionState::Working;
+        other.needs.reset();
+        const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
+        const RowStyle &style = delegate->styleOf(*list());
+        int width = 0;
+        const QString time = ">2 h 5 min";
+        // Every part but the time, with its place.
+        const auto drawn = [&](bool isKnown, std::optional<QRect> &timeAt) {
+            session.forge.first().pulls.first().checks->etaSeconds =
+                isKnown ? std::optional(125 * 60 + 30) : std::nullopt;
+            live->data().put(session);
+            live->data().put(other);
+            QCoreApplication::processEvents();
+            QStringList parts;
+            for (const QString &title : {session.title, other.title}) {
+                for (const RowPart &part :
+                     delegate->arrange(indexOf(list(), title), width, width, style).parts) {
+                    if (part.text == time)
+                        timeAt = part.rect;
+                    else
+                        parts << QString("%1 %2 %3 %4 %5")
+                                     .arg(part.text)
+                                     .arg(part.rect.x())
+                                     .arg(part.rect.y())
+                                     .arg(part.rect.width())
+                                     .arg(part.rect.height());
+                }
+            }
+            return parts;
+        };
+        for (const bool hasBar : {true, false}) {
+            other.tasks.clear();
+            if (hasBar)
+                other.tasks = {{"Look", Status::Completed, {}}, {"Build", Status::InProgress, {}}};
+            other.tasksAt = live->now();
+            for (const auto pills : {SessionLook::Pills::Right, SessionLook::Pills::Left}) {
+                for (const auto title : {SessionLook::Title::Beside, SessionLook::Title::Below}) {
+                    useLook(live->data(), {.title = title,
+                                           .pills = pills,
+                                           .progress = SessionLook::Progress::Numbers,
+                                           .branches = SessionLook::Branches::Hidden,
+                                           .pulls = SessionLook::Pulls::Hidden,
+                                           .summary = false});
+                    int shown = 0;
+                    int hidden = 0;
+                    for (width = 1400; width >= 600; width -= 90) {
+                        for (const int letters : {1, 20, 60, 120}) {
+                            session.title = QString(letters, u'x');
+                            std::optional<QRect> timeAt;
+                            const QStringList before = drawn(false, timeAt);
+                            QVERIFY(!timeAt);
+                            QCOMPARE(drawn(true, timeAt), before);
+                            ++(timeAt ? shown : hidden);
+                            // It is on the first line, and over nothing.
+                            if (!timeAt)
+                                continue;
+                            QVERIFY(timeAt->bottom() < 2 * style.lineHeight());
+                            for (const RowPart &part :
+                                 delegate
+                                     ->arrange(indexOf(list(), session.title), width, width, style)
+                                     .parts)
+                                QVERIFY(part.text == time || !part.rect.intersects(*timeAt));
+                        }
+                    }
+                    QVERIFY(shown > 0);
+                    if (title == SessionLook::Title::Beside)
+                        QVERIFY(hidden > 0);
+                }
+            }
+        }
     }
 
     // The bars of that column get shorter before a title is cut, and then only the row with the
