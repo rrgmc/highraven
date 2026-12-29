@@ -5,11 +5,12 @@ import Foundation
 
 /// The fields of a filter whose values can be chosen, in the form's order.
 public enum FilterField: CaseIterable, Sendable {
-    case state, status, attention, switches, category, project, machine, account, agent
+    case state, active, status, attention, switches, category, project, machine, account, agent
 
     public var path: WritableKeyPath<SessionFilter, SessionFilter.Field> {
         switch self {
         case .state: \.state
+        case .active: \.active
         case .status: \.status
         case .attention: \.attention
         case .switches: \.switches
@@ -39,7 +40,7 @@ public enum FilterPart: CaseIterable, Sendable {
 
     public var fields: [FilterField] {
         switch self {
-        case .state: [.state, .status, .attention, .switches]
+        case .state: [.state, .active, .status, .attention, .switches]
         case .place: [.category, .project, .machine, .account, .agent]
         }
     }
@@ -123,6 +124,7 @@ public struct FilterValues: Hashable, Sendable {
         known = [
             // Idle takes a finished turn too.
             .state: SessionState.allCases.filter { $0 != .finished }.sorted { $0.rank < $1.rank }.map(\.rawValue),
+            .active: [SessionFilter.activeNow],
             .status: StatusKind.allCases.map(\.rawValue),
             // The default one is that of the sessions that have none.
             .attention: attention.levels.map { $0.isDefault ? "" : $0.id },

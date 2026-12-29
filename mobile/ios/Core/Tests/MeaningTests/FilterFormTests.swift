@@ -72,7 +72,7 @@ import Testing
     }
 
     @Test func theTwoTabsHaveEveryField() {
-        #expect(FilterPart.state.fields == [.state, .status, .attention, .switches])
+        #expect(FilterPart.state.fields == [.state, .active, .status, .attention, .switches])
         #expect(FilterPart.place.fields == [.category, .project, .machine, .account, .agent])
         for field in FilterField.allCases {
             let filter = changed(SessionFilter()) { $0.choose(field, "x", .not) }

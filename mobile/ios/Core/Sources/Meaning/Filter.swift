@@ -57,6 +57,8 @@ public struct SessionFilter: Hashable, Sendable {
     public var attention = Field()
     /// The IDs of what I turned on. A session can have several, of which one is enough.
     public var switches = Field()
+    /// `activeNow` for one in which something happens now.
+    public var active = Field()
     /// Since the session's last event; zero for any age.
     public var maxAge = Duration.zero
 
@@ -72,6 +74,7 @@ public struct SessionFilter: Hashable, Sendable {
             && machine.matches(session.machine) && account.matches(session.account)
             && category.matches(session.category.name) && agent.matches(session.agent)
             && attention.matches(session.level) && switches.matches(anyOf: session.switches)
+            && (active == Field() || active.matches(session.isActiveNow(now) ? Self.activeNow : ""))
             && (maxAge == .zero
                 || .milliseconds(now.milliseconds - session.lastEventAt.orOldest.milliseconds) <= maxAge)
     }
@@ -108,13 +111,15 @@ public struct SessionFilter: Hashable, Sendable {
         return json
     }
 
+    /// The one value of `active`.
+    public static let activeNow = "now"
     private static let maxAgeKey = "max_age_seconds"
 
     private static var fields: [(String, WritableKeyPath<SessionFilter, Field>)] {
         [
             ("state", \.state), ("status", \.status), ("project", \.project), ("machine", \.machine),
             ("account", \.account), ("category", \.category), ("agent", \.agent),
-            ("attention", \.attention), ("switches", \.switches),
+            ("attention", \.attention), ("switches", \.switches), ("active", \.active),
         ]
     }
 }

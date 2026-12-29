@@ -8,6 +8,8 @@ private let maxSeconds = 7 * 24 * 60 * 60
 /// intervals, or this time for one that names none.
 private let intervalsShown = 3
 private let outdatedReportShows = 60 * 60
+/// How long a session that only has a task of its own counts as active after its last event.
+private let activeWithin = 10 * 60
 
 /// How far a session says that it is, when it is asked (docs/protocol.md, "Progress"). It sends what it has
 /// at hand, so any of it can be missing.
@@ -213,6 +215,23 @@ extension Session {
         return ReportSchedule(
             after: [summaryAt, summaryResumedAt].compactMap(\.self).max(), every: summaryEverySeconds,
             until: summaryUntil, now: now)
+    }
+
+    /// Something happens in it now: a turn, a subagent, or a task of its own that is not silent
+    /// (docs/protocol.md, "Active now").
+    public func isActiveNow(_ now: Instant) -> Bool {
+        if isStuck || isStale { return false }
+        if state == .working { return true }
+        guard state == .background else { return false }
+        if subagents > 0 { return true }
+        // A wait on CI alone is the forge's work.
+        guard background else { return false }
+        if now <= lastEventAt.orOldest.adding(seconds: activeWithin) { return true }
+        // It said not long ago how far it is, and that the rest waits for nothing.
+        guard let progress, progress.percent != 100, progress.after.isEmpty, !isProgressOutdated(now: now) else {
+            return false
+        }
+        return progressSchedule(now: now) != nil || reportedLeft(now: now) != nil
     }
 
     /// How many seconds the checks of its open pull requests still run, the longest of them. Nil for less than

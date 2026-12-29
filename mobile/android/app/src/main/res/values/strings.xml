@@ -266,6 +266,8 @@
     <string name="choice_only_next">Leave these out</string>
     <string name="choice_not_next">Filter by it no more</string>
     <string name="field_state">Agent state</string>
+    <string name="field_active">Right now</string>
+    <string name="form_active_now">Active now</string>
     <string name="field_status">Work status</string>
     <string name="field_attention">Attention</string>
     <string name="field_switches">Marked as</string>

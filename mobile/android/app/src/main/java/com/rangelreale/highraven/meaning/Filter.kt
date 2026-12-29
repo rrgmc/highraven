@@ -20,6 +20,8 @@ data class SessionFilter(
     val attention: Field = Field(),
     /** The IDs of switches, of which one that is on is enough. */
     val switches: Field = Field(),
+    /** [ACTIVE_NOW] for one in which something happens now. */
+    val active: Field = Field(),
     /** Since the session's last event; zero for any age. */
     val maxAge: Duration = Duration.ZERO,
 ) {
@@ -58,6 +60,7 @@ data class SessionFilter(
             agent.matches(session.agent) &&
             attention.matches(session.attention?.level.orEmpty()) &&
             switches.matchesAny(session.switches) &&
+            (active == Field() || active.matches(if (session.isActiveNow(now)) ACTIVE_NOW else "")) &&
             (maxAge.isZero || Duration.between(session.lastEventAt.orOldest(), now) <= maxAge)
 
     private fun matchesState(session: Session): Boolean = when {
@@ -95,6 +98,7 @@ data class SessionFilter(
             "agent" to agent,
             "attention" to attention,
             "switches" to switches,
+            "active" to active,
         )
 
     /** Over [stored], what was read, so that the keys that only a newer version knows are kept. */
@@ -106,6 +110,9 @@ data class SessionFilter(
 
     companion object {
         private const val MAX_AGE = "max_age_seconds"
+
+        /** The one value of [active]. */
+        const val ACTIVE_NOW = "now"
 
         fun fromJson(json: JsonObject): SessionFilter {
             fun field(key: String) = json.obj(key).let { Field(it.texts("include"), it.texts("exclude")) }
@@ -119,6 +126,7 @@ data class SessionFilter(
                 field("agent"),
                 field("attention"),
                 field("switches"),
+                field("active"),
                 Duration.ofSeconds(json.long(MAX_AGE).coerceAtLeast(0)),
             )
         }
