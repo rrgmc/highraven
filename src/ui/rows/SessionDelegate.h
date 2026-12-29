@@ -16,6 +16,10 @@
 namespace highraven
 {
 
+// The color of a group where each has one: that chosen for it, else its own, else the one that it
+// was given. Invalid without any.
+QColor colorOfGroup(const SessionRow &group, const GroupColors &colors);
+
 // A line of the session list (docs/design.md, "A session's line"). A wide one has its pills and
 // numbers in columns at the right; a narrow one has them on a second line, also at the right. The
 // title can have a line of its own under the status; then those of a narrow one are on the first. A

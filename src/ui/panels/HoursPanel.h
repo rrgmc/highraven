@@ -26,8 +26,11 @@ public:
     void edit() override { editFilter(m_settings, {GroupLevel::Machine}); }
 
 protected:
-    SessionFilter filter() const override { return m_settings.filter; }
-    bool usesDashboardFilter() const override { return m_settings.usesDashboardFilter; }
+    PanelFilter ownFilter() const override
+    {
+        return {m_settings.filter, m_settings.usesDashboardFilter};
+    }
+    QString filterFrom() const override { return m_settings.filterFrom; }
     void applyFilter() override { m_model->setFilter(wholeFilter()); }
     void setActive(bool active) override { m_model->setActive(active); }
     Message emptyMessage() const override;

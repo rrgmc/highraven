@@ -19,6 +19,7 @@ highraven_add_library(highraven_ui_data
     RowModel.h
     SessionColumnModel.cpp SessionColumnModel.h
     SessionContext.h
+    SessionCounts.cpp SessionCounts.h
     SessionLayouts.cpp SessionLayouts.h
     SessionListModel.cpp SessionListModel.h
     SessionLook.cpp SessionLook.h

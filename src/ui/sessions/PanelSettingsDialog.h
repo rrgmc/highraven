@@ -2,6 +2,7 @@
 
 #include "ui/data/PanelSettings.h"
 #include "ui/panels/PanelLook.h"
+#include "ui/sessions/FilterAround.h"
 #include "ui/sessions/FilterForm.h"
 
 #include <QDialog>
@@ -28,9 +29,9 @@ class PanelLookForm;
 class SessionLayouts;
 
 // All that can be set of a panel over sessions: its title and its color, its filter and what its
-// lines say, for a session list its groups, its order and its layout, and for the hours what they
-// count as time. Under the title and the color, each kind has a tab of its own, and one of the
-// filter is marked while something is chosen in it.
+// lines say, for a session list its groups, its order and its layout, for the counts their groups
+// and how they show, and for the hours what they count as time. Under the title and the color, each
+// kind has a tab of its own, and one of the filter is marked while something is chosen in it.
 class PanelSettingsDialog : public QDialog
 {
     Q_OBJECT
@@ -40,23 +41,35 @@ public:
     // there is no title or color to set, as for a panel that is on no dashboard.
     PanelSettingsDialog(const CollectorData &collector, const FilterSettings &settings,
                         const QList<GroupLevel> &columns, QWidget *parent,
-                        const std::optional<PanelLook> &look = {});
+                        const std::optional<PanelLook> &look = {}, const FilterAround &around = {});
     PanelSettingsDialog(CollectorData &collector, const SessionListSettings &settings,
-                        QWidget *parent, const std::optional<PanelLook> &look = {});
+                        QWidget *parent, const std::optional<PanelLook> &look = {},
+                        const FilterAround &around = {});
+    PanelSettingsDialog(const CollectorData &collector, const SessionCountsSettings &settings,
+                        QWidget *parent, const std::optional<PanelLook> &look = {},
+                        const FilterAround &around = {});
 
     SessionFilter filter() const;
-    // Of the one kind and of the other.
+    // Of each kind.
     FilterSettings filterSettings() const;
     SessionListSettings settings() const;
+    SessionCountsSettings countsSettings() const;
     std::optional<PanelLook> look() const;
 
 private:
+    enum class Kind { Filter, List, Counts };
+
     void build(const std::optional<PanelLook> &look);
     void addPages();
     // A tab that scrolls. Gives where its content goes.
     QVBoxLayout *addPage(const QString &name, const QString &title);
     FilterForm *addFilter(QVBoxLayout *column, FilterForm::Part part);
     void addView();
+    void addListView(CardForm *form);
+    void addCountsView(CardForm *form);
+    // What every kind has of the filter.
+    template <typename Settings>
+    void takeFilterInto(Settings &settings) const;
     void addColors();
     void addSorting(CardForm *form);
     void addLayout(CardForm *form);
@@ -72,20 +85,25 @@ private:
 
     const CollectorData &m_collector;
     SessionLayouts *const m_layouts = nullptr; // of a session list
-    const bool m_isList;
-    // As the tabs were filled: one for each kind.
+    const Kind m_kind;
+    // As the tabs were filled: one for each kind, and the filter of any.
+    const PanelFilter m_ownFilter;
     const SessionListSettings m_settings;
     const FilterSettings m_filterSettings;
+    const SessionCountsSettings m_countsSettings;
     const QList<GroupLevel> m_offered;
     QTabWidget *m_pages = nullptr;
     PanelLookForm *m_lookForm = nullptr;
     QPushButton *m_clear = nullptr;
     FilterForm *m_stateFilter = nullptr;
     FilterForm *m_placeFilter = nullptr;
+    FilterAroundParts *const m_around;
     QCheckBox *m_ignoresDashboard = nullptr;
     GroupEditor *m_group = nullptr;
     QComboBox *m_order = nullptr;
     QComboBox *m_groupView = nullptr;
+    QComboBox *m_countsView = nullptr;
+    QCheckBox *m_centered = nullptr;
     QCheckBox *m_groupIcons = nullptr;
     QCheckBox *m_needsInputFirst = nullptr;
     QCheckBox *m_favoritesFirst = nullptr;

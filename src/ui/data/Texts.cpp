@@ -509,6 +509,19 @@ QString needInput(int count)
     return count == 1 ? tr("1 needs input") : tr("%1 need input").arg(count);
 }
 
+QString sessions(int count)
+{
+    return count == 1 ? tr("1 session") : tr("%1 sessions").arg(count);
+}
+
+QString counts(int all, int needInput)
+{
+    if (all == 0)
+        return {};
+    const QString count = QString::number(all);
+    return needInput > 0 ? count + u" · "_s + texts::needInput(needInput) : count;
+}
+
 QString possiblyStuck(int count)
 {
     return tr("%1 possibly stuck").arg(count);

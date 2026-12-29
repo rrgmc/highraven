@@ -70,10 +70,9 @@ void ActivityPanel::goToStart()
 void ActivityPanel::setSettings(const QJsonObject &settings)
 {
     m_settings = FilterSettings::fromJson(settings);
-    applyFilter();
     m_delegate->setColumns(m_settings.columns);
     m_view->viewport()->update();
-    updateState();
+    takeFilter();
 }
 
 DataPanel::Message ActivityPanel::emptyMessage() const

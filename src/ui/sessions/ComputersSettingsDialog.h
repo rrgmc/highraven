@@ -13,7 +13,8 @@ class ComputersSettingsDialog : public PlainSettingsDialog
 
 public:
     ComputersSettingsDialog(const CollectorData &collector, const FilterSettings &settings,
-                            QWidget *parent, const std::optional<PanelLook> &look = {});
+                            QWidget *parent, const std::optional<PanelLook> &look = {},
+                            const FilterAround &around = {});
 
     FilterSettings settings() const;
 

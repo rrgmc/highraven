@@ -308,6 +308,15 @@ void SessionCommands::addProjectCategory(QMenu *menu, CollectorData &data, const
     group->setEnabled(!isCopy);
 }
 
+void SessionCommands::addGroup(QMenu *menu, CollectorData &data, const SessionRow &group)
+{
+    if (group.level == GroupLevel::Project)
+        addProjectCategory(menu, data, group.value);
+    if (!group.value.isEmpty() && isPillLevel(group.level))
+        addLooks(menu, data, {{group.level, group.value}});
+    addGroupColor(menu, data, group.level, group.value);
+}
+
 void SessionCommands::addGroupColor(QMenu *menu, CollectorData &data, GroupLevel level,
                                     const QString &value)
 {

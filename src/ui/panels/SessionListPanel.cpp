@@ -6,6 +6,7 @@
 #include "ui/rows/SessionColumnView.h"
 #include "ui/rows/SessionColumns.h"
 #include "ui/rows/SessionDelegate.h"
+#include "ui/sessions/FilterAround.h"
 #include "ui/sessions/PanelSettingsDialog.h"
 #include "ui/sessions/SessionCommands.h"
 #include "ui/sessions/SessionLayoutsDialog.h"
@@ -207,23 +208,17 @@ void SessionListPanel::setSettings(const QJsonObject &settings)
     if (!m_model->settings().detailsBeside)
         m_side->close();
     placeSide();
-    applyFilter(); // it may do without the dashboard's now
-    updateState();
+    takeFilter();
 }
 
 QString SessionListPanel::counts() const
 {
-    if (m_model->sessionCount() == 0)
-        return {};
-    const QString all = QString::number(m_model->sessionCount());
-    return m_model->needsInputCount() > 0
-               ? all + u" · "_s + texts::needInput(m_model->needsInputCount())
-               : all;
+    return texts::counts(m_model->sessionCount(), m_model->needsInputCount());
 }
 
 void SessionListPanel::edit()
 {
-    PanelSettingsDialog dialog(collector(), m_model->settings(), window(), look());
+    PanelSettingsDialog dialog(collector(), m_model->settings(), window(), look(), filterAround());
     if (dialog.exec() == QDialog::Accepted)
         take(dialog, dialog.settings().toJson());
 }
@@ -270,24 +265,17 @@ void SessionListPanel::chooseLayout(const QString &id)
     emit settingsChanged();
 }
 
-QString SessionListPanel::filterText() const
+PanelFilter SessionListPanel::ownFilter() const
 {
-    const QString text = DataPanel::filterText();
-    if (!m_model->settings().onlyArchived)
-        return text;
-    return text.isEmpty() ? tr("hidden") : tr("hidden, %1").arg(text);
+    const SessionListSettings &settings = m_model->settings();
+    return {settings.filter, settings.usesDashboardFilter, settings.archived,
+            settings.onlyArchived};
 }
 
-DataPanel::Message SessionListPanel::emptyMessage() const
+void SessionListPanel::applyFilter()
 {
-    if (collector().sessions().isEmpty())
-        return {tr("No sessions yet"), tr("They show here as soon as an agent starts one."), false};
-    if (!collector().search().isEmpty())
-        return {tr("No session has \u201C%1\u201D").arg(collector().search().text()),
-                tr("Searched in the sessions that the filter lets in."), false};
-    if (!isFiltered())
-        return {tr("No sessions"), tr("Those with the work status \"Hidden\" are left out."), true};
-    return {};
+    m_model->setTakenFilter(takenFilter());
+    m_model->setOuterFilter(outerFilter());
 }
 
 void SessionListPanel::collapse(const QString &path, bool isCollapsed)
@@ -492,13 +480,7 @@ void SessionListPanel::fillMenu(QMenu *menu, const QModelIndex &index)
         pinned->setObjectName(u"pinGroup"_s);
         pinned->setCheckable(true);
         pinned->setChecked(row->isPinned);
-        if (row->level == GroupLevel::Project)
-            SessionCommands::addProjectCategory(menu, collector(), row->value);
-        if (!row->value.isEmpty() &&
-            (row->level == GroupLevel::Project || row->level == GroupLevel::Machine ||
-             row->level == GroupLevel::Account || row->level == GroupLevel::Agent))
-            SessionCommands::addLooks(menu, collector(), {{row->level, row->value}});
-        SessionCommands::addGroupColor(menu, collector(), row->level, row->value);
+        SessionCommands::addGroup(menu, collector(), *row);
         menu->addSeparator();
     } else if (row) {
         const QList<SessionPointer> sessions = selected();

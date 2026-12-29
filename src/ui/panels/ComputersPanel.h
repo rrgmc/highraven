@@ -19,13 +19,15 @@ public:
 
     void setSettings(const QJsonObject &settings) override;
     QJsonObject settings() const override { return m_settings.toJson(); }
-    // Only the machine of these counts, and so only that shows as a filter.
-    void setOuterFilters(const QJsonObject &dashboard, const QJsonObject &quick) override;
     void edit() override;
 
 protected:
-    SessionFilter filter() const override { return m_settings.filter; }
-    bool usesDashboardFilter() const override { return m_settings.usesDashboardFilter; }
+    PanelFilter ownFilter() const override
+    {
+        return {m_settings.filter, m_settings.usesDashboardFilter};
+    }
+    QString filterFrom() const override { return m_settings.filterFrom; }
+    SessionFilter partOf(const SessionFilter &filter) const override; // the machine alone
     void applyFilter() override;
     void setActive(bool active) override;
     Message emptyMessage() const override;

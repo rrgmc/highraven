@@ -1,0 +1,259 @@
+// The panel with the counts of the groups: what it counts, and where each view puts it.
+#include "InMemorySessionPanelFixture.h"
+#include "ui/data/PanelSettings.h"
+#include "ui/panels/SessionCountsPanel.h"
+#include "ui/rows/CountsBoard.h"
+#include "ui/sessions/GroupEditor.h"
+#include "ui/sessions/PanelSettingsDialog.h"
+
+#include <QAction>
+#include <QCheckBox>
+#include <QComboBox>
+#include <QDialog>
+#include <QJsonArray>
+#include <QMenu>
+#include <QScrollBar>
+#include <QSignalSpy>
+
+#include <algorithm>
+
+using namespace highraven;
+using namespace highraven::testing;
+
+using Shape = CountsBoard::Placed::Shape;
+
+// Of "example/shop", "First" needs input and "Second" works. Of "example/site", "Third" is idle.
+class CountsPanelTest : public InMemorySessionPanelFixture
+{
+    Q_OBJECT
+
+private slots:
+    void countsEachGroup()
+    {
+        startCounts({{"group", QJsonArray{"project", "state"}}});
+        QCOMPARE(panel->counts(), QStringLiteral("3 · 1 needs input"));
+        QCOMPARE(namesOf(Shape::Name), (QStringList{"example/shop 2", "example/site 1"}));
+        QCOMPARE(ofShape(Shape::Box).size(), std::size_t(3));
+        QStringList around;
+        for (const CountsBoard::Placed &box : ofShape(Shape::Box))
+            around << box.around;
+        QCOMPARE(around, (QStringList{"example/shop", "example/shop", "example/site"}));
+        QVERIFY(itemNamed("example/shop: 2 sessions"));
+        QVERIFY(itemNamed("example/shop: 2 sessions")->toolTip().contains("1 needs input"));
+
+        // Another session comes, and one goes.
+        Script more("more", "example/site");
+        live->board().apply({more.start(live->now())});
+        live->board().setArchived(two->key(), true);
+        QCOMPARE(namesOf(Shape::Name), (QStringList{"example/shop 1", "example/site 2"}));
+    }
+
+    // Unlike in the session list, where such a group goes to the top.
+    void keepsItsPlaceWhenItNeedsInput()
+    {
+        startCounts({{"group", QJsonArray{"project"}}});
+        const QStringList before = namesOf(Shape::Box);
+        QCOMPARE(before, (QStringList{"example/shop 2", "example/site 1"}));
+        live->board().apply({three->turn(live->now()), three->question(live->now(), "Which?")});
+        live->board().apply({one->turn(live->now()), two->turn(live->now())});
+        QCOMPARE(namesOf(Shape::Box), before);
+    }
+
+    void filtersAsTheListDoes()
+    {
+        startCounts(
+            {{"group", QJsonArray{"project"}}, {"filter", only("project", "example/shop")}});
+        QCOMPARE(namesOf(Shape::Box), QStringList{"example/shop 2"});
+        panel->setOuterFilters(only("project", "example/site"), {});
+        QVERIFY(board()->arranged().items.empty());
+        QCOMPARE(panel->counts(), QString());
+        panel->setSettings({{"group", QJsonArray{"project"}}, {"dashboard_filter", false}});
+        QCOMPARE(namesOf(Shape::Box), (QStringList{"example/shop 2", "example/site 1"}));
+
+        addOldProject();
+        QCOMPARE(ofShape(Shape::Box).size(), std::size_t(2));
+        panel->setSettings({{"group", QJsonArray{"project"}},
+                            {"dashboard_filter", false},
+                            {"archived", true},
+                            {"archived_only", true}});
+        QTRY_COMPARE(namesOf(Shape::Box), QStringList{"example/try 1"});
+    }
+
+    void withoutGroups()
+    {
+        startCounts({{"group", QJsonArray()}});
+        QCOMPARE(namesOf(Shape::Box), QStringList{"All sessions 3"});
+        QMenu menu;
+        QCOMPARE(board()->arranged().items.front().group.path, QString());
+    }
+
+    // Whatever the view, the groups and the width, nothing is left empty at the right, and nothing
+    // lies on anything else.
+    void usesTheWholeWidth_data()
+    {
+        QTest::addColumn<QString>("view");
+        QTest::addColumn<QStringList>("group");
+        for (const char *view : {"boxes", "lines", "cards", "table"}) {
+            for (const QStringList &group :
+                 {QStringList{"project"}, QStringList{"project", "state"},
+                  QStringList{"machine", "project", "state"}})
+                QTest::addRow("%s, %d levels", view, int(group.size()))
+                    << QString::fromLatin1(view) << group;
+        }
+    }
+    void usesTheWholeWidth()
+    {
+        QFETCH(const QString, view);
+        QFETCH(const QStringList, group);
+        startCounts({{"group", QJsonArray::fromStringList(group)}, {"view", view}});
+        for (const int width : {220, 480, 1100}) {
+            panel->resize(width, 400);
+            QCoreApplication::sendPostedEvents(nullptr, QEvent::LayoutRequest);
+            const CountsBoard::Arranged &arranged = board()->arranged();
+            QVERIFY(!arranged.items.empty());
+            if (view != "table") // which scrolls when it is too narrow
+                QCOMPARE(arranged.size.width(), board()->viewport()->width());
+            int right = 0;
+            for (const CountsBoard::Placed &item : arranged.items) {
+                right = std::max(right, item.rect.right());
+                QVERIFY(item.rect.width() > 0 && item.rect.height() > 0);
+                QVERIFY(QRect(QPoint(), arranged.size).contains(item.rect));
+                for (const CountsBoard::Placed &other : arranged.items)
+                    QVERIFY(&other == &item || !other.rect.intersects(item.rect));
+            }
+            // At most the margin of the board and that of a card.
+            QVERIFY(arranged.size.width() - right <= 20);
+        }
+    }
+
+    // A column for each innermost group, and a dot where a project has none.
+    void table()
+    {
+        startCounts({{"group", QJsonArray{"project", "state"}}, {"view", "table"}});
+        const auto columns = ofShape(Shape::Column);
+        QCOMPARE(columns.size(), std::size_t(3));
+        QCOMPARE(ofShape(Shape::Cell).size(), std::size_t(3));
+        QCOMPARE(board()->arranged().blanks.size(), std::size_t(3));
+        for (const CountsBoard::Placed &cell : ofShape(Shape::Cell)) {
+            const auto column =
+                std::ranges::find_if(columns, [&](const CountsBoard::Placed &heading) {
+                    return heading.group.value == cell.group.value;
+                });
+            QVERIFY(column != columns.end());
+            QCOMPARE(cell.rect.left(), column->rect.left());
+            QCOMPARE(cell.rect.right(), column->rect.right());
+        }
+    }
+
+    void threeLevelsHaveHeadings()
+    {
+        startCounts({{"group", QJsonArray{"machine", "project", "state"}}});
+        QCOMPARE(ofShape(Shape::Heading).size(), std::size_t(1));
+        QCOMPARE(ofShape(Shape::Heading).front().group.count, 3);
+        QCOMPARE(ofShape(Shape::Box).front().around.size(), 2);
+    }
+
+    // In the menu of the panel, and kept.
+    void choosesTheView()
+    {
+        startCounts({{"group", QJsonArray{"project", "state"}}});
+        QSignalSpy saved(panel.get(), &PanelWidget::settingsChanged);
+        QMenu menu;
+        panel->fillCellMenu(&menu);
+        QVERIFY(actionOf(menu, "Large boxes")->isChecked());
+        QVERIFY(!panel->settings().contains("view"));
+        actionOf(menu, "Table")->trigger();
+        QCOMPARE(saved.size(), 1);
+        QCOMPARE(panel->settings().value("view").toString(), QStringLiteral("table"));
+        QVERIFY(!ofShape(Shape::Cell).empty());
+    }
+
+    void groupMenu()
+    {
+        startCounts({{"group", QJsonArray{"project"}}});
+        QMenu menu;
+        static_cast<SessionCountsPanel *>(panel.get())
+            ->fillMenu(&menu, ofShape(Shape::Box).front().group);
+        QVERIFY(menu.findChild<QMenu *>("projectCategoryMenu"));
+        QVERIFY(menu.findChild<QMenu *>("groupColorMenu"));
+    }
+
+    void dialog()
+    {
+        startCounts({{"group", QJsonArray{"project", "state"}}, {"later", 1}});
+        QList<GroupLevel> before;
+        inDialog("panelSettingsDialog", [&](QWidget *shown) {
+            before = shown->findChild<GroupEditor *>()->group();
+            auto *view = shown->findChild<QComboBox *>("countsView");
+            view->setCurrentIndex(view->findText("Cards"));
+            shown->findChild<QCheckBox *>("centered")->click();
+            qobject_cast<QDialog *>(shown)->accept();
+        });
+        panel->edit();
+        QCOMPARE(before, (QList<GroupLevel>{GroupLevel::Project, GroupLevel::State}));
+        QCOMPARE(panel->settings().value("view").toString(), QStringLiteral("cards"));
+        QCOMPARE(panel->settings().value("centered").toBool(), true);
+        QVERIFY(board()->isCentered());
+        QCOMPARE(panel->settings().value("later").toInt(), 1); // of a newer version
+        QCOMPARE(board()->arranged().cards.size(), std::size_t(2));
+    }
+
+    void settingsComeBack()
+    {
+        SessionCountsSettings settings;
+        settings.filterFrom = "other";
+        settings.group = {GroupLevel::Machine, GroupLevel::Status};
+        settings.view = CountsView::Lines;
+        settings.archived = true;
+        const SessionCountsSettings read = SessionCountsSettings::fromJson(settings.toJson());
+        QCOMPARE(read.filterFrom, settings.filterFrom);
+        QCOMPARE(read.group, settings.group);
+        QCOMPARE(read.view, settings.view);
+        QVERIFY(read.archived && !read.onlyArchived);
+        const SessionCountsSettings first = SessionCountsSettings::fromJson({});
+        QCOMPARE(first.view, CountsView::Boxes);
+        QVERIFY(!first.centered);
+        QCOMPARE(first.group, (QList<GroupLevel>{GroupLevel::Project, GroupLevel::State}));
+    }
+
+private:
+    void startCounts(const QJsonObject &settings)
+    {
+        QVERIFY(live->connect());
+        panel = live->make("counts", settings);
+        show();
+    }
+    CountsBoard *board() const { return panel->findChild<CountsBoard *>("countsBoard"); }
+    std::vector<CountsBoard::Placed> ofShape(Shape shape) const
+    {
+        std::vector<CountsBoard::Placed> found;
+        for (const CountsBoard::Placed &item : board()->arranged().items) {
+            if (item.shape == shape)
+                found.push_back(item);
+        }
+        return found;
+    }
+    // With their counts.
+    QStringList namesOf(Shape shape) const
+    {
+        QStringList names;
+        for (const CountsBoard::Placed &item : ofShape(shape))
+            names << item.group.label + ' ' + QString::number(item.group.count);
+        return names;
+    }
+    const QWidget *itemNamed(const QString &name) const
+    {
+        for (const QWidget *item : board()->widget()->findChildren<QWidget *>()) {
+            if (item->isVisible() && item->accessibleName() == name)
+                return item;
+        }
+        return nullptr;
+    }
+    static QJsonObject only(const QString &field, const QString &value)
+    {
+        return {{field, QJsonObject{{"include", QJsonArray{value}}}}};
+    }
+};
+
+QTEST_MAIN(CountsPanelTest)
+#include "tst_countspanel.moc"

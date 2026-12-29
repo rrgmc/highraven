@@ -4,24 +4,12 @@
 #include "ui/rows/ComputersDelegate.h"
 #include "ui/rows/RowListView.h"
 #include "ui/sessions/ComputersSettingsDialog.h"
+#include "ui/sessions/FilterAround.h"
 
 namespace highraven
 {
 
 using namespace Qt::StringLiterals;
-
-namespace
-{
-
-// What counts here of a filter over sessions.
-SessionFilter ofMachines(const SessionFilter &filter)
-{
-    SessionFilter own;
-    own.machine = filter.machine;
-    return own;
-}
-
-} // namespace
 
 ComputersPanel::ComputersPanel(const PanelServices &services, QWidget *parent)
     : DataPanel(services, parent), m_model(new ComputersModel(services.data, this))
@@ -40,20 +28,20 @@ ComputersPanel::ComputersPanel(const PanelServices &services, QWidget *parent)
 void ComputersPanel::setSettings(const QJsonObject &settings)
 {
     m_settings = FilterSettings::fromJson(settings);
-    m_settings.filter = ofMachines(m_settings.filter);
-    applyFilter();
-    updateState();
+    m_settings.filter = partOf(m_settings.filter);
+    takeFilter();
 }
 
-void ComputersPanel::setOuterFilters(const QJsonObject &dashboard, const QJsonObject &quick)
+SessionFilter ComputersPanel::partOf(const SessionFilter &filter) const
 {
-    DataPanel::setOuterFilters(ofMachines(SessionFilter::fromJson(dashboard)).toJson(),
-                               ofMachines(SessionFilter::fromJson(quick)).toJson());
+    SessionFilter own;
+    own.machine = filter.machine;
+    return own;
 }
 
 void ComputersPanel::edit()
 {
-    ComputersSettingsDialog dialog(collector(), m_settings, window(), look());
+    ComputersSettingsDialog dialog(collector(), m_settings, window(), look(), filterAround());
     if (dialog.exec() != QDialog::Accepted)
         return;
     setSettings(dialog.settings().toJson());
