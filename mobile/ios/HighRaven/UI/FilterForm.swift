@@ -27,7 +27,7 @@ struct FilterForm<Own: View>: View {
         VStack(spacing: 0) {
             TabRow(shown: chosen) {
                 ForEach(FilterPart.allCases, id: \.self) { part in
-                    tab(.filter(part), part.title, isMarked: part.isSet(in: filter) || part == .state && isOnlyArchived)
+                    tab(.filter(part), part.title, isMarked: part.isSet(in: filter) || part == .status && isOnlyArchived)
                 }
                 tab(.own, ownTitle)
             }
@@ -58,7 +58,7 @@ struct FilterForm<Own: View>: View {
             Text("Tap a value to show only its sessions. Tap it again to leave them out.")
         }
         FilterFields(fields: part.fields, offered: offered, data: state.data, filter: $filter, archived: archived)
-        if part == .state {
+        if part == .status {
             Section {
                 Picker("Last active", selection: $filter.maxAge) {
                     ForEach(filter.ages, id: \.self) { Text(Texts.maxAge($0).capitalizedFirst) }
