@@ -5,9 +5,11 @@
 #include "ui/rows/FieldPills.h"
 #include "ui/rows/RowDelegate.h"
 #include "ui/rows/SessionLines.h"
+#include "ui/rows/SessionParts.h"
 
 #include <QFont>
 #include <QHash>
+#include <QSet>
 
 #include <chrono>
 #include <optional>
@@ -73,8 +75,10 @@ private:
     // From the color to the counts. The name is no wider than `widestName`.
     void addHeading(RowLine &line, const SessionRow &row, int widestName,
                     const RowStyle &style) const;
-    void arrangeSession(RowDrawing &drawing, const SessionRow &row, int width, const RowForm &form,
+    void arrangeSession(RowDrawing &drawing, const SessionRow &row, int width, int viewWidth,
                         const RowStyle &style) const;
+    // Of this row, whose title can be too long for the column of the progress.
+    RowForm formOf(const SessionRow &row, int viewWidth, const RowStyle &style) const;
     // Only until the next call: another row can move it.
     const std::vector<SessionLine> &linesOf(const SessionRow &row, const RowForm &form) const;
     // Of the row of a session, with what the others ask for when all are to be as high.
@@ -83,8 +87,16 @@ private:
     int equalHeight(const RowForm &form, const RowStyle &style) const;
     // The status, the title, the pills and the numbers, on one line or two.
     void arrangeHead(RowLine line, std::optional<RowLine> second, SessionLine::Kind first,
-                     const SessionRow &row, int width, const RowForm &form,
+                     const SessionRow &row, int width, int viewWidth, const RowForm &form,
                      const RowStyle &style) const;
+    // What stands after the title, on its line.
+    struct AfterTitle {
+        std::vector<SessionParts::Tag> tags;
+        int pulls = 0; // how wide the pull requests are
+        int width = 0; // of everything
+    };
+    AfterTitle afterTitle(const RowLine &line, const SessionRow &row, const RowForm &form,
+                          bool hasDetails, const RowStyle &style) const;
     // Any line under them.
     void arrangeLine(RowLine line, const SessionLine &what, const SessionRow &row,
                      const RowStyle &style) const;
@@ -103,6 +115,25 @@ private:
     // that a status changes. Up to half of the `room`; a longer status has its pills after it.
     int pillsStart(bool isNarrow, int room, const RowStyle &style) const;
     int widestStatus(bool isNarrow, const RowStyle &style) const; // of the guess and every row
+
+    // What is in columns at the right of a wide list's first line.
+    struct HeadColumns;
+    // By the line and the whole list, never by a row, so that every row has the same ones. The bar
+    // is as wide as the look has it, before the titles are looked at.
+    HeadColumns headColumns(const RowLine &line, bool hasProgress, const RowStyle &style) const;
+
+    // The column of the progress. Its bars are all as wide as each other. They get shorter before
+    // a title is cut, and a row whose title has no room beside the shortest one has its progress on
+    // a line of its own. So have all rows then when they are to be as high as each other.
+    struct ProgressColumn {
+        QFont font;
+        int viewWidth = 0;
+        int bar = 0;         // 0 without such a column
+        QSet<QString> below; // the keys of the rows that have it on a line
+    };
+    const ProgressColumn &progressColumn(int viewWidth, const RowStyle &style) const;
+    // What the first line of a row needs so that nothing at its left is cut.
+    int headWidth(const RowLine &line, const SessionRow &row, const RowStyle &style) const;
 
     // How wide the bars of the progress are in all rows with a line for it, when the look has wide
     // ones: half of the line, or without the step all that the widest numbers leave, up to a limit.
@@ -123,6 +154,7 @@ private:
     };
     mutable PillsStart m_pillsStart[2]; // wide and narrow, until the look changes
     mutable PillsStart m_numbers[2];    // of the progress, on its line and in its column, as long
+    mutable std::optional<ProgressColumn> m_progressColumn; // as long as m_equalHeight
 
     // Of a session, so that its repositories are not put in order for each drawing.
     struct Lines {

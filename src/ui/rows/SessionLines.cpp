@@ -57,11 +57,10 @@ std::optional<ShownProgress> progressOf(const Session &session, const SessionLoo
     return progress;
 }
 
-RowForm formOf(const SessionLook &look, int viewWidth)
+std::optional<int> progressColumnFrom(const SessionLook &look)
 {
-    RowForm form{.isNarrow = viewWidth < kWideFrom};
-    if (form.isNarrow || look.progress != SessionLook::Progress::Numbers)
-        return form;
+    if (look.progress != SessionLook::Progress::Numbers)
+        return std::nullopt;
     int needed = kWideFrom;
     // Beside a title that would be cut to a few letters, the column is not worth its room. The
     // account is not counted, as its pill shows only when there are several.
@@ -74,8 +73,13 @@ RowForm formOf(const SessionLook &look, int viewWidth)
         if (look.workingTime)
             needed += 90;
     }
-    form.hasProgressColumn = viewWidth >= needed;
-    return form;
+    return needed;
+}
+
+RowForm formOf(const SessionLook &look, int viewWidth)
+{
+    const std::optional<int> from = progressColumnFrom(look);
+    return {.isNarrow = viewWidth < kWideFrom, .hasProgressColumn = from && viewWidth >= *from};
 }
 
 std::optional<ShownProgress> progressInColumn(const Session &session, const SessionLook &look,

@@ -1834,7 +1834,7 @@ private slots:
             }
         }
 
-        // Without any progress, the title has that room.
+        // A title that is too long for any bar has the whole line, as without any progress.
         width = 970;
         useLook(live->data(),
                 {.title = SessionLook::Title::Beside, .progress = Look::Numbers, .summary = false});
@@ -1842,10 +1842,104 @@ private slots:
         const auto titleWidth = [&] { return text(session.title, session.title).rect.width(); };
         const int beside = titleWidth();
         QVERIFY(beside > 0);
+        QVERIFY(bar(session.title).rect.top() > style.lineHeight());
         session.tasks.clear();
         other.tasks.clear();
-        QVERIFY(titleWidth() > beside);
+        QCOMPARE(titleWidth(), beside);
         QCOMPARE(bar("First").rect, QRect());
+    }
+
+    // The bars of that column get shorter before a title is cut, and then only the row with the
+    // long title has its bar on a line of its own.
+    void titlesBeforeBars()
+    {
+        using Status = Task::Status;
+        start();
+        Session session = live->data().find(two->key())->session;
+        session.state = SessionState::Working;
+        session.tasks = {{"Look", Status::Completed, {}}, {"Build", Status::InProgress, {}}};
+        session.tasksAt = live->now();
+        Session other = live->data().find(one->key())->session;
+        other.state = SessionState::Working;
+        other.needs.reset();
+        other.tasks = session.tasks;
+        other.tasksAt = live->now();
+        const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
+        const RowStyle &style = delegate->styleOf(*list());
+        constexpr int width = 1200;
+        const auto drawn = [&](const QString &title) {
+            live->data().put(session);
+            live->data().put(other);
+            QCoreApplication::processEvents();
+            const QModelIndex index = indexOf(list(), title);
+            const RowDrawing drawing = delegate->arrange(index, width, width, style);
+            // The view asks for the height by itself.
+            [&] { QCOMPARE(delegate->heightOf(index, width, style), drawing.height); }();
+            return drawing;
+        };
+        const auto bar = [&](const QString &title) {
+            for (const RowPart &part : drawn(title).parts) {
+                if (part.kind == RowPart::Kind::Steps)
+                    return part.rect;
+            }
+            return QRect();
+        };
+        const auto isCut = [&](const QString &title) {
+            for (const RowPart &part : drawn(title).parts) {
+                if (part.text == title)
+                    return part.rect.width() < style.width(title, Look::Bold);
+            }
+            return true;
+        };
+        const auto isBelow = [&](const QRect &rect) { return rect.top() > style.lineHeight(); };
+
+        for (const auto pills : {SessionLook::Pills::Right, SessionLook::Pills::Left}) {
+            SessionLook look{.title = SessionLook::Title::Beside,
+                             .pills = pills,
+                             .progress = SessionLook::Progress::Numbers,
+                             .wideBars = true,
+                             .branches = SessionLook::Branches::Hidden,
+                             .context = SessionLook::Context::Hidden,
+                             .summary = false};
+            useLook(live->data(), look);
+            session.title = "Second";
+            const int longest = bar("Second").width();
+            QVERIFY(longest > 100);
+
+            // One letter more each time.
+            int shortest = longest;
+            while (!isBelow(bar(session.title))) {
+                QVERIFY(!isCut(session.title));
+                const QRect own = bar(session.title);
+                QVERIFY(own.width() >= 56 && own.width() <= shortest);
+                QCOMPARE(bar("First"), own);
+                shortest = own.width();
+                session.title += u'x';
+                QVERIFY(session.title.size() < 300);
+            }
+            QVERIFY(shortest < 70);
+            // Only that one moves, and the others have the room again.
+            QVERIFY(!isCut(session.title));
+            QCOMPARE(bar("First").width(), longest);
+            QVERIFY(!isBelow(bar("First")));
+            QVERIFY(drawn(session.title).height > drawn("First").height);
+
+            // Where all rows are as high as each other, the bars stay together.
+            look.equalHeights = true;
+            useLook(live->data(), look);
+            QVERIFY(isBelow(bar("First")));
+            QCOMPARE(bar("First"), bar(session.title));
+
+            // A row with nothing in the column has its room for the title.
+            look.equalHeights = false;
+            useLook(live->data(), look);
+            const QList<Task> tasks = std::exchange(session.tasks, {});
+            QVERIFY(!isBelow(bar("First")));
+            QCOMPARE(bar("First").width(), longest);
+            QCOMPARE(bar(session.title), QRect());
+            QVERIFY(!isCut(session.title));
+            session.tasks = tasks;
+        }
     }
 
     // A list can leave out the repositories and branches, so that a session can be one line.

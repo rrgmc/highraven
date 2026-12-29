@@ -1,0 +1,2 @@
+- The progress bars in the column of a session list no longer cut the titles. They get shorter first, and a session whose title still has no room has its bar on the next line. With **Same height for all sessions**, all bars go to the next line together. A session without a bar uses the empty column for its title.
+- The details of a session show the bar of its tasks as the list does, also without a report of `/highraven-progress`.
