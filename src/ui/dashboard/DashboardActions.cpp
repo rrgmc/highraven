@@ -53,6 +53,14 @@ DashboardActions::DashboardActions(const DashboardServices &services, QWidget *w
         tr("%1 (%2)").arg(m_edit->text(), m_edit->shortcut().toString(QKeySequence::NativeText)));
     m_addPanel = add(tr("Add Panel"), {}, &DashboardActions::chooseNewPanel);
     m_addPanel->setIcon(icons::icon(icons::Icon::AddPanel));
+    m_titleBars = add(tr("Show Hidden Title Bars"), {}, &DashboardActions::toggleHiddenTitleBars);
+    m_titleBars->setObjectName(QStringLiteral("showHiddenTitleBars"));
+    m_titleBars->setCheckable(true);
+    m_titleBars->setIcon(icons::icon(icons::Icon::TitleBar));
+    m_titleBars->setToolTip(
+        tr("Show hidden title bars while editing. Without them, rest the mouse at the top edge of "
+           "a panel to drag it."));
+    m_titleBars->setVisible(services.data);
     m_undo = add(tr("Undo Layout Change"), QKeySequence::Undo, &DashboardActions::undo);
     m_undo->setIcon(icons::icon(icons::Icon::Undo));
     m_redo = add(tr("Redo Layout Change"), QKeySequence::Redo, &DashboardActions::redo);
@@ -88,8 +96,13 @@ DashboardActions::DashboardActions(const DashboardServices &services, QWidget *w
     connect(&services.store, &DashboardStore::layoutChanged, this, changed);
     connect(&services.store, &DashboardStore::filterChanged, this, changed);
     connect(&services.locks, &LockState::changed, this, changed);
-    if (services.data)
+    if (services.data) {
         connect(services.data, &CollectorData::attentionChanged, this, &DashboardActions::update);
+        connect(services.data, &CollectorData::hidesTitleBarsChanged, this,
+                &DashboardActions::update);
+        connect(services.data, &CollectorData::showsHiddenTitleBarsChanged, this,
+                &DashboardActions::update);
+    }
     update();
 }
 
@@ -126,6 +139,7 @@ void DashboardActions::fillDashboardMenu(QMenu *menu) const
     menu->addAction(m_edit);
     menu->addAction(m_addPanel);
     menu->addMenu(m_layouts);
+    menu->addAction(m_titleBars);
     menu->addSeparator();
     menu->addAction(m_maximize);
     menu->addAction(m_filter);
@@ -165,6 +179,8 @@ QWidget *DashboardActions::makeEditBar(QWidget *parent)
     layouts->setPopupMode(QToolButton::InstantPopup);
     layouts->setMenu(m_layouts);
     row->addWidget(layouts);
+    if (m_services.data)
+        row->addWidget(toolButton(m_titleBars, QStringLiteral("hiddenTitleBarsButton"), m_editBar));
     row->addWidget(toolButton(m_undo, QStringLiteral("undoButton"), m_editBar));
     row->addWidget(toolButton(m_redo, QStringLiteral("redoButton"), m_editBar));
     row->addSpacing(6);
@@ -186,6 +202,8 @@ void DashboardActions::update()
     m_addPanel->setEnabled(unlocked);
     m_layouts->setEnabled(unlocked);
     m_layouts->menuAction()->setEnabled(unlocked);
+    m_titleBars->setEnabled(unlocked && hasHiddenTitleBars());
+    m_titleBars->setChecked(m_services.data && m_services.data->showsHiddenTitleBars());
     m_undo->setEnabled(unlocked && m_services.store.canUndo(dashboard));
     m_redo->setEnabled(unlocked && m_services.store.canRedo(dashboard));
     m_maximize->setEnabled(m_page);
@@ -208,6 +226,18 @@ void DashboardActions::update()
     m_export->setEnabled(m_page);
     if (m_editBar)
         m_editBar->setVisible(unlocked);
+}
+
+bool DashboardActions::hasHiddenTitleBars() const
+{
+    const LayoutNode *tree = m_page ? m_services.store.layout(m_page->dashboard()) : nullptr;
+    if (!tree)
+        return false;
+    const bool hidesAll = m_services.data && m_services.data->hidesTitleBars();
+    bool isFound = false;
+    layout::forEachPanel(
+        *tree, [&](const Panel &panel) { isFound = isFound || hidesAll || panel.hidesHeader; });
+    return isFound;
 }
 
 void DashboardActions::toggleEditing()
@@ -250,6 +280,12 @@ void DashboardActions::toggleMaximized()
 {
     if (m_page)
         m_page->toggleMaximized();
+}
+
+void DashboardActions::toggleHiddenTitleBars()
+{
+    if (m_services.data)
+        m_services.data->setShowsHiddenTitleBars(!m_services.data->showsHiddenTitleBars());
 }
 
 void DashboardActions::editDetails()

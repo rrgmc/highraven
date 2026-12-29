@@ -295,6 +295,11 @@ void MainWindow::Private::load()
             state.hidesTitleBars = services.data->hidesTitleBars();
             saveSoon.start();
         });
+        services.data->setShowsHiddenTitleBars(state.showsHiddenTitleBars);
+        connect(services.data, &CollectorData::showsHiddenTitleBarsChanged, q, [this] {
+            state.showsHiddenTitleBars = services.data->showsHiddenTitleBars();
+            saveSoon.start();
+        });
     }
     const QStringList open = state.open;
     const QString current = state.current;

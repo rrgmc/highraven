@@ -128,6 +128,7 @@ struct CellFrame::Private {
     bool focused = false;
     QColor color; // invalid for none
     bool isHeaderHidden = false;
+    bool isHeaderShownInEditMode = true;
     bool isMaximized = false;
     bool isHeaderInPlace = true;
     QWidget *edge = nullptr; // at the top, over the body, while the header is hidden
@@ -163,7 +164,13 @@ CellFrame::CellFrame(QWidget *parent) : QFrame(parent), d(std::make_unique<Priva
 
     d->header = new CellHeader(this);
     d->header->setObjectName(QStringLiteral("cellHeader"));
-    d->header->onDrag = [this] { emit dragStarted(); };
+    d->header->onDrag = [this] {
+        const QPointer<CellFrame> self(this); // the drop can replace this cell
+        emit dragStarted();
+        // No Leave may come when a drag ends elsewhere.
+        if (self && !d->isHeaderInPlace)
+            d->hideHeader.start();
+    };
     d->header->onDoubleClick = [this] {
         if (!d->maximizeButton->isHidden())
             emit maximizeRequested();
@@ -371,9 +378,16 @@ bool CellFrame::isHeaderHidden() const
     return d->isHeaderHidden;
 }
 
+void CellFrame::setHeaderShownInEditMode(bool shown)
+{
+    d->isHeaderShownInEditMode = shown;
+    placeHeader();
+}
+
 void CellFrame::placeHeader()
 {
-    const bool isInPlace = !d->isHeaderHidden || d->editMode || d->isMaximized;
+    const bool isInPlace =
+        !d->isHeaderHidden || d->isMaximized || (d->editMode && d->isHeaderShownInEditMode);
     if (isInPlace == d->isHeaderInPlace)
         return;
     d->isHeaderInPlace = isInPlace;

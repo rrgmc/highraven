@@ -74,9 +74,11 @@ QWidget *PanelCellFactory::createCell(const std::optional<Panel> &panel, QWidget
     if (m_data) {
         connect(m_data, &CollectorData::quickFilterChanged, widget,
                 [this, widget] { setFilters(widget); });
-        connect(m_data, &CollectorData::hidesTitleBarsChanged, widget, [this, frame, widget] {
+        const auto showAgain = [this, frame, widget] {
             showHeader(frame, widget->look() && widget->look()->hidesHeader);
-        });
+        };
+        connect(m_data, &CollectorData::hidesTitleBarsChanged, widget, showAgain);
+        connect(m_data, &CollectorData::showsHiddenTitleBarsChanged, widget, showAgain);
     }
     connect(widget, &PanelWidget::countsChanged, frame, [frame, widget] {
         frame->setCounts(widget->counts());
@@ -134,6 +136,7 @@ void PanelCellFactory::showLook(CellFrame *frame, PanelWidget *widget, const Pan
 
 void PanelCellFactory::showHeader(CellFrame *frame, bool isHidden) const
 {
+    frame->setHeaderShownInEditMode(!m_data || m_data->showsHiddenTitleBars());
     frame->setHeaderHidden(isHidden || (m_data && m_data->hidesTitleBars()));
 }
 

@@ -790,6 +790,30 @@ void TestLayoutView::hiddenHeader()
     QVERIFY(header->isVisible());
     frame.setMaximized(false);
     QVERIFY(!header->isVisible() && edge->isVisible());
+
+    // Edit mode can leave it hidden. The one over the body is the handle then, and goes after the
+    // drag.
+    frame.setHeaderShownInEditMode(false);
+    frame.setEditMode(true);
+    QVERIFY(!header->isVisible() && edge->isVisible());
+    enter(edge);
+    m_time.advance(300ms);
+    QVERIFY(header->isVisible());
+    leave(edge);
+    enter(header);
+    QSignalSpy dragged(&frame, &CellFrame::dragStarted);
+    QTest::mousePress(header, Qt::LeftButton, {}, QPoint(150, 5));
+    QMouseEvent move(QEvent::MouseMove, QPointF(200, 60), header->mapToGlobal(QPointF(200, 60)),
+                     Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(header, &move);
+    QCOMPARE(dragged.count(), 1);
+    m_time.advance(1s);
+    QVERIFY(!header->isVisible());
+    frame.setHeaderShownInEditMode(true);
+    QVERIFY(header->isVisible() && !edge->isVisible());
+    frame.setEditMode(false);
+    QVERIFY(!header->isVisible() && edge->isVisible());
+
     frame.setHeaderHidden(false);
     QVERIFY(header->isVisible() && !edge->isVisible());
     QTRY_COMPARE(frame.body()->height(), bodyHeight);

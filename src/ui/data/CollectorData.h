@@ -84,6 +84,9 @@ public:
     // maximized or whose layout is being edited.
     void setHidesTitleBars(bool hides);
     bool hidesTitleBars() const { return m_hidesTitleBars; }
+    // Whether the hidden title bars come back while the layout is being edited. On at first.
+    void setShowsHiddenTitleBars(bool shows);
+    bool showsHiddenTitleBars() const { return m_showsHiddenTitleBars; }
     // How the sessions look in the lists, which each choose one of these.
     SessionLayouts &layouts() { return m_layouts; }
     const SessionLayouts &layouts() const { return m_layouts; }
@@ -210,6 +213,7 @@ signals:
     void foldsBranchesChanged();
     void foldsSummariesChanged();
     void hidesTitleBarsChanged();
+    void showsHiddenTitleBarsChanged();
     void commandFailed(const QString &message);
     // The user archived these here, and the collector did it. `title` is the first one's.
     void sessionsHidden(const QStringList &sessions, const QString &title);
@@ -266,6 +270,7 @@ private:
     bool m_foldsBranches = false;
     bool m_foldsSummaries = false;
     bool m_hidesTitleBars = false;
+    bool m_showsHiddenTitleBars = true;
     Categories m_categories;
     PillLooks m_looks;
     bool m_hasLooks = false;

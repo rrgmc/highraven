@@ -62,6 +62,9 @@ public:
     // its place in edit mode, where it is the drag handle, and while the cell is maximized.
     void setHeaderHidden(bool hidden);
     bool isHeaderHidden() const;
+    // Whether edit mode brings a hidden header back. On at first. When off, the one that shows
+    // over the body is the drag handle.
+    void setHeaderShownInEditMode(bool shown);
 
     // The widget under the header. The frame takes ownership, and deletes the one before.
     void setBody(QWidget *body);
