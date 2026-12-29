@@ -16,12 +16,13 @@ using namespace Qt::StringLiterals;
 namespace
 {
 
-// The left one as version 1.14 had it at first and wrote it with any other setting: the pull requests
-// that wait for me, which are no status any more.
+// The left one as version 1.14 had it at first and wrote it with any other setting: the pull
+// requests that wait for me, which are no status any more.
 bool isOldLeft(const QJsonValue &filter)
 {
     static const QJsonObject old{
-        {"status"_L1, QJsonObject{{"include"_L1, QJsonArray{"pr_blocked"_L1, "ready_to_merge"_L1}}}}};
+        {"status"_L1,
+         QJsonObject{{"include"_L1, QJsonArray{"pr_blocked"_L1, "ready_to_merge"_L1}}}}};
     return filter == old;
 }
 
@@ -37,7 +38,8 @@ QJsonObject countToJson(const DockCount &count, QJsonObject stored)
 {
     stored.insert("on"_L1, count.isOn);
     // Also when it is empty: without one the standard filter would come back.
-    stored.insert("filter"_L1, filterToJson(count.filter, withOneStatus(stored.value("filter"_L1).toObject())));
+    stored.insert("filter"_L1,
+                  filterToJson(count.filter, withOneStatus(stored.value("filter"_L1).toObject())));
     return stored;
 }
 

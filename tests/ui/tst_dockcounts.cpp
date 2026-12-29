@@ -51,9 +51,8 @@ private slots:
     void readsThoseOfAnEarlierVersion()
     {
         const auto count = [](bool isOn, const char *field, const QJsonArray &include) {
-            return QJsonObject{
-                {"on", isOn},
-                {"filter", QJsonObject{{field, QJsonObject{{"include", include}}}}}};
+            return QJsonObject{{"on", isOn},
+                               {"filter", QJsonObject{{field, QJsonObject{{"include", include}}}}}};
         };
         const QJsonObject old{{"left", count(false, "status", {"pr_blocked", "ready_to_merge"})},
                               {"right", count(true, "state", {"needs_input"})}};
