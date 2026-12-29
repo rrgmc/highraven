@@ -208,7 +208,7 @@ What the agent reports. [The status](#status) is made from it, and says whose mo
 | `idle` | open, no turn yet |
 | `working` | a turn is running |
 | `needs_input` | blocked on me, with a reason, and the question when there is one |
-| `finished` | the turn ended, and nothing goes on: it asked nothing. The UI says "Idle" of it, as of `idle`, and its time is idle |
+| `finished` | the turn ended, and nothing goes on: it asked nothing. Its time is idle, as that of `idle` |
 | `background` | the turn ended, and work goes on: subagents, a task of its own, or a wait on CI |
 | `error` | the turn failed |
 | `ended` | the session closed |
@@ -231,46 +231,47 @@ A session has its subagents in **`subagent_runs`**, `[{"id", "type", "task", "pa
 
 ### Status
 
-A finished turn says little by itself: the work can be merged, stuck on a conflict, or on its way through a merge queue. So the collector works out a status from the state and from what the [forges](collector.md#pull-requests-and-ci) say of the session's pull requests. The first that fits counts:
+The status says one thing at a glance: what the session is doing now. How its pull requests stand is never a part of it, as that hides whether the session works, waits or is done. That is its [work](#work), and the chips of the pull requests say it.
 
-| Status | When |
+| Status | The UI says | When |
+|---|---|---|
+| `needs_you` | Needs you, or May need you for [a guess](#guessed-waits) | the state is `needs_input`: it asked something, and stopped for me |
+| `failed` | Failed | the state is `error`: its turn ended with an error |
+| `working` | Working | the state is `working`: a turn is running |
+| `background` | Background | the state is `background`: the turn ended, and a subagent or a task of the agent's own goes on |
+| `waiting` | Waiting | the state is `background` with only [a wait on CI](#waiting-on-ci): it goes on by itself |
+| `finished` | Finished | the state is `finished`: the turn ended, and it asked nothing |
+| `idle` | Idle | the state is `idle`: open, with no prompt yet |
+| `set_aside` | Set aside | the session needs me, and I [set it aside](#setting-a-session-aside), or its [level](#attention) did: the state is `needs_input` or `error`, or it is possibly stuck |
+| `ended` | Ended | the state is `ended` |
+| `unknown` | Unknown | the state is `unknown` |
+
+- **On the wire** a session has `"status": {"kind"}`. It is worked out for each answer and never stored, so its rules can change. An app that gets none, or a kind that it does not know, takes the one of the state.
+- **"Finished" is said of the turn.** High Raven cannot know whether the whole job is done.
+- **The words are short, and there is one per session.** If a status ever needs to say more, it gets an optional second part, and not more kinds.
+- **What depends on me:** `needs_you`, `failed`, and a session that is possibly stuck and not ended: they wait for a decision of mine. The rest does not, `set_aside` included. Nor does a session whose [level](#attention) leaves it out: its `attention` has `counts: false`. The tray counts what depends on me, as `depend_on_you` in the collector's status (M19).
+
+### Work
+
+A finished turn says nothing of what became of its work: it can be merged, stuck on a conflict, or never pushed. So the collector works that out from what the [forges](collector.md#pull-requests-and-ci) say of the session's pull requests and branches. [Notifications](collector.md#notifications) go by it. The first that fits counts:
+
+| Work | When |
 |---|---|
-| `set_aside` | the session needs me, and I [set it aside](#setting-a-session-aside), or its [level](#attention) did: the state is `needs_input` or `error`, or it is possibly stuck |
-| `needs_you` | the state is `needs_input` or `error` |
-| `working` | the session is [at work](#at-work-and-a-second-status): the state is `working`, or `background` with a subagent or a task of the agent's own |
 | `pr_blocked` | an open pull request has a failed check (`checks_failed`), a conflict (`conflict`) or requested changes (`changes_requested`). The conflict of a draft does not count, as nobody merges it yet |
 | `ready_to_merge` | the checks of an open one passed, it can be merged, and no review is missing |
-| `your_turn` | an open one is a draft (`draft`) or has no check that passed (`open`). The UI says "Draft PR" and "PR has no checks", and "Draft or no checks" of a group or a filter: how it stands, not that I have to do something now |
-| `waiting` | all that is open is in the merge queue (`queue`), runs checks or has none yet within two minutes of its head commit (`checks`), lacks a review (`review`), or the forge has not worked out yet whether it can be merged (`forge`). Also a turn that ended waiting on CI |
-| `not_landed` | none is open, and a branch that the session works on has a commit that no pull request has: `no_pr`, or `not_pushed`. Only [30 minutes after the session stopped](#at-work-and-a-second-status), or once it ended |
-| `ready_to_archive` | the turn ended with the agent's [offer to archive the session](claude-code.md#questions-at-the-end-of-a-turn) in its own app (`offers_archive`): it says that nothing is left to do. Only where the status would be `merged` or `idle`, and with the address of what was merged. Until the session goes on or ends |
-| `merged` | at least one is merged, none is open, and every linked one is known. Also after the session ended. With the switch [Ongoing](collector.md#ongoing) only until my next prompt |
-| `idle`, `ended` | nothing of this: `ended` for an ended session, else `idle`. A finished turn (`finished`) asked nothing, so it is `idle` too |
-| `unknown` | the state is `unknown` |
+| `not_landed` | none is open, and a branch that the session works on has a commit that no pull request has: `no_pr`, or `not_pushed` |
+| `merged` | at least one is merged, none is open, and every linked one is known. Also after the session ended |
 
-- `your_turn` is said only of a pull request.
-- `ready_to_archive` does not depend on me and notifies of nothing itself. The merge behind it still does (`all_merged`).
-- **What depends on me:** `needs_you`, and a session that is possibly stuck and not ended: they wait for a decision of mine. The rest does not, `set_aside`, `pr_blocked`, `ready_to_merge`, `your_turn` and `not_landed` included: they say how a pull request or a branch stands, and can wait. Nor does a session whose [level](#attention) leaves it out: its `attention` has `counts: false`. The tray counts what depends on me, as `depend_on_you` in the collector's status (M19).
-- The words in brackets are its `reason`. A session has `"status": {"kind", "reason", "pull", "branch"}`, with the address of the pull request that it is about, or the branch. It is worked out for each answer and never stored, so its rules can change.
-- With several open pull requests, what is mine to do comes first: blocked, ready, then the rest.
-- While the session itself waits on CI, its status is `waiting` unless a pull request is blocked: it has armed the merge already.
+- **On the wire:** `"work": {"kind", "reason", "pull", "branch", "left"}`. The words in brackets are its `reason`. `pull` is the address of the pull request that it is about, and `branch` the name of the branch. `work` is left out when there is nothing to do or to tell, such as for a draft, a review that is missing or checks that run: the pull request's chip says that. It is worked out for each answer and never stored.
+- **`left` is true once the session stopped and left it so.** Until then the session may still see to it: it is often busy mending a conflict or a failed check, and goes on by itself soon after a turn. So nothing notifies and nothing is red before.
+  - `pr_blocked` and `ready_to_merge` are left a minute after the stop (`pr_after_work` in the [rules](collector.md#clocks), `0` for none), from the start of the state that ended the work. One that comes up later is left at once.
+  - `not_landed` is left 30 minutes after the stop, whatever `pr_after_work` is, and `merged` at once. Neither is sent before. A session commits as it goes and opens the pull request at the end, so a branch without one is most often work under way. The repository's chip says "not pushed" all the time.
+  - An ended session has no such delay. One that asks something or failed has not stopped.
+- With several open pull requests, one that is blocked comes before one that is ready.
+- While the session itself [waits on CI](#waiting-on-ci), only `pr_blocked` is told: it has armed the merge already.
 - In a merge queue nothing blocks: only a check that is not required can have failed there.
 - **A branch counts as work** only with a commit of the session's own. The collector notes where its head was when the session was first there (`first_sha` of a repository), so a worktree made for a question is not `not_landed`. Files that are not committed are not known. Nor does a checkout count that is no worktree and was not worked in since the last prompt, or a commit on the default branch.
 - `merged` says that nothing is left open, not that the session is done: some go on to another pull request.
-- **For a session that is [ongoing](collector.md#ongoing)** `merged` is news. After my next prompt it has the status that it would have without that merge, until another pull request is merged. Only the collector works this out, so an app shows the status that the collector sends.
-
-#### At work, and a second status
-
-A session is **at work** while its state is `working`, or `background` with a subagent, with a task of its own within its limit ([Background](#background)), or with a CI wait that it armed itself. Its pull requests can be in trouble meanwhile, which the session is often busy mending: a conflict, a failed check.
-
-- **While it is at work, a trouble of its pull requests is a second status,** `status_after_work`, beside the status, which says what the session does. A trouble is `pr_blocked`, `ready_to_merge` or `your_turn`. The second one does not depend on me.
-- **Beside `needs_you` and `set_aside`** the second status is there too, so both show.
-- **When the session stops and leaves the trouble, it is the status a minute later** (`pr_after_work` in the [rules](collector.md#clocks), `0` for none), from the start of the state that ended the work. Until then the status is `idle`, with the trouble beside it. The agent often goes on within the minute by itself.
-- **`not_landed` is never a second status,** and waits for 30 minutes after the stop, whatever `pr_after_work` is. The status is `idle` until then. A session commits as it goes and opens the pull request at the end, so a branch without one is most often work under way. The repository's chip says "not pushed" all the time.
-- A trouble that comes up long after the session stopped is the status at once. An ended session has no grace.
-- With only a CI wait that it armed, a blocked pull request makes the status `waiting` (`checks`) with the trouble beside it, until the poll that [ends the wait](#waiting-on-ci). A merge that it armed shows no trouble: the forge merges it, and the session waits for that.
-- **On the wire:** `"status_after_work": {"kind", "reason", "pull", "branch"}` beside `status`, left out when there is none.
-- The filter, the groups, the order, notifications and the tray go by the status alone, since they say whose move it is.
 
 #### Active now
 
@@ -848,7 +849,7 @@ A question that I have read and will answer later need not count until then. So 
 - **`PUT /sessions/{id}/aside`** takes `{"wait": "<id>"}`, the ID that the user saw. `{"wait": null}` takes it back. The answer is 204.
 - **409 `conflict`** when the session waits for something else by now, or for nothing. So a new question that comes at the same moment is never set aside unseen. A `wait` that is missing, empty or no text is answered 400.
 - **It belongs to the wait and not to the session.** The next question has another ID, so the session counts again. A second question while the first is still open is a new one too.
-- **While it is set aside** the status is `set_aside`, with no reason. The state stays as it is, and so does the [second status](#at-work-and-a-second-status).
+- **While it is set aside** the status is `set_aside`, with no reason. The state stays as it is, and so does its [work](#work).
 - **In a filter,** a session that is set aside is left out where the filter asks only for the state `needs_input` or `error`, or only for the status `needs_you`. One that asks for others too still has it, unless it excludes `set_aside`. In the feed and in the hours, the filter by the state goes by what was so then.
 
 What the collector does with it is in [collector.md](collector.md#set-aside).

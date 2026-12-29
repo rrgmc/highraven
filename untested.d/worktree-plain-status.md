@@ -1,0 +1,2 @@
+- linux: the statuses and the work were tested on macOS only. Look at `tst_sessionstatus`, `tst_statusnews`, `tst_sessionrows` and `tst_sessionsymbols`.
+- windows: the same tests, and the rows and tooltips of the session list.
