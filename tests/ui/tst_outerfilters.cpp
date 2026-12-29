@@ -309,7 +309,7 @@ private slots:
         const NamedToolBar bar(*live, percent);
         const QLineEdit *field = bar->searchField();
         const QList<QToolButton *> commands = bar.commands();
-        QCOMPARE(commands.size(), 8);
+        QCOMPARE(commands.size(), 9);
         const QToolButton *status = bar.filter("status");
 
         bar.resize(760);
