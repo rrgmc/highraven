@@ -142,9 +142,15 @@ Pause the schedule too when all that is left waits for something whose end nobod
 
 Only when this skill was run as `%SIGN%%NAME%` or `%SIGN%%NAME% forever` with nothing after it: look with CronList for the recurring task of this session with exactly that prompt, note its cron line, and delete it with CronDelete. Leave one for `stop`. With no such task there is nothing to pause. Reply as above, as one that runs at no interval, and do not mention the pause.
 
-It goes on in the first turn that is not for a report and in which there is work that you can do, whether the user's prompt or something else began that turn. The first thing you do in that turn is to create the task again with CronCreate, recurring, with the same cron line and the same prompt. Then do the work, and do not mention it. A prompt that only has you wait on, such as `I will let you know`, or that only asks something, leaves it paused. Do not create it when nothing is left to do, or when `%SIGN%%NAME% stop` or a new interval came meanwhile.
+It goes on in the first turn that is not for a report and in which there is work that you can do, whether the user's prompt or something else began that turn. The first thing you do in that turn is to create the task again with CronCreate, recurring, with the same cron line and the same prompt. Then do the work, and do not mention it. A prompt that only has you wait on, such as `I will let you know`, or that only asks something, leaves it paused.%STILL% Do not create it when nothing is left to do, or when `%SIGN%%NAME% stop` or a new interval came meanwhile.
 
 )");
+
+// Any prompt of the user makes the last report out of date, and no other comes during a pause.
+const QString kStillText = QStringLiteral(
+    " That prompt made your last report out of date, so always end your reply to it with the report "
+    "again, on a line of its own that starts with `High Raven:`, such as `High Raven: 65% · 45m "
+    "left after !123 merges · Accounts page`.");
 
 // A scheduled prompt waits until the turn that runs is over, so a long one would say nothing.
 const QString kMilestoneText = QStringLiteral(R"(## At a milestone
@@ -156,8 +162,6 @@ High Raven: 65% · 13/20 · 45m left · Accounts page
 ```
 
 It has the same parts as above, without the interval. A milestone is a phase of the work that is finished, a pull request that was opened or merged, the start or the end of a test run or a build that takes minutes, or a time left that has changed a lot. A single step of a list of tasks is none. Except for such a start or end, write at most one such line every few minutes. Say nothing else about it, and stop with the schedule.
-
-While the schedule is paused, write such a line only at the end of a turn that leaves it paused, such as `High Raven: 65% · 45m left after !123 merges · Accounts page`: the user's prompt made your last report out of date.
 
 )");
 
@@ -207,6 +211,7 @@ QList<Part> partsOf(const QString &name, bool atIntervals)
         {"%EXCEPT%"_L1, u", except those for an interval and for an open question"_s},
         {"%EVERY_PART%"_L1, u" · every 10m"_s},
         {"%QUESTION%"_L1, kQuestionText},
+        {"%STILL%"_L1, isProgress ? kStillText : QString()}, // in the text of the one before
         {"%MILESTONES%"_L1, kMilestoneText},
         {"%EVERY%"_L1,
          u"- `every 10m`: the interval, only while a scheduled task of this session runs this "
