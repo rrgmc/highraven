@@ -182,12 +182,18 @@ extension ShownProgress {
         return "Progress: \(known)"
     }
 
-    /// "~30 min left", or ">30 min left" when more may follow.
+    /// "~30 min left", ">30 min left" when more may follow, or "∞ + 30 min left" after a wait without a known end.
     var leftText: String? {
-        secondsLeft.map { "\(isLeftAtLeast ? Texts.leastLeft(seconds: $0) : Texts.checksLeft(seconds: $0)) left" }
+        secondsLeft.map {
+            let left =
+                !leftAfter.isEmpty
+                ? Texts.waitLeft(seconds: $0)
+                : isLeftAtLeast ? Texts.leastLeft(seconds: $0) : Texts.checksLeft(seconds: $0)
+            return "\(left) left"
+        }
     }
 
-    /// "~30 min left after !123 merges", when the work waits for something.
+    /// "∞ + 30 min left after !123 merges", when the work waits for something.
     private func withWait(_ left: String) -> String { leftAfter.isEmpty ? left : "\(left) after \(leftAfter)" }
 
     /// The same where the time left stands alone.

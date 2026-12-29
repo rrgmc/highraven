@@ -548,13 +548,18 @@ internal fun ProgressBar(percent: Int, isOld: Boolean, look: BarsLook, modifier:
 internal fun percentText(percent: Int, isGuess: Boolean): String =
     stringResource(if (isGuess) R.string.percent_guess else R.string.percent, percent)
 
-/** "~30 min left", or ">30 min left" when more may follow. */
+/** "~30 min left", ">30 min left" when more may follow, or "∞ + 30 min left" after a wait without a known end. */
 @Composable
 internal fun leftText(progress: ShownProgress): String? = progress.secondsLeft?.let {
-    stringResource(R.string.checks_left, if (progress.isLeftAtLeast) Texts.leastLeft(it) else Texts.checksLeft(it))
+    val left = when {
+        progress.leftAfter.isNotEmpty() -> Texts.waitLeft(it)
+        progress.isLeftAtLeast -> Texts.leastLeft(it)
+        else -> Texts.checksLeft(it)
+    }
+    stringResource(R.string.checks_left, left)
 }
 
-/** The same with what the work waits for: "~30 min left after !123 merges". */
+/** The same with what the work waits for: "∞ + 30 min left after !123 merges". */
 @Composable
 internal fun leftWithWait(progress: ShownProgress): String? = leftText(progress)?.let {
     if (progress.leftAfter.isEmpty()) it else stringResource(R.string.left_after, it, progress.leftAfter)

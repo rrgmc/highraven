@@ -185,9 +185,9 @@ QWidget *SessionLayoutDialog::makeChoices()
     addSwitch(tr("Last activity"), u"lastActivity"_s, &SessionLook::lastActivity);
     addSwitch(tr("Working time"), u"workingTime"_s, &SessionLook::workingTime);
     addSwitch(tr("Same height for all sessions"), u"equalHeights"_s, &SessionLook::equalHeights)
-        ->setToolTip(tr("Every session in a list is as high as the highest one. The lines of "
-                        "branches do not count for that, so a session with many of them can be "
-                        "higher."));
+        ->setToolTip(tr("Every session in a list is as high as the highest one. The line of a "
+                        "question and those of branches do not count for that, so a session with "
+                        "them can be higher."));
     groups->addStretch(1);
 
     int widest = 0;

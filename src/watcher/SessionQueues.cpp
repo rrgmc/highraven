@@ -1321,7 +1321,7 @@ void SessionQueues::finish(const WorkPointer &work)
                 if (report->progress) {
                     session->progressedByHand(*report->progress, QDateTime::currentDateTimeUtc());
                     // It ends its schedule when its work is done, or pauses it while a question
-                    // waits for me, and says so by leaving it out.
+                    // waits for me or the work can only wait, and says so by leaving it out.
                     if (const int every = report->progress->everySeconds; every > 0)
                         session->progressSchedule.everySeconds = every;
                     else
@@ -1331,7 +1331,7 @@ void SessionQueues::finish(const WorkPointer &work)
             // Also after a reply without any number, as when there is no work yet.
             if (session->reportAsked == Report::Progress)
                 session->milestonesReadTo =
-                    session->progressSchedule.everySeconds > 0 ? session->tokens.readTo() : -1;
+                    session->progressSchedule.isKnown() ? session->tokens.readTo() : -1;
             if (session->reportAsked == Report::Summary)
                 session->summarizedByHand(QDateTime::currentDateTimeUtc());
             session->reportAsked = Report::None;

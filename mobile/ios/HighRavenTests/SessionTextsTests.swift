@@ -189,10 +189,10 @@ import Testing
         waiting.progress?.etaSeconds = 1800
         waiting.progress?.after = "!123 merges"
         let waits = try #require(waiting.shownProgress(now: moment.now))
-        #expect(waits.text(moment).contains("~30 min left after !123 merges · "))
+        #expect(waits.text(moment).contains("∞ + 30 min left after !123 merges · "))
         #expect(waits.spoken(moment).contains("about 30 min left after !123 merges, "))
         #expect(waits.waitText == "The time left starts after !123 merges.")
-        #expect(progress.numbers(left: waits).map(\.text) == ["~65%", "~30 min left"])
+        #expect(progress.numbers(left: waits).map(\.text) == ["~65%", "∞ + 30 min left"])
         #expect(left(1800).waitText == nil)
         #expect(
             progress.lines == [

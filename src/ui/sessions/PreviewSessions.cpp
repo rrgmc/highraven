@@ -176,6 +176,12 @@ Session withBranches(Time now)
     session.tokens = tokens(112000);
     session.times = {.worked = 202 * 60};
     addSummary(session, tr("All seven repositories have the new rates now."), now - 26min);
+    // Higher than the others also without its branches, for the look that has all as high. It names
+    // no numbers, which would take the room of the column from the titles.
+    Progress progress;
+    progress.now = tr("Waits for the checks");
+    session.progress = progress;
+    session.progressAt = now - 26min;
     const auto add = [&](const QString &name, int number, const Checks &its) -> PullStatus & {
         return addBranch(session, name, u"tax-rates"_s, number, its, now);
     };

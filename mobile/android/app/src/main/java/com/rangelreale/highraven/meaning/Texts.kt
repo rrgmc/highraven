@@ -334,6 +334,9 @@ object Texts {
     /** The least that it takes, as more may follow: ">3 min". */
     fun leastLeft(seconds: Long): String = ">${duration(seconds)}"
 
+    /** Of the work that follows a wait whose end nobody knows: "∞ + 3 min". */
+    fun waitLeft(seconds: Long): String = "∞ + ${checksLeft(seconds).removePrefix("~")}"
+
     /** Of a filter: "last 24 h". */
     fun maxAge(age: Duration): String {
         val seconds = age.seconds
