@@ -1,6 +1,7 @@
 // The settings of a panel: its filter, groups and order, the dialog that changes them, and what is
 // saved.
 #include "InMemorySessionPanelFixture.h"
+#include "dialogs/ChoiceBar.h"
 #include "dialogs/ColorChooser.h"
 #include "ui/data/HoursModel.h"
 #include "ui/data/PanelSettings.h"
@@ -23,6 +24,7 @@
 #include <QLineEdit>
 #include <QMenu>
 #include <QPushButton>
+#include <QRadioButton>
 #include <QScreen>
 #include <QScrollArea>
 #include <QScrollBar>
@@ -32,6 +34,7 @@
 #include <QToolButton>
 
 #include <algorithm>
+#include <tuple>
 
 using namespace highraven;
 using namespace highraven::testing;
@@ -291,18 +294,27 @@ private slots:
         QVERIFY(!dialog.settings().toJson().contains("favorites_first"));
         favoritesFirst->click();
         QVERIFY(SessionListSettings::fromJson(dialog.settings().toJson()).favoritesFirst);
+        auto *heldLast = dialog.findChild<QCheckBox *>("heldLast");
+        QVERIFY(heldLast && !heldLast->isChecked());
+        QVERIFY(!dialog.settings().toJson().contains("held_last"));
+        heldLast->click();
+        QVERIFY(SessionListSettings::fromJson(dialog.settings().toJson()).heldLast);
         auto *groupIcons = dialog.findChild<QCheckBox *>("groupIcons");
         QVERIFY(groupIcons && !groupIcons->isChecked());
         QVERIFY(!dialog.settings().toJson().contains("group_icons"));
         groupIcons->click();
         QVERIFY(SessionListSettings::fromJson(dialog.settings().toJson()).groupIcons);
-        auto *groupView = dialog.findChild<QComboBox *>("groupView");
+        const auto *groupView = dialog.findChild<ChoiceBar *>("groupView");
         QVERIFY(groupView);
-        QCOMPARE(groupView->currentText(), "One under the other");
+        const auto views = groupView->findChildren<QRadioButton *>();
+        QCOMPARE(views.size(), 3); // all of them show
+        QCOMPARE(views.at(0)->text(), "One under the other");
+        QVERIFY(views.at(0)->isChecked());
         QVERIFY(!dialog.settings().toJson().contains("group_view"));
-        for (const auto &[name, view] : {std::pair{"Side by side", GroupView::Columns},
-                                         std::pair{"Each in a tab", GroupView::Tabs}}) {
-            groupView->setCurrentText(name);
+        for (const auto &[at, name, view] : {std::tuple{1, "Side by side", GroupView::Columns},
+                                             std::tuple{2, "Each in a tab", GroupView::Tabs}}) {
+            QCOMPARE(views.at(at)->text(), name);
+            views.at(at)->click();
             QCOMPARE(SessionListSettings::fromJson(dialog.settings().toJson()).shownView(), view);
         }
         // Without groups it has nothing to do, and is kept.

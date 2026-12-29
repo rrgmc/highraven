@@ -1741,7 +1741,8 @@ struct Pictures {
                                                      .note = note,
                                                      .since = now - ago,
                                                      .counts = false,
-                                                     .dimmed = isMuted};
+                                                     .dimmed = isMuted,
+                                                     .held = isMuted || level == "on_hold"};
             }
             // As the collector does with what On Hold leaves out.
             if (level == "on_hold" && session.state == SessionState::NeedsInput)
