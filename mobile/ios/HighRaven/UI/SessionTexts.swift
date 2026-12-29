@@ -156,6 +156,16 @@ extension ShownProgress {
         return text
     }
 
+    /// `markedText` in two: the percentage, where it begins with one, and all after it.
+    func markedParts(_ moment: Moment, hasStep: Bool = true) -> (share: AttributedString?, rest: AttributedString) {
+        let text = markedText(moment, hasStep: hasStep)
+        guard let percent = toldPercent.map({ percentText($0, isGuess: isGuess) }),
+            let place = text.range(of: percent), place.lowerBound == text.startIndex
+        else { return (nil, text) }
+        let after = text.characters[place.upperBound...].firstIndex { !" ·".contains($0) } ?? text.endIndex
+        return (AttributedString(text[place]), AttributedString(text[after...]))
+    }
+
     /// The count alone may be out of date. Without a report beside it the step says it.
     private var isOnlyCountOld: Bool { isOld && source == .both && isStepReported }
 

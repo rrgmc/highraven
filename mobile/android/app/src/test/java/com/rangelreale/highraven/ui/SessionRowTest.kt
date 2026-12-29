@@ -315,6 +315,66 @@ class SessionRowTest {
         assertEquals(whole, width(), 0f)
     }
 
+    private fun promotion(etaSeconds: Int) = sample("claude:links").copy(
+        progress = Progress(percent = 10, isGuess = true, done = 2, total = 7, etaSeconds = etaSeconds, after = "the new checks pass"),
+        progressAt = SampleBoard.now,
+    )
+
+    private fun boundsOf(text: String) =
+        compose.onNode(hasText(text, substring = true), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+
+    private fun barBounds() = compose.onNodeWithTag(BAR_TAG, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+
+    /** The time left is not split between two lines beside the bar: it goes below, where there is more room. */
+    @Test
+    @Config(qualifiers = "w360dp-h780dp", fontScale = 1.35f)
+    fun numbersThatDoNotFitBesideTheBarAreBelowIt() {
+        for (progress in listOf(SessionLook.Progress.Line, SessionLook.Progress.Numbers)) {
+            val look = SessionLook(progress = progress)
+            val short = height(promotion(etaSeconds = 60), look)
+            val usual = barBounds()
+            assertTrue("$progress", boundsOf("2/7").left > usual.right)
+            val long = height(promotion(etaSeconds = 11 * 3600 + 58 * 60), look)
+            val bar = barBounds()
+            val words = boundsOf("2/7")
+            assertTrue("$progress: $words $bar", words.top >= bar.bottom)
+            assertEquals("$progress", bar.left, words.left, 0f)
+            assertTrue("$progress: one line", words.height < 1.5f * bar.height)
+            assertTrue("$progress: the percentage is beside the bar", boundsOf("10%").let { it.left > bar.right && it.top < bar.bottom })
+            assertTrue("$progress: $bar", bar.width > 2 * usual.width)
+            // The text beside the bar had two lines too.
+            if (progress == SessionLook.Progress.Line) assertEquals(short, long, 1f)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h780dp")
+    fun withTheUsualTextTheNumbersAreBesideTheBar() {
+        show(promotion(etaSeconds = 11 * 3600 + 58 * 60), ListLook())
+        assertTrue(boundsOf("2/7").left > barBounds().right)
+    }
+
+    /** With the largest text the time left can be wider than the row, and is still all there. */
+    @Test
+    @Config(qualifiers = "w320dp-h780dp", fontScale = 2f)
+    fun theTimeLeftIsNeverCut() {
+        show(promotion(etaSeconds = 11 * 3600 + 58 * 60), ListLook())
+        val words = boundsOf("2/7")
+        assertTrue(words.top >= barBounds().bottom)
+        assertTrue(words.height > barBounds().height * 1.5f)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h780dp", fontScale = 1.35f)
+    fun wideBarsKeepTheirWidthOverTheNumbers() {
+        val look = ListLook(SessionLook(wideBars = true))
+        show(promotion(etaSeconds = 60), look)
+        val beside = barBounds()
+        show(promotion(etaSeconds = 11 * 3600 + 58 * 60), look)
+        assertTrue(boundsOf("2/7").top >= barBounds().bottom)
+        assertEquals(beside.width, barBounds().width, 0f)
+    }
+
     /** On the page of a session the two bars are apart, and a step that is done has not the color of the whole one. */
     @Test
     fun theBarsOfTheProgressAreToldApartOnThePage() {

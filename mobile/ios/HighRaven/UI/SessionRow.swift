@@ -345,9 +345,11 @@ private struct Doing: View {
     }
 }
 
-/// The bars where a percentage or the steps are known, and the words that say the same, or only their numbers.
+/// The bars where a percentage or the steps are known, and the words that say the same, or only their numbers. Where
+/// the numbers do not fit beside the bar, as with large text, all but the percentage goes below it.
 private struct ProgressLine: View {
     private static let usual = 60.0
+    private static let gap = 6.0
 
     let progress: ShownProgress
     let list: ListLook
@@ -356,31 +358,74 @@ private struct ProgressLine: View {
     /// From the line that the letters stand on to the bar, which so is at the middle of the small ones.
     @ScaledMetric(relativeTo: .subheadline) private var lift = 2.0
 
+    private var hasStep: Bool { list.look.progress == .line }
+
     var body: some View {
-        let hasStep = list.look.progress == .line
-        let hasBar = progress.percent != nil || !progress.steps.isEmpty
-        let isWide = list.look.wideBars && hasBar
-        // With the largest text sizes the numbers need more than one line, so there they get the other half too.
-        let isHalf = isWide && (hasStep || size.isAccessibilitySize)
         IconLine(icon: .tasks, tint: .secondary) {
-            if hasBar {
-                ProgressBars(progress: progress, look: .row)
-                    .frame(minWidth: Self.usual, idealWidth: Self.usual, maxWidth: isWide ? .infinity : Self.usual)
-                    // One bar is 6 high, and stands that far above the line. Two are around the same middle.
-                    .alignmentGuide(.firstTextBaseline) { [lift] in $0[VerticalAlignment.center] + 3 + lift }
+            if progress.percent != nil || !progress.steps.isEmpty {
+                // The first one whose ideal width fits.
+                ViewThatFits(in: .horizontal) {
+                    beside
+                    below
+                }
+            } else {
+                words(progress.markedText(moment, hasStep: hasStep), lines: 2)
             }
-            Text(progress.markedText(moment, hasStep: hasStep))
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .atMost(2)
-                // Two that take all they get share the line.
-                .frame(
-                    minWidth: isWide && !isHalf ? list.numbersWidth : nil, maxWidth: isHalf ? .infinity : nil,
-                    alignment: .leading
-                )
-                .layoutPriority(isWide && !isHalf ? 1 : 0)
-                .accessibilityLabel(progress.spoken(moment, hasStep: hasStep))
         }
+    }
+
+    /// Its ideal width is what the numbers need in one line. The step after them may wrap.
+    private var beside: some View {
+        let isWide = list.look.wideBars
+        // What a list keeps for its widest numbers.
+        let kept = isWide && !hasStep ? list.numbersWidth : nil
+        let needed = max(WidestNumbers.width(of: progress, size: size), kept ?? 0)
+        // A wide bar has half of the line where the step is beside it.
+        let ideal = isWide && hasStep ? max(Self.usual, needed) : Self.usual
+        return HStack(alignment: .firstTextBaseline, spacing: Self.gap) {
+            bar.frame(minWidth: Self.usual, idealWidth: ideal, maxWidth: isWide ? .infinity : Self.usual)
+            words(progress.markedText(moment, hasStep: hasStep), lines: 2)
+                .frame(
+                    minWidth: kept == nil ? nil : needed, idealWidth: needed,
+                    maxWidth: kept == nil ? .infinity : needed, alignment: .leading
+                )
+                .layoutPriority(kept == nil ? 0 : 1)
+        }
+    }
+
+    /// One line of text, so that the row is no higher than with two beside the bar.
+    private var below: some View {
+        let parts = progress.markedParts(moment, hasStep: hasStep)
+        let isWide = list.look.wideBars
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: parts.share == nil && !isWide ? 0 : Self.gap) {
+                bar.frame(minWidth: Self.usual, maxWidth: .infinity)
+                // Without a percentage it only makes the line as high as the others.
+                Text(parts.share ?? AttributedString("\u{200B}"))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    // All wide bars of a list have half of the line.
+                    .frame(maxWidth: isWide ? .infinity : nil, alignment: .leading)
+                    .layoutPriority(isWide ? 0 : 1)
+                    .accessibilityHidden(true)
+            }
+            words(parts.rest, lines: 1)
+        }
+    }
+
+    private var bar: some View {
+        ProgressBars(progress: progress, look: .row)
+            // One bar is 6 high, and stands that far above the line. Two are around the same middle.
+            .alignmentGuide(.firstTextBaseline) { [lift] in $0[VerticalAlignment.center] + 3 + lift }
+    }
+
+    private func words(_ text: AttributedString, lines: Int) -> some View {
+        Text(text)
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .atMost(lines)
+            .accessibilityLabel(progress.spoken(moment, hasStep: hasStep))
     }
 }
 
@@ -400,18 +445,22 @@ final class WidestNumbers {
         let look = list.look
         if !look.wideBars || look.progress != .numbers { return list }
         if self.look != look || self.size != size { (self.look, self.size, width) = (look, size, 0) }
-        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(size))
-        let usual = UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: traits)
-        // The numbers that stand out are the widest.
-        let font = UIFont.systemFont(ofSize: usual.pointSize, weight: .semibold)
         for case .session(let session, _) in rows {
             guard let progress = look.progressLine(of: session, now: moment.now) else { continue }
-            let wanted = (progress.numbers as NSString).size(withAttributes: [.font: font]).width
-            width = max(width, wanted.rounded(.up))
+            width = max(width, Self.width(of: progress, size: size))
         }
         var measured = list
         measured.numbersWidth = width
         return measured
+    }
+
+    /// Of its numbers in one line.
+    static func width(of progress: ShownProgress, size: DynamicTypeSize) -> Double {
+        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(size))
+        let usual = UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: traits)
+        // The numbers that stand out are the widest.
+        let font = UIFont.systemFont(ofSize: usual.pointSize, weight: .semibold)
+        return (progress.numbers as NSString).size(withAttributes: [.font: font]).width.rounded(.up)
     }
 }
 

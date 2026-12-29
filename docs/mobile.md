@@ -113,7 +113,7 @@ A layout says which parts of a session show in a list, and how, as [on the deskt
 - **The status** is a label or a colored circle. The desktop's "Circle and label" is not offered, as the label is enough, and shows as one.
 - **The branches** show as one line, as up to 1, 2, 3 or 5 lines, or not at all. All of them are not offered, as one session could fill the screen.
 - **The pull requests** have all of the desktop's choices, also [the summary in one line](design.md#the-choices).
-- **The progress** has the desktop's choices too, with the line without text and the wide bars. The step is on the session's page.
+- **The progress** has the desktop's choices too, with the line without text and the wide bars. The step is on the session's page. Where the numbers do not fit beside the bar, as with large text, all but the percentage goes below it, at the full width.
 - **How the rows look** is one setting for all views, at the top of the page **Session layouts**: the highlight of the last active session, the space between sessions, the shade of every other one, and the colored bar on sessions that need me. They are [the desktop's](design.md#the-rows-of-all-lists). At first there is no highlight, small space and no shade, and the bar shows.
 - **The title is always on a line of its own,** and the pills are at the left, so there is no choice for either.
 - **TalkBack and VoiceOver** say the full name of a symbol, an icon or a project, as a phone has no tooltips. A session's details have it in words.
