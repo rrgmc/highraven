@@ -61,6 +61,9 @@ extension Session {
     /// Its level keeps it out of the way: faded, after the others, and in a group of its own by status. One
     /// that counts again is among the others until I have answered.
     public var isApart: Bool { attention.map { $0.isDimmed && !$0.counts } ?? false }
+    /// Its level puts it off, as On Hold and Muted do, and it asked nothing new that counts. A collector from
+    /// before `held` says it only of those that are apart.
+    public var isPutOff: Bool { attention.map { ($0.isHeld || $0.isDimmed) && !$0.counts } ?? false }
 
     var isFavorite: Bool { switches.contains(AttentionChoices.favorite) }
 
