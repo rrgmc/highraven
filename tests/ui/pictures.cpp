@@ -1449,6 +1449,8 @@ struct Pictures {
         take(*details, "details-pull-requests");
         details->close();
         panels.data.put(original);
+        // The window goes only now, and the next picture opens the same session again.
+        settle();
     }
 
     // A question that is set aside, in the list and in the details.
