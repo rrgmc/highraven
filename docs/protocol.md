@@ -653,7 +653,7 @@ The watchers send these to the collector, and the [Account usage panel](design.m
 - **`GET /usage`** is `{"usage": […]}`: one reading for each account, [chosen by the collector](collector.md#account-usage), with `machine`, the name of the one that took it. The UI's, the owner's and a viewer's token may read it.
 - **The stream** says `usage` with the same data when one changes, to whoever sees the board.
 
-How a reading is shown is the same for every program (`src/protocol/Usage.h`). When the phone apps show it too, its cases move to `tests/cases`:
+How a reading is shown is the same for every program (`src/protocol/Usage.h`), with its cases in `tests/cases/usage.json`:
 
 - **Once `resets_at` has passed,** `used` belongs to the time before. It is left out, and the limit says that it started again since.
 - **A reading older than 30 minutes** is marked as old, with its age.

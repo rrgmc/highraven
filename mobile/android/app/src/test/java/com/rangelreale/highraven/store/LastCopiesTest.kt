@@ -10,6 +10,9 @@ import com.rangelreale.highraven.meaning.PillLooks
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionAttention
 import com.rangelreale.highraven.meaning.SessionCasesTest
+import com.rangelreale.highraven.meaning.UsageLimit
+import com.rangelreale.highraven.meaning.UsageReading
+import com.rangelreale.highraven.meaning.UsageTrouble
 import com.rangelreale.highraven.meaning.objectOrNull
 import com.rangelreale.highraven.sampleAttention
 import java.io.File
@@ -44,6 +47,13 @@ class LastCopiesTest {
             listOf(ForgeTrouble("github.com", "github", listOf("example"), "rate_limited", at)),
             looks = PillLooks().with(ChosenLook("machine", "desk", PillLook("lucide:monitor"))),
             attention = sampleAttention,
+            usage = listOf(
+                UsageReading(
+                    "claude", "a1", "~/.claude-work", "desk", at,
+                    listOf(UsageLimit(300, "", "", 0, at), UsageLimit(0, "Season", "Fable", null, null)), trouble = null,
+                ),
+                UsageReading("codex", "b2", "", "", at, emptyList(), UsageTrouble.NoPlan),
+            ),
         )
         copies.write(fingerprint("1"), LastCopy(at, data))
         assertEquals(LastCopy(at, data), copies.read(fingerprint("1")))

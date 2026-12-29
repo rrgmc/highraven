@@ -1,3 +1,4 @@
+// How a reading is shown is in tests/cases/usage.json.
 #include "protocol/Usage.h"
 
 #include <QJsonArray>
@@ -8,11 +9,6 @@ using namespace Qt::StringLiterals;
 
 namespace
 {
-
-Time at(const char *text)
-{
-    return timeFromText(QString::fromLatin1(text));
-}
 
 QJsonObject limit(const QJsonObject &more = {})
 {
@@ -136,41 +132,6 @@ private slots:
         QCOMPARE(read.limits.size(), 1);
         QCOMPARE(UsageReading::fromJson(reading({{"limits"_L1, QJsonArray()}})).trouble,
                  UsageReading::Trouble::NoAnswer);
-    }
-
-    void neverShowsTheTimeBefore_data()
-    {
-        QTest::addColumn<QJsonObject>("json");
-        QTest::addColumn<QString>("now");
-        QTest::addColumn<UsageLimit::Shown>("shown");
-        using enum UsageLimit::Shown;
-        const QJsonObject ends = limit({{"resets_at"_L1, "2026-12-24T14:00:00.000Z"_L1}});
-        const QJsonObject unread =
-            limit({{"resets_at"_L1, "2026-12-24T14:00:00.000Z"_L1}, {"used"_L1, QJsonValue()}});
-        QTest::newRow("before") << ends << u"2026-12-24T13:59:59.999Z"_s << Used;
-        QTest::newRow("at that time") << ends << u"2026-12-24T14:00:00Z"_s << StartedAgain;
-        QTest::newRow("after") << ends << u"2026-12-25T14:00:00Z"_s << StartedAgain;
-        QTest::newRow("no time") << limit() << u"2027-12-25T14:00:00Z"_s << Used;
-        QTest::newRow("not read") << unread << u"2026-12-24T13:00:00Z"_s << Unknown;
-        QTest::newRow("not read, after") << unread << u"2026-12-24T15:00:00Z"_s << StartedAgain;
-    }
-    void neverShowsTheTimeBefore()
-    {
-        QFETCH(QJsonObject, json);
-        QFETCH(QString, now);
-        QFETCH(UsageLimit::Shown, shown);
-        QString error;
-        const auto read = UsageReading::checked(reading({{"limits"_L1, QJsonArray{json}}}), error);
-        QVERIFY2(read, qPrintable(error));
-        QCOMPARE(read->limits.first().shownAt(timeFromText(now)), shown);
-    }
-
-    void isOldAfterHalfAnHour()
-    {
-        const UsageReading read = UsageReading::fromJson(reading());
-        QVERIFY(!read.isOldAt(at("2026-12-24T11:00:00Z")));
-        QVERIFY(read.isOldAt(at("2026-12-24T11:00:01Z")));
-        QVERIFY(!read.isOldAt(at("2026-12-24T10:00:00Z"))); // another computer's clock
     }
 };
 

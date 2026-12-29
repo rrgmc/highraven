@@ -138,6 +138,30 @@ internal fun filterTabs(
     onArchived: () -> Unit = {},
     onClear: () -> Unit = { onChange { SessionFilter() } },
 ): List<FormTab> {
+    val choices = rememberFilterChoices(state, filter)
+    return FilterPart.entries.map { part ->
+        val isOnlyArchived = archived == Choice.Only
+        FormTab(part.title, part.isSetIn(filter) || (part == FilterPart.State && isOnlyArchived)) {
+            Column {
+                SmallText(stringResource(R.string.form_filter_hint), maxLines = Int.MAX_VALUE)
+                FilterFields(part.fields, choices, state, filter, onChange) { field ->
+                    if (field == FilterField.Status && archived != null) {
+                        ValueChip(stringResource(R.string.form_archived), toneOf(StatusKind.Ended).shades.mark, isSquare = true, archived, isGone = false, onTap = onArchived)
+                    }
+                }
+                if (part == FilterPart.State) AgeRow(filter, onChange)
+                // Of both tabs.
+                TextButton(onClear, enabled = filter != SessionFilter() || isOnlyArchived) { Text(stringResource(R.string.form_clear)) }
+            }
+        }
+    }
+}
+
+/** What the fields of a form offer, for as long as it is open. */
+internal class FilterChoices(val values: FilterValues, val seen: Map<FilterField, Set<String>>)
+
+@Composable
+internal fun rememberFilterChoices(state: BoardState, filter: SessionFilter): FilterChoices {
     // As they were when it opened, or when they were loaded: no button moves under the finger.
     val values = remember(state.isLive, state.data.archived != null) {
         val sessions = state.data.sessions + state.data.archived.orEmpty()
@@ -148,27 +172,25 @@ internal fun filterTabs(
     // One that only the filter had does not go with the tap that lets go of it.
     val seen = remember { FilterField.entries.associateWith { mutableSetOf<String>() } }
     for (field in FilterField.entries) field.of(filter).let { seen.getValue(field) += it.include + it.exclude }
-    return FilterPart.entries.map { part ->
-        val isOnlyArchived = archived == Choice.Only
-        FormTab(part.title, part.isSetIn(filter) || (part == FilterPart.State && isOnlyArchived)) {
-            Column {
-                SmallText(stringResource(R.string.form_filter_hint), maxLines = Int.MAX_VALUE)
-                for (field in part.fields) {
-                    if (values.offers(field, filter)) {
-                        Values(field, values.of(field, filter, seen.getValue(field)), filter, state.data, { value ->
-                            onChange { it.with(field, value, it.choiceOf(field, value).next) }
-                        }) {
-                            if (field == FilterField.Status && archived != null) {
-                                ValueChip(stringResource(R.string.form_archived), toneOf(StatusKind.Ended).shades.mark, isSquare = true, archived, isGone = false, onTap = onArchived)
-                            }
-                        }
-                    }
-                }
-                if (part == FilterPart.State) AgeRow(filter, onChange)
-                // Of both tabs.
-                TextButton(onClear, enabled = filter != SessionFilter() || isOnlyArchived) { Text(stringResource(R.string.form_clear)) }
-            }
-        }
+    return FilterChoices(values, seen)
+}
+
+/** The [fields] that have something to choose, one below the other. */
+@Composable
+internal fun FilterFields(
+    fields: List<FilterField>,
+    choices: FilterChoices,
+    state: BoardState,
+    filter: SessionFilter,
+    onChange: ((SessionFilter) -> SessionFilter) -> Unit,
+    /** What comes after the values of a field. */
+    more: @Composable (FilterField) -> Unit = {},
+) {
+    for (field in fields) {
+        if (!choices.values.offers(field, filter)) continue
+        Values(field, choices.values.of(field, filter, choices.seen.getValue(field)), filter, state.data, { value ->
+            onChange { it.with(field, value, it.choiceOf(field, value).next) }
+        }) { more(field) }
     }
 }
 

@@ -43,6 +43,7 @@ Sessions, settings, states and the other words are those of the [protocol](../..
 | `times.json` | `session`, when it was received (`received_at`), `now` | the seconds of its life until now: `worked`, `waiting`, `idle`, and `background`, which is a part of `worked` | `tst_viewcases` |
 | `hours_settings.json` | `settings` of a view of the hours | what it asks the collector for: `filter` and `count`, whole; and its `columns` | `tst_viewcases` |
 | `hours.json` | `answer`, what the collector gives for a day | `counted_seconds` of the day, and its `hours` | `tst_viewcases` |
+| `usage.json` | `usage`, the readings as [`GET /usage`](../../docs/protocol.md#account-usage) gives them; `sessions`, in any order; `settings` of a view of the account usage; `now`; `utc_offset` of the place | the accounts, in order ([below](#usagejson)) | `tst_viewcases` |
 | `text.json` | `text`, which one it is; the rest depends on it | the text | `tst_viewcases` |
 | `notice.json` | `notice`, as the collector sends it; `shows_status`, whether a picture with the badge of its status is beside the text | the `title`, `subtitle` and `text` of its [notification](../../docs/design.md#what-a-notification-looks-like); with a project also what its picture has without a chosen icon: the `initials`, and their `color` | `tst_noticecases` |
 | `unseen.json` | `session`; `now`; `utc_offset` of the place | what its line shows of [news that I have not seen](../../docs/protocol.md#seen-and-unseen) ([below](#unseenjson)) | `tst_unseencases` |
@@ -112,6 +113,17 @@ A line is a day's heading, `{"day": "2026-12-18"}`, or an entry by its `cursor`,
 ### hours.json
 
 `answer` is that of [`GET /hours`](../../docs/protocol.md#what-an-hour-counts). Each of the `hours` has, in order, its heading (`start`, `end`, `counted_seconds`, and `current`, `needs_input`, `stuck` and `ended` when they say something) and its `sessions`, one line each: the `summary`, the `state` and `stuck` when its summary changed in the hour, and all of its times, whichever of them count.
+
+### usage.json
+
+| Key | |
+|---|---|
+| `title` | the account's name, or where it is |
+| `agent` | what its agent is called |
+| `sessions` | how many it has that neither ended nor are archived |
+| `read`, `old` | when it was read; `true` when that is too long ago to rely on, or not there |
+| `limits` | each with its `name`, the `text` beside it, and the percentage `used`, which is not there when it is not known now |
+| `trouble` | why there are none, in place of `limits` |
 
 ### look.json and rows.json
 

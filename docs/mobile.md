@@ -49,7 +49,7 @@ So the apps take the settings and leave the layout on the desktop.
 
 ## Views
 
-A **view** is a tab with one panel: a name, a [panel type](design.md#panel-types) (sessions, session counts, activity, notifications or hours) and that panel's own settings, in the [format of the desktop's dashboards](design.md#storage):
+A **view** is a tab with one panel: a name, a [panel type](design.md#panel-types) (sessions, session counts, activity, notifications, hours or account usage) and that panel's own settings, in the [format of the desktop's dashboards](design.md#storage):
 
 ```jsonc
 {
@@ -77,7 +77,7 @@ A **view** is a tab with one panel: a name, a [panel type](design.md#panel-types
 - **The archived sessions** are asked for only while a view that shows them is on the screen, and are never on disk. Until they are there, the view says so.
 - Keys and types that a version does not know are kept, as on the desktop. Groups and an order that it does not know stay until one changes them.
 - **A file that cannot be read** never keeps the app from starting: it begins with Now and "By project". One of a newer version is left as it is, and changes then last until the app ends. A broken one is set aside, as `views.json.broken`, at the first change.
-- **Each type has the settings that it has on the desktop:** sessions have a filter, groups and an order, session counts a filter, groups and a look, activity and notifications a filter, and hours a filter and what counts as time.
+- **Each type has the settings that it has on the desktop:** sessions have a filter, groups and an order, session counts a filter, groups and a look, activity and notifications a filter, hours a filter and what counts as time, and account usage a filter by account and agent, an order and a switch for the limits of single models.
 - A type that this version does not know shows as unknown, and keeps its settings.
 - **Hours** shows one day, as the [desktop's panel](design.md#panel-types) does: today at each start, with the days before it one by one or from a list. Below its name is the day's sum, and each hour has a line per session. A tap on a session opens it, and one on an hour tells all its times, which the desktop has in tooltips. On iOS they unfold in the list, below each session. The day and its hours are the collector's, told by the phone's own clock, so an hour that is on another date here says which. It asks again as the desktop does, and only while it shows. The search leaves it alone, and it says so.
 
@@ -93,6 +93,14 @@ The desktop's [Session counts](design.md#session-counts), with the same four loo
 - **The boxes of a group stay in one line** [as on the desktop](design.md#session-counts), for as long as about 8 letters of each name show. On a narrow phone, many boxes still need several lines.
 - **A table that is too wide** scrolls to the side, and the names of the groups stay.
 - **TalkBack and VoiceOver** say each box as one sentence, with the full name of a project, such as "example/shop · Working: 2 sessions", and how many need input or may be stuck, as a phone has no tooltips.
+
+### Account usage
+
+The desktop's [Account usage](design.md#account-usage): for each account its limits, each with a bar, the percentage and when it starts again. `tests/cases/usage.json` has the shared rules for the texts, the order and the filter. On a phone, some things differ:
+
+- **What a limit says stands below its bar,** in full, as a phone has no tooltips.
+- **An old copy goes on with the time.** Without a connection, a limit whose time has passed says that it started again, and the age of each reading grows. The lists of sessions stay as they were then.
+- **The search leaves it alone,** and it says so.
 
 ### Session layouts
 
@@ -301,7 +309,7 @@ Built. Decided by its token in `AccessList`, as for the others, with [each reque
 
 | May | May not |
 |---|---|
-| read sessions, histories, categories, the names of accounts, [the looks of pills](pills.md), the activity, the hours and the forges' troubles | send events |
+| read sessions, histories, categories, the names of accounts, [the looks of pills](pills.md), the activity, the hours, the usage of the accounts and the forges' troubles | send events |
 | follow the live stream, with its notices, or the notices alone | claim notices, so it never counts as [the computer in use](collector.md#the-computer-in-use) |
 | say that it [follows](protocol.md#following) this collector | read or change the settings |
 | archive a session, set it aside, set its [level and switches](protocol.md#attention), set its category, change [the look of a pill](pills.md) | change the categories themselves, or a project's default |
@@ -631,5 +639,4 @@ Still open:
 - Push of our own, widgets, Live Activities, and watch apps.
 - Syncing views, or taking them from a desktop dashboard. The shared format keeps both possible.
 - Managing categories, machines or the collector.
-- [Account usage](protocol.md#account-usage): a viewer may read it, so a view of that type can come after the desktop's panel ([M13](milestones.md#later)). Until then a view of the type shows as unknown.
 - [Computer load](protocol.md#computer-load), which is for the desktop alone. A viewer may not read it, and its stream never says it.

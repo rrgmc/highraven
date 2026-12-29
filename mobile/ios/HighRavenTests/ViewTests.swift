@@ -30,10 +30,12 @@ import Testing
         #expect(ViewType.activity.rawValue == SavedView.activity)
         #expect(ViewType.notifications.rawValue == SavedView.notifications)
         #expect(ViewType.hours.rawValue == SavedView.hours)
+        #expect(ViewType.usage.rawValue == SavedView.usage)
         #expect(ViewType.sessions.newSettings == SessionListSettings().json)
         #expect(ViewType.counts.newSettings == SessionCountsSettings().json)
         #expect(ViewType.notifications.newSettings == FeedSettings().json)
         #expect(ViewType.hours.newSettings == HoursSettings().json)
+        #expect(ViewType.usage.newSettings == UsageSettings().json)
         #expect(SavedView(id: "a", name: "A", type: "weather").knownType == nil)
     }
 

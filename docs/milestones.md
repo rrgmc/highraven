@@ -309,7 +309,7 @@ Native viewers for Android and iOS. The design and its steps, V0 to V5, are in [
 
 ## M13 Account usage
 
-How much of each account's plan is used, and when each limit starts again, beside the sessions that use it. All steps are built, on 2026-12-24. **Left:** a day of use on a Mac with real accounts, and the checks that are open below. Decided that day: Codex is asked through its app server, reading is on from the start with 10 minutes between two calls, and the phone apps come [later](#later). The parts:
+How much of each account's plan is used, and when each limit starts again, beside the sessions that use it. All steps are built, on 2026-12-24. **Left:** a day of use on a Mac with real accounts, and the checks that are open below. Decided that day: Codex is asked through its app server, reading is on from the start with 10 minutes between two calls, and the phone apps come later. They have it since 2026-12-29. The parts:
 
 | Part | Where |
 |---|---|
@@ -317,6 +317,7 @@ How much of each account's plan is used, and when each limit starts again, besid
 | Asking the agents, and when | [watcher.md](watcher.md#account-usage) |
 | What is kept, and one account on several machines | [collector.md](collector.md#account-usage) |
 | The panel | [design.md](design.md#account-usage) |
+| The view of the phone apps | [mobile.md](mobile.md#account-usage) |
 | What leaves the machine | [design.md](design.md#security-and-privacy) |
 
 What it rests on:
@@ -351,12 +352,12 @@ Each is a pull request into `next`, and the apps work after each.
 3. [x] **The watcher:** the call and the reader of each agent, the timer, the sender, the setting with its place in the window, and `status`. Tests with invented answers: both wordings of Claude's time, with and without a year around New Year, minutes, a zone, a line that is not known, no plan, an answer that is another command's, and that nothing after the limits is sent or logged. With a stand-in for the programs and [time that the test moves](../AGENTS.md): only accounts in use are asked, one call at a time, one that hangs is ended, the pause after a failure doubles, an account that changed gets no reading of the one before, and an older collector's 404. A day by hand is still left.
 4. [x] **The panel,** with its settings, its samples for `highraven_pictures`, and the changelog. Tests: wide and narrow, light and dark, an old reading, one whose time has passed while the panel is open, each trouble, an older collector, and the filters.
 5. [x] **The documents** say what there is, without "planned", and `untested.d/` what Windows and Linux should look at.
+6. [x] **The phone apps:** a view of this type on both, with its settings. The cases of what is shown moved from `tst_usage` to `tests/cases/usage.json`, which all three programs run.
 
 Done when the panel shows the accounts of the sessions that work now with the same numbers as the agents' own programs, no session comes of it on the board or in Claude Code's list, and a computer that nobody uses starts no agent's program.
 
 ### Later
 
-- **The phone apps:** a view of this type on both. The cases of `tst_usage` then move to `tests/cases`.
 - **A notice** when a limit is nearly used up, and [one when it is over](ideas.md#a-notice-when-a-limit-is-over).
 - **One entry for a Codex or Antigravity account on several machines.** Codex's answer has an account ID that could say so.
 

@@ -137,6 +137,11 @@ final class FakeCollector {
         case (_, "/attention"): return attention
         case (_, "/looks"): return .text(200, looks)
         case (_, "/notices"): return .text(200, notices)
+        case (_, "/usage"):
+            return .text(
+                200,
+                #"{"usage": [{"agent": "claude", "account_id": "a1", "taken_at": "2026-12-01T11:58:00Z", "limits": [{"minutes": 300, "used": 12}]}]}"#
+            )
         case (_, "/forges"):
             return .text(200, #"{"troubles": [{"host": "github.com", "kind": "github", "trouble": "rejected"}]}"#)
         default: return refusal(404, "not_found")

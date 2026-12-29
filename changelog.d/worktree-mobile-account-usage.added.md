@@ -1,0 +1,1 @@
+- The phone and tablet apps have a view of the **Account usage**: how much of each account's plan is used, and when each limit starts again. It has the settings of the desktop's panel.

@@ -14,6 +14,7 @@ sealed interface StreamEvent {
     /** The feed has something new. */
     data object ActivityChanged : StreamEvent
     data class ForgeTroublesChanged(val troubles: List<ForgeTrouble>) : StreamEvent
+    data class UsageChanged(val usage: List<UsageReading>) : StreamEvent
 
     data class Noticed(val notice: Notice) : StreamEvent
 
@@ -51,6 +52,7 @@ fun streamEventOf(event: String, data: String): StreamEvent? {
         "accounts" -> read(::accountsFrom)?.let(StreamEvent::AccountsChanged)
         "activity" -> StreamEvent.ActivityChanged
         "forges" -> read(::forgeTroublesFrom)?.let(StreamEvent::ForgeTroublesChanged)
+        "usage" -> read(::usageFrom)?.let(StreamEvent::UsageChanged)
         "notice" -> read(Notice::fromJson)?.let(StreamEvent::Noticed)
         "handled" -> read { StreamEvent.NoticesHandled(it.longs("notices").toSet()) }
         "waiting" -> read(Waiting::fromJson)?.let(StreamEvent::WaitingChanged)

@@ -15,6 +15,7 @@
         case counts, countsLines, countsCards, countsTable, countsWide, countsOpen, countsForm
         case activity, activityEmpty, activityOffline, notifications, activityForm
         case hours, hoursUnfolded, hoursYesterday, hoursOffline, hoursForm
+        case usage, usageNone, usageForm
         case details, tests, progress, turnFailed, merged, archived, gone, elsewhere, notThere, bright
         case onHold, byAttention, note, noteEnded
         case archiving, undo, refusedChange, categories, pills, pill, icons
@@ -176,6 +177,10 @@
             case .notifications: view(.notifications)
             case .activityForm:
                 form(.activity) { FeedForm(state: $0, settings: .constant(FeedSettings()), start: .own) }
+            case .usage: view(.usage)
+            case .usageNone:
+                view(.usage) { ($0.board as? SampleBoard)?.state.data.usage = [] }
+            case .usageForm: form(.usage) { UsageForm(state: $0, settings: .constant(UsageSettings())) }
             case .hours: view(.hours)
             case .hoursUnfolded:
                 view(.hours) { parts in

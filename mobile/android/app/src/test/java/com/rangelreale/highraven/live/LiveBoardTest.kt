@@ -167,6 +167,7 @@ class LiveBoardTest {
         assertEquals("Client work", state.data.categories.categories.single().name)
         assertEquals("work", state.data.accounts.single().name)
         assertEquals("github.com", state.data.forgeTroubles.single().host)
+        assertEquals(12, state.data.usage?.single()?.limits?.single()?.used)
         waitUntil("it says that it follows") { collector.following.toList() == listOf("true") }
 
         stream.event("session", session(2, "Two again"))
@@ -177,8 +178,9 @@ class LiveBoardTest {
         board.titles("Two again", "Three")
         stream.event("categories", """{"categories": [], "projects": {}}""")
         stream.event("forges", """{"troubles": []}""")
+        stream.event("usage", """{"usage": []}""")
         stream.event("accounts", """{"accounts": [{"id": "b2", "name": "home"}, {"id": "a1", "name": "work"}]}""")
-        board.state.waitFor { it.data.categories.categories.isEmpty() && it.data.forgeTroubles.isEmpty() && it.data.accounts.size == 2 }
+        board.state.waitFor { it.data.categories.categories.isEmpty() && it.data.forgeTroubles.isEmpty() && it.data.usage?.isEmpty() == true && it.data.accounts.size == 2 }
         assertEquals(listOf("home", "work"), board.state.value.data.accounts.map { it.name })
         // What is for others, or only for a newer version, changes nothing.
         stream.event("settings")

@@ -536,7 +536,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 
 ### Account usage
 
-A panel of its own (`UsagePanel`), to stand beside a session list, and a button in the [toolbar](#the-toolbar) for a look without giving it a place. The phone apps do not have it yet ([M13](milestones.md#m13-account-usage)).
+A panel of its own (`UsagePanel`), to stand beside a session list, and a button in the [toolbar](#the-toolbar) for a look without giving it a place. The phone apps have [a view of it](mobile.md#account-usage).
 
 ```text
 work   Claude Code                  2 sessions · read 4 min ago

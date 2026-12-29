@@ -198,6 +198,7 @@ data class View(
         const val ACTIVITY = "activity"
         const val NOTIFICATIONS = "notifications"
         const val COUNTS = "counts"
+        const val USAGE = "usage"
 
         fun fromJson(json: JsonObject) =
             View(json.text("id"), json.text("name"), json.text("type"), json.obj("settings"), json)

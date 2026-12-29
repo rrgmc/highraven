@@ -16,11 +16,13 @@ public struct BoardData: Hashable, Sendable {
     public var looks: PillLooks?
     /// The levels and the switches that a session can have. None until they are loaded.
     public var attention: AttentionChoices
+    /// How much of each account's plan is used. Nil until it is loaded.
+    public var usage: [UsageReading]?
 
     public init(
         sessions: [Session] = [], categories: Categories = Categories(), accounts: [Account] = [],
         forgeTroubles: [ForgeTrouble] = [], archived: [Session]? = nil, looks: PillLooks? = nil,
-        attention: AttentionChoices = AttentionChoices()
+        attention: AttentionChoices = AttentionChoices(), usage: [UsageReading]? = nil
     ) {
         self.sessions = sessions
         self.categories = categories
@@ -29,6 +31,7 @@ public struct BoardData: Hashable, Sendable {
         self.archived = archived
         self.looks = looks
         self.attention = attention
+        self.usage = usage
     }
 
     /// Also an archived one, while those are loaded.
@@ -80,7 +83,8 @@ public actor LastCopies {
                 sessions: Session.list(from: json), categories: Categories(json: json.object("categories")),
                 accounts: Account.list(from: json), forgeTroubles: ForgeTrouble.list(from: json),
                 looks: json["looks"] == nil ? nil : PillLooks(json: json),
-                attention: AttentionChoices(json: json.object("attention"))))
+                attention: AttentionChoices(json: json.object("attention")),
+                usage: json["usage"] == nil ? nil : UsageReading.list(from: json)))
     }
 
     /// Leaves nothing of a collector whose copy may not stay.
@@ -119,6 +123,7 @@ extension LastCopy {
             "troubles": .list(data.forgeTroubles.map { .object($0.json) }),
             "attention": .object(data.attention.json),
         ]
+        json["usage"] = data.usage.map { .list($0.map { .object($0.json) }) }
         if let looks = data.looks { json.merge(looks.json) { $1 } }
         return json
     }

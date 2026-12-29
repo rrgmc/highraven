@@ -1,0 +1,2 @@
+- linux: `showsUsage` in `tst_viewcases`, with the new cases of `usage.json`, was compiled with Apple's clang only.
+- windows: the same test, and the changed `UsageModel.cpp`, were never compiled with MSVC.

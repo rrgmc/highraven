@@ -30,6 +30,8 @@ extension EnvironmentValues {
 /// copy was true, so an old copy does not grow older by itself.
 struct AtMoment<Content: View>: View {
     let state: BoardState
+    /// For what is not true for ever in an old copy either.
+    var isAlwaysNow = false
     @ViewBuilder var content: (Moment) -> Content
     @Environment(\.fixedNow) private var fixedNow
     @Environment(\.momentStep) private var step
@@ -40,7 +42,7 @@ struct AtMoment<Content: View>: View {
         // ticks the moment stays the same, so a change draws only what it changed.
         TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: 0), by: step)) { tick in
             let now = fixedNow ?? Instant(tick.date)
-            content(Moment(now: state.isLive ? now : state.dataAt ?? now, zone: zone))
+            content(Moment(now: state.isLive || isAlwaysNow ? now : state.dataAt ?? now, zone: zone))
         }
     }
 }

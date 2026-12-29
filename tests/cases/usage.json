@@ -1,0 +1,1294 @@
+{
+  "about": "How much of each account's plan is used, as a view of the account usage shows it.",
+  "cases": [
+    {
+      "name": "an account with its limits",
+      "why": "Its sessions are those that neither ended nor are archived. An account is one of its agent alone.",
+      "input": {
+        "usage": [
+          {
+            "agent": "claude",
+            "account_id": "a1",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [
+              {"minutes": 300, "used": 12, "resets_at": "2026-12-24T14:00:00.000Z"},
+              {"minutes": 10080, "used": 40, "resets_at": "2026-12-26T15:00:00.000Z"},
+              {"minutes": 10080, "scope": "Fable", "used": 3}
+            ]
+          }
+        ],
+        "sessions": [
+          {"id": "a", "agent": "claude", "account_id": "a1", "state": "working", "account": "work"},
+          {"id": "b", "agent": "claude", "account_id": "a1", "state": "idle", "account": "work"},
+          {"id": "c", "agent": "claude", "account_id": "a1", "state": "ended", "account": "work"},
+          {"id": "d", "agent": "claude", "account_id": "a1", "state": "working", "account": "work", "archived": true},
+          {"id": "e", "agent": "claude", "account_id": "a2", "state": "working", "account": "home"},
+          {"id": "f", "agent": "codex", "account_id": "a1", "state": "working", "account": "other"}
+        ],
+        "settings": {},
+        "now": "2026-12-24T12:00:00.000Z",
+        "utc_offset": "+00:00"
+      },
+      "expected": [
+        {
+          "title": "work",
+          "agent": "Claude Code",
+          "sessions": 2,
+          "read": "read 4 min ago",
+          "limits": [
+            {"name": "5 hours", "text": "12% used, starts again at 14:00, in 2 h", "used": 12},
+            {"name": "Week", "text": "40% used, starts again on Sat 15:00", "used": 40},
+            {"name": "Week · Fable", "text": "3% used", "used": 3}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "the name of an account comes also from a session that ended",
+      "input": {
+        "usage": [
+          {
+            "agent": "claude",
+            "account_id": "a1",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 300, "used": 1}]
+          }
+        ],
+        "sessions": [{"id": "a", "agent": "claude", "account_id": "a1", "state": "ended", "account": "work"}],
+        "settings": {},
+        "now": "2026-12-24T12:00:00.000Z",
+        "utc_offset": "+00:00"
+      },
+      "expected": [
+        {
+          "title": "work",
+          "agent": "Claude Code",
+          "sessions": 0,
+          "read": "read 4 min ago",
+          "limits": [{"name": "5 hours", "text": "1% used", "used": 1}]
+        }
+      ]
+    },
+    {
+      "name": "an account without a name goes by where it is",
+      "input": {
+        "usage": [
+          {
+            "agent": "claude",
+            "account_id": "a1",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 300, "used": 4}]
+          },
+          {
+            "agent": "claude",
+            "account_id": "a2",
+            "account_place": "~/.claude",
+            "machine": "",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 300, "used": 3}]
+          },
+          {
+            "agent": "claude",
+            "account_id": "a3",
+            "account_place": "",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 300, "used": 2}]
+          },
+          {
+            "agent": "claude",
+            "account_id": "a4",
+            "account_place": "",
+            "machine": "",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 300, "used": 1}]
+          }
+        ],
+        "sessions": [{"id": "a", "agent": "claude", "account_id": "a1", "state": "working"}],
+        "settings": {},
+        "now": "2026-12-24T12:00:00.000Z",
+        "utc_offset": "+00:00"
+      },
+      "expected": [
+        {
+          "title": "~/.claude · laptop",
+          "agent": "Claude Code",
+          "sessions": 1,
+          "read": "read 4 min ago",
+          "limits": [{"name": "5 hours", "text": "4% used", "used": 4}]
+        },
+        {
+          "title": "~/.claude",
+          "agent": "Claude Code",
+          "sessions": 0,
+          "read": "read 4 min ago",
+          "limits": [{"name": "5 hours", "text": "3% used", "used": 3}]
+        },
+        {
+          "title": "laptop",
+          "agent": "Claude Code",
+          "sessions": 0,
+          "read": "read 4 min ago",
+          "limits": [{"name": "5 hours", "text": "2% used", "used": 2}]
+        },
+        {"title": "", "agent": "Claude Code", "sessions": 0, "read": "read 4 min ago", "limits": [{"name": "5 hours", "text": "1% used", "used": 1}]}
+      ]
+    },
+    {
+      "name": "what a limit is called",
+      "why": "The agent's own name counts only when the length is not known.",
+      "input": {
+        "usage": [
+          {
+            "agent": "claude",
+            "account_id": "a1",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [
+              {"minutes": 60, "used": 1},
+              {"minutes": 300, "used": 1},
+              {"minutes": 1440, "used": 1},
+              {"minutes": 4320, "used": 1},
+              {"minutes": 10080, "used": 1},
+              {"minutes": 20160, "used": 1},
+              {"minutes": 43200, "used": 1},
+              {"minutes": 90, "used": 1},
+              {"name": "Current season", "used": 1},
+              {"name": "Season", "scope": "Fable", "used": 1},
+              {"minutes": 300, "name": "Session", "used": 1}
+            ]
+          }
+        ],
+        "sessions": [],
+        "settings": {},
+        "now": "2026-12-24T12:00:00.000Z",
+        "utc_offset": "+00:00"
+      },
+      "expected": [
+        {
+          "title": "~/.claude · laptop",
+          "agent": "Claude Code",
+          "sessions": 0,
+          "read": "read 4 min ago",
+          "limits": [
+            {"name": "Hour", "text": "1% used", "used": 1},
+            {"name": "5 hours", "text": "1% used", "used": 1},
+            {"name": "Day", "text": "1% used", "used": 1},
+            {"name": "3 days", "text": "1% used", "used": 1},
+            {"name": "Week", "text": "1% used", "used": 1},
+            {"name": "2 weeks", "text": "1% used", "used": 1},
+            {"name": "30 days", "text": "1% used", "used": 1},
+            {"name": "90 min", "text": "1% used", "used": 1},
+            {"name": "Current season", "text": "1% used", "used": 1},
+            {"name": "Season · Fable", "text": "1% used", "used": 1},
+            {"name": "5 hours", "text": "1% used", "used": 1}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "nothing used is not unknown",
+      "input": {
+        "usage": [
+          {
+            "agent": "claude",
+            "account_id": "a1",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 300, "used": 0}, {"minutes": 10080, "used": 100}, {"minutes": 43200}]
+          }
+        ],
+        "sessions": [],
+        "settings": {},
+        "now": "2026-12-24T12:00:00.000Z",
+        "utc_offset": "+00:00"
+      },
+      "expected": [
+        {
+          "title": "~/.claude · laptop",
+          "agent": "Claude Code",
+          "sessions": 0,
+          "read": "read 4 min ago",
+          "limits": [
+            {"name": "5 hours", "text": "0% used", "used": 0},
+            {"name": "Week", "text": "100% used", "used": 100},
+            {"name": "30 days", "text": "unknown"}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "limits that make no sense are left out",
+      "why": "They can be those of a newer collector.",
+      "input": {
+        "usage": [
+          {
+            "agent": "claude",
+            "account_id": "a1",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [
+              {"minutes": 300, "used": "much"},
+              {"minutes": 300, "used": 101},
+              {"minutes": 300, "used": -1},
+              {"minutes": 300, "used": 1.5},
+              {"minutes": 0, "used": 1},
+              {"minutes": 527041, "used": 1},
+              {"used": 1},
+              {"name": "", "used": 1},
+              {"minutes": 300, "used": 1, "resets_at": "soon"},
+              {"minutes": 300, "scope": 7, "used": 1},
+              {"minutes": 300, "scope": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "used": 1},
+              {"minutes": 527040, "used": 7, "mood": "good"}
+            ],
+            "mood": "good"
+          }
+        ],
+        "sessions": [],
+        "settings": {},
+        "now": "2026-12-24T12:00:00.000Z",
+        "utc_offset": "+00:00"
+      },
+      "expected": [
+        {
+          "title": "~/.claude · laptop",
+          "agent": "Claude Code",
+          "sessions": 0,
+          "read": "read 4 min ago",
+          "limits": [{"name": "366 days", "text": "7% used", "used": 7}]
+        }
+      ]
+    },
+    {
+      "name": "when no limit makes sense, there was no answer",
+      "input": {
+        "usage": [
+          {
+            "agent": "claude",
+            "account_id": "a1",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [
+              {"minutes": 300, "used": "much"},
+              {"minutes": 300, "used": 101},
+              {"minutes": 300, "used": -1},
+              {"minutes": 300, "used": 1.5},
+              {"minutes": 0, "used": 1},
+              {"minutes": 527041, "used": 1},
+              {"used": 1},
+              {"name": "", "used": 1},
+              {"minutes": 300, "used": 1, "resets_at": "soon"},
+              {"minutes": 300, "scope": 7, "used": 1},
+              {"minutes": 300, "scope": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "used": 1}
+            ]
+          },
+          {
+            "agent": "claude",
+            "account_id": "a2",
+            "account_place": "~/.claude-b",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": []
+          },
+          {"agent": "claude", "account_id": "a3", "account_place": "~/.claude-c", "machine": "laptop", "taken_at": "2026-12-24T11:56:00.000Z"}
+        ],
+        "sessions": [],
+        "settings": {},
+        "now": "2026-12-24T12:00:00.000Z",
+        "utc_offset": "+00:00"
+      },
+      "expected": [
+        {"title": "~/.claude · laptop", "agent": "Claude Code", "sessions": 0, "read": "read 4 min ago", "trouble": "No answer"},
+        {"title": "~/.claude-b · laptop", "agent": "Claude Code", "sessions": 0, "read": "read 4 min ago", "trouble": "No answer"},
+        {"title": "~/.claude-c · laptop", "agent": "Claude Code", "sessions": 0, "read": "read 4 min ago", "trouble": "No answer"}
+      ]
+    },
+    {
+      "name": "why there are no limits",
+      "why": "A word that is not known is no answer, and the limits beside one do not count.",
+      "input": {
+        "usage": [
+          {
+            "agent": "claude",
+            "account_id": "a1",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "trouble": "no_plan"
+          },
+          {
+            "agent": "claude",
+            "account_id": "a2",
+            "account_place": "~/.claude-b",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "trouble": "unreadable"
+          },
+          {
+            "agent": "codex",
+            "account_id": "a3",
+            "account_place": "~/.codex",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "trouble": "unreadable"
+          },
+          {
+            "agent": "claude",
+            "account_id": "a4",
+            "account_place": "~/.d",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "trouble": "no_answer"
+          },
+          {
+            "agent": "claude",
+            "account_id": "a5",
+            "account_place": "~/.e",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 300, "used": 9}],
+            "trouble": "on_holiday"
+          }
+        ],
+        "sessions": [],
+        "settings": {},
+        "now": "2026-12-24T12:00:00.000Z",
+        "utc_offset": "+00:00"
+      },
+      "expected": [
+        {"title": "~/.claude · laptop", "agent": "Claude Code", "sessions": 0, "read": "read 4 min ago", "trouble": "No plan with limits"},
+        {
+          "title": "~/.claude-b · laptop",
+          "agent": "Claude Code",
+          "sessions": 0,
+          "read": "read 4 min ago",
+          "trouble": "Claude Code's answer cannot be read"
+        },
+        {"title": "~/.codex · laptop", "agent": "Codex", "sessions": 0, "read": "read 4 min ago", "trouble": "Codex's answer cannot be read"},
+        {"title": "~/.d · laptop", "agent": "Claude Code", "sessions": 0, "read": "read 4 min ago", "trouble": "No answer"},
+        {"title": "~/.e · laptop", "agent": "Claude Code", "sessions": 0, "read": "read 4 min ago", "trouble": "No answer"}
+      ]
+    },
+    {
+      "name": "what was used before a limit started again is never shown",
+      "input": {
+        "usage": [
+          {
+            "agent": "claude",
+            "account_id": "a1",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [
+              {"minutes": 300, "used": 12, "resets_at": "2026-12-24T12:00:00.000Z"},
+              {"minutes": 300, "used": 12, "resets_at": "2026-12-24T12:00:00.001Z"},
+              {"minutes": 1440, "used": 90, "resets_at": "2026-12-24T09:30:00.000Z"},
+              {"minutes": 10080, "used": 90, "resets_at": "2026-12-23T14:00:00.000Z"},
+              {"minutes": 20160, "resets_at": "2026-12-24T09:30:00.000Z"},
+              {"minutes": 43200, "resets_at": "2026-12-26T09:30:00.000Z"}
+            ]
+          }
+        ],
+        "sessions": [],
+        "settings": {},
+        "now": "2026-12-24T12:00:00.000Z",
+        "utc_offset": "+00:00"
+      },
+      "expected": [
+        {
+          "title": "~/.claude · laptop",
+          "agent": "Claude Code",
+          "sessions": 0,
+          "read": "read 4 min ago",
+          "limits": [
+            {"name": "5 hours", "text": "started again at 12:00, not read since"},
+            {"name": "5 hours", "text": "12% used, starts again at 12:00, in 0 min", "used": 12},
+            {"name": "Day", "text": "started again at 09:30, not read since"},
+            {"name": "Week", "text": "started again on Dec 23 14:00, not read since"},
+            {"name": "2 weeks", "text": "started again at 09:30, not read since"},
+            {"name": "30 days", "text": "unknown"}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a limit names the weekday up to six days ahead",
+      "why": "Seven days ahead has the name of today.",
+      "input": {
+        "usage": [
+          {
+            "agent": "claude",
+            "account_id": "a1",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [
+              {"minutes": 10080, "used": 1, "resets_at": "2026-12-25T00:00:00.000Z"},
+              {"minutes": 10080, "used": 1, "resets_at": "2026-12-30T23:59:00.000Z"},
+              {"minutes": 10080, "used": 1, "resets_at": "2026-12-31T00:00:00.000Z"},
+              {"minutes": 43200, "used": 1, "resets_at": "2027-01-02T15:00:00.000Z"}
+            ]
+          }
+        ],
+        "sessions": [],
+        "settings": {},
+        "now": "2026-12-24T12:00:00.000Z",
+        "utc_offset": "+00:00"
+      },
+      "expected": [
+        {
+          "title": "~/.claude · laptop",
+          "agent": "Claude Code",
+          "sessions": 0,
+          "read": "read 4 min ago",
+          "limits": [
+            {"name": "Week", "text": "1% used, starts again on Fri 00:00", "used": 1},
+            {"name": "Week", "text": "1% used, starts again on Wed 23:59", "used": 1},
+            {"name": "Week", "text": "1% used, starts again on Dec 31 00:00", "used": 1},
+            {"name": "30 days", "text": "1% used, starts again on Jan 2 15:00", "used": 1}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "the day is that of the place",
+      "input": {
+        "usage": [
+          {
+            "agent": "claude",
+            "account_id": "a1",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [
+              {"minutes": 300, "used": 5, "resets_at": "2026-12-25T02:10:00.000Z"},
+              {"minutes": 10080, "used": 5, "resets_at": "2026-12-25T03:00:00.000Z"}
+            ]
+          }
+        ],
+        "sessions": [],
+        "settings": {},
+        "now": "2026-12-24T12:00:00.000Z",
+        "utc_offset": "-03:00"
+      },
+      "expected": [
+        {
+          "title": "~/.claude · laptop",
+          "agent": "Claude Code",
+          "sessions": 0,
+          "read": "read 4 min ago",
+          "limits": [
+            {"name": "5 hours", "text": "5% used, starts again at 23:10, in 14 h 10 min", "used": 5},
+            {"name": "Week", "text": "5% used, starts again on Fri 00:00", "used": 5}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a reading is old after half an hour",
+      "why": "A little in the future is another computer's clock.",
+      "input": {
+        "usage": [
+          {
+            "agent": "claude",
+            "account_id": "a0",
+            "account_place": "~/.0",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T12:05:00.000Z",
+            "limits": [{"minutes": 300, "used": 9}]
+          },
+          {
+            "agent": "claude",
+            "account_id": "a1",
+            "account_place": "~/.1",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:59:01.000Z",
+            "limits": [{"minutes": 300, "used": 8}]
+          },
+          {
+            "agent": "claude",
+            "account_id": "a2",
+            "account_place": "~/.2",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:59:00.000Z",
+            "limits": [{"minutes": 300, "used": 7}]
+          },
+          {
+            "agent": "claude",
+            "account_id": "a3",
+            "account_place": "~/.3",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:30:00.000Z",
+            "limits": [{"minutes": 300, "used": 6}]
+          },
+          {
+            "agent": "claude",
+            "account_id": "a4",
+            "account_place": "~/.4",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:29:59.000Z",
+            "limits": [{"minutes": 300, "used": 5}]
+          },
+          {
+            "agent": "claude",
+            "account_id": "a5",
+            "account_place": "~/.5",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T09:00:00.000Z",
+            "limits": [{"minutes": 300, "used": 4}]
+          },
+          {
+            "agent": "claude",
+            "account_id": "a6",
+            "account_place": "~/.6",
+            "machine": "laptop",
+            "taken_at": "2026-12-21T12:00:00.000Z",
+            "limits": [{"minutes": 300, "used": 3}]
+          }
+        ],
+        "sessions": [],
+        "settings": {},
+        "now": "2026-12-24T12:00:00.000Z",
+        "utc_offset": "+00:00"
+      },
+      "expected": [
+        {
+          "title": "~/.0 · laptop",
+          "agent": "Claude Code",
+          "sessions": 0,
+          "read": "read just now",
+          "limits": [{"name": "5 hours", "text": "9% used", "used": 9}]
+        },
+        {
+          "title": "~/.1 · laptop",
+          "agent": "Claude Code",
+          "sessions": 0,
+          "read": "read just now",
+          "limits": [{"name": "5 hours", "text": "8% used", "used": 8}]
+        },
+        {
+          "title": "~/.2 · laptop",
+          "agent": "Claude Code",
+          "sessions": 0,
+          "read": "read 1 min ago",
+          "limits": [{"name": "5 hours", "text": "7% used", "used": 7}]
+        },
+        {
+          "title": "~/.3 · laptop",
+          "agent": "Claude Code",
+          "sessions": 0,
+          "read": "read 30 min ago",
+          "limits": [{"name": "5 hours", "text": "6% used", "used": 6}]
+        },
+        {
+          "title": "~/.4 · laptop",
+          "agent": "Claude Code",
+          "sessions": 0,
+          "read": "read 30 min ago",
+          "old": true,
+          "limits": [{"name": "5 hours", "text": "5% used", "used": 5}]
+        },
+        {
+          "title": "~/.5 · laptop",
+          "agent": "Claude Code",
+          "sessions": 0,
+          "read": "read 3 h ago",
+          "old": true,
+          "limits": [{"name": "5 hours", "text": "4% used", "used": 4}]
+        },
+        {
+          "title": "~/.6 · laptop",
+          "agent": "Claude Code",
+          "sessions": 0,
+          "read": "read 3 d ago",
+          "old": true,
+          "limits": [{"name": "5 hours", "text": "3% used", "used": 3}]
+        }
+      ]
+    },
+    {
+      "name": "the fullest limit first",
+      "why": "Only what is known counts, and not what was used before a limit started again. Then by name.",
+      "input": {
+        "usage": [
+          {
+            "agent": "claude",
+            "account_id": "a1",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 300, "used": 10}, {"minutes": 10080, "used": 50}]
+          },
+          {
+            "agent": "claude",
+            "account_id": "a2",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 300, "used": 80}]
+          },
+          {
+            "agent": "claude",
+            "account_id": "a3",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "trouble": "no_plan"
+          },
+          {
+            "agent": "claude",
+            "account_id": "a4",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 300, "used": 99, "resets_at": "2026-12-24T11:00:00.000Z"}, {"minutes": 10080, "used": 60}]
+          },
+          {
+            "agent": "claude",
+            "account_id": "a5",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 300}]
+          },
+          {
+            "agent": "claude",
+            "account_id": "a6",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 300, "used": 50}]
+          }
+        ],
+        "sessions": [
+          {"id": "s1", "agent": "claude", "account_id": "a1", "state": "working", "account": "zebra"},
+          {"id": "s2", "agent": "claude", "account_id": "a2", "state": "working", "account": "Mouse"},
+          {"id": "s3", "agent": "claude", "account_id": "a3", "state": "working", "account": "ant"},
+          {"id": "s4", "agent": "claude", "account_id": "a4", "state": "working", "account": "Bear"},
+          {"id": "s5", "agent": "claude", "account_id": "a5", "state": "working", "account": "cat"},
+          {"id": "s6", "agent": "claude", "account_id": "a6", "state": "working", "account": "apple"}
+        ],
+        "settings": {},
+        "now": "2026-12-24T12:00:00.000Z",
+        "utc_offset": "+00:00"
+      },
+      "expected": [
+        {
+          "title": "Mouse",
+          "agent": "Claude Code",
+          "sessions": 1,
+          "read": "read 4 min ago",
+          "limits": [{"name": "5 hours", "text": "80% used", "used": 80}]
+        },
+        {
+          "title": "Bear",
+          "agent": "Claude Code",
+          "sessions": 1,
+          "read": "read 4 min ago",
+          "limits": [{"name": "5 hours", "text": "started again at 11:00, not read since"}, {"name": "Week", "text": "60% used", "used": 60}]
+        },
+        {
+          "title": "apple",
+          "agent": "Claude Code",
+          "sessions": 1,
+          "read": "read 4 min ago",
+          "limits": [{"name": "5 hours", "text": "50% used", "used": 50}]
+        },
+        {
+          "title": "zebra",
+          "agent": "Claude Code",
+          "sessions": 1,
+          "read": "read 4 min ago",
+          "limits": [{"name": "5 hours", "text": "10% used", "used": 10}, {"name": "Week", "text": "50% used", "used": 50}]
+        },
+        {"title": "ant", "agent": "Claude Code", "sessions": 1, "read": "read 4 min ago", "trouble": "No plan with limits"},
+        {"title": "cat", "agent": "Claude Code", "sessions": 1, "read": "read 4 min ago", "limits": [{"name": "5 hours", "text": "unknown"}]}
+      ]
+    },
+    {
+      "name": "by name",
+      "input": {
+        "usage": [
+          {
+            "agent": "claude",
+            "account_id": "a1",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 300, "used": 10}, {"minutes": 10080, "used": 50}]
+          },
+          {
+            "agent": "claude",
+            "account_id": "a2",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 300, "used": 80}]
+          },
+          {
+            "agent": "claude",
+            "account_id": "a3",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "trouble": "no_plan"
+          },
+          {
+            "agent": "claude",
+            "account_id": "a4",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 300, "used": 99, "resets_at": "2026-12-24T11:00:00.000Z"}, {"minutes": 10080, "used": 60}]
+          },
+          {
+            "agent": "claude",
+            "account_id": "a5",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 300}]
+          },
+          {
+            "agent": "claude",
+            "account_id": "a6",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 300, "used": 50}]
+          }
+        ],
+        "sessions": [
+          {"id": "s1", "agent": "claude", "account_id": "a1", "state": "working", "account": "zebra"},
+          {"id": "s2", "agent": "claude", "account_id": "a2", "state": "working", "account": "Mouse"},
+          {"id": "s3", "agent": "claude", "account_id": "a3", "state": "working", "account": "ant"},
+          {"id": "s4", "agent": "claude", "account_id": "a4", "state": "working", "account": "Bear"},
+          {"id": "s5", "agent": "claude", "account_id": "a5", "state": "working", "account": "cat"},
+          {"id": "s6", "agent": "claude", "account_id": "a6", "state": "working", "account": "apple"}
+        ],
+        "settings": {"order": "name"},
+        "now": "2026-12-24T12:00:00.000Z",
+        "utc_offset": "+00:00"
+      },
+      "expected": [
+        {"title": "ant", "agent": "Claude Code", "sessions": 1, "read": "read 4 min ago", "trouble": "No plan with limits"},
+        {
+          "title": "apple",
+          "agent": "Claude Code",
+          "sessions": 1,
+          "read": "read 4 min ago",
+          "limits": [{"name": "5 hours", "text": "50% used", "used": 50}]
+        },
+        {
+          "title": "Bear",
+          "agent": "Claude Code",
+          "sessions": 1,
+          "read": "read 4 min ago",
+          "limits": [{"name": "5 hours", "text": "started again at 11:00, not read since"}, {"name": "Week", "text": "60% used", "used": 60}]
+        },
+        {"title": "cat", "agent": "Claude Code", "sessions": 1, "read": "read 4 min ago", "limits": [{"name": "5 hours", "text": "unknown"}]},
+        {
+          "title": "Mouse",
+          "agent": "Claude Code",
+          "sessions": 1,
+          "read": "read 4 min ago",
+          "limits": [{"name": "5 hours", "text": "80% used", "used": 80}]
+        },
+        {
+          "title": "zebra",
+          "agent": "Claude Code",
+          "sessions": 1,
+          "read": "read 4 min ago",
+          "limits": [{"name": "5 hours", "text": "10% used", "used": 10}, {"name": "Week", "text": "50% used", "used": 50}]
+        }
+      ]
+    },
+    {
+      "name": "an order that is not known is the first one",
+      "input": {
+        "usage": [
+          {
+            "agent": "claude",
+            "account_id": "a1",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 300, "used": 10}, {"minutes": 10080, "used": 50}]
+          },
+          {
+            "agent": "claude",
+            "account_id": "a2",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 300, "used": 80}]
+          },
+          {
+            "agent": "claude",
+            "account_id": "a3",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "trouble": "no_plan"
+          },
+          {
+            "agent": "claude",
+            "account_id": "a4",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 300, "used": 99, "resets_at": "2026-12-24T11:00:00.000Z"}, {"minutes": 10080, "used": 60}]
+          },
+          {
+            "agent": "claude",
+            "account_id": "a5",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 300}]
+          },
+          {
+            "agent": "claude",
+            "account_id": "a6",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 300, "used": 50}]
+          }
+        ],
+        "sessions": [
+          {"id": "s1", "agent": "claude", "account_id": "a1", "state": "working", "account": "zebra"},
+          {"id": "s2", "agent": "claude", "account_id": "a2", "state": "working", "account": "Mouse"},
+          {"id": "s3", "agent": "claude", "account_id": "a3", "state": "working", "account": "ant"},
+          {"id": "s4", "agent": "claude", "account_id": "a4", "state": "working", "account": "Bear"},
+          {"id": "s5", "agent": "claude", "account_id": "a5", "state": "working", "account": "cat"},
+          {"id": "s6", "agent": "claude", "account_id": "a6", "state": "working", "account": "apple"}
+        ],
+        "settings": {"order": "mood"},
+        "now": "2026-12-24T12:00:00.000Z",
+        "utc_offset": "+00:00"
+      },
+      "expected": [
+        {
+          "title": "Mouse",
+          "agent": "Claude Code",
+          "sessions": 1,
+          "read": "read 4 min ago",
+          "limits": [{"name": "5 hours", "text": "80% used", "used": 80}]
+        },
+        {
+          "title": "Bear",
+          "agent": "Claude Code",
+          "sessions": 1,
+          "read": "read 4 min ago",
+          "limits": [{"name": "5 hours", "text": "started again at 11:00, not read since"}, {"name": "Week", "text": "60% used", "used": 60}]
+        },
+        {
+          "title": "apple",
+          "agent": "Claude Code",
+          "sessions": 1,
+          "read": "read 4 min ago",
+          "limits": [{"name": "5 hours", "text": "50% used", "used": 50}]
+        },
+        {
+          "title": "zebra",
+          "agent": "Claude Code",
+          "sessions": 1,
+          "read": "read 4 min ago",
+          "limits": [{"name": "5 hours", "text": "10% used", "used": 10}, {"name": "Week", "text": "50% used", "used": 50}]
+        },
+        {"title": "ant", "agent": "Claude Code", "sessions": 1, "read": "read 4 min ago", "trouble": "No plan with limits"},
+        {"title": "cat", "agent": "Claude Code", "sessions": 1, "read": "read 4 min ago", "limits": [{"name": "5 hours", "text": "unknown"}]}
+      ]
+    },
+    {
+      "name": "those of one name go by their agent and ID",
+      "input": {
+        "usage": [
+          {
+            "agent": "claude",
+            "account_id": "a2",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 300, "used": 5}]
+          },
+          {
+            "agent": "codex",
+            "account_id": "a1",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 300, "used": 5}]
+          },
+          {
+            "agent": "claude",
+            "account_id": "a1",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 300, "used": 5}]
+          }
+        ],
+        "sessions": [
+          {"id": "a", "agent": "claude", "account_id": "a1", "state": "working", "account": "work"},
+          {"id": "b", "agent": "claude", "account_id": "a2", "state": "working", "account": "Work"},
+          {"id": "c", "agent": "claude", "account_id": "a2", "state": "working", "account": "Work"},
+          {"id": "d", "agent": "codex", "account_id": "a1", "state": "working", "account": "work"}
+        ],
+        "settings": {},
+        "now": "2026-12-24T12:00:00.000Z",
+        "utc_offset": "+00:00"
+      },
+      "expected": [
+        {
+          "title": "work",
+          "agent": "Claude Code",
+          "sessions": 1,
+          "read": "read 4 min ago",
+          "limits": [{"name": "5 hours", "text": "5% used", "used": 5}]
+        },
+        {
+          "title": "Work",
+          "agent": "Claude Code",
+          "sessions": 2,
+          "read": "read 4 min ago",
+          "limits": [{"name": "5 hours", "text": "5% used", "used": 5}]
+        },
+        {"title": "work", "agent": "Codex", "sessions": 1, "read": "read 4 min ago", "limits": [{"name": "5 hours", "text": "5% used", "used": 5}]}
+      ]
+    },
+    {
+      "name": "without the limits of single models",
+      "why": "An account that has only such limits keeps them. What is left out does not count for the order.",
+      "input": {
+        "usage": [
+          {
+            "agent": "claude",
+            "account_id": "a1",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 300, "used": 10}, {"minutes": 10080, "scope": "Fable", "used": 90}]
+          },
+          {
+            "agent": "claude",
+            "account_id": "a2",
+            "account_place": "~/.b",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 10080, "scope": "Fable", "used": 20}]
+          },
+          {
+            "agent": "claude",
+            "account_id": "a3",
+            "account_place": "~/.c",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 300, "used": 15}]
+          }
+        ],
+        "sessions": [],
+        "settings": {"model_limits": false},
+        "now": "2026-12-24T12:00:00.000Z",
+        "utc_offset": "+00:00"
+      },
+      "expected": [
+        {
+          "title": "~/.b · laptop",
+          "agent": "Claude Code",
+          "sessions": 0,
+          "read": "read 4 min ago",
+          "limits": [{"name": "Week · Fable", "text": "20% used", "used": 20}]
+        },
+        {
+          "title": "~/.c · laptop",
+          "agent": "Claude Code",
+          "sessions": 0,
+          "read": "read 4 min ago",
+          "limits": [{"name": "5 hours", "text": "15% used", "used": 15}]
+        },
+        {
+          "title": "~/.claude · laptop",
+          "agent": "Claude Code",
+          "sessions": 0,
+          "read": "read 4 min ago",
+          "limits": [{"name": "5 hours", "text": "10% used", "used": 10}]
+        }
+      ]
+    },
+    {
+      "name": "only an account",
+      "input": {
+        "usage": [
+          {
+            "agent": "claude",
+            "account_id": "a1",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 300, "used": 4}]
+          },
+          {
+            "agent": "claude",
+            "account_id": "a2",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 300, "used": 3}]
+          },
+          {
+            "agent": "claude",
+            "account_id": "a3",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 300, "used": 2}]
+          },
+          {
+            "agent": "codex",
+            "account_id": "a4",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 300, "used": 1}]
+          }
+        ],
+        "sessions": [
+          {"id": "a", "agent": "claude", "account_id": "a1", "state": "working", "account": "work"},
+          {"id": "b", "agent": "claude", "account_id": "a2", "state": "working", "account": "home"},
+          {"id": "c", "agent": "codex", "account_id": "a4", "state": "working", "account": "work"}
+        ],
+        "settings": {"filter": {"account": {"include": ["work"]}}},
+        "now": "2026-12-24T12:00:00.000Z",
+        "utc_offset": "+00:00"
+      },
+      "expected": [
+        {
+          "title": "work",
+          "agent": "Claude Code",
+          "sessions": 1,
+          "read": "read 4 min ago",
+          "limits": [{"name": "5 hours", "text": "4% used", "used": 4}]
+        },
+        {"title": "work", "agent": "Codex", "sessions": 1, "read": "read 4 min ago", "limits": [{"name": "5 hours", "text": "1% used", "used": 1}]}
+      ]
+    },
+    {
+      "name": "without an account and an agent",
+      "input": {
+        "usage": [
+          {
+            "agent": "claude",
+            "account_id": "a1",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 300, "used": 4}]
+          },
+          {
+            "agent": "claude",
+            "account_id": "a2",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 300, "used": 3}]
+          },
+          {
+            "agent": "claude",
+            "account_id": "a3",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 300, "used": 2}]
+          },
+          {
+            "agent": "codex",
+            "account_id": "a4",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 300, "used": 1}]
+          }
+        ],
+        "sessions": [
+          {"id": "a", "agent": "claude", "account_id": "a1", "state": "working", "account": "work"},
+          {"id": "b", "agent": "claude", "account_id": "a2", "state": "working", "account": "home"},
+          {"id": "c", "agent": "codex", "account_id": "a4", "state": "working", "account": "work"}
+        ],
+        "settings": {"filter": {"account": {"exclude": ["work"]}, "agent": {"exclude": ["codex"]}}},
+        "now": "2026-12-24T12:00:00.000Z",
+        "utc_offset": "+00:00"
+      },
+      "expected": [
+        {
+          "title": "home",
+          "agent": "Claude Code",
+          "sessions": 1,
+          "read": "read 4 min ago",
+          "limits": [{"name": "5 hours", "text": "3% used", "used": 3}]
+        },
+        {
+          "title": "~/.claude · laptop",
+          "agent": "Claude Code",
+          "sessions": 0,
+          "read": "read 4 min ago",
+          "limits": [{"name": "5 hours", "text": "2% used", "used": 2}]
+        }
+      ]
+    },
+    {
+      "name": "only those without a name",
+      "input": {
+        "usage": [
+          {
+            "agent": "claude",
+            "account_id": "a1",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 300, "used": 4}]
+          },
+          {
+            "agent": "claude",
+            "account_id": "a2",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 300, "used": 3}]
+          },
+          {
+            "agent": "claude",
+            "account_id": "a3",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 300, "used": 2}]
+          },
+          {
+            "agent": "codex",
+            "account_id": "a4",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 300, "used": 1}]
+          }
+        ],
+        "sessions": [
+          {"id": "a", "agent": "claude", "account_id": "a1", "state": "working", "account": "work"},
+          {"id": "b", "agent": "claude", "account_id": "a2", "state": "working", "account": "home"},
+          {"id": "c", "agent": "codex", "account_id": "a4", "state": "working", "account": "work"}
+        ],
+        "settings": {"filter": {"account": {"include": [""]}}},
+        "now": "2026-12-24T12:00:00.000Z",
+        "utc_offset": "+00:00"
+      },
+      "expected": [
+        {
+          "title": "~/.claude · laptop",
+          "agent": "Claude Code",
+          "sessions": 0,
+          "read": "read 4 min ago",
+          "limits": [{"name": "5 hours", "text": "2% used", "used": 2}]
+        }
+      ]
+    },
+    {
+      "name": "nothing else of a filter counts",
+      "why": "A limit is of no session.",
+      "input": {
+        "usage": [
+          {
+            "agent": "claude",
+            "account_id": "a1",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 300, "used": 4}]
+          },
+          {
+            "agent": "claude",
+            "account_id": "a2",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 300, "used": 3}]
+          },
+          {
+            "agent": "claude",
+            "account_id": "a3",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 300, "used": 2}]
+          },
+          {
+            "agent": "codex",
+            "account_id": "a4",
+            "account_place": "~/.claude",
+            "machine": "laptop",
+            "taken_at": "2026-12-24T11:56:00.000Z",
+            "limits": [{"minutes": 300, "used": 1}]
+          }
+        ],
+        "sessions": [
+          {"id": "a", "agent": "claude", "account_id": "a1", "state": "working", "account": "work"},
+          {"id": "b", "agent": "claude", "account_id": "a2", "state": "working", "account": "home"},
+          {"id": "c", "agent": "codex", "account_id": "a4", "state": "working", "account": "work"}
+        ],
+        "settings": {"filter": {"project": {"include": ["example/shop"]}, "state": {"exclude": ["working"]}, "max_age_seconds": 3600}},
+        "now": "2026-12-24T12:00:00.000Z",
+        "utc_offset": "+00:00"
+      },
+      "expected": [
+        {
+          "title": "work",
+          "agent": "Claude Code",
+          "sessions": 1,
+          "read": "read 4 min ago",
+          "limits": [{"name": "5 hours", "text": "4% used", "used": 4}]
+        },
+        {
+          "title": "home",
+          "agent": "Claude Code",
+          "sessions": 1,
+          "read": "read 4 min ago",
+          "limits": [{"name": "5 hours", "text": "3% used", "used": 3}]
+        },
+        {
+          "title": "~/.claude · laptop",
+          "agent": "Claude Code",
+          "sessions": 0,
+          "read": "read 4 min ago",
+          "limits": [{"name": "5 hours", "text": "2% used", "used": 2}]
+        },
+        {"title": "work", "agent": "Codex", "sessions": 1, "read": "read 4 min ago", "limits": [{"name": "5 hours", "text": "1% used", "used": 1}]}
+      ]
+    },
+    {
+      "name": "nothing was read",
+      "input": {
+        "usage": [],
+        "sessions": [
+          {"id": "a", "agent": "claude", "account_id": "a1", "state": "working", "account": "work"},
+          {"id": "b", "agent": "claude", "account_id": "a2", "state": "working", "account": "home"},
+          {"id": "c", "agent": "codex", "account_id": "a4", "state": "working", "account": "work"}
+        ],
+        "settings": {},
+        "now": "2026-12-24T12:00:00.000Z",
+        "utc_offset": "+00:00"
+      },
+      "expected": []
+    }
+  ]
+}
