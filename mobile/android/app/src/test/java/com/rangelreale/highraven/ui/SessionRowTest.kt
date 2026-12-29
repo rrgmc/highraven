@@ -205,8 +205,8 @@ class SessionRowTest {
         has(said("claude:links", count), "13 of 20 done, ~30 min left")
         // It is only of the work that follows a wait.
         val waits = sample("claude:links").let { it.copy(progress = it.progress?.copy(etaSeconds = 1800, after = "!123 merges")) }
-        has(said(waits, withAccounts(SessionLook())), "13/20 · ~30 min left after !123 merges · The pages about maps · 10 min")
-        has(said(waits, withAccounts(count)), "13 of 20 done, ~30 min left after !123 merges")
+        has(said(waits, withAccounts(SessionLook())), "13/20 · ∞ + 30 min left after !123 merges · The pages about maps · 10 min")
+        has(said(waits, withAccounts(count)), "13 of 20 done, ∞ + 30 min left after !123 merges")
         // The percentage and the time left stand out from the rest of their line, but not once they are old.
         fun marked(one: Session): List<String> {
             show(one, withAccounts(SessionLook()))

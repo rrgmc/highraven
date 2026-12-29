@@ -369,6 +369,11 @@ public enum Texts {
     /// The least that it takes, as more may follow: ">3 min".
     public static func leastLeft(seconds: Int) -> String { ">" + duration(seconds: seconds) }
 
+    /// Of the work that follows a wait whose end nobody knows: "∞ + 3 min".
+    public static func waitLeft(seconds: Int) -> String {
+        "∞ + " + checksLeft(seconds: seconds).trimmingPrefix("~")
+    }
+
     /// Of a filter: "last 24 h".
     public static func maxAge(_ age: Duration) -> String {
         let seconds = age.wholeSeconds

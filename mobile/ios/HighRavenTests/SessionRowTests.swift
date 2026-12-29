@@ -129,7 +129,7 @@ extension WindowTests {
             var links = try session("claude:links")
             links.progress?.after = "!123 merges"
             let shown = try #require(links.shownProgress(now: moment.now))
-            #expect(shown.numbers == "~65% 13/20 · ~40 min left", "\(shown.numbers)")
+            #expect(shown.numbers == "~65% 13/20 · ∞ + 40 min left", "\(shown.numbers)")
             #expect(!shown.spoken(moment, hasStep: false).contains("!123") && shown.spoken(moment).contains("!123"))
             // One that has only a text has no line.
             links.progress = SessionProgress(json: ["now": .text("The pages about maps")])

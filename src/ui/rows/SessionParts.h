@@ -185,7 +185,8 @@ public:
     static bool hasProgressNumbers(const ShownProgress &shown);
     // What the numbers take, without the step.
     static int progressNumbersWidth(const RowStyle &style, const ShownProgress &shown);
-    // "~45 min", or ">28 min" when more work may follow. Empty when it is not known.
+    // "~45 min", ">28 min" when more work may follow, or "∞ + 45 min" when it begins after a wait
+    // that nobody knows the end of. Empty when it is not known.
     static QString timeLeft(const ShownProgress &shown);
     // "The time left starts after !123 merges." Empty when it runs already.
     static QString leftStarts(const QString &after);

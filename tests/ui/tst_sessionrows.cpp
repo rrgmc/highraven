@@ -1575,8 +1575,9 @@ private slots:
         QVERIFY(find("~40 min") && !find("~45 min"));
         // It is only of the work that follows a wait, so it has not begun.
         progress.after = "!123 merges";
-        QVERIFY(find("~45 min") && find("after !123 merges") && find("Accounts page"));
-        QVERIFY2(find({})->toolTip.contains("The time left starts after !123 merges."),
+        QVERIFY(find("∞ + 45 min") && find("after !123 merges") && find("Accounts page"));
+        QVERIFY2(find({})->toolTip.contains("Time left: ∞ + 45 min") &&
+                     find({})->toolTip.contains("The time left starts after !123 merges."),
                  qPrintable(find({})->toolTip));
         progress.after.clear();
         QVERIFY(!find("after !123 merges"));
