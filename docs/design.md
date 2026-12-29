@@ -801,7 +801,7 @@ The choices that earlier versions saved are [converted](#settings-of-earlier-ver
   "layouts": [ // with the built-in ones only when they were changed
     { "id": "…", "name": "Mine", "choices": {
         "status": "symbol_and_label", // or "label", "symbol"
-        "title": "beside", // or "below", "below_with_status"
+        "title": "beside", // or "below"
         "project": "name", "account": "name", "agent": "icon", "machine": "hidden", // each: one of these
         "pills": "right", // or "left"
         "progress": "line", // or "numbers" (the bar and numbers, without text), "count", "hidden"
