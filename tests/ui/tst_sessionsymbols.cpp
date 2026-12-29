@@ -224,8 +224,9 @@ private slots:
         }
     }
 
-    // With the title on a line of its own, the status can be before it.
-    void statusByTitle()
+    // With the title on a line of its own, the circle is before it when the label is above. The
+    // first line always has something of the status, so that it is never empty at the left.
+    void statusAboveTitle()
     {
         start({{"group", QJsonArray()}});
         session = live->data().find(two->key())->session;
@@ -253,22 +254,25 @@ private slots:
         };
         using Lines = std::pair<QStringList, QStringList>;
         setAside();
-        QCOMPARE(lines(1400), (Lines{{"Set aside"}, {"Needs you"}}));
-        QCOMPARE(lines(500), (Lines{{"Set aside"}, {"circle"}}));
-        QCOMPARE(lines(200), (Lines{{"square"}, {"circle"}}));
-        QVERIFY(part(1400, "Needs you").rect.right() < part(1400, "Second").rect.left());
+        QCOMPARE(lines(1400), (Lines{{"Set aside", "Needs you"}, {}}));
+        QCOMPARE(lines(500), (Lines{{"circle", "Set aside"}, {}}));
+        QCOMPARE(lines(200), (Lines{{"square"}, {}}));
         look.status = Status::SymbolAndLabel;
         for (const int width : {1400, 500})
             QCOMPARE(lines(width), (Lines{{"Set aside"}, {"circle"}}));
+        QCOMPARE(lines(200), (Lines{{"square"}, {}})); // no room for a label
         const int height = heightAt(1400);
 
         // The status says the same: in words above, but not as a second symbol.
         become(SessionState::Finished);
         for (const int width : {1400, 500})
             QCOMPARE(lines(width), (Lines{{"Finished"}, {"circle"}}));
+        QCOMPARE(lines(200), (Lines{{"circle"}, {}}));
+        look.status = Status::Label;
+        QCOMPARE(lines(1400), (Lines{{"Finished"}, {}}));
         look.status = Status::Symbol;
         for (const int width : {1400, 500, 200})
-            QCOMPARE(lines(width), (Lines{{}, {"circle"}}));
+            QCOMPARE(lines(width), (Lines{{"circle"}, {}}));
         QCOMPARE(heightAt(1400), height);
 
         // Beside the title there is one line.

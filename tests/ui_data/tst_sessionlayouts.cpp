@@ -26,7 +26,6 @@ std::vector<std::pair<QString, SessionLook>> eachChoice()
     return {{"status", {.status = Status::Label}},
             {"status", {.status = Status::Symbol}},
             {"title", {.title = SessionLook::Title::Beside}},
-            {"title", {.title = SessionLook::Title::Below}},
             {"project", {.project = Field::Icon}},
             {"project", {.project = Field::Hidden}},
             {"account", {.account = Field::Hidden}},
@@ -112,6 +111,69 @@ private slots:
         }
     }
 
+    // Version 1.14 had a look for the state and one for the status, and a third place for the
+    // title.
+    void readsTheChoicesOf114_data()
+    {
+        using Title = SessionLook::Title;
+        QTest::addColumn<QByteArray>("json");
+        QTest::addColumn<SessionLook::Status>("status");
+        QTest::addColumn<SessionLook::Title>("title");
+        const auto row = [](const char *name, const QByteArray &json, Status status, Title title) {
+            QTest::newRow(name) << json << status << title;
+        };
+        row("as in Full", R"({"state": "symbol", "status": "label", "title": "below_with_state"})",
+            Status::SymbolAndLabel, Title::Below);
+        row("pills at the right",
+            R"({"state": "symbol", "status": "label", "title": "below_with_state",
+                "pills": "right"})",
+            Status::SymbolAndLabel, Title::Below);
+        row("title beside", R"({"state": "symbol", "status": "label", "title": "beside"})",
+            Status::SymbolAndLabel, Title::Beside);
+        row("labels after the pills",
+            R"({"state": "label", "status": "label", "title": "below_with_state",
+                "pills": "left"})",
+            Status::Label, Title::Below);
+        // Nothing would be at the left of the first line.
+        row("labels, pills at the right",
+            R"({"state": "label", "status": "label", "title": "below_with_state",
+                "pills": "right"})",
+            Status::Label, Title::Beside);
+        row("symbols, no pills",
+            R"({"state": "symbol", "status": "symbol", "title": "below_with_state",
+                "project": "hidden", "account": "hidden", "agent": "hidden",
+                "machine": "hidden"})",
+            Status::Symbol, Title::Beside);
+        row("the state in words", R"({"state": "label", "status": "symbol", "title": "below"})",
+            Status::Label, Title::Below);
+        // Of the versions between 1.14 and the next.
+        row("after the status",
+            R"({"status": "label", "title": "below_with_status", "pills": "right"})", Status::Label,
+            Title::Beside);
+        row("circle after the status",
+            R"({"status": "symbol_and_label", "title": "below_with_status", "pills": "right"})",
+            Status::SymbolAndLabel, Title::Below);
+    }
+
+    void readsTheChoicesOf114()
+    {
+        QFETCH(const QByteArray, json);
+        QFETCH(const SessionLook::Status, status);
+        QFETCH(const SessionLook::Title, title);
+        const QJsonObject stored = jsonOf(json);
+        const SessionLook look = SessionLook::fromJson(stored);
+        QCOMPARE(look.status, status);
+        QCOMPARE(look.title, title);
+        // It is written as it was read, also after another change.
+        QVERIFY(!look.toJson(stored).contains("state"));
+        QCOMPARE(SessionLook::fromJson(look.toJson(stored)), look);
+        for (const Status other : {Status::Label, Status::Symbol, Status::SymbolAndLabel}) {
+            SessionLook changed = look;
+            changed.status = other;
+            QCOMPARE(SessionLook::fromJson(changed.toJson(stored)), changed);
+        }
+    }
+
     // Each looks different. They keep their names, and cannot go.
     void builtIn()
     {
@@ -136,7 +198,7 @@ private slots:
         for (const SessionLayout &layout : set.layouts()) {
             const bool isFull = layout.id == "full";
             QCOMPARE(layout.look.title,
-                     isFull ? SessionLook::Title::BelowWithStatus : SessionLook::Title::Beside);
+                     isFull ? SessionLook::Title::Below : SessionLook::Title::Beside);
             QCOMPARE(layout.look.pills,
                      isFull ? SessionLook::Pills::Left : SessionLook::Pills::Right);
         }

@@ -27,8 +27,7 @@ constexpr auto valuesOf(SessionLook::Status)
 constexpr auto valuesOf(SessionLook::Title)
 {
     using enum SessionLook::Title;
-    return std::array{Named{Beside, "beside"_L1}, Named{Below, "below"_L1},
-                      Named{BelowWithStatus, "below_with_status"_L1}};
+    return std::array{Named{Beside, "beside"_L1}, Named{Below, "below"_L1}};
 }
 
 constexpr auto valuesOf(SessionLook::Field)
@@ -172,6 +171,33 @@ QJsonObject jsonOf(const Look &look, const QJsonObject &stored)
     return json;
 }
 
+// The choices of version 1.14, as the ones that took their place. It had a look for the agent's
+// state and another for the status, and a title could be on its own line with the state before it.
+//
+// The status is one now. As a label alone or a circle alone before such a title, it would leave
+// nothing at the left of the first line. The title goes beside it there, unless the pills begin
+// that line. A title "after the status" was never in a release, and is read in the same way.
+QJsonObject withOneStatus(QJsonObject json)
+{
+    if (const QJsonValue state = json.take("state"_L1); state == "label"_L1)
+        json.insert("status"_L1, "label"_L1);
+    else if (state == "symbol"_L1 && json.value("status"_L1) == "label"_L1)
+        json.insert("status"_L1, "symbol_and_label"_L1);
+
+    const QJsonValue title = json.value("title"_L1);
+    if (title != "below_with_state"_L1 && title != "below_with_status"_L1)
+        return json;
+    using enum SessionLook::Field;
+    const auto look = lookFrom<SessionLook>(json);
+    const bool hasPills = look.project != Hidden || look.account != Hidden ||
+                          look.agent != Hidden || look.machine != Hidden;
+    const bool isFilled = look.status == SessionLook::Status::SymbolAndLabel ||
+                          (look.pills == SessionLook::Pills::Left && hasPills);
+    json.insert("title"_L1,
+                written(isFilled ? SessionLook::Title::Below : SessionLook::Title::Beside));
+    return json;
+}
+
 } // namespace
 
 std::optional<int> SessionLook::mostBranches() const
@@ -201,12 +227,12 @@ SymbolLook SessionLook::symbols() const
 
 SessionLook SessionLook::fromJson(const QJsonObject &json)
 {
-    return lookFrom<SessionLook>(json);
+    return lookFrom<SessionLook>(withOneStatus(json));
 }
 
 QJsonObject SessionLook::toJson(const QJsonObject &stored) const
 {
-    return jsonOf(*this, stored);
+    return jsonOf(*this, withOneStatus(stored));
 }
 
 RowsLook RowsLook::fromJson(const QJsonObject &json)

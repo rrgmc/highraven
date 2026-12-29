@@ -1611,6 +1611,20 @@ struct Pictures {
         left.title = SessionLook::Title::Beside;
         testing::useLook(panels.data, left);
         take(window, "sessions-pills-left-beside");
+        // The title below, with each look of the status and both places of the pills.
+        for (const auto &[status, name] :
+             {std::pair{Status::Label, "label"}, std::pair{Status::Symbol, "circle"},
+              std::pair{Status::SymbolAndLabel, "both"}}) {
+            for (const bool isLeft : {true, false}) {
+                testing::useLook(panels.data, {.status = status,
+                                               .pills = isLeft ? SessionLook::Pills::Left
+                                                               : SessionLook::Pills::Right,
+                                               .summary = false});
+                take(window, QStringLiteral("sessions-below-%1-%2")
+                                 .arg(QLatin1StringView(name),
+                                      isLeft ? QStringLiteral("left") : QStringLiteral("right")));
+            }
+        }
         window.resize(560, 800);
         testing::useLook(panels.data, inWords);
         take(window, "sessions-work-narrow");
