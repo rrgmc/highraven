@@ -153,9 +153,10 @@ public:
     virtual QStringList appPlaces() const { return {}; }
     virtual QStringList selectionFiles(const QStringList &, const QString &) const { return {}; }
     virtual std::optional<Selection> selectionIn(const QByteArray &) const { return std::nullopt; }
-    // The title that the agent itself shows for a session, where only a file of its own has it.
-    // Asked in another thread. Empty while there is none.
-    virtual QString titleOf(const QString &) const { return {}; }
+    // The title that the agent itself shows for a session, by its ID and its transcript, where a
+    // file of its own has it before a hook says it, or no hook does. Asked in another thread.
+    // Empty while there is none.
+    virtual QString titleOf(const QString &, const QString &) const { return {}; }
     // The session that a command runs in, as the agent's shells say it, or empty.
     virtual QString sessionOfShell() const = 0;
     // Whether our skills, which have a session write its own summary or progress, work in it.
