@@ -903,13 +903,14 @@ SessionDelegate::AfterTitle SessionDelegate::afterTitle(const RowLine &line, con
     const SessionLook &look = m_model.look();
     const Time now = m_context.asOf();
     AfterTitle after{.tags = SessionParts::tagsOf(session)};
-    // Where the pull requests are beside the title too, their chips say it.
+    // Where the pull requests are beside the title too, their chips say that they are merged. None
+    // says that one is ready.
     const SessionParts::RepoLook repos(look);
     const bool hasPullsBeside = sessionlines::hasPullsBeside(look);
-    if (!hasPullsBeside || !SessionParts::hasPulls(session, repos, now)) {
-        if (auto merged = SessionParts::mergedTag(session))
-            after.tags.push_back(*std::move(merged));
-    }
+    const bool isSaidBeside = workBadge(session) == WorkStatus::Kind::Merged && hasPullsBeside &&
+                              SessionParts::hasPulls(session, repos, now);
+    if (auto work = SessionParts::workTag(session); work && !isSaidBeside)
+        after.tags.push_back(*std::move(work));
     // In a column of its own it is not here too.
     const auto count =
         look.hasProgressLine()

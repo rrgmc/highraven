@@ -36,7 +36,7 @@ import Testing
         let session = Session(json: one.input.object("session"))
         var said: JSONObject = ["status": .object(session.status.json), "depends_on_me": .bool(session.dependsOnMe)]
         said["work"] = session.work.map { .object($0.json) }
-        if session.isFinishedAndMerged { said["finished_and_merged"] = .bool(true) }
+        said["work_badge"] = session.workBadge.map { .text($0.rawValue) }
         one.expect(.object(said))
     }
 }

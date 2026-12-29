@@ -834,8 +834,10 @@ void SessionView::show(const SessionPointer &known)
             line.text(waits, Look::SmallDim);
         for (const SessionParts::Tag &tag : SessionParts::tagsOf(of))
             SessionParts::addTag(line, tag);
-        if (const auto merged = SessionParts::mergedTag(of))
-            SessionParts::addTag(line, *merged);
+        // One that is ready to merge is said in words before.
+        if (const auto work = SessionParts::workTag(of);
+            work && workBadge(of) == WorkStatus::Kind::Merged)
+            SessionParts::addTag(line, *work);
         if (of.category.id != 0)
             SessionParts::addTag(line, SessionParts::categoryTag(of.category));
         // At the end, as it goes once the session counts as seen, which is soon.

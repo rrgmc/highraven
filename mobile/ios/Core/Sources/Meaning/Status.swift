@@ -49,9 +49,13 @@ extension Session {
     /// not"). How its pull requests or branch stand never counts.
     public var dependsOnMe: Bool { !isLeftOut && ((isStuck && state != .ended) || status.kind.needsMe) }
 
-    /// Whether its turn is over, all its pull requests are merged and none is open. It tells such a one
-    /// from a session that finished only for now. The status is "Finished" for both.
-    public var isFinishedAndMerged: Bool { status.kind == .finished && work?.kind == .merged }
+    /// What the badge beside a finished session says of its work: `readyToMerge` once it left it so, or
+    /// `merged`, with all its pull requests merged and none open. Nil for any other. It tells these from a
+    /// session that finished only for now, as the status is "Finished" for all.
+    public var workBadge: WorkKind? {
+        guard status.kind == .finished, let work, work.isLeft else { return nil }
+        return work.kind == .readyToMerge || work.kind == .merged ? work.kind : nil
+    }
 
     /// It still waits, and does not count as one that needs me until it asks something new.
     public var isSetAside: Bool { status.kind == .setAside }

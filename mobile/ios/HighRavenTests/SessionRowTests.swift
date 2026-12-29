@@ -369,6 +369,15 @@ extension WindowTests {
             #expect(try await said("claude:map", hidingAll).localizedCaseInsensitiveContains("possibly stuck"))
         }
 
+        @Test func oneThatIsReadyToMergeSaysSo() async throws {
+            var session = try session("claude:invoice")
+            let ready = try await said(session, listLook(hidingAll))
+            #expect(ready.contains("Finished") && ready.contains("Ready to merge"), "\(ready)")
+            // It may still merge it.
+            session.work?.isLeft = false
+            #expect(try await !said(session, listLook(hidingAll)).contains("Ready to merge"))
+        }
+
         @Test func oneThatFinishedWithAllMergedSaysSo() async throws {
             var session = try session("claude:start")
             let merged = try await said(session, listLook(hidingAll))

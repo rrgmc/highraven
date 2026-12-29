@@ -84,7 +84,7 @@ private struct SymbolAlone: View {
     }
 }
 
-/// Possibly stuck, failing checks, merged, stale and archived.
+/// Possibly stuck, failing checks, ready to merge, merged, stale and archived.
 struct AttentionBadges: View {
     let session: Session
 
@@ -95,7 +95,8 @@ struct AttentionBadges: View {
         if session.forge.hasFailingChecks && !isUnderWay {
             Badge("Checks failing", .bad)
         }
-        if session.isFinishedAndMerged { Badge("Merged", .merged) }
+        if session.workBadge == .readyToMerge { Badge("Ready to merge", .good) }
+        if session.workBadge == .merged { Badge("Merged", .merged) }
         if session.isStale { Badge("Stale", .neutral) }
         if session.isArchived { Badge(Texts.hidden, .neutral) }
     }
