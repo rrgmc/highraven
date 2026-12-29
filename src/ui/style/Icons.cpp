@@ -213,6 +213,10 @@ void draw(QPainter *p, Icon which)
         p->drawEllipse(QPointF(8, 8), 5.4, 5.4);
         dot(p, QPointF(8, 8), 2.2);
         break;
+    case Icon::ActiveNow: // a bolt
+        p->drawPolygon(
+            line({{9.4, 1.8}, {3.4, 9.2}, {7.4, 9.2}, {6.6, 14.2}, {12.6, 6.8}, {8.6, 6.8}}));
+        break;
     case Icon::Tasks: // a list with one done and one to do
         p->drawPolyline(line({{2, 4.6}, {3.6, 6.2}, {6.4, 2.8}}));
         p->drawLine(QPointF(9, 4.6), QPointF(14, 4.6));

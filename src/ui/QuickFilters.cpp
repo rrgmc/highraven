@@ -46,6 +46,10 @@ struct QuickField {
     QString id; // as it is saved
     QString name;
     icons::Icon icon;
+    // For a field of one value: a click goes on from "any" to "only this" to "not this", with no
+    // list to open.
+    QString onlyValue = {};
+    QString hint = {}; // what it means, for the tooltip
 };
 
 QuickField fieldOf(GroupLevel level, icons::Icon icon)
@@ -137,6 +141,10 @@ public:
             AppStyle::setRaised(this);
         setFocusPolicy(Qt::TabFocus);
         connect(this, &QToolButton::clicked, this, [this] {
+            if (!m_field.onlyValue.isEmpty()) {
+                chooseNext();
+                return;
+            }
             if (!m_popup)
                 m_popup = new QuickFilterPopup(m_data, m_field, this);
             m_popup->show();
@@ -158,8 +166,10 @@ public:
             fontMetrics().elidedText(shown, Qt::ElideRight, kWidestText).replace(u'&', "&&"_L1));
         setAccessibleName(isChosen() ? QuickFilters::tr("Quick filter, %1: %2").arg(name, chosen)
                                      : QuickFilters::tr("Quick filter, %1").arg(name));
-        setToolTip(dialogs::plainToolTip(isChosen() ? QuickFilters::tr("%1: %2").arg(name, chosen)
-                                                    : name));
+        QString tip = isChosen() ? QuickFilters::tr("%1: %2").arg(name, chosen) : name;
+        if (!m_field.hint.isEmpty())
+            tip += u'\n' + m_field.hint;
+        setToolTip(dialogs::plainToolTip(tip));
         update();
     }
 
@@ -184,7 +194,8 @@ protected:
     void initStyleOption(QStyleOptionToolButton *option) const override
     {
         QToolButton::initStyleOption(option);
-        option->features |= QStyleOptionToolButton::HasMenu; // the arrow
+        if (m_field.onlyValue.isEmpty())
+            option->features |= QStyleOptionToolButton::HasMenu; // the arrow
         if (isChosen())
             option->state |= QStyle::State_On;
     }
@@ -198,6 +209,20 @@ protected:
     }
 
 private:
+    void chooseNext()
+    {
+        SessionFilter filter = m_data.quickFilter();
+        SessionFilter::Field &field = filter.*m_field.member;
+        const QStringList one{m_field.onlyValue};
+        if (field.isEmpty())
+            field.include = one;
+        else if (field.exclude.isEmpty())
+            field = {{}, one};
+        else
+            field = {};
+        m_data.setQuickFilter(filter);
+    }
+
     CollectorData &m_data;
     const QuickField m_field;
     QPointer<QuickFilterPopup> m_popup;
@@ -227,6 +252,10 @@ QuickFilters::QuickFilters(CollectorData &data, ToolBarLook look, QWidget *paren
     add(fieldOf(GroupLevel::Account, icons::Icon::Account));
     add(fieldOf(GroupLevel::Category, icons::Icon::Category));
     add(fieldOf(GroupLevel::Status, icons::Icon::Status));
+    add({&SessionFilter::active, u"active"_s, texts::activeNow(), icons::Icon::ActiveNow,
+         QString::fromLatin1(kActiveNow),
+         tr("It works on a turn, a subagent runs, or its task in the background was heard of in "
+            "the last 10 minutes.\nClick to show only these. Click again to leave them out.")});
     m_marks = add({&SessionFilter::switches, u"switches"_s, tr("Marked as"), icons::Icon::Marks});
     m_agents = add(fieldOf(GroupLevel::Agent, icons::Icon::Agent));
     m_clear = new QToolButton(this);
