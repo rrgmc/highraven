@@ -48,8 +48,8 @@ int rankOf(SessionState state)
     return 7;
 }
 
-// The order of the status groups: what is mine to do first, then what goes on without me. The
-// kinds are in this order, and leave room after each for a group that is no status.
+// The order of the status groups: what needs me first, then what goes on without me. The kinds are
+// in this order, and leave room after each for a group that is no status.
 int rankOf(SessionStatus::Kind kind)
 {
     return int(kind) * 2;
@@ -100,8 +100,8 @@ int partOf(const Session &session, const SessionListSettings &settings)
 // Whether there is nothing left to do in it, for me or for the agent.
 bool isFinished(SessionStatus::Kind kind)
 {
-    return kind == SessionStatus::Kind::ReadyToArchive || kind == SessionStatus::Kind::Merged ||
-           kind == SessionStatus::Kind::Idle || kind == SessionStatus::Kind::Ended;
+    return kind == SessionStatus::Kind::Finished || kind == SessionStatus::Kind::Idle ||
+           kind == SessionStatus::Kind::Ended;
 }
 
 class Order
@@ -316,7 +316,7 @@ private:
             return session.isApart() ? "attention:"_L1 + session.attention->level
                                      : toText(session.status.kind);
         case GroupLevel::State:
-            return toText(asSeen(session.state));
+            return toText(session.state);
         case GroupLevel::Attention:
             return session.attention ? session.attention->level : QString();
         case GroupLevel::Agent:
@@ -354,8 +354,8 @@ private:
             group.rank = statusRankOf(session);
             break;
         case GroupLevel::State:
-            header.label = texts::state(asSeen(session.state));
-            group.rank = rankOf(asSeen(session.state));
+            header.label = texts::state(session.state);
+            group.rank = rankOf(session.state);
             break;
         case GroupLevel::Attention: {
             nameByLevel(header, session);

@@ -798,7 +798,7 @@ private slots:
         QVERIFY(SessionParts::statusToolTip(stopped, live->now()).contains("You stopped it"));
         const QString offer = "offers to archive itself in Claude";
         QVERIFY(!SessionParts::statusToolTip(stopped, live->now()).contains(offer));
-        stopped.status = {.kind = SessionStatus::Kind::ReadyToArchive};
+        stopped.offersArchive = true;
         QVERIFY(SessionParts::statusToolTip(stopped, live->now()).contains(offer));
         for (const SessionLook &asked : looks) {
             look(asked);

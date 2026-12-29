@@ -78,7 +78,7 @@
     },
     {
       "name": "the status as it is written",
-      "input": {"search": "ready to", "session": {"id": "claude:a", "state": "finished", "status": {"kind": "ready_to_merge"}}},
+      "input": {"search": "finish", "session": {"id": "claude:a", "state": "finished", "status": {"kind": "finished"}}},
       "expected": true
     },
     {

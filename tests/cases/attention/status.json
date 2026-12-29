@@ -24,8 +24,8 @@
     },
     {
       "name": "a level that the app does not know",
-      "input": {"session": {"id": "claude:a", "state": "error", "status": {"kind": "needs_you"}, "attention": {"level": "background", "since": "2026-12-06T12:00:00.000Z", "counts": true, "dimmed": false}}},
-      "expected": {"status": {"kind": "needs_you"}, "depends_on_me": true}
+      "input": {"session": {"id": "claude:a", "state": "error", "status": {"kind": "failed"}, "attention": {"level": "background", "since": "2026-12-06T12:00:00.000Z", "counts": true, "dimmed": false}}},
+      "expected": {"status": {"kind": "failed"}, "depends_on_me": true}
     },
     {
       "name": "a favorite with a question",
@@ -35,8 +35,8 @@
     },
     {
       "name": "a favorite that is merged",
-      "input": {"session": {"id": "claude:a", "state": "finished", "status": {"kind": "merged"}, "switches": ["favorite"]}},
-      "expected": {"status": {"kind": "merged"}, "depends_on_me": false}
+      "input": {"session": {"id": "claude:a", "state": "finished", "status": {"kind": "finished"}, "switches": ["favorite"]}},
+      "expected": {"status": {"kind": "finished"}, "depends_on_me": false}
     }
   ]
 }
