@@ -15,14 +15,12 @@ struct CountsView: View {
             // With other groups there is no such one.
             if let open = look.openGroups[id], open.place.levels == settings.group {
                 VStack(spacing: 0) {
-                    GroupBar(name: open.name) { look.openGroups[id] = nil }
+                    GroupBar(group: open) { look.openGroups[id] = nil }
                     SessionsOfGroup(shown: shown, settings: settings, inside: open.place)
                         .id(GroupList(settings: settings, place: open.place))
                 }
             } else {
-                CountsBoard(shown: shown, settings: settings) { path, name in
-                    look.openGroups[id] = OpenGroup(place: GroupPlace(levels: settings.group, path: path), name: name)
-                }
+                CountsBoard(shown: shown, settings: settings) { look.openGroups[id] = $0 }
             }
         }
         .task(id: settings.archived) {
@@ -38,7 +36,7 @@ struct CountsView: View {
 
 /// What the list below is of, and the way back.
 private struct GroupBar: View {
-    let name: String
+    let group: OpenGroup
     let back: () -> Void
 
     var body: some View {
@@ -48,7 +46,11 @@ private struct GroupBar: View {
                     .font(.body.weight(.semibold))
                     .foregroundStyle(.tint)
                     .accessibilityHidden(true)
-                Text(name).font(.headline).atMost(2).multilineTextAlignment(.leading)
+                Text(group.name)
+                    .font(.headline)
+                    .atMost(2)
+                    .multilineTextAlignment(.leading)
+                    .accessibilityLabel(group.fullName)
             }
             .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
             .padding(.horizontal, 16)
@@ -92,7 +94,7 @@ private struct SessionsOfGroup: View {
 private struct CountsBoard: View {
     let shown: ShownView
     let settings: SessionCountsSettings
-    let open: (_ path: String, _ name: String) -> Void
+    let open: (OpenGroup) -> Void
     @State private var touch = Touch()
     @State private var newest = Memo<Key, SessionCounts>()
     @State private var held = Held<SessionCounts>()
@@ -115,7 +117,7 @@ private struct CountsBoard: View {
             ) {
                 SessionCounts(
                     state.sessions(for: list), categories: state.data.categories, attention: state.data.attention,
-                    settings: settings, now: moment.now, search: shown.search)
+                    looks: state.data.looks ?? PillLooks(), settings: settings, now: moment.now, search: shown.search)
             }
             let counts = held.take(newest, isHeld: touch.isOn)
             if counts.count == 0 {
@@ -189,7 +191,7 @@ private struct CountsBoard: View {
 private struct CountBoxes {
     let counts: SessionCounts
     let settings: SessionCountsSettings
-    let open: (_ path: String, _ name: String) -> Void
+    let open: (OpenGroup) -> Void
 
     func name(_ row: SessionList.GroupRow, lines: Int = 2) -> some View {
         button(row) {
@@ -239,8 +241,8 @@ private struct CountBoxes {
     private func large(_ row: SessionList.GroupRow) -> some View {
         box(row, alignment: side) {
             VStack(alignment: settings.centered ? .center : .leading, spacing: 0) {
-                Text("\(row.count)").font(.title2.weight(.semibold))
-                Text(row.label).font(.subheadline.weight(.medium))
+                Text("\(row.count)").font(.title2.weight(.semibold)).fixedSize()
+                BoxName(text: row.label)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
@@ -250,8 +252,8 @@ private struct CountBoxes {
     private func small(_ row: SessionList.GroupRow) -> some View {
         box(row, alignment: side) {
             HStack(spacing: 6) {
-                Text("\(row.count)").font(.subheadline.bold()).layoutPriority(1)
-                Text(row.label).font(.subheadline.weight(.medium))
+                Text("\(row.count)").font(.subheadline.bold()).fixedSize()
+                BoxName(text: row.label)
             }
             .padding(.horizontal, 10)
             .frame(minHeight: 40)
@@ -273,18 +275,45 @@ private struct CountBoxes {
     }
 
     private func button(_ row: SessionList.GroupRow, @ViewBuilder _ label: () -> some View) -> some View {
-        let name = counts.name(of: row)
+        let group = OpenGroup(
+            place: GroupPlace(levels: settings.group, path: row.path), name: counts.name(of: row),
+            fullName: counts.fullName(of: row))
         return Button {
-            open(row.path, name)
+            open(group)
         } label: {
             label()
         }
         .buttonStyle(BoxButton())
         .accessibilityElement()
         .accessibilityAddTraits(.isButton)
-        .accessibilityLabel(row.spoken(name))
+        .accessibilityLabel(row.spoken(group.fullName))
         .accessibilityHint("Shows its sessions")
-        .accessibilityAction { open(row.path, name) }
+        .accessibilityAction { open(group) }
+    }
+}
+
+/// The name in a box. Asked for the least width that it needs, it says where about 8 letters can still be read. With
+/// fewer, names are hard to tell apart.
+private struct BoxName: View {
+    let text: String
+    @ScaledMetric(relativeTo: .subheadline) private var readable = 74.0
+
+    var body: some View {
+        CutText(least: readable) { Text(text).font(.subheadline.weight(.medium)) }
+    }
+
+    private struct CutText: Layout {
+        let least: Double
+
+        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+            let whole = subviews[0].sizeThatFits(.unspecified)
+            let width = proposal.width.map { $0 > 0 ? $0 : least } ?? .infinity
+            return CGSize(width: min(whole.width, width), height: whole.height)
+        }
+
+        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+            subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+        }
     }
 }
 
@@ -369,7 +398,8 @@ extension SessionList.GroupRow {
     fileprivate func isSame(_ other: Self) -> Bool { other.path.hasSuffix("/" + path) }
 }
 
-/// As wide as each other, over the whole width, on as many lines as they need. The widest one decides how many fit
+/// As wide as each other, over the whole width. They are in one line for as long as the names can be read there, if
+/// need be cut. Otherwise they are on as many as they need with whole names: the widest one decides how many fit
 /// beside each other, up to a width at which a long name is cut.
 private struct EvenBoxes: Layout {
     let least: Double
@@ -390,11 +420,17 @@ private struct EvenBoxes: Layout {
     }
 
     private func placed(_ subviews: Subviews, width: Double) -> [CGRect] {
-        let widest = least == most ? least : subviews.map { Double($0.sizeThatFits(.unspecified).width) }.max() ?? 0
-        let wanted = min(max(widest.rounded(.up), least), most)
+        func needed(_ proposal: ProposedViewSize) -> Double {
+            if least == most { return least }
+            let widest = subviews.map { Double($0.sizeThatFits(proposal).width) }.max() ?? 0
+            return min(max(widest.rounded(.up), least), most)
+        }
+        // Nothing is offered, so each says the least that it needs.
+        let cut = needed(ProposedViewSize(width: 0, height: nil))
         var places: [CGRect] = []
         var top = 0.0
-        for count in boxesInLines(subviews.count, least: wanted, width: width, gap: gap) {
+        for count in boxesInLines(
+            subviews.count, least: needed(.unspecified), cut: cut, width: width, gap: gap) {
             let each = max(0, (width - gap * Double(count - 1)) / Double(count))
             let line = subviews[places.count..<(places.count + count)]
             let height = line.map { Double($0.sizeThatFits(ProposedViewSize(width: each, height: nil)).height) }.max() ?? 0

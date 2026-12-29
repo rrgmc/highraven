@@ -122,6 +122,8 @@ public struct ShownProgress: Hashable, Sendable {
 
     public var hasReport: Bool { source != .tasks }
     public var hasTasks: Bool { source != .report }
+    /// A count, a percentage or the time left.
+    public var hasNumbers: Bool { percent != nil || total > 0 || secondsLeft != nil }
     /// The report's percentage and time left are as old as the report, also beside an old list.
     public var isShareOld: Bool { isOld && source != .both }
     /// Its own figure says more than its steps do, so it has a bar over theirs. One that was counted does not,

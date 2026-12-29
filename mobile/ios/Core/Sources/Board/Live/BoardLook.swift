@@ -45,10 +45,13 @@ public struct OpenGroup: Hashable, Sendable {
     public var place: GroupPlace
     /// Stays when the last session has left the group.
     public var name: String
+    /// With the whole name of a project, for VoiceOver.
+    public var fullName: String
 
-    public init(place: GroupPlace, name: String) {
+    public init(place: GroupPlace, name: String, fullName: String? = nil) {
         self.place = place
         self.name = name
+        self.fullName = fullName ?? name
     }
 }
 

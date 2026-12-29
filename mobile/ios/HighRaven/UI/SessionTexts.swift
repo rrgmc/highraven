@@ -127,19 +127,25 @@ extension ShownProgress {
     /// The bar has the steps, which tell a percentage that was counted, but not one of its own.
     private var toldPercent: Int? { steps.isEmpty || hasOwnShare ? percent : nil }
 
+    /// "~50% 2/4 · ~30 min left", without the step, and without what is not known.
+    var numbers: String { joined(known, leftText) }
+
+    private var known: String {
+        joined(toldPercent.map { percentText($0, isGuess: isGuess) }, total > 0 ? "\(done)/\(total)" : nil, by: " ")
+    }
+
     /// "~50% 2/4 Share the database · 3 min", or "2/4 · ~30 min left · Share the database · 3 min" beside a bar
     /// that has the steps, without what is not known.
     func text(_ moment: Moment) -> String {
-        let count = total > 0 ? "\(done)/\(total)" : nil
-        let known = joined(toldPercent.map { percentText($0, isGuess: isGuess) }, count, by: " ")
         let left = leftText.map(withWait)
         let text = left == nil ? joined(known, step, by: " ") : joined(known, left, step)
         return isOld && !isStepReported ? "\(text) (out of date?)" : joined(text, moment.age(since))
     }
 
-    /// The same, with what I look for standing out: the percentage and the time left, unless they are old.
-    func markedText(_ moment: Moment) -> AttributedString {
-        var text = AttributedString(text(moment))
+    /// The same, or only its numbers, with what I look for standing out: the percentage and the time left, unless
+    /// they are old.
+    func markedText(_ moment: Moment, hasStep: Bool = true) -> AttributedString {
+        var text = AttributedString(hasStep ? text(moment) : numbers)
         if isShareOld { return text }
         // Only the count is between them, so the first place is theirs.
         for part in [toldPercent.map { percentText($0, isGuess: isGuess) }, leftText].compactMap({ $0 }) {
@@ -154,7 +160,14 @@ extension ShownProgress {
     private var isOnlyCountOld: Bool { isOld && source == .both && isStepReported }
 
     /// The same for VoiceOver, which would read "2/4" as a fraction, and does not see that the bar is gray.
-    func spoken(_ moment: Moment) -> String {
+    func spoken(_ moment: Moment, hasStep: Bool = true) -> String {
+        if !hasStep {
+            let old = isOld ? source == .report ? "before your last prompt" : "maybe out of date" : nil
+            return "Progress: "
+                + joined(
+                    toldPercent.map { spokenPercent($0, isGuess: isGuess) },
+                    total > 0 ? "\(done) of \(total) done" : nil, spokenLeft, old, by: ", ")
+        }
         let age = since.map { at in
             moment.isJustNow(at) ? "just now" : isStepReported ? "\(moment.age(at)) ago" : moment.age(at)
         }

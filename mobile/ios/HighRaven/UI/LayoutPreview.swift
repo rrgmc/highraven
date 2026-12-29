@@ -7,16 +7,19 @@ import SwiftUI
 struct LayoutPreview: View {
     let look: SessionLook
     let rows: RowsLook
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         let list = PreviewSessions.list
         let grounds = list.rows.grounds(rows, order: PreviewSessions.settings.order)
         // As with several accounts, or the choice for the account would change nothing here.
-        let rowLook = ListLook(look, rows: rows, group: PreviewSessions.settings.group, hasSeveralAccounts: true)
+        let plain = ListLook(look, rows: rows, group: PreviewSessions.settings.group, hasSeveralAccounts: true)
+        let moment = Moment(now: PreviewSessions.now, zone: .gmt)
+        let rowLook = WidestNumbers().measured(plain, for: list.rows, moment: moment, size: size)
         VStack(spacing: 0) {
             ForEach(list.rows, id: \.id) { row in
                 if case .session(let session, _) = row {
-                    SessionRow(session: session, list: rowLook, moment: Moment(now: PreviewSessions.now, zone: .gmt))
+                    SessionRow(session: session, list: rowLook, moment: moment)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background { grounds[session.id]?.fill() }
                         // As one, like the button that it is in a list.

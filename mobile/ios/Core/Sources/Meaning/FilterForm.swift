@@ -114,10 +114,11 @@ public struct FilterValues: Hashable, Sendable {
         oldProjects: Set<String> = []
     ) {
         self.oldProjects = oldProjects
-        func values(_ of: (Session) -> String) -> [String] {
+        /// In the order of what each shows as.
+        func values(_ of: (Session) -> String, shown: (String) -> String = { $0 }) -> [String] {
             // The one thing here that follows the language of the system, as on the desktop.
             sessions.map(of).distinct { Letters($0) }.sorted { a, b in
-                let order = a.localizedCompare(b)
+                let order = shown(a).localizedCompare(shown(b))
                 return order == .orderedSame ? Letters(a) < Letters(b) : order == .orderedAscending
             }
         }
@@ -130,7 +131,7 @@ public struct FilterValues: Hashable, Sendable {
             .attention: attention.levels.map { $0.isDefault ? "" : $0.id },
             .switches: attention.switches.map(\.id),
             .category: categories.categories.map(\.name) + [""],
-            .project: values(\.project).filter { !oldProjects.contains($0) },
+            .project: values(\.project, shown: PillField.project.shortName).filter { !oldProjects.contains($0) },
             .machine: values(\.machine),
             .account: values(\.account),
             .agent: values(\.agent),

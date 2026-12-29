@@ -71,14 +71,19 @@ extension LookAnswer {
 }
 
 extension PillOwner {
-    /// "Machine: laptop"
-    var text: String { field.spoken(name) }
+    /// "Machine: laptop", or "Project: shop"
+    var text: String { field.spoken(shortName) }
+
+    /// "Project: example/shop"
+    var spoken: String { field.spoken(name) }
+
+    var shortName: String { field.shortName(of: name) }
 }
 
 extension PillLook.Shows {
     var label: String {
         switch self {
-        case .name: "Full name"
+        case .name: "Name"
         case .text: "Short text"
         case .icon: "Icon only"
         }

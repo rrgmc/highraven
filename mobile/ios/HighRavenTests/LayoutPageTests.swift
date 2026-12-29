@@ -42,6 +42,7 @@ extension WindowTests {
                 "First line", "Agent state", "Work status", "Pills", "Project: Name", "Account: Icon",
                 "Agent: Hidden", "Machine: Name",
                 "A pill is left out when the list is grouped by it.", "Work", "Progress, On a line of its own",
+                "Wide progress bars",
                 "Branches, One line", "Pull requests, With their checks", "Context size, Always", "Summary",
                 "Last activity", "Make it the default", "Duplicate", "Delete…",
             ] {

@@ -83,14 +83,15 @@ public struct SessionCounts: Hashable, Sendable {
     /// The same rule as on the desktop, which `tests/cases/counts.json` compares.
     public init(
         _ sessions: some Collection<Session>, categories: Categories, attention: AttentionChoices = AttentionChoices(),
-        settings: SessionCountsSettings, now: Instant, search: SessionSearch = SessionSearch()
+        looks: PillLooks = PillLooks(), settings: SessionCountsSettings, now: Instant,
+        search: SessionSearch = SessionSearch()
     ) {
         let list = settings.asList
         let shown = sessions.filter { list.letsIn($0, now: now) && search.matches($0) }
         func grouped(by levels: [GroupLevel]) -> [SessionList.GroupRow] {
             var list = list
             list.group = levels
-            return Groups(settings: list, categories: categories, attention: attention, areAlone: true)
+            return Groups(settings: list, categories: categories, attention: attention, looks: looks, areAlone: true)
                 .rows(of: shown, depth: 0, path: "")
                 .compactMap { if case .group(let group) = $0 { group } else { nil } }
         }
@@ -135,9 +136,14 @@ public struct SessionCounts: Hashable, Sendable {
         return parts + [.block(named)]
     }
 
-    /// "example/shop · Working", of the group and those around it.
-    public func name(of row: SessionList.GroupRow) -> String {
-        (groups.filter { row.path.hasPrefix($0.path + "/") }.map(\.label) + [row.label]).joined(separator: " · ")
+    /// "shop · Working", of the group and those around it.
+    public func name(of row: SessionList.GroupRow) -> String { name(of: row, \.label) }
+
+    /// "example/shop · Working"
+    public func fullName(of row: SessionList.GroupRow) -> String { name(of: row, \.fullLabel) }
+
+    private func name(of row: SessionList.GroupRow, _ label: (SessionList.GroupRow) -> String) -> String {
+        (groups.filter { row.path.hasPrefix($0.path + "/") } + [row]).map(label).joined(separator: " · ")
     }
 
     private var all: SessionList.GroupRow {
@@ -149,9 +155,12 @@ public struct SessionCounts: Hashable, Sendable {
 }
 
 /// How many of the boxes, each at least so wide, are in each line. Every line is as wide as the others, and has
-/// about as many.
-public func boxesInLines(_ count: Int, least: Double, width: Double, gap: Double) -> [Int] {
+/// about as many. All are in one line where they fit with their names `cut`, which makes them narrower.
+public func boxesInLines(
+    _ count: Int, least: Double, cut: Double = .infinity, width: Double, gap: Double
+) -> [Int] {
     if count == 0 { return [] }
+    if Double(count) * (cut + gap) - gap <= width { return [count] }
     // A width can be endless while a layout asks around.
     let fitting = ((width + gap) / (least + gap)).rounded(.down)
     let most = fitting < Double(count) ? max(1, Int(fitting)) : count

@@ -80,7 +80,10 @@ import Testing
         #expect(FilterField.state.text(of: "dreaming", AttentionChoices()) == "dreaming")
         #expect(FilterField.status.text(of: "pr_blocked", AttentionChoices()) == "PR blocked")
         #expect(FilterField.agent.text(of: "claude", AttentionChoices()) == "Claude Code")
-        #expect(FilterField.project.text(of: "example/shop", AttentionChoices()) == "example/shop")
+        #expect(FilterField.project.text(of: "example/shop", AttentionChoices()) == "shop")
+        #expect(FilterField.project.spoken(of: "example/shop", AttentionChoices()) == "example/shop")
+        #expect(FilterField.project.spoken(of: "", AttentionChoices()) == "No project")
+        #expect(FilterField.agent.spoken(of: "claude", AttentionChoices()) == "Claude Code")
         #expect(
             [FilterField.category, .project, .machine, .account, .agent].map { $0.text(of: "", AttentionChoices()) }
                 == ["Uncategorized", "No project", "No machine", "No account", "No agent"])

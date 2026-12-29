@@ -9,6 +9,9 @@ public struct ListLook: Hashable, Sendable {
     public var group: [GroupLevel]
     /// Whether the collector has them, which says if a session's account needs its pill.
     public var hasSeveralAccounts: Bool
+    /// The width of the widest numbers of the list, which the wide bars leave free where the lines of progress
+    /// have no text. The app measures it. 0 where it does not matter.
+    public var numbersWidth = 0.0
 
     public init(
         _ look: SessionLook = SessionLook(), rows: RowsLook = RowsLook(), group: [GroupLevel] = [],

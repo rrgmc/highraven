@@ -326,6 +326,7 @@ struct LayoutChoices: View {
         }
         Section {
             Choice("Progress", $look.progress, \.title)
+            Toggle("Wide progress bars", isOn: $look.wideBars).disabled(!look.hasProgressLine)
             Choice("Branches", $look.branches, \.title)
             Choice("Pull requests", $look.pulls, \.title)
             Choice("Context size", $look.context, \.title)

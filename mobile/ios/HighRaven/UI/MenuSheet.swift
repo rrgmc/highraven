@@ -125,7 +125,7 @@ private struct CategoryPage: View {
 
     private var defaultText: String {
         let name = categories.defaultName(for: session.project)
-        return session.project.isEmpty ? name : "\(session.project): \(name)"
+        return session.project.isEmpty ? name : "\(PillField.project.shortName(of: session.project)): \(name)"
     }
 }
 
@@ -180,7 +180,7 @@ private struct PillsPage: View {
                 ForEach(owners, id: \.self) { owner in
                     NavigationLink(value: owner) {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(owner.text)
+                            Text(owner.text).accessibilityLabel(owner.spoken)
                             FieldPill(owner.field, owner.name).accessibilityHidden(true)
                         }
                         .padding(.vertical, 2)

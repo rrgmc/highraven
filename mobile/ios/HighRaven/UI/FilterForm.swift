@@ -120,7 +120,8 @@ private struct FieldValues: View {
                     ForEach(values, id: \.value) { value in
                         let choice = filter.choice(of: field, value.value)
                         ValueChip(
-                            text: field.text(of: value.value, data.attention), dot: dot(of: value.value),
+                            text: field.text(of: value.value, data.attention),
+                            spoken: field.spoken(of: value.value, data.attention), dot: dot(of: value.value),
                             isSquare: field == .status, choice: choice, isGone: value.isGone
                         ) {
                             // Of what is chosen by then.
@@ -129,7 +130,7 @@ private struct FieldValues: View {
                     }
                     if let archived {
                         ValueChip(
-                            text: Texts.hidden, dot: Tone(StatusKind.ended).mark, isSquare: true,
+                            text: Texts.hidden, spoken: Texts.hidden, dot: Tone(StatusKind.ended).mark, isSquare: true,
                             choice: archived.wrappedValue, isGone: false
                         ) {
                             archived.wrappedValue = archived.wrappedValue.next
@@ -160,6 +161,7 @@ private struct FieldValues: View {
 /// From "any" to "only this" to "not this". No control of the system has three such states.
 private struct ValueChip: View {
     let text: String
+    let spoken: String
     let dot: Color?
     let isSquare: Bool
     let choice: Choice
@@ -200,7 +202,7 @@ private struct ValueChip: View {
         }
         // Else a tap anywhere in the row would be one on each of them.
         .buttonStyle(.plain)
-        .accessibilityLabel(isGone ? "\(text), which no session has now" : text)
+        .accessibilityLabel(isGone ? "\(spoken), which no session has now" : spoken)
         .accessibilityValue(choice.spoken)
         .accessibilityHint(choice.hint)
     }

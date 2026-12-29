@@ -61,7 +61,7 @@ public enum NoticeText {
     }
 
     /// "shop" of "example/shop".
-    static func shortName(of project: String) -> String {
+    public static func shortName(of project: String) -> String {
         project.split(separator: "/").last.map(String.init) ?? project
     }
 }

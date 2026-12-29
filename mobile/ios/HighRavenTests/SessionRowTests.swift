@@ -114,6 +114,91 @@ extension WindowTests {
             }
         }
 
+        /// The bar, the count and the time left. The summary then says what it does.
+        @Test func theLineOfTheProgressCanGoWithoutText() async throws {
+            var tests = try session("claude:tests")
+            tests.summary = "All of them pass again."
+            let line = try await said(tests, listLook { _ in })
+            #expect(line.contains("Share the database") && !line.contains("pass again"), "\(line)")
+            let numbers = try await said(tests, listLook { $0.progress = .numbers })
+            #expect(numbers.contains("Progress: 1 of 3 done") && numbers.contains("pass again"), "\(numbers)")
+            #expect(!numbers.contains("Share the database"), "\(numbers)")
+            let less = try await said(tests, listLook { ($0.progress, $0.summary) = (.numbers, false) })
+            #expect(!less.contains("pass again"), "\(less)")
+            // What the time left waits for goes with the text.
+            var links = try session("claude:links")
+            links.progress?.after = "!123 merges"
+            let shown = try #require(links.shownProgress(now: moment.now))
+            #expect(shown.numbers == "~65% 13/20 · ~40 min left", "\(shown.numbers)")
+            #expect(!shown.spoken(moment, hasStep: false).contains("!123") && shown.spoken(moment).contains("!123"))
+            // One that has only a text has no line.
+            links.progress = SessionProgress(json: ["now": .text("The pages about maps")])
+            #expect(try await said(links, listLook { _ in }).contains("The pages about maps"))
+            #expect(!(try await said(links, listLook { $0.progress = .numbers }).contains("Progress")))
+        }
+
+        @Test func wideBarsOfAListEndAtOnePlace() throws {
+            let (tests, links) = (try session("claude:tests"), try session("claude:links"))
+            var rows = [SessionList.Row.session(tests, depth: 0)]
+            let widest = WidestNumbers()
+            func measured(_ progress: SessionLook.Progress, _ isWide: Bool = true) -> ListLook {
+                widest.measured(
+                    listLook {
+                        // Only the bars are so wide then.
+                        hidingAll(&$0)
+                        ($0.progress, $0.wideBars) = (progress, isWide)
+                    }, for: rows, moment: moment, size: .large)
+            }
+            #expect(measured(.line).numbersWidth == 0 && measured(.numbers, false).numbersWidth == 0)
+            let short = measured(.numbers).numbersWidth
+            #expect(short > 0)
+            rows.append(.session(links, depth: 0))
+            let long = measured(.numbers).numbersWidth
+            #expect(long > short + 40)
+            rows.removeLast()
+            #expect(measured(.numbers).numbersWidth == long, "the bars do not grow back")
+            let again = WidestNumbers().measured(measured(.numbers), for: rows, moment: moment, size: .large)
+            #expect(again.numbersWidth == short, "in a list that opens")
+
+            // The row is 380 wide, of which its margins take 32 and the icon 20.
+            func end(_ session: Session, _ list: ListLook) throws -> Double { try barEnd(row(session, list)) }
+            let both = [tests, links]
+            let usual = try both.map { try end($0, measured(.line, false)) }
+            #expect(usual == [96, 96], "\(usual)")
+            #expect(try both.map { try end($0, measured(.line)) } == [197, 197], "half of the line")
+            rows.append(.session(links, depth: 0))
+            let ends = try both.map { try end($0, measured(.numbers)) }
+            #expect(abs(ends[0] - (364 - 6 - long)) <= 1 && ends[0] == ends[1], "\(ends)")
+        }
+
+        /// Where the bar of a row ends, in points from the left. Nothing else there goes on for so long without a gap.
+        private func barEnd(_ view: some View) throws -> Double {
+            let renderer = ImageRenderer(content: view.background(.white))
+            renderer.scale = 1
+            let image = try #require(renderer.cgImage)
+            let (width, height) = (image.width, image.height)
+            var pixels = [UInt8](repeating: 0, count: width * height * 4)
+            let context = try #require(
+                CGContext(
+                    data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            var (longest, end) = (0, 0)
+            for y in 0..<height {
+                var run = 0
+                for x in 36..<width {
+                    let at = (y * width + x) * 4
+                    // The gaps between the steps are thinner than those between letters and words.
+                    let isPlain = pixels[at..<(at + 3)].allSatisfy { $0 > 250 }
+                    let isNextPlain = x + 2 >= width || pixels[(at + 8)..<(at + 11)].allSatisfy { $0 > 250 }
+                    if isPlain && isNextPlain { break }
+                    run = x - 35
+                }
+                if run > longest { (longest, end) = (run, 36 + run) }
+            }
+            return Double(end)
+        }
+
         /// On the page of a session the two bars are apart, and a step that is done has not the color of the whole one.
         @Test func theBarsOfTheProgressAreToldApartOnThePage() throws {
             var shown = try #require(try session("claude:tests").shownProgress(now: moment.now))

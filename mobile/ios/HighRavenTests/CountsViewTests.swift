@@ -47,7 +47,7 @@ extension WindowTests {
                 #expect(Spoken.element("example/shop · Working", in: window)?.accessibilityActivate() == true)
                 try await waitUntil("its session shows") { Spoken.text(in: window).contains("Speed up the tests") }
                 #expect(!Spoken.text(in: window).contains("Add a search field"))
-                #expect(parts.look.openGroups["counts"]?.name == "example/shop · Working")
+                #expect(parts.look.openGroups["counts"]?.name == "shop · Working")
                 #expect(Spoken.element("example/shop · Working", in: window)?.accessibilityActivate() == true)
                 try await waitUntil("the counts are back") { Spoken.element("example/docs · Idle", in: window) != nil }
                 #expect(parts.look.openGroups.isEmpty)

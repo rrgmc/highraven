@@ -9,6 +9,11 @@ import Testing
         #expect(PillLook(shows: .text).label(for: "laptop") == "laptop", "a short text that says nothing")
         #expect(PillLook(shows: .icon, text: "Lap").label(for: "laptop") == "")
         #expect(PillLook(text: "Lap").isPlain)
+        #expect(PillLook(shows: .text, text: "Lap").heading(for: "laptop") == "Lap")
+        #expect(PillLook(shows: .icon, text: "Lap").heading(for: "laptop") == "laptop", "never an icon alone")
+        #expect(PillField.project.shortName(of: "example/shop") == "shop")
+        #expect(PillField.project.shortName(of: "shop") == "shop" && PillField.project.shortName(of: "") == "")
+        #expect(PillField.machine.shortName(of: "example/shop") == "example/shop", "only a project has an account")
         #expect(!PillLook(icon: "lucide:laptop").isPlain)
     }
 
@@ -128,11 +133,11 @@ import Testing
     /// The limit is the collector's, which counts the characters of Unicode.
     @Test func theFormTakesNoLongerText() {
         var form = PillForm(PillOwner(.machine, "laptop"), PillLook(shows: .text))
-        form.text = String(repeating: "a", count: 24)
+        form.text = String(repeating: "a", count: 64)
         form.text += "b"
-        #expect(form.text == String(repeating: "a", count: 24))
-        form.text = String(repeating: "👩‍💻", count: 9)
-        #expect(form.text.unicodeScalars.count == 24)
-        #expect(form.chosen.look.text.unicodeScalars.count <= 24)
+        #expect(form.text == String(repeating: "a", count: 64))
+        form.text = String(repeating: "👩‍💻", count: 22)
+        #expect(form.text.unicodeScalars.count == 64)
+        #expect(form.chosen.look.text.unicodeScalars.count <= 64)
     }
 }
