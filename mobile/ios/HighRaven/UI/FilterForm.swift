@@ -27,9 +27,7 @@ struct FilterForm<Own: View>: View {
         VStack(spacing: 0) {
             TabRow(shown: chosen) {
                 ForEach(FilterPart.allCases, id: \.self) { part in
-                    tab(
-                        .filter(part), part.title, isMarked: part.isSet(in: filter) || part == .status && isOnlyArchived
-                    )
+                    tab(.filter(part), part.title, isMarked: part.isSet(in: filter) || part == .status && isOnlyArchived)
                 }
                 tab(.own, ownTitle)
             }

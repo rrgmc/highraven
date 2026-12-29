@@ -140,10 +140,7 @@ private struct Details: View {
                     if !times.isEmpty || !days.isEmpty {
                         WorkingTime(times: times, days: days, moment: moment).id("times")
                     }
-                    if let tokens = session.tokens {
-                        TokenUse(tokens: tokens, cache: Texts.cache(of: session, now: moment.now, in: moment.zone)).id(
-                            "tokens")
-                    }
+                    if let tokens = session.tokens { TokenUse(tokens: tokens, cache: Texts.cache(of: session, now: moment.now, in: moment.zone)).id("tokens") }
                     About(
                         session: session, news: news.take(session.unseenSince, isHeld: !session.isUnseen),
                         moment: moment
@@ -153,9 +150,7 @@ private struct Details: View {
                 }
                 .inColumn()
                 ForEach(
-                    timelineRows(
-                        TimelineKey(timeline: open.timeline, zone: moment.zone, open: openTurns, look: open.look)
-                    ) {
+                    timelineRows(TimelineKey(timeline: open.timeline, zone: moment.zone, open: openTurns, look: open.look)) {
                         open.timeline?.rows(in: moment.zone, open: openTurns, look: open.look) ?? []
                     }
                 ) { row in

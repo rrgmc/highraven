@@ -1,4 +1,5 @@
 #include "collector/Ntfy.h"
+#include "protocol/Event.h"
 #include "support/Wait.h"
 
 #include <QJsonDocument>

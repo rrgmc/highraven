@@ -27,6 +27,7 @@
 #include "platform/core/PrivateWrite.h"
 #include "platform/gui/AppPicture.h"
 #include "platform/gui/GuiApplication.h"
+#include "protocol/Event.h"
 #include "protocol/ProtocolVersion.h"
 #include "samples/SampleSessions.h"
 #include "secure/PairingLink.h"
