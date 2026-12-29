@@ -79,8 +79,9 @@ private:
     int m_clockWidth = 0;
 };
 
-// The shape of a small mark in a color: a state is round, and a status is square.
-enum class Symbol { Circle, Square };
+// The shape of a small mark in a color: a status is round, one that is set aside is square, and one
+// that waits for an approval is a padlock.
+enum class Symbol { Circle, Square, Lock };
 // With the painter's pen and brush.
 void paintSymbol(QPainter &painter, const QRectF &rect, Symbol symbol);
 
@@ -114,10 +115,10 @@ struct RowPart {
     icons::Icon icon = icons::Icon::Unknown; // of an icon or a pill
     QString chosenIcon;                      // of the icon set, in place of `icon`
     QIcon picture;                           // of a picture
-    Symbol symbol = Symbol::Circle;          // of a dot
+    Symbol symbol = Symbol::Circle;          // of a dot. A badge has only a lock, before its text
     bool isItalic = false;
     bool isGuess = false;   // a badge that is only a broken outline, or a dot that is a ring
-    bool isOutline = false; // a badge or a dot that is only a whole outline: it does not count yet
+    bool isOutline = false; // a dot that is only an outline
                             // (a dot that is a guess too has a broken one)
     bool isSolid = false;   // a badge in its full color, with white text
     bool isRight = false;   // the text ends at the right edge
@@ -156,6 +157,7 @@ inline const QColor bad{0xdc, 0x26, 0x26};
 inline const QColor good{0x16, 0xa3, 0x4a};
 inline const QColor busy{0x25, 0x63, 0xeb};
 inline const QColor merged{0x93, 0x33, 0xea};
+inline const QColor waiting{0x93, 0x33, 0xea};  // on CI
 inline const QColor unlanded{0xa1, 0x62, 0x07}; // work without a pull request
 inline const QColor notified{0xea, 0xb3, 0x08}; // yellow, so that it is not the amber of a wait
 inline const QColor news{0x25, 0x63, 0xeb};     // I have not seen it: only in a solid badge
@@ -196,6 +198,13 @@ public:
     void skip(int width) { m_left += width; }
     // Keeps room at the right end for what comes last, until it is given back with a negative one.
     void reserve(int width) { m_right -= width; }
+    // The end of this line as one of its own, which this one then leaves alone.
+    RowLine takeEnd(int width)
+    {
+        const RowLine end{m_drawing, m_style, m_right - width, m_right, m_top, m_height};
+        m_right -= width + kGap;
+        return end;
+    }
     // Another line in the same style, to measure in what is not placed in this one.
     RowLine elsewhere(RowDrawing &drawing, int width) const
     {
@@ -205,12 +214,10 @@ public:
     // From the left. What they give is good until the next part is placed. It is null when nothing
     // was placed.
     RowPart *text(const QString &text, Look look, int maxWidth = -1);
-    RowPart *badge(const QString &text, const QColor &color);
+    // With a lock before the text when the symbol is that one. The others are for dots.
+    RowPart *badge(const QString &text, const QColor &color, Symbol symbol = Symbol::Circle);
     RowPart *busyBadge(const QString &text, const QColor &color);
     RowPart *busy(const QColor &color, int size = kDot);
-    // Smaller, in an outline of its color with no fill: what does not count yet.
-    RowPart *outlineBadge(const QString &text, const QColor &color);
-    int outlineBadgeWidth(const QString &text) const;
     // Stronger than a badge, to find at a glance.
     RowPart *solidBadge(const QString &text, const QColor &color);
     int solidBadgeWidth(const QString &text) const;
@@ -241,7 +248,8 @@ private:
     RowPart *place(RowPart part, int width, int height, bool fromRight = false);
     RowPart pillPart(const PillFace &face) const;
     int pillHeight() const;
-    RowPart *placeBadge(const QString &text, const QColor &color, bool fromRight);
+    RowPart *placeBadge(const QString &text, const QColor &color, bool fromRight,
+                        Symbol symbol = Symbol::Circle);
 
     RowDrawing &m_drawing;
     const RowStyle &m_style;

@@ -295,6 +295,7 @@ private struct RowsChoices: View {
             Choice("Highlight the last active session", $rows.highlight, \.title)
             Choice("Space between sessions", $rows.spacing, \.title)
             Toggle("Shade every other session", isOn: $rows.stripes)
+            Toggle("Colored bar on sessions that need you", isOn: $rows.edges)
         } header: {
             Text("All lists")
         } footer: {
@@ -309,8 +310,7 @@ struct LayoutChoices: View {
 
     var body: some View {
         Section("First line") {
-            Choice("Agent state", $look.state) { $0.title(symbol: "Colored circle") }
-            Choice("Work status", $look.status) { $0.title(symbol: "Colored square") }
+            Choice("Status", $look.status) { $0.title }
         }
         Section {
             PillChoice("Project", $look.project)
@@ -325,6 +325,7 @@ struct LayoutChoices: View {
         }
         Section {
             Choice("Progress", $look.progress, \.title)
+            Toggle("Wide progress bars", isOn: $look.wideBars).disabled(!look.hasProgressLine)
             Choice("Branches", $look.branches, \.title)
             Choice("Pull requests", $look.pulls, \.title)
             Choice("Context size", $look.context, \.title)

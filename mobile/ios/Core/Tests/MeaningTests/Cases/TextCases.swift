@@ -26,6 +26,7 @@ import Testing
         "silence": Text("seconds") { Texts.silence($0.integer("seconds")) },
         "checks_left": Text("seconds") { Texts.checksLeft(seconds: $0.integer("seconds")) },
         "least_left": Text("seconds") { Texts.leastLeft(seconds: $0.integer("seconds")) },
+        "wait_left": Text("seconds") { Texts.waitLeft(seconds: $0.integer("seconds")) },
         "max_age": Text("seconds") { Texts.maxAge(.seconds($0.integer("seconds"))) },
         "clock": Text("time", "utc_offset") { Texts.clock($0.time("time"), in: zone($0.text("utc_offset"))) },
         "moment": Text("time", "now", "utc_offset") {
@@ -33,16 +34,16 @@ import Testing
         },
         "day": Text("day", "today") { Texts.day(day($0.text("day")), today: day($0.text("today"))) },
         "state": Text("state") { Texts.state(try #require(SessionState(rawValue: $0.text("state")))) },
-        "status": Text("kind") { Texts.status(try #require(StatusKind(rawValue: $0.text("kind")))) },
+        "status": Text("kind") { Texts.status(value: $0.text("kind")) },
         "badge": Text("session") { Texts.badge(Session(json: $0.object("session"))) },
-        "reason": Text("status") { Texts.reason(SessionStatus(json: $0.object("status"))) },
+        "reason": Text("status") { Texts.reason(WorkStatus(json: $0.object("status"))) },
         "background": Text("subagents", "wait_pr", "background") {
             Texts.background(
                 subagents: $0.int("subagents"), waitPr: $0.text("wait_pr"), background: $0.flag("background"))
         },
         "activity": Text("entry") { Texts.activity(Activity(json: $0.object("entry")), in: .gmt) },
         "activity_reason": Text("entry") { Texts.activityReason(Activity(json: $0.object("entry"))) },
-        "notice": Text("kind") { NoticeText.state(kind: $0.text("kind")) },
+        "notice": Text("kind", "reason") { NoticeText.state(kind: $0.text("kind"), reason: $0.text("reason")) },
         "asked": Text("reason", "question") { Texts.asked(reason: $0.text("reason"), question: $0.text("question")) },
         "agent": Text("agent") { Texts.agent($0.text("agent")) },
         "app": Text("agent") { Texts.app($0.text("agent")) },
@@ -55,6 +56,14 @@ import Testing
         },
         "unseen": Text("since", "now", "utc_offset") {
             Texts.unseen($0.time("since"), now: try now($0), in: zone($0.text("utc_offset")))
+        },
+        "model": Text("tokens") { Texts.model(Tokens(json: $0.object("tokens"))) },
+        "cache": Text("session", "now", "utc_offset") {
+            Texts.cache(of: Session(json: $0.object("session")), now: try now($0), in: zone($0.text("utc_offset")))
+        },
+        "forge_trouble": Text("trouble", "now", "utc_offset") {
+            Texts.forgeTrouble(
+                ForgeTrouble(json: $0.object("trouble")), now: try now($0), in: zone($0.text("utc_offset")))
         },
         "counted": Text("count") { Texts.counted(HoursCount(json: $0.object("count"))) },
     ]

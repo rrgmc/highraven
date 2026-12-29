@@ -18,7 +18,8 @@ class SessionView;
 // The details of the session that is selected in a session list of the same dashboard. It goes by
 // all lists there, and shows the session that was selected last. The settings can name one list in
 // their place: {"list": "<the panel's ID>"}. With nothing selected, it is empty. They also say
-// whether and where the timeline shows (kTimelineKey).
+// whether and where the timeline shows (kTimelineKey). Pinned, it keeps the session that it shows
+// (kPinnedKey), until it is unpinned or the collector does not have the session any more.
 class SessionDetailsPanel : public PanelWidget
 {
     Q_OBJECT
@@ -30,10 +31,13 @@ public:
     void setSettings(const QJsonObject &settings) override;
     QJsonObject settings() const override { return m_settings; }
     void setDashboardPanels(const QList<DashboardPanel> &panels) override;
-    QWidget *headerWidget() override; // opens the details in a window
+    QWidget *headerWidget() override; // pins the session, and opens the details in a window
+    void fillCellMenu(QMenu *menu) override;
     void edit() override;
 
     QString session() const; // empty while none shows
+    bool isPinned() const { return !pinned().isEmpty(); }
+    void setPinned(bool isPinned); // to the session that shows. Nothing without one.
 
     // The panel can be narrower than the details would like.
     QSize minimumSizeHint() const override { return {60, 40}; }
@@ -55,7 +59,9 @@ private:
     void unfollow(SessionListPanel *list);
     // Its session goes before those of the other lists.
     void putFirst(SessionListPanel *list);
-    void showSelected();
+    QString pinned() const;
+    void showSelected(); // or the one that is pinned
+    void updateButtons();
     void showMessage();
     void setContent(QWidget *content);
 
@@ -68,7 +74,9 @@ private:
     QWidget *m_content = nullptr;  // m_view, or a text in its place
     SessionView *m_view = nullptr; // null while no session shows
     QString m_shownMessage;
-    QPointer<QToolButton> m_windowButton;
+    QPointer<QWidget> m_buttons; // in the header, with the two below
+    QToolButton *m_pinButton = nullptr;
+    QToolButton *m_windowButton = nullptr;
     SelectionSeen m_seen;
 };
 

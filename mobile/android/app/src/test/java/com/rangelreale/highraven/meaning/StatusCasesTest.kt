@@ -15,13 +15,14 @@ class StatusCasesTest(private val case: SharedCase) {
     val elsewhere = ElsewhereRule()
 
     @Test
-    fun saysWhoseMoveItIs() {
+    fun saysWhatItDoes() {
         val session = Session.fromJson(case.input.obj("session"))
         case.expect(
             buildJsonObject {
                 put("status", session.status.toJson())
-                session.statusAfterWork?.let { put("status_after_work", it.toJson()) }
+                session.work?.let { put("work", it.toJson()) }
                 put("depends_on_me", JsonPrimitive(session.dependsOnMe))
+                session.workBadge?.let { put("work_badge", JsonPrimitive(it.wire)) }
             },
         )
     }

@@ -3,6 +3,7 @@
 #include "dialogs/Card.h"
 #include "dialogs/PlainText.h"
 #include "protocol/NoticeText.h"
+#include "ui/data/Subagents.h"
 #include "ui/data/Texts.h"
 #include "ui/data/TimelineModel.h"
 #include "ui/rows/FieldPills.h"
@@ -108,6 +109,16 @@ void showBar(PartsWidget *widget, const RowPart &part, int height = kBarHeight)
     });
 }
 
+RowPart meterOf(int percent, bool isBusy, bool isOld)
+{
+    RowPart bar;
+    bar.kind = RowPart::Kind::Meter;
+    bar.share = percent / 100.0;
+    bar.isBusy = isBusy && !isOld;
+    bar.color = SessionParts::progressColor(percent, isOld);
+    return bar;
+}
+
 // How a list of steps is to be drawn.
 struct StepsLook {
     bool isBusy = false;    // a dot fades before the step in progress
@@ -180,58 +191,6 @@ void showSteps(PartsWidget *widget, const QList<Task> &tasks, const QString &nam
     }
     widget->setAccessibleName(name);
     widget->setAccessibleDescription(said.join("; "_L1));
-}
-
-// One line of the list of subagents.
-struct SubagentLine {
-    SubagentRun run;
-    int depth = 0;      // how many subagents are above it
-    bool asks = false;  // it waits for my answer
-    QString name = {};  // its task, or its type when that is not known
-    QString about = {}; // what else is known of it
-    bool isOver() const { return isSet(run.endedAt); }
-};
-
-// Each under the one that started it, in the order of their starts. One whose parent is not listed
-// any more stands by itself.
-std::vector<SubagentLine> subagentLines(const Session &session, Time now)
-{
-    QList<SubagentRun> runs = session.subagentRuns;
-    runs.removeIf([now](const SubagentRun &run) {
-        return isSet(run.endedAt) && now - run.endedAt > kEndedSubagentStays;
-    });
-    std::vector<SubagentLine> lines;
-    const auto place = [&](const auto &self, const SubagentRun &run, int depth) -> void {
-        SubagentLine line{.run = run, .depth = depth};
-        line.asks = !isSet(run.endedAt) && session.needs && session.needs->subagentId == run.id;
-        line.name = !run.task.isEmpty()   ? run.task
-                    : !run.type.isEmpty() ? run.type
-                                          : SessionView::tr("Subagent");
-        QStringList about;
-        if (!run.task.isEmpty() && !run.type.isEmpty())
-            about << run.type;
-        if (!run.effort.isEmpty())
-            about << run.effort;
-        if (isSet(run.startedAt)) {
-            const Time until = isSet(run.endedAt) ? run.endedAt : std::max(now, run.startedAt);
-            about << texts::duration(
-                std::chrono::duration_cast<std::chrono::seconds>(until - run.startedAt).count());
-        }
-        line.about = about.join(u" \u00b7 "_s);
-        lines.push_back(line);
-        for (const SubagentRun &other : std::as_const(runs)) {
-            if (other.parentId == run.id && other.id != run.id)
-                self(self, other, depth + 1);
-        }
-    };
-    const auto isListed = [&runs](const QString &id) {
-        return std::ranges::find(runs, id, &SubagentRun::id) != runs.end();
-    };
-    for (const SubagentRun &run : std::as_const(runs)) {
-        if (run.parentId.isEmpty() || !isListed(run.parentId))
-            place(place, run, 0);
-    }
-    return lines;
 }
 
 RowDrawing arrangeSubagents(const std::vector<SubagentLine> &lines, bool isBusy, int width,
@@ -571,7 +530,10 @@ QWidget *SessionView::makeInfo()
     auto *tasks = new Card(info);
     m_tasks = new PartsWidget(tasks);
     m_tasks->setObjectName(u"tasks"_s);
+    m_tasksBar = new PartsWidget(tasks);
+    m_tasksBar->setObjectName(u"tasksBar"_s);
     QVBoxLayout *tasksColumn = inside(tasks);
+    tasksColumn->addWidget(m_tasksBar);
     tasksColumn->addWidget(m_tasks);
     m_tasksNote = caption({}, tasks);
     m_tasksNote->setObjectName(u"tasksNote"_s);
@@ -806,6 +768,8 @@ void SessionView::ask()
                 showMessage(tr("%1 does not know this session").arg(m_data.collectorName()),
                             tr("It may belong to another collector: choose that one in the main "
                                "window. Or it was old, and was deleted."));
+                // Later, as whoever hears it may let go of this.
+                QMetaObject::invokeMethod(this, &SessionView::isGone, Qt::QueuedConnection);
             } else if (!m_known) {
                 showMessage(tr("The session could not be loaded"), answer.error);
             }
@@ -863,12 +827,17 @@ void SessionView::show(const SessionPointer &known)
         RowLine line(drawing, style, 0, width, 0, drawing.height);
         SessionParts::addStatus(line, of, now, SessionParts::AgentState::Badge, {}, isBusy);
         line.text(tr("since %1").arg(texts::moment(of.stateSince, now)), Look::SmallDim);
-        line.text(statusReason(of.status), Look::Small);
+        if (of.work && of.work->isLeft)
+            line.text(SessionParts::troubleText(*of.work), Look::Small);
         if (const QString waits = texts::background(of.subagents, of.waitPr, of.background);
             of.state == SessionState::Background)
             line.text(waits, Look::SmallDim);
         for (const SessionParts::Tag &tag : SessionParts::tagsOf(of))
             SessionParts::addTag(line, tag);
+        // One that is ready to merge is said in words before.
+        if (const auto work = SessionParts::workTag(of);
+            work && workBadge(of) == WorkStatus::Kind::Merged)
+            SessionParts::addTag(line, *work);
         if (of.category.id != 0)
             SessionParts::addTag(line, SessionParts::categoryTag(of.category));
         // At the end, as it goes once the session counts as seen, which is soon.
@@ -908,10 +877,11 @@ void SessionView::show(const SessionPointer &known)
         if (canWait)
             text += u'\n' + SessionParts::whyItCanWait();
         m_question->setText(text);
-        m_questionSection.heading->setText(isSetAside               ? tr("Set aside for later")
-                                           : canWait                ? tr("Asks you")
-                                           : session.mayNeedInput() ? tr("May wait for you")
-                                                                    : tr("Waits for an answer"));
+        m_questionSection.heading->setText(isSetAside                ? tr("Set aside for later")
+                                           : canWait                 ? tr("Asks you")
+                                           : session.mayNeedInput()  ? tr("May wait for you")
+                                           : session.needsApproval() ? tr("Waits for your approval")
+                                                                     : tr("Waits for an answer"));
     }
     // One that failed waits for me too, and asks nothing.
     const QString failure = SessionParts::failureLine(session, now);
@@ -971,7 +941,7 @@ void SessionView::show(const SessionPointer &known)
     add(tr("Folder"), session.cwd);
     add(tr("Agent"), u"%1 %2"_s.arg(texts::agent(session.agent), session.agentVersion).trimmed());
     if (session.tokens)
-        add(tr("Model"), SessionParts::model(*session.tokens));
+        add(tr("Model"), texts::model(*session.tokens));
     add(tr("Not reported"), SessionParts::notReported(session).join(", "_L1));
     if (const QStringList unreadable = SessionParts::unreadable(session); !unreadable.isEmpty()) {
         add(tr("Cannot be read"), tr("%1. %2 may write it in another way since an update.")
@@ -1055,8 +1025,7 @@ void SessionView::showProgress()
     // Another count than that of the tasks, which stand below, is only in the note. That of a list
     // which may be out of date is only over the tasks.
     const bool isListTrue = shown.hasTasks() && !shown.isOld;
-    const bool hasCount =
-        isListTrue || (progress.total > 0 && !session.reportsAnotherCount());
+    const bool hasCount = isListTrue || (progress.total > 0 && !session.reportsAnotherCount());
     const QString count = tr("%1 of %2 done").arg(shown.done).arg(shown.total);
     m_progressSection.heading->setText(hasCount ? tr("Progress: %1").arg(count) : tr("Progress"));
     const QString percent =
@@ -1075,15 +1044,11 @@ void SessionView::showProgress()
         RowPart bar;
         if (!shown.steps.isEmpty()) {
             // In the colors of the checklist under it, so that it is not taken for the whole bar.
-            bar = SessionParts::stepsBar(shown, isBusy(),
-                                         {.done = rowcolors::good,
-                                          .heightUnder = kStepsUnderHeight,
-                                          .gap = kProgressGap});
+            bar = SessionParts::stepsBar(
+                shown, isBusy(),
+                {.done = rowcolors::good, .heightUnder = kStepsUnderHeight, .gap = kProgressGap});
         } else {
-            bar.kind = RowPart::Kind::Meter;
-            bar.share = *shown.percent / 100.0;
-            bar.isBusy = isBusy() && !isOld;
-            bar.color = SessionParts::progressColor(*shown.percent, isOld);
+            bar = meterOf(*shown.percent, isBusy(), isOld);
         }
         showBar(m_progressBar, bar, kProgressHeight);
         m_progressBar->setAccessibleName(tr("Progress"));
@@ -1124,6 +1089,25 @@ void SessionView::showTasks()
     const QString heading =
         mayBeOver ? tr("Tasks: %1 of %2 done, out of date?") : tr("Tasks: %1 of %2 done");
     m_tasksSection.heading->setText(heading.arg(completedTasks(tasks)).arg(tasks.size()));
+    // The bar of the lists, unless a report has its own above.
+    std::optional<ShownProgress> shown;
+    if (!session.hasReportToShow(asOf)) {
+        shown = session.shownProgress(asOf);
+        if (!shown)
+            shown = SessionParts::unfinishedProgress(session, asOf);
+    }
+    const bool hasBar = shown && (!shown->steps.isEmpty() || shown->percent);
+    m_tasksBar->setVisible(hasBar);
+    if (hasBar) {
+        showBar(m_tasksBar,
+                shown->steps.isEmpty()
+                    ? meterOf(*shown->percent, isBusy(), shown->isOld)
+                    : SessionParts::stepsBar(*shown, isBusy(), {.done = rowcolors::busy}),
+                kProgressHeight);
+        m_tasksBar->setAccessibleName(tr("Progress"));
+        m_tasksBar->setAccessibleDescription(
+            tr("%1 of %2 done").arg(shown->done).arg(shown->total));
+    }
     showSteps(m_tasks, tasks, tr("Tasks"),
               {.isBusy = isBusy(), .isWorking = isWorking, .mayBeOver = mayBeOver, .now = asOf});
     QStringList notes;
@@ -1143,7 +1127,8 @@ void SessionView::showTasks()
 void SessionView::showSubagents()
 {
     const Session &session = m_known->session;
-    const std::vector<SubagentLine> lines = subagentLines(session, m_data.asOf());
+    const SubagentList subagents = subagentsOf(session, m_data.asOf());
+    const std::vector<SubagentLine> &lines = subagents.lines;
     m_subagentsSection.setVisible(!lines.empty());
     if (lines.empty())
         return;
@@ -1162,9 +1147,7 @@ void SessionView::showSubagents()
     }
     m_subagents->setAccessibleName(tr("Subagents"));
     m_subagents->setAccessibleDescription(said.join("; "_L1));
-    const auto listed =
-        std::ranges::count_if(lines, [](const SubagentLine &line) { return !line.isOver(); });
-    const qint64 others = session.subagents - listed;
+    const qint64 others = subagents.others;
     m_subagentsNote->setText(others == 1
                                  ? tr("And 1 more, of which nothing else is known.")
                                  : tr("And %1 more, of which nothing else is known.").arg(others));
@@ -1226,7 +1209,7 @@ void SessionView::showTokens()
                                      : SessionParts::noWindow(session);
     m_tokensNote->setText(note);
     m_tokensNote->setVisible(!note.isEmpty());
-    const QString cache = SessionParts::cacheNote(session, m_data.asOf());
+    const QString cache = texts::cacheNote(session, m_data.asOf());
     m_cacheNote->setText(cache);
     m_cacheNote->setVisible(hasNumbers && !cache.isEmpty());
     const std::array<qint64, 4> totals{tokens.input, tokens.cacheWrite, tokens.cacheRead,

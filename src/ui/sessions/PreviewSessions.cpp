@@ -2,6 +2,7 @@
 
 #include <QCoreApplication>
 
+#include <algorithm>
 #include <chrono>
 #include <memory>
 #include <utility>
@@ -175,6 +176,12 @@ Session withBranches(Time now)
     session.tokens = tokens(112000);
     session.times = {.worked = 202 * 60};
     addSummary(session, tr("All seven repositories have the new rates now."), now - 26min);
+    // Higher than the others also without its branches, for the look that has all as high. It names
+    // no numbers, which would take the room of the column from the titles.
+    Progress progress;
+    progress.now = tr("Waits for the checks");
+    session.progress = progress;
+    session.progressAt = now - 26min;
     const auto add = [&](const QString &name, int number, const Checks &its) -> PullStatus & {
         return addBranch(session, name, u"tax-rates"_s, number, its, now);
     };
@@ -203,16 +210,62 @@ Session failed(Time now)
     return session;
 }
 
+SessionPointer known(Session session, Time now)
+{
+    session.status = statusOf(session);
+    session.work = workOf(session, now, 1min);
+    return std::make_shared<const KnownSession>(KnownSession{std::move(session), now});
+}
+
 } // namespace
 
 std::vector<SessionPointer> previewSessions(Time now)
 {
     std::vector<SessionPointer> sessions;
-    for (Session &session : std::vector{asking(now), atWork(now), withBranches(now), failed(now)}) {
-        SessionStatuses statuses = statusesOf(session, now, 1min);
-        session.status = statuses.status;
-        session.statusAfterWork = std::move(statuses.afterWork);
-        sessions.push_back(std::make_shared<const KnownSession>(KnownSession{session, now}));
+    for (const Session &session : {asking(now), atWork(now), withBranches(now), failed(now)})
+        sessions.push_back(known(session, now));
+    return sessions;
+}
+
+std::vector<SessionPointer> previewCountedSessions(Time now, const AttentionChoices &attention)
+{
+    const SessionCategory clients{.id = 1, .name = tr("Client work"), .color = u"#3b82f6"_s};
+    const SessionCategory own{.id = 2, .name = tr("Side projects"), .color = u"#22c55e"_s};
+    const auto other =
+        std::ranges::find(attention.levels, false, &AttentionChoice::isDefault); // than the default
+    struct Kind {
+        int count;
+        QString project;
+        SessionState state;
+        QString machine;
+        QString agent;
+        bool hasPull = false;
+    };
+    const Kind kinds[]{
+        {1, u"shop"_s, SessionState::NeedsInput, tr("air"), u"claude"_s},
+        {3, u"shop"_s, SessionState::Working, tr("mini"), u"claude"_s},
+        {2, u"shop"_s, SessionState::Finished, tr("mini"), u"codex"_s, true},
+        {2, u"site"_s, SessionState::Working, tr("air"), u"codex"_s},
+        {1, u"site"_s, SessionState::Finished, tr("air"), u"claude"_s},
+    };
+    std::vector<SessionPointer> sessions;
+    for (const Kind &kind : kinds) {
+        for (int i = 0; i < kind.count; ++i) {
+            const int number = int(sessions.size()) + 1;
+            Session session = base(u"counted-%1"_s.arg(number), kind.project, kind.machine, {},
+                                   now - 3h, now - 4min);
+            const bool isShop = kind.project == "shop"_L1;
+            session.state = kind.state;
+            session.agent = kind.agent;
+            session.account = isShop ? tr("work") : tr("home");
+            session.category = isShop ? clients : own;
+            if (kind.hasPull)
+                addBranch(session, kind.project, u"branch-%1"_s.arg(number), number, checks(8), now)
+                    .review = u"approved"_s;
+            if (!isShop && other != attention.levels.end())
+                session.attention = SessionAttention{.level = other->id, .counts = true};
+            sessions.push_back(known(std::move(session), now));
+        }
     }
     return sessions;
 }

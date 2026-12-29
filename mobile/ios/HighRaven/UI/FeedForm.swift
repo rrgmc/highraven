@@ -6,7 +6,7 @@ import SwiftUI
 struct FeedForm: View {
     let state: BoardState
     @Binding var settings: FeedSettings
-    var start = FormTab.filter(.state)
+    var start = FormTab.filter(.status)
 
     var body: some View {
         FilterForm(state: state, filter: $settings.filter, ownTitle: "View", chosen: start) {

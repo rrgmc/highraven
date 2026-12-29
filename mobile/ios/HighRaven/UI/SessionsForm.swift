@@ -7,41 +7,20 @@ struct SessionsForm: View {
     let state: BoardState
     @Binding var settings: SessionListSettings
     let layouts: LayoutDesk
-    var start = FormTab.filter(.state)
+    var start = FormTab.filter(.status)
     @Environment(\.parts) private var parts
 
     var body: some View {
         FilterForm(
             state: state, filter: $settings.filter, archived: $settings.archivedChoice, ownTitle: "View", chosen: start
         ) {
-            groups
+            GroupLevels(group: $settings.group)
             order
             layout
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { WhatShows(state: state, settings: settings) }
         .task(id: settings.archived) {
             if settings.archived { await parts?.board.keepArchived() }
-        }
-    }
-
-    /// A row for each level, and one more for the next.
-    private var groups: some View {
-        Section {
-            ForEach(0..<settings.group.levelsOffered, id: \.self) { depth in
-                Picker(depth == 0 ? "Group by" : "Level \(depth + 1) of the groups", selection: level(at: depth)) {
-                    ForEach([nil] + settings.group.choices(at: depth), id: \.self) { level in
-                        Text(GroupLevel.text(level, at: depth)).tag(level)
-                    }
-                }
-            }
-        }
-    }
-
-    private func level(at depth: Int) -> Binding<GroupLevel?> {
-        Binding {
-            settings.group.level(at: depth)
-        } set: {
-            settings.group = settings.group.with($0, at: depth)
         }
     }
 
@@ -69,6 +48,7 @@ struct SessionsForm: View {
             }
             Toggle("Needs input first", isOn: $settings.needsInputFirst)
             Toggle("Favorites first", isOn: $settings.favoritesFirst)
+            Toggle("Muted and on hold last", isOn: $settings.heldLast)
         }
     }
 
@@ -87,8 +67,33 @@ struct SessionsForm: View {
     }
 }
 
+/// A row for each level, and one more for the next.
+struct GroupLevels: View {
+    @Binding var group: [GroupLevel]
+
+    var body: some View {
+        Section {
+            ForEach(0..<group.levelsOffered, id: \.self) { depth in
+                Picker(depth == 0 ? "Group by" : "Level \(depth + 1) of the groups", selection: level(at: depth)) {
+                    ForEach([nil] + group.choices(at: depth), id: \.self) { level in
+                        Text(GroupLevel.text(level, at: depth)).tag(level)
+                    }
+                }
+            }
+        }
+    }
+
+    private func level(at depth: Int) -> Binding<GroupLevel?> {
+        Binding {
+            group.level(at: depth)
+        } set: {
+            group = group.with($0, at: depth)
+        }
+    }
+}
+
 /// What came of the settings, as the list itself is behind the form.
-private struct WhatShows: View {
+struct WhatShows: View {
     private struct Key: Equatable {
         var data: BoardData
         var settings: SessionListSettings
@@ -144,8 +149,10 @@ struct FormResult: View {
 }
 
 extension BoardState {
-    /// Those that these settings can show: the archived ones too, once they are there.
-    func sessions(for settings: SessionListSettings) -> [Session] {
-        settings.archived ? data.sessions + (data.archived ?? []) : data.sessions
+    /// Those that these settings can show: the archived ones too, once they are there. With a group, only those
+    /// in it.
+    func sessions(for settings: SessionListSettings, inside: GroupPlace? = nil) -> [Session] {
+        let sessions = settings.archived ? data.sessions + (data.archived ?? []) : data.sessions
+        return inside.map { sessions.filter($0.holds) } ?? sessions
     }
 }

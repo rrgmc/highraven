@@ -2,6 +2,7 @@ package com.rangelreale.highraven
 
 import com.rangelreale.highraven.meaning.BranchCasesTest
 import com.rangelreale.highraven.meaning.CheckLinkCasesTest
+import com.rangelreale.highraven.meaning.CountsCasesTest
 import com.rangelreale.highraven.meaning.FailureCasesTest
 import com.rangelreale.highraven.meaning.FeedCasesTest
 import com.rangelreale.highraven.meaning.HoursCasesTest
@@ -10,6 +11,7 @@ import com.rangelreale.highraven.meaning.LayoutCasesTest
 import com.rangelreale.highraven.meaning.LinkCasesTest
 import com.rangelreale.highraven.meaning.LookCasesTest
 import com.rangelreale.highraven.meaning.OldProjectsCasesTest
+import com.rangelreale.highraven.meaning.OldSettingsCasesTest
 import com.rangelreale.highraven.meaning.PairingCasesTest
 import com.rangelreale.highraven.meaning.PairingLinkCasesTest
 import com.rangelreale.highraven.meaning.PillCasesTest
@@ -20,11 +22,13 @@ import com.rangelreale.highraven.meaning.ScheduleCasesTest
 import com.rangelreale.highraven.meaning.SearchCasesTest
 import com.rangelreale.highraven.meaning.SessionCasesTest
 import com.rangelreale.highraven.meaning.StatusCasesTest
+import com.rangelreale.highraven.meaning.SubagentCasesTest
 import com.rangelreale.highraven.meaning.TaskCasesTest
 import com.rangelreale.highraven.meaning.TextCasesTest
 import com.rangelreale.highraven.meaning.TimelineCasesTest
 import com.rangelreale.highraven.meaning.TimesCasesTest
 import com.rangelreale.highraven.meaning.UnseenCasesTest
+import com.rangelreale.highraven.meaning.UsageCasesTest
 import com.rangelreale.highraven.meaning.ViewCasesTest
 import com.rangelreale.highraven.notices.NoticeCasesTest
 import java.io.File
@@ -47,6 +51,7 @@ class SharedCasesTest {
             "attention/text.json" to TextCasesTest.cases(),
             "attention/view.json" to ViewCasesTest.cases(),
             "branches.json" to BranchCasesTest.cases(),
+            "counts.json" to CountsCasesTest.cases(),
             "feed.json" to FeedCasesTest.cases(),
             "hours.json" to HoursCasesTest.cases(),
             "hours_settings.json" to HoursSettingsCasesTest.cases(),
@@ -57,6 +62,7 @@ class SharedCasesTest {
             "mobile/layouts.json" to LayoutCasesTest.cases(),
             "notice.json" to NoticeCasesTest.cases(),
             "old_projects.json" to OldProjectsCasesTest.cases(),
+            "old_settings.json" to OldSettingsCasesTest.cases(),
             "pairing.json" to PairingCasesTest.cases(),
             "pairing_link.json" to PairingLinkCasesTest.cases(),
             "pills.json" to PillCasesTest.cases(),
@@ -67,10 +73,12 @@ class SharedCasesTest {
             "session.json" to SessionCasesTest.cases(),
             "status.json" to StatusCasesTest.cases(),
             "progress.json" to ProgressCasesTest.cases(),
+            "subagents.json" to SubagentCasesTest.cases(),
             "tasks.json" to TaskCasesTest.cases(),
             "text.json" to TextCasesTest.cases(),
             "timeline.json" to TimelineCasesTest.cases(),
             "times.json" to TimesCasesTest.cases(),
+            "usage.json" to UsageCasesTest.cases(),
             "unseen.json" to UnseenCasesTest.cases(),
             "view.json" to ViewCasesTest.cases(),
         )

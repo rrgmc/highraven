@@ -69,16 +69,17 @@ QString state(SessionState state)
 {
     switch (state) {
     case SessionState::Idle:
-    case SessionState::Finished: // a finished turn asked nothing
         return tr("Idle");
     case SessionState::Working:
         return tr("Working");
     case SessionState::NeedsInput:
-        return tr("Needs input");
+        return tr("Needs you");
     case SessionState::Background:
         return tr("Background");
+    case SessionState::Finished:
+        return tr("Finished");
     case SessionState::Error:
-        return tr("Error");
+        return tr("Failed");
     case SessionState::Ended:
         return tr("Ended");
     case SessionState::Unknown:
@@ -89,7 +90,9 @@ QString state(SessionState state)
 
 QString state(const Session &session)
 {
-    return session.mayNeedInput() ? tr("May need you") : state(session.state);
+    return session.mayNeedInput()    ? tr("May need you")
+           : session.needsApproval() ? tr("Needs approval")
+                                     : state(session.state);
 }
 
 QString status(SessionStatus::Kind kind)
@@ -97,27 +100,21 @@ QString status(SessionStatus::Kind kind)
     using Kind = SessionStatus::Kind;
     switch (kind) {
     case Kind::NeedsYou:
-        return tr("Needs you");
-    case Kind::PullBlocked:
-        return tr("PR blocked");
-    case Kind::ReadyToMerge:
-        return tr("Ready to merge");
-    case Kind::YourTurn:
-        return tr("Draft or no checks");
-    case Kind::NotLanded:
-        return tr("Not landed");
-    case Kind::SetAside:
-        return tr("Set aside");
-    case Kind::ReadyToArchive:
-        return tr("Ready to archive");
-    case Kind::Merged:
-        return tr("Merged");
-    case Kind::Waiting:
-        return tr("Waiting");
+        return state(SessionState::NeedsInput);
+    case Kind::Failed:
+        return state(SessionState::Error);
     case Kind::Working:
         return state(SessionState::Working);
+    case Kind::Background:
+        return state(SessionState::Background);
+    case Kind::Waiting:
+        return tr("Waiting");
+    case Kind::Finished:
+        return state(SessionState::Finished);
     case Kind::Idle:
         return state(SessionState::Idle);
+    case Kind::SetAside:
+        return tr("Set aside");
     case Kind::Ended:
         return state(SessionState::Ended);
     case Kind::Unknown:
@@ -126,27 +123,23 @@ QString status(SessionStatus::Kind kind)
     return state(SessionState::Unknown);
 }
 
+QString statusValue(const QString &value)
+{
+    if (value.compare(QLatin1StringView(kNeedsApproval), Qt::CaseInsensitive) == 0)
+        return tr("Needs approval");
+    const auto known = statusKindFromText(value);
+    return known ? status(*known) : value;
+}
+
 QString hiddenStatus()
 {
     return tr("Hidden");
 }
 
-QString status(const SessionStatus &status)
-{
-    // They only say how the pull request stands: neither asks for anything now.
-    if (status.reason == SessionStatus::Reason::Draft)
-        return tr("Draft PR");
-    if (status.reason == SessionStatus::Reason::Open)
-        return tr("PR has no checks");
-    return texts::status(status.kind);
-}
-
 QString status(const Session &session)
 {
-    using Kind = SessionStatus::Kind;
-    const Kind kind = session.status.kind;
-    return kind == Kind::NeedsYou || kind == Kind::Working ? state(session)
-                                                           : status(session.status);
+    const SessionStatus::Kind kind = session.status.kind;
+    return kind == SessionStatus::Kind::NeedsYou ? state(session) : status(kind);
 }
 
 QString state(const Activity &entry)
@@ -240,6 +233,11 @@ QString timeLeft(int seconds)
 QString leastLeft(int seconds)
 {
     return u'>' + duration(seconds);
+}
+
+QString waitLeft(int seconds)
+{
+    return u"∞ + "_s + (seconds < kMinute ? timeLeft(seconds) : duration(seconds + kMinute - 1));
 }
 
 QDate dayOf(Time time)
@@ -381,6 +379,11 @@ QString fullMoment(Time time)
     return isSet(time) ? QLocale().toString(local(time), QLocale::ShortFormat) : tr("unknown");
 }
 
+QString activeNow()
+{
+    return tr("Active now");
+}
+
 QString maxAge(std::chrono::seconds age)
 {
     const qint64 seconds = age.count();
@@ -451,22 +454,18 @@ QString attention(const AttentionChoices &choices, const SessionAttention &atten
     return note.isEmpty() ? text : text + u": "_s + note;
 }
 
-QString filter(const SessionFilter &filter, const AttentionChoices &choices)
+QString filter(const SessionFilter &filter, const AttentionChoices &choices, ProjectNames projects)
 {
     const auto asIs = [](const QString &value) { return value.isEmpty() ? tr("none") : value; };
     QStringList parts;
-    addField(parts, filter.state, [](const QString &value) {
-        const auto known = sessionStateFromText(value);
-        return (known ? state(*known) : value).toLower();
-    });
-    addField(parts, filter.status, [](const QString &value) {
-        const auto known = statusKindFromText(value);
-        return known ? status(*known) : value;
-    });
+    addField(parts, filter.status,
+             [](const QString &value) { return statusValue(value).toLower(); });
     addField(parts, filter.category, [](const QString &value) {
         return value.isEmpty() ? uncategorized().toLower() : value;
     });
-    addField(parts, filter.project, asIs);
+    addField(parts, filter.project, [&](const QString &value) {
+        return asIs(projects == ProjectNames::Full ? value : projectShortName(value));
+    });
     addField(parts, filter.machine, asIs);
     addField(parts, filter.account, asIs);
     addField(parts, filter.agent, [](const QString &value) { return agent(value); });
@@ -474,6 +473,9 @@ QString filter(const SessionFilter &filter, const AttentionChoices &choices)
              [&choices](const QString &value) { return level(choices, value); });
     addField(parts, filter.switches,
              [&choices](const QString &value) { return switchName(choices, value); });
+    addField(parts, filter.active, [](const QString &value) {
+        return value == QLatin1StringView(kActiveNow) ? activeNow().toLower() : value;
+    });
     if (filter.maxAge.count() > 0)
         parts << maxAge(filter.maxAge);
     return parts.join(", "_L1);
@@ -509,9 +511,44 @@ QString needInput(int count)
     return count == 1 ? tr("1 needs input") : tr("%1 need input").arg(count);
 }
 
+QString sessions(int count)
+{
+    return count == 1 ? tr("1 session") : tr("%1 sessions").arg(count);
+}
+
+QString counts(int all, int needInput)
+{
+    if (all == 0)
+        return {};
+    const QString count = QString::number(all);
+    return needInput > 0 ? count + u" · "_s + texts::needInput(needInput) : count;
+}
+
 QString possiblyStuck(int count)
 {
     return tr("%1 possibly stuck").arg(count);
+}
+
+QString model(const Tokens &tokens)
+{
+    return tokens.model.isEmpty() || tokens.effort.isEmpty()
+               ? tokens.model
+               : tr("%1, %2 effort").arg(tokens.model, tokens.effort);
+}
+
+QString cacheNote(const Session &session, Time now)
+{
+    if (!session.cache || session.state == SessionState::Working ||
+        session.state == SessionState::Ended)
+        return {};
+    const ContextCache &cache = *session.cache;
+    if (now < cache.until)
+        return tr("The cache stays warm until %1.").arg(moment(cache.until, now));
+    const QString cold = tr("The cache went cold at %1.").arg(moment(cache.until, now));
+    if (cache.tokens == 0)
+        return cold;
+    return tr("%1 The next prompt writes about %2 tokens to it again.")
+        .arg(cold, count(cache.tokens));
 }
 
 QString forgeTrouble(const ForgeTrouble &trouble, Time now)
@@ -603,7 +640,8 @@ QString activity(const Activity &entry)
                                                             : tr("Summary");
     case ActivityKind::Notice:
         if (entry.detail == "needs_input"_L1)
-            return tr("Notified: needs input");
+            return entry.reason == QLatin1String(kReasonApproval) ? tr("Notified: needs approval")
+                                                                  : tr("Notified: needs input");
         if (entry.detail == "may_need_input"_L1)
             return tr("Notified: may need input");
         if (entry.detail == "error"_L1)
@@ -655,7 +693,7 @@ QString reason(const Activity &entry)
 
 QString notice(const Activity &entry)
 {
-    const QString heading = noticeHeading(entry.detail);
+    const QString heading = noticeHeading(entry.detail, entry.reason);
     return heading.isEmpty() ? tr("Notified") : heading;
 }
 

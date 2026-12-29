@@ -41,7 +41,8 @@ public:
     void setEditMode(bool on);
     bool editMode() const;
 
-    // Of what is behind the view, which the tabs are on. None is that of the system.
+    // Of what is behind the view, which the tabs are on, and the panels whose background follows
+    // it. None is that of the system.
     void setFrameColor(const QColor &color);
 
     QWidget *cellAt(const NodePath &path) const;

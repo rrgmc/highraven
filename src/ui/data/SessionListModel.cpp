@@ -1,5 +1,6 @@
 #include "ui/data/SessionListModel.h"
 
+#include "protocol/NoticeText.h"
 #include "ui/data/Texts.h"
 
 #include <QCoreApplication>
@@ -23,32 +24,8 @@ namespace
 
 const QString kMime = QStringLiteral("application/x-highraven-sessions");
 
-// The order of the state groups: what needs me first.
-int rankOf(SessionState state)
-{
-    switch (state) {
-    case SessionState::NeedsInput:
-        return 0;
-    case SessionState::Error:
-        return 1;
-    case SessionState::Working:
-        return 2;
-    case SessionState::Background:
-        return 3;
-    case SessionState::Finished:
-        return 4;
-    case SessionState::Idle:
-        return 5;
-    case SessionState::Ended:
-        return 6;
-    case SessionState::Unknown:
-        break;
-    }
-    return 7;
-}
-
-// The order of the status groups: what is mine to do first, then what goes on without me. The
-// kinds are in this order, and leave room after each for a group that is no status.
+// The order of the status groups: what needs me first, then what goes on without me. The kinds are
+// in this order, and leave room after each for a group that is no status.
 int rankOf(SessionStatus::Kind kind)
 {
     return int(kind) * 2;
@@ -90,6 +67,8 @@ int needsInputPart(const Session &session)
 // The part of the list that it is in, whatever the order.
 int partOf(const Session &session, const SessionListSettings &settings)
 {
+    if (settings.heldLast && session.isPutOff())
+        return 12; // after the ended ones
     const int part = settings.needsInputFirst ? 2 * needsInputPart(session) : 6;
     // Before all those that do not need input, also when it ended.
     const bool isRaised = settings.favoritesFirst && session.isFavorite() && !session.isApart();
@@ -99,8 +78,8 @@ int partOf(const Session &session, const SessionListSettings &settings)
 // Whether there is nothing left to do in it, for me or for the agent.
 bool isFinished(SessionStatus::Kind kind)
 {
-    return kind == SessionStatus::Kind::ReadyToArchive || kind == SessionStatus::Kind::Merged ||
-           kind == SessionStatus::Kind::Idle || kind == SessionStatus::Kind::Ended;
+    return kind == SessionStatus::Kind::Finished || kind == SessionStatus::Kind::Idle ||
+           kind == SessionStatus::Kind::Ended;
 }
 
 class Order
@@ -188,10 +167,14 @@ struct Group {
 class Builder
 {
 public:
+    enum class Rows { All, Groups };
+
     Builder(const SessionListSettings &settings, const Categories &categories,
-            const AttentionChoices &attention)
+            const AttentionChoices &attention, const PillLooks &looks, Rows wanted = Rows::All)
         : m_settings(settings),
           m_attention(attention),
+          m_looks(looks),
+          m_areGroupsAlone(wanted == Rows::Groups),
           m_groupsCategory(settings.group.contains(GroupLevel::Category))
     {
         int rank = 0;
@@ -205,6 +188,8 @@ public:
              std::optional<qint64> category)
     {
         if (level == m_settings.group.size()) {
+            if (m_areGroupsAlone)
+                return;
             const SessionPointer latest = m_settings.marksLatest() ? latestOf(sessions) : nullptr;
             for (const SessionPointer &session : sessions) {
                 rows.push_back(rowFor(session, int(level), category));
@@ -269,9 +254,10 @@ private:
         for (auto &[value, group] : byValue)
             groups.push_back(std::move(group));
         const bool hasOrder = level == GroupLevel::Category || level == GroupLevel::Status ||
-                              level == GroupLevel::State || level == GroupLevel::Attention;
+                              level == GroupLevel::Attention;
         // A column or a tab stays in its place: one that moves sideways is lost from sight.
-        const bool needsInputFirst = !m_settings.isColumn(level) && !m_settings.isTab(level);
+        const bool needsInputFirst =
+            !m_areGroupsAlone && !m_settings.isColumn(level) && !m_settings.isTab(level);
         std::ranges::sort(groups, [hasOrder, needsInputFirst](const Group &a, const Group &b) {
             if (a.header.isPinned != b.header.isPinned)
                 return a.header.isPinned;
@@ -307,8 +293,6 @@ private:
             // No status has a name like this.
             return session.isApart() ? "attention:"_L1 + session.attention->level
                                      : toText(session.status.kind);
-        case GroupLevel::State:
-            return toText(asSeen(session.state));
         case GroupLevel::Attention:
             return session.attention ? session.attention->level : QString();
         case GroupLevel::Agent:
@@ -345,10 +329,6 @@ private:
                 header.label = texts::status(session.status.kind);
             group.rank = statusRankOf(session);
             break;
-        case GroupLevel::State:
-            header.label = texts::state(asSeen(session.state));
-            group.rank = rankOf(asSeen(session.state));
-            break;
         case GroupLevel::Attention: {
             nameByLevel(header, session);
             const qsizetype at = m_attention.indexOf(session.attention); // as in the menu
@@ -359,8 +339,10 @@ private:
             header.label = texts::agent(value);
             break;
         case GroupLevel::Project:
-            if (value.isEmpty())
-                header.label = SessionListModel::tr("(no project)");
+            header.label =
+                value.isEmpty()
+                    ? SessionListModel::tr("(no project)")
+                    : m_looks.of(toText(level), value).headingFor(projectShortName(value));
             break;
         case GroupLevel::Machine:
             if (value.isEmpty())
@@ -391,6 +373,8 @@ private:
 
     const SessionListSettings &m_settings;
     const AttentionChoices &m_attention;
+    const PillLooks &m_looks;
+    const bool m_areGroupsAlone;
     const bool m_groupsCategory;
     QHash<qint64, int> m_categoryRanks;
 };
@@ -421,7 +405,6 @@ SessionLook::Field choiceOf(const SessionLook &look, GroupLevel level)
         return look.machine;
     case GroupLevel::Category:
     case GroupLevel::Status:
-    case GroupLevel::State:
     case GroupLevel::Attention:
         break; // these have badges
     }
@@ -448,7 +431,6 @@ SessionField fieldOf(const Session &session, GroupLevel level)
         return {level, session.machine};
     case GroupLevel::Category:
     case GroupLevel::Status:
-    case GroupLevel::State:
     case GroupLevel::Attention:
         break; // these have badges
     }
@@ -467,7 +449,7 @@ struct Shown {
 Shown shownOf(const QHash<QString, SessionPointer> &sessions, const SessionListSettings &settings,
               const SessionSearch &search, Time now, const SessionFilter &outer)
 {
-    // Asked for alone, "Hidden" is one of the work statuses that the filter wants.
+    // Asked for alone, "Hidden" is one of the statuses that the filter wants.
     SessionFilter ofArchived = settings.filter;
     if (settings.onlyArchived)
         ofArchived.status.include.clear();
@@ -493,11 +475,28 @@ Shown shownOf(const QHash<QString, SessionPointer> &sessions, const SessionListS
 
 SessionRows rowsOf(const QHash<QString, SessionPointer> &sessions, const Categories &categories,
                    const SessionListSettings &settings, const SessionSearch &search, Time now,
-                   const SessionFilter &outer, const AttentionChoices &attention)
+                   const SessionFilter &outer, const AttentionChoices &attention,
+                   const PillLooks &looks)
 {
     Shown shown = shownOf(sessions, settings, search, now, outer);
     std::ranges::sort(shown.sessions, Order(settings, now));
-    Builder builder(settings, categories, attention);
+    Builder builder(settings, categories, attention, looks);
+    builder.add(shown.sessions, 0, {}, std::nullopt);
+    return {std::move(builder.rows), int(shown.sessions.size()), shown.needsInputCount};
+}
+
+SessionRows groupsOf(const QHash<QString, SessionPointer> &sessions, const Categories &categories,
+                     const PanelFilter &filter, const QList<GroupLevel> &group,
+                     const SessionSearch &search, Time now, const SessionFilter &outer,
+                     const AttentionChoices &attention, const PillLooks &looks)
+{
+    SessionListSettings settings;
+    settings.filter = filter.filter;
+    settings.archived = filter.archived;
+    settings.onlyArchived = filter.onlyArchived;
+    settings.group = group;
+    const Shown shown = shownOf(sessions, settings, search, now, outer);
+    Builder builder(settings, categories, attention, looks, Builder::Rows::Groups);
     builder.add(shown.sessions, 0, {}, std::nullopt);
     return {std::move(builder.rows), int(shown.sessions.size()), shown.needsInputCount};
 }
@@ -527,12 +526,13 @@ SessionListModel::SessionListModel(CollectorData &data, QObject *parent)
     connect(&data, &CollectorData::categoriesChanged, this, &SessionListModel::refresh);
     connect(&data, &CollectorData::attentionChanged, this, &SessionListModel::refresh);
     connect(&data, &CollectorData::accountsChanged, this, &SessionListModel::refresh);
+    connect(&data, &CollectorData::looksChanged, this, &SessionListModel::refresh);
     connect(&data, &CollectorData::searchChanged, this, &SessionListModel::refresh);
     connect(&data, &CollectorData::foldsBranchesChanged, this, &SessionListModel::refreshLook);
     connect(&data, &CollectorData::foldsSummariesChanged, this, &SessionListModel::refreshLook);
     connect(&data.layouts(), &SessionLayouts::changed, this, &SessionListModel::refreshLook);
     connect(&data, &CollectorData::clockTicked, this, [this] {
-        if (m_settings.filter.maxAge.count() > 0 || m_outerFilter.maxAge.count() > 0 ||
+        if (settingsInUse().filter.goesByTime() || m_outerFilter.goesByTime() ||
             m_settings.order == SessionOrder::Finish)
             refresh();
     });
@@ -543,10 +543,7 @@ SessionListModel::SessionListModel(CollectorData &data, QObject *parent)
 void SessionListModel::setSettings(const SessionListSettings &settings)
 {
     m_settings = settings;
-    if (!settings.archived)
-        m_archived.reset();
-    else if (!m_archived)
-        m_archived = m_data.needArchived();
+    takeArchived();
     const bool isNew = takeLook();
     refresh();
     if (isNew)
@@ -574,6 +571,34 @@ bool SessionListModel::takeLook()
     m_look = look;
     m_rowsLook = layouts.rows();
     return true;
+}
+
+SessionListSettings SessionListModel::settingsInUse() const
+{
+    SessionListSettings settings = m_settings;
+    if (m_takenFilter) {
+        settings.filter = m_takenFilter->filter;
+        settings.archived = m_takenFilter->archived;
+        settings.onlyArchived = m_takenFilter->onlyArchived;
+    }
+    return settings;
+}
+
+void SessionListModel::takeArchived()
+{
+    if (!(m_takenFilter ? m_takenFilter->archived : m_settings.archived))
+        m_archived.reset();
+    else if (!m_archived)
+        m_archived = m_data.needArchived();
+}
+
+void SessionListModel::setTakenFilter(const std::optional<PanelFilter> &filter)
+{
+    if (filter == m_takenFilter)
+        return;
+    m_takenFilter = filter;
+    takeArchived();
+    refresh();
 }
 
 void SessionListModel::setOuterFilter(const SessionFilter &filter)
@@ -627,7 +652,7 @@ void SessionListModel::setCounting(bool isCounting)
 void SessionListModel::count()
 {
     const Shown shown =
-        shownOf(m_data.sessions(), m_settings, m_data.search(), m_data.asOf(), m_outerFilter);
+        shownOf(m_data.sessions(), settingsInUse(), m_data.search(), m_data.asOf(), m_outerFilter);
     const int sessionCount = int(shown.sessions.size());
     if (sessionCount == m_sessionCount && shown.needsInputCount == m_needsInputCount)
         return;
@@ -651,9 +676,20 @@ void SessionListModel::refresh()
 bool SessionListModel::letsIn(const QString &session) const
 {
     const SessionPointer known = m_data.find(session);
-    return known && rowsOf({{session, known}}, m_data.categories(), m_settings, m_data.search(),
-                           m_data.asOf(), m_outerFilter)
+    return known && rowsOf({{session, known}}, m_data.categories(), settingsInUse(),
+                           m_data.search(), m_data.asOf(), m_outerFilter)
                             .sessionCount > 0;
+}
+
+QString SessionListModel::keyShowing(const QString &session) const
+{
+    const SessionPointer known = m_data.find(session);
+    if (!known)
+        return {};
+    // Alone in a list, the last row is its own, or the closed group that ends the list.
+    const SessionRows alone = rowsOf({{session, known}}, m_data.categories(), settingsInUse(),
+                                     m_data.search(), m_data.asOf(), m_outerFilter);
+    return alone.rows.empty() ? QString() : alone.rows.back().key;
 }
 
 bool SessionListModel::expandTo(const QString &session)
@@ -662,7 +698,7 @@ bool SessionListModel::expandTo(const QString &session)
     if (!known)
         return false;
     // Alone in a list with nothing closed, all the groups there are its own.
-    SessionListSettings settings = m_settings;
+    SessionListSettings settings = settingsInUse();
     settings.collapsed.clear();
     const SessionRows alone = rowsOf({{session, known}}, m_data.categories(), settings,
                                      m_data.search(), m_data.asOf(), m_outerFilter);
@@ -680,8 +716,9 @@ bool SessionListModel::expandTo(const QString &session)
 std::vector<SessionRow> SessionListModel::build()
 {
     m_attention = m_data.attention();
-    SessionRows built = rowsOf(m_data.sessions(), m_data.categories(), m_settings, m_data.search(),
-                               m_data.asOf(), m_outerFilter, m_attention);
+    SessionRows built =
+        rowsOf(m_data.sessions(), m_data.categories(), settingsInUse(), m_data.search(),
+               m_data.asOf(), m_outerFilter, m_attention, m_data.looks());
     takeFields(built, m_look, m_settings.group, m_data.accounts());
     if (m_settings.groupColoring == GroupColoring::Each) {
         for (const SessionRow &row : built.rows) {
@@ -706,8 +743,8 @@ QVariant SessionRowModel::data(const QModelIndex &index, int role) const
     case Qt::AccessibleTextRole: {
         if (row->isGroup)
             return row->count == 1
-                       ? tr("%1, 1 session").arg(row->label)
-                       : tr("%1, %2 sessions").arg(row->label, QString::number(row->count));
+                       ? tr("%1, 1 session").arg(row->fullLabel())
+                       : tr("%1, %2 sessions").arg(row->fullLabel(), QString::number(row->count));
         const Session &session = row->session->session;
         QStringList said{session.title, texts::status(session)};
         if (session.isUnseen())

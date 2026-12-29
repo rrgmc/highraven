@@ -11,7 +11,6 @@ enum class GroupLevel(override val wire: String) : Named {
     Machine("machine"),
     Account("account"),
     Status("status"),
-    State("state"),
     Attention("attention"),
     Agent("agent"),
 }
@@ -64,6 +63,8 @@ data class SessionListSettings(
      * One that is out of my way stays after the others.
      */
     val favoritesFirst: Boolean = false,
+    /** Those that their level puts off go after all others, also after the ended ones. */
+    val heldLast: Boolean = false,
     val order: SessionOrder = SessionOrder.LastActivity,
     /** The oldest first, or Z to A. Kept with an order that cannot go the other way. */
     val reversed: Boolean = false,
@@ -78,7 +79,7 @@ data class SessionListSettings(
     /** The ID of its [SessionLayout]; empty to follow the default. */
     val layout: String = "",
     val archived: Boolean = false,
-    /** Only the archived ones, and those with the work statuses that the filter asks for. Counts only with [archived]. */
+    /** Only the archived ones, and those with the statuses that the filter asks for. Counts only with [archived]. */
     val onlyArchived: Boolean = false,
     /** The paths of groups; the newest last. */
     val collapsed: List<String> = emptyList(),
@@ -105,6 +106,7 @@ data class SessionListSettings(
             put("group", stored["group"]?.takeIf { group == before.group } ?: jsonTexts(group.map { it.wire }))
             put("needs_input_first", JsonPrimitive(needsInputFirst))
             say("favorites_first", favoritesFirst)
+            say("held_last", heldLast)
             put("order", stored["order"]?.takeIf { order == before.order && !hasOldOrder(stored) } ?: JsonPrimitive(order.wire))
             say("reversed", reversed)
             if (thenBy == before.thenBy) stored[THEN_BY]?.let { put(THEN_BY, it) } else put(THEN_BY, JsonPrimitive(thenBy.wire))
@@ -117,7 +119,7 @@ data class SessionListSettings(
             say("pinned", jsonTexts(pinned))
         }
         // Those that are left out when they say nothing.
-        return JsonObject(stored - setOf("filter", "favorites_first", "reversed", "then_reversed", "archived_only", "collapsed", "pinned", LAYOUT) + written)
+        return JsonObject(stored - setOf("filter", "favorites_first", "held_last", "reversed", "then_reversed", "archived_only", "collapsed", "pinned", LAYOUT) + written)
     }
 
     companion object {
@@ -137,6 +139,7 @@ data class SessionListSettings(
                 },
                 needsInputFirst = json.flagOrNull("needs_input_first") ?: (order == null),
                 favoritesFirst = json.flagOrNull("favorites_first") ?: default.favoritesFirst,
+                heldLast = json.flagOrNull("held_last") ?: default.heldLast,
                 order = order ?: default.order,
                 // The old order had no other way, whatever was kept beside it.
                 reversed = !hasOldOrder(json) && json.flagOrNull("reversed") ?: default.reversed,
@@ -179,7 +182,7 @@ data class View(
     val name: String,
     /** [SESSIONS] or another one here, or a type that shows as unknown. */
     val type: String,
-    /** Those of its type: [SessionListSettings] for the sessions, [FeedSettings] for the activity and the notifications. */
+    /** Those of its type: [SessionListSettings] for the sessions, [SessionCountsSettings] for their counts, [FeedSettings] for the activity and the notifications. */
     val settings: JsonObject = NoJson,
     /** As it was read. */
     val stored: JsonObject = NoJson,
@@ -197,9 +200,11 @@ data class View(
         const val SESSIONS = "sessions"
         const val ACTIVITY = "activity"
         const val NOTIFICATIONS = "notifications"
+        const val COUNTS = "counts"
+        const val USAGE = "usage"
 
         fun fromJson(json: JsonObject) =
-            View(json.text("id"), json.text("name"), json.text("type"), json.obj("settings"), json)
+            View(json.text("id"), json.text("name"), json.text("type"), json.obj("settings").withOneStatus(), json)
     }
 }
 

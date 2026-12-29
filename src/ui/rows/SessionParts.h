@@ -97,6 +97,8 @@ public:
     };
     // "possibly stuck", "checks failing", "stale", "archived".
     static std::vector<Tag> tagsOf(const Session &session);
+    // "ready to merge" or "merged", of a finished session (workBadge()).
+    static std::optional<Tag> workTag(const Session &session);
     // Italic when it comes from the project's default.
     static Tag categoryTag(const SessionCategory &category);
     static void addTag(RowLine &line, const Tag &tag);
@@ -112,11 +114,11 @@ public:
     // the default level.
     static QString attentionToolTip(const Session &session, const AttentionChoices &choices,
                                     Time now);
-    // Its status, "PR blocked" in its color, or "May need you" in a broken outline. Then the state
-    // that the agent reported, when that says something else: a badge, or only a dot. What `look`
-    // asks for is a symbol alone, or nothing. A status that says the same as the state counts as
-    // the state, but shows as the status where the state is hidden, and as a label beside a state
-    // that is a symbol. Symbols go before labels, and the state's before all.
+    // Its status in its color, such as "Finished", or "May need you" in a broken outline. For one
+    // that I set aside, then also the state that the agent reported: a badge, or only a dot. What
+    // `look` asks for is a symbol alone, or nothing. Any other status counts as the state, but
+    // shows as the status where the state is hidden, and as a label beside a state that is a
+    // symbol. Symbols go before labels, and the state's before all.
     enum class AgentState { Badge, Dot };
     // Which of them, where they are on two lines. A status that is left out, as the state says the
     // same, is on neither.
@@ -127,30 +129,19 @@ public:
                           Marks marks = Marks::Both);
     // Whether it does something now, as far as is known.
     static bool isBusy(const Session &session);
-    // The trouble of its pull requests that waits beside the status while it is at work
-    // (Session::statusAfterWork): a badge in an outline of its color, or the outline of a square.
-    static void addAfterWork(RowLine &line, const Session &session, Time now, AgentState state,
-                             const SymbolLook &look = {});
     static QColor statusColor(const Session &session);
-    // A circle when the status says only the state, else a square.
+    // A circle, or a square for one that I set aside, whose state says more.
     static Symbol statusSymbol(const Session &session);
-    // Whether the red edge of a blocked pull request is drawn: only when that is the status.
+    // Whether the red edge of a blocked pull request is drawn: only once the session left it so.
     static bool isBlocked(const Session &session);
 
-    // The status with its reason, and the state that the agent reported.
+    // How long it is so, and what its pull requests or branch wait for since it stopped.
     static QString statusToolTip(const Session &session, Time now);
-    // What the trouble is and why it waits: "#123 has a conflict. The session is still at work and
-    // may fix it. …"
-    static QString afterWorkToolTip(const Session &session, Time now);
-    // "#123 has a conflict.": what a pull request or a branch waits for. Empty for any other
-    // status.
-    static QString troubleText(const SessionStatus &status);
-    // Of a trouble that is the status: "#123 has a conflict. The session stopped 3 min ago and
-    // left it." Empty otherwise.
-    static QString leftToolTip(const Session &session, Time now);
-    // Of an idle session: "Idle for 25 min, since its last reply at 14:02 (worked 40 min)", or
-    // "Opened 5 min ago, no prompt yet".
-    static QString idleToolTip(const Session &session, Time now);
+    // "#123 has a conflict.": what a pull request or a branch waits for. Empty for a merged one.
+    static QString troubleText(const WorkStatus &work);
+    // Of a session that rests: "Finished 25 min ago, at 14:02 (worked 40 min)", or "Opened 5 min
+    // ago, no prompt yet".
+    static QString restToolTip(const Session &session, Time now);
     // What it asks, in one line, and with the answers to choose from. Empty for an approval.
     static QString askedLine(const Needs &needs);
     static QString askedInFull(const Needs &needs);
@@ -173,14 +164,37 @@ public:
     // is a guess. A bar with a piece for each step is under a whole one for such a guess, and
     // has no percentage that was counted: the pieces tell it.
     struct ProgressLook {
-        bool isBusy = false; // a light band glides along the bar
+        bool isBusy = false;   // a light band glides along the bar
+        bool showsStep = true; // else only the bar and the numbers, and the tooltip has the rest
+        int barWidth = 0;      // 0 is the usual one, which is also the least
+        // In a column of a list: without the icon, and the numbers have their place also when there
+        // is no bar.
+        bool isColumn = false;
+        QString toolTip = {}; // in place of its own
     };
-    // "~45 min", or ">28 min" when more work may follow. Empty when it is not known.
+    // Whether the line has more than a step to say.
+    static bool hasProgressNumbers(const ShownProgress &shown);
+    // What the numbers take, without the step.
+    static int progressNumbersWidth(const RowStyle &style, const ShownProgress &shown);
+    // "~45 min", ">28 min" when more work may follow, or "∞ + 45 min" when it begins after a wait
+    // that nobody knows the end of. Empty when it is not known.
     static QString timeLeft(const ShownProgress &shown);
     // "The time left starts after !123 merges." Empty when it runs already.
     static QString leftStarts(const QString &after);
     static void addProgress(RowLine &line, const Session &session, const ShownProgress &shown,
                             Time now, const ProgressLook &look);
+    // The rest of it, on a line of its own: what the time left waits for, the step, and for how
+    // long.
+    static void addProgressStep(RowLine &line, const Session &session, const ShownProgress &shown,
+                                Time now);
+    // The percentage, the count and the time left, each only when it is known.
+    static void addProgressNumbers(RowLine &line, const ShownProgress &shown, bool showsWait,
+                                   const QString &toolTip);
+    // "after !123 merges", when the time left waits for that.
+    static void addLeftAfter(RowLine &line, const ShownProgress &shown, const QString &toolTip);
+    // The step, and for how long it goes on or how old its report is.
+    static void addStepText(RowLine &line, const Session &session, const ShownProgress &shown,
+                            Time now, const QString &toolTip);
     // How steps are drawn, and where they are when they are under a bar.
     struct StepsBarLook {
         QColor done;
@@ -202,6 +216,12 @@ public:
     static QString aboutReport(const Session &session, Time now);
     // Of one that stopped before its list was done: how far it came.
     static std::optional<Tag> unfinishedTag(const Session &session, Time now);
+    // The same as a bar and a count, in gray, as nothing goes on. The checks of its pull requests
+    // do, so it has the least time left by them.
+    static std::optional<ShownProgress> unfinishedProgress(const Session &session, Time now);
+    // Only the least time left by those checks, for one that says nothing of how far it is.
+    static std::optional<ShownProgress> checksProgress(const Session &session, Time now);
+    static QString checksLeftToolTip(std::chrono::seconds left);
     // In place of the line of its progress: "4/6" or "~60%". None when it has no number.
     static std::optional<Tag> progressTag(const Session &session, Time now);
     // "Updated 3 h ago": when the agent last changed its list. Empty when that is not known.
@@ -217,11 +237,6 @@ public:
     static QString noWindow(const Session &session);
     // The context's numbers in full, the totals, the model and the cache.
     static QString tokensToolTip(const Session &session, Time now);
-    // "claude-opus-5-6, medium effort". Empty when the model is not known.
-    static QString model(const Tokens &tokens);
-    // Until when the cache is warm, or what the next prompt costs since it went cold. Empty when
-    // that is not known, while a turn uses it, and once the session has ended.
-    static QString cacheNote(const Session &session, Time now);
     static QString timesToolTip(const WorkTimes &times);
     static QString failingToolTip(const Session &session);
 

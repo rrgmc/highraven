@@ -23,13 +23,15 @@ public:
     bool load();
     bool save(QString *error = nullptr) const;
 
-    QStringList open;            // as tabs of the main window
-    QStringList detached;        // in windows of their own
-    QString current;             // of the tabs
-    bool toolbar = true;         // the row of the search and the commands, in every window
-    bool foldsBranches = false;  // in every session list
-    bool foldsSummaries = false; // the same
-    QStringList onTop;           // the windows that stay above the other programs, by name
+    QStringList open;                 // as tabs of the main window
+    QStringList detached;             // in windows of their own
+    QString current;                  // of the tabs
+    bool toolbar = true;              // the row of the search and the commands, in every window
+    bool foldsBranches = false;       // in every session list
+    bool foldsSummaries = false;      // the same
+    bool hidesTitleBars = false;      // of every panel
+    bool showsHiddenTitleBars = true; // while a layout is being edited
+    QStringList onTop;                // the windows that stay above the other programs, by name
 
     // Where a window was with this monitor setup, or else with the last one it was saved for.
     std::optional<WindowPlace> place(const QString &window, const QString &setup) const;

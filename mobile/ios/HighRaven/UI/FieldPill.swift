@@ -33,7 +33,8 @@ extension EnvironmentValues {
     @Entry var pillLooks = PillLooks()
 }
 
-/// Quieter than a badge: it names something, and says nothing of how it goes. Nothing for an empty text.
+/// Quieter than a badge: it names something, and says nothing of how it goes. Nothing for an empty text. A project
+/// goes by its short name.
 /// VoiceOver says the full name, whatever the look shows.
 struct FieldPill: View {
     let field: PillField
@@ -58,7 +59,7 @@ struct FieldPill: View {
         let (ground, ink) = isDark ? (RGB(0), RGB(0xFFFFFF)) : (RGB(0xFFFFFF), RGB(0))
         let share = isDark ? 0.16 : 0.08
         let tint = field.color.mixed(with: ink, by: isDark ? 0.45 : 0.25)
-        let label = isIcon ? "" : look.label(for: text)
+        let label = isIcon ? "" : look.label(for: field.shortName(of: text))
         let picture = PillIcons.shared.picture(looks.image(of: look.icon))
         // Until the set is read, and for one that is not known here, the field's own.
         let chosen = PillIcons.shared.icon(look.icon)

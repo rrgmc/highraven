@@ -15,7 +15,7 @@ class SettingsTest {
     fun whatIsNotKnownIsKept() {
         val stored = json(
             """
-            {"filter": {"mood": {"include": ["calm"]}, "state": {"exclude": ["ended"]}, "max_age_seconds": 60},
+            {"filter": {"mood": {"include": ["calm"]}, "status": {"exclude": ["ended"]}, "max_age_seconds": 60},
              "group": ["project"], "order": "title", "reversed": true, "collapsed": ["project=shop"], "size": {"rows": 3}}
             """,
         )
@@ -37,7 +37,7 @@ class SettingsTest {
             ),
             changed.toJson(),
         )
-        val idle = SessionListSettings.fromJson(json("""{"filter": {"state": {"include": ["idle"]}}}"""))
+        val idle = SessionListSettings.fromJson(json("""{"filter": {"status": {"include": ["idle"]}}}"""))
         assertFalse("an empty filter is left out", "filter" in idle.copy(filter = SessionFilter()).toJson())
     }
 
@@ -47,6 +47,14 @@ class SettingsTest {
         val on = SessionListSettings(favoritesFirst = true).toJson()
         assertTrue(SessionListSettings.fromJson(on).favoritesFirst)
         assertFalse("favorites_first" in SessionListSettings.fromJson(on).copy(favoritesFirst = false).toJson())
+    }
+
+    /** As the desktop writes it. */
+    @Test
+    fun heldLastIsAKeyOnlyWhenItIsOn() {
+        val on = SessionListSettings(heldLast = true).toJson()
+        assertTrue(SessionListSettings.fromJson(on).heldLast)
+        assertFalse("held_last" in SessionListSettings.fromJson(on).copy(heldLast = false).toJson())
     }
 
     /** As the desktop writes it. */

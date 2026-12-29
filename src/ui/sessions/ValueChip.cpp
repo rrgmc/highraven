@@ -51,6 +51,12 @@ void ValueChip::setDot(const QColor &color, Symbol symbol)
     update();
 }
 
+void ValueChip::setFullText(const QString &text)
+{
+    m_fullText = text;
+    describe();
+}
+
 void ValueChip::setGone(bool isGone)
 {
     m_isGone = isGone;
@@ -63,7 +69,7 @@ void ValueChip::describe()
     const QString state = m_choice == Choice::Only  ? tr("%1: shown")
                           : m_choice == Choice::Not ? tr("%1: left out")
                                                     : tr("%1: not filtered");
-    QString description = state.arg(text());
+    QString description = state.arg(m_fullText.isEmpty() ? text() : m_fullText);
     setAccessibleName(description);
     if (m_isGone)
         description += QLatin1Char('\n') + tr("No session has it any more.");
@@ -96,6 +102,8 @@ void ValueChip::paintEvent(QPaintEvent * /*event*/)
                                                     : QColor();
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing);
+    if (!isEnabled())
+        painter.setOpacity(0.45);
 
     QPen border(accent.isValid() ? colors::mix(surface, accent, 0.55)
                                  : colors::mix(surface, ink, underMouse() ? 0.26 : 0.16));

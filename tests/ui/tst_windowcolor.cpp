@@ -13,7 +13,9 @@
 #include "ui/dashboard/DashboardPage.h"
 #include "ui/dashboard/DashboardStore.h"
 #include "ui/dashboard/DetachedWindow.h"
+#include "ui/layout/CellFrame.h"
 #include "ui/layout/LayoutView.h"
+#include "ui/panels/PanelType.h"
 #include "ui/style/Icons.h"
 
 #include <QAbstractButton>
@@ -41,6 +43,11 @@ const QColor yellow("#fae59a");
 QColor windowOf(const QWidget *widget)
 {
     return widget->palette().color(QPalette::Window);
+}
+
+QColor baseOf(const QWidget *widget)
+{
+    return widget->palette().color(QPalette::Base);
 }
 
 QColor textOf(const QWidget *widget)
@@ -152,6 +159,58 @@ private slots:
         choose({});
         check(windowOf(tabs), textOf(tabs));
         QVERIFY(!framecolor::isFramed(tabs->tabBar()));
+    }
+
+    // A panel can have the window's color as its background, and then follows it. Its header, and
+    // the panels beside it, do not.
+    void panelsCanFollow()
+    {
+        start(navy);
+        const QString id = window->current();
+        DashboardStore &store = window->store();
+        QString chosen;
+        layout::forEachPanel(*store.layout(id), [&](const Panel &panel) {
+            if (chosen.isEmpty())
+                chosen = panel.id;
+        });
+        Panel panel = *layout::findPanel(*store.layout(id), chosen);
+        panel.background = framecolor::kOfWindow;
+        store.setPanel(id, panel);
+        CellFrame *cell = nullptr;
+        const QColor plain = QApplication::palette().color(QPalette::Base);
+        for (CellFrame *each : window->findChildren<CellFrame *>()) {
+            const auto *widget = qobject_cast<PanelWidget *>(each->body());
+            if (widget && widget->look() && !widget->look()->background.isEmpty())
+                cell = each;
+            else
+                QCOMPARE(baseOf(each->body()), plain);
+        }
+        QVERIFY(cell);
+        const auto check = [&](const QColor &color) {
+            QCOMPARE(baseOf(cell->body()), color);
+            QCOMPARE(windowOf(cell->body()), color);
+            QCOMPARE(textOf(cell->body()), framecolor::textOn(color));
+            QCOMPARE(windowOf(cell), QApplication::palette().color(QPalette::Window));
+        };
+        check(navy);
+        choose(yellow.name());
+        check(yellow);
+        choose({});
+        check(QApplication::palette().color(QPalette::Window));
+
+        // The system turns dark.
+        const QPalette before = QApplication::palette();
+        const auto restore = qScopeGuard([&before] { QApplication::setPalette(before); });
+        QPalette dark = before;
+        dark.setColor(QPalette::Window, QColor("#202020"));
+        QApplication::setPalette(dark);
+        QCoreApplication::processEvents();
+        check(QColor("#202020"));
+
+        panel.background.clear();
+        store.setPanel(id, panel);
+        QCOMPARE(baseOf(cell->body()), plain);
+        QVERIFY(!framecolor::isFramed(cell->body()));
     }
 
     void okChangesEveryWindow()

@@ -260,7 +260,7 @@ private fun FeedRow(row: Feed.Row.Entry, settings: FeedSettings, onlyNotices: Bo
                 overflow = TextOverflow.Ellipsis,
             )
             BadgeLine {
-                val text = if (onlyNotices) NoticeText.state(entry.detail) else Texts.feed(row, zone)
+                val text = if (onlyNotices) NoticeText.state(entry.detail, entry.reason) else Texts.feed(row, zone)
                 if (if (onlyNotices) isNoticeForMe(entry.detail) else entry.isForMe) {
                     Badge(
                         text,
@@ -282,7 +282,7 @@ private fun FeedRow(row: Feed.Row.Entry, settings: FeedSettings, onlyNotices: Bo
 
 /** The project without its owner, as on the desktop, and what else a line should say. */
 private fun placeOf(entry: Activity, columns: List<GroupLevel>) = listOf(
-    entry.project.substringAfterLast('/'),
+    Texts.project(entry.project),
     if (GroupLevel.Machine in columns) entry.machine else "",
     if (GroupLevel.Account in columns) entry.account else "",
 ).filter { it.isNotEmpty() }.joinToString(" · ")

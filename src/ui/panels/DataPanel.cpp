@@ -2,8 +2,8 @@
 
 #include "dialogs/PlainText.h"
 #include "ui/CollectorCommands.h"
-#include "ui/data/PanelSettings.h"
 #include "ui/data/Texts.h"
+#include "ui/sessions/FilterAround.h"
 #include "ui/sessions/PanelSettingsDialog.h"
 #include "ui/style/Icons.h"
 #include "ui/style/MessageView.h"
@@ -13,6 +13,9 @@
 #include <QStackedWidget>
 #include <QToolButton>
 #include <QVBoxLayout>
+
+#include <algorithm>
+#include <utility>
 
 namespace highraven
 {
@@ -82,28 +85,143 @@ QWidget *DataPanel::headerWidget()
 
 void DataPanel::setOuterFilters(const QJsonObject &dashboard, const QJsonObject &quick)
 {
-    m_dashboardFilter = SessionFilter::fromJson(dashboard);
-    m_quickFilter = SessionFilter::fromJson(quick);
+    m_dashboardFilter = partOf(SessionFilter::fromJson(dashboard));
+    m_quickFilter = partOf(SessionFilter::fromJson(quick));
     applyFilter();
     updateState();
 }
 
+void DataPanel::setDashboardPanels(const QList<DashboardPanel> &panels)
+{
+    m_others.clear();
+    QStringList names;
+    for (const DashboardPanel &panel : panels) {
+        if (auto *other = qobject_cast<DataPanel *>(panel.widget)) {
+            m_others.append({panel.id, panel.name, other});
+            names << panel.name;
+        }
+    }
+    names = toldApart(names);
+    for (qsizetype i = 0; i < m_others.size(); ++i)
+        m_others[i].name = names.at(i);
+    m_others.removeIf([this](const Other &other) { return other.panel == this; });
+    takeFilter();
+}
+
+const DataPanel::Other *DataPanel::chosen() const
+{
+    const QString id = filterFrom();
+    const auto found = std::ranges::find_if(
+        m_others, [&id](const Other &other) { return other.id == id && other.panel; });
+    return !id.isEmpty() && found != m_others.cend() ? &*found : nullptr;
+}
+
+const DataPanel *DataPanel::filterPanel() const
+{
+    QList<const DataPanel *> seen{this};
+    while (const Other *next = seen.last()->chosen()) {
+        if (seen.contains(next->panel)) // they go round in a circle
+            return this;
+        seen << next->panel;
+    }
+    return seen.last();
+}
+
+bool DataPanel::isFollowedBy(const DataPanel *other) const
+{
+    QList<const DataPanel *> seen{other};
+    while (const Other *next = seen.last()->chosen()) {
+        if (next->panel == this)
+            return true;
+        if (seen.contains(next->panel))
+            return false;
+        seen << next->panel;
+    }
+    return false;
+}
+
+PanelFilter DataPanel::panelFilter() const
+{
+    PanelFilter filter = filterPanel()->ownFilter();
+    filter.filter = partOf(filter.filter);
+    return filter;
+}
+
+std::optional<PanelFilter> DataPanel::takenFilter() const
+{
+    return filterPanel() == this ? std::nullopt : std::optional(panelFilter());
+}
+
+void DataPanel::takeFilter()
+{
+    const Other *wanted = chosen();
+    DataPanel *followed = wanted ? wanted->panel.data() : nullptr;
+    bool isNew = false;
+    if (followed != m_followed) {
+        if (m_followed)
+            disconnect(m_followed, &DataPanel::filterChanged, this, &DataPanel::takeFilter);
+        m_followed = followed;
+        if (followed)
+            connect(followed, &DataPanel::filterChanged, this, &DataPanel::takeFilter);
+        isNew = true;
+    }
+    applyFilter();
+    updateState();
+    const PanelFilter now = panelFilter();
+    const DataPanel *from = filterPanel();
+    // Only a change is told, so that those that go round in a circle come to an end.
+    if (!isNew && now == m_toldFilter && from == m_toldPanel)
+        return;
+    m_toldFilter = now;
+    m_toldPanel = from;
+    emit filterChanged();
+}
+
+FilterAround DataPanel::filterAround() const
+{
+    FilterAround around;
+    around.chosen = filterFrom();
+    around.dashboard = texts::filter(m_dashboardFilter, collector().attention());
+    for (const Other &other : m_others) {
+        if (other.panel && !isFollowedBy(other.panel))
+            around.sources.append({other.id, other.name, other.panel->filterText(),
+                                   other.panel->panelFilter().usesDashboardFilter});
+    }
+    return around;
+}
+
+QString DataPanel::filterText(texts::ProjectNames projects) const
+{
+    const PanelFilter now = panelFilter();
+    const QString text = texts::filter(now.filter, collector().attention(), projects);
+    if (!now.onlyArchived || !knowsHidden())
+        return text;
+    return text.isEmpty() ? tr("hidden") : tr("hidden, %1").arg(text);
+}
+
 SessionFilter DataPanel::outerFilter() const
 {
-    return usesDashboardFilter() ? m_dashboardFilter.narrowedBy(m_quickFilter) : m_quickFilter;
+    return panelFilter().usesDashboardFilter ? m_dashboardFilter.narrowedBy(m_quickFilter)
+                                             : m_quickFilter;
 }
 
 QString DataPanel::filterToolTip() const
 {
-    const QString own = filterText();
-    QStringList lines{own.isEmpty() ? tr("Filter") : tr("Filter: %1").arg(own)};
+    using enum texts::ProjectNames;
+    const AttentionChoices &attention = collector().attention();
+    const QString text = filterText(Full);
+    QStringList lines{text.isEmpty() ? tr("Filter") : tr("Filter: %1").arg(text)};
+    if (const Other *from = chosen(); from && filterPanel() != this)
+        lines << tr("It is that of the panel \"%1\"").arg(from->name);
+    else if (!filterFrom().isEmpty())
+        lines << tr("It is the panel's own: the one whose filter it used is not here");
     if (!m_dashboardFilter.isEmpty())
-        lines << (usesDashboardFilter()
+        lines << (panelFilter().usesDashboardFilter
                       ? tr("The dashboard's: %1")
-                            .arg(texts::filter(m_dashboardFilter, collector().attention()))
+                            .arg(texts::filter(m_dashboardFilter, attention, Full))
                       : tr("Does without the dashboard's filter"));
     if (!m_quickFilter.isEmpty())
-        lines << tr("Quick filters: %1").arg(texts::filter(m_quickFilter, collector().attention()));
+        lines << tr("Quick filters: %1").arg(texts::filter(m_quickFilter, attention, Full));
     return lines.join(u'\n');
 }
 
@@ -116,9 +234,21 @@ DataPanel::Message DataPanel::filteredAway() const
             texts::filter(m_quickFilter, collector().attention()), false};
 }
 
+DataPanel::Message DataPanel::noSessions() const
+{
+    if (collector().sessions().isEmpty())
+        return {tr("No sessions yet"), tr("They show here as soon as an agent starts one."), false};
+    if (!collector().search().isEmpty())
+        return {tr("No session has \u201C%1\u201D").arg(collector().search().text()),
+                tr("Searched in the sessions that the filter lets in."), false};
+    if (!isFiltered())
+        return {tr("No sessions"), tr("Those with the status \"Hidden\" are left out."), true};
+    return {};
+}
+
 void DataPanel::editFilter(const FilterSettings &settings, const QList<GroupLevel> &columns)
 {
-    PanelSettingsDialog dialog(collector(), settings, columns, window(), look());
+    PanelSettingsDialog dialog(collector(), settings, columns, window(), look(), filterAround());
     if (dialog.exec() == QDialog::Accepted)
         take(dialog, dialog.filterSettings().toJson());
 }

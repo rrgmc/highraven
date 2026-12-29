@@ -1,5 +1,6 @@
 #include "ui/rows/FieldPills.h"
 
+#include "protocol/NoticeText.h"
 #include "ui/data/Texts.h"
 
 #include <QSet>
@@ -37,12 +38,23 @@ FieldLook lookOf(const SessionField &field)
     case GroupLevel::Project:
     case GroupLevel::Category:
     case GroupLevel::Status:
-    case GroupLevel::State:
     case GroupLevel::Attention:
         break;
     }
     return {icons::Icon::Project, rowcolors::project,
             FieldPills::tr("Project: %1").arg(field.text)};
+}
+
+QString nameOf(const SessionField &field)
+{
+    switch (field.level) {
+    case GroupLevel::Agent:
+        return texts::agent(field.text);
+    case GroupLevel::Project:
+        return projectShortName(field.text);
+    default:
+        return field.text;
+    }
 }
 
 constexpr int kFieldGap = 4;
@@ -79,8 +91,8 @@ PillFace FieldPills::faceOf(const SessionField &field, const PillLooks &looks)
 {
     const PillLook chosen = looks.of(toText(field.level), field.text);
     const FieldLook own = lookOf(field);
-    const QString name = field.level == GroupLevel::Agent ? texts::agent(field.text) : field.text;
-    return {field.isIcon ? QString() : chosen.labelFor(name), own.icon, chosen.icon, own.color};
+    return {field.isIcon ? QString() : chosen.labelFor(nameOf(field)), own.icon, chosen.icon,
+            own.color};
 }
 
 int FieldPills::width(const RowLine &line, const std::vector<SessionField> &fields,

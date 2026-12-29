@@ -110,6 +110,21 @@ import Testing
         #expect(unknown.spoken(moment) == "Progress: Ship it, reported 10 min ago")
     }
 
+    @Test func thePercentageCanStandApart() throws {
+        func parts(_ progress: ShownProgress, hasStep: Bool = true) -> [String?] {
+            let parts = progress.markedParts(moment, hasStep: hasStep)
+            #expect(parts.rest.runs.contains { $0.font != nil } == (progress.secondsLeft != nil))
+            return [parts.share.map { String($0.characters) }, String(parts.rest.characters)]
+        }
+        var report = try #require(try session("claude:links").shownProgress(now: moment.now))
+        #expect(parts(report) == ["~65%", "13/20 · ~30 min left · The pages about maps · 10 min"])
+        #expect(parts(report, hasStep: false) == ["~65%", "13/20 · ~30 min left"])
+        report.total = 0
+        #expect(parts(report, hasStep: false) == ["~65%", "~30 min left"])
+        let list = try #require(try session("claude:tests").shownProgress(now: moment.now))
+        #expect(parts(list) == [nil, "1/3 Share the database · 5 min"])
+    }
+
     /// The percentage and the time left are what I look for.
     @Test func marksWhatILookFor() throws {
         func marked(_ progress: ShownProgress) -> [String] {
@@ -189,10 +204,10 @@ import Testing
         waiting.progress?.etaSeconds = 1800
         waiting.progress?.after = "!123 merges"
         let waits = try #require(waiting.shownProgress(now: moment.now))
-        #expect(waits.text(moment).contains("~30 min left after !123 merges · "))
+        #expect(waits.text(moment).contains("∞ + 30 min left after !123 merges · "))
         #expect(waits.spoken(moment).contains("about 30 min left after !123 merges, "))
         #expect(waits.waitText == "The time left starts after !123 merges.")
-        #expect(progress.numbers(left: waits).map(\.text) == ["~65%", "~30 min left"])
+        #expect(progress.numbers(left: waits).map(\.text) == ["~65%", "∞ + 30 min left"])
         #expect(left(1800).waitText == nil)
         #expect(
             progress.lines == [
@@ -230,19 +245,11 @@ import Testing
                 == "This is a guess: PreToolUse Bash at 11:56, and nothing after it for 80 s.")
     }
 
-    /// Only the first status says who is waited for.
-    @Test func explainsTheSecondStatus() throws {
-        let failed = SessionStatus(.pullBlocked, .checksFailed, pull: "https://github.com/a/b/pull/4")
-        #expect(
-            failed.afterWorkText(beside: SessionStatus(.needsYou))
-                == "A check of #4 failed. The session waits for you first.")
-        #expect(
-            failed.afterWorkText(beside: SessionStatus(.working))
-                == "A check of #4 failed. If it is still there a minute after the session stops, it becomes the session’s status."
-        )
-        let draft = SessionStatus(.yourTurn, .draft, pull: "https://github.com/a/b/pull/4")
-        #expect(draft.afterWorkText(beside: SessionStatus(.working)) == "#4 is a draft.")
-        #expect(SessionStatus(.idle).afterWorkText(beside: SessionStatus(.working)) == nil)
+    @Test func explainsWhatIsLeftOfTheWork() {
+        let failed = WorkStatus(.pullBlocked, .checksFailed, pull: "https://github.com/a/b/pull/4")
+        #expect(failed.troubleText == "A check of #4 failed.")
+        #expect(WorkStatus(.notLanded, .notPushed, branch: "cart").troubleText == "cart has work that is not pushed.")
+        #expect(WorkStatus(.merged).troubleText == nil)
     }
 
     @Test func countsTheChecks() {

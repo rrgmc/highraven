@@ -9,13 +9,17 @@
 #include "watcher/ClaudeTranscript.h"
 #include "watcher/ClaudeUsage.h"
 #include "watcher/HandOver.h"
+#include "watcher/OutsideFiles.h"
 #include "watcher/Skill.h"
 #include "watcher/Text.h"
 
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QHash>
 #include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QRegularExpression>
 
 #include <algorithm>
@@ -27,6 +31,9 @@ using namespace Qt::StringLiterals;
 
 namespace
 {
+
+// Of the file with a session's title, which takes a few hundred.
+constexpr qint64 kMaxTitleFile = 64 * 1024;
 
 // What it does to its schedule, when it says something of one.
 std::optional<AgentEvent::Schedule> scheduleOf(const OurSkill &skill)
@@ -108,6 +115,16 @@ bool isPeerMessage(QStringView text)
 // turned off then.
 constexpr bool kStopCountsSubagents = true;
 
+// Whether `task` is the watch that Claude Code starts by itself on an artifact that the session
+// published. It lasts as long as the session and only brings my comments, so it is no work. Its
+// description alone tells it from a monitor that the agent started (docs/claude-code.md, "Work in
+// the background").
+bool isArtifactWatch(const QJsonValue &task)
+{
+    return task["type"_L1].toString() == "monitor"_L1 &&
+           task["description"_L1].toString().startsWith("live updates for artifact "_L1);
+}
+
 // What still runs of the turn's work and has no events of its own, as a subagent has: a command, a
 // monitor, a workflow. What of it watches CI goes to `watches`, whether anything else is left to
 // `leaves`, and how many subagents run to the result. Nothing more of the list leaves the machine.
@@ -126,7 +143,7 @@ int readTasks(const QJsonArray &tasks, QList<CiWait> &watches, bool &leaves)
                 ++subagents;
             continue;
         }
-        if (status != "running"_L1)
+        if (status != "running"_L1 || isArtifactWatch(task))
             continue;
         if (const auto watch = ciWatchOf(task["command"_L1].toString()))
             watches.append(*watch);
@@ -205,6 +222,10 @@ public:
         addClaudeRemoteLinks(event, remoteSession);
     }
     const TranscriptFormat &transcript() const override { return claudeTranscript(); }
+    QString titleOf(const QString & /*sessionId*/, const QString &transcript) const override
+    {
+        return claudeTitle(transcript);
+    }
     // <project>/.claude/worktrees/<name>
     QString projectOfWorktree(const QString &folder) const override
     {
@@ -417,6 +438,10 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
         event.title = withoutSecrets(title); // its paths stay, as I chose it
         event.titleSource = TitleSource::Custom;
     }
+    // Only the hooks of a start and of a prompt have it, and the desktop app names a session after
+    // its first prompt.
+    read.titleInNotes = event.titleSource != TitleSource::Custom && event.subagentId.isEmpty() &&
+                        event.type != EventType::SessionEnd;
 
     read.configFolder = handOver.configDir;
     readAppAccount(handOver, read);
@@ -538,6 +563,18 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
         break;
     }
     return read;
+}
+
+QString claudeTitle(const QString &transcript)
+{
+    constexpr auto kEnding = ".jsonl"_L1;
+    if (!transcript.endsWith(kEnding))
+        return {};
+    QFile file(transcript.chopped(kEnding.size()) + u"/custom-title.json"_s);
+    if (!openShared(file))
+        return {};
+    const QJsonObject object = QJsonDocument::fromJson(file.read(kMaxTitleFile)).object();
+    return withoutSecrets(object.value("customTitle"_L1).toString().trimmed());
 }
 
 std::optional<Failure> claudeFailure(const QString &error)

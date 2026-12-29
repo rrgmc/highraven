@@ -18,50 +18,79 @@ struct NamedField {
 };
 
 constexpr NamedField kFields[] = {
-    {"state"_L1, &SessionFilter::state},       {"status"_L1, &SessionFilter::status},
-    {"project"_L1, &SessionFilter::project},   {"machine"_L1, &SessionFilter::machine},
-    {"account"_L1, &SessionFilter::account},   {"category"_L1, &SessionFilter::category},
-    {"agent"_L1, &SessionFilter::agent},       {"attention"_L1, &SessionFilter::attention},
-    {"switches"_L1, &SessionFilter::switches},
+    {"status"_L1, &SessionFilter::status},       {"project"_L1, &SessionFilter::project},
+    {"machine"_L1, &SessionFilter::machine},     {"account"_L1, &SessionFilter::account},
+    {"category"_L1, &SessionFilter::category},   {"agent"_L1, &SessionFilter::agent},
+    {"attention"_L1, &SessionFilter::attention}, {"switches"_L1, &SessionFilter::switches},
+    {"active"_L1, &SessionFilter::active},
 };
 
-// Finished and idle read as one, so a value of either takes both.
-bool matchesState(const SessionFilter::Field &field, SessionState state)
+const QStringList &needsMe()
 {
-    if (asSeen(state) != SessionState::Idle)
-        return field.matches(toText(state));
-    const QStringList both{toText(SessionState::Idle), toText(SessionState::Finished)};
-    const auto has = [&both](const QStringList &values) {
-        return std::ranges::any_of(both, [&values](const QString &one) {
-            return values.contains(one, Qt::CaseInsensitive);
-        });
-    };
-    return !has(field.exclude) && (field.include.isEmpty() || has(field.include));
+    static const QStringList kinds{toText(SessionStatus::Kind::NeedsYou),
+                                   QString::fromLatin1(kNeedsApproval),
+                                   toText(SessionStatus::Kind::Failed)};
+    return kinds;
 }
 
-// Whether it lets in only what needs me, by these values of it.
-bool asksOnlyFor(const SessionFilter::Field &field, const QStringList &values)
+bool hasAny(const QStringList &values, const QStringList &names)
 {
-    return !field.include.isEmpty() &&
-           std::ranges::all_of(field.include, [&values](const QString &one) {
-               return values.contains(one, Qt::CaseInsensitive);
-           });
+    return std::ranges::any_of(names, [&values](const QString &name) {
+        return values.contains(name, Qt::CaseInsensitive);
+    });
+}
+
+// The values that both ask for. One that asks for approvals asks for a part of what the other does
+// with "needs_you".
+QStringList inBoth(const QStringList &one, const QStringList &other)
+{
+    const QStringList approval{QString::fromLatin1(kNeedsApproval)};
+    const QStringList whole{toText(SessionStatus::Kind::NeedsYou)};
+    QStringList common;
+    for (const QString &value : one) {
+        if (other.contains(value, Qt::CaseInsensitive))
+            common << value;
+    }
+    if (!hasAny(common, approval) && ((hasAny(one, approval) && hasAny(other, whole)) ||
+                                      (hasAny(other, approval) && hasAny(one, whole))))
+        common << approval;
+    return common;
+}
+
+bool asksOnlyForMe(const SessionFilter::Field &field)
+{
+    return !field.include.isEmpty() && std::ranges::all_of(field.include, [](const QString &one) {
+        return needsMe().contains(one, Qt::CaseInsensitive);
+    });
 }
 
 // One that is set aside counts among those that need me where the filter asks for others too, so
 // that it stays in the lists that it was in.
 bool matchesStatus(const SessionFilter::Field &field, const Session &session)
 {
-    const SessionStatus::Kind kind = session.status.kind;
-    const QString needsYou = toText(SessionStatus::Kind::NeedsYou);
-    if (kind == SessionStatus::Kind::NeedsYou && session.isLeftOut() &&
-        asksOnlyFor(field, {needsYou}))
+    const QString kind = toText(session.status.kind);
+    const bool isOnlyForMe = asksOnlyForMe(field);
+    if (isOnlyForMe && session.isLeftOut() && needsMe().contains(kind))
         return false;
-    if (field.matches(toText(kind)))
+    if (field.matchesAny(namesOf({session.status.kind, session.needsApproval()})))
         return true;
-    return kind == SessionStatus::Kind::SetAside &&
-           !field.exclude.contains(toText(kind), Qt::CaseInsensitive) &&
-           !asksOnlyFor(field, {needsYou}) && field.matches(needsYou);
+    return session.isSetAside() && !field.exclude.contains(kind, Qt::CaseInsensitive) &&
+           !isOnlyForMe && field.matchesAny(namesOf(statusThen(session)));
+}
+
+// The same for a status that it had once.
+bool matchesStatusThen(const SessionFilter::Field &field, const Session &session,
+                       const StatusThen &then)
+{
+    const QStringList names = namesOf(then);
+    const QString aside = toText(SessionStatus::Kind::SetAside);
+    if (session.isSetAside()) {
+        if (field.exclude.contains(aside, Qt::CaseInsensitive))
+            return false;
+        if (field.include.contains(aside, Qt::CaseInsensitive))
+            return !hasAny(field.exclude, names);
+    }
+    return field.matchesAny(names);
 }
 
 bool matchesSwitches(const SessionFilter::Field &field, const QStringList &switches)
@@ -75,29 +104,31 @@ bool matchesSwitches(const SessionFilter::Field &field, const QStringList &switc
 
 } // namespace
 
-bool SessionFilter::Field::matches(const QString &value) const
+bool SessionFilter::Field::matchesAny(const QStringList &names) const
 {
-    if (exclude.contains(value, Qt::CaseInsensitive))
-        return false;
-    return include.isEmpty() || include.contains(value, Qt::CaseInsensitive);
+    return !hasAny(exclude, names) && (include.isEmpty() || hasAny(include, names));
 }
 
-bool SessionFilter::matches(const Session &session, SessionState asOf) const
+bool SessionFilter::matchesRest(const Session &session, Time now) const
 {
-    return matchesState(state, asOf) && matchesStatus(status, session) &&
-           project.matches(session.project) && machine.matches(session.machine) &&
+    return project.matches(session.project) && machine.matches(session.machine) &&
            account.matches(session.account) && category.matches(session.category.name) &&
            agent.matches(session.agent) &&
            attention.matches(session.attention ? session.attention->level : QString()) &&
-           matchesSwitches(switches, session.switches);
+           matchesSwitches(switches, session.switches) &&
+           (active.isEmpty() ||
+            active.matches(isActiveNow(session, now) ? QString::fromLatin1(kActiveNow)
+                                                     : QString()));
+}
+
+bool SessionFilter::matches(const Session &session, const StatusThen &asOf, Time now) const
+{
+    return matchesStatusThen(status, session, asOf) && matchesRest(session, now);
 }
 
 bool SessionFilter::matches(const Session &session, Time now) const
 {
-    if (session.isLeftOut() &&
-        asksOnlyFor(state, {toText(SessionState::NeedsInput), toText(SessionState::Error)}))
-        return false;
-    return matches(session, session.state) &&
+    return matchesStatus(status, session) && matchesRest(session, now) &&
            (maxAge.count() == 0 || now - session.lastEventAt <= maxAge);
 }
 
@@ -110,14 +141,7 @@ SessionFilter SessionFilter::narrowedBy(const SessionFilter &other) const
         if (mine.include.isEmpty()) {
             mine.include = theirs.include;
         } else if (!theirs.include.isEmpty()) {
-            const Field asked{theirs.include, {}};
-            QStringList common;
-            for (const QString &value : std::as_const(mine.include)) {
-                const auto known =
-                    field == &SessionFilter::state ? sessionStateFromText(value) : std::nullopt;
-                if (known ? matchesState(asked, *known) : asked.matches(value))
-                    common << value;
-            }
+            const QStringList common = inBoth(mine.include, theirs.include);
             // An empty list would let everything in. An exclusion wins, so this lets in nothing.
             if (common.isEmpty())
                 mine.exclude += mine.include;

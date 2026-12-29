@@ -1,5 +1,5 @@
 {
-  "about": "Whose move it is, once the session is read: its status, the second one beside it when there is one, and whether it depends on me.",
+  "about": "What a session is doing, once it is read: its status, how its pull requests and branch stand when that is said, and whether it depends on me, and what the badge beside a finished one says of its work.",
   "cases": [
     {
       "name": "the collector says needs_you",
@@ -7,62 +7,9 @@
       "expected": {"status": {"kind": "needs_you"}, "depends_on_me": true}
     },
     {
-      "name": "the collector says pr_blocked",
-      "input": {
-        "session": {
-          "id": "claude:s1",
-          "state": "finished",
-          "status": {"kind": "pr_blocked", "reason": "conflict", "pull": "https://github.com/example/shop/pull/8"}
-        }
-      },
-      "expected": {"status": {"kind": "pr_blocked", "reason": "conflict", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}
-    },
-    {
-      "name": "the collector says ready_to_merge",
-      "input": {
-        "session": {"id": "claude:s1", "state": "finished", "status": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/8"}}
-      },
-      "expected": {"status": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}
-    },
-    {
-      "name": "the collector says your_turn",
-      "input": {
-        "session": {
-          "id": "claude:s1",
-          "state": "finished",
-          "status": {"kind": "your_turn", "reason": "draft", "pull": "https://github.com/example/shop/pull/8"}
-        }
-      },
-      "expected": {"status": {"kind": "your_turn", "reason": "draft", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}
-    },
-    {
-      "name": "the collector says not_landed",
-      "input": {"session": {"id": "claude:s1", "state": "finished", "status": {"kind": "not_landed", "reason": "no_pr", "branch": "cart"}}},
-      "expected": {"status": {"kind": "not_landed", "reason": "no_pr", "branch": "cart"}, "depends_on_me": false}
-    },
-    {
-      "name": "the collector says ready_to_archive",
-      "why": "Nothing is left to do there, so it asks for no decision.",
-      "input": {
-        "session": {"id": "claude:s1", "state": "finished", "status": {"kind": "ready_to_archive", "pull": "https://github.com/example/shop/pull/8"}}
-      },
-      "expected": {"status": {"kind": "ready_to_archive", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}
-    },
-    {
-      "name": "the collector says merged",
-      "input": {"session": {"id": "claude:s1", "state": "finished", "status": {"kind": "merged", "pull": "https://github.com/example/shop/pull/8"}}},
-      "expected": {"status": {"kind": "merged", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}
-    },
-    {
-      "name": "the collector says waiting",
-      "input": {
-        "session": {
-          "id": "claude:s1",
-          "state": "finished",
-          "status": {"kind": "waiting", "reason": "queue", "pull": "https://github.com/example/shop/pull/8"}
-        }
-      },
-      "expected": {"status": {"kind": "waiting", "reason": "queue", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}
+      "name": "the collector says failed",
+      "input": {"session": {"id": "claude:s1", "state": "error", "status": {"kind": "failed"}}},
+      "expected": {"status": {"kind": "failed"}, "depends_on_me": true}
     },
     {
       "name": "the collector says working",
@@ -70,8 +17,30 @@
       "expected": {"status": {"kind": "working"}, "depends_on_me": false}
     },
     {
+      "name": "the collector says background",
+      "input": {"session": {"id": "claude:s1", "state": "background", "subagents": 1, "status": {"kind": "background"}}},
+      "expected": {"status": {"kind": "background"}, "depends_on_me": false}
+    },
+    {
+      "name": "the collector says waiting",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "background",
+          "wait_pr": "https://github.com/example/shop/pull/8",
+          "status": {"kind": "waiting"}
+        }
+      },
+      "expected": {"status": {"kind": "waiting"}, "depends_on_me": false}
+    },
+    {
+      "name": "the collector says finished",
+      "input": {"session": {"id": "claude:s1", "state": "finished", "status": {"kind": "finished"}}},
+      "expected": {"status": {"kind": "finished"}, "depends_on_me": false}
+    },
+    {
       "name": "the collector says idle",
-      "input": {"session": {"id": "claude:s1", "state": "finished", "status": {"kind": "idle"}}},
+      "input": {"session": {"id": "claude:s1", "state": "idle", "status": {"kind": "idle"}}},
       "expected": {"status": {"kind": "idle"}, "depends_on_me": false}
     },
     {
@@ -80,20 +49,20 @@
       "expected": {"status": {"kind": "ended"}, "depends_on_me": false}
     },
     {
-      "name": "a reason of a newer collector is none",
+      "name": "a kind that is not known comes from the state",
+      "input": {"session": {"id": "claude:s1", "state": "finished", "status": {"kind": "dreaming"}}},
+      "expected": {"status": {"kind": "finished"}, "depends_on_me": false}
+    },
+    {
+      "name": "a kind of an older collector comes from the state",
       "input": {
         "session": {
           "id": "claude:s1",
           "state": "finished",
-          "status": {"kind": "waiting", "reason": "moon", "pull": "https://github.com/example/shop/pull/8"}
+          "status": {"kind": "pr_blocked", "reason": "conflict", "pull": "https://github.com/example/shop/pull/8"}
         }
       },
-      "expected": {"status": {"kind": "waiting", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}
-    },
-    {
-      "name": "a kind that is not known comes from the state",
-      "input": {"session": {"id": "claude:s1", "state": "finished", "status": {"kind": "dreaming", "reason": "moon"}}},
-      "expected": {"status": {"kind": "idle"}, "depends_on_me": false}
+      "expected": {"status": {"kind": "finished"}, "depends_on_me": false}
     },
     {
       "name": "possibly stuck depends on me",
@@ -102,8 +71,8 @@
     },
     {
       "name": "possibly stuck in the background depends on me",
-      "input": {"session": {"id": "claude:s1", "state": "background", "subagents": 1, "stuck": true, "status": {"kind": "working"}}},
-      "expected": {"status": {"kind": "working"}, "depends_on_me": true}
+      "input": {"session": {"id": "claude:s1", "state": "background", "subagents": 1, "stuck": true, "status": {"kind": "background"}}},
+      "expected": {"status": {"kind": "background"}, "depends_on_me": true}
     },
     {
       "name": "one that is set aside does not depend on me",
@@ -133,77 +102,121 @@
     },
     {
       "name": "stale alone does not depend on me",
-      "input": {"session": {"id": "claude:s1", "state": "finished", "stale": true, "status": {"kind": "idle"}}},
-      "expected": {"status": {"kind": "idle"}, "depends_on_me": false}
+      "input": {"session": {"id": "claude:s1", "state": "finished", "stale": true, "status": {"kind": "finished"}}},
+      "expected": {"status": {"kind": "finished"}, "depends_on_me": false}
     },
     {
-      "name": "a trouble beside the work does not depend on me",
+      "name": "a blocked pull request while it works",
       "input": {
         "session": {
           "id": "claude:s1",
           "state": "working",
           "status": {"kind": "working"},
-          "status_after_work": {"kind": "pr_blocked", "reason": "checks_failed", "pull": "https://github.com/example/shop/pull/8"}
+          "work": {"kind": "pr_blocked", "reason": "checks_failed", "pull": "https://github.com/example/shop/pull/8"}
         }
       },
-      "expected": {
-        "status": {"kind": "working"},
-        "status_after_work": {"kind": "pr_blocked", "reason": "checks_failed", "pull": "https://github.com/example/shop/pull/8"},
-        "depends_on_me": false
-      }
+      "expected": {"status": {"kind": "working"}, "work": {"kind": "pr_blocked", "reason": "checks_failed", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}
     },
     {
-      "name": "a trouble within a minute of the stop does not depend on me",
+      "name": "a blocked pull request that it left",
+      "why": "The status says what the session does, never how its pull request stands.",
       "input": {
         "session": {
           "id": "claude:s1",
           "state": "finished",
-          "status": {"kind": "idle"},
-          "status_after_work": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/8"}
+          "status": {"kind": "finished"},
+          "work": {"kind": "pr_blocked", "reason": "checks_failed", "pull": "https://github.com/example/shop/pull/8", "left": true}
         }
       },
-      "expected": {
-        "status": {"kind": "idle"},
-        "status_after_work": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/8"},
-        "depends_on_me": false
-      }
+      "expected": {"status": {"kind": "finished"}, "work": {"kind": "pr_blocked", "reason": "checks_failed", "pull": "https://github.com/example/shop/pull/8", "left": true}, "depends_on_me": false}
     },
     {
-      "name": "a trouble beside a question",
+      "name": "a pull request that is ready to merge",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "finished",
+          "status": {"kind": "finished"},
+          "work": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/8", "left": true}
+        }
+      },
+      "expected": {"status": {"kind": "finished"}, "work": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/8", "left": true}, "depends_on_me": false, "work_badge": "ready_to_merge"}
+    },
+    {
+      "name": "work without a pull request",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "finished",
+          "status": {"kind": "finished"},
+          "work": {"kind": "not_landed", "reason": "no_pr", "branch": "cart", "left": true}
+        }
+      },
+      "expected": {"status": {"kind": "finished"}, "work": {"kind": "not_landed", "reason": "no_pr", "branch": "cart", "left": true}, "depends_on_me": false}
+    },
+    {
+      "name": "one that is ready to merge, right after the stop",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "finished",
+          "status": {"kind": "finished"},
+          "work": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/8"}
+        }
+      },
+      "expected": {"status": {"kind": "finished"}, "work": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}
+    },
+    {
+      "name": "it finished, and all is merged",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "finished",
+          "status": {"kind": "finished"},
+          "work": {"kind": "merged", "pull": "https://github.com/example/shop/pull/8", "left": true}
+        }
+      },
+      "expected": {"status": {"kind": "finished"}, "work": {"kind": "merged", "pull": "https://github.com/example/shop/pull/8", "left": true}, "depends_on_me": false, "work_badge": "merged"}
+    },
+    {
+      "name": "it ended, and all is merged",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ended",
+          "status": {"kind": "ended"},
+          "work": {"kind": "merged", "pull": "https://github.com/example/shop/pull/8", "left": true}
+        }
+      },
+      "expected": {"status": {"kind": "ended"}, "work": {"kind": "merged", "pull": "https://github.com/example/shop/pull/8", "left": true}, "depends_on_me": false}
+    },
+    {
+      "name": "a blocked pull request beside a question",
       "input": {
         "session": {
           "id": "claude:s1",
           "state": "needs_input",
           "status": {"kind": "needs_you"},
-          "status_after_work": {"kind": "your_turn", "reason": "draft", "pull": "https://github.com/example/shop/pull/8"}
+          "work": {"kind": "pr_blocked", "reason": "checks_failed", "pull": "https://github.com/example/shop/pull/8"}
         }
       },
-      "expected": {
-        "status": {"kind": "needs_you"},
-        "status_after_work": {"kind": "your_turn", "reason": "draft", "pull": "https://github.com/example/shop/pull/8"},
-        "depends_on_me": true
-      }
+      "expected": {"status": {"kind": "needs_you"}, "work": {"kind": "pr_blocked", "reason": "checks_failed", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": true}
     },
     {
-      "name": "a blocked pull request beside its wait on CI",
+      "name": "work with a reason of a newer collector",
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "background",
-          "wait_pr": "https://github.com/example/shop/pull/8",
-          "status": {"kind": "waiting", "reason": "checks", "pull": "https://github.com/example/shop/pull/8"},
-          "status_after_work": {"kind": "pr_blocked", "reason": "checks_failed", "pull": "https://github.com/example/shop/pull/8"}
+          "state": "finished",
+          "status": {"kind": "finished"},
+          "work": {"kind": "pr_blocked", "reason": "moon", "pull": "https://github.com/example/shop/pull/8"}
         }
       },
-      "expected": {
-        "status": {"kind": "waiting", "reason": "checks", "pull": "https://github.com/example/shop/pull/8"},
-        "status_after_work": {"kind": "pr_blocked", "reason": "checks_failed", "pull": "https://github.com/example/shop/pull/8"},
-        "depends_on_me": false
-      }
+      "expected": {"status": {"kind": "finished"}, "work": {"kind": "pr_blocked", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}
     },
     {
-      "name": "a second status of an unknown kind is none",
-      "input": {"session": {"id": "claude:s1", "state": "working", "status": {"kind": "working"}, "status_after_work": {"kind": "dreaming"}}},
+      "name": "work of an unknown kind is none",
+      "input": {"session": {"id": "claude:s1", "state": "working", "status": {"kind": "working"}, "work": {"kind": "dreaming"}}},
       "expected": {"status": {"kind": "working"}, "depends_on_me": false}
     },
     {
@@ -214,7 +227,7 @@
     {
       "name": "without a status: error",
       "input": {"session": {"id": "claude:s1", "state": "error"}},
-      "expected": {"status": {"kind": "needs_you"}, "depends_on_me": true}
+      "expected": {"status": {"kind": "failed"}, "depends_on_me": true}
     },
     {
       "name": "without a status: working",
@@ -224,12 +237,12 @@
     {
       "name": "without a status: background",
       "input": {"session": {"id": "claude:s1", "state": "background"}},
-      "expected": {"status": {"kind": "working"}, "depends_on_me": false}
+      "expected": {"status": {"kind": "background"}, "depends_on_me": false}
     },
     {
       "name": "without a status: finished",
       "input": {"session": {"id": "claude:s1", "state": "finished"}},
-      "expected": {"status": {"kind": "idle"}, "depends_on_me": false}
+      "expected": {"status": {"kind": "finished"}, "depends_on_me": false}
     },
     {
       "name": "without a status: idle",
@@ -245,6 +258,11 @@
       "name": "without a status: unknown",
       "input": {"session": {"id": "claude:s1", "state": "unknown"}},
       "expected": {"status": {"kind": "unknown"}, "depends_on_me": false}
+    },
+    {
+      "name": "without a status: waiting on CI alone",
+      "input": {"session": {"id": "claude:s1", "state": "background", "wait_pr": "https://github.com/example/shop/pull/8"}},
+      "expected": {"status": {"kind": "waiting"}, "depends_on_me": false}
     },
     {
       "name": "without a status or a known state",

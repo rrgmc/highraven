@@ -12,6 +12,8 @@
 #include "ui/data/ActivityModel.h"
 #include "ui/data/HoursModel.h"
 #include "ui/data/Texts.h"
+#include "ui/layout/CellFrame.h"
+#include "ui/layout/LockState.h"
 #include "ui/panels/SessionListPanel.h"
 #include "ui/rows/NoticePicture.h"
 #include "ui/rows/PartsWidget.h"
@@ -219,7 +221,7 @@ private slots:
         QVERIFY(row > 0);
         const QModelIndex index = model->index(row, 0);
         QCOMPARE(model->at(row)->entry.question, QStringLiteral("Merge?"));
-        QVERIFY(index.data().toString().endsWith("Needs input: Merge?"));
+        QVERIFY(index.data().toString().endsWith("Needs approval: Merge?"));
 
         const auto *delegate = qobject_cast<RowDelegate *>(list->itemDelegate());
         // The picture that the notification had, which goes with the look of the project.
@@ -234,6 +236,7 @@ private slots:
         const auto drawn = [&] {
             Notice notice;
             notice.kind = "needs_input";
+            notice.reason = kReasonApproval;
             notice.project = model->at(row)->entry.project;
             return QPixmap::fromImage(NoticePicture::draw(notice, live->data().looks())).toImage();
         };
@@ -257,8 +260,8 @@ private slots:
                 texts << part.text;
                 toolTips << part.toolTip;
             }
-            QVERIFY2(toolTips.contains("Needs input"), qPrintable(toolTips.join(u'|')));
-            QVERIFY2(texts.contains("Needs input") || width < 400, qPrintable(texts.join(u'|')));
+            QVERIFY2(toolTips.contains("Needs approval"), qPrintable(toolTips.join(u'|')));
+            QVERIFY2(texts.contains("Needs approval") || width < 400, qPrintable(texts.join(u'|')));
             QVERIFY2(texts.contains("Merge?"), qPrintable(texts.join(u'|')));
         }
 
@@ -527,6 +530,56 @@ private slots:
         session.tasks.clear();
         live->data().put(session);
         QTRY_VERIFY(hasHeading("Progress: 5 of 5 done"));
+    }
+
+    // Without a report they have the bar that the lists show for the tasks.
+    void tasksHaveTheBarOfTheLists()
+    {
+        using Status = Task::Status;
+        QVERIFY(live->connect());
+        Session session = live->data().find("claude:release")->session;
+        session.state = SessionState::Working;
+        session.tasks = {{"Look", Status::Completed, {}},
+                         {"Build", Status::InProgress, {}},
+                         {"Try", Status::Pending, {}}};
+        session.tasksAt = live->now();
+        live->data().put(session);
+        SessionDetails *details = live->windows.open("claude:release");
+        QVERIFY(waitForWindowExposed(details));
+        const auto *tasks = details->findChild<PartsWidget *>("tasksBar");
+        const auto *progress = details->findChild<QWidget *>("progress");
+        const auto bar = [&] { return tasks->shown().parts.front(); };
+        // The report has a bar of its own.
+        QTRY_VERIFY(progress->isVisible());
+        QVERIFY(!tasks->isVisible());
+
+        session.progress.reset();
+        live->data().put(session);
+        QTRY_VERIFY(tasks->isVisible());
+        QVERIFY(!progress->isVisible());
+        QCOMPARE(tasks->accessibleDescription(), QStringLiteral("1 of 3 done"));
+        QCOMPARE(bar().segments.size(), size_t(3));
+        QCOMPARE(bar().segments.front().first, rowcolors::busy);
+
+        // One that stopped has a gray bar, as in the column of a list.
+        session.state = SessionState::Idle;
+        live->data().put(session);
+        QTRY_COMPARE(bar().segments.front().first, rowcolors::neutral);
+        QVERIFY(tasks->isVisible() && !bar().isBusy);
+
+        // A long list has a whole bar.
+        session.state = SessionState::Working;
+        for (int i = 0; i < 17; ++i)
+            session.tasks.append({"More", Status::Pending, {}});
+        live->data().put(session);
+        QTRY_COMPARE(bar().kind, RowPart::Kind::Meter);
+        QCOMPARE(bar().share, 0.05);
+
+        // All done: the lists show nothing either.
+        session.state = SessionState::Idle;
+        session.tasks = {{"Look", Status::Completed, {}}};
+        live->data().put(session);
+        QTRY_VERIFY(!tasks->isVisible());
     }
 
     // From my last prompt, which is a look too. Opening the details is the next one.
@@ -985,8 +1038,8 @@ private slots:
         details->close();
     }
 
-    // M20: the details show the second status as the row does, with the same tooltips.
-    void detailsOfASecondStatus()
+    // The details show the status as the row does, and its tooltip says what the session left.
+    void detailsOfWhatItLeft()
     {
         PullStatus pull;
         pull.number = 41;
@@ -1010,21 +1063,15 @@ private slots:
             }
             return found;
         };
-        QTRY_VERIFY(badges().size() >= 2);
+        QTRY_VERIFY(!badges().empty());
         QCOMPARE(badges().at(0).text, QStringLiteral("Working"));
-        QCOMPARE(badges().at(1).text, QStringLiteral("PR blocked"));
-        QVERIFY(badges().at(1).isOutline);
-        QVERIFY(badges().at(1).toolTip.startsWith(
-            "#41 has a conflict. The session is still at work and may fix it."));
+        QVERIFY(!badges().at(0).toolTip.contains("#41"));
 
         // It stopped long enough ago, and left it.
         live->board().apply({s.turnEnd(live->now() - 3min)});
-        QTRY_COMPARE(badges().at(0).text, QStringLiteral("PR blocked"));
-        QVERIFY(!badges().at(0).isOutline);
-        QVERIFY2(badges().at(0).toolTip.contains("#41 has a conflict. The session stopped "),
+        QTRY_COMPARE(badges().at(0).text, QStringLiteral("Finished"));
+        QVERIFY2(badges().at(0).toolTip.contains("#41 has a conflict."),
                  qPrintable(badges().at(0).toolTip));
-        QVERIFY(badges().at(0).toolTip.contains(" ago and left it."));
-        QVERIFY(std::ranges::none_of(badges(), [](const RowPart &part) { return part.isOutline; }));
         details->close();
         live->board().setForges(nullptr);
     }
@@ -1375,6 +1422,7 @@ private slots:
                              "|",
                              "toolbarFoldBranches",
                              "toolbarFoldSummaries",
+                             "toolbarHideTitleBars",
                              "stayOnTop",
                              "|"};
         if (!desktop::canStayOnTop())
@@ -1387,8 +1435,9 @@ private slots:
                 view = menu->menu();
         }
         QVERIFY(view);
-        for (const char *name : {"toolbarAccounts", "toolbarUsage", "toolbarCustomizePills",
-                                 "toolbarFoldBranches", "toolbarFoldSummaries"}) {
+        for (const char *name :
+             {"toolbarAccounts", "toolbarUsage", "toolbarCustomizePills", "toolbarFoldBranches",
+              "toolbarFoldSummaries", "toolbarHideTitleBars"}) {
             auto *action = window.findChild<QAction *>(name);
             QVERIFY2(view->actions().contains(action), name);
             QVERIFY(!action->isIconVisibleInMenu());
@@ -1429,6 +1478,48 @@ private slots:
         QVERIFY(!live->data().foldsBranches());
         foldSummaries->trigger();
         QVERIFY(!live->data().foldsSummaries() && !foldSummaries->isChecked());
+
+        // The title bars of all panels, while their own settings stay.
+        auto *hide = window.findChild<QAction *>("toolbarHideTitleBars");
+        QVERIFY(hide && !hide->isChecked());
+        const auto barsInPlace = [&window] {
+            int count = 0;
+            for (const CellFrame *frame : window.findChildren<CellFrame *>())
+                count += frame->isHeaderHidden() ? 0 : 1;
+            return count;
+        };
+        const int all = barsInPlace();
+        QVERIFY(all > 0);
+        auto *show = window.findChild<QToolButton *>("hiddenTitleBarsButton");
+        QVERIFY(show && !show->isEnabled() && show->isChecked());
+        window.locks().setUnlocked(window.current(), true);
+        QVERIFY(show->isVisible() && !show->isEnabled()); // none is hidden
+        hide->trigger();
+        QVERIFY(live->data().hidesTitleBars() && hide->isChecked());
+        QCOMPARE(barsInPlace(), 0);
+
+        // While the layout is edited they are back, unless that is turned off.
+        const auto barsInSight = [&window] {
+            int count = 0;
+            for (const QWidget *header : window.findChildren<QWidget *>("cellHeader"))
+                count += header->isVisible() ? 1 : 0;
+            return count;
+        };
+        const int inSight = barsInSight();
+        QVERIFY(inSight > 0);
+        QVERIFY(show->isEnabled());
+        show->click();
+        QVERIFY(!live->data().showsHiddenTitleBars() && !show->isChecked());
+        QCOMPARE(barsInSight(), 0);
+        show->click();
+        QVERIFY(live->data().showsHiddenTitleBars() && show->isChecked());
+        QCOMPARE(barsInSight(), inSight);
+        window.locks().setUnlocked(window.current(), false);
+        QVERIFY(!show->isEnabled());
+        QCOMPARE(barsInSight(), 0);
+        hide->trigger();
+        QVERIFY(!live->data().hidesTitleBars() && !hide->isChecked());
+        QCOMPARE(barsInPlace(), all);
         auto *sessions = window.findChild<SessionListPanel *>();
         auto *list = window.findChild<RowListView *>("sessionList");
         QTRY_VERIFY(list->model()->rowCount() > 10);

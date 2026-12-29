@@ -17,7 +17,7 @@ public struct Notice: Hashable, Sendable {
     /// What the session waits for, as `Needs.reason` has it.
     public var reason = ""
     /// For the kinds that tell of it: which pull request, and why.
-    public var status = SessionStatus()
+    public var status = WorkStatus()
     /// What began the wait, the same on every collector. Empty when it does not say.
     public var waitEventId = ""
 
@@ -39,7 +39,7 @@ public struct Notice: Hashable, Sendable {
         machine = json.text("machine")
         question = json.text("question")
         reason = json.text("reason")
-        status = SessionStatus(json: json.object("status"))
+        status = WorkStatus(json: json.object("status"))
         waitEventId = json.text("wait_event_id")
     }
 }

@@ -136,6 +136,15 @@ AppToolBar::AppToolBar(CollectorData &data, const PanelRegistry &registry, QMain
             [this](bool on) { m_data.setFoldsSummaries(on); });
     connect(&data, &CollectorData::foldsSummariesChanged, m_foldSummaries, showFoldSummaries);
 
+    m_hideTitleBars =
+        command(tr("Hide Title Bars"), u"toolbarHideTitleBars"_s, icons::Icon::TitleBar);
+    m_hideTitleBars->setCheckable(true);
+    const auto showHideTitleBars = [this] { m_hideTitleBars->setChecked(m_data.hidesTitleBars()); };
+    showHideTitleBars();
+    connect(m_hideTitleBars, &QAction::triggered, this,
+            [this](bool on) { m_data.setHidesTitleBars(on); });
+    connect(&data, &CollectorData::hidesTitleBarsChanged, m_hideTitleBars, showHideTitleBars);
+
     m_end = addSeparator();
     m_filters = new QuickFilters(data, look, this);
     addWidget(m_filters);

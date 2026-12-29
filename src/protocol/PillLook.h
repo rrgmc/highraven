@@ -20,7 +20,7 @@ struct PillLook {
         Text, // the short one
         Icon  // alone
     };
-    static constexpr int kMostText = 24;
+    static constexpr int kMostText = 64;
     static constexpr int kMostIcon = 64;
     static constexpr int kImageSide = 128;
     // Above what a PNG of that size can take.
@@ -43,6 +43,8 @@ struct PillLook {
     bool isPlain() const { return icon.isEmpty() && shows == Shows::Name; }
     // What to write for this name: nothing for an icon alone.
     QString labelFor(const QString &name) const;
+    // The same for the heading of a group, which is never without a name.
+    QString headingFor(const QString &name) const;
 
     bool operator==(const PillLook &) const = default;
 };

@@ -16,25 +16,27 @@ using namespace highraven;
 namespace
 {
 
-using Mark = SessionLook::Mark;
+using Status = SessionLook::Status;
 
 // Each choice with a value that Full does not have, by its key in the file.
 std::vector<std::pair<QString, SessionLook>> eachChoice()
 {
     using Field = SessionLook::Field;
     using Branches = SessionLook::Branches;
-    return {{"state", {.state = Mark::Label}},
-            {"status", {.status = Mark::Symbol}},
+    return {{"status", {.status = Status::Label}},
+            {"status", {.status = Status::Symbol}},
             {"title", {.title = SessionLook::Title::Beside}},
-            {"title", {.title = SessionLook::Title::Below}},
             {"project", {.project = Field::Icon}},
             {"project", {.project = Field::Hidden}},
             {"account", {.account = Field::Hidden}},
             {"agent", {.agent = Field::Icon}},
             {"machine", {.machine = Field::Hidden}},
             {"pills", {.pills = SessionLook::Pills::Right}},
+            {"progress", {.progress = SessionLook::Progress::Numbers}},
             {"progress", {.progress = SessionLook::Progress::Count}},
             {"progress", {.progress = SessionLook::Progress::Hidden}},
+            {"progress_without_text", {.progressWithoutText = true}},
+            {"wide_bars", {.wideBars = true}},
             {"branches", {.branches = Branches::UpTo1}},
             {"branches", {.branches = Branches::UpTo2}},
             {"branches", {.branches = Branches::UpTo3}},
@@ -48,7 +50,8 @@ std::vector<std::pair<QString, SessionLook>> eachChoice()
             {"context", {.context = SessionLook::Context::Hidden}},
             {"summary", {.summary = false}},
             {"last_activity", {.lastActivity = false}},
-            {"working_time", {.workingTime = true}}};
+            {"working_time", {.workingTime = true}},
+            {"equal_heights", {.equalHeights = true}}};
 }
 
 QJsonObject jsonOf(const QByteArray &text)
@@ -89,6 +92,62 @@ class SessionLayoutsTest : public QObject
     Q_OBJECT
 
 private slots:
+    // docs/design.md, "Settings of earlier versions"
+    void readsTheMarksOfAnEarlierVersion_data()
+    {
+        QTest::addColumn<QString>("state");
+        QTest::addColumn<QString>("old");
+        QTest::addColumn<QString>("now");
+        QTest::newRow("as in Full") << "symbol" << "label" << "symbol_and_label";
+        QTest::newRow("the other way") << "label" << "symbol" << "symbol_and_label";
+        QTest::newRow("symbols") << "symbol" << "symbol" << "symbol";
+        QTest::newRow("labels") << "label" << "label" << "label";
+    }
+    void readsTheMarksOfAnEarlierVersion()
+    {
+        QFETCH(QString, state);
+        QFETCH(QString, old);
+        QFETCH(QString, now);
+        const QJsonObject stored{{"state", state},
+                                 {"status", old},
+                                 {"title", "below_with_state"},
+                                 {"pills", "right"},
+                                 {"later", 5}};
+        SessionLook look = SessionLook::fromJson(stored);
+        const bool isBelow = now == "symbol_and_label";
+        const auto title = isBelow ? SessionLook::Title::Below : SessionLook::Title::Beside;
+        QCOMPARE(look.title, title);
+        const QJsonObject written = look.toJson(stored);
+        QCOMPARE(written.value("status").toString(), now);
+        QCOMPARE(written.value("title").toString(), isBelow ? "below" : "beside");
+        QCOMPARE(written.value("later").toInt(), 5);
+        QVERIFY(!written.contains("state"));
+
+        // One that is chosen since then stays.
+        for (const Status chosen : {Status::Label, Status::Symbol, Status::SymbolAndLabel}) {
+            look.status = chosen;
+            QCOMPARE(SessionLook::fromJson(look.toJson(stored)), look);
+        }
+    }
+
+    // The numbers in the first line had no text before that was a choice, and stay so.
+    void readsTheProgressOfAnEarlierVersion()
+    {
+        const auto isWithoutText = [](const QJsonObject &stored) {
+            const SessionLook look = SessionLook::fromJson(stored);
+            // It is written, so that it holds also once the progress shows another way.
+            return look.progressWithoutText &&
+                   look.toJson(stored).value("progress_without_text") == true;
+        };
+        QVERIFY(isWithoutText({{"progress", "numbers"}}));
+        QVERIFY(!isWithoutText({{"progress", "numbers"}, {"progress_without_text", false}}));
+        QVERIFY(!isWithoutText({{"progress", "line"}}));
+        QVERIFY(!isWithoutText({}));
+        // A look with the text keeps it over a layout of that version.
+        const SessionLook withText{.progress = SessionLook::Progress::Numbers};
+        QCOMPARE(SessionLook::fromJson(withText.toJson({{"progress", "numbers"}})), withText);
+    }
+
     void everyChoiceIsSaved()
     {
         const QJsonObject full = SessionLook().toJson();
@@ -106,6 +165,51 @@ private slots:
             expected.insert(key, json.value(key));
             QCOMPARE(json, expected);
             QVERIFY(json != full);
+        }
+    }
+
+    // There was a third place for the title: on a line of its own, with the state or the status
+    // before it. It is below only where something else begins the line above.
+    void readsTheOldPlaceOfTheTitle_data()
+    {
+        using Title = SessionLook::Title;
+        QTest::addColumn<QByteArray>("json");
+        QTest::addColumn<SessionLook::Title>("title");
+        const auto row = [](const char *name, const QByteArray &json, Title title) {
+            QTest::newRow(name) << json << title;
+        };
+        row("as in Full", R"({"state": "symbol", "status": "label"})", Title::Below);
+        row("a circle and a label, pills at the right",
+            R"({"state": "symbol", "status": "label", "pills": "right"})", Title::Below);
+        row("a label after the pills", R"({"state": "label", "status": "label", "pills": "left"})",
+            Title::Below);
+        row("a label, pills at the right",
+            R"({"state": "label", "status": "label", "pills": "right"})", Title::Beside);
+        row("a circle, no pills",
+            R"({"state": "symbol", "status": "symbol", "project": "hidden", "account": "hidden",
+                "agent": "hidden", "machine": "hidden"})",
+            Title::Beside);
+        row("a circle, one pill",
+            R"({"state": "symbol", "status": "symbol", "project": "hidden", "account": "hidden",
+                "agent": "hidden", "machine": "icon"})",
+            Title::Below);
+        row("a label without a state", R"({"status": "label", "pills": "right"})", Title::Beside);
+    }
+
+    void readsTheOldPlaceOfTheTitle()
+    {
+        QFETCH(const QByteArray, json);
+        QFETCH(const SessionLook::Title, title);
+        for (const char *place : {"below_with_state", "below_with_status"}) {
+            QJsonObject stored = jsonOf(json);
+            stored.insert("title", place);
+            SessionLook look = SessionLook::fromJson(stored);
+            QCOMPARE(look.title, title);
+            // Another status does not move it later.
+            for (const Status other : {Status::Label, Status::Symbol, Status::SymbolAndLabel}) {
+                look.status = other;
+                QCOMPARE(SessionLook::fromJson(look.toJson(stored)), look);
+            }
         }
     }
 
@@ -128,13 +232,12 @@ private slots:
         QCOMPARE(ids, (QStringList{"full", "compact", "calm", "pull_requests"}));
         const SessionLook full = set.find("full")->look;
         QCOMPARE(full, SessionLook());
-        QCOMPARE(full.state, Mark::Symbol);
-        QCOMPARE(full.status, Mark::Label);
+        QCOMPARE(full.status, Status::SymbolAndLabel);
         // Only Full has more than one line for every session.
         for (const SessionLayout &layout : set.layouts()) {
             const bool isFull = layout.id == "full";
             QCOMPARE(layout.look.title,
-                     isFull ? SessionLook::Title::BelowWithState : SessionLook::Title::Beside);
+                     isFull ? SessionLook::Title::Below : SessionLook::Title::Beside);
             QCOMPARE(layout.look.pills,
                      isFull ? SessionLook::Pills::Left : SessionLook::Pills::Right);
         }
@@ -377,7 +480,8 @@ private slots:
         const QString path = folder.filePath("layouts.json");
         const RowsLook changed{.highlight = RowsLook::Highlight::Stays,
                                .spacing = RowsLook::Spacing::Wide,
-                               .stripes = false};
+                               .stripes = false,
+                               .edges = false};
         {
             SessionLayouts layouts;
             QVERIFY(layouts.load(path).isEmpty());
@@ -389,8 +493,10 @@ private slots:
             QCOMPARE(told.count(), 1);
         }
         QJsonObject json = jsonOf(contentOf(path));
-        QCOMPARE(json.value("rows").toObject(),
-                 (QJsonObject{{"highlight", "stays"}, {"spacing", "wide"}, {"stripes", false}}));
+        QCOMPARE(json.value("rows").toObject(), (QJsonObject{{"highlight", "stays"},
+                                                             {"spacing", "wide"},
+                                                             {"stripes", false},
+                                                             {"edges", false}}));
         QCOMPARE(json.value("layouts").toArray().size(), 0);
 
         // What a newer version put there stays.

@@ -587,13 +587,14 @@ void NoticesTest::ticksOftenEnough()
     rules.after = 10min;
     board.reopen(rules);
     QVERIFY(board->tickInterval() == 30s);
-    rules.after = rules.canWaitAfter = 0ms;
+    rules.after = rules.mayNeedInputAfter = 0ms;
     board.reopen(rules);
     QVERIFY(board->tickInterval() == 1s);
     // The end of the grace after work (M20) shows in time too.
     TestBoard graced;
-    rules.after = 10min;
-    graced.reopen(rules);
+    NoticeRules late;
+    late.after = 10min;
+    graced.reopen(late);
     QVERIFY(graced->tickInterval() == 15s);
 }
 
@@ -642,8 +643,8 @@ void NoticesTest::readsItsSettings()
     QVERIFY(defaults->afterFor(u"needs_input") == 5s);
     QVERIFY(defaults->afterFor(u"error") == 5s);
     QVERIFY(defaults->afterFor(u"needs_input", true) == 1min);
-    QVERIFY(defaults->afterFor(u"ready_to_merge") == 1min);
-    QVERIFY(defaults->afterFor(u"all_merged") == 1min);
+    QVERIFY(defaults->afterFor(u"ready_to_merge") == 15s);
+    QVERIFY(defaults->afterFor(u"all_merged") == 15s);
     QVERIFY(defaults->afterFor(u"pr_blocked") == 15s);
     QVERIFY(defaults->afterFor(u"turn_finished") == 15s);
     QVERIFY(defaults->afterFor(u"not_landed") == 30min);
@@ -654,6 +655,8 @@ void NoticesTest::readsItsSettings()
     QVERIFY2(patient, qPrintable(error));
     QVERIFY(patient->afterFor(u"needs_input", true) == 5min);
     QVERIFY(patient->afterFor(u"needs_input") == 5s);
+    QVERIFY(patient->afterFor(u"ready_to_merge") == 15s); // only a question waits for an answer
+    QVERIFY(patient->afterFor(u"all_merged") == 15s);
     QCOMPARE(NoticeRules::fromJson(patient->toJson(), error), patient);
     const auto later =
         NoticeRules::fromJson(QJsonObject{{"may_need_input_after"_L1, u"10m"_s}}, error);

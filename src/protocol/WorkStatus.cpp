@@ -1,0 +1,192 @@
+#include "protocol/WorkStatus.h"
+
+#include "protocol/Json.h"
+#include "protocol/Names.h"
+#include "protocol/Session.h"
+
+#include <QSet>
+
+#include <algorithm>
+
+namespace highraven
+{
+
+using namespace Qt::StringLiterals;
+
+namespace
+{
+
+using Kind = WorkStatus::Kind;
+using Reason = WorkStatus::Reason;
+
+constexpr NameOf<Kind> kKinds[] = {
+    {Kind::Unknown, "unknown"_L1},
+    {Kind::PullBlocked, "pr_blocked"_L1},
+    {Kind::ReadyToMerge, "ready_to_merge"_L1},
+    {Kind::NotLanded, "not_landed"_L1},
+    {Kind::Merged, "merged"_L1},
+};
+
+constexpr NameOf<Reason> kReasons[] = {
+    {Reason::ChecksFailed, "checks_failed"_L1},
+    {Reason::Conflict, "conflict"_L1},
+    {Reason::ChangesRequested, "changes_requested"_L1},
+    {Reason::NoPull, "no_pr"_L1},
+    {Reason::NotPushed, "not_pushed"_L1},
+};
+
+// What one open pull request waits for that only I or the session can do. Nothing while it waits
+// for something else, and for one that nobody can call ready.
+std::optional<WorkStatus> workOf(const PullStatus &pull)
+{
+    const auto blockedBy = [&pull](Reason reason) {
+        return WorkStatus{Kind::PullBlocked, reason, pull.url, {}};
+    };
+    // A queue takes only what can be merged, so a check that failed there was not required.
+    if (pull.mergeQueue > 0)
+        return std::nullopt;
+    if (pull.checks && pull.checks->failed > 0)
+        return blockedBy(Reason::ChecksFailed);
+    // Nobody merges a draft yet, so its conflict can wait.
+    if (!pull.draft && pull.mergeable == "conflicting"_L1)
+        return blockedBy(Reason::Conflict);
+    if (pull.review == "changes_requested"_L1)
+        return blockedBy(Reason::ChangesRequested);
+    // Right after a push there are no checks yet, so without any it is never called ready.
+    const bool havePassed = pull.checks && pull.checks->passed > 0 && pull.checks->running == 0 &&
+                            pull.checks->queued == 0;
+    if (pull.draft || !havePassed || pull.review == "review_required"_L1 ||
+        pull.mergeable != "mergeable"_L1)
+        return std::nullopt;
+    return WorkStatus{Kind::ReadyToMerge, Reason::None, pull.url, {}};
+}
+
+// Work that no pull request has: on a branch of its own that the session worked in.
+std::optional<WorkStatus> notLanded(const Session &session)
+{
+    for (qsizetype i = 0; i < session.repos.size(); ++i) {
+        const Repo &repo = session.repos.at(i);
+        // A worktree is made for work. Any other checkout may only have been read.
+        if (!repo.isWorktree && !isWorkedIn(session, i))
+            continue;
+        const auto status = std::ranges::find_if(session.forge, [&repo](const RepoStatus &known) {
+            return known.dir == repo.dir && known.repo == repo.repo;
+        });
+        // The forge speaks of a commit only when no pull request covers it.
+        if (status == session.forge.end() || !status->commit || status->commit->isOnDefaultBranch ||
+            repo.branch.isEmpty())
+            continue;
+        const QString &why = status->commit->status;
+        if (why == "no_access"_L1)
+            continue;
+        // A branch that was only made, such as by a worktree for a question, holds no work.
+        if (why != "not_pushed"_L1 && repo.headSha == repo.firstSha)
+            continue;
+        return WorkStatus{Kind::NotLanded,
+                          why == "not_pushed"_L1 ? Reason::NotPushed : Reason::NoPull,
+                          {},
+                          repo.branch};
+    }
+    return std::nullopt;
+}
+
+// What the forges say, whatever the session does now.
+std::optional<WorkStatus> workOf(const Session &session)
+{
+    QSet<QString> known;
+    std::optional<WorkStatus> first;
+    QString merged;
+    bool hasOpen = false;
+    bool isAllKnown = true;
+    for (const RepoStatus &repo : session.forge) {
+        for (const PullStatus &pull : repo.pulls) {
+            known.insert(pull.url);
+            if (pull.isOpen()) {
+                hasOpen = true;
+                std::optional<WorkStatus> work = workOf(pull);
+                // One that is blocked comes before one that is ready.
+                if (work && (!first ||
+                             (work->kind == Kind::PullBlocked && first->kind != Kind::PullBlocked)))
+                    first = std::move(work);
+            } else if (pull.state == "merged"_L1) {
+                if (merged.isEmpty())
+                    merged = pull.url;
+            } else if (pull.state != "closed"_L1) {
+                isAllKnown = false;
+            }
+        }
+    }
+    // While it waits on CI it armed the merge itself, and only a trouble can stop that.
+    if (!session.waitPr.isEmpty())
+        return first && first->kind == Kind::PullBlocked ? first : std::nullopt;
+    if (first || hasOpen)
+        return first;
+    if (auto work = notLanded(session))
+        return work;
+    isAllKnown = isAllKnown && std::ranges::all_of(session.pulls, [&known](const PullLink &link) {
+                     return known.contains(link.url);
+                 });
+    if (!merged.isEmpty() && isAllKnown)
+        return WorkStatus{Kind::Merged, Reason::None, merged, {}};
+    return std::nullopt;
+}
+
+bool hasStopped(SessionState state)
+{
+    return state == SessionState::Finished || state == SessionState::Idle ||
+           state == SessionState::Ended;
+}
+
+} // namespace
+
+QString toText(WorkStatus::Kind kind)
+{
+    return nameOf(kKinds, kind);
+}
+
+QString toText(WorkStatus::Reason reason)
+{
+    return nameOf(kReasons, reason);
+}
+
+QJsonObject WorkStatus::toJson() const
+{
+    QJsonObject json{{"kind"_L1, toText(kind)}};
+    put(json, "reason"_L1, toText(reason));
+    put(json, "pull"_L1, pull);
+    put(json, "branch"_L1, branch);
+    put(json, "left"_L1, isLeft);
+    return json;
+}
+
+WorkStatus WorkStatus::fromJson(const QJsonObject &json)
+{
+    return {valueOf(kKinds, json.value("kind"_L1).toString()).value_or(Kind::Unknown),
+            valueOf(kReasons, json.value("reason"_L1).toString()).value_or(Reason::None),
+            json.value("pull"_L1).toString(), json.value("branch"_L1).toString(),
+            json.value("left"_L1).toBool()};
+}
+
+std::optional<WorkStatus> workOf(const Session &session, Time now, std::chrono::milliseconds grace)
+{
+    if (session.state == SessionState::Unknown)
+        return std::nullopt;
+    std::optional<WorkStatus> work = workOf(session);
+    if (!work)
+        return std::nullopt;
+    // One that ended goes on with nothing.
+    const auto isWithin = [&session, now](std::chrono::milliseconds time) {
+        return session.state != SessionState::Ended && isSet(now) &&
+               now < session.stateSince + time;
+    };
+    work->isLeft = hasStopped(session.state) &&
+                   !isWithin(work->kind == Kind::NotLanded ? kNotLandedAfter
+                             : work->kind == Kind::Merged  ? std::chrono::milliseconds::zero()
+                                                           : grace);
+    // What is under way, or done, is nothing to say of a session that goes on.
+    if (!work->isLeft && (work->kind == Kind::NotLanded || work->kind == Kind::Merged))
+        return std::nullopt;
+    return work;
+}
+
+} // namespace highraven

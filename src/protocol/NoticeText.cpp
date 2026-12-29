@@ -32,10 +32,11 @@ QString limitName(const QString &limit)
 
 } // namespace
 
-QString noticeHeading(const QString &kind)
+QString noticeHeading(const QString &kind, const QString &reason)
 {
     if (kind == "needs_input"_L1)
-        return words("Needs input");
+        return reason == QLatin1String(kReasonApproval) ? words("Needs approval")
+                                                        : words("Needs input");
     if (kind == "may_need_input"_L1)
         return words("May need input");
     if (kind == "error"_L1)
@@ -68,7 +69,7 @@ NoticeLines noticeLines(const Notice &notice, bool showsStatus)
         return parts.join(u": "_s);
     };
     const QString about = noticeAbout(notice);
-    const QString heading = noticeHeading(notice.kind);
+    const QString heading = noticeHeading(notice.kind, notice.reason);
     const QString title = notice.title.isEmpty() ? words("a session") : notice.title;
     if (notice.project.isEmpty())
         return {joined({heading, title}), {}, about};
@@ -141,9 +142,9 @@ QString askedText(const QString &reason, const QString &question)
     return question;
 }
 
-QString statusReason(const SessionStatus &status)
+QString statusReason(const WorkStatus &status)
 {
-    using Reason = SessionStatus::Reason;
+    using Reason = WorkStatus::Reason;
     const auto why = [&status]() -> QString {
         switch (status.reason) {
         case Reason::ChecksFailed:
@@ -152,18 +153,6 @@ QString statusReason(const SessionStatus &status)
             return words("conflict");
         case Reason::ChangesRequested:
             return words("changes requested");
-        case Reason::Queue:
-            return words("in the merge queue");
-        case Reason::Checks:
-            return words("waits on its checks");
-        case Reason::Review:
-            return words("waits on a review");
-        case Reason::Forge:
-            return words("not known yet whether it can be merged");
-        case Reason::Open:
-            return words("open");
-        case Reason::Draft:
-            return words("a draft");
         case Reason::NoPull:
             return words("no pull request");
         case Reason::NotPushed:

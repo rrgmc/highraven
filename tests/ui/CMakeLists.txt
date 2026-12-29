@@ -92,7 +92,7 @@ highraven_add_test(tst_mainwindow
 highraven_add_test(tst_manysessions COST 60 LABELS slow
     SOURCES tst_manysessions.cpp InMemoryPanels.h PanelTestHelpers.h UrlSink.h
     LIBRARIES highraven_ui highraven_collector_core highraven_test_samples)
-foreach(test tst_detailspanel tst_nextsession tst_outerfilters tst_selectsession tst_sessionwindows)
+foreach(test tst_detailspanel tst_filterfrom tst_nextsession tst_outerfilters tst_selectsession tst_sessionwindows)
     highraven_add_test(${test}
         SOURCES ${test}.cpp InMemoryPanels.h PanelTestHelpers.h UrlSink.h
         LIBRARIES highraven_ui highraven_collector_core highraven_test_samples)
@@ -116,7 +116,8 @@ highraven_add_test(tst_settlednotices LABELS slow
         highraven_test_samples)
 
 # One file for each topic of the session list. A test of something new gets its own.
-foreach(test tst_applinks tst_attentionpanel tst_dockcounts tst_paneldialogs tst_panelsettings
+foreach(test tst_applinks tst_attentionpanel tst_countspanel tst_dockcounts tst_paneldialogs
+        tst_panelsettings
         tst_sessionchoices tst_sessionpanel tst_sessionrows tst_sessionsymbols)
     highraven_add_test(${test}
         SOURCES ${test}.cpp InMemorySessionPanelFixture.h InMemoryPanels.h PanelTestHelpers.h
@@ -124,7 +125,7 @@ foreach(test tst_applinks tst_attentionpanel tst_dockcounts tst_paneldialogs tst
         LIBRARIES highraven_ui highraven_collector_core highraven_test_samples)
 endforeach()
 
-foreach(test tst_detailsbeside tst_listcolors tst_listcolumns tst_listtabs tst_noticebell tst_unseen)
+foreach(test tst_detailsbeside tst_flash tst_listcolors tst_listcolumns tst_listtabs tst_noticebell tst_unseen)
     highraven_add_test(${test}
         SOURCES ${test}.cpp InMemorySessionPanelFixture.h InMemoryPanels.h PanelTestHelpers.h
             UrlSink.h

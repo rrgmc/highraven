@@ -28,6 +28,7 @@ public:
         Time time;
         ActivityKind kind;
         SessionState state;
+        StatusThen asOf; // for a filter
         bool isInferred = false;
         std::optional<SessionState> from;
         bool isMyPrompt = false; // a prompt of mine changed the state
@@ -45,12 +46,13 @@ public:
         QString pull;                   // the URL of one that it linked
         QString repo;                   // of the tag
         QString tag;
-        SessionStatus status; // of a notice
+        WorkStatus status; // of a notice
     };
 
     // How the session was at some moment.
     struct Moment {
         SessionState state;
+        StatusThen status;
         bool stuck;
         Time lastEvent;
         bool isLatest; // nothing has changed since
@@ -147,6 +149,7 @@ private:
         Time from;
         Time lastEvent; // the last one in it, or before it
         SessionState state;
+        StatusThen status;
         bool stuck;
         Spent spent;
     };

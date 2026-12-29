@@ -86,6 +86,17 @@ bool isBeside(const Event &event)
            event.type == EventType::Details;
 }
 
+// The title of its agent, when the collector was not told of it. Says whether it has it.
+bool addTitle(Event &event, const CachedSession *session)
+{
+    if (!session || !session->titleChanged || isBeside(event) ||
+        event.type == EventType::SessionEnd)
+        return false;
+    event.title = session->title;
+    event.titleSource = TitleSource::Custom;
+    return true;
+}
+
 // A report of the session of an event, with nothing in it yet.
 Event reportOf(const Event &end, QLatin1StringView what)
 {
@@ -477,7 +488,7 @@ void SessionQueues::lookBeside(const WorkPointer &work)
          id = read.event.sessionId] {
             return Beside{format ? readTranscript(path, from, TranscriptKind::Session, *format)
                                  : std::nullopt,
-                          asks ? agent->titleOf(id) : QString()};
+                          asks ? agent->titleOf(id, path) : QString()};
         },
         [this, work](std::optional<Beside> found) {
             if (found) {
@@ -658,8 +669,10 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
     if (session->lastEventId != id) {
         if (work->prompts)
             session->takePrompts(read, *work->prompts);
-        if (!work->title.isEmpty() && work->title != session->title) {
-            session->title = work->title;
+        // What a hook says is newer than the file.
+        const QString title = event.titleSource == TitleSource::Custom ? event.title : work->title;
+        if (!title.isEmpty() && title != session->title) {
+            session->title = title;
             session->titleChanged = true;
         }
         const bool goesOn = event.type == EventType::TurnStart && session->goesOn(read);
@@ -1060,6 +1073,7 @@ bool SessionQueues::goesOut(AgentEvent &read, CachedSession &session, bool hasGo
         read.event.type = EventType::PullRequestLink; // which says nothing else
         read.event.tasks.reset();
     }
+    addTitle(read.event, &session); // which passes the throttle
     return m_throttle.passes(read.event);
 }
 
@@ -1280,11 +1294,7 @@ bool SessionQueues::send(Event &event, CachedSession *session)
     const bool isOwn = !isBeside(event) && event.type != EventType::SessionEnd;
     if (isOwn && session && session->unreadableChanged)
         event.unreadable = session->unreadable;
-    const bool hasTitle = isOwn && session && session->titleChanged;
-    if (hasTitle) {
-        event.title = session->title;
-        event.titleSource = TitleSource::Custom;
-    }
+    const bool hasTitle = addTitle(event, session);
     const bool safe = m_sink.send(event);
     if (!session)
         return safe;
@@ -1321,7 +1331,7 @@ void SessionQueues::finish(const WorkPointer &work)
                 if (report->progress) {
                     session->progressedByHand(*report->progress, QDateTime::currentDateTimeUtc());
                     // It ends its schedule when its work is done, or pauses it while a question
-                    // waits for me, and says so by leaving it out.
+                    // waits for me or the work can only wait, and says so by leaving it out.
                     if (const int every = report->progress->everySeconds; every > 0)
                         session->progressSchedule.everySeconds = every;
                     else
@@ -1331,7 +1341,7 @@ void SessionQueues::finish(const WorkPointer &work)
             // Also after a reply without any number, as when there is no work yet.
             if (session->reportAsked == Report::Progress)
                 session->milestonesReadTo =
-                    session->progressSchedule.everySeconds > 0 ? session->tokens.readTo() : -1;
+                    session->progressSchedule.isKnown() ? session->tokens.readTo() : -1;
             if (session->reportAsked == Report::Summary)
                 session->summarizedByHand(QDateTime::currentDateTimeUtc());
             session->reportAsked = Report::None;

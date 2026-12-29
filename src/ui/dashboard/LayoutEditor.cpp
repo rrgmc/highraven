@@ -122,7 +122,7 @@ bool askToRemove(QWidget *parent, const QString &question)
 struct LayoutEditor::Private {
     struct Attached {
         QString dashboard;
-        Maximizer maximizer;
+        Page page;
     };
 
     LayoutEditor *q = nullptr;
@@ -149,6 +149,7 @@ struct LayoutEditor::Private {
                                   const DragPayload &payload) const;
 
     void showCellMenu(LayoutView *view, const NodePath &path, const QPoint &globalPos);
+    void addTitleBarCommand(Menu &menu, const QString &dashboard, const Panel &panel);
     void addLayoutCommands(Menu &menu, LayoutView *view, const QString &dashboard,
                            const LayoutNode &tree, const NodePath &path);
     void showTabMenu(LayoutView *view, const NodePath &tabsPath, int index,
@@ -290,7 +291,7 @@ void LayoutEditor::Private::showCellMenu(LayoutView *view, const NodePath &path,
     if (found == views.end())
         return;
     const QString dashboard = found->second.dashboard;
-    const Maximizer &maximizer = found->second.maximizer;
+    const Page &page = found->second.page;
     const LayoutNode *tree = store.layout(dashboard);
     const LayoutNode *node = tree ? layout::nodeAt(*tree, path) : nullptr;
     if (!node)
@@ -309,12 +310,14 @@ void LayoutEditor::Private::showCellMenu(LayoutView *view, const NodePath &path,
                              widget->edit();
                      })
                 ->setObjectName(QStringLiteral("editPanel"));
+            if (!page.hidesTitleBars || !page.hidesTitleBars())
+                addTitleBarCommand(menu, dashboard, *node->panel);
             menu.fillFrom(widget);
         }
-        if (maximizer.toggle) {
-            menu.add(maximizer.isMaximized(cell) ? LayoutEditor::tr("Restore")
-                                                 : LayoutEditor::tr("Maximize"),
-                     [toggle = maximizer.toggle, cell] {
+        if (page.toggleMaximized) {
+            menu.add(page.isMaximized(cell) ? LayoutEditor::tr("Restore")
+                                            : LayoutEditor::tr("Maximize"),
+                     [toggle = page.toggleMaximized, cell] {
                          if (cell)
                              toggle(cell);
                      });
@@ -323,6 +326,23 @@ void LayoutEditor::Private::showCellMenu(LayoutView *view, const NodePath &path,
     if (view->editMode())
         addLayoutCommands(menu, view, dashboard, *tree, path);
     menu.popup(globalPos);
+}
+
+void LayoutEditor::Private::addTitleBarCommand(Menu &menu, const QString &dashboard,
+                                               const Panel &panel)
+{
+    menu.add(panel.hidesHeader ? LayoutEditor::tr("Show Title Bar")
+                               : LayoutEditor::tr("Hide Title Bar"),
+             [this, dashboard, id = panel.id, hidesHeader = !panel.hidesHeader] {
+                 const LayoutNode *tree = store.layout(dashboard);
+                 const Panel *stored = tree ? layout::findPanel(*tree, id) : nullptr;
+                 if (!stored)
+                     return;
+                 Panel changed = *stored;
+                 changed.hidesHeader = hidesHeader;
+                 store.setPanel(dashboard, changed);
+             })
+        ->setObjectName(QStringLiteral("hidesHeader"));
 }
 
 void LayoutEditor::Private::addLayoutCommands(Menu &menu, LayoutView *view,
@@ -497,10 +517,10 @@ LayoutEditor::~LayoutEditor()
     }
 }
 
-void LayoutEditor::attach(LayoutView *view, const QString &dashboard, Maximizer maximizer)
+void LayoutEditor::attach(LayoutView *view, const QString &dashboard, Page page)
 {
     Q_ASSERT(!d->views.contains(view));
-    d->views[view] = {dashboard, std::move(maximizer)};
+    d->views[view] = {dashboard, std::move(page)};
 
     connect(view, &QObject::destroyed, this, [this, view] { d->views.erase(view); });
     connect(view, &LayoutView::cellMenuRequested, this,

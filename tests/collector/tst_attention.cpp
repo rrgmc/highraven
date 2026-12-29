@@ -183,9 +183,9 @@ void AttentionTest::offersTheLevelsAndTheSwitches()
     }
     QCOMPARE(names, (QStringList{u"Priority"_s, u"Normal"_s, u"On Hold"_s, u"Muted"_s, u"Ongoing"_s,
                                  u"Favorite"_s}));
-    // A favorite is kept, and nothing else: a merge finishes it as any other session.
+    // A favorite is kept, as an ongoing one is.
     const AttentionSwitch *favorite = table.switchOf(kFavorite);
-    QVERIFY(favorite && favorite->isKept && !favorite->isMergeNews);
+    QVERIFY(favorite && favorite->isKept);
     QCOMPARE(table.defaultLevel().choice.id, kNormal);
     QCOMPARE(
         std::ranges::count_if(table.levels, [](const auto &one) { return one.choice.isDefault; }),
@@ -207,11 +207,11 @@ void AttentionTest::isSaidOfTheSession()
     QCOMPARE(said->level, kMuted);
     QCOMPARE(said->note, u"Waits for the vendor"_s);
     QCOMPARE(said->since, kNoon + 1min);
-    QVERIFY(said->dimmed && !said->counts);
+    QVERIFY(said->dimmed && said->held && !said->counts);
     // Also in the list.
     QCOMPARE(board->sessions(false).first().attention->level, kMuted);
     set(board, s, kOnHold);
-    QVERIFY(!sessionOf(board, s).attention->dimmed);
+    QVERIFY(!sessionOf(board, s).attention->dimmed && sessionOf(board, s).attention->held);
     QCOMPARE(sessionOf(board, s).attention->note, QString()); // that was of the other level
     set(board, s, kNormal);
     QVERIFY(!sessionOf(board, s).attention);
@@ -736,7 +736,7 @@ void AttentionTest::troubleOnHoldIsNotToldLater()
     set(rig.board, s, kOnHold);
     rig.shop().pulls[12].mergeable = u"CONFLICTING"_s;
     pass(8);
-    QCOMPARE(statusOf(rig.board, s), Kind::PullBlocked); // which it shows
+    QCOMPARE(sessionOf(rig.board, s).work->kind, WorkStatus::Kind::PullBlocked); // it says so
     // My prompt ends the level, and the conflict is still there when the turn is over.
     rig.reopen();
     rig.pass(1s);
@@ -745,7 +745,7 @@ void AttentionTest::troubleOnHoldIsNotToldLater()
     rig.pass(1s);
     rig.board->apply({s.turnEnd(rig.board.time())});
     pass(8);
-    QCOMPARE(statusOf(rig.board, s), Kind::PullBlocked);
+    QCOMPARE(sessionOf(rig.board, s).work->kind, WorkStatus::Kind::PullBlocked);
     QCOMPARE(kindsIn(rig.board), QStringList());
 }
 

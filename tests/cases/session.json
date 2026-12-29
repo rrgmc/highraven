@@ -144,7 +144,7 @@
           "seen_until": "2026-12-18T10:20:00.000Z",
           "unreadable": ["tokens"],
           "status": {"kind": "needs_you"},
-          "status_after_work": {"kind": "pr_blocked", "reason": "checks_failed", "pull": "https://github.com/example/shop/pull/4"},
+          "work": {"kind": "pr_blocked", "reason": "checks_failed", "pull": "https://github.com/example/shop/pull/4"},
           "stuck": true,
           "stale": true,
           "archived": true,
@@ -290,7 +290,7 @@
         "seen_until": "2026-12-18T10:20:00.000Z",
         "unreadable": ["tokens"],
         "status": {"kind": "needs_you"},
-        "status_after_work": {"kind": "pr_blocked", "reason": "checks_failed", "pull": "https://github.com/example/shop/pull/4"},
+        "work": {"kind": "pr_blocked", "reason": "checks_failed", "pull": "https://github.com/example/shop/pull/4"},
         "stuck": true,
         "stale": true,
         "archived": true,
@@ -345,7 +345,7 @@
         "tokens": null,
         "open": null,
         "tasks": null,
-        "status_after_work": null,
+        "work": null,
         "stuck": null,
         "stale": null,
         "archived": null,
@@ -868,10 +868,10 @@
           "id": "claude:s1",
           "state": "working",
           "status": {"kind": "working"},
-          "status_after_work": {"kind": "dreaming", "pull": "https://github.com/example/shop/pull/4"}
+          "work": {"kind": "dreaming", "pull": "https://github.com/example/shop/pull/4"}
         }
       },
-      "expected": {"status": {"kind": "working"}, "status_after_work": null}
+      "expected": {"status": {"kind": "working"}, "work": null}
     },
     {
       "name": "a question without its hidden characters",

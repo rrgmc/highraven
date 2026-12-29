@@ -7,8 +7,6 @@ import kotlinx.serialization.json.buildJsonObject
 
 /** Which sessions a view shows (docs/design.md, "Panel settings"). Each field narrows the others. */
 data class SessionFilter(
-    val state: Field = Field(),
-    /** The status, never the second one. */
     val status: Field = Field(),
     val project: Field = Field(),
     val machine: Field = Field(),
@@ -20,6 +18,8 @@ data class SessionFilter(
     val attention: Field = Field(),
     /** The IDs of switches, of which one that is on is enough. */
     val switches: Field = Field(),
+    /** [ACTIVE_NOW] for one in which something happens now. */
+    val active: Field = Field(),
     /** Since the session's last event; zero for any age. */
     val maxAge: Duration = Duration.ZERO,
 ) {
@@ -49,8 +49,7 @@ data class SessionFilter(
     }
 
     fun matches(session: Session, now: Instant): Boolean =
-        matchesState(session) &&
-            matchesStatus(session) &&
+        matchesStatus(session) &&
             project.matches(session.project) &&
             machine.matches(session.machine) &&
             account.matches(session.account) &&
@@ -58,15 +57,8 @@ data class SessionFilter(
             agent.matches(session.agent) &&
             attention.matches(session.attention?.level.orEmpty()) &&
             switches.matchesAny(session.switches) &&
+            (active == Field() || active.matches(if (session.isActiveNow(now)) ACTIVE_NOW else "")) &&
             (maxAge.isZero || Duration.between(session.lastEventAt.orOldest(), now) <= maxAge)
-
-    private fun matchesState(session: Session): Boolean = when {
-        // It is not in a list of only what needs me.
-        session.isLeftOut && state.asksOnlyFor(SessionState.NeedsInput.wire, SessionState.Error.wire) -> false
-        // Finished and idle read as one, so a value of either takes both.
-        session.state.asSeen == SessionState.Idle -> state.matches(SessionState.Idle.wire, SessionState.Finished.wire)
-        else -> state.matches(session.state.wire)
-    }
 
     /**
      * One that is set aside counts among those that need me where the filter asks for others too, so
@@ -74,19 +66,20 @@ data class SessionFilter(
      */
     private fun matchesStatus(session: Session): Boolean {
         val kind = session.status.kind
-        val needsYou = StatusKind.NeedsYou.wire
-        val isOnlyForMe = status.asksOnlyFor(needsYou)
+        val isOnlyForMe = status.asksOnlyFor(StatusKind.NeedsYou.wire, NEEDS_APPROVAL, StatusKind.Failed.wire)
+        // An approval goes by both names.
+        fun namesOf(kind: StatusKind) =
+            listOfNotNull(kind.wire, NEEDS_APPROVAL.takeIf { kind == StatusKind.NeedsYou && session.needsApproval })
         // Its level leaves out what it waits for, and its status still says so.
-        if (kind == StatusKind.NeedsYou && session.isLeftOut && isOnlyForMe) return false
-        if (status.matches(kind.wire)) return true
+        if ((kind == StatusKind.NeedsYou || kind == StatusKind.Failed) && session.isLeftOut && isOnlyForMe) return false
+        if (status.matchesAny(namesOf(kind))) return true
         return kind == StatusKind.SetAside &&
             status.exclude.none { it.equals(kind.wire, ignoreCase = true) } &&
-            !isOnlyForMe && status.matches(needsYou)
+            !isOnlyForMe && status.matchesAny(namesOf(statusOf(session)))
     }
 
     private val fields: Map<String, Field>
         get() = mapOf(
-            "state" to state,
             "status" to status,
             "project" to project,
             "machine" to machine,
@@ -95,6 +88,7 @@ data class SessionFilter(
             "agent" to agent,
             "attention" to attention,
             "switches" to switches,
+            "active" to active,
         )
 
     /** Over [stored], what was read, so that the keys that only a newer version knows are kept. */
@@ -107,10 +101,18 @@ data class SessionFilter(
     companion object {
         private const val MAX_AGE = "max_age_seconds"
 
+        /**
+         * What [status] calls an approval. It is no status of its own, but a part of "needs_you", so a filter for
+         * that one has it too (docs/protocol.md, "Status").
+         */
+        const val NEEDS_APPROVAL = "needs_approval"
+
+        /** The one value of [active]. */
+        const val ACTIVE_NOW = "now"
+
         fun fromJson(json: JsonObject): SessionFilter {
             fun field(key: String) = json.obj(key).let { Field(it.texts("include"), it.texts("exclude")) }
             return SessionFilter(
-                field("state"),
                 field("status"),
                 field("project"),
                 field("machine"),
@@ -119,6 +121,7 @@ data class SessionFilter(
                 field("agent"),
                 field("attention"),
                 field("switches"),
+                field("active"),
                 Duration.ofSeconds(json.long(MAX_AGE).coerceAtLeast(0)),
             )
         }

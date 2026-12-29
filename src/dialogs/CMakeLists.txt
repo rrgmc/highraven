@@ -7,6 +7,7 @@ highraven_add_library(highraven_dialogs
     Card.cpp Card.h
     CategoriesDialog.cpp CategoriesDialog.h
     CategoryDialog.cpp CategoryDialog.h
+    ChoiceBar.cpp ChoiceBar.h
     CollectorsDialog.cpp CollectorsDialog.h
     ColorChooser.cpp ColorChooser.h
     ColorDot.cpp ColorDot.h

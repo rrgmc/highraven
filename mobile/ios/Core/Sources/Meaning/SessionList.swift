@@ -36,6 +36,7 @@ public struct SessionList: Hashable, Sendable {
         public var level: GroupLevel
         /// What the level has for its sessions: "example/shop", "needs_input".
         public var value: String
+        /// "shop"
         public var label: String
         /// Of a category; empty otherwise.
         public var color: String
@@ -48,32 +49,36 @@ public struct SessionList: Hashable, Sendable {
         public var stuck: Int
         public var isCollapsed: Bool
         public var isPinned: Bool
+
+        /// "example/shop", which tells two projects with the same short name apart.
+        public var fullLabel: String { level == .project && !value.isEmpty ? value : label }
     }
 
     /// Which of the sessions show now, in which groups and in which order. The same rule as on the
     /// desktop, which `tests/cases/view.json` compares. The categories give the groups my own order, and the
-    /// attention gives those by level their names and their order. The search comes after the filter, and is
-    /// never saved with a view.
+    /// attention gives those by level their names and their order. The looks give projects a text of my own.
+    /// The search comes after the filter, and is never saved with a view.
     public init(
         _ sessions: some Collection<Session>, categories: Categories, attention: AttentionChoices = AttentionChoices(),
-        settings: SessionListSettings, now: Instant, search: SessionSearch = SessionSearch()
+        looks: PillLooks = PillLooks(), settings: SessionListSettings, now: Instant,
+        search: SessionSearch = SessionSearch()
     ) {
         let shown = sessions.filter { settings.letsIn($0, now: now) && search.matches($0) }
         count = shown.count
         needsInput = shown.count(where: \.countsAsNeedingInput)
-        let groups = Groups(settings: settings, categories: categories, attention: attention)
+        let groups = Groups(settings: settings, categories: categories, attention: attention, looks: looks)
         rows = groups.rows(of: shown.ordered(by: settings, now: now), depth: 0, path: "")
     }
 }
 
 extension SessionListSettings {
-    fileprivate func letsIn(_ session: Session, now: Instant) -> Bool {
+    func letsIn(_ session: Session, now: Instant) -> Bool {
         let isOnly = archived && onlyArchived
         if !session.isArchived {
             return !(isOnly && filter.status.include.isEmpty) && filter.matches(session, now: now)
         }
         if !archived { return false }
-        // Asked for alone, "Hidden" is one of the work statuses that the filter wants.
+        // Asked for alone, "Hidden" is one of the statuses that the filter wants.
         var ofArchived = filter
         if isOnly { ofArchived.status.include = [] }
         return ofArchived.matches(session, now: now)
@@ -121,7 +126,7 @@ extension Session {
         let number = 2 * status.kind.rank + (mayNeedInput ? 1 : 0)
         switch status.kind {
         // There is nothing left to do in it, for me or for the agent.
-        case .readyToArchive, .merged, .idle, .ended:
+        case .finished, .idle, .ended:
             // Further than the ranks of all kinds.
             switch finished {
             case .byStatus: return number
@@ -133,11 +138,12 @@ extension Session {
     }
 
     /// Not one that I set aside, or whose level leaves it out.
-    fileprivate var countsAsNeedingInput: Bool { state == .needsInput && !isLeftOut }
+    var countsAsNeedingInput: Bool { state == .needsInput && !isLeftOut }
 }
 
 /// The part of the list that it is in, whatever the order.
 private func part(of session: Session, _ settings: SessionListSettings) -> Int {
+    if settings.heldLast && session.isPutOff { return 12 }  // after the ended ones
     let part = settings.needsInputFirst ? 2 * needsInputRank(session) : 6
     // Before all those that do not need input, also when it ended.
     let isRaised = settings.favoritesFirst && session.isFavorite && !session.isApart
@@ -153,16 +159,26 @@ private func needsInputRank(_ session: Session) -> Int {
     return session.state == .needsInput ? 0 : 3
 }
 
-private struct Groups {
+/// The groups of the sessions, each with what is in it after it.
+struct Groups {
     let settings: SessionListSettings
+    /// Without the sessions. Each group then keeps its place when one of its sessions needs input: there the
+    /// numbers would jump around.
+    let areAlone: Bool
     let collapsed: Set<String>
     let pinned: Set<String>
     let categoryRanks: [Int: Int]
     let attention: AttentionChoices
+    let looks: PillLooks
 
-    init(settings: SessionListSettings, categories: Categories, attention: AttentionChoices) {
+    init(
+        settings: SessionListSettings, categories: Categories, attention: AttentionChoices, looks: PillLooks,
+        areAlone: Bool = false
+    ) {
         self.settings = settings
+        self.areAlone = areAlone
         self.attention = attention
+        self.looks = looks
         collapsed = Set(settings.collapsed)
         pinned = Set(settings.pinned)
         categoryRanks = Dictionary(
@@ -170,7 +186,7 @@ private struct Groups {
     }
 
     func rows(of sessions: [Session], depth: Int, path: String) -> [SessionList.Row] {
-        guard depth < settings.group.count else { return sessions.map { .session($0, depth: depth) } }
+        guard depth < settings.group.count else { return areAlone ? [] : sessions.map { .session($0, depth: depth) } }
         let level = settings.group[depth]
         // By the exact letters of the value, which two groups can have the same label for.
         let groups = Dictionary(grouping: sessions) { Letters(level.value(of: $0)) }.map { value, members in
@@ -188,10 +204,9 @@ private struct Groups {
 
     private func row(_ level: GroupLevel, _ members: [Session], depth: Int, outer: String) -> SessionList.GroupRow {
         let value = level.value(of: members[0])
-        // "project=example%2Fshop/machine=laptop"
-        let path = (outer.isEmpty ? "" : outer + "/") + level.rawValue + "=" + percentEncoded(value)
+        let path = level.path(of: value, in: outer)
         return SessionList.GroupRow(
-            depth: depth, level: level, value: value, label: level.label(of: members[0], attention),
+            depth: depth, level: level, value: value, label: level.label(of: members[0], attention, looks),
             color: level == .category ? members[0].category.color : "",
             icon: level == .attention || level == .status && members[0].isApart && !members[0].isArchived
                 ? attention.level(members[0].level)?.icon ?? "" : "",
@@ -209,12 +224,34 @@ private struct Groups {
         // With room after each for a group that is no status: a level goes after what I set aside.
         case .status:
             member.isArchived ? .max : member.isApart ? 2 * StatusKind.setAside.rank + 1 : 2 * member.status.kind.rank
-        case .state: member.state.asSeen.rank
         // As in the menu.
         case .attention: attention.index(ofLevel: member.level) ?? .max
         // One that needs input goes first, and the one without a name last.
-        case .project, .machine, .account, .agent: (row.needsInput > 0 ? 0 : 2) + (row.value.isEmpty ? 1 : 0)
+        case .project, .machine, .account, .agent:
+            (row.needsInput > 0 && !areAlone ? 0 : 2) + (row.value.isEmpty ? 1 : 0)
         }
+    }
+}
+
+/// One group of a view with these levels, outermost first, by its `GroupRow.path`. An empty one is that of all
+/// sessions.
+public struct GroupPlace: Hashable, Sendable {
+    public var levels: [GroupLevel]
+    public var path: String
+
+    public init(levels: [GroupLevel], path: String) {
+        self.levels = levels
+        self.path = path
+    }
+
+    private var depth: Int { path.isEmpty ? 0 : path.utf8.count { $0 == UInt8(ascii: "/") } + 1 }
+
+    /// The levels of the groups in it.
+    public var inner: [GroupLevel] { Array(levels.dropFirst(depth)) }
+
+    /// False for all when the view has no such levels any more.
+    public func holds(_ session: Session) -> Bool {
+        levels.prefix(depth).reduce("") { $1.path(of: $1.value(of: session), in: $0) } == path
     }
 }
 
@@ -222,6 +259,11 @@ private struct Groups {
 public let hiddenStatus = "hidden"
 
 extension GroupLevel {
+    /// "project=example%2Fshop/machine=laptop"
+    func path(of value: String, in outer: String) -> String {
+        (outer.isEmpty ? "" : outer + "/") + rawValue + "=" + percentEncoded(value)
+    }
+
     func value(of session: Session) -> String {
         switch self {
         case .category: session.category.name
@@ -231,41 +273,27 @@ extension GroupLevel {
         // No status has a name like that of a level.
         case .status:
             session.isArchived ? hiddenStatus : session.isApart ? "attention:" + session.level : session.status.kind.rawValue
-        case .state: session.state.asSeen.rawValue
         case .attention: session.level
         case .agent: session.agent
         }
     }
 
-    fileprivate func label(of session: Session, _ attention: AttentionChoices) -> String {
+    fileprivate func label(of session: Session, _ attention: AttentionChoices, _ looks: PillLooks) -> String {
         let value = value(of: session)
         return switch self {
         case .category: value.isEmpty ? Texts.uncategorized : value
-        case .project: value.isEmpty ? "(no project)" : value
+        // As its pill, but for an icon alone. The others keep their names.
+        case .project:
+            value.isEmpty
+                ? "(no project)"
+                : looks.look(of: PillField.project.rawValue, value).heading(for: PillField.project.shortName(of: value))
         case .machine: value.isEmpty ? "(no machine)" : value
         case .account: value.isEmpty ? "(no account)" : value
         case .status:
             session.isArchived
                 ? Texts.hidden : session.isApart ? Texts.level(attention, session.level) : Texts.status(session.status.kind)
-        case .state: Texts.state(session.state)
         case .attention: Texts.level(attention, value)
         case .agent: Texts.agent(value)
-        }
-    }
-}
-
-extension SessionState {
-    /// What needs me first.
-    var rank: Int {
-        switch self {
-        case .needsInput: 0
-        case .error: 1
-        case .working: 2
-        case .background: 3
-        case .finished: 4
-        case .idle: 5
-        case .ended: 6
-        case .unknown: 7
         }
     }
 }

@@ -204,8 +204,8 @@ private slots:
         put(work);
         put(madeSession("b"));
         show(groupedBy({GroupLevel::Category, GroupLevel::Project}));
-        QCOMPARE(linesOf(*model), (QStringList{"[Work 1]", " [example/shop 1]", "  a",
-                                               "[Uncategorized 1]", " [example/shop 1]", "  b"}));
+        QCOMPARE(linesOf(*model), (QStringList{"[Work 1]", " [shop 1]", "  a", "[Uncategorized 1]",
+                                               " [shop 1]", "  b"}));
 
         const std::unique_ptr<QMimeData> mime(model->mimeData({model->index(5)}));
         QVERIFY(mime);
@@ -227,18 +227,18 @@ private slots:
     {
         const QJsonObject json{
             {"filter", QJsonObject{{"colour", "red"},
-                                   {"state", QJsonObject{{"exclude", QJsonArray{"ended"}}}}}},
-            {"group", QJsonArray{"account", "planet", "account", "state"}},
+                                   {"status", QJsonObject{{"exclude", QJsonArray{"ended"}}}}}},
+            {"group", QJsonArray{"account", "planet", "account", "status"}},
             {"order", "title"},
             {"layout", "calm"},
             {"later", 1}};
         SessionListSettings settings = SessionListSettings::fromJson(json);
-        QCOMPARE(settings.group, (QList{GroupLevel::Account, GroupLevel::State}));
+        QCOMPARE(settings.group, (QList{GroupLevel::Account, GroupLevel::Status}));
         QCOMPARE(settings.order, SessionOrder::Title);
-        QCOMPARE(settings.filter.state.exclude, QStringList{"ended"});
+        QCOMPARE(settings.filter.status.exclude, QStringList{"ended"});
         QCOMPARE(settings.layout, "calm");
 
-        settings.filter.state = {};
+        settings.filter.status = {};
         const QJsonObject written = settings.toJson();
         QCOMPARE(written.value("later").toInt(), 1);
         QCOMPARE(written.value("layout").toString(), "calm");
@@ -281,7 +281,7 @@ private slots:
     void wordsOfAFilter()
     {
         SessionFilter filter;
-        filter.state = {{"working"}, {"ended"}};
+        filter.status = {{"working"}, {"ended"}};
         filter.category.include = {"Work", ""};
         filter.maxAge = 24h;
         QCOMPARE(texts::filter(filter, {}),
@@ -297,6 +297,12 @@ private slots:
         filter.switches.include = {"starred"};
         QCOMPARE(texts::filter(filter, choices),
                  QStringLiteral("As Usual, Not there, not Away, Starred"));
+
+        filter = {};
+        filter.active.include = {"now"};
+        QCOMPARE(texts::filter(filter, {}), QStringLiteral("active now"));
+        filter.active = {{}, {"now"}};
+        QCOMPARE(texts::filter(filter, {}), QStringLiteral("not active now"));
     }
 
 private:

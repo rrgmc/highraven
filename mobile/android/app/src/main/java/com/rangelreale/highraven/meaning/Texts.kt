@@ -4,6 +4,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 
 /**
  * How the app writes what the collector says: short, and as the desktop does. In English, whatever
@@ -11,8 +12,9 @@ import java.time.ZoneId
  */
 object Texts {
     const val UNCATEGORIZED = "Uncategorized"
+    const val ALL_SESSIONS = "All sessions"
 
-    /** The work status of an archived session. */
+    /** The status of an archived session. */
     const val HIDDEN = "Hidden"
 
     /** The badge after the title of a session with news. */
@@ -24,70 +26,63 @@ object Texts {
     /** Between what is new in a timeline and what I have seen. */
     const val LOOKED_HERE = "You last looked here"
     private const val MAY_NEED_YOU = "May need you"
+    private const val NEEDS_APPROVAL = "Needs approval"
+
+    /** "shop" of "example/shop". Who owns a project says little, and takes much of a line. */
+    fun project(name: String): String = name.trimEnd('/').substringAfterLast('/').ifEmpty { name }
 
     fun state(state: SessionState): String = when (state) {
-        SessionState.Idle, SessionState.Finished -> "Idle" // a finished turn asked nothing
+        SessionState.Idle -> "Idle"
         SessionState.Working -> "Working"
-        SessionState.NeedsInput -> "Needs input"
+        SessionState.NeedsInput -> "Needs you"
         SessionState.Background -> "Background"
-        SessionState.Error -> "Error"
+        SessionState.Finished -> "Finished"
+        SessionState.Error -> "Failed"
         SessionState.Ended -> "Ended"
         SessionState.Unknown -> "Unknown"
     }
 
-    /** The state that its agent reported, or that it is a guess. */
-    fun state(session: Session): String = if (session.mayNeedInput) MAY_NEED_YOU else state(session.state)
+    /** The state that its agent reported, that it is a guess, or that it waits for an approval. */
+    fun state(session: Session): String = when {
+        session.mayNeedInput -> MAY_NEED_YOU
+        session.needsApproval -> NEEDS_APPROVAL
+        else -> state(session.state)
+    }
 
     fun state(entry: Activity): String =
         if (entry.isInferred && entry.state == SessionState.NeedsInput) MAY_NEED_YOU else state(entry.state)
 
     fun status(kind: StatusKind): String = when (kind) {
-        StatusKind.NeedsYou -> "Needs you"
-        StatusKind.PullBlocked -> "PR blocked"
-        StatusKind.ReadyToMerge -> "Ready to merge"
-        StatusKind.YourTurn -> "Draft or no checks"
-        StatusKind.NotLanded -> "Not landed"
-        StatusKind.SetAside -> "Set aside"
-        StatusKind.ReadyToArchive -> "Ready to archive"
-        StatusKind.Merged -> "Merged"
+        StatusKind.NeedsYou -> state(SessionState.NeedsInput)
+        StatusKind.Failed -> state(SessionState.Error)
+        StatusKind.Working -> state(SessionState.Working)
+        StatusKind.Background -> state(SessionState.Background)
         StatusKind.Waiting -> "Waiting"
-        StatusKind.Working -> "Working"
-        StatusKind.Idle -> "Idle"
-        StatusKind.Ended -> "Ended"
-        StatusKind.Unknown -> "Unknown"
+        StatusKind.Finished -> state(SessionState.Finished)
+        StatusKind.Idle -> state(SessionState.Idle)
+        StatusKind.SetAside -> "Set aside"
+        StatusKind.Ended -> state(SessionState.Ended)
+        StatusKind.Unknown -> state(SessionState.Unknown)
     }
 
-    /** Of one session. It only says how the pull request stands, and asks for nothing. */
-    fun status(status: SessionStatus): String = when {
-        status.kind != StatusKind.YourTurn -> status(status.kind)
-        status.reason == StatusReason.Draft -> "Draft PR"
-        status.reason == StatusReason.Open -> "PR has no checks"
-        else -> status(status.kind)
-    }
+    /** A value of a filter's status. One that only a newer version knows is written as it is. */
+    fun statusValue(value: String): String =
+        if (value == SessionFilter.NEEDS_APPROVAL) NEEDS_APPROVAL else named<StatusKind>(value)?.let { status(it) } ?: value
 
-    /** The status, or the state in place of "Needs you" and "Working", which say less. */
-    fun badge(session: Session): String = when (session.status.kind) {
-        StatusKind.NeedsYou, StatusKind.Working ->
-            state(session)
-        else -> status(session.status)
-    }
+    /** The status, that it is a guess, or that it waits for an approval. */
+    fun badge(session: Session): String =
+        if (session.status.kind == StatusKind.NeedsYou) state(session) else status(session.status.kind)
 
-    /** What a status is about: "#8: conflict", "cart: not pushed". Empty when its name says it all. */
-    fun reason(status: SessionStatus): String {
-        val what = if (status.pull.isEmpty()) status.branch else pullNumber(status.pull)
-        val why = when (status.reason) {
-            StatusReason.None -> ""
-            StatusReason.ChecksFailed -> "a check failed"
-            StatusReason.Conflict -> "conflict"
-            StatusReason.ChangesRequested -> "changes requested"
-            StatusReason.Queue -> "in the merge queue"
-            StatusReason.Checks -> "waits on its checks"
-            StatusReason.Review -> "waits on a review"
-            StatusReason.Forge -> "not known yet whether it can be merged"
-            StatusReason.Open -> "open"
-            StatusReason.Draft -> "a draft"
-            StatusReason.NoPull -> "no pull request"
-            StatusReason.NotPushed -> "not pushed"
+    /** What its work waits for: "#8: conflict", "cart: not pushed". Empty when its name says it all. */
+    fun reason(work: WorkStatus): String {
+        val what = if (work.pull.isEmpty()) work.branch else pullNumber(work.pull)
+        val why = when (work.reason) {
+            WorkReason.None -> ""
+            WorkReason.ChecksFailed -> "a check failed"
+            WorkReason.Conflict -> "conflict"
+            WorkReason.ChangesRequested -> "changes requested"
+            WorkReason.NoPull -> "no pull request"
+            WorkReason.NotPushed -> "not pushed"
         }
         return listOf(what, why).filter { it.isNotEmpty() }.joinToString(": ")
     }
@@ -119,7 +114,7 @@ object Texts {
         ActivityKind.Stuck -> "Possibly stuck"
         ActivityKind.Summary -> if (entry.summarySource == SummarySource.Manual) "Summary, on request" else "Summary"
         ActivityKind.Notice -> when (entry.detail) {
-            "needs_input" -> "Notified: needs input"
+            "needs_input" -> if (entry.reason == Needs.APPROVAL) "Notified: needs approval" else "Notified: needs input"
             "may_need_input" -> "Notified: may need input"
             "error" -> "Notified: error"
             "stuck" -> "Notified: possibly stuck"
@@ -140,7 +135,7 @@ object Texts {
         }
         val asked = asked(entry.reason, entry.question)
         if (asked.isNotEmpty()) return "Asked: $asked"
-        val what = if (entry.reason == "approval") "Asked for approval" else "Asked for an answer"
+        val what = if (entry.reason == Needs.APPROVAL) "Asked for approval" else "Asked for an answer"
         return if (entry.tool.isEmpty()) what else "$what: ${entry.tool}"
     }
 
@@ -266,6 +261,44 @@ object Texts {
     /** "Claude": the agent's own app or page. */
     fun app(agent: String): String = if (agent == "claude") "Claude" else agent(agent)
 
+    /** "claude-opus-5-6, medium effort". Empty when the model is not known. */
+    fun model(tokens: Tokens): String =
+        if (tokens.model.isEmpty() || tokens.effort.isEmpty()) tokens.model else "${tokens.model}, ${tokens.effort} effort"
+
+    /**
+     * Until when the cache is warm, or what the next prompt costs since it went cold. Empty when that is not
+     * known, while a turn uses it, and once the session has ended.
+     */
+    fun cache(session: Session, now: Instant, zone: ZoneId): String {
+        val cache = session.cache
+        if (cache == null || session.state == SessionState.Working || session.state == SessionState.Ended) return ""
+        val until = moment(cache.until, now, zone)
+        if (now < cache.until) return "The cache stays warm until $until."
+        val cold = "The cache went cold at $until."
+        return if (cache.tokens == 0L) cold else "$cold The next prompt writes about ${tokens(cache.tokens)} tokens to it again."
+    }
+
+    /** Which token does not work, what that means and when it is tried again, in sentences. */
+    fun forgeTrouble(trouble: ForgeTrouble, now: Instant, zone: ZoneId): String {
+        val host = trouble.host
+        val owners = trouble.owners.joinToString(", ")
+        // The time can be over while the collector is asking.
+        val until = trouble.until?.takeIf { it > now }?.let { moment(it, now, zone) }
+        if (trouble.trouble == ForgeTrouble.RATE_LIMITED) {
+            val about = if (owners.isEmpty()) "" else " about $owners"
+            val end = if (until == null) "" else " until $until"
+            return "$host takes no more questions$about for now. Its pull requests and checks can be out of date$end."
+        }
+        val what = when {
+            trouble.trouble == ForgeTrouble.REJECTED -> "$host rejects the collector's token" + if (owners.isEmpty()) "." else " for $owners."
+            // From a newer collector.
+            owners.isEmpty() -> "The collector's token for $host does not work."
+            else -> "The collector's token for $host, $owners, does not work."
+        }
+        val next = if (until == null) "" else " Next try: $until."
+        return "$what Its pull requests and checks are out of date.$next"
+    }
+
     /** Of tokens: "870", "9.5k", "252k", "1.3M". Cut, never rounded up. */
     fun tokens(count: Long): String = when {
         count < 1_000 -> "$count"
@@ -310,6 +343,9 @@ object Texts {
     /** The least that it takes, as more may follow: ">3 min". */
     fun leastLeft(seconds: Long): String = ">${duration(seconds)}"
 
+    /** Of the work that follows a wait whose end nobody knows: "∞ + 3 min". */
+    fun waitLeft(seconds: Long): String = "∞ + ${checksLeft(seconds).removePrefix("~")}"
+
     /** Of a filter: "last 24 h". */
     fun maxAge(age: Duration): String {
         val seconds = age.seconds
@@ -332,6 +368,14 @@ object Texts {
         val day = time?.atZone(zone)?.toLocalDate() ?: return ""
         if (day == now.atZone(zone).toLocalDate()) return clock(time, zone)
         return "${shortDay(day)} ${clock(time, zone)}"
+    }
+
+    /** The same of a time to come, with its weekday while that says which day: "Sat 15:00". */
+    fun momentAhead(time: Instant, now: Instant, zone: ZoneId): String {
+        val local = time.atZone(zone)
+        val days = ChronoUnit.DAYS.between(now.atZone(zone).toLocalDate(), local.toLocalDate())
+        // Seven days ahead has the name of today.
+        return if (days in 1..6) "${Days[local.dayOfWeek.value - 1].take(3)} ${clock(time, zone)}" else moment(time, now, zone)
     }
 
     /** The same with the time of the oldest news: "New since you last looked (news from 14:02)". */

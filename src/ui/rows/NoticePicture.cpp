@@ -1,5 +1,6 @@
 #include "ui/rows/NoticePicture.h"
 
+#include "protocol/Event.h"
 #include "protocol/NoticeText.h"
 #include "ui/rows/RowDrawing.h"
 #include "ui/style/IconLibrary.h"
@@ -28,7 +29,7 @@ constexpr qreal kRound = 0.22; // of a tile's side
 constexpr QRectF kWhole(0, 0, kSide, kSide);
 // The project leaves room at its lower right for the badge, which covers a corner of it.
 constexpr QRectF kProject(4, 4, 216, 216);
-constexpr QRectF kBadge(136, 136, 112, 112);
+constexpr QRectF kBadge(164, 164, 84, 84);
 constexpr qreal kGapAround = 8; // of the badge
 
 struct Sign {
@@ -38,9 +39,11 @@ struct Sign {
     bool isGuess = false;
 };
 
-Sign signOf(const QString &kind)
+Sign signOf(const QString &kind, const QString &reason)
 {
     using namespace rowcolors;
+    if (kind == "needs_input"_L1 && reason == QLatin1String(kReasonApproval))
+        return {attention, {}, u"lucide:lock"_s};
     if (kind == "needs_input"_L1)
         return {attention, u"?"_s, {}};
     if (kind == "may_need_input"_L1)
@@ -192,7 +195,7 @@ QImage NoticePicture::draw(const Notice &notice, const PillLooks &looks)
     image.fill(Qt::transparent);
     QPainter painter(&image);
     painter.setRenderHint(QPainter::Antialiasing);
-    const Sign sign = signOf(notice.kind);
+    const Sign sign = signOf(notice.kind, notice.reason);
     if (notice.project.isEmpty()) {
         drawSign(painter, middle(kWhole, 0.94), sign);
         return image;

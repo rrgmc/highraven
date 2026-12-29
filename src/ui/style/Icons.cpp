@@ -213,6 +213,10 @@ void draw(QPainter *p, Icon which)
         p->drawEllipse(QPointF(8, 8), 5.4, 5.4);
         dot(p, QPointF(8, 8), 2.2);
         break;
+    case Icon::ActiveNow: // a bolt
+        p->drawPolygon(
+            line({{9.4, 1.8}, {3.4, 9.2}, {7.4, 9.2}, {6.6, 14.2}, {12.6, 6.8}, {8.6, 6.8}}));
+        break;
     case Icon::Tasks: // a list with one done and one to do
         p->drawPolyline(line({{2, 4.6}, {3.6, 6.2}, {6.4, 2.8}}));
         p->drawLine(QPointF(9, 4.6), QPointF(14, 4.6));
@@ -263,6 +267,12 @@ void draw(QPainter *p, Icon which)
         p->drawLine(QPointF(7.4, 6.2), QPointF(11.6, 6.2));
         p->drawLine(QPointF(4.4, 10), QPointF(9.4, 10));
         break;
+    case Icon::TitleBar: // a panel with a filled bar over it
+        p->drawRoundedRect(QRectF(1.8, 2.4, 12.4, 11.2), 1.4, 1.4);
+        for (const qreal y : {4.1, 5.4})
+            p->drawLine(QPointF(3.2, y), QPointF(12.8, y));
+        p->drawLine(QPointF(1.8, 6.6), QPointF(14.2, 6.6));
+        break;
     case Icon::Pills: // two, each with its icon
         for (const auto &[y, width] : {std::pair(2.4, 12.4), std::pair(9.0, 8.6)}) {
             p->drawRoundedRect(QRectF(1.8, y, width, 4.6), 2.3, 2.3);
@@ -274,6 +284,11 @@ void draw(QPainter *p, Icon which)
             dot(p, QPointF(3.4, y), 1.15);
             p->drawLine(QPointF(6.6, y), QPointF(13.4, y));
         }
+        break;
+    case Icon::SessionCounts: // a heading over three boxes
+        p->drawLine(QPointF(2.2, 4), QPointF(9.4, 4));
+        for (const qreal x : {2.2, 6.5, 10.8})
+            p->drawRoundedRect(QRectF(x, 7.4, 3, 5.6), 0.8, 0.8);
         break;
     case Icon::SessionDetails: // a card with a title and its text
         p->drawRoundedRect(QRectF(2.2, 2.6, 11.6, 10.8), 1.8, 1.8);

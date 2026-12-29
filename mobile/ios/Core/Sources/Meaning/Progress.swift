@@ -8,6 +8,8 @@ private let maxSeconds = 7 * 24 * 60 * 60
 /// intervals, or this time for one that names none.
 private let intervalsShown = 3
 private let outdatedReportShows = 60 * 60
+/// How long a session that only has a task of its own counts as active after its last event.
+private let activeWithin = 10 * 60
 
 /// How far a session says that it is, when it is asked (docs/protocol.md, "Progress"). It sends what it has
 /// at hand, so any of it can be missing.
@@ -120,6 +122,8 @@ public struct ShownProgress: Hashable, Sendable {
 
     public var hasReport: Bool { source != .tasks }
     public var hasTasks: Bool { source != .report }
+    /// A count, a percentage or the time left.
+    public var hasNumbers: Bool { percent != nil || total > 0 || secondsLeft != nil }
     /// The report's percentage and time left are as old as the report, also beside an old list.
     public var isShareOld: Bool { isOld && source != .both }
     /// Its own figure says more than its steps do, so it has a bar over theirs. One that was counted does not,
@@ -215,6 +219,23 @@ extension Session {
             until: summaryUntil, now: now)
     }
 
+    /// Something happens in it now: a turn, a subagent, or a task of its own that is not silent
+    /// (docs/protocol.md, "Active now").
+    public func isActiveNow(_ now: Instant) -> Bool {
+        if isStuck || isStale { return false }
+        if state == .working { return true }
+        guard state == .background else { return false }
+        if subagents > 0 { return true }
+        // A wait on CI alone is the forge's work.
+        guard background else { return false }
+        if now <= lastEventAt.orOldest.adding(seconds: activeWithin) { return true }
+        // It said not long ago how far it is, and that the rest waits for nothing.
+        guard let progress, progress.percent != 100, progress.after.isEmpty, !isProgressOutdated(now: now) else {
+            return false
+        }
+        return progressSchedule(now: now) != nil || reportedLeft(now: now) != nil
+    }
+
     /// How many seconds the checks of its open pull requests still run, the longest of them. Nil for less than
     /// a minute.
     public func checksLeft(now: Instant) -> Int? {
@@ -234,6 +255,16 @@ extension Session {
         {
             (shown.secondsLeft, shown.isLeftAtLeast) = (left, true)
         }
+        return shown
+    }
+
+    /// The bar over its list of tasks in its details: that of the lists while it works, and a gray one when it
+    /// stopped before the list was done. Nil while a report shows, which has a bar of its own.
+    public func tasksBar(now: Instant) -> ShownProgress? {
+        if reportToShow(now: now) != nil { return nil }
+        guard hasUnfinishedTasks(now: now) else { return shownProgress(now: now) }
+        var shown = shownTasks(nil)
+        shown.isOld = true
         return shown
     }
 
@@ -257,11 +288,11 @@ extension Session {
         return shown
     }
 
-    private func shownTasks(_ step: SessionTask) -> ShownProgress {
+    private func shownTasks(_ step: SessionTask?) -> ShownProgress {
         let done = tasks.completed
         return ShownProgress(
-            source: .tasks, percent: done * 100 / tasks.count, done: done, total: tasks.count, step: step.text,
-            isOld: tasksMayBeOutOfDate, since: step.startedAt,
+            source: .tasks, percent: done * 100 / tasks.count, done: done, total: tasks.count, step: step?.text ?? "",
+            isOld: tasksMayBeOutOfDate, since: step?.startedAt,
             steps: tasks.count <= ShownProgress.mostDrawnSteps ? tasks.map(\.status) : [])
     }
 

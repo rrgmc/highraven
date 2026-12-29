@@ -8,7 +8,7 @@ import Testing
     @Test func whatIsNotKnownIsKept() {
         let stored = json(
             """
-            {"filter": {"mood": {"include": ["calm"]}, "state": {"exclude": ["ended"]}}, "dashboard_filter": false,
+            {"filter": {"mood": {"include": ["calm"]}, "status": {"exclude": ["ended"]}}, "dashboard_filter": false,
              "columns": ["mood", "machine"], "size": {"rows": 3},
              "count": {"waiting": true, "background": true, "longest_wait_seconds": 90, "least_seconds": 60,
               "list": "longest", "naps": true}}

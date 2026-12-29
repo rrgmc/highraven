@@ -9,6 +9,7 @@ import com.rangelreale.highraven.meaning.HoursRequest
 import com.rangelreale.highraven.meaning.SessionHistory
 import com.rangelreale.highraven.meaning.jsonObjectOf
 import com.rangelreale.highraven.meaning.sessionsFrom
+import com.rangelreale.highraven.meaning.usageFrom
 import com.rangelreale.highraven.store.BoardData
 import java.time.Instant
 import kotlinx.coroutines.awaitCancellation
@@ -121,7 +122,28 @@ class SampleBoard(start: BoardState = connected) : Board {
             ),
         )
 
-        val connected = BoardState(home, Link.Connected, BoardData(some), now, isLoaded = true)
+        /** Two accounts, one of them near its limit, and one that has none. */
+        val someUsage = usageFrom(
+            checkNotNull(
+                jsonObjectOf(
+                    """
+                    {"usage": [
+                      {"agent": "claude", "account_id": "a1", "account_place": "~/.claude", "machine": "laptop", "taken_at": "2026-12-01T11:56:00Z",
+                       "limits": [{"minutes": 300, "used": 12, "resets_at": "2026-12-01T14:00:00Z"},
+                         {"minutes": 10080, "used": 40, "resets_at": "2026-12-05T15:00:00Z"},
+                         {"minutes": 10080, "scope": "Fable", "used": 3}]},
+                      {"agent": "codex", "account_id": "b2", "account_place": "~/.codex", "machine": "desk", "taken_at": "2026-12-01T10:15:00Z",
+                       "limits": [{"minutes": 300, "used": 90, "resets_at": "2026-12-01T11:00:00Z"},
+                         {"minutes": 10080, "used": 85, "resets_at": "2026-12-04T09:30:00Z"}]},
+                      {"agent": "claude", "account_id": "c3", "account_place": "~/.claude-api", "machine": "desk",
+                       "taken_at": "2026-12-01T12:00:00Z", "trouble": "no_plan"}
+                    ]}
+                    """,
+                ),
+            ),
+        )
+
+        val connected = BoardState(home, Link.Connected, BoardData(some, usage = someUsage), now, isLoaded = true)
         val notPaired = BoardState(isLoaded = true)
 
         /** The same board, as it shows while something is in the way. */

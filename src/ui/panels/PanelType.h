@@ -6,6 +6,7 @@
 #include <QJsonObject>
 #include <QList>
 #include <QString>
+#include <QStringList>
 #include <QWidget>
 
 #include <optional>
@@ -41,6 +42,10 @@ struct DashboardPanel {
     QString name; // its title, or the name of its type
     PanelWidget *widget = nullptr;
 };
+
+// The names of panels, so that those with the same one are told apart by their place in the layout:
+// "Sessions (1)" and "Sessions (2)".
+QStringList toldApart(const QStringList &names);
 
 // The content of a cell. The header above it, with the type, the title, the counts and the menu, is
 // the cell's.
@@ -87,8 +92,8 @@ public:
     // A small widget for the header, such as a filter button. The panel keeps it.
     virtual QWidget *headerWidget() { return nullptr; }
 
-    // The title and the color that its cell shows. Called before the first show, and when they
-    // changed. Not for a panel that is on no dashboard, which so has neither.
+    // The title, the colors and the title bar of its cell. Called before the first show, and when
+    // they changed. Not for a panel that is on no dashboard, which so has none.
     void setLook(const PanelLook &look) { m_look = look; }
     const std::optional<PanelLook> &look() const { return m_look; }
 
@@ -100,7 +105,7 @@ public:
 
     // Opens the dialog with all that can be set: "Edit Panel..." in the cell's menu. Offered while
     // the dashboard is locked too: the lock protects only the layout. A panel with settings puts
-    // them in it, beside the title and the color. By itself it has only those two.
+    // them in it, beside the title, the colors and the title bar. By itself it has only those.
     virtual void edit();
     // Adds what can be changed without that dialog to the cell's menu, under "Edit Panel...". The
     // menu is gone soon after: what opens a dialog is connected with Qt::QueuedConnection.
@@ -110,7 +115,7 @@ signals:
     // The user changed something that settings() holds. It is written within a second.
     void settingsChanged();
     void countsChanged();
-    // The user gave it another title or color.
+    // The user gave it another title or color, or hid or showed its title bar.
     void lookChanged(const PanelLook &look);
 
 protected:

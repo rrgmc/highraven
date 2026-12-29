@@ -17,7 +17,6 @@
 #include <QTemporaryDir>
 
 #include <algorithm>
-#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -29,8 +28,7 @@ class SessionSymbolsTest : public InMemorySessionPanelFixture
     Q_OBJECT
 
     using Kind = SessionStatus::Kind;
-    using Reason = SessionStatus::Reason;
-    using Mark = SessionLook::Mark;
+    using Status = SessionLook::Status;
 
 private slots:
     void labelsOrSymbols()
@@ -38,48 +36,33 @@ private slots:
         start({{"group", QJsonArray()}});
         useLook(live->data(), onOneLine());
         session = live->data().find(two->key())->session;
-        session.state = SessionState::Working;
-        session.status = {Kind::Working, Reason::None, {}, {}};
-        session.statusAfterWork = SessionStatus{
-            Kind::PullBlocked, Reason::Conflict, "https://github.com/example/shop/pull/7", {}};
-
-        QCOMPARE(labels(), (QStringList{"Working", "PR blocked"}));
+        become(SessionState::Working);
+        QCOMPARE(labels(), QStringList{"Working"});
         QVERIFY(symbols().empty());
 
-        useLook(live->data(), onOneLine({.state = Mark::Symbol}));
-        QCOMPARE(labels(), (QStringList{"Working", "PR blocked"}));
-        QCOMPARE(symbols().size(), size_t(1));
-        QCOMPARE(symbols()[0].symbol, Symbol::Circle);
-        QCOMPARE(symbols()[0].color, colorOf(SessionState::Working));
-        QVERIFY(symbols()[0].toolTip.startsWith("Working"));
-
-        useLook(live->data(), onOneLine({.state = Mark::Label, .status = Mark::Symbol}));
+        useLook(live->data(), onOneLine({.status = Status::SymbolAndLabel}));
         QCOMPARE(labels(), QStringList{"Working"});
         QCOMPARE(symbols().size(), size_t(1));
-        QCOMPARE(symbols()[0].symbol, Symbol::Square);
-        QVERIFY(symbols()[0].isOutline); // it waits beside the work
-        QVERIFY(symbols()[0].toolTip.startsWith("PR blocked\n#7 has a conflict."));
+        QCOMPARE(symbols()[0].symbol, Symbol::Circle);
+        QCOMPARE(symbols()[0].color, colorOf(Kind::Working));
+        QVERIFY(symbols()[0].toolTip.startsWith("Working"));
 
-        // Once it is the status, both show, and the state is the round one.
-        session.state = SessionState::Finished;
-        session.status = *session.statusAfterWork;
-        session.statusAfterWork.reset();
-        QCOMPARE(labels(), QStringList{"Idle"});
-        QVERIFY(!symbols()[0].isOutline);
-        useLook(live->data(), onOneLine({.state = Mark::Symbol, .status = Mark::Symbol}));
+        // One that is set aside shows what it asks too, and the state is the round one.
+        setAside();
+        useLook(live->data(), onOneLine({.status = Status::Symbol}));
         QCOMPARE(labels(), QStringList());
         QCOMPARE(symbols().size(), size_t(2));
         QCOMPARE(symbols()[0].symbol, Symbol::Circle);
-        QCOMPARE(symbols()[0].color, colorOf(SessionState::Finished));
         QCOMPARE(symbols()[1].symbol, Symbol::Square);
-        QCOMPARE(symbols()[1].color, colorOf(Kind::PullBlocked));
-        QVERIFY(symbols()[1].toolTip.startsWith("PR blocked"));
+        QCOMPARE(symbols()[1].color, colorOf(Kind::SetAside));
+        QVERIFY(symbols()[1].toolTip.startsWith("Set aside"));
 
         // Of two symbols, a status that says the same as the state is the state.
-        session.status = {Kind::Idle, Reason::None, {}, {}};
+        become(SessionState::Finished);
         QCOMPARE(symbols().size(), size_t(1));
         QCOMPARE(symbols()[0].symbol, Symbol::Circle);
-        QVERIFY(symbols()[0].toolTip.startsWith("Idle"));
+        QCOMPARE(symbols()[0].color, colorOf(Kind::Finished));
+        QVERIFY(symbols()[0].toolTip.startsWith("Finished"));
     }
 
     // Beside a circle, the status is in words also when it says the same as the state.
@@ -87,38 +70,68 @@ private slots:
     {
         start({{"group", QJsonArray()}});
         session = live->data().find(two->key())->session;
-        useLook(live->data(), onOneLine({.state = Mark::Symbol}));
-        const std::vector<std::tuple<SessionState, Kind, QString>> same{
-            {SessionState::Finished, Kind::Idle, "Idle"},
-            {SessionState::Working, Kind::Working, "Working"},
-            {SessionState::Background, Kind::Working, "Background"},
-            {SessionState::Ended, Kind::Ended, "Ended"}};
-        for (const auto &[state, kind, text] : same) {
-            session.state = state;
-            session.status = {kind, Reason::None, {}, {}};
+        useLook(live->data(), onOneLine({.status = Status::SymbolAndLabel}));
+        const std::vector<std::pair<SessionState, QString>> same{
+            {SessionState::NeedsInput, "Needs you"}, {SessionState::Error, "Failed"},
+            {SessionState::Working, "Working"},      {SessionState::Background, "Background"},
+            {SessionState::Finished, "Finished"},    {SessionState::Idle, "Idle"},
+            {SessionState::Ended, "Ended"}};
+        for (const auto &[state, text] : same) {
+            become(state);
             for (const int width : {1400, 500})
                 QCOMPARE(order(width), (QStringList{"circle", text}));
             QCOMPARE(order(200), QStringList{"circle"}); // no room for words
+            QCOMPARE(symbols()[0].color, colorOf(session.status.kind));
         }
-
-        session.state = SessionState::NeedsInput;
-        session.status = {Kind::NeedsYou, Reason::None, {}, {}};
-        QCOMPARE(order(), (QStringList{"circle", "Needs input"}));
-        session.statusAfterWork = SessionStatus{
-            Kind::PullBlocked, Reason::Conflict, "https://github.com/example/shop/pull/7", {}};
-        QCOMPARE(order(), (QStringList{"circle", "Needs input", "PR blocked"}));
-        // Narrow: no trouble in words.
-        QCOMPARE(order(500), (QStringList{"circle", "square", "Needs input"}));
-        QCOMPARE(symbols()[0].color, colorOf(SessionState::NeedsInput));
-        session.state = SessionState::Error;
-        QCOMPARE(order(), (QStringList{"circle", "Error", "PR blocked"}));
+        // A wait on CI alone is not the session's own work.
+        session.state = SessionState::Background;
+        session.waitPr = "https://github.com/example/shop/pull/7";
+        session.status = statusOf(session);
+        QCOMPARE(order(), (QStringList{"circle", "Waiting"}));
+        QCOMPARE(symbols()[0].color, colorOf(Kind::Waiting));
 
         // Not where the status is a symbol, nor twice where the state is in words.
-        session.state = SessionState::NeedsInput;
-        useLook(live->data(), onOneLine({.state = Mark::Symbol, .status = Mark::Symbol}));
-        QCOMPARE(order(), (QStringList{"circle", "square"}));
+        become(SessionState::NeedsInput);
+        useLook(live->data(), onOneLine({.status = Status::Symbol}));
+        QCOMPARE(order(), QStringList{"circle"});
         useLook(live->data(), onOneLine());
-        QCOMPARE(order(), (QStringList{"Needs input", "PR blocked"}));
+        QCOMPARE(order(), QStringList{"Needs you"});
+    }
+
+    // An approval has words and a symbol of its own, and is told apart from a question by both.
+    void approvals()
+    {
+        start({{"group", QJsonArray()}});
+        session = live->data().find(two->key())->session;
+        become(SessionState::NeedsInput);
+        session.needs = Needs{QString::fromLatin1(kReasonApproval), "Run git push?", "Bash", {}};
+        const auto badge = [this] { return part(1400, "Needs approval"); };
+
+        useLook(live->data(), onOneLine());
+        QCOMPARE(order(), QStringList{"Needs approval"});
+        QCOMPARE(badge().symbol, Symbol::Lock);
+        QCOMPARE(badge().color, colorOf(Kind::NeedsYou));
+        QVERIFY(badge().toolTip.startsWith("Needs approval"));
+        useLook(live->data(), onOneLine({.status = Status::Symbol}));
+        QCOMPARE(order(), QStringList{"lock"});
+        useLook(live->data(), onOneLine({.status = Status::SymbolAndLabel}));
+        QCOMPARE(order(), (QStringList{"lock", "Needs approval"}));
+        QCOMPARE(badge().symbol, Symbol::Circle); // one lock is enough
+        QCOMPARE(order(200), QStringList{"lock"});
+
+        // Set aside, the symbol says what it asks.
+        session.status.kind = Kind::SetAside;
+        QCOMPARE(order(), (QStringList{"lock", "Set aside"}));
+
+        // Neither a guess, nor a plan or a question, is one.
+        session.status = statusOf(session);
+        session.stateConfidence = Confidence::Inferred;
+        QCOMPARE(order(), (QStringList{"circle", "May need you"}));
+        session.stateConfidence = Confidence::Announced;
+        for (const char *reason : {kReasonPlan, "question"}) {
+            session.needs->reason = reason;
+            QCOMPARE(order(), (QStringList{"circle", "Needs you"}));
+        }
     }
 
     // Symbols go before labels, and the state's before all.
@@ -127,29 +140,14 @@ private slots:
         start({{"group", QJsonArray()}});
         useLook(live->data(), onOneLine());
         session = live->data().find(two->key())->session;
-        session.state = SessionState::Finished;
-        session.status = {Kind::PullBlocked, Reason::Conflict, {}, {}};
-        QCOMPARE(order(), (QStringList{"PR blocked", "Idle"}));
-        useLook(live->data(), onOneLine({.state = Mark::Symbol}));
-        QCOMPARE(order(), (QStringList{"circle", "PR blocked"}));
-        useLook(live->data(), onOneLine({.state = Mark::Label, .status = Mark::Symbol}));
-        QCOMPARE(order(), (QStringList{"square", "Idle"}));
-        useLook(live->data(), onOneLine({.state = Mark::Symbol, .status = Mark::Symbol}));
+        setAside();
+        QCOMPARE(order(), (QStringList{"Set aside", "Needs you"}));
+        useLook(live->data(), onOneLine({.status = Status::SymbolAndLabel}));
+        QCOMPARE(order(), (QStringList{"circle", "Set aside"}));
+        useLook(live->data(), onOneLine({.status = Status::Symbol}));
         QCOMPARE(order(), (QStringList{"circle", "square"}));
         useLook(live->data(), onOneLine());
-        QCOMPARE(order(500), (QStringList{"circle", "PR blocked"})); // narrow
-
-        // What waits beside the work, too.
-        session.state = SessionState::Working;
-        session.statusAfterWork = session.status;
-        session.status = {Kind::Working, Reason::None, {}, {}};
-        QCOMPARE(order(), (QStringList{"Working", "PR blocked"}));
-        useLook(live->data(), onOneLine({.state = Mark::Symbol}));
-        QCOMPARE(order(), (QStringList{"circle", "Working", "PR blocked"}));
-        useLook(live->data(), onOneLine({.state = Mark::Label, .status = Mark::Symbol}));
-        QCOMPARE(order(), (QStringList{"square", "Working"}));
-        useLook(live->data(), onOneLine({.state = Mark::Symbol, .status = Mark::Symbol}));
-        QCOMPARE(order(), (QStringList{"circle", "square"}));
+        QCOMPARE(order(500), (QStringList{"circle", "Set aside"})); // narrow
     }
 
     // Each list has its own layout, and a change of one shows in every list that has it.
@@ -157,11 +155,9 @@ private slots:
     {
         start({{"group", QJsonArray()}});
         session = live->data().find(two->key())->session;
-        session.state = SessionState::Finished;
-        session.status = {Kind::PullBlocked, Reason::Conflict, {}, {}};
+        setAside();
         SessionLayoutSet set;
-        const QString calm =
-            set.add("Calm", onOneLine({.state = Mark::Label, .status = Mark::Symbol}));
+        const QString calm = set.add("Calm", onOneLine({.status = Status::Symbol}));
         live->data().layouts().change(set);
         const auto second = live->make("sessions", {{"layout", calm}, {"group", QJsonArray()}});
         const auto third = live->make("sessions", {{"group", QJsonArray()}});
@@ -175,19 +171,19 @@ private slots:
             other->show();
             QVERIFY(waitForWindowExposed(other));
         }
-        QCOMPARE(labels(), QStringList{"PR blocked"}); // the default is Full
+        QCOMPARE(labels(), QStringList{"Set aside"}); // the default is Full
         const int full = heightAt(1400);
         sessions()->setSettings({{"layout", calm}, {"group", QJsonArray()}});
-        QCOMPARE(labels(), QStringList{"Idle"});
-        QCOMPARE(symbols()[0].symbol, Symbol::Square);
+        QCOMPARE(labels(), QStringList());
+        QCOMPARE(symbols()[1].symbol, Symbol::Square);
         const int height = heightAt(1400);
         QVERIFY(height < full);
         QCOMPARE(heightIn(*second), height);
         QCOMPARE(heightIn(*third), full);
 
-        set.setLook(calm, {.state = Mark::Label, .title = SessionLook::Title::Below});
+        set.setLook(calm, {.status = Status::Label, .title = SessionLook::Title::Below});
         live->data().layouts().change(set);
-        QCOMPARE(labels(), (QStringList{"PR blocked", "Idle"}));
+        QCOMPARE(labels(), (QStringList{"Set aside", "Needs you"}));
         QVERIFY(heightAt(1400) > height);
         QCOMPARE(heightIn(*second), heightAt(1400));
         QCOMPARE(heightIn(*third), full);
@@ -195,7 +191,7 @@ private slots:
         // Without it, the default.
         set.remove(calm);
         live->data().layouts().change(set);
-        QCOMPARE(labels(), QStringList{"PR blocked"});
+        QCOMPARE(labels(), QStringList{"Set aside"});
         QCOMPARE(heightIn(*second), full);
         QCOMPARE(panel->settings().value("layout").toString(), calm);
     }
@@ -205,20 +201,15 @@ private slots:
     {
         start({{"group", QJsonArray()}});
         session = live->data().find(two->key())->session;
-        session.state = SessionState::NeedsInput;
-        session.status = {Kind::NeedsYou, Reason::None, {}, {}};
+        become(SessionState::NeedsInput);
         session.stateConfidence = Confidence::Inferred;
-        useLook(live->data(), onOneLine({.state = Mark::Symbol}));
+        useLook(live->data(), onOneLine({.status = Status::SymbolAndLabel}));
         const auto checkCircle = [this] {
             QCOMPARE(symbols()[0].symbol, Symbol::Circle);
             QVERIFY(symbols()[0].isGuess && symbols()[0].isOutline);
             QVERIFY(symbols()[0].toolTip.startsWith("May need you"));
         };
         QCOMPARE(labels(), QStringList{"May need you"});
-        checkCircle();
-        session.statusAfterWork = SessionStatus{
-            Kind::PullBlocked, Reason::Conflict, "https://github.com/example/shop/pull/7", {}};
-        QCOMPARE(labels(), (QStringList{"May need you", "PR blocked"}));
         checkCircle();
     }
 
@@ -227,13 +218,12 @@ private slots:
     {
         start({{"group", QJsonArray()}});
         session = live->data().find(two->key())->session;
-        session.state = SessionState::Finished;
-        session.status = {Kind::Merged, Reason::None, {}, {}};
-        QCOMPARE(labels(500), QStringList{"Merged"});
+        setAside();
+        QCOMPARE(labels(500), QStringList{"Set aside"});
         QCOMPARE(symbols(500)[0].symbol, Symbol::Circle);
         QCOMPARE(symbols(200)[0].symbol, Symbol::Square);
-        QVERIFY(symbols(200)[0].toolTip.startsWith("Merged"));
-        session.status = {Kind::Idle, Reason::None, {}, {}};
+        QVERIFY(symbols(200)[0].toolTip.startsWith("Set aside"));
+        become(SessionState::Finished);
         QCOMPARE(symbols(200)[0].symbol, Symbol::Circle);
     }
 
@@ -243,19 +233,16 @@ private slots:
         start({{"group", QJsonArray()}});
         useLook(live->data(), onOneLine());
         session = live->data().find(two->key())->session;
-        session.state = SessionState::Working;
-        session.status = {Kind::Working, Reason::None, {}, {}};
+        become(SessionState::Working);
         session.category = {1, "Errands", "#3366cc", SessionCategory::Source::Manual};
         for (const int width : {1400, 500, 200}) {
             const RowPart beside = part(width, "Second");
             QVERIFY(beside.rect.left() > part(width, {}).rect.left());
             const int height = heightAt(width);
 
-            useLook(live->data(), {.state = Mark::Label,
+            useLook(live->data(), {.status = Status::Label,
                                    .title = SessionLook::Title::Below,
                                    .pills = SessionLook::Pills::Right});
-            session.statusAfterWork = SessionStatus{
-                Kind::PullBlocked, Reason::Conflict, "https://github.com/example/shop/pull/7", {}};
             const RowPart status = part(width, {}); // the first of all
             const RowPart title = part(width, "Second");
             QCOMPARE(title.rect.left(), status.rect.left());
@@ -268,18 +255,18 @@ private slots:
             else
                 QVERIFY(heightAt(width) > height);
 
-            session.statusAfterWork.reset();
             useLook(live->data(), onOneLine());
             QCOMPARE(part(width, "Second").rect, beside.rect);
         }
     }
 
-    // With the title on a line of its own, the state can be before it.
-    void stateByTitle()
+    // With the title on a line of its own, the circle is before it when the label is above. The
+    // first line always has something of the status, so that it is never empty at the left.
+    void statusAboveTitle()
     {
         start({{"group", QJsonArray()}});
         session = live->data().find(two->key())->session;
-        SessionLook look{.state = Mark::Label};
+        SessionLook look{.status = Status::Label};
         // What is on the line of the title, and what is above it.
         const auto lines = [&](int width) {
             useLook(live->data(), look);
@@ -302,39 +289,32 @@ private slots:
             return shown;
         };
         using Lines = std::pair<QStringList, QStringList>;
-        session.state = SessionState::Finished;
-        session.status = {Kind::PullBlocked, Reason::Conflict, {}, {}};
-        QCOMPARE(lines(1400), (Lines{{"PR blocked"}, {"Idle"}}));
-        QCOMPARE(lines(500), (Lines{{"PR blocked"}, {"circle"}}));
-        QCOMPARE(lines(200), (Lines{{"square"}, {"circle"}}));
-        QVERIFY(part(1400, "Idle").rect.right() < part(1400, "Second").rect.left());
-        look.state = Mark::Symbol;
+        setAside();
+        QCOMPARE(lines(1400), (Lines{{"Set aside", "Needs you"}, {}}));
+        QCOMPARE(lines(500), (Lines{{"circle", "Set aside"}, {}}));
+        QCOMPARE(lines(200), (Lines{{"square"}, {}}));
+        look.status = Status::SymbolAndLabel;
         for (const int width : {1400, 500})
-            QCOMPARE(lines(width), (Lines{{"PR blocked"}, {"circle"}}));
+            QCOMPARE(lines(width), (Lines{{"Set aside"}, {"circle"}}));
+        QCOMPARE(lines(200), (Lines{{"square"}, {}})); // no room for a label
         const int height = heightAt(1400);
 
         // The status says the same: in words above, but not as a second symbol.
-        session.status = {Kind::Idle, Reason::None, {}, {}};
+        become(SessionState::Finished);
         for (const int width : {1400, 500})
-            QCOMPARE(lines(width), (Lines{{"Idle"}, {"circle"}}));
-        look.status = Mark::Symbol;
+            QCOMPARE(lines(width), (Lines{{"Finished"}, {"circle"}}));
+        QCOMPARE(lines(200), (Lines{{"circle"}, {}}));
+        look.status = Status::Label;
+        QCOMPARE(lines(1400), (Lines{{"Finished"}, {}}));
+        look.status = Status::Symbol;
         for (const int width : {1400, 500, 200})
-            QCOMPARE(lines(width), (Lines{{}, {"circle"}}));
+            QCOMPARE(lines(width), (Lines{{"circle"}, {}}));
         QCOMPARE(heightAt(1400), height);
 
-        // What waits beside the work stays with the status.
-        session.state = SessionState::Working;
-        session.status = {Kind::Working, Reason::None, {}, {}};
-        session.statusAfterWork = SessionStatus{
-            Kind::PullBlocked, Reason::Conflict, "https://github.com/example/shop/pull/7", {}};
-        for (const int width : {1400, 500, 200})
-            QCOMPARE(lines(width), (Lines{{"square"}, {"circle"}}));
-        look.status = Mark::Label;
-        QCOMPARE(lines(1400), (Lines{{"Working", "PR blocked"}, {"circle"}}));
-
         // Beside the title there is one line.
+        look.status = Status::SymbolAndLabel;
         look.title = SessionLook::Title::Beside;
-        QCOMPARE(lines(1400), (Lines{{}, {"circle", "Working", "PR blocked"}}));
+        QCOMPARE(lines(1400), (Lines{{}, {"circle", "Finished"}}));
     }
 
     // The rows get their new places at once, when the layout changes and when the list gets
@@ -354,7 +334,7 @@ private slots:
         };
         QTRY_COMPARE(second(), first());
         const int beside = second();
-        useLook(live->data(), {.state = Mark::Label,
+        useLook(live->data(), {.status = Status::Label,
                                .title = SessionLook::Title::Below,
                                .pills = SessionLook::Pills::Right});
         QCOMPARE(second(), first());
@@ -375,15 +355,19 @@ private slots:
     {
         QVERIFY(live->connect());
         const FilterForm form(live->data(), {});
-        const auto are = [&form](const QString &field, Symbol symbol) {
-            const auto chips = form.findChild<QWidget *>(field)->findChildren<ValueChip *>();
-            return !chips.isEmpty() && std::ranges::all_of(chips, [symbol](const ValueChip *chip) {
-                return chip->symbol() == symbol;
-            });
+        const auto valuesWith = [&form](const QString &field, Symbol symbol) {
+            QStringList values;
+            for (const ValueChip *chip :
+                 form.findChild<QWidget *>(field)->findChildren<ValueChip *>()) {
+                if (chip->symbol() == symbol)
+                    values << chip->value();
+            }
+            return values;
         };
-        QVERIFY(are("filterState", Symbol::Circle));
-        QVERIFY(are("filterStatus", Symbol::Square));
-        QVERIFY(are("filterCategory", Symbol::Circle));
+        // As in the rows.
+        QCOMPARE(valuesWith("filterStatus", Symbol::Square), QStringList{"set_aside"});
+        QCOMPARE(valuesWith("filterStatus", Symbol::Lock), QStringList{"needs_approval"});
+        QCOMPARE(valuesWith("filterCategory", Symbol::Square), QStringList());
     }
 
     void contextAndTimes()
@@ -424,6 +408,18 @@ private slots:
     }
 
 private:
+    void become(SessionState state)
+    {
+        session.state = state;
+        session.status = statusOf(session);
+    }
+    // A question that I put off: the one status that says less than the state.
+    void setAside()
+    {
+        session.state = SessionState::NeedsInput;
+        session.status = {Kind::SetAside};
+    }
+
     RowDrawing drawn(int width)
     {
         live->data().put(session);
@@ -464,9 +460,9 @@ private:
     // Of the state and the statuses, not of a pull request or a category.
     QStringList labels(int width = 1400)
     {
-        static const QStringList known{"Working",      "Idle",        "PR blocked",
-                                       "Merged",       "Background",  "Ended",
-                                       "May need you", "Needs input", "Error"};
+        static const QStringList known{"Needs you", "Needs approval", "May need you", "Failed",
+                                       "Working",   "Background",     "Waiting",      "Finished",
+                                       "Idle",      "Set aside",      "Ended"};
         QStringList shown;
         for (const RowPart &part : partsAt(width, RowPart::Kind::Badge)) {
             if (known.contains(part.text))
@@ -485,7 +481,9 @@ private:
         QStringList shown;
         for (const RowPart &part : parts) {
             if (part.kind != RowPart::Kind::Badge)
-                shown << (part.symbol == Symbol::Circle ? "circle" : "square");
+                shown << (part.symbol == Symbol::Circle ? "circle"
+                          : part.symbol == Symbol::Lock ? "lock"
+                                                        : "square");
             else if (known.contains(part.text))
                 shown << part.text;
         }

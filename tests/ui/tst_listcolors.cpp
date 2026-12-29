@@ -140,6 +140,9 @@ private slots:
             auto *stripes = dialog.findChild<QCheckBox *>("stripes");
             QVERIFY(stripes->isChecked());
             stripes->click();
+            auto *edges = dialog.findChild<QCheckBox *>("edges");
+            QVERIFY(edges->isChecked());
+            edges->click();
             if (isOk)
                 dialog.okButton()->click();
         };
@@ -149,7 +152,8 @@ private slots:
         change(true);
         QCOMPARE(layouts.set().rows(), (RowsLook{.highlight = Highlight::Stays,
                                                  .spacing = RowsLook::Spacing::Wide,
-                                                 .stripes = false}));
+                                                 .stripes = false,
+                                                 .edges = false}));
         QCOMPARE(layouts.set().layouts(), before.layouts());
         QVERIFY(drawn("First").fill.isValid());
         QVERIFY(!drawn("Second").fill.isValid());
@@ -187,39 +191,42 @@ private slots:
         };
         QCOMPARE(shadeOf("First"), 0);
         QVERIFY(shadeOf("Second") > 0);
-        QVERIFY(shadeOf("example/shop") >= 3 * shadeOf("Second"));
+        QVERIFY(shadeOf("shop") >= 3 * shadeOf("Second"));
     }
 
     void colorsOfTheGroups()
     {
         start();
-        QVERIFY(!drawn("example/shop").fill.isValid());
+        QVERIFY(!drawn("shop").fill.isValid());
         panel->setSettings({{"group_colouring", "one"}, {"group_colour", "#ff0000"}});
-        QCOMPARE(drawn("example/shop").edge, QColor("#ff0000"));
-        QCOMPARE(drawn("example/site").edge, QColor("#ff0000"));
+        QCOMPARE(drawn("shop").edge, QColor("#ff0000"));
+        QCOMPARE(drawn("site").edge, QColor("#ff0000"));
+        // Only the sessions go without theirs.
+        useRows(live->data(), {.edges = false});
+        QCOMPARE(drawn("shop").edge, QColor("#ff0000"));
 
         panel->setSettings({{"group_colouring", "each"}});
-        const QColor shop = drawn("example/shop").edge;
-        QVERIFY(shop.isValid() && drawn("example/site").edge.isValid());
-        QVERIFY(shop != drawn("example/site").edge);
+        const QColor shop = drawn("shop").edge;
+        QVERIFY(shop.isValid() && drawn("site").edge.isValid());
+        QVERIFY(shop != drawn("site").edge);
 
         // The one from its menu goes before, in every list, and also where the list has none.
         const auto choose = [&](const QString &name) {
             QMenu menu;
-            sessions()->fillMenu(&menu, indexOf(list(), "example/shop"));
+            sessions()->fillMenu(&menu, indexOf(list(), "shop"));
             QAction *action = actionOf(*menu.findChild<QMenu *>("groupColorMenu"), name);
             QVERIFY(action);
             action->trigger();
         };
         choose("Pink");
-        QCOMPARE(drawn("example/shop").edge, QColor("#ec4899"));
+        QCOMPARE(drawn("shop").edge, QColor("#ec4899"));
         panel->setSettings({});
-        QCOMPARE(drawn("example/shop").edge, QColor("#ec4899"));
-        QVERIFY(!drawn("example/site").edge.isValid());
+        QCOMPARE(drawn("shop").edge, QColor("#ec4899"));
+        QVERIFY(!drawn("site").edge.isValid());
         choose("As the List Has It");
-        QVERIFY(!drawn("example/shop").edge.isValid());
+        QVERIFY(!drawn("shop").edge.isValid());
         panel->setSettings({{"group_colouring", "each"}});
-        QCOMPARE(drawn("example/shop").edge, shop); // as before
+        QCOMPARE(drawn("shop").edge, shop); // as before
     }
 
     // The heading of a group has the icon of its pill, once the list asks for it.
@@ -231,21 +238,26 @@ private slots:
             return icon == row.parts.end() ? std::nullopt : std::optional(*icon);
         };
         start();
-        QVERIFY(!iconOf("example/shop"));
+        QVERIFY(!iconOf("shop"));
         panel->setSettings({{"group_icons", true}});
-        QCOMPARE(iconOf("example/shop").value().icon, icons::Icon::Project);
-        QVERIFY(iconOf("example/shop")->chosenIcon.isEmpty());
+        QCOMPARE(iconOf("shop").value().icon, icons::Icon::Project);
+        QVERIFY(iconOf("shop")->chosenIcon.isEmpty());
 
-        // The one that was chosen for the pill, but never its short text.
+        // The one that was chosen for the pill, and its short text.
         live->board().setLook(
             {"project", "example/shop", {"lucide:store", PillLook::Shows::Text, "S"}});
-        QTRY_COMPARE(iconOf("example/shop")->chosenIcon, "lucide:store");
-        QVERIFY(iconOf("example/site")->chosenIcon.isEmpty());
+        QTRY_VERIFY(iconOf("S"));
+        QCOMPARE(iconOf("S")->chosenIcon, "lucide:store");
+        const RowDrawing heading = drawn("S");
+        QVERIFY(std::ranges::any_of(heading.parts, [](const RowPart &part) {
+            return part.text == "S" && part.toolTip == "example/shop";
+        }));
+        QVERIFY(iconOf("site")->chosenIcon.isEmpty());
 
         panel->setSettings({{"group_icons", true}, {"group", QJsonArray{"agent"}}});
         QCOMPARE(iconOf(titles().first()).value().icon, icons::Icon::AgentClaude);
         // A state has no pill, and so no icon.
-        panel->setSettings({{"group_icons", true}, {"group", QJsonArray{"state"}}});
+        panel->setSettings({{"group_icons", true}, {"group", QJsonArray{"status"}}});
         QVERIFY(!iconOf(titles().first()));
     }
 

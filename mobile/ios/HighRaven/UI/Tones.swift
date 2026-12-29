@@ -10,11 +10,11 @@ enum Tone: Hashable {
     case bad
     case good
     case busy
-    /// Goes on without the session: in the background, or on a forge.
+    /// Goes on after the turn, in the background.
     case elsewhere
     case merged
-    /// Work without a pull request.
-    case notLanded
+    /// Waits for CI, and then goes on by itself.
+    case waiting
     case neutral
 
     /// Of a dot, a bar, an outline or an icon on the screen's own color.
@@ -43,7 +43,6 @@ enum Tone: Hashable {
     private static let busyShades = Shades((0x2563EB, 0x60A5FA), (0xDBEAFE, 0x1E3A8A), (0x1E40AF, 0xBFDBFE))
     private static let elsewhereShades = Shades((0x0F766E, 0x2DD4BF), (0xCCFBF1, 0x134E4A), (0x115E59, 0x99F6E4))
     private static let mergedShades = Shades((0x9333EA, 0xC084FC), (0xF3E8FF, 0x581C87), (0x6B21A8, 0xE9D5FF))
-    private static let notLandedShades = Shades((0xA16207, 0xFACC15), (0xFEF9C3, 0x713F12), (0x713F12, 0xFEF08A))
     private static let neutralShades = Shades((0x71717A, 0xA1A1AA), (0xE4E4E7, 0x3F3F46), (0x3F3F46, 0xE4E4E7))
 
     private var shades: Shades {
@@ -53,8 +52,7 @@ enum Tone: Hashable {
         case .good: Self.goodShades
         case .busy: Self.busyShades
         case .elsewhere: Self.elsewhereShades
-        case .merged: Self.mergedShades
-        case .notLanded: Self.notLandedShades
+        case .merged, .waiting: Self.mergedShades
         case .neutral: Self.neutralShades
         }
     }
@@ -76,7 +74,8 @@ extension Tone {
             case .working: .busy
             case .background: .elsewhere
             case .error: .bad
-            case .finished, .idle, .ended, .unknown: .neutral
+            case .finished: .good
+            case .idle, .ended, .unknown: .neutral
             }
     }
 
@@ -84,24 +83,20 @@ extension Tone {
         self =
             switch kind {
             case .needsYou: .attention
-            case .pullBlocked: .bad
-            case .readyToMerge, .yourTurn: .good
-            case .notLanded: .notLanded
-            // It is done, as a merged one is.
-            case .readyToArchive, .merged: .merged
-            case .waiting: .elsewhere
+            case .failed: .bad
             case .working: .busy
+            case .background: .elsewhere
+            case .waiting: .waiting
+            case .finished: .good
             // One that is set aside is not to stand out.
             case .setAside, .idle, .ended, .unknown: .neutral
             }
     }
 
-    /// Of its status, or of its state where the status has several.
     init(_ session: Session) {
         switch session.status.kind {
         // What does not count is not to stand out.
-        case .needsYou where session.isLeftOut: self = .neutral
-        case .needsYou, .working: self.init(session.state)
+        case .needsYou where session.isLeftOut, .failed where session.isLeftOut: self = .neutral
         default: self.init(session.status.kind)
         }
     }
@@ -183,6 +178,11 @@ extension Color {
 
     /// 0xRRGGBB, for each look of the system.
     init(light: Int, dark: Int) { self.init(light: light, 1, dark: dark, 1) }
+
+    init(light: Color, dark: Color) {
+        let (light, dark) = (UIColor(light), UIColor(dark))
+        self.init(uiColor: UIColor { $0.userInterfaceStyle == .dark ? dark : light })
+    }
 
     /// Each with how much of it covers what is behind.
     init(light: Int, _ lightShare: Double, dark: Int, _ darkShare: Double) {

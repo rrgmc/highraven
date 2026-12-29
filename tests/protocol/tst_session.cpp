@@ -103,7 +103,8 @@ void SessionTest::sessionsGoBothWays()
         "cache":{"until":"2026-12-18T11:30:00.000Z","tokens":5000},"claude":{"remote_control":true},
         "open":{"web":"https://claude.ai/code/session_01AB","app":"claude://claude.ai/code/session_01AB",
                 "local":"claude://claude.ai/epitaxy/local_1a-2b"},
-        "status":{"kind":"not_landed","reason":"no_pr","branch":"cart"},
+        "status":{"kind":"needs_you"},
+        "work":{"kind":"not_landed","reason":"no_pr","branch":"cart","left":true},
         "tasks":[{"text":"Look","status":"completed"},
                  {"text":"Build","status":"in_progress","started_at":"2026-12-18T10:29:30.000Z"},
                  {"text":"Test","status":"pending"}],
@@ -111,7 +112,7 @@ void SessionTest::sessionsGoBothWays()
         "compacted_at":"2026-12-18T10:29:50.000Z",
         "unreadable":["tokens"],"wait":"e1",
         "attention":{"level":"on_hold","note":"The vendor","since":"2026-12-18T10:28:00.000Z",
-                     "counts":false,"dimmed":false},"switches":["ongoing"],
+                     "counts":false,"dimmed":false,"held":true},"switches":["ongoing"],
         "unseen_since":"2026-12-18T10:26:00.000Z",
         "stuck":true,"stale":true,"archived":true,
         "category":{"id":3,"name":"Work","colour":"#0d6efd","source":"project"},
@@ -222,9 +223,10 @@ void SessionTest::filters_data()
     QTest::addColumn<QByteArray>("filter");
     QTest::addColumn<bool>("matches");
     QTest::newRow("nothing said") << QByteArray("{}") << true;
-    QTest::newRow("one of the states")
-        << QByteArray(R"({"state":{"include":["finished","working"]}})") << true;
-    QTest::newRow("another state") << QByteArray(R"({"state":{"include":["finished"]}})") << false;
+    QTest::newRow("one of the statuses")
+        << QByteArray(R"({"status":{"include":["finished","working"]}})") << true;
+    QTest::newRow("another status")
+        << QByteArray(R"({"status":{"include":["finished"]}})") << false;
     QTest::newRow("excluded wins")
         << QByteArray(R"({"project":{"include":["example/shop"],"exclude":["example/shop"]}})")
         << false;
@@ -240,6 +242,8 @@ void SessionTest::filters_data()
     QTest::newRow("a switch") << QByteArray(R"({"switches":{"include":["ongoing"]}})") << false;
     QTest::newRow("without a switch")
         << QByteArray(R"({"switches":{"exclude":["ongoing"]}})") << true;
+    QTest::newRow("active now") << QByteArray(R"({"active":{"include":["now"]}})") << true;
+    QTest::newRow("not active now") << QByteArray(R"({"active":{"exclude":["now"]}})") << false;
 }
 
 void SessionTest::filters()
@@ -247,7 +251,8 @@ void SessionTest::filters()
     QFETCH(const QByteArray, filter);
     const SessionFilter parsed = SessionFilter::fromJson(parse(filter));
     QCOMPARE(parsed.toJson(), parse(filter));
-    QTEST(parsed.matches(sample(), SessionState::Working), "matches");
+    QTEST(parsed.matches(sample(), {SessionStatus::Kind::Working}, sample().lastEventAt),
+          "matches");
 }
 
 void SessionTest::filtersByAge()
@@ -288,21 +293,40 @@ void SessionTest::narrowsAFilter()
     const SessionFilter a = SessionFilter::fromJson(parse(one));
     const SessionFilter b = SessionFilter::fromJson(parse(other));
     const Session session = sample();
-    QTEST(a.narrowedBy(b).matches(session, session.state), "matches");
-    QTEST(b.narrowedBy(a).matches(session, session.state), "matches");
+    QTEST(a.narrowedBy(b).matches(session, statusThen(session), session.lastEventAt), "matches");
+    QTEST(b.narrowedBy(a).matches(session, statusThen(session), session.lastEventAt), "matches");
 
-    // Idle and finished are one state, and the shorter age counts.
-    SessionFilter idle;
-    idle.state.include = {u"idle"_s};
-    idle.maxAge = 60s;
+    // Idle and finished are two statuses, and the shorter age counts.
+    SessionFilter resting;
+    resting.status.include = {u"idle"_s, u"finished"_s};
+    resting.maxAge = 60s;
     SessionFilter finished;
-    finished.state.include = {u"finished"_s};
-    QVERIFY(idle.narrowedBy(finished).matches(session, SessionState::Finished));
-    QVERIFY(finished.narrowedBy(idle).matches(session, SessionState::Idle));
-    QCOMPARE(finished.narrowedBy(idle).maxAge, 60s);
+    finished.status.include = {u"finished"_s};
+    QVERIFY(resting.narrowedBy(finished).matches(session, {SessionStatus::Kind::Finished},
+                                                 session.lastEventAt));
+    QVERIFY(!finished.narrowedBy(resting).matches(session, {SessionStatus::Kind::Idle},
+                                                  session.lastEventAt));
+    QCOMPARE(finished.narrowedBy(resting).maxAge, 60s);
     finished.maxAge = 90s;
-    QCOMPARE(finished.narrowedBy(idle).maxAge, 60s);
-    QCOMPARE(idle.narrowedBy(finished).maxAge, 60s);
+    QCOMPARE(finished.narrowedBy(resting).maxAge, 60s);
+    QCOMPARE(resting.narrowedBy(finished).maxAge, 60s);
+
+    // An approval is a part of what needs me.
+    const StatusThen approval{SessionStatus::Kind::NeedsYou, true};
+    const StatusThen question{SessionStatus::Kind::NeedsYou};
+    SessionFilter needsMe;
+    needsMe.status.include = {u"needs_you"_s, u"failed"_s};
+    SessionFilter approvals;
+    approvals.status.include = {u"needs_approval"_s};
+    for (const SessionFilter &both : {needsMe.narrowedBy(approvals), approvals.narrowedBy(needsMe),
+                                      approvals.narrowedBy(approvals)}) {
+        QVERIFY(both.matches(session, approval, session.lastEventAt));
+        QVERIFY(!both.matches(session, question, session.lastEventAt));
+        QVERIFY(!both.matches(session, {SessionStatus::Kind::Failed}, session.lastEventAt));
+    }
+    const SessionFilter none = approvals.narrowedBy(finished);
+    QVERIFY(!none.matches(session, approval, session.lastEventAt));
+    QVERIFY(!none.matches(session, {SessionStatus::Kind::Finished}, session.lastEventAt));
 }
 
 QTEST_GUILESS_MAIN(SessionTest)

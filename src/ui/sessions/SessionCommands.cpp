@@ -2,6 +2,7 @@
 
 #include "dialogs/PlainText.h"
 #include "platform/gui/Desktop.h"
+#include "protocol/NoticeText.h"
 #include "protocol/PullRequestUrl.h"
 #include "ui/data/CollectorChoice.h"
 #include "ui/data/Texts.h"
@@ -280,7 +281,10 @@ void SessionCommands::addProjectCategory(QMenu *menu, CollectorData &data, const
 {
     if (project.isEmpty())
         return;
-    QMenu *choices = menu->addMenu(tr("Default Category of %1").arg(asItem(project)));
+    QMenu *choices =
+        menu->addMenu(tr("Default Category of %1").arg(asItem(projectShortName(project))));
+    menu->setToolTipsVisible(true);
+    choices->menuAction()->setToolTip(dialogs::plainToolTip(project));
     choices->setObjectName(u"projectCategoryMenu"_s);
     choices->setEnabled(data.isLive());
     // A secondary shows the default that it copied, and where it is changed.
@@ -306,6 +310,15 @@ void SessionCommands::addProjectCategory(QMenu *menu, CollectorData &data, const
     QObject::connect(none, &QAction::triggered, &data,
                      [&data, project] { data.setProjectCategory(project, std::nullopt); });
     group->setEnabled(!isCopy);
+}
+
+void SessionCommands::addGroup(QMenu *menu, CollectorData &data, const SessionRow &group)
+{
+    if (group.level == GroupLevel::Project)
+        addProjectCategory(menu, data, group.value);
+    if (!group.value.isEmpty() && isPillLevel(group.level))
+        addLooks(menu, data, {{group.level, group.value}});
+    addGroupColor(menu, data, group.level, group.value);
 }
 
 void SessionCommands::addGroupColor(QMenu *menu, CollectorData &data, GroupLevel level,

@@ -109,8 +109,9 @@ internal fun LayoutRows(look: SessionLook, rows: RowsLook, modifier: Modifier = 
     val list = remember(look, rows) { ListLook(look, rows, hasSeveralAccounts = true) }
     // An order in which the last active one can stand out.
     val grounds = remember(rows) { previewSessions.map { SessionList.SessionRow(it, 0) }.grounds(rows, SessionOrder.Status) }
+    val forNumbers = widestNumbers(previewSessions, look, SampleBoard.now)
     previewSessions.forEachIndexed { at, session ->
         if (at > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        SessionRow(session, list, SampleBoard.now, onOpen = null, ground = grounds[session.id])
+        SessionRow(session, list, SampleBoard.now, onOpen = null, ground = grounds[session.id], forNumbers = forNumbers)
     }
 }

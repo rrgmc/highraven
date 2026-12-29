@@ -56,12 +56,12 @@ signals:
     void selectedByUser(const QString &session);
 
 protected:
-    SessionFilter filter() const override { return m_model->settings().filter; }
-    QString filterText() const override;
-    bool usesDashboardFilter() const override { return m_model->settings().usesDashboardFilter; }
-    void applyFilter() override { m_model->setOuterFilter(outerFilter()); }
+    PanelFilter ownFilter() const override;
+    QString filterFrom() const override { return m_model->settings().filterFrom; }
+    bool knowsHidden() const override { return true; }
+    void applyFilter() override;
     void setActive(bool active) override { m_model->setActive(active); }
-    Message emptyMessage() const override;
+    Message emptyMessage() const override { return noSessions(); }
     bool isEmpty() const override { return m_model->rowCount() == 0; }
     bool isLoaded() const override { return true; }
     void showEvent(QShowEvent *event) override;
@@ -75,6 +75,8 @@ private:
     // What is done in a view of the sessions: the list, or one of the columns.
     void listenTo(RowListView *view);
     void repaintRows();
+    // Those of these sessions that are in sight, or the collapsed groups that they are in.
+    void flash(const QStringList &sessions, const QColor &color);
     // The groups one under the other, side by side or in tabs, as the settings have it.
     void placeGroups();
     void focusList();

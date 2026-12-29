@@ -58,7 +58,7 @@ public struct Activity: Hashable, Sendable {
     public var repo = ""
     public var tag = ""
     /// For a notice that tells of it.
-    public var status = SessionStatus()
+    public var status = WorkStatus()
     /// What an entry in the background waits on.
     public var subagents = 0
     public var waitPr = ""
@@ -91,7 +91,7 @@ public struct Activity: Hashable, Sendable {
         pull = json.text("pull")
         repo = json.text("repo")
         tag = json.text("tag")
-        status = SessionStatus(json: json.object("status"))
+        status = WorkStatus(json: json.object("status"))
         subagents = json.int("subagents")
         waitPr = json.text("wait_pr")
         background = json.flag("background")

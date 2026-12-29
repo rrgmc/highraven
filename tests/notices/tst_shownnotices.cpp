@@ -498,15 +498,15 @@ void ShownNoticesTest::failedChecksThatNoStatusTellsOf()
     QTRY_COMPARE(m_shown.stillThere(), QStringList{u"one"_s});
 
     Session session;
-    session.status.kind = SessionStatus::Kind::Working;
+    session.state = SessionState::Working;
     const QString home = m_known[0].id.toString();
     const auto find = [&session](const QString &) { return &session; };
     m_notices->settle(home, failedId, find);
     QVERIFY(m_notices->mayShowAny());
-    session.status.kind = SessionStatus::Kind::PullBlocked;
+    session.work.emplace().kind = WorkStatus::Kind::PullBlocked;
     m_notices->settle(home, failedId, find);
     QVERIFY(m_notices->mayShowAny());
-    session.status.kind = SessionStatus::Kind::Working;
+    session.work.reset();
     m_notices->settle(home, failedId, find);
     QTRY_COMPARE(m_shown.stillThere(), QStringList());
 }

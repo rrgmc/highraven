@@ -197,7 +197,7 @@ class LayoutsScreenTest {
     /** With the words of docs/design.md, "The choices", and nothing that a phone does not offer. */
     @Test
     fun everyChoiceCounts() {
-        val before = SessionLook(state = SessionLook.Mark.Label) // the first of each menu
+        val before = SessionLook() // the first of each menu
         layouts = layouts.withLook("mine", before)
         show()
         open("Mine")
@@ -205,9 +205,8 @@ class LayoutsScreenTest {
             assertEquals(row, values.size, texts.size)
             allCount(row, texts.zip(values.map { before.with(it) })) { mine }
         }
-        all("Agent state", SessionLook.Mark.entries, listOf("Label", "Colored circle")) { copy(state = it) }
-        all("Work status", SessionLook.Mark.entries, listOf("Label", "Colored square")) { copy(status = it) }
-        all("Progress", SessionLook.Progress.entries, listOf("On a line of its own", "Only the count", "Hidden")) { copy(progress = it) }
+        all("Status", SessionLook.Mark.entries, listOf("Label", "Colored circle")) { copy(status = it) }
+        all("Progress", SessionLook.Progress.entries, listOf("On a line of its own", "On its own line, without text", "Only the count", "Hidden")) { copy(progress = it) }
         all("Branches", SessionLook.Branches.entries, listOf("One line", "Up to 1", "Up to 2", "Up to 3", "Up to 5", "Hidden")) { copy(branches = it) }
         all("Pull requests", SessionLook.Pulls.entries, listOf("With their checks", "With checks unless all passed", "Only with a problem", "Summary in one line", "Hidden")) { copy(pulls = it) }
         all("Context size", SessionLook.Context.entries, listOf("Always", "Only from 80%", "Hidden")) { copy(context = it) }
@@ -233,11 +232,13 @@ class LayoutsScreenTest {
             assertEquals(name, false, of(mine))
             row(name).assertIsOff()
         }
+        row("Wide progress bars").assertIsOff().performClick().assertIsOn()
+        assertEquals(true, mine.wideBars)
     }
 
-    /** No choice waits for another one, also where nothing shows. */
+    /** The others wait for nothing, also where nothing shows. */
     @Test
-    fun noChoiceIsEverDisabled() {
+    fun onlyTheWidthOfTheBarsNeedsThem() {
         val hidden = SessionLook.Field.Hidden
         layouts = layouts.withLook(
             "mine",
@@ -249,7 +250,12 @@ class LayoutsScreenTest {
         )
         show()
         open("Mine")
-        compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Disabled)).assertCountEquals(0)
+        val disabled = SemanticsMatcher.keyIsDefined(SemanticsProperties.Disabled)
+        for ((choice, counts) in listOf("Only the count" to false, "On its own line, without text" to true, "On a line of its own" to true, "Hidden" to false)) {
+            choose("Progress", choice)
+            compose.onAllNodes(disabled).assertCountEquals(if (counts) 0 else 1)
+            row("Wide progress bars").assert(if (counts) !disabled else disabled)
+        }
     }
 
     /** It shows as in Full, and the file keeps its own until another is chosen. */
@@ -282,13 +288,15 @@ class LayoutsScreenTest {
         compose.onNodeWithText("All lists").assertIsDisplayed()
         compose.onNodeWithText("A view sorted by last activity never shows the highlight.", substring = true).assertExists()
         row("Shade every other session").assertIsOff().performClick().assertIsOn()
-        assertEquals("""{"highlight":"blinks","font":3,"spacing":"tight","stripes":true}""", layouts.toJson()["rows"].toString())
+        assertEquals("""{"highlight":"blinks","font":3,"spacing":"tight","stripes":true,"edges":true}""", layouts.toJson()["rows"].toString())
 
         val striped = RowsLook(stripes = true)
         allCount("Space between sessions", listOf("Small", "Medium", "Large").zip(RowsLook.Spacing.entries.map { striped.copy(spacing = it) })) { layouts.rows }
         allCount("Highlight the last active session", listOf("Off", "For 15 seconds", "Always").zip(RowsLook.Highlighted.entries.map { striped.copy(highlight = it) })) { layouts.rows }
         choose("Highlight the last active session", "Always")
-        assertEquals("""{"highlight":"stays","font":3,"spacing":"tight","stripes":true}""", layouts.toJson()["rows"].toString())
+        assertEquals("""{"highlight":"stays","font":3,"spacing":"tight","stripes":true,"edges":true}""", layouts.toJson()["rows"].toString())
+        row("Colored bar on sessions that need you").assertIsOn().performClick().assertIsOff()
+        assertEquals("""{"highlight":"stays","font":3,"spacing":"tight","stripes":true,"edges":false}""", layouts.toJson()["rows"].toString())
         assertEquals("no layout changes", before.all, layouts.all)
     }
 
@@ -311,15 +319,15 @@ class LayoutsScreenTest {
         compose.onNodeWithText("Preview, with invented sessions").assertIsDisplayed()
         for (title in listOf(asking, atWork, branches, failed)) compose.onNode(hasText(title)).assertHasNoClickAction()
         fun has(title: String, vararg parts: String) = parts.forEach { assertTrue("$it: ${sample(title)}", it in sample(title)) }
-        has(asking, "Should I change it?", "Needs input", "Project: shop", "Machine: air", "Account: work")
+        has(asking, "Should I change it?", "Needs you", "Project: shop", "Machine: air", "Account: work")
         has(atWork, "3/6 Use them in the code examples")
         has(branches, "All seven repositories", "shop-api · tax-rates", "+6")
         has(failed, "5-hour limit, resets")
         compose.onNodeWithText("The title, a question and the reason of a failure always show.", substring = true).assertExists()
 
-        choose("Work status", "Colored square")
+        choose("Status", "Colored circle")
         // Without a word on the screen TalkBack still has it.
-        has(asking, "Needs input")
+        has(asking, "Needs you")
         choose("Branches", "Up to 2")
         has(branches, "#41 conflict", "5 more")
         segment("Agent, Icon").performClick()
@@ -362,6 +370,6 @@ class LayoutsScreenTest {
         restoration.emulateSavedInstanceStateRestore()
         inDialog("Rename").performClick()
         assertEquals("Half a na", layouts["mine"]?.name)
-        row("Agent state").assertExists()
+        row("Status").assertExists()
     }
 }

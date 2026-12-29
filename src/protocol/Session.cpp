@@ -140,6 +140,19 @@ std::optional<std::chrono::seconds> Session::checksLeft(Time now) const
     return longest >= std::chrono::minutes(1) ? longest : std::nullopt;
 }
 
+ShownProgress Session::tasksProgress() const
+{
+    ShownProgress shown;
+    shown.done = completedTasks(tasks);
+    shown.total = int(tasks.size());
+    shown.percent = percentOf(shown.done, shown.total);
+    if (shown.total <= kMostDrawnSteps) {
+        for (const Task &task : tasks)
+            shown.steps.append(task.status);
+    }
+    return shown;
+}
+
 std::optional<ShownProgress> Session::shownProgress(Time now) const
 {
     using Source = ShownProgress::Source;
@@ -163,22 +176,15 @@ std::optional<ShownProgress> Session::shownProgress(Time now) const
         return shown;
     };
 
-    ShownProgress shown;
+    ShownProgress shown = step ? tasksProgress() : ShownProgress();
     // A report that is out of date gives way to the list.
     shown.source = !hasReport                ? Source::Tasks
                    : !step                   ? Source::Report
                    : isProgressOutdated(now) ? Source::Tasks
                                              : Source::Both;
     if (shown.hasTasks()) {
-        shown.done = completedTasks(tasks);
-        shown.total = int(tasks.size());
-        shown.percent = percentOf(shown.done, shown.total);
         shown.step = step->text;
         shown.isOld = tasksMayBeOutOfDate();
-        if (shown.total <= kMostDrawnSteps) {
-            for (const Task &task : tasks)
-                shown.steps.append(task.status);
-        }
     }
     if (!shown.hasReport())
         return withLeft(shown);
@@ -193,7 +199,7 @@ std::optional<ShownProgress> Session::shownProgress(Time now) const
             shown.percent = reported;
             shown.isGuess = progress->isGuess;
         }
-        const QString said = shown.isOld               ? progress->current()
+        const QString said = shown.isOld             ? progress->current()
                              : progressAt >= tasksAt ? progress->now
                                                      : QString();
         if (!said.isEmpty()) {
@@ -314,8 +320,8 @@ QJsonObject Session::toJson() const
         json.insert("capabilities"_L1, capabilities->toJson());
     if (status.kind != SessionStatus::Kind::Unknown)
         json.insert("status"_L1, status.toJson());
-    if (statusAfterWork)
-        json.insert("status_after_work"_L1, statusAfterWork->toJson());
+    if (work)
+        json.insert("work"_L1, work->toJson());
     put(json, "wait"_L1, wait);
     if (attention)
         json.insert("attention"_L1, attention->toJson());
@@ -419,12 +425,9 @@ Session Session::fromJson(const QJsonObject &json)
     session.status = SessionStatus::fromJson(json.value("status"_L1).toObject());
     if (session.status.kind == SessionStatus::Kind::Unknown)
         session.status = statusOf(session);
-    if (json.value("status_after_work"_L1).isObject()) {
-        const SessionStatus after =
-            SessionStatus::fromJson(json.value("status_after_work"_L1).toObject());
-        if (after.kind != SessionStatus::Kind::Unknown)
-            session.statusAfterWork = after;
-    }
+    const WorkStatus work = WorkStatus::fromJson(json.value("work"_L1).toObject());
+    if (work.kind != WorkStatus::Kind::Unknown)
+        session.work = work;
     return session;
 }
 

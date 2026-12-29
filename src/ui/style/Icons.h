@@ -41,10 +41,12 @@ enum class Icon {
     Resume,
     Settings,
     SessionLayout,
-    Pills, // how they look
-    Pin,   // a group kept at the top
+    Pills,    // how they look
+    Pin,      // a group kept at the top
+    TitleBar, // of the panels
     // Panel types
     Sessions,
+    SessionCounts,
     SessionDetails,
     Activity,
     Notifications,
@@ -59,6 +61,7 @@ enum class Icon {
     Account,
     Category,
     Status,
+    ActiveNow, // something happens in it: a bolt
     // What a line of a session says, with Branch
     Tasks,   // the step that it works on
     Summary, // what it had done

@@ -15,9 +15,6 @@ public enum SessionState: String, CaseIterable, Sendable {
     case ended
     /// Also a state that only a newer collector knows.
     case unknown
-
-    /// As it reads to me: a finished turn asked nothing, so it is idle too.
-    public var asSeen: SessionState { self == .finished ? .idle : self }
 }
 
 public enum TitleSource: String, Sendable {
@@ -55,6 +52,7 @@ private let maxOptions = 10
 /// What a session waits on me for.
 public struct Needs: Hashable, Sendable {
     static let planReason = "plan"
+    public static let approvalReason = "approval"
 
     /// "approval", "plan" (one to approve), "question", "confirmation", "auth", "other", or an agent's
     /// own with its name before it.
@@ -243,6 +241,8 @@ public struct Tokens: Hashable, Sendable {
     public var cacheWrite = 0
     public var cacheRead = 0
     public var output = 0
+    /// How hard the model thinks: "medium". Empty when it is not known.
+    public var effort = ""
 
     public init() {}
 
@@ -255,6 +255,7 @@ public struct Tokens: Hashable, Sendable {
         cacheWrite = count("cache_write")
         cacheRead = count("cache_read")
         output = count("output")
+        effort = cleanName(json.text("effort"), maxLength: maxWord)
     }
 
     public var json: JSONObject {
@@ -266,6 +267,7 @@ public struct Tokens: Hashable, Sendable {
         json.say("cache_write", cacheWrite)
         json.say("cache_read", cacheRead)
         json.say("output", output)
+        json.say("effort", effort)
         return json
     }
 }
@@ -358,6 +360,10 @@ public struct Session: Hashable, Sendable, Identifiable {
     public var failure: Failure?
     /// Running now.
     public var subagents = 0
+    /// Those that run, and that ended a short while ago, by their start. `subagents` can be more.
+    public var subagentRuns: [SubagentRun] = []
+    /// Nil when it is not known.
+    public var cache: ContextCache?
     /// The CI wait: an address, `waitOnCI`, `waitOnRun`, or empty.
     public var waitPr = ""
     /// Something else that the last turn started goes on.
@@ -408,10 +414,10 @@ public struct Session: Hashable, Sendable, Identifiable {
     public var seenUntil: Instant?
     /// What the collector's watcher cannot read of it.
     public var unreadable: [String] = []
-    /// Whose move it is.
+    /// What it is doing.
     public var status = SessionStatus()
-    /// What its pull requests or branch wait for, beside the status.
-    public var statusAfterWork: SessionStatus?
+    /// How its pull requests or its branch stand. Nil when there is nothing to do or to tell.
+    public var work: WorkStatus?
     /// The ID of what it needs me for. Empty when it does not.
     public var wait = ""
     /// How much I let it disturb me. Nil for the default level.
@@ -452,6 +458,8 @@ public struct Session: Hashable, Sendable, Identifiable {
         stillAsks = json.flag("still_asks")
         failure = json.objectOrNil("failure").map(Failure.init(json:))
         subagents = json.int("subagents")
+        subagentRuns = json.objects("subagent_runs").map(SubagentRun.init(json:))
+        cache = json.objectOrNil("cache").flatMap(ContextCache.init(json:))
         waitPr = json.text("wait_pr")
         background = json.flag("background")
         waitSince = json.time("wait_since")
@@ -483,8 +491,8 @@ public struct Session: Hashable, Sendable, Identifiable {
         seenUntil = json.time("seen_until")
         unreadable = json.texts("unreadable")
         status = SessionStatus(json: json.object("status"))
-        let after = SessionStatus(json: json.object("status_after_work"))
-        statusAfterWork = after.kind == .unknown ? nil : after
+        let stands = WorkStatus(json: json.object("work"))
+        work = stands.kind == .unknown ? nil : stands
         wait = json.text("wait")
         attention = json.objectOrNil("attention").map(SessionAttention.init(json:))
         switches = json.texts("switches").distinct { $0 }
@@ -526,6 +534,8 @@ public struct Session: Hashable, Sendable, Identifiable {
         json.say("still_asks", stillAsks)
         json["failure"] = failure.map { .object($0.json) }
         json.say("subagents", subagents)
+        json.say("subagent_runs", subagentRuns.map(\.json))
+        json["cache"] = cache.map { .object($0.json) }
         json.say("wait_pr", waitPr)
         json.say("background", background)
         json.say("wait_since", waitSince)
@@ -559,7 +569,7 @@ public struct Session: Hashable, Sendable, Identifiable {
         json.say("seen_until", seenUntil)
         json.say("unreadable", unreadable)
         json["status"] = status.kind == .unknown ? nil : .object(status.json)
-        json["status_after_work"] = statusAfterWork.map { .object($0.json) }
+        json["work"] = work.map { .object($0.json) }
         json.say("wait", wait)
         json["attention"] = attention.map { .object($0.json) }
         json.say("switches", switches)
@@ -575,6 +585,12 @@ public struct Session: Hashable, Sendable, Identifiable {
 
     /// It may wait for me: a guess, where the agent does not say so.
     public var mayNeedInput: Bool { state == .needsInput && stateConfidence == .inferred }
+
+    /// It stopped for a permission to use a tool. Never of a guess, nor of a plan to approve, which is more like
+    /// a question.
+    public var needsApproval: Bool {
+        state == .needsInput && !mayNeedInput && needs?.reason == Needs.approvalReason
+    }
 
     public var isUnseen: Bool { unseenSince != nil }
 

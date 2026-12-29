@@ -45,6 +45,12 @@ QString PillLook::labelFor(const QString &name) const
     return name;
 }
 
+QString PillLook::headingFor(const QString &name) const
+{
+    const QString label = labelFor(name);
+    return label.isEmpty() ? name : label;
+}
+
 QString PillLook::imageId(const QByteArray &image)
 {
     const QByteArray hash = QCryptographicHash::hash(image, QCryptographicHash::Sha256);

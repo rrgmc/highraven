@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,6 +28,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -38,16 +40,17 @@ import com.rangelreale.highraven.meaning.Checks
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionLook
 import com.rangelreale.highraven.meaning.SessionLook.Mark
-import com.rangelreale.highraven.meaning.SessionStatus
-import com.rangelreale.highraven.meaning.StatusKind
-import com.rangelreale.highraven.meaning.StatusReason
 import com.rangelreale.highraven.meaning.TaskStatus
 import com.rangelreale.highraven.meaning.Texts
+import com.rangelreale.highraven.meaning.WorkKind
+import com.rangelreale.highraven.meaning.WorkReason
 import com.rangelreale.highraven.meaning.completed
 import com.rangelreale.highraven.meaning.hasFailingChecks
 import com.rangelreale.highraven.meaning.hasUnfinishedTasks
 import com.rangelreale.highraven.meaning.isLeftOut
+import com.rangelreale.highraven.meaning.isSetAside
 import com.rangelreale.highraven.meaning.shownProgress
+import com.rangelreale.highraven.meaning.workBadge
 import java.time.Instant
 
 /** How a badge is drawn. */
@@ -55,7 +58,7 @@ internal enum class BadgeForm {
     /** What is so. */
     Filled,
 
-    /** What waits beside the status. */
+    /** Of a pull request, such as its review. */
     Outlined,
 
     /** A guess. */
@@ -65,7 +68,15 @@ internal enum class BadgeForm {
 private val BadgeShape = RoundedCornerShape(6.dp)
 
 @Composable
-internal fun Badge(text: String, tone: Tone, modifier: Modifier = Modifier, form: BadgeForm = BadgeForm.Filled, spoken: String = text) {
+internal fun Badge(
+    text: String,
+    tone: Tone,
+    modifier: Modifier = Modifier,
+    form: BadgeForm = BadgeForm.Filled,
+    spoken: String = text,
+    /** Before the text: a padlock. */
+    isLocked: Boolean = false,
+) {
     val shades = tone.shades
     val line = shades.mark
     val drawn = when (form) {
@@ -82,65 +93,59 @@ internal fun Badge(text: String, tone: Tone, modifier: Modifier = Modifier, form
             )
         }
     }
-    Text(
-        text,
-        // On the screen's own color the words need no more than the usual ink.
-        color = if (form == BadgeForm.Filled) shades.ink else MaterialTheme.colorScheme.onSurface,
-        style = MaterialTheme.typography.labelMedium,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = modifier
-            .then(drawn)
-            .padding(horizontal = 7.dp, vertical = 2.dp)
-            .then(if (spoken == text) Modifier else Modifier.semantics { contentDescription = spoken }),
-    )
-}
-
-/** Whether its badge says more than the state, which is a circle where the status is a square. */
-private val Session.isStatusItsOwn: Boolean get() = Texts.badge(this) != Texts.state(this)
-
-/**
- * What a session's status is, as a label or a symbol, as [look] has it. One that says the same as the state
- * is a label where either of them is one.
- */
-@Composable
-internal fun StatusBadge(session: Session, look: SessionLook = SessionLook()) {
-    val form = if (session.mayNeedInput && !session.isLeftOut) BadgeForm.Broken else BadgeForm.Filled
-    val isItsOwn = session.isStatusItsOwn
-    when (if (isItsOwn || look.status == Mark.Label) look.status else look.state) {
-        Mark.Label -> Badge(Texts.badge(session), toneOf(session), form = form)
-        Mark.Symbol -> SymbolAlone(Texts.badge(session), toneOf(session), isSquare = isItsOwn, form)
+    // On the screen's own color the words need no more than the usual ink.
+    val ink = if (form == BadgeForm.Filled) shades.ink else MaterialTheme.colorScheme.onSurface
+    val words = @Composable { itsModifier: Modifier ->
+        Text(
+            text,
+            color = ink,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = itsModifier.then(if (spoken == text) Modifier else Modifier.semantics { contentDescription = spoken }),
+        )
+    }
+    val inside = modifier.then(drawn).padding(horizontal = 7.dp, vertical = 2.dp)
+    if (!isLocked) return words(inside)
+    Row(inside, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Dot(ink, shape = DotShape.Lock)
+        words(Modifier)
     }
 }
 
-/** What waits beside the status. */
+/** What a session's status is, as a label or a symbol, as [look] has it. One that is set aside is a square, and an approval a padlock. */
 @Composable
-internal fun AfterWorkBadge(status: SessionStatus, look: SessionLook = SessionLook()) {
-    val word = Texts.status(status)
-    val spoken = stringResource(R.string.after_work_spoken, word)
+internal fun StatusBadge(session: Session, look: SessionLook = SessionLook()) {
+    val form = if (session.mayNeedInput && !session.isLeftOut) BadgeForm.Broken else BadgeForm.Filled
     when (look.status) {
-        Mark.Label -> Badge(word, toneOf(status), form = BadgeForm.Outlined, spoken = spoken)
-        Mark.Symbol -> SymbolAlone(spoken, toneOf(status), isSquare = true, BadgeForm.Outlined)
+        Mark.Label -> Badge(Texts.badge(session), toneOf(session), form = form, isLocked = shapeOf(session) == DotShape.Lock)
+        Mark.Symbol -> SymbolAlone(Texts.badge(session), toneOf(session), shapeOf(session), form)
     }
 }
 
 /** In place of a label, so it is a little larger than a dot beside one, and TalkBack says the label. */
 @Composable
-private fun SymbolAlone(spoken: String, tone: Tone, isSquare: Boolean, form: BadgeForm) = Dot(
+private fun SymbolAlone(spoken: String, tone: Tone, shape: DotShape, form: BadgeForm) = Dot(
     tone.shades.mark,
     Modifier.size(14.dp).semantics { contentDescription = spoken },
     isOutline = form != BadgeForm.Filled,
-    isSquare = isSquare,
+    shape = shape,
     isBroken = form == BadgeForm.Broken,
 )
 
-/** Possibly stuck, failing checks, stale and archived. */
+/** Possibly stuck, failing checks, ready to merge, merged, stale and archived. */
 @Composable
 internal fun AttentionBadges(session: Session) {
     if (session.isStuck) Badge(stringResource(R.string.tag_stuck), if (session.isLeftOut) Tone.Neutral else Tone.Attention)
-    // The second status says it already, while the session is at work.
-    if (session.forge.hasFailingChecks && session.statusAfterWork?.reason != StatusReason.ChecksFailed) {
+    // While the session goes on it may see to it, and the pull request says it.
+    val isUnderWay = session.work?.let { !it.isLeft && it.reason == WorkReason.ChecksFailed } == true
+    if (session.forge.hasFailingChecks && !isUnderWay) {
         Badge(stringResource(R.string.tag_checks_failing), Tone.Bad)
+    }
+    when (session.workBadge) {
+        WorkKind.ReadyToMerge -> Badge(stringResource(R.string.tag_ready_to_merge), Tone.Good)
+        WorkKind.Merged -> Badge(stringResource(R.string.tag_merged), Tone.Merged)
+        else -> Unit
     }
     if (session.isStale) Badge(stringResource(R.string.tag_stale), Tone.Neutral)
     if (session.isArchived) Badge(stringResource(R.string.tag_archived), Tone.Neutral)
@@ -179,36 +184,50 @@ internal fun BadgeLine(modifier: Modifier = Modifier, content: @Composable () ->
 ) { content() }
 
 /**
- * Says nothing by itself: what it stands for is written beside it, or said by [SymbolAlone]. As on
- * the desktop, a status is square, and a state is round.
+ * What a mark looks like, as on the desktop: a status is round, one that is set aside is square, and one that
+ * waits for an approval is a padlock.
  */
+internal enum class DotShape { Round, Square, Lock }
+
+internal fun shapeOf(session: Session): DotShape = when {
+    session.isSetAside -> DotShape.Square
+    session.needsApproval -> DotShape.Lock
+    else -> DotShape.Round
+}
+
+/** Says nothing by itself: what it stands for is written beside it, or said by [SymbolAlone]. */
 @Composable
 internal fun Dot(
     color: Color,
     modifier: Modifier = Modifier,
     isOutline: Boolean = false,
-    isSquare: Boolean = false,
+    shape: DotShape = DotShape.Round,
     /** Of an outline: that of a guess. */
     isBroken: Boolean = false,
-) = Box(
-    modifier.size(10.dp).then(
-        if (isOutline) {
-            Modifier.drawBehind {
-                val width = 2.dp.toPx()
-                val dashes = if (isBroken) PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 2.dp.toPx())) else null
-                drawRoundRect(
-                    color,
-                    Offset(width / 2, width / 2),
-                    Size(size.width - width, size.height - width),
-                    CornerRadius(if (isSquare) 2.dp.toPx() else size.minDimension / 2),
-                    Stroke(width, pathEffect = dashes),
-                )
-            }
-        } else {
-            Modifier.background(color, if (isSquare) RoundedCornerShape(2.dp) else CircleShape)
-        },
-    ),
-)
+) = if (shape == DotShape.Lock) {
+    // Always filled, as no guess has it.
+    Icon(painterResource(R.drawable.ic_lock), contentDescription = null, modifier.size(10.dp), tint = color)
+} else {
+    Box(
+        modifier.size(10.dp).then(
+            if (isOutline) {
+                Modifier.drawBehind {
+                    val width = 2.dp.toPx()
+                    val dashes = if (isBroken) PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 2.dp.toPx())) else null
+                    drawRoundRect(
+                        color,
+                        Offset(width / 2, width / 2),
+                        Size(size.width - width, size.height - width),
+                        CornerRadius(if (shape == DotShape.Square) 2.dp.toPx() else size.minDimension / 2),
+                        Stroke(width, pathEffect = dashes),
+                    )
+                }
+            } else {
+                Modifier.background(color, if (shape == DotShape.Square) RoundedCornerShape(2.dp) else CircleShape)
+            },
+        ),
+    )
+}
 
 /** Parts of a whole, in a thin bar. None when there is nothing to show. */
 @Composable

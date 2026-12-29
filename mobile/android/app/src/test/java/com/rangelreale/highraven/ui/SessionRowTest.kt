@@ -35,6 +35,7 @@ import com.rangelreale.highraven.meaning.AttentionChoices
 import com.rangelreale.highraven.meaning.Checks
 import com.rangelreale.highraven.meaning.GroupLevel
 import com.rangelreale.highraven.meaning.ListLook
+import com.rangelreale.highraven.meaning.Needs
 import com.rangelreale.highraven.meaning.Progress
 import com.rangelreale.highraven.meaning.PullStatus
 import com.rangelreale.highraven.meaning.RepoStatus
@@ -52,6 +53,7 @@ import com.rangelreale.highraven.meaning.SessionSearch
 import com.rangelreale.highraven.meaning.SessionStatus
 import com.rangelreale.highraven.meaning.StatusKind
 import com.rangelreale.highraven.meaning.Texts
+import com.rangelreale.highraven.meaning.jsonObjectOf
 import com.rangelreale.highraven.meaning.obj
 import com.rangelreale.highraven.meaning.shownProgress
 import com.rangelreale.highraven.meaning.text
@@ -88,7 +90,6 @@ class SessionRowTest {
     private var isShown = false
 
     private val hidesAll = SessionLook(
-        state = Mark.Symbol,
         status = Mark.Symbol,
         project = Field.Hidden,
         account = Field.Hidden,
@@ -144,28 +145,44 @@ class SessionRowTest {
     private fun hasNot(text: String, vararg parts: String) = parts.forEach { assertFalse("$it: $text", it in text) }
 
     @Test
-    fun theStateAndTheStatusAreAlwaysSaid() {
-        for (state in Mark.entries) {
-            for (status in Mark.entries) {
-                val look = SessionLook(state = state, status = status)
-                has(said("claude:keys", look), "PR blocked")
-                has(said("claude:tests", look), "Working")
-                has(said("claude:search", look), "Needs input", "Beside that")
-            }
+    fun theStatusIsAlwaysSaid() {
+        for (status in Mark.entries) {
+            val look = SessionLook(status = status)
+            has(said("claude:keys", look), "Finished")
+            has(said("claude:tests", look), "Working")
+            has(said("claude:search", look), "Needs you")
         }
     }
 
-    /** Also when it says the same as the state, which is a symbol. TalkBack says a symbol as its label. */
     @Test
-    fun aStatusThatIsALabelIsAlwaysInWords() {
-        fun drawn(id: String, state: Mark, status: Mark): Bitmap {
-            show(sample(id), withAccounts(SessionLook(state = state, status = status)))
+    fun anApprovalHasWordsAndASymbolOfItsOwn() {
+        val asks = sample("claude:search")
+        val approval = asks.copy(needs = Needs("approval", tool = "Bash"))
+        for (status in Mark.entries) {
+            val how = withAccounts(SessionLook(status = status))
+            has(said(approval, how), "Needs approval")
+            hasNot(said(approval, how), "Needs you")
+        }
+        // The symbols differ too, not only what TalkBack says.
+        fun drawn(needs: Needs): Bitmap {
+            show(asks.copy(needs = needs), withAccounts(SessionLook(status = Mark.Symbol)))
             return picture()
         }
+        assertFalse(drawn(Needs("approval", "Go on?")).sameAs(drawn(Needs("question", "Go on?"))))
+    }
+
+    /** The desktop's circle and label too. TalkBack says a symbol as its label. */
+    @Test
+    fun aStatusIsInWordsUnlessItsLayoutHasOnlyTheSymbol() {
+        fun drawn(id: String, look: SessionLook): Bitmap {
+            show(sample(id), withAccounts(look))
+            return picture()
+        }
+        val both = SessionLook.fromJson(checkNotNull(jsonObjectOf("""{"status": "symbol_and_label"}""")))
         for (id in listOf("claude:tests", "claude:search")) {
-            val label = drawn(id, Mark.Label, Mark.Label)
-            assertTrue(id, label.sameAs(drawn(id, Mark.Symbol, Mark.Label)))
-            assertFalse(id, label.sameAs(drawn(id, Mark.Symbol, Mark.Symbol)))
+            val label = drawn(id, SessionLook(status = Mark.Label))
+            assertTrue(id, label.sameAs(drawn(id, both)))
+            assertFalse(id, label.sameAs(drawn(id, SessionLook(status = Mark.Symbol))))
         }
     }
 
@@ -205,17 +222,17 @@ class SessionRowTest {
         has(said("claude:links", count), "13 of 20 done, ~30 min left")
         // It is only of the work that follows a wait.
         val waits = sample("claude:links").let { it.copy(progress = it.progress?.copy(etaSeconds = 1800, after = "!123 merges")) }
-        has(said(waits, withAccounts(SessionLook())), "13/20 · ~30 min left after !123 merges · The pages about maps · 10 min")
-        has(said(waits, withAccounts(count)), "13 of 20 done, ~30 min left after !123 merges")
-        // The time left stands out from the rest of its line, but not once it is old.
+        has(said(waits, withAccounts(SessionLook())), "13/20 · ∞ + 30 min left after !123 merges · The pages about maps · 10 min")
+        has(said(waits, withAccounts(count)), "13 of 20 done, ∞ + 30 min left after !123 merges")
+        // The percentage and the time left stand out from the rest of their line, but not once they are old.
         fun marked(one: Session): List<String> {
             show(one, withAccounts(SessionLook()))
             return compose.onAllNodes(SemanticsMatcher("any") { true }, useUnmergedTree = true).fetchSemanticsNodes()
                 .flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }
                 .flatMap { text -> text.spanStyles.map { text.text.substring(it.start, it.end) } }
         }
-        assertEquals(listOf("~30 min left"), marked(sample("claude:links")))
-        assertEquals(listOf("~30 min left"), marked(waits))
+        assertEquals(listOf("~65%", "~30 min left"), marked(sample("claude:links")))
+        assertEquals(listOf("~65%", "∞ + 30 min left"), marked(waits))
         assertEquals(emptyList<String>(), marked(sample("claude:tests").copy(compactedAt = SampleBoard.now)))
         // Its own figure beside its list, but not one that was counted.
         val both = sample("claude:tests").copy(progress = Progress(percent = 70, isGuess = true), progressAt = sample("claude:links").progressAt)
@@ -224,7 +241,7 @@ class SessionRowTest {
         // After a compaction the pieces tell no percentage, and the rest is the report's.
         val lost = both.copy(progress = Progress(percent = 70, etaSeconds = 2400, now = "The indexes"), compactedAt = SampleBoard.now)
         has(said(lost, withAccounts(SessionLook())), "70%", "1/3 · ~30 min left · The indexes · 10 min")
-        assertEquals(listOf("~30 min left"), marked(lost))
+        assertEquals(listOf("70%", "~30 min left"), marked(lost))
         // Without a time of its own, the checks that run say the least that it takes.
         val links = sample("claude:links")
         val pull = PullStatus(state = "open", checks = Checks(running = 1, etaSeconds = 1700))
@@ -233,6 +250,147 @@ class SessionRowTest {
         for (id in listOf("claude:tests", "claude:colors", "claude:links")) {
             hasNot(said(id, SessionLook(progress = SessionLook.Progress.Hidden)), " done")
         }
+    }
+
+    @Test
+    fun withoutItsTextTheProgressIsTheBarAndTheNumbers() {
+        val numbers = SessionLook(progress = SessionLook.Progress.Numbers)
+        val tests = said("claude:tests", numbers)
+        has(tests, "1/3")
+        hasNot(tests, "Share the database")
+        has(said("claude:links", numbers), "13/20 · ~30 min left")
+        hasNot(said("claude:links", numbers), "The pages about maps", "10 min;")
+        val links = sample("claude:links")
+        val waits = links.copy(progress = links.progress?.copy(etaSeconds = 1800, after = "!123 merges"))
+        hasNot(said(waits, withAccounts(numbers)), "!123")
+        val share = links.copy(progress = Progress(percent = 60, isGuess = true, now = "The pages about maps"))
+        has(said(share, withAccounts(numbers)), "~60%")
+        // The step of a list hides the summary only where it shows.
+        val summed = sample("claude:tests").copy(summary = "The tests take half the time.")
+        hasNot(said(summed, withAccounts(SessionLook())), "half the time")
+        has(said(summed, withAccounts(numbers)), "half the time")
+        hasNot(said(summed, withAccounts(numbers.copy(summary = false))), "half the time")
+        assertEquals(1, bars().size)
+        // A time left alone has no bar, but it is worth its line.
+        val timed = links.copy(progress = Progress(etaSeconds = 2400, now = "The pages about maps"), summary = "")
+        has(said(timed, withAccounts(numbers)), "~30 min left")
+        hasNot(said(timed, withAccounts(numbers)), "The pages about maps")
+        assertEquals(0, bars().size)
+        // With only a text there is no line.
+        val texted = links.copy(progress = Progress(now = "The pages about maps"), summary = "")
+        has(said(texted, withAccounts(SessionLook())), "The pages about maps")
+        hasNot(said(texted, withAccounts(numbers)), "The pages about maps")
+        val line = hidesAll.copy(progress = SessionLook.Progress.Numbers)
+        assertEquals(height(texted, hidesAll), height(texted, line), 0f)
+        assertTrue(height(links, line) > height(texted, line))
+        assertTrue(height(timed, line) > height(texted, line))
+    }
+
+    private fun bars(): List<Float> =
+        compose.onAllNodesWithTag(BAR_TAG, useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot.width }
+
+    /** Whatever each line says, all bars of a list are as wide as each other. */
+    @Test
+    fun wideBarsAreAsWideAsEachOther() {
+        val links = sample("claude:links")
+        fun left(seconds: Int) = links.copy(progress = links.progress?.copy(etaSeconds = seconds))
+        fun boardWith(vararg sessions: Session) = SampleBoard.busy.copy(data = SampleBoard.busy.data.copy(sessions = sessions.toList()))
+        val tests = sample("claude:tests")
+        var board by mutableStateOf(boardWith(tests, left(1800)))
+        var look by mutableStateOf(SessionLook())
+        compose.setContent {
+            CompositionLocalProvider(LocalClock provides { SampleBoard.now }) {
+                HighRavenTheme { SessionsView(board, SessionListSettings(group = emptyList()), SessionSearch(), {}, {}, {}, look = look) }
+            }
+        }
+        fun width(): Float {
+            compose.waitForIdle()
+            val all = bars()
+            assertEquals(2, all.size)
+            assertEquals("$all", all[0], all[1], 0f)
+            return all[0]
+        }
+        val room = compose.onRoot().fetchSemanticsNode().boundsInRoot.width
+        val usual = width()
+        look = SessionLook(wideBars = true)
+        val half = width()
+        assertTrue("$half of $room", half in room * 0.4f..room * 0.5f)
+        look = SessionLook(progress = SessionLook.Progress.Numbers)
+        assertEquals(usual, width(), 0f)
+        look = SessionLook(progress = SessionLook.Progress.Numbers, wideBars = true)
+        val whole = width()
+        assertTrue("$whole of $room", whole > half)
+        // Wider numbers make all narrower, and they stay so while the list is open.
+        board = boardWith(tests, left(100 * 60 + 9 * 3600))
+        val narrower = width()
+        assertTrue("$narrower $whole", narrower < whole)
+        board = boardWith(tests, left(1800))
+        assertEquals(narrower, width(), 0f)
+        // Another look starts again.
+        look = SessionLook(wideBars = true)
+        assertEquals(half, width(), 0f)
+        look = SessionLook(progress = SessionLook.Progress.Numbers, wideBars = true)
+        assertEquals(whole, width(), 0f)
+    }
+
+    private fun promotion(etaSeconds: Int) = sample("claude:links").copy(
+        progress = Progress(percent = 10, isGuess = true, done = 2, total = 7, etaSeconds = etaSeconds, after = "the new checks pass"),
+        progressAt = SampleBoard.now,
+    )
+
+    private fun boundsOf(text: String) =
+        compose.onNode(hasText(text, substring = true), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+
+    private fun barBounds() = compose.onNodeWithTag(BAR_TAG, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+
+    /** The time left is not split between two lines beside the bar: it goes below, where there is more room. */
+    @Test
+    @Config(qualifiers = "w360dp-h780dp", fontScale = 1.35f)
+    fun numbersThatDoNotFitBesideTheBarAreBelowIt() {
+        for (progress in listOf(SessionLook.Progress.Line, SessionLook.Progress.Numbers)) {
+            val look = SessionLook(progress = progress)
+            val short = height(promotion(etaSeconds = 60), look)
+            val usual = barBounds()
+            assertTrue("$progress", boundsOf("2/7").left > usual.right)
+            val long = height(promotion(etaSeconds = 11 * 3600 + 58 * 60), look)
+            val bar = barBounds()
+            val words = boundsOf("2/7")
+            assertTrue("$progress: $words $bar", words.top >= bar.bottom)
+            assertEquals("$progress", bar.left, words.left, 0f)
+            assertTrue("$progress: one line", words.height < 1.5f * bar.height)
+            assertTrue("$progress: the percentage is beside the bar", boundsOf("10%").let { it.left > bar.right && it.top < bar.bottom })
+            assertTrue("$progress: $bar", bar.width > 2 * usual.width)
+            // The text beside the bar had two lines too.
+            if (progress == SessionLook.Progress.Line) assertEquals(short, long, 1f)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h780dp")
+    fun withTheUsualTextTheNumbersAreBesideTheBar() {
+        show(promotion(etaSeconds = 11 * 3600 + 58 * 60), ListLook())
+        assertTrue(boundsOf("2/7").left > barBounds().right)
+    }
+
+    /** With the largest text the time left can be wider than the row, and is still all there. */
+    @Test
+    @Config(qualifiers = "w320dp-h780dp", fontScale = 2f)
+    fun theTimeLeftIsNeverCut() {
+        show(promotion(etaSeconds = 11 * 3600 + 58 * 60), ListLook())
+        val words = boundsOf("2/7")
+        assertTrue(words.top >= barBounds().bottom)
+        assertTrue(words.height > barBounds().height * 1.5f)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h780dp", fontScale = 1.35f)
+    fun wideBarsKeepTheirWidthOverTheNumbers() {
+        val look = ListLook(SessionLook(wideBars = true))
+        show(promotion(etaSeconds = 60), look)
+        val beside = barBounds()
+        show(promotion(etaSeconds = 11 * 3600 + 58 * 60), look)
+        assertTrue(boundsOf("2/7").top >= barBounds().bottom)
+        assertEquals(beside.width, barBounds().width, 0f)
     }
 
     /** On the page of a session the two bars are apart, and a step that is done has not the color of the whole one. */
@@ -354,6 +512,21 @@ class SessionRowTest {
         hasNot(asking, "#42")
         has(said("claude:export", hidesAll), "5-hour limit, resets")
         assertTrue(said("claude:map", hidesAll).contains("possibly stuck", ignoreCase = true))
+    }
+
+    @Test
+    fun oneThatIsReadyToMergeSaysSo() {
+        val ready = sample("claude:invoice")
+        has(said(ready, withAccounts(hidesAll)), "Finished", "Ready to merge")
+        // It may still merge it.
+        hasNot(said(ready.copy(work = ready.work?.copy(isLeft = false)), withAccounts(hidesAll)), "Ready to merge")
+    }
+
+    @Test
+    fun oneThatFinishedWithAllMergedSaysSo() {
+        val merged = sample("claude:start")
+        has(said(merged, withAccounts(hidesAll)), "Finished", "Merged")
+        hasNot(said(merged.copy(work = null), withAccounts(hidesAll)), "Merged")
     }
 
     @Test
@@ -556,6 +729,10 @@ class SessionRowTest {
             colors().second
         }
         assertEquals(3, (grounds + plain.second).distinct().size)
+        // The rows of all lists can go without the edge.
+        ground = null
+        show(sample("claude:search"), ListLook(hidesAll, RowsLook(edges = false)))
+        assertEquals(plain.second to plain.second, colors())
     }
 
     /** From the rows of all lists down to each: the sessions of a group have the ground that their places give them. */

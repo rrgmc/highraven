@@ -74,7 +74,7 @@ Reply with one line in this form and nothing else:
 65% · 13/20 · 45m left%EVERY_PART% · Accounts page
 ```
 
-Keep this cheap: spend few tokens on it, and do not think it over for long. Go first by what you already know from this conversation. A little effort is fine when it makes the figures better, such as one or two quick commands with short output: the time now, or how far a build or a CI run is. Change nothing for it, wait for nothing, and run nothing that needs the user's approval. Roughly right is good enough. The time left matters most to the reader, so send it whenever work is left. The other parts are optional: send those that you have at hand and that make sense for this work, in this order, and leave out the others.
+Keep this cheap: spend few tokens on it, and do not think it over for long. Go first by what you already know from this conversation. A little effort is fine when it makes the figures better, such as one or two quick commands with short output: the time now, or how far a test run, a build or a CI run is. Change nothing for it, wait for nothing, and run nothing that needs the user's approval. Roughly right is good enough. The time left matters most to the reader, so send it whenever work is left. The other parts are optional: send those that you have at hand and that make sense for this work, in this order, and leave out the others.
 
 - `65%`: how much of the work that the user asked for is done, by time and not by steps: the time that it took so far, as a share of that and the time left together. After 2 hours with 40 minutes left it is 75%, also when 4 of 5 steps are done. Take the times from this conversation, such as how long commands and builds took, times of day, and the time between two reports, or from a quick look as above. Count waiting for a result, but neither a pause in which nothing ran nor a wait whose end nobody could know. When less time is left than in your last report, the figure is higher than it was there. With no such times, give a rough figure of your own, or leave it out when none comes to mind. All of it only when nothing is left.
 - `13/20`: how many steps are done of how many, only of the list of tasks that you keep in this session. High Raven shows it beside that list, so never count anything else, such as branches, pull requests, files or checks. Leave it out when you keep no such list, or no longer know how it stands, as after the context was compacted.
@@ -82,6 +82,7 @@ Keep this cheap: spend few tokens on it, and do not think it over for long. Go f
   - A wait whose end can be known counts, such as a CI run or a merge queue. Take a quick look when you do not know it: how long it has run, and how long the same took before.
   - A wait whose end nobody can know does not count, such as one for a review, for a person who merges, or for an answer of the user. While you wait for such a thing, give only the time of the work that follows, and say what it waits for in a few words, as `45m left after !123 merges`. High Raven then lets the time stand still. Leave out such a wait that comes later too, without naming it.
 %EVERY%- `Accounts page`: what you work on now, in a few words. When the time left covers much more than that, also say in a few words what comes after it, such as `Accounts page, then 6 more pages`: beside the current step alone, the time looks too long. When the time has an `after`, say here what the work after that wait is, and do not name the wait again.
+  - While a test run, a build or another command that takes minutes goes on, also one in the background, name it here with how far it is, such as `desktop tests 120/250, then iOS`. Take one quick look for that at the last lines of its output, or of the log file that it writes to. When they have no count, name only the command. Write this count only here, and never in the place of `13/20`. When the command has not begun, as it waits for others to end, say that: `desktop tests waiting for another build`. When you no longer know what you started, as after the context was compacted, look once at what still runs in the background, and leave this out when that tells you nothing.
 
 Plain text only: no list of the steps, no secrets, no file contents, no local folder paths (name the project or file instead). High Raven reads the line from your reply.
 
@@ -115,26 +116,41 @@ Only when the user gave an interval, such as `every 10 minutes`, or `stop`. Use 
 2. For an interval, create a recurring one whose prompt is exactly `%SIGN%%NAME%`, without the interval. Only when the user also wrote `forever`, the prompt is exactly `%SIGN%%NAME% forever`. The shortest interval is one minute.
 3. Only when the user also gave a duration, such as `for 2 hours`: run the command `date` once for the time now, and create a second task that runs once, not recurring, when the duration is over. Its prompt is exactly `%SIGN%%NAME% stop`.
 4. For an interval, reply as above, and do not mention the schedule: all of the reply is shown in High Raven. Only when it could not be set up, add one last line that says so.
-5. For `stop`, reply only with whether there was one to stop. One that is paused for an open question counts, and does not go on later.
+5. For `stop`, reply only with whether there was one to stop. One that is paused counts, and does not go on later.
 
 ## When the work is done
 
-Only when this skill was run as `%SIGN%%NAME%` with nothing after it, and nothing is left of the work that the user asked for: delete each scheduled task of this session whose prompt is exactly `%SIGN%%NAME%` or `%SIGN%%NAME% stop`, with CronList and CronDelete. Then reply as above, and do not mention the schedule. While a question of yours is still open, pause it instead, as that section says.
+Only when this skill was run as `%SIGN%%NAME%` with nothing after it, and nothing is left of the work that the user asked for: delete each scheduled task of this session whose prompt is exactly `%SIGN%%NAME%` or `%SIGN%%NAME% stop`, with CronList and CronDelete. Then reply as above, and do not mention the schedule. While a question of yours is still open, pause it instead, as the sections above say.
 
-Work is left while a step is still to do, while something runs in the background, or while the work waits for a result or for an answer that it needs to go on. An offer to do more, which the user has not taken up, is not work that is left. When you are not sure, leave the schedule as it is.
+Work is left while a step is still to do, while something runs in the background, or while the work waits for a result or for an answer that it needs to go on. An offer to do more, which the user has not taken up, is not work that is left. Work that can only wait pauses the schedule, as said above. When you are not sure, leave the schedule as it is.
 )");
 
 // The desktop app takes the box with the question away as soon as another prompt comes. So the
-// first scheduled report that finds one pauses the schedule: the next ones would do it again.
+// first scheduled report that finds one pauses the schedule: the next ones would do it again. One
+// that finds only a wait without a known end pauses it too: the next ones would say the same.
 const QString kQuestionText = QStringLiteral(R"(## When a question of yours is still open
 
 This report is no answer to it. When your last turn before this report, or before several reports in a row, ended with a question in the app's next-step box (the tool `mcp__ccd_turn__wrap_up` with an `ask`), and the user has not answered it since, the box is gone from the chat now. So put it back: call that tool once more, before your reply, with the same `ask`, word for word, and the same answers and other fields. Then reply as above, and do not write the question in the reply. In any other case do not call that tool for a report.
 
-Also pause the schedule then, as each scheduled report would take the box away again. Only when this skill was run as `%SIGN%%NAME%` or `%SIGN%%NAME% forever` with nothing after it, and before you put the box back: look with CronList for the recurring task of this session with exactly that prompt, note its cron line, and delete it with CronDelete. Leave one for `stop`. With no such task there is nothing to pause. Reply as above, as one that runs at no interval, and do not mention the pause.
+Also pause the schedule then, before you put the box back, as each scheduled report would take the box away again.
 
-It goes on with the next prompt of the user that is not for a report, whatever it says. When work is left after that prompt, or comes with it, the first thing you do in that turn is to create the task again with CronCreate, recurring, with the same cron line and the same prompt. Then do the work, and do not mention it. Do not create it when nothing is left to do, or when `%SIGN%%NAME% stop` or a new interval came meanwhile.
+## When the work can only wait
+
+Pause the schedule too when all that is left waits for something whose end nobody can know, such as a review, a person who merges, another session or a word from the user: each report would say the same as the last one. Do not pause it while there is something that you can do, while a command or a subagent of yours runs in the background, or while the wait is one whose end can be known, such as a CI run or a merge queue. A command that only watches for the thing that you wait for does not count as work.
+
+## Pausing the schedule
+
+Only when this skill was run as `%SIGN%%NAME%` or `%SIGN%%NAME% forever` with nothing after it: look with CronList for the recurring task of this session with exactly that prompt, note its cron line, and delete it with CronDelete. Leave one for `stop`. With no such task there is nothing to pause. Reply as above, as one that runs at no interval, and do not mention the pause.
+
+It goes on in the first turn that is not for a report and in which there is work that you can do, whether the user's prompt or something else began that turn. The first thing you do in that turn is to create the task again with CronCreate, recurring, with the same cron line and the same prompt. Then do the work, and do not mention it. A prompt that only has you wait on, such as `I will let you know`, or that only asks something, leaves it paused.%STILL% Do not create it when nothing is left to do, or when `%SIGN%%NAME% stop` or a new interval came meanwhile.
 
 )");
+
+// Any prompt of the user makes the last report out of date, and no other comes during a pause.
+const QString kStillText = QStringLiteral(
+    " That prompt made your last report out of date, so always end your reply to it with the report "
+    "again, on a line of its own that starts with `High Raven:`, such as `High Raven: 65% · 45m "
+    "left after !123 merges · Accounts page`.");
 
 // A scheduled prompt waits until the turn that runs is over, so a long one would say nothing.
 const QString kMilestoneText = QStringLiteral(R"(## At a milestone
@@ -145,7 +161,7 @@ This holds for all your work in this session while a scheduled task of it runs t
 High Raven: 65% · 13/20 · 45m left · Accounts page
 ```
 
-It has the same parts as above, without the interval. A milestone is a phase of the work that is finished, a pull request that was opened or merged, or a time left that has changed a lot. A single step of a list of tasks is none. Write at most one such line every few minutes, say nothing else about it, and stop with the schedule.
+It has the same parts as above, without the interval. A milestone is a phase of the work that is finished, a pull request that was opened or merged, the start or the end of a test run or a build that takes minutes, or a time left that has changed a lot. A single step of a list of tasks is none. Except for such a start or end, write at most one such line every few minutes. Say nothing else about it, and stop with the schedule.
 
 )");
 
@@ -195,6 +211,7 @@ QList<Part> partsOf(const QString &name, bool atIntervals)
         {"%EXCEPT%"_L1, u", except those for an interval and for an open question"_s},
         {"%EVERY_PART%"_L1, u" · every 10m"_s},
         {"%QUESTION%"_L1, kQuestionText},
+        {"%STILL%"_L1, isProgress ? kStillText : QString()}, // in the text of the one before
         {"%MILESTONES%"_L1, kMilestoneText},
         {"%EVERY%"_L1,
          u"- `every 10m`: the interval, only while a scheduled task of this session runs this "

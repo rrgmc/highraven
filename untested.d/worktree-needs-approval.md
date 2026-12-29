@@ -1,0 +1,1 @@
+- sanitizers: the timeline of a session keeps whether it waited for an approval. Look at `tst_sessiontimeline` and `tst_board`.

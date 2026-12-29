@@ -1,5 +1,7 @@
 #include "ui/data/SessionLook.h"
 
+#include "ui/data/OldSettings.h"
+
 #include <array>
 
 namespace highraven
@@ -17,17 +19,17 @@ struct Named {
 };
 
 // The values of each choice.
-constexpr auto valuesOf(SessionLook::Mark)
+constexpr auto valuesOf(SessionLook::Status)
 {
-    using enum SessionLook::Mark;
-    return std::array{Named{Label, "label"_L1}, Named{Symbol, "symbol"_L1}};
+    using enum SessionLook::Status;
+    return std::array{Named{Label, "label"_L1}, Named{Symbol, "symbol"_L1},
+                      Named{SymbolAndLabel, "symbol_and_label"_L1}};
 }
 
 constexpr auto valuesOf(SessionLook::Title)
 {
     using enum SessionLook::Title;
-    return std::array{Named{Beside, "beside"_L1}, Named{Below, "below"_L1},
-                      Named{BelowWithState, "below_with_state"_L1}};
+    return std::array{Named{Beside, "beside"_L1}, Named{Below, "below"_L1}};
 }
 
 constexpr auto valuesOf(SessionLook::Field)
@@ -45,7 +47,8 @@ constexpr auto valuesOf(SessionLook::Pills)
 constexpr auto valuesOf(SessionLook::Progress)
 {
     using enum SessionLook::Progress;
-    return std::array{Named{Line, "line"_L1}, Named{Count, "count"_L1}, Named{Hidden, "hidden"_L1}};
+    return std::array{Named{Line, "line"_L1}, Named{Numbers, "numbers"_L1},
+                      Named{Count, "count"_L1}, Named{Hidden, "hidden"_L1}};
 }
 
 constexpr auto valuesOf(SessionLook::Branches)
@@ -122,8 +125,8 @@ void forEachChoice(auto &look, Visit visit)
         visit("highlight"_L1, look.highlight);
         visit("spacing"_L1, look.spacing);
         visit("stripes"_L1, look.stripes);
+        visit("edges"_L1, look.edges);
     } else {
-        visit("state"_L1, look.state);
         visit("status"_L1, look.status);
         visit("title"_L1, look.title);
         visit("project"_L1, look.project);
@@ -132,12 +135,15 @@ void forEachChoice(auto &look, Visit visit)
         visit("machine"_L1, look.machine);
         visit("pills"_L1, look.pills);
         visit("progress"_L1, look.progress);
+        visit("progress_without_text"_L1, look.progressWithoutText);
+        visit("wide_bars"_L1, look.wideBars);
         visit("branches"_L1, look.branches);
         visit("pulls"_L1, look.pulls);
         visit("context"_L1, look.context);
         visit("summary"_L1, look.summary);
         visit("last_activity"_L1, look.lastActivity);
         visit("working_time"_L1, look.workingTime);
+        visit("equal_heights"_L1, look.equalHeights);
     }
 }
 
@@ -168,6 +174,12 @@ QJsonObject jsonOf(const Look &look, const QJsonObject &stored)
     return json;
 }
 
+// As this version saves it.
+QJsonObject currentLayout(const QJsonObject &json)
+{
+    return layoutWithTextChoice(layoutWithOneStatus(json));
+}
+
 } // namespace
 
 std::optional<int> SessionLook::mostBranches() const
@@ -188,14 +200,21 @@ std::optional<int> SessionLook::mostBranches() const
     return std::nullopt;
 }
 
+SymbolLook SessionLook::symbols() const
+{
+    using Mark = SymbolLook::Mark;
+    return {status == Status::Label ? Mark::Label : Mark::Symbol,
+            status == Status::Symbol ? Mark::Symbol : Mark::Label};
+}
+
 SessionLook SessionLook::fromJson(const QJsonObject &json)
 {
-    return lookFrom<SessionLook>(json);
+    return lookFrom<SessionLook>(currentLayout(json));
 }
 
 QJsonObject SessionLook::toJson(const QJsonObject &stored) const
 {
-    return jsonOf(*this, stored);
+    return jsonOf(*this, currentLayout(stored));
 }
 
 RowsLook RowsLook::fromJson(const QJsonObject &json)

@@ -53,7 +53,7 @@ import Testing
         #expect(StreamEvent(event: "weather", data: "{}") == nil)
         #expect(StreamEvent(event: "settings", data: "{}") == nil)
         // Nothing that is there is replaced by what was not read.
-        for event in ["session", "categories", "looks", "accounts", "forges", "notice", "handled"] {
+        for event in ["session", "categories", "looks", "accounts", "forges", "usage", "notice", "handled"] {
             #expect(StreamEvent(event: event, data: #"{"id""#) == nil, "\(event)")
         }
         #expect(StreamEvent(event: "session", data: #"{"state": "idle"}"#) == nil)
@@ -70,7 +70,7 @@ import Testing
             $0.machine = "laptop"
             $0.question = "Which one?"
             $0.reason = "question"
-            $0.status = SessionStatus(.pullBlocked, .conflict, pull: "https://github.com/example/shop/pull/8")
+            $0.status = WorkStatus(.pullBlocked, .conflict, pull: "https://github.com/example/shop/pull/8")
             $0.waitEventId = "e1"
         }
         let data = """

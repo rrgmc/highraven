@@ -106,7 +106,7 @@ private struct FadingGround: View {
 
 /// A session in a view: what the desktop's row has, in lines of their own (docs/mobile.md, "A session's
 /// row"). `list` says which parts it has. No look hides the title, a question, a failure, the badges that ask
-/// for a look, or the edge.
+/// for a look, or the edge, which only the rows of all lists can leave out.
 struct SessionRow: View {
     let session: Session
     let list: ListLook
@@ -121,7 +121,6 @@ struct SessionRow: View {
         RowLines {
             Flow {
                 StatusBadge(session: session, look: look)
-                if let after = session.statusAfterWork { AfterWorkBadge(status: after, look: look) }
                 AttentionBadges(session: session)
                 CountBadge(session: session, progress: look.progress, moment: moment)
                 AttentionIcons(session: session, moment: moment)
@@ -142,7 +141,7 @@ struct SessionRow: View {
                         .foregroundStyle(isFaded ? .secondary : .primary)
                     if let notice { NoticeBell(notice: notice, moment: moment) }
                 }
-                Doing(session: session, look: look, moment: moment)
+                Doing(session: session, list: list, moment: moment)
             }
             .layoutValue(key: RowLines.Part.self, value: .text)
 
@@ -159,14 +158,15 @@ struct SessionRow: View {
 
     /// A color at the row's beginning, for what the badges say too.
     private var edge: Color? {
+        if !list.rows.edges { return nil }
         if session.state == .error && !session.isLeftOut || isBlocked && !session.isApart { return Tone.bad.mark }
         return session.state == .needsInput && !session.isLeftOut ? Tone.attention.mark : nil
     }
 
     private var isBlocked: Bool {
-        if session.status.kind == .pullBlocked { return true }
-        // Not while a failed check waits beside the work: the session may fix it.
-        return session.forge.hasFailingChecks && session.statusAfterWork?.kind != .pullBlocked
+        // Not while the session goes on, as it may see to it.
+        if let work = session.work, work.kind == .pullBlocked { return work.isLeft }
+        return session.forge.hasFailingChecks
     }
 }
 
@@ -261,7 +261,8 @@ private struct NoticeBell: View {
 
     private var said: String {
         let age = notice.time.map { moment.isJustNow($0) ? "just now" : "\(moment.age($0)) ago" }
-        return [NoticeText.heading(kind: notice.kind), age ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
+        return [NoticeText.heading(kind: notice.kind, reason: notice.reason), age ?? ""]
+            .filter { !$0.isEmpty }.joined(separator: ", ")
     }
 }
 
@@ -297,8 +298,10 @@ private struct IconLine<Content: View>: View {
 /// summary, and stays below all the others, as it says why the session has its level.
 private struct Doing: View {
     let session: Session
-    let look: SessionLook
+    let list: ListLook
     let moment: Moment
+
+    private var look: SessionLook { list.look }
 
     var body: some View {
         if let failure = session.failureText(moment) {
@@ -312,11 +315,11 @@ private struct Doing: View {
                 .question, question, tint: waits ? Tone.attention.mark : .secondary,
                 ink: waits ? Color.primary : Color.secondary, lines: waits ? 4 : 2)
         } else {
-            let progress = look.progress == .line ? session.shownProgress(now: moment.now) : nil
+            let progress = look.progressLine(of: session, now: moment.now)
             if let progress {
-                ProgressLine(progress: progress, moment: moment)
+                ProgressLine(progress: progress, list: list, moment: moment)
             }
-            if look.summary, note == nil, !session.summary.isEmpty, progress?.hasTasks != true {
+            if look.showsSummary(below: progress), note == nil, !session.summary.isEmpty {
                 line(.summary, oneLine(session.summary), tint: .secondary, ink: Color.secondary)
             }
         }
@@ -343,27 +346,122 @@ private struct Doing: View {
     }
 }
 
-/// The bars where a percentage or the steps are known, and the words that say the same.
+/// The bars where a percentage or the steps are known, and the words that say the same, or only their numbers. Where
+/// the numbers do not fit beside the bar, as with large text, all but the percentage goes below it.
 private struct ProgressLine: View {
+    private static let usual = 60.0
+    private static let gap = 6.0
+
     let progress: ShownProgress
+    let list: ListLook
     let moment: Moment
+    @Environment(\.dynamicTypeSize) private var size
     /// From the line that the letters stand on to the bar, which so is at the middle of the small ones.
     @ScaledMetric(relativeTo: .subheadline) private var lift = 2.0
+
+    private var hasStep: Bool { list.look.progress == .line }
 
     var body: some View {
         IconLine(icon: .tasks, tint: .secondary) {
             if progress.percent != nil || !progress.steps.isEmpty {
-                ProgressBars(progress: progress, look: .row)
-                    .frame(width: 60)
-                    // One bar is 6 high, and stands that far above the line. Two are around the same middle.
-                    .alignmentGuide(.firstTextBaseline) { [lift] in $0[VerticalAlignment.center] + 3 + lift }
+                // The first one whose ideal width fits.
+                ViewThatFits(in: .horizontal) {
+                    beside
+                    below
+                }
+            } else {
+                words(progress.markedText(moment, hasStep: hasStep), lines: 2)
             }
-            Text(progress.markedText(moment))
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .atMost(2)
-                .accessibilityLabel(progress.spoken(moment))
         }
+    }
+
+    /// Its ideal width is what the numbers need in one line. The step after them may wrap.
+    private var beside: some View {
+        let isWide = list.look.wideBars
+        // What a list keeps for its widest numbers.
+        let kept = isWide && !hasStep ? list.numbersWidth : nil
+        let needed = max(WidestNumbers.width(of: progress, size: size), kept ?? 0)
+        // A wide bar has half of the line where the step is beside it.
+        let ideal = isWide && hasStep ? max(Self.usual, needed) : Self.usual
+        return HStack(alignment: .firstTextBaseline, spacing: Self.gap) {
+            bar.frame(minWidth: Self.usual, idealWidth: ideal, maxWidth: isWide ? .infinity : Self.usual)
+            words(progress.markedText(moment, hasStep: hasStep), lines: 2)
+                .frame(
+                    minWidth: kept == nil ? nil : needed, idealWidth: needed,
+                    maxWidth: kept == nil ? .infinity : needed, alignment: .leading
+                )
+                .layoutPriority(kept == nil ? 0 : 1)
+        }
+    }
+
+    /// One line of text, so that the row is no higher than with two beside the bar.
+    private var below: some View {
+        let parts = progress.markedParts(moment, hasStep: hasStep)
+        let isWide = list.look.wideBars
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: parts.share == nil && !isWide ? 0 : Self.gap) {
+                bar.frame(minWidth: Self.usual, maxWidth: .infinity)
+                // Without a percentage it only makes the line as high as the others.
+                Text(parts.share ?? AttributedString("\u{200B}"))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    // All wide bars of a list have half of the line.
+                    .frame(maxWidth: isWide ? .infinity : nil, alignment: .leading)
+                    .layoutPriority(isWide ? 0 : 1)
+                    .accessibilityHidden(true)
+            }
+            words(parts.rest, lines: 1)
+        }
+    }
+
+    private var bar: some View {
+        ProgressBars(progress: progress, look: .row)
+            // One bar is 6 high, and stands that far above the line. Two are around the same middle.
+            .alignmentGuide(.firstTextBaseline) { [lift] in $0[VerticalAlignment.center] + 3 + lift }
+    }
+
+    private func words(_ text: AttributedString, lines: Int) -> some View {
+        Text(text)
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .atMost(lines)
+            .accessibilityLabel(progress.spoken(moment, hasStep: hasStep))
+    }
+}
+
+/// Of one list, for wide bars without the text beside them: what its widest numbers need. The bars then all end at
+/// one place. While the list is open they only get shorter, so that a session that begins or ends does not move them
+/// each time.
+@MainActor
+final class WidestNumbers {
+    private var look: SessionLook?
+    private var size: DynamicTypeSize?
+    private var width = 0.0
+
+    /// The look of the list with that width. Every row counts, and not only those in sight.
+    func measured(
+        _ list: ListLook, for rows: [SessionList.Row], moment: Moment, size: DynamicTypeSize
+    ) -> ListLook {
+        let look = list.look
+        if !look.wideBars || look.progress != .numbers { return list }
+        if self.look != look || self.size != size { (self.look, self.size, width) = (look, size, 0) }
+        for case .session(let session, _) in rows {
+            guard let progress = look.progressLine(of: session, now: moment.now) else { continue }
+            width = max(width, Self.width(of: progress, size: size))
+        }
+        var measured = list
+        measured.numbersWidth = width
+        return measured
+    }
+
+    /// Of its numbers in one line.
+    static func width(of progress: ShownProgress, size: DynamicTypeSize) -> Double {
+        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(size))
+        let usual = UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: traits)
+        // The numbers that stand out are the widest.
+        let font = UIFont.systemFont(ofSize: usual.pointSize, weight: .semibold)
+        return (progress.numbers as NSString).size(withAttributes: [.font: font]).width.rounded(.up)
     }
 }
 

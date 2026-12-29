@@ -78,7 +78,7 @@
     },
     {
       "name": "the status as it is written",
-      "input": {"search": "ready to", "session": {"id": "claude:a", "state": "finished", "status": {"kind": "ready_to_merge"}}},
+      "input": {"search": "finish", "session": {"id": "claude:a", "state": "finished", "status": {"kind": "finished"}}},
       "expected": true
     },
     {
@@ -86,6 +86,14 @@
       "input": {
         "search": "may need",
         "session": {"id": "claude:a", "state": "needs_input", "state_confidence": "inferred", "status": {"kind": "needs_you"}}
+      },
+      "expected": true
+    },
+    {
+      "name": "an approval as it is written",
+      "input": {
+        "search": "needs approval",
+        "session": {"id": "claude:a", "state": "needs_input", "status": {"kind": "needs_you"}, "needs": {"reason": "approval", "tool": "Bash"}}
       },
       "expected": true
     },

@@ -27,6 +27,79 @@
       }
     },
     {
+      "name": "projects go by their short names",
+      "why": "Two with the same one stay two groups, in the order of their whole names.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {},
+        "sessions": [
+          {"id": "a", "state": "working", "project": "example/zoo", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "b", "state": "working", "project": "sample/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "c", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "d", "state": "working", "project": "notes", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"}
+        ]
+      },
+      "expected": {
+        "count": 4,
+        "needs_input": 0,
+        "list": [
+          {"group": "project", "value": "notes", "label": "notes", "path": "project=notes", "count": 1, "list": ["d"]},
+          {"group": "project", "value": "example/shop", "label": "shop", "path": "project=example%2Fshop", "count": 1, "list": ["c"]},
+          {"group": "project", "value": "sample/shop", "label": "shop", "path": "project=sample%2Fshop", "count": 1, "list": ["b"]},
+          {"group": "project", "value": "example/zoo", "label": "zoo", "path": "project=example%2Fzoo", "count": 1, "list": ["a"]}
+        ]
+      }
+    },
+    {
+      "name": "projects with a text of their own",
+      "why": "It shows in the heading as in the pill, and the order goes by it. An icon alone, or a text that does not show, leaves the short name. A machine keeps its name.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": ["project", "machine"]},
+        "looks": [
+          {"field": "project", "value": "example/shop", "shows": "text", "text": "Web shop"},
+          {"field": "project", "value": "example/site", "shows": "icon", "icon": "lucide:globe"},
+          {"field": "project", "value": "example/api", "shows": "name", "icon": "lucide:server", "text": "Server"},
+          {"field": "machine", "value": "laptop", "shows": "text", "text": "LT"}
+        ],
+        "sessions": [
+          {"id": "a", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "b", "state": "working", "project": "example/site", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "c", "state": "working", "project": "example/api", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"}
+        ]
+      },
+      "expected": {
+        "count": 3,
+        "needs_input": 0,
+        "list": [
+          {
+            "group": "project",
+            "value": "example/api",
+            "label": "api",
+            "path": "project=example%2Fapi",
+            "count": 1,
+            "list": [{"group": "machine", "value": "laptop", "label": "laptop", "path": "project=example%2Fapi/machine=laptop", "count": 1, "list": ["c"]}]
+          },
+          {
+            "group": "project",
+            "value": "example/site",
+            "label": "site",
+            "path": "project=example%2Fsite",
+            "count": 1,
+            "list": [{"group": "machine", "value": "laptop", "label": "laptop", "path": "project=example%2Fsite/machine=laptop", "count": 1, "list": ["b"]}]
+          },
+          {
+            "group": "project",
+            "value": "example/shop",
+            "label": "Web shop",
+            "path": "project=example%2Fshop",
+            "count": 1,
+            "list": [{"group": "machine", "value": "laptop", "label": "laptop", "path": "project=example%2Fshop/machine=laptop", "count": 1, "list": ["a"]}]
+          }
+        ]
+      }
+    },
+    {
       "name": "no groups",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
@@ -48,7 +121,7 @@
       "expected": {
         "count": 1,
         "needs_input": 0,
-        "list": [{"group": "project", "value": "example/shop", "label": "example/shop", "path": "project=example%2Fshop", "count": 1, "list": ["a"]}]
+        "list": [{"group": "project", "value": "example/shop", "label": "shop", "path": "project=example%2Fshop", "count": 1, "list": ["a"]}]
       }
     },
     {
@@ -138,7 +211,7 @@
               {
                 "group": "project",
                 "value": "example/shop",
-                "label": "example/shop",
+                "label": "shop",
                 "path": "category=Work/project=example%2Fshop",
                 "count": 2,
                 "list": [
@@ -242,17 +315,18 @@
       }
     },
     {
-      "name": "states go by their own order",
-      "why": "A finished turn is idle, and a state that is not known here is unknown.",
+      "name": "a session without a status is grouped by its state",
+      "why": "A state that is not known here is unknown.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "settings": {"group": ["state"]},
+        "settings": {"group": ["status"]},
         "sessions": [
           {"id": "ended", "state": "ended", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "idle", "state": "idle", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "unknown", "state": "unknown", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "finished", "state": "finished", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "background", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "on-ci", "state": "background", "wait_pr": "ci", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "working", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "error", "state": "error", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "needs_input", "state": "needs_input", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
@@ -260,24 +334,26 @@
         ]
       },
       "expected": {
-        "count": 9,
+        "count": 10,
         "needs_input": 1,
         "list": [
           {
-            "group": "state",
-            "value": "needs_input",
-            "label": "Needs input",
-            "path": "state=needs_input",
+            "group": "status",
+            "value": "needs_you",
+            "label": "Needs you",
+            "path": "status=needs_you",
             "count": 1,
             "needs_input": 1,
             "list": ["needs_input"]
           },
-          {"group": "state", "value": "error", "label": "Error", "path": "state=error", "count": 1, "list": ["error"]},
-          {"group": "state", "value": "working", "label": "Working", "path": "state=working", "count": 1, "list": ["working"]},
-          {"group": "state", "value": "background", "label": "Background", "path": "state=background", "count": 1, "list": ["background"]},
-          {"group": "state", "value": "idle", "label": "Idle", "path": "state=idle", "count": 2, "list": ["finished", "idle"]},
-          {"group": "state", "value": "ended", "label": "Ended", "path": "state=ended", "count": 1, "list": ["ended"]},
-          {"group": "state", "value": "unknown", "label": "Unknown", "path": "state=unknown", "count": 2, "list": ["dreaming", "unknown"]}
+          {"group": "status", "value": "failed", "label": "Failed", "path": "status=failed", "count": 1, "list": ["error"]},
+          {"group": "status", "value": "working", "label": "Working", "path": "status=working", "count": 1, "list": ["working"]},
+          {"group": "status", "value": "background", "label": "Background", "path": "status=background", "count": 1, "list": ["background"]},
+          {"group": "status", "value": "waiting", "label": "Waiting", "path": "status=waiting", "count": 1, "list": ["on-ci"]},
+          {"group": "status", "value": "finished", "label": "Finished", "path": "status=finished", "count": 1, "list": ["finished"]},
+          {"group": "status", "value": "idle", "label": "Idle", "path": "status=idle", "count": 1, "list": ["idle"]},
+          {"group": "status", "value": "ended", "label": "Ended", "path": "status=ended", "count": 1, "list": ["ended"]},
+          {"group": "status", "value": "unknown", "label": "Unknown", "path": "status=unknown", "count": 2, "list": ["dreaming", "unknown"]}
         ]
       }
     },
@@ -320,52 +396,36 @@
             "status": {"kind": "waiting"}
           },
           {
-            "id": "ready_to_archive",
+            "id": "failed",
             "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
-            "status": {"kind": "ready_to_archive"}
+            "status": {"kind": "failed"}
           },
           {
-            "id": "merged",
+            "id": "finished",
             "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
-            "status": {"kind": "merged"}
+            "status": {"kind": "finished"}
           },
           {
-            "id": "not_landed",
+            "id": "background",
             "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
-            "status": {"kind": "not_landed"}
+            "status": {"kind": "background"}
           },
           {
-            "id": "your_turn",
+            "id": "set_aside",
             "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
-            "status": {"kind": "your_turn"}
-          },
-          {
-            "id": "ready_to_merge",
-            "state": "finished",
-            "project": "example/shop",
-            "machine": "laptop",
-            "last_event_at": "2026-12-18T11:55:00.000Z",
-            "status": {"kind": "ready_to_merge"}
-          },
-          {
-            "id": "pr_blocked",
-            "state": "finished",
-            "project": "example/shop",
-            "machine": "laptop",
-            "last_event_at": "2026-12-18T11:55:00.000Z",
-            "status": {"kind": "pr_blocked"}
+            "status": {"kind": "set_aside"}
           },
           {
             "id": "needs_you",
@@ -379,40 +439,24 @@
         ]
       },
       "expected": {
-        "count": 12,
+        "count": 10,
         "needs_input": 0,
         "list": [
           {"group": "status", "value": "needs_you", "label": "Needs you", "path": "status=needs_you", "count": 1, "list": ["needs_you"]},
-          {"group": "status", "value": "pr_blocked", "label": "PR blocked", "path": "status=pr_blocked", "count": 1, "list": ["pr_blocked"]},
-          {
-            "group": "status",
-            "value": "ready_to_merge",
-            "label": "Ready to merge",
-            "path": "status=ready_to_merge",
-            "count": 1,
-            "list": ["ready_to_merge"]
-          },
-          {"group": "status", "value": "your_turn", "label": "Draft or no checks", "path": "status=your_turn", "count": 1, "list": ["your_turn"]},
-          {"group": "status", "value": "not_landed", "label": "Not landed", "path": "status=not_landed", "count": 1, "list": ["not_landed"]},
-          {
-            "group": "status",
-            "value": "ready_to_archive",
-            "label": "Ready to archive",
-            "path": "status=ready_to_archive",
-            "count": 1,
-            "list": ["ready_to_archive"]
-          },
-          {"group": "status", "value": "merged", "label": "Merged", "path": "status=merged", "count": 1, "list": ["merged"]},
-          {"group": "status", "value": "waiting", "label": "Waiting", "path": "status=waiting", "count": 1, "list": ["waiting"]},
+          {"group": "status", "value": "failed", "label": "Failed", "path": "status=failed", "count": 1, "list": ["failed"]},
           {"group": "status", "value": "working", "label": "Working", "path": "status=working", "count": 1, "list": ["working"]},
+          {"group": "status", "value": "background", "label": "Background", "path": "status=background", "count": 1, "list": ["background"]},
+          {"group": "status", "value": "waiting", "label": "Waiting", "path": "status=waiting", "count": 1, "list": ["waiting"]},
+          {"group": "status", "value": "finished", "label": "Finished", "path": "status=finished", "count": 1, "list": ["finished"]},
           {"group": "status", "value": "idle", "label": "Idle", "path": "status=idle", "count": 1, "list": ["idle"]},
+          {"group": "status", "value": "set_aside", "label": "Set aside", "path": "status=set_aside", "count": 1, "list": ["set_aside"]},
           {"group": "status", "value": "ended", "label": "Ended", "path": "status=ended", "count": 1, "list": ["ended"]},
           {"group": "status", "value": "unknown", "label": "Unknown", "path": "status=unknown", "count": 1, "list": ["unknown"]}
         ]
       }
     },
     {
-      "name": "a session is in the group of its status, not of the second one",
+      "name": "a pull request changes no group by status",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": ["status"]},
@@ -424,7 +468,7 @@
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
             "status": {"kind": "working"},
-            "status_after_work": {"kind": "pr_blocked", "reason": "conflict", "pull": "https://github.com/example/shop/pull/8"}
+            "work": {"kind": "pr_blocked", "reason": "conflict", "pull": "https://github.com/example/shop/pull/8"}
           },
           {
             "id": "b",
@@ -432,7 +476,8 @@
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
-            "status": {"kind": "pr_blocked", "reason": "conflict", "pull": "https://github.com/example/shop/pull/9"}
+            "status": {"kind": "finished"},
+            "work": {"kind": "pr_blocked", "reason": "conflict", "pull": "https://github.com/example/shop/pull/9", "left": true}
           }
         ]
       },
@@ -440,8 +485,8 @@
         "count": 2,
         "needs_input": 0,
         "list": [
-          {"group": "status", "value": "pr_blocked", "label": "PR blocked", "path": "status=pr_blocked", "count": 1, "list": ["b"]},
-          {"group": "status", "value": "working", "label": "Working", "path": "status=working", "count": 1, "list": ["a"]}
+          {"group": "status", "value": "working", "label": "Working", "path": "status=working", "count": 1, "list": ["a"]},
+          {"group": "status", "value": "finished", "label": "Finished", "path": "status=finished", "count": 1, "list": ["b"]}
         ]
       }
     },
@@ -542,7 +587,7 @@
         "needs_input": 1,
         "list": [
           {"group": "project", "value": "", "label": "(no project)", "path": "project=", "count": 1, "needs_input": 1, "list": ["b"]},
-          {"group": "project", "value": "example/shop", "label": "example/shop", "path": "project=example%2Fshop", "count": 1, "list": ["a"]}
+          {"group": "project", "value": "example/shop", "label": "shop", "path": "project=example%2Fshop", "count": 1, "list": ["a"]}
         ]
       }
     },
@@ -618,7 +663,7 @@
           {
             "group": "project",
             "value": "team a/café (old)~1_*+&=%",
-            "label": "team a/café (old)~1_*+&=%",
+            "label": "café (old)~1_*+&=%",
             "path": "project=team%20a%2Fcaf%C3%A9%20%28old%29~1_%2A%2B%26%3D%25",
             "count": 1,
             "list": [
@@ -669,7 +714,7 @@
           {
             "group": "project",
             "value": "example/shop",
-            "label": "example/shop",
+            "label": "shop",
             "path": "project=example%2Fshop",
             "count": 4,
             "needs_input": 2,
@@ -2280,44 +2325,28 @@
             "status": {"kind": "waiting"}
           },
           {
-            "id": "merged",
+            "id": "finished",
             "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
-            "status": {"kind": "merged"}
+            "status": {"kind": "finished"}
           },
           {
-            "id": "not_landed",
+            "id": "background",
             "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
-            "status": {"kind": "not_landed"}
+            "status": {"kind": "background"}
           },
           {
-            "id": "your_turn",
+            "id": "set_aside",
             "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
-            "status": {"kind": "your_turn"}
-          },
-          {
-            "id": "ready_to_merge",
-            "state": "finished",
-            "project": "example/shop",
-            "machine": "laptop",
-            "last_event_at": "2026-12-18T11:55:00.000Z",
-            "status": {"kind": "ready_to_merge"}
-          },
-          {
-            "id": "pr_blocked",
-            "state": "finished",
-            "project": "example/shop",
-            "machine": "laptop",
-            "last_event_at": "2026-12-18T11:55:00.000Z",
-            "status": {"kind": "pr_blocked"}
+            "status": {"kind": "set_aside"}
           },
           {
             "id": "needs_you",
@@ -2330,9 +2359,9 @@
         ]
       },
       "expected": {
-        "count": 10,
+        "count": 8,
         "needs_input": 0,
-        "list": ["needs_you", "pr_blocked", "ready_to_merge", "your_turn", "not_landed", "merged", "waiting", "working", "idle", "ended"]
+        "list": ["needs_you", "working", "background", "waiting", "finished", "idle", "set_aside", "ended"]
       }
     },
     {
@@ -2355,7 +2384,7 @@
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
-            "status": {"kind": "merged"}
+            "status": {"kind": "finished"}
           }
         ]
       },
@@ -2379,10 +2408,10 @@
           {"id": "failed", "state": "error", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:51:00.000Z"}
         ]
       },
-      "expected": {"count": 3, "needs_input": 2, "list": ["asks", "failed", "guess"]}
+      "expected": {"count": 3, "needs_input": 2, "list": ["asks", "guess", "failed"]}
     },
     {
-      "name": "order: status goes by the status, not by the second one",
+      "name": "order: a pull request changes no order by status",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": [], "order": "status"},
@@ -2393,8 +2422,8 @@
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:59:00.000Z",
-            "status": {"kind": "idle"},
-            "status_after_work": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/8"}
+            "status": {"kind": "finished"},
+            "work": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/8"}
           },
           {
             "id": "b",
@@ -2403,7 +2432,7 @@
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
             "status": {"kind": "working"},
-            "status_after_work": {"kind": "pr_blocked", "pull": "https://github.com/example/shop/pull/9"}
+            "work": {"kind": "pr_blocked", "pull": "https://github.com/example/shop/pull/9"}
           },
           {
             "id": "c",
@@ -2415,7 +2444,7 @@
           }
         ]
       },
-      "expected": {"count": 3, "needs_input": 0, "list": ["c", "b", "a"]}
+      "expected": {"count": 3, "needs_input": 0, "list": ["b", "c", "a"]}
     },
     {
       "name": "order: finishes soonest",
@@ -2569,7 +2598,7 @@
             "last_event_at": "2026-12-18T11:40:00.000Z",
             "title": "delta",
             "started_at": "2026-12-18T11:40:00.000Z",
-            "status": {"kind": "pr_blocked"}
+            "status": {"kind": "failed"}
           }
         ]
       },
@@ -2619,7 +2648,7 @@
             "last_event_at": "2026-12-18T11:40:00.000Z",
             "title": "delta",
             "started_at": "2026-12-18T11:40:00.000Z",
-            "status": {"kind": "pr_blocked"}
+            "status": {"kind": "failed"}
           }
         ]
       },
@@ -2669,7 +2698,7 @@
             "last_event_at": "2026-12-18T11:40:00.000Z",
             "title": "delta",
             "started_at": "2026-12-18T11:40:00.000Z",
-            "status": {"kind": "pr_blocked"}
+            "status": {"kind": "failed"}
           }
         ]
       },
@@ -2719,7 +2748,7 @@
             "last_event_at": "2026-12-18T11:40:00.000Z",
             "title": "delta",
             "started_at": "2026-12-18T11:40:00.000Z",
-            "status": {"kind": "pr_blocked"}
+            "status": {"kind": "failed"}
           }
         ]
       },
@@ -2769,7 +2798,7 @@
             "last_event_at": "2026-12-18T11:40:00.000Z",
             "title": "delta",
             "started_at": "2026-12-18T11:40:00.000Z",
-            "status": {"kind": "pr_blocked"}
+            "status": {"kind": "failed"}
           }
         ]
       },
@@ -2819,7 +2848,7 @@
             "last_event_at": "2026-12-18T11:40:00.000Z",
             "title": "delta",
             "started_at": "2026-12-18T11:40:00.000Z",
-            "status": {"kind": "pr_blocked"}
+            "status": {"kind": "failed"}
           }
         ]
       },
@@ -2869,7 +2898,7 @@
             "last_event_at": "2026-12-18T11:40:00.000Z",
             "title": "delta",
             "started_at": "2026-12-18T11:40:00.000Z",
-            "status": {"kind": "pr_blocked"}
+            "status": {"kind": "failed"}
           }
         ]
       },
@@ -2919,7 +2948,7 @@
             "last_event_at": "2026-12-18T11:40:00.000Z",
             "title": "delta",
             "started_at": "2026-12-18T11:40:00.000Z",
-            "status": {"kind": "pr_blocked"}
+            "status": {"kind": "failed"}
           }
         ]
       },
@@ -3052,7 +3081,7 @@
     },
     {
       "name": "finished: first, in the order of their status",
-      "why": "Finished is merged, idle or ended.",
+      "why": "Those that are finished, idle or ended.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": [], "order": "status", "finished": "first"},
@@ -3090,12 +3119,12 @@
             "status": {"kind": "needs_you"}
           },
           {
-            "id": "merged",
+            "id": "finished",
             "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
-            "status": {"kind": "merged"}
+            "status": {"kind": "finished"}
           },
           {
             "id": "set_aside",
@@ -3114,16 +3143,16 @@
             "status": {"kind": "working"}
           },
           {
-            "id": "not_landed",
+            "id": "background",
             "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
-            "status": {"kind": "not_landed"}
+            "status": {"kind": "background"}
           }
         ]
       },
-      "expected": {"count": 8, "needs_input": 0, "list": ["merged", "idle", "ended", "needs_you", "not_landed", "set_aside", "waiting", "working"]}
+      "expected": {"count": 8, "needs_input": 0, "list": ["finished", "idle", "ended", "needs_you", "working", "background", "waiting", "set_aside"]}
     },
     {
       "name": "finished: last, in the order of their status",
@@ -3164,12 +3193,12 @@
             "status": {"kind": "needs_you"}
           },
           {
-            "id": "merged",
+            "id": "finished",
             "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
-            "status": {"kind": "merged"}
+            "status": {"kind": "finished"}
           },
           {
             "id": "set_aside",
@@ -3188,16 +3217,16 @@
             "status": {"kind": "working"}
           },
           {
-            "id": "not_landed",
+            "id": "background",
             "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
-            "status": {"kind": "not_landed"}
+            "status": {"kind": "background"}
           }
         ]
       },
-      "expected": {"count": 8, "needs_input": 0, "list": ["needs_you", "not_landed", "set_aside", "waiting", "working", "merged", "idle", "ended"]}
+      "expected": {"count": 8, "needs_input": 0, "list": ["needs_you", "working", "background", "waiting", "set_aside", "finished", "idle", "ended"]}
     },
     {
       "name": "finished: an unknown place is that of their status",
@@ -3238,12 +3267,12 @@
             "status": {"kind": "needs_you"}
           },
           {
-            "id": "merged",
+            "id": "finished",
             "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
-            "status": {"kind": "merged"}
+            "status": {"kind": "finished"}
           },
           {
             "id": "set_aside",
@@ -3262,16 +3291,16 @@
             "status": {"kind": "working"}
           },
           {
-            "id": "not_landed",
+            "id": "background",
             "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
-            "status": {"kind": "not_landed"}
+            "status": {"kind": "background"}
           }
         ]
       },
-      "expected": {"count": 8, "needs_input": 0, "list": ["needs_you", "not_landed", "set_aside", "merged", "waiting", "working", "idle", "ended"]}
+      "expected": {"count": 8, "needs_input": 0, "list": ["needs_you", "working", "background", "waiting", "finished", "idle", "set_aside", "ended"]}
     },
     {
       "name": "finished: does not count with another order",
@@ -3345,7 +3374,7 @@
             "last_event_at": "2026-12-18T11:40:00.000Z",
             "title": "delta",
             "started_at": "2026-12-18T11:40:00.000Z",
-            "status": {"kind": "pr_blocked"}
+            "status": {"kind": "failed"}
           }
         ]
       },
@@ -3367,12 +3396,12 @@
             "status": {"kind": "working"}
           },
           {
-            "id": "merged",
+            "id": "finished",
             "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
-            "status": {"kind": "merged"}
+            "status": {"kind": "finished"}
           },
           {"id": "asks", "state": "needs_input", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {
@@ -3385,7 +3414,7 @@
           }
         ]
       },
-      "expected": {"count": 4, "needs_input": 1, "list": ["asks", "merged", "working", "ended"]}
+      "expected": {"count": 4, "needs_input": 1, "list": ["asks", "finished", "working", "ended"]}
     },
     {
       "name": "finished: first, but the archived ones stay last",
@@ -3399,7 +3428,7 @@
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
-            "status": {"kind": "merged"},
+            "status": {"kind": "finished"},
             "archived": true
           },
           {
@@ -3500,7 +3529,7 @@
         "settings": {
           "group": [],
           "order": "last_activity",
-          "filter": {"project": {"include": ["shop", "site"]}, "state": {"include": ["working"]}, "machine": {"include": ["laptop"]}}
+          "filter": {"project": {"include": ["shop", "site"]}, "status": {"include": ["working"]}, "machine": {"include": ["laptop"]}}
         },
         "sessions": [
           {
@@ -3567,7 +3596,7 @@
       "name": "filter: an exclusion in another field",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "settings": {"group": [], "order": "last_activity", "filter": {"project": {"include": ["shop"]}, "state": {"exclude": ["ended"]}}},
+        "settings": {"group": [], "order": "last_activity", "filter": {"project": {"include": ["shop"]}, "status": {"exclude": ["ended"]}}},
         "sessions": [
           {
             "id": "a",
@@ -3740,10 +3769,10 @@
       "expected": {"count": 1, "needs_input": 0, "list": ["b"]}
     },
     {
-      "name": "filter: idle takes a finished turn too",
+      "name": "filter: idle takes no finished turn",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "settings": {"group": [], "order": "last_activity", "filter": {"state": {"include": ["idle"]}}},
+        "settings": {"group": [], "order": "last_activity", "filter": {"status": {"include": ["idle"]}}},
         "sessions": [
           {"id": "background", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "ended", "state": "ended", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
@@ -3755,14 +3784,13 @@
           {"id": "zzz", "state": "dreaming", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"}
         ]
       },
-      "expected": {"count": 2, "needs_input": 0, "list": ["finished", "idle"]}
+      "expected": {"count": 1, "needs_input": 0, "list": ["idle"]}
     },
     {
-      "name": "filter: finished takes one without a prompt too",
-      "why": "Both read as one state.",
+      "name": "filter: finished takes none without a prompt",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "settings": {"group": [], "order": "last_activity", "filter": {"state": {"include": ["finished"]}}},
+        "settings": {"group": [], "order": "last_activity", "filter": {"status": {"include": ["finished"]}}},
         "sessions": [
           {"id": "background", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "ended", "state": "ended", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
@@ -3774,13 +3802,13 @@
           {"id": "zzz", "state": "dreaming", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"}
         ]
       },
-      "expected": {"count": 2, "needs_input": 0, "list": ["finished", "idle"]}
+      "expected": {"count": 1, "needs_input": 0, "list": ["finished"]}
     },
     {
       "name": "filter: without the idle ones",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "settings": {"group": [], "order": "last_activity", "filter": {"state": {"exclude": ["idle"]}}},
+        "settings": {"group": [], "order": "last_activity", "filter": {"status": {"exclude": ["idle"]}}},
         "sessions": [
           {"id": "background", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "ended", "state": "ended", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
@@ -3792,13 +3820,13 @@
           {"id": "zzz", "state": "dreaming", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"}
         ]
       },
-      "expected": {"count": 6, "needs_input": 1, "list": ["background", "ended", "error", "needs_input", "working", "zzz"]}
+      "expected": {"count": 7, "needs_input": 1, "list": ["background", "ended", "error", "finished", "needs_input", "working", "zzz"]}
     },
     {
-      "name": "filter: finished but not idle is nothing",
+      "name": "filter: finished but not idle",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "settings": {"group": [], "order": "last_activity", "filter": {"state": {"include": ["finished"], "exclude": ["idle"]}}},
+        "settings": {"group": [], "order": "last_activity", "filter": {"status": {"include": ["finished"], "exclude": ["idle"]}}},
         "sessions": [
           {"id": "background", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "ended", "state": "ended", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
@@ -3810,13 +3838,13 @@
           {"id": "zzz", "state": "dreaming", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"}
         ]
       },
-      "expected": {"count": 0, "needs_input": 0, "list": []}
+      "expected": {"count": 1, "needs_input": 0, "list": ["finished"]}
     },
     {
-      "name": "filter: a state that is not known here",
+      "name": "filter: a status that is not known here",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "settings": {"group": [], "order": "last_activity", "filter": {"state": {"include": ["unknown"]}}},
+        "settings": {"group": [], "order": "last_activity", "filter": {"status": {"include": ["unknown"]}}},
         "sessions": [
           {"id": "background", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "ended", "state": "ended", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
@@ -3831,11 +3859,11 @@
       "expected": {"count": 1, "needs_input": 0, "list": ["zzz"]}
     },
     {
-      "name": "filter: a state of a newer version lets nothing in",
+      "name": "filter: a status of a newer version lets nothing in",
       "why": "The session with that state is read as unknown.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "settings": {"group": [], "order": "last_activity", "filter": {"state": {"include": ["dreaming"]}}},
+        "settings": {"group": [], "order": "last_activity", "filter": {"status": {"include": ["dreaming"]}}},
         "sessions": [
           {"id": "background", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "ended", "state": "ended", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
@@ -3850,10 +3878,10 @@
       "expected": {"count": 0, "needs_input": 0, "list": []}
     },
     {
-      "name": "filter: a state of a newer version keeps nothing out",
+      "name": "filter: a status of a newer version keeps nothing out",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "settings": {"group": [], "order": "last_activity", "filter": {"state": {"exclude": ["dreaming"]}}},
+        "settings": {"group": [], "order": "last_activity", "filter": {"status": {"exclude": ["dreaming"]}}},
         "sessions": [
           {"id": "background", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "ended", "state": "ended", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
@@ -3871,7 +3899,7 @@
       "name": "filter: a guessed wait needs input",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "settings": {"group": [], "order": "last_activity", "filter": {"state": {"include": ["needs_input"]}}},
+        "settings": {"group": [], "order": "last_activity", "filter": {"status": {"include": ["needs_you"]}}},
         "sessions": [
           {
             "id": "a",
@@ -3886,24 +3914,10 @@
       "expected": {"count": 1, "needs_input": 1, "list": ["a"]}
     },
     {
-      "name": "filter: only what needs input, without what is set aside",
-      "input": {
-        "now": "2026-12-18T12:00:00.000Z",
-        "settings": {"group": [], "order": "last_activity", "needs_input_first": false, "filter": {"state": {"include": ["needs_input"]}}},
-        "sessions": [
-          {"id": "asks", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z", "status": {"kind": "needs_you"}},
-          {"id": "aside", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:54:00.000Z", "status": {"kind": "set_aside"}},
-          {"id": "failed", "state": "error", "project": "example/shop", "last_event_at": "2026-12-18T11:53:00.000Z", "status": {"kind": "set_aside"}},
-          {"id": "works", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:52:00.000Z", "status": {"kind": "working"}}
-        ]
-      },
-      "expected": {"count": 1, "needs_input": 1, "list": ["asks"]}
-    },
-    {
       "name": "filter: only what needs me, without what is set aside",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "settings": {"group": [], "order": "last_activity", "needs_input_first": false, "filter": {"state": {"include": ["error", "Needs_Input"]}}},
+        "settings": {"group": [], "order": "last_activity", "needs_input_first": false, "filter": {"status": {"include": ["failed", "Needs_You"]}}},
         "sessions": [
           {"id": "asks", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z", "status": {"kind": "needs_you"}},
           {"id": "aside", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:54:00.000Z", "status": {"kind": "set_aside"}},
@@ -3914,33 +3928,87 @@
       "expected": {"count": 1, "needs_input": 1, "list": ["asks"]}
     },
     {
-      "name": "filter: what needs input and others, with what is set aside",
-      "why": "It stays in a list that is not only for what needs me.",
+      "name": "filter: only approvals",
+      "why": "A guess is none, and one that is set aside is not one that needs me.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "settings": {"group": [], "order": "last_activity", "needs_input_first": false, "filter": {"state": {"include": ["needs_input", "working"]}}},
+        "settings": {"group": [], "order": "last_activity", "needs_input_first": false, "filter": {"status": {"include": ["Needs_Approval"]}}},
         "sessions": [
-          {"id": "asks", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z", "status": {"kind": "needs_you"}},
-          {"id": "aside", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:54:00.000Z", "status": {"kind": "set_aside"}},
-          {"id": "failed", "state": "error", "project": "example/shop", "last_event_at": "2026-12-18T11:53:00.000Z", "status": {"kind": "set_aside"}},
-          {"id": "works", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:52:00.000Z", "status": {"kind": "working"}}
+          {"id": "approval", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z", "status": {"kind": "needs_you"}, "needs": {"reason": "approval", "tool": "Bash"}},
+          {"id": "question", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:54:00.000Z", "status": {"kind": "needs_you"}, "needs": {"reason": "question", "message": "Which one?"}},
+          {"id": "plan", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:53:00.000Z", "status": {"kind": "needs_you"}, "needs": {"reason": "plan", "tool": "ExitPlanMode"}},
+          {"id": "guess", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:52:00.000Z", "status": {"kind": "needs_you"}, "needs": {"reason": "approval", "tool": "Bash"}, "state_confidence": "inferred"},
+          {"id": "aside", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:51:00.000Z", "status": {"kind": "set_aside"}, "needs": {"reason": "approval", "tool": "Bash"}},
+          {"id": "works", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:50:00.000Z", "status": {"kind": "working"}}
         ]
       },
-      "expected": {"count": 3, "needs_input": 1, "list": ["asks", "aside", "works"]}
+      "expected": {"count": 1, "needs_input": 1, "list": ["approval"]}
     },
     {
-      "name": "filter: without a state, one that is set aside goes by its state",
+      "name": "filter: needs you, with the approvals",
+      "why": "An approval is a part of it, so filters from before it was told apart mean the same.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "settings": {"group": [], "order": "last_activity", "needs_input_first": false, "filter": {"state": {"exclude": ["needs_input"]}}},
+        "settings": {"group": [], "order": "last_activity", "needs_input_first": false, "filter": {"status": {"include": ["needs_you"]}}},
         "sessions": [
-          {"id": "asks", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z", "status": {"kind": "needs_you"}},
-          {"id": "aside", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:54:00.000Z", "status": {"kind": "set_aside"}},
-          {"id": "failed", "state": "error", "project": "example/shop", "last_event_at": "2026-12-18T11:53:00.000Z", "status": {"kind": "set_aside"}},
-          {"id": "works", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:52:00.000Z", "status": {"kind": "working"}}
+          {"id": "approval", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z", "status": {"kind": "needs_you"}, "needs": {"reason": "approval", "tool": "Bash"}},
+          {"id": "question", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:54:00.000Z", "status": {"kind": "needs_you"}, "needs": {"reason": "question", "message": "Which one?"}},
+          {"id": "plan", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:53:00.000Z", "status": {"kind": "needs_you"}, "needs": {"reason": "plan", "tool": "ExitPlanMode"}},
+          {"id": "guess", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:52:00.000Z", "status": {"kind": "needs_you"}, "needs": {"reason": "approval", "tool": "Bash"}, "state_confidence": "inferred"},
+          {"id": "aside", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:51:00.000Z", "status": {"kind": "set_aside"}, "needs": {"reason": "approval", "tool": "Bash"}},
+          {"id": "works", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:50:00.000Z", "status": {"kind": "working"}}
         ]
       },
-      "expected": {"count": 2, "needs_input": 0, "list": ["failed", "works"]}
+      "expected": {"count": 4, "needs_input": 4, "list": ["approval", "question", "plan", "guess"]}
+    },
+    {
+      "name": "filter: needs you, but not the approvals",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": [], "order": "last_activity", "needs_input_first": false, "filter": {"status": {"include": ["needs_you"], "exclude": ["needs_approval"]}}},
+        "sessions": [
+          {"id": "approval", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z", "status": {"kind": "needs_you"}, "needs": {"reason": "approval", "tool": "Bash"}},
+          {"id": "question", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:54:00.000Z", "status": {"kind": "needs_you"}, "needs": {"reason": "question", "message": "Which one?"}},
+          {"id": "plan", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:53:00.000Z", "status": {"kind": "needs_you"}, "needs": {"reason": "plan", "tool": "ExitPlanMode"}},
+          {"id": "guess", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:52:00.000Z", "status": {"kind": "needs_you"}, "needs": {"reason": "approval", "tool": "Bash"}, "state_confidence": "inferred"},
+          {"id": "aside", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:51:00.000Z", "status": {"kind": "set_aside"}, "needs": {"reason": "approval", "tool": "Bash"}},
+          {"id": "works", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:50:00.000Z", "status": {"kind": "working"}}
+        ]
+      },
+      "expected": {"count": 3, "needs_input": 3, "list": ["question", "plan", "guess"]}
+    },
+    {
+      "name": "filter: approvals and others, with what is set aside",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": [], "order": "last_activity", "needs_input_first": false, "filter": {"status": {"include": ["needs_approval", "working"]}}},
+        "sessions": [
+          {"id": "approval", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z", "status": {"kind": "needs_you"}, "needs": {"reason": "approval", "tool": "Bash"}},
+          {"id": "question", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:54:00.000Z", "status": {"kind": "needs_you"}, "needs": {"reason": "question", "message": "Which one?"}},
+          {"id": "plan", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:53:00.000Z", "status": {"kind": "needs_you"}, "needs": {"reason": "plan", "tool": "ExitPlanMode"}},
+          {"id": "guess", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:52:00.000Z", "status": {"kind": "needs_you"}, "needs": {"reason": "approval", "tool": "Bash"}, "state_confidence": "inferred"},
+          {"id": "aside", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:51:00.000Z", "status": {"kind": "set_aside"}, "needs": {"reason": "approval", "tool": "Bash"}},
+          {"id": "works", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:50:00.000Z", "status": {"kind": "working"}}
+        ]
+      },
+      "expected": {"count": 3, "needs_input": 1, "list": ["approval", "aside", "works"]}
+    },
+    {
+      "name": "filter: no approvals, with what is set aside",
+      "why": "As without needs_you: only set_aside leaves it out.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": [], "order": "last_activity", "needs_input_first": false, "filter": {"status": {"exclude": ["needs_approval"]}}},
+        "sessions": [
+          {"id": "approval", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z", "status": {"kind": "needs_you"}, "needs": {"reason": "approval", "tool": "Bash"}},
+          {"id": "question", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:54:00.000Z", "status": {"kind": "needs_you"}, "needs": {"reason": "question", "message": "Which one?"}},
+          {"id": "plan", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:53:00.000Z", "status": {"kind": "needs_you"}, "needs": {"reason": "plan", "tool": "ExitPlanMode"}},
+          {"id": "guess", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:52:00.000Z", "status": {"kind": "needs_you"}, "needs": {"reason": "approval", "tool": "Bash"}, "state_confidence": "inferred"},
+          {"id": "aside", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:51:00.000Z", "status": {"kind": "set_aside"}, "needs": {"reason": "approval", "tool": "Bash"}},
+          {"id": "works", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:50:00.000Z", "status": {"kind": "working"}}
+        ]
+      },
+      "expected": {"count": 5, "needs_input": 3, "list": ["question", "plan", "guess", "aside", "works"]}
     },
     {
       "name": "filter: needs you, without what is set aside",
@@ -3958,7 +4026,7 @@
     },
     {
       "name": "filter: needs you and others, with what is set aside",
-      "why": "What is set aside stays in the lists that it was in.",
+      "why": "What is set aside stays in the lists that it was in. One that failed was in none of these.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": [], "order": "last_activity", "needs_input_first": false, "filter": {"status": {"include": ["needs_you", "working"]}}},
@@ -3969,7 +4037,7 @@
           {"id": "works", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:52:00.000Z", "status": {"kind": "working"}}
         ]
       },
-      "expected": {"count": 4, "needs_input": 1, "list": ["asks", "aside", "failed", "works"]}
+      "expected": {"count": 3, "needs_input": 1, "list": ["asks", "aside", "works"]}
     },
     {
       "name": "filter: needs you and others, but not what is set aside",
@@ -4047,7 +4115,7 @@
           {
             "group": "project",
             "value": "example/shop",
-            "label": "example/shop",
+            "label": "shop",
             "path": "project=example%2Fshop",
             "count": 4,
             "needs_input": 1,
@@ -4063,26 +4131,26 @@
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": ["status"], "order": "last_activity"},
         "sessions": [
-          {"id": "merged", "state": "finished", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z", "status": {"kind": "merged"}},
+          {"id": "finished", "state": "finished", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z", "status": {"kind": "finished"}},
           {"id": "aside", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:54:00.000Z", "status": {"kind": "set_aside"}},
-          {"id": "branch", "state": "finished", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z", "status": {"kind": "not_landed"}}
+          {"id": "works", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z", "status": {"kind": "working"}}
         ]
       },
       "expected": {
         "count": 3,
         "needs_input": 0,
         "list": [
-          {"group": "status", "value": "not_landed", "label": "Not landed", "path": "status=not_landed", "count": 1, "list": ["branch"]},
-          {"group": "status", "value": "set_aside", "label": "Set aside", "path": "status=set_aside", "count": 1, "list": ["aside"]},
-          {"group": "status", "value": "merged", "label": "Merged", "path": "status=merged", "count": 1, "list": ["merged"]}
+          {"group": "status", "value": "working", "label": "Working", "path": "status=working", "count": 1, "list": ["works"]},
+          {"group": "status", "value": "finished", "label": "Finished", "path": "status=finished", "count": 1, "list": ["finished"]},
+          {"group": "status", "value": "set_aside", "label": "Set aside", "path": "status=set_aside", "count": 1, "list": ["aside"]}
         ]
       }
     },
     {
-      "name": "filter: by status, not by the second one",
+      "name": "filter: by status, whatever the pull requests say",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "settings": {"group": [], "order": "last_activity", "filter": {"status": {"include": ["pr_blocked"]}}},
+        "settings": {"group": [], "order": "last_activity", "filter": {"status": {"include": ["finished"]}}},
         "sessions": [
           {
             "id": "a",
@@ -4091,7 +4159,7 @@
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
             "status": {"kind": "working"},
-            "status_after_work": {"kind": "pr_blocked", "pull": "https://github.com/example/shop/pull/8"}
+            "work": {"kind": "pr_blocked", "pull": "https://github.com/example/shop/pull/8"}
           },
           {
             "id": "b",
@@ -4099,11 +4167,12 @@
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
-            "status": {"kind": "pr_blocked", "pull": "https://github.com/example/shop/pull/9"}
+            "status": {"kind": "finished"},
+            "work": {"kind": "pr_blocked", "pull": "https://github.com/example/shop/pull/9", "left": true}
           },
           {
             "id": "c",
-            "state": "finished",
+            "state": "idle",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
@@ -4117,7 +4186,7 @@
       "name": "filter: without a status",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "settings": {"group": [], "order": "last_activity", "filter": {"status": {"exclude": ["pr_blocked", "idle"]}}},
+        "settings": {"group": [], "order": "last_activity", "filter": {"status": {"exclude": ["finished", "idle"]}}},
         "sessions": [
           {
             "id": "a",
@@ -4126,7 +4195,7 @@
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
             "status": {"kind": "working"},
-            "status_after_work": {"kind": "pr_blocked", "pull": "https://github.com/example/shop/pull/8"}
+            "work": {"kind": "pr_blocked", "pull": "https://github.com/example/shop/pull/8"}
           },
           {
             "id": "b",
@@ -4134,11 +4203,12 @@
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
-            "status": {"kind": "pr_blocked", "pull": "https://github.com/example/shop/pull/9"}
+            "status": {"kind": "finished"},
+            "work": {"kind": "pr_blocked", "pull": "https://github.com/example/shop/pull/9", "left": true}
           },
           {
             "id": "c",
-            "state": "finished",
+            "state": "idle",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
@@ -4355,6 +4425,85 @@
       "expected": {"count": 5, "needs_input": 0, "list": ["ahead", "exact", "just over", "old", "never"]}
     },
     {
+      "name": "filter: active now",
+      "why": "A turn or a subagent, unless it may be stuck. A task of its own counts for exactly 10 minutes after the last event. A wait on CI alone is the forge's work.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": [], "order": "last_activity", "filter": {"active": {"include": ["now"]}}},
+        "sessions": [
+          {"id": "turn", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:45:00.000Z"},
+          {"id": "stuck", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:30:00.000Z", "stuck": true},
+          {"id": "stale", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:29:00.000Z", "stale": true},
+          {"id": "subagent", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:28:00.000Z", "subagents": 1},
+          {"id": "stuck subagent", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:10:00.000Z", "subagents": 1, "stuck": true},
+          {"id": "task", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:50:00.000Z", "background": true},
+          {"id": "silent task", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:49:59.999Z", "background": true},
+          {"id": "task and ci", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z", "background": true, "wait_pr": "ci"},
+          {"id": "only ci", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:59:00.000Z", "wait_pr": "ci"},
+          {"id": "asks", "state": "needs_input", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:58:00.000Z", "subagents": 1},
+          {"id": "failed", "state": "error", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:57:00.000Z"},
+          {"id": "done", "state": "finished", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:56:00.000Z"},
+          {"id": "over", "state": "ended", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:54:00.000Z"}
+        ]
+      },
+      "expected": {"count": 4, "needs_input": 0, "list": ["task and ci", "task", "turn", "subagent"]}
+    },
+    {
+      "name": "filter: not active now",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": [], "order": "last_activity", "filter": {"active": {"exclude": ["now"]}}},
+        "sessions": [
+          {"id": "turn", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:45:00.000Z"},
+          {"id": "stuck", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:30:00.000Z", "stuck": true},
+          {"id": "stale", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:29:00.000Z", "stale": true},
+          {"id": "subagent", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:28:00.000Z", "subagents": 1},
+          {"id": "stuck subagent", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:10:00.000Z", "subagents": 1, "stuck": true},
+          {"id": "task", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:50:00.000Z", "background": true},
+          {"id": "silent task", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:49:59.999Z", "background": true},
+          {"id": "task and ci", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z", "background": true, "wait_pr": "ci"},
+          {"id": "only ci", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:59:00.000Z", "wait_pr": "ci"},
+          {"id": "asks", "state": "needs_input", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:58:00.000Z", "subagents": 1},
+          {"id": "failed", "state": "error", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:57:00.000Z"},
+          {"id": "done", "state": "finished", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:56:00.000Z"},
+          {"id": "over", "state": "ended", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:54:00.000Z"}
+        ]
+      },
+      "expected": {"count": 9, "needs_input": 1, "list": ["only ci", "asks", "failed", "done", "over", "silent task", "stuck", "stale", "stuck subagent"]}
+    },
+    {
+      "name": "filter: active now, by a report of its progress",
+      "why": "A task that is silent for longer is active while the last report still says something of now.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": [], "order": "last_activity", "filter": {"active": {"include": ["now"]}}},
+        "sessions": [
+          {"id": "at an interval", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:35:00.000Z", "background": true, "progress": {"percent": 40, "every_seconds": 1800}, "progress_at": "2026-12-18T11:35:00.000Z"},
+          {"id": "one left out", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:34:00.000Z", "background": true, "progress": {"percent": 40, "every_seconds": 1800}, "progress_at": "2026-12-18T11:00:00.000Z"},
+          {"id": "time left", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:33:00.000Z", "background": true, "progress": {"percent": 40, "eta_seconds": 3600}, "progress_at": "2026-12-18T11:33:00.000Z"},
+          {"id": "time over", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:32:00.000Z", "background": true, "progress": {"percent": 40, "eta_seconds": 600}, "progress_at": "2026-12-18T11:32:00.000Z"},
+          {"id": "says no time", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:31:00.000Z", "background": true, "progress": {"percent": 40}, "progress_at": "2026-12-18T11:31:00.000Z"},
+          {"id": "all done", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:30:00.000Z", "background": true, "progress": {"percent": 100, "every_seconds": 3600}, "progress_at": "2026-12-18T11:30:00.000Z"},
+          {"id": "waits for a merge", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:29:00.000Z", "background": true, "progress": {"percent": 40, "eta_seconds": 3600, "after": "#12 merges"}, "progress_at": "2026-12-18T11:29:00.000Z"},
+          {"id": "asked since", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:28:00.000Z", "background": true, "my_prompt_at": "2026-12-18T11:28:00.000Z", "progress": {"percent": 40, "eta_seconds": 7200}, "progress_at": "2026-12-18T11:27:00.000Z"},
+          {"id": "report and ci", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:26:00.000Z", "wait_pr": "ci", "progress": {"percent": 40, "eta_seconds": 7200}, "progress_at": "2026-12-18T11:26:00.000Z"}
+        ]
+      },
+      "expected": {"count": 2, "needs_input": 0, "list": ["at an interval", "time left"]}
+    },
+    {
+      "name": "filter: active now, of a newer version",
+      "why": "A value that is not known here lets nothing in.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": [], "order": "last_activity", "filter": {"active": {"include": ["soon"]}}},
+        "sessions": [
+          {"id": "turn", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:45:00.000Z"}
+        ]
+      },
+      "expected": {"count": 0, "needs_input": 0, "list": []}
+    },
+    {
       "name": "filter: ended ones show and archived ones do not",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
@@ -4412,7 +4561,7 @@
     },
     {
       "name": "filter: only the archived ones",
-      "why": "Without other states, nothing else shows.",
+      "why": "Without other statuses, nothing else shows.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": [], "order": "last_activity", "archived": true, "archived_only": true},
@@ -4449,49 +4598,11 @@
       "expected": {"count": 3, "needs_input": 0, "list": ["d", "e", "f"]}
     },
     {
-      "name": "filter: only the archived ones and an included agent state",
-      "why": "Archived is a work status, so the agent state narrows the archived ones too.",
-      "input": {
-        "now": "2026-12-18T12:00:00.000Z",
-        "settings": {"group": [], "order": "last_activity", "archived": true, "archived_only": true, "filter": {"state": {"include": ["working"]}}},
-        "sessions": [
-          {"id": "a", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
-          {"id": "b", "state": "ended", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
-          {"id": "c", "state": "idle", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
-          {
-            "id": "d",
-            "state": "working",
-            "project": "example/shop",
-            "machine": "laptop",
-            "last_event_at": "2026-12-18T11:55:00.000Z",
-            "archived": true
-          },
-          {
-            "id": "e",
-            "state": "ended",
-            "project": "example/shop",
-            "machine": "laptop",
-            "last_event_at": "2026-12-18T11:55:00.000Z",
-            "archived": true
-          },
-          {
-            "id": "f",
-            "state": "idle",
-            "project": "example/shop",
-            "machine": "laptop",
-            "last_event_at": "2026-12-18T11:55:00.000Z",
-            "archived": true
-          }
-        ]
-      },
-      "expected": {"count": 1, "needs_input": 0, "list": ["d"]}
-    },
-    {
-      "name": "filter: only the archived ones without those of an excluded state",
+      "name": "filter: only the archived ones without those of an excluded status",
       "why": "An exclusion counts for the archived ones too.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "settings": {"group": [], "order": "last_activity", "archived": true, "archived_only": true, "filter": {"state": {"exclude": ["ended"]}}},
+        "settings": {"group": [], "order": "last_activity", "archived": true, "archived_only": true, "filter": {"status": {"exclude": ["ended"]}}},
         "sessions": [
           {"id": "a", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "b", "state": "ended", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
@@ -4525,11 +4636,11 @@
       "expected": {"count": 2, "needs_input": 0, "list": ["d", "f"]}
     },
     {
-      "name": "filter: only the archived ones, with an included and an excluded state",
-      "why": "Both narrow the archived ones.",
+      "name": "filter: only the archived ones, with an included and an excluded status",
+      "why": "Those with the included status show with the archived ones, and the exclusion counts for all.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "settings": {"group": [], "order": "last_activity", "archived": true, "archived_only": true, "filter": {"state": {"include": ["working"], "exclude": ["ended"]}}},
+        "settings": {"group": [], "order": "last_activity", "archived": true, "archived_only": true, "filter": {"status": {"include": ["working"], "exclude": ["ended"]}}},
         "sessions": [
           {"id": "a", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "b", "state": "ended", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
@@ -4560,11 +4671,11 @@
           }
         ]
       },
-      "expected": {"count": 1, "needs_input": 0, "list": ["d"]}
+      "expected": {"count": 3, "needs_input": 0, "list": ["a", "d", "f"]}
     },
     {
       "name": "filter: only the archived ones, narrowed by another field",
-      "why": "Only the work statuses are alternatives to the archived ones.",
+      "why": "Only the statuses are alternatives to the archived ones.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": [], "order": "last_activity", "archived": true, "archived_only": true, "filter": {"machine": {"include": ["desktop"]}}},
@@ -4655,14 +4766,14 @@
     },
     {
       "name": "filter: only the archived ones and those with an included status",
-      "why": "Archived is then one of the work statuses asked for, so an archived session shows whatever its own.",
+      "why": "Archived is then one of the statuses asked for, so an archived session shows whatever its own.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": [], "order": "last_activity", "archived": true, "archived_only": true, "filter": {"status": {"include": ["working"]}}},
         "sessions": [
           {"id": "works", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z", "status": {"kind": "working"}},
-          {"id": "merged", "state": "finished", "project": "example/shop", "last_event_at": "2026-12-18T11:54:00.000Z", "status": {"kind": "merged"}},
-          {"id": "old", "state": "ended", "project": "example/shop", "last_event_at": "2026-12-18T11:53:00.000Z", "status": {"kind": "merged"}, "archived": true}
+          {"id": "finished", "state": "finished", "project": "example/shop", "last_event_at": "2026-12-18T11:54:00.000Z", "status": {"kind": "finished"}},
+          {"id": "old", "state": "ended", "project": "example/shop", "last_event_at": "2026-12-18T11:53:00.000Z", "status": {"kind": "ended"}, "archived": true}
         ]
       },
       "expected": {"count": 2, "needs_input": 0, "list": ["works", "old"]}
@@ -4674,9 +4785,9 @@
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": ["status"], "order": "last_activity", "archived": true},
         "sessions": [
-          {"id": "old", "state": "ended", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z", "status": {"kind": "merged"}, "archived": true},
+          {"id": "old", "state": "ended", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z", "status": {"kind": "ended"}, "archived": true},
           {"id": "muted", "state": "finished", "project": "example/shop", "last_event_at": "2026-12-18T11:54:00.000Z", "status": {"kind": "idle"}, "archived": true, "attention": {"level": "muted", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": true}},
-          {"id": "merged", "state": "finished", "project": "example/shop", "last_event_at": "2026-12-18T11:53:00.000Z", "status": {"kind": "merged"}},
+          {"id": "finished", "state": "finished", "project": "example/shop", "last_event_at": "2026-12-18T11:53:00.000Z", "status": {"kind": "finished"}},
           {"id": "ended", "state": "ended", "project": "example/shop", "last_event_at": "2026-12-18T11:52:00.000Z", "status": {"kind": "ended"}}
         ]
       },
@@ -4684,7 +4795,7 @@
         "count": 4,
         "needs_input": 0,
         "list": [
-          {"group": "status", "value": "merged", "label": "Merged", "path": "status=merged", "count": 1, "list": ["merged"]},
+          {"group": "status", "value": "finished", "label": "Finished", "path": "status=finished", "count": 1, "list": ["finished"]},
           {"group": "status", "value": "ended", "label": "Ended", "path": "status=ended", "count": 1, "list": ["ended"]},
           {"group": "status", "value": "hidden", "label": "Hidden", "path": "status=hidden", "count": 2, "list": ["old", "muted"]}
         ]
@@ -4696,7 +4807,7 @@
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": [], "order": "status", "needs_input_first": false, "archived": true},
         "sessions": [
-          {"id": "old", "state": "finished", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z", "status": {"kind": "merged"}, "archived": true},
+          {"id": "old", "state": "finished", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z", "status": {"kind": "finished"}, "archived": true},
           {"id": "ended", "state": "ended", "project": "example/shop", "last_event_at": "2026-12-18T11:52:00.000Z", "status": {"kind": "ended"}}
         ]
       },
@@ -4706,7 +4817,7 @@
       "name": "filter: groups are made of what is left",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "settings": {"group": ["project"], "order": "last_activity", "filter": {"state": {"exclude": ["ended"]}}},
+        "settings": {"group": ["project"], "order": "last_activity", "filter": {"status": {"exclude": ["ended"]}}},
         "sessions": [
           {"id": "a", "state": "working", "project": "shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "b", "state": "ended", "project": "site", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"}

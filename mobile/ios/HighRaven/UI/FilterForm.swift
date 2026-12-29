@@ -12,20 +12,13 @@ enum FormTab: Hashable {
 /// The form of every type of view: its filter in two tabs, how things go and where, and after them a tab for
 /// what the type has of its own. Each tab has a scroll of its own.
 struct FilterForm<Own: View>: View {
-    /// When the values are other ones as a whole.
-    private struct Source: Hashable {
-        var collector: Fingerprint?
-        var isLive: Bool
-        var hasArchived: Bool
-    }
-
     let state: BoardState
     @Binding var filter: SessionFilter
     /// Of the sessions alone. It stands among the states.
     var archived: Binding<Choice>?
     /// Of the last tab.
     let ownTitle: String
-    @State var chosen = FormTab.filter(.state)
+    @State var chosen = FormTab.filter(.status)
     @ViewBuilder var own: Own
     /// Nil until the form is there.
     @State private var offered: OfferedValues?
@@ -34,7 +27,7 @@ struct FilterForm<Own: View>: View {
         VStack(spacing: 0) {
             TabRow(shown: chosen) {
                 ForEach(FilterPart.allCases, id: \.self) { part in
-                    tab(.filter(part), part.title, isMarked: part.isSet(in: filter) || part == .state && isOnlyArchived)
+                    tab(.filter(part), part.title, isMarked: part.isSet(in: filter) || part == .status && isOnlyArchived)
                 }
                 tab(.own, ownTitle)
             }
@@ -46,21 +39,10 @@ struct FilterForm<Own: View>: View {
             }
             .id(chosen)
         }
-        .onChange(of: source, initial: true) {
-            let sessions = state.data.sessions + (state.data.archived ?? [])
-            let values = FilterValues(
-                sessions: sessions, categories: state.data.categories, attention: state.data.attention,
-                oldProjects: state.data.looks.map { oldProjects(sessions, looks: $0, now: .now) } ?? [])
-            if offered == nil { offered = OfferedValues(values, filter) } else { offered?.renew(values, filter) }
-        }
+        .modifier(OffersValues(state: state, filter: filter, offered: $offered))
     }
 
     private var isOnlyArchived: Bool { archived?.wrappedValue == .only }
-
-    private var source: Source {
-        Source(
-            collector: state.collector?.fingerprint, isLive: state.isLive, hasArchived: state.data.archived != nil)
-    }
 
     private func tab(_ tab: FormTab, _ title: String, isMarked: Bool = false) -> some View {
         TabButton(text: title, isShown: tab == chosen, mark: isMarked ? "Filters by something here" : nil) {
@@ -75,14 +57,8 @@ struct FilterForm<Own: View>: View {
         } footer: {
             Text("Tap a value to show only its sessions. Tap it again to leave them out.")
         }
-        if let offered {
-            ForEach(part.fields.filter { offered.offers($0, in: filter) }, id: \.self) { field in
-                FieldValues(
-                    field: field, values: offered.values(of: field, in: filter), data: state.data, filter: $filter,
-                    archived: field == .status ? archived : nil)
-            }
-        }
-        if part == .state {
+        FilterFields(fields: part.fields, offered: offered, data: state.data, filter: $filter, archived: archived)
+        if part == .status {
             Section {
                 Picker("Last active", selection: $filter.maxAge) {
                     ForEach(filter.ages, id: \.self) { Text(Texts.maxAge($0).capitalizedFirst) }
@@ -97,6 +73,56 @@ struct FilterForm<Own: View>: View {
                 if isOnlyArchived { archived?.wrappedValue = .not }
             }
             .disabled(filter == SessionFilter() && !isOnlyArchived)
+        }
+    }
+}
+
+/// Works out what a form offers, for as long as it is open.
+struct OffersValues: ViewModifier {
+    /// When the values are other ones as a whole.
+    private struct Source: Hashable {
+        var collector: Fingerprint?
+        var isLive: Bool
+        var hasArchived: Bool
+    }
+
+    let state: BoardState
+    let filter: SessionFilter
+    /// Nil until the form is there.
+    @Binding var offered: OfferedValues?
+
+    func body(content: Content) -> some View {
+        content.onChange(of: source, initial: true) {
+            let sessions = state.data.sessions + (state.data.archived ?? [])
+            let values = FilterValues(
+                sessions: sessions, categories: state.data.categories, attention: state.data.attention,
+                oldProjects: state.data.looks.map { oldProjects(sessions, looks: $0, now: .now) } ?? [])
+            if offered == nil { offered = OfferedValues(values, filter) } else { offered?.renew(values, filter) }
+        }
+    }
+
+    private var source: Source {
+        Source(
+            collector: state.collector?.fingerprint, isLive: state.isLive, hasArchived: state.data.archived != nil)
+    }
+}
+
+/// Those of the fields that have something to choose, a section each.
+struct FilterFields: View {
+    let fields: [FilterField]
+    let offered: OfferedValues?
+    let data: BoardData
+    @Binding var filter: SessionFilter
+    /// Of the sessions alone. It stands among the statuses.
+    var archived: Binding<Choice>?
+
+    var body: some View {
+        if let offered {
+            ForEach(fields.filter { offered.offers($0, in: filter) }, id: \.self) { field in
+                FieldValues(
+                    field: field, values: offered.values(of: field, in: filter), data: data, filter: $filter,
+                    archived: field == .status ? archived : nil)
+            }
         }
     }
 }
@@ -120,8 +146,11 @@ private struct FieldValues: View {
                     ForEach(values, id: \.value) { value in
                         let choice = filter.choice(of: field, value.value)
                         ValueChip(
-                            text: field.text(of: value.value, data.attention), dot: dot(of: value.value),
-                            isSquare: field == .status, choice: choice, isGone: value.isGone
+                            text: field.text(of: value.value, data.attention),
+                            spoken: field.spoken(of: value.value, data.attention), dot: dot(of: value.value),
+                            // As in the rows.
+                            shape: field == .status ? DotShape(status: value.value) : .round,
+                            choice: choice, isGone: value.isGone
                         ) {
                             // Of what is chosen by then.
                             filter.choose(field, value.value, filter.choice(of: field, value.value).next)
@@ -129,7 +158,7 @@ private struct FieldValues: View {
                     }
                     if let archived {
                         ValueChip(
-                            text: Texts.hidden, dot: Tone(StatusKind.ended).mark, isSquare: true,
+                            text: Texts.hidden, spoken: Texts.hidden, dot: Tone(StatusKind.ended).mark, shape: .round,
                             choice: archived.wrappedValue, isGone: false
                         ) {
                             archived.wrappedValue = archived.wrappedValue.next
@@ -147,8 +176,9 @@ private struct FieldValues: View {
 
     private func dot(of value: String) -> Color? {
         switch field {
-        case .state: SessionState(rawValue: value).map { Tone($0).mark }
-        case .status: StatusKind(rawValue: value).map { Tone($0).mark }
+        case .status:
+            // An approval is a part of what needs me.
+            (value == SessionFilter.needsApproval ? .needsYou : StatusKind(rawValue: value)).map { Tone($0).mark }
         case .category:
             data.categories.categories.first { $0.name.lowercased() == value.lowercased() }
                 .flatMap { RGB(text: $0.color) }.map(Color.init)
@@ -160,8 +190,9 @@ private struct FieldValues: View {
 /// From "any" to "only this" to "not this". No control of the system has three such states.
 private struct ValueChip: View {
     let text: String
+    let spoken: String
     let dot: Color?
-    let isSquare: Bool
+    let shape: DotShape
     let choice: Choice
     let isGone: Bool
     let tap: () -> Void
@@ -173,7 +204,7 @@ private struct ValueChip: View {
                 // With room for the mark in every state, so that a tap moves nothing.
                 ZStack {
                     switch choice {
-                    case .any: if let dot { Dot(dot, isSquare: isSquare) }
+                    case .any: if let dot { Dot(dot, shape: shape) }
                     case .only: Image(systemName: "checkmark")
                     case .not: Image(systemName: "xmark")
                     }
@@ -191,21 +222,21 @@ private struct ValueChip: View {
             .padding(.trailing, 14)
             .padding(.vertical, 6)
             .frame(minHeight: 36)
-            .background { shape.fill(tone?.fill ?? .clear) }
+            .background { outline.fill(tone?.fill ?? .clear) }
             .overlay {
-                shape.strokeBorder(
+                outline.strokeBorder(
                     tone?.mark ?? Color(.systemGray2), style: StrokeStyle(lineWidth: 1, dash: isGone ? [4, 3] : []))
             }
-            .contentShape(shape)
+            .contentShape(outline)
         }
         // Else a tap anywhere in the row would be one on each of them.
         .buttonStyle(.plain)
-        .accessibilityLabel(isGone ? "\(text), which no session has now" : text)
+        .accessibilityLabel(isGone ? "\(spoken), which no session has now" : spoken)
         .accessibilityValue(choice.spoken)
         .accessibilityHint(choice.hint)
     }
 
-    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 18) }
+    private var outline: RoundedRectangle { RoundedRectangle(cornerRadius: 18) }
 
     private var tone: Tone? {
         switch choice {

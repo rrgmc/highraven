@@ -22,18 +22,18 @@ struct SessionTurn;
 namespace highraven::texts
 {
 
-QString state(SessionState state);           // "Needs input"
-QString state(const Session &session);       // also "May need you", for a guess
-QString status(SessionStatus::Kind kind);    // "PR blocked", of a group or a filter
-QString hiddenStatus();                      // "Hidden", of the archived sessions
-QString status(const SessionStatus &status); // of one session: "Draft PR"
-// The same, with the state in place of "Needs you" and "Working", which say less.
-QString status(const Session &session);
-QString agent(const QString &agent);      // "Claude Code"
-QString app(const QString &agent);        // "Claude", its own app or page
-QString uncategorized();                  // the name of no category
-QString count(qint64 count);              // of tokens: "870", "9.5k", "252k", "1.3M"
-QString percent(qint64 part, qint64 all); // "42%"
+QString state(SessionState state); // "Needs you"
+// Also "May need you", for a guess, and "Needs approval".
+QString state(const Session &session);
+QString status(SessionStatus::Kind kind);  // "Finished", of a group or a filter
+QString statusValue(const QString &value); // one of a filter: also "Needs approval"
+QString hiddenStatus();                    // "Hidden", of the archived sessions
+QString status(const Session &session);    // also as state() has it
+QString agent(const QString &agent);       // "Claude Code"
+QString app(const QString &agent);         // "Claude", its own app or page
+QString uncategorized();                   // the name of no category
+QString count(qint64 count);               // of tokens: "870", "9.5k", "252k", "1.3M"
+QString percent(qint64 part, qint64 all);  // "42%"
 
 // Over something that was loaded and is not live now: why, and the time that it is from.
 QString notLive(const CollectorData &data, Time now);
@@ -44,6 +44,7 @@ QString duration(qint64 seconds); // "0 min", "45 min", "1 h 5 min"
 QString silence(qint64 seconds);  // "20 s", "2 min"
 QString timeLeft(int seconds);    // "<1 min", "~3 min", "~1 h 5 min"
 QString leastLeft(int seconds);   // ">3 min", ">1 h 5 min": more may follow
+QString waitLeft(int seconds);    // "∞ + 3 min": it begins after a wait without a known end
 
 // On this computer's clock.
 QDate dayOf(Time time);
@@ -84,7 +85,11 @@ QString lasting(Time since, Time now); // "for 12 days", or "since just now"
 QString attention(const AttentionChoices &choices, const SessionAttention &attention, Time now);
 
 // "working, shop, not ended": the short form of a filter, for a panel's header.
-QString filter(const SessionFilter &filter, const AttentionChoices &choices);
+// Projects have their short names, unless they are wanted in full, as for a tooltip.
+enum class ProjectNames { Short, Full };
+QString filter(const SessionFilter &filter, const AttentionChoices &choices,
+               ProjectNames projects = ProjectNames::Short);
+QString activeNow();                      // a session in which something happens now, in a filter
 QString maxAge(std::chrono::seconds age); // "last 24 h"
 
 // What an Hours panel counts as time: "Working and waiting for my answer (30 min a wait at most),",
@@ -97,8 +102,17 @@ QString background(int subagents, const QString &waitPr, bool otherWork);
 QString howToOpen(const QString &agent);
 // "1 needs input", "3 need input".
 QString needInput(int count);
+// "1 session", "12 sessions".
+QString sessions(int count);
+// For the header of a panel: "12 · 3 need input". Empty with none.
+QString counts(int all, int needInput);
 // "2 possibly stuck".
 QString possiblyStuck(int count);
+// "claude-opus-5-6, medium effort". Empty when the model is not known.
+QString model(const Tokens &tokens);
+// Until when the cache is warm, or what the next prompt costs since it went cold. Empty when that
+// is not known, while a turn uses it, and once the session has ended.
+QString cacheNote(const Session &session, Time now);
 // Which token does not work, what that means and when it is tried again, in sentences.
 QString forgeTrouble(const ForgeTrouble &trouble, Time now);
 // "May need you", for an entry whose state is a guess.

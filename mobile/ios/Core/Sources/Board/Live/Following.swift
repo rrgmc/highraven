@@ -38,6 +38,7 @@ final class Following {
         var forgeTroubles: [ForgeTrouble]?
         var looks: PillLooks?
         var attention: AttentionChoices?
+        var usage: [UsageReading]?
         var notices: NoticeList?
     }
 
@@ -201,7 +202,8 @@ final class Following {
             board.news.send(.handled(notices, of: collector.fingerprint))
             mark { $0.remove(notices) }
         case .activityChanged: board.happened.send(())
-        case .sessionChanged, .categoriesChanged, .looksChanged, .accountsChanged, .forgeTroublesChanged:
+        case .sessionChanged, .categoriesChanged, .looksChanged, .accountsChanged, .forgeTroublesChanged,
+            .usageChanged:
             if loading == nil { apply(change) } else { meanwhile.append(change) }
         }
         return nil
@@ -217,6 +219,7 @@ final class Following {
         case .looksChanged(let looks): board.state.data.looks = looks
         case .accountsChanged(let accounts): board.state.data.accounts = accounts
         case .forgeTroublesChanged(let troubles): board.state.data.forgeTroubles = troubles
+        case .usageChanged(let usage): board.state.data.usage = usage
         default: break
         }
     }
@@ -265,6 +268,7 @@ final class Following {
         async let troubles = get("forges", [:])
         async let looks = get("looks", [:])
         async let attention = get("attention", [:])
+        async let usage = get("usage", [:])
         // Also those that came while the app was closed, which the stream leaves out.
         async let notices = get("notices", [:])
         let list = await get("sessions", hasArchived ? ["archived": "1"] : [:])
@@ -278,6 +282,7 @@ final class Following {
                 forgeTroubles: await troubles.json.map(ForgeTrouble.list(from:)),
                 looks: await looks.json.map(PillLooks.init(json:)),
                 attention: await attention.json.map(AttentionChoices.init(json:)),
+                usage: await usage.json.map(UsageReading.list(from:)),
                 notices: await notices.json.map(NoticeList.init(json:))))
     }
 
@@ -294,6 +299,7 @@ final class Following {
         if let troubles = loaded.forgeTroubles { next.data.forgeTroubles = troubles }
         if let looks = loaded.looks { next.data.looks = looks }
         if let attention = loaded.attention { next.data.attention = attention }
+        if let usage = loaded.usage { next.data.usage = usage }
         putSessions(into: &next.data)
         lastHeard = board.clock()
         next.link = .connected

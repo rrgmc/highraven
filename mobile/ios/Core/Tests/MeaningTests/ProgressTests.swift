@@ -7,6 +7,34 @@ import Testing
 
     private func session(_ text: String) -> Session { Session(json: json(text)) }
 
+    /// Without its step, a line needs a number, and leaves the summary there.
+    @Test func aLineWithoutTextNeedsANumber() {
+        let now = time("2026-12-01T12:00:00Z")
+        func session(_ more: String) -> Session {
+            Session(
+                json: json(
+                    #"{"id": "a", "state": "working", "progress_at": "2026-12-01T11:59:00Z", \#(more)}"#))
+        }
+        func look(_ progress: SessionLook.Progress) -> SessionLook { changed(SessionLook()) { $0.progress = progress } }
+        let tasks = session(#""tasks": [{"text": "One", "status": "in_progress"}, {"text": "Two"}]"#)
+        let report = session(#""progress": {"now": "The pages", "percent": 40}"#)
+        let onlyLeft = session(#""progress": {"now": "The pages", "eta_seconds": 1800}"#)
+        let onlyText = session(#""progress": {"now": "The pages"}"#)
+        for one in [tasks, report, onlyLeft] {
+            #expect(look(.line).progressLine(of: one, now: now) == look(.numbers).progressLine(of: one, now: now))
+            #expect(look(.numbers).progressLine(of: one, now: now) != nil)
+        }
+        #expect(look(.line).progressLine(of: onlyText, now: now) != nil)
+        #expect(look(.numbers).progressLine(of: onlyText, now: now) == nil)
+        for progress in [SessionLook.Progress.count, .hidden] {
+            #expect(!look(progress).hasProgressLine && look(progress).progressLine(of: tasks, now: now) == nil)
+        }
+        let shown = tasks.shownProgress(now: now)
+        #expect(!look(.line).showsSummary(below: shown) && look(.numbers).showsSummary(below: shown))
+        #expect(look(.line).showsSummary(below: report.shownProgress(now: now)))
+        #expect(!changed(look(.numbers)) { $0.summary = false }.showsSummary(below: shown))
+    }
+
     @Test func saysSinceWhen() {
         let working = session(
             """
@@ -20,6 +48,34 @@ import Testing
         )
         #expect(reported.shownProgress(now: now)?.since == reported.progressAt)
         #expect(reported.progressAt != nil)
+    }
+
+    /// The details have the bar of the lists over the tasks, unless a report has its own.
+    @Test func theTasksHaveABarWithoutAReport() {
+        func bar(_ state: String, _ statuses: [String], _ more: String = "") -> ShownProgress? {
+            let tasks = statuses.map { #"{"text": "Build", "status": "\#($0)"}"# }.joined(separator: ",")
+            return session(
+                #"{"id": "claude:1", "state": "\#(state)", "tasks": [\#(tasks)], "tasks_at": "2026-12-18T11:30:00Z"\#(more)}"#
+            ).tasksBar(now: now)
+        }
+        let working = bar("working", ["completed", "in_progress", "pending"])
+        #expect(working?.steps == [.completed, .inProgress, .pending] && working?.isOld == false)
+        let stopped = bar("idle", ["completed", "in_progress", "pending"])
+        #expect(stopped?.steps == [.completed, .inProgress, .pending] && stopped?.isOld == true)
+        let long = bar("working", ["completed", "in_progress"] + Array(repeating: "pending", count: 18))
+        #expect(long?.steps == [] && long?.percent == 5)
+
+        #expect(bar("idle", ["completed"]) == nil)
+        #expect(bar("ended", ["completed", "pending"]) == nil)
+        #expect(bar("idle", []) == nil)
+        func report(_ percent: Int) -> String {
+            #", "progress": {"percent": \#(percent)}, "progress_at": "2026-12-18T11:40:00Z""#
+        }
+        for state in ["working", "idle"] {
+            #expect(bar(state, ["completed", "in_progress"], report(60)) == nil, "it has a bar of its own")
+            let asked = #", "my_prompt_at": "2026-12-18T11:50:00Z""#
+            #expect(bar(state, ["completed", "in_progress"], report(100) + asked) != nil, "a report that was dropped")
+        }
     }
 
     @Test func aReportTakesThePlaceOfAnUnfinishedList() {

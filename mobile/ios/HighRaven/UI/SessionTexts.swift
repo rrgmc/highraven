@@ -127,19 +127,25 @@ extension ShownProgress {
     /// The bar has the steps, which tell a percentage that was counted, but not one of its own.
     private var toldPercent: Int? { steps.isEmpty || hasOwnShare ? percent : nil }
 
+    /// "~50% 2/4 · ~30 min left", without the step, and without what is not known.
+    var numbers: String { joined(known, leftText) }
+
+    private var known: String {
+        joined(toldPercent.map { percentText($0, isGuess: isGuess) }, total > 0 ? "\(done)/\(total)" : nil, by: " ")
+    }
+
     /// "~50% 2/4 Share the database · 3 min", or "2/4 · ~30 min left · Share the database · 3 min" beside a bar
     /// that has the steps, without what is not known.
     func text(_ moment: Moment) -> String {
-        let count = total > 0 ? "\(done)/\(total)" : nil
-        let known = joined(toldPercent.map { percentText($0, isGuess: isGuess) }, count, by: " ")
         let left = leftText.map(withWait)
         let text = left == nil ? joined(known, step, by: " ") : joined(known, left, step)
         return isOld && !isStepReported ? "\(text) (out of date?)" : joined(text, moment.age(since))
     }
 
-    /// The same, with what I look for standing out: the percentage and the time left, unless they are old.
-    func markedText(_ moment: Moment) -> AttributedString {
-        var text = AttributedString(text(moment))
+    /// The same, or only its numbers, with what I look for standing out: the percentage and the time left, unless
+    /// they are old.
+    func markedText(_ moment: Moment, hasStep: Bool = true) -> AttributedString {
+        var text = AttributedString(hasStep ? text(moment) : numbers)
         if isShareOld { return text }
         // Only the count is between them, so the first place is theirs.
         for part in [toldPercent.map { percentText($0, isGuess: isGuess) }, leftText].compactMap({ $0 }) {
@@ -150,11 +156,28 @@ extension ShownProgress {
         return text
     }
 
+    /// `markedText` in two: the percentage, where it begins with one, and all after it.
+    func markedParts(_ moment: Moment, hasStep: Bool = true) -> (share: AttributedString?, rest: AttributedString) {
+        let text = markedText(moment, hasStep: hasStep)
+        guard let percent = toldPercent.map({ percentText($0, isGuess: isGuess) }),
+            let place = text.range(of: percent), place.lowerBound == text.startIndex
+        else { return (nil, text) }
+        let after = text.characters[place.upperBound...].firstIndex { !" ·".contains($0) } ?? text.endIndex
+        return (AttributedString(text[place]), AttributedString(text[after...]))
+    }
+
     /// The count alone may be out of date. Without a report beside it the step says it.
     private var isOnlyCountOld: Bool { isOld && source == .both && isStepReported }
 
     /// The same for VoiceOver, which would read "2/4" as a fraction, and does not see that the bar is gray.
-    func spoken(_ moment: Moment) -> String {
+    func spoken(_ moment: Moment, hasStep: Bool = true) -> String {
+        if !hasStep {
+            let old = isOld ? source == .report ? "before your last prompt" : "maybe out of date" : nil
+            return "Progress: "
+                + joined(
+                    toldPercent.map { spokenPercent($0, isGuess: isGuess) },
+                    total > 0 ? "\(done) of \(total) done" : nil, spokenLeft, old, by: ", ")
+        }
         let age = since.map { at in
             moment.isJustNow(at) ? "just now" : isStepReported ? "\(moment.age(at)) ago" : moment.age(at)
         }
@@ -169,12 +192,18 @@ extension ShownProgress {
         return "Progress: \(known)"
     }
 
-    /// "~30 min left", or ">30 min left" when more may follow.
+    /// "~30 min left", ">30 min left" when more may follow, or "∞ + 30 min left" after a wait without a known end.
     var leftText: String? {
-        secondsLeft.map { "\(isLeftAtLeast ? Texts.leastLeft(seconds: $0) : Texts.checksLeft(seconds: $0)) left" }
+        secondsLeft.map {
+            let left =
+                !leftAfter.isEmpty
+                ? Texts.waitLeft(seconds: $0)
+                : isLeftAtLeast ? Texts.leastLeft(seconds: $0) : Texts.checksLeft(seconds: $0)
+            return "\(left) left"
+        }
     }
 
-    /// "~30 min left after !123 merges", when the work waits for something.
+    /// "∞ + 30 min left after !123 merges", when the work waits for something.
     private func withWait(_ left: String) -> String { leftAfter.isEmpty ? left : "\(left) after \(leftAfter)" }
 
     /// The same where the time left stands alone.
@@ -216,11 +245,11 @@ private func percentText(_ percent: Int, isGuess: Bool) -> String { isGuess ? "~
 
 private func spokenPercent(_ percent: Int, isGuess: Bool) -> String { isGuess ? "about \(percent)%" : "\(percent)%" }
 
-extension SessionStatus {
+extension WorkStatus {
     /// "8", of the pull request that it is about.
     var pullNumber: String { pull.split(separator: "/").last.map(String.init) ?? "" }
 
-    /// What is left to do about a pull request or a branch. Nil for a status without a trouble.
+    /// What is left to do about a pull request or a branch. Nil for a merged one.
     var troubleText: String? {
         let pull = "#\(pullNumber)"
         switch (kind, reason) {
@@ -229,21 +258,10 @@ extension SessionStatus {
         case (.pullBlocked, .changesRequested): return "Changes were requested on \(pull)."
         case (.pullBlocked, _): return "\(pull) is blocked."
         case (.readyToMerge, _): return "\(pull) is ready to merge."
-        case (.yourTurn, .draft): return "\(pull) is a draft."
-        case (.yourTurn, _): return "\(pull) has no check that passed."
         case (.notLanded, .notPushed): return "\(branch) has work that is not pushed."
         case (.notLanded, _): return "\(branch) has work that no pull request has."
-        default: return nil
+        case (.merged, _), (.unknown, _): return nil
         }
-    }
-
-    /// The same of the second status, and what it means while the first one still goes on.
-    func afterWorkText(beside first: SessionStatus) -> String? {
-        guard let text = troubleText else { return nil }
-        if first.kind == .needsYou || first.kind == .setAside { return "\(text) The session waits for you first." }
-        // It asks for nothing, so no more is said of it.
-        return kind == .yourTurn
-            ? text : "\(text) If it is still there a minute after the session stops, it becomes the session’s status."
     }
 }
 

@@ -3,6 +3,7 @@
 #include "ui/dashboard/DashboardStore.h"
 #include "ui/dashboard/LayoutEditor.h"
 #include "ui/dashboard/PanelCellFactory.h"
+#include "ui/data/CollectorData.h"
 #include "ui/layout/CellFrame.h"
 #include "ui/layout/LayoutView.h"
 #include "ui/layout/LockState.h"
@@ -52,7 +53,10 @@ DashboardPage::DashboardPage(const DashboardServices &services, const QString &d
     m_view->setEditMode(services.locks.isUnlocked(dashboard));
     services.editor.attach(m_view, dashboard,
                            {[this](QWidget *cell) { toggleMaximized(cell); },
-                            [this](QWidget *cell) { return isCellMaximized(cell); }});
+                            [this](QWidget *cell) { return isCellMaximized(cell); },
+                            [this] {
+                                return m_services.data && m_services.data->hidesTitleBars();
+                            }});
 
     connect(&services.store, &DashboardStore::layoutChanged, this, [this](const QString &id) {
         const LayoutNode *tree = id == m_dashboard ? m_services.store.layout(id) : nullptr;

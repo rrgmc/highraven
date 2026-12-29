@@ -83,8 +83,8 @@ QJsonObject filterToJson(const SessionFilter &filter, const QJsonObject &stored)
 {
     QJsonObject merged = stored;
     for (const auto key :
-         {"state"_L1, "status"_L1, "project"_L1, "machine"_L1, "account"_L1, "category"_L1,
-          "agent"_L1, "attention"_L1, "switches"_L1, "max_age_seconds"_L1})
+         {"status"_L1, "project"_L1, "machine"_L1, "account"_L1, "category"_L1, "agent"_L1,
+          "attention"_L1, "switches"_L1, "active"_L1, "max_age_seconds"_L1})
         merged.remove(key);
     const QJsonObject known = filter.toJson();
     for (auto it = known.begin(); it != known.end(); ++it)
@@ -98,7 +98,10 @@ FilterSettings FilterSettings::fromJson(const QJsonObject &json)
     if (const QJsonValue value = json.value("count"_L1); value.isObject())
         count = HoursCount::fromJson(value.toObject());
     return {SessionFilter::fromJson(json.value("filter"_L1).toObject()),
-            json.value("dashboard_filter"_L1).toBool(true), levelsAt(json, "columns"_L1), count,
+            json.value("dashboard_filter"_L1).toBool(true),
+            json.value(kFilterFromKey).toString(),
+            levelsAt(json, "columns"_L1),
+            count,
             json};
 }
 
@@ -106,6 +109,7 @@ QJsonObject FilterSettings::toJson() const
 {
     QJsonObject json = stored;
     putFilter(json, filter, usesDashboardFilter);
+    putUnless(json, kFilterFromKey, filterFrom, QString());
     if (columns.isEmpty())
         json.remove("columns"_L1);
     else
@@ -128,8 +132,6 @@ QString toText(GroupLevel level)
         return u"account"_s;
     case GroupLevel::Status:
         return u"status"_s;
-    case GroupLevel::State:
-        return u"state"_s;
     case GroupLevel::Attention:
         return u"attention"_s;
     case GroupLevel::Agent:
@@ -150,9 +152,7 @@ QString nameOf(GroupLevel level)
     case GroupLevel::Account:
         return tr("Account");
     case GroupLevel::Status:
-        return tr("Work status");
-    case GroupLevel::State:
-        return tr("Agent state");
+        return tr("Status");
     case GroupLevel::Attention:
         return tr("Attention");
     case GroupLevel::Agent:
@@ -174,8 +174,6 @@ SessionFilter::Field SessionFilter::*filterFieldOf(GroupLevel level)
         return &SessionFilter::account;
     case GroupLevel::Status:
         return &SessionFilter::status;
-    case GroupLevel::State:
-        return &SessionFilter::state;
     case GroupLevel::Attention:
         return &SessionFilter::attention;
     case GroupLevel::Agent:
@@ -205,7 +203,7 @@ QString nameOf(SessionOrder order)
 {
     switch (order) {
     case SessionOrder::Status:
-        return tr("Work status");
+        return tr("Status");
     case SessionOrder::Finish:
         return tr("Finishes soonest");
     case SessionOrder::LastActivity:
@@ -320,6 +318,7 @@ SessionListSettings SessionListSettings::fromJson(const QJsonObject &json)
     settings.stored = json;
     settings.filter = SessionFilter::fromJson(json.value("filter"_L1).toObject());
     settings.usesDashboardFilter = json.value("dashboard_filter"_L1).toBool(true);
+    settings.filterFrom = json.value(kFilterFromKey).toString();
     if (json.value("group"_L1).isArray())
         settings.group = levelsAt(json, "group"_L1);
     settings.groupView =
@@ -331,6 +330,7 @@ SessionListSettings SessionListSettings::fromJson(const QJsonObject &json)
     // Once "needs_input" was an order of its own, and the others did without it.
     settings.needsInputFirst = json.value("needs_input_first"_L1).toBool(!order);
     settings.favoritesFirst = json.value("favorites_first"_L1).toBool(settings.favoritesFirst);
+    settings.heldLast = json.value("held_last"_L1).toBool(settings.heldLast);
     // That one had no other way, whatever was kept beside it.
     settings.reversed =
         orderText != "needs_input"_L1 && json.value("reversed"_L1).toBool(settings.reversed);
@@ -358,6 +358,7 @@ QJsonObject SessionListSettings::toJson() const
 {
     QJsonObject json = stored;
     putFilter(json, filter, usesDashboardFilter);
+    putUnless(json, kFilterFromKey, filterFrom, QString());
     json.insert("group"_L1, highraven::toJson(group));
     json.insert("needs_input_first"_L1, needsInputFirst);
     json.insert("order"_L1, toText(order));
@@ -365,6 +366,7 @@ QJsonObject SessionListSettings::toJson() const
     putUnless(json, kLayoutKey, layout, QString());
     const SessionListSettings usual;
     putUnless(json, "favorites_first"_L1, favoritesFirst, usual.favoritesFirst);
+    putUnless(json, "held_last"_L1, heldLast, usual.heldLast);
     putUnless(json, "then_by"_L1, toText(thenBy), toText(usual.thenBy));
     putUnless(json, "then_reversed"_L1, thenReversed, usual.thenReversed);
     putUnless(json, "finished"_L1, toText(finished), toText(usual.finished));
@@ -388,6 +390,68 @@ QJsonObject SessionListSettings::toJson() const
     return json;
 }
 
+QString toText(CountsView view)
+{
+    switch (view) {
+    case CountsView::Lines:
+        return u"lines"_s;
+    case CountsView::Cards:
+        return u"cards"_s;
+    case CountsView::Table:
+        return u"table"_s;
+    case CountsView::Boxes:
+        break;
+    }
+    return u"boxes"_s;
+}
+
+QString nameOf(CountsView view)
+{
+    switch (view) {
+    case CountsView::Lines:
+        return tr("Compact lines");
+    case CountsView::Cards:
+        return tr("Cards");
+    case CountsView::Table:
+        return tr("Table");
+    case CountsView::Boxes:
+        break;
+    }
+    return tr("Large boxes");
+}
+
+SessionCountsSettings SessionCountsSettings::fromJson(const QJsonObject &json)
+{
+    SessionCountsSettings settings;
+    settings.stored = json;
+    settings.filter = SessionFilter::fromJson(json.value("filter"_L1).toObject());
+    settings.usesDashboardFilter = json.value("dashboard_filter"_L1).toBool(true);
+    settings.filterFrom = json.value(kFilterFromKey).toString();
+    if (json.value("group"_L1).isArray())
+        settings.group = levelsAt(json, "group"_L1);
+    settings.view =
+        fromText(kCountsViews, json.value("view"_L1).toString()).value_or(settings.view);
+    settings.centered = json.value("centered"_L1).toBool();
+    settings.groupIcons = json.value("group_icons"_L1).toBool();
+    settings.archived = json.value("archived"_L1).toBool();
+    settings.onlyArchived = settings.archived && json.value("archived_only"_L1).toBool();
+    return settings;
+}
+
+QJsonObject SessionCountsSettings::toJson() const
+{
+    QJsonObject json = stored;
+    putFilter(json, filter, usesDashboardFilter);
+    putUnless(json, kFilterFromKey, filterFrom, QString());
+    json.insert("group"_L1, highraven::toJson(group));
+    putUnless(json, "view"_L1, toText(view), toText(CountsView::Boxes));
+    putUnless(json, "centered"_L1, centered, false);
+    putUnless(json, "group_icons"_L1, groupIcons, false);
+    putUnless(json, "archived"_L1, archived, false);
+    putUnless(json, "archived_only"_L1, archived && onlyArchived, false);
+    return json;
+}
+
 SessionFilter UsageSettings::ofAccounts(const SessionFilter &filter)
 {
     SessionFilter own;
@@ -402,6 +466,7 @@ UsageSettings UsageSettings::fromJson(const QJsonObject &json)
     settings.stored = json;
     settings.filter = ofAccounts(SessionFilter::fromJson(json.value("filter"_L1).toObject()));
     settings.usesDashboardFilter = json.value("dashboard_filter"_L1).toBool(true);
+    settings.filterFrom = json.value(kFilterFromKey).toString();
     if (json.value("order"_L1) == "name"_L1)
         settings.order = UsageOrder::Name;
     settings.modelLimits = json.value("model_limits"_L1).toBool(true);
@@ -412,6 +477,7 @@ QJsonObject UsageSettings::toJson() const
 {
     QJsonObject json = stored;
     putFilter(json, filter, usesDashboardFilter);
+    putUnless(json, kFilterFromKey, filterFrom, QString());
     putUnless(json, "order"_L1, order == UsageOrder::Name ? "name"_L1 : "fullest"_L1, "fullest"_L1);
     putUnless(json, "model_limits"_L1, modelLimits, true);
     return json;

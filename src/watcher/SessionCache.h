@@ -73,17 +73,19 @@ struct CachedSession {
     struct Schedule {
         int everySeconds = 0;
         Time until{}; // or not set, for one that goes on
-        // The interval of one that the agent took off its list, as while a question waits for me.
+        // The interval of one that the agent took off its list, as while a question waits for me or
+        // the work can only wait.
         // It counts again when the agent puts it back, which does not say how often.
         int pausedSeconds = 0;
         void pause();
+        bool isKnown() const { return everySeconds > 0 || pausedSeconds > 0; }
         friend bool operator==(const Schedule &, const Schedule &) = default;
     };
     Schedule summarySchedule;
     Schedule progressSchedule;
     bool setsSchedule = false; // the turn that goes on set one up
     // How far its transcript was read for milestones, which it writes while progress reports come
-    // at an interval. -1 while none do.
+    // at an interval, or are paused. -1 while there is no interval.
     qint64 milestonesReadTo = -1;
     bool reportTurn = false; // the turn of that prompt, whose reply is no work of the session
     QString reportTurnId;    // empty for an agent that names no turns

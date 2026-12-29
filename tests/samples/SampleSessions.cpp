@@ -462,9 +462,8 @@ Session withForge(Session session, Time now)
         session.forge.last().status = u"not_pushed"_s;
     }
     // As the collector works it out, with its minute of grace after work (M20).
-    SessionStatuses statuses = statusesOf(session, now, std::chrono::minutes(1));
-    session.status = statuses.status;
-    session.statusAfterWork = std::move(statuses.afterWork);
+    session.status = statusOf(session);
+    session.work = workOf(session, now, std::chrono::minutes(1));
     return session;
 }
 

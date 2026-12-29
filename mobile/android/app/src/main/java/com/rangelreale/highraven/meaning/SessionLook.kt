@@ -12,19 +12,24 @@ import kotlinx.serialization.json.JsonPrimitive
  * of the pills, the working time and a line for every branch are only the desktop's.
  */
 data class SessionLook(
-    val state: Mark = Mark.Symbol,
+    /** The desktop can show both, and here that is a label. */
     val status: Mark = Mark.Label,
     val project: Field = Field.Name,
     val account: Field = Field.Name,
     val agent: Field = Field.Hidden,
     val machine: Field = Field.Name,
     val progress: Progress = Progress.Line,
+    /** The bars of the progress take what their line has left, and those of a list are all as wide as each other. */
+    val wideBars: Boolean = false,
     val branches: Branches = Branches.OneLine,
     val pulls: Pulls = Pulls.All,
     val context: Context = Context.Pie,
     val summary: Boolean = true,
     val lastActivity: Boolean = true,
 ) {
+    /** Whether there is a line for the bars. */
+    val hasProgressLine: Boolean get() = progress == Progress.Line || progress == Progress.Numbers
+
     enum class Mark(override val wire: String) : Named {
         Label("label"),
 
@@ -44,6 +49,9 @@ data class SessionLook(
     enum class Progress(override val wire: String) : Named {
         /** A bar with a piece for each step, and the step. Whole where there are too many, or no count. */
         Line("line"),
+
+        /** The same without the step: the bar, "4/6" and the time left. */
+        Numbers("numbers"),
 
         /** "4/6" */
         Count("count"),
@@ -94,7 +102,7 @@ data class SessionLook(
         GroupLevel.Account -> account
         GroupLevel.Agent -> agent
         GroupLevel.Machine -> machine
-        GroupLevel.Category, GroupLevel.Status, GroupLevel.State, GroupLevel.Attention -> Field.Hidden
+        GroupLevel.Category, GroupLevel.Status, GroupLevel.Attention -> Field.Hidden
     }
 
     /** Of the pull requests, tags and commits that show with their branch, or alone. */
@@ -105,17 +113,17 @@ data class SessionLook(
     }
 
     /** Over [stored], what was read. */
-    fun toJson(stored: JsonObject = NoJson): JsonObject = stored.withChanged(fromJson(stored).written, written)
+    fun toJson(stored: JsonObject = NoJson): JsonObject = stored.withOneMark().withChanged(fromJson(stored).written, written)
 
     private val written: Map<String, JsonPrimitive>
         get() = mapOf(
-            "state" to JsonPrimitive(state.wire),
             "status" to JsonPrimitive(status.wire),
             "project" to JsonPrimitive(project.wire),
             "account" to JsonPrimitive(account.wire),
             "agent" to JsonPrimitive(agent.wire),
             "machine" to JsonPrimitive(machine.wire),
             "progress" to JsonPrimitive(progress.wire),
+            "wide_bars" to JsonPrimitive(wideBars),
             "branches" to JsonPrimitive(branches.wire),
             "pulls" to JsonPrimitive(pulls.wire),
             "context" to JsonPrimitive(context.wire),
@@ -124,16 +132,17 @@ data class SessionLook(
         )
 
     companion object {
-        fun fromJson(json: JsonObject): SessionLook {
+        fun fromJson(stored: JsonObject): SessionLook {
+            val json = stored.withOneMark()
             val full = SessionLook()
             return SessionLook(
-                state = named<Mark>(json.text("state")) ?: full.state,
                 status = named<Mark>(json.text("status")) ?: full.status,
                 project = named<Field>(json.text("project")) ?: full.project,
                 account = named<Field>(json.text("account")) ?: full.account,
                 agent = named<Field>(json.text("agent")) ?: full.agent,
                 machine = named<Field>(json.text("machine")) ?: full.machine,
                 progress = named<Progress>(json.text("progress")) ?: full.progress,
+                wideBars = json.flagOrNull("wide_bars") ?: full.wideBars,
                 branches = named<Branches>(json.text("branches")) ?: full.branches,
                 pulls = named<Pulls>(json.text("pulls")) ?: full.pulls,
                 context = named<Context>(json.text("context")) ?: full.context,

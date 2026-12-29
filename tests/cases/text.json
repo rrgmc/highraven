@@ -75,6 +75,10 @@
     {"name": "least_left: 1680 s", "input": {"text": "least_left", "seconds": 1680}, "expected": ">28 min"},
     {"name": "least_left: 3600 s", "input": {"text": "least_left", "seconds": 3600}, "expected": ">1 h"},
     {"name": "least_left: 3900 s", "input": {"text": "least_left", "seconds": 3900}, "expected": ">1 h 5 min"},
+    {"name": "wait_left: 59 s", "input": {"text": "wait_left", "seconds": 59}, "expected": "∞ + <1 min"},
+    {"name": "wait_left: 60 s", "input": {"text": "wait_left", "seconds": 60}, "expected": "∞ + 1 min"},
+    {"name": "wait_left: 61 s", "input": {"text": "wait_left", "seconds": 61}, "expected": "∞ + 2 min"},
+    {"name": "wait_left: 4200 s", "input": {"text": "wait_left", "seconds": 4200}, "expected": "∞ + 1 h 10 min"},
     {"name": "max_age: 0 s", "input": {"text": "max_age", "seconds": 0}, "expected": "any time"},
     {"name": "max_age: 30 s", "input": {"text": "max_age", "seconds": 30}, "expected": "last 1 min"},
     {"name": "max_age: 1800 s", "input": {"text": "max_age", "seconds": 1800}, "expected": "last 30 min"},
@@ -139,69 +143,42 @@
     {"name": "day: tomorrow", "input": {"text": "day", "day": "2026-12-19", "today": "2026-12-18"}, "expected": "Saturday, December 19"},
     {"name": "state: idle", "input": {"text": "state", "state": "idle"}, "expected": "Idle"},
     {"name": "state: working", "input": {"text": "state", "state": "working"}, "expected": "Working"},
-    {"name": "state: needs_input", "input": {"text": "state", "state": "needs_input"}, "expected": "Needs input"},
-    {"name": "state: finished", "input": {"text": "state", "state": "finished"}, "expected": "Idle"},
+    {"name": "state: needs_input", "input": {"text": "state", "state": "needs_input"}, "expected": "Needs you"},
+    {"name": "state: finished", "input": {"text": "state", "state": "finished"}, "expected": "Finished"},
     {"name": "state: background", "input": {"text": "state", "state": "background"}, "expected": "Background"},
-    {"name": "state: error", "input": {"text": "state", "state": "error"}, "expected": "Error"},
+    {"name": "state: error", "input": {"text": "state", "state": "error"}, "expected": "Failed"},
     {"name": "state: ended", "input": {"text": "state", "state": "ended"}, "expected": "Ended"},
     {"name": "state: unknown", "input": {"text": "state", "state": "unknown"}, "expected": "Unknown"},
     {"name": "status: needs_you", "input": {"text": "status", "kind": "needs_you"}, "expected": "Needs you"},
-    {"name": "status: pr_blocked", "input": {"text": "status", "kind": "pr_blocked"}, "expected": "PR blocked"},
-    {"name": "status: ready_to_merge", "input": {"text": "status", "kind": "ready_to_merge"}, "expected": "Ready to merge"},
-    {"name": "status: your_turn", "input": {"text": "status", "kind": "your_turn"}, "expected": "Draft or no checks"},
-    {"name": "status: not_landed", "input": {"text": "status", "kind": "not_landed"}, "expected": "Not landed"},
-    {"name": "status: set_aside", "input": {"text": "status", "kind": "set_aside"}, "expected": "Set aside"},
-    {"name": "status: ready_to_archive", "input": {"text": "status", "kind": "ready_to_archive"}, "expected": "Ready to archive"},
-    {"name": "status: merged", "input": {"text": "status", "kind": "merged"}, "expected": "Merged"},
-    {"name": "status: waiting", "input": {"text": "status", "kind": "waiting"}, "expected": "Waiting"},
+    {
+      "name": "status: needs_approval",
+      "why": "Only a filter has it: it is a part of needs_you.",
+      "input": {"text": "status", "kind": "needs_approval"},
+      "expected": "Needs approval"
+    },
+    {"name": "status: failed", "input": {"text": "status", "kind": "failed"}, "expected": "Failed"},
     {"name": "status: working", "input": {"text": "status", "kind": "working"}, "expected": "Working"},
+    {"name": "status: background", "input": {"text": "status", "kind": "background"}, "expected": "Background"},
+    {"name": "status: waiting", "input": {"text": "status", "kind": "waiting"}, "expected": "Waiting"},
+    {"name": "status: finished", "input": {"text": "status", "kind": "finished"}, "expected": "Finished"},
     {"name": "status: idle", "input": {"text": "status", "kind": "idle"}, "expected": "Idle"},
+    {"name": "status: set_aside", "input": {"text": "status", "kind": "set_aside"}, "expected": "Set aside"},
     {"name": "status: ended", "input": {"text": "status", "kind": "ended"}, "expected": "Ended"},
     {"name": "status: unknown", "input": {"text": "status", "kind": "unknown"}, "expected": "Unknown"},
     {
       "name": "reason: checks_failed",
-      "input": {"text": "reason", "status": {"kind": "waiting", "reason": "checks_failed", "pull": "https://github.com/example/shop/pull/8"}},
+      "input": {"text": "reason", "status": {"kind": "pr_blocked", "reason": "checks_failed", "pull": "https://github.com/example/shop/pull/8"}},
       "expected": "#8: a check failed"
     },
     {
       "name": "reason: conflict",
-      "input": {"text": "reason", "status": {"kind": "waiting", "reason": "conflict", "pull": "https://github.com/example/shop/pull/8"}},
+      "input": {"text": "reason", "status": {"kind": "pr_blocked", "reason": "conflict", "pull": "https://github.com/example/shop/pull/8"}},
       "expected": "#8: conflict"
     },
     {
       "name": "reason: changes_requested",
-      "input": {"text": "reason", "status": {"kind": "waiting", "reason": "changes_requested", "pull": "https://github.com/example/shop/pull/8"}},
+      "input": {"text": "reason", "status": {"kind": "pr_blocked", "reason": "changes_requested", "pull": "https://github.com/example/shop/pull/8"}},
       "expected": "#8: changes requested"
-    },
-    {
-      "name": "reason: queue",
-      "input": {"text": "reason", "status": {"kind": "waiting", "reason": "queue", "pull": "https://github.com/example/shop/pull/8"}},
-      "expected": "#8: in the merge queue"
-    },
-    {
-      "name": "reason: checks",
-      "input": {"text": "reason", "status": {"kind": "waiting", "reason": "checks", "pull": "https://github.com/example/shop/pull/8"}},
-      "expected": "#8: waits on its checks"
-    },
-    {
-      "name": "reason: review",
-      "input": {"text": "reason", "status": {"kind": "waiting", "reason": "review", "pull": "https://github.com/example/shop/pull/8"}},
-      "expected": "#8: waits on a review"
-    },
-    {
-      "name": "reason: forge",
-      "input": {"text": "reason", "status": {"kind": "waiting", "reason": "forge", "pull": "https://github.com/example/shop/pull/8"}},
-      "expected": "#8: not known yet whether it can be merged"
-    },
-    {
-      "name": "reason: open",
-      "input": {"text": "reason", "status": {"kind": "waiting", "reason": "open", "pull": "https://github.com/example/shop/pull/8"}},
-      "expected": "#8: open"
-    },
-    {
-      "name": "reason: draft",
-      "input": {"text": "reason", "status": {"kind": "waiting", "reason": "draft", "pull": "https://github.com/example/shop/pull/8"}},
-      "expected": "#8: a draft"
     },
     {
       "name": "reason: no_pr",
@@ -222,21 +199,48 @@
       "expected": "#12: conflict"
     },
     {
-      "name": "reason: without a pull request",
-      "input": {"text": "reason", "status": {"kind": "waiting", "reason": "checks"}},
-      "expected": "waits on its checks"
-    },
-    {
       "name": "reason: a pull request alone",
       "input": {"text": "reason", "status": {"kind": "merged", "pull": "https://github.com/example/shop/pull/8"}},
       "expected": "#8"
     },
-    {"name": "reason: none", "input": {"text": "reason", "status": {"kind": "idle"}}, "expected": ""},
+    {"name": "reason: none", "input": {"text": "reason", "status": {"kind": "unknown"}}, "expected": ""},
     {
       "name": "badge: a question",
-      "why": "The state says more than \"Needs you\".",
       "input": {"text": "badge", "session": {"id": "claude:s1", "state": "needs_input", "status": {"kind": "needs_you"}}},
-      "expected": "Needs input"
+      "expected": "Needs you"
+    },
+    {
+      "name": "badge: an approval",
+      "input": {
+        "text": "badge",
+        "session": {"id": "claude:s1", "state": "needs_input", "status": {"kind": "needs_you"}, "needs": {"reason": "approval", "message": "Run git push?", "tool": "Bash"}}
+      },
+      "expected": "Needs approval"
+    },
+    {
+      "name": "badge: a guessed approval",
+      "input": {
+        "text": "badge",
+        "session": {"id": "claude:s1", "state": "needs_input", "state_confidence": "inferred", "status": {"kind": "needs_you"}, "needs": {"reason": "approval", "tool": "Bash"}}
+      },
+      "expected": "May need you"
+    },
+    {
+      "name": "badge: an approval that is set aside",
+      "input": {
+        "text": "badge",
+        "session": {"id": "claude:s1", "state": "needs_input", "status": {"kind": "set_aside"}, "needs": {"reason": "approval", "tool": "Bash"}}
+      },
+      "expected": "Set aside"
+    },
+    {
+      "name": "badge: a plan to approve",
+      "why": "It is read and answered like a question.",
+      "input": {
+        "text": "badge",
+        "session": {"id": "claude:s1", "state": "needs_input", "status": {"kind": "needs_you"}, "needs": {"reason": "plan", "tool": "ExitPlanMode"}}
+      },
+      "expected": "Needs you"
     },
     {
       "name": "badge: a question that is set aside",
@@ -257,12 +261,12 @@
         "text": "badge",
         "session": {"id": "claude:s1", "state": "needs_input", "state_confidence": "announced", "status": {"kind": "needs_you"}}
       },
-      "expected": "Needs input"
+      "expected": "Needs you"
     },
     {
       "name": "badge: an error",
-      "input": {"text": "badge", "session": {"id": "claude:s1", "state": "error", "status": {"kind": "needs_you"}}},
-      "expected": "Error"
+      "input": {"text": "badge", "session": {"id": "claude:s1", "state": "error", "status": {"kind": "failed"}}},
+      "expected": "Failed"
     },
     {
       "name": "badge: working",
@@ -271,50 +275,21 @@
     },
     {
       "name": "badge: in the background",
-      "why": "The state says more than \"Working\".",
-      "input": {"text": "badge", "session": {"id": "claude:s1", "state": "background", "subagents": 1, "status": {"kind": "working"}}},
+      "input": {"text": "badge", "session": {"id": "claude:s1", "state": "background", "subagents": 1, "status": {"kind": "background"}}},
       "expected": "Background"
     },
     {
       "name": "badge: waiting on CI",
       "input": {
         "text": "badge",
-        "session": {"id": "claude:s1", "state": "background", "wait_pr": "ci", "status": {"kind": "waiting", "reason": "checks"}}
+        "session": {"id": "claude:s1", "state": "background", "wait_pr": "ci", "status": {"kind": "waiting"}}
       },
       "expected": "Waiting"
     },
     {
-      "name": "badge: a draft",
-      "input": {
-        "text": "badge",
-        "session": {"id": "claude:s1", "state": "finished", "status": {"kind": "your_turn", "reason": "draft", "pull": "https://github.com/example/shop/pull/8"}}
-      },
-      "expected": "Draft PR"
-    },
-    {
-      "name": "badge: no checks",
-      "input": {
-        "text": "badge",
-        "session": {"id": "claude:s1", "state": "finished", "status": {"kind": "your_turn", "reason": "open", "pull": "https://github.com/example/shop/pull/8"}}
-      },
-      "expected": "PR has no checks"
-    },
-    {
       "name": "badge: a finished turn",
-      "input": {"text": "badge", "session": {"id": "claude:s1", "state": "finished", "status": {"kind": "idle"}}},
-      "expected": "Idle"
-    },
-    {
-      "name": "badge: a blocked pull request",
-      "input": {
-        "text": "badge",
-        "session": {
-          "id": "claude:s1",
-          "state": "finished",
-          "status": {"kind": "pr_blocked", "reason": "conflict", "pull": "https://github.com/example/shop/pull/8"}
-        }
-      },
-      "expected": "PR blocked"
+      "input": {"text": "badge", "session": {"id": "claude:s1", "state": "finished", "status": {"kind": "finished"}}},
+      "expected": "Finished"
     },
     {
       "name": "badge: a guess that is over",
@@ -412,6 +387,11 @@
       "expected": "Notified: needs input"
     },
     {
+      "name": "activity: notice: an approval",
+      "input": {"text": "activity", "entry": {"kind": "notice", "detail": "needs_input", "reason": "approval"}},
+      "expected": "Notified: needs approval"
+    },
+    {
       "name": "activity: a notice of a failed check",
       "input": {"text": "activity", "entry": {"kind": "notice", "detail": "ci_failed"}},
       "expected": "Notified: CI failed"
@@ -429,7 +409,7 @@
     {
       "name": "activity: a change says what was before",
       "input": {"text": "activity", "entry": {"kind": "state", "state": "working", "from": "needs_input"}},
-      "expected": "was needs input"
+      "expected": "was needs you"
     },
     {
       "name": "activity: a change with a reason says that",
@@ -501,62 +481,67 @@
     },
     {
       "name": "notice: needs_input",
-      "input": {"text": "notice", "kind": "needs_input"},
+      "input": {"text": "notice", "kind": "needs_input", "reason": ""},
       "expected": "Needs input"
     },
     {
+      "name": "notice: needs_input for an approval",
+      "input": {"text": "notice", "kind": "needs_input", "reason": "approval"},
+      "expected": "Needs approval"
+    },
+    {
       "name": "notice: may_need_input",
-      "input": {"text": "notice", "kind": "may_need_input"},
+      "input": {"text": "notice", "kind": "may_need_input", "reason": ""},
       "expected": "May need input"
     },
     {
       "name": "notice: error",
-      "input": {"text": "notice", "kind": "error"},
+      "input": {"text": "notice", "kind": "error", "reason": ""},
       "expected": "Error"
     },
     {
       "name": "notice: stuck",
-      "input": {"text": "notice", "kind": "stuck"},
+      "input": {"text": "notice", "kind": "stuck", "reason": ""},
       "expected": "Possibly stuck"
     },
     {
       "name": "notice: ci_failed",
-      "input": {"text": "notice", "kind": "ci_failed"},
+      "input": {"text": "notice", "kind": "ci_failed", "reason": ""},
       "expected": "CI failed"
     },
     {
       "name": "notice: pr_merged",
-      "input": {"text": "notice", "kind": "pr_merged"},
+      "input": {"text": "notice", "kind": "pr_merged", "reason": ""},
       "expected": "Merged"
     },
     {
       "name": "notice: pr_blocked",
-      "input": {"text": "notice", "kind": "pr_blocked"},
+      "input": {"text": "notice", "kind": "pr_blocked", "reason": ""},
       "expected": "PR blocked"
     },
     {
       "name": "notice: ready_to_merge",
-      "input": {"text": "notice", "kind": "ready_to_merge"},
+      "input": {"text": "notice", "kind": "ready_to_merge", "reason": ""},
       "expected": "Ready to merge"
     },
     {
       "name": "notice: all_merged",
-      "input": {"text": "notice", "kind": "all_merged"},
+      "input": {"text": "notice", "kind": "all_merged", "reason": ""},
       "expected": "All merged"
     },
     {
       "name": "notice: not_landed",
-      "input": {"text": "notice", "kind": "not_landed"},
+      "input": {"text": "notice", "kind": "not_landed", "reason": ""},
       "expected": "Not landed"
     },
     {
       "name": "notice: turn_finished",
-      "input": {"text": "notice", "kind": "turn_finished"},
+      "input": {"text": "notice", "kind": "turn_finished", "reason": ""},
       "expected": "Turn finished"
     },
     {
       "name": "notice: from_the_future",
-      "input": {"text": "notice", "kind": "from_the_future"},
+      "input": {"text": "notice", "kind": "from_the_future", "reason": ""},
       "expected": "Notified"
     },
     {
@@ -593,6 +578,25 @@
     {"name": "counted: and waiting", "input": {"text": "counted", "count": {"waiting": true}}, "expected": "Working and waiting for my answer, a wait for 30 min at most,"},
     {"name": "counted: a wait without a limit", "input": {"text": "counted", "count": {"waiting": true, "longest_wait_seconds": 0}}, "expected": "Working and waiting for my answer,"},
     {"name": "counted: not the background", "input": {"text": "counted", "count": {"background": false, "longest_wait_seconds": 600}}, "expected": "Working, not while only subagents or its own tasks run,"},
-    {"name": "counted: all that it can say", "input": {"text": "counted", "count": {"waiting": true, "background": false, "longest_wait_seconds": 5400}}, "expected": "Working and waiting for my answer, a wait for 1 h 30 min at most, not while only subagents or its own tasks run,"}
+    {"name": "counted: all that it can say", "input": {"text": "counted", "count": {"waiting": true, "background": false, "longest_wait_seconds": 5400}}, "expected": "Working and waiting for my answer, a wait for 1 h 30 min at most, not while only subagents or its own tasks run,"},
+    {"name": "model: with its effort", "input": {"text": "model", "tokens": {"model": "claude-opus-5-6", "effort": "medium"}}, "expected": "claude-opus-5-6, medium effort"},
+    {"name": "model: without one", "input": {"text": "model", "tokens": {"model": "gpt-5-codex"}}, "expected": "gpt-5-codex"},
+    {"name": "model: an effort of no known model says nothing", "input": {"text": "model", "tokens": {"effort": "high"}}, "expected": ""},
+    {"name": "cache: warm", "input": {"text": "cache", "session": {"state": "finished", "cache": {"until": "2026-12-18T15:40:00Z", "tokens": 40000}}, "now": "2026-12-18T15:00:00Z", "utc_offset": "+00:00"}, "expected": "The cache stays warm until 15:40."},
+    {"name": "cache: in the zone of the place", "input": {"text": "cache", "session": {"state": "needs_input", "cache": {"until": "2026-12-18T15:40:00Z"}}, "now": "2026-12-18T15:00:00Z", "utc_offset": "+02:00"}, "expected": "The cache stays warm until 17:40."},
+    {"name": "cache: cold, with what the next prompt costs", "input": {"text": "cache", "session": {"state": "finished", "cache": {"until": "2026-12-18T14:20:00Z", "tokens": 40000}}, "now": "2026-12-18T15:00:00Z", "utc_offset": "+00:00"}, "expected": "The cache went cold at 14:20. The next prompt writes about 40k tokens to it again."},
+    {"name": "cache: cold at this moment", "input": {"text": "cache", "session": {"state": "finished", "cache": {"until": "2026-12-18T15:00:00Z"}}, "now": "2026-12-18T15:00:00Z", "utc_offset": "+00:00"}, "expected": "The cache went cold at 15:00."},
+    {"name": "cache: cold on another day", "input": {"text": "cache", "session": {"state": "finished", "cache": {"until": "2026-12-17T14:20:00Z"}}, "now": "2026-12-18T15:00:00Z", "utc_offset": "+00:00"}, "expected": "The cache went cold at Dec 17 14:20."},
+    {"name": "cache: a turn uses it", "input": {"text": "cache", "session": {"state": "working", "cache": {"until": "2026-12-18T15:40:00Z"}}, "now": "2026-12-18T15:00:00Z", "utc_offset": "+00:00"}, "expected": ""},
+    {"name": "cache: it has ended", "input": {"text": "cache", "session": {"state": "ended", "cache": {"until": "2026-12-18T15:40:00Z"}}, "now": "2026-12-18T15:00:00Z", "utc_offset": "+00:00"}, "expected": ""},
+    {"name": "cache: not known", "input": {"text": "cache", "session": {"state": "finished"}, "now": "2026-12-18T15:00:00Z", "utc_offset": "+00:00"}, "expected": ""},
+    {"name": "cache: without a time it says nothing", "input": {"text": "cache", "session": {"state": "finished", "cache": {"tokens": 40000}}, "now": "2026-12-18T15:00:00Z", "utc_offset": "+00:00"}, "expected": ""},
+    {"name": "forge_trouble: rejected", "input": {"text": "forge_trouble", "trouble": {"host": "github.com", "kind": "github", "trouble": "rejected"}, "now": "2026-12-18T15:00:00Z", "utc_offset": "+00:00"}, "expected": "github.com rejects the collector's token. Its pull requests and checks are out of date."},
+    {"name": "forge_trouble: rejected, for some owners, with the next try", "input": {"text": "forge_trouble", "trouble": {"host": "github.com", "kind": "github", "owners": ["example", "sample"], "trouble": "rejected", "until": "2026-12-18T15:30:00Z"}, "now": "2026-12-18T15:00:00Z", "utc_offset": "+00:00"}, "expected": "github.com rejects the collector's token for example, sample. Its pull requests and checks are out of date. Next try: 15:30."},
+    {"name": "forge_trouble: a next try that is over is not named", "input": {"text": "forge_trouble", "trouble": {"host": "github.com", "kind": "github", "trouble": "rejected", "until": "2026-12-18T14:59:00Z"}, "now": "2026-12-18T15:00:00Z", "utc_offset": "+00:00"}, "expected": "github.com rejects the collector's token. Its pull requests and checks are out of date."},
+    {"name": "forge_trouble: rate limited", "input": {"text": "forge_trouble", "trouble": {"host": "github.com", "kind": "github", "trouble": "rate_limited"}, "now": "2026-12-18T15:00:00Z", "utc_offset": "+00:00"}, "expected": "github.com takes no more questions for now. Its pull requests and checks can be out of date."},
+    {"name": "forge_trouble: rate limited, until a time", "input": {"text": "forge_trouble", "trouble": {"host": "gitlab.example.com", "kind": "gitlab", "owners": ["team"], "trouble": "rate_limited", "until": "2026-12-18T15:20:00Z"}, "now": "2026-12-18T15:00:00Z", "utc_offset": "+01:00"}, "expected": "gitlab.example.com takes no more questions about team for now. Its pull requests and checks can be out of date until 16:20."},
+    {"name": "forge_trouble: one of a newer collector", "input": {"text": "forge_trouble", "trouble": {"host": "github.com", "kind": "github", "trouble": "tired"}, "now": "2026-12-18T15:00:00Z", "utc_offset": "+00:00"}, "expected": "The collector's token for github.com does not work. Its pull requests and checks are out of date."},
+    {"name": "forge_trouble: one of a newer collector, for an owner", "input": {"text": "forge_trouble", "trouble": {"host": "github.com", "kind": "github", "owners": ["example"], "trouble": "tired"}, "now": "2026-12-18T15:00:00Z", "utc_offset": "+00:00"}, "expected": "The collector's token for github.com, example, does not work. Its pull requests and checks are out of date."}
   ]
 }

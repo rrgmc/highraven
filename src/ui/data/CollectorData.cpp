@@ -177,6 +177,22 @@ void CollectorData::setFoldsSummaries(bool folds)
     emit foldsSummariesChanged();
 }
 
+void CollectorData::setHidesTitleBars(bool hides)
+{
+    if (hides == m_hidesTitleBars)
+        return;
+    m_hidesTitleBars = hides;
+    emit hidesTitleBarsChanged();
+}
+
+void CollectorData::setShowsHiddenTitleBars(bool shows)
+{
+    if (shows == m_showsHiddenTitleBars)
+        return;
+    m_showsHiddenTitleBars = shows;
+    emit showsHiddenTitleBarsChanged();
+}
+
 void CollectorData::setLinkTemplates(const LinkTemplates &templates)
 {
     if (templates == m_linkTemplates)

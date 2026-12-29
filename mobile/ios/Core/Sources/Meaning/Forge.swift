@@ -266,6 +266,13 @@ public struct ForgeTrouble: Hashable, Sendable {
     /// When the collector tries it again.
     public var until: Instant?
 
+    /// The collector's token is not taken any more, so only a new one helps.
+    public static let rejected = "rejected"
+    public static let rateLimited = "rate_limited"
+
+    /// The same for as long as it is the same trouble: each new try changes `until`.
+    public var key: String { [host, kind, owners.joined(separator: ","), trouble].joined(separator: " ") }
+
     public init(host: String, kind: String, owners: [String], trouble: String, until: Instant? = nil) {
         self.host = host
         self.kind = kind

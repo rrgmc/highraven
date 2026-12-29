@@ -5,88 +5,41 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 
-/** Whose move it is, in the order in which they are shown: what is mine to do first. */
+/** What a session is doing now, in the order in which the groups are shown: what needs me first. */
 enum class StatusKind(override val wire: String) : Named {
-    /** It asks something, or its turn failed. */
+    /** It asked something, and stopped for me. */
     NeedsYou("needs_you"),
 
-    /** It stopped, and its pull request cannot go on. */
-    PullBlocked("pr_blocked"),
-    ReadyToMerge("ready_to_merge"),
+    /** Its turn ended with an error. */
+    Failed("failed"),
 
-    /** A pull request that is a draft, or has no check that passed. */
-    YourTurn("your_turn"),
+    /** A turn is running. */
+    Working("working"),
 
-    /** It stopped, with work on a branch that has no pull request. */
-    NotLanded("not_landed"),
+    /** Its turn ended, and its own tasks or subagents go on. */
+    Background("background"),
+
+    /** Its turn ended, and it waits only for CI. */
+    Waiting("waiting"),
+
+    /** Its turn ended, and it asked nothing. */
+    Finished("finished"),
+
+    /** Open, with no turn yet. */
+    Idle("idle"),
 
     /** It needs me, and I said that I see to it later. */
     SetAside("set_aside"),
-
-    /** It stopped, says that nothing is left to do, and offers to be archived in its own app. */
-    ReadyToArchive("ready_to_archive"),
-
-    /** Every pull request is merged, and nothing is left open. */
-    Merged("merged"),
-
-    /** On a forge, or on a review. */
-    Waiting("waiting"),
-    Working("working"),
-    Idle("idle"),
     Ended("ended"),
     Unknown("unknown"),
 }
 
-enum class StatusReason(override val wire: String) : Named {
-    None(""),
-    ChecksFailed("checks_failed"),
-    Conflict("conflict"),
-    ChangesRequested("changes_requested"),
-
-    /** In the merge queue. */
-    Queue("queue"),
-
-    /** They run, or the session waits on them. */
-    Checks("checks"),
-
-    /** Nobody has approved it yet. */
-    Review("review"),
-
-    /** The forge has not worked out yet whether it can be merged. */
-    Forge("forge"),
-
-    /** Without checks, so that whether to merge is nobody's but mine to judge. */
-    Open("open"),
-    Draft("draft"),
-
-    /** The branch is pushed. */
-    NoPull("no_pr"),
-    NotPushed("not_pushed"),
-}
-
-/** Whose move it is, and why (docs/protocol.md, "Status"). */
-data class SessionStatus(
-    val kind: StatusKind = StatusKind.Unknown,
-    val reason: StatusReason = StatusReason.None,
-    /** The address of the pull request that the reason is about. */
-    val pull: String = "",
-    /** For [StatusReason.NoPull] and [StatusReason.NotPushed]. */
-    val branch: String = "",
-) {
-    fun toJson(): JsonObject = buildJsonObject {
-        put("kind", JsonPrimitive(kind.wire))
-        say("reason", reason.wire)
-        say("pull", pull)
-        say("branch", branch)
-    }
+/** Never how a pull request stands: that is [WorkStatus] (docs/protocol.md, "Status"). */
+data class SessionStatus(val kind: StatusKind = StatusKind.Unknown) {
+    fun toJson(): JsonObject = buildJsonObject { put("kind", JsonPrimitive(kind.wire)) }
 
     companion object {
-        fun fromJson(json: JsonObject) = SessionStatus(
-            named<StatusKind>(json.text("kind")) ?: StatusKind.Unknown,
-            named<StatusReason>(json.text("reason")) ?: StatusReason.None,
-            json.text("pull"),
-            json.text("branch"),
-        )
+        fun fromJson(json: JsonObject) = SessionStatus(named<StatusKind>(json.text("kind")) ?: StatusKind.Unknown)
     }
 }
 
@@ -95,7 +48,17 @@ data class SessionStatus(
  * How its pull requests or branch stand never counts.
  */
 val Session.dependsOnMe: Boolean
-    get() = !isLeftOut && (isStuck && state != SessionState.Ended || status.kind == StatusKind.NeedsYou)
+    get() = !isLeftOut &&
+        (isStuck && state != SessionState.Ended || status.kind == StatusKind.NeedsYou || status.kind == StatusKind.Failed)
+
+/**
+ * What the badge beside a finished session says of its work: [WorkKind.ReadyToMerge] once it left it so, or
+ * [WorkKind.Merged], with all its pull requests merged and none open. Null for any other. It tells these from
+ * a session that finished only for now, as the status is "Finished" for all.
+ */
+val Session.workBadge: WorkKind?
+    get() = work?.takeIf { status.kind == StatusKind.Finished && it.isLeft }?.kind
+        ?.takeIf { it == WorkKind.ReadyToMerge || it == WorkKind.Merged }
 
 /** It still waits, and does not count as one that needs me until it asks something new. */
 val Session.isSetAside: Boolean get() = status.kind == StatusKind.SetAside
@@ -104,10 +67,14 @@ val Session.isSetAside: Boolean get() = status.kind == StatusKind.SetAside
 val Session.canBeSetAside: Boolean get() = wait.isNotEmpty() && dependsOnMe
 
 /** The status of a session whose own is missing, or of a kind that is not known here. */
-internal fun statusOf(state: SessionState): StatusKind = when (state) {
-    SessionState.NeedsInput, SessionState.Error -> StatusKind.NeedsYou
-    SessionState.Working, SessionState.Background -> StatusKind.Working
-    SessionState.Finished, SessionState.Idle -> StatusKind.Idle
+internal fun statusOf(session: Session): StatusKind = when (session.state) {
+    SessionState.NeedsInput -> StatusKind.NeedsYou
+    SessionState.Error -> StatusKind.Failed
+    SessionState.Working -> StatusKind.Working
+    SessionState.Background ->
+        if (session.subagents == 0 && !session.background && session.waitPr.isNotEmpty()) StatusKind.Waiting else StatusKind.Background
+    SessionState.Finished -> StatusKind.Finished
+    SessionState.Idle -> StatusKind.Idle
     SessionState.Ended -> StatusKind.Ended
     SessionState.Unknown -> StatusKind.Unknown
 }

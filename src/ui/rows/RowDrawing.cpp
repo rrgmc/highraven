@@ -7,6 +7,7 @@
 #include <QLinearGradient>
 #include <QPainter>
 #include <QPainterPath>
+#include <QTransform>
 
 #include <algorithm>
 #include <optional>
@@ -20,7 +21,6 @@ namespace
 
 constexpr int kEdge = 3; // at the left of a row
 constexpr int kBadgePadding = 5;
-constexpr int kOutlinePadding = 4;
 constexpr int kBusyGap = 4; // after the dot of a badge
 constexpr int kPillPadding = 7;
 constexpr int kPillIconGap = 3;
@@ -173,7 +173,8 @@ QColor colorOf(SessionState state)
         return {0x0d, 0x94, 0x88};
     case SessionState::Error:
         return rowcolors::bad;
-    case SessionState::Finished: // reads as idle
+    case SessionState::Finished:
+        return rowcolors::good;
     case SessionState::Idle:
     case SessionState::Ended:
     case SessionState::Unknown:
@@ -188,20 +189,16 @@ QColor colorOf(SessionStatus::Kind kind)
     switch (kind) {
     case Kind::NeedsYou:
         return colorOf(SessionState::NeedsInput);
-    case Kind::PullBlocked:
-        return rowcolors::bad;
-    case Kind::ReadyToMerge:
-    case Kind::YourTurn:
-        return rowcolors::good;
-    case Kind::NotLanded:
-        return rowcolors::unlanded;
-    case Kind::ReadyToArchive: // it is done, as a merged one is
-    case Kind::Merged:
-        return rowcolors::merged;
-    case Kind::Waiting:
-        return colorOf(SessionState::Background);
+    case Kind::Failed:
+        return colorOf(SessionState::Error);
     case Kind::Working:
         return colorOf(SessionState::Working);
+    case Kind::Background:
+        return colorOf(SessionState::Background);
+    case Kind::Waiting:
+        return rowcolors::waiting;
+    case Kind::Finished:
+        return colorOf(SessionState::Finished);
     case Kind::SetAside: // it is not to stand out
     case Kind::Idle:
     case Kind::Ended:
@@ -250,9 +247,9 @@ int RowLine::badgeWidth(const QString &text) const
     return m_style.width(text, Look::Small) + 2 * kBadgePadding;
 }
 
-RowPart *RowLine::badge(const QString &text, const QColor &color)
+RowPart *RowLine::badge(const QString &text, const QColor &color, Symbol symbol)
 {
-    return placeBadge(text, color, false);
+    return placeBadge(text, color, false, symbol);
 }
 
 RowPart *RowLine::busyBadge(const QString &text, const QColor &color)
@@ -280,32 +277,18 @@ RowPart *RowLine::badgeAtEnd(const QString &text, const QColor &color)
     return placeBadge(text, color, true);
 }
 
-RowPart *RowLine::placeBadge(const QString &text, const QColor &color, bool fromRight)
+RowPart *RowLine::placeBadge(const QString &text, const QColor &color, bool fromRight,
+                             Symbol symbol)
 {
     RowPart part;
     part.kind = RowPart::Kind::Badge;
     part.text = text;
     part.look = Look::Small;
     part.color = color;
-    return place(std::move(part), badgeWidth(text),
+    part.symbol = symbol;
+    const int before = symbol == Symbol::Lock ? kDot + kBusyGap : 0;
+    return place(std::move(part), badgeWidth(text) + before,
                  std::min(m_height, m_style.metrics(Look::Small).height() + 2), fromRight);
-}
-
-int RowLine::outlineBadgeWidth(const QString &text) const
-{
-    return m_style.width(text, Look::Small) + 2 * kOutlinePadding;
-}
-
-RowPart *RowLine::outlineBadge(const QString &text, const QColor &color)
-{
-    RowPart part;
-    part.kind = RowPart::Kind::Badge;
-    part.text = text;
-    part.look = Look::Small;
-    part.color = color;
-    part.isOutline = true;
-    return place(std::move(part), outlineBadgeWidth(text),
-                 std::min(m_height, m_style.metrics(Look::Small).height() - 1));
 }
 
 int RowLine::solidBadgeWidth(const QString &text) const
@@ -514,12 +497,43 @@ void paintSegments(QPainter &painter, const QRectF &rect,
 
 } // namespace
 
+namespace
+{
+
+// Full, as its lines would be too thin at this size.
+QPainterPath lockIn(const QRectF &rect)
+{
+    // In a square of 10.
+    QPainterPath bow;
+    bow.moveTo(2.9, 5);
+    bow.lineTo(2.9, 3);
+    bow.arcTo(QRectF(2.9, 0.9, 4.2, 4.2), 180, -180);
+    bow.lineTo(7.1, 5);
+    QPainterPathStroker stroker;
+    stroker.setWidth(1.6);
+    stroker.setCapStyle(Qt::FlatCap);
+    QPainterPath body;
+    body.addRoundedRect(QRectF(1, 4.4, 8, 5.6), 1.2, 1.2);
+    const QTransform place =
+        QTransform::fromTranslate(rect.x(), rect.y()).scale(rect.width() / 10, rect.height() / 10);
+    return place.map(stroker.createStroke(bow).united(body));
+}
+
+} // namespace
+
 void paintSymbol(QPainter &painter, const QRectF &rect, Symbol symbol)
 {
-    if (symbol == Symbol::Circle)
+    switch (symbol) {
+    case Symbol::Circle:
         painter.drawEllipse(rect);
-    else
+        break;
+    case Symbol::Square:
         painter.drawRoundedRect(rect, 1.5, 1.5);
+        break;
+    case Symbol::Lock:
+        painter.drawPath(lockIn(rect));
+        break;
+    }
 }
 
 void paintUnderRow(QPainter &painter, const RowDrawing &drawing, const QRect &rect,
@@ -551,10 +565,9 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
                       part.isRight ? Qt::AlignRight : Qt::AlignLeft);
             break;
         case RowPart::Kind::Badge: {
-            if (part.isGuess || part.isOutline) {
+            if (part.isGuess) {
                 QPen pen(style.inked(part.color), 1);
-                if (part.isGuess)
-                    pen.setDashPattern({3, 2});
+                pen.setDashPattern({3, 2});
                 painter.setPen(pen);
                 painter.setBrush(Qt::NoBrush);
                 painter.drawRoundedRect(QRectF(rect).adjusted(0.5, 0.5, -0.5, -0.5), 4, 4);
@@ -563,17 +576,21 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
                 painter.setBrush(part.isSolid ? part.color : style.fill(part.color));
                 painter.drawRoundedRect(rect, 4, 4);
             }
-            const int padding = (part.isOutline ? kOutlinePadding : kBadgePadding) - 1;
-            const int before = part.isBusy ? RowLine::kDot + kBusyGap : 0;
+            const int padding = kBadgePadding - 1;
+            const bool isLocked = part.symbol == Symbol::Lock;
+            const int before = part.isBusy || isLocked ? RowLine::kDot + kBusyGap : 0;
+            const QRectF dot(rect.x() + kBadgePadding,
+                             rect.y() + (rect.height() - RowLine::kDot) / 2.0, RowLine::kDot,
+                             RowLine::kDot);
             if (part.isBusy) {
-                const QRectF dot(rect.x() + kBadgePadding,
-                                 rect.y() + (rect.height() - RowLine::kDot) / 2.0, RowLine::kDot,
-                                 RowLine::kDot);
                 paintBusy(painter, dot, style.inked(part.color));
+            } else if (isLocked) {
+                painter.setPen(Qt::NoPen);
+                painter.setBrush(style.inked(part.color));
+                paintSymbol(painter, dot, part.symbol);
             }
             paintText(painter, part, rect.adjusted(padding + before, 0, -padding, 0), style,
-                      part.isSolid ? QColor(Qt::white) : style.inked(part.color),
-                      Qt::AlignHCenter);
+                      part.isSolid ? QColor(Qt::white) : style.inked(part.color), Qt::AlignHCenter);
             break;
         }
         case RowPart::Kind::Icon:

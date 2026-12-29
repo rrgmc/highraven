@@ -2,7 +2,7 @@ import Board
 import Meaning
 import SwiftUI
 
-/// The sessions, in groups: the desktop's session list.
+/// The sessions, in groups: the desktop's session list. Or only those of one group.
 struct SessionsView: View {
     let state: BoardState
     let settings: SessionListSettings
@@ -11,6 +11,7 @@ struct SessionsView: View {
     let search: SessionSearch
     let look: BoardLook
     var selected: String?
+    var inside: GroupPlace?
     let change: ((inout SessionListSettings) -> Void) -> Void
     /// Opens the form.
     let edit: () -> Void
@@ -23,6 +24,7 @@ struct SessionsView: View {
         var data: BoardData
         var settings: SessionListSettings
         var search: SessionSearch
+        var inside: GroupPlace?
         var now: Instant?
     }
 
@@ -30,11 +32,13 @@ struct SessionsView: View {
         AtMoment(state: state) { moment in
             let newest = newest(
                 // Only with an age in the filter, or in the order of the time left, does a minute move a session.
-                Key(data: state.data, settings: settings, search: search, now: settings.goesByTime ? moment.now : nil)
+                Key(
+                    data: state.data, settings: settings, search: search, inside: inside,
+                    now: settings.goesByTime ? moment.now : nil)
             ) {
                 SessionList(
-                    sessions, categories: state.data.categories, attention: state.data.attention, settings: settings,
-                    now: moment.now, search: search)
+                    sessions, categories: state.data.categories, attention: state.data.attention,
+                    looks: state.data.looks ?? PillLooks(), settings: settings, now: moment.now, search: search)
             }
             let shown = held.take(newest, isHeld: touch.isOn)
             let layouts = parts?.layouts.layouts ?? SessionLayouts()
@@ -58,7 +62,7 @@ struct SessionsView: View {
         }
     }
 
-    private var sessions: [Session] { state.sessions(for: settings) }
+    private var sessions: [Session] { state.sessions(for: settings, inside: inside) }
 
     private var isWithoutArchived: Bool { settings.archived && state.data.archived == nil }
 
@@ -70,8 +74,8 @@ struct SessionsView: View {
             settings.collapse(all: [])
             if !isFolded { return }
             let rows = SessionList(
-                state.sessions(for: settings), categories: state.data.categories, attention: state.data.attention,
-                settings: settings, now: now
+                state.sessions(for: settings, inside: inside), categories: state.data.categories,
+                attention: state.data.attention, settings: settings, now: now
             ).rows
             settings.collapse(all: rows.compactMap { if case .group(let group) = $0 { group.path } else { nil } })
         }
@@ -114,6 +118,8 @@ private struct SessionRows: View, Equatable {
     // These do the same whenever they were made.
     let change: ((inout SessionListSettings) -> Void) -> Void
     let foldAll: (Bool) -> Void
+    @Environment(\.dynamicTypeSize) private var size
+    @State private var widest = WidestNumbers()
 
     nonisolated static func == (one: Self, other: Self) -> Bool {
         one.rows == other.rows && one.look == other.look && one.order == other.order && one.moment == other.moment
@@ -123,6 +129,7 @@ private struct SessionRows: View, Equatable {
     var body: some View {
         let _ = drawn("list")
         let grounds = rows.grounds(look.rows, order: order)
+        let look = widest.measured(look, for: rows, moment: moment, size: size)
         ForEach(rows, id: \.key) { row in
             VStack(spacing: 0) {
                 switch row {
@@ -184,7 +191,7 @@ extension SessionList.Row {
     }
 }
 
-private struct ArchivedMissing: View {
+struct ArchivedMissing: View {
     static let text = "The hidden sessions are not loaded yet."
 
     var body: some View {
@@ -216,6 +223,7 @@ private struct GroupHeader: View {
             layout {
                 Text(row.label)
                     .font(.headline)
+                    .accessibilityLabel(row.fullLabel)
                     .atMost(2)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)

@@ -13,4 +13,8 @@ namespace highraven
 // differ in their project and machine, and agree in their account and agent.
 std::vector<SessionPointer> previewSessions(Time now);
 
+// Those of the preview of the session counts. They have less to say, but there are more of them,
+// and every level has several groups. `attention` has the levels of the collector.
+std::vector<SessionPointer> previewCountedSessions(Time now, const AttentionChoices &attention);
+
 } // namespace highraven

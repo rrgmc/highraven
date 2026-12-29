@@ -33,6 +33,7 @@ highraven_add_library(highraven_protocol
     SessionMark.cpp SessionMark.h
     SessionState.cpp SessionState.h
     SessionStatus.cpp SessionStatus.h
+    WorkStatus.cpp WorkStatus.h
     TagLink.cpp TagLink.h
     Task.cpp Task.h
     Text.cpp Text.h

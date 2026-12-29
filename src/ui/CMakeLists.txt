@@ -68,6 +68,7 @@ highraven_add_library(highraven_ui
     panels/PanelLookForm.cpp panels/PanelLookForm.h
     panels/PanelRegistry.cpp panels/PanelRegistry.h
     panels/PanelType.cpp panels/PanelType.h
+    panels/SessionCountsPanel.cpp panels/SessionCountsPanel.h
     panels/SessionDetailsPanel.cpp panels/SessionDetailsPanel.h
     panels/SessionListPanel.cpp panels/SessionListPanel.h
     panels/UnknownPanel.cpp panels/UnknownPanel.h
@@ -75,6 +76,7 @@ highraven_add_library(highraven_ui
     rows/ActivityDelegate.cpp rows/ActivityDelegate.h
     rows/BusyMotion.cpp rows/BusyMotion.h
     rows/ComputersDelegate.cpp rows/ComputersDelegate.h
+    rows/CountsBoard.cpp rows/CountsBoard.h
     rows/FieldColumns.cpp rows/FieldColumns.h
     rows/FieldPills.cpp rows/FieldPills.h
     rows/HoursDelegate.cpp rows/HoursDelegate.h
@@ -95,6 +97,8 @@ highraven_add_library(highraven_ui
     sessions/AccountsDialog.cpp sessions/AccountsDialog.h
     sessions/AttentionNoteDialog.cpp sessions/AttentionNoteDialog.h
     sessions/ComputersSettingsDialog.cpp sessions/ComputersSettingsDialog.h
+    sessions/CountsPreview.cpp sessions/CountsPreview.h
+    sessions/FilterAround.cpp sessions/FilterAround.h
     sessions/FilterDialog.cpp sessions/FilterDialog.h
     sessions/FilterForm.cpp sessions/FilterForm.h
     sessions/GroupEditor.cpp sessions/GroupEditor.h

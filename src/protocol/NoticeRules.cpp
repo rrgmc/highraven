@@ -1,7 +1,7 @@
 #include "protocol/NoticeRules.h"
 
 #include "protocol/Rules.h"
-#include "protocol/SessionStatus.h"
+#include "protocol/WorkStatus.h"
 
 #include <QJsonObject>
 
@@ -21,7 +21,7 @@ struct NamedKind {
 };
 
 constexpr auto kGuess = "may_need_input"_L1;
-// An agent often goes on by itself right after its turn.
+// An agent often goes on by itself right after its turn, also after a merge.
 constexpr auto kSettled = std::chrono::seconds(15);
 
 constexpr NamedKind kKinds[] = {
@@ -80,11 +80,10 @@ std::chrono::milliseconds NoticeRules::afterFor(QStringView kind, bool canWait) 
         return mayNeedInputAfter;
     if (kind == "not_landed"_L1)
         return std::max<std::chrono::milliseconds>(after, kNotLandedAfter);
-    if (kind == "turn_finished"_L1 || kind == "pr_blocked"_L1)
+    if (kind == "turn_finished"_L1 || kind == "pr_blocked"_L1 || kind == "ready_to_merge"_L1 ||
+        kind == "all_merged"_L1)
         return std::max<std::chrono::milliseconds>(after, kSettled);
-    if (canWait || kind == "ready_to_merge"_L1 || kind == "all_merged"_L1)
-        return std::max(after, canWaitAfter);
-    return after;
+    return canWait ? std::max(after, canWaitAfter) : after;
 }
 
 std::optional<NoticeRules> NoticeRules::fromJson(const QJsonValue &json, QString &error,

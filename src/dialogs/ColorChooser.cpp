@@ -88,6 +88,19 @@ ColorChooser::ColorChooser(const QStringList &colors, const QString &dialogTitle
     setColor({});
 }
 
+void ColorChooser::addChoice(const QString &value, const QString &text, const QString &toolTip)
+{
+    m_choices.append(value);
+    QToolButton *button = swatch(this);
+    button->setText(text);
+    button->setToolTip(toolTip);
+    button->setProperty(colorProperty, value);
+    m_swatches->addButton(button);
+    auto *row = static_cast<QHBoxLayout *>(layout());
+    row->insertWidget(int(m_choices.size()), button); // after "None"
+    setTabOrder(row->itemAt(int(m_choices.size()) - 1)->widget(), button);
+}
+
 void ColorChooser::showOn(QToolButton *button, const QString &color) const
 {
     button->setIcon(m_hasEdges ? icons::outlinedColorDot(QColor(color))
@@ -99,7 +112,10 @@ void ColorChooser::showOn(QToolButton *button, const QString &color) const
 
 void ColorChooser::setColor(const QString &color)
 {
-    m_color = QColor(color).isValid() ? color.toLower() : QString();
+    if (m_choices.contains(color))
+        m_color = color;
+    else
+        m_color = QColor(color).isValid() ? color.toLower() : QString();
     QAbstractButton *found = nullptr;
     for (QAbstractButton *button : m_swatches->buttons()) {
         if (button != m_custom && button->property(colorProperty).toString() == m_color)
@@ -115,8 +131,9 @@ void ColorChooser::setColor(const QString &color)
 
 void ColorChooser::chooseOther()
 {
-    const QColor chosen = QColorDialog::getColor(
-        QColor(m_color.isEmpty() ? m_colors.first() : m_color), this, m_dialogTitle);
+    const QColor now(m_color); // not valid for none, and for a choice that is no color
+    const QColor chosen =
+        QColorDialog::getColor(now.isValid() ? now : QColor(m_colors.first()), this, m_dialogTitle);
     if (chosen.isValid())
         setColor(chosen.name());
 }

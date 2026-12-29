@@ -1,0 +1,1 @@
+- A session with neither a list of tasks nor a progress report has the time left of the checks of its pull request in the column of the progress, such as ">28 min", where the row has room for it. This is in the session layouts that show the progress as **Bar and numbers in the first line**.

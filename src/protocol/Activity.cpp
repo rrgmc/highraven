@@ -75,7 +75,7 @@ QJsonObject Activity::toJson() const
     put(json, "pull"_L1, pull);
     put(json, "repo"_L1, repo);
     put(json, "tag"_L1, tag);
-    if (status.kind != SessionStatus::Kind::Unknown)
+    if (status.kind != WorkStatus::Kind::Unknown)
         json.insert("status"_L1, status.toJson());
     put(json, "subagents"_L1, qint64(subagents));
     put(json, "wait_pr"_L1, waitPr);
@@ -111,7 +111,7 @@ Activity Activity::fromJson(const QJsonObject &json)
     activity.pull = json.value("pull"_L1).toString();
     activity.repo = json.value("repo"_L1).toString();
     activity.tag = json.value("tag"_L1).toString();
-    activity.status = SessionStatus::fromJson(json.value("status"_L1).toObject());
+    activity.status = WorkStatus::fromJson(json.value("status"_L1).toObject());
     activity.subagents = json.value("subagents"_L1).toInt();
     activity.waitPr = json.value("wait_pr"_L1).toString();
     activity.background = json.value("background"_L1).toBool();

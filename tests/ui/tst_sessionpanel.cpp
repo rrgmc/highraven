@@ -27,8 +27,7 @@ private slots:
     void showsGroupsAndCounts()
     {
         start();
-        QCOMPARE(titles(),
-                 (QStringList{"example/shop", "First", "Second", "example/site", "Third"}));
+        QCOMPARE(titles(), (QStringList{"shop", "First", "Second", "site", "Third"}));
         QCOMPARE(panel->counts(), QStringLiteral("3 · 1 needs input"));
         QSignalSpy counts(panel.get(), &PanelWidget::countsChanged);
         live->board().apply({two->ask(live->now(), "May I?")});
@@ -41,8 +40,8 @@ private slots:
     {
         start();
         QSignalSpy saved(panel.get(), &PanelWidget::settingsChanged);
-        click("example/shop");
-        QCOMPARE(titles(), (QStringList{"example/shop", "example/site", "Third"}));
+        click("shop");
+        QCOMPARE(titles(), (QStringList{"shop", "site", "Third"}));
         QCOMPARE(saved.size(), 1);
         const QJsonObject settings = panel->settings();
         click("Third");
@@ -50,22 +49,22 @@ private slots:
 
         panel = live->make("sessions", settings); // as after a restart
         show();
-        QCOMPARE(titles(), (QStringList{"example/shop", "example/site", "Third"}));
+        QCOMPARE(titles(), (QStringList{"shop", "site", "Third"}));
 
         // By the keys, too.
-        list()->setCurrentIndex(indexOf(list(), "example/shop"));
+        list()->setCurrentIndex(indexOf(list(), "shop"));
         QTest::keyClick(list(), Qt::Key_Left); // is closed already
         QCOMPARE(list()->model()->rowCount(), 3);
         QTest::keyClick(list(), Qt::Key_Right);
         QCOMPARE(list()->model()->rowCount(), 5);
-        QCOMPARE(list()->currentIndex().data().toString(), QStringLiteral("example/shop"));
+        QCOMPARE(list()->currentIndex().data().toString(), QStringLiteral("shop"));
         QTest::keyClick(list(), Qt::Key_Return);
         QCOMPARE(list()->model()->rowCount(), 3);
 
         QMenu menu;
         sessions()->fillMenu(&menu, {});
         actionOf(menu, "Collapse All Groups")->trigger();
-        QCOMPARE(titles(), (QStringList{"example/shop", "example/site"}));
+        QCOMPARE(titles(), (QStringList{"shop", "site"}));
         actionOf(menu, "Expand All Groups")->trigger();
         QCOMPARE(list()->model()->rowCount(), 5);
     }
@@ -224,7 +223,7 @@ private slots:
         middle("Second");
         middle("Second", Qt::ShiftModifier);
         const int rows = list()->model()->rowCount();
-        middle("example/shop");
+        middle("shop");
         QCOMPARE(list()->model()->rowCount(), rows);
         QTest::mousePress(list()->viewport(), Qt::MiddleButton, Qt::ShiftModifier,
                           middleOf(list(), "First"));
@@ -291,7 +290,7 @@ private slots:
 
         // Of the project, from its header: for all its sessions.
         {
-            const auto menu = menuOf("example/shop");
+            const auto menu = menuOf("shop");
             auto *choices = menu->findChild<QMenu *>("projectCategoryMenu");
             QVERIFY(choices);
             actionOf(*choices, "Client && work")->trigger();
@@ -303,8 +302,7 @@ private slots:
 
     void settingAside()
     {
-        const QJsonObject onlyAsking{
-            {"state", QJsonObject{{"include", QJsonArray{"needs_input"}}}}};
+        const QJsonObject onlyAsking{{"status", QJsonObject{{"include", QJsonArray{"needs_you"}}}}};
         live->board().apply({three->question(live->now(), "And this?")});
         start({{"filter", onlyAsking}});
         QVERIFY(rowOf(list(), "First") >= 0 && rowOf(list(), "Third") >= 0);
@@ -342,7 +340,7 @@ private slots:
         sessions()->fillMenu(&menu, indexOf(list(), "First"));
         QVERIFY(!actionOf(menu, "Details...")); // of several
         menu.findChild<QAction *>("archive")->trigger();
-        QCOMPARE(titles(), (QStringList{"example/site", "Third"}));
+        QCOMPARE(titles(), (QStringList{"site", "Third"}));
 
         // Undo brings all of them back.
         QVERIFY(!banner.isHidden());
@@ -356,7 +354,7 @@ private slots:
         QVERIFY(!banner.isHidden());
         QCOMPARE(banner.text(), QStringLiteral("Hidden: First"));
         live->data().setArchived(QStringList{one->key(), two->key()}, true);
-        QCOMPARE(titles(), (QStringList{"example/site", "Third"}));
+        QCOMPARE(titles(), (QStringList{"site", "Third"}));
 
         // Asked for, they show alone, or beside those in the states that are asked for.
         const QString status = toText(session(*three).status.kind);
@@ -412,7 +410,7 @@ private slots:
 
         // With other groups there is nowhere to drop.
         panel->setSettings({{"group", QJsonArray{"project"}}});
-        QVERIFY(!drop(*other, "example/site"));
+        QVERIFY(!drop(*other, "site"));
     }
 
     // What the user looks at stays in its place when sessions come above it.

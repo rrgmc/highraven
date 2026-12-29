@@ -1,7 +1,7 @@
 import Foundation
 
 public enum GroupLevel: String, CaseIterable, Sendable {
-    case category, project, machine, account, status, state, attention, agent
+    case category, project, machine, account, status, attention, agent
 
     /// Without the names that only a newer version knows, and each once.
     static func levels(_ names: [String]) -> [GroupLevel] {
@@ -54,6 +54,8 @@ public struct SessionListSettings: ViewSettings {
     /// The favorites go before the others too, after those that need input where these are first. One that is
     /// out of my way stays after the others.
     public var favoritesFirst = false
+    /// Those that their level puts off go after all others, also after the ended ones.
+    public var heldLast = false
     public var order = SessionOrder.lastActivity
     /// The oldest first, or Z to A. Kept with an order that cannot go the other way.
     public var reversed = false
@@ -66,7 +68,7 @@ public struct SessionListSettings: ViewSettings {
     /// The ID of the `SessionLayout` that says how a session looks; empty to follow the default.
     public var layout = ""
     public var archived = false
-    /// Only the archived ones, and those with the work statuses that the filter asks for. Counts only with
+    /// Only the archived ones, and those with the statuses that the filter asks for. Counts only with
     /// `archived`.
     public var onlyArchived = false
     /// The paths of groups; the newest last.
@@ -87,6 +89,7 @@ public struct SessionListSettings: ViewSettings {
         order = known ?? order
         needsInputFirst = json.flagOrNil("needs_input_first") ?? (known == nil)
         favoritesFirst = json.flagOrNil("favorites_first") ?? favoritesFirst
+        heldLast = json.flagOrNil("held_last") ?? heldLast
         // The old order had no other way, whatever was kept beside it.
         if !Self.hasOldOrder(json) { reversed = json.flagOrNil("reversed") ?? reversed }
         if let second: SessionOrder = json.named("then_by"), second.canReverse { thenBy = second }
@@ -105,9 +108,11 @@ public struct SessionListSettings: ViewSettings {
 
     public var isReversed: Bool { reversed && order.canReverse }
 
-    /// Whether the minute that goes by can move a session too: a filter with an age, or an order by the time
-    /// that is left.
-    public var goesByTime: Bool { filter.maxAge != .zero || order == .finish }
+    /// Whether the minute that goes by can move a session too: a filter with an age or by what is active now,
+    /// or an order by the time that is left.
+    public var goesByTime: Bool {
+        filter.maxAge != .zero || filter.active != SessionFilter.Field() || order == .finish
+    }
 
     public mutating func setCollapsed(_ path: String, _ isCollapsed: Bool) { collapsed.set(path, isIn: isCollapsed) }
 
@@ -128,6 +133,7 @@ public struct SessionListSettings: ViewSettings {
         }
         json["needs_input_first"] = .bool(needsInputFirst)
         json["favorites_first"] = favoritesFirst ? .bool(true) : nil
+        json["held_last"] = heldLast ? .bool(true) : nil
         json["reversed"] = reversed ? .bool(true) : nil
         if thenBy != before.thenBy { json["then_by"] = .text(thenBy.rawValue) }
         json["then_reversed"] = thenReversed ? .bool(true) : nil
@@ -169,13 +175,15 @@ public struct SavedView: Hashable, Sendable, Identifiable {
     public static let activity = "activity"
     public static let notifications = "notifications"
     public static let hours = "hours"
+    public static let counts = "counts"
+    public static let usage = "usage"
 
     public var id: String
     public var name: String
     /// `sessions` or another one here, or a type that shows as unknown.
     public var type: String
-    /// Those of its type: `SessionListSettings` for the sessions, `FeedSettings` for the activity and the
-    /// notifications, `HoursSettings` for the hours.
+    /// Those of its type: `SessionListSettings` for the sessions, `SessionCountsSettings` for their
+    /// counts, `FeedSettings` for the activity and the notifications, `HoursSettings` for the hours.
     public var settings: JSONObject
     /// As it was read.
     public private(set) var stored: JSONObject = [:]
@@ -191,7 +199,7 @@ public struct SavedView: Hashable, Sendable, Identifiable {
         id = json.text("id")
         name = json.text("name")
         type = json.text("type")
-        settings = json.object("settings")
+        settings = json.object("settings").withOneStatus
         stored = json
     }
 

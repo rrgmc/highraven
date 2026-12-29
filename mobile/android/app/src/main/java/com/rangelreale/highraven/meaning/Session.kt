@@ -25,10 +25,6 @@ enum class SessionState(override val wire: String) : Named {
 
     /** Also a state that only a newer collector knows. */
     Unknown("unknown"),
-    ;
-
-    /** As it reads to me: a finished turn asked nothing, so it is idle too. */
-    val asSeen: SessionState get() = if (this == Finished) Idle else this
 }
 
 enum class TitleSource(override val wire: String) : Named { None(""), Prompt("prompt"), Custom("custom") }
@@ -87,6 +83,7 @@ data class Needs(
 
     companion object {
         internal const val PLAN = "plan"
+        internal const val APPROVAL = "approval"
 
         fun fromJson(json: JsonObject) = Needs(
             cleanName(json.text("reason"), MAX_WORD).ifEmpty { "other" },
@@ -221,6 +218,8 @@ data class Tokens(
     val cacheWrite: Long = 0,
     val cacheRead: Long = 0,
     val output: Long = 0,
+    /** How hard the model thinks: "medium". Empty when it is not known. */
+    val effort: String = "",
 ) {
     fun toJson(): JsonObject = buildJsonObject {
         say("model", model)
@@ -230,6 +229,7 @@ data class Tokens(
         say("cache_write", cacheWrite)
         say("cache_read", cacheRead)
         say("output", output)
+        say("effort", effort)
     }
 
     companion object {
@@ -243,6 +243,7 @@ data class Tokens(
                 count("cache_write"),
                 count("cache_read"),
                 count("output"),
+                cleanName(json.text("effort"), MAX_WORD),
             )
         }
     }
@@ -330,6 +331,10 @@ data class Session(
     val failure: Failure? = null,
     /** Running now. */
     val subagents: Int = 0,
+    /** Those that run, and that ended a short while ago, by their start. [subagents] can be more. */
+    val subagentRuns: List<SubagentRun> = emptyList(),
+    /** Null when it is not known. */
+    val cache: ContextCache? = null,
     /** The CI wait: an address, [WAIT_ON_CI], [WAIT_ON_RUN], or empty. */
     val waitPr: String = "",
     /** Something else that the last turn started goes on. */
@@ -381,10 +386,10 @@ data class Session(
     val seenUntil: Instant? = null,
     /** What the collector's watcher cannot read of it. */
     val unreadable: List<String> = emptyList(),
-    /** Whose move it is. Worked out from the state when its kind is not known here. */
+    /** What it is doing. Worked out from the state when its kind is not known here. */
     val status: SessionStatus = SessionStatus(),
-    /** What its pull requests or branch wait for, beside the status. */
-    val statusAfterWork: SessionStatus? = null,
+    /** How its pull requests or its branch stand. Null when there is nothing to do or to tell. */
+    val work: WorkStatus? = null,
     /** The ID of what it needs me for. Empty when it does not. */
     val wait: String = "",
     /** Possibly. */
@@ -400,6 +405,9 @@ data class Session(
 ) {
     /** It may wait for me: a guess, where the agent does not say so. */
     val mayNeedInput: Boolean get() = state == SessionState.NeedsInput && stateConfidence == Confidence.Inferred
+
+    /** It stopped for a permission to use a tool. Never of a guess, nor of a plan to approve, which is more like a question. */
+    val needsApproval: Boolean get() = state == SessionState.NeedsInput && !mayNeedInput && needs?.reason == Needs.APPROVAL
 
     val isUnseen: Boolean get() = unseenSince != null
 
@@ -510,6 +518,8 @@ data class Session(
         say("still_asks", stillAsks)
         if (failure != null) put("failure", failure.toJson())
         say("subagents", subagents)
+        say("subagent_runs", subagentRuns.map { it.toJson() })
+        if (cache != null) put("cache", cache.toJson())
         say("wait_pr", waitPr)
         say("background", background)
         say("wait_since", waitSince)
@@ -543,7 +553,7 @@ data class Session(
         say("seen_until", seenUntil)
         say("unreadable", jsonTexts(unreadable))
         if (status.kind != StatusKind.Unknown) put("status", status.toJson())
-        if (statusAfterWork != null) put("status_after_work", statusAfterWork.toJson())
+        if (work != null) put("work", work.toJson())
         say("wait", wait)
         say("stuck", isStuck)
         say("stale", isStale)
@@ -583,6 +593,8 @@ data class Session(
                 stillAsks = json.flag("still_asks"),
                 failure = json.objectOrNull("failure")?.let(Failure::fromJson),
                 subagents = json.int("subagents"),
+                subagentRuns = json.objects("subagent_runs").map(SubagentRun::fromJson),
+                cache = json.objectOrNull("cache")?.let(ContextCache::fromJson),
                 waitPr = json.text("wait_pr"),
                 background = json.flag("background"),
                 waitSince = json.time("wait_since"),
@@ -614,8 +626,7 @@ data class Session(
                 seenUntil = json.time("seen_until"),
                 unreadable = json.texts("unreadable"),
                 status = SessionStatus.fromJson(json.obj("status")),
-                statusAfterWork = SessionStatus.fromJson(json.obj("status_after_work"))
-                    .takeUnless { it.kind == StatusKind.Unknown },
+                work = WorkStatus.fromJson(json.obj("work")).takeUnless { it.kind == WorkKind.Unknown },
                 wait = json.text("wait"),
                 isStuck = json.flag("stuck"),
                 isStale = json.flag("stale"),
@@ -626,7 +637,7 @@ data class Session(
                 times = WorkTimes.fromJson(json),
             )
             // A newer collector may tell one that is not known here.
-            return if (session.status.kind == StatusKind.Unknown) session.copy(status = SessionStatus(statusOf(session.state))) else session
+            return if (session.status.kind == StatusKind.Unknown) session.copy(status = SessionStatus(statusOf(session))) else session
         }
     }
 }

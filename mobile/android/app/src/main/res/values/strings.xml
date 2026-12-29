@@ -47,11 +47,10 @@
     <string name="open_app_account">Open in %1$s (%2$s)</string>
     <string name="open_browser">Open in the browser</string>
     <string name="cannot_open">This device has no app that opens %s</string>
-    <string name="after_work_spoken">Beside that: %s</string>
-    <string name="after_work_text">%s If it is still there a minute after the session stops, it becomes the session’s status.</string>
-    <string name="after_work_waits">%s The session waits for you first.</string>
     <string name="tag_stuck">Possibly stuck</string>
     <string name="tag_checks_failing">Checks failing</string>
+    <string name="tag_ready_to_merge">Ready to merge</string>
+    <string name="tag_merged">Merged</string>
     <string name="tag_stale">Stale</string>
     <string name="tag_archived">Hidden</string>
     <string name="step_out_of_date">%s (out of date?)</string>
@@ -68,8 +67,6 @@
     <string name="trouble_changes">Changes were requested on %s.</string>
     <string name="trouble_blocked">%s is blocked.</string>
     <string name="trouble_ready">%s is ready to merge.</string>
-    <string name="trouble_draft">%s is a draft.</string>
-    <string name="trouble_open">%s has no check that passed.</string>
     <string name="trouble_not_pushed">%s has work that is not pushed.</string>
     <string name="trouble_no_pull">%s has work that no pull request has.</string>
     <string name="project_spoken">Project: %s</string>
@@ -154,9 +151,9 @@
     <string name="pill_scope">This look shows on every computer and phone that uses %s.</string>
     <string name="pill_save">Save</string>
     <string name="pill_shows">Shows</string>
-    <string name="pill_shows_name">Full name</string>
+    <string name="pill_shows_name">Name</string>
     <string name="pill_shows_text">Short text</string>
-    <string name="pill_text">At most 24 characters</string>
+    <string name="pill_text" tools:ignore="PluralsCandidate">At most %d characters</string>
     <string name="pill_shows_icon">Icon only</string>
     <string name="pill_icon">Icon</string>
     <string name="pill_icon_image">An image, chosen on a computer</string>
@@ -206,6 +203,21 @@
     <string name="type_sessions">Sessions</string>
     <string name="type_sessions_about">The sessions of every computer, in groups</string>
 
+    <!-- A view of the session counts, and its form. The words are those of the desktop -->
+    <string name="type_counts">Session counts</string>
+    <string name="type_counts_about">How many sessions each group has, as colored boxes</string>
+    <string name="counts_spoken">%1$s: %2$s</string>
+    <string name="counts_open">Show its sessions</string>
+    <string name="counts_back">Back to the counts</string>
+    <string name="counts_nothing">No sessions here now</string>
+    <string name="counts_nothing_text">This group had some before.</string>
+    <string name="form_show_as">Show as</string>
+    <string name="counts_boxes">Large boxes</string>
+    <string name="counts_lines">Compact lines</string>
+    <string name="counts_cards">Cards</string>
+    <string name="counts_table">Table</string>
+    <string name="form_centered">Center the text in the boxes</string>
+
     <!-- The views of the activity and of the notifications -->
     <string name="type_activity">Activity</string>
     <string name="type_activity_about">What happened, the newest first</string>
@@ -230,7 +242,7 @@
 
     <!-- The form of a view. Its words are those of the desktop -->
     <string name="form_sessions">Filter and groups</string>
-    <string name="form_state">Agent and work</string>
+    <string name="form_status">Status</string>
     <string name="form_place">Project and machine</string>
     <string name="form_filtered">Filters by something here</string>
     <string name="form_filter_hint">Tap a value to show only its sessions. Tap it again to leave them out.</string>
@@ -251,6 +263,7 @@
     <string name="form_finished">Finished</string>
     <string name="form_needs_input_first">Needs input first</string>
     <string name="form_favorites_first">Favorites first</string>
+    <string name="form_held_last">Muted and on hold last</string>
     <string name="form_archived">Hidden</string>
     <string name="form_choose">Choose another</string>
     <plurals name="form_shows">
@@ -265,8 +278,9 @@
     <string name="choice_any_next">Show only these</string>
     <string name="choice_only_next">Leave these out</string>
     <string name="choice_not_next">Filter by it no more</string>
-    <string name="field_state">Agent state</string>
-    <string name="field_status">Work status</string>
+    <string name="field_active">Right now</string>
+    <string name="form_active_now">Active now</string>
+    <string name="field_status">Status</string>
     <string name="field_attention">Attention</string>
     <string name="field_switches">Marked as</string>
     <string name="field_category">Category</string>
@@ -278,7 +292,7 @@
     <string name="no_machine">No machine</string>
     <string name="no_account">No account</string>
     <string name="no_agent">No agent</string>
-    <string name="order_status">Work status</string>
+    <string name="order_status">Status</string>
     <string name="order_finish">Finishes soonest</string>
     <string name="order_last_activity">Last activity</string>
     <string name="order_start">Start</string>
@@ -309,6 +323,18 @@
     <string name="unfolded">Unfolded</string>
     <string name="fold">Fold</string>
     <string name="unfold">Unfold</string>
+
+    <!-- A view of the account usage, and its form -->
+    <string name="type_usage">Account usage</string>
+    <string name="type_usage_about">How much of each account’s plan is used</string>
+    <string name="usage_failed">The usage of the accounts cannot be loaded</string>
+    <string name="usage_empty">No usage was read yet</string>
+    <string name="usage_empty_text">Each computer asks Claude Code, Codex and Antigravity how much of an account’s plan is used while a session of that account is at work there. The page “General” of the Collector Settings of the computer turns this on and off.</string>
+    <string name="usage_filter_hint">Tap a value to show only its accounts. Tap it again to leave them out.</string>
+    <string name="usage_fullest_first">Fullest limit first</string>
+    <string name="usage_by_name">Name</string>
+    <string name="usage_model_limits">Show the limits of single models</string>
+    <string name="usage_model_limits_hint">An account that has only such limits shows them either way.</string>
 
     <!-- A view of the hours, and its form -->
     <string name="type_hours">Hours</string>
@@ -386,6 +412,7 @@
     <string name="session_show_collector">Show %s</string>
     <string name="session_not_paired">This device is not paired with that collector any more</string>
     <string name="ask_waits">Waits for an answer</string>
+    <string name="ask_approval">Waits for your approval</string>
     <string name="ask_may_wait">May wait for you</string>
     <string name="ask_meanwhile">Asks you</string>
     <string name="ask_aside">Set aside for later</string>
@@ -432,6 +459,18 @@
     <string name="summary">Summary</string>
     <string name="summary_on_request">on request</string>
     <string name="summary_outdated">older than your last prompt</string>
+    <string name="subagents">Subagents</string>
+    <plurals name="subagents_running">
+        <item quantity="one">Subagents: %d running</item>
+        <item quantity="other">Subagents: %d running</item>
+    </plurals>
+    <plurals name="subagents_others">
+        <item quantity="one">And %d more, of which nothing else is known.</item>
+        <item quantity="other">And %d more, of which nothing else is known.</item>
+    </plurals>
+    <string name="subagent_asks">%s: waits for you</string>
+    <string name="subagent_ended">%s: ended</string>
+    <string name="subagent_runs">%s: running</string>
     <string name="repositories">Repositories</string>
     <string name="not_pushed">not pushed</string>
     <string name="no_access">no access</string>
@@ -495,6 +534,8 @@
     <string name="about_folder">Folder</string>
     <string name="about_agent">Agent</string>
     <string name="about_model">Model</string>
+    <string name="forge_new_token">To change it, choose GitHub and GitLab in the collector\'s menu, in High Raven on a computer.</string>
+    <string name="forge_dismiss">Dismiss</string>
     <string name="about_unreadable">Cannot be read</string>
     <string name="about_unreadable_text">%1$s. %2$s may write it in another way since an update.</string>
     <string name="about_started">Started</string>
@@ -665,6 +706,7 @@
     <string name="layouts_medium">Medium</string>
     <string name="layouts_large">Large</string>
     <string name="layouts_stripes">Shade every other session</string>
+    <string name="layouts_edges">Colored bar on sessions that need you</string>
     <string name="layouts_own">My layouts</string>
     <string name="layouts_none">None yet. Add one, or duplicate a built-in one.</string>
     <string name="layouts_built_in">Built in</string>
@@ -708,7 +750,6 @@
     <string name="layout_first_line">First line</string>
     <string name="layout_label">Label</string>
     <string name="layout_circle">Colored circle</string>
-    <string name="layout_square">Colored square</string>
     <string name="layout_hidden">Hidden</string>
     <string name="layout_pills">Pills</string>
     <string name="layout_pills_hint">A pill is left out when the list is grouped by it. The account shows only when there are several.</string>
@@ -719,6 +760,8 @@
     <string name="layout_work">Work</string>
     <string name="layout_progress">Progress</string>
     <string name="layout_line">On a line of its own</string>
+    <string name="layout_numbers">On its own line, without text</string>
+    <string name="layout_wide_bars">Wide progress bars</string>
     <string name="layout_count">Only the count</string>
     <string name="layout_branches">Branches</string>
     <string name="layout_one_line">One line</string>

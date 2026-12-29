@@ -1,6 +1,7 @@
 // The cases that the phone apps share (tests/cases/README.md): the filter, the groups and the
 // order of a view of the sessions, the lines of the activity, the search, the times that go on, the
-// hours of a day, and the short texts.
+// hours of a day, the account usage, and the short texts.
+#include "protocol/ForgeTrouble.h"
 #include "protocol/Json.h"
 #include "protocol/NoticeText.h"
 #include "support/SharedCases.h"
@@ -8,10 +9,13 @@
 #include "ui/data/ActivityModel.h"
 #include "ui/data/HoursModel.h"
 #include "ui/data/OldProjects.h"
+#include "ui/data/OldSettings.h"
 #include "ui/data/PanelSettings.h"
 #include "ui/data/SessionListModel.h"
+#include "ui/data/Subagents.h"
 #include "ui/data/Texts.h"
 #include "ui/data/TimelineModel.h"
+#include "ui/data/UsageModel.h"
 
 #include <QTest>
 
@@ -40,13 +44,24 @@ QJsonArray listOf(const std::vector<SessionRow> &rows, size_t &next, int depth)
         put(group, "needs_input"_L1, qint64(row.needsInput));
         put(group, "stuck"_L1, qint64(row.stuck));
         put(group, "pinned"_L1, row.isPinned);
+        const QJsonArray inside = listOf(rows, next, depth + 1);
         if (row.isCollapsed)
             group.insert("collapsed"_L1, true);
-        else
-            group.insert("list"_L1, listOf(rows, next, depth + 1));
+        else if (!inside.isEmpty()) // the innermost ones of the counts have none
+            group.insert("list"_L1, inside);
         list.append(group);
     }
     return list;
+}
+
+QHash<QString, SessionPointer> sessionsOf(const QJsonArray &given)
+{
+    QHash<QString, SessionPointer> sessions;
+    for (const auto &value : given) {
+        const Session session = Session::fromJson(value.toObject());
+        sessions.insert(session.id, std::make_shared<const KnownSession>(KnownSession{session}));
+    }
+    return sessions;
 }
 
 QJsonObject toJson(const HourRow &row)
@@ -149,6 +164,8 @@ private slots:
     void filtersGroupsAndOrders();
     void levelsOfAttention_data();
     void levelsOfAttention() { filtersGroupsAndOrders(); }
+    void countsGroups_data();
+    void countsGroups();
     void foldsTheFeed_data();
     void foldsTheFeed();
     void readsTurns_data();
@@ -161,10 +178,16 @@ private slots:
     void searchesNotes() { searches(); }
     void countsOn_data();
     void countsOn();
+    void readsOldSettings_data();
+    void readsOldSettings();
     void asksForHours_data();
     void asksForHours();
     void listsHours_data();
     void listsHours();
+    void showsUsage_data();
+    void showsUsage();
+    void listsSubagents_data();
+    void listsSubagents();
     void writesShortTexts_data();
     void writesShortTexts();
     void writesOfAttention_data();
@@ -173,7 +196,8 @@ private slots:
 
 void ViewCasesTest::filtersGroupsAndOrders_data()
 {
-    addSharedCases(u"view.json"_s, {u"now"_s, u"sessions"_s, u"settings"_s}, {u"categories"_s});
+    addSharedCases(u"view.json"_s, {u"now"_s, u"sessions"_s, u"settings"_s},
+                   {u"categories"_s, u"looks"_s});
 }
 
 void ViewCasesTest::filtersGroupsAndOrders()
@@ -181,19 +205,16 @@ void ViewCasesTest::filtersGroupsAndOrders()
     const QJsonObject input = caseInput();
     const Time now = timeFromText(input.value("now"_L1).toString());
     QVERIFY(isSet(now));
-    QHash<QString, SessionPointer> sessions;
     const QJsonArray given = input.value("sessions"_L1).toArray();
-    for (const auto &value : given) {
-        const Session session = Session::fromJson(value.toObject());
-        QVERIFY2(!session.id.isEmpty() && !sessions.contains(session.id), "each needs an ID");
-        sessions.insert(session.id, std::make_shared<const KnownSession>(KnownSession{session}));
-    }
+    const QHash<QString, SessionPointer> sessions = sessionsOf(given);
+    QVERIFY2(sessions.size() == given.size() && !sessions.contains({}), "each needs an ID");
     const Categories categories =
         Categories::fromJson({{"categories"_L1, input.value("categories"_L1).toArray()}});
     const SessionRows shown = rowsOf(
         sessions, categories, SessionListSettings::fromJson(input.value("settings"_L1).toObject()),
         SessionSearch(), now, {},
-        AttentionChoices::fromJson(input.value("attention"_L1).toObject()));
+        AttentionChoices::fromJson(input.value("attention"_L1).toObject()),
+        PillLooks::fromJson(input.value("looks"_L1).toArray()));
     size_t next = 0;
     COMPARE_WITH_CASE((QJsonObject{{"count"_L1, shown.sessionCount},
                                    {"needs_input"_L1, shown.needsInputCount},
@@ -204,6 +225,41 @@ void ViewCasesTest::levelsOfAttention_data()
 {
     addSharedCases(u"attention/view.json"_s, {u"now"_s, u"sessions"_s, u"settings"_s},
                    {u"attention"_s});
+}
+
+void ViewCasesTest::countsGroups_data()
+{
+    addSharedCases(u"counts.json"_s, {u"now"_s, u"sessions"_s, u"settings"_s});
+}
+
+void ViewCasesTest::countsGroups()
+{
+    const QJsonObject input = caseInput();
+    const Time now = timeFromText(input.value("now"_L1).toString());
+    QVERIFY(isSet(now));
+    const auto settings = SessionCountsSettings::fromJson(input.value("settings"_L1).toObject());
+    const QHash<QString, SessionPointer> sessions =
+        sessionsOf(input.value("sessions"_L1).toArray());
+    const auto groupedBy = [&](const QList<GroupLevel> &group) {
+        return groupsOf(sessions, {},
+                        {settings.filter, settings.usesDashboardFilter, settings.archived,
+                         settings.onlyArchived},
+                        group, SessionSearch(), now, {}, {});
+    };
+    const SessionRows shown = groupedBy(settings.group);
+    QJsonArray columns;
+    if (settings.group.size() > 1) {
+        const SessionRows innermost = groupedBy({settings.group.last()});
+        for (const SessionRow &row : innermost.rows)
+            columns.append(row.value);
+    }
+    size_t next = 0;
+    COMPARE_WITH_CASE((QJsonObject{{"view"_L1, toText(settings.view)},
+                                   {"centered"_L1, settings.centered},
+                                   {"count"_L1, shown.sessionCount},
+                                   {"needs_input"_L1, shown.needsInputCount},
+                                   {"groups"_L1, listOf(shown.rows, next, 0)},
+                                   {"columns"_L1, columns}}));
 }
 
 void ViewCasesTest::foldsTheFeed_data()
@@ -316,6 +372,16 @@ void ViewCasesTest::countsOn()
                                    {"background"_L1, times.background}}));
 }
 
+void ViewCasesTest::readsOldSettings_data()
+{
+    addSharedCases(u"old_settings.json"_s, {u"settings"_s});
+}
+
+void ViewCasesTest::readsOldSettings()
+{
+    COMPARE_WITH_CASE(panelWithOneStatus(caseInput().value("settings"_L1).toObject()));
+}
+
 void ViewCasesTest::asksForHours_data()
 {
     addSharedCases(u"hours_settings.json"_s, {u"settings"_s});
@@ -358,6 +424,87 @@ void ViewCasesTest::listsHours()
         (QJsonObject{{"counted_seconds"_L1, shown.countedSeconds}, {"hours"_L1, hours}}));
 }
 
+void ViewCasesTest::showsUsage_data()
+{
+    addSharedCases(u"usage.json"_s,
+                   {u"usage"_s, u"sessions"_s, u"settings"_s, u"now"_s, u"utc_offset"_s});
+}
+
+void ViewCasesTest::showsUsage()
+{
+    const QJsonObject input = caseInput();
+    const Time now = timeFromText(input.value("now"_L1).toString());
+    QVERIFY(isSet(now));
+    QList<UsageReading> readings;
+    const QJsonArray given = input.value("usage"_L1).toArray();
+    for (const auto &value : given)
+        readings.append(UsageReading::fromJson(value.toObject()));
+    const TimeZoneOf here(input.value("utc_offset"_L1).toString());
+    const std::vector<UsageRow> rows =
+        rowsOf(readings, sessionsOf(input.value("sessions"_L1).toArray()),
+               UsageSettings::fromJson(input.value("settings"_L1).toObject()), now);
+    QJsonArray accounts;
+    QJsonObject account;
+    QJsonArray limits;
+    for (const UsageRow &row : rows) {
+        switch (row.kind) {
+        case UsageRow::Kind::Account:
+            account = {{"title"_L1, row.title()},
+                       {"agent"_L1, texts::agent(row.agent)},
+                       {"sessions"_L1, row.sessions},
+                       {"read"_L1, texts::readAgo(row.takenAt, now)}};
+            put(account, "old"_L1, row.isOld);
+            limits = {};
+            break;
+        case UsageRow::Kind::Limit: {
+            QJsonObject limit{{"name"_L1, texts::usageLimit(row.limit)},
+                              {"text"_L1, texts::usageOf(row.limit, now)}};
+            if (row.shown == UsageLimit::Shown::Used)
+                limit.insert("used"_L1, *row.limit.used);
+            limits.append(limit);
+            break;
+        }
+        case UsageRow::Kind::Trouble:
+            account.insert("trouble"_L1, texts::usageTrouble(row.trouble, row.agent));
+            break;
+        }
+        if (row.isLast) {
+            if (!limits.isEmpty())
+                account.insert("limits"_L1, limits);
+            accounts.append(account);
+        }
+    }
+    COMPARE_WITH_CASE(accounts);
+}
+
+void ViewCasesTest::listsSubagents_data()
+{
+    addSharedCases(u"subagents.json"_s, {u"session"_s, u"now"_s});
+}
+
+void ViewCasesTest::listsSubagents()
+{
+    const QJsonObject input = caseInput();
+    const SubagentList subagents =
+        subagentsOf(Session::fromJson(input.value("session"_L1).toObject()),
+                    timeFromText(input.value("now"_L1).toString()));
+    QJsonArray lines;
+    for (const SubagentLine &one : subagents.lines) {
+        QJsonObject line;
+        put(line, "name"_L1, one.name);
+        put(line, "about"_L1, one.about);
+        put(line, "depth"_L1, qint64(one.depth));
+        put(line, "asks"_L1, one.asks);
+        put(line, "over"_L1, one.isOver());
+        lines.append(line);
+    }
+    QJsonObject shown;
+    if (!lines.isEmpty())
+        shown.insert("lines"_L1, lines);
+    put(shown, "others"_L1, subagents.others);
+    COMPARE_WITH_CASE(shown);
+}
+
 void ViewCasesTest::writesShortTexts_data()
 {
     addSharedCases(u"text.json"_s, u"text"_s,
@@ -368,6 +515,7 @@ void ViewCasesTest::writesShortTexts_data()
                     {u"silence"_s, {u"seconds"_s}},
                     {u"checks_left"_s, {u"seconds"_s}},
                     {u"least_left"_s, {u"seconds"_s}},
+                    {u"wait_left"_s, {u"seconds"_s}},
                     {u"max_age"_s, {u"seconds"_s}},
                     {u"clock"_s, {u"time"_s, u"utc_offset"_s}},
                     {u"moment"_s, {u"time"_s, u"now"_s, u"utc_offset"_s}},
@@ -379,11 +527,14 @@ void ViewCasesTest::writesShortTexts_data()
                     {u"background"_s, {u"subagents"_s, u"wait_pr"_s, u"background"_s}},
                     {u"activity"_s, {u"entry"_s}},
                     {u"activity_reason"_s, {u"entry"_s}},
-                    {u"notice"_s, {u"kind"_s}},
+                    {u"notice"_s, {u"kind"_s, u"reason"_s}},
                     {u"asked"_s, {u"reason"_s, u"question"_s}},
                     {u"agent"_s, {u"agent"_s}},
                     {u"app"_s, {u"agent"_s}},
                     {u"unseen"_s, {u"since"_s, u"now"_s, u"utc_offset"_s}},
+                    {u"model"_s, {u"tokens"_s}},
+                    {u"cache"_s, {u"session"_s, u"now"_s, u"utc_offset"_s}},
+                    {u"forge_trouble"_s, {u"trouble"_s, u"now"_s, u"utc_offset"_s}},
                     {u"counted"_s, {u"count"_s}}});
 }
 
@@ -412,6 +563,8 @@ void ViewCasesTest::writesShortTexts()
         written = texts::timeLeft(int(number("seconds"_L1)));
     } else if (what == "least_left"_L1) {
         written = texts::leastLeft(int(number("seconds"_L1)));
+    } else if (what == "wait_left"_L1) {
+        written = texts::waitLeft(int(number("seconds"_L1)));
     } else if (what == "max_age"_L1) {
         written = texts::maxAge(std::chrono::seconds(number("seconds"_L1)));
     } else if (what == "clock"_L1) {
@@ -428,11 +581,9 @@ void ViewCasesTest::writesShortTexts()
         QVERIFY(state);
         written = texts::state(*state);
     } else if (what == "status"_L1) {
-        const auto kind = statusKindFromText(text("kind"_L1));
-        QVERIFY(kind);
-        written = texts::status(*kind);
+        written = texts::statusValue(text("kind"_L1));
     } else if (what == "reason"_L1) {
-        written = statusReason(SessionStatus::fromJson(input.value("status"_L1).toObject()));
+        written = statusReason(WorkStatus::fromJson(input.value("status"_L1).toObject()));
     } else if (what == "badge"_L1) {
         written = texts::status(Session::fromJson(input.value("session"_L1).toObject()));
     } else if (what == "background"_L1) {
@@ -446,6 +597,7 @@ void ViewCasesTest::writesShortTexts()
         Activity entry;
         entry.kind = ActivityKind::Notice;
         entry.detail = text("kind"_L1);
+        entry.reason = text("reason"_L1);
         written = texts::notice(entry);
     } else if (what == "asked"_L1) {
         written = askedText(text("reason"_L1), text("question"_L1));
@@ -456,6 +608,16 @@ void ViewCasesTest::writesShortTexts()
     } else if (what == "unseen"_L1) {
         const TimeZoneOf here(text("utc_offset"_L1));
         written = texts::unseen(time("since"_L1), time("now"_L1));
+    } else if (what == "model"_L1) {
+        written = texts::model(Tokens::fromJson(input.value("tokens"_L1).toObject()));
+    } else if (what == "cache"_L1) {
+        const TimeZoneOf here(text("utc_offset"_L1));
+        written = texts::cacheNote(Session::fromJson(input.value("session"_L1).toObject()),
+                                   time("now"_L1));
+    } else if (what == "forge_trouble"_L1) {
+        const TimeZoneOf here(text("utc_offset"_L1));
+        written = texts::forgeTrouble(ForgeTrouble::fromJson(input.value("trouble"_L1).toObject()),
+                                      time("now"_L1));
     } else if (what == "counted"_L1) {
         written = texts::counted(HoursCount::fromJson(input.value("count"_L1).toObject()));
     } else {

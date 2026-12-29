@@ -97,10 +97,13 @@ import os
         stream.event("session", session(1, "One", #","archived": true"#))
         try await shows(board, "Two again", "Three")
         stream.event("categories", #"{"categories": [], "projects": {}}"#)
+        #expect(board.state.data.usage?.first?.limits.first?.used == 12)
+        stream.event("usage", #"{"usage": []}"#)
         stream.event("forges", #"{"troubles": []}"#)
         stream.event("accounts", #"{"accounts": [{"id": "b2", "name": "home"}, {"id": "a1", "name": "work"}]}"#)
         try await waitUntil("the accounts are there") { board.state.data.accounts.map(\.name) == ["home", "work"] }
         #expect(board.state.data.categories.categories.isEmpty && board.state.data.forgeTroubles.isEmpty)
+        #expect(board.state.data.usage == [])
         // What is for others, or only for a newer version, changes nothing.
         stream.event("settings")
         stream.event("later", "[1")
@@ -167,7 +170,7 @@ import os
         #expect(await board.history(of: "claude:9", before: "") == nil)
 
         var filter = SessionFilter()
-        filter.state = SessionFilter.Field(include: ["needs_input"])
+        filter.status = SessionFilter.Field(include: ["needs_you"])
         filter.maxAge = .seconds(300)
         collector.activity = #"{"entries": [{"cursor": "7", "kind": "notice"}], "more": "7"}"#
         let query = FeedQuery(filter: filter, onlyNotices: true)
@@ -177,7 +180,7 @@ import os
             collector.queries["/activity"] == [
                 [
                     "limit": "200", "before": "9", "kind": "notice",
-                    "filter": #"{"max_age_seconds":300,"state":{"include":["needs_input"]}}"#,
+                    "filter": #"{"max_age_seconds":300,"status":{"include":["needs_you"]}}"#,
                 ]
             ])
         #expect(await board.feed(of: collector.fingerprint, FeedQuery(), before: "", limit: 9)?.entries.count == 1)

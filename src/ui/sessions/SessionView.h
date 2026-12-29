@@ -55,6 +55,8 @@ public:
 
 signals:
     void titleChanged(const QString &title);
+    // The collector does not have the session, or not any more.
+    void isGone();
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
@@ -140,6 +142,7 @@ private:
     QLabel *m_progressPercent = nullptr;
     QLabel *m_progressLeft = nullptr;
     PartsWidget *m_progressBar = nullptr;
+    PartsWidget *m_tasksBar = nullptr;
     PartsWidget *m_progressSteps = nullptr;
     QLabel *m_progressNote = nullptr; // how old the report is, and whether it is a guess
     PartsWidget *m_tasks = nullptr;

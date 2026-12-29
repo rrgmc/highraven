@@ -419,6 +419,7 @@ void LayoutView::Private::setUpNewCell(QWidget *cell)
 {
     if (auto *frame = qobject_cast<CellFrame *>(cell)) {
         frame->setEditMode(editMode);
+        frame->setFrameColor(frameColor);
         QObject::connect(frame, &CellFrame::menuRequested, q,
                          [this, frame](const QPoint &globalPos) {
                              if (const auto path = q->pathOf(frame))
@@ -752,6 +753,10 @@ void LayoutView::setFrameColor(const QColor &color)
     d->frameColor = color;
     for (const auto &[tabWidget, path] : d->tabs)
         d->paintTabs(tabWidget);
+    for (const auto &[path, cell] : d->cells) {
+        if (auto *frame = qobject_cast<CellFrame *>(cell))
+            frame->setFrameColor(color);
+    }
 }
 
 bool LayoutView::editMode() const

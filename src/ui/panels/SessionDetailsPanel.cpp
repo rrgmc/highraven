@@ -10,7 +10,10 @@
 #include "ui/style/Icons.h"
 #include "ui/style/MessageView.h"
 
+#include <QAction>
 #include <QComboBox>
+#include <QHBoxLayout>
+#include <QMenu>
 #include <QToolButton>
 #include <QVBoxLayout>
 
@@ -42,19 +45,31 @@ SessionDetailsPanel::SessionDetailsPanel(const PanelServices &services, QWidget 
     // What the details need is not what the panel needs: see minimumSizeHint().
     m_column->setSizeConstraint(QLayout::SetNoConstraint);
 
-    const QString text = tr("Open in a window");
-    m_windowButton = new QToolButton(this);
-    m_windowButton->setObjectName(u"detailsWindow"_s);
-    m_windowButton->setAutoRaise(true);
-    m_windowButton->setIcon(icons::icon(icons::Icon::Detach));
-    m_windowButton->setFocusPolicy(Qt::TabFocus);
-    m_windowButton->setToolTip(text);
-    m_windowButton->setAccessibleName(text);
+    m_buttons = new QWidget(this);
+    auto *row = new QHBoxLayout(m_buttons);
+    row->setContentsMargins(0, 0, 0, 0);
+    row->setSpacing(2);
+    const auto addButton = [this, row](const QString &name, icons::Icon icon, const QString &text) {
+        auto *button = new QToolButton(m_buttons);
+        button->setObjectName(name);
+        button->setAutoRaise(true);
+        button->setIcon(icons::icon(icon));
+        button->setFocusPolicy(Qt::TabFocus);
+        button->setToolTip(text);
+        button->setAccessibleName(text);
+        row->addWidget(button);
+        return button;
+    };
+    m_pinButton = addButton(u"pinSession"_s, icons::Icon::Pin, tr("Pin this session"));
+    m_pinButton->setCheckable(true);
+    connect(m_pinButton, &QToolButton::clicked, this, &SessionDetailsPanel::setPinned);
+    m_windowButton = addButton(u"detailsWindow"_s, icons::Icon::Detach, tr("Open in a window"));
     connect(m_windowButton, &QToolButton::clicked, this, [this] {
         if (m_view)
             m_services.windows.open(m_view->session());
     });
     showMessage();
+    updateButtons();
 }
 
 SessionDetailsPanel::~SessionDetailsPanel()
@@ -63,12 +78,39 @@ SessionDetailsPanel::~SessionDetailsPanel()
         if (list)
             list->removeDetailsPanel(this);
     }
-    delete m_windowButton; // the cell's header gives it back without a parent
+    delete m_buttons; // the cell's header gives them back without a parent
 }
 
 QWidget *SessionDetailsPanel::headerWidget()
 {
-    return m_windowButton;
+    return m_buttons;
+}
+
+void SessionDetailsPanel::fillCellMenu(QMenu *menu)
+{
+    QAction *pin = menu->addAction(tr("Pin This Session"), this, &SessionDetailsPanel::setPinned);
+    pin->setObjectName(u"pinSession"_s);
+    pin->setCheckable(true);
+    pin->setChecked(isPinned());
+    pin->setEnabled(m_pinButton->isEnabled());
+}
+
+QString SessionDetailsPanel::pinned() const
+{
+    return m_settings.value(kPinnedKey).toString();
+}
+
+void SessionDetailsPanel::setPinned(bool isPinned)
+{
+    if (isPinned != this->isPinned() && !(isPinned && session().isEmpty())) {
+        if (isPinned)
+            m_settings.insert(kPinnedKey, session());
+        else
+            m_settings.remove(kPinnedKey);
+        emit settingsChanged();
+        showSelected();
+    }
+    updateButtons();
 }
 
 QString SessionDetailsPanel::session() const
@@ -91,15 +133,12 @@ void SessionDetailsPanel::setDashboardPanels(const QList<DashboardPanel> &panels
         if (auto *list = qobject_cast<SessionListPanel *>(panel.widget))
             m_lists.append({panel.id, panel.name, list});
     }
-    // Lists with the same name are told apart by their place in the layout.
     QStringList names;
     for (const List &list : std::as_const(m_lists))
         names << list.name;
-    for (qsizetype i = 0; i < m_lists.size(); ++i) {
-        if (names.count(names.at(i)) > 1)
-            m_lists[i].name =
-                tr("%1 (%2)").arg(names.at(i)).arg(names.first(i + 1).count(names.at(i)));
-    }
+    names = toldApart(names);
+    for (qsizetype i = 0; i < m_lists.size(); ++i)
+        m_lists[i].name = names.at(i);
     follow();
 }
 
@@ -172,7 +211,9 @@ void SessionDetailsPanel::showSelected()
 {
     const auto found = std::ranges::find_if(
         m_followed, [](const auto &list) { return list && !list->selectedSession().isEmpty(); });
-    const QString session = found != m_followed.cend() ? (*found)->selectedSession() : QString();
+    const QString session = isPinned()                   ? pinned()
+                            : found != m_followed.cend() ? (*found)->selectedSession()
+                                                         : QString();
     // While nobody sees it, it asks the collector for nothing. showEvent() makes up for it.
     if (!session.isEmpty() && !isVisible())
         return;
@@ -181,11 +222,26 @@ void SessionDetailsPanel::showSelected()
     } else if (session != this->session()) {
         auto *view = new SessionView(m_services.data, session, this);
         view->setTimelineOptions(timelineOptions(m_settings));
+        connect(view, &SessionView::isGone, this, [this, view] {
+            if (view == m_view)
+                setPinned(false);
+        });
         setContent(view);
         m_view = view;
         m_shownMessage.clear();
     }
+    updateButtons();
+}
+
+void SessionDetailsPanel::updateButtons()
+{
     m_windowButton->setEnabled(m_view);
+    // One that is pinned can always be let go.
+    m_pinButton->setEnabled(m_view || isPinned());
+    m_pinButton->setChecked(isPinned());
+    m_pinButton->setToolTip(
+        isPinned() ? tr("Pinned to this session. Click to show the selected one again.")
+                   : tr("Pin this session, so that it stays here whatever is selected"));
 }
 
 void SessionDetailsPanel::showMessage()

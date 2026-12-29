@@ -26,7 +26,8 @@ bool hasNote(const Session &session, const SessionLook &look)
 bool hasSummary(const Session &session, const SessionLook &look,
                 const std::optional<ShownProgress> &progress)
 {
-    return look.summary && !session.summary.isEmpty() && (!progress || !progress->hasTasks());
+    const bool saysStep = look.showsStep() && progress && progress->hasTasks();
+    return look.summary && !session.summary.isEmpty() && !saysStep;
 }
 
 // Whether a narrow list needs a line for the pills and the numbers. The category, or a context that
@@ -46,7 +47,47 @@ bool hasDetails(const SessionRow &row, const SessionLook &look, Time now)
 
 std::optional<ShownProgress> progressOf(const Session &session, const SessionLook &look, Time now)
 {
-    return look.progress == SessionLook::Progress::Line ? session.shownProgress(now) : std::nullopt;
+    if (!look.hasProgressLine())
+        return std::nullopt;
+    const auto progress = session.shownProgress(now);
+    // Without its step there has to be a number.
+    if (progress && !look.showsStep() && !SessionParts::hasProgressNumbers(*progress))
+        return std::nullopt;
+    return progress;
+}
+
+std::optional<int> progressColumnFrom(const SessionLook &look)
+{
+    if (look.progress != SessionLook::Progress::Numbers)
+        return std::nullopt;
+    int needed = kWideFrom;
+    // Beside a title that would be cut to a few letters, the column is not worth its room. The
+    // account is not counted, as its pill shows only when there are several.
+    if (!look.isTitleBelow()) {
+        using Field = SessionLook::Field;
+        for (const Field field : {look.project, look.agent, look.machine})
+            needed += field == Field::Name ? 100 : field == Field::Icon ? 40 : 0;
+        if (look.context != SessionLook::Context::Hidden)
+            needed += 70;
+        if (look.workingTime)
+            needed += 90;
+    }
+    return needed;
+}
+
+RowForm formOf(const SessionLook &look, int viewWidth)
+{
+    const std::optional<int> from = progressColumnFrom(look);
+    return {.isNarrow = viewWidth < kWideFrom, .hasProgressColumn = from && viewWidth >= *from};
+}
+
+std::optional<ShownProgress> progressInColumn(const Session &session, const SessionLook &look,
+                                              Time now)
+{
+    if (const auto progress = progressOf(session, look, now);
+        progress && SessionParts::hasProgressNumbers(*progress))
+        return progress;
+    return SessionParts::unfinishedProgress(session, now);
 }
 
 bool hasPullsBeside(const SessionLook &look)
@@ -55,8 +96,8 @@ bool hasPullsBeside(const SessionLook &look)
            look.branches == SessionLook::Branches::Hidden;
 }
 
-std::vector<SessionLine> linesOf(const SessionRow &row, const SessionLook &look, bool isNarrow,
-                                 Time now)
+std::vector<SessionLine> linesOf(const SessionRow &row, const SessionLook &look,
+                                 const RowForm &form, Time now)
 {
     using Kind = SessionLine::Kind;
     const Session &session = row.session->session;
@@ -67,7 +108,7 @@ std::vector<SessionLine> linesOf(const SessionRow &row, const SessionLook &look,
         lines.push_back({Kind::Title});
     } else {
         lines.push_back({Kind::Head});
-        if (isNarrow && hasDetails(row, look, now))
+        if (form.isNarrow && hasDetails(row, look, now))
             lines.push_back({Kind::Details});
     }
     if (hasQuestion(session))
@@ -75,8 +116,10 @@ std::vector<SessionLine> linesOf(const SessionRow &row, const SessionLook &look,
     if (!SessionParts::failureLine(session, now).isEmpty())
         lines.push_back({Kind::Failure});
     const auto progress = progressOf(session, look, now);
-    if (progress)
+    if (progress && !form.hasProgressColumn)
         lines.push_back({Kind::Progress});
+    else if (progress && look.showsStep() && !progress->step.isEmpty())
+        lines.push_back({Kind::Step});
     if (hasNote(session, look))
         lines.push_back({Kind::Note});
     else if (hasSummary(session, look, progress))
@@ -124,6 +167,16 @@ int heightOf(const std::vector<SessionLine> &lines, const RowsLook &look, const 
     int height = 2 * paddingOf(look);
     for (const SessionLine &line : lines)
         height += heightOf(line, style);
+    return height;
+}
+
+int heightForAll(const std::vector<SessionLine> &lines, const RowsLook &look, const RowStyle &style)
+{
+    int height = 2 * paddingOf(look);
+    for (const SessionLine &line : lines) {
+        if (line.kind != SessionLine::Kind::Repository && line.kind != SessionLine::Kind::Question)
+            height += heightOf(line, style);
+    }
     return height;
 }
 

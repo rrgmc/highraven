@@ -1,0 +1,2 @@
+- The details of a session in the phone and tablet apps list its subagents: what each does, its type, its effort and how long it works. They also say how hard the model thinks, and until when the cache of the context stays warm.
+- The phone and tablet apps say when a token of the collector for GitHub or GitLab does not work, so that pull requests and checks are out of date.

@@ -22,5 +22,5 @@ import Testing
         }
     }
     // The values in a filter's form are in the order of the user's language, as on the desktop.
-    #expect(found == ["FilterForm.swift:let order = a.localizedCompare(b)"])
+    #expect(found == ["FilterForm.swift:let order = shown(a).localizedCompare(shown(b))"])
 }

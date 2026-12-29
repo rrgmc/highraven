@@ -11,8 +11,8 @@ enum class FilterField(
     val of: (SessionFilter) -> SessionFilter.Field,
     val put: (SessionFilter, SessionFilter.Field) -> SessionFilter,
 ) {
-    State({ it.state }, { filter, field -> filter.copy(state = field) }),
     Status({ it.status }, { filter, field -> filter.copy(status = field) }),
+    Active({ it.active }, { filter, field -> filter.copy(active = field) }),
     Attention({ it.attention }, { filter, field -> filter.copy(attention = field) }),
 
     /** The desktop's "Marked as". */
@@ -28,8 +28,6 @@ enum class FilterField(
     internal fun isSame(a: String, b: String): Boolean = when (this) {
         // Matched whatever their case, as each collector has its own.
         Category, Attention, Switches -> a.equals(b, ignoreCase = true)
-        // Finished and idle read as one.
-        State -> a == b || setOf(a, b) == setOf(SessionState.Finished.wire, SessionState.Idle.wire)
         else -> a == b
     }
 }
@@ -69,7 +67,7 @@ fun SessionFilter.with(field: FilterField, value: String, choice: Choice): Sessi
     )
 }
 
-/** The archived sessions stand among the work statuses of the form, as "Hidden", but the collector has no such status: they show with the others, alone, or not. */
+/** The archived sessions stand among the statuses of the form, as "Hidden", but the collector has no such status: they show with the others, alone, or not. */
 val SessionListSettings.archivedChoice: Choice
     get() = when {
         !archived -> Choice.Not
@@ -117,16 +115,20 @@ data class FilterValues(private val known: Map<FilterField, List<String>>, priva
             val byLetters = Collator.getInstance()
             fun values(of: (Session) -> String) =
                 sessions.map(of).distinct().sortedWith(compareBy<String, String>(byLetters) { it }.thenBy { it })
+            // By what the buttons say.
+            val projects = sessions.map { it.project }.distinct()
+                .sortedWith(compareBy<String, String>(byLetters) { Texts.project(it) }.thenBy { it })
             return FilterValues(
                 mapOf(
-                    // Idle takes a finished turn too.
-                    FilterField.State to (SessionState.entries - SessionState.Finished).sortedBy(::stateRank).map { it.wire },
-                    FilterField.Status to StatusKind.entries.map { it.wire },
+                    FilterField.Active to listOf(SessionFilter.ACTIVE_NOW),
+                    FilterField.Status to StatusKind.entries.flatMap {
+                        if (it == StatusKind.NeedsYou) listOf(it.wire, SessionFilter.NEEDS_APPROVAL) else listOf(it.wire)
+                    },
                     // A session says nothing of the default level, so the filter calls it "".
                     FilterField.Attention to attention.levels.map { if (it.isDefault) "" else it.id },
                     FilterField.Switches to attention.switches.map { it.id },
                     FilterField.Category to categories.categories.map { it.name } + "",
-                    FilterField.Project to values(Session::project) - oldProjects,
+                    FilterField.Project to projects - oldProjects,
                     FilterField.Machine to values(Session::machine),
                     FilterField.Account to values(Session::account),
                     FilterField.Agent to values(Session::agent),

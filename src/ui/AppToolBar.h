@@ -44,6 +44,7 @@ public:
     QAction *pillsAction() const { return m_pills; }       // disabled until the looks are loaded
     QAction *foldBranchesAction() const { return m_foldBranches; }
     QAction *foldSummariesAction() const { return m_foldSummaries; }
+    QAction *hideTitleBarsAction() const { return m_hideTitleBars; }
     QLineEdit *searchField() const { return m_field; }
     // Of the search on a window color, or of the system when it is not valid.
     void setFieldColor(const QColor &color);
@@ -80,6 +81,7 @@ private:
     QAction *m_pills = nullptr;
     QAction *m_foldBranches = nullptr;
     QAction *m_foldSummaries = nullptr;
+    QAction *m_hideTitleBars = nullptr;
     QAction *m_switches = nullptr; // where the commands end, and the switches start
     QAction *m_end = nullptr;      // where the switches end
     QAction *m_find = nullptr;

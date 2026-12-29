@@ -5,9 +5,11 @@
 #include "ui/rows/FieldPills.h"
 #include "ui/rows/RowDelegate.h"
 #include "ui/rows/SessionLines.h"
+#include "ui/rows/SessionParts.h"
 
 #include <QFont>
 #include <QHash>
+#include <QSet>
 
 #include <chrono>
 #include <optional>
@@ -15,6 +17,14 @@
 
 namespace highraven
 {
+
+// The color of a group where each has one: that chosen for it, else its own, else the one that it
+// was given. Invalid without any.
+QColor colorOfGroup(const SessionRow &group, const GroupColors &colors);
+
+// The icon that was chosen for a group, or the logo of an agent. Nothing where there would only be
+// the general icon of its level.
+std::optional<PillFace> iconOfGroup(const SessionRow &group, const PillLooks &looks);
 
 // A line of the session list (docs/design.md, "A session's line"). A wide one has its pills and
 // numbers in columns at the right; a narrow one has them on a second line, also at the right. The
@@ -26,7 +36,7 @@ class SessionDelegate : public RowDelegate
 
 public:
     // The narrow form is for lists that are not so wide.
-    static constexpr int kWideFrom = 600;
+    static constexpr int kWideFrom = sessionlines::kWideFrom;
 
     SessionDelegate(const SessionRowModel &model, const SessionContext &context,
                     QObject *parent = nullptr);
@@ -65,12 +75,28 @@ private:
     // From the color to the counts. The name is no wider than `widestName`.
     void addHeading(RowLine &line, const SessionRow &row, int widestName,
                     const RowStyle &style) const;
-    void arrangeSession(RowDrawing &drawing, const SessionRow &row, int width, bool isNarrow,
+    void arrangeSession(RowDrawing &drawing, const SessionRow &row, int width, int viewWidth,
                         const RowStyle &style) const;
-    const std::vector<SessionLine> &linesOf(const SessionRow &row, bool isNarrow) const;
+    // Of this row, whose title can be too long for the column of the progress.
+    RowForm formOf(const SessionRow &row, int viewWidth, const RowStyle &style) const;
+    // Only until the next call: another row can move it.
+    const std::vector<SessionLine> &linesOf(const SessionRow &row, const RowForm &form) const;
+    // Of the row of a session, with what the others ask for when all are to be as high.
+    int sessionHeight(const SessionRow &row, const RowForm &form, const RowStyle &style) const;
+    // Of the highest, but for branches and a question.
+    int equalHeight(const RowForm &form, const RowStyle &style) const;
     // The status, the title, the pills and the numbers, on one line or two.
     void arrangeHead(RowLine line, std::optional<RowLine> second, SessionLine::Kind first,
-                     const SessionRow &row, int width, bool isNarrow, const RowStyle &style) const;
+                     const SessionRow &row, int width, int viewWidth, const RowForm &form,
+                     const RowStyle &style) const;
+    // What stands after the title, on its line.
+    struct AfterTitle {
+        std::vector<SessionParts::Tag> tags;
+        int pulls = 0; // how wide the pull requests are
+        int width = 0; // of everything
+    };
+    AfterTitle afterTitle(const RowLine &line, const SessionRow &row, const RowForm &form,
+                          bool hasDetails, const RowStyle &style) const;
     // Any line under them.
     void arrangeLine(RowLine line, const SessionLine &what, const SessionRow &row,
                      const RowStyle &style) const;
@@ -90,6 +116,39 @@ private:
     int pillsStart(bool isNarrow, int room, const RowStyle &style) const;
     int widestStatus(bool isNarrow, const RowStyle &style) const; // of the guess and every row
 
+    // What is in columns at the right of a wide list's first line.
+    struct HeadColumns;
+    // By the line and the whole list, never by a row, so that every row has the same ones. The bar
+    // is as wide as the look has it, before the titles are looked at.
+    HeadColumns headColumns(const RowLine &line, bool hasProgress, const RowStyle &style) const;
+
+    // The column of the progress. Its bars are all as wide as each other. They get shorter before
+    // a title is cut, and a row whose title has no room beside the shortest one has its progress on
+    // a line of its own. So have all rows then when they are to be as high as each other.
+    struct ProgressColumn {
+        QFont font;
+        int viewWidth = 0;
+        int bar = 0;         // 0 without such a column
+        QSet<QString> below; // the keys of the rows that have it on a line
+    };
+    const ProgressColumn &progressColumn(int viewWidth, const RowStyle &style) const;
+    // The least time left by the checks of a session that has nothing in that column: at the end
+    // of it, or of the line without one. Only where nothing in the row gives way to it, and it
+    // never counts for the column, so no other row does either.
+    void addChecksLeft(RowLine &line, const SessionRow &row, const HeadColumns &columns,
+                       const RowStyle &style) const;
+    int statusWidth(const RowLine &line, const Session &session) const;
+    // What the first line of a row needs so that nothing at its left is cut.
+    int headWidth(const RowLine &line, const SessionRow &row, const RowStyle &style) const;
+
+    // How wide the bars of the progress are in all rows with a line for it, when the look has wide
+    // ones: half of the line, or without the step all that the widest numbers leave, up to a limit.
+    // As pillsStart(), it only gets narrower while the list keeps its layout. 0 for the usual bars.
+    int progressBarWidth(int room, const RowStyle &style) const;
+    // What the widest numbers of the progress need, of all rows. In the column 0 when no row has
+    // any, as there is no column then.
+    int widestNumbers(bool isInColumn, const RowStyle &style) const;
+
     const SessionRowModel &m_model;
     const SessionContext &m_context;
     mutable std::optional<Widest> m_widest; // until the rows change
@@ -100,14 +159,22 @@ private:
         bool isMeasured = false; // since the rows changed
     };
     mutable PillsStart m_pillsStart[2]; // wide and narrow, until the look changes
+    mutable PillsStart m_numbers[2];    // of the progress, on its line and in its column, as long
+    mutable std::optional<ProgressColumn> m_progressColumn; // as long as m_equalHeight
 
     // Of a session, so that its repositories are not put in order for each drawing.
     struct Lines {
         SessionPointer session;
-        bool isNarrow = false;
+        RowForm form;
         std::vector<SessionLine> lines;
     };
     mutable QHash<QString, Lines> m_lines; // until the rows, the look or the time change
+    struct EqualHeight {
+        QFont font;
+        RowForm form;
+        int height = 0;
+    };
+    mutable std::optional<EqualHeight> m_equalHeight; // as long, and until any row changes
 };
 
 } // namespace highraven

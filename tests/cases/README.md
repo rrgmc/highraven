@@ -27,21 +27,25 @@ Sessions, settings, states and the other words are those of the [protocol](../..
 | File | `input` | `expected` | C++ test |
 |---|---|---|---|
 | `session.json` | `session`, as the collector sends it | what is read of it | `tst_protocolcases` |
-| `status.json` | `session` | `status`, `status_after_work` when there is a second one, `depends_on_me` | `tst_protocolcases` |
+| `status.json` | `session` | `status`, `work` when there is any, `depends_on_me`, and `work_badge` when it has one | `tst_protocolcases` |
 | `tasks.json` | `session`, `now` | of its list of tasks: how many are `completed`, the text of the `current` one or null, `may_be_out_of_date`, and `left_ms`, the milliseconds that it may still take, or null | `tst_protocolcases` |
 | `progress.json` | `session`, `now` | what its [line of progress](../../docs/protocol.md#progress) shows: the `source`, `tasks`, `report` or `both`, `percent` or null, whether it is a `guess`, `done` and `total`, the `step` and whether it is `step_from` the list or the report, whether it is `old`, `left_s`, the seconds that it may still take, or null, whether that is `at_least`, as the checks of a pull request say it, and `steps`, the status of each one when a bar draws them one by one, or null; or null for nothing | `tst_protocolcases` |
 | `schedules.json` | `session`, `now` | when the next `progress` report and the next `summary` are `due`, or null for no other, and when they end, `ends` or null; or null for one that comes at no interval any more ([rules](../../docs/protocol.md#progress)) | `tst_protocolcases` |
 | `link.json` | `kind`, where the link comes from; `link` | whether it may be opened | `tst_protocolcases` |
 | `pairing.json` | the names, and the 32 bytes of the others in hexadecimal | `machine_key`, `commitment`, and `number`, the six digits as a text | `tst_pairingcases` |
 | `pairing_link.json` | `link`, the text of a QR code | `hosts`, `port`, `name` and `key`, or `refused` with why ([its rules](../../docs/protocol.md#the-pairing-link)) | `tst_pairinglinkcases` |
-| `view.json` | `sessions`, in any order; `settings` of the view; `now`; `categories` in my order, when it matters | `count` and `needs_input`, over all that show, and the `list` | `tst_viewcases` |
+| `view.json` | `sessions`, in any order; `settings` of the view; `now`; `categories` in my order, and the `looks` of pills, when they matter | `count` and `needs_input`, over all that show, and the `list` | `tst_viewcases` |
+| `counts.json` | as in `view.json`, with the `settings` of a view of the [session counts](../../docs/design.md#session-counts) | the `view` and whether it is `centered`; `count` and `needs_input`, over all that count; the `groups`, each with a `list` of those in it, but the innermost ones; and the `columns` of a table, by their values | `tst_viewcases` |
 | `feed.json` | `entries` of the activity, newest first; `utc_offset` of the place | the lines, from the top | `tst_viewcases` |
 | `timeline.json` | `entries` of one session's [timeline](../../docs/design.md#the-timeline) with its details, newest first; `now`; `utc_offset` of the place; `is_complete`, whether nothing older can be loaded, which is so when it is missing; `open`, the cursors of the first entries of the turns that are open; `look`, the `seen_until` of the session, when I looked at it before | its rows, from the top ([below](#timelinejson)) | `tst_viewcases` |
 | `old_projects.json` | `sessions`, in any order; `now`; the `looks` of pills, when they matter | the [old projects](../../docs/design.md#old-projects), sorted | `tst_viewcases` |
+| `old_settings.json` | `settings` of a view or a panel, as [an earlier version](../../docs/design.md#settings-of-earlier-versions) saved them | the settings that they are read as | `tst_viewcases` |
 | `search.json` | `search`, as it was typed; `session` | whether it is found | `tst_viewcases` |
 | `times.json` | `session`, when it was received (`received_at`), `now` | the seconds of its life until now: `worked`, `waiting`, `idle`, and `background`, which is a part of `worked` | `tst_viewcases` |
 | `hours_settings.json` | `settings` of a view of the hours | what it asks the collector for: `filter` and `count`, whole; and its `columns` | `tst_viewcases` |
 | `hours.json` | `answer`, what the collector gives for a day | `counted_seconds` of the day, and its `hours` | `tst_viewcases` |
+| `subagents.json` | `session`; `now` | the `lines` of its subagents, and how many `others` run of which nothing is known | `tst_viewcases` |
+| `usage.json` | `usage`, the readings as [`GET /usage`](../../docs/protocol.md#account-usage) gives them; `sessions`, in any order; `settings` of a view of the account usage; `now`; `utc_offset` of the place | the accounts, in order ([below](#usagejson)) | `tst_viewcases` |
 | `text.json` | `text`, which one it is; the rest depends on it | the text | `tst_viewcases` |
 | `notice.json` | `notice`, as the collector sends it; `shows_status`, whether a picture with the badge of its status is beside the text | the `title`, `subtitle` and `text` of its [notification](../../docs/design.md#what-a-notification-looks-like); with a project also what its picture has without a chosen icon: the `initials`, and their `color` | `tst_noticecases` |
 | `unseen.json` | `session`; `now`; `utc_offset` of the place | what its line shows of [news that I have not seen](../../docs/protocol.md#seen-and-unseen) ([below](#unseenjson)) | `tst_unseencases` |
@@ -78,7 +82,7 @@ The status is read from the session. Without one, or with a kind that is not kno
 
 ### view.json
 
-`settings` is that of a [sessions panel](../../docs/design.md#storage): `filter`, `group`, `needs_input_first`, `favorites_first`, `order`, `reversed`, `then_by`, `then_reversed`, `finished`, `archived`, `collapsed` and `pinned`. `list` has, in order, a session's ID, or a group:
+`settings` is that of a [sessions panel](../../docs/design.md#storage): `filter`, `group`, `needs_input_first`, `favorites_first`, `held_last`, `order`, `reversed`, `then_by`, `then_reversed`, `finished`, `archived`, `collapsed` and `pinned`. `list` has, in order, a session's ID, or a group:
 
 | Key | |
 |---|---|
@@ -111,6 +115,21 @@ A line is a day's heading, `{"day": "2026-12-18"}`, or an entry by its `cursor`,
 ### hours.json
 
 `answer` is that of [`GET /hours`](../../docs/protocol.md#what-an-hour-counts). Each of the `hours` has, in order, its heading (`start`, `end`, `counted_seconds`, and `current`, `needs_input`, `stuck` and `ended` when they say something) and its `sessions`, one line each: the `summary`, the `state` and `stuck` when its summary changed in the hour, and all of its times, whichever of them count.
+
+### subagents.json
+
+A line has the `name` of what the subagent does, what else is known `about` it, its `depth` under those that started it, `asks` when it waits for my answer, and `over` once it has ended. What says nothing is left out: an empty text, `false` and 0.
+
+### usage.json
+
+| Key | |
+|---|---|
+| `title` | the account's name, or where it is |
+| `agent` | what its agent is called |
+| `sessions` | how many it has that neither ended nor are archived |
+| `read`, `old` | when it was read; `true` when that is too long ago to rely on, or not there |
+| `limits` | each with its `name`, the `text` beside it, and the percentage `used`, which is not there when it is not known now |
+| `trouble` | why there are none, in place of `limits` |
 
 ### look.json and rows.json
 
@@ -191,18 +210,22 @@ The texts are English, in US spelling, with the days and months of US English ("
 | `silence` | `seconds` | the same, with short ones in seconds |
 | `checks_left` | `seconds` | until the checks, or the work that a session reported, end |
 | `least_left` | `seconds` | the least until a session's work ends, by the checks of its pull requests. Rounded down |
+| `wait_left` | `seconds` | the time of the work that follows a wait whose end nobody knows |
 | `max_age` | `seconds` | a filter's age |
 | `clock`, `moment` | `time`, `utc_offset` of the place, and `now` for a moment | the time of day, with its day when that is not today |
 | `day` | `day`, `today` | a heading |
-| `state`, `status` | `state`; `kind` of a status | |
-| `badge` | `session` | its status, or its state where that says more |
-| `reason` | `status` | why |
+| `state`, `status` | `state`; `kind` of a status, or `needs_approval`, as a filter has it | |
+| `badge` | `session` | its status, that it is a guess, or that it needs an approval |
+| `reason` | `status`, the [work](../../docs/protocol.md#work) that a notice is about | why |
 | `background` | `subagents`, `wait_pr`, `background`, as in a session | what goes on |
 | `activity`, `activity_reason` | `entry` of a timeline | what happened; what there is to say of a change of state besides the two states |
-| `notice` | its `kind` | the state of a line among the notifications |
+| `notice` | its `kind`, and the `reason` of a wait | the state of a line among the notifications |
 | `asked` | `reason` and `question` of a wait | the question, or that there is a plan to approve; else nothing |
 | `agent`, `app` | `agent` | its name, and that of its app |
 | `unseen` | `since`, the `unseen_since` of a session; `now`; `utc_offset` of the place | the words for the badge "New", with when the news was |
+| `model` | `tokens` of a session | the model with its effort |
+| `cache` | `session`; `now`; `utc_offset` of the place | until when the cache is warm, or what the next prompt writes again |
+| `forge_trouble` | `trouble`, one of those of `GET /forges`; `now`; `utc_offset` of the place | why a token does not work, and what is old by it |
 | `counted` | `count` of a view of the hours | what counts as time, before "of all sessions together" |
 
 ### unseen.json

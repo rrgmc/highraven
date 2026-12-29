@@ -39,9 +39,10 @@ extension WindowTests {
             for part in [
                 "Mine", "No view uses this layout.", "Preview", "Fix the login button on phones",
                 "Dark theme for the blog",
-                "First line", "Agent state", "Work status", "Pills", "Project: Name", "Account: Icon",
+                "First line", "Status", "Pills", "Project: Name", "Account: Icon",
                 "Agent: Hidden", "Machine: Name",
                 "A pill is left out when the list is grouped by it.", "Work", "Progress, On a line of its own",
+                "Wide progress bars",
                 "Branches, One line", "Pull requests, With their checks", "Context size, Always", "Summary",
                 "Last activity", "Make it the default", "Duplicate", "Delete…",
             ] {
@@ -55,13 +56,13 @@ extension WindowTests {
         /// The whole name of what is only a symbol or an icon, and the question and the failure whatever is hidden.
         @Test func thePreviewIsSpokenAsTheListIs() async throws {
             var look = SessionLook()
-            look.state = .symbol
+            look.status = .symbol
             look.status = .symbol
             look.machine = .icon
             look.branches = .upTo2
             let text = try await Spoken.text(of: LayoutPreview(look: look, rows: RowsLook()), height: 900)
             for part in [
-                "Needs input", "Account: work", "Machine: air", "PR blocked", "#41 conflict",
+                "Needs you", "Account: work", "Machine: air", "Finished", "#41 conflict",
                 "and 5 more, 2 with a problem",
             ] {
                 #expect(text.contains(part), "\(part) in \(text)")
@@ -151,6 +152,7 @@ extension WindowTests {
             for part in [
                 "All lists", "Highlight the last active session, Off, Space between sessions, Small, "
                     + "Shade every other session",
+                "Colored bar on sessions that need you",
                 "A view sorted by last activity never shows the highlight.",
             ] {
                 #expect(first.contains(part), "\(part) in \(first)")
@@ -196,6 +198,7 @@ extension WindowTests {
             #expect(try picture(RowsLook()) == first)
             #expect(try picture(changed { $0.spacing = .medium }) != first)
             #expect(try picture(changed { $0.stripes = true }) != first)
+            #expect(try picture(changed { $0.edges = false }) != first)
             #expect(try picture(changed { $0.highlight = .stays }) != first)
         }
 

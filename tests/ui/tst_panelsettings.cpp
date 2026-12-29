@@ -1,10 +1,12 @@
 // The settings of a panel: its filter, groups and order, the dialog that changes them, and what is
 // saved.
 #include "InMemorySessionPanelFixture.h"
+#include "dialogs/ChoiceBar.h"
 #include "dialogs/ColorChooser.h"
 #include "ui/data/HoursModel.h"
 #include "ui/data/PanelSettings.h"
 #include "ui/data/SessionListModel.h"
+#include "ui/rows/CountsBoard.h"
 #include "ui/rows/RowListView.h"
 #include "ui/sessions/FilterForm.h"
 #include "ui/sessions/GroupEditor.h"
@@ -22,6 +24,7 @@
 #include <QLineEdit>
 #include <QMenu>
 #include <QPushButton>
+#include <QRadioButton>
 #include <QScreen>
 #include <QScrollArea>
 #include <QScrollBar>
@@ -29,6 +32,9 @@
 #include <QSpinBox>
 #include <QTabWidget>
 #include <QToolButton>
+
+#include <algorithm>
+#include <tuple>
 
 using namespace highraven;
 using namespace highraven::testing;
@@ -81,7 +87,7 @@ private slots:
     void editing()
     {
         QVERIFY(live->connect());
-        for (const char *type : {"sessions", "activity", "notifications", "hours"}) {
+        for (const char *type : {"sessions", "counts", "activity", "notifications", "hours"}) {
             panel = live->make(type, {{"filter", only("project", "example/shop")}});
             show();
             auto *button = qobject_cast<QToolButton *>(panel->headerWidget());
@@ -116,7 +122,7 @@ private slots:
     void titleAndColor()
     {
         QVERIFY(live->connect());
-        for (const char *type : {"sessions", "activity", "notifications", "hours"}) {
+        for (const char *type : {"sessions", "counts", "activity", "notifications", "hours"}) {
             panel = live->make(type, {});
             show();
             QSignalSpy changed(panel.get(), &PanelWidget::lookChanged);
@@ -176,16 +182,21 @@ private slots:
         FilterForm form(live->data(), filter);
         QCOMPARE(chipsOf(form, "filterProject"),
                  (QStringList{"+example/shop", "example/site", "+example/gone (gone)"}));
+        const ValueChip *shop = chipOf(form, "filterProject", "example/shop");
+        QCOMPARE(shop->text(), QStringLiteral("shop"));
+        QVERIFY(shop->toolTip().contains("example/shop"));
         QCOMPARE(chipsOf(form, "filterCategory"), (QStringList{"-Work", ""}));
         QCOMPARE(form.filter().project, filter.project);
         QCOMPARE(form.filter().agent, filter.agent);
         QCOMPARE(form.filter().maxAge, filter.maxAge);
 
         QSignalSpy changed(&form, &FilterForm::changed);
-        chipOf(form, "filterState", "ended")->click();
-        chipOf(form, "filterState", "ended")->click();
+        chipOf(form, "filterStatus", "ended")->click();
+        chipOf(form, "filterStatus", "ended")->click();
         QCOMPARE(changed.size(), 2);
-        QCOMPARE(form.filter().state.exclude, QStringList{"ended"});
+        QCOMPARE(form.filter().status.exclude, QStringList{"ended"});
+        chipOf(form, "filterActive", "now")->click();
+        QCOMPARE(form.filter().active.include, QStringList{"now"});
         form.clear();
         QVERIFY(form.filter().isEmpty());
     }
@@ -217,15 +228,15 @@ private slots:
             emit box(level)->activated(at);
         };
         QVERIFY(!box(2)->isHidden() && box(3)->isHidden());
-        choose(2, "then Agent state");
+        choose(2, "then Status");
         QCOMPARE(editor.group(),
-                 (QList{GroupLevel::Project, GroupLevel::Machine, GroupLevel::State}));
+                 (QList{GroupLevel::Project, GroupLevel::Machine, GroupLevel::Status}));
         QVERIFY(!box(3)->isHidden());
         QCOMPARE(box(1)->findText("then Project"), -1); // it is outside already
-        choose(0, "Agent state");                       // comes out from the third
-        QCOMPARE(editor.group(), (QList{GroupLevel::State, GroupLevel::Machine}));
+        choose(0, "Status");                            // comes out from the third
+        QCOMPARE(editor.group(), (QList{GroupLevel::Status, GroupLevel::Machine}));
         choose(1, "No subgroups");
-        QCOMPARE(editor.group(), QList{GroupLevel::State});
+        QCOMPARE(editor.group(), QList{GroupLevel::Status});
         choose(0, "No groups");
         QVERIFY(editor.group().isEmpty());
     }
@@ -239,7 +250,7 @@ private slots:
         PanelSettingsDialog dialog(live->data(), settings, nullptr);
         // High enough for each tab.
         dialog.show();
-        for (const char *page : {"statePage", "placePage", "viewPage", "colorsPage"}) {
+        for (const char *page : {"statusPage", "placePage", "viewPage", "colorsPage"}) {
             auto *scroll = dialog.findChild<QScrollArea *>(page);
             QVERIFY(scroll);
             dialog.findChild<QTabWidget *>("pages")->setCurrentWidget(scroll);
@@ -247,7 +258,7 @@ private slots:
             QCOMPARE(scroll->verticalScrollBar()->maximum(), 0);
         }
         QVERIFY(!dialog.findChild<QWidget *>("ended")); // the filter says it
-        // Hidden is among the work statuses, and left out at first.
+        // Hidden is among the statuses, and left out at first.
         ValueChip *archived = nullptr;
         const auto states =
             dialog.findChild<QWidget *>("filterStatus")->findChildren<ValueChip *>();
@@ -283,18 +294,27 @@ private slots:
         QVERIFY(!dialog.settings().toJson().contains("favorites_first"));
         favoritesFirst->click();
         QVERIFY(SessionListSettings::fromJson(dialog.settings().toJson()).favoritesFirst);
+        auto *heldLast = dialog.findChild<QCheckBox *>("heldLast");
+        QVERIFY(heldLast && !heldLast->isChecked());
+        QVERIFY(!dialog.settings().toJson().contains("held_last"));
+        heldLast->click();
+        QVERIFY(SessionListSettings::fromJson(dialog.settings().toJson()).heldLast);
         auto *groupIcons = dialog.findChild<QCheckBox *>("groupIcons");
         QVERIFY(groupIcons && !groupIcons->isChecked());
         QVERIFY(!dialog.settings().toJson().contains("group_icons"));
         groupIcons->click();
         QVERIFY(SessionListSettings::fromJson(dialog.settings().toJson()).groupIcons);
-        auto *groupView = dialog.findChild<QComboBox *>("groupView");
+        const auto *groupView = dialog.findChild<ChoiceBar *>("groupView");
         QVERIFY(groupView);
-        QCOMPARE(groupView->currentText(), "One under the other");
+        const auto views = groupView->findChildren<QRadioButton *>();
+        QCOMPARE(views.size(), 3); // all of them show
+        QCOMPARE(views.at(0)->text(), "One under the other");
+        QVERIFY(views.at(0)->isChecked());
         QVERIFY(!dialog.settings().toJson().contains("group_view"));
-        for (const auto &[name, view] : {std::pair{"Side by side", GroupView::Columns},
-                                         std::pair{"Each in a tab", GroupView::Tabs}}) {
-            groupView->setCurrentText(name);
+        for (const auto &[at, name, view] : {std::tuple{1, "Side by side", GroupView::Columns},
+                                             std::tuple{2, "Each in a tab", GroupView::Tabs}}) {
+            QCOMPARE(views.at(at)->text(), name);
+            views.at(at)->click();
             QCOMPARE(SessionListSettings::fromJson(dialog.settings().toJson()).shownView(), view);
         }
         // Without groups it has nothing to do, and is kept.
@@ -350,7 +370,7 @@ private slots:
         QVERIFY(!direction->isHidden() && thenBy->isHidden());
         QVERIFY(thenDirection->isHidden() && finished->isHidden());
 
-        order->setCurrentIndex(order->findText("Work status"));
+        order->setCurrentIndex(order->findText("Status"));
         QVERIFY(direction->isHidden() && !thenBy->isHidden());
         QVERIFY(!thenDirection->isHidden() && !finished->isHidden());
         QCOMPARE(thenBy->currentText(), "then Last activity");
@@ -379,6 +399,56 @@ private slots:
         QVERIFY(thenBy->isHidden());
         QCOMPARE(dialog.settings().thenBy, SessionOrder::Start);
         QCOMPARE(dialog.settings().finished, FinishedPlace::Last);
+    }
+
+    // The preview of the counts follows the groups, the view and the switch, and has its own
+    // sessions.
+    void previewOfTheCounts()
+    {
+        using Shape = CountsBoard::Placed::Shape;
+        QVERIFY(live->connect());
+        SessionCountsSettings settings;
+        settings.group = {GroupLevel::Project, GroupLevel::Status};
+        settings.view = CountsView::Table;
+        const GroupColors before = live->data().groupColors();
+        const PanelSettingsDialog dialog(live->data(), settings, nullptr);
+        const auto *board = dialog.findChild<CountsBoard *>("previewBoard");
+        QVERIFY(board);
+        const auto countOf = [board](Shape shape) {
+            return std::ranges::count(board->arranged().items, shape, &CountsBoard::Placed::shape);
+        };
+        QCOMPARE(board->view(), CountsView::Table);
+        QCOMPARE(countOf(Shape::Name), 2);
+        QCOMPARE(countOf(Shape::Column), 3);
+        QVERIFY(!board->isCentered());
+
+        auto *view = dialog.findChild<QComboBox *>("countsView");
+        view->setCurrentIndex(view->findData(int(CountsView::Cards)));
+        QCOMPARE(board->view(), CountsView::Cards);
+        QCOMPARE(board->arranged().cards.size(), std::size_t(2));
+        dialog.findChild<QCheckBox *>("centered")->click();
+        QVERIFY(board->isCentered());
+        const auto iconCount = [board] {
+            return std::ranges::count_if(board->arranged().items,
+                                         [](const auto &item) { return item.icon.has_value(); });
+        };
+        QCOMPARE(iconCount(), 0);
+        dialog.findChild<QCheckBox *>("groupIcons")->click();
+        QCOMPARE(iconCount(), 1); // one project has an icon, and the other none
+
+        // Every level has more than one group.
+        for (const GroupLevel level : kGroupLevels) {
+            settings.group = {level};
+            const PanelSettingsDialog other(live->data(), settings, nullptr);
+            const auto *boxes = other.findChild<CountsBoard *>("previewBoard");
+            QVERIFY2(boxes->arranged().items.size() > 1, qPrintable(toText(level)));
+        }
+        settings.group.clear();
+        const PanelSettingsDialog none(live->data(), settings, nullptr);
+        QCOMPARE(none.findChild<CountsBoard *>("previewBoard")->arranged().items.size(),
+                 std::size_t(1));
+        // What is invented gets no color among the real ones.
+        QCOMPARE(live->data().groupColors(), before);
     }
 
     void layoutOfAList()
@@ -528,14 +598,14 @@ private slots:
                 marked << !pages->tabIcon(i).isNull();
             return marked;
         };
-        QCOMPARE(names(pages), (QStringList{"Agent and work", "Project and machine", "View",
-                                            "Colors and details"}));
+        QCOMPARE(names(pages),
+                 (QStringList{"Status", "Project and machine", "View", "Colors and details"}));
         QCOMPARE(pages->currentIndex(), 0);
         QCOMPARE(marks(), (QList<bool>{false, true, false, false}));
-        chipOf(dialog, "filterState", "ended")->click();
-        chipOf(dialog, "filterState", "ended")->click();
+        chipOf(dialog, "filterStatus", "ended")->click();
+        chipOf(dialog, "filterStatus", "ended")->click();
         QCOMPARE(marks(), (QList<bool>{true, true, false, false}));
-        QCOMPARE(dialog.filter().state.exclude, QStringList{"ended"});
+        QCOMPARE(dialog.filter().status.exclude, QStringList{"ended"});
         QCOMPARE(dialog.filter().project.include, QStringList{"example/shop"});
 
         // The button clears both.
@@ -548,10 +618,10 @@ private slots:
         counted.count.emplace();
         const PanelSettingsDialog hours(live->data(), counted, {GroupLevel::Machine}, nullptr);
         QCOMPARE(names(hours.findChild<QTabWidget *>("pages")),
-                 (QStringList{"Agent and work", "Project and machine", "View", "Time"}));
+                 (QStringList{"Status", "Project and machine", "View", "Time"}));
         const PanelSettingsDialog bare(live->data(), FilterSettings(), {}, nullptr);
         QCOMPARE(names(bare.findChild<QTabWidget *>("pages")),
-                 (QStringList{"Agent and work", "Project and machine"}));
+                 (QStringList{"Status", "Project and machine"}));
     }
 
     // A new Hours panel counts by the default, and says so in its settings, by which the dialog

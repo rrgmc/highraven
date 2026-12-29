@@ -23,10 +23,10 @@ class FilterForm : public CardForm
     Q_OBJECT
 
 public:
-    // How things go (the state, the status, what I said of it by hand, and when it was last
-    // active), and where: the category,
-    // the project, the machine, the account and the agent.
-    enum class Part { All, State, Place };
+    // How things go (the state, whether something happens now, the status, what I said of it by
+    // hand, and when it was last active), and where: the category, the project, the machine, the
+    // account and the agent.
+    enum class Part { All, Status, Place };
 
     FilterForm(const CollectorData &collector, const SessionFilter &filter,
                QWidget *parent = nullptr);
@@ -57,6 +57,7 @@ private:
         QString text;
         QColor dot;
         Symbol symbol = Symbol::Circle;
+        QString fullText = {}; // where the text is short
     };
     struct Field {
         SessionFilter::Field SessionFilter::*member;

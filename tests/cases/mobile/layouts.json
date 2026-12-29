@@ -13,17 +13,41 @@
       "expected": {"shown": {"branches": "one_line"}, "written": {"branches": "all"}}
     },
     {
+      "name": "a circle and a label",
+      "why": "Not offered here, where a label is enough.",
+      "input": {"rule": "choices", "choices": {"status": "symbol_and_label"}},
+      "expected": {"shown": {"status": "label"}, "written": {"status": "symbol_and_label"}}
+    },
+    {
+      "name": "a circle and a label of an earlier version",
+      "why": "Up to version 1.14 the state had a choice of its own.",
+      "input": {"rule": "choices", "choices": {"state": "symbol", "status": "label"}},
+      "expected": {"shown": {"status": "label"}, "written": {"status": "label"}}
+    },
+    {
+      "name": "two circles of an earlier version",
+      "why": "Up to version 1.14 the state had a choice of its own.",
+      "input": {"rule": "choices", "choices": {"state": "symbol", "status": "symbol"}},
+      "expected": {"shown": {"status": "symbol"}, "written": {"status": "symbol"}}
+    },
+    {
+      "name": "a label for the state of an earlier version",
+      "why": "Up to version 1.14 the state had a choice of its own.",
+      "input": {"rule": "choices", "choices": {"state": "label", "status": "symbol"}},
+      "expected": {"shown": {"status": "label"}, "written": {"status": "label"}}
+    },
+    {
       "name": "nothing is said",
       "input": {"rule": "choices", "choices": {}},
       "expected": {
         "shown": {
-          "state": "symbol",
           "status": "label",
           "project": "name",
           "account": "name",
           "agent": "hidden",
           "machine": "name",
           "progress": "line",
+          "wide_bars": false,
           "summary": true,
           "branches": "one_line",
           "pulls": "all",
@@ -31,13 +55,13 @@
           "last_activity": true
         },
         "written": {
-          "state": "symbol",
           "status": "label",
           "project": "name",
           "account": "name",
           "agent": "hidden",
           "machine": "name",
           "progress": "line",
+          "wide_bars": false,
           "summary": true,
           "branches": "one_line",
           "pulls": "all",
@@ -50,8 +74,8 @@
       "name": "the rows, when nothing is said",
       "input": {"rule": "rows", "rows": {}},
       "expected": {
-        "shown": {"highlight": "off", "spacing": "tight", "stripes": false},
-        "written": {"highlight": "off", "spacing": "tight", "stripes": false}
+        "shown": {"highlight": "off", "spacing": "tight", "stripes": false, "edges": true},
+        "written": {"highlight": "off", "spacing": "tight", "stripes": false, "edges": true}
       }
     },
     {"name": "Full", "input": {"rule": "built_in", "id": "full"}, "expected": {"name": "Full", "choices": {}}},

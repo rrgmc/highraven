@@ -1,5 +1,7 @@
 #pragma once
 
+#include "ui/data/SymbolLook.h"
+
 #include <QJsonObject>
 
 #include <optional>
@@ -13,17 +15,21 @@ namespace highraven
 // Each choice is saved as a text, so that it can get more values. One that this version does not
 // know shows as in Full, and is written back.
 struct SessionLook {
-    enum class Mark { Label, Symbol }; // a badge, or only its colored shape
-    // Beside the status, or on a line of its own under it, alone or with the state before it.
-    enum class Title { Beside, Below, BelowWithState };
+    // A badge, only its colored circle, or both.
+    enum class Status { Label, Symbol, SymbolAndLabel };
+    // Beside the status, or on a line of its own under it. Of a circle and a label, the circle is
+    // before the title there. The first line always has something of the status.
+    enum class Title { Beside, Below };
     // Of what it belongs to: a pill with its name, or only its icon. It is left out when the list
     // is grouped by it, and the account also when the collector has only one.
     enum class Field { Name, Icon, Hidden };
     // Where those pills are. At the left of a list whose titles have a line of their own, they
     // start at one place in all rows.
     enum class Pills { Right, Left };
-    // A line with a bar, or only "4/6" beside the title.
-    enum class Progress { Line, Count, Hidden };
+    // A line with a bar, the numbers and the step; or the bar and the numbers in a column of the
+    // first line, with the step on a line under it, and all on one line in a narrow list; or only
+    // "4/6" beside the title.
+    enum class Progress { Line, Numbers, Count, Hidden };
     // Those with a problem come first, unless all of them show.
     enum class Branches { All, UpTo1, UpTo2, UpTo3, UpTo5, Hidden };
     // Under it with their branches, or beside its title without. A problem is a conflict, a request
@@ -33,24 +39,36 @@ struct SessionLook {
     // "46%" with a pie, always or from 80%.
     enum class Context { Pie, From80, Hidden };
 
-    Mark state = Mark::Symbol;
-    Mark status = Mark::Label;
-    Title title = Title::BelowWithState;
+    Status status = Status::SymbolAndLabel;
+    Title title = Title::Below;
     Field project = Field::Name;
     Field account = Field::Name;
     Field agent = Field::Name;
     Field machine = Field::Name;
     Pills pills = Pills::Left;
     Progress progress = Progress::Line;
+    bool progressWithoutText = false; // only the bar and the numbers
+    // The bars of the progress take what the line has left, up to a limit, all as wide as each
+    // other. Those in a column are up to twice as wide.
+    bool wideBars = false;
     Branches branches = Branches::All;
     Pulls pulls = Pulls::All;
     Context context = Context::Pie;
     bool summary = true;
     bool lastActivity = true; // how long ago
     bool workingTime = false;
+    // All rows of a list are as high as the highest one, without counting the lines of branches.
+    bool equalHeights = false;
 
-    bool isTitleBelow() const { return title != Title::Beside; }
-    bool isStateByTitle() const { return title == Title::BelowWithState; }
+    bool isTitleBelow() const { return title == Title::Below; }
+    // The circle is on the line of the title, and the label above it.
+    bool isStatusSplit() const { return isTitleBelow() && status == Status::SymbolAndLabel; }
+    SymbolLook symbols() const;
+    bool hasProgressLine() const
+    {
+        return progress == Progress::Line || progress == Progress::Numbers;
+    }
+    bool showsStep() const { return hasProgressLine() && !progressWithoutText; }
     // How many branches have a line at most; empty when all have one, or none.
     std::optional<int> mostBranches() const;
 
@@ -72,6 +90,7 @@ struct RowsLook {
     Highlight highlight = Highlight::Fades;
     Spacing spacing = Spacing::Tight;
     bool stripes = true; // every other row a little darker
+    bool edges = true;   // a color at the left of what needs me
 
     static RowsLook fromJson(const QJsonObject &json);
     QJsonObject toJson(const QJsonObject &stored = {}) const;

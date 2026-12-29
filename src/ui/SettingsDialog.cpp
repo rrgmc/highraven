@@ -3,6 +3,7 @@
 #include "dialogs/ColorChooser.h"
 #include "dialogs/DialogParts.h"
 #include "dialogs/FrameColor.h"
+#include "dialogs/PlainText.h"
 #include "dialogs/SettingsPage.h"
 #include "notices/Notices.h"
 #include "platform/gui/Desktop.h"
@@ -193,6 +194,10 @@ void SettingsDialog::addSessionLists(SettingsPage &page)
                                                                 {tr("Large"), Spacing::Wide}},
                        rows.spacing);
     m_stripes = card->addSwitch(u"stripes"_s, tr("Shade every other session"), rows.stripes);
+    m_edges = card->addSwitch(u"edges"_s, tr("Colored bar on sessions that need you"), rows.edges);
+    m_edges->setToolTip(tr("The bar at the left of a session that needs input, stopped with an "
+                           "error or has a blocked pull request. Without it the badges still say "
+                           "so. The colors of groups stay."));
     m_animatesWork =
         card->addSwitch(u"animatesWork"_s, tr("Animate sessions at work"), m_isWorkAnimated);
     m_animatesWork->setToolTip(tr("The dot of a session at work fades slowly, and a light glides "
@@ -239,6 +244,8 @@ void SettingsDialog::addDockCount(SettingsCard &card, DockCount DockCounts::*whi
             count.filter.isEmpty()
                 ? tr("Counts all sessions")
                 : tr("Counts: %1").arg(texts::filter(count.filter, m_data->attention())));
+        chosen->setToolTip(dialogs::plainToolTip(
+            texts::filter(count.filter, m_data->attention(), texts::ProjectNames::Full)));
         card.setRowVisible(filter, count.isOn);
     };
     show();
@@ -459,7 +466,8 @@ QString SettingsDialog::apply()
         SessionLayoutSet set = layouts.set();
         set.setRows({.highlight = RowsLook::Highlight(m_highlight->currentData().toInt()),
                      .spacing = RowsLook::Spacing(m_spacing->currentData().toInt()),
-                     .stripes = m_stripes->isChecked()});
+                     .stripes = m_stripes->isChecked(),
+                     .edges = m_edges->isChecked()});
         // Those that cannot be written count until the program ends, and it says why.
         if (set != layouts.set())
             layouts.change(set);

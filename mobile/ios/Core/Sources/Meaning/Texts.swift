@@ -4,7 +4,8 @@ import Foundation
 /// the language of the system, so nothing here comes from a formatter that asks for it.
 public enum Texts {
     public static let uncategorized = "Uncategorized"
-    /// The work status of an archived session.
+    public static let allSessions = "All sessions"
+    /// The status of an archived session.
     public static let hidden = "Hidden"
     /// The badge after the title of a session with news.
     public static let newBadge = "New"
@@ -13,22 +14,24 @@ public enum Texts {
     /// Between what is new in a timeline and what I have seen.
     public static let lookedHere = "You last looked here"
     private static let mayNeedYou = "May need you"
+    private static let needsApproval = "Needs approval"
 
     public static func state(_ state: SessionState) -> String {
         switch state {
-        case .idle, .finished: "Idle"  // a finished turn asked nothing
+        case .idle: "Idle"
         case .working: "Working"
-        case .needsInput: "Needs input"
+        case .needsInput: "Needs you"
         case .background: "Background"
-        case .error: "Error"
+        case .finished: "Finished"
+        case .error: "Failed"
         case .ended: "Ended"
         case .unknown: "Unknown"
         }
     }
 
-    /// The state that its agent reported, or that it is a guess.
+    /// The state that its agent reported, that it is a guess, or that it waits for an approval.
     public static func state(_ session: Session) -> String {
-        session.mayNeedInput ? mayNeedYou : state(session.state)
+        session.mayNeedInput ? mayNeedYou : session.needsApproval ? needsApproval : state(session.state)
     }
 
     public static func state(_ entry: Activity) -> String {
@@ -37,58 +40,80 @@ public enum Texts {
 
     public static func status(_ kind: StatusKind) -> String {
         switch kind {
-        case .needsYou: "Needs you"
-        case .pullBlocked: "PR blocked"
-        case .readyToMerge: "Ready to merge"
-        case .yourTurn: "Draft or no checks"
-        case .notLanded: "Not landed"
-        case .setAside: "Set aside"
-        case .readyToArchive: "Ready to archive"
-        case .merged: "Merged"
+        case .needsYou: state(.needsInput)
+        case .failed: state(.error)
+        case .working: state(.working)
+        case .background: state(.background)
         case .waiting: "Waiting"
-        case .working: "Working"
-        case .idle: "Idle"
-        case .ended: "Ended"
-        case .unknown: "Unknown"
+        case .finished: state(.finished)
+        case .idle: state(.idle)
+        case .setAside: "Set aside"
+        case .ended: state(.ended)
+        case .unknown: state(.unknown)
         }
     }
 
-    /// Of one session. It only says how the pull request stands, and asks for nothing.
-    public static func status(_ status: SessionStatus) -> String {
-        switch (status.kind, status.reason) {
-        case (.yourTurn, .draft): "Draft PR"
-        case (.yourTurn, .open): "PR has no checks"
-        default: self.status(status.kind)
-        }
+    /// A value of a filter's status. One that only a newer version knows is written as it is.
+    public static func status(value: String) -> String {
+        value == SessionFilter.needsApproval ? needsApproval : StatusKind(rawValue: value).map(status) ?? value
     }
 
-    /// The status, or the state in place of "Needs you" and "Working", which say less.
+    /// The status, that it is a guess, or that it waits for an approval.
     public static func badge(_ session: Session) -> String {
-        switch session.status.kind {
-        case .needsYou, .working: state(session)
-        default: status(session.status)
-        }
+        session.status.kind == .needsYou ? state(session) : status(session.status.kind)
     }
 
-    /// What a status is about: "#8: conflict", "cart: not pushed". Empty when its name says it all.
-    public static func reason(_ status: SessionStatus) -> String {
-        let what = status.pull.isEmpty ? status.branch : pullNumber(status.pull)
+    /// What its work waits for: "#8: conflict", "cart: not pushed". Empty when its name says it all.
+    public static func reason(_ work: WorkStatus) -> String {
+        let what = work.pull.isEmpty ? work.branch : pullNumber(work.pull)
         let why =
-            switch status.reason {
+            switch work.reason {
             case .notSaid: ""
             case .checksFailed: "a check failed"
             case .conflict: "conflict"
             case .changesRequested: "changes requested"
-            case .queue: "in the merge queue"
-            case .checks: "waits on its checks"
-            case .review: "waits on a review"
-            case .forge: "not known yet whether it can be merged"
-            case .open: "open"
-            case .draft: "a draft"
             case .noPull: "no pull request"
             case .notPushed: "not pushed"
             }
         return [what, why].filter { !$0.isEmpty }.joined(separator: ": ")
+    }
+
+    /// "claude-opus-5-6, medium effort". Empty when the model is not known.
+    public static func model(_ tokens: Tokens) -> String {
+        tokens.model.isEmpty || tokens.effort.isEmpty ? tokens.model : "\(tokens.model), \(tokens.effort) effort"
+    }
+
+    /// Until when the cache is warm, or what the next prompt costs since it went cold. Empty when that is not known,
+    /// while a turn uses it, and once the session has ended.
+    public static func cache(of session: Session, now: Instant, in zone: TimeZone) -> String {
+        guard let cache = session.cache, session.state != .working, session.state != .ended else { return "" }
+        let until = moment(cache.until, now: now, in: zone)
+        if now < cache.until { return "The cache stays warm until \(until)." }
+        let cold = "The cache went cold at \(until)."
+        return cache.tokens == 0
+            ? cold : "\(cold) The next prompt writes about \(tokens(cache.tokens)) tokens to it again."
+    }
+
+    /// Which token does not work, what that means and when it is tried again, in sentences.
+    public static func forgeTrouble(_ trouble: ForgeTrouble, now: Instant, in zone: TimeZone) -> String {
+        let host = trouble.host
+        let owners = trouble.owners.joined(separator: ", ")
+        // The time can be over while the collector is asking.
+        let until = trouble.until.flatMap { $0 > now ? moment($0, now: now, in: zone) : nil }
+        if trouble.trouble == ForgeTrouble.rateLimited {
+            return "\(host) takes no more questions\(owners.isEmpty ? "" : " about \(owners)") for now. "
+                + "Its pull requests and checks can be out of date\(until.map { " until \($0)" } ?? "")."
+        }
+        let what =
+            if trouble.trouble == ForgeTrouble.rejected {
+                "\(host) rejects the collector's token\(owners.isEmpty ? "" : " for \(owners)")."
+            } else if owners.isEmpty {
+                // From a newer collector.
+                "The collector's token for \(host) does not work."
+            } else {
+                "The collector's token for \(host), \(owners), does not work."
+            }
+        return "\(what) Its pull requests and checks are out of date.\(until.map { " Next try: \($0)." } ?? "")"
     }
 
     /// What goes on in the background: "2 subagents, waits on CI". Empty when nothing does.
@@ -123,7 +148,8 @@ public enum Texts {
         case .summary: return entry.summarySource == .manual ? "Summary, on request" : "Summary"
         case .notice:
             switch entry.detail {
-            case "needs_input": return "Notified: needs input"
+            case "needs_input":
+                return entry.reason == Needs.approvalReason ? "Notified: needs approval" : "Notified: needs input"
             case "may_need_input": return "Notified: may need input"
             case "error": return "Notified: error"
             case "stuck": return "Notified: possibly stuck"
@@ -147,7 +173,7 @@ public enum Texts {
         }
         let asked = asked(reason: entry.reason, question: entry.question)
         if !asked.isEmpty { return "Asked: \(asked)" }
-        let what = entry.reason == "approval" ? "Asked for approval" : "Asked for an answer"
+        let what = entry.reason == Needs.approvalReason ? "Asked for approval" : "Asked for an answer"
         return entry.tool.isEmpty ? what : "\(what): \(entry.tool)"
     }
 
@@ -330,6 +356,11 @@ public enum Texts {
     /// The least that it takes, as more may follow: ">3 min".
     public static func leastLeft(seconds: Int) -> String { ">" + duration(seconds: seconds) }
 
+    /// Of the work that follows a wait whose end nobody knows: "∞ + 3 min".
+    public static func waitLeft(seconds: Int) -> String {
+        "∞ + " + checksLeft(seconds: seconds).trimmingPrefix("~")
+    }
+
     /// Of a filter: "last 24 h".
     public static func maxAge(_ age: Duration) -> String {
         let seconds = age.wholeSeconds
@@ -351,6 +382,16 @@ public enum Texts {
         let day = LocalDate(time, in: zone)
         let clock = clock(time, in: zone)
         return day == LocalDate(now, in: zone) ? clock : "\(shortDay(day)) \(clock)"
+    }
+
+    /// The same of a time to come, with its weekday while that says which day: "Sat 15:00".
+    static func momentAhead(_ time: Instant, now: Instant, in zone: TimeZone) -> String {
+        let day = LocalDate(time, in: zone)
+        // Seven days ahead has the name of today.
+        guard (1...6).contains(day.dayNumber - LocalDate(now, in: zone).dayNumber) else {
+            return moment(time, now: now, in: zone)
+        }
+        return "\(days[day.weekday].prefix(3)) \(clock(time, in: zone))"
     }
 
     /// The same with the time of the oldest news: "New since you last looked (news from 14:02)".

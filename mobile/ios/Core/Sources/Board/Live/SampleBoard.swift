@@ -88,7 +88,8 @@ extension SampleBoard {
         fingerprint: Fingerprint(publicKey: .init("sample".utf8)), name: "Home")
 
     public nonisolated static let connected = BoardState(
-        collector: home, link: .connected, data: BoardData(sessions: Session.list(from: read(someSessions))),
+        collector: home, link: .connected,
+        data: BoardData(sessions: Session.list(from: read(someSessions)), usage: someUsage),
         dataAt: now, isLoaded: true)
 
     public nonisolated static let notPaired = BoardState(isLoaded: true)
@@ -100,6 +101,25 @@ extension SampleBoard {
         state.dataAt = now.adding(seconds: -1200)
         return state
     }
+
+    /// Two accounts, one of them near its limit, and one that has none.
+    public nonisolated static let someUsage = UsageReading.list(
+        from: read(
+            """
+            {"usage": [
+              {"agent": "claude", "account_id": "a1", "account_place": "~/.claude", "machine": "laptop",
+               "taken_at": "2026-12-01T11:56:00Z",
+               "limits": [{"minutes": 300, "used": 12, "resets_at": "2026-12-01T14:00:00Z"},
+                 {"minutes": 10080, "used": 40, "resets_at": "2026-12-05T15:00:00Z"},
+                 {"minutes": 10080, "scope": "Fable", "used": 3}]},
+              {"agent": "codex", "account_id": "b2", "account_place": "~/.codex", "machine": "desk",
+               "taken_at": "2026-12-01T10:15:00Z",
+               "limits": [{"minutes": 300, "used": 90, "resets_at": "2026-12-01T11:00:00Z"},
+                 {"minutes": 10080, "used": 85, "resets_at": "2026-12-04T09:30:00Z"}]},
+              {"agent": "claude", "account_id": "c3", "account_place": "~/.claude-api", "machine": "desk",
+               "taken_at": "2026-12-01T12:00:00Z", "trouble": "no_plan"}
+            ]}
+            """))
 
     /// Of the day of `now`, until then.
     public nonisolated static let someHours = HoursDay(json: read(hoursOfADay))

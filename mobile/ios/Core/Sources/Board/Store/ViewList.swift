@@ -39,15 +39,17 @@ public final class ViewList {
     /// What needs me first, by status, without what is over (docs/mobile.md, "Views").
     public nonisolated static func nowView(_ name: String) -> SavedView {
         var settings = SessionListSettings()
-        settings.filter.status.exclude = [StatusKind.merged.rawValue, StatusKind.ended.rawValue]
+        settings.filter.status.exclude = [StatusKind.ended.rawValue]
         settings.group = [.status]
-        settings.setCollapsed("\(GroupLevel.status.rawValue)=\(StatusKind.idle.rawValue)", true)
+        for kind in [StatusKind.finished, .idle] {
+            settings.setCollapsed("\(GroupLevel.status.rawValue)=\(kind.rawValue)", true)
+        }
         return SavedView(id: "now", name: name, type: SavedView.sessions, settings: settings.json)
     }
 
     public nonisolated static func byProjectView(_ name: String) -> SavedView {
         var settings = SessionListSettings()
-        settings.filter.state.exclude = [SessionState.ended.rawValue]
+        settings.filter.status.exclude = [StatusKind.ended.rawValue]
         settings.group = [.project]
         return SavedView(id: "by-project", name: name, type: SavedView.sessions, settings: settings.json)
     }

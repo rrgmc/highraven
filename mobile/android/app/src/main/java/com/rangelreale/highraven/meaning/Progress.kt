@@ -130,6 +130,11 @@ data class ShownProgress(
 ) {
     enum class Source { Tasks, Report, Both }
 
+    /** Whether it says more than a text. The time left is one too, though it has no bar. */
+    val hasNumbers: Boolean get() = total > 0 || percent != null || secondsLeft != null
+
+    val hasBar: Boolean get() = steps.isNotEmpty() || percent != null
+
     val hasReport: Boolean get() = source != Source.Tasks
     val hasTasks: Boolean get() = source != Source.Report
 
@@ -194,6 +199,23 @@ fun Session.reportedLeft(now: Instant): Long? {
     return (eta - Duration.between(from, until).seconds.coerceAtLeast(0)).takeIf { it > 0 }
 }
 
+/** How long a session that only has a task of its own counts as active after its last event. */
+private val ACTIVE_WITHIN = Duration.ofMinutes(10)
+
+/** Something happens in it now: a turn, a subagent, or a task of its own that is not silent (docs/protocol.md, "Active now"). */
+fun Session.isActiveNow(now: Instant): Boolean = when {
+    isStuck || isStale -> false
+    state == SessionState.Working -> true
+    state != SessionState.Background -> false
+    subagents > 0 -> true
+    // A wait on CI alone is the forge's work.
+    !background -> false
+    Duration.between(lastEventAt.orOldest(), now) <= ACTIVE_WITHIN -> true
+    // It said not long ago how far it is, and that the rest waits for nothing.
+    else -> progress != null && progress.percent != 100 && progress.after.isEmpty() && !isProgressOutdated(now) &&
+        (progressSchedule(now) != null || reportedLeft(now) != null)
+}
+
 /**
  * How many seconds the checks of its open pull requests still run, the longest of them. Null for
  * less than a minute.
@@ -208,6 +230,16 @@ fun Session.shownProgress(now: Instant): ShownProgress? {
     // Work goes on after the checks as a rule, so theirs is the least that it takes.
     val left = checksLeft(now) ?: return shown
     return shown.copy(secondsLeft = left, isLeftAtLeast = true)
+}
+
+/**
+ * The bar over its list of tasks in its details: that of the lists while it works, and a gray one when it stopped
+ * before the list was done. Null while a report shows, which has a bar of its own.
+ */
+fun Session.tasksBar(now: Instant): ShownProgress? = when {
+    reportToShow(now) != null -> null
+    hasUnfinishedTasks(now) -> shownTasks(null).copy(isOld = true)
+    else -> shownProgress(now)
 }
 
 private fun Session.listOrReport(now: Instant): ShownProgress? {
@@ -233,14 +265,14 @@ private fun Session.listOrReport(now: Instant): ShownProgress? {
     )
 }
 
-private fun Session.shownTasks(step: Task): ShownProgress = ShownProgress(
+private fun Session.shownTasks(step: Task?): ShownProgress = ShownProgress(
     source = ShownProgress.Source.Tasks,
     percent = tasks.completed * 100 / tasks.size,
     done = tasks.completed,
     total = tasks.size,
-    step = step.text,
+    step = step?.text.orEmpty(),
     isOld = tasksMayBeOutOfDate,
-    since = step.startedAt,
+    since = step?.startedAt,
     steps = if (tasks.size <= MOST_DRAWN_STEPS) tasks.map { it.status } else emptyList(),
 )
 

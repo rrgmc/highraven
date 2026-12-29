@@ -7,6 +7,7 @@ import com.rangelreale.highraven.meaning.Fingerprint
 import com.rangelreale.highraven.meaning.ForgeTrouble
 import com.rangelreale.highraven.meaning.PillLooks
 import com.rangelreale.highraven.meaning.Session
+import com.rangelreale.highraven.meaning.UsageReading
 import com.rangelreale.highraven.meaning.accountsFrom
 import com.rangelreale.highraven.meaning.forgeTroublesFrom
 import com.rangelreale.highraven.meaning.jsonObjectOf
@@ -15,6 +16,7 @@ import com.rangelreale.highraven.meaning.obj
 import com.rangelreale.highraven.meaning.say
 import com.rangelreale.highraven.meaning.sessionsFrom
 import com.rangelreale.highraven.meaning.time
+import com.rangelreale.highraven.meaning.usageFrom
 import java.io.File
 import java.time.Instant
 import kotlinx.serialization.json.JsonArray
@@ -39,6 +41,8 @@ data class BoardData(
     val looks: PillLooks = PillLooks(),
     /** The levels and switches that a session can have. Empty until they are loaded. */
     val attention: AttentionChoices = AttentionChoices(),
+    /** How much of each account's plan is used. Null until it is loaded. */
+    val usage: List<UsageReading>? = null,
 ) {
     /** Also an archived one, while those are loaded. */
     fun find(sessionId: String): Session? =
@@ -72,6 +76,7 @@ class LastCopies(
             forgeTroublesFrom(json),
             looks = PillLooks.fromJson(json),
             attention = AttentionChoices.fromJson(json.obj("attention")),
+            usage = if ("usage" in json) usageFrom(json) else null,
         )
         return LastCopy(json.time("at") ?: return null, data)
     }
@@ -102,6 +107,7 @@ private fun jsonOf(copy: LastCopy): JsonObject = buildJsonObject {
     put("accounts", JsonArray(copy.data.accounts.map(::jsonOf)))
     put("troubles", JsonArray(copy.data.forgeTroubles.map(::jsonOf)))
     if (!copy.data.attention.isEmpty) put("attention", copy.data.attention.toJson())
+    copy.data.usage?.let { usage -> put("usage", JsonArray(usage.map { it.toJson() })) }
     copy.data.looks.toJson().forEach { (key, value) -> put(key, value) }
 }
 

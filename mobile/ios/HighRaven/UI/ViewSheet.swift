@@ -29,7 +29,7 @@ struct ViewSheet: View {
     private func form(_ type: ViewType, _ view: SavedView) -> some View {
         type.form(
             ShownView(state: parts.board.state, view: view, parts: parts),
-            start: page.isAboutTheLayout ? .own : .filter(.state)
+            start: page.isAboutTheLayout ? .own : .filter(.status)
         )
         .navigationTitle(type.formTitle)
         .toolbar {

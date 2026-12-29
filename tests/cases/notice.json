@@ -27,6 +27,23 @@
       "expected": {"title": "shop", "subtitle": "Fix the tray icon", "text": "Needs input", "initials": "SH", "color": "#6b21a8"}
     },
     {
+      "name": "an approval",
+      "why": "The badge of the picture says that it needs one.",
+      "input": {
+        "notice": {"kind": "needs_input", "title": "Fix the tray icon", "project": "example/shop", "machine": "laptop", "question": "Run git push?", "reason": "approval"},
+        "shows_status": true
+      },
+      "expected": {"title": "shop", "subtitle": "Fix the tray icon", "text": "Run git push?", "initials": "SH", "color": "#6b21a8"}
+    },
+    {
+      "name": "an approval without a picture",
+      "input": {
+        "notice": {"kind": "needs_input", "title": "Fix the tray icon", "project": "example/shop", "machine": "laptop", "question": "Run git push?", "reason": "approval"},
+        "shows_status": false
+      },
+      "expected": {"title": "shop", "subtitle": "Fix the tray icon", "text": "Needs approval: Run git push?", "initials": "SH", "color": "#6b21a8"}
+    },
+    {
       "name": "a plan",
       "input": {
         "notice": {"kind": "needs_input", "title": "Fix the tray icon", "project": "example/shop", "machine": "laptop", "reason": "plan"},

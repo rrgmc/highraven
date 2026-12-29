@@ -61,6 +61,11 @@ struct SessionRow {
     // The category of the group that it is in, or is: what a session dropped here gets.
     std::optional<qint64> category;
 
+    // Of a header, where the label is short: "example/shop" for "shop".
+    QString fullLabel() const
+    {
+        return level == GroupLevel::Project && !value.isEmpty() ? value : label;
+    }
     bool showsCategoryBadge() const { return showsCategory && session->session.category.id != 0; }
 
     bool operator==(const SessionRow &) const = default;
@@ -79,7 +84,14 @@ struct SessionRows {
 SessionRows rowsOf(const QHash<QString, SessionPointer> &sessions, const Categories &categories,
                    const SessionListSettings &settings, const SessionSearch &search, Time now,
                    const SessionFilter &outer = {}, // what is around the panel
-                   const AttentionChoices &attention = {});
+                   const AttentionChoices &attention = {}, const PillLooks &looks = {});
+
+// The groups alone, for a panel that only counts: by the same rule, but each keeps its place when
+// one of its sessions needs input. `filter` is the panel's.
+SessionRows groupsOf(const QHash<QString, SessionPointer> &sessions, const Categories &categories,
+                     const PanelFilter &filter, const QList<GroupLevel> &group,
+                     const SessionSearch &search, Time now, const SessionFilter &outer = {},
+                     const AttentionChoices &attention = {}, const PillLooks &looks = {});
 
 // Leaves the fields that the look shows in a list with these groups, once rowsOf() has made the
 // rows. The accounts are all that the collector has.
@@ -123,6 +135,8 @@ public:
     explicit SessionListModel(CollectorData &data, QObject *parent = nullptr);
 
     void setSettings(const SessionListSettings &settings);
+    // Another panel's, in place of the settings' own.
+    void setTakenFilter(const std::optional<PanelFilter> &filter);
     // Narrows the list on top of the settings' own filter, and is no part of them.
     void setOuterFilter(const SessionFilter &filter);
     void setCollapsed(const QString &path, bool isCollapsed);
@@ -134,6 +148,9 @@ public:
 
     // Whether the filters and the search let the session in, also while nobody sees the panel.
     bool letsIn(const QString &session) const;
+    // The key of the row that shows the session: its own, or the heading of the collapsed group
+    // that it is in. Empty when the filters or the search leave it out.
+    QString keyShowing(const QString &session) const;
     // Opens the groups that it is in, and makes sure of its row. False when none was closed.
     bool expandTo(const QString &session);
 
@@ -160,6 +177,9 @@ signals:
     void countsChanged();
 
 private:
+    // The settings, with the filter in use.
+    SessionListSettings settingsInUse() const;
+    void takeArchived(); // or lets go of them
     void refresh();
     void count();
     void refreshLook();
@@ -168,6 +188,7 @@ private:
     std::optional<qint64> categoryToDrop(int row, const QModelIndex &parent) const;
 
     CollectorData &m_data;
+    std::optional<PanelFilter> m_takenFilter;
     SessionFilter m_outerFilter;
     std::shared_ptr<void> m_archived;
     int m_sessionCount = 0;

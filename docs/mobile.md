@@ -49,14 +49,14 @@ So the apps take the settings and leave the layout on the desktop.
 
 ## Views
 
-A **view** is a tab with one panel: a name, a [panel type](design.md#panel-types) (sessions, activity, notifications or hours) and that panel's own settings, in the [format of the desktop's dashboards](design.md#storage):
+A **view** is a tab with one panel: a name, a [panel type](design.md#panel-types) (sessions, session counts, activity, notifications, hours or account usage) and that panel's own settings, in the [format of the desktop's dashboards](design.md#storage):
 
 ```jsonc
 {
   "version": 1,
   "views": [
     { "id": "…", "name": "By project", "type": "sessions",
-      "settings": { "filter": { "state": { "exclude": ["ended"] } }, "group": ["project"], "order": "needs_input" } },
+      "settings": { "filter": { "status": { "exclude": ["ended"] } }, "group": ["project"], "order": "needs_input" } },
     { "id": "…", "name": "Client work", "type": "activity",
       "settings": { "filter": { "category": { "include": ["Client work"] } } } }
   ]
@@ -70,30 +70,53 @@ A **view** is a tab with one panel: a name, a [panel type](design.md#panel-types
 - **A change counts at once and is kept.** The form says how many sessions it lets through, as the list is behind it.
 - **How the sessions look** in a view of the sessions is a [session layout](#session-layouts), which several views can share. The view chooses it under **View** in its form, or in the menu of its tab.
 - **The form has every setting of the desktop's,** in the same tabs, but "Ignore the dashboard's filter": there are no dashboards here, and no [quick filters](design.md#quick-filters) either.
-- **The names are the desktop's:** [**Agent state** and **Work status**](design.md#panel-settings), in the form, the groups and the order. The form's first tab is **Agent and work**.
-- **"Hidden" is among the work statuses** in the form of a sessions view, and left out at first. It stands for the [archived sessions](design.md#hiding-a-session). A tap shows them with the others, the next only them and those with the other work statuses that are asked for, and the next leaves them out. The settings say it as the desktop's do (`archived`, `archived_only`). An app from before `archived_only` shows them with the others.
+- **The names are the desktop's:** one [**Status**](design.md#panel-settings), in the form, the groups, the order and the layouts. The form's first tab has that name too.
+- **"Hidden" is among the statuses** in the form of a sessions view, and left out at first. It stands for the [archived sessions](design.md#hiding-a-session). A tap shows them with the others, the next only them and those with the other statuses that are asked for, and the next leaves them out. The settings say it as the desktop's do (`archived`, `archived_only`). An app from before `archived_only` shows them with the others.
 - **In the form,** a value that was chosen and that nothing has now has a broken outline, and stays until it is let go of. The values are those from when the form opened, so that none moves under the finger.
 - **A group** is pinned to the top by a long press, which also folds or unfolds all groups.
 - **The archived sessions** are asked for only while a view that shows them is on the screen, and are never on disk. Until they are there, the view says so.
 - Keys and types that a version does not know are kept, as on the desktop. Groups and an order that it does not know stay until one changes them.
 - **A file that cannot be read** never keeps the app from starting: it begins with Now and "By project". One of a newer version is left as it is, and changes then last until the app ends. A broken one is set aside, as `views.json.broken`, at the first change.
-- **Each type has the settings that it has on the desktop:** sessions have a filter, groups and an order, activity and notifications a filter, and hours a filter and what counts as time.
+- **Each type has the settings that it has on the desktop:** sessions have a filter, groups and an order, session counts a filter, groups and a look, activity and notifications a filter, hours a filter and what counts as time, and account usage a filter by account and agent, an order and a switch for the limits of single models.
 - A type that this version does not know shows as unknown, and keeps its settings.
 - **Hours** shows one day, as the [desktop's panel](design.md#panel-types) does: today at each start, with the days before it one by one or from a list. Below its name is the day's sum, and each hour has a line per session. A tap on a session opens it, and one on an hour tells all its times, which the desktop has in tooltips. On iOS they unfold in the list, below each session. The day and its hours are the collector's, told by the phone's own clock, so an hour that is on another date here says which. It asks again as the desktop does, and only while it shows. The search leaves it alone, and it says so.
 
+### Session counts
+
+The desktop's [Session counts](design.md#session-counts), with the same four looks and the same settings. `tests/cases/counts.json` has the shared rules for the groups, their numbers and their order. On a phone, some things differ:
+
+- **A tap on a box or on a heading shows its sessions** in place of the counts, as there is no list beside them. They are in the rows of a view of sessions. Those of a heading are in the groups that are inside it. On the desktop, a click makes them flash in the lists beside the counts.
+- **A line at the top names the group,** such as "shop · Working". A tap on it leads back to the counts, as Back does on Android. When the last session leaves the group, the name stays and the view says that no session is here now.
+- **The group is not a setting.** What is open or folded there is not stored with the view. Another choice of groups closes it.
+- **The colors** of states, statuses and categories are the ones that they have everywhere in the app. A project, a machine, an account and an agent get a color from their name, as the picture of a notification does, as the colors that you chose for groups stay on the desktop.
+- **Compact lines** always have the boxes under the name.
+- **The boxes of a group stay in one line** [as on the desktop](design.md#session-counts), for as long as about 8 letters of each name show. On a narrow phone, many boxes still need several lines.
+- **A table that is too wide** scrolls to the side, and the names of the groups stay.
+- **TalkBack and VoiceOver** say each box as one sentence, with the full name of a project, such as "example/shop · Working: 2 sessions", and how many need input or may be stuck, as a phone has no tooltips.
+
+### Account usage
+
+The desktop's [Account usage](design.md#account-usage): for each account its limits, each with a bar, the percentage and when it starts again. `tests/cases/usage.json` has the shared rules for the texts, the order and the filter. On a phone, some things differ:
+
+- **What a limit says stands below its bar,** in full, as a phone has no tooltips.
+- **An old copy goes on with the time.** Without a connection, a limit whose time has passed says that it started again, and the age of each reading grows. The lists of sessions stay as they were then.
+- **The search leaves it alone,** and it says so.
+
 ### Session layouts
 
-A layout says which parts of a session show in a list, and how, as [on the desktop](design.md#session-layouts). It has [the desktop's choices](design.md#the-choices), but for the title, the place of the pills and the working time. [The built-in ones](#what-the-built-in-layouts-show) are below.
+A layout says which parts of a session show in a list, and how, as [on the desktop](design.md#session-layouts). It has [the desktop's choices](design.md#the-choices), but for the title, the place of the pills, the working time and the same height for all sessions. [The built-in ones](#what-the-built-in-layouts-show) are below.
 
 - **A view follows the default layout** until it chooses one, and so does a view whose layout is gone. **Default (Full)** names the one that it follows now. Below the choice, the form shows the preview of the layout.
 - **The page Session layouts** is below the collectors, and the form of a view leads there too. It adds, duplicates, renames and deletes layouts, resets the built-in ones, and sets the default. Each says how many views use it, and the ones that follow the default count for the default layout. Deleting asks first, and the views of the deleted one follow the default then. When it was the default itself, Full takes its place.
 - **The page of a layout** has its name, a preview and the choices, in sections like the groups of the desktop's window. A change counts at once, in every view that uses the layout. A built-in one keeps its name and cannot be deleted. **Reset**, which asks first, puts it back as it came.
 - **The preview** stays at the top, in about a third of the height. With large text, or on a phone held sideways, it scrolls with the choices. In a wide window of the iPad it stands beside them. Its rows are those of the real list, with invented sessions, and nothing in them can be tapped. The pill of the account shows, as if the collector had several.
+- **The status** is a label or a colored circle. The desktop's "Circle and label" is not offered, as the label is enough, and shows as one.
 - **The branches** show as one line, as up to 1, 2, 3 or 5 lines, or not at all. All of them are not offered, as one session could fill the screen.
 - **The pull requests** have all of the desktop's choices, also [the summary in one line](design.md#the-choices).
-- **How the rows look** is one setting for all views, at the top of the page **Session layouts**: the highlight of the last active session, the space between sessions, and the shade of every other one. They are [the desktop's](design.md#the-rows-of-all-lists). At first there is no highlight, small space and no shade.
+- **The progress** has the desktop's choices too, with the wide bars. The line without text is one of them here, and no switch, as a phone has no place for the bar in the first line. The step is on the session's page. Where the numbers do not fit beside the bar, as with large text, all but the percentage goes below it, at the full width.
+- **How the rows look** is one setting for all views, at the top of the page **Session layouts**: the highlight of the last active session, the space between sessions, the shade of every other one, and the colored bar on sessions that need me. They are [the desktop's](design.md#the-rows-of-all-lists). At first there is no highlight, small space and no shade, and the bar shows.
 - **The title is always on a line of its own,** and the pills are at the left, so there is no choice for either.
-- **TalkBack and VoiceOver** say the full name of a symbol or an icon, as a phone has no tooltips. A session's details have it in words.
+- **TalkBack and VoiceOver** say the full name of a symbol, an icon or a project, as a phone has no tooltips. A session's details have it in words.
 
 **The file** is `layouts.json` beside `views.json`, in [the desktop's format](design.md#the-file), on this device alone. A file that a newer version made is never written over: changes last until the app ends. A broken one is set aside as `layouts.json.broken`, at the first change. Until then the lists look as in Full.
 
@@ -101,8 +124,8 @@ A layout says which parts of a session show in a list, and how, as [on the deskt
 
 What needs me first, for a quick look. It is an ordinary view of the sessions, which can be changed, moved and deleted. It begins with these settings:
 
-- **The filter** leaves out the merged and the ended sessions.
-- **The groups** are the statuses, in the [desktop's order](design.md#panel-settings): what needs me is at the top. **Idle** is folded.
+- **The filter** leaves out the ended sessions.
+- **The groups** are the statuses, in the [desktop's order](design.md#panel-settings): what needs me is at the top. **Finished** and **Idle** are folded.
 - **It is the first tab of a new installation.** Deleted, it stays away.
 
 ## Screens
@@ -161,8 +184,8 @@ Built on iOS:
 
 What the [desktop's row](design.md#a-sessions-line) has, in the order of its narrow form. The third of these is at the end of the first line, before the age, where all of it fits there, which is most often with [symbols](#session-layouts) in place of labels or pills without a text:
 
-1. the status and the age, with [the second one](design.md#a-sessions-line) as a badge with an outline beside it, and below them the title, which so has the whole width. A guessed wait has a broken outline;
-2. [why it failed](design.md#a-sessions-line), when its agent says so, or the question, when the session waits on one, else [how far it is](protocol.md#progress) with a bar of a piece for each step, the count, the time left ("~45 min left", "~45 min left after !123 merges" during [an open wait](protocol.md#progress), or ">28 min left" when only the checks of a pull request tell) and the step, with the percentage and the time left semibold, else the summary, at most two lines, but up to four for a question that waits for me. The summary stays under what the session reported. This line and the last ones start with [the desktop's icon](design.md#a-sessions-line) for what they are about, but those of a question and of a failure are rings, not filled. A failure is red. No layout hides a failure or a question;
+1. the [status](protocol.md#status) and the age, and below them the title, which so has the whole width. A guessed wait has a broken outline;
+2. [why it failed](design.md#a-sessions-line), when its agent says so, or the question, when the session waits on one, else [how far it is](protocol.md#progress) with a bar of a piece for each step, the count, the time left ("~45 min left", "∞ + 45 min left after !123 merges" during [an open wait](protocol.md#progress), or ">28 min left" when only the checks of a pull request tell) and the step, with the percentage and the time left semibold, else the summary, at most two lines, but up to four for a question that waits for me. The summary stays under what the session reported. This line and the last ones start with [the desktop's icon](design.md#a-sessions-line) for what they are about, but those of a question and of a failure are rings, not filled. A failure is red. No layout hides a failure or a question;
 3. the project, account and machine that the groups don't name, in this order, as pills in the desktop's colors and with its icons, the category, and the context size as a pie with its percentage. The tokens are in the details. A [layout](#what-the-built-in-layouts-show) can add the agent, whose pill says its short name, such as "claude";
 4. the [most important](design.md#the-order-of-repositories) repository's pull request and checks, with "+2" for the others, or a line for each branch, up to a number of them. Then those with a problem come first, each with what is wrong ("#21 conflict"), and the last line ends with "+5 more", or in red "+5 more, 2 with a problem". [Old pull requests](design.md#a-sessions-line) are left out as they are there.
 
@@ -173,6 +196,7 @@ What the [desktop's row](design.md#a-sessions-line) has, in the order of its nar
 - **What a row has comes from a [session layout](#session-layouts),** the one of [its view](#session-layouts). Its list works it out once (`ListLook`), and not each row.
 - **What I say of a session,** its level, its note and its switches, has a place in the row too ([Attention](#attention)).
 - **The title is bold, and the badge "New" after it** is [news that I have not seen](collector.md#seen-and-unseen), both [as on the desktop](design.md#a-sessions-line). It is so in every view of sessions and every layout, by `unseen_since` alone. TalkBack and VoiceOver say "New since you last looked" after the title, and not the badge. A title that would need one more line beside the badge is cut instead, so the row has the same height with news and without. Only with the largest text sizes of iOS the row grows, as little of the title would be left. The titles in Activity, Notifications and Hours name what an entry is about, and have no badge.
+- **The badges "Ready to merge" and "Merged"** are [the desktop's](design.md#a-sessions-line), beside the status, in every layout and on the session's page.
 - **A session that sent a notification** has [the desktop's bell](design.md#a-sessions-line) beside its title for 5 minutes, in every layout, and it goes earlier by the same rules. TalkBack and VoiceOver say what it was and how long ago. When the app connects, it asks for what came meanwhile (`GET /notices`), as the stream tells only of what comes from then on. What the collector [held back from phones](collector.md#phones-only-when-away) has no bell there.
 - **The stripes and the highlight** of the last active session go by [the desktop's rules](design.md#a-sessions-line): the stripes start again in each group, and the highlight goes before them.
 - **To look at a layout** without a collector: on iOS start the app with `-sample now -layout compact`, or with a layout's choices in place of its ID (`-layout '{"summary": false}'`). It is then the default layout. `-sample layouts`, `layout`, `layoutBuiltIn` and `viewLayout` show the pages, `-scrolled YES` their end, and `-turned YES` an iPhone on its side. Android Studio shows `LayoutPreview`.
@@ -186,13 +210,13 @@ Their values were chosen on pictures of a busy day on a phone and a tablet, and 
 | Layout | For | What it shows |
 |---|---|---|
 | **Full** | everything | Every part but the agent. The project, the account and the machine show unless the list is grouped by them, and the account only when there are several. |
-| **Compact** | as many sessions as fit | The state and the status are symbols, and the progress is a count. The pull requests are [summed up in one line](#a-sessions-row), and there are no branches and no summary of the session. Of the pills, the project and the machine show unless the list is grouped by them. The context size shows from 80%. |
-| **Calm** | what matters now | The status is in words, also when it says the same as the state. The summary stays. There are no branches, pull requests or progress, and the context size shows from 80%. The only pill is the project, unless the list is grouped by it. |
+| **Compact** | as many sessions as fit | The status is a circle alone, and the progress is a count. The pull requests are [summed up in one line](#a-sessions-row), and there are no branches and no summary of the session. Of the pills, the project and the machine show unless the list is grouped by them. The context size shows from 80%. |
+| **Calm** | what matters now | The status is in words. The summary stays. There are no branches, pull requests or progress, and the context size shows from 80%. The only pill is the project, unless the list is grouped by it. |
 | **Pull requests** | how the branches stand | At most five branches have a line each, those with a problem first, with all their checks. There is no summary, progress or context size. The only pill is the project, unless the list is grouped by it. |
 
 - **Compact has fewer pills than the desktop's.** With all four, most rows needed a line for the pills alone, and Compact was hardly shorter than Full. With two, they fit beside the symbols, so most sessions without a pull request have two lines.
 - **Compact sums up the pull requests,** as the desktop's does (December 2026). Before, it showed only one with a problem. On the pictures the list got 7% longer, as sessions with healthy pull requests have a line more. In return each says how far its checks are and when it is approved. A session with a problem in its checks has a line less.
-- **Calm leaves the pull requests out,** as the status says in words when one is blocked.
+- **Calm leaves the pull requests out,** as it is for what each session is doing. A failed check still has its badge.
 - **Pull requests keeps five lines,** as a session with so many branches is what it is for. Most have one.
 - **There are no stripes and no highlight at first.** A line between the rows parts them already, and the shade is close to that of the groups' headings, which are never far from it on a phone.
 
@@ -200,6 +224,8 @@ Their values were chosen on pictures of a busy day on a phone and a tablet, and 
 
 From the top: the state and its question in full, with the names of [its answers](protocol.md#questions), or [why its turn failed](protocol.md#why-a-turn-failed), as far as it is known, the summary, the progress that it reported, with the percentage and the time left in large numbers, the repositories with their pull requests and checks, working time, tokens, and the timeline. A pull request or a failing check opens in the browser.
 
+- **The subagents** have [the desktop's lines](design.md#session-details): what each does, its type, its effort and how long it works, under the one that started it. `tests/cases/subagents.json` has the shared rules.
+- **The cache** has its line under the tokens, and the effort stands after the model, as on the desktop.
 - **The timeline** has [a row for each turn](design.md#the-timeline) under a strip of the day, as on the desktop. A tap on a turn opens it into its changes.
   - **No tooltips on a phone,** so an open turn also has what the desktop says in them. A text under a turn takes up to three lines.
   - **Show older** loads the next page. It can add only to the oldest turn, which then begins earlier.
@@ -234,7 +260,7 @@ The [levels and the switches](design.md#setting-a-session-aside) of a session wo
 - **A row** has the icon of the level, but for the default one, and of each switch that is on, such as the star of a favorite, after the badges. The note has the place of the summary, with the age of the level, also below a question or a progress, where the [layout](#session-layouts) shows summaries. A row that the level dims is gray, and what the level leaves out has no edge and no strong color. An icon that the app does not have shows as a flag.
 - **The details** say it in words below the title: "On Hold for 12 days: waits for the design team", with what the level does, and the same for the switches. On Android **Attention…** is there too, and on iOS it is in the menu of the page.
 - **TalkBack and VoiceOver** say "Attention: On Hold for 12 days" and "Marked as Ongoing" for a row, with the note, also where the layout shows none. VoiceOver has each other level, the note and the switches as actions of the row, such as "Attention: Muted" and "Turn on Ongoing".
-- **In the form of a view,** "Attention" and "Marked as" are under **Agent and work**, and "Attention" is among the groups. So a view can show only the favorites, or leave them out.
+- **In the form of a view,** "Attention" and "Marked as" are under **Status**, and "Attention" is among the groups. So a view can show only the favorites, or leave them out.
 - **What a level leaves out** counts nowhere: not in the heading of a group, and not in a view of only what needs me. A notification for it goes as if the session was set aside.
 
 **A question cannot be answered here.** The apps only watch, like [the rest](design.md#not-in-the-first-version). **Open in Claude**, next to the question, opens the session where it can be, when it has [an address](design.md#opening-a-session-in-its-own-app).
@@ -250,6 +276,7 @@ The [levels and the switches](design.md#setting-a-session-aside) of a session wo
 - **Answers that are not "off":** `removed` means that the phone has to be paired again. `moved` names the new primary, and the app asks for its code. `others_off` is a secondary that takes no other computers for now: the app says so and goes on trying.
 - **Several collectors** can be paired, and one is shown, chosen by hand. The desktop has [a main one](design.md#the-main-collector) and a stand-in because a laptop has a collector of its own, and a phone does not.
 - **Away from home** the way in is Tailscale or a similar private network, as [everywhere](design.md#the-collector-on-a-server).
+- **A token for GitHub or GitLab that does not work** has a line at the top of the lists, with the desktop's words, as what shows of its pull requests and checks is old by then. **Dismiss** takes it away until the trouble is another one, or comes back after it was over. A phone [cannot change the token](#what-a-viewer-may-do), so the line says where a computer does.
 
 ### Pause
 
@@ -287,7 +314,7 @@ Built. Decided by its token in `AccessList`, as for the others, with [each reque
 
 | May | May not |
 |---|---|
-| read sessions, histories, categories, the names of accounts, [the looks of pills](pills.md), the activity, the hours and the forges' troubles | send events |
+| read sessions, histories, categories, the names of accounts, [the looks of pills](pills.md), the activity, the hours, the usage of the accounts and the forges' troubles | send events |
 | follow the live stream, with its notices, or the notices alone | claim notices, so it never counts as [the computer in use](collector.md#the-computer-in-use) |
 | say that it [follows](protocol.md#following) this collector | read or change the settings |
 | archive a session, set it aside, set its [level and switches](protocol.md#attention), set its category, change [the look of a pill](pills.md) | change the categories themselves, or a project's default |
@@ -316,7 +343,7 @@ On a computer High Raven stays in the tray and keeps a connection to the collect
 - Every viewer that is connected shows the notice. A device can turn its own off.
 - **One for each session,** which a newer one takes the place of, with [the texts and the picture of the desktop](design.md#what-a-notification-looks-like). It goes when the matter is settled, or when I [acted on it at another device](collector.md#handled-on-one-device). While the app is closed only a question goes, as [`waiting`](protocol.md#the-live-stream) says that it was answered; the rest waits until the app is open.
 - **A tap, wiping it away, or opening its session in the app** takes the notifications of it away on the other devices too. The app then asks the collector once, on Android and iOS also when it was closed.
-- **On Android** what waits for me and what a pull request needs are two kinds in the system's settings, so each can have its own sound. A lock screen that hides private content shows only the first words, such as "Needs input", and of several together only the name of the app. A notice that comes late shows when it was made.
+- **On Android** what waits for me and what a pull request needs are two kinds in the system's settings, so each can have its own sound. A lock screen that hides private content shows only the first words, such as "Needs input" or "Needs approval", and of several together only the name of the app. A notice that comes late shows when it was made.
 - **The permission is asked for after the first pairing,** with the reason first, and once. Later it is under **Collectors > Notifications**. A refusal changes nothing else.
 - **What a lost connection missed** waits on iOS until the board is loaded again, and only what is not settled by then shows, one for each session. Android shows each at once, and then takes back what is settled.
 
@@ -324,7 +351,7 @@ On a computer High Raven stays in the tray and keeps a connection to the collect
 
 - **Nothing comes while the app is closed,** or while another app has taken its place. The question for the permission says so, and so does the page **Notifications**, which names [ntfy](#ntfy) for that time. With ntfy, each notice comes twice while the app is open.
 - **What showed before stays** when the app is left, also once it is settled or handled elsewhere. It goes when the app is open again and connected.
-- **A locked screen** shows the project, the title and the question, unless **Show Previews** in the system's settings hides them. Then it shows only the first words, such as "Needs input", as on Android.
+- **A locked screen** shows the project, the title and the question, unless **Show Previews** in the system's settings hides them. Then it shows only the first words, such as "Needs input" or "Needs approval", as on Android.
 - **The system has no kinds with a sound of their own.** What waits for me and what a pull request needs are two groups in its list. The app has no switches for them either: the system's settings turn all of them off.
 - A notice that comes late shows when it came, as the system lets no app set that time.
 
@@ -526,7 +553,7 @@ What other work leaves for the app is in the bullets `- ios:` of `untested.d/`.
 
    **Built** (December 2026): what shows and what is settled is in `Core`, as `NoticeDesk`, `NoticeMemory` (`notices.json`) and `isSettled`. The app has `SystemNotices`, which is all that asks the system, and the pages for the question, the notifications and the licenses. It was tried in the simulator of an iPhone with iOS 27.0, against an invented collector: the question after the first pairing and not after the second, a notice over Now and over another session, one that takes the place of the one before, and one that goes when its matter is settled, also while the app was away. A notice and a link opened the right session with the app open and closed, one of another collector offered to show that one, and bad links did nothing. On a real iPad with iPadOS 17, **Open the settings** led to the app's page. A notice first came there without a banner while the app was open, and a list froze after a touch: [both were faults with that version](platforms.md#ios). With both mended, the banner of a real question showed over the open app, and its row went on once it was answered on the computer. ntfy's own app was not tried.
    - **The desk does one thing after the other:** it shows what came, and then takes back what is settled, at most once a second. So nothing is taken back while a newer notice takes its place.
-   - **A failed check that no status tells of** stays until a newer notice, the session's end or the next start of the app: one of a tag, or one that is not required. Without that it would go in the moment it comes, as the status is the only sign that a trouble is over.
+   - **A failed check that the session's [work](protocol.md#work) does not tell of** stays until a newer notice, the session's end or the next start of the app: one of a tag, or one that is not required. Without that it would go in the moment it comes, as the work is the only sign that a trouble is over.
    - **A tap can come before the app has started,** or just before it is in front. `SystemNotices` keeps it until the app can open the session, and coming back after a long time does not close that session again.
    - **A link is untrusted,** as any app and any web page can open one. It opens the details of a session and does nothing else, and nothing at all while a pairing runs. `OpenedLink` refuses an ID that is too long, or that has control characters in it, and the ID is one part of a path, whatever is in it. The link names no collector, so it means the one that shows.
    - **A device that was paired before this version** is not asked. The permission is under **Collectors > Notifications**.
@@ -617,5 +644,4 @@ Still open:
 - Push of our own, widgets, Live Activities, and watch apps.
 - Syncing views, or taking them from a desktop dashboard. The shared format keeps both possible.
 - Managing categories, machines or the collector.
-- [Account usage](protocol.md#account-usage): a viewer may read it, so a view of that type can come after the desktop's panel ([M13](milestones.md#later)). Until then a view of the type shows as unknown.
 - [Computer load](protocol.md#computer-load), which is for the desktop alone. A viewer may not read it, and its stream never says it.

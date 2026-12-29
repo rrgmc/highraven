@@ -154,12 +154,12 @@ private slots:
         QVERIFY(shop && chipOf(popup, "example/site"));
         QVERIFY(!chipOf(popup, "laptop")); // of its field alone
         shop->click();
-        QCOMPARE(titles(), (QStringList{"example/shop", "Second", "First"}));
+        QCOMPARE(titles(), (QStringList{"shop", "Second", "First"}));
         QCOMPARE(entries(feed), 2);
-        QCOMPARE(button->text(), QStringLiteral("example/shop"));
+        QCOMPARE(button->text(), QStringLiteral("shop"));
         QVERIFY(clear->isEnabled());
         shop->click(); // left out
-        QCOMPARE(titles(), (QStringList{"example/site", "Third"}));
+        QCOMPARE(titles(), (QStringList{"site", "Third"}));
         QCOMPARE(entries(feed), 1);
         popup->close();
 
@@ -208,13 +208,13 @@ private slots:
         QCOMPARE(popup->findChildren<ValueChip *>().size(),
                  live->data().attention().switches.size());
         favorite->click();
-        QCOMPARE(titles(), (QStringList{"example/shop", "Second"}));
+        QCOMPARE(titles(), (QStringList{"shop", "Second"}));
         QVERIFY(showTab(window.get(), "Activity"));
         QCOMPARE(entries(window->findChild<RowListView *>("activityList")), 1);
         QCOMPARE(button->text(), QStringLiteral("Favorite"));
         QCOMPARE(button->toolTip(), QStringLiteral("Marked as: Favorite"));
         favorite->click(); // left out
-        QCOMPARE(titles(), (QStringList{"example/shop", "First", "example/site", "Third"}));
+        QCOMPARE(titles(), (QStringList{"shop", "First", "site", "Third"}));
         QCOMPARE(button->text(), QStringLiteral("not Favorite"));
 
         // With a collector that has none there is nothing to choose, but what is chosen shows.
@@ -226,6 +226,30 @@ private slots:
         live->data().setAttentionChoices(before);
         QVERIFY(button->isVisible());
         QCOMPARE(titles(), all);
+    }
+
+    // Of one value, so a click chooses it and no list opens.
+    void quickFilterOfWhatIsActive()
+    {
+        auto *button = window->findChild<QToolButton *>("quickFilter-active");
+        QVERIFY(button && button->isVisible());
+        QCOMPARE(button->text(), QStringLiteral("Active now"));
+        QVERIFY(!button->icon().isNull());
+        Script two("two");
+        two.start(live->now()); // its ID is that of the start in init()
+        live->board().apply({two.turn(live->now())});
+        QCOMPARE(live->data().find(two.key())->session.state, SessionState::Working);
+
+        button->click();
+        QVERIFY(!windowNamed("quickFilterPopup"));
+        QCOMPARE(titles(), (QStringList{"shop", "Second"}));
+        QCOMPARE(button->text(), QStringLiteral("active now"));
+        button->click(); // left out
+        QCOMPARE(titles(), (QStringList{"shop", "First", "site", "Third"}));
+        QCOMPARE(button->text(), QStringLiteral("not active now"));
+        button->click();
+        QVERIFY(live->data().quickFilter().isEmpty());
+        QCOMPARE(button->text(), QStringLiteral("Active now"));
     }
 
     // One set for the whole program, and none of it for the list under the bell.
@@ -285,7 +309,7 @@ private slots:
         const NamedToolBar bar(*live, percent);
         const QLineEdit *field = bar->searchField();
         const QList<QToolButton *> commands = bar.commands();
-        QCOMPARE(commands.size(), 8);
+        QCOMPARE(commands.size(), 9);
         const QToolButton *status = bar.filter("status");
 
         bar.resize(760);
@@ -338,7 +362,8 @@ private slots:
             QTRY_VERIFY(field->hasFocus());
             QMap<int, QString> narrowing;
             bool wasNamed = true;
-            for (int width = wide; width >= 700; width -= 20) {
+            // Not below the width at which searchStaysInANarrowWindow still finds room for all.
+            for (int width = wide; width >= 760; width -= 20) {
                 const QByteArray at = QByteArray::number(width);
                 bar.window()->resize(width, 300);
                 const QString first = shown();
@@ -367,7 +392,7 @@ private slots:
         const QToolButton *pause = bar.commands().first();
         QAction *settings = bar.commands().last()->defaultAction();
         settings->setVisible(false);
-        int width = 1500;
+        int width = bar->sizeHint().width() + 20; // enough for every name on this system
         for (; width > 400 && (bar.resize(width), hasName(pause)); --width) {
         }
         QVERIFY(!hasName(pause));
@@ -399,7 +424,7 @@ private slots:
         button->click();
         QVERIFY(done);
         QCOMPARE(window->store().find(id)->filter, only("project", "example/site")["filter"]);
-        QCOMPARE(titles(), (QStringList{"example/site", "Third"}));
+        QCOMPARE(titles(), (QStringList{"site", "Third"}));
         QVERIFY(button->toolTip().contains("example/site"));
         QCOMPARE(sessions()->settings(), SessionListSettings().toJson());
 
@@ -410,7 +435,7 @@ private slots:
         QJsonObject without = only("project", "example/shop");
         without.insert("dashboard_filter", false);
         sessions()->setSettings(without);
-        QCOMPARE(titles(), (QStringList{"example/shop", "Second", "First"}));
+        QCOMPARE(titles(), (QStringList{"shop", "Second", "First"}));
         SessionFilter quick;
         quick.project.include = {"example/site"};
         live->data().setQuickFilter(quick);
@@ -507,7 +532,7 @@ private:
         return texts;
     }
 
-    const QStringList all{"example/shop", "Second", "First", "example/site", "Third"};
+    const QStringList all{"shop", "Second", "First", "site", "Third"};
     std::unique_ptr<InMemoryPanels> live;
     std::unique_ptr<QTemporaryDir> folder;
     std::unique_ptr<MainWindow> window;

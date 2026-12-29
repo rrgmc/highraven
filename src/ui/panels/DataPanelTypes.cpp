@@ -6,6 +6,7 @@
 #include "ui/panels/HoursPanel.h"
 #include "ui/panels/NotificationsPanel.h"
 #include "ui/panels/PanelRegistry.h"
+#include "ui/panels/SessionCountsPanel.h"
 #include "ui/panels/SessionDetailsPanel.h"
 #include "ui/panels/SessionListPanel.h"
 #include "ui/panels/UsagePanel.h"
@@ -63,6 +64,9 @@ void addDataPanels(PanelRegistry &registry, const PanelServices &services)
     registry.add(std::make_unique<DataPanelType<SessionListPanel>>(
         services, u"sessions"_s, tr("Sessions"), tr("The sessions of every computer, in groups"),
         icons::Icon::Sessions));
+    registry.add(std::make_unique<DataPanelType<SessionCountsPanel>>(
+        services, u"counts"_s, tr("Session counts"),
+        tr("How many sessions each group has, as colored boxes"), icons::Icon::SessionCounts));
     registry.add(std::make_unique<DataPanelType<SessionDetailsPanel>>(
         services, kSessionDetailsType, tr("Session details"),
         tr("The details of the session that is selected in the session lists"),

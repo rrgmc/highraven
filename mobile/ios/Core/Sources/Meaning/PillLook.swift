@@ -3,16 +3,16 @@ import Foundation
 /// How the pill of one project, machine or account looks (docs/pills.md).
 public struct PillLook: Hashable, Sendable {
     public enum Shows: String, CaseIterable, Sendable {
-        /// In full.
+        /// Its own, which of a project is the short one.
         case name
-        /// The short one.
+        /// One of mine, usually a short one.
         case text
         /// Alone.
         case icon
     }
 
-    /// The longest short text, in characters.
-    public static let mostText = 24
+    /// The longest text of my own, in characters. A long name fits, for who wants it in full.
+    public static let mostText = 64
 
     /// Of the icon set, or that of a `PillImage`; empty for the field's own.
     public var icon: String
@@ -37,6 +37,12 @@ public struct PillLook: Hashable, Sendable {
         case .icon: ""
         }
     }
+
+    /// What the heading of a group says for this name. It is never empty, also for an icon alone.
+    public func heading(for name: String) -> String {
+        let label = label(for: name)
+        return label.isEmpty ? name : label
+    }
 }
 
 /// What a pill here can stand for.
@@ -45,6 +51,9 @@ public enum PillField: String, CaseIterable, Sendable {
     case machine
     case account
     case agent
+
+    /// What stands for one of these where no look says otherwise: "shop" for the project "example/shop".
+    public func shortName(of name: String) -> String { self == .project ? NoticeText.shortName(of: name) : name }
 }
 
 /// Whose look is changed: that of the machine "laptop".
@@ -92,7 +101,7 @@ public struct PillForm: Hashable, Sendable {
             look: PillLook(icon: icon, shows: shows, text: cleanName(text, maxLength: PillLook.mostText)))
     }
 
-    /// A short text that says nothing would show the full name.
+    /// A short text that says nothing would show the name.
     public var isComplete: Bool { shows != .text || !chosen.look.text.isEmpty }
 
     private static func shortened(_ text: String) -> String {

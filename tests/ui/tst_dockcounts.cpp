@@ -8,6 +8,7 @@
 
 #include <QCheckBox>
 #include <QDialogButtonBox>
+#include <QJsonArray>
 #include <QLabel>
 #include <QPushButton>
 #include <QSignalSpy>
@@ -27,9 +28,8 @@ private slots:
         const DockCounts counts = DockCounts::fromJson({});
         QCOMPARE(counts, DockCounts::standard());
         QVERIFY(counts.right.isOn && !counts.left.isOn);
-        QCOMPARE(counts.right.filter.state.include, QStringList{"needs_input"});
-        // Not "your_turn", a draft or one without checks: it asks nothing of the user.
-        QCOMPARE(counts.left.filter.status.include, (QStringList{"pr_blocked", "ready_to_merge"}));
+        QCOMPARE(counts.right.filter.status.include, QStringList{"needs_you"});
+        QCOMPARE(counts.left.filter.status.include, QStringList{"finished"});
     }
 
     void comesBack()
@@ -44,6 +44,27 @@ private slots:
         QCOMPARE(DockCounts::fromJson(json), counts);
         QCOMPARE(json.value("later").toInt(), 5);
         QCOMPARE(json.value("left")["colour"].toString(), QStringLiteral("green"));
+    }
+
+    // As version 1.14 wrote them with any other setting (docs/design.md, "Settings of earlier
+    // versions").
+    void readsThoseOfAnEarlierVersion()
+    {
+        const auto count = [](bool isOn, const char *field, const QJsonArray &include) {
+            return QJsonObject{{"on", isOn},
+                               {"filter", QJsonObject{{field, QJsonObject{{"include", include}}}}}};
+        };
+        const QJsonObject old{{"left", count(false, "status", {"pr_blocked", "ready_to_merge"})},
+                              {"right", count(true, "state", {"needs_input"})}};
+        const DockCounts counts = DockCounts::fromJson(old);
+        QCOMPARE(counts, DockCounts::standard());
+
+        // Once another filter was chosen, nothing is left that could be read as the old one.
+        DockCounts all = counts;
+        all.right.filter = {};
+        const QJsonObject json = all.toJson(old);
+        QVERIFY(!json.value("right")["filter"].toObject().contains("state"));
+        QCOMPARE(DockCounts::fromJson(json), all);
     }
 
     void followsTheSessions()
@@ -146,7 +167,7 @@ private slots:
         QVERIFY(left && right && choose && chosen);
         QVERIFY(right->isChecked() && !left->isChecked() && !choose->isVisible());
         QCOMPARE(dialog.findChild<QLabel *>("dockRightChosen")->text(),
-                 QStringLiteral("Counts: needs input"));
+                 QStringLiteral("Counts: needs you"));
 
         left->click();
         QVERIFY(choose->isVisible());
@@ -161,7 +182,7 @@ private slots:
             filter->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->click();
         });
         choose->click();
-        QCOMPARE(chosen->text(), QStringLiteral("Counts: example/shop"));
+        QCOMPARE(chosen->text(), QStringLiteral("Counts: shop"));
         right->click();
         dialog.okButton()->click();
 

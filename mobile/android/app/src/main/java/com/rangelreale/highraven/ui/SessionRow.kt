@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -21,6 +22,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -33,6 +35,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -42,10 +45,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -69,7 +75,7 @@ import com.rangelreale.highraven.meaning.SessionAttention
 import com.rangelreale.highraven.meaning.SessionLook
 import com.rangelreale.highraven.meaning.SessionState
 import com.rangelreale.highraven.meaning.ShownProgress
-import com.rangelreale.highraven.meaning.StatusKind
+import com.rangelreale.highraven.meaning.WorkKind
 import com.rangelreale.highraven.meaning.SummaryPart
 import com.rangelreale.highraven.meaning.Texts
 import com.rangelreale.highraven.meaning.Tokens
@@ -93,7 +99,7 @@ import kotlin.math.roundToInt
 /**
  * A session in a view: what the desktop's row has, in lines of their own (docs/mobile.md, "A session's row").
  * [list] says which parts it has. No look hides the title, a question, a failure, the badges that ask for a
- * look, or the edge.
+ * look, or the edge, which only the rows of all lists can leave out.
  */
 @Composable
 internal fun SessionRow(
@@ -108,6 +114,8 @@ internal fun SessionRow(
     notice: Notice? = null,
     /** How much of the highlight of the last active one shows, from 0 to 1. */
     highlight: () -> Float = { 1f },
+    /** In pixels, of the list that it is in: see [widestNumbers]. */
+    forNumbers: Int = 0,
 ) {
     val isFaded = session.attention?.dimmed == true || session.isStale || session.state == SessionState.Ended
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
@@ -117,12 +125,11 @@ internal fun SessionRow(
             .fillMaxWidth()
             .ground(ground, highlight)
             .then(if (onOpen == null) Modifier.semantics(mergeDescendants = true) {} else Modifier.clicks(sessionClicks(session, onOpen)))
-            .edge(edgeOf(session))
+            .edge(if (list.rows.edges) edgeOf(session) else null)
             .padding(horizontal = 16.dp, vertical = list.rows.spacing.padding),
         badges = {
             BadgeLine {
                 StatusBadge(session, look)
-                session.statusAfterWork?.let { AfterWorkBadge(it, look) }
                 AttentionBadges(session)
                 AttentionMarks(session, look, now)
                 CountBadge(session, look.progress, now)
@@ -134,7 +141,7 @@ internal fun SessionRow(
                 Title(session, if (isFaded) quiet else MaterialTheme.colorScheme.onSurface, Modifier.weight(1f, fill = false))
                 if (notice != null) NoticeBell(notice, now)
             }
-            Doing(session, look, now)
+            Doing(session, look, now, forNumbers)
         },
         place = { Place(session, list) },
         rest = {
@@ -204,7 +211,7 @@ private const val TITLE_LINES = 2
 @Composable
 private fun NoticeBell(notice: Notice, now: Instant) {
     val age = notice.time?.let { if (isJustNow(it, now)) stringResource(R.string.since_just_now) else stringResource(R.string.ago_spoken, Texts.age(it, now)) }
-    val spoken = stringResource(R.string.notice_spoken, listOfNotNull(NoticeText.heading(notice.kind), age).filter { it.isNotEmpty() }.joinToString(", "))
+    val spoken = stringResource(R.string.notice_spoken, listOfNotNull(NoticeText.heading(notice.kind, notice.reason), age).filter { it.isNotEmpty() }.joinToString(", "))
     Box(
         Modifier.height(with(LocalDensity.current) { MaterialTheme.typography.titleSmall.lineHeight.toDp() }),
         contentAlignment = Alignment.Center,
@@ -282,9 +289,8 @@ private fun edgeOf(session: Session): Color? = when {
 }
 
 private val Session.isBlocked: Boolean
-    // Not while a failed check waits beside the work: the session may fix it.
-    get() = status.kind == StatusKind.PullBlocked ||
-        forge.hasFailingChecks && statusAfterWork?.kind != StatusKind.PullBlocked
+    // Not while the session goes on, as it may see to it.
+    get() = work?.takeIf { it.kind == WorkKind.PullBlocked }?.isLeft ?: forge.hasFailingChecks
 
 private fun Modifier.edge(color: Color?): Modifier = if (color == null) this else drawBehind {
     val width = 4.dp.toPx()
@@ -325,26 +331,27 @@ private fun IconLine(@DrawableRes icon: Int, tint: Color, firstLine: Dp, content
  * them, in place of the summary: it says more than what the agent wrote.
  */
 @Composable
-private fun Doing(session: Session, look: SessionLook, now: Instant) {
+private fun Doing(session: Session, look: SessionLook, now: Instant, forNumbers: Int) {
     val attention = session.attention?.takeIf { look.summary && it.note.isNotEmpty() }
-    AgentsLine(session, look, now, hasSummary = attention == null && look.summary && session.summary.isNotEmpty())
+    AgentsLine(session, look, now, forNumbers, hasSummary = attention == null && look.summary && session.summary.isNotEmpty())
     if (attention != null) NoteLine(attention, now)
 }
 
 @Composable
-private fun AgentsLine(session: Session, look: SessionLook, now: Instant, hasSummary: Boolean) {
+private fun AgentsLine(session: Session, look: SessionLook, now: Instant, forNumbers: Int, hasSummary: Boolean) {
     val failure = failureText(session, now)
     if (failure.isNotEmpty()) return FailureLine(failure, session.isLeftOut)
     val question = session.needs?.takeIf { it.message.isNotEmpty() || it.isPlan }?.let { askText(session, now) }.orEmpty()
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
-    val progress = if (look.progress == SessionLook.Progress.Line) session.shownProgress(now) else null
+    val progress = session.lineOfProgress(look, now)
     val asks = question.isNotEmpty() && (session.state == SessionState.NeedsInput || session.asksMeanwhile)
     val waits = asks && session.state == SessionState.NeedsInput && !session.isLeftOut
     val (icon, text) = when {
         asks -> R.drawable.ic_question to question
         progress != null -> {
-            ProgressLine(progress, now)
-            if (progress.hasTasks || !hasSummary) return
+            ProgressLine(progress, look, now, forNumbers)
+            // The step of its list says more than the summary, where it shows.
+            if (progress.hasTasks && look.progress == SessionLook.Progress.Line || !hasSummary) return
             R.drawable.ic_summary to session.summary.simplified()
         }
         hasSummary -> R.drawable.ic_summary to session.summary.simplified()
@@ -394,38 +401,150 @@ private fun NoteLine(attention: SessionAttention, now: Instant) {
     }
 }
 
+/** What the line of its progress shows. Without its text, a report of only a text has none. */
+private fun Session.lineOfProgress(look: SessionLook, now: Instant): ShownProgress? =
+    if (look.hasProgressLine) shownProgress(now)?.takeIf { look.progress == SessionLook.Progress.Line || it.hasNumbers } else null
+
 /**
- * [ProgressBars], with "50%" beside them unless the steps say it, and [progressText]. The percentage and the
- * time left are what I look for, so they stand out unless they are old.
+ * [ProgressBars], with "50%" beside them unless the steps say it, and [progressText] or only its numbers. The
+ * percentage and the time left are what I look for, so they stand out unless they are old. Where the numbers do not
+ * fit beside the bar, as with large text, all but the percentage goes below it.
+ *
+ * A wide bar has half of the line, or without the text of the progress all that [forNumbers] leaves, so that all wide
+ * bars of a list are as wide as each other. None is smaller than a usual one.
  */
 @Composable
-private fun ProgressLine(progress: ShownProgress, now: Instant) {
+private fun ProgressLine(progress: ShownProgress, look: SessionLook, now: Instant, forNumbers: Int) {
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val style = MaterialTheme.typography.bodyMedium
     val height = with(LocalDensity.current) { style.lineHeight.toDp() }
+    val share = shareOf(progress)
+    val count = countAndLeft(progress)
+    val numbers = numbersOf(progress)
+    val text = if (look.progress == SessionLook.Progress.Numbers) count else progressText(progress, now, marked)
+
+    @Composable
+    fun Share() {
+        if (share != null) Text(share, color = quiet, style = style, maxLines = 1)
+    }
+
+    @Composable
+    fun Words(maxLines: Int, modifier: Modifier = Modifier) {
+        if (text.isNotEmpty()) Text(text, modifier, color = quiet, style = style, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+    }
+
+    @Composable
+    fun Bar(modifier: Modifier) = Box(modifier.testTag(BAR_TAG).height(height), contentAlignment = Alignment.Center) {
+        ProgressBars(progress, BarsLook.Row, Modifier.fillMaxWidth())
+    }
+
+    val wordsLines = if (look.progress == SessionLook.Progress.Numbers) 1 else 2
+    val measurer = rememberTextMeasurer()
     IconLine(R.drawable.ic_tasks, quiet, height) {
-        if (progress.steps.isNotEmpty() || progress.percent != null) {
-            Box(Modifier.height(height), contentAlignment = Alignment.Center) {
-                ProgressBars(progress, BarsLook.Row, Modifier.width(60.dp))
+        if (!progress.hasBar) {
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(NUMBERS_GAP)) {
+                Share()
+                Words(wordsLines, Modifier.weight(1f))
+            }
+            return@IconLine
+        }
+        BoxWithConstraints(Modifier.weight(1f)) {
+            val density = LocalDensity.current
+            val whole = constraints.maxWidth
+            val room = whole - with(density) { BAR_GAP.roundToPx() }
+            val needed = remember(numbers, style, density, measurer) { measurer.widthOf(numbers, style, density) }
+            val usual = with(density) { BAR.roundToPx() }
+            val bar = when {
+                !look.wideBars -> usual
+                look.progress == SessionLook.Progress.Numbers -> room - if (forNumbers > 0) forNumbers else needed
+                else -> room / 2
+            }.coerceAtLeast(usual)
+            val barWidth = Modifier.width(with(density) { bar.toDp() })
+            if (needed <= room - bar) {
+                Row(horizontalArrangement = Arrangement.spacedBy(BAR_GAP)) {
+                    Bar(barWidth)
+                    Row(horizontalArrangement = Arrangement.spacedBy(NUMBERS_GAP)) {
+                        Share()
+                        Words(wordsLines, Modifier.weight(1f))
+                    }
+                }
+            } else {
+                // One line, so that the row is no higher than with two beside the bar, unless it would cut the time left.
+                val isCut = remember(count, style, density, measurer) { measurer.widthOf(listOf(count), style, density) } > whole
+                Column {
+                    Row(horizontalArrangement = Arrangement.spacedBy(BAR_GAP)) {
+                        Bar(if (look.wideBars) barWidth else Modifier.weight(1f))
+                        Share()
+                    }
+                    Words(if (isCut) 2 else 1)
+                }
             }
         }
-        if (progress.percent != null && (progress.steps.isEmpty() || progress.hasOwnShare)) {
-            Text(
-                percentText(progress.percent, progress.isGuess),
-                color = if (progress.isShareOld) quiet else MaterialTheme.colorScheme.onSurface,
-                fontWeight = if (progress.isShareOld) null else FontWeight.SemiBold,
-                style = style,
-            )
-        }
-        Text(
-            progressText(progress, now, SpanStyle(MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)),
-            Modifier.weight(1f),
-            color = quiet,
-            style = style,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
+}
+
+/** How wide these are beside each other, each in one line, in pixels. */
+private fun TextMeasurer.widthOf(parts: List<AnnotatedString>, style: TextStyle, density: Density): Int =
+    parts.sumOf { measure(it, style, softWrap = false, maxLines = 1, density = density).size.width } +
+        with(density) { NUMBERS_GAP.roundToPx() } * (parts.size - 1).coerceAtLeast(0)
+
+/** For the tests: it is only drawn. */
+internal const val BAR_TAG = "bar"
+
+/** How wide the bar of a row is, unless they are wide. */
+private val BAR = 60.dp
+
+/** Between the bar and what is after it. */
+private val BAR_GAP = 6.dp
+
+/** Between the percentage and what is after it. */
+private val NUMBERS_GAP = 6.dp
+
+/** Of what stands out in the line of the progress. */
+private val marked: SpanStyle
+    @Composable get() = SpanStyle(MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+
+/** "50%", unless the steps say it. */
+@Composable
+private fun shareOf(progress: ShownProgress): AnnotatedString? {
+    if (progress.percent == null || progress.steps.isNotEmpty() && !progress.hasOwnShare) return null
+    val text = percentText(progress.percent, progress.isGuess)
+    return if (progress.isShareOld) AnnotatedString(text) else AnnotatedString(text, marked)
+}
+
+/** "2/4 · ~30 min left", without what is not known. What the time left waits for is on the session's page. */
+@Composable
+private fun countAndLeft(progress: ShownProgress): AnnotatedString {
+    val count = if (progress.total > 0) "${progress.done}/${progress.total}" else ""
+    val left = leftText(progress).orEmpty()
+    val text = listOf(count, left).filter { it.isNotEmpty() }.joinToString(" · ")
+    val isMarked = left.isNotEmpty() && !progress.isShareOld
+    return AnnotatedString(text, if (isMarked) listOf(AnnotatedString.Range(marked, text.length - left.length, text.length)) else emptyList())
+}
+
+/** "50%" and [countAndLeft]. */
+@Composable
+private fun numbersOf(progress: ShownProgress): List<AnnotatedString> =
+    listOfNotNull(shareOf(progress), countAndLeft(progress).takeIf { it.isNotEmpty() })
+
+/**
+ * How much the wide bars of a list of these [sessions] leave to the numbers beside them, in pixels, and 0 for a [look]
+ * without such bars. It is worked out from all of them, as only those in sight have a row. It only grows while the
+ * list is open, so that the bars do not jump back and forth as a time runs out.
+ */
+@Composable
+internal fun widestNumbers(sessions: List<Session>, look: SessionLook, now: Instant): Int {
+    if (!look.wideBars || look.progress != SessionLook.Progress.Numbers) return 0
+    val style = MaterialTheme.typography.bodyMedium
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    val numbers = sessions.mapNotNull { it.lineOfProgress(look, now)?.takeIf { shown -> shown.hasBar } }.map { numbersOf(it) }.distinct()
+    val needed = remember(numbers, style, density, measurer) {
+        numbers.maxOfOrNull { measurer.widthOf(it, style, density) } ?: 0
+    }
+    val widest = remember(look, style, density) { intArrayOf(0) }
+    widest[0] = maxOf(widest[0], needed)
+    return widest[0]
 }
 
 /** How high the bars of a session's progress are, and the color of the steps that are done. */
@@ -435,6 +554,9 @@ internal enum class BarsLook(val height: Dp, val stepsUnder: Dp, val gap: Dp, va
 
     /** There is more room, and the steps have the colors of the checklist under them. */
     Page(height = 10.dp, stepsUnder = 8.dp, gap = 6.dp, done = Tone.Good),
+
+    /** Alone over the checklist, in the colors of the lists. */
+    Tasks(height = 10.dp, stepsUnder = 8.dp, gap = 6.dp, done = Tone.Busy),
 }
 
 /**
@@ -465,13 +587,18 @@ internal fun ProgressBar(percent: Int, isOld: Boolean, look: BarsLook, modifier:
 internal fun percentText(percent: Int, isGuess: Boolean): String =
     stringResource(if (isGuess) R.string.percent_guess else R.string.percent, percent)
 
-/** "~30 min left", or ">30 min left" when more may follow. */
+/** "~30 min left", ">30 min left" when more may follow, or "∞ + 30 min left" after a wait without a known end. */
 @Composable
 internal fun leftText(progress: ShownProgress): String? = progress.secondsLeft?.let {
-    stringResource(R.string.checks_left, if (progress.isLeftAtLeast) Texts.leastLeft(it) else Texts.checksLeft(it))
+    val left = when {
+        progress.leftAfter.isNotEmpty() -> Texts.waitLeft(it)
+        progress.isLeftAtLeast -> Texts.leastLeft(it)
+        else -> Texts.checksLeft(it)
+    }
+    stringResource(R.string.checks_left, left)
 }
 
-/** The same with what the work waits for: "~30 min left after !123 merges". */
+/** The same with what the work waits for: "∞ + 30 min left after !123 merges". */
 @Composable
 internal fun leftWithWait(progress: ShownProgress): String? = leftText(progress)?.let {
     if (progress.leftAfter.isEmpty()) it else stringResource(R.string.left_after, it, progress.leftAfter)

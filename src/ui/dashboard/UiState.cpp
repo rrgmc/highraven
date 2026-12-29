@@ -23,6 +23,8 @@ const QString CurrentKey = QStringLiteral("current");
 const QString ToolbarKey = QStringLiteral("toolbar");
 const QString FoldsBranchesKey = QStringLiteral("foldsBranches");
 const QString FoldsSummariesKey = QStringLiteral("foldsSummaries");
+const QString HidesTitleBarsKey = QStringLiteral("hidesTitleBars");
+const QString ShowsHiddenTitleBarsKey = QStringLiteral("showsHiddenTitleBars");
 const QString OnTopKey = QStringLiteral("onTop");
 const QString WindowsKey = QStringLiteral("windows");
 const QString LastKey = QStringLiteral("last"); // the setup a window was saved for last
@@ -60,6 +62,8 @@ bool UiState::load()
     toolbar = json.take(ToolbarKey).toBool(true);
     foldsBranches = json.take(FoldsBranchesKey).toBool();
     foldsSummaries = json.take(FoldsSummariesKey).toBool();
+    hidesTitleBars = json.take(HidesTitleBarsKey).toBool();
+    showsHiddenTitleBars = json.take(ShowsHiddenTitleBarsKey).toBool(true);
     onTop = strings(json.take(OnTopKey));
     m_windows = json.take(WindowsKey).toObject();
     json.remove(VersionKey);
@@ -79,6 +83,8 @@ bool UiState::save(QString *error) const
     json.insert(ToolbarKey, toolbar);
     json.insert(FoldsBranchesKey, foldsBranches);
     json.insert(FoldsSummariesKey, foldsSummaries);
+    json.insert(HidesTitleBarsKey, hidesTitleBars);
+    json.insert(ShowsHiddenTitleBarsKey, showsHiddenTitleBars);
     json.insert(OnTopKey, QJsonArray::fromStringList(onTop));
     json.insert(WindowsKey, m_windows);
     const QByteArray data = QJsonDocument(json).toJson();

@@ -34,7 +34,11 @@ struct PillPage: View {
                     .environment(\.pillLooks, looks)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } header: {
-                Text(owner.text).textCase(nil).atMost(2)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(owner.text).atMost(2)
+                    if owner.shortName != owner.name { Text(owner.name).quiet(lines: 2) }
+                }
+                .textCase(nil)
             } footer: {
                 Text(
                     "This look shows on every computer and phone that uses \(state.collector?.name ?? "the collector")."

@@ -54,6 +54,9 @@ public:
     // "Group Color", for the row of this group in every session list.
     static void addGroupColor(QMenu *menu, CollectorData &data, GroupLevel level,
                               const QString &value);
+    // What the heading of a group offers in every panel: the default category of a project, the
+    // look of its pill, and its color.
+    static void addGroup(QMenu *menu, CollectorData &data, const SessionRow &group);
     // "Open in Claude", where the session's question can be answered, once with the custom link and
     // once with the default one when the account has a template, its page here or in the
     // browser, and "Show the Terminal". Adds nothing for a session that cannot be opened from this

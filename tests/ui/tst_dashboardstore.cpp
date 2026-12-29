@@ -210,6 +210,27 @@ private slots:
         QVERIFY(!error.isEmpty());
     }
 
+    // docs/design.md, "Settings of earlier versions"
+    void readsTheFiltersOfAnEarlierVersion()
+    {
+        const QJsonObject old{{"state", QJsonObject{{"exclude", QJsonArray{"ended"}}}}};
+        const QJsonObject now{{"status", QJsonObject{{"exclude", QJsonArray{"ended"}}}}};
+        Dashboard original = dashboard("One", splitOf({panelCell("a"), panelCell("b")}));
+        original.filter = old;
+        layout::forEachPanel(original.layout,
+                             [&old](Panel &panel) { panel.settings.insert("filter", old); });
+        std::optional<Dashboard> read =
+            dashboardFromJson(QJsonDocument(dashboardToJson(original)).toJson());
+        QVERIFY(read);
+        QCOMPARE(read->filter, now);
+        int panels = 0;
+        layout::forEachPanel(read->layout, [&](Panel &panel) {
+            ++panels;
+            QCOMPARE(panel.settings.value("filter").toObject(), now);
+        });
+        QCOMPARE(panels, 2);
+    }
+
     void duplicates()
     {
         QString copy;
@@ -346,6 +367,9 @@ private slots:
         state.current = "b";
         state.foldsBranches = true;
         state.foldsSummaries = true;
+        QVERIFY(state.showsHiddenTitleBars);
+        state.hidesTitleBars = true;
+        state.showsHiddenTitleBars = false;
         state.setPlace("main", "desk", {QRect(10, 20, 300, 200), true});
         QVERIFY(state.save());
 
@@ -356,6 +380,8 @@ private slots:
         QCOMPARE(again.current, state.current);
         QVERIFY(again.foldsBranches);
         QVERIFY(again.foldsSummaries);
+        QVERIFY(again.hidesTitleBars);
+        QVERIFY(!again.showsHiddenTitleBars);
         QVERIFY(again.place("main", "desk")->maximized);
         // A setup never seen starts from the last one.
         QCOMPARE(again.place("main", "train")->geometry, QRect(10, 20, 300, 200));

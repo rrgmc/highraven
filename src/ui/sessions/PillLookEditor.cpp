@@ -47,7 +47,7 @@ PillLookEditor::PillLookEditor(QWidget *parent) : QWidget(parent)
     icons->addWidget(m_ownIcon);
     icons->addStretch(1);
 
-    m_showsName = new QRadioButton(tr("Full &name"), this);
+    m_showsName = new QRadioButton(tr("&Name"), this);
     m_showsName->setObjectName(u"showsName"_s);
     m_showsText = new QRadioButton(tr("&Short text:"), this);
     m_showsText->setObjectName(u"showsText"_s);

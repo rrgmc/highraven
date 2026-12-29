@@ -417,7 +417,7 @@ private fun HourRow(one: HourSession, isCurrent: Boolean, showsMachine: Boolean,
 @Composable
 private fun StateAndPlace(one: HourSession, isCurrent: Boolean, showsMachine: Boolean) {
     // Who owns a project says little from line to line.
-    val places = listOfNotNull(one.project.substringAfterLast('/'), one.machine.takeIf { showsMachine }).filter { it.isNotEmpty() }
+    val places = listOfNotNull(Texts.project(one.project), one.machine.takeIf { showsMachine }).filter { it.isNotEmpty() }
     val state = one.state?.let { if (one.isStuck) stringResource(R.string.tag_stuck) else Texts.state(it) }
     val spokenState = state?.let { if (isCurrent) it else stringResource(R.string.hour_state_spoken, it) }
     val spoken = (listOfNotNull(spokenState) + places).joinToString()

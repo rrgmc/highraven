@@ -30,7 +30,7 @@ private slots:
     {
         begin();
         QVERIFY(!list()->isVisible() && bar()->isVisible());
-        QCOMPARE(tabs(), (QStringList{"example/shop", "example/site"}));
+        QCOMPARE(tabs(), (QStringList{"shop", "site"}));
         QCOMPARE(shown(), (QStringList{"First", "Second"})); // the heading is the tab
         QCOMPARE(front()->width(), columns()->width());
         QCOMPARE(bar()->tabRect(0).left(), 0);
@@ -41,13 +41,14 @@ private slots:
         QCOMPARE(shown(), QStringList{"Third"});
 
         // A further level has headings in them, which close and open as ever.
-        begin({{"group", QJsonArray{"project", "state"}}, {"group_tab", "project=example%2Fshop"}});
-        QCOMPARE(shown(), (QStringList{"Needs input", "First", "Working", "Second"}));
-        clickRow("Needs input");
-        QCOMPARE(shown(), (QStringList{"Needs input", "Working", "Second"}));
+        begin(
+            {{"group", QJsonArray{"project", "status"}}, {"group_tab", "project=example%2Fshop"}});
+        QCOMPARE(shown(), (QStringList{"Needs you", "First", "Working", "Second"}));
+        clickRow("Needs you");
+        QCOMPARE(shown(), (QStringList{"Needs you", "Working", "Second"}));
         // Other groups begin with the first one.
         clickTab(1);
-        begin({{"group", QJsonArray{"state"}}});
+        begin({{"group", QJsonArray{"status"}}});
         QCOMPARE(bar()->currentIndex(), 0);
         // Without groups there is the list.
         begin({{"group", QJsonArray()}});
@@ -67,16 +68,16 @@ private slots:
         QCOMPARE(panel->settings().value("collapsed").toArray(), closed);
 
         QMenu ofTab;
-        sessions()->fillMenu(&ofTab, indexOf(list(), "example/shop"));
+        sessions()->fillMenu(&ofTab, indexOf(list(), "shop"));
         QVERIFY(!actionOf(ofTab, "Collapse") && !actionOf(ofTab, "Expand"));
         QVERIFY(!actionOf(ofTab, "Collapse All Groups")); // there are only the tabs
         QVERIFY(actionOf(ofTab, "Pin to the Left"));
 
-        begin({{"group", QJsonArray{"project", "state"}}});
+        begin({{"group", QJsonArray{"project", "status"}}});
         QMenu menu;
         sessions()->fillMenu(&menu, {});
         actionOf(menu, "Collapse All Groups")->trigger();
-        QCOMPARE(shown(), (QStringList{"Needs input", "Working"}));
+        QCOMPARE(shown(), (QStringList{"Needs you", "Working"}));
     }
 
     void theChosenOneIsSaved()
@@ -98,14 +99,14 @@ private slots:
     void aChosenGroupThatGoes()
     {
         live->board().apply({three->turn(live->now())});
-        begin({{"group", QJsonArray{"state"}}, {"group_tab", "state=needs_input"}});
+        begin({{"group", QJsonArray{"status"}}, {"group_tab", "status=needs_you"}});
         QCOMPARE(shown(), QStringList{"First"});
         QSignalSpy saved(panel.get(), &PanelWidget::settingsChanged);
         live->board().apply({one->turn(live->now())});
         QCOMPARE(tabs(), QStringList{"Working"});
         QCOMPARE(shown().size(), 3);
         live->board().apply({two->question(live->now(), "Which?")});
-        QCOMPARE(tabs(), (QStringList{"Needs input", "Working"}));
+        QCOMPARE(tabs(), (QStringList{"Needs you", "Working"}));
         QCOMPARE(shown(), QStringList{"Second"});
         QVERIFY(saved.isEmpty()); // the user did nothing
 
@@ -129,7 +130,7 @@ private slots:
     void aSessionThatMoves()
     {
         live->board().apply({three->turn(live->now())});
-        begin({{"group", QJsonArray{"state"}}, {"group_tab", "state=working"}});
+        begin({{"group", QJsonArray{"status"}}, {"group_tab", "status=working"}});
         clickRow("Second");
         live->board().apply({two->ask(live->now(), "May I?")});
         QCOMPARE(shown(), QStringList{"Third"});

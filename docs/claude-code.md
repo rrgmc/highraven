@@ -34,7 +34,7 @@ Every hook gets JSON on stdin with `session_id`, `transcript_path`, `cwd`, `hook
 - **Notification types that mean a wait:** `permission_prompt`, `elicitation_dialog`, `elicitation_url_dialog`, `agent_needs_input`. `idle_prompt` comes about 60 s after a turn ends with nothing typed since. The rest (`auth_success`, `quota_*`, …) say nothing about the state.
 - `permission_prompt` comes about six seconds after the dialog; `PermissionRequest` is the earlier signal. Use both.
 - **A settings file that names a hook unknown to it** makes Claude Code 2.1.331 and older open a dialog at the start, by its changelog. `Interrupt` is such a hook there, so High Raven asks for [2.1.332 or newer](install.md#the-hooks). Not tried.
-- **`session_title` is there only for custom titles** (`--name`, `/rename`). Titles the app makes itself never reach hooks, so the first prompt is the fallback.
+- **`session_title` is there only for custom titles** (`--name`, `/rename`, and those of the Desktop app), and only in `SessionStart` and `UserPromptSubmit`. The app makes its title after the first prompt, so no hook has it before the second one: the watcher reads [the file that has it](#the-title). A title that the terminal makes itself never reaches hooks, so there the first prompt is the fallback.
 - Prompts can start with Claude Code's own tags. For a title, take out `<pasted_content …>` and `<command-name>` but keep the text they wrap, and skip whole blocks of `<system-reminder>` and `<local-command-caveat>`.
 - **A clear in the Desktop app ends one session and starts another** (app 19.39161.4, Claude Code 2.1.353, Windows 11, seen once): `SessionEnd` with `reason` `other`, not `clear`, then 6 s later a new session ID whose `SessionStart` has `source` `startup`. The app's own ID and link stay the same, and so does its custom title: the first prompt after the clear came without `session_title`, and every later one had the old title. So nothing tells the clear apart from closing a session and starting another, and the new session shows under the old title.
 - **`cwd` follows `cd`.** From the `cd` call on, every hook reports the shell's current folder. So the project of a session changes when its shell moves to another repository. That is wanted.
@@ -148,10 +148,12 @@ The app's box wins when both are there.
 
 Tried on 2026-12-28 with `claude -p`, Sonnet and Opus, and a stand-in for the tool, in 10 sessions that stayed open: with a question open, the scheduled run took its task off the list and asked again word for word. After an answer that left work, Claude first put back the same cron line and prompt. It did not after `stop`, nor when nothing was left. Without a question it paused nothing. Not tried in the desktop app.
 
+Tried on 2026-12-29 with 2.1.358 and `claude -p`, for a wait without a known end: six sessions on Haiku, Sonnet and Opus took the task off the list at the next report. After "I will let you know" none put it back, and two did so as the first thing once the work could go on. A session with a command in the background kept its task. The line that repeats the last report came only when the skill asked for it right where it says that the pause goes on, and not from the section on milestones.
+
 **An offer to archive the session is no question.** When all is done, the app shows a banner with the button "Archive session". It is the same `wrap_up`, with `"actions": [{"action": "archive"}]`, at times with a `label` too, and an `ask` such as "Archive this session?" in the language of the session. Of 1,996 calls in the transcripts of 2026-12-28 (2.1.358), 85 were such an offer. All had that one action alone, and none had `blocked`.
 
 - The watcher goes by the action, never by the words, and sends [`offers_archive`](protocol.md#fields-by-type) in place of the question. The reply ends with the same words, which are then no question either.
-- **Anything else is a question as before:** another action beside it, another name, a list of another form, or `blocked`. So a change in the app costs only the status "Ready to archive".
+- **Anything else is a question as before:** another action beside it, another name, a list of another form, or `blocked`. So a change in the app costs only the line in the tooltip that says that the agent offers to archive the session.
 
 **Whether the session stops for the answer:** `wrap_up` has `"blocked": true` when it does, and leaves it out when the answer can wait. Of 210 questions in the transcripts of one project (2026-12-20), 11 had it. So most questions come when all is done, and what goes on meanwhile has to be looked at too.
 
@@ -160,6 +162,7 @@ Tried on 2026-12-28 with `claude -p`, Sonnet and Opus, and a stand-in for the to
 `Stop` lists what still runs, and the agent goes on by itself when that ends. Seen with `claude -p` 2.1.353 on Windows, with a `sleep` in the background: one entry in the first `Stop`, and `[]` in the second.
 
 - **`background_tasks`:** `[{"id", "type", "status", "description", "command"}]`. The `type` was `shell` and the `status` `running`. The [documentation](https://code.claude.com/docs/en/hooks) also names the types `subagent`, `monitor`, `workflow`, `teammate`, `cloud session` and `MCP task`, and lists no other status. The watcher takes only whether anything but a subagent is `running`, how many subagents are not over, and whether a `command` of one watches CI ([watcher.md](watcher.md#waits-on-ci)); nothing else of it leaves the machine. The `command` is the command line as the agent wrote it, `> /dev/null 2>&1` and all (2.1.353).
+- **A published artifact leaves a watch that is no work.** Once a session has published an artifact, Claude Code watches it for my comments, and lists that in every `Stop` from then on: `{"type": "monitor", "status": "running", "description": "live updates for artifact https://claude.ai/artifact/... (auto-armed on publish)"}`, with no `command`. Seen with `claude -p` 2.1.358 on macOS, in the turn that published and in the next one. In a session of the Desktop app, all 32 turns that ended after its first publish had something `running`, with every command over. Only the description tells it from a monitor that the agent started: the words in brackets vary with how the watch began, and those before the link do not. So the watcher leaves out a `monitor` whose description begins with "live updates for artifact ". If Claude Code changes the words, such a session shows "Background" again after each turn, and its questions wait 20 minutes.
 - **`session_crons`:** what is scheduled, also as a wakeup. Not used: it can be hours away.
 - A server that was left running is a `shell` like any other, so an entry does not say that it will ever end.
 - **What the documentation says, not seen** (read 2026-12; not checked, won't do as a check, 2026-12-21): an entry can also have `agent_type` (a subagent's only), `server`, `tool` and `name`. Both arrays are there when the task registry can be reached, and empty when nothing is in flight. `SubagentStop` has `background_tasks` too, of what its parent runs. The watcher (M20) counts the `subagent` entries that are not over (`completed`, `failed`, `killed`, `cancelled` or `stopped`) as `running_subagents`, and sends `background` for any other that is `running`, with a question or without one.
@@ -220,6 +223,15 @@ The docs call its format internal and changing. Use it only for token counts, wh
 - Lines can be 150 KB and files over 100 MB. A whole read took 0.1 to 0.4 s: fine once per session, not at every turn.
 - **The last reply may not be whole yet** when an async `Stop` hook runs; it was 27 ms short once. Read again until it is.
 - The model's window is not in the transcript but in the `Stop` input. Every model seen reported 1,000,000.
+
+### The title
+
+Seen with 2.1.352 to 2.1.358 (macOS). Not documented.
+
+- **The file `<session id>/custom-title.json`** beside the transcript has the title in `customTitle`. `by` says who gave it: `host` is the Desktop app, and `user`, `remote`, `command` and `carried` were seen too.
+- **The Desktop app writes it after the first prompt,** 2 s after it in the one session that was timed, and again when the title changes. All 352 sessions with a custom title had the file, with the same title as the last `custom-title` line of the transcript.
+- **The watcher reads it** at every event of the session whose hook has no `session_title`, and sends a new title at once, as a [custom one](protocol.md#the-event). The file is small, and the transcript need not be read for it.
+- **The terminal's own title** is in a line `ai-title` of the transcript. It is not used.
 
 ### A turn that is broken off
 

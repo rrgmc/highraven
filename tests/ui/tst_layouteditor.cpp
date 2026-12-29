@@ -2,6 +2,7 @@
 // (https://github.com/rrgmc/mirante-core), and adapted.
 // Copyright (c) 2026 Rangel Reale, MIT license: licenses/mirante-core.txt
 #include "FakePanels.h"
+#include "dialogs/ColorChooser.h"
 #include "support/Wait.h"
 #include "ui/dashboard/DashboardStore.h"
 #include "ui/dashboard/LayoutEditor.h"
@@ -9,6 +10,7 @@
 #include "ui/layout/LayoutView.h"
 #include "ui/panels/PanelDialog.h"
 
+#include <QCheckBox>
 #include <QJsonDocument>
 #include <QLineEdit>
 #include <QMenu>
@@ -223,6 +225,23 @@ private slots:
         QCOMPARE(dialog.look(), (PanelLook{"Mine", "#ec4899"}));
         title->setText("  Spaced  ");
         QCOMPARE(dialog.look().title, QStringLiteral("Spaced"));
+        auto *hides = dialog.findChild<QCheckBox *>("hidesHeader");
+        QVERIFY(hides && !hides->isChecked());
+        hides->click();
+        QVERIFY(dialog.look().hidesHeader);
+        const PanelDialog hidden({"Mine", {}, true});
+        QVERIFY(hidden.findChild<QCheckBox *>("hidesHeader")->isChecked());
+
+        // The background is a color, or follows the window's.
+        const PanelDialog follows({"Mine", {}, false, "window"});
+        QCOMPARE(follows.look().background, QStringLiteral("window"));
+        auto *background = follows.findChild<ColorChooser *>("panelBackground");
+        background->setColor("#D0E2F7");
+        QCOMPARE(follows.look().background, QStringLiteral("#d0e2f7"));
+        background->setColor("window");
+        QCOMPARE(follows.look().background, QStringLiteral("window"));
+        background->setColor({});
+        QCOMPARE(follows.look(), (PanelLook{"Mine", {}}));
 
         // Without a title nothing stands in for it.
         const PanelDialog plain({});
@@ -341,7 +360,8 @@ private slots:
         bool maximized = false;
         editor->attach(&view, work,
                        {[&](QWidget *cell) { maximized = cell == view.cellAt({0}); },
-                        [&](QWidget * /*cell*/) { return maximized; }});
+                        [&](QWidget * /*cell*/) { return maximized; },
+                        {}});
 
         // Locked: what leaves the layout alone.
         QCOMPARE(cellMenuTexts(view, {0}), QStringList{"Maximize"});

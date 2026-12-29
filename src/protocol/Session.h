@@ -10,6 +10,7 @@
 #include "protocol/SessionStatus.h"
 #include "protocol/Task.h"
 #include "protocol/Time.h"
+#include "protocol/WorkStatus.h"
 
 #include <QJsonObject>
 #include <QList>
@@ -112,8 +113,8 @@ struct Session {
     int subagents = 0; // running now
     // Those that are known one by one, by their start: fewer than run when a start was not seen.
     QList<SubagentRun> subagentRuns;
-    QString waitPr;          // the CI wait: an address, kWaitOnCi, kWaitOnRun, or empty
-    bool background = false; // something else that the last turn started goes on
+    QString waitPr;             // the CI wait: an address, kWaitOnCi, kWaitOnRun, or empty
+    bool background = false;    // something else that the last turn started goes on
     bool offersArchive = false; // as Event has it, until the session goes on
     Time waitSince{};
 
@@ -157,10 +158,8 @@ struct Session {
     std::optional<Capabilities> capabilities; // nothing when its agent never said
 
     // Worked out by the collector when it answers.
-    SessionStatus status; // statusesOf() it
-    // What its pull requests or branch wait for, beside the status while it is at work, and for a
-    // minute after.
-    std::optional<SessionStatus> statusAfterWork;
+    SessionStatus status;
+    std::optional<WorkStatus> work; // how its pull requests and branch stand, never in the status
     // What it waits for me for, as long as it does: the ID of the event that asked, or that it
     // failed with, or of its silence. PUT /sessions/{id}/aside names it. Empty while it does not
     // need me.
@@ -185,6 +184,13 @@ struct Session {
     {
         return state == SessionState::NeedsInput && stateConfidence == Confidence::Inferred;
     }
+    // It stopped for a permission to use a tool. Never of a guess, nor of a plan to approve, which
+    // is more like a question.
+    bool needsApproval() const
+    {
+        return state == SessionState::NeedsInput && !mayNeedInput() && needs &&
+               needs->reason == QLatin1String(kReasonApproval);
+    }
     // It asked something, and goes on without the answer for now.
     bool asksMeanwhile() const { return state == SessionState::Background && needs.has_value(); }
     // It needs me, and I said that I see to it later (docs/protocol.md, "Setting a session aside").
@@ -195,6 +201,12 @@ struct Session {
     // Its level keeps it out of my way: dimmed, and with nothing that counts. It goes after the
     // others then (docs/protocol.md, "Attention").
     bool isApart() const { return attention && attention->dimmed && !attention->counts; }
+    // Its level puts it off, as On Hold and Muted do, and it asked nothing new that counts. A list
+    // can have these last. A collector from before `held` says it only of those that are apart.
+    bool isPutOff() const
+    {
+        return attention && (attention->held || attention->dimmed) && !attention->counts;
+    }
     bool isFavorite() const { return switches.contains(kFavoriteSwitch); }
     // It has news from after I last looked. It says nothing of whose move it is.
     bool isUnseen() const { return isSet(unseenSince); }
@@ -231,12 +243,14 @@ struct Session {
     // How long it may still need, by what it reported (docs/protocol.md, "Progress"). Nothing when
     // it did not say, when that time is over, or when the report says nothing of now.
     std::optional<std::chrono::seconds> reportedLeft(Time now) const;
-    // How long the checks of its open pull requests still run, the longest of them. Nothing for less
-    // than a minute.
+    // How long the checks of its open pull requests still run, the longest of them. Nothing for
+    // less than a minute.
     std::optional<std::chrono::seconds> checksLeft(Time now) const;
     // What its line of progress shows (docs/protocol.md, "Progress"). Nothing when neither its list
     // of tasks nor a report says anything of now.
     std::optional<ShownProgress> shownProgress(Time now) const;
+    // Only how far its list of tasks is, whatever the session does.
+    ShownProgress tasksProgress() const;
 
     // Until when the pace of its list counts: the start of the step in progress, or the last change
     // of the list when none goes on.

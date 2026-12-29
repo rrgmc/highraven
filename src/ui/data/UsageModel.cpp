@@ -44,45 +44,12 @@ QString UsageRow::spoken(Time now) const
     return texts::usageTrouble(trouble, agent);
 }
 
-UsageModel::UsageModel(CollectorData &data, QObject *parent) : RowModelOf(parent), m_data(data)
+std::vector<UsageRow> rowsOf(const QList<UsageReading> &readings,
+                             const QHash<QString, SessionPointer> &sessions,
+                             const UsageSettings &settings, Time now)
 {
-    connect(&data, &CollectorData::usageChanged, this, &UsageModel::refresh);
-    connect(&data, &CollectorData::reloaded, this, &UsageModel::refresh);
-    connect(&data, &CollectorData::sessionsChanged, this, &UsageModel::refresh); // names and counts
-    connect(&data, &CollectorData::clockTicked, this, &UsageModel::refresh);
-}
-
-void UsageModel::setFilter(const SessionFilter &filter)
-{
-    m_filter = filter;
-    refresh();
-}
-
-void UsageModel::setOrder(UsageOrder order)
-{
-    m_order = order;
-    refresh();
-}
-
-void UsageModel::setModelLimits(bool shows)
-{
-    m_modelLimits = shows;
-    refresh();
-}
-
-void UsageModel::setActive(bool active)
-{
-    m_isActive = active;
-    refresh();
-}
-
-void UsageModel::refresh()
-{
-    if (!m_isActive)
-        return;
-    const Time now = currentTime();
     std::vector<Entry> entries;
-    for (const UsageReading &reading : m_data.usage()) {
+    for (const UsageReading &reading : readings) {
         UsageRow head;
         head.key = reading.agent + u' ' + reading.accountId;
         head.agent = reading.agent;
@@ -90,7 +57,7 @@ void UsageModel::refresh()
         head.machine = reading.machine;
         head.takenAt = reading.takenAt;
         head.isOld = reading.isOldAt(now);
-        for (const SessionPointer &known : m_data.sessions()) {
+        for (const SessionPointer &known : sessions) {
             const Session &session = known->session;
             if (session.agent != reading.agent || session.accountId != reading.accountId)
                 continue;
@@ -99,7 +66,7 @@ void UsageModel::refresh()
             if (session.state != SessionState::Ended && !session.archived)
                 ++head.sessions;
         }
-        if (!m_filter.agent.matches(head.agent) || !m_filter.account.matches(head.name))
+        if (!settings.filter.agent.matches(head.agent) || !settings.filter.account.matches(head.name))
             continue;
 
         Entry entry;
@@ -109,7 +76,7 @@ void UsageModel::refresh()
         std::vector<UsageRow> lines;
         for (qsizetype i = 0; i < reading.limits.size(); ++i) {
             const UsageLimit &limit = reading.limits.at(i);
-            if (!m_modelLimits && hasWhole && !limit.scope.isEmpty())
+            if (!settings.modelLimits && hasWhole && !limit.scope.isEmpty())
                 continue;
             UsageRow line = head;
             line.key += u' ' + QString::number(i);
@@ -135,8 +102,8 @@ void UsageModel::refresh()
         std::ranges::move(lines, std::back_inserter(entry.rows));
         entries.push_back(std::move(entry));
     }
-    std::ranges::stable_sort(entries, [this](const Entry &a, const Entry &b) {
-        if (m_order == UsageOrder::Fullest && a.fullest != b.fullest)
+    std::ranges::stable_sort(entries, [&settings](const Entry &a, const Entry &b) {
+        if (settings.order == UsageOrder::Fullest && a.fullest != b.fullest)
             return a.fullest > b.fullest;
         const UsageRow &one = a.rows.front();
         const UsageRow &other = b.rows.front();
@@ -146,7 +113,46 @@ void UsageModel::refresh()
     std::vector<UsageRow> rows;
     for (Entry &entry : entries)
         std::ranges::move(entry.rows, std::back_inserter(rows));
-    setRows(std::move(rows));
+    return rows;
+}
+
+UsageModel::UsageModel(CollectorData &data, QObject *parent) : RowModelOf(parent), m_data(data)
+{
+    connect(&data, &CollectorData::usageChanged, this, &UsageModel::refresh);
+    connect(&data, &CollectorData::reloaded, this, &UsageModel::refresh);
+    connect(&data, &CollectorData::sessionsChanged, this, &UsageModel::refresh); // names and counts
+    connect(&data, &CollectorData::clockTicked, this, &UsageModel::refresh);
+}
+
+void UsageModel::setFilter(const SessionFilter &filter)
+{
+    m_settings.filter = filter;
+    refresh();
+}
+
+void UsageModel::setOrder(UsageOrder order)
+{
+    m_settings.order = order;
+    refresh();
+}
+
+void UsageModel::setModelLimits(bool shows)
+{
+    m_settings.modelLimits = shows;
+    refresh();
+}
+
+void UsageModel::setActive(bool active)
+{
+    m_isActive = active;
+    refresh();
+}
+
+void UsageModel::refresh()
+{
+    if (!m_isActive)
+        return;
+    setRows(rowsOf(m_data.usage(), m_data.sessions(), m_settings, currentTime()));
     emit changed();
 }
 

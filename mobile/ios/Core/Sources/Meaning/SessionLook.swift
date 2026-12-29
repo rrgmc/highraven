@@ -25,6 +25,8 @@ public struct SessionLook: Hashable, Sendable {
         /// A line of its own: a bar with a piece for each step, and the step. The bar is whole where there are
         /// too many, or no count.
         case line
+        /// The same line without the step: the bar, the count or the percentage, and the time left.
+        case numbers
         /// "4/6"
         case count
         case hidden
@@ -60,13 +62,15 @@ public struct SessionLook: Hashable, Sendable {
         case hidden
     }
 
-    public var state = Mark.symbol
+    /// The desktop can show both, and here that is a label.
     public var status = Mark.label
     public var project = Field.name
     public var account = Field.name
     public var agent = Field.hidden
     public var machine = Field.name
     public var progress = Progress.line
+    /// The bars of the progress take what their line has left, all of a list as wide as each other.
+    public var wideBars = false
     public var summary = true
     public var branches = BranchesShown.oneLine
     public var pulls = Pulls.all
@@ -75,14 +79,15 @@ public struct SessionLook: Hashable, Sendable {
 
     public init() {}
 
-    public init(json: JSONObject) {
-        state = json.named("state") ?? state
+    public init(json stored: JSONObject) {
+        let json = stored.withOneMark
         status = json.named("status") ?? status
         project = json.named("project") ?? project
         account = json.named("account") ?? account
         agent = json.named("agent") ?? agent
         machine = json.named("machine") ?? machine
         progress = json.named("progress") ?? progress
+        wideBars = json.flagOrNil("wide_bars") ?? wideBars
         summary = json.flagOrNil("summary") ?? summary
         branches = json.named("branches") ?? branches
         pulls = json.named("pulls") ?? pulls
@@ -93,16 +98,33 @@ public struct SessionLook: Hashable, Sendable {
     /// Every choice.
     public var json: JSONObject {
         [
-            "state": .text(state.rawValue), "status": .text(status.rawValue), "project": .text(project.rawValue),
+            "status": .text(status.rawValue), "project": .text(project.rawValue),
             "account": .text(account.rawValue), "agent": .text(agent.rawValue), "machine": .text(machine.rawValue),
-            "progress": .text(progress.rawValue), "summary": .bool(summary), "branches": .text(branches.rawValue),
-            "pulls": .text(pulls.rawValue), "context": .text(context.rawValue), "last_activity": .bool(lastActivity),
+            "progress": .text(progress.rawValue), "wide_bars": .bool(wideBars), "summary": .bool(summary),
+            "branches": .text(branches.rawValue), "pulls": .text(pulls.rawValue), "context": .text(context.rawValue),
+            "last_activity": .bool(lastActivity),
         ]
     }
 
     /// Over what was read. A choice that is still the same stays as it was written there.
     public func json(over stored: JSONObject) -> JSONObject {
-        json.over(stored, readAs: SessionLook(json: stored).json)
+        json.over(stored.withOneMark, readAs: SessionLook(json: stored).json)
+    }
+
+    /// Without one, there are no bars.
+    public var hasProgressLine: Bool { progress == .line || progress == .numbers }
+
+    /// What the line of progress of a session says. Nil when it has none.
+    public func progressLine(of session: Session, now: Instant) -> ShownProgress? {
+        guard hasProgressLine, let shown = session.shownProgress(now: now) else { return nil }
+        // Without its step, one that has no number would say nothing of how far it is.
+        return progress == .line || shown.hasNumbers ? shown : nil
+    }
+
+    /// Whether a session's summary shows below this line of progress. The step of its list says more than what it
+    /// had done, where the line has it.
+    public func showsSummary(below line: ShownProgress?) -> Bool {
+        summary && !(progress == .line && line?.hasTasks == true)
     }
 
     /// How many branches have a line of their own, or nil when they have none.
@@ -123,7 +145,7 @@ public struct SessionLook: Hashable, Sendable {
         case .account: account
         case .agent: agent
         case .machine: machine
-        case .category, .status, .state, .attention: .hidden
+        case .category, .status, .attention: .hidden
         }
     }
 

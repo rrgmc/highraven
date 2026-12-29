@@ -10,14 +10,14 @@ data class PillLook(
     /** Of the icon set, or that of a [PillImage]; empty for the field's own. */
     val icon: String = "",
     val shows: Shows = Shows.Name,
-    /** The short one. */
+    /** My own, usually a short one. */
     val text: String = "",
 ) {
     enum class Shows(override val wire: String) : Named {
-        /** In full. */
+        /** Its own, which of a project is the short one. */
         Name("name"),
 
-        /** The short one. */
+        /** [text] */
         Text("text"),
 
         /** Alone. */
@@ -34,9 +34,12 @@ data class PillLook(
         Shows.Icon -> ""
     }
 
+    /** What a group of this [name] is called: as its pill, but a heading is never an icon alone. */
+    fun headingFor(name: String): String = if (shows == Shows.Icon) name else labelFor(name)
+
     companion object {
-        /** The longest short text, in characters. */
-        const val MOST_TEXT = 24
+        /** The longest [text], in characters. A project has room for its account too. */
+        const val MOST_TEXT = 64
     }
 }
 

@@ -1,5 +1,6 @@
 package com.rangelreale.highraven.notices
 
+import com.rangelreale.highraven.meaning.Needs
 import com.rangelreale.highraven.meaning.Notice
 import com.rangelreale.highraven.meaning.Texts
 import java.security.MessageDigest
@@ -20,9 +21,9 @@ data class NoticeLines(
 
 /** A notice as text. */
 object NoticeText {
-    /** Empty for a kind that this version does not know. */
-    fun heading(kind: String): String = when (kind) {
-        "needs_input" -> "Needs input"
+    /** Empty for a kind that this version does not know. [reason] is what the session waits for. */
+    fun heading(kind: String, reason: String = ""): String = when (kind) {
+        "needs_input" -> if (reason == Needs.APPROVAL) "Needs approval" else "Needs input"
         "may_need_input" -> "May need input"
         "error" -> "Error"
         "stuck" -> "Possibly stuck"
@@ -37,23 +38,20 @@ object NoticeText {
     }
 
     /** Of a line among the notifications: there is always one. */
-    fun state(kind: String): String = heading(kind).ifEmpty { "Notified" }
+    fun state(kind: String, reason: String = ""): String = heading(kind, reason).ifEmpty { "Notified" }
 
     /**
      * The project goes without its owner, and the computer is left out. [showsStatus] is whether a picture beside
      * the text shows the status. Only then a question goes without its "Needs input".
      */
     fun lines(notice: Notice, showsStatus: Boolean): NoticeLines {
-        val heading = heading(notice.kind)
+        val heading = heading(notice.kind, notice.reason)
         val title = notice.title.ifEmpty { "a session" }
         val about = Texts.asked(notice.reason, notice.question).ifEmpty { Texts.reason(notice.status) }
         if (notice.project.isEmpty()) return NoticeLines(joined(heading, title), "", about)
         val isQuestion = notice.kind == "needs_input" && about.isNotEmpty()
-        return NoticeLines(shortName(notice.project), title, joined(if (isQuestion && showsStatus) "" else heading, about))
+        return NoticeLines(Texts.project(notice.project), title, joined(if (isQuestion && showsStatus) "" else heading, about))
     }
-
-    /** "shop" of "example/shop". */
-    fun shortName(project: String): String = project.trimEnd('/').substringAfterLast('/').ifEmpty { project }
 
     private fun joined(vararg parts: String) = parts.filter { it.isNotEmpty() }.joinToString(": ")
 }
@@ -64,7 +62,7 @@ object ProjectSign {
 
     /** "PA" of "example/personal-assistant", "SH" of "example/shop". */
     fun initialsOf(project: String): String {
-        val words = NoticeText.shortName(project).split(BETWEEN).filter { it.isNotEmpty() }
+        val words = Texts.project(project).split(BETWEEN).filter { it.isNotEmpty() }
         // Whole characters, also those outside of the basic plane.
         fun first(word: String, count: Int) = word.substring(0, word.offsetByCodePoints(0, minOf(count, word.codePointCount(0, word.length))))
         return when (words.size) {

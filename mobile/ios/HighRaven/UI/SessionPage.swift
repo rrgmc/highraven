@@ -126,6 +126,11 @@ private struct Details: View {
                         Reported(session: session, progress: progress, moment: moment).id("progress")
                     }
                     if !session.tasks.isEmpty { Tasks(session: session, moment: moment).id("tasks") }
+                    let subagents = Subagents(of: session, now: moment.now)
+                    if !subagents.lines.isEmpty {
+                        SubagentList(running: session.subagents, subagents: subagents, isLive: state.isLive)
+                            .id("subagents")
+                    }
                     if !session.summary.isEmpty { Summary(session: session, moment: moment).id("summary") }
                     let repos = session.repoLines
                     if !repos.isEmpty { Repositories(repos: repos, now: moment.now).id("repos") }
@@ -135,7 +140,7 @@ private struct Details: View {
                     if !times.isEmpty || !days.isEmpty {
                         WorkingTime(times: times, days: days, moment: moment).id("times")
                     }
-                    if let tokens = session.tokens { TokenUse(tokens: tokens).id("tokens") }
+                    if let tokens = session.tokens { TokenUse(tokens: tokens, cache: Texts.cache(of: session, now: moment.now, in: moment.zone)).id("tokens") }
                     About(
                         session: session, news: news.take(session.unseenSince, isHeld: !session.isUnseen),
                         moment: moment
@@ -176,11 +181,10 @@ private struct Header: View {
                 .accessibilityAddTraits(.isHeader)
             Flow {
                 StatusBadge(session: session)
-                // What its agent reported, where the status says something else.
-                if session.isStatusItsOwn {
+                // What its agent reported, for one that I set aside.
+                if session.isSetAside {
                     Badge(Texts.state(session), session.isLeftOut ? .neutral : Tone(session.state))
                 }
-                if let after = session.statusAfterWork { AfterWorkBadge(status: after) }
                 AttentionBadges(session: session)
                 if session.category.id != 0 { CategoryMark(category: session.category) }
             }
@@ -188,11 +192,9 @@ private struct Header: View {
             AttentionLines(session: session, moment: moment)
             let since = joined(moment.since(session.stateSince), session.backgroundText)
             if !since.isEmpty { Text(since).quiet(lines: 3) }
-            if let reason = session.status.troubleText ?? Texts.reason(session.status).nonEmpty {
-                Text(reason).font(.subheadline)
-            }
-            if let after = session.statusAfterWork?.afterWorkText(beside: session.status) {
-                Text(after).quiet(lines: nil)
+            // How its work stands is no part of the status, so only what it left is said here.
+            if let work = session.work, work.isLeft, let trouble = work.troubleText {
+                Text(trouble).font(.subheadline)
             }
             if session.isStuck { Text(session.stuckText(moment)).font(.subheadline) }
         }
@@ -269,7 +271,8 @@ private struct Question: View {
         if session.isSetAside { return "Set aside for later" }
         if session.state == .error { return "Its turn failed" }
         if session.asksMeanwhile { return "Asks you" }
-        return session.mayNeedInput ? "May wait for you" : "Waits for an answer"
+        if session.mayNeedInput { return "May wait for you" }
+        return session.needsApproval ? "Waits for your approval" : "Waits for an answer"
     }
 }
 
@@ -320,6 +323,9 @@ private struct Tasks: View {
 
     var body: some View {
         Part(session.tasksTitle) {
+            if let bar = session.tasksBar(now: moment.now) {
+                ProgressBars(progress: bar, look: .tasks).padding(.bottom, 4)
+            }
             ForEach(session.tasks.indices, id: \.self) {
                 TaskLine(
                     task: session.tasks[$0], isWorking: session.state == .working,
@@ -404,6 +410,40 @@ private struct TaskLine: View {
 extension View {
     /// Of a dot in a line of text: it stands on the line, where small letters are.
     func asLetter() -> some View { alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 } }
+}
+
+/// Who works for the session, each under the one that started it.
+private struct SubagentList: View {
+    /// So that there is still room for the text.
+    private static let deepest = 4
+
+    let running: Int
+    let subagents: Subagents
+    let isLive: Bool
+
+    var body: some View {
+        Part(running == 0 ? "Subagents" : "Subagents: \(running) running") {
+            ForEach(subagents.lines.indices, id: \.self) { line(subagents.lines[$0]) }
+            if subagents.others > 0 {
+                Text("And \(subagents.others) more, of which nothing else is known.").quiet(lines: nil)
+            }
+        }
+    }
+
+    private func line(_ line: Subagents.Line) -> some View {
+        let tone = line.asks ? Tone.attention : line.isOver || !isLive ? .neutral : .busy
+        let state = line.asks ? "waits for you" : line.isOver ? "ended" : "running"
+        return HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Dot(tone.mark).asLetter()
+            VStack(alignment: .leading, spacing: 0) {
+                Text(line.name).font(.subheadline).foregroundStyle(line.isOver ? .secondary : .primary)
+                if !line.about.isEmpty { Text(line.about).quiet(lines: 2) }
+            }
+        }
+        .padding(.leading, 16 * Double(min(line.depth, Self.deepest)))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(joined("\(line.name): \(state)", line.about, by: ", "))
+    }
 }
 
 private struct Summary: View {
@@ -622,6 +662,8 @@ private struct WorkingTime: View {
 
 private struct TokenUse: View {
     let tokens: Tokens
+    /// Until when it is warm, or empty.
+    let cache: String
 
     var body: some View {
         Part("Tokens") {
@@ -642,6 +684,7 @@ private struct TokenUse: View {
                 Number(name: "Cache reads", number: Texts.tokens(tokens.cacheRead))
                 Number(name: "Output", number: Texts.tokens(tokens.output))
             }
+            if !cache.isEmpty { Text(cache).quiet(lines: nil) }
         }
     }
 }
@@ -660,7 +703,7 @@ private struct About: View {
             fact("Category", session.categoryText)
             fact("Folder", session.cwd)
             fact("Agent", joined(Texts.agent(session.agent), session.agentVersion, by: " "))
-            fact("Model", session.tokens?.model)
+            fact("Model", session.tokens.map(Texts.model))
             fact("Cannot be read", session.unreadableText)
             fact("Started", moment.text(session.startedAt))
             fact("Last activity", moment.text(session.lastEventAt))

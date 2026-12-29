@@ -44,8 +44,7 @@ public struct SessionFilter: Hashable, Sendable {
         }
     }
 
-    public var state = Field()
-    /// The status, never the second one.
+    /// The `StatusKind`s.
     public var status = Field()
     public var project = Field()
     public var machine = Field()
@@ -57,6 +56,8 @@ public struct SessionFilter: Hashable, Sendable {
     public var attention = Field()
     /// The IDs of what I turned on. A session can have several, of which one is enough.
     public var switches = Field()
+    /// `activeNow` for one in which something happens now.
+    public var active = Field()
     /// Since the session's last event; zero for any age.
     public var maxAge = Duration.zero
 
@@ -68,35 +69,30 @@ public struct SessionFilter: Hashable, Sendable {
     }
 
     public func matches(_ session: Session, now: Instant) -> Bool {
-        matchesState(session) && matchesStatus(session) && project.matches(session.project)
+        matchesStatus(session) && project.matches(session.project)
             && machine.matches(session.machine) && account.matches(session.account)
             && category.matches(session.category.name) && agent.matches(session.agent)
             && attention.matches(session.level) && switches.matches(anyOf: session.switches)
+            && (active == Field() || active.matches(session.isActiveNow(now) ? Self.activeNow : ""))
             && (maxAge == .zero
                 || .milliseconds(now.milliseconds - session.lastEventAt.orOldest.milliseconds) <= maxAge)
-    }
-
-    private func matchesState(_ session: Session) -> Bool {
-        // It is not in a list of only what needs me.
-        if session.isLeftOut && state.asksOnlyFor(SessionState.needsInput.rawValue, SessionState.error.rawValue) {
-            return false
-        }
-        // Finished and idle read as one, so a value of either takes both.
-        return session.state.asSeen == .idle
-            ? state.matches(SessionState.idle.rawValue, SessionState.finished.rawValue)
-            : state.matches(session.state.rawValue)
     }
 
     /// One that is set aside counts among those that need me where the filter asks for others too, so that
     /// it stays in the lists that it was in.
     private func matchesStatus(_ session: Session) -> Bool {
         let kind = session.status.kind
-        let needsYou = StatusKind.needsYou.rawValue
+        let isOnlyForMe = status.asksOnlyFor(
+            StatusKind.needsYou.rawValue, Self.needsApproval, StatusKind.failed.rawValue)
+        // An approval goes by both names.
+        func names(_ kind: StatusKind) -> [String] {
+            [kind.rawValue] + (kind == .needsYou && session.needsApproval ? [Self.needsApproval] : [])
+        }
         // Neither is one whose level leaves it out in a list of only what needs me.
-        if kind == .needsYou && session.isLeftOut && status.asksOnlyFor(needsYou) { return false }
-        if status.matches(kind.rawValue) { return true }
+        if kind.needsMe && session.isLeftOut && isOnlyForMe { return false }
+        if status.matches(anyOf: names(kind)) { return true }
         return kind == .setAside && Field(exclude: status.exclude).matches(kind.rawValue)
-            && !status.asksOnlyFor(needsYou) && status.matches(needsYou)
+            && !isOnlyForMe && status.matches(anyOf: names(session.statusFromState.kind))
     }
 
     /// Over what was read, so that the keys that only a newer version knows are kept.
@@ -108,13 +104,18 @@ public struct SessionFilter: Hashable, Sendable {
         return json
     }
 
+    /// What `status` calls an approval. It is no status of its own, but a part of "needs_you", so a filter for
+    /// that one has it too (docs/protocol.md, "Status").
+    public static let needsApproval = "needs_approval"
+    /// The one value of `active`.
+    public static let activeNow = "now"
     private static let maxAgeKey = "max_age_seconds"
 
     private static var fields: [(String, WritableKeyPath<SessionFilter, Field>)] {
         [
-            ("state", \.state), ("status", \.status), ("project", \.project), ("machine", \.machine),
+            ("status", \.status), ("project", \.project), ("machine", \.machine),
             ("account", \.account), ("category", \.category), ("agent", \.agent),
-            ("attention", \.attention), ("switches", \.switches),
+            ("attention", \.attention), ("switches", \.switches), ("active", \.active),
         ]
     }
 }

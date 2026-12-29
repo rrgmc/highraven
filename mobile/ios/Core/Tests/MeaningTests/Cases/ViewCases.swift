@@ -9,7 +9,7 @@ import Testing
 
     static func cases() throws -> [SharedCase] {
         try files.flatMap {
-            try SharedCases.of($0, keys: ["now", "sessions", "settings"], optional: ["categories", "attention"])
+            try SharedCases.of($0, keys: ["now", "sessions", "settings"], optional: ["categories", "attention", "looks"])
         }
     }
 
@@ -19,7 +19,8 @@ import Testing
     {
         SessionList(
             sessions, categories: Categories(json: one.input),
-            attention: AttentionChoices(json: one.input.object("attention")), settings: settings, now: try #require(one.input.time("now")))
+            attention: AttentionChoices(json: one.input.object("attention")), looks: PillLooks(json: one.input),
+            settings: settings, now: try #require(one.input.time("now")))
     }
 
     @Test(arguments: try cases())
@@ -58,6 +59,7 @@ import Testing
         (made.order, made.reversed) = (wanted.order, wanted.reversed)
         (made.thenBy, made.thenReversed, made.finished) = (wanted.thenBy, wanted.thenReversed, wanted.finished)
         (made.needsInputFirst, made.favoritesFirst) = (wanted.needsInputFirst, wanted.favoritesFirst)
+        made.heldLast = wanted.heldLast
         while made.archivedChoice != wanted.archivedChoice { made.archivedChoice = made.archivedChoice.next }
         for path in wanted.collapsed { made.setCollapsed(path, true) }
         for path in wanted.pinned { made.setPinned(path, true) }

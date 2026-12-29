@@ -63,17 +63,16 @@ private slots:
             expected.*choice = all[1];
             return is();
         };
-        using Mark = SessionLook::Mark;
-        QVERIFY(choose("stateLook", &SessionLook::state, Mark::Label, Mark::Symbol));
-        QVERIFY(choose("statusLook", &SessionLook::status, Mark::Label, Mark::Symbol));
+        using Status = SessionLook::Status;
+        QVERIFY(choose("statusLook", &SessionLook::status, Status::Label, Status::Symbol,
+                       Status::SymbolAndLabel));
         using Title = SessionLook::Title;
-        QVERIFY(choose("titlePlace", &SessionLook::title, Title::Beside, Title::Below,
-                       Title::BelowWithState));
+        QVERIFY(choose("titlePlace", &SessionLook::title, Title::Beside, Title::Below));
         using Pills = SessionLook::Pills;
         QVERIFY(choose("pillsPlace", &SessionLook::pills, Pills::Right, Pills::Left));
         using Progress = SessionLook::Progress;
-        QVERIFY(choose("progress", &SessionLook::progress, Progress::Line, Progress::Count,
-                       Progress::Hidden));
+        QVERIFY(choose("progress", &SessionLook::progress, Progress::Line, Progress::Numbers,
+                       Progress::Count, Progress::Hidden));
         using Branches = SessionLook::Branches;
         QVERIFY(choose("branches", &SessionLook::branches, Branches::All, Branches::UpTo1,
                        Branches::UpTo2, Branches::UpTo3, Branches::UpTo5, Branches::Hidden));
@@ -93,9 +92,13 @@ private slots:
                 QVERIFY2(is(), pill);
             }
         }
-        for (const auto &[name, choice] : {std::pair{"summaries", &SessionLook::summary},
-                                           std::pair{"workingTime", &SessionLook::workingTime},
-                                           std::pair{"lastActivity", &SessionLook::lastActivity}}) {
+        for (const auto &[name, choice] :
+             {std::pair{"summaries", &SessionLook::summary},
+              std::pair{"workingTime", &SessionLook::workingTime},
+              std::pair{"progressWithoutText", &SessionLook::progressWithoutText},
+              std::pair{"wideBars", &SessionLook::wideBars},
+              std::pair{"equalHeights", &SessionLook::equalHeights},
+              std::pair{"lastActivity", &SessionLook::lastActivity}}) {
             find<QCheckBox>(name)->click();
             expected.*choice = !(expected.*choice);
             QVERIFY2(is(), name);
@@ -106,11 +109,32 @@ private slots:
         edit(all);
         QCOMPARE(editor()->look(), all);
         for (const auto &[name, value] :
-             {std::pair{"stateLook", "Colored circle"}, std::pair{"branches", "Up to 1"},
+             {std::pair{"statusLook", "Colored circle"}, std::pair{"branches", "Up to 1"},
               std::pair{"pulls", "With checks unless all passed"}})
             QCOMPARE(find<QComboBox>(name)->currentText(), value);
         QVERIFY(find<QRadioButton>("machineIcon")->isChecked());
         QCOMPARE(find<QCheckBox>("lastActivity")->isChecked(), all.lastActivity);
+    }
+
+    // Without a bar, none can be wide or go without its text.
+    void whatNeedsABar()
+    {
+        edit({.progress = SessionLook::Progress::Count,
+              .progressWithoutText = true,
+              .wideBars = true});
+        auto *wide = find<QCheckBox>("wideBars");
+        auto *withoutText = find<QCheckBox>("progressWithoutText");
+        auto *progress = find<QComboBox>("progress");
+        QVERIFY(!wide->isEnabled() && wide->isChecked());
+        QVERIFY(!withoutText->isEnabled() && withoutText->isChecked());
+        for (const auto &[value, isOn] : {std::pair{SessionLook::Progress::Line, true},
+                                          std::pair{SessionLook::Progress::Hidden, false},
+                                          std::pair{SessionLook::Progress::Numbers, true}}) {
+            progress->setCurrentIndex(progress->findData(int(value)));
+            QCOMPARE(wide->isEnabled(), isOn);
+            QCOMPARE(withoutText->isEnabled(), isOn);
+            QVERIFY(editor()->look().wideBars && editor()->look().progressWithoutText);
+        }
     }
 
     void theName()
@@ -258,14 +282,16 @@ private slots:
         dialog->resize(1800, 1400); // room for every number
         find<QRadioButton>(isWide ? "previewWide" : "previewNarrow")->click();
         const auto boxes = choices()->findChildren<QComboBox *>();
-        QCOMPARE(boxes.size(), 8);
+        QCOMPARE(boxes.size(), 7);
         for (QComboBox *box : boxes) {
             QStringList seen;
             for (int i = 0; i < box->count(); ++i) {
                 box->setCurrentIndex(i);
                 seen << drawn();
             }
-            QVERIFY2(seen.removeDuplicates() == 0, qPrintable(box->objectName()));
+            // A narrow list has no first line with room for the bar, so that is on its line too.
+            const int alike = !isWide && box->objectName() == "progress" ? 1 : 0;
+            QVERIFY2(seen.removeDuplicates() == alike, qPrintable(box->objectName()));
             box->setCurrentIndex(0);
         }
         for (const auto &[pill, choice] : pillChoices) {
@@ -277,7 +303,7 @@ private slots:
             QVERIFY2(seen.removeDuplicates() == 0, pill);
         }
         const auto switches = choices()->findChildren<QCheckBox *>();
-        QCOMPARE(switches.size(), 3);
+        QCOMPARE(switches.size(), 6);
         for (QCheckBox *box : switches) {
             const QString before = drawn();
             box->click();
@@ -294,9 +320,9 @@ private slots:
         const QString usual = drawn();
         edit({}, {.highlight = RowsLook::Highlight::Stays});
         QCOMPARE(drawn(), usual);
-        for (const RowsLook &rows :
-             {RowsLook{.highlight = RowsLook::Highlight::Off},
-              RowsLook{.spacing = RowsLook::Spacing::Wide}, RowsLook{.stripes = false}}) {
+        for (const RowsLook &rows : {RowsLook{.highlight = RowsLook::Highlight::Off},
+                                     RowsLook{.spacing = RowsLook::Spacing::Wide},
+                                     RowsLook{.stripes = false}, RowsLook{.edges = false}}) {
             edit({}, rows);
             QVERIFY(drawn() != usual);
         }
@@ -327,6 +353,53 @@ private slots:
         }
     }
 
+    // The wide form is wide enough for the column of the progress, whatever the look has beside it.
+    void previewHasTheProgressColumn()
+    {
+        using Field = SessionLook::Field;
+        for (const auto field : {Field::Name, Field::Icon, Field::Hidden}) {
+            for (const auto title : {SessionLook::Title::Beside, SessionLook::Title::Below}) {
+                for (const bool hasMore : {true, false}) {
+                    edit({.title = title,
+                          .project = field,
+                          .account = field,
+                          .agent = field,
+                          .machine = field,
+                          .pills = SessionLook::Pills::Right,
+                          .progress = SessionLook::Progress::Numbers,
+                          .branches = SessionLook::Branches::Hidden,
+                          .context =
+                              hasMore ? SessionLook::Context::Pie : SessionLook::Context::Hidden,
+                          .workingTime = hasMore});
+                    dialog->resize(700, 500);
+                    const auto lineOfBar = [this] {
+                        const auto *delegate =
+                            qobject_cast<RowDelegate *>(preview()->itemDelegate());
+                        const RowStyle &style = delegate->styleOf(*preview());
+                        for (int row = 0; row < preview()->model()->rowCount(); ++row) {
+                            const QModelIndex index = preview()->model()->index(row, 0);
+                            for (const RowPart &part :
+                                 delegate
+                                     ->arrange(index, preview()->viewport()->width(),
+                                               preview()->width(), style)
+                                     .parts) {
+                                if (part.kind == RowPart::Kind::Steps && part.isBusy)
+                                    return part.rect.top() / style.lineHeight();
+                            }
+                        }
+                        return -1;
+                    };
+                    find<QRadioButton>("previewWide")->click();
+                    QCoreApplication::processEvents();
+                    QCOMPARE(lineOfBar(), 0);
+                    find<QRadioButton>("previewNarrow")->click();
+                    QCoreApplication::processEvents();
+                    QVERIFY(lineOfBar() > 0);
+                }
+            }
+        }
+    }
+
     void previewIsOnlyToLookAt()
     {
         SessionLayoutSet set;
@@ -347,8 +420,8 @@ private slots:
             }
         }
         QCOMPARE(pulls, 9);
-        for (const char *text : {"Needs input", "Working", "PR blocked", "Error", "3/6", "conflict",
-                                 "changes requested"})
+        for (const char *text :
+             {"Needs you", "Working", "Finished", "Failed", "3/6", "conflict", "changes requested"})
             QVERIFY2(all.contains(text), text);
         // Neither key does what it does in a real list.
         QTest::keyClick(preview(), Qt::Key_Down);
@@ -382,14 +455,18 @@ private slots:
         QVERIFY(std::ranges::any_of(parts, [](const RowPart &part) { return part.text == "CC"; }));
     }
 
-    // No choice depends on another one.
+    // No choice depends on another one, but for those of the bars, which need one.
     void everyChoiceIsEnabled()
     {
         const SessionLayoutSet set;
         for (const SessionLayout &layout : set.layouts()) {
             edit(layout.look);
             const auto fields = choices()->findChildren<QWidget *>();
-            QVERIFY(std::ranges::all_of(fields, &QWidget::isEnabled));
+            QVERIFY(std::ranges::all_of(fields, [&](const QWidget *field) {
+                return field->isEnabled() || ((field->objectName() == "wideBars" ||
+                                               field->objectName() == "progressWithoutText") &&
+                                              !layout.look.hasProgressLine());
+            }));
         }
     }
 
@@ -425,7 +502,7 @@ private slots:
     {
         edit({});
         find<QLineEdit>("layoutName")->setFocus();
-        for (const char *name : {"stateLook", "context"}) {
+        for (const char *name : {"statusLook", "context"}) {
             auto *field = find<QWidget>(name);
             find<QScrollArea>("layoutChoices")->ensureWidgetVisible(field);
             QVERIFY(field->isVisible());
@@ -462,7 +539,7 @@ private slots:
 
         dialog->resize(1000, 600);
         QCoreApplication::processEvents();
-        auto *last = find<QCheckBox>("workingTime");
+        auto *last = find<QCheckBox>("equalHeights");
         page->ensureWidgetVisible(last);
         QCOMPARE(last->visibleRegion().boundingRect(), last->rect());
         QVERIFY(preview()->height() >= 300);

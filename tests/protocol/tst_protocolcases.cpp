@@ -62,8 +62,10 @@ private slots:
         const Session session = sessionOf(caseInput());
         QJsonObject said{{"status"_L1, session.status.toJson()},
                          {"depends_on_me"_L1, dependsOnMe(session)}};
-        if (session.statusAfterWork)
-            said.insert("status_after_work"_L1, session.statusAfterWork->toJson());
+        if (session.work)
+            said.insert("work"_L1, session.work->toJson());
+        if (const auto badge = workBadge(session))
+            said.insert("work_badge"_L1, toText(*badge));
         COMPARE_WITH_CASE(said);
     }
 

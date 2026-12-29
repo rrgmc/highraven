@@ -54,7 +54,7 @@ class ProtocolTest {
         assertNull(streamEventOf("weather", "{}"))
         assertNull(streamEventOf("settings", "{}"))
         // Nothing that is there is replaced by what was not read.
-        for (event in listOf("session", "categories", "accounts", "forges", "notice", "handled")) assertNull(event, streamEventOf(event, "{\"id\""))
+        for (event in listOf("session", "categories", "accounts", "forges", "usage", "notice", "handled")) assertNull(event, streamEventOf(event, "{\"id\""))
         assertNull(streamEventOf("session", """{"state": "idle"}"""))
         // The stream has ended all the same.
         assertEquals(StreamEvent.Moved(null), streamEventOf("moved", ""))
@@ -75,7 +75,7 @@ class ProtocolTest {
             Notice(
                 5_000_000_000, "pr_blocked", Instant.parse("2026-12-18T10:30:00Z"), "claude:s1", "Add a cart",
                 "example/shop", "laptop", "Which one?", "question",
-                SessionStatus(StatusKind.PullBlocked, StatusReason.Conflict, "https://github.com/example/shop/pull/8"),
+                WorkStatus(WorkKind.PullBlocked, WorkReason.Conflict, "https://github.com/example/shop/pull/8"),
                 "e1",
             ),
             notice,

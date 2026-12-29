@@ -10,10 +10,13 @@
 namespace highraven
 {
 
+// The one value of SessionFilter::active.
+inline constexpr char kActiveNow[] = "now";
+
 // Which sessions a panel shows (docs/design.md, "Panel settings"). The UI applies it to the copy
 // that it holds, and the collector to the activity and the hours, so that both mean the same.
 //
-// {"state": {"include": ["working"], "exclude": ["ended"]}, "category": {"include": ["Work"]},
+// {"status": {"include": ["working"], "exclude": ["ended"]}, "category": {"include": ["Work"]},
 //  "max_age_seconds": 86400}
 //
 // A session that I set aside is not one of those that need me: a filter that asks for nothing else
@@ -25,14 +28,18 @@ struct SessionFilter {
         QStringList include; // empty lets every value in
         QStringList exclude;
 
-        bool matches(const QString &value) const;
+        bool matches(const QString &value) const { return matchesAny({value}); }
+        // `names` are those that one value goes by.
+        bool matchesAny(const QStringList &names) const;
         bool isEmpty() const { return include.isEmpty() && exclude.isEmpty(); }
         bool operator==(const Field &) const = default;
     };
 
     // Each field narrows the others.
-    Field state;
-    Field status; // the one of now, also for an entry of the feed or an hour
+    // For an entry of the feed or an hour, the status that the session had then. "set_aside" alone
+    // is of now, as nothing tells when I did that. "needs_approval" is a part of "needs_you"
+    // (kNeedsApproval).
+    Field status;
     Field project;
     Field machine;
     Field account;
@@ -43,11 +50,17 @@ struct SessionFilter {
     // of the two lists. narrowedBy() takes them as one value, so two filters that ask for
     // different ones let in nothing.
     Field switches;
+    // kActiveNow for one in which something happens now (isActiveNow()), also for an entry of the
+    // feed or an hour.
+    Field active;
     std::chrono::seconds maxAge{0}; // since the session's last event; 0 for any age
 
     bool isEmpty() const { return *this == SessionFilter(); }
-    // For an entry of the feed or an hour, `asOf` takes the place of the state the session has now.
-    bool matches(const Session &session, SessionState asOf) const;
+    // What it lets in changes with the clock alone.
+    bool goesByTime() const { return maxAge.count() > 0 || !active.isEmpty(); }
+    // For an entry of the feed or an hour, `asOf` is the status that the session had then. The age
+    // is not looked at.
+    bool matches(const Session &session, const StatusThen &asOf, Time now) const;
     bool matches(const Session &session, Time now) const;
 
     // The filter that lets in what both let in, whatever the order. Where the two ask for different
@@ -57,6 +70,9 @@ struct SessionFilter {
     QJsonObject toJson() const;
     static SessionFilter fromJson(const QJsonObject &json);
     bool operator==(const SessionFilter &) const = default;
+
+private:
+    bool matchesRest(const Session &session, Time now) const; // all but the status and the age
 };
 
 } // namespace highraven

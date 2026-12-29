@@ -3,6 +3,7 @@
 #include "dialogs/Card.h"
 #include "dialogs/SwitchBox.h"
 #include "ui/data/SessionLayouts.h"
+#include "ui/rows/SessionLines.h"
 #include "ui/sessions/LayoutPreview.h"
 
 #include <QButtonGroup>
@@ -90,7 +91,9 @@ SessionLayoutDialog::SessionLayoutDialog(const SessionLayout &layout, const Pill
         m_name->setFocus();
     }
     const QSize room = screen()->availableGeometry().size();
-    resize(kSize.boundedTo({room.width() * 95 / 100, room.height() * 9 / 10}));
+    // A look with more columns has a wider preview.
+    const QSize size = kSize + QSize(LayoutPreview::wideFrom(m_look) - sessionlines::kWideFrom, 0);
+    resize(size.boundedTo({room.width() * 95 / 100, room.height() * 9 / 10}));
 }
 
 QString SessionLayoutDialog::layoutName() const
@@ -111,17 +114,17 @@ QWidget *SessionLayoutDialog::makeChoices()
     groups->setContentsMargins(0, 0, 0, 0);
     groups->setSpacing(10);
 
-    using Mark = SessionLook::Mark;
+    using Status = SessionLook::Status;
     using Title = SessionLook::Title;
-    addGroup(tr("First line"));
-    addBox<Mark>(tr("Agent state"), u"stateLook"_s, &SessionLook::state,
-                 {{tr("Label"), Mark::Label}, {tr("Colored circle"), Mark::Symbol}});
-    addBox<Mark>(tr("Work status"), u"statusLook"_s, &SessionLook::status,
-                 {{tr("Label"), Mark::Label}, {tr("Colored square"), Mark::Symbol}});
+    addGroup(tr("Status and title"));
+    addBox<Status>(tr("Status"), u"statusLook"_s, &SessionLook::status,
+                   {{tr("Label"), Status::Label},
+                    {tr("Colored circle"), Status::Symbol},
+                    {tr("Circle and label"), Status::SymbolAndLabel}});
     addBox<Title>(tr("Title"), u"titlePlace"_s, &SessionLook::title,
-                  {{tr("Beside the status"), Title::Beside},
-                   {tr("On its own line"), Title::Below},
-                   {tr("On its own line, with the state"), Title::BelowWithState}});
+                  {{tr("Beside the status"), Title::Beside}, {tr("On its own line"), Title::Below}})
+        ->setToolTip(tr("On its own line, the title is under the status and the pills. Of a "
+                        "circle and a label, the circle is before the title then."));
 
     addGroup(tr("Pills"));
     addPills();
@@ -138,10 +141,22 @@ QWidget *SessionLayoutDialog::makeChoices()
     addGroup(tr("Work"));
     addBox<Progress>(tr("Progress"), u"progress"_s, &SessionLook::progress,
                      {{tr("On a line of its own"), Progress::Line},
+                      {tr("Bar and numbers in the first line"), Progress::Numbers},
                       {tr("Only the count"), Progress::Count},
                       {tr("Hidden"), Progress::Hidden}})
         ->setToolTip(tr("How far a session is and the step it works on, from its list of tasks or "
-                        "from /highraven-progress. The count is beside the title."));
+                        "from /highraven-progress. The bar and the numbers can be at the right "
+                        "of the first line, and the step is then on a line under the title. A "
+                        "narrow list has all of it on that line. Only the count is beside the "
+                        "title."));
+    m_withoutText =
+        addSwitch(tr("Without text"), u"progressWithoutText"_s, &SessionLook::progressWithoutText);
+    m_withoutText->setToolTip(tr("Only the bar, the count or the percentage, and the time left. "
+                                 "The tooltip in the list has the step."));
+    m_wideBars = addSwitch(tr("Wide progress bars"), u"wideBars"_s, &SessionLook::wideBars);
+    m_wideBars->setToolTip(
+        tr("The bars are longer, and all in a list are as wide as each other. With "
+           "the text on their line they take up to half of it."));
     addBox<Branches>(tr("Branches"), u"branches"_s, &SessionLook::branches,
                      {{tr("All"), Branches::All},
                       {tr("Up to 1"), Branches::UpTo1},
@@ -167,10 +182,14 @@ QWidget *SessionLayoutDialog::makeChoices()
                      {tr("Hidden"), Context::Hidden}})
         ->setToolTip(tr("How full the context window is. The tooltip in the list has the tokens."));
 
-    addGroup(tr("Also show"));
+    addGroup(tr("Rows"));
     addSwitch(tr("Summary"), u"summaries"_s, &SessionLook::summary);
     addSwitch(tr("Last activity"), u"lastActivity"_s, &SessionLook::lastActivity);
     addSwitch(tr("Working time"), u"workingTime"_s, &SessionLook::workingTime);
+    addSwitch(tr("Same height for all sessions"), u"equalHeights"_s, &SessionLook::equalHeights)
+        ->setToolTip(tr("Every session in a list is as high as the highest one. The line of a "
+                        "question and those of branches do not count for that, so a session with "
+                        "them can be higher."));
     groups->addStretch(1);
 
     int widest = 0;
@@ -212,8 +231,8 @@ QLabel *SessionLayoutDialog::makeName(const QString &text)
     return name;
 }
 
-void SessionLayoutDialog::addSwitch(const QString &text, const QString &name,
-                                    bool SessionLook::*choice)
+SwitchBox *SessionLayoutDialog::addSwitch(const QString &text, const QString &name,
+                                          bool SessionLook::*choice)
 {
     auto *box = new SwitchBox(text, m_page);
     box->setObjectName(name);
@@ -225,6 +244,7 @@ void SessionLayoutDialog::addSwitch(const QString &text, const QString &name,
         m_look.*choice = isOn;
         showLook();
     });
+    return box;
 }
 
 template <typename Choice>
@@ -333,6 +353,8 @@ bool SessionLayoutDialog::eventFilter(QObject *watched, QEvent *event)
 void SessionLayoutDialog::showLook()
 {
     m_preview->setLook(m_look);
+    for (SwitchBox *box : {m_withoutText, m_wideBars})
+        box->setEnabled(m_look.hasProgressLine());
 }
 
 } // namespace highraven

@@ -106,6 +106,7 @@ struct BoardPage: View {
                 .safeAreaInset(edge: .top, spacing: 0) {
                     VStack(spacing: 0) {
                         LinkBanner(state: state, name: collector.name, actions: actions)
+                        ForgeBanner(state: state, look: parts.look)
                         if hasTabs { ViewTabs(parts: parts) }
                     }
                 }
@@ -305,6 +306,43 @@ struct LinkBanner: View {
         default: EmptyView()
         }
     }
+}
+
+/// Which tokens for GitHub and GitLab do not work, so that what the sessions show of them is old. Until one has read it.
+struct ForgeBanner: View {
+    let state: BoardState
+    let look: BoardLook
+
+    var body: some View {
+        // Without the collector nobody knows, and the other banner says what is wrong.
+        let troubles = state.isLive ? state.data.forgeTroubles : nil
+        let shown = (troubles ?? []).filter { !look.dismissedTroubles.contains($0.key) }
+        VStack(spacing: 0) { if !shown.isEmpty { banner(shown) } }
+            // What is over can be told again.
+            .onChange(of: troubles) {
+                if let troubles { look.dismissedTroubles.formIntersection(troubles.map(\.key)) }
+            }
+    }
+
+    private func banner(_ shown: [ForgeTrouble]) -> some View {
+        AtMoment(state: state) { moment in
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(shown, id: \.key) { Text(Texts.forgeTrouble($0, now: moment.now, in: moment.zone)) }
+                if shown.contains(where: { $0.trouble == ForgeTrouble.rejected }) {
+                    Text(Self.newToken).font(.footnote).foregroundStyle(.secondary)
+                }
+                Button("Dismiss") { look.dismissedTroubles.formUnion(shown.map(\.key)) }.buttonStyle(.bordered)
+            }
+            .font(.callout)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .background(Color(.secondarySystemBackground))
+        }
+    }
+
+    private static let newToken =
+        "To change it, choose GitHub and GitLab in the collector's menu, in High Raven on a computer."
 }
 
 private struct NotPaired: View {

@@ -9,7 +9,7 @@ import Testing
     @Test func whatIsNotKnownIsKept() {
         let stored = json(
             """
-            {"filter": {"mood": {"include": ["calm"]}, "state": {"exclude": ["ended"]}, "max_age_seconds": 60},
+            {"filter": {"mood": {"include": ["calm"]}, "status": {"exclude": ["ended"]}, "max_age_seconds": 60},
              "group": ["project"], "order": "title", "reversed": true, "collapsed": ["project=shop"],
              "size": {"rows": 3, "of": [1.5, null, "x"]}}
             """)
@@ -46,12 +46,12 @@ import Testing
             + FinishedPlace.allCases.map { place in { $0.finished = place } } + [
                 { $0.filter.maxAge = .seconds(4 * 3600) }, { $0.filter = SessionFilter() }, { $0.group = [] },
                 { $0.needsInputFirst.toggle() }, { $0.favoritesFirst.toggle() }, { $0.reversed.toggle() }, { $0.archived.toggle() },
-                { $0.thenReversed.toggle() },
+                { $0.thenReversed.toggle() }, { $0.heldLast.toggle() },
                 { $0.archivedChoice = .only }, { $0.layout = "calm" },
             ]
         for stored in [
             #"{"title_below": true, "dashboard_filter": false, "size": [1]}"#,
-            #"{"title_below": false, "filter": {"mood": {"include": ["calm"]}, "state": {"exclude": ["ended"]}}}"#,
+            #"{"title_below": false, "filter": {"mood": {"include": ["calm"]}, "status": {"exclude": ["ended"]}}}"#,
         ].map(json) {
             for (number, change) in changes.enumerated() {
                 var views = SavedViews([SavedView(id: "a", name: "A", type: SavedView.sessions, settings: stored)])
@@ -63,6 +63,7 @@ import Testing
                 #expect(read.json == wanted.json, "\(number)")
                 #expect((read.filter, read.group, read.order) == (wanted.filter, wanted.group, wanted.order))
                 #expect((read.thenBy, read.thenReversed, read.finished) == (wanted.thenBy, wanted.thenReversed, wanted.finished))
+                #expect(read.heldLast == wanted.heldLast)
                 #expect(read.layout == wanted.layout && read.archivedChoice == wanted.archivedChoice)
                 for key in ["title_below", "dashboard_filter", "size"] { #expect(settings[key] == stored[key]) }
                 #expect(settings.object("filter")["mood"] == stored.object("filter")["mood"])
@@ -144,7 +145,7 @@ import Testing
     }
 
     @Test func anEmptyFilterIsLeftOut() {
-        let settings = SessionListSettings(json: json(#"{"filter": {"state": {"include": ["idle"]}}}"#))
+        let settings = SessionListSettings(json: json(#"{"filter": {"status": {"include": ["idle"]}}}"#))
         #expect(changed(settings) { $0.filter = SessionFilter() }.json["filter"] == nil)
     }
 
