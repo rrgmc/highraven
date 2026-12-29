@@ -244,7 +244,12 @@ private slots:
             QVERIFY(!drawing.edge.isValid());
             // Else it would look like one that finished only for now.
             QCOMPARE(hasText(drawing, "merged"), kind == Kind::Merged);
+            QCOMPARE(hasText(drawing, "ready to merge"), kind == Kind::ReadyToMerge);
         }
+        // Right after its turn the session may still merge it.
+        session.work = WorkStatus{Kind::ReadyToMerge, Reason::None, pull.url, {}, false};
+        QVERIFY(!hasText(arranged(SessionState::Finished), "ready to merge"));
+        session.work = WorkStatus{Kind::Merged, Reason::None, pull.url, {}, true};
         // Once it goes on, or is over, there is nothing to tell apart.
         for (const SessionState state : {SessionState::Working, SessionState::Ended})
             QVERIFY(!hasText(arranged(state), "merged"));
@@ -2292,6 +2297,13 @@ private slots:
         };
         for (const int width : {1000, 500})
             QCOMPARE(mergedBadges(width), 0);
+        // None says that one is ready, so the badge does there too.
+        const Session merged = session;
+        session.forge[0].pulls = {pull(7, "open")};
+        session.work->kind = WorkStatus::Kind::ReadyToMerge;
+        for (const int width : {1000, 500})
+            QVERIFY(!partOf(arranged(width), "ready to merge").text.isEmpty());
+        session = merged;
         useLook(live->data(),
                 {.branches = SessionLook::Branches::Hidden, .pulls = SessionLook::Pulls::Hidden});
         for (const int width : {1000, 500})

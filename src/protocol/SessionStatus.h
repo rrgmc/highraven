@@ -1,6 +1,7 @@
 #pragma once
 
 #include "protocol/Time.h"
+#include "protocol/WorkStatus.h"
 
 #include <QJsonObject>
 #include <QString>
@@ -77,9 +78,10 @@ bool isActiveNow(const Session &session, Time now);
 // one that I set aside, or whose level leaves it out (Session::attention).
 bool dependsOnMe(const Session &session);
 
-// Whether its turn is over, all its pull requests are merged and none is open. It tells such a one
-// from a session that finished only for now. The status is "Finished" for both.
-bool isFinishedAndMerged(const Session &session);
+// What the badge beside a finished session says of its work: ReadyToMerge once it left it so, or
+// Merged, with all its pull requests merged and none open. Nothing for any other. It tells these
+// from a session that finished only for now, as the status is "Finished" for all.
+std::optional<WorkStatus::Kind> workBadge(const Session &session);
 
 // Whether the session works in that one of its repositories: since its last prompt, or else last of
 // all.

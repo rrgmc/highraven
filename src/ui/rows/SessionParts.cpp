@@ -1303,10 +1303,13 @@ std::vector<SessionParts::Tag> SessionParts::tagsOf(const Session &session)
     return tags;
 }
 
-std::optional<SessionParts::Tag> SessionParts::mergedTag(const Session &session)
+std::optional<SessionParts::Tag> SessionParts::workTag(const Session &session)
 {
-    if (!isFinishedAndMerged(session))
+    const auto work = workBadge(session);
+    if (!work)
         return std::nullopt;
+    if (*work == WorkStatus::Kind::ReadyToMerge)
+        return Tag{tr("ready to merge"), rowcolors::good, troubleText(*session.work), false};
     return Tag{tr("merged"), rowcolors::merged,
                tr("Its work is merged, and no pull request of it is open."), false};
 }

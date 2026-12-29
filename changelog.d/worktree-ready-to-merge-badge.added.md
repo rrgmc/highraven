@@ -1,0 +1,1 @@
+- A finished session with a pull request that only has to be merged has a "ready to merge" badge beside its title, a minute after it stopped. The Android and iOS apps have it beside the status.

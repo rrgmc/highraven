@@ -130,10 +130,14 @@ bool dependsOnMe(const Session &session)
     return session.status.kind == Kind::NeedsYou || session.status.kind == Kind::Failed;
 }
 
-bool isFinishedAndMerged(const Session &session)
+std::optional<WorkStatus::Kind> workBadge(const Session &session)
 {
-    return session.status.kind == Kind::Finished && session.work &&
-           session.work->kind == WorkStatus::Kind::Merged;
+    if (session.status.kind != Kind::Finished || !session.work || !session.work->isLeft)
+        return std::nullopt;
+    const WorkStatus::Kind work = session.work->kind;
+    if (work == WorkStatus::Kind::ReadyToMerge || work == WorkStatus::Kind::Merged)
+        return work;
+    return std::nullopt;
 }
 
 bool isWorkedIn(const Session &session, qsizetype repo)

@@ -1,0 +1,1 @@
+- windows: the badge "ready to merge" was tested on macOS only. Look at `tst_sessionrows` and `tst_protocolcases`.

@@ -49,6 +49,7 @@
     <string name="cannot_open">This device has no app that opens %s</string>
     <string name="tag_stuck">Possibly stuck</string>
     <string name="tag_checks_failing">Checks failing</string>
+    <string name="tag_ready_to_merge">Ready to merge</string>
     <string name="tag_merged">Merged</string>
     <string name="tag_stale">Stale</string>
     <string name="tag_archived">Hidden</string>

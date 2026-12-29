@@ -515,6 +515,14 @@ class SessionRowTest {
     }
 
     @Test
+    fun oneThatIsReadyToMergeSaysSo() {
+        val ready = sample("claude:invoice")
+        has(said(ready, withAccounts(hidesAll)), "Finished", "Ready to merge")
+        // It may still merge it.
+        hasNot(said(ready.copy(work = ready.work?.copy(isLeft = false)), withAccounts(hidesAll)), "Ready to merge")
+    }
+
+    @Test
     fun oneThatFinishedWithAllMergedSaysSo() {
         val merged = sample("claude:start")
         has(said(merged, withAccounts(hidesAll)), "Finished", "Merged")

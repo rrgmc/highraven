@@ -52,10 +52,13 @@ val Session.dependsOnMe: Boolean
         (isStuck && state != SessionState.Ended || status.kind == StatusKind.NeedsYou || status.kind == StatusKind.Failed)
 
 /**
- * Whether its turn is over, all its pull requests are merged and none is open. It tells such a one from a
- * session that finished only for now. The status is "Finished" for both.
+ * What the badge beside a finished session says of its work: [WorkKind.ReadyToMerge] once it left it so, or
+ * [WorkKind.Merged], with all its pull requests merged and none open. Null for any other. It tells these from
+ * a session that finished only for now, as the status is "Finished" for all.
  */
-val Session.isFinishedAndMerged: Boolean get() = status.kind == StatusKind.Finished && work?.kind == WorkKind.Merged
+val Session.workBadge: WorkKind?
+    get() = work?.takeIf { status.kind == StatusKind.Finished && it.isLeft }?.kind
+        ?.takeIf { it == WorkKind.ReadyToMerge || it == WorkKind.Merged }
 
 /** It still waits, and does not count as one that needs me until it asks something new. */
 val Session.isSetAside: Boolean get() = status.kind == StatusKind.SetAside
