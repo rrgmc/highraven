@@ -1493,10 +1493,16 @@ struct Pictures {
         second.progressAt = now;
         panels.data.put(second);
         using Line = SessionLook::Progress;
-        testing::useLook(panels.data, {.progress = Line::Numbers});
+        testing::useLook(panels.data, {.progress = Line::Numbers, .progressWithoutText = true});
         take(window, "sessions-progress-numbers");
-        testing::useLook(panels.data, {.progress = Line::Numbers, .wideBars = true});
+        testing::useLook(
+            panels.data,
+            {.progress = Line::Numbers, .progressWithoutText = true, .wideBars = true});
         take(window, "sessions-progress-numbers-wide");
+        testing::useLook(panels.data, {.progress = Line::Numbers});
+        take(window, "sessions-progress-numbers-text");
+        testing::useLook(panels.data, {.progressWithoutText = true});
+        take(window, "sessions-progress-line-without-text");
         // One line for a session, also for one that stopped before its list was done.
         Session stopped = session;
         stopped.state = SessionState::Idle;
@@ -1505,6 +1511,7 @@ struct Pictures {
         testing::useLook(panels.data, {.title = SessionLook::Title::Beside,
                                        .pills = SessionLook::Pills::Right,
                                        .progress = Line::Numbers,
+                                       .progressWithoutText = true,
                                        .wideBars = true,
                                        .branches = SessionLook::Branches::Hidden,
                                        .context = SessionLook::Context::Hidden,
@@ -1899,6 +1906,7 @@ struct Pictures {
                                              .agent = SessionLook::Field::Icon,
                                              .pills = SessionLook::Pills::Right,
                                              .progress = SessionLook::Progress::Numbers,
+                                             .progressWithoutText = true,
                                              .wideBars = true,
                                              .branches = SessionLook::Branches::Hidden,
                                              .context = SessionLook::Context::Hidden}},

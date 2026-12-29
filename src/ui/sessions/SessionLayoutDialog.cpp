@@ -143,18 +143,22 @@ QWidget *SessionLayoutDialog::makeChoices()
     addGroup(tr("Work"));
     addBox<Progress>(tr("Progress"), u"progress"_s, &SessionLook::progress,
                      {{tr("On a line of its own"), Progress::Line},
-                      {tr("Bar and numbers, without text"), Progress::Numbers},
+                      {tr("Bar and numbers in the first line"), Progress::Numbers},
                       {tr("Only the count"), Progress::Count},
                       {tr("Hidden"), Progress::Hidden}})
         ->setToolTip(tr("How far a session is and the step it works on, from its list of tasks or "
-                        "from /highraven-progress. Without text, the bar, the count and the time "
-                        "left are at the right of the first line, or on a line under the title "
-                        "in a narrow list. Only the count is beside the title."));
+                        "from /highraven-progress. The bar and the numbers can be at the right "
+                        "of the first line, and the step is then on a line under the title. A "
+                        "narrow list has all of it on that line. Only the count is beside the "
+                        "title."));
+    m_withoutText =
+        addSwitch(tr("Without text"), u"progressWithoutText"_s, &SessionLook::progressWithoutText);
+    m_withoutText->setToolTip(tr("Only the bar, the count or the percentage, and the time left. "
+                                 "The tooltip in the list has the step."));
     m_wideBars = addSwitch(tr("Wide progress bars"), u"wideBars"_s, &SessionLook::wideBars);
     m_wideBars->setToolTip(
         tr("The bars are longer, and all in a list are as wide as each other. With "
-           "the text they take up to half of the line."));
-    m_wideBars->setEnabled(m_look.hasProgressLine());
+           "the text on their line they take up to half of it."));
     addBox<Branches>(tr("Branches"), u"branches"_s, &SessionLook::branches,
                      {{tr("All"), Branches::All},
                       {tr("Up to 1"), Branches::UpTo1},
@@ -351,7 +355,8 @@ bool SessionLayoutDialog::eventFilter(QObject *watched, QEvent *event)
 void SessionLayoutDialog::showLook()
 {
     m_preview->setLook(m_look);
-    m_wideBars->setEnabled(m_look.hasProgressLine());
+    for (SwitchBox *box : {m_withoutText, m_wideBars})
+        box->setEnabled(m_look.hasProgressLine());
 }
 
 } // namespace highraven

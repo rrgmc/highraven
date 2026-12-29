@@ -181,9 +181,18 @@ public:
     static QString leftStarts(const QString &after);
     static void addProgress(RowLine &line, const Session &session, const ShownProgress &shown,
                             Time now, const ProgressLook &look);
+    // The rest of it, on a line of its own: what the time left waits for, the step, and for how
+    // long.
+    static void addProgressStep(RowLine &line, const Session &session, const ShownProgress &shown,
+                                Time now);
     // The percentage, the count and the time left, each only when it is known.
     static void addProgressNumbers(RowLine &line, const ShownProgress &shown, bool showsWait,
                                    const QString &toolTip);
+    // "after !123 merges", when the time left waits for that.
+    static void addLeftAfter(RowLine &line, const ShownProgress &shown, const QString &toolTip);
+    // The step, and for how long it goes on or how old its report is.
+    static void addStepText(RowLine &line, const Session &session, const ShownProgress &shown,
+                            Time now, const QString &toolTip);
     // How steps are drawn, and where they are when they are under a bar.
     struct StepsBarLook {
         QColor done;

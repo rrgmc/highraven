@@ -93,11 +93,13 @@ private slots:
                 QVERIFY2(is(), pill);
             }
         }
-        for (const auto &[name, choice] : {std::pair{"summaries", &SessionLook::summary},
-                                           std::pair{"workingTime", &SessionLook::workingTime},
-                                           std::pair{"wideBars", &SessionLook::wideBars},
-                                           std::pair{"equalHeights", &SessionLook::equalHeights},
-                                           std::pair{"lastActivity", &SessionLook::lastActivity}}) {
+        for (const auto &[name, choice] :
+             {std::pair{"summaries", &SessionLook::summary},
+              std::pair{"workingTime", &SessionLook::workingTime},
+              std::pair{"progressWithoutText", &SessionLook::progressWithoutText},
+              std::pair{"wideBars", &SessionLook::wideBars},
+              std::pair{"equalHeights", &SessionLook::equalHeights},
+              std::pair{"lastActivity", &SessionLook::lastActivity}}) {
             find<QCheckBox>(name)->click();
             expected.*choice = !(expected.*choice);
             QVERIFY2(is(), name);
@@ -115,19 +117,24 @@ private slots:
         QCOMPARE(find<QCheckBox>("lastActivity")->isChecked(), all.lastActivity);
     }
 
-    // Without a line of progress there is no bar to be wide.
-    void wideBarsNeedALine()
+    // Without a bar, none can be wide or go without its text.
+    void whatNeedsABar()
     {
-        edit({.progress = SessionLook::Progress::Count, .wideBars = true});
+        edit({.progress = SessionLook::Progress::Count,
+              .progressWithoutText = true,
+              .wideBars = true});
         auto *wide = find<QCheckBox>("wideBars");
+        auto *withoutText = find<QCheckBox>("progressWithoutText");
         auto *progress = find<QComboBox>("progress");
         QVERIFY(!wide->isEnabled() && wide->isChecked());
+        QVERIFY(!withoutText->isEnabled() && withoutText->isChecked());
         for (const auto &[value, isOn] : {std::pair{SessionLook::Progress::Line, true},
                                           std::pair{SessionLook::Progress::Hidden, false},
                                           std::pair{SessionLook::Progress::Numbers, true}}) {
             progress->setCurrentIndex(progress->findData(int(value)));
             QCOMPARE(wide->isEnabled(), isOn);
-            QVERIFY(editor()->look().wideBars);
+            QCOMPARE(withoutText->isEnabled(), isOn);
+            QVERIFY(editor()->look().wideBars && editor()->look().progressWithoutText);
         }
     }
 
@@ -283,7 +290,9 @@ private slots:
                 box->setCurrentIndex(i);
                 seen << drawn();
             }
-            QVERIFY2(seen.removeDuplicates() == 0, qPrintable(box->objectName()));
+            // A narrow list has no first line with room for the bar, so that is on its line too.
+            const int alike = !isWide && box->objectName() == "progress" ? 1 : 0;
+            QVERIFY2(seen.removeDuplicates() == alike, qPrintable(box->objectName()));
             box->setCurrentIndex(0);
         }
         for (const auto &[pill, choice] : pillChoices) {
@@ -295,7 +304,7 @@ private slots:
             QVERIFY2(seen.removeDuplicates() == 0, pill);
         }
         const auto switches = choices()->findChildren<QCheckBox *>();
-        QCOMPARE(switches.size(), 5);
+        QCOMPARE(switches.size(), 6);
         for (QCheckBox *box : switches) {
             const QString before = drawn();
             box->click();
@@ -447,7 +456,7 @@ private slots:
         QVERIFY(std::ranges::any_of(parts, [](const RowPart &part) { return part.text == "CC"; }));
     }
 
-    // No choice depends on another one, but for the bars, which need a line that has one.
+    // No choice depends on another one, but for those of the bars, which need one.
     void everyChoiceIsEnabled()
     {
         const SessionLayoutSet set;
@@ -455,8 +464,9 @@ private slots:
             edit(layout.look);
             const auto fields = choices()->findChildren<QWidget *>();
             QVERIFY(std::ranges::all_of(fields, [&](const QWidget *field) {
-                return field->isEnabled() ||
-                       (field->objectName() == "wideBars" && !layout.look.hasProgressLine());
+                return field->isEnabled() || ((field->objectName() == "wideBars" ||
+                                               field->objectName() == "progressWithoutText") &&
+                                              !layout.look.hasProgressLine());
             }));
         }
     }
