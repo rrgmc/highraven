@@ -1015,6 +1015,55 @@ struct Pictures {
         dialog.hide();
     }
 
+    // The counts of the groups in every view, with one to three levels, wide and narrow, and the
+    // panel's settings.
+    void counts() const
+    {
+        testing::TestServer server(LiveStream::Timing(), QTimeZone::systemTimeZone());
+        const Time now = currentTime();
+        server.board.setTime(now);
+        server.board->addCategory("Client work", "#3b82f6");
+        server.board->addCategory("Side projects", "#22c55e");
+        server.board->setProjectCategory("example/shop", 1);
+        server.board->apply(samples::events(now));
+        server.board->tick();
+        testing::RealPanels panels(server.place(), testing::kToken,
+                                   testing::TestServer::identity().fingerprint());
+        panels.data.start();
+        wait([&] { return panels.data.isLive(); });
+        const std::unique_ptr<PanelWidget> panel(
+            panels.registry.type("counts").createWidget(nullptr));
+        if (QWidget *button = panel->headerWidget()) // it is the frame's, and there is none here
+            button->hide();
+        for (const CountsView view : kCountsViews) {
+            for (const auto &[group, levels] :
+                 {std::pair{QJsonArray{"state"}, "one"},
+                  std::pair{QJsonArray{"project", "state"}, "two"},
+                  std::pair{QJsonArray{"machine", "project", "state"}, "three"}}) {
+                panel->setSettings({{"group", group}, {"view", toText(view)}});
+                for (const auto &[width, size] :
+                     {std::pair{900, "wide"}, std::pair{480, "medium"}, std::pair{240, "narrow"}}) {
+                    panel->resize(width, 520);
+                    panel->show();
+                    take(*panel, QStringLiteral("counts-%1-%2-%3").arg(toText(view), levels, size));
+                }
+            }
+        }
+        panel->hide();
+
+        const SessionCountsSettings settings;
+        const FilterAround around{
+            {{"a", "Mine", "project example/site", true}}, {}, "state working"};
+        PanelSettingsDialog dialog(panels.data, settings, nullptr, PanelLook{"Counts", {}}, around);
+        dialog.show();
+        take(dialog, "counts-settings");
+        dialog.findChild<QComboBox *>("filterFrom")->setCurrentIndex(1);
+        take(dialog, "counts-settings-other-filter");
+        dialog.findChild<QTabWidget *>()->setCurrentIndex(2);
+        take(dialog, "counts-settings-view");
+        dialog.hide();
+    }
+
     // The quick filters of the toolbar, and the filter of a dashboard.
     void quickFilters(MainWindow &window, testing::RealPanels &panels) const
     {
@@ -2184,6 +2233,7 @@ int main(int argc, char *argv[])
         {"collectors", &Pictures::collectors},
         {"usage", &Pictures::usage},
         {"computers", &Pictures::computers},
+        {"counts", &Pictures::counts},
         {"accounts", &Pictures::accounts},
         {"settings", &Pictures::settings},
         {"attention", &Pictures::attention},
@@ -2195,7 +2245,8 @@ int main(int argc, char *argv[])
     if (wanted.isEmpty() || !isKnown) {
         qWarning(
             "usage: highraven_pictures <folder> [windows] [sessions] [layouts] [layouts-window] "
-            "[collectors] [usage] [computers] [accounts] [settings] [attention] [window-colors]");
+            "[collectors] [usage] [computers] [counts] [accounts] [settings] [attention] "
+            "[window-colors]");
         return 2;
     }
     if (!useSystemTls())
