@@ -54,6 +54,8 @@ public struct SessionListSettings: ViewSettings {
     /// The favorites go before the others too, after those that need input where these are first. One that is
     /// out of my way stays after the others.
     public var favoritesFirst = false
+    /// Those that their level puts off go after all others, also after the ended ones.
+    public var heldLast = false
     public var order = SessionOrder.lastActivity
     /// The oldest first, or Z to A. Kept with an order that cannot go the other way.
     public var reversed = false
@@ -87,6 +89,7 @@ public struct SessionListSettings: ViewSettings {
         order = known ?? order
         needsInputFirst = json.flagOrNil("needs_input_first") ?? (known == nil)
         favoritesFirst = json.flagOrNil("favorites_first") ?? favoritesFirst
+        heldLast = json.flagOrNil("held_last") ?? heldLast
         // The old order had no other way, whatever was kept beside it.
         if !Self.hasOldOrder(json) { reversed = json.flagOrNil("reversed") ?? reversed }
         if let second: SessionOrder = json.named("then_by"), second.canReverse { thenBy = second }
@@ -130,6 +133,7 @@ public struct SessionListSettings: ViewSettings {
         }
         json["needs_input_first"] = .bool(needsInputFirst)
         json["favorites_first"] = favoritesFirst ? .bool(true) : nil
+        json["held_last"] = heldLast ? .bool(true) : nil
         json["reversed"] = reversed ? .bool(true) : nil
         if thenBy != before.thenBy { json["then_by"] = .text(thenBy.rawValue) }
         json["then_reversed"] = thenReversed ? .bool(true) : nil
