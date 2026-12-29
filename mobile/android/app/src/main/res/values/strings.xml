@@ -206,6 +206,21 @@
     <string name="type_sessions">Sessions</string>
     <string name="type_sessions_about">The sessions of every computer, in groups</string>
 
+    <!-- A view of the session counts, and its form. The words are those of the desktop -->
+    <string name="type_counts">Session counts</string>
+    <string name="type_counts_about">How many sessions each group has, as colored boxes</string>
+    <string name="counts_spoken">%1$s: %2$s</string>
+    <string name="counts_open">Show its sessions</string>
+    <string name="counts_back">Back to the counts</string>
+    <string name="counts_nothing">No sessions here now</string>
+    <string name="counts_nothing_text">This group had some before.</string>
+    <string name="form_show_as">Show as</string>
+    <string name="counts_boxes">Large boxes</string>
+    <string name="counts_lines">Compact lines</string>
+    <string name="counts_cards">Cards</string>
+    <string name="counts_table">Table</string>
+    <string name="form_centered">Center the text in the boxes</string>
+
     <!-- The views of the activity and of the notifications -->
     <string name="type_activity">Activity</string>
     <string name="type_activity_about">What happened, the newest first</string>

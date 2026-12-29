@@ -23,6 +23,7 @@ import com.rangelreale.highraven.live.Board
 import com.rangelreale.highraven.live.BoardState
 import com.rangelreale.highraven.meaning.FinishedPlace
 import com.rangelreale.highraven.meaning.GroupLevel
+import com.rangelreale.highraven.meaning.GroupPlace
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionListSettings
 import com.rangelreale.highraven.meaning.SessionOrder
@@ -47,7 +48,7 @@ internal class SessionsType(private val board: Board) : ViewType {
     @Composable
     override fun Content(shown: ShownView) {
         val settings = remember(shown.settings) { SessionListSettings.fromJson(shown.settings) }
-        KeepArchived(settings)
+        KeepArchived(board, settings)
         SessionsView(
             shown.state,
             settings,
@@ -61,7 +62,7 @@ internal class SessionsType(private val board: Board) : ViewType {
     @Composable
     override fun Form(form: ShownForm) {
         val settings = remember(form.settings) { SessionListSettings.fromJson(form.settings) }
-        KeepArchived(settings)
+        KeepArchived(board, settings)
         SessionsForm(form.state, settings) { how -> form.onChange { how(SessionListSettings.fromJson(it)).toJson() } }
     }
 
@@ -74,15 +75,19 @@ internal class SessionsType(private val board: Board) : ViewType {
             onDismiss()
         }
 
-    @Composable
-    private fun KeepArchived(settings: SessionListSettings) {
-        if (settings.archived) LaunchedEffect(board) { board.keepArchived() }
-    }
 }
 
-/** Those that these settings can show: the archived ones too, once they are there. */
-internal fun BoardState.sessionsFor(settings: SessionListSettings): List<Session> =
-    if (settings.archived) data.sessions + data.archived.orEmpty() else data.sessions
+/** The archived sessions are asked for only while a view that shows them is on the screen. */
+@Composable
+internal fun KeepArchived(board: Board, settings: SessionListSettings) {
+    if (settings.archived) LaunchedEffect(board) { board.keepArchived() }
+}
+
+/** Those that these settings can show: the archived ones too, once they are there. With [inside], only those of that group. */
+internal fun BoardState.sessionsFor(settings: SessionListSettings, inside: GroupPlace? = null): List<Session> {
+    val sessions = if (settings.archived) data.sessions + data.archived.orEmpty() else data.sessions
+    return if (inside == null) sessions else sessions.filter { inside.holds(it) }
+}
 
 /** The desktop's "Filter and groups", with its names, choices and defaults. */
 @Composable
@@ -143,7 +148,7 @@ private fun SessionsForm(
 
 /** What came of it, while the list itself is behind the form. */
 @Composable
-private fun WhatShows(state: BoardState, settings: SessionListSettings) {
+internal fun WhatShows(state: BoardState, settings: SessionListSettings) {
     val now = momentOf(state)
     val count = remember(state.data, settings, now) {
         sessionListOf(state.sessionsFor(settings), state.data.categories, settings.copy(group = emptyList()), now, attention = state.data.attention).count
@@ -159,7 +164,7 @@ private fun WhatShows(state: BoardState, settings: SessionListSettings) {
 
 /** A row for each level, and one more for the next. */
 @Composable
-private fun GroupLevels(group: List<GroupLevel>, hasAttention: Boolean, onChoose: (depth: Int, GroupLevel?) -> Unit) {
+internal fun GroupLevels(group: List<GroupLevel>, hasAttention: Boolean, onChoose: (depth: Int, GroupLevel?) -> Unit) {
     for (depth in 0..minOf(group.size, levelsAt(group, 0, hasAttention).lastIndex)) {
         ChoiceRow(
             if (depth == 0) stringResource(R.string.form_group) else stringResource(R.string.form_group_level, depth + 1),

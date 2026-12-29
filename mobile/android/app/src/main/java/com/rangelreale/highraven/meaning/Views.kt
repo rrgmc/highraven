@@ -179,7 +179,7 @@ data class View(
     val name: String,
     /** [SESSIONS] or another one here, or a type that shows as unknown. */
     val type: String,
-    /** Those of its type: [SessionListSettings] for the sessions, [FeedSettings] for the activity and the notifications. */
+    /** Those of its type: [SessionListSettings] for the sessions, [SessionCountsSettings] for their counts, [FeedSettings] for the activity and the notifications. */
     val settings: JsonObject = NoJson,
     /** As it was read. */
     val stored: JsonObject = NoJson,
@@ -197,6 +197,7 @@ data class View(
         const val SESSIONS = "sessions"
         const val ACTIVITY = "activity"
         const val NOTIFICATIONS = "notifications"
+        const val COUNTS = "counts"
 
         fun fromJson(json: JsonObject) =
             View(json.text("id"), json.text("name"), json.text("type"), json.obj("settings"), json)
