@@ -1,2 +1,0 @@
-- windows: the changes in `Session.cpp`, `SessionDelegate.cpp`, `SessionLines.cpp`, `SessionParts.cpp` and `SessionLayoutDialog.cpp` were never compiled with MSVC. Look at `tst_sessionrows`, whose `progressInAColumn` goes by the widths of text in the fonts of the system.
-- linux: `tst_sessionrows`, for the same widths, ran only with the fonts of macOS.
