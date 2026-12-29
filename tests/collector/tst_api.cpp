@@ -889,15 +889,14 @@ void ApiTest::givesWhatTheForgesSay()
     QCOMPARE(server.get(u"/forges"_s).json["troubles"_L1].toArray(),
              QJsonArray{forges.trouble.first().toJson()});
     QCOMPARE(session()["forge"_L1].toArray(), QJsonArray{repo.toJson()});
-    // The trouble that waits beside the work (M20).
+    // The status says what it does, and the work how its pull request stands.
     QCOMPARE(session()["status"_L1]["kind"_L1].toString(), u"working"_s);
-    QCOMPARE(session()["status_after_work"_L1].toObject(),
-             (QJsonObject{{"kind"_L1, "pr_blocked"_L1},
-                          {"reason"_L1, "conflict"_L1},
-                          {"pull"_L1, pull.url}}));
+    QCOMPARE(session()["work"_L1].toObject(), (QJsonObject{{"kind"_L1, "pr_blocked"_L1},
+                                                           {"reason"_L1, "conflict"_L1},
+                                                           {"pull"_L1, pull.url}}));
     QCOMPARE(server.get(u"/sessions"_s).json["sessions"_L1].toArray(), QJsonArray{session()});
     forges.statuses.clear();
-    QVERIFY(!session().contains("status_after_work"_L1));
+    QVERIFY(!session().contains("work"_L1));
     server.board->setForges(nullptr);
 }
 

@@ -68,7 +68,7 @@ class CountsViewTest {
     fun aTapOnABoxListsItsSessions() {
         show()
         box("example/shop: 2 sessions, 1 needs input").assertIsDisplayed()
-        box("example/shop · Needs input: 1 session, 1 needs input").assertIsDisplayed()
+        box("example/shop · Needs you: 1 session, 1 needs input").assertIsDisplayed()
         box("example/shop · Working: 1 session").performClick()
         text("Speed up the tests").assertIsDisplayed()
         text("Add a search field").assertDoesNotExist()
@@ -76,7 +76,7 @@ class CountsViewTest {
         text("Speed up the tests").performClick()
         assertEquals(listOf("claude:2"), opened)
         text("shop · Working").performClick()
-        box("example/docs · Idle: 1 session").assertIsDisplayed()
+        box("example/docs · Finished: 1 session").assertIsDisplayed()
     }
 
     @Test
@@ -98,7 +98,7 @@ class CountsViewTest {
                 val settings = SessionCountsSettings(view = view, centered = isCentered).toJson()
                 views = views.changed("counts") { it.copy(settings = settings) }
             }
-            for (name in listOf("example/shop: 2 sessions, 1 needs input", "example/shop · Working: 1 session", "example/docs · Idle: 1 session")) {
+            for (name in listOf("example/shop: 2 sessions, 1 needs input", "example/shop · Working: 1 session", "example/docs · Finished: 1 session")) {
                 compose.onAllNodes(hasScrollToNodeAction())[0].let { if (view != CountsView.Table) it.performScrollToNode(hasContentDescription(name)) }
                 box(name).assertExists()
             }
@@ -150,12 +150,12 @@ class CountsViewTest {
     @Test
     fun aGroupThatEmptiesKeepsItsName() {
         show()
-        box("example/docs · Idle: 1 session").performClick()
+        box("example/docs · Finished: 1 session").performClick()
         compose.runOnIdle {
             val state = sample.state.value
             sample.state.value = state.copy(data = state.data.copy(sessions = state.data.sessions.filter { it.project != "example/docs" }))
         }
-        text("docs · Idle").assertIsDisplayed()
+        text("docs · Finished").assertIsDisplayed()
         text("No sessions here now").assertIsDisplayed()
     }
 

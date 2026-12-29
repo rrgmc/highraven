@@ -56,9 +56,9 @@ extension WindowTests {
                     try await said(id) { ($0.state, $0.status) = (look, look) }
                 }
                 let keys = try await text("claude:keys")
-                #expect(keys.contains("PR blocked") && !keys.contains("Idle"), "\(keys)")
+                #expect(keys.contains("Finished") && !keys.contains("PR blocked"), "\(keys)")
                 #expect(try await text("claude:tests").contains("Working"))
-                #expect(try await text("claude:search").contains("Beside that"))
+                #expect(try await text("claude:search").contains("Needs you"))
             }
         }
 
@@ -68,12 +68,8 @@ extension WindowTests {
             func picture(_ session: Session, _ state: SessionLook.Mark, _ status: SessionLook.Mark) throws -> Data {
                 try self.picture(session, listLook { ($0.state, $0.status) = (state, status) })
             }
-            var asks = try session("claude:search")
+            let asks = try session("claude:search")
             #expect(asks.status.kind == .needsYou)
-            asks.statusAfterWork = SessionStatus(.pullBlocked)
-            #expect(try picture(asks, .symbol, .label) == picture(asks, .label, .label))
-            #expect(try picture(asks, .symbol, .symbol) != picture(asks, .label, .label))
-            asks.statusAfterWork = nil
             for one in [asks, try session("claude:tests")] {
                 #expect(try picture(one, .symbol, .label) == picture(one, .label, .label))
                 #expect(try picture(one, .symbol, .symbol) != picture(one, .label, .label))

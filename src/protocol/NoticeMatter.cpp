@@ -26,13 +26,14 @@ bool isMatterSettled(const QString &kind, const Session *session)
 {
     if (!session)
         return true;
-    using Kind = SessionStatus::Kind;
+    using Kind = WorkStatus::Kind;
     const auto isNoMore = [session](Kind what) {
-        const Kind now = session->status.kind;
-        // A question comes before a pull request, which may be as it was behind it.
-        if (now == what || now == Kind::NeedsYou || now == Kind::SetAside || now == Kind::Unknown)
+        // It says nothing of its work without a pull request while it asks something.
+        const SessionState now = session->state;
+        if (now == SessionState::NeedsInput || now == SessionState::Error ||
+            now == SessionState::Unknown)
             return false;
-        return !session->statusAfterWork || session->statusAfterWork->kind != what;
+        return !session->work || session->work->kind != what;
     };
     // I put off what it waits for: it notifies again when it needs me for something else.
     if (session->isSetAside() && (isQuestion(kind) || kind == "error"_L1 || kind == "stuck"_L1))

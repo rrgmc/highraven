@@ -127,11 +127,10 @@ class ScreensTest {
     fun nowIsWithoutWhatIsOver() {
         fun one(id: String, title: String, kind: String) =
             session("""{"id": "$id", "title": "$title", "state": "finished", "status": {"kind": "$kind"}}""")
-        board = having(one("a", "One", "ready_to_merge"), one("b", "Two", "merged"), one("c", "Three", "ended"))
+        board = having(one("a", "One", "working"), one("b", "Two", "ended"))
         showShell()
         text("One").assertIsDisplayed()
         text("Two").assertDoesNotExist()
-        text("Three").assertDoesNotExist()
     }
 
     private val choice = session(
@@ -157,7 +156,7 @@ class ScreensTest {
     }
 
     private fun failed(rest: String) =
-        session("""{"id": "claude:1", "title": "One", "state": "error", "status": {"kind": "needs_you"}, "summary": "The field is there."$rest}""")
+        session("""{"id": "claude:1", "title": "One", "state": "error", "status": {"kind": "failed"}, "summary": "The field is there."$rest}""")
 
     /** It has no zone, so that the text is the same on every computer. */
     private val ofTheServer = failed(""", "failure": {"reason": "server"}""")
@@ -360,49 +359,36 @@ class ScreensTest {
     /** TalkBack says what the label would have said. */
     @Test
     fun aRowHasSymbolsInPlaceOfLabelsWhereItsViewOrTheAppSaysSo() {
-        val merged = session("""{"id": "claude:1", "title": "One", "state": "finished", "status": {"kind": "merged"}}""")
-        val working = session(
-            """
-            {"id": "claude:2", "title": "Two", "state": "working", "status": {"kind": "working"},
-             "status_after_work": {"kind": "pr_blocked", "reason": "conflict"}}
-            """,
-        )
+        val done = session("""{"id": "claude:1", "title": "One", "state": "finished", "status": {"kind": "finished"}}""")
+        val aside = session("""{"id": "claude:2", "title": "Two", "state": "needs_input", "status": {"kind": "set_aside"}}""")
         var look by mutableStateOf(SessionLook())
-        show { Column { for (one in listOf(merged, working)) SessionRow(one, ListLook(look), Instant.EPOCH, {}) } }
+        show { Column { for (one in listOf(done, aside)) SessionRow(one, ListLook(look), Instant.EPOCH, {}) } }
         fun check(vararg labels: String) {
-            val symbols = mapOf("Merged" to "Merged", "Working" to "Working", "PR blocked" to "Beside that: PR blocked")
-            for ((label, spoken) in symbols) {
+            for (label in listOf("Finished", "Set aside")) {
                 compose.onAllNodesWithText(label, useUnmergedTree = true).assertCountEquals(if (label in labels) 1 else 0)
-                if (label !in labels) compose.onNodeWithContentDescription(spoken, useUnmergedTree = true).assertIsDisplayed()
+                if (label !in labels) compose.onNodeWithContentDescription(label, useUnmergedTree = true).assertIsDisplayed()
             }
         }
-        check("Merged", "Working", "PR blocked")
+        check("Finished", "Set aside")
         // A status that is a label is in words, also one that says the same as the state.
         look = SessionLook(state = SessionLook.Mark.Symbol)
-        check("Merged", "Working", "PR blocked")
+        check("Finished", "Set aside")
         look = look.copy(status = SessionLook.Mark.Symbol)
         check()
     }
 
-    /** Before a trouble, which would else read as its status, and alone. */
+    /** How a pull request stands is no status: its own chip says it. */
     @Test
-    fun oneThatNeedsMeIsInWordsWhereTheStatusIs() {
-        val asks = session(
+    fun aRowSaysOnlyWhatTheSessionDoes() {
+        val works = session(
             """
-            {"id": "claude:1", "title": "One", "state": "needs_input", "status": {"kind": "needs_you"},
-             "status_after_work": {"kind": "pr_blocked", "reason": "conflict"}}
+            {"id": "claude:1", "title": "One", "state": "working", "status": {"kind": "working"},
+             "work": {"kind": "pr_blocked", "reason": "conflict"}}
             """,
         )
-        var shown by mutableStateOf(asks)
-        var look by mutableStateOf(SessionLook(state = SessionLook.Mark.Symbol))
-        show { SessionRow(shown, ListLook(look), Instant.EPOCH, {}) }
-        fun left(of: String) = text(of).fetchSemanticsNode().boundsInRoot.left
-        assertTrue(left("Needs input") < left("PR blocked"))
-        shown = asks.copy(statusAfterWork = null)
-        text("Needs input").assertIsDisplayed()
-        look = look.copy(status = SessionLook.Mark.Symbol)
-        compose.onAllNodesWithText("Needs input", useUnmergedTree = true).assertCountEquals(0)
-        compose.onNodeWithContentDescription("Needs input", useUnmergedTree = true).assertIsDisplayed()
+        show { SessionRow(works, ListLook(SessionLook()), Instant.EPOCH, {}) }
+        text("Working").assertIsDisplayed()
+        text("PR blocked").assertDoesNotExist()
     }
 
     @Test
@@ -428,7 +414,8 @@ class ScreensTest {
         """
         {"id": "claude:1", "agent": "claude", "title": "Add a search field", "state": "finished", "project": "example/shop",
          "machine": "laptop", "account": "work", "state_since": "2026-12-01T11:52:00Z", "started_at": "2026-12-01T09:00:00Z",
-         "status": {"kind": "pr_blocked", "reason": "checks_failed", "pull": "https://github.com/example/shop/pull/8"},
+         "status": {"kind": "finished"},
+         "work": {"kind": "pr_blocked", "reason": "checks_failed", "pull": "https://github.com/example/shop/pull/8", "left": true},
          "summary": "The field is there.", "summary_at": "2026-12-01T11:50:00Z", "worked_seconds": 3600,
          "tasks": [{"text": "Draw it", "status": "completed"}, {"text": "Test it", "status": "failed"}],
          "tokens": {"model": "opus", "context": 170000, "window": 200000, "input": 1200},
@@ -466,10 +453,10 @@ class ScreensTest {
         // The turn opens into what happened in it, and closes.
         text("was working").assertDoesNotExist()
         text("Worked 50 s").performClick()
-        scrollTo("was needs input")
+        scrollTo("was needs you")
         scrollTo("Worked 50 s")
         text("Worked 50 s").performClick()
-        text("was needs input").assertDoesNotExist()
+        text("was needs you").assertDoesNotExist()
     }
 
     /** It goes soon after the page was opened, and nothing may move then. */

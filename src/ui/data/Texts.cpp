@@ -69,16 +69,17 @@ QString state(SessionState state)
 {
     switch (state) {
     case SessionState::Idle:
-    case SessionState::Finished: // a finished turn asked nothing
         return tr("Idle");
     case SessionState::Working:
         return tr("Working");
     case SessionState::NeedsInput:
-        return tr("Needs input");
+        return tr("Needs you");
     case SessionState::Background:
         return tr("Background");
+    case SessionState::Finished:
+        return tr("Finished");
     case SessionState::Error:
-        return tr("Error");
+        return tr("Failed");
     case SessionState::Ended:
         return tr("Ended");
     case SessionState::Unknown:
@@ -97,27 +98,21 @@ QString status(SessionStatus::Kind kind)
     using Kind = SessionStatus::Kind;
     switch (kind) {
     case Kind::NeedsYou:
-        return tr("Needs you");
-    case Kind::PullBlocked:
-        return tr("PR blocked");
-    case Kind::ReadyToMerge:
-        return tr("Ready to merge");
-    case Kind::YourTurn:
-        return tr("Draft or no checks");
-    case Kind::NotLanded:
-        return tr("Not landed");
-    case Kind::SetAside:
-        return tr("Set aside");
-    case Kind::ReadyToArchive:
-        return tr("Ready to archive");
-    case Kind::Merged:
-        return tr("Merged");
-    case Kind::Waiting:
-        return tr("Waiting");
+        return state(SessionState::NeedsInput);
+    case Kind::Failed:
+        return state(SessionState::Error);
     case Kind::Working:
         return state(SessionState::Working);
+    case Kind::Background:
+        return state(SessionState::Background);
+    case Kind::Waiting:
+        return tr("Waiting");
+    case Kind::Finished:
+        return state(SessionState::Finished);
     case Kind::Idle:
         return state(SessionState::Idle);
+    case Kind::SetAside:
+        return tr("Set aside");
     case Kind::Ended:
         return state(SessionState::Ended);
     case Kind::Unknown:
@@ -131,22 +126,10 @@ QString hiddenStatus()
     return tr("Hidden");
 }
 
-QString status(const SessionStatus &status)
-{
-    // They only say how the pull request stands: neither asks for anything now.
-    if (status.reason == SessionStatus::Reason::Draft)
-        return tr("Draft PR");
-    if (status.reason == SessionStatus::Reason::Open)
-        return tr("PR has no checks");
-    return texts::status(status.kind);
-}
-
 QString status(const Session &session)
 {
-    using Kind = SessionStatus::Kind;
-    const Kind kind = session.status.kind;
-    return kind == Kind::NeedsYou || kind == Kind::Working ? state(session)
-                                                           : status(session.status);
+    const SessionStatus::Kind kind = session.status.kind;
+    return kind == SessionStatus::Kind::NeedsYou ? state(session) : status(kind);
 }
 
 QString state(const Activity &entry)

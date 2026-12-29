@@ -71,7 +71,7 @@ import com.rangelreale.highraven.meaning.SessionAttention
 import com.rangelreale.highraven.meaning.SessionLook
 import com.rangelreale.highraven.meaning.SessionState
 import com.rangelreale.highraven.meaning.ShownProgress
-import com.rangelreale.highraven.meaning.StatusKind
+import com.rangelreale.highraven.meaning.WorkKind
 import com.rangelreale.highraven.meaning.SummaryPart
 import com.rangelreale.highraven.meaning.Texts
 import com.rangelreale.highraven.meaning.Tokens
@@ -126,7 +126,6 @@ internal fun SessionRow(
         badges = {
             BadgeLine {
                 StatusBadge(session, look)
-                session.statusAfterWork?.let { AfterWorkBadge(it, look) }
                 AttentionBadges(session)
                 AttentionMarks(session, look, now)
                 CountBadge(session, look.progress, now)
@@ -286,9 +285,8 @@ private fun edgeOf(session: Session): Color? = when {
 }
 
 private val Session.isBlocked: Boolean
-    // Not while a failed check waits beside the work: the session may fix it.
-    get() = status.kind == StatusKind.PullBlocked ||
-        forge.hasFailingChecks && statusAfterWork?.kind != StatusKind.PullBlocked
+    // Not while the session goes on, as it may see to it.
+    get() = work?.takeIf { it.kind == WorkKind.PullBlocked }?.isLeft ?: forge.hasFailingChecks
 
 private fun Modifier.edge(color: Color?): Modifier = if (color == null) this else drawBehind {
     val width = 4.dp.toPx()

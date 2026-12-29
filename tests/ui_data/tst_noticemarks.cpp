@@ -24,12 +24,13 @@ Notice notice(qint64 id, const QString &kind, Time time = kNow, const QString &s
     return notice;
 }
 
-Session session(SessionState state, SessionStatus::Kind status = SessionStatus::Kind::Unknown)
+Session session(SessionState state, std::optional<WorkStatus::Kind> work = std::nullopt)
 {
     Session session;
     session.id = kOne;
     session.state = state;
-    session.status.kind = status;
+    if (work)
+        session.work.emplace().kind = *work;
     return session;
 }
 
@@ -132,7 +133,7 @@ private slots:
     // Checks that no status tells of say nothing of when they are over.
     void failedChecks()
     {
-        using Kind = SessionStatus::Kind;
+        using Kind = WorkStatus::Kind;
         NoticeMarks marks;
         marks.add(notice(1, u"ci_failed"_s), kNow);
         const Session fine = session(SessionState::Finished, Kind::ReadyToMerge);

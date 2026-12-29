@@ -320,7 +320,7 @@ class LayoutsScreenTest {
         compose.onNodeWithText("Preview, with invented sessions").assertIsDisplayed()
         for (title in listOf(asking, atWork, branches, failed)) compose.onNode(hasText(title)).assertHasNoClickAction()
         fun has(title: String, vararg parts: String) = parts.forEach { assertTrue("$it: ${sample(title)}", it in sample(title)) }
-        has(asking, "Should I change it?", "Needs input", "Project: shop", "Machine: air", "Account: work")
+        has(asking, "Should I change it?", "Needs you", "Project: shop", "Machine: air", "Account: work")
         has(atWork, "3/6 Use them in the code examples")
         has(branches, "All seven repositories", "shop-api · tax-rates", "+6")
         has(failed, "5-hour limit, resets")
@@ -328,7 +328,7 @@ class LayoutsScreenTest {
 
         choose("Work status", "Colored square")
         // Without a word on the screen TalkBack still has it.
-        has(asking, "Needs input")
+        has(asking, "Needs you")
         choose("Branches", "Up to 2")
         has(branches, "#41 conflict", "5 more")
         segment("Agent, Icon").performClick()

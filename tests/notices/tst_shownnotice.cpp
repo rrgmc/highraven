@@ -11,17 +11,16 @@ using namespace Qt::StringLiterals;
 namespace
 {
 
-using Kind = SessionStatus::Kind;
+using Kind = WorkStatus::Kind;
 
-Session session(SessionState state, Kind status = Kind::Unknown,
-                std::optional<Kind> afterWork = std::nullopt)
+Session session(SessionState state, std::optional<Kind> work = std::nullopt)
 {
     Session session;
     session.id = u"claude:1"_s;
     session.state = state;
-    session.status.kind = status;
-    if (afterWork)
-        session.statusAfterWork.emplace().kind = *afterWork;
+    session.status = statusOf(session);
+    if (work)
+        session.work.emplace().kind = *work;
     return session;
 }
 
@@ -76,7 +75,7 @@ private slots:
 
     void aPullRequest_data()
     {
-        QTest::addColumn<Kind>("status");
+        QTest::addColumn<Kind>("work");
         QTest::newRow("ci_failed") << Kind::PullBlocked;
         QTest::newRow("pr_blocked") << Kind::PullBlocked;
         QTest::newRow("ready_to_merge") << Kind::ReadyToMerge;
@@ -86,21 +85,26 @@ private slots:
     void aPullRequest()
     {
         const QString kind = QString::fromLatin1(QTest::currentDataTag());
-        QFETCH(const Kind, status);
-        QVERIFY(!isSettled(kind, session(SessionState::Finished, status)));
+        QFETCH(const Kind, work);
+        QVERIFY(!isSettled(kind, session(SessionState::Finished, work)));
         // Still there beside the work, or behind a question.
-        QVERIFY(!isSettled(kind, session(SessionState::Working, Kind::Working, status)));
-        QVERIFY(!isSettled(kind, session(SessionState::NeedsInput, Kind::NeedsYou)));
-        QVERIFY(!isSettled(kind, session(SessionState::Finished))); // not known
+        QVERIFY(!isSettled(kind, session(SessionState::Working, work)));
+        QVERIFY(!isSettled(kind, session(SessionState::NeedsInput)));
+        QVERIFY(!isSettled(kind, session(SessionState::Unknown)));
         QVERIFY(isSettled(kind, session(SessionState::Finished, Kind::Merged)));
-        QVERIFY(isSettled(kind, session(SessionState::Working, Kind::Working)));
+        QVERIFY(isSettled(kind, session(SessionState::Finished)));
+        QVERIFY(isSettled(kind, session(SessionState::Working)));
     }
 
     // I put off what it waits for, so its notice goes. One of a pull request has nothing to do
     // with that.
     void settingAsideSettlesTheWait()
     {
-        const auto aside = [](SessionState state) { return session(state, Kind::SetAside); };
+        const auto aside = [](SessionState state) {
+            Session put = session(state);
+            put.status.kind = SessionStatus::Kind::SetAside;
+            return put;
+        };
         QVERIFY(isSettled(u"needs_input"_s, aside(SessionState::NeedsInput)));
         QVERIFY(isSettled(u"may_need_input"_s, aside(SessionState::NeedsInput)));
         QVERIFY(isSettled(u"error"_s, aside(SessionState::Error)));
@@ -115,9 +119,9 @@ private slots:
     {
         for (const QString &kind :
              {u"pr_merged"_s, u"all_merged"_s, u"turn_finished"_s, u"from_the_future"_s})
-            QVERIFY2(!isSettled(kind, session(SessionState::Ended, Kind::Ended)), qPrintable(kind));
+            QVERIFY2(!isSettled(kind, session(SessionState::Ended)), qPrintable(kind));
         // Also when the session goes on by itself: it says so only once.
-        QVERIFY(!isSettled(u"turn_finished"_s, session(SessionState::Working, Kind::Working)));
+        QVERIFY(!isSettled(u"turn_finished"_s, session(SessionState::Working)));
     }
 
     void theSameMatter()

@@ -11,8 +11,8 @@ class NoticeMarksTest {
 
     private fun notice(id: Long, kind: String, time: Instant? = now, session: String = "claude:1") = Notice(id, kind, time, session)
 
-    private fun session(state: SessionState, status: StatusKind = StatusKind.Unknown) =
-        Session("claude:1", state = state, status = SessionStatus(status))
+    private fun session(state: SessionState, work: WorkKind? = null) =
+        Session("claude:1", state = state, work = work?.let { WorkStatus(it) })
 
     private fun marks(vararg notices: Notice) = notices.fold(NoticeMarks()) { all, notice -> all.with(notice, now) }
 
@@ -83,10 +83,10 @@ class NoticeMarksTest {
     /** Checks that no status tells of say nothing of when they are over. */
     @Test
     fun failedChecks() {
-        val fine = session(SessionState.Finished, StatusKind.ReadyToMerge)
+        val fine = session(SessionState.Finished, WorkKind.ReadyToMerge)
         val untold = marks(notice(1, "ci_failed")).lookedAt("claude:1", fine)
         assertEquals(1L, untold.shown())
-        val told = untold.lookedAt("claude:1", session(SessionState.Finished, StatusKind.PullBlocked))
+        val told = untold.lookedAt("claude:1", session(SessionState.Finished, WorkKind.PullBlocked))
         assertEquals(1L, told.shown())
         assertNull(told.lookedAt("claude:1", fine).shown())
     }

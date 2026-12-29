@@ -141,9 +141,9 @@ QString askedText(const QString &reason, const QString &question)
     return question;
 }
 
-QString statusReason(const SessionStatus &status)
+QString statusReason(const WorkStatus &status)
 {
-    using Reason = SessionStatus::Reason;
+    using Reason = WorkStatus::Reason;
     const auto why = [&status]() -> QString {
         switch (status.reason) {
         case Reason::ChecksFailed:
@@ -152,18 +152,6 @@ QString statusReason(const SessionStatus &status)
             return words("conflict");
         case Reason::ChangesRequested:
             return words("changes requested");
-        case Reason::Queue:
-            return words("in the merge queue");
-        case Reason::Checks:
-            return words("waits on its checks");
-        case Reason::Review:
-            return words("waits on a review");
-        case Reason::Forge:
-            return words("not known yet whether it can be merged");
-        case Reason::Open:
-            return words("open");
-        case Reason::Draft:
-            return words("a draft");
         case Reason::NoPull:
             return words("no pull request");
         case Reason::NotPushed:

@@ -32,10 +32,10 @@ import Testing
     static func cases() throws -> [SharedCase] { try files.flatMap { try SharedCases.of($0, keys: ["session"]) } }
 
     @Test(arguments: try cases())
-    func saysWhoseMoveItIs(_ one: SharedCase) {
+    func saysWhatItDoes(_ one: SharedCase) {
         let session = Session(json: one.input.object("session"))
         var said: JSONObject = ["status": .object(session.status.json), "depends_on_me": .bool(session.dependsOnMe)]
-        said["status_after_work"] = session.statusAfterWork.map { .object($0.json) }
+        said["work"] = session.work.map { .object($0.json) }
         one.expect(.object(said))
     }
 }

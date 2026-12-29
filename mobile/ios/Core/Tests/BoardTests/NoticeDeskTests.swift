@@ -180,7 +180,7 @@ import Testing
         let desk = follow()
         change("claude:2") {
             $0.state = .finished
-            $0.status = SessionStatus(.readyToMerge)
+            $0.work = WorkStatus(.readyToMerge)
         }
         // The system may still say what was there before, which is settled.
         let old = CollectorNotice(collector: home, notice: Notice(id: 1, kind: "needs_input", sessionId: "claude:2"))
@@ -249,14 +249,14 @@ import Testing
         #expect(system.notices.count == 1)
         change("claude:2") {
             $0.state = .finished
-            $0.status = SessionStatus(.pullBlocked)
+            $0.work = WorkStatus(.pullBlocked)
         }
         tell(2, "claude:2", "ci_failed")
         try await told("claude:2 ci_failed", "claude:2 ci_failed")
         try await settle()
         #expect(system.notices.count == 1)
         // The status told of this one, and tells when it is over.
-        change("claude:2") { $0.status = SessionStatus(.readyToMerge) }
+        change("claude:2") { $0.work = WorkStatus(.readyToMerge) }
         try await shows()
         tell(3, "claude:2", "ci_failed")
         try await shows("claude:2 ci_failed")

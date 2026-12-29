@@ -17,11 +17,12 @@ public enum Texts {
 
     public static func state(_ state: SessionState) -> String {
         switch state {
-        case .idle, .finished: "Idle"  // a finished turn asked nothing
+        case .idle: "Idle"
         case .working: "Working"
-        case .needsInput: "Needs input"
+        case .needsInput: "Needs you"
         case .background: "Background"
-        case .error: "Error"
+        case .finished: "Finished"
+        case .error: "Failed"
         case .ended: "Ended"
         case .unknown: "Unknown"
         }
@@ -38,54 +39,33 @@ public enum Texts {
 
     public static func status(_ kind: StatusKind) -> String {
         switch kind {
-        case .needsYou: "Needs you"
-        case .pullBlocked: "PR blocked"
-        case .readyToMerge: "Ready to merge"
-        case .yourTurn: "Draft or no checks"
-        case .notLanded: "Not landed"
-        case .setAside: "Set aside"
-        case .readyToArchive: "Ready to archive"
-        case .merged: "Merged"
+        case .needsYou: state(.needsInput)
+        case .failed: state(.error)
+        case .working: state(.working)
+        case .background: state(.background)
         case .waiting: "Waiting"
-        case .working: "Working"
-        case .idle: "Idle"
-        case .ended: "Ended"
-        case .unknown: "Unknown"
+        case .finished: state(.finished)
+        case .idle: state(.idle)
+        case .setAside: "Set aside"
+        case .ended: state(.ended)
+        case .unknown: state(.unknown)
         }
     }
 
-    /// Of one session. It only says how the pull request stands, and asks for nothing.
-    public static func status(_ status: SessionStatus) -> String {
-        switch (status.kind, status.reason) {
-        case (.yourTurn, .draft): "Draft PR"
-        case (.yourTurn, .open): "PR has no checks"
-        default: self.status(status.kind)
-        }
-    }
-
-    /// The status, or the state in place of "Needs you" and "Working", which say less.
+    /// The status, or that it is a guess.
     public static func badge(_ session: Session) -> String {
-        switch session.status.kind {
-        case .needsYou, .working: state(session)
-        default: status(session.status)
-        }
+        session.status.kind == .needsYou ? state(session) : status(session.status.kind)
     }
 
-    /// What a status is about: "#8: conflict", "cart: not pushed". Empty when its name says it all.
-    public static func reason(_ status: SessionStatus) -> String {
-        let what = status.pull.isEmpty ? status.branch : pullNumber(status.pull)
+    /// What its work waits for: "#8: conflict", "cart: not pushed". Empty when its name says it all.
+    public static func reason(_ work: WorkStatus) -> String {
+        let what = work.pull.isEmpty ? work.branch : pullNumber(work.pull)
         let why =
-            switch status.reason {
+            switch work.reason {
             case .notSaid: ""
             case .checksFailed: "a check failed"
             case .conflict: "conflict"
             case .changesRequested: "changes requested"
-            case .queue: "in the merge queue"
-            case .checks: "waits on its checks"
-            case .review: "waits on a review"
-            case .forge: "not known yet whether it can be merged"
-            case .open: "open"
-            case .draft: "a draft"
             case .noPull: "no pull request"
             case .notPushed: "not pushed"
             }

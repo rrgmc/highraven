@@ -42,9 +42,9 @@ private slots:
 
         // A further level has headings in them, which close and open as ever.
         begin({{"group", QJsonArray{"project", "state"}}, {"group_tab", "project=example%2Fshop"}});
-        QCOMPARE(shown(), (QStringList{"Needs input", "First", "Working", "Second"}));
-        clickRow("Needs input");
-        QCOMPARE(shown(), (QStringList{"Needs input", "Working", "Second"}));
+        QCOMPARE(shown(), (QStringList{"Needs you", "First", "Working", "Second"}));
+        clickRow("Needs you");
+        QCOMPARE(shown(), (QStringList{"Needs you", "Working", "Second"}));
         // Other groups begin with the first one.
         clickTab(1);
         begin({{"group", QJsonArray{"state"}}});
@@ -76,7 +76,7 @@ private slots:
         QMenu menu;
         sessions()->fillMenu(&menu, {});
         actionOf(menu, "Collapse All Groups")->trigger();
-        QCOMPARE(shown(), (QStringList{"Needs input", "Working"}));
+        QCOMPARE(shown(), (QStringList{"Needs you", "Working"}));
     }
 
     void theChosenOneIsSaved()
@@ -105,7 +105,7 @@ private slots:
         QCOMPARE(tabs(), QStringList{"Working"});
         QCOMPARE(shown().size(), 3);
         live->board().apply({two->question(live->now(), "Which?")});
-        QCOMPARE(tabs(), (QStringList{"Needs input", "Working"}));
+        QCOMPARE(tabs(), (QStringList{"Needs you", "Working"}));
         QCOMPARE(shown(), QStringList{"Second"});
         QVERIFY(saved.isEmpty()); // the user did nothing
 

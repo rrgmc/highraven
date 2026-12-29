@@ -221,7 +221,7 @@ SessionTimeline SessionTimeline::fromBase(const QJsonObject &base)
     timeline.m_session = Session::fromJson(base.value("session"_L1).toObject());
     // Worked out when it is asked for, and never kept.
     timeline.m_session.status = {};
-    timeline.m_session.statusAfterWork.reset();
+    timeline.m_session.work.reset();
     timeline.m_asked = base.value("asked"_L1).toBool();
     timeline.m_stateEventId = base.value("state_event_id"_L1).toString();
     timeline.m_askEventId = base.value("ask_event_id"_L1).toString();
@@ -781,8 +781,8 @@ bool SessionTimeline::asksTheSame(const Event &event) const
 
 bool SessionTimeline::leavesItOpen(const Event &event) const
 {
-    if (!m_held || event.type != EventType::TurnEnd || !event.subagentId.isEmpty() ||
-        event.needs || event.offersArchive || event.stopReason == "error"_L1)
+    if (!m_held || event.type != EventType::TurnEnd || !event.subagentId.isEmpty() || event.needs ||
+        event.offersArchive || event.stopReason == "error"_L1)
         return false;
     // Only one that a turn ended with. An approval and a subagent's question have events of their
     // own, which may have been missed.

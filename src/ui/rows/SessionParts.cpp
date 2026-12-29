@@ -136,10 +136,10 @@ void sortByImportance(std::vector<RepoLine> &lines)
             std::ranges::any_of(
                 line.pulls,
                 [](const PullStatus &pull) { return pull.isOpen() && isRunning(pull.checks); }) ||
-            (line.status &&
-             ((line.status->commit && isRunning(line.status->commit->checks)) ||
-              std::ranges::any_of(line.status->tags,
-                                  [](const TagStatus &tag) { return isRunning(tag.checks); })));
+            (line.status && ((line.status->commit && isRunning(line.status->commit->checks)) ||
+                             std::ranges::any_of(line.status->tags, [](const TagStatus &tag) {
+                                 return isRunning(tag.checks);
+                             })));
         const bool isOpen = std::ranges::any_of(line.pulls, &PullStatus::isOpen);
         return runs ? 0 : line.isActive ? 1 : isOpen ? 2 : 3;
     };
@@ -1287,10 +1287,10 @@ std::vector<SessionParts::Tag> SessionParts::tagsOf(const Session &session)
         tags.push_back({tr("possibly stuck"),
                         session.isLeftOut() ? rowcolors::neutral : rowcolors::attention,
                         tr("Nothing has come from it for a while."), false});
-    // The second badge says it already, while the session is at work.
-    const bool isSaid = session.statusAfterWork &&
-                        session.statusAfterWork->reason == SessionStatus::Reason::ChecksFailed;
-    if (hasFailingChecks(session.forge) && !isSaid)
+    // While the session goes on it may see to it, and the chip of the pull request says it.
+    const bool isUnderWay = session.work && !session.work->isLeft &&
+                            session.work->reason == WorkStatus::Reason::ChecksFailed;
+    if (hasFailingChecks(session.forge) && !isUnderWay)
         tags.push_back({tr("checks failing"), rowcolors::bad, failingToolTip(session), false});
     if (session.stale)
         tags.push_back({tr("stale"), rowcolors::neutral,
@@ -1384,25 +1384,21 @@ QColor SessionParts::statusColor(const Session &session)
     using Kind = SessionStatus::Kind;
     const Kind kind = session.status.kind;
     // What does not count is not to stand out.
-    if (kind == Kind::NeedsYou && session.isLeftOut())
+    if ((kind == Kind::NeedsYou || kind == Kind::Failed) && session.isLeftOut())
         return rowcolors::neutral;
-    // These two have states of different colors.
-    return kind == Kind::NeedsYou || kind == Kind::Working ? colorOf(session.state) : colorOf(kind);
+    return colorOf(kind);
 }
 
 bool SessionParts::isBlocked(const Session &session)
 {
-    if (session.status.kind == SessionStatus::Kind::PullBlocked)
-        return true;
-    // A failed check counts as much, unless it waits beside the work.
-    return hasFailingChecks(session.forge) &&
-           !(session.statusAfterWork &&
-             session.statusAfterWork->kind == SessionStatus::Kind::PullBlocked);
+    if (session.work && session.work->kind == WorkStatus::Kind::PullBlocked)
+        return session.work->isLeft;
+    return hasFailingChecks(session.forge); // such as of a tag
 }
 
 Symbol SessionParts::statusSymbol(const Session &session)
 {
-    return texts::status(session) == texts::state(session) ? Symbol::Circle : Symbol::Square;
+    return session.isSetAside() ? Symbol::Square : Symbol::Circle;
 }
 
 bool SessionParts::isBusy(const Session &session)
@@ -1424,7 +1420,6 @@ void SessionParts::addStatus(RowLine &line, const Session &session, Time now, Ag
     // One that says the same as the state shows as that.
     const bool isAlone = (saysMore ? look.status : look.state) == Mark::Symbol;
     const bool isStateAlone = state == AgentState::Dot || look.state == Mark::Symbol;
-    const bool isAfterWorkAlone = state == AgentState::Dot || look.status == Mark::Symbol;
     const auto addReported = [&] {
         if (!saysMore || marks == Marks::Status)
             return;
@@ -1432,7 +1427,8 @@ void SessionParts::addStatus(RowLine &line, const Session &session, Time now, Ag
         const QColor reported = session.isLeftOut() && !SessionParts::isBusy(session) &&
                                         session.state != SessionState::Background
                                     ? rowcolors::neutral
-                                    : colorOf(session.state);
+                                : session.isSetAside() ? colorOf(session.state)
+                                                       : colorOf(session.status.kind);
         if (RowPart *part = isStateAlone
                                 ? (isBusy ? line.busy(reported, dotSize(look))
                                           : line.dot(reported, Symbol::Circle, dotSize(look)))
@@ -1458,52 +1454,25 @@ void SessionParts::addStatus(RowLine &line, const Session &session, Time now, Ag
         }
     };
 
-    const auto addBeside = [&] {
-        if (marks != Marks::State)
-            addAfterWork(line, session, now, state, look);
-    };
-
     // The symbols, the state's first, and then the labels.
     if (isStateAlone)
         addReported();
     if (isAlone)
         addOwn();
-    if (isAfterWorkAlone)
-        addBeside();
     if (!isAlone)
         addOwn();
-    if (!isAfterWorkAlone)
-        addBeside();
     if (!isStateAlone)
         addReported();
 }
 
-void SessionParts::addAfterWork(RowLine &line, const Session &session, Time now, AgentState state,
-                                const SymbolLook &look)
+QString SessionParts::troubleText(const WorkStatus &work)
 {
-    using Mark = SessionLook::Mark;
-    if (!session.statusAfterWork)
-        return;
-    const QColor color = colorOf(session.statusAfterWork->kind);
-    const QString text = texts::status(*session.statusAfterWork);
-    const bool isAlone = state == AgentState::Dot || look.status == Mark::Symbol;
-    RowPart *part =
-        isAlone ? line.dot(color, Symbol::Square, dotSize(look)) : line.outlineBadge(text, color);
-    if (!part)
-        return;
-    part->isOutline = true;
-    part->toolTip = afterWorkToolTip(session, now);
-    if (look.status == Mark::Symbol) // it stands for the label
-        part->toolTip.prepend(text + u'\n');
-}
-
-QString SessionParts::troubleText(const SessionStatus &status)
-{
-    using Reason = SessionStatus::Reason;
-    const QString pull = u'#' + status.pull.section(u'/', -1);
-    switch (status.kind) {
-    case SessionStatus::Kind::PullBlocked:
-        switch (status.reason) {
+    using Kind = WorkStatus::Kind;
+    using Reason = WorkStatus::Reason;
+    const QString pull = u'#' + work.pull.section(u'/', -1);
+    switch (work.kind) {
+    case Kind::PullBlocked:
+        switch (work.reason) {
         case Reason::ChecksFailed:
             return tr("A check of %1 failed.").arg(pull);
         case Reason::Conflict:
@@ -1513,50 +1482,17 @@ QString SessionParts::troubleText(const SessionStatus &status)
         default:
             return tr("%1 is blocked.").arg(pull);
         }
-    case SessionStatus::Kind::ReadyToMerge:
+    case Kind::ReadyToMerge:
         return tr("%1 is ready to merge.").arg(pull);
-    case SessionStatus::Kind::YourTurn:
-        return status.reason == Reason::Draft ? tr("%1 is a draft.").arg(pull)
-                                              : tr("%1 has no check that passed.").arg(pull);
-    case SessionStatus::Kind::NotLanded:
-        return status.reason == Reason::NotPushed
-                   ? tr("%1 has work that is not pushed.").arg(status.branch)
-                   : tr("%1 has work that no pull request has.").arg(status.branch);
-    default:
-        return {};
+    case Kind::NotLanded:
+        return work.reason == Reason::NotPushed
+                   ? tr("%1 has work that is not pushed.").arg(work.branch)
+                   : tr("%1 has work that no pull request has.").arg(work.branch);
+    case Kind::Merged:
+    case Kind::Unknown:
+        break;
     }
-}
-
-QString SessionParts::afterWorkToolTip(const Session &session, Time now)
-{
-    if (!session.statusAfterWork)
-        return {};
-    const SessionStatus &trouble = *session.statusAfterWork;
-    const QString what = troubleText(trouble);
-    if (session.status.kind == SessionStatus::Kind::NeedsYou || session.isSetAside()) {
-        return what + u' ' +
-               tr("The session waits for you first, and may see to it once it goes on.");
-    }
-    // It asks for nothing, so no more is said of it.
-    if (trouble.kind == SessionStatus::Kind::YourTurn) {
-        return what + u' ' +
-               (isAtWork(session) ? tr("The session is still at work.")
-                                  : tr("The session stopped at %1 and may still go on with it.")
-                                        .arg(texts::moment(session.stateSince, now)));
-    }
-    if (isAtWork(session)) {
-        const QString may = trouble.kind == SessionStatus::Kind::PullBlocked
-                                ? tr("The session is still at work and may fix it.")
-                                : tr("The session is still at work and may see to it.");
-        return what + u' ' + may + u' ' +
-               tr("If it is still there a minute after the session stops, it becomes "
-                  "the session's status.");
-    }
-    // Within a minute of its stop, as the collector counts it.
-    return what + u' ' +
-           tr("The session stopped at %1 and may still go on with it. If it is still there a "
-              "minute after that, it becomes the session's status.")
-               .arg(texts::moment(session.stateSince, now));
+    return {};
 }
 
 QString SessionParts::askedLine(const Needs &needs)
@@ -1811,8 +1747,7 @@ QColor SessionParts::progressColor(int percent, bool isOld)
     return isOld ? rowcolors::neutral : percent == 100 ? rowcolors::good : rowcolors::busy;
 }
 
-RowPart SessionParts::stepsBar(const ShownProgress &shown, bool isBusy,
-                               const StepsBarLook &look)
+RowPart SessionParts::stepsBar(const ShownProgress &shown, bool isBusy, const StepsBarLook &look)
 {
     const auto pale = [](QColor color, float alpha) {
         color.setAlphaF(alpha);
@@ -2041,7 +1976,7 @@ QString SessionParts::noWindow(const Session &session)
                : QString();
 }
 
-QString SessionParts::idleToolTip(const Session &session, Time now)
+QString SessionParts::restToolTip(const Session &session, Time now)
 {
     if (!isSet(session.stateSince))
         return texts::state(session);
@@ -2053,38 +1988,20 @@ QString SessionParts::idleToolTip(const Session &session, Time now)
                      : tr("Opened %1 ago, no prompt yet").arg(texts::duration(seconds));
     }
     const QString since = texts::moment(session.stateSince, now);
-    QString text =
-        isNew ? tr("Idle since its last reply at %1").arg(since)
-              : tr("Idle for %1, since its last reply at %2").arg(texts::duration(seconds), since);
+    QString text = isNew ? tr("Finished just now, at %1").arg(since)
+                         : tr("Finished %1 ago, at %2").arg(texts::duration(seconds), since);
     if (session.times.worked > 0)
         text += u' ' + tr("(worked %1)").arg(texts::duration(session.times.worked));
     return text;
 }
 
-QString SessionParts::leftToolTip(const Session &session, Time now)
-{
-    const QString what = troubleText(session.status);
-    if (what.isEmpty() || isAtWork(session) || !isSet(session.stateSince))
-        return {};
-    // A finished turn is a stop; any other state says more by itself.
-    const SessionState state = asSeen(session.state);
-    if (state != SessionState::Idle && state != SessionState::Ended)
-        return {};
-    const qint64 seconds = std::max<qint64>(
-        0, std::chrono::duration_cast<std::chrono::seconds>(now - session.stateSince).count());
-    const QString ago =
-        seconds < 60 ? tr("just now") : tr("%1 ago").arg(texts::age(session.stateSince, now));
-    return what + u' ' +
-           (state == SessionState::Ended ? tr("The session ended %1 and left it.").arg(ago)
-                                         : tr("The session stopped %1 and left it.").arg(ago));
-}
-
 QString SessionParts::statusToolTip(const Session &session, Time now)
 {
-    QStringList lines{
-        asSeen(session.state) == SessionState::Idle
-            ? idleToolTip(session, now)
-            : tr("%1 since %2").arg(texts::state(session), texts::fullMoment(session.stateSince))};
+    const bool rests =
+        session.state == SessionState::Idle || session.state == SessionState::Finished;
+    const QString what = session.isSetAside() ? texts::state(session) : texts::status(session);
+    QStringList lines{rests ? restToolTip(session, now)
+                            : tr("%1 since %2").arg(what, texts::fullMoment(session.stateSince))};
     if (session.state == SessionState::Background) {
         if (const QString waits =
                 texts::background(session.subagents, session.waitPr, session.background);
@@ -2095,15 +2012,16 @@ QString SessionParts::statusToolTip(const Session &session, Time now)
         lines[0] += u" · "_s + failure;
     if (session.state == SessionState::Finished && session.stopReason == "cancelled"_L1)
         lines[0] += u" · "_s + tr("You stopped it");
-    const QString status = texts::status(session);
-    const QString why = statusReason(session.status);
-    if (const QString left = leftToolTip(session, now); !left.isEmpty())
-        lines.prepend(left);
-    if (status != texts::state(session) || !why.isEmpty())
-        lines.prepend(why.isEmpty() ? status : status + u" · "_s + why);
+    if (session.isSetAside())
+        lines.prepend(texts::status(session));
+    // How its work stands is no part of the status, so only what it left is said here.
+    if (session.work && session.work->isLeft) {
+        if (const QString left = troubleText(*session.work); !left.isEmpty())
+            lines << left;
+    }
     if (session.isSetAside())
         lines << tr("It counts again when it asks something new.");
-    if (session.status.kind == SessionStatus::Kind::ReadyToArchive) {
+    if (session.state == SessionState::Finished && session.offersArchive) {
         lines << tr("It says that nothing is left to do, and offers to archive itself in %1.")
                      .arg(texts::app(session.agent));
     }

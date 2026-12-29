@@ -572,7 +572,7 @@ void ViewCasesTest::writesShortTexts()
         QVERIFY(kind);
         written = texts::status(*kind);
     } else if (what == "reason"_L1) {
-        written = statusReason(SessionStatus::fromJson(input.value("status"_L1).toObject()));
+        written = statusReason(WorkStatus::fromJson(input.value("status"_L1).toObject()));
     } else if (what == "badge"_L1) {
         written = texts::status(Session::fromJson(input.value("session"_L1).toObject()));
     } else if (what == "background"_L1) {

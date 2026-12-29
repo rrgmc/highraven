@@ -62,7 +62,7 @@ extension WindowTests {
             look.branches = .upTo2
             let text = try await Spoken.text(of: LayoutPreview(look: look, rows: RowsLook()), height: 900)
             for part in [
-                "Needs input", "Account: work", "Machine: air", "PR blocked", "#41 conflict",
+                "Needs you", "Account: work", "Machine: air", "Finished", "#41 conflict",
                 "and 5 more, 2 with a problem",
             ] {
                 #expect(text.contains(part), "\(part) in \(text)")

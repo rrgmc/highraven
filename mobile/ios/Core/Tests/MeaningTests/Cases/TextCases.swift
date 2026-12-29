@@ -36,7 +36,7 @@ import Testing
         "state": Text("state") { Texts.state(try #require(SessionState(rawValue: $0.text("state")))) },
         "status": Text("kind") { Texts.status(try #require(StatusKind(rawValue: $0.text("kind")))) },
         "badge": Text("session") { Texts.badge(Session(json: $0.object("session"))) },
-        "reason": Text("status") { Texts.reason(SessionStatus(json: $0.object("status"))) },
+        "reason": Text("status") { Texts.reason(WorkStatus(json: $0.object("status"))) },
         "background": Text("subagents", "wait_pr", "background") {
             Texts.background(
                 subagents: $0.int("subagents"), waitPr: $0.text("wait_pr"), background: $0.flag("background"))

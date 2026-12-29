@@ -69,9 +69,9 @@ class ViewList(
         /** What needs me first, by status, without what is over (docs/mobile.md, "Views"). */
         fun nowView(name: String): View {
             val settings = SessionListSettings(
-                filter = SessionFilter(status = SessionFilter.Field(exclude = listOf(StatusKind.Merged.wire, StatusKind.Ended.wire))),
+                filter = SessionFilter(status = SessionFilter.Field(exclude = listOf(StatusKind.Ended.wire))),
                 group = listOf(GroupLevel.Status),
-                collapsed = listOf("${GroupLevel.Status.wire}=${StatusKind.Idle.wire}"),
+                collapsed = listOf(StatusKind.Finished, StatusKind.Idle).map { "${GroupLevel.Status.wire}=${it.wire}" },
             )
             return View("now", name, View.SESSIONS, settings.toJson())
         }

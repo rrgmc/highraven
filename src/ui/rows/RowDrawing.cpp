@@ -20,7 +20,6 @@ namespace
 
 constexpr int kEdge = 3; // at the left of a row
 constexpr int kBadgePadding = 5;
-constexpr int kOutlinePadding = 4;
 constexpr int kBusyGap = 4; // after the dot of a badge
 constexpr int kPillPadding = 7;
 constexpr int kPillIconGap = 3;
@@ -173,7 +172,8 @@ QColor colorOf(SessionState state)
         return {0x0d, 0x94, 0x88};
     case SessionState::Error:
         return rowcolors::bad;
-    case SessionState::Finished: // reads as idle
+    case SessionState::Finished:
+        return rowcolors::good;
     case SessionState::Idle:
     case SessionState::Ended:
     case SessionState::Unknown:
@@ -188,20 +188,16 @@ QColor colorOf(SessionStatus::Kind kind)
     switch (kind) {
     case Kind::NeedsYou:
         return colorOf(SessionState::NeedsInput);
-    case Kind::PullBlocked:
-        return rowcolors::bad;
-    case Kind::ReadyToMerge:
-    case Kind::YourTurn:
-        return rowcolors::good;
-    case Kind::NotLanded:
-        return rowcolors::unlanded;
-    case Kind::ReadyToArchive: // it is done, as a merged one is
-    case Kind::Merged:
-        return rowcolors::merged;
-    case Kind::Waiting:
-        return colorOf(SessionState::Background);
+    case Kind::Failed:
+        return colorOf(SessionState::Error);
     case Kind::Working:
         return colorOf(SessionState::Working);
+    case Kind::Background:
+        return colorOf(SessionState::Background);
+    case Kind::Waiting:
+        return rowcolors::waiting;
+    case Kind::Finished:
+        return colorOf(SessionState::Finished);
     case Kind::SetAside: // it is not to stand out
     case Kind::Idle:
     case Kind::Ended:
@@ -289,23 +285,6 @@ RowPart *RowLine::placeBadge(const QString &text, const QColor &color, bool from
     part.color = color;
     return place(std::move(part), badgeWidth(text),
                  std::min(m_height, m_style.metrics(Look::Small).height() + 2), fromRight);
-}
-
-int RowLine::outlineBadgeWidth(const QString &text) const
-{
-    return m_style.width(text, Look::Small) + 2 * kOutlinePadding;
-}
-
-RowPart *RowLine::outlineBadge(const QString &text, const QColor &color)
-{
-    RowPart part;
-    part.kind = RowPart::Kind::Badge;
-    part.text = text;
-    part.look = Look::Small;
-    part.color = color;
-    part.isOutline = true;
-    return place(std::move(part), outlineBadgeWidth(text),
-                 std::min(m_height, m_style.metrics(Look::Small).height() - 1));
 }
 
 int RowLine::solidBadgeWidth(const QString &text) const
@@ -551,10 +530,9 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
                       part.isRight ? Qt::AlignRight : Qt::AlignLeft);
             break;
         case RowPart::Kind::Badge: {
-            if (part.isGuess || part.isOutline) {
+            if (part.isGuess) {
                 QPen pen(style.inked(part.color), 1);
-                if (part.isGuess)
-                    pen.setDashPattern({3, 2});
+                pen.setDashPattern({3, 2});
                 painter.setPen(pen);
                 painter.setBrush(Qt::NoBrush);
                 painter.drawRoundedRect(QRectF(rect).adjusted(0.5, 0.5, -0.5, -0.5), 4, 4);
@@ -563,7 +541,7 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
                 painter.setBrush(part.isSolid ? part.color : style.fill(part.color));
                 painter.drawRoundedRect(rect, 4, 4);
             }
-            const int padding = (part.isOutline ? kOutlinePadding : kBadgePadding) - 1;
+            const int padding = kBadgePadding - 1;
             const int before = part.isBusy ? RowLine::kDot + kBusyGap : 0;
             if (part.isBusy) {
                 const QRectF dot(rect.x() + kBadgePadding,
@@ -572,8 +550,7 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
                 paintBusy(painter, dot, style.inked(part.color));
             }
             paintText(painter, part, rect.adjusted(padding + before, 0, -padding, 0), style,
-                      part.isSolid ? QColor(Qt::white) : style.inked(part.color),
-                      Qt::AlignHCenter);
+                      part.isSolid ? QColor(Qt::white) : style.inked(part.color), Qt::AlignHCenter);
             break;
         }
         case RowPart::Kind::Icon:

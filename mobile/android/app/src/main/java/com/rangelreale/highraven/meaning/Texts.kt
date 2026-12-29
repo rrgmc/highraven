@@ -31,11 +31,12 @@ object Texts {
     fun project(name: String): String = name.trimEnd('/').substringAfterLast('/').ifEmpty { name }
 
     fun state(state: SessionState): String = when (state) {
-        SessionState.Idle, SessionState.Finished -> "Idle" // a finished turn asked nothing
+        SessionState.Idle -> "Idle"
         SessionState.Working -> "Working"
-        SessionState.NeedsInput -> "Needs input"
+        SessionState.NeedsInput -> "Needs you"
         SessionState.Background -> "Background"
-        SessionState.Error -> "Error"
+        SessionState.Finished -> "Finished"
+        SessionState.Error -> "Failed"
         SessionState.Ended -> "Ended"
         SessionState.Unknown -> "Unknown"
     }
@@ -47,52 +48,32 @@ object Texts {
         if (entry.isInferred && entry.state == SessionState.NeedsInput) MAY_NEED_YOU else state(entry.state)
 
     fun status(kind: StatusKind): String = when (kind) {
-        StatusKind.NeedsYou -> "Needs you"
-        StatusKind.PullBlocked -> "PR blocked"
-        StatusKind.ReadyToMerge -> "Ready to merge"
-        StatusKind.YourTurn -> "Draft or no checks"
-        StatusKind.NotLanded -> "Not landed"
-        StatusKind.SetAside -> "Set aside"
-        StatusKind.ReadyToArchive -> "Ready to archive"
-        StatusKind.Merged -> "Merged"
+        StatusKind.NeedsYou -> state(SessionState.NeedsInput)
+        StatusKind.Failed -> state(SessionState.Error)
+        StatusKind.Working -> state(SessionState.Working)
+        StatusKind.Background -> state(SessionState.Background)
         StatusKind.Waiting -> "Waiting"
-        StatusKind.Working -> "Working"
-        StatusKind.Idle -> "Idle"
-        StatusKind.Ended -> "Ended"
-        StatusKind.Unknown -> "Unknown"
+        StatusKind.Finished -> state(SessionState.Finished)
+        StatusKind.Idle -> state(SessionState.Idle)
+        StatusKind.SetAside -> "Set aside"
+        StatusKind.Ended -> state(SessionState.Ended)
+        StatusKind.Unknown -> state(SessionState.Unknown)
     }
 
-    /** Of one session. It only says how the pull request stands, and asks for nothing. */
-    fun status(status: SessionStatus): String = when {
-        status.kind != StatusKind.YourTurn -> status(status.kind)
-        status.reason == StatusReason.Draft -> "Draft PR"
-        status.reason == StatusReason.Open -> "PR has no checks"
-        else -> status(status.kind)
-    }
+    /** The status, or that it is a guess. */
+    fun badge(session: Session): String =
+        if (session.status.kind == StatusKind.NeedsYou) state(session) else status(session.status.kind)
 
-    /** The status, or the state in place of "Needs you" and "Working", which say less. */
-    fun badge(session: Session): String = when (session.status.kind) {
-        StatusKind.NeedsYou, StatusKind.Working ->
-            state(session)
-        else -> status(session.status)
-    }
-
-    /** What a status is about: "#8: conflict", "cart: not pushed". Empty when its name says it all. */
-    fun reason(status: SessionStatus): String {
-        val what = if (status.pull.isEmpty()) status.branch else pullNumber(status.pull)
-        val why = when (status.reason) {
-            StatusReason.None -> ""
-            StatusReason.ChecksFailed -> "a check failed"
-            StatusReason.Conflict -> "conflict"
-            StatusReason.ChangesRequested -> "changes requested"
-            StatusReason.Queue -> "in the merge queue"
-            StatusReason.Checks -> "waits on its checks"
-            StatusReason.Review -> "waits on a review"
-            StatusReason.Forge -> "not known yet whether it can be merged"
-            StatusReason.Open -> "open"
-            StatusReason.Draft -> "a draft"
-            StatusReason.NoPull -> "no pull request"
-            StatusReason.NotPushed -> "not pushed"
+    /** What its work waits for: "#8: conflict", "cart: not pushed". Empty when its name says it all. */
+    fun reason(work: WorkStatus): String {
+        val what = if (work.pull.isEmpty()) work.branch else pullNumber(work.pull)
+        val why = when (work.reason) {
+            WorkReason.None -> ""
+            WorkReason.ChecksFailed -> "a check failed"
+            WorkReason.Conflict -> "conflict"
+            WorkReason.ChangesRequested -> "changes requested"
+            WorkReason.NoPull -> "no pull request"
+            WorkReason.NotPushed -> "not pushed"
         }
         return listOf(what, why).filter { it.isNotEmpty() }.joinToString(": ")
     }

@@ -15,9 +15,6 @@ public enum SessionState: String, CaseIterable, Sendable {
     case ended
     /// Also a state that only a newer collector knows.
     case unknown
-
-    /// As it reads to me: a finished turn asked nothing, so it is idle too.
-    public var asSeen: SessionState { self == .finished ? .idle : self }
 }
 
 public enum TitleSource: String, Sendable {
@@ -416,10 +413,10 @@ public struct Session: Hashable, Sendable, Identifiable {
     public var seenUntil: Instant?
     /// What the collector's watcher cannot read of it.
     public var unreadable: [String] = []
-    /// Whose move it is.
+    /// What it is doing.
     public var status = SessionStatus()
-    /// What its pull requests or branch wait for, beside the status.
-    public var statusAfterWork: SessionStatus?
+    /// How its pull requests or its branch stand. Nil when there is nothing to do or to tell.
+    public var work: WorkStatus?
     /// The ID of what it needs me for. Empty when it does not.
     public var wait = ""
     /// How much I let it disturb me. Nil for the default level.
@@ -493,8 +490,8 @@ public struct Session: Hashable, Sendable, Identifiable {
         seenUntil = json.time("seen_until")
         unreadable = json.texts("unreadable")
         status = SessionStatus(json: json.object("status"))
-        let after = SessionStatus(json: json.object("status_after_work"))
-        statusAfterWork = after.kind == .unknown ? nil : after
+        let stands = WorkStatus(json: json.object("work"))
+        work = stands.kind == .unknown ? nil : stands
         wait = json.text("wait")
         attention = json.objectOrNil("attention").map(SessionAttention.init(json:))
         switches = json.texts("switches").distinct { $0 }
@@ -571,7 +568,7 @@ public struct Session: Hashable, Sendable, Identifiable {
         json.say("seen_until", seenUntil)
         json.say("unreadable", unreadable)
         json["status"] = status.kind == .unknown ? nil : .object(status.json)
-        json["status_after_work"] = statusAfterWork.map { .object($0.json) }
+        json["work"] = work.map { .object($0.json) }
         json.say("wait", wait)
         json["attention"] = attention.map { .object($0.json) }
         json.say("switches", switches)

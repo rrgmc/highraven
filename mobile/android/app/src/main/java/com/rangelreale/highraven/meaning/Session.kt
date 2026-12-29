@@ -25,10 +25,6 @@ enum class SessionState(override val wire: String) : Named {
 
     /** Also a state that only a newer collector knows. */
     Unknown("unknown"),
-    ;
-
-    /** As it reads to me: a finished turn asked nothing, so it is idle too. */
-    val asSeen: SessionState get() = if (this == Finished) Idle else this
 }
 
 enum class TitleSource(override val wire: String) : Named { None(""), Prompt("prompt"), Custom("custom") }
@@ -389,10 +385,10 @@ data class Session(
     val seenUntil: Instant? = null,
     /** What the collector's watcher cannot read of it. */
     val unreadable: List<String> = emptyList(),
-    /** Whose move it is. Worked out from the state when its kind is not known here. */
+    /** What it is doing. Worked out from the state when its kind is not known here. */
     val status: SessionStatus = SessionStatus(),
-    /** What its pull requests or branch wait for, beside the status. */
-    val statusAfterWork: SessionStatus? = null,
+    /** How its pull requests or its branch stand. Null when there is nothing to do or to tell. */
+    val work: WorkStatus? = null,
     /** The ID of what it needs me for. Empty when it does not. */
     val wait: String = "",
     /** Possibly. */
@@ -553,7 +549,7 @@ data class Session(
         say("seen_until", seenUntil)
         say("unreadable", jsonTexts(unreadable))
         if (status.kind != StatusKind.Unknown) put("status", status.toJson())
-        if (statusAfterWork != null) put("status_after_work", statusAfterWork.toJson())
+        if (work != null) put("work", work.toJson())
         say("wait", wait)
         say("stuck", isStuck)
         say("stale", isStale)
@@ -626,8 +622,7 @@ data class Session(
                 seenUntil = json.time("seen_until"),
                 unreadable = json.texts("unreadable"),
                 status = SessionStatus.fromJson(json.obj("status")),
-                statusAfterWork = SessionStatus.fromJson(json.obj("status_after_work"))
-                    .takeUnless { it.kind == StatusKind.Unknown },
+                work = WorkStatus.fromJson(json.obj("work")).takeUnless { it.kind == WorkKind.Unknown },
                 wait = json.text("wait"),
                 isStuck = json.flag("stuck"),
                 isStale = json.flag("stale"),
@@ -638,7 +633,7 @@ data class Session(
                 times = WorkTimes.fromJson(json),
             )
             // A newer collector may tell one that is not known here.
-            return if (session.status.kind == StatusKind.Unknown) session.copy(status = SessionStatus(statusOf(session.state))) else session
+            return if (session.status.kind == StatusKind.Unknown) session.copy(status = SessionStatus(statusOf(session))) else session
         }
     }
 }

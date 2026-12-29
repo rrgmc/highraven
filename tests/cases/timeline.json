@@ -179,7 +179,7 @@
        {"cursor": "1", "time": "2026-12-18T12:00:00.000Z", "kind": "state", "state": "working", "from": "idle", "my_prompt": true}]},
      "expected": [
        {"day": "2026-12-18", "text": "1 turn, waited for you once", "spells": [{"spent": "working", "from": "2026-12-18T12:00:00.000Z", "to": "2026-12-18T12:01:00.000Z"}, {"spent": "waiting", "from": "2026-12-18T12:01:00.000Z"}]},
-       {"turn": "1", "text": "Error for 2 min", "lines": [{"kind": "summary", "text": "Tagged it"}, {"kind": "failure", "text": "Failed: The model's server failed"}, {"kind": "steps", "text": "Finished: Read"}, {"kind": "tag", "text": "Pushed the tag v1.7.0"}, {"kind": "pull", "text": "Pull request example/shop#41", "link": "https://github.com/example/shop/pull/41"}, {"kind": "more", "text": "and 3 more"}]}]},
+       {"turn": "1", "text": "Failed for 2 min", "lines": [{"kind": "summary", "text": "Tagged it"}, {"kind": "failure", "text": "Failed: The model's server failed"}, {"kind": "steps", "text": "Finished: Read"}, {"kind": "tag", "text": "Pushed the tag v1.7.0"}, {"kind": "pull", "text": "Pull request example/shop#41", "link": "https://github.com/example/shop/pull/41"}, {"kind": "more", "text": "and 3 more"}]}]},
     {"name": "a notice and a compaction",
      "input": {"now": "2026-12-18T12:00:30.000Z", "utc_offset": "+00:00", "entries": [
        {"cursor": "5", "time": "2026-12-18T12:00:08.000Z", "kind": "need", "state": "needs_input", "reason": "plan"},

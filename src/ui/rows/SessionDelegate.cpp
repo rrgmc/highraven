@@ -180,14 +180,13 @@ int SessionDelegate::widestStatus(bool isNarrow, const RowStyle &style) const
                                 marks);
         return kAnyWidth - line.room();
     };
-    // What sessions have most often: at work, or stopped with a pull request.
+    // What sessions have most often, so that the pills do not move with each change.
     int widest = 0;
-    using Kind = SessionStatus::Kind;
-    for (const Kind kind : {Kind::PullBlocked, Kind::ReadyToMerge, Kind::YourTurn, Kind::NotLanded,
-                            Kind::ReadyToArchive, Kind::Merged, Kind::Waiting, Kind::Working}) {
+    using enum SessionState;
+    for (const SessionState state : {NeedsInput, Error, Working, Background, Finished}) {
         Session usual;
-        usual.state = kind == Kind::Working ? SessionState::Working : SessionState::Idle;
-        usual.status.kind = kind;
+        usual.state = state;
+        usual.status = statusOf(usual);
         widest = std::max(widest, widthOf(usual));
     }
     for (const SessionRow &row : m_model.rows()) {
@@ -612,7 +611,7 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
     if (!m_model.rowsLook().edges)
         drawing.edge = QColor(); // the badges say it too
     else if ((session.state == SessionState::Error && needsMe) ||
-        (SessionParts::isBlocked(session) && !session.isApart()))
+             (SessionParts::isBlocked(session) && !session.isApart()))
         drawing.edge = rowcolors::bad;
     else if (session.state == SessionState::NeedsInput && needsMe)
         drawing.edge = session.mayNeedInput() ? rowcolors::guess : rowcolors::attention;
@@ -782,7 +781,6 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
         if (RowPart *dot =
                 isBusy && symbol == Symbol::Circle ? line.busy(color) : line.dot(color, symbol))
             dot->toolTip = SessionParts::statusToolTip(session, now);
-        SessionParts::addAfterWork(line, session, now, SessionParts::AgentState::Dot);
     }
 
     if (isAfterStatus)
