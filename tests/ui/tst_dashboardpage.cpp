@@ -216,6 +216,47 @@ private slots:
         QVERIFY(layout::findPanel(tree(), "a")->title.isEmpty());
     }
 
+    // From the menu, on a locked dashboard too, and back the same way.
+    void hideTheTitleBar()
+    {
+        show(splitOf({panelCell("a"), panelCell("b")}));
+        FakePanel *a = panel({0});
+        const auto choose = [this](const QString &text) {
+            emit page->view()->cellMenuRequested({0}, QPoint());
+            auto *action = page->findChild<QAction *>("hidesHeader");
+            QVERIFY(action);
+            QCOMPARE(action->text(), text);
+            action->trigger();
+            QTRY_COMPARE(layout::findPanel(tree(), "a")->hidesHeader,
+                         text == QStringLiteral("Hide Title Bar"));
+            for (QMenu *menu : page->findChildren<QMenu *>("layoutMenu"))
+                delete menu;
+        };
+        const auto header = [this](int cell) {
+            return frame({cell})->findChild<QWidget *>("cellHeader");
+        };
+        choose("Hide Title Bar");
+        QVERIFY(frame({0})->isHeaderHidden());
+        QVERIFY(!header(0)->isVisible());
+        QVERIFY(header(1)->isVisible());
+        QCOMPARE(panel({0}), a);
+        QVERIFY(a->look()->hidesHeader);
+
+        // It is there while the panel is maximized, and while the layout is edited.
+        auto *hidden = header(0);
+        page->toggleMaximized(frame({0}));
+        QVERIFY(hidden->isVisible());
+        page->toggleMaximized();
+        QVERIFY(!header(0)->isVisible());
+        locks->setUnlocked(id, true);
+        QVERIFY(header(0)->isVisible());
+        locks->setUnlocked(id, false);
+        QVERIFY(!header(0)->isVisible());
+
+        choose("Show Title Bar");
+        QVERIFY(header(0)->isVisible());
+    }
+
     void maximize()
     {
         show(splitOf({panelCell("a"), panelCell("b")}));

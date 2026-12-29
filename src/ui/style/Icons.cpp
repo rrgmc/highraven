@@ -267,6 +267,12 @@ void draw(QPainter *p, Icon which)
         p->drawLine(QPointF(7.4, 6.2), QPointF(11.6, 6.2));
         p->drawLine(QPointF(4.4, 10), QPointF(9.4, 10));
         break;
+    case Icon::TitleBar: // a panel with a filled bar over it
+        p->drawRoundedRect(QRectF(1.8, 2.4, 12.4, 11.2), 1.4, 1.4);
+        for (const qreal y : {4.1, 5.4})
+            p->drawLine(QPointF(3.2, y), QPointF(12.8, y));
+        p->drawLine(QPointF(1.8, 6.6), QPointF(14.2, 6.6));
+        break;
     case Icon::Pills: // two, each with its icon
         for (const auto &[y, width] : {std::pair(2.4, 12.4), std::pair(9.0, 8.6)}) {
             p->drawRoundedRect(QRectF(1.8, y, width, 4.6), 2.3, 2.3);

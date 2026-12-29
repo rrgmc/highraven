@@ -64,15 +64,20 @@ QWidget *PanelCellFactory::createCell(const std::optional<Panel> &panel, QWidget
         Panel changed = *stored;
         changed.title = look.title;
         changed.color = look.color;
+        changed.hidesHeader = look.hidesHeader;
         m_store.setPanel(m_dashboard, changed);
     });
     connect(&m_store, &DashboardStore::filterChanged, widget, [this, widget](const QString &id) {
         if (id == m_dashboard)
             setFilters(widget);
     });
-    if (m_data)
+    if (m_data) {
         connect(m_data, &CollectorData::quickFilterChanged, widget,
                 [this, widget] { setFilters(widget); });
+        connect(m_data, &CollectorData::hidesTitleBarsChanged, widget, [this, frame, widget] {
+            showHeader(frame, widget->look() && widget->look()->hidesHeader);
+        });
+    }
     connect(widget, &PanelWidget::countsChanged, frame, [frame, widget] {
         frame->setCounts(widget->counts());
         frame->setItemCount(widget->itemCount());
@@ -118,12 +123,18 @@ void PanelCellFactory::setFilters(PanelWidget *widget) const
                             m_data ? m_data->quickFilter().toJson() : QJsonObject());
 }
 
-// Without a title the header has only the type.
-void PanelCellFactory::showLook(CellFrame *frame, PanelWidget *widget, const Panel &panel)
+// The header has the title in place of the type, when there is one.
+void PanelCellFactory::showLook(CellFrame *frame, PanelWidget *widget, const Panel &panel) const
 {
     frame->setColor(QColor(panel.color));
     frame->setTitle(panel.title, true);
-    widget->setLook({panel.title, panel.color});
+    showHeader(frame, panel.hidesHeader);
+    widget->setLook({panel.title, panel.color, panel.hidesHeader});
+}
+
+void PanelCellFactory::showHeader(CellFrame *frame, bool isHidden) const
+{
+    frame->setHeaderHidden(isHidden || (m_data && m_data->hidesTitleBars()));
 }
 
 // While editing, the list of panel types. While locked, only a way to start editing.

@@ -23,6 +23,7 @@ struct Panel {
     QString title;        // the user's own, or empty
     QJsonObject settings; // only the panel's type understands them
     QString color{};      // "#4a7bd0" for the border and the header, or empty for the usual ones
+    bool hidesHeader = false; // its title bar shows only when it is asked for
 
     // Keys this version does not know, written back unchanged.
     QJsonObject extra{};

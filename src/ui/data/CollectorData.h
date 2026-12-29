@@ -80,6 +80,10 @@ public:
     // The same for the lines of the summaries, and of my notes, which take their place.
     void setFoldsSummaries(bool folds);
     bool foldsSummaries() const { return m_foldsSummaries; }
+    // Whether every panel hides its title bar, whatever its own settings say. Not one that is
+    // maximized or whose layout is being edited.
+    void setHidesTitleBars(bool hides);
+    bool hidesTitleBars() const { return m_hidesTitleBars; }
     // How the sessions look in the lists, which each choose one of these.
     SessionLayouts &layouts() { return m_layouts; }
     const SessionLayouts &layouts() const { return m_layouts; }
@@ -205,6 +209,7 @@ signals:
     void linkTemplatesChanged();
     void foldsBranchesChanged();
     void foldsSummariesChanged();
+    void hidesTitleBarsChanged();
     void commandFailed(const QString &message);
     // The user archived these here, and the collector did it. `title` is the first one's.
     void sessionsHidden(const QStringList &sessions, const QString &title);
@@ -260,6 +265,7 @@ private:
     GroupColors m_groupColors;
     bool m_foldsBranches = false;
     bool m_foldsSummaries = false;
+    bool m_hidesTitleBars = false;
     Categories m_categories;
     PillLooks m_looks;
     bool m_hasLooks = false;

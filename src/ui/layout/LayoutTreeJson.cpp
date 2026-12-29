@@ -24,6 +24,7 @@ const QString ChildrenKey = QStringLiteral("children");
 const QString TabsKey = QStringLiteral("tabs");
 const QString TitleKey = QStringLiteral("title");
 const QString ColorKey = QStringLiteral("colour");
+const QString HidesHeaderKey = QStringLiteral("hidesHeader");
 const QString NodeKey = QStringLiteral("node");
 const QString CountKey = QStringLiteral("count");
 const QString CurrentKey = QStringLiteral("current");
@@ -73,9 +74,10 @@ Panel panelFromJson(const QJsonObject &json)
     // A color that does not parse is none, and is not written back.
     if (const QString color = json.value(ColorKey).toString(); QColor(color).isValid())
         panel.color = QColor(color).name();
+    panel.hidesHeader = json.value(HidesHeaderKey).toBool();
     panel.settings = json.value(SettingsKey).toObject();
     panel.extra = json;
-    for (const QString &key : {IdKey, TypeKey, TitleKey, ColorKey, SettingsKey})
+    for (const QString &key : {IdKey, TypeKey, TitleKey, ColorKey, HidesHeaderKey, SettingsKey})
         panel.extra.remove(key);
     return panel;
 }
@@ -89,6 +91,8 @@ QJsonObject panelToJson(const Panel &panel)
         json.insert(TitleKey, panel.title);
     if (!panel.color.isEmpty())
         json.insert(ColorKey, panel.color);
+    if (panel.hidesHeader)
+        json.insert(HidesHeaderKey, true);
     json.insert(SettingsKey, panel.settings);
     return json;
 }

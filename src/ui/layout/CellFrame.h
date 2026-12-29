@@ -28,7 +28,7 @@ public:
     // name hides the pill, as in an empty cell.
     void setType(const QString &typeId, const QString &name, const QIcon &icon, bool known = true);
     // The text after the pill, cut when there is no room. The tooltip holds it whole. A name the
-    // user gave the panel is named: it is bold, to stand out from the type and the counts.
+    // user gave the panel is named: it stands in the pill, in place of that of the type.
     void setTitle(const QString &text, bool named = false);
     QString title() const;
     // A gray pill after the title, such as "3 running". Empty hides it.
@@ -57,6 +57,12 @@ public:
     void setColor(const QColor &color);
     QColor color() const;
 
+    // Without its header the body has the whole cell. The header then shows over the body while the
+    // mouse rests at the top edge, so that its buttons and its menu stay in reach. It is back in
+    // its place in edit mode, where it is the drag handle, and while the cell is maximized.
+    void setHeaderHidden(bool hidden);
+    bool isHeaderHidden() const;
+
     // The widget under the header. The frame takes ownership, and deletes the one before.
     void setBody(QWidget *body);
     QWidget *body() const;
@@ -83,8 +89,18 @@ signals:
 
 protected:
     void paintEvent(QPaintEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
+    bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
+    void showTitle();
+    void placeHeader();
+    void placeOverBody();
+    void showHeaderOverBody();
+    void hideHeaderOverBody(); // later, while a menu is open
+    void hideHeader();
+    QColor headerColor() const;
+
     struct Private;
     std::unique_ptr<Private> d;
 };

@@ -9,6 +9,7 @@
 #include "ui/layout/LayoutView.h"
 #include "ui/panels/PanelDialog.h"
 
+#include <QCheckBox>
 #include <QJsonDocument>
 #include <QLineEdit>
 #include <QMenu>
@@ -223,6 +224,12 @@ private slots:
         QCOMPARE(dialog.look(), (PanelLook{"Mine", "#ec4899"}));
         title->setText("  Spaced  ");
         QCOMPARE(dialog.look().title, QStringLiteral("Spaced"));
+        auto *hides = dialog.findChild<QCheckBox *>("hidesHeader");
+        QVERIFY(hides && !hides->isChecked());
+        hides->click();
+        QVERIFY(dialog.look().hidesHeader);
+        const PanelDialog hidden({"Mine", {}, true});
+        QVERIFY(hidden.findChild<QCheckBox *>("hidesHeader")->isChecked());
 
         // Without a title nothing stands in for it.
         const PanelDialog plain({});
@@ -341,7 +348,8 @@ private slots:
         bool maximized = false;
         editor->attach(&view, work,
                        {[&](QWidget *cell) { maximized = cell == view.cellAt({0}); },
-                        [&](QWidget * /*cell*/) { return maximized; }});
+                        [&](QWidget * /*cell*/) { return maximized; },
+                        {}});
 
         // Locked: what leaves the layout alone.
         QCOMPARE(cellMenuTexts(view, {0}), QStringList{"Maximize"});

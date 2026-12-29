@@ -12,6 +12,7 @@
 #include "ui/data/ActivityModel.h"
 #include "ui/data/HoursModel.h"
 #include "ui/data/Texts.h"
+#include "ui/layout/CellFrame.h"
 #include "ui/panels/SessionListPanel.h"
 #include "ui/rows/NoticePicture.h"
 #include "ui/rows/PartsWidget.h"
@@ -1375,6 +1376,7 @@ private slots:
                              "|",
                              "toolbarFoldBranches",
                              "toolbarFoldSummaries",
+                             "toolbarHideTitleBars",
                              "stayOnTop",
                              "|"};
         if (!desktop::canStayOnTop())
@@ -1388,7 +1390,8 @@ private slots:
         }
         QVERIFY(view);
         for (const char *name : {"toolbarAccounts", "toolbarUsage", "toolbarCustomizePills",
-                                 "toolbarFoldBranches", "toolbarFoldSummaries"}) {
+                                 "toolbarFoldBranches", "toolbarFoldSummaries",
+                                 "toolbarHideTitleBars"}) {
             auto *action = window.findChild<QAction *>(name);
             QVERIFY2(view->actions().contains(action), name);
             QVERIFY(!action->isIconVisibleInMenu());
@@ -1429,6 +1432,24 @@ private slots:
         QVERIFY(!live->data().foldsBranches());
         foldSummaries->trigger();
         QVERIFY(!live->data().foldsSummaries() && !foldSummaries->isChecked());
+
+        // The title bars of all panels, while their own settings stay.
+        auto *hide = window.findChild<QAction *>("toolbarHideTitleBars");
+        QVERIFY(hide && !hide->isChecked());
+        const auto barsInPlace = [&window] {
+            int count = 0;
+            for (const CellFrame *frame : window.findChildren<CellFrame *>())
+                count += frame->isHeaderHidden() ? 0 : 1;
+            return count;
+        };
+        const int all = barsInPlace();
+        QVERIFY(all > 0);
+        hide->trigger();
+        QVERIFY(live->data().hidesTitleBars() && hide->isChecked());
+        QCOMPARE(barsInPlace(), 0);
+        hide->trigger();
+        QVERIFY(!live->data().hidesTitleBars() && !hide->isChecked());
+        QCOMPARE(barsInPlace(), all);
         auto *sessions = window.findChild<SessionListPanel *>();
         auto *list = window.findChild<RowListView *>("sessionList");
         QTRY_VERIFY(list->model()->rowCount() > 10);

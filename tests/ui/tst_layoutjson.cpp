@@ -71,6 +71,15 @@ private slots:
         withColor.insert("colour", QStringLiteral("blurple"));
         QCOMPARE(panelToJson(panelFromJson(withColor)), plain);
 
+        // Whether the title bar is hidden is written only when it is.
+        QVERIFY(!panelFromJson(plain).hidesHeader);
+        QJsonObject hidden = plain;
+        hidden.insert("hidesHeader", true);
+        QVERIFY(panelFromJson(hidden).hidesHeader);
+        QCOMPARE(panelToJson(panelFromJson(hidden)), hidden);
+        hidden.insert("hidesHeader", false);
+        QCOMPARE(panelToJson(panelFromJson(hidden)), plain);
+
         // A later version's keys are written back.
         const QJsonObject later =
             parse(R"({ "id": "p", "type": "x", "settings": {}, "pinned": true })");
