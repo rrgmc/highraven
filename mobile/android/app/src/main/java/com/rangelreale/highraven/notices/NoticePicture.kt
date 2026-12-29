@@ -16,6 +16,7 @@ import androidx.core.graphics.toColorInt
 import androidx.core.graphics.withClip
 import androidx.core.graphics.withTranslation
 import com.rangelreale.highraven.meaning.LibraryIcon
+import com.rangelreale.highraven.meaning.Needs
 import com.rangelreale.highraven.meaning.Notice
 import com.rangelreale.highraven.meaning.PillLooks
 import com.rangelreale.highraven.ui.PillIcons
@@ -33,7 +34,7 @@ class NoticePicture(private val assets: AssetManager) {
     fun draw(notice: Notice, looks: PillLooks): Bitmap {
         val bitmap = createBitmap(SIDE, SIDE)
         val canvas = Canvas(bitmap)
-        val sign = signOf(notice.kind)
+        val sign = signOf(notice.kind, notice.reason)
         if (notice.project.isEmpty()) {
             canvas.sign(middle(RectF(0f, 0f, SIDE.toFloat(), SIDE.toFloat()), 0.94f), sign)
             return bitmap
@@ -141,8 +142,8 @@ class NoticePicture(private val assets: AssetManager) {
         private const val UNLANDED = 0xFFA16207.toInt()
         private const val NEUTRAL = 0xFF787880.toInt()
 
-        private fun signOf(kind: String): Sign = when (kind) {
-            "needs_input" -> Sign(ATTENTION, "?")
+        private fun signOf(kind: String, reason: String): Sign = when (kind) {
+            "needs_input" -> if (reason == Needs.APPROVAL) Sign(ATTENTION, icon = "lucide:lock") else Sign(ATTENTION, "?")
             "may_need_input" -> Sign(ATTENTION, "?", isGuess = true)
             "stuck" -> Sign(ATTENTION, icon = "lucide:hourglass")
             "error" -> Sign(BAD, "!")

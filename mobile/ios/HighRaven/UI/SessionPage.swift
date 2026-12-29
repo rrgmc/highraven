@@ -140,7 +140,10 @@ private struct Details: View {
                     if !times.isEmpty || !days.isEmpty {
                         WorkingTime(times: times, days: days, moment: moment).id("times")
                     }
-                    if let tokens = session.tokens { TokenUse(tokens: tokens, cache: Texts.cache(of: session, now: moment.now, in: moment.zone)).id("tokens") }
+                    if let tokens = session.tokens {
+                        TokenUse(tokens: tokens, cache: Texts.cache(of: session, now: moment.now, in: moment.zone)).id(
+                            "tokens")
+                    }
                     About(
                         session: session, news: news.take(session.unseenSince, isHeld: !session.isUnseen),
                         moment: moment
@@ -150,7 +153,9 @@ private struct Details: View {
                 }
                 .inColumn()
                 ForEach(
-                    timelineRows(TimelineKey(timeline: open.timeline, zone: moment.zone, open: openTurns, look: open.look)) {
+                    timelineRows(
+                        TimelineKey(timeline: open.timeline, zone: moment.zone, open: openTurns, look: open.look)
+                    ) {
                         open.timeline?.rows(in: moment.zone, open: openTurns, look: open.look) ?? []
                     }
                 ) { row in
@@ -271,7 +276,8 @@ private struct Question: View {
         if session.isSetAside { return "Set aside for later" }
         if session.state == .error { return "Its turn failed" }
         if session.asksMeanwhile { return "Asks you" }
-        return session.mayNeedInput ? "May wait for you" : "Waits for an answer"
+        if session.mayNeedInput { return "May wait for you" }
+        return session.needsApproval ? "Waits for your approval" : "Waits for an answer"
     }
 }
 

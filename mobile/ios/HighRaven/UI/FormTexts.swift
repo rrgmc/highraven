@@ -31,7 +31,7 @@ extension FilterField {
         let text =
             switch self {
             case .active: value == SessionFilter.activeNow ? "Active now" : value
-            case .status: StatusKind(rawValue: value).map(Texts.status) ?? value
+            case .status: Texts.status(value: value)
             case .agent: Texts.agent(value)
             case .project: PillField.project.shortName(of: value)
             case .attention: Texts.level(attention, value)

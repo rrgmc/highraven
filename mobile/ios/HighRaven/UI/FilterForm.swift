@@ -27,7 +27,9 @@ struct FilterForm<Own: View>: View {
         VStack(spacing: 0) {
             TabRow(shown: chosen) {
                 ForEach(FilterPart.allCases, id: \.self) { part in
-                    tab(.filter(part), part.title, isMarked: part.isSet(in: filter) || part == .status && isOnlyArchived)
+                    tab(
+                        .filter(part), part.title, isMarked: part.isSet(in: filter) || part == .status && isOnlyArchived
+                    )
                 }
                 tab(.own, ownTitle)
             }
@@ -149,7 +151,7 @@ private struct FieldValues: View {
                             text: field.text(of: value.value, data.attention),
                             spoken: field.spoken(of: value.value, data.attention), dot: dot(of: value.value),
                             // As in the rows.
-                            isSquare: field == .status && value.value == StatusKind.setAside.rawValue,
+                            shape: field == .status ? DotShape(status: value.value) : .round,
                             choice: choice, isGone: value.isGone
                         ) {
                             // Of what is chosen by then.
@@ -158,7 +160,7 @@ private struct FieldValues: View {
                     }
                     if let archived {
                         ValueChip(
-                            text: Texts.hidden, spoken: Texts.hidden, dot: Tone(StatusKind.ended).mark, isSquare: false,
+                            text: Texts.hidden, spoken: Texts.hidden, dot: Tone(StatusKind.ended).mark, shape: .round,
                             choice: archived.wrappedValue, isGone: false
                         ) {
                             archived.wrappedValue = archived.wrappedValue.next
@@ -176,7 +178,9 @@ private struct FieldValues: View {
 
     private func dot(of value: String) -> Color? {
         switch field {
-        case .status: StatusKind(rawValue: value).map { Tone($0).mark }
+        case .status:
+            // An approval is a part of what needs me.
+            (value == SessionFilter.needsApproval ? .needsYou : StatusKind(rawValue: value)).map { Tone($0).mark }
         case .category:
             data.categories.categories.first { $0.name.lowercased() == value.lowercased() }
                 .flatMap { RGB(text: $0.color) }.map(Color.init)
@@ -190,7 +194,7 @@ private struct ValueChip: View {
     let text: String
     let spoken: String
     let dot: Color?
-    let isSquare: Bool
+    let shape: DotShape
     let choice: Choice
     let isGone: Bool
     let tap: () -> Void
@@ -202,7 +206,7 @@ private struct ValueChip: View {
                 // With room for the mark in every state, so that a tap moves nothing.
                 ZStack {
                     switch choice {
-                    case .any: if let dot { Dot(dot, isSquare: isSquare) }
+                    case .any: if let dot { Dot(dot, shape: shape) }
                     case .only: Image(systemName: "checkmark")
                     case .not: Image(systemName: "xmark")
                     }
@@ -220,12 +224,12 @@ private struct ValueChip: View {
             .padding(.trailing, 14)
             .padding(.vertical, 6)
             .frame(minHeight: 36)
-            .background { shape.fill(tone?.fill ?? .clear) }
+            .background { outline.fill(tone?.fill ?? .clear) }
             .overlay {
-                shape.strokeBorder(
+                outline.strokeBorder(
                     tone?.mark ?? Color(.systemGray2), style: StrokeStyle(lineWidth: 1, dash: isGone ? [4, 3] : []))
             }
-            .contentShape(shape)
+            .contentShape(outline)
         }
         // Else a tap anywhere in the row would be one on each of them.
         .buttonStyle(.plain)
@@ -234,7 +238,7 @@ private struct ValueChip: View {
         .accessibilityHint(choice.hint)
     }
 
-    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 18) }
+    private var outline: RoundedRectangle { RoundedRectangle(cornerRadius: 18) }
 
     private var tone: Tone? {
         switch choice {

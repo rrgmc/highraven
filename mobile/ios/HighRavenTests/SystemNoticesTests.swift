@@ -78,7 +78,8 @@ import UserNotifications
             uniqueKeysWithValues: categories.map { ($0.identifier, $0.hiddenPreviewsBodyPlaceholder) })
         #expect(words["needs_input"] == "Needs input")
         #expect(words["other"] == "News of a session")
-        #expect(words.count == NoticeText.kinds.count + 1)
+        #expect(words["needs_approval"] == "Needs approval")
+        #expect(words.count == NoticeText.kinds.count + 2)
         // Without this the title, which has that of the session, would show there.
         #expect(categories.allSatisfy { !$0.options.contains(.hiddenPreviewsShowTitle) })
         // Without this the system does not tell when the user clears one.

@@ -14,6 +14,7 @@ public enum Texts {
     /// Between what is new in a timeline and what I have seen.
     public static let lookedHere = "You last looked here"
     private static let mayNeedYou = "May need you"
+    private static let needsApproval = "Needs approval"
 
     public static func state(_ state: SessionState) -> String {
         switch state {
@@ -28,9 +29,9 @@ public enum Texts {
         }
     }
 
-    /// The state that its agent reported, or that it is a guess.
+    /// The state that its agent reported, that it is a guess, or that it waits for an approval.
     public static func state(_ session: Session) -> String {
-        session.mayNeedInput ? mayNeedYou : state(session.state)
+        session.mayNeedInput ? mayNeedYou : session.needsApproval ? needsApproval : state(session.state)
     }
 
     public static func state(_ entry: Activity) -> String {
@@ -52,7 +53,12 @@ public enum Texts {
         }
     }
 
-    /// The status, or that it is a guess.
+    /// A value of a filter's status. One that only a newer version knows is written as it is.
+    public static func status(value: String) -> String {
+        value == SessionFilter.needsApproval ? needsApproval : StatusKind(rawValue: value).map(status) ?? value
+    }
+
+    /// The status, that it is a guess, or that it waits for an approval.
     public static func badge(_ session: Session) -> String {
         session.status.kind == .needsYou ? state(session) : status(session.status.kind)
     }
@@ -142,7 +148,8 @@ public enum Texts {
         case .summary: return entry.summarySource == .manual ? "Summary, on request" : "Summary"
         case .notice:
             switch entry.detail {
-            case "needs_input": return "Notified: needs input"
+            case "needs_input":
+                return entry.reason == Needs.approvalReason ? "Notified: needs approval" : "Notified: needs input"
             case "may_need_input": return "Notified: may need input"
             case "error": return "Notified: error"
             case "stuck": return "Notified: possibly stuck"
@@ -166,7 +173,7 @@ public enum Texts {
         }
         let asked = asked(reason: entry.reason, question: entry.question)
         if !asked.isEmpty { return "Asked: \(asked)" }
-        let what = entry.reason == "approval" ? "Asked for approval" : "Asked for an answer"
+        let what = entry.reason == Needs.approvalReason ? "Asked for approval" : "Asked for an answer"
         return entry.tool.isEmpty ? what : "\(what): \(entry.tool)"
     }
 
