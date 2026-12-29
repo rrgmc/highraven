@@ -1,1 +1,0 @@
-- The wide preview of a session layout shows the progress in its column at the right, as a wide list does.

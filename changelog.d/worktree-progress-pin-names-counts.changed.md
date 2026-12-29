@@ -1,3 +1,0 @@
-- Projects show their short names, such as "shop" for "example/shop", in pills, group headings, counts, filters and menus. The full name is in the tooltip, and on the page of a pill in the phone apps. To see it in a pill, write it as the short text in **Customize Pills…**, which now takes up to 64 characters.
-- The heading of a project's group shows the short text that you chose for the project's pill.
-- The boxes of the **Session counts** stay in one line for as long as about 8 letters of each name show. Longer names are cut, and the tooltip has them in full.

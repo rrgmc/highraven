@@ -1,1 +1,0 @@
-- The phone and tablet apps have a view of the **Session counts**: how many sessions each group has, as colored boxes. It has the desktop's four looks. A tap on a box shows its sessions.

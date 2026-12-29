@@ -1,2 +1,0 @@
-- The settings of the **Session counts** panel show a preview below **Show as**. It follows the groups, the view and the centering as you choose them.
-- A click on a box in the **Session counts** panel makes its sessions flash for a moment in the session lists.

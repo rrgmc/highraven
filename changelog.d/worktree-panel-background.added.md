@@ -1,1 +1,0 @@
-- Every panel can have a background color of its own, under **Background** in **Edit Panel…**. **Window** gives it the window color of the settings, and follows it.

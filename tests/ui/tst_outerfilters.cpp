@@ -362,7 +362,8 @@ private slots:
             QTRY_VERIFY(field->hasFocus());
             QMap<int, QString> narrowing;
             bool wasNamed = true;
-            for (int width = wide; width >= 700; width -= 20) {
+            // Not below the width at which searchStaysInANarrowWindow still finds room for all.
+            for (int width = wide; width >= 760; width -= 20) {
                 const QByteArray at = QByteArray::number(width);
                 bar.window()->resize(width, 300);
                 const QString first = shown();
@@ -391,7 +392,7 @@ private slots:
         const QToolButton *pause = bar.commands().first();
         QAction *settings = bar.commands().last()->defaultAction();
         settings->setVisible(false);
-        int width = 1500;
+        int width = bar->sizeHint().width() + 20; // enough for every name on this system
         for (; width > 400 && (bar.resize(width), hasName(pause)); --width) {
         }
         QVERIFY(!hasName(pause));

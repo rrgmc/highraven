@@ -1,1 +1,0 @@
-- windows: the change in `SessionParts.cpp` was never compiled with MSVC. Look at `tst_sessionrows` and `tst_sessionlayoutsdialog`.

@@ -1,1 +1,0 @@
-- windows: `CountsPreview.cpp` and the changes in `PreviewSessions.cpp`, `SessionCounts.cpp` and `RowListView.cpp` were never compiled with MSVC. Look at `tst_panelsettings`, `tst_countspanel` and `tst_flash`.

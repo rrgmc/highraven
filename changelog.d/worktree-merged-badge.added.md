@@ -1,1 +1,0 @@
-- A session that finished with all its pull requests merged has a "merged" badge beside its title. So it can be told from one that finished only for now. The Android and iOS apps have it beside the status.

@@ -1,1 +1,0 @@
-- A panel with a name shows it in place of its type, with the icon and the color of the type. The tooltip still says the type.

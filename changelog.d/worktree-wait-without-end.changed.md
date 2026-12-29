@@ -1,3 +1,0 @@
-- While a session waits for something that nobody knows the end of, such as a review, its time left reads "∞ + 45 min": the wait, then the work that follows. This is in the desktop, Android and iOS apps.
-- The reports of `/highraven-progress` and `/highraven-summary` at an interval pause while the work can only wait for such a thing. They go on when the session has work to do again, and no longer at any answer, such as "I will let you know". Press **Update Hooks** in **Coding Agents** to get the new commands, for new sessions.
-- With **Same height for all sessions**, the line of a question makes only its own session higher, and leaves no empty line in the others.
