@@ -1607,16 +1607,11 @@ struct Pictures {
         panel->setSettings({{"group", QJsonArray()}});
         testing::useLook(panels.data, inWords);
         take(window, "sessions-work");
-        // A finished session whose work is merged, where no pull request shows.
+        // Two finished sessions, where no pull request shows: one only has to be merged, and the other
+        // is, as withForge() worked out.
         const Session finished = panels.data.find("claude:feeds")->session;
-        Session merged = finished;
-        merged.work = WorkStatus{Kind::Merged, Reason::None, finished.work->pull, {}, true};
-        panels.data.put(merged);
-        // And one that only has to be merged.
-        const Session blocked = panels.data.find("claude:notes")->session;
-        Session ready = blocked;
-        ready.forge.clear();
-        ready.work = WorkStatus{Kind::ReadyToMerge, Reason::None, blocked.work->pull, {}, true};
+        Session ready = finished;
+        ready.work->isLeft = true;
         panels.data.put(ready);
         SessionLook withoutPulls = inWords;
         withoutPulls.pulls = SessionLook::Pulls::Hidden;
@@ -1626,7 +1621,6 @@ struct Pictures {
         take(window, "sessions-merged-narrow");
         window.resize(1200, 760);
         panels.data.put(finished);
-        panels.data.put(blocked);
         testing::useLook(panels.data, testing::onOneLine({.summary = false}));
         take(window, "sessions-work-state-symbols");
         testing::useLook(panels.data, below);
