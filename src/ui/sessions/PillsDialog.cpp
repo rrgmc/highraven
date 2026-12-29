@@ -53,9 +53,15 @@ QString headingOf(GroupLevel level)
     }
 }
 
-QString fullName(const SessionField &field)
+QString nameOf(const SessionField &field)
 {
     return FieldPills::faceOf(field, {}).text; // as with no look
+}
+
+// With its account, which tells two projects of the same name apart.
+QString fullName(const SessionField &field)
+{
+    return field.level == GroupLevel::Project ? field.text : nameOf(field);
 }
 
 std::optional<SessionField> fieldAt(const QModelIndex &index)
@@ -72,7 +78,7 @@ QString collectorOf(CollectorData &data)
     return current ? current->id : QString();
 }
 
-// The full name, and the pill at the right.
+// The name, and the pill at the right. Their tooltips have the full name.
 class PillRows : public RowDelegate
 {
 public:
@@ -227,7 +233,7 @@ std::vector<PillsDialog::Row> PillsDialog::rows() const
         for (const SessionField &field : m_first) {
             known[toText(field.level)].remove(field.text);
             //: The kind of a pill and its name, such as "Machine: laptop"
-            rows.push_back({tr("%1: %2").arg(nameOf(field.level), fullName(field)),
+            rows.push_back({tr("%1: %2").arg(highraven::nameOf(field.level), nameOf(field)),
                             SessionField{field.level, field.text}});
         }
     } else if (!m_first.empty()) {
@@ -238,7 +244,7 @@ std::vector<PillsDialog::Row> PillsDialog::rows() const
         for (const QString &value : std::as_const(known[toText(level)])) {
             const SessionField field{level, value};
             const bool isOld = level == GroupLevel::Project && old.contains(value);
-            found.push_back({fullName(field), field, isOld});
+            found.push_back({nameOf(field), field, isOld});
         }
         if (found.empty())
             continue;
@@ -267,6 +273,7 @@ void PillsDialog::fill()
                     item->setData(kLevelRole, int(row.field->level));
                     item->setData(kValueRole, row.field->text);
                     item->setData(kOldRole, row.isOld);
+                    item->setData(Qt::AccessibleTextRole, fullName(*row.field));
                 } else {
                     item->setFlags(Qt::NoItemFlags);
                 }

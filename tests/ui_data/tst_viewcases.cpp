@@ -186,7 +186,8 @@ private slots:
 
 void ViewCasesTest::filtersGroupsAndOrders_data()
 {
-    addSharedCases(u"view.json"_s, {u"now"_s, u"sessions"_s, u"settings"_s}, {u"categories"_s});
+    addSharedCases(u"view.json"_s, {u"now"_s, u"sessions"_s, u"settings"_s},
+                   {u"categories"_s, u"looks"_s});
 }
 
 void ViewCasesTest::filtersGroupsAndOrders()
@@ -202,7 +203,8 @@ void ViewCasesTest::filtersGroupsAndOrders()
     const SessionRows shown = rowsOf(
         sessions, categories, SessionListSettings::fromJson(input.value("settings"_L1).toObject()),
         SessionSearch(), now, {},
-        AttentionChoices::fromJson(input.value("attention"_L1).toObject()));
+        AttentionChoices::fromJson(input.value("attention"_L1).toObject()),
+        PillLooks::fromJson(input.value("looks"_L1).toArray()));
     size_t next = 0;
     COMPARE_WITH_CASE((QJsonObject{{"count"_L1, shown.sessionCount},
                                    {"needs_input"_L1, shown.needsInputCount},

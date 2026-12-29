@@ -33,8 +33,7 @@ private slots:
     void theFirstLevelMakesThem()
     {
         begin();
-        QCOMPARE(shown(), (QList<QStringList>{{"example/shop", "First", "Second"},
-                                              {"example/site", "Third"}}));
+        QCOMPARE(shown(), (QList<QStringList>{{"shop", "First", "Second"}, {"site", "Third"}}));
         QVERIFY(!list()->isVisible());
         QVERIFY(column("Third")->x() > column("First")->x());
         QCOMPARE(panel->counts(), QStringLiteral("3 · 1 needs input"));
@@ -45,7 +44,7 @@ private slots:
         // A further level has headings in them.
         begin({{"group", QJsonArray{"project", "state"}}});
         QCOMPARE(shown().first(),
-                 (QStringList{"example/shop", "Needs input", "First", "Working", "Second"}));
+                 (QStringList{"shop", "Needs input", "First", "Working", "Second"}));
         // Any level can make them, and the filter counts as ever.
         begin({{"group", QJsonArray{"state"}}, {"filter", only("project", "example/shop")}});
         QCOMPARE(shown(), (QList<QStringList>{{"Needs input", "First"}, {"Working", "Second"}}));
@@ -58,18 +57,18 @@ private slots:
     void theOrderAndThePinnedOnes()
     {
         begin({{"order", "title"}, {"reversed", true}, {"needs_input_first", false}});
-        QCOMPARE(shown().first(), (QStringList{"example/shop", "Second", "First"}));
+        QCOMPARE(shown().first(), (QStringList{"shop", "Second", "First"}));
         QSignalSpy saved(panel.get(), &PanelWidget::settingsChanged);
         QMenu menu;
-        sessions()->fillMenu(&menu, indexOf(list(), "example/site"));
+        sessions()->fillMenu(&menu, indexOf(list(), "site"));
         actionOf(menu, "Pin to the Left")->trigger();
         QCOMPARE(saved.size(), 1);
-        QCOMPARE(shown().first(), (QStringList{"example/site", "Third"}));
+        QCOMPARE(shown().first(), (QStringList{"site", "Third"}));
         QVERIFY(column("Third")->x() < column("First")->x());
         // In one list it goes to the top.
         begin({{"group_view", "list"}});
         QMenu other;
-        sessions()->fillMenu(&other, indexOf(list(), "example/site"));
+        sessions()->fillMenu(&other, indexOf(list(), "site"));
         QVERIFY(actionOf(other, "Pin to Top"));
     }
 
@@ -84,7 +83,7 @@ private slots:
                 all << column.first();
             return all;
         };
-        const QStringList byName{"aaa/plain", "example/shop", "example/site"};
+        const QStringList byName{"plain", "shop", "site"};
         QCOMPARE(headings(), byName); // the second one needs input
         live->board().apply({three->question(live->now(), "Which?")});
         QCOMPARE(panel->counts(), QStringLiteral("4 · 2 need input"));
@@ -93,10 +92,10 @@ private slots:
         // The groups inside a column are one under the other, as in the list.
         begin({{"group", QJsonArray{"agent", "project"}}});
         const QStringList inside = shown().first();
-        QVERIFY(inside.indexOf("example/site") < inside.indexOf("aaa/plain"));
+        QVERIFY(inside.indexOf("site") < inside.indexOf("plain"));
 
         begin({{"group_view", "list"}});
-        QCOMPARE(list()->model()->index(0, 0).data().toString(), QStringLiteral("example/shop"));
+        QCOMPARE(list()->model()->index(0, 0).data().toString(), QStringLiteral("shop"));
     }
 
     // There is one selection, as in one list.
@@ -120,7 +119,7 @@ private slots:
         // From the one that was clicked last to this one, with all rows between them.
         clickRow("First");
         clickRow("Third", Qt::ShiftModifier);
-        QCOMPARE(selected(), (QStringList{"First", "Second", "example/site", "Third"}));
+        QCOMPARE(selected(), (QStringList{"First", "Second", "site", "Third"}));
         clickRow("Second", Qt::ShiftModifier);
         QCOMPARE(selected(), (QStringList{"First", "Second"}));
 
@@ -142,7 +141,7 @@ private slots:
         QMenu menu;
         sessions()->fillMenu(&menu, indexOf(list(), "Third"));
         menu.findChild<QAction *>("archive")->trigger();
-        QCOMPARE(shown(), (QList<QStringList>{{"example/shop", "Second"}}));
+        QCOMPARE(shown(), (QList<QStringList>{{"shop", "Second"}}));
     }
 
     void theKeys()
@@ -163,12 +162,11 @@ private slots:
 
         // A heading in a column closes first, and opens.
         QTest::keyClick(column("First"), Qt::Key_Home);
-        QCOMPARE(selected(), QStringList{"example/shop"});
+        QCOMPARE(selected(), QStringList{"shop"});
         QTest::keyClick(column("First"), Qt::Key_Down);
         QCOMPARE(selected(), QStringList{"Needs input"});
         QTest::keyClick(column("Second"), Qt::Key_Left);
-        QCOMPARE(shown().first(),
-                 (QStringList{"example/shop", "Needs input", "Working", "Second"}));
+        QCOMPARE(shown().first(), (QStringList{"shop", "Needs input", "Working", "Second"}));
         QTest::keyClick(column("Second"), Qt::Key_Right);
         QCOMPARE(shown().first().size(), 5);
         QTest::keyClick(column("Second"), Qt::Key_Right); // is open already
@@ -177,20 +175,20 @@ private slots:
         // From heading to heading. Return closes a column and opens it.
         QTest::keyClick(column("Third"), Qt::Key_Home);
         QTest::keyClick(column("Third"), Qt::Key_Left);
-        QCOMPARE(selected(), QStringList{"example/shop"});
-        QTest::keyClick(column("example/shop"), Qt::Key_Return);
-        QCOMPARE(shown().first(), QStringList{"example/shop"});
-        QTest::keyClick(column("example/shop"), Qt::Key_Right);
+        QCOMPARE(selected(), QStringList{"shop"});
+        QTest::keyClick(column("shop"), Qt::Key_Return);
+        QCOMPARE(shown().first(), QStringList{"shop"});
+        QTest::keyClick(column("shop"), Qt::Key_Right);
         QTest::keyClick(column("Third"), Qt::Key_Left);
-        QCOMPARE(selected(), QStringList{"example/shop"});
-        QTest::keyClick(column("example/shop"), Qt::Key_Return);
+        QCOMPARE(selected(), QStringList{"shop"});
+        QTest::keyClick(column("shop"), Qt::Key_Return);
         QCOMPARE(shown().first().size(), 5);
 
         // Shift takes what is between them too.
         begin();
         clickRow("Second");
         QTest::keyClick(column("Second"), Qt::Key_Right, Qt::ShiftModifier);
-        QCOMPARE(selected(), (QStringList{"Second", "example/site", "Third"}));
+        QCOMPARE(selected(), (QStringList{"Second", "site", "Third"}));
         QTest::keyClick(column("Third"), Qt::Key_Left, Qt::ShiftModifier);
         QCOMPARE(selected().last(), "Second");
         // Return opens a session.
@@ -208,10 +206,10 @@ private slots:
         begin();
         const int width = column("First")->width();
         QSignalSpy saved(panel.get(), &PanelWidget::settingsChanged);
-        clickRow("example/shop");
+        clickRow("shop");
         QCOMPARE(saved.size(), 1);
-        QCOMPARE(shown(), (QList<QStringList>{{"example/shop"}, {"example/site", "Third"}}));
-        SessionColumnView *strip = column("example/shop");
+        QCOMPARE(shown(), (QList<QStringList>{{"shop"}, {"site", "Third"}}));
+        SessionColumnView *strip = column("shop");
         QVERIFY(strip->isStrip());
         QVERIFY(strip->width() < 60 && strip->height() > 200);
         QVERIFY(column("Third")->width() > width);
@@ -225,10 +223,10 @@ private slots:
         QMenu menu;
         sessions()->fillMenu(&menu, {});
         actionOf(menu, "Collapse All Groups")->trigger();
-        QCOMPARE(shown(), (QList<QStringList>{{"example/shop"}, {"example/site"}}));
+        QCOMPARE(shown(), (QList<QStringList>{{"shop"}, {"site"}}));
         // A notification opens the one that it needs.
         sessions()->showSession(three->key());
-        QCOMPARE(shown(), (QList<QStringList>{{"example/shop"}, {"example/site", "Third"}}));
+        QCOMPARE(shown(), (QList<QStringList>{{"shop"}, {"site", "Third"}}));
         QCOMPARE(selected(), QStringList{"Third"});
     }
 
@@ -393,13 +391,13 @@ private slots:
     void isSaved()
     {
         begin({{"later", 1}});
-        clickRow("example/shop");
+        clickRow("shop");
         const QJsonObject settings = panel->settings();
         QCOMPARE(settings.value("group_view"), QJsonValue("columns"));
         QCOMPARE(settings.value("later"), QJsonValue(1));
         panel = live->make("sessions", settings); // as after a restart
         show();
-        QCOMPARE(shown(), (QList<QStringList>{{"example/shop"}, {"example/site", "Third"}}));
+        QCOMPARE(shown(), (QList<QStringList>{{"shop"}, {"site", "Third"}}));
         // Off, nothing is written.
         begin({{"group_view", "list"}});
         QVERIFY(!panel->settings().contains("group_view"));
@@ -472,7 +470,10 @@ private slots:
         QCOMPARE(shown().size(), 6);
         QCOMPARE(selected(), QStringList{"Third"});
         QCOMPARE(focused(), column("Third"));
-        QCOMPARE(shown().first().size(), 63);
+        QStringList sizes;
+        for (const QStringList &one : shown())
+            sizes << one.first() + ' ' + QString::number(one.size());
+        QVERIFY2(sizes.contains("shop 63"), qPrintable(sizes.join(u'\n')));
     }
 
     void theDetailsBeside()
@@ -515,9 +516,9 @@ private slots:
             return delegate->arrange(indexOf(view, title), view->width(), view->width(),
                                      delegate->styleOf(*view));
         };
-        QCOMPARE(drawing("example/shop").edge, QColor("#ff0000"));
+        QCOMPARE(drawing("shop").edge, QColor("#ff0000"));
         panel->setSettings({{"group_view", "columns"}});
-        QVERIFY(!drawing("example/shop").edge.isValid());
+        QVERIFY(!drawing("shop").edge.isValid());
         // Each column places its rows again.
         const auto heightOf = [this](const QString &title) {
             return column(title)->visualRect(indexOf(column(title), title)).height();

@@ -105,7 +105,7 @@
         "count": 1,
         "needs_input": 0,
         "groups": [
-          {"group": "project", "value": "example/shop", "label": "example/shop", "path": "project=example%2Fshop", "count": 1}
+          {"group": "project", "value": "example/shop", "label": "shop", "path": "project=example%2Fshop", "count": 1}
         ],
         "columns": []
       }

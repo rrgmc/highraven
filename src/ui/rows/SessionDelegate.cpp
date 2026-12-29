@@ -187,8 +187,8 @@ int SessionDelegate::progressBarWidth(int room, const RowStyle &style) const
                 continue;
             if (const auto progress =
                     sessionlines::progressOf(row.session->session, look, m_context.asOf()))
-                m_numbers.width = std::max(m_numbers.width,
-                                           SessionParts::progressNumbersWidth(style, *progress));
+                m_numbers.width =
+                    std::max(m_numbers.width, SessionParts::progressNumbersWidth(style, *progress));
         }
         m_numbers.isMeasured = true;
     }
@@ -414,7 +414,7 @@ void SessionDelegate::addHeading(RowLine &line, const SessionRow &row, int wides
     }
     const int most = std::max(line.room() / 2, line.room() - needed);
     if (RowPart *label = line.text(row.label, Look::Strong, std::min(most, widestName)))
-        label->toolTip = row.label;
+        label->toolTip = row.fullLabel();
     line.text(count, Look::Dim);
     if (!waiting.isEmpty())
         line.badge(waiting, rowcolors::attention);
@@ -605,10 +605,10 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
     // The title gives way to what stands after it, as far as a third of the room.
     std::vector<SessionParts::Tag> tags = SessionParts::tagsOf(session);
     using Progress = SessionLook::Progress;
-    if (const auto count =
-            look.hasProgressLine()             ? SessionParts::unfinishedTag(session, now)
-            : look.progress == Progress::Count ? SessionParts::progressTag(session, now)
-                                               : std::nullopt)
+    if (const auto count = look.hasProgressLine() ? SessionParts::unfinishedTag(session, now)
+                           : look.progress == Progress::Count
+                               ? SessionParts::progressTag(session, now)
+                               : std::nullopt)
         tags.push_back(*count);
     const bool showsCategory = row.showsCategoryBadge();
     if (showsCategory && !hasDetails)
@@ -737,8 +737,8 @@ void SessionDelegate::arrangeLine(RowLine line, const SessionLine &what, const S
                 {.isBusy = m_context.isLive() && SessionParts::isBusy(session),
                  .showsStep = m_model.look().progress == SessionLook::Progress::Line,
                  // The icon comes first.
-                 .barWidth = progressBarWidth(line.room() - line.iconSize() - RowLine::kGap,
-                                              style)});
+                 .barWidth =
+                     progressBarWidth(line.room() - line.iconSize() - RowLine::kGap, style)});
         break;
     case SessionLine::Kind::Note: {
         const QString toolTip = SessionParts::attentionToolTip(session, m_context.attention(), now);

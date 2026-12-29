@@ -61,6 +61,11 @@ struct SessionRow {
     // The category of the group that it is in, or is: what a session dropped here gets.
     std::optional<qint64> category;
 
+    // Of a header, where the label is short: "example/shop" for "shop".
+    QString fullLabel() const
+    {
+        return level == GroupLevel::Project && !value.isEmpty() ? value : label;
+    }
     bool showsCategoryBadge() const { return showsCategory && session->session.category.id != 0; }
 
     bool operator==(const SessionRow &) const = default;
@@ -79,14 +84,14 @@ struct SessionRows {
 SessionRows rowsOf(const QHash<QString, SessionPointer> &sessions, const Categories &categories,
                    const SessionListSettings &settings, const SessionSearch &search, Time now,
                    const SessionFilter &outer = {}, // what is around the panel
-                   const AttentionChoices &attention = {});
+                   const AttentionChoices &attention = {}, const PillLooks &looks = {});
 
 // The groups alone, for a panel that only counts: by the same rule, but each keeps its place when
 // one of its sessions needs input. `filter` is the panel's.
 SessionRows groupsOf(const QHash<QString, SessionPointer> &sessions, const Categories &categories,
                      const PanelFilter &filter, const QList<GroupLevel> &group,
                      const SessionSearch &search, Time now, const SessionFilter &outer = {},
-                     const AttentionChoices &attention = {});
+                     const AttentionChoices &attention = {}, const PillLooks &looks = {});
 
 // Leaves the fields that the look shows in a list with these groups, once rowsOf() has made the
 // rows. The accounts are all that the collector has.

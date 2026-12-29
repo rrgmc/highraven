@@ -57,6 +57,7 @@ private:
         QString text;
         QColor dot;
         Symbol symbol = Symbol::Circle;
+        QString fullText = {}; // where the text is short
     };
     struct Field {
         SessionFilter::Field SessionFilter::*member;

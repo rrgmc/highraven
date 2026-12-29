@@ -532,7 +532,7 @@
         "count": 6,
         "needs_input": 1,
         "list": [
-          {"group": "project", "value": "example/shop", "label": "example/shop", "path": "project=example%2Fshop", "count": 6, "needs_input": 1, "stuck": 1, "list": ["a", "b", "e", "f", "c", "d"]}
+          {"group": "project", "value": "example/shop", "label": "shop", "path": "project=example%2Fshop", "count": 6, "needs_input": 1, "stuck": 1, "list": ["a", "b", "e", "f", "c", "d"]}
         ]
       }
     },
@@ -791,8 +791,8 @@
         "count": 3,
         "needs_input": 0,
         "list": [
-          {"group": "project", "value": "example/shop", "label": "example/shop", "path": "project=example%2Fshop", "count": 1, "list": ["working"]},
-          {"group": "project", "value": "example/site", "label": "example/site", "path": "project=example%2Fsite", "count": 2, "list": ["working-favorite", "ongoing"]}
+          {"group": "project", "value": "example/shop", "label": "shop", "path": "project=example%2Fshop", "count": 1, "list": ["working"]},
+          {"group": "project", "value": "example/site", "label": "site", "path": "project=example%2Fsite", "count": 2, "list": ["working-favorite", "ongoing"]}
         ]
       }
     }

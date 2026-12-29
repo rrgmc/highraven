@@ -154,12 +154,12 @@ private slots:
         QVERIFY(shop && chipOf(popup, "example/site"));
         QVERIFY(!chipOf(popup, "laptop")); // of its field alone
         shop->click();
-        QCOMPARE(titles(), (QStringList{"example/shop", "Second", "First"}));
+        QCOMPARE(titles(), (QStringList{"shop", "Second", "First"}));
         QCOMPARE(entries(feed), 2);
-        QCOMPARE(button->text(), QStringLiteral("example/shop"));
+        QCOMPARE(button->text(), QStringLiteral("shop"));
         QVERIFY(clear->isEnabled());
         shop->click(); // left out
-        QCOMPARE(titles(), (QStringList{"example/site", "Third"}));
+        QCOMPARE(titles(), (QStringList{"site", "Third"}));
         QCOMPARE(entries(feed), 1);
         popup->close();
 
@@ -208,13 +208,13 @@ private slots:
         QCOMPARE(popup->findChildren<ValueChip *>().size(),
                  live->data().attention().switches.size());
         favorite->click();
-        QCOMPARE(titles(), (QStringList{"example/shop", "Second"}));
+        QCOMPARE(titles(), (QStringList{"shop", "Second"}));
         QVERIFY(showTab(window.get(), "Activity"));
         QCOMPARE(entries(window->findChild<RowListView *>("activityList")), 1);
         QCOMPARE(button->text(), QStringLiteral("Favorite"));
         QCOMPARE(button->toolTip(), QStringLiteral("Marked as: Favorite"));
         favorite->click(); // left out
-        QCOMPARE(titles(), (QStringList{"example/shop", "First", "example/site", "Third"}));
+        QCOMPARE(titles(), (QStringList{"shop", "First", "site", "Third"}));
         QCOMPARE(button->text(), QStringLiteral("not Favorite"));
 
         // With a collector that has none there is nothing to choose, but what is chosen shows.
@@ -242,10 +242,10 @@ private slots:
 
         button->click();
         QVERIFY(!windowNamed("quickFilterPopup"));
-        QCOMPARE(titles(), (QStringList{"example/shop", "Second"}));
+        QCOMPARE(titles(), (QStringList{"shop", "Second"}));
         QCOMPARE(button->text(), QStringLiteral("active now"));
         button->click(); // left out
-        QCOMPARE(titles(), (QStringList{"example/shop", "First", "example/site", "Third"}));
+        QCOMPARE(titles(), (QStringList{"shop", "First", "site", "Third"}));
         QCOMPARE(button->text(), QStringLiteral("not active now"));
         button->click();
         QVERIFY(live->data().quickFilter().isEmpty());
@@ -423,7 +423,7 @@ private slots:
         button->click();
         QVERIFY(done);
         QCOMPARE(window->store().find(id)->filter, only("project", "example/site")["filter"]);
-        QCOMPARE(titles(), (QStringList{"example/site", "Third"}));
+        QCOMPARE(titles(), (QStringList{"site", "Third"}));
         QVERIFY(button->toolTip().contains("example/site"));
         QCOMPARE(sessions()->settings(), SessionListSettings().toJson());
 
@@ -434,7 +434,7 @@ private slots:
         QJsonObject without = only("project", "example/shop");
         without.insert("dashboard_filter", false);
         sessions()->setSettings(without);
-        QCOMPARE(titles(), (QStringList{"example/shop", "Second", "First"}));
+        QCOMPARE(titles(), (QStringList{"shop", "Second", "First"}));
         SessionFilter quick;
         quick.project.include = {"example/site"};
         live->data().setQuickFilter(quick);
@@ -531,7 +531,7 @@ private:
         return texts;
     }
 
-    const QStringList all{"example/shop", "Second", "First", "example/site", "Third"};
+    const QStringList all{"shop", "Second", "First", "site", "Third"};
     std::unique_ptr<InMemoryPanels> live;
     std::unique_ptr<QTemporaryDir> folder;
     std::unique_ptr<MainWindow> window;

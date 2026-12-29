@@ -57,10 +57,10 @@ private slots:
     void aNameHasAllOfItsBoxes()
     {
         begin({{"group", QJsonArray{"project", "state"}}});
-        click(Shape::Name, "example/shop");
+        click(Shape::Name, "shop");
         QCOMPARE(flashing(*list()), (QStringList{"First", "Second"}));
         // The next one takes its place.
-        click(Shape::Name, "example/site");
+        click(Shape::Name, "site");
         QCOMPARE(flashing(*list()), QStringList{"Third"});
     }
 
@@ -68,7 +68,7 @@ private slots:
     void aColumnOfATable()
     {
         begin({{"group", QJsonArray{"machine", "project"}}, {"view", "table"}});
-        click(Shape::Column, "example/shop");
+        click(Shape::Column, "shop");
         QCOMPARE(flashing(*list()), (QStringList{"First", "Second"}));
     }
 
@@ -85,7 +85,7 @@ private slots:
         begin({{"group", QJsonArray{"state"}}},
               {{"collapsed", QJsonArray{"project=example%2Fshop"}}});
         click(Shape::Box, "Needs input");
-        QCOMPARE(flashing(*list()), QStringList{"example/shop"});
+        QCOMPARE(flashing(*list()), QStringList{"shop"});
     }
 
     // The filter of the counts decides, and a list flashes only what it has.
@@ -103,7 +103,7 @@ private slots:
     void columnsToo()
     {
         begin({{"group", QJsonArray{"project"}}}, {{"group_view", "columns"}});
-        click(Shape::Box, "example/site");
+        click(Shape::Box, "site");
         QStringList all;
         for (const SessionColumnView *view :
              panel->findChild<SessionColumns *>("sessionColumns")->columns())

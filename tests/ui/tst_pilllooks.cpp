@@ -75,6 +75,7 @@ private slots:
     void searchPutsTheTitleFirst();
     void aLogoKeepsItsColor();
     void aPillShowsItsLook();
+    void aProjectGoesByItsShortName();
     void anIconAloneMakesTheColumnNarrow();
     void aNarrowPillStaysWholeWhenOthersAreCut();
     void thePickerGivesTheChosenIcon();
@@ -164,6 +165,28 @@ void PillLooksTest::aPillShowsItsLook()
     QVERIFY(drawing.parts[0].toolTip.contains(kLaptop.text));
     QCOMPARE(drawing.parts[1].text, u"W"_s);
     QVERIFY(drawing.parts[1].toolTip.contains(kWork.text));
+}
+
+void PillLooksTest::aProjectGoesByItsShortName()
+{
+    const SessionField shop{GroupLevel::Project, u"example/shop"_s};
+    const auto partOf = [&](const PillLooks &looks) {
+        const RowStyle style{QFont(), QPalette()};
+        RowDrawing drawing;
+        RowLine line(drawing, style, 0, 1000, 0, style.lineHeight());
+        FieldPills::add(line, {shop}, looks);
+        return drawing.parts.front();
+    };
+    QCOMPARE(partOf({}).text, u"shop"_s);
+    QVERIFY(partOf({}).toolTip.contains(u"example/shop"_s));
+    // Who wants the account writes it.
+    PillLooks looks;
+    looks.set(u"project"_s, shop.text, {{}, PillLook::Shows::Text, shop.text});
+    QCOMPARE(partOf(looks).text, shop.text);
+    // Not another project of the same name.
+    looks = {};
+    looks.set(u"project"_s, u"sample/shop"_s, {{}, PillLook::Shows::Text, u"Other"_s});
+    QCOMPARE(partOf(looks).text, u"shop"_s);
 }
 
 void PillLooksTest::anIconAloneMakesTheColumnNarrow()

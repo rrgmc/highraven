@@ -179,6 +179,9 @@ private slots:
         FilterForm form(live->data(), filter);
         QCOMPARE(chipsOf(form, "filterProject"),
                  (QStringList{"+example/shop", "example/site", "+example/gone (gone)"}));
+        const ValueChip *shop = chipOf(form, "filterProject", "example/shop");
+        QCOMPARE(shop->text(), QStringLiteral("shop"));
+        QVERIFY(shop->toolTip().contains("example/shop"));
         QCOMPARE(chipsOf(form, "filterCategory"), (QStringList{"-Work", ""}));
         QCOMPARE(form.filter().project, filter.project);
         QCOMPARE(form.filter().agent, filter.agent);

@@ -1,5 +1,6 @@
 #include "ui/data/SessionListModel.h"
 
+#include "protocol/NoticeText.h"
 #include "ui/data/Texts.h"
 
 #include <QCoreApplication>
@@ -191,9 +192,10 @@ public:
     enum class Rows { All, Groups };
 
     Builder(const SessionListSettings &settings, const Categories &categories,
-            const AttentionChoices &attention, Rows wanted = Rows::All)
+            const AttentionChoices &attention, const PillLooks &looks, Rows wanted = Rows::All)
         : m_settings(settings),
           m_attention(attention),
+          m_looks(looks),
           m_areGroupsAlone(wanted == Rows::Groups),
           m_groupsCategory(settings.group.contains(GroupLevel::Category))
     {
@@ -365,8 +367,10 @@ private:
             header.label = texts::agent(value);
             break;
         case GroupLevel::Project:
-            if (value.isEmpty())
-                header.label = SessionListModel::tr("(no project)");
+            header.label =
+                value.isEmpty()
+                    ? SessionListModel::tr("(no project)")
+                    : m_looks.of(toText(level), value).headingFor(projectShortName(value));
             break;
         case GroupLevel::Machine:
             if (value.isEmpty())
@@ -397,6 +401,7 @@ private:
 
     const SessionListSettings &m_settings;
     const AttentionChoices &m_attention;
+    const PillLooks &m_looks;
     const bool m_areGroupsAlone;
     const bool m_groupsCategory;
     QHash<qint64, int> m_categoryRanks;
@@ -500,11 +505,12 @@ Shown shownOf(const QHash<QString, SessionPointer> &sessions, const SessionListS
 
 SessionRows rowsOf(const QHash<QString, SessionPointer> &sessions, const Categories &categories,
                    const SessionListSettings &settings, const SessionSearch &search, Time now,
-                   const SessionFilter &outer, const AttentionChoices &attention)
+                   const SessionFilter &outer, const AttentionChoices &attention,
+                   const PillLooks &looks)
 {
     Shown shown = shownOf(sessions, settings, search, now, outer);
     std::ranges::sort(shown.sessions, Order(settings, now));
-    Builder builder(settings, categories, attention);
+    Builder builder(settings, categories, attention, looks);
     builder.add(shown.sessions, 0, {}, std::nullopt);
     return {std::move(builder.rows), int(shown.sessions.size()), shown.needsInputCount};
 }
@@ -512,7 +518,7 @@ SessionRows rowsOf(const QHash<QString, SessionPointer> &sessions, const Categor
 SessionRows groupsOf(const QHash<QString, SessionPointer> &sessions, const Categories &categories,
                      const PanelFilter &filter, const QList<GroupLevel> &group,
                      const SessionSearch &search, Time now, const SessionFilter &outer,
-                     const AttentionChoices &attention)
+                     const AttentionChoices &attention, const PillLooks &looks)
 {
     SessionListSettings settings;
     settings.filter = filter.filter;
@@ -520,7 +526,7 @@ SessionRows groupsOf(const QHash<QString, SessionPointer> &sessions, const Categ
     settings.onlyArchived = filter.onlyArchived;
     settings.group = group;
     const Shown shown = shownOf(sessions, settings, search, now, outer);
-    Builder builder(settings, categories, attention, Builder::Rows::Groups);
+    Builder builder(settings, categories, attention, looks, Builder::Rows::Groups);
     builder.add(shown.sessions, 0, {}, std::nullopt);
     return {std::move(builder.rows), int(shown.sessions.size()), shown.needsInputCount};
 }
@@ -550,6 +556,7 @@ SessionListModel::SessionListModel(CollectorData &data, QObject *parent)
     connect(&data, &CollectorData::categoriesChanged, this, &SessionListModel::refresh);
     connect(&data, &CollectorData::attentionChanged, this, &SessionListModel::refresh);
     connect(&data, &CollectorData::accountsChanged, this, &SessionListModel::refresh);
+    connect(&data, &CollectorData::looksChanged, this, &SessionListModel::refresh);
     connect(&data, &CollectorData::searchChanged, this, &SessionListModel::refresh);
     connect(&data, &CollectorData::foldsBranchesChanged, this, &SessionListModel::refreshLook);
     connect(&data, &CollectorData::foldsSummariesChanged, this, &SessionListModel::refreshLook);
@@ -739,8 +746,9 @@ bool SessionListModel::expandTo(const QString &session)
 std::vector<SessionRow> SessionListModel::build()
 {
     m_attention = m_data.attention();
-    SessionRows built = rowsOf(m_data.sessions(), m_data.categories(), settingsInUse(),
-                               m_data.search(), m_data.asOf(), m_outerFilter, m_attention);
+    SessionRows built =
+        rowsOf(m_data.sessions(), m_data.categories(), settingsInUse(), m_data.search(),
+               m_data.asOf(), m_outerFilter, m_attention, m_data.looks());
     takeFields(built, m_look, m_settings.group, m_data.accounts());
     if (m_settings.groupColoring == GroupColoring::Each) {
         for (const SessionRow &row : built.rows) {
@@ -765,8 +773,8 @@ QVariant SessionRowModel::data(const QModelIndex &index, int role) const
     case Qt::AccessibleTextRole: {
         if (row->isGroup)
             return row->count == 1
-                       ? tr("%1, 1 session").arg(row->label)
-                       : tr("%1, %2 sessions").arg(row->label, QString::number(row->count));
+                       ? tr("%1, 1 session").arg(row->fullLabel())
+                       : tr("%1, %2 sessions").arg(row->fullLabel(), QString::number(row->count));
         const Session &session = row->session->session;
         QStringList said{session.title, texts::status(session)};
         if (session.isUnseen())

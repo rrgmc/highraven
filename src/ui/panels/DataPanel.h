@@ -90,7 +90,7 @@ protected:
     // All of them together: what the panel shows.
     SessionFilter wholeFilter() const { return filter().narrowedBy(outerFilter()); }
     // The panel's in words, or empty without one.
-    QString filterText() const;
+    QString filterText(texts::ProjectNames projects = texts::ProjectNames::Short) const;
     bool isFiltered() const { return !filterText().isEmpty() || !outerFilter().isEmpty(); }
     // One of those around it changed: shows what they let in.
     virtual void applyFilter() = 0;

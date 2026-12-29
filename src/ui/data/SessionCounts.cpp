@@ -32,6 +32,7 @@ SessionCounts::SessionCounts(CollectorData &data, QObject *parent) : QObject(par
     connect(&data, &CollectorData::sessionsChanged, this, &SessionCounts::refresh);
     connect(&data, &CollectorData::categoriesChanged, this, &SessionCounts::refresh);
     connect(&data, &CollectorData::attentionChanged, this, &SessionCounts::refresh);
+    connect(&data, &CollectorData::looksChanged, this, &SessionCounts::refresh);
     connect(&data, &CollectorData::searchChanged, this, &SessionCounts::refresh);
     connect(&data, &CollectorData::clockTicked, this, [this] {
         if (m_filter.filter.goesByTime() || m_outerFilter.goesByTime())
@@ -103,7 +104,7 @@ void SessionCounts::refresh()
         return;
     const auto groupedBy = [this](const QList<GroupLevel> &group) {
         return groupsOf(m_data.sessions(), m_data.categories(), m_filter, group, m_data.search(),
-                        m_data.asOf(), m_outerFilter, m_data.attention());
+                        m_data.asOf(), m_outerFilter, m_data.attention(), m_data.looks());
     };
     CountedGroups groups = countGroups(m_group, groupedBy);
     for (const SessionRow &row : groups.rows) {
