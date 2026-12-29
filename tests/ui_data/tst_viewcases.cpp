@@ -40,13 +40,24 @@ QJsonArray listOf(const std::vector<SessionRow> &rows, size_t &next, int depth)
         put(group, "needs_input"_L1, qint64(row.needsInput));
         put(group, "stuck"_L1, qint64(row.stuck));
         put(group, "pinned"_L1, row.isPinned);
+        const QJsonArray inside = listOf(rows, next, depth + 1);
         if (row.isCollapsed)
             group.insert("collapsed"_L1, true);
-        else
-            group.insert("list"_L1, listOf(rows, next, depth + 1));
+        else if (!inside.isEmpty()) // the innermost ones of the counts have none
+            group.insert("list"_L1, inside);
         list.append(group);
     }
     return list;
+}
+
+QHash<QString, SessionPointer> sessionsOf(const QJsonArray &given)
+{
+    QHash<QString, SessionPointer> sessions;
+    for (const auto &value : given) {
+        const Session session = Session::fromJson(value.toObject());
+        sessions.insert(session.id, std::make_shared<const KnownSession>(KnownSession{session}));
+    }
+    return sessions;
 }
 
 QJsonObject toJson(const HourRow &row)
@@ -149,6 +160,8 @@ private slots:
     void filtersGroupsAndOrders();
     void levelsOfAttention_data();
     void levelsOfAttention() { filtersGroupsAndOrders(); }
+    void countsGroups_data();
+    void countsGroups();
     void foldsTheFeed_data();
     void foldsTheFeed();
     void readsTurns_data();
@@ -181,13 +194,9 @@ void ViewCasesTest::filtersGroupsAndOrders()
     const QJsonObject input = caseInput();
     const Time now = timeFromText(input.value("now"_L1).toString());
     QVERIFY(isSet(now));
-    QHash<QString, SessionPointer> sessions;
     const QJsonArray given = input.value("sessions"_L1).toArray();
-    for (const auto &value : given) {
-        const Session session = Session::fromJson(value.toObject());
-        QVERIFY2(!session.id.isEmpty() && !sessions.contains(session.id), "each needs an ID");
-        sessions.insert(session.id, std::make_shared<const KnownSession>(KnownSession{session}));
-    }
+    const QHash<QString, SessionPointer> sessions = sessionsOf(given);
+    QVERIFY2(sessions.size() == given.size() && !sessions.contains({}), "each needs an ID");
     const Categories categories =
         Categories::fromJson({{"categories"_L1, input.value("categories"_L1).toArray()}});
     const SessionRows shown = rowsOf(
@@ -204,6 +213,41 @@ void ViewCasesTest::levelsOfAttention_data()
 {
     addSharedCases(u"attention/view.json"_s, {u"now"_s, u"sessions"_s, u"settings"_s},
                    {u"attention"_s});
+}
+
+void ViewCasesTest::countsGroups_data()
+{
+    addSharedCases(u"counts.json"_s, {u"now"_s, u"sessions"_s, u"settings"_s});
+}
+
+void ViewCasesTest::countsGroups()
+{
+    const QJsonObject input = caseInput();
+    const Time now = timeFromText(input.value("now"_L1).toString());
+    QVERIFY(isSet(now));
+    const auto settings = SessionCountsSettings::fromJson(input.value("settings"_L1).toObject());
+    const QHash<QString, SessionPointer> sessions =
+        sessionsOf(input.value("sessions"_L1).toArray());
+    const auto groupedBy = [&](const QList<GroupLevel> &group) {
+        return groupsOf(sessions, {},
+                        {settings.filter, settings.usesDashboardFilter, settings.archived,
+                         settings.onlyArchived},
+                        group, SessionSearch(), now, {}, {});
+    };
+    const SessionRows shown = groupedBy(settings.group);
+    QJsonArray columns;
+    if (settings.group.size() > 1) {
+        const SessionRows innermost = groupedBy({settings.group.last()});
+        for (const SessionRow &row : innermost.rows)
+            columns.append(row.value);
+    }
+    size_t next = 0;
+    COMPARE_WITH_CASE((QJsonObject{{"view"_L1, toText(settings.view)},
+                                   {"centered"_L1, settings.centered},
+                                   {"count"_L1, shown.sessionCount},
+                                   {"needs_input"_L1, shown.needsInputCount},
+                                   {"groups"_L1, listOf(shown.rows, next, 0)},
+                                   {"columns"_L1, columns}}));
 }
 
 void ViewCasesTest::foldsTheFeed_data()

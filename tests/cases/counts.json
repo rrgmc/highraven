@@ -1,0 +1,259 @@
+{
+  "about": "The counts of the groups: how many sessions each has at `now` for these settings, and in which order.",
+  "cases": [
+    {
+      "name": "without settings: by project, then by state",
+      "why": "A session list puts a group first when one of its sessions needs input. Here it keeps its place, so that the numbers do not jump around.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {},
+        "sessions": [
+          {"id": "a", "state": "needs_input", "project": "zoo", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "b", "state": "working", "project": "Apple", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "c", "state": "working", "project": "zoo", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "d", "state": "working", "project": "Apple", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "e", "state": "working", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"}
+        ]
+      },
+      "expected": {
+        "view": "boxes",
+        "centered": false,
+        "count": 5,
+        "needs_input": 1,
+        "groups": [
+          {"group": "project", "value": "Apple", "label": "Apple", "path": "project=Apple", "count": 2, "list": [{"group": "state", "value": "working", "label": "Working", "path": "project=Apple/state=working", "count": 2}]},
+          {"group": "project", "value": "zoo", "label": "zoo", "path": "project=zoo", "count": 2, "needs_input": 1, "list": [{"group": "state", "value": "needs_input", "label": "Needs input", "path": "project=zoo/state=needs_input", "count": 1, "needs_input": 1}, {"group": "state", "value": "working", "label": "Working", "path": "project=zoo/state=working", "count": 1}]},
+          {"group": "project", "value": "", "label": "(no project)", "path": "project=", "count": 1, "list": [{"group": "state", "value": "working", "label": "Working", "path": "project=/state=working", "count": 1}]}
+        ],
+        "columns": ["needs_input", "working"]
+      }
+    },
+    {
+      "name": "one level: only boxes",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": ["machine"]},
+        "sessions": [
+          {"id": "a", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "b", "state": "working", "project": "example/shop", "machine": "desktop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "c", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"}
+        ]
+      },
+      "expected": {
+        "view": "boxes",
+        "centered": false,
+        "count": 3,
+        "needs_input": 0,
+        "groups": [
+          {"group": "machine", "value": "desktop", "label": "desktop", "path": "machine=desktop", "count": 1},
+          {"group": "machine", "value": "laptop", "label": "laptop", "path": "machine=laptop", "count": 2}
+        ],
+        "columns": []
+      }
+    },
+    {
+      "name": "no groups: one box with all sessions",
+      "why": "The app shows a box \"All sessions\" with the count.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": []},
+        "sessions": [
+          {"id": "a", "state": "needs_input", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "b", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"}
+        ]
+      },
+      "expected": {
+        "view": "boxes",
+        "centered": false,
+        "count": 2,
+        "needs_input": 1,
+        "groups": [],
+        "columns": []
+      }
+    },
+    {
+      "name": "nothing lets a session through",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"filter": {"machine": {"include": ["desktop"]}}},
+        "sessions": [
+          {"id": "a", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"}
+        ]
+      },
+      "expected": {
+        "view": "boxes",
+        "centered": false,
+        "count": 0,
+        "needs_input": 0,
+        "groups": [],
+        "columns": []
+      }
+    },
+    {
+      "name": "the filter counts, and unknown and repeated levels are left out",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"filter": {"state": {"exclude": ["ended"]}}, "group": ["mood", "project", "project"]},
+        "sessions": [
+          {"id": "a", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "b", "state": "ended", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"}
+        ]
+      },
+      "expected": {
+        "view": "boxes",
+        "centered": false,
+        "count": 1,
+        "needs_input": 0,
+        "groups": [
+          {"group": "project", "value": "example/shop", "label": "example/shop", "path": "project=example%2Fshop", "count": 1}
+        ],
+        "columns": []
+      }
+    },
+    {
+      "name": "three levels, and the columns of all of them",
+      "why": "The columns are the innermost groups wherever they are, in their own order.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": ["project", "machine", "state"]},
+        "sessions": [
+          {"id": "a", "state": "idle", "project": "zoo", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "b", "state": "working", "project": "Apple", "machine": "desktop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "c", "state": "idle", "project": "zoo", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"}
+        ]
+      },
+      "expected": {
+        "view": "boxes",
+        "centered": false,
+        "count": 3,
+        "needs_input": 0,
+        "groups": [
+          {"group": "project", "value": "Apple", "label": "Apple", "path": "project=Apple", "count": 1, "list": [{"group": "machine", "value": "desktop", "label": "desktop", "path": "project=Apple/machine=desktop", "count": 1, "list": [{"group": "state", "value": "working", "label": "Working", "path": "project=Apple/machine=desktop/state=working", "count": 1}]}]},
+          {"group": "project", "value": "zoo", "label": "zoo", "path": "project=zoo", "count": 2, "list": [{"group": "machine", "value": "laptop", "label": "laptop", "path": "project=zoo/machine=laptop", "count": 2, "list": [{"group": "state", "value": "idle", "label": "Idle", "path": "project=zoo/machine=laptop/state=idle", "count": 2}]}]}
+        ],
+        "columns": ["working", "idle"]
+      }
+    },
+    {
+      "name": "folded and pinned groups of a session list do not count here",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": ["project"], "collapsed": ["project=zoo"], "pinned": ["project=zoo"]},
+        "sessions": [
+          {"id": "a", "state": "working", "project": "zoo", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "b", "state": "working", "project": "Apple", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"}
+        ]
+      },
+      "expected": {
+        "view": "boxes",
+        "centered": false,
+        "count": 2,
+        "needs_input": 0,
+        "groups": [
+          {"group": "project", "value": "Apple", "label": "Apple", "path": "project=Apple", "count": 1},
+          {"group": "project", "value": "zoo", "label": "zoo", "path": "project=zoo", "count": 1}
+        ],
+        "columns": []
+      }
+    },
+    {
+      "name": "how it looks",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": [], "view": "table", "centered": true},
+        "sessions": [
+          {"id": "a", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"}
+        ]
+      },
+      "expected": {
+        "view": "table",
+        "centered": true,
+        "count": 1,
+        "needs_input": 0,
+        "groups": [],
+        "columns": []
+      }
+    },
+    {
+      "name": "a look that only a newer version knows is the first one",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": [], "view": "pie"},
+        "sessions": [
+          {"id": "a", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"}
+        ]
+      },
+      "expected": {
+        "view": "boxes",
+        "centered": false,
+        "count": 1,
+        "needs_input": 0,
+        "groups": [],
+        "columns": []
+      }
+    },
+    {
+      "name": "the archived sessions, when they are asked for",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": ["machine"], "archived": true},
+        "sessions": [
+          {"id": "a", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "b", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z", "archived": true}
+        ]
+      },
+      "expected": {
+        "view": "boxes",
+        "centered": false,
+        "count": 2,
+        "needs_input": 0,
+        "groups": [
+          {"group": "machine", "value": "laptop", "label": "laptop", "path": "machine=laptop", "count": 2}
+        ],
+        "columns": []
+      }
+    },
+    {
+      "name": "only the archived sessions",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": ["machine"], "archived": true, "archived_only": true},
+        "sessions": [
+          {"id": "a", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "b", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z", "archived": true}
+        ]
+      },
+      "expected": {
+        "view": "boxes",
+        "centered": false,
+        "count": 1,
+        "needs_input": 0,
+        "groups": [
+          {"group": "machine", "value": "laptop", "label": "laptop", "path": "machine=laptop", "count": 1}
+        ],
+        "columns": []
+      }
+    },
+    {
+      "name": "possibly stuck",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": ["machine"]},
+        "sessions": [
+          {"id": "a", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z", "stuck": true},
+          {"id": "b", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"}
+        ]
+      },
+      "expected": {
+        "view": "boxes",
+        "centered": false,
+        "count": 2,
+        "needs_input": 0,
+        "groups": [
+          {"group": "machine", "value": "laptop", "label": "laptop", "path": "machine=laptop", "count": 2, "stuck": 1}
+        ],
+        "columns": []
+      }
+    }
+  ]
+}
