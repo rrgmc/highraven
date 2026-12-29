@@ -473,7 +473,7 @@ void CachedSession::noteSchedule(const AgentEvent &read)
         Schedule &schedule = read.schedules == Report::Summary ? summarySchedule : progressSchedule;
         schedule.everySeconds = std::exchange(schedule.pausedSeconds, 0);
         if (read.schedules == Report::Progress)
-            milestonesReadTo = tokens.readTo();
+            milestonesReadTo = std::max(milestonesReadTo, tokens.readTo()); // none twice
     }
 }
 

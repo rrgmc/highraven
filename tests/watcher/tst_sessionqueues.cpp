@@ -932,14 +932,37 @@ void SessionQueuesTest::milestones()
     take(hook(7, u"Stop"_s, with({{"last_assistant_message"_L1, u"High Raven: 90% · Test"_s}})));
     QTRY_COMPARE(reports(), QStringList({u"Build"_s, u"Test"_s}));
 
-    take(hook(8, u"UserPromptSubmit"_s, with({{"prompt"_L1, "/highraven-progress stop"_L1}})));
+    // The work can only wait, so it paused the schedule. My answer has it wait on.
+    take(hook(8, u"UserPromptSubmit"_s, with({{"prompt"_L1, "/highraven-progress"_L1}})));
+    const QString waits = u"90% · 5m left after !123 merges · Merge"_s;
+    write(waits);
+    take(hook(9, u"Stop"_s, with({{"last_assistant_message"_L1, waits}})));
+    QTRY_COMPARE(reports(), QStringList({u"Build"_s, u"Test"_s, u"Merge"_s}));
+    QTRY_VERIFY(isDone());
+    take(hook(10, u"UserPromptSubmit"_s, with({{"prompt"_L1, "I will let you know"_L1}})));
+    const QString still = u"High Raven: 90% · 5m left after !123 merges · Release"_s;
+    write(still);
+    take(hook(11, u"Stop"_s, with({{"last_assistant_message"_L1, still}})));
+    QTRY_COMPARE(reports().last(), u"Release"_s);
+    QCOMPARE(m_fixture->sink.events.last().progress->everySeconds, 0);
+    QCOMPARE(m_fixture->sink.events.last().progress->after, u"!123 merges"_s);
+    // It goes on, and what was read is not read again.
+    take(hook(12, u"UserPromptSubmit"_s, with({{"prompt"_L1, "It is merged"_L1}})));
+    const QJsonObject again{{"cron"_L1, "*/5 * * * *"_L1}, {"prompt"_L1, "/highraven-progress"_L1}};
+    take(hook(13, u"PostToolUse"_s,
+              with({{"tool_name"_L1, "CronCreate"_L1}, {"tool_input"_L1, again}})));
+    take(hook(14, u"PostToolUse"_s, with(tool)));
+    QTRY_VERIFY(isDone());
+    QCOMPARE(reports().size(), 4);
+
+    take(hook(15, u"UserPromptSubmit"_s, with({{"prompt"_L1, "/highraven-progress stop"_L1}})));
     QTRY_VERIFY(isDone());
     write(u"High Raven: 95% · Too late"_s);
-    take(hook(9, u"PostToolUse"_s, with(tool)));
+    take(hook(16, u"PostToolUse"_s, with(tool)));
     QTRY_VERIFY(isDone());
-    const bool isQuiet = staysFalse([&] { return reports().size() > 2; }, 200ms);
+    const bool isQuiet = staysFalse([&] { return reports().size() > 4; }, 200ms);
     QVERIFY2(isQuiet, qPrintable(reports().join(u", "_s)));
-    QCOMPARE(reports().last(), u"Test"_s);
+    QCOMPARE(reports().last(), u"Release"_s);
 }
 
 void SessionQueuesTest::theSkillsCommand()
