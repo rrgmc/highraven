@@ -254,10 +254,11 @@ void DashboardStore::setPanel(const QString &dashboard, const Panel &panel)
             return;
         isChanged |= stored.title != panel.title || stored.color != panel.color ||
                      stored.hidesHeader != panel.hidesHeader ||
-                     stored.settings != panel.settings;
+                     stored.background != panel.background || stored.settings != panel.settings;
         stored.title = panel.title;
         stored.color = panel.color;
         stored.hidesHeader = panel.hidesHeader;
+        stored.background = panel.background;
         stored.settings = panel.settings;
     });
     if (!isChanged)

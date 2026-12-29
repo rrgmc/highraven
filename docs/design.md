@@ -272,7 +272,7 @@ Over the tabs, every window has a row for the whole program: **Pause Updates** (
 
 **File > Settings…** has a color for the frame of the main window and of every detached dashboard, as Mirante Pages does: none at first, eight soft and three muted dark ones, or any other. It is in `ui/config.json` (`windowColor`), so it counts for this computer only.
 
-- **It paints** the title bar, the menu bar on Windows and Linux, the toolbar, the row of the dashboards' tabs, and the gaps between the panels with the tabs of their groups. The panels and the dialogs keep the system's colors.
+- **It paints** the title bar, the menu bar on Windows and Linux, the toolbar, the row of the dashboards' tabs, and the gaps between the panels with the tabs of their groups. The panels and the dialogs keep the system's colors, except a panel whose [background](#panel-settings) is **Window**.
 - **The title bar** takes it on macOS and Windows 11. On Windows 10 and Linux it stays as the system draws it.
 - **What is on the color** is black or white, whichever has more contrast. An icon with a color of its own keeps it while it can be told apart. The search field has a shade of the color.
 - **`WindowColor`** paints the windows, and `framecolor` in `src/dialogs` has the rules. A widget that is marked there, and what is in it, is drawn for the color by `AppStyle`.
@@ -473,6 +473,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - **One dialog has all of them:** **Edit Panel…** in the panel's menu, or the filter button in its header. **OK** saves them for good. What should last only for a while belongs in the [quick filters](#quick-filters). Which groups are collapsed or pinned is saved as it changes.
 - **Title:** optional. It takes the place of the type's name in the header, with the same icon and color, and the tooltip still says the type. Without one, the header shows the type. The tooltip of the filter button names the filter.
 - **Color:** optional, to make a panel stand out: its border is drawn wider in it and its header is tinted with it, in light and dark. Focus and edit mode still draw their own border over it.
+- **Background:** optional (`background`), of the panel's content, for every kind of panel. The title bar keeps its own. **Window** (`window` in the file) is the color around the panels: it follows the [window color](#window-color), or is the system's while there is none. Else it is one of the window colors or any other. Text, pills and icons are drawn for it as for the window color, and a dark one works in a light system too.
 - **Hide the title bar** (`hidesHeader`), also **Hide Title Bar** and **Show Title Bar** in the panel's menu: the panel then has the whole cell. Off at first, and for each panel. [**Hide Title Bars**](#the-toolbar) in the toolbar does it for all of them.
   - The title bar comes back over the top of the panel while the mouse rests at its top edge, or at once with a click there, so its buttons and its menu stay in reach. It goes when the mouse leaves it, but not while a menu is open.
   - It is in its place while the layout is edited, as it is the handle that drags the panel, and in a maximized panel.
@@ -1063,6 +1064,7 @@ Each dashboard is a JSON file in the app's own folder, `ui/dashboards/<id>.json`
       { "type": "cell", "panel": {
           "id": "…", "type": "sessions", "title": "", "colour": "#ec4899",
           "hidesHeader": true, // only when on
+          "background": "window", // or a color; left out for the usual one
           "settings": {
             "filter": { "state": { "exclude": ["ended"] }, "category": { "include": ["Work"] } },
             "dashboard_filter": false, // only in a panel that does without the dashboard's

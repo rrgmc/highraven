@@ -14,7 +14,7 @@ class DashboardPage;
 
 // Paints the frame of the app's windows in the color of the settings: the title bar, the menu bar
 // where the window has it, the toolbars and the gaps between the panels. The panels and the dialogs
-// keep the system's colors.
+// keep the system's colors, except a panel whose background follows this one.
 class WindowColor : public QObject
 {
     Q_OBJECT

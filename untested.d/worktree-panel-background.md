@@ -1,0 +1,1 @@
+- windows: `CellFrame.cpp`, `FrameColor.cpp`, `ColorChooser.cpp` and `AppStyle.cpp` were not compiled with MSVC after the panel backgrounds. Look at `tst_windowcolor`, `tst_dashboardpage`, `tst_layouteditor` and `tst_layoutjson`.

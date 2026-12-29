@@ -11,7 +11,7 @@ namespace highraven
 class ColorChooser;
 class SwitchBox;
 
-// The fields for the title, the color and the title bar of a panel.
+// The fields for the title, the colors and the title bar of a panel.
 class PanelLookForm : public CardForm
 {
     Q_OBJECT
@@ -24,6 +24,7 @@ public:
 private:
     QLineEdit *m_title = nullptr;
     ColorChooser *m_color = nullptr;
+    ColorChooser *m_background = nullptr;
     SwitchBox *m_hidesHeader = nullptr;
 };
 

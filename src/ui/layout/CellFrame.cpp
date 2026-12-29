@@ -4,6 +4,7 @@
 #include "ui/layout/CellFrame.h"
 
 #include "dialogs/Colors.h"
+#include "dialogs/FrameColor.h"
 #include "dialogs/PlainText.h"
 #include "ui/layout/HeaderPill.h"
 #include "ui/style/Icons.h"
@@ -127,6 +128,8 @@ struct CellFrame::Private {
     bool editMode = false;
     bool focused = false;
     QColor color; // invalid for none
+    QString background;
+    QColor frameColor; // invalid for the system's
     bool isHeaderHidden = false;
     bool isHeaderShownInEditMode = true;
     bool isMaximized = false;
@@ -355,6 +358,44 @@ QColor CellFrame::color() const
     return d->color;
 }
 
+void CellFrame::setBackground(const QString &background)
+{
+    if (d->background == background)
+        return;
+    d->background = background;
+    showBackground();
+}
+
+void CellFrame::setFrameColor(const QColor &color)
+{
+    if (d->frameColor == color)
+        return;
+    d->frameColor = color;
+    if (d->background == framecolor::kOfWindow)
+        showBackground();
+}
+
+QColor CellFrame::backgroundColor() const
+{
+    if (d->background != framecolor::kOfWindow)
+        return QColor(d->background);
+    return d->frameColor.isValid() ? d->frameColor : palette().color(QPalette::Window);
+}
+
+void CellFrame::showBackground()
+{
+    framecolor::setGround(d->body, backgroundColor());
+    update();
+}
+
+void CellFrame::changeEvent(QEvent *event)
+{
+    QFrame::changeEvent(event);
+    // The system turned light or dark, and the body has a palette of its own.
+    if (event->type() == QEvent::PaletteChange && !d->background.isEmpty())
+        showBackground();
+}
+
 void CellFrame::setBody(QWidget *body)
 {
     if (!body || body == d->body)
@@ -364,6 +405,8 @@ void CellFrame::setBody(QWidget *body)
     body->setAutoFillBackground(true);
     body->setBackgroundRole(QPalette::Base);
     d->layout->addWidget(body, 1);
+    if (!d->background.isEmpty())
+        showBackground();
     placeOverBody();
 }
 
@@ -544,7 +587,8 @@ void CellFrame::paintEvent(QPaintEvent * /*event*/)
 
     QPainterPath path;
     path.addRoundedRect(outline(this), radius, radius);
-    painter.fillPath(path, p.color(QPalette::Base));
+    const QColor background = backgroundColor();
+    painter.fillPath(path, background.isValid() ? background : p.color(QPalette::Base));
     if (d->isHeaderInPlace) {
         painter.save();
         painter.setClipPath(path);
