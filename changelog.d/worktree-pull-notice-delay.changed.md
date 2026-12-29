@@ -1,0 +1,1 @@
+- "Ready to merge" and "All merged" now notify 15 seconds after the pull request got there, not a minute. **When the answer can wait** in the collector's settings is only for questions now.
