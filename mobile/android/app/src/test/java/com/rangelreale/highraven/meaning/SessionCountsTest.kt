@@ -10,7 +10,7 @@ class SessionCountsTest {
 
     @Test
     fun writesOnlyWhatIsNotTheDefault() {
-        assertEquals(json("""{"group": ["project", "state"]}"""), SessionCountsSettings().toJson())
+        assertEquals(json("""{"group": ["project", "status"]}"""), SessionCountsSettings().toJson())
         assertEquals(
             json("""{"group": [], "view": "cards", "centered": true, "archived": true, "archived_only": true}"""),
             SessionCountsSettings(group = emptyList(), view = CountsView.Cards, centered = true, archived = true, onlyArchived = true).toJson(),
@@ -19,7 +19,7 @@ class SessionCountsTest {
 
     @Test
     fun keepsWhatANewerVersionKnows() {
-        val newer = json("""{"group": ["mood", "state"], "view": "pie", "filter_from": "x", "slices": 3}""")
+        val newer = json("""{"group": ["mood", "status"], "view": "pie", "filter_from": "x", "slices": 3}""")
         assertEquals(newer, SessionCountsSettings.fromJson(newer).toJson())
         val changed = SessionCountsSettings.fromJson(newer).copy(view = CountsView.Table, group = listOf(GroupLevel.Agent)).toJson()
         assertEquals(json("""{"group": ["agent"], "view": "table", "filter_from": "x", "slices": 3}"""), changed)
@@ -30,9 +30,9 @@ class SessionCountsTest {
     @Test
     fun aGroupIsNoneOfOtherLevels() {
         val session = Session.fromJson(json("""{"id": "a", "state": "working", "project": "a/b", "machine": "laptop"}"""))
-        val levels = listOf(GroupLevel.Project, GroupLevel.State)
+        val levels = listOf(GroupLevel.Project, GroupLevel.Status)
         assertEquals(true, GroupPlace(levels, "project=a%2Fb").holds(session))
-        assertEquals(listOf(GroupLevel.State), GroupPlace(levels, "project=a%2Fb").inner)
+        assertEquals(listOf(GroupLevel.Status), GroupPlace(levels, "project=a%2Fb").inner)
         assertEquals(false, GroupPlace(listOf(GroupLevel.Machine), "project=a%2Fb").holds(session))
     }
 

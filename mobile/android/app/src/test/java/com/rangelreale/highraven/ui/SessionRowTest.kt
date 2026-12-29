@@ -52,6 +52,7 @@ import com.rangelreale.highraven.meaning.SessionSearch
 import com.rangelreale.highraven.meaning.SessionStatus
 import com.rangelreale.highraven.meaning.StatusKind
 import com.rangelreale.highraven.meaning.Texts
+import com.rangelreale.highraven.meaning.jsonObjectOf
 import com.rangelreale.highraven.meaning.obj
 import com.rangelreale.highraven.meaning.shownProgress
 import com.rangelreale.highraven.meaning.text
@@ -88,7 +89,6 @@ class SessionRowTest {
     private var isShown = false
 
     private val hidesAll = SessionLook(
-        state = Mark.Symbol,
         status = Mark.Symbol,
         project = Field.Hidden,
         account = Field.Hidden,
@@ -144,28 +144,27 @@ class SessionRowTest {
     private fun hasNot(text: String, vararg parts: String) = parts.forEach { assertFalse("$it: $text", it in text) }
 
     @Test
-    fun theStateAndTheStatusAreAlwaysSaid() {
-        for (state in Mark.entries) {
-            for (status in Mark.entries) {
-                val look = SessionLook(state = state, status = status)
-                has(said("claude:keys", look), "Finished")
-                has(said("claude:tests", look), "Working")
-                has(said("claude:search", look), "Needs you")
-            }
+    fun theStatusIsAlwaysSaid() {
+        for (status in Mark.entries) {
+            val look = SessionLook(status = status)
+            has(said("claude:keys", look), "Finished")
+            has(said("claude:tests", look), "Working")
+            has(said("claude:search", look), "Needs you")
         }
     }
 
-    /** Also when it says the same as the state, which is a symbol. TalkBack says a symbol as its label. */
+    /** The desktop's circle and label too. TalkBack says a symbol as its label. */
     @Test
-    fun aStatusThatIsALabelIsAlwaysInWords() {
-        fun drawn(id: String, state: Mark, status: Mark): Bitmap {
-            show(sample(id), withAccounts(SessionLook(state = state, status = status)))
+    fun aStatusIsInWordsUnlessItsLayoutHasOnlyTheSymbol() {
+        fun drawn(id: String, look: SessionLook): Bitmap {
+            show(sample(id), withAccounts(look))
             return picture()
         }
+        val both = SessionLook.fromJson(checkNotNull(jsonObjectOf("""{"status": "symbol_and_label"}""")))
         for (id in listOf("claude:tests", "claude:search")) {
-            val label = drawn(id, Mark.Label, Mark.Label)
-            assertTrue(id, label.sameAs(drawn(id, Mark.Symbol, Mark.Label)))
-            assertFalse(id, label.sameAs(drawn(id, Mark.Symbol, Mark.Symbol)))
+            val label = drawn(id, SessionLook(status = Mark.Label))
+            assertTrue(id, label.sameAs(drawn(id, both)))
+            assertFalse(id, label.sameAs(drawn(id, SessionLook(status = Mark.Symbol))))
         }
     }
 
@@ -205,8 +204,8 @@ class SessionRowTest {
         has(said("claude:links", count), "13 of 20 done, ~30 min left")
         // It is only of the work that follows a wait.
         val waits = sample("claude:links").let { it.copy(progress = it.progress?.copy(etaSeconds = 1800, after = "!123 merges")) }
-        has(said(waits, withAccounts(SessionLook())), "13/20 · ~30 min left after !123 merges · The pages about maps · 10 min")
-        has(said(waits, withAccounts(count)), "13 of 20 done, ~30 min left after !123 merges")
+        has(said(waits, withAccounts(SessionLook())), "13/20 · ∞ + 30 min left after !123 merges · The pages about maps · 10 min")
+        has(said(waits, withAccounts(count)), "13 of 20 done, ∞ + 30 min left after !123 merges")
         // The percentage and the time left stand out from the rest of their line, but not once they are old.
         fun marked(one: Session): List<String> {
             show(one, withAccounts(SessionLook()))
@@ -215,7 +214,7 @@ class SessionRowTest {
                 .flatMap { text -> text.spanStyles.map { text.text.substring(it.start, it.end) } }
         }
         assertEquals(listOf("~65%", "~30 min left"), marked(sample("claude:links")))
-        assertEquals(listOf("~65%", "~30 min left"), marked(waits))
+        assertEquals(listOf("~65%", "∞ + 30 min left"), marked(waits))
         assertEquals(emptyList<String>(), marked(sample("claude:tests").copy(compactedAt = SampleBoard.now)))
         // Its own figure beside its list, but not one that was counted.
         val both = sample("claude:tests").copy(progress = Progress(percent = 70, isGuess = true), progressAt = sample("claude:links").progressAt)

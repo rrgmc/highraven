@@ -41,13 +41,14 @@ private slots:
         QCOMPARE(shown(), QStringList{"Third"});
 
         // A further level has headings in them, which close and open as ever.
-        begin({{"group", QJsonArray{"project", "state"}}, {"group_tab", "project=example%2Fshop"}});
+        begin(
+            {{"group", QJsonArray{"project", "status"}}, {"group_tab", "project=example%2Fshop"}});
         QCOMPARE(shown(), (QStringList{"Needs you", "First", "Working", "Second"}));
         clickRow("Needs you");
         QCOMPARE(shown(), (QStringList{"Needs you", "Working", "Second"}));
         // Other groups begin with the first one.
         clickTab(1);
-        begin({{"group", QJsonArray{"state"}}});
+        begin({{"group", QJsonArray{"status"}}});
         QCOMPARE(bar()->currentIndex(), 0);
         // Without groups there is the list.
         begin({{"group", QJsonArray()}});
@@ -72,7 +73,7 @@ private slots:
         QVERIFY(!actionOf(ofTab, "Collapse All Groups")); // there are only the tabs
         QVERIFY(actionOf(ofTab, "Pin to the Left"));
 
-        begin({{"group", QJsonArray{"project", "state"}}});
+        begin({{"group", QJsonArray{"project", "status"}}});
         QMenu menu;
         sessions()->fillMenu(&menu, {});
         actionOf(menu, "Collapse All Groups")->trigger();
@@ -98,7 +99,7 @@ private slots:
     void aChosenGroupThatGoes()
     {
         live->board().apply({three->turn(live->now())});
-        begin({{"group", QJsonArray{"state"}}, {"group_tab", "state=needs_input"}});
+        begin({{"group", QJsonArray{"status"}}, {"group_tab", "status=needs_you"}});
         QCOMPARE(shown(), QStringList{"First"});
         QSignalSpy saved(panel.get(), &PanelWidget::settingsChanged);
         live->board().apply({one->turn(live->now())});
@@ -129,7 +130,7 @@ private slots:
     void aSessionThatMoves()
     {
         live->board().apply({three->turn(live->now())});
-        begin({{"group", QJsonArray{"state"}}, {"group_tab", "state=working"}});
+        begin({{"group", QJsonArray{"status"}}, {"group_tab", "status=working"}});
         clickRow("Second");
         live->board().apply({two->ask(live->now(), "May I?")});
         QCOMPARE(shown(), QStringList{"Third"});

@@ -225,6 +225,11 @@ QString leastLeft(int seconds)
     return u'>' + duration(seconds);
 }
 
+QString waitLeft(int seconds)
+{
+    return u"∞ + "_s + (seconds < kMinute ? timeLeft(seconds) : duration(seconds + kMinute - 1));
+}
+
 QDate dayOf(Time time)
 {
     return local(time).date();
@@ -443,13 +448,9 @@ QString filter(const SessionFilter &filter, const AttentionChoices &choices, Pro
 {
     const auto asIs = [](const QString &value) { return value.isEmpty() ? tr("none") : value; };
     QStringList parts;
-    addField(parts, filter.state, [](const QString &value) {
-        const auto known = sessionStateFromText(value);
-        return (known ? state(*known) : value).toLower();
-    });
     addField(parts, filter.status, [](const QString &value) {
         const auto known = statusKindFromText(value);
-        return known ? status(*known) : value;
+        return (known ? status(*known) : value).toLower();
     });
     addField(parts, filter.category, [](const QString &value) {
         return value.isEmpty() ? uncategorized().toLower() : value;

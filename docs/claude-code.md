@@ -148,6 +148,8 @@ The app's box wins when both are there.
 
 Tried on 2026-12-28 with `claude -p`, Sonnet and Opus, and a stand-in for the tool, in 10 sessions that stayed open: with a question open, the scheduled run took its task off the list and asked again word for word. After an answer that left work, Claude first put back the same cron line and prompt. It did not after `stop`, nor when nothing was left. Without a question it paused nothing. Not tried in the desktop app.
 
+Tried on 2026-12-29 with 2.1.358 and `claude -p`, for a wait without a known end: six sessions on Haiku, Sonnet and Opus took the task off the list at the next report. After "I will let you know" none put it back, and two did so as the first thing once the work could go on. A session with a command in the background kept its task. The line that repeats the last report came only when the skill asked for it right where it says that the pause goes on, and not from the section on milestones.
+
 **An offer to archive the session is no question.** When all is done, the app shows a banner with the button "Archive session". It is the same `wrap_up`, with `"actions": [{"action": "archive"}]`, at times with a `label` too, and an `ask` such as "Archive this session?" in the language of the session. Of 1,996 calls in the transcripts of 2026-12-28 (2.1.358), 85 were such an offer. All had that one action alone, and none had `blocked`.
 
 - The watcher goes by the action, never by the words, and sends [`offers_archive`](protocol.md#fields-by-type) in place of the question. The reply ends with the same words, which are then no question either.

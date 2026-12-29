@@ -116,26 +116,41 @@ Only when the user gave an interval, such as `every 10 minutes`, or `stop`. Use 
 2. For an interval, create a recurring one whose prompt is exactly `%SIGN%%NAME%`, without the interval. Only when the user also wrote `forever`, the prompt is exactly `%SIGN%%NAME% forever`. The shortest interval is one minute.
 3. Only when the user also gave a duration, such as `for 2 hours`: run the command `date` once for the time now, and create a second task that runs once, not recurring, when the duration is over. Its prompt is exactly `%SIGN%%NAME% stop`.
 4. For an interval, reply as above, and do not mention the schedule: all of the reply is shown in High Raven. Only when it could not be set up, add one last line that says so.
-5. For `stop`, reply only with whether there was one to stop. One that is paused for an open question counts, and does not go on later.
+5. For `stop`, reply only with whether there was one to stop. One that is paused counts, and does not go on later.
 
 ## When the work is done
 
-Only when this skill was run as `%SIGN%%NAME%` with nothing after it, and nothing is left of the work that the user asked for: delete each scheduled task of this session whose prompt is exactly `%SIGN%%NAME%` or `%SIGN%%NAME% stop`, with CronList and CronDelete. Then reply as above, and do not mention the schedule. While a question of yours is still open, pause it instead, as that section says.
+Only when this skill was run as `%SIGN%%NAME%` with nothing after it, and nothing is left of the work that the user asked for: delete each scheduled task of this session whose prompt is exactly `%SIGN%%NAME%` or `%SIGN%%NAME% stop`, with CronList and CronDelete. Then reply as above, and do not mention the schedule. While a question of yours is still open, pause it instead, as the sections above say.
 
-Work is left while a step is still to do, while something runs in the background, or while the work waits for a result or for an answer that it needs to go on. An offer to do more, which the user has not taken up, is not work that is left. When you are not sure, leave the schedule as it is.
+Work is left while a step is still to do, while something runs in the background, or while the work waits for a result or for an answer that it needs to go on. An offer to do more, which the user has not taken up, is not work that is left. Work that can only wait pauses the schedule, as said above. When you are not sure, leave the schedule as it is.
 )");
 
 // The desktop app takes the box with the question away as soon as another prompt comes. So the
-// first scheduled report that finds one pauses the schedule: the next ones would do it again.
+// first scheduled report that finds one pauses the schedule: the next ones would do it again. One
+// that finds only a wait without a known end pauses it too: the next ones would say the same.
 const QString kQuestionText = QStringLiteral(R"(## When a question of yours is still open
 
 This report is no answer to it. When your last turn before this report, or before several reports in a row, ended with a question in the app's next-step box (the tool `mcp__ccd_turn__wrap_up` with an `ask`), and the user has not answered it since, the box is gone from the chat now. So put it back: call that tool once more, before your reply, with the same `ask`, word for word, and the same answers and other fields. Then reply as above, and do not write the question in the reply. In any other case do not call that tool for a report.
 
-Also pause the schedule then, as each scheduled report would take the box away again. Only when this skill was run as `%SIGN%%NAME%` or `%SIGN%%NAME% forever` with nothing after it, and before you put the box back: look with CronList for the recurring task of this session with exactly that prompt, note its cron line, and delete it with CronDelete. Leave one for `stop`. With no such task there is nothing to pause. Reply as above, as one that runs at no interval, and do not mention the pause.
+Also pause the schedule then, before you put the box back, as each scheduled report would take the box away again.
 
-It goes on with the next prompt of the user that is not for a report, whatever it says. When work is left after that prompt, or comes with it, the first thing you do in that turn is to create the task again with CronCreate, recurring, with the same cron line and the same prompt. Then do the work, and do not mention it. Do not create it when nothing is left to do, or when `%SIGN%%NAME% stop` or a new interval came meanwhile.
+## When the work can only wait
+
+Pause the schedule too when all that is left waits for something whose end nobody can know, such as a review, a person who merges, another session or a word from the user: each report would say the same as the last one. Do not pause it while there is something that you can do, while a command or a subagent of yours runs in the background, or while the wait is one whose end can be known, such as a CI run or a merge queue. A command that only watches for the thing that you wait for does not count as work.
+
+## Pausing the schedule
+
+Only when this skill was run as `%SIGN%%NAME%` or `%SIGN%%NAME% forever` with nothing after it: look with CronList for the recurring task of this session with exactly that prompt, note its cron line, and delete it with CronDelete. Leave one for `stop`. With no such task there is nothing to pause. Reply as above, as one that runs at no interval, and do not mention the pause.
+
+It goes on in the first turn that is not for a report and in which there is work that you can do, whether the user's prompt or something else began that turn. The first thing you do in that turn is to create the task again with CronCreate, recurring, with the same cron line and the same prompt. Then do the work, and do not mention it. A prompt that only has you wait on, such as `I will let you know`, or that only asks something, leaves it paused.%STILL% Do not create it when nothing is left to do, or when `%SIGN%%NAME% stop` or a new interval came meanwhile.
 
 )");
+
+// Any prompt of the user makes the last report out of date, and no other comes during a pause.
+const QString kStillText = QStringLiteral(
+    " That prompt made your last report out of date, so always end your reply to it with the report "
+    "again, on a line of its own that starts with `High Raven:`, such as `High Raven: 65% · 45m "
+    "left after !123 merges · Accounts page`.");
 
 // A scheduled prompt waits until the turn that runs is over, so a long one would say nothing.
 const QString kMilestoneText = QStringLiteral(R"(## At a milestone
@@ -196,6 +211,7 @@ QList<Part> partsOf(const QString &name, bool atIntervals)
         {"%EXCEPT%"_L1, u", except those for an interval and for an open question"_s},
         {"%EVERY_PART%"_L1, u" · every 10m"_s},
         {"%QUESTION%"_L1, kQuestionText},
+        {"%STILL%"_L1, isProgress ? kStillText : QString()}, // in the text of the one before
         {"%MILESTONES%"_L1, kMilestoneText},
         {"%EVERY%"_L1,
          u"- `every 10m`: the interval, only while a scheduled task of this session runs this "

@@ -7,7 +7,7 @@ struct SessionsForm: View {
     let state: BoardState
     @Binding var settings: SessionListSettings
     let layouts: LayoutDesk
-    var start = FormTab.filter(.state)
+    var start = FormTab.filter(.status)
     @Environment(\.parts) private var parts
 
     var body: some View {

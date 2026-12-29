@@ -4,7 +4,6 @@ import com.rangelreale.highraven.meaning.FeedSettings
 import com.rangelreale.highraven.meaning.GroupLevel
 import com.rangelreale.highraven.meaning.SessionFilter
 import com.rangelreale.highraven.meaning.SessionListSettings
-import com.rangelreale.highraven.meaning.SessionState
 import com.rangelreale.highraven.meaning.StatusKind
 import com.rangelreale.highraven.meaning.View
 import com.rangelreale.highraven.meaning.Views
@@ -78,7 +77,7 @@ class ViewList(
 
         fun byProjectView(name: String): View {
             val settings = SessionListSettings(
-                filter = SessionFilter(state = SessionFilter.Field(exclude = listOf(SessionState.Ended.wire))),
+                filter = SessionFilter(status = SessionFilter.Field(exclude = listOf(StatusKind.Ended.wire))),
                 group = listOf(GroupLevel.Project),
             )
             return View("by-project", name, View.SESSIONS, settings.toJson())

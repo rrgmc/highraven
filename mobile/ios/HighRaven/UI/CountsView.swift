@@ -457,7 +457,7 @@ private struct Tint {
             case .category: RGB(text: row.color)
             case .project, .machine, .account, .agent:
                 row.value.isEmpty ? nil : RGB(text: ProjectSign.color(of: row.value))
-            case .state, .status, .attention: nil
+            case .status, .attention: nil
             }
         if let own {
             let (white, black) = (RGB(0xFFFFFF), RGB(0))
@@ -471,7 +471,6 @@ private struct Tint {
         let tone: Tone =
             switch row.level {
             case _ where row.path.isEmpty: .neutral
-            case .state: Tone(SessionState(rawValue: row.value) ?? .unknown)
             // One that is out of my way has the name of its level, which is no status.
             case .status: Tone(StatusKind(rawValue: row.value) ?? .unknown)
             default: .neutral

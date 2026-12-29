@@ -188,10 +188,10 @@ private slots:
         QCOMPARE(form.filter().maxAge, filter.maxAge);
 
         QSignalSpy changed(&form, &FilterForm::changed);
-        chipOf(form, "filterState", "ended")->click();
-        chipOf(form, "filterState", "ended")->click();
+        chipOf(form, "filterStatus", "ended")->click();
+        chipOf(form, "filterStatus", "ended")->click();
         QCOMPARE(changed.size(), 2);
-        QCOMPARE(form.filter().state.exclude, QStringList{"ended"});
+        QCOMPARE(form.filter().status.exclude, QStringList{"ended"});
         chipOf(form, "filterActive", "now")->click();
         QCOMPARE(form.filter().active.include, QStringList{"now"});
         form.clear();
@@ -225,15 +225,15 @@ private slots:
             emit box(level)->activated(at);
         };
         QVERIFY(!box(2)->isHidden() && box(3)->isHidden());
-        choose(2, "then Agent state");
+        choose(2, "then Status");
         QCOMPARE(editor.group(),
-                 (QList{GroupLevel::Project, GroupLevel::Machine, GroupLevel::State}));
+                 (QList{GroupLevel::Project, GroupLevel::Machine, GroupLevel::Status}));
         QVERIFY(!box(3)->isHidden());
         QCOMPARE(box(1)->findText("then Project"), -1); // it is outside already
-        choose(0, "Agent state");                       // comes out from the third
-        QCOMPARE(editor.group(), (QList{GroupLevel::State, GroupLevel::Machine}));
+        choose(0, "Status");                            // comes out from the third
+        QCOMPARE(editor.group(), (QList{GroupLevel::Status, GroupLevel::Machine}));
         choose(1, "No subgroups");
-        QCOMPARE(editor.group(), QList{GroupLevel::State});
+        QCOMPARE(editor.group(), QList{GroupLevel::Status});
         choose(0, "No groups");
         QVERIFY(editor.group().isEmpty());
     }
@@ -247,7 +247,7 @@ private slots:
         PanelSettingsDialog dialog(live->data(), settings, nullptr);
         // High enough for each tab.
         dialog.show();
-        for (const char *page : {"statePage", "placePage", "viewPage", "colorsPage"}) {
+        for (const char *page : {"statusPage", "placePage", "viewPage", "colorsPage"}) {
             auto *scroll = dialog.findChild<QScrollArea *>(page);
             QVERIFY(scroll);
             dialog.findChild<QTabWidget *>("pages")->setCurrentWidget(scroll);
@@ -255,7 +255,7 @@ private slots:
             QCOMPARE(scroll->verticalScrollBar()->maximum(), 0);
         }
         QVERIFY(!dialog.findChild<QWidget *>("ended")); // the filter says it
-        // Hidden is among the work statuses, and left out at first.
+        // Hidden is among the statuses, and left out at first.
         ValueChip *archived = nullptr;
         const auto states =
             dialog.findChild<QWidget *>("filterStatus")->findChildren<ValueChip *>();
@@ -358,7 +358,7 @@ private slots:
         QVERIFY(!direction->isHidden() && thenBy->isHidden());
         QVERIFY(thenDirection->isHidden() && finished->isHidden());
 
-        order->setCurrentIndex(order->findText("Work status"));
+        order->setCurrentIndex(order->findText("Status"));
         QVERIFY(direction->isHidden() && !thenBy->isHidden());
         QVERIFY(!thenDirection->isHidden() && !finished->isHidden());
         QCOMPARE(thenBy->currentText(), "then Last activity");
@@ -396,7 +396,7 @@ private slots:
         using Shape = CountsBoard::Placed::Shape;
         QVERIFY(live->connect());
         SessionCountsSettings settings;
-        settings.group = {GroupLevel::Project, GroupLevel::State};
+        settings.group = {GroupLevel::Project, GroupLevel::Status};
         settings.view = CountsView::Table;
         const GroupColors before = live->data().groupColors();
         const PanelSettingsDialog dialog(live->data(), settings, nullptr);
@@ -586,14 +586,14 @@ private slots:
                 marked << !pages->tabIcon(i).isNull();
             return marked;
         };
-        QCOMPARE(names(pages), (QStringList{"Agent and work", "Project and machine", "View",
-                                            "Colors and details"}));
+        QCOMPARE(names(pages),
+                 (QStringList{"Status", "Project and machine", "View", "Colors and details"}));
         QCOMPARE(pages->currentIndex(), 0);
         QCOMPARE(marks(), (QList<bool>{false, true, false, false}));
-        chipOf(dialog, "filterState", "ended")->click();
-        chipOf(dialog, "filterState", "ended")->click();
+        chipOf(dialog, "filterStatus", "ended")->click();
+        chipOf(dialog, "filterStatus", "ended")->click();
         QCOMPARE(marks(), (QList<bool>{true, true, false, false}));
-        QCOMPARE(dialog.filter().state.exclude, QStringList{"ended"});
+        QCOMPARE(dialog.filter().status.exclude, QStringList{"ended"});
         QCOMPARE(dialog.filter().project.include, QStringList{"example/shop"});
 
         // The button clears both.
@@ -606,10 +606,10 @@ private slots:
         counted.count.emplace();
         const PanelSettingsDialog hours(live->data(), counted, {GroupLevel::Machine}, nullptr);
         QCOMPARE(names(hours.findChild<QTabWidget *>("pages")),
-                 (QStringList{"Agent and work", "Project and machine", "View", "Time"}));
+                 (QStringList{"Status", "Project and machine", "View", "Time"}));
         const PanelSettingsDialog bare(live->data(), FilterSettings(), {}, nullptr);
         QCOMPARE(names(bare.findChild<QTabWidget *>("pages")),
-                 (QStringList{"Agent and work", "Project and machine"}));
+                 (QStringList{"Status", "Project and machine"}));
     }
 
     // A new Hours panel counts by the default, and says so in its settings, by which the dialog

@@ -54,9 +54,9 @@ private slots:
         live.data().layouts().change(layouts);
         const QList<QJsonObject> settings{
             {},
-            {{"group", QJsonArray{"category", "state"}}},
+            {{"group", QJsonArray{"category", "status"}}},
             {{"group", QJsonArray()}, {"order", "last_activity"}},
-            {{"group", QJsonArray{"state"}}, {"layout", quiet}},
+            {{"group", QJsonArray{"status"}}, {"layout", quiet}},
             {{"group", QJsonArray{"project"}}, {"layout", "compact"}},
             {{"group", QJsonArray{"machine", "account", "project"}}},
         };

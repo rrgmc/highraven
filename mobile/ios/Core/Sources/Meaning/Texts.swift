@@ -5,7 +5,7 @@ import Foundation
 public enum Texts {
     public static let uncategorized = "Uncategorized"
     public static let allSessions = "All sessions"
-    /// The work status of an archived session.
+    /// The status of an archived session.
     public static let hidden = "Hidden"
     /// The badge after the title of a session with news.
     public static let newBadge = "New"
@@ -348,6 +348,11 @@ public enum Texts {
 
     /// The least that it takes, as more may follow: ">3 min".
     public static func leastLeft(seconds: Int) -> String { ">" + duration(seconds: seconds) }
+
+    /// Of the work that follows a wait whose end nobody knows: "∞ + 3 min".
+    public static func waitLeft(seconds: Int) -> String {
+        "∞ + " + checksLeft(seconds: seconds).trimmingPrefix("~")
+    }
 
     /// Of a filter: "last 24 h".
     public static func maxAge(_ age: Duration) -> String {

@@ -209,6 +209,7 @@ The texts are English, in US spelling, with the days and months of US English ("
 | `silence` | `seconds` | the same, with short ones in seconds |
 | `checks_left` | `seconds` | until the checks, or the work that a session reported, end |
 | `least_left` | `seconds` | the least until a session's work ends, by the checks of its pull requests. Rounded down |
+| `wait_left` | `seconds` | the time of the work that follows a wait whose end nobody knows |
 | `max_age` | `seconds` | a filter's age |
 | `clock`, `moment` | `time`, `utc_offset` of the place, and `now` for a moment | the time of day, with its day when that is not today |
 | `day` | `day`, `today` | a heading |

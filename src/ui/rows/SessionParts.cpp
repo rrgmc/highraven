@@ -429,7 +429,7 @@ constexpr int kBarsGap = 2;
 // A symbol that stands for a label is a little larger than a dot beside one.
 int dotSize(const SymbolLook &look)
 {
-    using Mark = SessionLook::Mark;
+    using Mark = SymbolLook::Mark;
     return look.state == Mark::Symbol || look.status == Mark::Symbol ? 10 : RowLine::kDot;
 }
 
@@ -1411,7 +1411,7 @@ void SessionParts::addStatus(RowLine &line, const Session &session, Time now, Ag
 {
     const QString toolTip = statusToolTip(session, now);
     const Symbol symbol = statusSymbol(session);
-    using Mark = SessionLook::Mark;
+    using Mark = SymbolLook::Mark;
     // A circle alone does not say the status, so a label of it shows also when it says the same.
     const bool isAlsoInWords =
         symbol == Symbol::Circle && look.state == Mark::Symbol && look.status == Mark::Label;
@@ -1658,11 +1658,12 @@ QString reportToolTip(const Session &session, Time now)
     if (progress.percent)
         lines << SessionParts::tr("Progress: %1")
                      .arg(SessionParts::percent(*progress.percent, progress.isGuess));
-    const auto left = session.reportedLeft(now);
-    if (left)
-        lines << SessionParts::tr("Time left: %1").arg(texts::timeLeft(int(left->count())));
-    if (left && !progress.after.isEmpty())
-        lines << SessionParts::leftStarts(progress.after);
+    if (const auto left = session.reportedLeft(now)) {
+        const ShownProgress shown{.left = left, .leftAfter = progress.after};
+        lines << SessionParts::tr("Time left: %1").arg(SessionParts::timeLeft(shown));
+        if (!shown.leftAfter.isEmpty())
+            lines << SessionParts::leftStarts(shown.leftAfter);
+    }
     lines << SessionParts::aboutReport(session, now);
     return lines.join(u'\n');
 }
@@ -1804,6 +1805,8 @@ QString SessionParts::timeLeft(const ShownProgress &shown)
     if (!shown.left)
         return {};
     const int seconds = int(shown.left->count());
+    if (!shown.leftAfter.isEmpty())
+        return texts::waitLeft(seconds);
     return shown.isLeftAtLeast ? texts::leastLeft(seconds) : texts::timeLeft(seconds);
 }
 

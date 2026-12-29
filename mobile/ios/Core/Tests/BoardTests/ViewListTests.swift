@@ -44,7 +44,7 @@ import Testing
         #expect(try settings(list).filter.status.exclude == ["ended"])
         #expect(try settings(list).group == [.status] && settings(list).collapsed == ["status=finished", "status=idle"])
         let second = SessionListSettings(json: list.views.views[1].settings)
-        #expect(second.filter.state.exclude == ["ended"] && second.group == [.project])
+        #expect(second.filter.status.exclude == ["ended"] && second.group == [.project])
         #expect(second.needsInputFirst && second.order == .lastActivity)
         #expect(!FileManager.default.fileExists(atPath: file.path))
     }

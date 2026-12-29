@@ -302,8 +302,7 @@ private slots:
 
     void settingAside()
     {
-        const QJsonObject onlyAsking{
-            {"state", QJsonObject{{"include", QJsonArray{"needs_input"}}}}};
+        const QJsonObject onlyAsking{{"status", QJsonObject{{"include", QJsonArray{"needs_you"}}}}};
         live->board().apply({three->question(live->now(), "And this?")});
         start({{"filter", onlyAsking}});
         QVERIFY(rowOf(list(), "First") >= 0 && rowOf(list(), "Third") >= 0);

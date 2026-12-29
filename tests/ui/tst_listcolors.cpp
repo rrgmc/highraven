@@ -257,7 +257,7 @@ private slots:
         panel->setSettings({{"group_icons", true}, {"group", QJsonArray{"agent"}}});
         QCOMPARE(iconOf(titles().first()).value().icon, icons::Icon::AgentClaude);
         // A state has no pill, and so no icon.
-        panel->setSettings({{"group_icons", true}, {"group", QJsonArray{"state"}}});
+        panel->setSettings({{"group_icons", true}, {"group", QJsonArray{"status"}}});
         QVERIFY(!iconOf(titles().first()));
     }
 

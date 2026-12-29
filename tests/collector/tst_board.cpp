@@ -65,6 +65,7 @@ private slots:
     void goesStale();
     void endsAWaitOnCi();
     void pagesTheActivity();
+    void filtersByTheStatusOfThen();
     void filtersTheActivity();
     void refusesAnOddCursor();
     void tellsASessionsDays();
@@ -556,6 +557,29 @@ void BoardTest::pagesTheActivity()
     QCOMPARE(seen, expected);
 }
 
+// The status goes by what was so then, and "set aside" by what is so now.
+void BoardTest::filtersByTheStatusOfThen()
+{
+    Script s(u"s1"_s);
+    TestBoard board;
+    board.setTime(kNoon + 1h);
+    board->apply({s.turn(kNoon), s.turnEnd(kNoon + 5min, u"ci"_s),
+                  s.event(EventType::CiWaitEnd, kNoon + 10min)});
+    const auto count = [&board](const SessionFilter::Field &status) {
+        SessionFilter filter;
+        filter.status = status;
+        return board->activity({}, 100, filter).entries.size();
+    };
+    QCOMPARE(count({}), 3);
+    QCOMPARE(count({{u"working"_s}, {}}), 1);
+    QCOMPARE(count({{u"waiting"_s}, {}}), 1);
+    QCOMPARE(count({{u"background"_s}, {}}), 0);
+    QCOMPARE(count({{u"finished"_s}, {}}), 1);
+    QCOMPARE(count({{}, {u"waiting"_s}}), 2);
+    QCOMPARE(count({{u"set_aside"_s}, {}}), 0);
+    QCOMPARE(count({{}, {u"set_aside"_s}}), 3);
+}
+
 void BoardTest::filtersTheActivity()
 {
     Script shop(u"s1"_s);
@@ -566,9 +590,11 @@ void BoardTest::filtersTheActivity()
     SessionFilter filter;
     filter.project.include = {u"example/shop"_s};
     QCOMPARE(board->activity({}, 100, filter).entries.size(), 3); // stuck in between
-    // By the state it had then.
-    filter.state.include = {u"working"_s};
+    // By the status it had then.
+    filter.status.include = {u"working"_s};
     QCOMPARE(board->activity({}, 100, filter).entries.size(), 2);
+    filter.status = {{u"finished"_s}, {}};
+    QCOMPARE(board->activity({}, 100, filter).entries.size(), 1);
     filter = {};
     filter.maxAge = 15min;
     QCOMPARE(board->activity({}, 100, filter).entries.size(), 1);

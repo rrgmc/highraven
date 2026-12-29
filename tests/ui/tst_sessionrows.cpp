@@ -712,7 +712,7 @@ private slots:
         QCOMPARE(startOf("First", kWide), moved);
         QCOMPARE(startOf("Second", kWide), moved);
         // Another layout starts anew.
-        look.status = look.state = SessionLook::Mark::Symbol;
+        look.status = SessionLook::Status::Symbol;
         useLook(live->data(), look);
         QVERIFY(startOf("First", kWide) < before);
         QCOMPARE(startOf("Second", kWide), startOf("First", kWide));
@@ -1528,8 +1528,9 @@ private slots:
         QVERIFY(find("~40 min") && !find("~45 min"));
         // It is only of the work that follows a wait, so it has not begun.
         progress.after = "!123 merges";
-        QVERIFY(find("~45 min") && find("after !123 merges") && find("Accounts page"));
-        QVERIFY2(find({})->toolTip.contains("The time left starts after !123 merges."),
+        QVERIFY(find("∞ + 45 min") && find("after !123 merges") && find("Accounts page"));
+        QVERIFY2(find({})->toolTip.contains("Time left: ∞ + 45 min") &&
+                     find({})->toolTip.contains("The time left starts after !123 merges."),
                  qPrintable(find({})->toolTip));
         progress.after.clear();
         QVERIFY(!find("after !123 merges"));
@@ -2439,10 +2440,9 @@ private slots:
         live->data().put(session);
         QCoreApplication::processEvents();
 
-        using Mark = SessionLook::Mark;
+        using Status = SessionLook::Status;
         using Field = SessionLook::Field;
-        const SessionLook hidden{.state = Mark::Symbol,
-                                 .status = Mark::Symbol,
+        const SessionLook hidden{.status = Status::Symbol,
                                  .title = SessionLook::Title::Below,
                                  .project = Field::Hidden,
                                  .account = Field::Hidden,
@@ -2465,8 +2465,7 @@ private slots:
                 }
             }
         };
-        change(&SessionLook::state, Mark::Label);
-        change(&SessionLook::status);
+        change(&SessionLook::status, Status::Label);
         change(&SessionLook::title, SessionLook::Title::Beside);
         for (const auto field : {&SessionLook::project, &SessionLook::account, &SessionLook::agent,
                                  &SessionLook::machine})
@@ -2514,10 +2513,10 @@ private slots:
                         const int middle = part.rect.center().y();
                         return middle >= top && middle < bottom;
                     });
-                    // With the state by the title and all else hidden, the line above keeps its
+                    // With the status by the title and all else hidden, the line above keeps its
                     // place without a status that says the same.
                     QVERIFY(count > 0 ||
-                            (line.kind == SessionLine::Kind::Status && look.isStateByTitle()));
+                            (line.kind == SessionLine::Kind::Status && look.isStatusByTitle()));
                     inLines += size_t(count);
                     top = bottom;
                 }
@@ -2529,8 +2528,8 @@ private slots:
         useLook(live->data(), {});
     }
 
-    // All are as high as the highest one, whatever changes in it. Its branches do not count, and
-    // only the session that has them is higher.
+    // All are as high as the highest one, whatever changes in it. Its branches and its question do
+    // not count, and only the session that has them is higher.
     void equalHeights()
     {
         start({{"group", QJsonArray{"project"}}});
@@ -2601,6 +2600,24 @@ private slots:
             addBranches(session, 1);
         });
         QCOMPARE(heightOf("First"), high);
+        // A question makes only its own row higher, and only where it has no room.
+        const auto ask = [](Session &session) {
+            session.needs = Needs{};
+            session.needs->reason = "question";
+            session.needs->message = "Which one?";
+            session.state = SessionState::NeedsInput;
+        };
+        change(*three, ask);
+        QCOMPARE(heightOf("Third"), high);
+        change(*two, [](Session &session) { session.summary.clear(); });
+        QCOMPARE(heightOf("Third"), high);
+        QCOMPARE(heightOf("Second"), single);
+        change(*three, [](Session &session) {
+            session.needs.reset();
+            session.state = SessionState::Idle;
+        });
+        QCOMPARE(heightOf("Third"), single);
+        change(*two, [](Session &session) { session.summary = "Moved the cart"; });
         // Only the lists whose layout says so have it.
         const QJsonObject settings = panel->settings();
         QJsonObject withFull = settings;

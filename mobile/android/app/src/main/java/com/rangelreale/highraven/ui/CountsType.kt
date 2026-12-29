@@ -72,7 +72,6 @@ import com.rangelreale.highraven.meaning.GroupPlace
 import com.rangelreale.highraven.meaning.SessionCounts
 import com.rangelreale.highraven.meaning.SessionCountsSettings
 import com.rangelreale.highraven.meaning.SessionList
-import com.rangelreale.highraven.meaning.SessionState
 import com.rangelreale.highraven.meaning.StatusKind
 import com.rangelreale.highraven.meaning.View
 import com.rangelreale.highraven.meaning.archivedChoice
@@ -397,14 +396,13 @@ private fun EvenBoxes(
 private class Tint(val mark: Color, val fill: Color, val ink: Color)
 
 /**
- * Those of the states, the statuses and my categories are the ones that they have everywhere. Another group has one by
+ * Those of the statuses and my categories are the ones that they have everywhere. Another group has one by
  * its name, as a project has in the picture of a notification: always the same, on every device.
  */
 @Composable
 private fun tintOf(row: SessionList.GroupRow): Tint {
     val tone = when {
         row.path.isEmpty() -> Tone.Neutral
-        row.level == GroupLevel.State -> toneOf(named<SessionState>(row.value) ?: SessionState.Unknown)
         // One that is out of my way has the name of its level, which is no status.
         row.level == GroupLevel.Status -> toneOf(named<StatusKind>(row.value) ?: StatusKind.Unknown)
         else -> null
