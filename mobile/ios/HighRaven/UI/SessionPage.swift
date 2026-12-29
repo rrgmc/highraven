@@ -325,6 +325,9 @@ private struct Tasks: View {
 
     var body: some View {
         Part(session.tasksTitle) {
+            if let bar = session.tasksBar(now: moment.now) {
+                ProgressBars(progress: bar, look: .tasks).padding(.bottom, 4)
+            }
             ForEach(session.tasks.indices, id: \.self) {
                 TaskLine(
                     task: session.tasks[$0], isWorking: session.state == .working,

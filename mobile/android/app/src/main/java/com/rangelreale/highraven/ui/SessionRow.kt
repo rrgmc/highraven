@@ -517,6 +517,9 @@ internal enum class BarsLook(val height: Dp, val stepsUnder: Dp, val gap: Dp, va
 
     /** There is more room, and the steps have the colors of the checklist under them. */
     Page(height = 10.dp, stepsUnder = 8.dp, gap = 6.dp, done = Tone.Good),
+
+    /** Alone over the checklist, in the colors of the lists. */
+    Tasks(height = 10.dp, stepsUnder = 8.dp, gap = 6.dp, done = Tone.Busy),
 }
 
 /**
