@@ -19,6 +19,23 @@
       "expected": {"shown": {"status": "label"}, "written": {"status": "symbol_and_label"}}
     },
     {
+      "name": "a state in words, of version 1.14",
+      "why": "The state had a look of its own up to then, and stays in words.",
+      "input": {"rule": "choices", "choices": {"state": "label", "status": "symbol"}},
+      "expected": {"shown": {"status": "label"}, "written": {"status": "label"}}
+    },
+    {
+      "name": "a state as a circle beside a hidden status, of version 1.10",
+      "input": {"rule": "choices", "choices": {"state": "symbol", "status": "hidden"}},
+      "expected": {"shown": {"status": "symbol"}, "written": {"status": "symbol"}}
+    },
+    {
+      "name": "a state as a circle and a status in words, of version 1.14",
+      "why": "Both show as a label here.",
+      "input": {"rule": "choices", "choices": {"state": "symbol", "status": "label"}},
+      "expected": {"shown": {"status": "label"}, "written": {"status": "label"}}
+    },
+    {
       "name": "nothing is said",
       "input": {"rule": "choices", "choices": {}},
       "expected": {

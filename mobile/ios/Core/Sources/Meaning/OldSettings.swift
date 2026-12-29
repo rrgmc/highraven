@@ -13,6 +13,19 @@ extension [String: JSON] {
         }
         return settings
     }
+
+    /// The choices of a layout with the status alone. Up to version 1.14 the state had a look of its own, and
+    /// stays in words where it was. Up to 1.10 the status could be hidden.
+    var choicesWithOneStatus: JSONObject {
+        var choices = self
+        choices["state"] = nil
+        switch (text("state"), text("status")) {
+        case ("label", "symbol"): choices["status"] = .text("label")
+        case ("symbol", "hidden"): choices["status"] = .text("symbol")
+        default: break
+        }
+        return choices
+    }
 }
 
 /// A status that was chosen beside the state stays, unless it names only what is no status any more.

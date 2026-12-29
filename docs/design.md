@@ -788,7 +788,7 @@ How the rows are colored and how far apart they are is [one setting for all list
 
 The layouts are in `ui/layouts.json`, one file for the program. Choices are saved as texts, so that they can get more values. A value or a key that a version does not know shows as in Full, or as the rows are at first, and is written back. A file that cannot be read, or that a newer version made in a way this one could damage, is left alone, and every list then looks as in Full.
 
-**The choices of version 1.14** are converted when they are read, and written in the new form with the next change (`withOneStatus` in `SessionLook.cpp`). It had one look for the agent's state (`state`) and one for the status. A circle for the state with a label for the status become a circle and a label, two symbols become a circle, and a state in words becomes a label. A title with the state before it (`below_with_state`) becomes one on a line of its own. Where the status is only a label or only a circle, and no pills are at the left, it becomes one beside the status.
+The choices that earlier versions saved are [converted](#settings-of-earlier-versions).
 
 ```jsonc
 {
@@ -1091,7 +1091,7 @@ Each dashboard is a JSON file in the app's own folder, `ui/dashboards/<id>.json`
 
 ### Settings of earlier versions
 
-A file that an earlier version saved is read as what it meant then. It is converted as it is read, and written in the new form with the next change. This holds for the dashboards, also imported ones, for the numbers on the Dock icon, and for the views of the phone apps.
+A file that an earlier version saved is read as what it meant then. It is converted as it is read, and written in the new form with the next change. This holds for the dashboards, also imported ones, for the numbers on the Dock icon, for the views of the phone apps, and for session layouts.
 
 **One status, after version 1.14.** Until then a filter had the agent's `state` beside the `status`, and a list could be grouped by either (`OldSettings` in each app, with the cases of `tests/cases/old_settings.json`).
 
@@ -1107,6 +1107,12 @@ A file that an earlier version saved is read as what it meant then. It is conver
 - **A status that is gone,** such as `pr_blocked`, has no new one. Where the status names only such ones, the state takes its place. Without a state it stays as it is, and the filter lets nothing in, rather than everything.
 - **The left number on the Dock icon** gets its new standard filter when it had the old one.
 - **Groups by the state** are by the status.
+
+**The choices of a layout, after version 1.14.** A [session layout](#session-layouts) had a look for the `state` and one for the `status`. Each was `label` or `symbol`, and up to version 1.10 also `hidden`. The desktop converts them with `withOneStatus` in `SessionLook.cpp`, the phone apps with `OldSettings` and the cases of `tests/cases/mobile/layouts.json`.
+
+- **On the desktop** a circle for the state and a label for the status become a circle and a label. A state in words becomes a label, and a circle beside anything else becomes a circle.
+- **On the phones** a state in words stays a label.
+- **The title,** which only the desktop has, could be on a line of its own with the state before it (`below_with_state`). It becomes one on a line of its own. Where the status is only a label or only a circle, and no pills are at the left, it becomes one beside the status.
 
 ### The license
 

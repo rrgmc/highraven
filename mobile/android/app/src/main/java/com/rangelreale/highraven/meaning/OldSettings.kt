@@ -48,3 +48,18 @@ private fun statusesOf(state: String): List<String> = when (state) {
 
 /** They said how the work stood, which is no status any more. */
 private val GONE = setOf("pr_blocked", "ready_to_merge", "your_turn", "not_landed", "ready_to_archive", "merged")
+
+/**
+ * The choices of a layout with the status alone. Up to version 1.14 the state had a look of its own, and stays in
+ * words where it was. Up to 1.10 the status could be hidden.
+ */
+internal fun choicesWithOneStatus(choices: JsonObject): JsonObject {
+    val state = choices.text("state")
+    val status = choices.text("status")
+    val rest = JsonObject(choices - "state")
+    return when {
+        state == "label" && status == "symbol" -> JsonObject(rest + ("status" to JsonPrimitive("label")))
+        state == "symbol" && status == "hidden" -> JsonObject(rest + ("status" to JsonPrimitive("symbol")))
+        else -> rest
+    }
+}

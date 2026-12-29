@@ -113,7 +113,8 @@ data class SessionLook(
     }
 
     /** Over [stored], what was read. */
-    fun toJson(stored: JsonObject = NoJson): JsonObject = stored.withChanged(fromJson(stored).written, written)
+    fun toJson(stored: JsonObject = NoJson): JsonObject =
+        choicesWithOneStatus(stored).withChanged(fromJson(stored).written, written)
 
     private val written: Map<String, JsonPrimitive>
         get() = mapOf(
@@ -132,7 +133,8 @@ data class SessionLook(
         )
 
     companion object {
-        fun fromJson(json: JsonObject): SessionLook {
+        fun fromJson(stored: JsonObject): SessionLook {
+            val json = choicesWithOneStatus(stored)
             val full = SessionLook()
             return SessionLook(
                 status = named<Mark>(json.text("status")) ?: full.status,

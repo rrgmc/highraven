@@ -111,9 +111,9 @@ private slots:
         }
     }
 
-    // Version 1.14 had a look for the state and one for the status, and a third place for the
-    // title.
-    void readsTheChoicesOf114_data()
+    // Up to version 1.14 there was a look for the state and one for the status, and a third place
+    // for the title.
+    void readsTheOldChoices_data()
     {
         using Title = SessionLook::Title;
         QTest::addColumn<QByteArray>("json");
@@ -146,7 +146,14 @@ private slots:
             Status::Symbol, Title::Beside);
         row("the state in words", R"({"state": "label", "status": "symbol", "title": "below"})",
             Status::Label, Title::Below);
+        row("a hidden status", R"({"state": "symbol", "status": "hidden", "title": "beside"})",
+            Status::Symbol, Title::Beside);
+        row("a hidden state", R"({"state": "hidden", "status": "label", "title": "below"})",
+            Status::Label, Title::Below);
         // Of the versions between 1.14 and the next.
+        row("an old state beside a new choice",
+            R"({"state": "label", "status": "symbol_and_label", "title": "below"})",
+            Status::SymbolAndLabel, Title::Below);
         row("after the status",
             R"({"status": "label", "title": "below_with_status", "pills": "right"})", Status::Label,
             Title::Beside);
@@ -155,7 +162,7 @@ private slots:
             Status::SymbolAndLabel, Title::Below);
     }
 
-    void readsTheChoicesOf114()
+    void readsTheOldChoices()
     {
         QFETCH(const QByteArray, json);
         QFETCH(const SessionLook::Status, status);
