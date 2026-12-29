@@ -1681,6 +1681,12 @@ QString said(const std::optional<ReportSchedule> &schedule, Time now, const QStr
     return said.join(u' ');
 }
 
+QString leastLeft(std::chrono::seconds left)
+{
+    return SessionParts::tr("At least %1 left: the checks of a pull request still run.")
+        .arg(texts::duration(left.count()));
+}
+
 // Of all that its line of progress is made from.
 QString progressToolTip(const Session &session, const ShownProgress &shown, Time now)
 {
@@ -1690,8 +1696,7 @@ QString progressToolTip(const Session &session, const ShownProgress &shown, Time
     if (shown.hasReport())
         parts << reportToolTip(session, now);
     if (shown.isLeftAtLeast)
-        parts << SessionParts::tr("At least %1 left: the checks of a pull request still run.")
-                     .arg(texts::duration(shown.left->count()));
+        parts << leastLeft(*shown.left);
     return parts.join(u"\n\n"_s);
 }
 
@@ -1845,7 +1850,7 @@ void SessionParts::addProgressNumbers(RowLine &line, const ShownProgress &shown,
         return;
     const QString left = timeLeft(shown);
     // Whole or not at all.
-    const Look leftLook = shown.isShareOld() ? faint : Look::SmallStrong;
+    const Look leftLook = shown.isShareOld() && !shown.isLeftAtLeast ? faint : Look::SmallStrong;
     if (line.room() < line.textWidth(left, leftLook))
         return;
     if (RowPart *text = line.text(left, leftLook))
@@ -1920,11 +1925,13 @@ std::optional<SessionParts::Tag> SessionParts::unfinishedTag(const Session &sess
     // What it reported since says more, on a line of its own.
     if (session.progress && session.progressAt >= session.tasksAt && session.shownProgress(now))
         return std::nullopt;
-    return Tag{.text = progressOf(session),
-               .color = rowcolors::neutral,
-               .toolTip = (isOver(session.tasks) ? tr("Not all of its list worked out:")
-                                                 : tr("It stopped before its list was done:")) +
-                          u'\n' + tasksToolTip(session, now)};
+    QString toolTip = (isOver(session.tasks) ? tr("Not all of its list worked out:")
+                                             : tr("It stopped before its list was done:")) +
+                      u'\n' + tasksToolTip(session, now);
+    if (const auto left = session.checksLeft(now))
+        toolTip += u"\n\n"_s + leastLeft(*left);
+    return Tag{
+        .text = progressOf(session), .color = rowcolors::neutral, .toolTip = std::move(toolTip)};
 }
 
 std::optional<ShownProgress> SessionParts::unfinishedProgress(const Session &session, Time now)
@@ -1933,6 +1940,9 @@ std::optional<ShownProgress> SessionParts::unfinishedProgress(const Session &ses
         return std::nullopt;
     ShownProgress shown = session.tasksProgress();
     shown.isOld = true;
+    // The checks go on whatever the session does.
+    shown.left = session.checksLeft(now);
+    shown.isLeftAtLeast = shown.left.has_value();
     return shown;
 }
 

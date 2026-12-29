@@ -1802,6 +1802,80 @@ private slots:
         QCOMPARE(bar("First").rect, QRect());
     }
 
+    // The checks of a pull request go on whatever the session does, so the gray bar of one that
+    // stopped has their time where nothing better is known.
+    void checksLeftInTheColumn()
+    {
+        using Status = Task::Status;
+        start();
+        Session session = live->data().find(two->key())->session;
+        session.state = SessionState::Background;
+        session.background = true;
+        session.tasks = {{"Follow", Status::InProgress, live->now()},
+                         {"Confirm", Status::Pending, {}}};
+        session.tasksAt = live->now();
+        PullStatus pull;
+        pull.url = "https://github.com/owner/project/pull/7";
+        pull.number = 7;
+        pull.state = "open";
+        Checks &checks = pull.checks.emplace();
+        checks.state = "running";
+        checks.total = checks.running = 1;
+        // Half a minute more, as the time left is rounded down and the window's clock goes on.
+        checks.etaSeconds = 30 * 60 + 30;
+        pull.polledAt = live->now() - std::chrono::minutes(2);
+        RepoStatus &repo = session.forge.emplaceBack();
+        repo.repo = "github.com/owner/project";
+        repo.pulls = {pull};
+        useLook(live->data(), {.progress = SessionLook::Progress::Numbers,
+                               .branches = SessionLook::Branches::Hidden,
+                               .summary = false});
+        const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
+        const RowStyle &style = delegate->styleOf(*list());
+        const auto text = [&](const QString &of) -> std::optional<RowPart> {
+            live->data().put(session);
+            QCoreApplication::processEvents();
+            constexpr int width = 1200;
+            for (const RowPart &part :
+                 delegate->arrange(indexOf(list(), "Second"), width, width, style).parts) {
+                if (part.text == of)
+                    return part;
+            }
+            return std::nullopt;
+        };
+        const QString why = "At least 28 min left: the checks of a pull request still run.";
+
+        // Only the bar and the count are gray, as they say where the session stopped.
+        const auto beside = text(">28 min");
+        QVERIFY(beside);
+        QCOMPARE(beside->look, Look::SmallStrong);
+        QVERIFY2(beside->toolTip.startsWith("It stopped before its list was done:") &&
+                     beside->toolTip.endsWith(why),
+                 qPrintable(beside->toolTip));
+        QCOMPARE(text("0/2")->look, Look::SmallFaint);
+
+        // Without a list there is nothing in the column, and the title has its room.
+        const QList<Task> tasks = std::exchange(session.tasks, {});
+        QVERIFY(!text(">28 min"));
+        session.tasks = tasks;
+
+        // The session's own word is better.
+        session.progress = Progress{.percent = 40, .etaSeconds = 45 * 60};
+        session.progressAt = live->now();
+        QVERIFY(text("~45 min") && !text(">28 min"));
+        session.progress.reset();
+
+        // Nothing follows once it ended, or once no check runs.
+        session.state = SessionState::Ended;
+        QVERIFY(!text(">28 min"));
+        session.state = SessionState::Background;
+        QVERIFY(text(">28 min"));
+        Checks &done = *session.forge.first().pulls.first().checks;
+        done.running = 0;
+        done.passed = 1;
+        QVERIFY(text("0/2") && !text(">28 min"));
+    }
+
     // The bars of that column get shorter before a title is cut, and then only the row with the
     // long title has its bar on a line of its own.
     void titlesBeforeBars()
