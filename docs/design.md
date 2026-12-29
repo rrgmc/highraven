@@ -728,7 +728,8 @@ It opens from **Edit Layouts…** in the panel's menu, with the layout of that p
 | Title | beside the status, on a line of its own, or on a line of its own after the status |
 | Project, account, agent, machine | for each: with its name, as an icon, or hidden |
 | Place of the pills | at the right, or at the left |
-| Progress | on a line of its own, the bar and the numbers without text, only the count beside the title, or hidden |
+| Progress | on a line of its own, the bar and the numbers in the first line, only the count beside the title, or hidden |
+| Without text (the progress) | on or off, off at first |
 | Wide progress bars | on or off, off at first |
 | Branches | all, up to 1, 2, 3 or 5, or hidden |
 | Pull requests | with their checks, with checks unless all passed, only with a problem, summed up in one line, or hidden |
@@ -738,8 +739,9 @@ It opens from **Edit Layouts…** in the panel's menu, with the layout of that p
 
 How the rows are colored and how far apart they are is [one setting for all lists](#the-rows-of-all-lists), and no part of a layout.
 
-- **Fewer choices than before** (December 2026): there were 22, in three tabs, and some had an effect only with others. What nobody used, or what differed little from another one, is gone, and those that belong together are one. So every choice has an effect, and none is disabled. The one exception is **Wide progress bars**, which is disabled while no line has a bar.
-- **The bar and numbers without text** are the bar, the count or the percentage, and the time left. In a wide list they are in a column at the right of the first line, before the pills or the numbers there, so that a session needs no second line for them. The bars and the numbers of all rows start at one place. A narrow list has no room for that, and shows them on a line under the title. So does a wider one that has the title beside the status, until the title keeps enough room: from 600 to 1060 pixels, by the pills and the numbers that the layout shows. The step, for how long it goes on, the age of a report and what the time left waits for are in the tooltip. The summary shows again, as the step no longer says what the session does. A report that has only text shows nothing here.
+- **Fewer choices than before** (December 2026): there were 22, in three tabs, and some had an effect only with others. What nobody used, or what differed little from another one, is gone, and those that belong together are one. So every choice has an effect, and none is disabled. The exceptions are **Without text** and **Wide progress bars**, which are disabled while nothing has a bar.
+- **Without text** the progress is only the bar, the count or the percentage, and the time left, on a line of its own as well as in the first line. The step, for how long it goes on, the age of a report and what the time left waits for are in the tooltip. The summary shows again, as the step no longer says what the session does. A report that has only text shows nothing here.
+- **The bar and numbers in the first line** are in a column at its right in a wide list, before the pills or the numbers there. The text has a line of its own under the title. Without it a session needs no second line. The bars and the numbers of all rows start at one place. A narrow list has no room for that, and shows all of it on a line under the title. So does a wider one that has the title beside the status, until the title keeps enough room: from 600 to 1060 pixels, by the pills and the numbers that the layout shows.
   - **The titles go before the bars.** The bars of the column get shorter, all alike, until no title beside one is cut, from 100 pixels down to 56. A session whose title has no room beside the shortest bar has its progress on a line under the title, as in a narrow list, and the other bars do not count that title. What stands after a title counts as part of it. With **Same height for all sessions** all bars go to that line together, as every row is as high then anyway. A session with nothing in the column has its room for the title.
   - **A session that stopped before its list was done** has a gray bar with its count in the column, in place of the "2/4" beside its title.
   - **Beside a gray bar** is [the time left of the checks](protocol.md#progress) of an open pull request, ">28 min", while they run. *Why:* a session that follows CI in the background does not work on its list, but the checks still say how long it takes at least. A session with neither a list nor a report has that time alone, at the end of the column, but only where it fits: no title is cut for it, and no bar gets shorter or moves.
@@ -804,7 +806,8 @@ The layouts are in `ui/layouts.json`, one file for the program. Choices are save
         "title": "beside", // or "below", "below_with_status"
         "project": "name", "account": "name", "agent": "icon", "machine": "hidden", // each: one of these
         "pills": "right", // or "left"
-        "progress": "line", // or "numbers" (the bar and numbers, without text), "count", "hidden"
+        "progress": "line", // or "numbers" (the bar and numbers in the first line), "count", "hidden"
+        "progress_without_text": false,
         "wide_bars": false,
         "branches": "up_to_3", // or "all", "up_to_1", "up_to_2", "up_to_5", "hidden"
         "pulls": "all", // with their checks; or "checks_unless_passed", "problems", "summary", "hidden"
@@ -1108,6 +1111,8 @@ A file that an earlier version saved is read as what it meant then. It is conver
 - **The left number on the Dock icon** gets its new standard filter when it had the old one.
 - **Groups by the state** are by the status.
 - **A session layout** chose a symbol or a label for each of the two. On the desktop, two alike become that one, and two that differ become `symbol_and_label`. The phones do not offer that, so there it is a label unless both were symbols. The title `below_with_state` is now `below_with_status`.
+
+**The text of the progress, after version 1.14.** `numbers` had no text until `progress_without_text` came. A layout on the desktop with the first and without the second reads as without text, so it looks as before.
 
 ### The license
 
