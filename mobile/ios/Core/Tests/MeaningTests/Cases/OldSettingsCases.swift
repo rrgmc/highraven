@@ -19,3 +19,18 @@ import Testing
     @Test(arguments: try cases())
     func aViewIsWrittenWithOneStatus(_ one: SharedCase) { one.expect(.object(view(one).json.object("settings"))) }
 }
+
+/// docs/design.md, "Settings of earlier versions".
+@Suite struct OldLayoutTests {
+    @Test(arguments: SessionLook.Mark.allCases)
+    func aStateThatWasChosenSinceThenDoesNotComeBack(_ mark: SessionLook.Mark) {
+        let stored: JSONObject = ["state": .text("symbol"), "status": .text("symbol"), "later": .integer(5)]
+        var look = SessionLook(json: stored)
+        #expect(look.status == .symbol)
+        look.status = mark
+        let written = look.json(over: stored)
+        #expect(written["state"] == nil)
+        #expect(written["later"] == .integer(5))
+        #expect(SessionLook(json: written).status == mark)
+    }
+}

@@ -4,9 +4,10 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-// Up to version 1.14 a filter had the agent's "state" beside the "status", and a list could be
-// grouped by either. Now one status says both (docs/design.md, "Settings of earlier versions"). The
-// cases are in tests/cases/old_settings.json, for the desktop too.
+// Up to version 1.14 a filter had the agent's "state" beside the "status", a list could be grouped
+// by either, and a session layout chose how each one shows. Now one status says both (docs/design.md,
+// "Settings of earlier versions"). The cases of filters and groups are in tests/cases/old_settings.json,
+// for the desktop too.
 
 /** These settings of a view, with its filter and its groups by the status alone. */
 internal fun JsonObject.withOneStatus(): JsonObject {
@@ -21,6 +22,13 @@ internal fun JsonObject.withOneStatus(): JsonObject {
 }
 
 private val OLD = JsonPrimitive("state")
+
+/** These choices of a session layout, with one for the status: a label unless both were symbols. */
+internal fun JsonObject.withOneMark(): JsonObject {
+    if ("state" !in this) return this
+    val isSymbol = text("state") != "label" && text("status") == "symbol"
+    return JsonObject(this - "state" + ("status" to JsonPrimitive(if (isSymbol) "symbol" else "label")))
+}
 
 /** A status that was chosen beside the state stays, unless it names only what is no status any more. */
 private fun filterWithOneStatus(filter: JsonObject): JsonObject {

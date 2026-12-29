@@ -1,6 +1,6 @@
-// Up to version 1.14 a filter had the agent's "state" beside the "status", and a list could be grouped by
-// either. Now one status says both (docs/design.md, "Settings of earlier versions"). The cases are in
-// tests/cases/old_settings.json, for the desktop too.
+// Up to version 1.14 a filter had the agent's "state" beside the "status", a list could be grouped by either,
+// and a session layout chose how each one shows. Now one status says both (docs/design.md, "Settings of earlier
+// versions"). The cases of filters and groups are in tests/cases/old_settings.json, for the desktop too.
 
 extension [String: JSON] {
     /// These settings of a view, with its filter and its groups by the status alone.
@@ -12,6 +12,15 @@ extension [String: JSON] {
             settings[key] = .list(levels.map { $0 == .text("state") ? .text("status") : $0 }.distinct { $0 })
         }
         return settings
+    }
+
+    /// These choices of a session layout, with one for the status: a label unless both were symbols.
+    var withOneMark: JSONObject {
+        guard self["state"] != nil else { return self }
+        var choices = self
+        choices["state"] = nil
+        choices["status"] = .text(text("state") != "label" && text("status") == "symbol" ? "symbol" : "label")
+        return choices
     }
 }
 

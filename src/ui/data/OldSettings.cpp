@@ -91,4 +91,19 @@ QJsonObject panelWithOneStatus(QJsonObject settings)
     return settings;
 }
 
+QJsonObject layoutWithOneStatus(QJsonObject choices)
+{
+    if (choices.value("title"_L1) == "below_with_state"_L1)
+        choices.insert("title"_L1, "below_with_status"_L1);
+    if (!choices.contains("state"_L1))
+        return choices;
+    // Without a known value the state was a symbol, and the status a label.
+    const bool isStateLabel = choices.take("state"_L1) == "label"_L1;
+    const bool isStatusLabel = choices.value("status"_L1) != "symbol"_L1;
+    choices.insert("status"_L1, isStateLabel != isStatusLabel ? "symbol_and_label"_L1
+                                : isStatusLabel               ? "label"_L1
+                                                              : "symbol"_L1);
+    return choices;
+}
+
 } // namespace highraven

@@ -92,6 +92,39 @@ class SessionLayoutsTest : public QObject
     Q_OBJECT
 
 private slots:
+    // docs/design.md, "Settings of earlier versions"
+    void readsTheMarksOfAnEarlierVersion_data()
+    {
+        QTest::addColumn<QString>("state");
+        QTest::addColumn<QString>("old");
+        QTest::addColumn<QString>("now");
+        QTest::newRow("as in Full") << "symbol" << "label" << "symbol_and_label";
+        QTest::newRow("the other way") << "label" << "symbol" << "symbol_and_label";
+        QTest::newRow("symbols") << "symbol" << "symbol" << "symbol";
+        QTest::newRow("labels") << "label" << "label" << "label";
+    }
+    void readsTheMarksOfAnEarlierVersion()
+    {
+        QFETCH(QString, state);
+        QFETCH(QString, old);
+        QFETCH(QString, now);
+        const QJsonObject stored{
+            {"state", state}, {"status", old}, {"title", "below_with_state"}, {"later", 5}};
+        SessionLook look = SessionLook::fromJson(stored);
+        QCOMPARE(look.title, SessionLook::Title::BelowWithStatus);
+        const QJsonObject written = look.toJson(stored);
+        QCOMPARE(written.value("status").toString(), now);
+        QCOMPARE(written.value("title").toString(), QStringLiteral("below_with_status"));
+        QCOMPARE(written.value("later").toInt(), 5);
+        QVERIFY(!written.contains("state"));
+
+        // One that is chosen since then stays.
+        for (const Status chosen : {Status::Label, Status::Symbol, Status::SymbolAndLabel}) {
+            look.status = chosen;
+            QCOMPARE(SessionLook::fromJson(look.toJson(stored)), look);
+        }
+    }
+
     void everyChoiceIsSaved()
     {
         const QJsonObject full = SessionLook().toJson();
