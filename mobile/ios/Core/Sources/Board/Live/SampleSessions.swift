@@ -91,7 +91,7 @@ extension SampleBoard {
            "about": "Notifies nothing and never counts, until your next prompt."}],
          "switches": [
           {"id": "ongoing", "name": "Ongoing", "icon": "lucide:infinity",
-           "about": "Stays on the board, and a merge does not finish it."},
+           "about": "Stays on the board, as its work has no end."},
           {"id": "favorite", "name": "Favorite", "icon": "lucide:star",
            "about": "Stays on the board. A filter can show only your favorites."}]}
         """
