@@ -72,7 +72,8 @@ int heightWithoutBranches(const std::vector<SessionLine> &lines, const RowsLook 
 // What more than the lines themselves goes by.
 // Its line of progress, unless the look has none, or it has nothing of what the look shows.
 std::optional<ShownProgress> progressOf(const Session &session, const SessionLook &look, Time now);
-// The same for the column.
+// The same for the column, which also has how far a session came that stopped, and the least time
+// left by the checks of one that says nothing.
 std::optional<ShownProgress> progressInColumn(const Session &session, const SessionLook &look,
                                               Time now);
 // Its pull requests are beside the title when they have no line to be in.

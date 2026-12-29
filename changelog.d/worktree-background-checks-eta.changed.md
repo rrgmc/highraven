@@ -1,0 +1,1 @@
+- The session list shows the time left of the checks of a pull request, such as ">28 min", for each session that has no better one, also while it follows them in the background. This is in the column of the layouts that show the progress as **Bar and numbers, without text**.

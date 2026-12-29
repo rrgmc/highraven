@@ -87,7 +87,9 @@ std::optional<ShownProgress> progressInColumn(const Session &session, const Sess
 {
     if (const auto progress = progressOf(session, look, now))
         return progress;
-    return SessionParts::unfinishedProgress(session, now);
+    if (const auto unfinished = SessionParts::unfinishedProgress(session, now))
+        return unfinished;
+    return SessionParts::checksProgress(session, now);
 }
 
 bool hasPullsBeside(const SessionLook &look)

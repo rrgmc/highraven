@@ -549,7 +549,7 @@ A session has the last one as `progress`, with `progress_at`:
   | Part | From |
   |---|---|
   | the count, and the piece for each step | the list, which is exact. Another count in the report is only in the tooltip |
-  | the time left | the report, or else the checks of a pull request |
+  | the time left | the report, or else the checks of a pull request. The [column of a wide list](design.md#the-choices) also has the latter for a session without this line |
   | the percentage | the report, as it knows how long a step is. One of 100% is not true while a step goes on, so then it is counted |
   | what it works on | whichever changed last |
 
