@@ -24,6 +24,8 @@ public:
     LayoutPreview(const PillLooks &looks, const RowsLook &rows, QWidget *parent = nullptr);
 
     void setLook(const SessionLook &look);
+    // How wide the list of the wide form is at least: enough for the columns of this look.
+    static int wideFrom(const SessionLook &look);
 
 private:
     class Context;

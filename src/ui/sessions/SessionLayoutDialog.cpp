@@ -3,6 +3,7 @@
 #include "dialogs/Card.h"
 #include "dialogs/SwitchBox.h"
 #include "ui/data/SessionLayouts.h"
+#include "ui/rows/SessionLines.h"
 #include "ui/sessions/LayoutPreview.h"
 
 #include <QButtonGroup>
@@ -90,7 +91,9 @@ SessionLayoutDialog::SessionLayoutDialog(const SessionLayout &layout, const Pill
         m_name->setFocus();
     }
     const QSize room = screen()->availableGeometry().size();
-    resize(kSize.boundedTo({room.width() * 95 / 100, room.height() * 9 / 10}));
+    // A look with more columns has a wider preview.
+    const QSize size = kSize + QSize(LayoutPreview::wideFrom(m_look) - sessionlines::kWideFrom, 0);
+    resize(size.boundedTo({room.width() * 95 / 100, room.height() * 9 / 10}));
 }
 
 QString SessionLayoutDialog::layoutName() const

@@ -115,6 +115,10 @@ SessionListPanel::SessionListPanel(const PanelServices &services, QWidget *paren
     // The ages go on in the rows that are in sight, and stand still without a collector.
     connect(&services.data, &CollectorData::clockTicked, m_view, &RowListView::showTimeAgain);
     connect(&services.data, &CollectorData::clockTicked, m_columns, &SessionColumns::showTimeAgain);
+    // Wider pills can move the progress of a row to a line of its own.
+    connect(&services.data, &CollectorData::looksChanged, m_view, &RowListView::showTimeAgain);
+    connect(&services.data, &CollectorData::looksChanged, m_columns,
+            &SessionColumns::showTimeAgain);
     connect(m_model, &SessionListModel::lookChanged, m_view, &RowListView::placeAgain);
     for (const auto change : {&CollectorData::stateChanged, &CollectorData::looksChanged,
                               &CollectorData::attentionChanged, &CollectorData::groupColorsChanged,

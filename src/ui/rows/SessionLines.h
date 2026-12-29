@@ -36,11 +36,12 @@ struct SessionLine {
     bool operator==(const SessionLine &) const = default;
 };
 
-// What the rows of a list go by, from its width and never from a row, so that they are all alike.
+// What the rows of a list go by.
 struct RowForm {
-    bool isNarrow = false;
+    bool isNarrow = false; // by the width of the list alone, so that all rows are alike
     // The progress without its text is in a column of the first line, and has no line of its own.
-    // That column also has how far a session came that stopped.
+    // That column also has how far a session came that stopped. A row whose title leaves it no room
+    // does without, in a list where others have it.
     bool hasProgressColumn = false;
 
     bool operator==(const RowForm &) const = default;
@@ -50,7 +51,10 @@ namespace sessionlines
 {
 
 inline constexpr int kWideFrom = 600; // a list; a smaller one is narrow
+// Of a list, before its titles are looked at.
 RowForm formOf(const SessionLook &look, int viewWidth);
+// How wide a list has to be for the column of the progress. Empty for a look that has none.
+std::optional<int> progressColumnFrom(const SessionLook &look);
 
 inline constexpr int kPadding = 4;   // above and below the lines of a row
 int paddingOf(const RowsLook &look); // the same, with the space that the look asks for

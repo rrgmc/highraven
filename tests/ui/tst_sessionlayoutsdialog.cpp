@@ -345,6 +345,53 @@ private slots:
         }
     }
 
+    // The wide form is wide enough for the column of the progress, whatever the look has beside it.
+    void previewHasTheProgressColumn()
+    {
+        using Field = SessionLook::Field;
+        for (const auto field : {Field::Name, Field::Icon, Field::Hidden}) {
+            for (const auto title : {SessionLook::Title::Beside, SessionLook::Title::Below}) {
+                for (const bool hasMore : {true, false}) {
+                    edit({.title = title,
+                          .project = field,
+                          .account = field,
+                          .agent = field,
+                          .machine = field,
+                          .pills = SessionLook::Pills::Right,
+                          .progress = SessionLook::Progress::Numbers,
+                          .branches = SessionLook::Branches::Hidden,
+                          .context =
+                              hasMore ? SessionLook::Context::Pie : SessionLook::Context::Hidden,
+                          .workingTime = hasMore});
+                    dialog->resize(700, 500);
+                    const auto lineOfBar = [this] {
+                        const auto *delegate =
+                            qobject_cast<RowDelegate *>(preview()->itemDelegate());
+                        const RowStyle &style = delegate->styleOf(*preview());
+                        for (int row = 0; row < preview()->model()->rowCount(); ++row) {
+                            const QModelIndex index = preview()->model()->index(row, 0);
+                            for (const RowPart &part :
+                                 delegate
+                                     ->arrange(index, preview()->viewport()->width(),
+                                               preview()->width(), style)
+                                     .parts) {
+                                if (part.kind == RowPart::Kind::Steps && part.isBusy)
+                                    return part.rect.top() / style.lineHeight();
+                            }
+                        }
+                        return -1;
+                    };
+                    find<QRadioButton>("previewWide")->click();
+                    QCoreApplication::processEvents();
+                    QCOMPARE(lineOfBar(), 0);
+                    find<QRadioButton>("previewNarrow")->click();
+                    QCoreApplication::processEvents();
+                    QVERIFY(lineOfBar() > 0);
+                }
+            }
+        }
+    }
+
     void previewIsOnlyToLookAt()
     {
         SessionLayoutSet set;

@@ -6,6 +6,7 @@
 #include "ui/data/SessionListModel.h"
 #include "ui/rows/RowListView.h"
 #include "ui/rows/SessionDelegate.h"
+#include "ui/rows/SessionLines.h"
 #include "ui/sessions/PreviewSessions.h"
 
 #include <QHBoxLayout>
@@ -15,6 +16,7 @@
 #include <QUrl>
 #include <QVBoxLayout>
 
+#include <optional>
 #include <utility>
 
 namespace highraven
@@ -141,8 +143,6 @@ LayoutPreview::LayoutPreview(const PillLooks &looks, const RowsLook &rows, QWidg
 
     m_wide = new QRadioButton(tr("Wide"), this);
     m_wide->setObjectName(u"previewWide"_s);
-    m_wide->setToolTip(
-        tr("As in a panel that is at least %1 pixels wide").arg(SessionDelegate::kWideFrom));
     auto *narrow = new QRadioButton(tr("Narrow"), this);
     narrow->setObjectName(u"previewNarrow"_s);
     narrow->setToolTip(tr("As in a narrower panel"));
@@ -164,12 +164,29 @@ LayoutPreview::LayoutPreview(const PillLooks &looks, const RowsLook &rows, QWidg
 void LayoutPreview::setLook(const SessionLook &look)
 {
     m_model->setLook(look);
+    placeList();
+}
+
+int LayoutPreview::wideFrom(const SessionLook &look)
+{
+    const std::optional<int> column = sessionlines::progressColumnFrom(look);
+    if (!column)
+        return SessionDelegate::kWideFrom;
+    // The pill of the account shows here, which a list has only with several.
+    using Field = SessionLook::Field;
+    const int account = look.isTitleBelow()           ? 0
+                        : look.account == Field::Name ? 100
+                        : look.account == Field::Icon ? 40
+                                                      : 0;
+    return *column + account;
 }
 
 void LayoutPreview::placeList()
 {
     const bool isWide = m_wide->isChecked();
-    m_list->setMinimumWidth(isWide ? SessionDelegate::kWideFrom : kNarrow);
+    m_wide->setToolTip(
+        tr("As in a panel that is at least %1 pixels wide").arg(wideFrom(m_model->look())));
+    m_list->setMinimumWidth(isWide ? wideFrom(m_model->look()) : kNarrow);
     m_list->setMaximumWidth(isWide ? QWIDGETSIZE_MAX : kNarrow);
 }
 

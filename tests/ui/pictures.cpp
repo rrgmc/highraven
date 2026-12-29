@@ -1423,6 +1423,9 @@ struct Pictures {
         take(window, "sessions-tasks-out-of-date");
         session.state = SessionState::Ended;
         show(session, "out-of-date-ended");
+        session.compactedAt = kNoTime;
+        session.state = SessionState::Idle;
+        show(session, "stopped");
         // Its own figure beside its list, which says more than the steps do.
         session = original;
         session.state = SessionState::Working;
@@ -1466,6 +1469,13 @@ struct Pictures {
         const QSize usual = window.size();
         window.resize(1600, usual.height());
         take(window, "sessions-progress-column");
+        // Only the one with a title that leaves the shortest bar no room has it on another line.
+        Session longTitle = second;
+        longTitle.title += QStringLiteral(" and also of every other page that has a list of them, "
+                                          "with their pictures and prices");
+        panels.data.put(longTitle);
+        take(window, "sessions-progress-column-long-title");
+        panels.data.put(second);
         window.resize(usual);
         panels.data.put(session);
         testing::useLook(panels.data, {.wideBars = true});
@@ -1818,6 +1828,19 @@ struct Pictures {
         dialog.findChild<QRadioButton *>("previewWide")->click();
         dialog.resize(1000, 600); // of a small laptop
         take(dialog, "session-layout-small");
+        SessionLayoutDialog column({.name = "One line",
+                                    .look = {.title = SessionLook::Title::Beside,
+                                             .account = SessionLook::Field::Icon,
+                                             .agent = SessionLook::Field::Icon,
+                                             .pills = SessionLook::Pills::Right,
+                                             .progress = SessionLook::Progress::Numbers,
+                                             .wideBars = true,
+                                             .branches = SessionLook::Branches::Hidden,
+                                             .context = SessionLook::Context::Hidden}},
+                                   {}, set.rows(), 0, nullptr);
+        column.show();
+        column.resize(1440, 720); // as it opens where the screen has the room
+        take(column, "session-layout-progress-column");
         SessionLayoutDialog summary({.name = "Summary",
                                      .look = {.branches = SessionLook::Branches::Hidden,
                                               .pulls = SessionLook::Pulls::Summary}},
