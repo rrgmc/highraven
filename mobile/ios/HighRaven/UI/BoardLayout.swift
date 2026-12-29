@@ -165,7 +165,10 @@ private struct BoardNotice: View {
 
     var body: some View {
         let state = parts.board.state
-        LinkBanner(state: state, name: state.collector?.name ?? "", actions: actions, isLarge: state.isOld)
+        VStack(spacing: 0) {
+            LinkBanner(state: state, name: state.collector?.name ?? "", actions: actions, isLarge: state.isOld)
+            ForgeBanner(state: state, look: parts.look)
+        }
     }
 }
 

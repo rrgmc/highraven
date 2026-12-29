@@ -243,6 +243,8 @@ public struct Tokens: Hashable, Sendable {
     public var cacheWrite = 0
     public var cacheRead = 0
     public var output = 0
+    /// How hard the model thinks: "medium". Empty when it is not known.
+    public var effort = ""
 
     public init() {}
 
@@ -255,6 +257,7 @@ public struct Tokens: Hashable, Sendable {
         cacheWrite = count("cache_write")
         cacheRead = count("cache_read")
         output = count("output")
+        effort = cleanName(json.text("effort"), maxLength: maxWord)
     }
 
     public var json: JSONObject {
@@ -266,6 +269,7 @@ public struct Tokens: Hashable, Sendable {
         json.say("cache_write", cacheWrite)
         json.say("cache_read", cacheRead)
         json.say("output", output)
+        json.say("effort", effort)
         return json
     }
 }
@@ -358,6 +362,10 @@ public struct Session: Hashable, Sendable, Identifiable {
     public var failure: Failure?
     /// Running now.
     public var subagents = 0
+    /// Those that run, and that ended a short while ago, by their start. `subagents` can be more.
+    public var subagentRuns: [SubagentRun] = []
+    /// Nil when it is not known.
+    public var cache: ContextCache?
     /// The CI wait: an address, `waitOnCI`, `waitOnRun`, or empty.
     public var waitPr = ""
     /// Something else that the last turn started goes on.
@@ -452,6 +460,8 @@ public struct Session: Hashable, Sendable, Identifiable {
         stillAsks = json.flag("still_asks")
         failure = json.objectOrNil("failure").map(Failure.init(json:))
         subagents = json.int("subagents")
+        subagentRuns = json.objects("subagent_runs").map(SubagentRun.init(json:))
+        cache = json.objectOrNil("cache").flatMap(ContextCache.init(json:))
         waitPr = json.text("wait_pr")
         background = json.flag("background")
         waitSince = json.time("wait_since")
@@ -526,6 +536,8 @@ public struct Session: Hashable, Sendable, Identifiable {
         json.say("still_asks", stillAsks)
         json["failure"] = failure.map { .object($0.json) }
         json.say("subagents", subagents)
+        json.say("subagent_runs", subagentRuns.map(\.json))
+        json["cache"] = cache.map { .object($0.json) }
         json.say("wait_pr", waitPr)
         json.say("background", background)
         json.say("wait_since", waitSince)

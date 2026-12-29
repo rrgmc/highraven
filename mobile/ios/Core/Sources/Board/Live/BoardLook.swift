@@ -21,6 +21,8 @@ public final class BoardLook {
     @ObservationIgnored public var tops: [String: String] = [:]
     /// Of each view of the counts, by its name, the group whose sessions show in place of the counts.
     public var openGroups: [String: OpenGroup] = [:]
+    /// The troubles with the collector's tokens that I have read, by `ForgeTrouble.key`.
+    public var dismissedTroubles: Set<String> = []
     /// How often it began anew, for the lists that show.
     public private(set) var resets = 0
 
