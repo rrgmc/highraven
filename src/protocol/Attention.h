@@ -24,6 +24,8 @@ struct SessionAttention {
     // What the session waits for now depends on me. False too while it waits for nothing.
     bool counts = false;
     bool dimmed = false; // how its line is drawn
+    // The level puts the session off, so a list can have it last (Session::isPutOff()).
+    bool held = false;
 
     QJsonObject toJson() const;
     static SessionAttention fromJson(const QJsonObject &json);

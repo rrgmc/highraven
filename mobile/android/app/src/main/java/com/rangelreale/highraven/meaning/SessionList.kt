@@ -157,6 +157,7 @@ internal val Session.countsAsNeedingInput: Boolean get() = state == SessionState
 
 /** The part of the list that it is in, whatever the order. */
 private fun partOf(session: Session, settings: SessionListSettings): Int {
+    if (settings.heldLast && session.isPutOff) return 12 // after the ended ones
     val part = if (settings.needsInputFirst) 2 * needsInputRank(session) else 6
     // Before all those that do not need input, also when it ended.
     val isRaised = settings.favoritesFirst && session.isFavorite && !session.isApart

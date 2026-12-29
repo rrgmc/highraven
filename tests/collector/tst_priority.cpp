@@ -357,6 +357,7 @@ void PriorityTest::changesNoOrderAndNoCount()
     QCOMPARE(order(), before);
     QVERIFY(!dependsOnMe(board->session(s.key())));
     QVERIFY(!board->session(s.key()).attention->dimmed);
+    QVERIFY(!board->session(s.key()).attention->held);
     QVERIFY(!board->isKept(s.key()));
     play(board, {s.ask(kNoon + 2min, u"May I?"_s)});
     QVERIFY(dependsOnMe(board->session(s.key())));

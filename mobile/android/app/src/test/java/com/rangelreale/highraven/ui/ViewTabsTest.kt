@@ -463,6 +463,8 @@ class ViewTabsTest {
         assertEquals(false to SessionOrder.Finish, settings(0).needsInputFirst to settings(0).order)
         row("Favorites first").performScrollTo().assertIsOff().performClick()
         assertTrue(settings(0).favoritesFirst)
+        row("Muted and on hold last").performScrollTo().assertIsOff().performClick()
+        assertTrue(settings(0).heldLast)
     }
 
     private val layouts = SessionLayouts().added("mine", "Mine", SessionLook(summary = false))

@@ -862,6 +862,8 @@ struct Pictures {
         tabs->setCurrentIndex(0);
         form.resize(380, 620);
         take(form, "filter-form-narrow");
+        tabs->setCurrentIndex(2);
+        take(form, "filter-form-view-narrow");
         form.hide();
         PanelSettingsDialog lines(panels.data, FilterSettings(),
                                   {GroupLevel::Machine, GroupLevel::Account}, &window);
@@ -1741,7 +1743,8 @@ struct Pictures {
                                                      .note = note,
                                                      .since = now - ago,
                                                      .counts = false,
-                                                     .dimmed = isMuted};
+                                                     .dimmed = isMuted,
+                                                     .held = isMuted || level == "on_hold"};
             }
             // As the collector does with what On Hold leaves out.
             if (level == "on_hold" && session.state == SessionState::NeedsInput)

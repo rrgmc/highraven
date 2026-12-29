@@ -51,6 +51,14 @@ class SettingsTest {
 
     /** As the desktop writes it. */
     @Test
+    fun heldLastIsAKeyOnlyWhenItIsOn() {
+        val on = SessionListSettings(heldLast = true).toJson()
+        assertTrue(SessionListSettings.fromJson(on).heldLast)
+        assertFalse("held_last" in SessionListSettings.fromJson(on).copy(heldLast = false).toJson())
+    }
+
+    /** As the desktop writes it. */
+    @Test
     fun onlyTheArchivedOnesIsAKeyBesideTheirs() {
         fun written(stored: String, choice: Choice?): JsonObject {
             val settings = SessionListSettings.fromJson(json(stored))

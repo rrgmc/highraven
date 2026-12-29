@@ -114,6 +114,7 @@ I can say [how much a session may disturb me](protocol.md#attention): it has a l
 | Dimmed | no | no | no | yes |
 | Its news [has a mark](#seen-and-unseen) | yes | yes | yes | no |
 | Kept on the board | no | no | yes | yes |
+| Can go [last in a list](design.md#panel-types) (`held`) | no | no | yes | yes |
 | Ends | once it told of a finished turn | never | at my next prompt | at my next prompt |
 
 - **"As set"** is what [the settings](#notifications) say. "Always" also tells of a kind that is off there. It changes neither [which computer shows it](#the-computer-in-use) nor [when phones get it](#phones-only-when-away). A kind in no group goes as set. `turn_finished` has no setting, so as set it is never told.
