@@ -1,0 +1,1 @@
+- A button beside **Layout**, while you edit a dashboard, shows or hides the title bars that are hidden outside of editing. High Raven remembers your choice. With them hidden, rest the mouse at the top edge of a panel to drag it.

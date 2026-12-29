@@ -51,12 +51,14 @@ signals:
 private:
     QAction *add(const QString &text, const QKeySequence &key, void (DashboardActions::*command)());
     void update();
+    bool hasHiddenTitleBars() const; // the dashboard, while it is not being edited
 
     void toggleEditing();
     void chooseNewPanel();
     void undo();
     void redo();
     void toggleMaximized();
+    void toggleHiddenTitleBars();
     void editDetails();
     void requestDuplicate();
     void editFilter();
@@ -71,6 +73,7 @@ private:
     QAction *m_undo = nullptr;
     QAction *m_redo = nullptr;
     QAction *m_maximize = nullptr;
+    QAction *m_titleBars = nullptr;
     QAction *m_filter = nullptr;
     QAction *m_details = nullptr;
     QAction *m_duplicate = nullptr;

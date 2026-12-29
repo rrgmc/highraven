@@ -464,6 +464,12 @@ struct Pictures {
             take(*popup, "add-panel");
             popup->close();
         }
+        panels.data.setHidesTitleBars(true);
+        take(window, "editing-title-bars");
+        panels.data.setShowsHiddenTitleBars(false);
+        take(window, "editing-title-bars-hidden");
+        panels.data.setShowsHiddenTitleBars(true);
+        panels.data.setHidesTitleBars(false);
         window.locks().setUnlocked(first, false);
 
         page(window)->toggleMaximized(page(window)->view()->cellAt({0}));

@@ -185,6 +185,14 @@ void CollectorData::setHidesTitleBars(bool hides)
     emit hidesTitleBarsChanged();
 }
 
+void CollectorData::setShowsHiddenTitleBars(bool shows)
+{
+    if (shows == m_showsHiddenTitleBars)
+        return;
+    m_showsHiddenTitleBars = shows;
+    emit showsHiddenTitleBarsChanged();
+}
+
 void CollectorData::setLinkTemplates(const LinkTemplates &templates)
 {
     if (templates == m_linkTemplates)

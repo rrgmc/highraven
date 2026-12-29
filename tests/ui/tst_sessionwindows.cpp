@@ -13,6 +13,7 @@
 #include "ui/data/HoursModel.h"
 #include "ui/data/Texts.h"
 #include "ui/layout/CellFrame.h"
+#include "ui/layout/LockState.h"
 #include "ui/panels/SessionListPanel.h"
 #include "ui/rows/NoticePicture.h"
 #include "ui/rows/PartsWidget.h"
@@ -1444,9 +1445,33 @@ private slots:
         };
         const int all = barsInPlace();
         QVERIFY(all > 0);
+        auto *show = window.findChild<QToolButton *>("hiddenTitleBarsButton");
+        QVERIFY(show && !show->isEnabled() && show->isChecked());
+        window.locks().setUnlocked(window.current(), true);
+        QVERIFY(show->isVisible() && !show->isEnabled()); // none is hidden
         hide->trigger();
         QVERIFY(live->data().hidesTitleBars() && hide->isChecked());
         QCOMPARE(barsInPlace(), 0);
+
+        // While the layout is edited they are back, unless that is turned off.
+        const auto barsInSight = [&window] {
+            int count = 0;
+            for (const QWidget *header : window.findChildren<QWidget *>("cellHeader"))
+                count += header->isVisible() ? 1 : 0;
+            return count;
+        };
+        const int inSight = barsInSight();
+        QVERIFY(inSight > 0);
+        QVERIFY(show->isEnabled());
+        show->click();
+        QVERIFY(!live->data().showsHiddenTitleBars() && !show->isChecked());
+        QCOMPARE(barsInSight(), 0);
+        show->click();
+        QVERIFY(live->data().showsHiddenTitleBars() && show->isChecked());
+        QCOMPARE(barsInSight(), inSight);
+        window.locks().setUnlocked(window.current(), false);
+        QVERIFY(!show->isEnabled());
+        QCOMPARE(barsInSight(), 0);
         hide->trigger();
         QVERIFY(!live->data().hidesTitleBars() && !hide->isChecked());
         QCOMPARE(barsInPlace(), all);

@@ -266,7 +266,7 @@ Over the tabs, every window has a row for the whole program: **Pause Updates** (
 
 **Fold Summaries** does the same for the line of the summary in every session list. My own note goes too, as it takes the place of the summary. What a session asks, its progress and why it failed stay.
 
-**Hide Title Bars** hides the title bar of every panel, in every window, and shows them again. A panel that [hides its own](#panel-settings) keeps it hidden. The bars come back as that one does: with the mouse at the top edge of the panel, while the layout is edited, and in a maximized panel. While it is on, the menu of a panel does not offer to hide its own. `ui/state.json` keeps it.
+**Hide Title Bars** hides the title bar of every panel, in every window, and shows them again. A panel that [hides its own](#panel-settings) keeps it hidden. The bars come back as that one does: with the mouse at the top edge of the panel, while the layout is edited ([unless turned off there](#panel-settings)), and in a maximized panel. While it is on, the menu of a panel does not offer to hide its own. `ui/state.json` keeps it.
 
 ### Window color
 
@@ -444,7 +444,7 @@ High Raven tells when a newer version is out. It only tells: the user downloads 
 
 A dashboard's layout is a tree of three kinds of node, nested in any combination: **splits**, **tab groups** and **cells**. A cell holds one panel, or is empty. The behavior is Mirante's ([its description](https://github.com/rrgmc/mirante-core/blob/master/docs/ui.md#editing-layouts)):
 
-- **Locked by default.** The pencil or `F2` turns editing on for the current dashboard. A bar in the accent color above it says so, and has the buttons for it: **Add Panel**, the starting layouts, undo, redo and **Done**. Splits can be resized while locked.
+- **Locked by default.** The pencil or `F2` turns editing on for the current dashboard. A bar in the accent color above it says so, and has the buttons for it: **Add Panel**, the starting layouts, [**Show Hidden Title Bars**](#panel-settings), undo, redo and **Done**. Splits can be resized while locked.
 - **One dashboard at a time.** Going to another tab ends editing, and so does starting it in another window. Going to another window does not, as the dashboard stays in sight.
 - **Dragging.** A cell is dragged by its header, a tab by its tab, a tab group by the empty part of its bar. Five zones show on the cell under the cursor: an edge splits it on that side, and the center makes a tab, or fills an empty cell. Holding `Ctrl` replaces the cell's content. Dropping on a tab bar inserts a tab there, and holding over a tab opens it; holding over a dashboard's tab opens that dashboard, so a panel can move there. Editing goes with the panel, to a dashboard in a window of its own too.
 - **Menus.** Split right, split down, wrap in tabs, add tab, duplicate panel, clear cell and remove cell; on a tab, rename, [show session count](#the-count-on-a-tab), move, delete and ungroup. The menu of a panel also has **Edit Panel…**, for [all its settings](#panel-settings), **[Hide Title Bar](#panel-settings)**, for a session list **[Session Layout](#session-layouts)**, and **Maximize**, locked or not.
@@ -476,6 +476,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - **Hide the title bar** (`hidesHeader`), also **Hide Title Bar** and **Show Title Bar** in the panel's menu: the panel then has the whole cell. Off at first, and for each panel. [**Hide Title Bars**](#the-toolbar) in the toolbar does it for all of them.
   - The title bar comes back over the top of the panel while the mouse rests at its top edge, or at once with a click there, so its buttons and its menu stay in reach. It goes when the mouse leaves it, but not while a menu is open.
   - It is in its place while the layout is edited, as it is the handle that drags the panel, and in a maximized panel.
+  - **Show Hidden Title Bars,** a button of the bar over the dashboard while its layout is edited, keeps them hidden there too when it is off, to see the layout as it will be. It is on at first, and disabled while the dashboard hides no title bar. The one that comes back at the top edge then drags the panel. It is one switch for all dashboards and windows, which `ui/state.json` keeps, and changes no panel's settings.
 - **Filter:** a form. State, project, machine, account, category and age, plus the agent kind once there is more than one. Each field can include or exclude values. Values of one field are alternatives, fields narrow each other, and an exclusion always wins.
 - **The filter of another panel:** with others on the dashboard, **Filter** above the tabs has their names beside **Its own**. The panel then uses all of that one's filter and follows its changes: the form, the hidden sessions, and whether the dashboard's filter counts. Its own form is off, but kept.
   - In the file it is `filter_from`, with the ID of the other panel. A copy of the dashboard has the new ID.
