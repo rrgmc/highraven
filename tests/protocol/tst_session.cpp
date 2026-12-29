@@ -240,6 +240,8 @@ void SessionTest::filters_data()
     QTest::newRow("a switch") << QByteArray(R"({"switches":{"include":["ongoing"]}})") << false;
     QTest::newRow("without a switch")
         << QByteArray(R"({"switches":{"exclude":["ongoing"]}})") << true;
+    QTest::newRow("active now") << QByteArray(R"({"active":{"include":["now"]}})") << true;
+    QTest::newRow("not active now") << QByteArray(R"({"active":{"exclude":["now"]}})") << false;
 }
 
 void SessionTest::filters()
@@ -247,7 +249,7 @@ void SessionTest::filters()
     QFETCH(const QByteArray, filter);
     const SessionFilter parsed = SessionFilter::fromJson(parse(filter));
     QCOMPARE(parsed.toJson(), parse(filter));
-    QTEST(parsed.matches(sample(), SessionState::Working), "matches");
+    QTEST(parsed.matches(sample(), SessionState::Working, sample().lastEventAt), "matches");
 }
 
 void SessionTest::filtersByAge()
@@ -288,8 +290,8 @@ void SessionTest::narrowsAFilter()
     const SessionFilter a = SessionFilter::fromJson(parse(one));
     const SessionFilter b = SessionFilter::fromJson(parse(other));
     const Session session = sample();
-    QTEST(a.narrowedBy(b).matches(session, session.state), "matches");
-    QTEST(b.narrowedBy(a).matches(session, session.state), "matches");
+    QTEST(a.narrowedBy(b).matches(session, session.state, session.lastEventAt), "matches");
+    QTEST(b.narrowedBy(a).matches(session, session.state, session.lastEventAt), "matches");
 
     // Idle and finished are one state, and the shorter age counts.
     SessionFilter idle;
@@ -297,8 +299,9 @@ void SessionTest::narrowsAFilter()
     idle.maxAge = 60s;
     SessionFilter finished;
     finished.state.include = {u"finished"_s};
-    QVERIFY(idle.narrowedBy(finished).matches(session, SessionState::Finished));
-    QVERIFY(finished.narrowedBy(idle).matches(session, SessionState::Idle));
+    QVERIFY(
+        idle.narrowedBy(finished).matches(session, SessionState::Finished, session.lastEventAt));
+    QVERIFY(finished.narrowedBy(idle).matches(session, SessionState::Idle, session.lastEventAt));
     QCOMPARE(finished.narrowedBy(idle).maxAge, 60s);
     finished.maxAge = 90s;
     QCOMPARE(finished.narrowedBy(idle).maxAge, 60s);

@@ -223,6 +223,28 @@ bool isAtWork(const Session &session)
     }
 }
 
+bool isActiveNow(const Session &session, Time now)
+{
+    if (session.stuck || session.stale)
+        return false;
+    if (session.state == SessionState::Working)
+        return true;
+    if (session.state != SessionState::Background)
+        return false;
+    if (session.subagents > 0)
+        return true;
+    // A wait on CI alone is the forge's work.
+    if (!session.background)
+        return false;
+    if (now - session.lastEventAt <= kActiveWithin)
+        return true;
+    // It said not long ago how far it is, and that the rest waits for nothing.
+    const std::optional<Progress> &report = session.progress;
+    return report && report->percent != 100 && report->after.isEmpty() &&
+           !session.isProgressOutdated(now) &&
+           (session.progressSchedule(now) || session.reportedLeft(now));
+}
+
 SessionStatuses statusesOf(const Session &session, Time now, std::chrono::milliseconds grace)
 {
     const std::optional<SessionStatus> work = statusOfWork(session);

@@ -532,7 +532,7 @@ SessionListModel::SessionListModel(CollectorData &data, QObject *parent)
     connect(&data, &CollectorData::foldsSummariesChanged, this, &SessionListModel::refreshLook);
     connect(&data.layouts(), &SessionLayouts::changed, this, &SessionListModel::refreshLook);
     connect(&data, &CollectorData::clockTicked, this, [this] {
-        if (m_settings.filter.maxAge.count() > 0 || m_outerFilter.maxAge.count() > 0 ||
+        if (m_settings.filter.goesByTime() || m_outerFilter.goesByTime() ||
             m_settings.order == SessionOrder::Finish)
             refresh();
     });

@@ -10,6 +10,9 @@
 namespace highraven
 {
 
+// The one value of SessionFilter::active.
+inline constexpr char kActiveNow[] = "now";
+
 // Which sessions a panel shows (docs/design.md, "Panel settings"). The UI applies it to the copy
 // that it holds, and the collector to the activity and the hours, so that both mean the same.
 //
@@ -43,11 +46,17 @@ struct SessionFilter {
     // of the two lists. narrowedBy() takes them as one value, so two filters that ask for
     // different ones let in nothing.
     Field switches;
+    // kActiveNow for one in which something happens now (isActiveNow()), also for an entry of the
+    // feed or an hour.
+    Field active;
     std::chrono::seconds maxAge{0}; // since the session's last event; 0 for any age
 
     bool isEmpty() const { return *this == SessionFilter(); }
+    // What it lets in changes with the clock alone.
+    bool goesByTime() const { return maxAge.count() > 0 || !active.isEmpty(); }
     // For an entry of the feed or an hour, `asOf` takes the place of the state the session has now.
-    bool matches(const Session &session, SessionState asOf) const;
+    // The age is not looked at.
+    bool matches(const Session &session, SessionState asOf, Time now) const;
     bool matches(const Session &session, Time now) const;
 
     // The filter that lets in what both let in, whatever the order. Where the two ask for different
