@@ -9,6 +9,7 @@
 #include "ui/data/ActivityModel.h"
 #include "ui/data/HoursModel.h"
 #include "ui/data/OldProjects.h"
+#include "ui/data/OldSettings.h"
 #include "ui/data/PanelSettings.h"
 #include "ui/data/SessionListModel.h"
 #include "ui/data/Subagents.h"
@@ -177,6 +178,8 @@ private slots:
     void searchesNotes() { searches(); }
     void countsOn_data();
     void countsOn();
+    void readsOldSettings_data();
+    void readsOldSettings();
     void asksForHours_data();
     void asksForHours();
     void listsHours_data();
@@ -367,6 +370,16 @@ void ViewCasesTest::countsOn()
                                    {"waiting"_L1, times.waiting},
                                    {"idle"_L1, times.idle},
                                    {"background"_L1, times.background}}));
+}
+
+void ViewCasesTest::readsOldSettings_data()
+{
+    addSharedCases(u"old_settings.json"_s, {u"settings"_s});
+}
+
+void ViewCasesTest::readsOldSettings()
+{
+    COMPARE_WITH_CASE(panelWithOneStatus(caseInput().value("settings"_L1).toObject()));
 }
 
 void ViewCasesTest::asksForHours_data()
