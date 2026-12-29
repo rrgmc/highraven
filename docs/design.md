@@ -279,6 +279,7 @@ Over the tabs, every window has a row for the whole program: **Pause Updates** (
 
 - **A button for each of project, machine, account, category and status** (and agent, once there is more than one) opens the values of that field, as in [a panel's form](#panel-settings): a click goes from "any" to "only this" to "not this", and counts at once. The button then says what is chosen.
 - **Clear Quick Filters,** a funnel with a cross after the last of them, clears them all. It is always there, and disabled while nothing is chosen.
+- **"Active now"** is a button too, with a bolt, for the sessions [in which something happens now](protocol.md#active-now). It has one value, so it opens no list: a click goes from "any" to "only this" to "not this".
 - **"Marked as"** is a button too, with a star. It has [the switches](#setting-a-session-aside) of the collector's list, so **Favorite** is two clicks away. With a collector that has none it does not show.
 - **They narrow every panel of every dashboard,** Activity, Notifications and Hours included, on top of what each panel and its dashboard filter. A session shows only when all of them let it in. The list under the bell always shows everything.
 - **They change no panel's settings** and are never saved: like the search they are for the program, show in every window, and end with it.
@@ -472,11 +473,12 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - **Color:** optional, to make a panel stand out: its border is drawn wider in it and its header is tinted with it, in light and dark. Focus and edit mode still draw their own border over it.
 - **Filter:** a form. State, project, machine, account, category and age, plus the agent kind once there is more than one. Each field can include or exclude values. Values of one field are alternatives, fields narrow each other, and an exclusion always wins.
 - **Attention and "Marked as"** are for [what I say of a session](#setting-a-session-aside): its level, and the switches that are on. Their values are the collector's list. In the file they are `attention` and `switches`, with the IDs, and an empty text for the default level.
+- **"Right now"** has one value, **Active now**: [something happens in the session](protocol.md#active-now), such as a turn, a subagent, or a task in the background that was heard of in the last 10 minutes. The state "Background" alone does not say so. In the file it is `active`, with `now`. A list with this filter follows the clock, as one with an age does.
 - **Categories are matched by name,** because each collector has its own. When the current collector has no category of that name, the panel says so instead of looking empty.
 - **A value that no longer exists,** such as a project with no sessions left, stays in the filter and is marked in the form. An [old project](#old-projects) is not offered.
 - **In the form,** each field shows its values as buttons. A click goes from "any" to "only this" to "not this". They are drawn by us: no native control has three such states, and Qt's check boxes in lists are misplaced on macOS 27. A state and a category have a dot of their color, and a status has a square, which the tick or the cross of a choice replaces.
 - **The form has tabs,** under the title and the color, as one page of it all was too much to look through:
-  - **Agent and work:** the state of the agent, the status of its work, attention, the switches, age, and "Ignore the dashboard's filter".
+  - **Agent and work:** the state of the agent, whether it is active now, the status of its work, attention, the switches, age, and "Ignore the dashboard's filter".
   - **Project and machine:** category, project, machine, account and agent.
   - **View:** the groups, whether they are [side by side](#groups-side-by-side) or [in tabs](#groups-in-tabs), the order and the [session layout](#session-layouts), with its preview and a button to edit the layouts. The other panels have their columns there.
   - **Colors and details:** the [colors of the rows](#the-colors-of-the-rows), and the switch for [the details beside the list](#the-details-beside-the-list). Only the session list has it.

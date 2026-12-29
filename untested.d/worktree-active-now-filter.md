@@ -1,0 +1,2 @@
+- linux: `isActiveNow()` and `SessionFilter::active`, in `tst_viewcases`, `tst_session` and `tst_board`, were compiled with Apple's clang only.
+- windows: the button "Active now" of the toolbar was only drawn on macOS. Look at `tst_outerfilters`, also `quickFiltersInANarrowWindow`, as the row has one more button.
