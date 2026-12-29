@@ -66,6 +66,7 @@ private slots:
     void endsAWaitOnCi();
     void pagesTheActivity();
     void filtersByTheStatusOfThen();
+    void filtersByTheApprovalsOfThen();
     void filtersTheActivity();
     void refusesAnOddCursor();
     void tellsASessionsDays();
@@ -578,6 +579,33 @@ void BoardTest::filtersByTheStatusOfThen()
     QCOMPARE(count({{}, {u"waiting"_s}}), 2);
     QCOMPARE(count({{u"set_aside"_s}, {}}), 0);
     QCOMPARE(count({{}, {u"set_aside"_s}}), 3);
+}
+
+// Also once the session has long gone on.
+void BoardTest::filtersByTheApprovalsOfThen()
+{
+    Script s(u"s1"_s);
+    TestBoard board;
+    board.setTime(kNoon + 1h);
+    board->apply({s.turn(kNoon), s.ask(kNoon + 1min, u"Run git push?"_s), s.tool(kNoon + 2min),
+                  s.question(kNoon + 3min, u"Which one?"_s), s.turn(kNoon + 4min),
+                  s.turnEnd(kNoon + 5min)});
+    const auto times = [&board](const SessionFilter::Field &status) {
+        SessionFilter filter;
+        filter.status = status;
+        QList<Time> found;
+        for (const Activity &entry :
+             board->activity({}, 100, filter, ActivityKind::State).entries) {
+            if (entry.state == SessionState::NeedsInput)
+                found.prepend(entry.time);
+        }
+        return found;
+    };
+    const QList<Time> both{kNoon + 1min, kNoon + 3min};
+    QCOMPARE(times({}), both);
+    QCOMPARE(times({{u"needs_you"_s}, {}}), both);
+    QCOMPARE(times({{u"needs_approval"_s}, {}}), QList<Time>{kNoon + 1min});
+    QCOMPARE(times({{u"needs_you"_s}, {u"needs_approval"_s}}), QList<Time>{kNoon + 3min});
 }
 
 void BoardTest::filtersTheActivity()

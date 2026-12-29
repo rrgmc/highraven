@@ -150,6 +150,12 @@
     {"name": "state: ended", "input": {"text": "state", "state": "ended"}, "expected": "Ended"},
     {"name": "state: unknown", "input": {"text": "state", "state": "unknown"}, "expected": "Unknown"},
     {"name": "status: needs_you", "input": {"text": "status", "kind": "needs_you"}, "expected": "Needs you"},
+    {
+      "name": "status: needs_approval",
+      "why": "Only a filter has it: it is a part of needs_you.",
+      "input": {"text": "status", "kind": "needs_approval"},
+      "expected": "Needs approval"
+    },
     {"name": "status: failed", "input": {"text": "status", "kind": "failed"}, "expected": "Failed"},
     {"name": "status: working", "input": {"text": "status", "kind": "working"}, "expected": "Working"},
     {"name": "status: background", "input": {"text": "status", "kind": "background"}, "expected": "Background"},
@@ -201,6 +207,39 @@
     {
       "name": "badge: a question",
       "input": {"text": "badge", "session": {"id": "claude:s1", "state": "needs_input", "status": {"kind": "needs_you"}}},
+      "expected": "Needs you"
+    },
+    {
+      "name": "badge: an approval",
+      "input": {
+        "text": "badge",
+        "session": {"id": "claude:s1", "state": "needs_input", "status": {"kind": "needs_you"}, "needs": {"reason": "approval", "message": "Run git push?", "tool": "Bash"}}
+      },
+      "expected": "Needs approval"
+    },
+    {
+      "name": "badge: a guessed approval",
+      "input": {
+        "text": "badge",
+        "session": {"id": "claude:s1", "state": "needs_input", "state_confidence": "inferred", "status": {"kind": "needs_you"}, "needs": {"reason": "approval", "tool": "Bash"}}
+      },
+      "expected": "May need you"
+    },
+    {
+      "name": "badge: an approval that is set aside",
+      "input": {
+        "text": "badge",
+        "session": {"id": "claude:s1", "state": "needs_input", "status": {"kind": "set_aside"}, "needs": {"reason": "approval", "tool": "Bash"}}
+      },
+      "expected": "Set aside"
+    },
+    {
+      "name": "badge: a plan to approve",
+      "why": "It is read and answered like a question.",
+      "input": {
+        "text": "badge",
+        "session": {"id": "claude:s1", "state": "needs_input", "status": {"kind": "needs_you"}, "needs": {"reason": "plan", "tool": "ExitPlanMode"}}
+      },
       "expected": "Needs you"
     },
     {
@@ -348,6 +387,11 @@
       "expected": "Notified: needs input"
     },
     {
+      "name": "activity: notice: an approval",
+      "input": {"text": "activity", "entry": {"kind": "notice", "detail": "needs_input", "reason": "approval"}},
+      "expected": "Notified: needs approval"
+    },
+    {
       "name": "activity: a notice of a failed check",
       "input": {"text": "activity", "entry": {"kind": "notice", "detail": "ci_failed"}},
       "expected": "Notified: CI failed"
@@ -437,62 +481,67 @@
     },
     {
       "name": "notice: needs_input",
-      "input": {"text": "notice", "kind": "needs_input"},
+      "input": {"text": "notice", "kind": "needs_input", "reason": ""},
       "expected": "Needs input"
     },
     {
+      "name": "notice: needs_input for an approval",
+      "input": {"text": "notice", "kind": "needs_input", "reason": "approval"},
+      "expected": "Needs approval"
+    },
+    {
       "name": "notice: may_need_input",
-      "input": {"text": "notice", "kind": "may_need_input"},
+      "input": {"text": "notice", "kind": "may_need_input", "reason": ""},
       "expected": "May need input"
     },
     {
       "name": "notice: error",
-      "input": {"text": "notice", "kind": "error"},
+      "input": {"text": "notice", "kind": "error", "reason": ""},
       "expected": "Error"
     },
     {
       "name": "notice: stuck",
-      "input": {"text": "notice", "kind": "stuck"},
+      "input": {"text": "notice", "kind": "stuck", "reason": ""},
       "expected": "Possibly stuck"
     },
     {
       "name": "notice: ci_failed",
-      "input": {"text": "notice", "kind": "ci_failed"},
+      "input": {"text": "notice", "kind": "ci_failed", "reason": ""},
       "expected": "CI failed"
     },
     {
       "name": "notice: pr_merged",
-      "input": {"text": "notice", "kind": "pr_merged"},
+      "input": {"text": "notice", "kind": "pr_merged", "reason": ""},
       "expected": "Merged"
     },
     {
       "name": "notice: pr_blocked",
-      "input": {"text": "notice", "kind": "pr_blocked"},
+      "input": {"text": "notice", "kind": "pr_blocked", "reason": ""},
       "expected": "PR blocked"
     },
     {
       "name": "notice: ready_to_merge",
-      "input": {"text": "notice", "kind": "ready_to_merge"},
+      "input": {"text": "notice", "kind": "ready_to_merge", "reason": ""},
       "expected": "Ready to merge"
     },
     {
       "name": "notice: all_merged",
-      "input": {"text": "notice", "kind": "all_merged"},
+      "input": {"text": "notice", "kind": "all_merged", "reason": ""},
       "expected": "All merged"
     },
     {
       "name": "notice: not_landed",
-      "input": {"text": "notice", "kind": "not_landed"},
+      "input": {"text": "notice", "kind": "not_landed", "reason": ""},
       "expected": "Not landed"
     },
     {
       "name": "notice: turn_finished",
-      "input": {"text": "notice", "kind": "turn_finished"},
+      "input": {"text": "notice", "kind": "turn_finished", "reason": ""},
       "expected": "Turn finished"
     },
     {
       "name": "notice: from_the_future",
-      "input": {"text": "notice", "kind": "from_the_future"},
+      "input": {"text": "notice", "kind": "from_the_future", "reason": ""},
       "expected": "Notified"
     },
     {

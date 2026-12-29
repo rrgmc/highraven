@@ -1048,7 +1048,7 @@ SessionTimeline::Entry &SessionTimeline::add(Time time, ActivityKind kind)
     entry.time = time;
     entry.kind = kind;
     entry.state = m_session.state;
-    entry.asOf = statusOf(m_session).kind;
+    entry.asOf = statusThen(m_session);
     entry.isInferred = m_session.mayNeedInput();
     return m_entries.emplace_back(std::move(entry));
 }
@@ -1135,7 +1135,7 @@ SessionTimeline::Spent SessionTimeline::spent() const
 void SessionTimeline::mark(Time time)
 {
     const Stretch next{
-        time,   m_session.lastEventAt, m_session.state, statusOf(m_session).kind, m_session.stuck,
+        time,   m_session.lastEventAt, m_session.state, statusThen(m_session), m_session.stuck,
         spent()};
     if (!m_stretches.empty()) {
         Stretch &last = m_stretches.back();

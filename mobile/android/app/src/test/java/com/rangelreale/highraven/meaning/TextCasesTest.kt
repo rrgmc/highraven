@@ -43,7 +43,7 @@ class TextCasesTest(private val case: SharedCase) {
                 Texts.day(LocalDate.parse(it.text("day")), LocalDate.parse(it.text("today")))
             },
             "state" to Text("state") { Texts.state(checkNotNull(named<SessionState>(it.text("state")))) },
-            "status" to Text("kind") { Texts.status(checkNotNull(named<StatusKind>(it.text("kind")))) },
+            "status" to Text("kind") { Texts.statusValue(it.text("kind")) },
             "badge" to Text("session") { Texts.badge(Session.fromJson(it.obj("session"))) },
             "reason" to Text("status") { Texts.reason(WorkStatus.fromJson(it.obj("status"))) },
             "background" to Text("subagents", "wait_pr", "background") {
@@ -51,7 +51,7 @@ class TextCasesTest(private val case: SharedCase) {
             },
             "activity" to Text("entry") { Texts.activity(Activity.fromJson(it.obj("entry")), ZoneOffset.UTC) },
             "activity_reason" to Text("entry") { Texts.activityReason(Activity.fromJson(it.obj("entry"))) },
-            "notice" to Text("kind") { NoticeText.state(it.text("kind")) },
+            "notice" to Text("kind", "reason") { NoticeText.state(it.text("kind"), it.text("reason")) },
             "asked" to Text("reason", "question") { Texts.asked(it.text("reason"), it.text("question")) },
             "agent" to Text("agent") { Texts.agent(it.text("agent")) },
             "app" to Text("agent") { Texts.app(it.text("agent")) },

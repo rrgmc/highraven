@@ -97,10 +97,11 @@ ActivityDelegate::ActivityDelegate(const ActivityModel &model, const SessionCont
 
 QIcon ActivityDelegate::pictureOf(const Activity &notice) const
 {
-    QIcon &picture = m_pictures[{notice.detail, notice.project}];
+    QIcon &picture = m_pictures[{notice.detail + u'/' + notice.reason, notice.project}];
     if (picture.isNull()) {
         Notice shown;
         shown.kind = notice.detail;
+        shown.reason = notice.reason;
         shown.project = notice.project;
         picture = QPixmap::fromImage(NoticePicture::draw(shown, m_context.looks()));
     }

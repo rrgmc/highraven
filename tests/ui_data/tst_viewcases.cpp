@@ -527,7 +527,7 @@ void ViewCasesTest::writesShortTexts_data()
                     {u"background"_s, {u"subagents"_s, u"wait_pr"_s, u"background"_s}},
                     {u"activity"_s, {u"entry"_s}},
                     {u"activity_reason"_s, {u"entry"_s}},
-                    {u"notice"_s, {u"kind"_s}},
+                    {u"notice"_s, {u"kind"_s, u"reason"_s}},
                     {u"asked"_s, {u"reason"_s, u"question"_s}},
                     {u"agent"_s, {u"agent"_s}},
                     {u"app"_s, {u"agent"_s}},
@@ -581,9 +581,7 @@ void ViewCasesTest::writesShortTexts()
         QVERIFY(state);
         written = texts::state(*state);
     } else if (what == "status"_L1) {
-        const auto kind = statusKindFromText(text("kind"_L1));
-        QVERIFY(kind);
-        written = texts::status(*kind);
+        written = texts::statusValue(text("kind"_L1));
     } else if (what == "reason"_L1) {
         written = statusReason(WorkStatus::fromJson(input.value("status"_L1).toObject()));
     } else if (what == "badge"_L1) {
@@ -599,6 +597,7 @@ void ViewCasesTest::writesShortTexts()
         Activity entry;
         entry.kind = ActivityKind::Notice;
         entry.detail = text("kind"_L1);
+        entry.reason = text("reason"_L1);
         written = texts::notice(entry);
     } else if (what == "asked"_L1) {
         written = askedText(text("reason"_L1), text("question"_L1));

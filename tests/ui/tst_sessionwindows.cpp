@@ -221,7 +221,7 @@ private slots:
         QVERIFY(row > 0);
         const QModelIndex index = model->index(row, 0);
         QCOMPARE(model->at(row)->entry.question, QStringLiteral("Merge?"));
-        QVERIFY(index.data().toString().endsWith("Needs input: Merge?"));
+        QVERIFY(index.data().toString().endsWith("Needs approval: Merge?"));
 
         const auto *delegate = qobject_cast<RowDelegate *>(list->itemDelegate());
         // The picture that the notification had, which goes with the look of the project.
@@ -236,6 +236,7 @@ private slots:
         const auto drawn = [&] {
             Notice notice;
             notice.kind = "needs_input";
+            notice.reason = kReasonApproval;
             notice.project = model->at(row)->entry.project;
             return QPixmap::fromImage(NoticePicture::draw(notice, live->data().looks())).toImage();
         };
@@ -259,8 +260,8 @@ private slots:
                 texts << part.text;
                 toolTips << part.toolTip;
             }
-            QVERIFY2(toolTips.contains("Needs input"), qPrintable(toolTips.join(u'|')));
-            QVERIFY2(texts.contains("Needs input") || width < 400, qPrintable(texts.join(u'|')));
+            QVERIFY2(toolTips.contains("Needs approval"), qPrintable(toolTips.join(u'|')));
+            QVERIFY2(texts.contains("Needs approval") || width < 400, qPrintable(texts.join(u'|')));
             QVERIFY2(texts.contains("Merge?"), qPrintable(texts.join(u'|')));
         }
 

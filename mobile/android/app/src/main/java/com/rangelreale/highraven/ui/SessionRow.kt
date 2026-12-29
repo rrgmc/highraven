@@ -211,7 +211,7 @@ private const val TITLE_LINES = 2
 @Composable
 private fun NoticeBell(notice: Notice, now: Instant) {
     val age = notice.time?.let { if (isJustNow(it, now)) stringResource(R.string.since_just_now) else stringResource(R.string.ago_spoken, Texts.age(it, now)) }
-    val spoken = stringResource(R.string.notice_spoken, listOfNotNull(NoticeText.heading(notice.kind), age).filter { it.isNotEmpty() }.joinToString(", "))
+    val spoken = stringResource(R.string.notice_spoken, listOfNotNull(NoticeText.heading(notice.kind, notice.reason), age).filter { it.isNotEmpty() }.joinToString(", "))
     Box(
         Modifier.height(with(LocalDensity.current) { MaterialTheme.typography.titleSmall.lineHeight.toDp() }),
         contentAlignment = Alignment.Center,

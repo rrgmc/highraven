@@ -1,0 +1,2 @@
+- A session that waits for a permission to use a tool says **Needs approval**, with a padlock, in place of "Needs you". So do its notifications. Your settings for notifications count as before.
+- The filters have **Needs approval** too, right after "Needs you": show only the approvals, or leave them out.

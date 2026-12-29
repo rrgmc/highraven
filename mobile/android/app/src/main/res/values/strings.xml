@@ -410,6 +410,7 @@
     <string name="session_show_collector">Show %s</string>
     <string name="session_not_paired">This device is not paired with that collector any more</string>
     <string name="ask_waits">Waits for an answer</string>
+    <string name="ask_approval">Waits for your approval</string>
     <string name="ask_may_wait">May wait for you</string>
     <string name="ask_meanwhile">Asks you</string>
     <string name="ask_aside">Set aside for later</string>

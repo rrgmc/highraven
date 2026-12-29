@@ -98,6 +98,42 @@ private slots:
         QCOMPARE(order(), QStringList{"Needs you"});
     }
 
+    // An approval has words and a symbol of its own, and is told apart from a question by both.
+    void approvals()
+    {
+        start({{"group", QJsonArray()}});
+        session = live->data().find(two->key())->session;
+        become(SessionState::NeedsInput);
+        session.needs = Needs{QString::fromLatin1(kReasonApproval), "Run git push?", "Bash", {}};
+        const auto badge = [this] { return part(1400, "Needs approval"); };
+
+        useLook(live->data(), onOneLine());
+        QCOMPARE(order(), QStringList{"Needs approval"});
+        QCOMPARE(badge().symbol, Symbol::Lock);
+        QCOMPARE(badge().color, colorOf(Kind::NeedsYou));
+        QVERIFY(badge().toolTip.startsWith("Needs approval"));
+        useLook(live->data(), onOneLine({.status = Status::Symbol}));
+        QCOMPARE(order(), QStringList{"lock"});
+        useLook(live->data(), onOneLine({.status = Status::SymbolAndLabel}));
+        QCOMPARE(order(), (QStringList{"lock", "Needs approval"}));
+        QCOMPARE(badge().symbol, Symbol::Circle); // one lock is enough
+        QCOMPARE(order(200), QStringList{"lock"});
+
+        // Set aside, the symbol says what it asks.
+        session.status.kind = Kind::SetAside;
+        QCOMPARE(order(), (QStringList{"lock", "Set aside"}));
+
+        // Neither a guess, nor a plan or a question, is one.
+        session.status = statusOf(session);
+        session.stateConfidence = Confidence::Inferred;
+        QCOMPARE(order(), (QStringList{"circle", "May need you"}));
+        session.stateConfidence = Confidence::Announced;
+        for (const char *reason : {kReasonPlan, "question"}) {
+            session.needs->reason = reason;
+            QCOMPARE(order(), (QStringList{"circle", "Needs you"}));
+        }
+    }
+
     // Symbols go before labels, and the state's before all.
     void symbolsFirst()
     {
@@ -315,17 +351,19 @@ private slots:
     {
         QVERIFY(live->connect());
         const FilterForm form(live->data(), {});
-        const auto squares = [&form](const QString &field) {
+        const auto valuesWith = [&form](const QString &field, Symbol symbol) {
             QStringList values;
             for (const ValueChip *chip :
                  form.findChild<QWidget *>(field)->findChildren<ValueChip *>()) {
-                if (chip->symbol() == Symbol::Square)
+                if (chip->symbol() == symbol)
                     values << chip->value();
             }
             return values;
         };
-        QCOMPARE(squares("filterStatus"), QStringList{"set_aside"}); // as in the rows
-        QCOMPARE(squares("filterCategory"), QStringList());
+        // As in the rows.
+        QCOMPARE(valuesWith("filterStatus", Symbol::Square), QStringList{"set_aside"});
+        QCOMPARE(valuesWith("filterStatus", Symbol::Lock), QStringList{"needs_approval"});
+        QCOMPARE(valuesWith("filterCategory", Symbol::Square), QStringList());
     }
 
     void contextAndTimes()
@@ -418,9 +456,9 @@ private:
     // Of the state and the statuses, not of a pull request or a category.
     QStringList labels(int width = 1400)
     {
-        static const QStringList known{"Needs you",  "May need you", "Failed",   "Working",
-                                       "Background", "Waiting",      "Finished", "Idle",
-                                       "Set aside",  "Ended"};
+        static const QStringList known{"Needs you", "Needs approval", "May need you", "Failed",
+                                       "Working",   "Background",     "Waiting",      "Finished",
+                                       "Idle",      "Set aside",      "Ended"};
         QStringList shown;
         for (const RowPart &part : partsAt(width, RowPart::Kind::Badge)) {
             if (known.contains(part.text))
@@ -439,7 +477,9 @@ private:
         QStringList shown;
         for (const RowPart &part : parts) {
             if (part.kind != RowPart::Kind::Badge)
-                shown << (part.symbol == Symbol::Circle ? "circle" : "square");
+                shown << (part.symbol == Symbol::Circle ? "circle"
+                          : part.symbol == Symbol::Lock ? "lock"
+                                                        : "square");
             else if (known.contains(part.text))
                 shown << part.text;
         }

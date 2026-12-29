@@ -873,10 +873,11 @@ void SessionView::show(const SessionPointer &known)
         if (canWait)
             text += u'\n' + SessionParts::whyItCanWait();
         m_question->setText(text);
-        m_questionSection.heading->setText(isSetAside               ? tr("Set aside for later")
-                                           : canWait                ? tr("Asks you")
-                                           : session.mayNeedInput() ? tr("May wait for you")
-                                                                    : tr("Waits for an answer"));
+        m_questionSection.heading->setText(isSetAside                ? tr("Set aside for later")
+                                           : canWait                 ? tr("Asks you")
+                                           : session.mayNeedInput()  ? tr("May wait for you")
+                                           : session.needsApproval() ? tr("Waits for your approval")
+                                                                     : tr("Waits for an answer"));
     }
     // One that failed waits for me too, and asks nothing.
     const QString failure = SessionParts::failureLine(session, now);

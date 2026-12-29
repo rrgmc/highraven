@@ -214,12 +214,12 @@ The texts are English, in US spelling, with the days and months of US English ("
 | `max_age` | `seconds` | a filter's age |
 | `clock`, `moment` | `time`, `utc_offset` of the place, and `now` for a moment | the time of day, with its day when that is not today |
 | `day` | `day`, `today` | a heading |
-| `state`, `status` | `state`; `kind` of a status | |
-| `badge` | `session` | its status, or that it is a guess |
+| `state`, `status` | `state`; `kind` of a status, or `needs_approval`, as a filter has it | |
+| `badge` | `session` | its status, that it is a guess, or that it needs an approval |
 | `reason` | `status`, the [work](../../docs/protocol.md#work) that a notice is about | why |
 | `background` | `subagents`, `wait_pr`, `background`, as in a session | what goes on |
 | `activity`, `activity_reason` | `entry` of a timeline | what happened; what there is to say of a change of state besides the two states |
-| `notice` | its `kind` | the state of a line among the notifications |
+| `notice` | its `kind`, and the `reason` of a wait | the state of a line among the notifications |
 | `asked` | `reason` and `question` of a wait | the question, or that there is a plan to approve; else nothing |
 | `agent`, `app` | `agent` | its name, and that of its app |
 | `unseen` | `since`, the `unseen_since` of a session; `now`; `utc_offset` of the place | the words for the badge "New", with when the news was |

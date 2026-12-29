@@ -52,6 +52,7 @@ private let maxOptions = 10
 /// What a session waits on me for.
 public struct Needs: Hashable, Sendable {
     static let planReason = "plan"
+    public static let approvalReason = "approval"
 
     /// "approval", "plan" (one to approve), "question", "confirmation", "auth", "other", or an agent's
     /// own with its name before it.
@@ -584,6 +585,12 @@ public struct Session: Hashable, Sendable, Identifiable {
 
     /// It may wait for me: a guess, where the agent does not say so.
     public var mayNeedInput: Bool { state == .needsInput && stateConfidence == .inferred }
+
+    /// It stopped for a permission to use a tool. Never of a guess, nor of a plan to approve, which is more like
+    /// a question.
+    public var needsApproval: Bool {
+        state == .needsInput && !mayNeedInput && needs?.reason == Needs.approvalReason
+    }
 
     public var isUnseen: Bool { unseenSince != nil }
 

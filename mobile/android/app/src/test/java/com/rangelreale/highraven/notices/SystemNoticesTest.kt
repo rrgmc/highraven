@@ -74,6 +74,10 @@ class SystemNoticesTest {
         // A lock screen that hides private content.
         assertEquals("Needs input", shown.publicVersion.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
         assertNull(shown.publicVersion.getLargeIcon())
+        // An approval says so there too, but not what for.
+        notices.show(home, notice("claude:1").copy(project = "example/shop", question = "Run git push?", reason = "approval"))
+        val approval = manager.activeNotifications.single().notification.publicVersion
+        assertEquals("Needs approval", approval.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
     }
 
     @Test

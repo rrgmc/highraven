@@ -271,7 +271,8 @@ private struct Question: View {
         if session.isSetAside { return "Set aside for later" }
         if session.state == .error { return "Its turn failed" }
         if session.asksMeanwhile { return "Asks you" }
-        return session.mayNeedInput ? "May wait for you" : "Waits for an answer"
+        if session.mayNeedInput { return "May wait for you" }
+        return session.needsApproval ? "Waits for your approval" : "Waits for an answer"
     }
 }
 

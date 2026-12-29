@@ -184,6 +184,13 @@ struct Session {
     {
         return state == SessionState::NeedsInput && stateConfidence == Confidence::Inferred;
     }
+    // It stopped for a permission to use a tool. Never of a guess, nor of a plan to approve, which
+    // is more like a question.
+    bool needsApproval() const
+    {
+        return state == SessionState::NeedsInput && !mayNeedInput() && needs &&
+               needs->reason == QLatin1String(kReasonApproval);
+    }
     // It asked something, and goes on without the answer for now.
     bool asksMeanwhile() const { return state == SessionState::Background && needs.has_value(); }
     // It needs me, and I said that I see to it later (docs/protocol.md, "Setting a session aside").

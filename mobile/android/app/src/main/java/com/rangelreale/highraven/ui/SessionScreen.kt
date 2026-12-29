@@ -256,6 +256,7 @@ private fun Question(session: Session, others: Collection<Session>, now: Instant
         session.state == SessionState.Error -> R.string.ask_error
         session.asksMeanwhile -> R.string.ask_meanwhile
         session.mayNeedInput -> R.string.ask_may_wait
+        session.needsApproval -> R.string.ask_approval
         else -> R.string.ask_waits
     }
     Section(stringResource(title)) {

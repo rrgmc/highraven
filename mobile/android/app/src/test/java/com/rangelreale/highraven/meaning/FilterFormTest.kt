@@ -24,7 +24,8 @@ class FilterFormTest {
     @Test
     fun offersWhatThereIs() {
         assertEquals(listOf("now"), values.texts(FilterField.Active))
-        assertEquals(StatusKind.entries.map { it.wire }, values.texts(FilterField.Status))
+        assertEquals(listOf("needs_you", "needs_approval", "failed"), values.texts(FilterField.Status).take(3))
+        assertEquals(StatusKind.entries.map { it.wire }, values.texts(FilterField.Status) - "needs_approval")
         assertEquals("in my order, and Uncategorized", listOf("Work", "Home", ""), values.texts(FilterField.Category))
         assertEquals("by their letters, whatever their case", listOf("", "Docs", "shop"), values.texts(FilterField.Project))
         assertEquals(listOf("desk", "laptop"), values.texts(FilterField.Machine))
