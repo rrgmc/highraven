@@ -2226,9 +2226,7 @@ std::chrono::milliseconds Board::tickInterval() const
     const NoticeRules &notices = m_settings.notices;
     // The waits that come sooner have a time of their own: untilNextWait().
     std::chrono::milliseconds quarter =
-        std::min({notices.afterFor(u"pr_blocked"), notices.afterFor(u"all_merged"),
-                  notices.mayNeedInputAfter}) /
-        4;
+        std::min(notices.afterFor(u"pr_blocked"), notices.mayNeedInputAfter) / 4;
     // The end of the grace after work shows in time too.
     if (const auto grace = m_settings.rules.prAfterWork; grace > 0ms)
         quarter = std::min<std::chrono::milliseconds>(quarter, grace / 4);

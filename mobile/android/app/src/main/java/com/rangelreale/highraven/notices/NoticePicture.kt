@@ -121,7 +121,7 @@ class NoticePicture(private val assets: AssetManager) {
         private val PROJECT = RectF(4f, 4f, 220f, 220f)
 
         // It covers a corner of the project.
-        private val BADGE = RectF(136f, 136f, 248f, 248f)
+        private val BADGE = RectF(164f, 164f, 248f, 248f)
 
         private val clear = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) }
 
