@@ -184,6 +184,11 @@ extension Color {
     /// 0xRRGGBB, for each look of the system.
     init(light: Int, dark: Int) { self.init(light: light, 1, dark: dark, 1) }
 
+    init(light: Color, dark: Color) {
+        let (light, dark) = (UIColor(light), UIColor(dark))
+        self.init(uiColor: UIColor { $0.userInterfaceStyle == .dark ? dark : light })
+    }
+
     /// Each with how much of it covers what is behind.
     init(light: Int, _ lightShare: Double, dark: Int, _ darkShare: Double) {
         let light = UIColor(Color(RGB(light)).opacity(lightShare))

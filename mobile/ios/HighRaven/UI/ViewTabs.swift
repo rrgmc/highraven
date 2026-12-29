@@ -170,6 +170,12 @@ struct SwipeWatch: UIViewRepresentable {
         /// Not on the tabs, which scroll to the side themselves.
         func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
             guard bounds.contains(touch.location(in: self)) else { return false }
+            // Nor on a table that is wider than the page.
+            var above = touch.view
+            while let view = above, view !== recognizer.view {
+                if let list = view as? UIScrollView, list.contentSize.width > list.bounds.width + 1 { return false }
+                above = view.superview
+            }
             self.touch = touch
             return true
         }
