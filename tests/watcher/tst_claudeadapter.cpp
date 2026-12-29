@@ -250,6 +250,15 @@ void ClaudeAdapterTest::titles()
     QCOMPARE(secret->event.title, u"/home/me/shop TOKEN=[secret]"_s);
 
     QCOMPARE(readAgentEvent(hook(1, u"Stop"_s))->event.titleSource, TitleSource::None);
+
+    // Looked for in its file where the hook does not have it.
+    QVERIFY(prompted->titleInNotes);
+    QVERIFY(!named->titleInNotes);
+    QVERIFY(readAgentEvent(hook(1, u"PostToolUse"_s, {{"tool_name"_L1, "Read"_L1}}))->titleInNotes);
+    QVERIFY(!readAgentEvent(
+                 hook(1, u"PostToolUse"_s, {{"tool_name"_L1, "Read"_L1}, {"agent_id"_L1, "a1"_L1}}))
+                 ->titleInNotes);
+    QVERIFY(!readAgentEvent(hook(1, u"SessionEnd"_s))->titleInNotes);
 }
 
 void ClaudeAdapterTest::questions()
