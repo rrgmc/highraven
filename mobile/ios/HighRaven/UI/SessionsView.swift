@@ -37,8 +37,8 @@ struct SessionsView: View {
                     now: settings.goesByTime ? moment.now : nil)
             ) {
                 SessionList(
-                    sessions, categories: state.data.categories, attention: state.data.attention, settings: settings,
-                    now: moment.now, search: search)
+                    sessions, categories: state.data.categories, attention: state.data.attention,
+                    looks: state.data.looks ?? PillLooks(), settings: settings, now: moment.now, search: search)
             }
             let shown = held.take(newest, isHeld: touch.isOn)
             let layouts = parts?.layouts.layouts ?? SessionLayouts()
@@ -118,6 +118,8 @@ private struct SessionRows: View, Equatable {
     // These do the same whenever they were made.
     let change: ((inout SessionListSettings) -> Void) -> Void
     let foldAll: (Bool) -> Void
+    @Environment(\.dynamicTypeSize) private var size
+    @State private var widest = WidestNumbers()
 
     nonisolated static func == (one: Self, other: Self) -> Bool {
         one.rows == other.rows && one.look == other.look && one.order == other.order && one.moment == other.moment
@@ -127,6 +129,7 @@ private struct SessionRows: View, Equatable {
     var body: some View {
         let _ = drawn("list")
         let grounds = rows.grounds(look.rows, order: order)
+        let look = widest.measured(look, for: rows, moment: moment, size: size)
         ForEach(rows, id: \.key) { row in
             VStack(spacing: 0) {
                 switch row {
@@ -220,6 +223,7 @@ private struct GroupHeader: View {
             layout {
                 Text(row.label)
                     .font(.headline)
+                    .accessibilityLabel(row.fullLabel)
                     .atMost(2)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)

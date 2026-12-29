@@ -418,14 +418,14 @@ private slots:
 
         const std::vector<RowPart> wide = pillsAt(1400);
         QCOMPARE(wide.size(), size_t(4));
-        QCOMPARE(wide[0].text, session.project);
+        QCOMPARE(wide[0].text, QStringLiteral("a-project-with-a-rather-long-name"));
         QCOMPARE(wide[0].toolTip, QStringLiteral("Project: ") + session.project);
         QCOMPARE(wide[1].toolTip, QStringLiteral("Account: work"));
         QCOMPARE(wide[2].text, QStringLiteral("Claude Code"));
         QVERIFY(wide[2].toolTip.startsWith("Agent: Claude Code"));
         QCOMPARE(wide[3].toolTip, QStringLiteral("Machine: laptop"));
 
-        const QStringList names{session.project, session.account, "Claude Code", session.machine};
+        const QStringList names{wide[0].text, session.account, "Claude Code", session.machine};
         bool hasLeftOneOut = false;
         bool hasCutOne = false;
         bool hasOnlyIcon = false;
@@ -1633,6 +1633,103 @@ private slots:
         QVERIFY(!find("50%") && !find("~65%") && !find(">28 min"));
     }
 
+    // The line of the progress without its text, and bars that use the whole line, each alone or
+    // together.
+    void progressWithoutText()
+    {
+        using Status = Task::Status;
+        using Look = SessionLook::Progress;
+        start();
+        Session session = live->data().find(two->key())->session;
+        session.state = SessionState::Working;
+        session.lastPromptAt = live->now() - std::chrono::hours(1);
+        session.summary = "Something was done.";
+        session.summaryAt = live->now();
+        session.tasks = {{"Look", Status::Completed, {}},
+                         {"Build", Status::InProgress, live->now() - std::chrono::minutes(12)},
+                         {"Try", Status::Pending, {}}};
+        session.tasksAt = live->now();
+        Session other = live->data().find(one->key())->session;
+        other.state = SessionState::Finished;
+        other.lastPromptAt = live->now() - std::chrono::hours(1);
+        other.progress.emplace().percent = 65;
+        other.progress->now = "Accounts page";
+        other.progressAt = live->now();
+        const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
+        const RowStyle &style = delegate->styleOf(*list());
+        const auto parts = [&](const QString &title) {
+            live->data().put(session);
+            live->data().put(other);
+            QCoreApplication::processEvents();
+            return delegate->arrange(indexOf(list(), title), 800, 800, style).parts;
+        };
+        const auto shows = [&](const QString &title, const QString &text) {
+            return std::ranges::any_of(parts(title),
+                                       [&](const RowPart &part) { return part.text == text; });
+        };
+        const auto bar = [&](const QString &title) {
+            for (const RowPart &part : parts(title)) {
+                if (part.kind == RowPart::Kind::Steps || part.kind == RowPart::Kind::Meter)
+                    return part;
+            }
+            return RowPart();
+        };
+        const auto look = [&](Look progress, bool isWide) {
+            useLook(live->data(), {.progress = progress,
+                                   .wideBars = isWide,
+                                   .branches = SessionLook::Branches::Hidden,
+                                   .context = SessionLook::Context::Hidden});
+        };
+
+        look(Look::Line, false);
+        QVERIFY(shows("Second", "1/3") && shows("Second", "Build") && shows("Second", "12 min"));
+        QVERIFY(!shows("Second", "Something was done."));
+        const int usual = bar("Second").rect.width();
+        QCOMPARE(bar("First").rect.width(), usual);
+
+        // The rest is in the tooltip, and the summary is back.
+        look(Look::Numbers, false);
+        QVERIFY(shows("Second", "1/3") && !shows("Second", "Build") && !shows("Second", "12 min"));
+        QVERIFY(shows("Second", "Something was done."));
+        QCOMPARE(bar("Second").rect.width(), usual);
+        QVERIFY2(bar("Second").toolTip.contains("Build") &&
+                     bar("Second").toolTip.contains("At this step for 12 min"),
+                 qPrintable(bar("Second").toolTip));
+        QVERIFY(shows("First", "65%") && !shows("First", "Accounts page"));
+
+        // Half of the line, whatever stands after it.
+        look(Look::Line, true);
+        const QRect half = bar("Second").rect;
+        QVERIFY(half.width() > 350 && half.width() < 400);
+        QCOMPARE(bar("First").rect.width(), half.width());
+        QCOMPARE(bar("First").rect.left(), half.left());
+        QVERIFY(shows("Second", "Build") && shows("Second", "12 min"));
+
+        // All that the widest numbers leave, for every row.
+        look(Look::Numbers, true);
+        const int all = bar("Second").rect.width();
+        QVERIFY(all > 600);
+        QCOMPARE(bar("First").rect.width(), all);
+        other.progress->etaSeconds = 45 * 60;
+        QVERIFY(shows("First", "~45 min"));
+        const int less = bar("First").rect.width();
+        QVERIFY(less < all);
+        QCOMPARE(bar("Second").rect.width(), less);
+        // It does not jump back.
+        other.progress->etaSeconds = 0;
+        QVERIFY(!shows("First", "~45 min"));
+        QCOMPARE(bar("Second").rect.width(), less);
+        for (const RowPart &part : parts("First"))
+            QVERIFY(part.rect.right() < 800);
+
+        // With only a text there is nothing to show without it.
+        other.progress->percent.reset();
+        QCOMPARE(bar("First").rect, QRect());
+        QVERIFY(!shows("First", "Accounts page"));
+        look(Look::Line, true);
+        QVERIFY(shows("First", "Accounts page"));
+    }
+
     // A list can leave out the repositories and branches, so that a session can be one line.
     void hidingRepositories()
     {
@@ -2038,7 +2135,8 @@ private slots:
                                  &SessionLook::machine})
             change(field, Field::Icon);
         change(&SessionLook::pills, SessionLook::Pills::Right);
-        change(&SessionLook::progress, SessionLook::Progress::Count);
+        change(&SessionLook::progress, SessionLook::Progress::Numbers,
+               SessionLook::Progress::Count);
         change(&SessionLook::branches, SessionLook::Branches::UpTo1);
         change(&SessionLook::pulls, SessionLook::Pulls::ChecksUnlessPassed,
                SessionLook::Pulls::Problems, SessionLook::Pulls::Summary);
@@ -2124,7 +2222,7 @@ private slots:
             });
         }
         const int single = heightOf("First");
-        const int heading = heightOf("example/shop");
+        const int heading = heightOf("shop");
         QVERIFY(single > 0);
         QCOMPARE(heightOf("Third"), single);
 
@@ -2135,7 +2233,7 @@ private slots:
         useRows(live->data(), {.equalHeights = true});
         for (const char *title : {"First", "Second", "Third"})
             QCOMPARE(heightOf(title), high);
-        QCOMPARE(heightOf("example/shop"), heading);
+        QCOMPARE(heightOf("shop"), heading);
 
         // They follow the highest one, also when it is another session that changes.
         change(*two, [](Session &session) { session.summary.clear(); });

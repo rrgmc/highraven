@@ -25,6 +25,8 @@ Dashboard toExport(Dashboard dashboard, const SessionLayoutSet &layouts)
     QJsonArray used;
     QSet<QString> seen;
     layout::forEachPanel(dashboard.layout, [&](Panel &panel) {
+        if (panel.type == kSessionDetailsType)
+            panel.settings.remove(kPinnedKey);
         if (panel.type != kSessionListType)
             return;
         const SessionLayout &layout = layouts.used(layoutOf(panel));

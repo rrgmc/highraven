@@ -169,7 +169,7 @@ private slots:
         QCOMPARE(offered, (QStringList{"Its own", "That of \"Sessions\""}));
         QVERIFY(wasOn);
         QVERIFY(isOff);
-        QVERIFY(hint.contains("example/shop"));
+        QVERIFY(hint.contains("shop"));
         QCOMPARE(counts()->settings().value("filter_from").toString(), QStringLiteral("a"));
         QCOMPARE(counts()->settings().value("filter"), siteOnly().value("filter"));
         QCOMPARE(counts()->counts(), QStringLiteral("2"));
@@ -210,8 +210,8 @@ private slots:
             qobject_cast<QDialog *>(dialog)->reject();
         });
         counts()->edit();
-        QVERIFY(before.contains("example/shop") && before.contains("counts too"));
-        QVERIFY(after.contains("example/shop") && after.contains("ignored"));
+        QVERIFY(before.contains("shop") && before.contains("counts too"));
+        QVERIFY(after.contains("shop") && after.contains("ignored"));
 
         add({cell("b", "counts", {})});
         bool hasText = true;

@@ -36,6 +36,7 @@ public struct SessionList: Hashable, Sendable {
         public var level: GroupLevel
         /// What the level has for its sessions: "example/shop", "needs_input".
         public var value: String
+        /// "shop"
         public var label: String
         /// Of a category; empty otherwise.
         public var color: String
@@ -48,20 +49,24 @@ public struct SessionList: Hashable, Sendable {
         public var stuck: Int
         public var isCollapsed: Bool
         public var isPinned: Bool
+
+        /// "example/shop", which tells two projects with the same short name apart.
+        public var fullLabel: String { level == .project && !value.isEmpty ? value : label }
     }
 
     /// Which of the sessions show now, in which groups and in which order. The same rule as on the
     /// desktop, which `tests/cases/view.json` compares. The categories give the groups my own order, and the
-    /// attention gives those by level their names and their order. The search comes after the filter, and is
-    /// never saved with a view.
+    /// attention gives those by level their names and their order. The looks give projects a text of my own.
+    /// The search comes after the filter, and is never saved with a view.
     public init(
         _ sessions: some Collection<Session>, categories: Categories, attention: AttentionChoices = AttentionChoices(),
-        settings: SessionListSettings, now: Instant, search: SessionSearch = SessionSearch()
+        looks: PillLooks = PillLooks(), settings: SessionListSettings, now: Instant,
+        search: SessionSearch = SessionSearch()
     ) {
         let shown = sessions.filter { settings.letsIn($0, now: now) && search.matches($0) }
         count = shown.count
         needsInput = shown.count(where: \.countsAsNeedingInput)
-        let groups = Groups(settings: settings, categories: categories, attention: attention)
+        let groups = Groups(settings: settings, categories: categories, attention: attention, looks: looks)
         rows = groups.rows(of: shown.ordered(by: settings, now: now), depth: 0, path: "")
     }
 }
@@ -163,13 +168,16 @@ struct Groups {
     let pinned: Set<String>
     let categoryRanks: [Int: Int]
     let attention: AttentionChoices
+    let looks: PillLooks
 
     init(
-        settings: SessionListSettings, categories: Categories, attention: AttentionChoices, areAlone: Bool = false
+        settings: SessionListSettings, categories: Categories, attention: AttentionChoices, looks: PillLooks,
+        areAlone: Bool = false
     ) {
         self.settings = settings
         self.areAlone = areAlone
         self.attention = attention
+        self.looks = looks
         collapsed = Set(settings.collapsed)
         pinned = Set(settings.pinned)
         categoryRanks = Dictionary(
@@ -197,7 +205,7 @@ struct Groups {
         let value = level.value(of: members[0])
         let path = level.path(of: value, in: outer)
         return SessionList.GroupRow(
-            depth: depth, level: level, value: value, label: level.label(of: members[0], attention),
+            depth: depth, level: level, value: value, label: level.label(of: members[0], attention, looks),
             color: level == .category ? members[0].category.color : "",
             icon: level == .attention || level == .status && members[0].isApart && !members[0].isArchived
                 ? attention.level(members[0].level)?.icon ?? "" : "",
@@ -271,11 +279,15 @@ extension GroupLevel {
         }
     }
 
-    fileprivate func label(of session: Session, _ attention: AttentionChoices) -> String {
+    fileprivate func label(of session: Session, _ attention: AttentionChoices, _ looks: PillLooks) -> String {
         let value = value(of: session)
         return switch self {
         case .category: value.isEmpty ? Texts.uncategorized : value
-        case .project: value.isEmpty ? "(no project)" : value
+        // As its pill, but for an icon alone. The others keep their names.
+        case .project:
+            value.isEmpty
+                ? "(no project)"
+                : looks.look(of: PillField.project.rawValue, value).heading(for: PillField.project.shortName(of: value))
         case .machine: value.isEmpty ? "(no machine)" : value
         case .account: value.isEmpty ? "(no account)" : value
         case .status:

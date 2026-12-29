@@ -33,6 +33,16 @@ import Testing
         #expect(texts(.account) == ["", "home", "work"])
     }
 
+    @Test func projectsAreInTheOrderOfTheirShortNames() {
+        let sessions = ["example/zoo", "sample/shop", "example/shop", "notes", ""].enumerated().map { at, project in
+            Session(json: ["id": .text("\(at)"), "project": .text(project)])
+        }
+        let values = FilterValues(sessions: sessions, categories: Categories())
+        #expect(
+            values.values(of: .project, in: SessionFilter()).map(\.value)
+                == ["", "notes", "example/shop", "sample/shop", "example/zoo"])
+    }
+
     @Test func anOldProjectIsOnlyThereWhileItIsChosen() {
         let some = FilterValues(sessions: sessions, categories: categories, oldProjects: ["Docs"])
         #expect(some.values(of: .project, in: SessionFilter()).map(\.value) == ["", "shop"])

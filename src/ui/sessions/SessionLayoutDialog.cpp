@@ -138,10 +138,16 @@ QWidget *SessionLayoutDialog::makeChoices()
     addGroup(tr("Work"));
     addBox<Progress>(tr("Progress"), u"progress"_s, &SessionLook::progress,
                      {{tr("On a line of its own"), Progress::Line},
+                      {tr("On its own line, without text"), Progress::Numbers},
                       {tr("Only the count"), Progress::Count},
                       {tr("Hidden"), Progress::Hidden}})
         ->setToolTip(tr("How far a session is and the step it works on, from its list of tasks or "
-                        "from /highraven-progress. The count is beside the title."));
+                        "from /highraven-progress. Without text, the line has only the bar, "
+                        "the count and the time left. Only the count is beside the title."));
+    m_wideBars = addSwitch(tr("Wide progress bars"), u"wideBars"_s, &SessionLook::wideBars);
+    m_wideBars->setToolTip(tr("The bars use the width that the line has left, and all are as wide "
+                              "as each other. With the text they take half of the line."));
+    m_wideBars->setEnabled(m_look.hasProgressLine());
     addBox<Branches>(tr("Branches"), u"branches"_s, &SessionLook::branches,
                      {{tr("All"), Branches::All},
                       {tr("Up to 1"), Branches::UpTo1},
@@ -212,8 +218,8 @@ QLabel *SessionLayoutDialog::makeName(const QString &text)
     return name;
 }
 
-void SessionLayoutDialog::addSwitch(const QString &text, const QString &name,
-                                    bool SessionLook::*choice)
+SwitchBox *SessionLayoutDialog::addSwitch(const QString &text, const QString &name,
+                                          bool SessionLook::*choice)
 {
     auto *box = new SwitchBox(text, m_page);
     box->setObjectName(name);
@@ -225,6 +231,7 @@ void SessionLayoutDialog::addSwitch(const QString &text, const QString &name,
         m_look.*choice = isOn;
         showLook();
     });
+    return box;
 }
 
 template <typename Choice>
@@ -333,6 +340,7 @@ bool SessionLayoutDialog::eventFilter(QObject *watched, QEvent *event)
 void SessionLayoutDialog::showLook()
 {
     m_preview->setLook(m_look);
+    m_wideBars->setEnabled(m_look.hasProgressLine());
 }
 
 } // namespace highraven

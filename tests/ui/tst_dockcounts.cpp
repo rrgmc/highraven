@@ -161,7 +161,7 @@ private slots:
             filter->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->click();
         });
         choose->click();
-        QCOMPARE(chosen->text(), QStringLiteral("Counts: example/shop"));
+        QCOMPARE(chosen->text(), QStringLiteral("Counts: shop"));
         right->click();
         dialog.okButton()->click();
 

@@ -611,7 +611,7 @@ laptop         CPU █████████░░░  81%   Memory ███�
 A panel (`SessionCountsPanel`) that counts the sessions of each group and lists none of them. It has the filter and the groups of a session list. At first it groups by project, then by agent state.
 
 ```text
-example/shop  7
+shop  7
 ┌───────────────┐ ┌───────────────┐ ┌───────────────┐
 │ 2             │ │ 4             │ │ 1             │
 │ Needs input   │ │ Working       │ │ Idle          │
@@ -624,7 +624,7 @@ example/shop  7
   - **Compact lines** (`lines`): small boxes beside the name, or under it in a narrow panel.
   - **Cards** (`cards`): a card for each group, side by side, with its boxes in it.
   - **Table** (`table`): a line for each group and a column for each innermost one. A dot means none. More columns than fit are scrolled to.
-- **Every view uses the whole width.** The boxes of a group are as wide as each other. Those that do not fit go on more lines. `linesFor` and `placeIn` in `CountsBoard.cpp` decide it for all views.
+- **Every view uses the whole width.** The boxes of a group are as wide as each other. They stay in one line for as long as each name has room for about 8 letters: a name that does not fit ends with "…", and its tooltip has it whole. With less room, the boxes of that group go on more lines, with whole names. Each group decides for itself. `addBoxes`, `linesFor` and `placeIn` in `CountsBoard.cpp` decide it for all views.
 - **The text in the boxes** is at the left, or in the middle with **Center the text in the boxes** (`centered`). The numbers of a table always are in the middle.
 - **The groups can have icons:** with **Show the icons of the groups** (`group_icons`), off at first, the name of a group has its icon before it, in the boxes, the headings and the columns of a table. It is the icon that was chosen for its [pill](pills.md) or its level of attention, or the logo of an agent. A group without one has its name alone, and not the general icon that a pill has.
 - **The settings have a preview** (`CountsPreview`) below these choices. It follows each of them at once, before **OK**. It counts invented sessions, as [the preview of a layout](#the-window-session-layouts) does, with the code of the panel. The filter does not change it. Its groups have the colors that you chose for them, and what is invented gets none among yours.
@@ -725,7 +725,8 @@ It opens from **Edit Layouts…** in the panel's menu, with the layout of that p
 | Title | beside the status, on a line of its own, or on a line of its own with the state |
 | Project, account, agent, machine | for each: with its name, as an icon, or hidden |
 | Place of the pills | at the right, or at the left |
-| Progress | on a line of its own, only the count beside the title, or hidden |
+| Progress | on a line of its own, on such a line without text, only the count beside the title, or hidden |
+| Wide progress bars | on or off, off at first |
 | Branches | all, up to 1, 2, 3 or 5, or hidden |
 | Pull requests | with their checks, with checks unless all passed, only with a problem, summed up in one line, or hidden |
 | Context size | always, only from 80%, or hidden |
@@ -733,7 +734,9 @@ It opens from **Edit Layouts…** in the panel's menu, with the layout of that p
 
 How the rows themselves look is [one setting for all lists](#the-rows-of-all-lists), and no part of a layout.
 
-- **Fewer choices than before** (December 2026): there were 22, in three tabs, and some had an effect only with others. What nobody used, or what differed little from another one, is gone, and those that belong together are one. So every choice always has an effect, and none is disabled.
+- **Fewer choices than before** (December 2026): there were 22, in three tabs, and some had an effect only with others. What nobody used, or what differed little from another one, is gone, and those that belong together are one. So every choice has an effect, and none is disabled. The one exception is **Wide progress bars**, which is disabled while no line has a bar.
+- **A progress line without text** has the bar, the count or the percentage, and the time left. The step, for how long it goes on, the age of a report and what the time left waits for are in the tooltip. The summary shows again under it, as the step no longer says what the session does. A report that has only text gets no line.
+- **Wide progress bars** are all as wide as each other in a list, as bars that differ from row to row could not be compared. With the text each takes half of the line, since one long step would otherwise make all of them short. Without it they use what the widest numbers of the list leave. A row with wider numbers makes all of them shorter, and they do not grow back while the list is open. A session that begins later then does not move them each time.
 - **The state with the title:** the first line then has the status and what waits beside it, and the state's circle or label is beside the title. Of two symbols or two labels that say the same, only the state's shows, so the first line has none. It keeps its place, so that all rows are alike.
 - **With a limit on the branches,** those with a problem come first, then the usual order. In a line with several pull requests, too, also before [what runs](#a-sessions-line). [Branches that share a line](#a-sessions-line) count as one for the limit. The last line ends with "+5 more", which counts every branch, with their names in the tooltip. When some of those have a problem it is red and says "+7 more, 1 with a problem", and the tooltip says which. Where room is short, only "+7 more" or "+7" is left, still in red.
 - **A problem** is an open pull request with a conflict, a request for changes or a failed check, or a failed check of a tag or of a branch with no pull request. The default branch does not count, as for the badge "checks failing".
@@ -797,7 +800,8 @@ The layouts are in `ui/layouts.json`, one file for the program. Choices are save
         "title": "beside", // or "below", "below_with_state"
         "project": "name", "account": "name", "agent": "icon", "machine": "hidden", // each: one of these
         "pills": "right", // or "left"
-        "progress": "line", // or "count", "hidden"
+        "progress": "line", // or "numbers" (without text), "count", "hidden"
+        "wide_bars": false,
         "branches": "up_to_3", // or "all", "up_to_1", "up_to_2", "up_to_5", "hidden"
         "pulls": "all", // with their checks; or "checks_unless_passed", "problems", "summary", "hidden"
         "context": "pie", // or "from_80", "hidden"
@@ -851,9 +855,10 @@ A panel **Session details** shows [the details](#session-details) of the session
 - **Which list:** a panel goes by all session lists of the dashboard, and shows the session that was selected last. A click on a session that is selected already counts too. **Edit Panel…** can choose one list in place of **All session lists**. Lists without a title are numbered in the order of the layout: "Sessions (1)". The choice is the ID of the list's panel, in the settings of the details panel. A copy or an import of the dashboard links the copies.
 - **Nothing selected, nothing shown:** when a list has no session selected any more, the panel goes back to the list where one was selected before that. When no list has one, it is empty. A selection ends with a click on the empty part of the list or on a group, and when the session leaves the list. While several are selected in a list, the one that was selected before them counts.
 - **The timeline:** **Edit Panel…** can leave it out with **Show the timeline**, and keep it under the other sections with **Timeline at the right when there is room**. Both are on at first, and hold for this panel alone: the details window and the details beside a list always have the timeline.
-- **The button in its header** opens the same details in a window.
+- **Pinned, it keeps its session,** whatever is selected in the lists. The pin is a button in its header, which stays pressed, and **Pin This Session** in the panel's menu. It holds also when the session leaves the list, and after a restart (`pinned` in the panel's settings). Unpinning shows the session that is selected then. It ends by itself only when the collector does not have the session any more. Each panel has a pin of its own, so a second one can follow the selection beside it. An exported dashboard leaves the pin out, as another collector does not know the session.
+- **The other button in its header** opens the same details in a window.
 - **A session has been seen** ([collector.md](collector.md#seen-and-unseen)) once the panel showed it for a second after I selected it: the collector is told as when its window opens, and its notices are handled too (`SelectionSeen`). Sessions that the arrow keys pass by within the second are not. Neither is one that was selected before the panel was in sight, one that is selected because the rows changed, or one with news while it stays there, as an open panel does not say that somebody looks. A click on the session that is selected already counts.
-- **They do not open beside the list too:** while a panel that goes by a list is in sight, [the list's own switch](#the-details-beside-the-list) for that waits, and details that are open beside the list close. A panel in a tab at the back, or behind a maximized list, does not count. A double click opens the window, as ever.
+- **They do not open beside the list too:** while a panel that goes by a list is in sight, [the list's own switch](#the-details-beside-the-list) for that waits, and details that are open beside the list close. So it is with a pinned panel, which shows another session: a click then only selects. A panel in a tab at the back, or behind a maximized list, does not count. A double click opens the window, as ever.
 - **When the chosen list is removed,** the panel goes by all the others. Undo brings the choice back.
 
 ### A click on a notification

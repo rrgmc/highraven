@@ -159,7 +159,7 @@ internal fun filterTabs(
                             onChange { it.with(field, value, it.choiceOf(field, value).next) }
                         }) {
                             if (field == FilterField.Status && archived != null) {
-                                ValueChip(stringResource(R.string.form_archived), toneOf(StatusKind.Ended).shades.mark, isSquare = true, archived, isGone = false, onArchived)
+                                ValueChip(stringResource(R.string.form_archived), toneOf(StatusKind.Ended).shades.mark, isSquare = true, archived, isGone = false, onTap = onArchived)
                             }
                         }
                     }
@@ -200,7 +200,15 @@ private fun Values(
     // With large text a chip is higher than what a finger needs, and leaves no room by itself.
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         values.forEach {
-            ValueChip(textOf(field, it.value, data.attention), dotOf(field, it.value, data.categories), field == FilterField.Status, filter.choiceOf(field, it.value), it.isGone) { onTap(it.value) }
+            ValueChip(
+                textOf(field, it.value, data.attention),
+                dotOf(field, it.value, data.categories),
+                field == FilterField.Status,
+                filter.choiceOf(field, it.value),
+                it.isGone,
+                // Who owns it tells two of the same name apart.
+                fullName = it.value.takeIf { name -> field == FilterField.Project && name.isNotEmpty() },
+            ) { onTap(it.value) }
         }
         more()
     }
@@ -209,7 +217,7 @@ private fun Values(
 
 /** From "any" to "only this" to "not this". No button of the system has three such states. */
 @Composable
-private fun ValueChip(text: String, dot: Color?, isSquare: Boolean, choice: Choice, isGone: Boolean, onTap: () -> Unit) {
+private fun ValueChip(text: String, dot: Color?, isSquare: Boolean, choice: Choice, isGone: Boolean, fullName: String? = null, onTap: () -> Unit) {
     val shades = when (choice) {
         Choice.Any -> null
         Choice.Only -> Tone.Busy.shades
@@ -231,7 +239,7 @@ private fun ValueChip(text: String, dot: Color?, isSquare: Boolean, choice: Choi
             Choice.Not -> R.string.choice_not_next
         },
     )
-    val spoken = if (isGone) stringResource(R.string.form_gone_spoken, text) else null
+    val spoken = if (isGone) stringResource(R.string.form_gone_spoken, fullName ?: text) else fullName
     val touches = remember { MutableInteractionSource() }
     Row(
         Modifier
@@ -301,6 +309,7 @@ private fun textOf(field: FilterField, value: String, attention: AttentionChoice
     FilterField.Attention -> Texts.level(attention, value)
     FilterField.Switches -> Texts.switchName(attention, value)
     FilterField.Agent -> Texts.agent(value)
+    FilterField.Project -> Texts.project(value)
     else -> value
 }.ifEmpty {
     when (field) {
@@ -369,10 +378,18 @@ internal fun <Value> ChoiceRow(
 }
 
 @Composable
-internal fun SwitchRow(title: String, isOn: Boolean, hint: String? = null, onChange: (Boolean) -> Unit) = Row(
+internal fun SwitchRow(
+    title: String,
+    isOn: Boolean,
+    hint: String? = null,
+    /** Off where it would change nothing. */
+    isEnabled: Boolean = true,
+    onChange: (Boolean) -> Unit,
+) = Row(
     Modifier
         .fillMaxWidth()
-        .toggleable(isOn, role = Role.Switch, onValueChange = onChange)
+        .toggleable(isOn, isEnabled, Role.Switch, onValueChange = onChange)
+        .alpha(if (isEnabled) 1f else DISABLED)
         .heightIn(min = 56.dp)
         .padding(vertical = 8.dp),
     horizontalArrangement = Arrangement.spacedBy(16.dp),

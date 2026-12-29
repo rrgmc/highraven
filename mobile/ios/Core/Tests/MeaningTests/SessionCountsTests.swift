@@ -38,4 +38,29 @@ import Testing
         #expect(lines(2, 400) == [1, 1], "one that is wider than the screen")
         #expect(boxesInLines(4, least: 90, width: .infinity, gap: 10) == [4])
     }
+
+    /// Cut names rather than a second line, but a second line rather than names that cannot be read.
+    @Test func boxesStayInOneLineWhileTheirNamesCanBeRead() {
+        func lines(_ count: Int, _ cut: Double) -> [Int] {
+            boxesInLines(count, least: 140, cut: cut, width: 300, gap: 10)
+        }
+        #expect(lines(3, 90) == [3] && lines(2, 90) == [2] && lines(1, 90) == [1] && lines(0, 90) == [])
+        #expect(lines(3, 94) == [2, 1] && lines(4, 90) == [2, 2], "as with whole names")
+    }
+
+    @Test func aBoxIsNamedShortAndInFull() throws {
+        let sessions = ["example/shop", "sample/shop", ""].enumerated().map { at, project in
+            Session(json: ["id": .text("\(at)"), "state": .text("working"), "project": .text(project)])
+        }
+        let looks = PillLooks(
+            json: json(#"{"looks": [{"field": "project", "value": "sample/shop", "shows": "text", "text": "Other"}]}"#))
+        let counts = SessionCounts(
+            sessions, categories: Categories(), looks: looks, settings: SessionCountsSettings(),
+            now: Instant(milliseconds: 0))
+        let boxes = counts.groups.filter { $0.depth == 1 }
+        #expect(boxes.map(counts.name) == ["Other · Working", "shop · Working", "(no project) · Working"])
+        #expect(
+            boxes.map(counts.fullName)
+                == ["sample/shop · Working", "example/shop · Working", "(no project) · Working"])
+    }
 }

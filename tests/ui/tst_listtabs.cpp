@@ -30,7 +30,7 @@ private slots:
     {
         begin();
         QVERIFY(!list()->isVisible() && bar()->isVisible());
-        QCOMPARE(tabs(), (QStringList{"example/shop", "example/site"}));
+        QCOMPARE(tabs(), (QStringList{"shop", "site"}));
         QCOMPARE(shown(), (QStringList{"First", "Second"})); // the heading is the tab
         QCOMPARE(front()->width(), columns()->width());
         QCOMPARE(bar()->tabRect(0).left(), 0);
@@ -67,7 +67,7 @@ private slots:
         QCOMPARE(panel->settings().value("collapsed").toArray(), closed);
 
         QMenu ofTab;
-        sessions()->fillMenu(&ofTab, indexOf(list(), "example/shop"));
+        sessions()->fillMenu(&ofTab, indexOf(list(), "shop"));
         QVERIFY(!actionOf(ofTab, "Collapse") && !actionOf(ofTab, "Expand"));
         QVERIFY(!actionOf(ofTab, "Collapse All Groups")); // there are only the tabs
         QVERIFY(actionOf(ofTab, "Pin to the Left"));

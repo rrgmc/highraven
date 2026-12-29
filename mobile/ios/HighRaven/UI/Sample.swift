@@ -162,7 +162,8 @@
             case .countsOpen:
                 view(.counts) {
                     let place = GroupPlace(levels: SessionCountsSettings().group, path: "project=example%2Fshop")
-                    $0.look.openGroups[ViewType.counts.rawValue] = OpenGroup(place: place, name: "example/shop")
+                    $0.look.openGroups[ViewType.counts.rawValue] = OpenGroup(
+                        place: place, name: "shop", fullName: "example/shop")
                 }
             case .countsForm:
                 form(.counts) { CountsForm(state: $0, settings: .constant(SessionCountsSettings()), start: .own) }

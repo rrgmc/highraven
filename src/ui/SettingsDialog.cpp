@@ -3,6 +3,7 @@
 #include "dialogs/ColorChooser.h"
 #include "dialogs/DialogParts.h"
 #include "dialogs/FrameColor.h"
+#include "dialogs/PlainText.h"
 #include "dialogs/SettingsPage.h"
 #include "notices/Notices.h"
 #include "platform/gui/Desktop.h"
@@ -248,6 +249,8 @@ void SettingsDialog::addDockCount(SettingsCard &card, DockCount DockCounts::*whi
             count.filter.isEmpty()
                 ? tr("Counts all sessions")
                 : tr("Counts: %1").arg(texts::filter(count.filter, m_data->attention())));
+        chosen->setToolTip(dialogs::plainToolTip(
+            texts::filter(count.filter, m_data->attention(), texts::ProjectNames::Full)));
         card.setRowVisible(filter, count.isOn);
     };
     show();

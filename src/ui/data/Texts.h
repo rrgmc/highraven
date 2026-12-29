@@ -84,7 +84,10 @@ QString lasting(Time since, Time now); // "for 12 days", or "since just now"
 QString attention(const AttentionChoices &choices, const SessionAttention &attention, Time now);
 
 // "working, shop, not ended": the short form of a filter, for a panel's header.
-QString filter(const SessionFilter &filter, const AttentionChoices &choices);
+// Projects have their short names, unless they are wanted in full, as for a tooltip.
+enum class ProjectNames { Short, Full };
+QString filter(const SessionFilter &filter, const AttentionChoices &choices,
+               ProjectNames projects = ProjectNames::Short);
 QString activeNow();                      // a session in which something happens now, in a filter
 QString maxAge(std::chrono::seconds age); // "last 24 h"
 

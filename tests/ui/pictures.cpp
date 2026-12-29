@@ -1434,6 +1434,21 @@ struct Pictures {
         session.progressAt = now;
         show(session, "own-share");
         take(window, "sessions-tasks-own-share");
+        // The line without its text, and the wide bars, beside a second line.
+        const Session other = panels.data.find("claude:feeds")->session;
+        Session second = other;
+        second.progress = Progress{.percent = 35, .etaSeconds = 2 * 60 * 60, .now = "The feeds"};
+        second.progressAt = now;
+        panels.data.put(second);
+        using Line = SessionLook::Progress;
+        testing::useLook(panels.data, {.progress = Line::Numbers});
+        take(window, "sessions-progress-numbers");
+        testing::useLook(panels.data, {.progress = Line::Numbers, .wideBars = true});
+        take(window, "sessions-progress-numbers-wide");
+        testing::useLook(panels.data, {.wideBars = true});
+        take(window, "sessions-progress-wide");
+        testing::useLook(panels.data, {});
+        panels.data.put(other);
         // Only the pieces and the count are gray, as the report still counts.
         session.compactedAt = now - std::chrono::minutes(1);
         show(session, "own-share-out-of-date");

@@ -456,7 +456,7 @@ QString attention(const AttentionChoices &choices, const SessionAttention &atten
     return note.isEmpty() ? text : text + u": "_s + note;
 }
 
-QString filter(const SessionFilter &filter, const AttentionChoices &choices)
+QString filter(const SessionFilter &filter, const AttentionChoices &choices, ProjectNames projects)
 {
     const auto asIs = [](const QString &value) { return value.isEmpty() ? tr("none") : value; };
     QStringList parts;
@@ -471,7 +471,9 @@ QString filter(const SessionFilter &filter, const AttentionChoices &choices)
     addField(parts, filter.category, [](const QString &value) {
         return value.isEmpty() ? uncategorized().toLower() : value;
     });
-    addField(parts, filter.project, asIs);
+    addField(parts, filter.project, [&](const QString &value) {
+        return asIs(projects == ProjectNames::Full ? value : projectShortName(value));
+    });
     addField(parts, filter.machine, asIs);
     addField(parts, filter.account, asIs);
     addField(parts, filter.agent, [](const QString &value) { return agent(value); });

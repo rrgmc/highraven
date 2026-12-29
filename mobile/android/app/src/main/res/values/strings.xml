@@ -154,9 +154,9 @@
     <string name="pill_scope">This look shows on every computer and phone that uses %s.</string>
     <string name="pill_save">Save</string>
     <string name="pill_shows">Shows</string>
-    <string name="pill_shows_name">Full name</string>
+    <string name="pill_shows_name">Name</string>
     <string name="pill_shows_text">Short text</string>
-    <string name="pill_text">At most 24 characters</string>
+    <string name="pill_text" tools:ignore="PluralsCandidate">At most %d characters</string>
     <string name="pill_shows_icon">Icon only</string>
     <string name="pill_icon">Icon</string>
     <string name="pill_icon_image">An image, chosen on a computer</string>
@@ -737,6 +737,8 @@
     <string name="layout_work">Work</string>
     <string name="layout_progress">Progress</string>
     <string name="layout_line">On a line of its own</string>
+    <string name="layout_numbers">On its own line, without text</string>
+    <string name="layout_wide_bars">Wide progress bars</string>
     <string name="layout_count">Only the count</string>
     <string name="layout_branches">Branches</string>
     <string name="layout_one_line">One line</string>

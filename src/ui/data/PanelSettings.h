@@ -109,6 +109,9 @@ inline constexpr QLatin1StringView kLayoutKey{"layout"};
 // of the dashboard gives both panels new IDs.
 inline constexpr QLatin1StringView kSessionDetailsType{"details"};
 inline constexpr QLatin1StringView kListKey{"list"};
+// The ID of the session that such a panel keeps, whatever is selected. Written only while there is
+// one. An exported dashboard leaves it out, as another collector does not know the session.
+inline constexpr QLatin1StringView kPinnedKey{"pinned"};
 // Whether they have the timeline, and whether it goes beside the rest where there is room. Written
 // only when they do not: {"timeline": false, "timeline_beside": false}.
 inline constexpr QLatin1StringView kTimelineKey{"timeline"};

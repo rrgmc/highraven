@@ -26,7 +26,8 @@ bool hasNote(const Session &session, const SessionLook &look)
 bool hasSummary(const Session &session, const SessionLook &look,
                 const std::optional<ShownProgress> &progress)
 {
-    return look.summary && !session.summary.isEmpty() && (!progress || !progress->hasTasks());
+    const bool saysStep = look.progress == SessionLook::Progress::Line && progress;
+    return look.summary && !session.summary.isEmpty() && !(saysStep && progress->hasTasks());
 }
 
 // Whether a narrow list needs a line for the pills and the numbers. The category, or a context that
@@ -46,7 +47,14 @@ bool hasDetails(const SessionRow &row, const SessionLook &look, Time now)
 
 std::optional<ShownProgress> progressOf(const Session &session, const SessionLook &look, Time now)
 {
-    return look.progress == SessionLook::Progress::Line ? session.shownProgress(now) : std::nullopt;
+    if (!look.hasProgressLine())
+        return std::nullopt;
+    const auto progress = session.shownProgress(now);
+    // Without its step there has to be a number.
+    if (progress && look.progress == SessionLook::Progress::Numbers &&
+        !SessionParts::hasProgressNumbers(*progress))
+        return std::nullopt;
+    return progress;
 }
 
 bool hasPullsBeside(const SessionLook &look)

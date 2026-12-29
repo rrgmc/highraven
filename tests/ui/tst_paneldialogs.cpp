@@ -1,5 +1,6 @@
 // The window for the names of the accounts, over a session list.
 #include "InMemorySessionPanelFixture.h"
+#include "ui/rows/RowDelegate.h"
 #include "ui/sessions/PillsDialog.h"
 #include "ui/sessions/SessionCommands.h"
 
@@ -133,12 +134,12 @@ private slots:
             QCOMPARE(rows.first(), QStringLiteral("This Session"));
             QCOMPARE(dialog->findChild<QListWidget *>("pills")->verticalScrollBar()->value(), 0);
             QVERIFY(rows.contains("Machine: laptop"));
-            QVERIFY(rows.contains("Project: example/shop"));
-            QVERIFY(rows.contains("example/site")); // of another one
-            QVERIFY(!rows.contains("laptop"));      // only once
+            QVERIFY(rows.contains("Project: shop"));
+            QVERIFY(rows.contains("site"));    // of another one
+            QVERIFY(!rows.contains("laptop")); // only once
             choose(dialog, "Machine: laptop");
             dialog->findChild<QRadioButton *>("showsIcon")->click();
-            choose(dialog, "example/site");
+            choose(dialog, "site");
             QVERIFY(dialog->findChild<QRadioButton *>("showsName")->isChecked());
             QTest::keyClicks(dialog->findChild<QLineEdit *>("text"), "Site");
             choose(dialog, "Machine: laptop"); // it is kept
@@ -153,10 +154,10 @@ private slots:
         QCOMPARE(live->board().looks().of("project", "example/site"),
                  (PillLook{{}, PillLook::Shows::Text, "Site"}));
 
-        // From a group its own is selected, with what was chosen. The full name takes it away.
-        inPills(menuOf("example/site").get(), [&](QDialog *dialog) {
+        // From a group its own is selected, with what was chosen. The name takes it away.
+        inPills(menuOf("Site").get(), [&](QDialog *dialog) {
             auto *list = dialog->findChild<QListWidget *>("pills");
-            QCOMPARE(list->currentItem()->text(), QStringLiteral("example/site"));
+            QCOMPARE(list->currentItem()->text(), QStringLiteral("site"));
             QVERIFY(rowsOf(dialog).contains("laptop"));
             QCOMPARE(dialog->findChild<QLineEdit *>("text")->text(), QStringLiteral("Site"));
             dialog->findChild<QRadioButton *>("showsName")->click();
@@ -166,7 +167,7 @@ private slots:
         QCOMPARE(live->data().looks().size(), 1);
 
         // Cancel saves nothing.
-        inPills(menuOf("example/site").get(), [&](QDialog *dialog) {
+        inPills(menuOf("site").get(), [&](QDialog *dialog) {
             dialog->findChild<QRadioButton *>("showsIcon")->click();
             dialog->reject();
         });
@@ -194,6 +195,18 @@ private slots:
         QVERIFY(rowsOf(&dialog).isEmpty());
         QVERIFY(dialog.findChild<QLabel *>("none")->isVisible());
         QVERIFY(!editor->isEnabled());
+        // The account finds a project too, and its tooltip has it.
+        search->setText("example/sh");
+        QCOMPARE(rowsOf(&dialog), (QStringList{"Projects", "shop"}));
+        const QModelIndex shop = list->currentIndex();
+        const auto *rows = static_cast<const RowDelegate *>(list->itemDelegate());
+        const RowDrawing drawing =
+            rows->arrange(shop, 400, 400, RowStyle(list->font(), list->palette()));
+        QCOMPARE(drawing.parts.size(), std::size_t(2));
+        for (const RowPart &part : drawing.parts) {
+            QCOMPARE(part.text, QStringLiteral("shop"));
+            QCOMPARE(part.toolTip, QStringLiteral("example/shop"));
+        }
         search->clear();
         QVERIFY(editor->isEnabled());
         QVERIFY(!dialog.findChild<QLabel *>("none")->isVisible());
@@ -214,7 +227,7 @@ private slots:
         live->board().setArchived(three->key(), true);
         QVERIFY(!live->data().find(three->key()));
         PillsDialog dialog(live->data());
-        QVERIFY(rowsOf(&dialog).contains("example/site"));
+        QVERIFY(rowsOf(&dialog).contains("site"));
     }
 
     // docs/design.md, "Old projects".
@@ -227,28 +240,28 @@ private slots:
             PillsDialog dialog(live->data());
             dialog.show();
             auto *search = dialog.findChild<QLineEdit *>("search");
-            QVERIFY(rowsOf(&dialog).contains("example/shop"));
-            QVERIFY(!rowsOf(&dialog).contains("example/try"));
+            QVERIFY(rowsOf(&dialog).contains("shop"));
+            QVERIFY(!rowsOf(&dialog).contains("try"));
             QVERIFY(search->placeholderText().contains("old projects"));
             search->setText("try");
-            QCOMPARE(rowsOf(&dialog), (QStringList{"Projects", "example/try"}));
+            QCOMPARE(rowsOf(&dialog), (QStringList{"Projects", "try"}));
             // One that was changed stays, so that it is seen before OK.
             dialog.findChild<QRadioButton *>("showsIcon")->click();
             search->clear();
-            QVERIFY(rowsOf(&dialog).contains("example/try"));
+            QVERIFY(rowsOf(&dialog).contains("try"));
             dialog.findChild<QRadioButton *>("showsName")->click();
             search->setText("shop");
             search->clear();
-            QVERIFY(!rowsOf(&dialog).contains("example/try"));
+            QVERIFY(!rowsOf(&dialog).contains("try"));
         }
         {
             // It is what the window was opened for.
             PillsDialog dialog(live->data(), {{GroupLevel::Project, "example/try"}});
-            QVERIFY(rowsOf(&dialog).contains("example/try"));
+            QVERIFY(rowsOf(&dialog).contains("try"));
         }
         live->board().setLook({"project", "example/try", {{}, PillLook::Shows::Icon, {}}});
         PillsDialog dialog(live->data());
-        QVERIFY(rowsOf(&dialog).contains("example/try"));
+        QVERIFY(rowsOf(&dialog).contains("try"));
     }
 
     void keepsThePillsThatFailed()
@@ -340,7 +353,7 @@ private slots:
 
         // A project's default is copied; a session's category and archive are its own.
         {
-            const auto project = menuOf("example/shop");
+            const auto project = menuOf("shop");
             auto *choices = project->findChild<QMenu *>("projectCategoryMenu");
             QVERIFY(choices);
             QVERIFY(choices->findChild<QAction *>("copied"));

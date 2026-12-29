@@ -190,10 +190,10 @@ FilterAround DataPanel::filterAround() const
     return around;
 }
 
-QString DataPanel::filterText() const
+QString DataPanel::filterText(texts::ProjectNames projects) const
 {
     const PanelFilter now = panelFilter();
-    const QString text = texts::filter(now.filter, collector().attention());
+    const QString text = texts::filter(now.filter, collector().attention(), projects);
     if (!now.onlyArchived || !knowsHidden())
         return text;
     return text.isEmpty() ? tr("hidden") : tr("hidden, %1").arg(text);
@@ -207,7 +207,9 @@ SessionFilter DataPanel::outerFilter() const
 
 QString DataPanel::filterToolTip() const
 {
-    const QString text = filterText();
+    using enum texts::ProjectNames;
+    const AttentionChoices &attention = collector().attention();
+    const QString text = filterText(Full);
     QStringList lines{text.isEmpty() ? tr("Filter") : tr("Filter: %1").arg(text)};
     if (const Other *from = chosen(); from && filterPanel() != this)
         lines << tr("It is that of the panel \"%1\"").arg(from->name);
@@ -216,10 +218,10 @@ QString DataPanel::filterToolTip() const
     if (!m_dashboardFilter.isEmpty())
         lines << (panelFilter().usesDashboardFilter
                       ? tr("The dashboard's: %1")
-                            .arg(texts::filter(m_dashboardFilter, collector().attention()))
+                            .arg(texts::filter(m_dashboardFilter, attention, Full))
                       : tr("Does without the dashboard's filter"));
     if (!m_quickFilter.isEmpty())
-        lines << tr("Quick filters: %1").arg(texts::filter(m_quickFilter, collector().attention()));
+        lines << tr("Quick filters: %1").arg(texts::filter(m_quickFilter, attention, Full));
     return lines.join(u'\n');
 }
 

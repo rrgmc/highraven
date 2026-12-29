@@ -1,0 +1,3 @@
+- The progress line can go without its text: **Progress > On its own line, without text** in a session layout leaves the bar, the count or the percentage, and the time left. The summary of the session shows under it. On the desktop and the phones.
+- **Wide progress bars** in a session layout makes the bars of a list as wide as the line allows, all with the same width. On the desktop and the phones.
+- The panel **Session details** can be pinned to its session, with the pin in its header or **Pin This Session** in its menu. It then keeps the session until you unpin it, also after a restart. A second panel can follow the selection beside it.

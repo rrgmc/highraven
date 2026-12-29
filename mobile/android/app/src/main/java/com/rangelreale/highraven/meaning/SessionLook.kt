@@ -19,12 +19,17 @@ data class SessionLook(
     val agent: Field = Field.Hidden,
     val machine: Field = Field.Name,
     val progress: Progress = Progress.Line,
+    /** The bars of the progress take what their line has left, and those of a list are all as wide as each other. */
+    val wideBars: Boolean = false,
     val branches: Branches = Branches.OneLine,
     val pulls: Pulls = Pulls.All,
     val context: Context = Context.Pie,
     val summary: Boolean = true,
     val lastActivity: Boolean = true,
 ) {
+    /** Whether there is a line for the bars. */
+    val hasProgressLine: Boolean get() = progress == Progress.Line || progress == Progress.Numbers
+
     enum class Mark(override val wire: String) : Named {
         Label("label"),
 
@@ -44,6 +49,9 @@ data class SessionLook(
     enum class Progress(override val wire: String) : Named {
         /** A bar with a piece for each step, and the step. Whole where there are too many, or no count. */
         Line("line"),
+
+        /** The same without the step: the bar, "4/6" and the time left. */
+        Numbers("numbers"),
 
         /** "4/6" */
         Count("count"),
@@ -116,6 +124,7 @@ data class SessionLook(
             "agent" to JsonPrimitive(agent.wire),
             "machine" to JsonPrimitive(machine.wire),
             "progress" to JsonPrimitive(progress.wire),
+            "wide_bars" to JsonPrimitive(wideBars),
             "branches" to JsonPrimitive(branches.wire),
             "pulls" to JsonPrimitive(pulls.wire),
             "context" to JsonPrimitive(context.wire),
@@ -134,6 +143,7 @@ data class SessionLook(
                 agent = named<Field>(json.text("agent")) ?: full.agent,
                 machine = named<Field>(json.text("machine")) ?: full.machine,
                 progress = named<Progress>(json.text("progress")) ?: full.progress,
+                wideBars = json.flagOrNull("wide_bars") ?: full.wideBars,
                 branches = named<Branches>(json.text("branches")) ?: full.branches,
                 pulls = named<Pulls>(json.text("pulls")) ?: full.pulls,
                 context = named<Context>(json.text("context")) ?: full.context,

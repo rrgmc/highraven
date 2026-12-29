@@ -69,6 +69,27 @@ class PillLookTest {
     }
 
     @Test
+    fun aHeadingSaysWhatThePillSaysAndIsNeverAnIconAlone() {
+        val looks = listOf(PillLook(), PillLook(shows = Shows.Text, text = "Web shop"), PillLook(shows = Shows.Icon, text = "Web shop"))
+        assertEquals(listOf("shop", "Web shop", ""), looks.map { it.labelFor("shop") })
+        assertEquals(listOf("shop", "Web shop", "shop"), looks.map { it.headingFor("shop") })
+    }
+
+    @Test
+    fun aProjectGoesByItsShortName() {
+        val names = listOf("example/shop", "group/part/shop", "shop", "example/shop/", "/", "")
+        assertEquals(listOf("shop", "shop", "shop", "shop", "/", ""), names.map(Texts::project))
+    }
+
+    /** With its account it has mostly more than 24 characters. */
+    @Test
+    fun aTextHasRoomForAFullName() {
+        val name = "example-company/the-website-of-the-shop"
+        val looks = PillLooks.fromJson(json("""{"looks": [{"field": "project", "value": "$name", "shows": "text", "text": "$name"}]}"""))
+        assertEquals(name, looks.of("project", name).labelFor("the-website-of-the-shop"))
+    }
+
+    @Test
     fun aPlainLookTakesItAway() {
         val chosen = ChosenLook("machine", "laptop", PillLook("lucide:laptop"))
         assertEquals(json("""{"field": "machine", "value": "laptop", "shows": "name", "icon": "lucide:laptop"}"""), chosen.toJson())

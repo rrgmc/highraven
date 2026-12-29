@@ -118,6 +118,9 @@ data class FilterValues(private val known: Map<FilterField, List<String>>, priva
             val byLetters = Collator.getInstance()
             fun values(of: (Session) -> String) =
                 sessions.map(of).distinct().sortedWith(compareBy<String, String>(byLetters) { it }.thenBy { it })
+            // By what the buttons say.
+            val projects = sessions.map { it.project }.distinct()
+                .sortedWith(compareBy<String, String>(byLetters) { Texts.project(it) }.thenBy { it })
             return FilterValues(
                 mapOf(
                     // Idle takes a finished turn too.
@@ -128,7 +131,7 @@ data class FilterValues(private val known: Map<FilterField, List<String>>, priva
                     FilterField.Attention to attention.levels.map { if (it.isDefault) "" else it.id },
                     FilterField.Switches to attention.switches.map { it.id },
                     FilterField.Category to categories.categories.map { it.name } + "",
-                    FilterField.Project to values(Session::project) - oldProjects,
+                    FilterField.Project to projects - oldProjects,
                     FilterField.Machine to values(Session::machine),
                     FilterField.Account to values(Session::account),
                     FilterField.Agent to values(Session::agent),

@@ -129,9 +129,13 @@ data class SessionCounts(
         return parts
     }
 
-    /** "example/shop · Working", of the group and those around it. */
-    fun nameOf(row: SessionList.GroupRow): String =
-        (groups.filter { row.path.startsWith(it.path + "/") }.map { it.label } + row.label).joinToString(" · ")
+    /** "shop · Working", of the group and those around it. */
+    fun nameOf(row: SessionList.GroupRow): String = around(row).joinToString(" · ") { it.label }
+
+    /** "example/shop · Working", as TalkBack says it. */
+    fun fullNameOf(row: SessionList.GroupRow): String = around(row).joinToString(" · ") { it.fullName }
+
+    private fun around(row: SessionList.GroupRow) = groups.filter { row.path.startsWith(it.path + "/") } + row
 }
 
 private fun allOf(counts: SessionCounts) = SessionList.GroupRow(
@@ -160,11 +164,12 @@ fun sessionCountsOf(
     now: Instant,
     search: SessionSearch = SessionSearch(),
     attention: AttentionChoices = AttentionChoices(),
+    looks: PillLooks = PillLooks(),
 ): SessionCounts {
     val list = settings.asList
     val shown = sessions.filter { list.letsIn(it, now) && search.matches(it) }
     fun groupedBy(levels: List<GroupLevel>) =
-        groupRows(shown, categories, list.copy(group = levels), attention, rowOf = null).filterIsInstance<SessionList.GroupRow>()
+        groupRows(shown, categories, list.copy(group = levels), attention, looks, rowOf = null).filterIsInstance<SessionList.GroupRow>()
     return SessionCounts(
         groupedBy(settings.group),
         if (settings.group.size > 1) groupedBy(settings.group.takeLast(1)) else emptyList(),
@@ -175,10 +180,12 @@ fun sessionCountsOf(
 
 /**
  * How many of [count] boxes, each at least [least] wide, are in each line. Every line is as wide as the [width], and
- * has about as many as the others.
+ * has about as many as the others. They are all in one line where that leaves each of them [cut], with a name that is
+ * cut but can be read.
  */
-fun boxesInLines(count: Int, least: Int, width: Int, gap: Int): List<Int> {
+fun boxesInLines(count: Int, least: Int, width: Int, gap: Int, cut: Int = least): List<Int> {
     if (count == 0) return emptyList()
+    if (count * (cut + gap) - gap <= width) return listOf(count)
     val most = ((width + gap) / (least + gap)).coerceIn(1, count)
     val lines = (count + most - 1) / most
     return List(lines) { count / lines + if (it < count % lines) 1 else 0 }

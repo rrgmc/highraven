@@ -204,8 +204,8 @@ private slots:
         put(work);
         put(madeSession("b"));
         show(groupedBy({GroupLevel::Category, GroupLevel::Project}));
-        QCOMPARE(linesOf(*model), (QStringList{"[Work 1]", " [example/shop 1]", "  a",
-                                               "[Uncategorized 1]", " [example/shop 1]", "  b"}));
+        QCOMPARE(linesOf(*model), (QStringList{"[Work 1]", " [shop 1]", "  a", "[Uncategorized 1]",
+                                               " [shop 1]", "  b"}));
 
         const std::unique_ptr<QMimeData> mime(model->mimeData({model->index(5)}));
         QVERIFY(mime);

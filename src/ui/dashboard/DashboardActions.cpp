@@ -196,12 +196,13 @@ void DashboardActions::update()
     m_filter->setEnabled(m_page);
     m_filter->setIcon(icons::icon(filter.isEmpty() ? icons::Icon::Filter : icons::Icon::FilterOn));
     m_filter->setToolTip(
-        filter.isEmpty()
-            ? tr("Dashboard Filter")
-            : dialogs::plainToolTip(
-                  tr("Dashboard Filter: %1")
-                      .arg(texts::filter(filter, m_services.data ? m_services.data->attention()
-                                                                 : AttentionChoices()))));
+        filter.isEmpty() ? tr("Dashboard Filter")
+                         : dialogs::plainToolTip(
+                               tr("Dashboard Filter: %1")
+                                   .arg(texts::filter(filter,
+                                                      m_services.data ? m_services.data->attention()
+                                                                      : AttentionChoices(),
+                                                      texts::ProjectNames::Full))));
     m_details->setEnabled(m_page);
     m_duplicate->setEnabled(m_page);
     m_export->setEnabled(m_page);

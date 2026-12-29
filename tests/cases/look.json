@@ -6,8 +6,8 @@
       "why": "Only what Full has in the same way on the desktop and on a phone.",
       "input": {"choices": {}},
       "expected": {
-        "shown": {"state": "symbol", "status": "label", "project": "name", "account": "name", "machine": "name", "progress": "line", "summary": true, "pulls": "all", "context": "pie", "last_activity": true},
-        "written": {"state": "symbol", "status": "label", "project": "name", "account": "name", "machine": "name", "progress": "line", "summary": true, "pulls": "all", "context": "pie", "last_activity": true}
+        "shown": {"state": "symbol", "status": "label", "project": "name", "account": "name", "machine": "name", "progress": "line", "wide_bars": false, "summary": true, "pulls": "all", "context": "pie", "last_activity": true},
+        "written": {"state": "symbol", "status": "label", "project": "name", "account": "name", "machine": "name", "progress": "line", "wide_bars": false, "summary": true, "pulls": "all", "context": "pie", "last_activity": true}
       }
     },
     {
@@ -40,6 +40,16 @@
       "name": "only the count",
       "input": {"choices": {"progress": "count", "summary": false}},
       "expected": {"shown": {"progress": "count", "summary": false}, "written": {"progress": "count", "summary": false}}
+    },
+    {
+      "name": "a line of progress without its text",
+      "input": {"choices": {"progress": "numbers"}},
+      "expected": {"shown": {"progress": "numbers"}, "written": {"progress": "numbers"}}
+    },
+    {
+      "name": "wide bars",
+      "input": {"choices": {"wide_bars": true}},
+      "expected": {"shown": {"progress": "line", "wide_bars": true}, "written": {"wide_bars": true}}
     },
     {
       "name": "no progress",

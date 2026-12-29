@@ -61,7 +61,18 @@ internal enum class Field(
         else -> icon
     }
 
-    /** "Project: example/shop" */
+    /** "shop", or "Claude" */
+    fun nameOf(name: String): String = when (this) {
+        Project -> Texts.project(name)
+        Agent -> Texts.agent(name)
+        Machine, Account -> name
+    }
+
+    /** "Project: shop", for the screen. */
+    @Composable
+    fun titled(name: String): String = stringResource(spoken, nameOf(name))
+
+    /** "Project: example/shop", for TalkBack. */
     @Composable
     fun spoken(name: String): String = stringResource(spoken, if (this == Agent) Texts.agent(name) else name)
 
@@ -89,7 +100,7 @@ internal fun FieldPill(
     val isDark = isSystemInDarkTheme()
     val ink = MaterialTheme.colorScheme.onSurface
     val spoken = field.spoken(text)
-    val label = if (isIcon) "" else look.labelFor(text)
+    val label = if (isIcon) "" else look.labelFor(if (field == Field.Project) Texts.project(text) else text)
     val fill = field.color.copy(alpha = if (isDark) 0.16f else 0.08f)
     val shape = Modifier
         .background(fill, CircleShape)

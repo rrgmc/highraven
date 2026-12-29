@@ -564,14 +564,14 @@ class ViewTabsTest {
     @Test
     fun aGroupIsPinnedAndAllAreFolded() {
         show()
-        compose.onNodeWithText("example/docs", useUnmergedTree = true).performTouchInput { longClick() }
+        compose.onNodeWithText("docs", useUnmergedTree = true).performTouchInput { longClick() }
         compose.onNodeWithText("Pin to top").performClick()
         assertEquals(listOf("project=example%2Fdocs"), settings(0).pinned)
         compose.onNodeWithContentDescription("Pinned", useUnmergedTree = true).assertIsDisplayed()
-        compose.onNodeWithText("example/docs", useUnmergedTree = true).performTouchInput { longClick() }
+        compose.onNodeWithText("docs", useUnmergedTree = true).performTouchInput { longClick() }
         compose.onNodeWithText("Fold all groups").performClick()
         assertEquals(setOf("project=example%2Fdocs", "project=example%2Fshop"), settings(0).collapsed.toSet())
-        compose.onNodeWithText("example/docs", useUnmergedTree = true).performTouchInput { longClick() }
+        compose.onNodeWithText("docs", useUnmergedTree = true).performTouchInput { longClick() }
         compose.onNodeWithText("Unfold all groups").performClick()
         assertEquals(emptyList<String>(), settings(0).collapsed)
     }

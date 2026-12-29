@@ -239,7 +239,7 @@ class SessionMenuTest {
         inMenu("Category…").performClick()
         text("For this session alone").assertIsDisplayed()
         inMenu("The project's default").assertIsSelected()
-        text("example/shop: Client work").assertIsDisplayed()
+        text("shop: Client work").assertIsDisplayed()
         inMenu("Uncategorized").assertIsDisplayed()
         inMenu("Tools").performClick()
         text("Category Tools: Speed up the tests").assertIsDisplayed()

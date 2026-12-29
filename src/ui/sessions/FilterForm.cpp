@@ -1,5 +1,6 @@
 #include "ui/sessions/FilterForm.h"
 
+#include "protocol/NoticeText.h"
 #include "ui/data/CollectorData.h"
 #include "ui/data/OldProjects.h"
 #include "ui/data/Texts.h"
@@ -193,6 +194,21 @@ void FilterForm::addField(const QString &name, const QString &objectName, QList<
                                  [&](const Value &other) { return isSame(other.value, value); }))
             values.append({value, nameOf ? nameOf(value) : value, {}});
     }
+    if (member == &SessionFilter::project) {
+        for (Value &project : values) {
+            if (project.value.isEmpty())
+                continue;
+            project.text = projectShortName(project.value);
+            project.fullText = project.value;
+        }
+        // Those that no session has stay at the end.
+        std::stable_sort(values.begin(), values.begin() + known,
+                         [](const Value &a, const Value &b) {
+                             return a.value.isEmpty() != b.value.isEmpty()
+                                        ? a.value.isEmpty()
+                                        : QString::localeAwareCompare(a.text, b.text) < 0;
+                         });
+    }
     auto *box = new QWidget(this);
     box->setObjectName(objectName);
     auto *flow = new FlowLayout(box, 6);
@@ -203,6 +219,7 @@ void FilterForm::addField(const QString &name, const QString &objectName, QList<
             return std::ranges::any_of(
                 list, [&](const QString &value) { return isSame(value, values[i].value); });
         };
+        chip->setFullText(values[i].fullText);
         chip->setDot(values[i].dot, values[i].symbol);
         chip->setGone(i >= known);
         chip->setChoice(has(field.exclude)   ? ValueChip::Choice::Not

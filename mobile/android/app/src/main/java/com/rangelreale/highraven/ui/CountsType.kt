@@ -53,6 +53,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
@@ -161,7 +162,7 @@ private fun CountsBoard(
     val now = momentOf(state)
     // The minute that goes by can move a session too, as a filter can have an age.
     val newest = remember(state.data, settings, shown.search, now) {
-        sessionCountsOf(state.sessionsFor(settings.asList), state.data.categories, settings, now, shown.search, state.data.attention)
+        sessionCountsOf(state.sessionsFor(settings.asList), state.data.categories, settings, now, shown.search, state.data.attention, state.data.looks)
     }
     val isTouched = remember { mutableStateOf(false) }
     val counts = heldWhile(isTouched.value || place.isScrollInProgress, newest)
@@ -203,7 +204,7 @@ private class Boxes(
         val count = pluralStringResource(R.plurals.sessions, row.count, row.count)
         val needs = if (row.needsInput > 0) ", " + pluralStringResource(R.plurals.need_input, row.needsInput, row.needsInput) else ""
         val stuck = if (row.stuck > 0) ", " + stringResource(R.string.possibly_stuck, row.stuck) else ""
-        val spoken = stringResource(R.string.counts_spoken, name, count + needs + stuck)
+        val spoken = stringResource(R.string.counts_spoken, counts.fullNameOf(row), count + needs + stuck)
         return clickable(onClickLabel = stringResource(R.string.counts_open), role = Role.Button) { onOpen(row.path, name) }
             .semantics(mergeDescendants = true) {
                 contentDescription = spoken
@@ -230,7 +231,19 @@ private class Boxes(
     fun Group(group: SessionCounts.Named, modifier: Modifier = Modifier) = Column(modifier, Arrangement.spacedBy(4.dp)) {
         if (group.row != null) Name(group.row)
         val isSmall = settings.view == CountsView.Lines
-        EvenBoxes(if (isSmall) 72.dp else 64.dp) { for (box in group.boxes) if (isSmall) SmallBox(box) else LargeBox(box) }
+        EvenBoxes(if (isSmall) 72.dp else 64.dp, cutBy = cutBy(group.boxes)) { for (box in group.boxes) if (isSmall) SmallBox(box) else LargeBox(box) }
+    }
+
+    /** How much narrower each box can be, in pixels, with about 8 letters of its name. */
+    @Composable
+    private fun cutBy(boxes: List<SessionList.GroupRow>): List<Int> {
+        val measurer = rememberTextMeasurer()
+        val style = MaterialTheme.typography.labelLarge
+        return remember(boxes.map { it.label }, measurer, style) {
+            fun widthOf(text: String) = measurer.measure(text, style, softWrap = false, maxLines = 1).size.width
+            val readable = widthOf(LETTERS) * 8 / LETTERS.length + widthOf("…")
+            boxes.map { (widthOf(it.label) - readable).coerceAtLeast(0) }
+        }
     }
 
     /** Side by side where the window has room for more than one. */
@@ -339,23 +352,35 @@ private class Boxes(
         val CARD_SHAPE = RoundedCornerShape(12.dp)
         val CARD = 260.dp
         val CELL_GAP = 6.dp
+
+        /** For how wide one is on average. */
+        const val LETTERS = "abcdefghijklmnopqrstuvwxyz"
     }
 }
 
 /**
  * As wide as each other, over the whole width, on as many lines as they need. The widest one decides how many fit
- * beside each other, up to a width at which a long name is cut, or only [least] does.
+ * beside each other, up to a width at which a long name is cut, or only [least] does. All are in one line when they
+ * fit there after each was made narrower by its [cutBy], in pixels.
  */
 @Composable
-private fun EvenBoxes(least: Dp, gap: Dp = 8.dp, isLeastEnough: Boolean = false, content: @Composable () -> Unit) =
+private fun EvenBoxes(
+    least: Dp,
+    gap: Dp = 8.dp,
+    isLeastEnough: Boolean = false,
+    cutBy: List<Int> = emptyList(),
+    content: @Composable () -> Unit,
+) =
     Layout(content, Modifier.fillMaxWidth()) { boxes, constraints ->
         val between = gap.roundToPx()
         val room = constraints.maxWidth
-        val widest = if (isLeastEnough) 0 else boxes.maxOfOrNull { it.maxIntrinsicWidth(Constraints.Infinity) } ?: 0
+        val widths = if (isLeastEnough) emptyList() else boxes.map { it.maxIntrinsicWidth(Constraints.Infinity) }
+        val widest = widths.maxOrNull() ?: 0
         val wanted = widest.coerceIn(least.roundToPx(), maxOf(least, 200.dp).roundToPx())
+        val cut = widths.zip(cutBy) { width, by -> width - by }.maxOrNull()?.coerceIn(least.roundToPx(), wanted) ?: wanted
         var next = 0
         var bottom = 0
-        val placed = boxesInLines(boxes.size, wanted, room, between).flatMap { count ->
+        val placed = boxesInLines(boxes.size, wanted, room, between, cut).flatMap { count ->
             val free = room - between * (count - 1)
             // The last one ends where the line does.
             val edges = List(count) { free * it / count + between * it to free * (it + 1) / count + between * it }

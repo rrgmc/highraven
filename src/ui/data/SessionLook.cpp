@@ -45,7 +45,8 @@ constexpr auto valuesOf(SessionLook::Pills)
 constexpr auto valuesOf(SessionLook::Progress)
 {
     using enum SessionLook::Progress;
-    return std::array{Named{Line, "line"_L1}, Named{Count, "count"_L1}, Named{Hidden, "hidden"_L1}};
+    return std::array{Named{Line, "line"_L1}, Named{Numbers, "numbers"_L1},
+                      Named{Count, "count"_L1}, Named{Hidden, "hidden"_L1}};
 }
 
 constexpr auto valuesOf(SessionLook::Branches)
@@ -134,6 +135,7 @@ void forEachChoice(auto &look, Visit visit)
         visit("machine"_L1, look.machine);
         visit("pills"_L1, look.pills);
         visit("progress"_L1, look.progress);
+        visit("wide_bars"_L1, look.wideBars);
         visit("branches"_L1, look.branches);
         visit("pulls"_L1, look.pulls);
         visit("context"_L1, look.context);

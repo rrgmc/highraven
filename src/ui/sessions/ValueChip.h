@@ -26,6 +26,8 @@ public:
     // A symbol of it before the text, where the mark of a choice goes.
     void setDot(const QColor &color, Symbol symbol = Symbol::Circle);
     Symbol symbol() const { return m_symbol; }
+    // What the tooltip says in place of a text that is short.
+    void setFullText(const QString &text);
     // Nothing has this value any more.
     void setGone(bool isGone);
     bool isGone() const { return m_isGone; }
@@ -43,6 +45,7 @@ private:
     void describe();
 
     QString m_value;
+    QString m_fullText;
     Choice m_choice = Choice::Any;
     QColor m_dot;
     Symbol m_symbol = Symbol::Circle;

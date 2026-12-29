@@ -166,7 +166,8 @@ public:
             fontMetrics().elidedText(shown, Qt::ElideRight, kWidestText).replace(u'&', "&&"_L1));
         setAccessibleName(isChosen() ? QuickFilters::tr("Quick filter, %1: %2").arg(name, chosen)
                                      : QuickFilters::tr("Quick filter, %1").arg(name));
-        QString tip = isChosen() ? QuickFilters::tr("%1: %2").arg(name, chosen) : name;
+        const QString whole = texts::filter(alone, m_data.attention(), texts::ProjectNames::Full);
+        QString tip = isChosen() ? QuickFilters::tr("%1: %2").arg(name, whole) : name;
         if (!m_field.hint.isEmpty())
             tip += u'\n' + m_field.hint;
         setToolTip(dialogs::plainToolTip(tip));

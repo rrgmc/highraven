@@ -113,8 +113,8 @@ private fun Choices(layout: SessionLayout, onLook: ((SessionLook) -> SessionLook
         PillChoice(title, chosen) { value -> onLook { it.with(value) } }
 
     @Composable
-    fun Switch(title: Int, isOn: Boolean, with: SessionLook.(Boolean) -> SessionLook) =
-        SwitchRow(stringResource(title), isOn) { value -> onLook { it.with(value) } }
+    fun Switch(title: Int, isOn: Boolean, isEnabled: Boolean = true, with: SessionLook.(Boolean) -> SessionLook) =
+        SwitchRow(stringResource(title), isOn, isEnabled = isEnabled) { value -> onLook { it.with(value) } }
 
     if (layout.isBuiltIn) Explanation(stringResource(R.string.layout_built_in_text))
     else Column(
@@ -141,6 +141,7 @@ private fun Choices(layout: SessionLayout, onLook: ((SessionLook) -> SessionLook
     }
     Section(R.string.layout_work) {
         Choice(R.string.layout_progress, PROGRESSES, look.progress) { copy(progress = it) }
+        Switch(R.string.layout_wide_bars, look.wideBars, look.hasProgressLine) { copy(wideBars = it) }
         BranchChoice(look.branches) { value -> onLook { it.copy(branches = value) } }
         Choice(R.string.layout_pulls, PULLS, look.pulls) { copy(pulls = it) }
         if (look.pulls == SessionLook.Pulls.Problems) SmallText(stringResource(R.string.layout_problem_hint), maxLines = Int.MAX_VALUE)
@@ -164,6 +165,7 @@ private val FIELDS = listOf(
 
 private val PROGRESSES = listOf(
     SessionLook.Progress.Line to R.string.layout_line,
+    SessionLook.Progress.Numbers to R.string.layout_numbers,
     SessionLook.Progress.Count to R.string.layout_count,
     SessionLook.Progress.Hidden to R.string.layout_hidden,
 )

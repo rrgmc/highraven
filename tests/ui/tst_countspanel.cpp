@@ -13,9 +13,12 @@
 #include <QJsonArray>
 #include <QMenu>
 #include <QScrollBar>
+#include <QSet>
 #include <QSignalSpy>
 
 #include <algorithm>
+#include <memory>
+#include <vector>
 
 using namespace highraven;
 using namespace highraven::testing;
@@ -32,7 +35,7 @@ private slots:
     {
         startCounts({{"group", QJsonArray{"project", "state"}}});
         QCOMPARE(panel->counts(), QStringLiteral("3 · 1 needs input"));
-        QCOMPARE(namesOf(Shape::Name), (QStringList{"example/shop 2", "example/site 1"}));
+        QCOMPARE(namesOf(Shape::Name), (QStringList{"shop 2", "site 1"}));
         QCOMPARE(ofShape(Shape::Box).size(), std::size_t(3));
         QStringList around;
         for (const CountsBoard::Placed &box : ofShape(Shape::Box))
@@ -45,7 +48,7 @@ private slots:
         Script more("more", "example/site");
         live->board().apply({more.start(live->now())});
         live->board().setArchived(two->key(), true);
-        QCOMPARE(namesOf(Shape::Name), (QStringList{"example/shop 1", "example/site 2"}));
+        QCOMPARE(namesOf(Shape::Name), (QStringList{"shop 1", "site 2"}));
     }
 
     // Unlike in the session list, where such a group goes to the top.
@@ -53,7 +56,7 @@ private slots:
     {
         startCounts({{"group", QJsonArray{"project"}}});
         const QStringList before = namesOf(Shape::Box);
-        QCOMPARE(before, (QStringList{"example/shop 2", "example/site 1"}));
+        QCOMPARE(before, (QStringList{"shop 2", "site 1"}));
         live->board().apply({three->turn(live->now()), three->question(live->now(), "Which?")});
         live->board().apply({one->turn(live->now()), two->turn(live->now())});
         QCOMPARE(namesOf(Shape::Box), before);
@@ -63,12 +66,12 @@ private slots:
     {
         startCounts(
             {{"group", QJsonArray{"project"}}, {"filter", only("project", "example/shop")}});
-        QCOMPARE(namesOf(Shape::Box), QStringList{"example/shop 2"});
+        QCOMPARE(namesOf(Shape::Box), QStringList{"shop 2"});
         panel->setOuterFilters(only("project", "example/site"), {});
         QVERIFY(board()->arranged().items.empty());
         QCOMPARE(panel->counts(), QString());
         panel->setSettings({{"group", QJsonArray{"project"}}, {"dashboard_filter", false}});
-        QCOMPARE(namesOf(Shape::Box), (QStringList{"example/shop 2", "example/site 1"}));
+        QCOMPARE(namesOf(Shape::Box), (QStringList{"shop 2", "site 1"}));
 
         addOldProject();
         QCOMPARE(ofShape(Shape::Box).size(), std::size_t(2));
@@ -76,7 +79,7 @@ private slots:
                             {"dashboard_filter", false},
                             {"archived", true},
                             {"archived_only", true}});
-        QTRY_COMPARE(namesOf(Shape::Box), QStringList{"example/try 1"});
+        QTRY_COMPARE(namesOf(Shape::Box), QStringList{"try 1"});
     }
 
     void withoutGroups()
@@ -143,6 +146,85 @@ private slots:
             QCOMPARE(cell.rect.left(), column->rect.left());
             QCOMPARE(cell.rect.right(), column->rect.right());
         }
+    }
+
+    // As long as about 8 letters of each name show. Each group decides for itself.
+    void boxesStayInOneLine_data()
+    {
+        QTest::addColumn<QString>("view");
+        for (const char *view : {"boxes", "lines", "cards"})
+            QTest::newRow(view) << QString::fromLatin1(view);
+    }
+    void boxesStayInOneLine()
+    {
+        QFETCH(const QString, view);
+        QList<Event> events;
+        for (const char *name : {"harbor", "lighthouse keepers", "meadow", "orchard"}) {
+            others.push_back(std::make_unique<Script>(name, "example/" + QString(name)));
+            events.append(others.back()->start(live->now()));
+        }
+        live->board().apply(events);
+        startCounts({{"group", QJsonArray{"machine", "project"}}, {"view", view}});
+        const auto lines = [this] {
+            QSet<int> tops;
+            for (const CountsBoard::Placed &box : boxes())
+                tops.insert(box.rect.top());
+            return tops.size();
+        };
+        const RowStyle &style = board()->rowStyle();
+        const int longest = style.width("lighthouse keepers", Look::Small);
+        const auto resize = [this](int width) {
+            panel->resize(width, 600);
+            QCoreApplication::sendPostedEvents(nullptr, QEvent::LayoutRequest);
+        };
+        bool wasCut = false;
+        int narrowest = 0;
+        for (int width = 1600; width > 200 && narrowest == 0; width -= 10) {
+            resize(width);
+            if (lines() > 1)
+                narrowest = width;
+            else
+                wasCut |= boxes().front().rect.width() < longest;
+        }
+        QVERIFY(wasCut);
+        QVERIFY(narrowest > 0);
+        for (const CountsBoard::Placed &box : boxes()) // whole names again
+            QVERIFY(box.rect.width() > longest);
+        for (const QWidget *item : board()->widget()->findChildren<QWidget *>()) {
+            if (item->accessibleName().contains("lighthouse"))
+                QVERIFY(item->toolTip().contains("example/lighthouse keepers"));
+        }
+    }
+
+    void eachGroupHasItsOwnLines()
+    {
+        QList<Event> events;
+        for (int i = 0; i < 9; ++i) {
+            const QString name = "warehouse " + QString::number(i);
+            others.push_back(std::make_unique<Script>(name, "example/" + name));
+            Event event = others.back()->start(live->now());
+            event.machine = "other";
+            events.append(event);
+        }
+        live->board().apply(events);
+        startCounts({{"group", QJsonArray{"machine", "project"}}});
+        panel->resize(420, 600);
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::LayoutRequest);
+        QHash<QString, QSet<int>> tops;
+        for (const CountsBoard::Placed &box : boxes())
+            tops[box.around.front()].insert(box.rect.top());
+        QCOMPARE(tops.size(), 2);
+        QVERIFY(tops.take("other").size() > 1);
+        QCOMPARE(tops.begin()->size(), 1);
+    }
+
+    // As in the pills. The full names are in the tooltips.
+    void shortNamesOfProjects()
+    {
+        live->board().setLook({"project", "example/shop", {{}, PillLook::Shows::Text, "Web"}});
+        startCounts({{"group", QJsonArray{"project"}}});
+        QTRY_COMPARE(namesOf(Shape::Box), (QStringList{"site 1", "Web 2"}));
+        QVERIFY(itemNamed("example/shop: 2 sessions"));
     }
 
     void threeLevelsHaveHeadings()
@@ -265,6 +347,11 @@ private:
         panel = live->make("counts", settings);
         show();
     }
+    std::vector<CountsBoard::Placed> boxes() const
+    {
+        std::vector<CountsBoard::Placed> found = ofShape(Shape::Box);
+        return found.empty() ? ofShape(Shape::Line) : found;
+    }
     CountsBoard *board() const { return panel->findChild<CountsBoard *>("countsBoard"); }
     std::vector<CountsBoard::Placed> ofShape(Shape shape) const
     {
@@ -295,6 +382,8 @@ private:
     {
         return {{field, QJsonObject{{"include", QJsonArray{value}}}}};
     }
+
+    std::vector<std::unique_ptr<Script>> others;
 };
 
 QTEST_MAIN(CountsPanelTest)

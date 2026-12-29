@@ -19,6 +19,7 @@ inline constexpr QLatin1StringView kExportKey{"layouts"};
 
 // The dashboard with those layouts. Its lists that follow the default name it, so that they look
 // the same where another one is the default.
+// Without the sessions that its panels are pinned to.
 Dashboard toExport(Dashboard dashboard, const SessionLayoutSet &layouts);
 
 // Makes the lists of a dashboard from elsewhere refer to layouts of `layouts`. Those that came with

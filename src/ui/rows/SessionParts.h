@@ -173,14 +173,23 @@ public:
     // is a guess. A bar with a piece for each step is under a whole one for such a guess, and
     // has no percentage that was counted: the pieces tell it.
     struct ProgressLook {
-        bool isBusy = false; // a light band glides along the bar
+        bool isBusy = false;   // a light band glides along the bar
+        bool showsStep = true; // else only the bar and the numbers, and the tooltip has the rest
+        int barWidth = 0;      // 0 is the usual one, which is also the least
     };
+    // Whether the line has more than a step to say.
+    static bool hasProgressNumbers(const ShownProgress &shown);
+    // What the numbers take after the bar, without the step. 0 when it has no bar.
+    static int progressNumbersWidth(const RowStyle &style, const ShownProgress &shown);
     // "~45 min", or ">28 min" when more work may follow. Empty when it is not known.
     static QString timeLeft(const ShownProgress &shown);
     // "The time left starts after !123 merges." Empty when it runs already.
     static QString leftStarts(const QString &after);
     static void addProgress(RowLine &line, const Session &session, const ShownProgress &shown,
                             Time now, const ProgressLook &look);
+    // The percentage, the count and the time left, each only when it is known.
+    static void addProgressNumbers(RowLine &line, const ShownProgress &shown, bool showsWait,
+                                   const QString &toolTip);
     // How steps are drawn, and where they are when they are under a bar.
     struct StepsBarLook {
         QColor done;

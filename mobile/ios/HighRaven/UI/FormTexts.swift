@@ -35,12 +35,20 @@ extension FilterField {
             case .active: value == SessionFilter.activeNow ? "Active now" : value
             case .status: StatusKind(rawValue: value).map(Texts.status) ?? value
             case .agent: Texts.agent(value)
+            case .project: PillField.project.shortName(of: value)
             case .attention: Texts.level(attention, value)
             case .switches: Texts.switchName(attention, value)
             default: value
             }
         if !text.isEmpty { return text }
         return self == .category ? Texts.uncategorized : "No \(title.lowercased())"
+    }
+}
+
+extension FilterField {
+    /// The same for VoiceOver, with the whole name of a project: two can have the same short one.
+    func spoken(of value: String, _ attention: AttentionChoices) -> String {
+        self == .project && !value.isEmpty ? value : text(of: value, attention)
     }
 }
 
@@ -110,6 +118,7 @@ extension SessionLook.Progress {
     var title: String {
         switch self {
         case .line: "On a line of its own"
+        case .numbers: "On its own line, without text"
         case .count: "Only the count"
         case .hidden: "Hidden"
         }

@@ -86,12 +86,13 @@ A **view** is a tab with one panel: a name, a [panel type](design.md#panel-types
 The desktop's [Session counts](design.md#session-counts), with the same four looks and the same settings. `tests/cases/counts.json` has the shared rules for the groups, their numbers and their order. On a phone, some things differ:
 
 - **A tap on a box or on a heading shows its sessions** in place of the counts, as there is no list beside them. They are in the rows of a view of sessions. Those of a heading are in the groups that are inside it. On the desktop, a click makes them flash in the lists beside the counts.
-- **A line at the top names the group,** such as "example/shop · Working". A tap on it leads back to the counts, as Back does on Android. When the last session leaves the group, the name stays and the view says that no session is here now.
+- **A line at the top names the group,** such as "shop · Working". A tap on it leads back to the counts, as Back does on Android. When the last session leaves the group, the name stays and the view says that no session is here now.
 - **The group is not a setting.** What is open or folded there is not stored with the view. Another choice of groups closes it.
 - **The colors** of states, statuses and categories are the ones that they have everywhere in the app. A project, a machine, an account and an agent get a color from their name, as the picture of a notification does, as the colors that you chose for groups stay on the desktop.
 - **Compact lines** always have the boxes under the name.
+- **The boxes of a group stay in one line** [as on the desktop](design.md#session-counts), for as long as about 8 letters of each name show. On a narrow phone, many boxes still need several lines.
 - **A table that is too wide** scrolls to the side, and the names of the groups stay.
-- **TalkBack and VoiceOver** say each box as one sentence, such as "example/shop · Working: 2 sessions", and how many need input or may be stuck, as a phone has no tooltips.
+- **TalkBack and VoiceOver** say each box as one sentence, with the full name of a project, such as "example/shop · Working: 2 sessions", and how many need input or may be stuck, as a phone has no tooltips.
 
 ### Session layouts
 
@@ -103,9 +104,10 @@ A layout says which parts of a session show in a list, and how, as [on the deskt
 - **The preview** stays at the top, in about a third of the height. With large text, or on a phone held sideways, it scrolls with the choices. In a wide window of the iPad it stands beside them. Its rows are those of the real list, with invented sessions, and nothing in them can be tapped. The pill of the account shows, as if the collector had several.
 - **The branches** show as one line, as up to 1, 2, 3 or 5 lines, or not at all. All of them are not offered, as one session could fill the screen.
 - **The pull requests** have all of the desktop's choices, also [the summary in one line](design.md#the-choices).
+- **The progress** has the desktop's choices too, with the line without text and the wide bars. The step is on the session's page.
 - **How the rows look** is one setting for all views, at the top of the page **Session layouts**: the highlight of the last active session, the space between sessions, the shade of every other one, and the colored bar on sessions that need me. They are [the desktop's](design.md#the-rows-of-all-lists). At first there is no highlight, small space and no shade, and the bar shows.
 - **The title is always on a line of its own,** and the pills are at the left, so there is no choice for either.
-- **TalkBack and VoiceOver** say the full name of a symbol or an icon, as a phone has no tooltips. A session's details have it in words.
+- **TalkBack and VoiceOver** say the full name of a symbol, an icon or a project, as a phone has no tooltips. A session's details have it in words.
 
 **The file** is `layouts.json` beside `views.json`, in [the desktop's format](design.md#the-file), on this device alone. A file that a newer version made is never written over: changes last until the app ends. A broken one is set aside as `layouts.json.broken`, at the first change. Until then the lists look as in Full.
 

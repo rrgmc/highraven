@@ -27,6 +27,79 @@
       }
     },
     {
+      "name": "projects go by their short names",
+      "why": "Two with the same one stay two groups, in the order of their whole names.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {},
+        "sessions": [
+          {"id": "a", "state": "working", "project": "example/zoo", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "b", "state": "working", "project": "sample/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "c", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "d", "state": "working", "project": "notes", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"}
+        ]
+      },
+      "expected": {
+        "count": 4,
+        "needs_input": 0,
+        "list": [
+          {"group": "project", "value": "notes", "label": "notes", "path": "project=notes", "count": 1, "list": ["d"]},
+          {"group": "project", "value": "example/shop", "label": "shop", "path": "project=example%2Fshop", "count": 1, "list": ["c"]},
+          {"group": "project", "value": "sample/shop", "label": "shop", "path": "project=sample%2Fshop", "count": 1, "list": ["b"]},
+          {"group": "project", "value": "example/zoo", "label": "zoo", "path": "project=example%2Fzoo", "count": 1, "list": ["a"]}
+        ]
+      }
+    },
+    {
+      "name": "projects with a text of their own",
+      "why": "It shows in the heading as in the pill, and the order goes by it. An icon alone, or a text that does not show, leaves the short name. A machine keeps its name.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": ["project", "machine"]},
+        "looks": [
+          {"field": "project", "value": "example/shop", "shows": "text", "text": "Web shop"},
+          {"field": "project", "value": "example/site", "shows": "icon", "icon": "lucide:globe"},
+          {"field": "project", "value": "example/api", "shows": "name", "icon": "lucide:server", "text": "Server"},
+          {"field": "machine", "value": "laptop", "shows": "text", "text": "LT"}
+        ],
+        "sessions": [
+          {"id": "a", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "b", "state": "working", "project": "example/site", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "c", "state": "working", "project": "example/api", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"}
+        ]
+      },
+      "expected": {
+        "count": 3,
+        "needs_input": 0,
+        "list": [
+          {
+            "group": "project",
+            "value": "example/api",
+            "label": "api",
+            "path": "project=example%2Fapi",
+            "count": 1,
+            "list": [{"group": "machine", "value": "laptop", "label": "laptop", "path": "project=example%2Fapi/machine=laptop", "count": 1, "list": ["c"]}]
+          },
+          {
+            "group": "project",
+            "value": "example/site",
+            "label": "site",
+            "path": "project=example%2Fsite",
+            "count": 1,
+            "list": [{"group": "machine", "value": "laptop", "label": "laptop", "path": "project=example%2Fsite/machine=laptop", "count": 1, "list": ["b"]}]
+          },
+          {
+            "group": "project",
+            "value": "example/shop",
+            "label": "Web shop",
+            "path": "project=example%2Fshop",
+            "count": 1,
+            "list": [{"group": "machine", "value": "laptop", "label": "laptop", "path": "project=example%2Fshop/machine=laptop", "count": 1, "list": ["a"]}]
+          }
+        ]
+      }
+    },
+    {
       "name": "no groups",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
@@ -48,7 +121,7 @@
       "expected": {
         "count": 1,
         "needs_input": 0,
-        "list": [{"group": "project", "value": "example/shop", "label": "example/shop", "path": "project=example%2Fshop", "count": 1, "list": ["a"]}]
+        "list": [{"group": "project", "value": "example/shop", "label": "shop", "path": "project=example%2Fshop", "count": 1, "list": ["a"]}]
       }
     },
     {
@@ -138,7 +211,7 @@
               {
                 "group": "project",
                 "value": "example/shop",
-                "label": "example/shop",
+                "label": "shop",
                 "path": "category=Work/project=example%2Fshop",
                 "count": 2,
                 "list": [
@@ -542,7 +615,7 @@
         "needs_input": 1,
         "list": [
           {"group": "project", "value": "", "label": "(no project)", "path": "project=", "count": 1, "needs_input": 1, "list": ["b"]},
-          {"group": "project", "value": "example/shop", "label": "example/shop", "path": "project=example%2Fshop", "count": 1, "list": ["a"]}
+          {"group": "project", "value": "example/shop", "label": "shop", "path": "project=example%2Fshop", "count": 1, "list": ["a"]}
         ]
       }
     },
@@ -618,7 +691,7 @@
           {
             "group": "project",
             "value": "team a/café (old)~1_*+&=%",
-            "label": "team a/café (old)~1_*+&=%",
+            "label": "café (old)~1_*+&=%",
             "path": "project=team%20a%2Fcaf%C3%A9%20%28old%29~1_%2A%2B%26%3D%25",
             "count": 1,
             "list": [
@@ -669,7 +742,7 @@
           {
             "group": "project",
             "value": "example/shop",
-            "label": "example/shop",
+            "label": "shop",
             "path": "project=example%2Fshop",
             "count": 4,
             "needs_input": 2,
@@ -4047,7 +4120,7 @@
           {
             "group": "project",
             "value": "example/shop",
-            "label": "example/shop",
+            "label": "shop",
             "path": "project=example%2Fshop",
             "count": 4,
             "needs_input": 1,

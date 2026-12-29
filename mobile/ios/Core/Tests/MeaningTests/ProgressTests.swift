@@ -7,6 +7,34 @@ import Testing
 
     private func session(_ text: String) -> Session { Session(json: json(text)) }
 
+    /// Without its step, a line needs a number, and leaves the summary there.
+    @Test func aLineWithoutTextNeedsANumber() {
+        let now = time("2026-12-01T12:00:00Z")
+        func session(_ more: String) -> Session {
+            Session(
+                json: json(
+                    #"{"id": "a", "state": "working", "progress_at": "2026-12-01T11:59:00Z", \#(more)}"#))
+        }
+        func look(_ progress: SessionLook.Progress) -> SessionLook { changed(SessionLook()) { $0.progress = progress } }
+        let tasks = session(#""tasks": [{"text": "One", "status": "in_progress"}, {"text": "Two"}]"#)
+        let report = session(#""progress": {"now": "The pages", "percent": 40}"#)
+        let onlyLeft = session(#""progress": {"now": "The pages", "eta_seconds": 1800}"#)
+        let onlyText = session(#""progress": {"now": "The pages"}"#)
+        for one in [tasks, report, onlyLeft] {
+            #expect(look(.line).progressLine(of: one, now: now) == look(.numbers).progressLine(of: one, now: now))
+            #expect(look(.numbers).progressLine(of: one, now: now) != nil)
+        }
+        #expect(look(.line).progressLine(of: onlyText, now: now) != nil)
+        #expect(look(.numbers).progressLine(of: onlyText, now: now) == nil)
+        for progress in [SessionLook.Progress.count, .hidden] {
+            #expect(!look(progress).hasProgressLine && look(progress).progressLine(of: tasks, now: now) == nil)
+        }
+        let shown = tasks.shownProgress(now: now)
+        #expect(!look(.line).showsSummary(below: shown) && look(.numbers).showsSummary(below: shown))
+        #expect(look(.line).showsSummary(below: report.shownProgress(now: now)))
+        #expect(!changed(look(.numbers)) { $0.summary = false }.showsSummary(below: shown))
+    }
+
     @Test func saysSinceWhen() {
         let working = session(
             """

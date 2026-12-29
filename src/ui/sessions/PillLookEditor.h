@@ -11,7 +11,7 @@ class QRadioButton;
 namespace highraven
 {
 
-// The look of one pill (docs/pills.md): its icon, and its full name, a short text or neither.
+// The look of one pill (docs/pills.md): its icon, and its name, a short text or neither.
 class PillLookEditor : public QWidget
 {
     Q_OBJECT
@@ -20,7 +20,7 @@ public:
     explicit PillLookEditor(QWidget *parent = nullptr);
 
     void setLook(const PillLook &look);
-    // What was chosen. A short text that says nothing is the full name.
+    // What was chosen. A short text that says nothing is the name.
     PillLook look() const;
     // Where the user begins to look for an image: the folder of the project, or empty.
     void setFolder(const QString &folder) { m_folder = folder; }

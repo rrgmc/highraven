@@ -9,7 +9,7 @@ import Testing
 
     static func cases() throws -> [SharedCase] {
         try files.flatMap {
-            try SharedCases.of($0, keys: ["now", "sessions", "settings"], optional: ["categories", "attention"])
+            try SharedCases.of($0, keys: ["now", "sessions", "settings"], optional: ["categories", "attention", "looks"])
         }
     }
 
@@ -19,7 +19,8 @@ import Testing
     {
         SessionList(
             sessions, categories: Categories(json: one.input),
-            attention: AttentionChoices(json: one.input.object("attention")), settings: settings, now: try #require(one.input.time("now")))
+            attention: AttentionChoices(json: one.input.object("attention")), looks: PillLooks(json: one.input),
+            settings: settings, now: try #require(one.input.time("now")))
     }
 
     @Test(arguments: try cases())
