@@ -51,6 +51,8 @@ struct SessionLook {
     bool summary = true;
     bool lastActivity = true; // how long ago
     bool workingTime = false;
+    // All rows of a list are as high as the highest one, without counting the lines of branches.
+    bool equalHeights = false;
 
     bool isTitleBelow() const { return title != Title::Beside; }
     bool isStateByTitle() const { return title == Title::BelowWithState; }
@@ -80,8 +82,6 @@ struct RowsLook {
     Spacing spacing = Spacing::Tight;
     bool stripes = true; // every other row a little darker
     bool edges = true;   // a color at the left of what needs me
-    // All rows of a list are as high as the highest one, without counting the lines of branches.
-    bool equalHeights = false;
 
     static RowsLook fromJson(const QJsonObject &json);
     QJsonObject toJson(const QJsonObject &stored = {}) const;

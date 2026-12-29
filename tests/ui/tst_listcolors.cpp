@@ -143,9 +143,6 @@ private slots:
             auto *edges = dialog.findChild<QCheckBox *>("edges");
             QVERIFY(edges->isChecked());
             edges->click();
-            auto *equalHeights = dialog.findChild<QCheckBox *>("equalHeights");
-            QVERIFY(!equalHeights->isChecked());
-            equalHeights->click();
             if (isOk)
                 dialog.okButton()->click();
         };
@@ -156,8 +153,7 @@ private slots:
         QCOMPARE(layouts.set().rows(), (RowsLook{.highlight = Highlight::Stays,
                                                  .spacing = RowsLook::Spacing::Wide,
                                                  .stripes = false,
-                                                 .edges = false,
-                                                 .equalHeights = true}));
+                                                 .edges = false}));
         QCOMPARE(layouts.set().layouts(), before.layouts());
         QVERIFY(drawn("First").fill.isValid());
         QVERIFY(!drawn("Second").fill.isValid());

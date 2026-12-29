@@ -50,7 +50,8 @@ std::vector<std::pair<QString, SessionLook>> eachChoice()
             {"context", {.context = SessionLook::Context::Hidden}},
             {"summary", {.summary = false}},
             {"last_activity", {.lastActivity = false}},
-            {"working_time", {.workingTime = true}}};
+            {"working_time", {.workingTime = true}},
+            {"equal_heights", {.equalHeights = true}}};
 }
 
 QJsonObject jsonOf(const QByteArray &text)
@@ -380,8 +381,7 @@ private slots:
         const RowsLook changed{.highlight = RowsLook::Highlight::Stays,
                                .spacing = RowsLook::Spacing::Wide,
                                .stripes = false,
-                               .edges = false,
-                               .equalHeights = true};
+                               .edges = false};
         {
             SessionLayouts layouts;
             QVERIFY(layouts.load(path).isEmpty());
@@ -393,12 +393,10 @@ private slots:
             QCOMPARE(told.count(), 1);
         }
         QJsonObject json = jsonOf(contentOf(path));
-        QCOMPARE(json.value("rows").toObject(),
-                 (QJsonObject{{"highlight", "stays"},
-                              {"spacing", "wide"},
-                              {"stripes", false},
-                              {"edges", false},
-                              {"equal_heights", true}}));
+        QCOMPARE(json.value("rows").toObject(), (QJsonObject{{"highlight", "stays"},
+                                                             {"spacing", "wide"},
+                                                             {"stripes", false},
+                                                             {"edges", false}}));
         QCOMPARE(json.value("layouts").toArray().size(), 0);
 
         // What a newer version put there stays.

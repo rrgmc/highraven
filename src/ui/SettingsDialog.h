@@ -77,7 +77,6 @@ private:
     QComboBox *m_spacing = nullptr;
     QCheckBox *m_stripes = nullptr;
     QCheckBox *m_edges = nullptr;
-    QCheckBox *m_equalHeights = nullptr;
     QCheckBox *m_animatesWork = nullptr;
     QComboBox *m_keepInTray = nullptr;
     QCheckBox *m_startAtSignIn = nullptr;

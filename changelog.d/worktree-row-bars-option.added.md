@@ -1,5 +1,5 @@
 - The colored bar at the left of sessions that need you can be turned off, for all lists: **File > Settings… > Appearance > Colored bar on sessions that need you**. The phone apps have the same switch at the top of **Session layouts**. The colors of groups stay.
-- **Same height for all sessions**, in **File > Settings… > Appearance**, makes every session in a list as high as the highest one. The lines of branches do not count, so a session with many of them can still be higher.
+- **Same height for all sessions**, a choice of each session layout, makes every session in a list as high as the highest one. The lines of branches do not count, so a session with many of them can still be higher.
 - The **Session counts** panel can show the icons of its groups: **Show the icons of the groups** in its settings. A group without an icon has only its name.
 - A panel can hide its title bar, from its menu or in **Edit Panel…**. It comes back while the mouse rests at the top edge of the panel, while you edit the layout, and in a maximized panel.
 - **Hide Title Bars**, in the toolbar and in the **View** menu, hides the title bars of all panels at once, and shows them again.
