@@ -16,14 +16,20 @@ CountsPreview::CountsPreview(const CollectorData &collector, QWidget *parent)
     : QWidget(parent), m_attention(collector.attention()), m_colors(collector.groupColors())
 {
     setObjectName(u"countsPreview"_s);
-    for (const SessionPointer &known : previewCountedSessions(m_now, m_attention)) {
+    const auto counted = previewCountedSessions(m_now, m_attention);
+    for (const SessionPointer &known : counted) {
         const Session &session = known->session;
         m_sessions.insert(session.id, known);
         const Category category{session.category.id, session.category.name, session.category.color};
         if (!m_categories.categories.contains(category))
             m_categories.categories.append(category);
     }
-    m_board = new CountsBoard(m_groups, m_colors, this);
+    // The other project, machine and account have none, as a group needs none.
+    const Session &first = counted.front()->session;
+    m_looks.set(u"project"_s, u"shop"_s, {.icon = u"lucide:store"_s});
+    m_looks.set(u"machine"_s, first.machine, {.icon = u"lucide:laptop"_s});
+    m_looks.set(u"account"_s, first.account, {.icon = u"lucide:briefcase"_s});
+    m_board = new CountsBoard(m_groups, m_colors, m_looks, this);
     m_board->setObjectName(u"previewBoard"_s);
     m_board->setAccessibleName(tr("Preview"));
     m_board->setAccessibleDescription(
@@ -36,9 +42,9 @@ CountsPreview::CountsPreview(const CollectorData &collector, QWidget *parent)
     column->addWidget(m_board, 1);
 }
 
-void CountsPreview::showCounts(const QList<GroupLevel> &group, CountsView view, bool centered)
+void CountsPreview::showCounts(const SessionCountsSettings &settings)
 {
-    m_groups = countGroups(group, [this](const QList<GroupLevel> &levels) {
+    m_groups = countGroups(settings.group, [this](const QList<GroupLevel> &levels) {
         return groupsOf(m_sessions, m_categories, {}, levels, {}, m_now, {}, m_attention);
     });
     // The real colors have none for what is invented.
@@ -46,8 +52,9 @@ void CountsPreview::showCounts(const QList<GroupLevel> &group, CountsView view, 
         if (!row.value.isEmpty() && isPillLevel(row.level))
             m_colors.give(row.level, row.value);
     }
-    m_board->setView(view);
-    m_board->setCentered(centered);
+    m_board->setView(settings.view);
+    m_board->setCentered(settings.centered);
+    m_board->setIcons(settings.groupIcons);
     m_board->showAgain();
 }
 

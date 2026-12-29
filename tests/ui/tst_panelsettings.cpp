@@ -413,6 +413,13 @@ private slots:
         QCOMPARE(board->arranged().cards.size(), std::size_t(2));
         dialog.findChild<QCheckBox *>("centered")->click();
         QVERIFY(board->isCentered());
+        const auto iconCount = [board] {
+            return std::ranges::count_if(board->arranged().items,
+                                         [](const auto &item) { return item.icon.has_value(); });
+        };
+        QCOMPARE(iconCount(), 0);
+        dialog.findChild<QCheckBox *>("groupIcons")->click();
+        QCOMPARE(iconCount(), 1); // one project has an icon, and the other none
 
         // Every level has more than one group.
         for (const GroupLevel level : kGroupLevels) {
