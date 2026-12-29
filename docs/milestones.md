@@ -735,6 +735,8 @@ Changed after trying it: one layout is edited in a dialog of its own, the state 
 
 The Android and iOS apps get [session layouts](design.md#session-layouts) too: named ones, in the desktop's format, which the views of the sessions share. They replace the switches in each view's form and the page **Agent state and work status**.
 
+Replaced in December 2026: the state and the status are [one choice and one filter](design.md#panel-settings), **Status**. What follows says how it was built.
+
 Today a view can only switch parts on or off: the progress, the summary, the repository, the pull requests with their checks, the context size and the last activity. The state and the status can be symbols. The pills have no choice at all, and each view has to be set by itself.
 
 ### What a layout says there

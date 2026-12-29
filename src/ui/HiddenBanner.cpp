@@ -32,7 +32,7 @@ HiddenBanner::HiddenBanner(CollectorData &data, QWidget *parent, std::chrono::mi
                 say(sessions.size() > 1 ? tr("%1 sessions hidden").arg(sessions.size())
                     : title.isEmpty()   ? tr("One session hidden")
                                         : tr("Hidden: %1").arg(title),
-                    tr("To see hidden sessions later, choose \"Hidden\" among the work statuses in "
+                    tr("To see hidden sessions later, choose \"Hidden\" among the statuses in "
                        "the settings of a session list."));
                 m_end.start();
             });

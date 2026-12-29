@@ -102,7 +102,7 @@ internal fun groupRows(
 internal fun SessionListSettings.letsIn(session: Session, now: Instant): Boolean {
     val isOnly = archived && onlyArchived
     if (!session.isArchived) return !(isOnly && filter.status.include.isEmpty()) && filter.matches(session, now)
-    // Asked for alone, "Hidden" is one of the work statuses that the filter wants.
+    // Asked for alone, "Hidden" is one of the statuses that the filter wants.
     val ofArchived = if (isOnly) filter.copy(status = filter.status.copy(include = emptyList())) else filter
     return archived && ofArchived.matches(session, now)
 }
@@ -186,7 +186,6 @@ internal fun valueOf(level: GroupLevel, session: Session): String = when (level)
         session.isApart -> "attention:" + session.attention?.level
         else -> session.status.kind.wire
     }
-    GroupLevel.State -> session.state.wire
     GroupLevel.Attention -> session.attention?.level.orEmpty()
     GroupLevel.Agent -> session.agent
 }
@@ -202,7 +201,6 @@ private fun labelOf(level: GroupLevel, value: String, session: Session, attentio
         session.isApart -> Texts.level(attention, session.attention?.level.orEmpty())
         else -> Texts.status(session.status.kind)
     }
-    GroupLevel.State -> Texts.state(session.state)
     GroupLevel.Attention -> Texts.level(attention, value)
     GroupLevel.Agent -> Texts.agent(value)
 }
@@ -268,7 +266,6 @@ private fun groupOrder(
             { (_, members) -> members.first().let { if (it.isApart) StatusKind.SetAside else it.status.kind } },
             { (_, members) -> members.first().isApart },
         )
-        GroupLevel.State -> compareBy { (_, members) -> stateRank(members.first().state) }
         // In the order of the menu, and one that is not in it last.
         GroupLevel.Attention -> compareBy { (_, members) ->
             val at = attention.levels.indexOf(attention.levelOf(members.first().attention))
@@ -282,18 +279,6 @@ private fun groupOrder(
         .then(ofLevel)
         .thenBy(ByLetters) { (row, _) -> row.label }
         .thenBy { (row, _) -> row.value }
-}
-
-/** What needs me first. */
-internal fun stateRank(state: SessionState): Int = when (state) {
-    SessionState.NeedsInput -> 0
-    SessionState.Error -> 1
-    SessionState.Working -> 2
-    SessionState.Background -> 3
-    SessionState.Finished -> 4
-    SessionState.Idle -> 5
-    SessionState.Ended -> 6
-    SessionState.Unknown -> 7
 }
 
 /** UTF-8, with all but A-Z a-z 0-9 - . _ ~ as %XX. */

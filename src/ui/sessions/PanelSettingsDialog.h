@@ -98,7 +98,7 @@ private:
     QTabWidget *m_pages = nullptr;
     PanelLookForm *m_lookForm = nullptr;
     QPushButton *m_clear = nullptr;
-    FilterForm *m_stateFilter = nullptr;
+    FilterForm *m_statusFilter = nullptr;
     FilterForm *m_placeFilter = nullptr;
     FilterAroundParts *const m_around;
     QCheckBox *m_ignoresDashboard = nullptr;

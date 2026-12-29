@@ -44,26 +44,18 @@ struct Badge: View {
     }
 }
 
-/// What a session's status is, as a label or a symbol, as `look` has it. One that says the same as the state
-/// is a label where either of them is one.
+/// What a session's status is, as a label or a symbol, as `look` has it. One that is set aside is a square.
 struct StatusBadge: View {
     let session: Session
     var look = SessionLook()
 
     var body: some View {
-        if session.isSetAside {
-            mark(look.status, Texts.badge(session), Tone(session), isSquare: true)
-        } else {
-            mark(look.status == .label ? .label : look.state, Texts.badge(session), Tone(session))
-        }
-    }
-
-    @ViewBuilder
-    private func mark(_ mark: SessionLook.Mark, _ word: String, _ tone: Tone, isSquare: Bool = false) -> some View {
         let form = session.mayNeedInput && !session.isLeftOut ? Badge.Form.broken : .filled
-        switch mark {
-        case .label: Badge(word, tone, form: form)
-        case .symbol: SymbolAlone(spoken: word, tone: tone, isSquare: isSquare, form: form)
+        switch look.status {
+        case .label: Badge(Texts.badge(session), Tone(session), form: form)
+        case .symbol:
+            SymbolAlone(
+                spoken: Texts.badge(session), tone: Tone(session), isSquare: session.isSetAside, form: form)
         }
     }
 }
@@ -120,7 +112,7 @@ struct CountBadge: View {
 }
 
 /// Says nothing by itself: what it stands for is written beside it, or said by `SymbolAlone`. As on the
-/// desktop, a status is square, and a state is round.
+/// desktop, one that is set aside is square, and any other status is round.
 struct Dot: View {
     let color: Color
     var isOutline: Bool

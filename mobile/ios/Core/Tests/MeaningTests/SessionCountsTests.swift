@@ -5,7 +5,7 @@ import Testing
 
 @Suite struct SessionCountsTests {
     @Test func writesOnlyWhatIsNotTheDefault() {
-        #expect(SessionCountsSettings().json == json(#"{"group": ["project", "state"]}"#))
+        #expect(SessionCountsSettings().json == json(#"{"group": ["project", "status"]}"#))
         let changedOne = changed(SessionCountsSettings()) {
             ($0.group, $0.look, $0.centered) = ([], .cards, true)
             $0.archivedChoice = .only
@@ -17,7 +17,7 @@ import Testing
     }
 
     @Test func keepsWhatANewerVersionKnows() {
-        let newer = json(#"{"group": ["mood", "state"], "view": "pie", "filter_from": "x", "slices": 3}"#)
+        let newer = json(#"{"group": ["mood", "status"], "view": "pie", "filter_from": "x", "slices": 3}"#)
         let settings = SessionCountsSettings(json: newer)
         #expect(settings.json == newer)
         let table = changed(settings) { ($0.look, $0.group) = (.table, [.agent]) }.json
@@ -27,8 +27,8 @@ import Testing
 
     @Test func aGroupIsNoneOfOtherLevels() {
         let session = Session(json: json(#"{"id": "a", "state": "working", "project": "a/b", "machine": "laptop"}"#))
-        let place = GroupPlace(levels: [.project, .state], path: "project=a%2Fb")
-        #expect(place.holds(session) && place.inner == [.state])
+        let place = GroupPlace(levels: [.project, .status], path: "project=a%2Fb")
+        #expect(place.holds(session) && place.inner == [.status])
         #expect(!GroupPlace(levels: [.machine], path: "project=a%2Fb").holds(session))
     }
 

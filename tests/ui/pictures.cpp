@@ -749,7 +749,7 @@ struct Pictures {
         }
         auto *panel = window.findChild<SessionListPanel *>();
         testing::useLook(panels.data, {.summary = false});
-        panel->setSettings({{"group", QJsonArray{"category", "state"}}});
+        panel->setSettings({{"group", QJsonArray{"category", "status"}}});
         take(window, "sessions-by-category");
         testing::useLook(panels.data,
                          {.branches = SessionLook::Branches::Hidden, .summary = false});
@@ -841,7 +841,7 @@ struct Pictures {
         setAside(window, panels);
 
         SessionListSettings settings;
-        settings.filter.state.exclude = {"ended"};
+        settings.filter.status.exclude = {"ended"};
         settings.filter.project.include = {"example/shop", "example/gone"};
         PanelSettingsDialog form(panels.data, settings, &window, PanelLook{"Shop", "#ec4899"});
         form.show();
@@ -852,7 +852,7 @@ struct Pictures {
         tabs->setCurrentIndex(2);
         take(form, "filter-form-view");
         auto *order = form.findChild<QComboBox *>("order");
-        order->setCurrentIndex(order->findText("Work status"));
+        order->setCurrentIndex(order->findText("Status"));
         auto *finished = form.findChild<QComboBox *>("finished");
         finished->setCurrentIndex(finished->findText("Finished last"));
         take(form, "filter-form-view-status");
@@ -1332,10 +1332,10 @@ struct Pictures {
         panel->showSession("claude:checkout");
         take(window, "sessions-columns");
         testing::useLook(panels.data, {});
-        panel->setSettings({{"group", QJsonArray{"state"}},
+        panel->setSettings({{"group", QJsonArray{"status"}},
                             {"group_view", "columns"},
                             {"group_colouring", "each"},
-                            {"collapsed", QJsonArray{"state=error", "state=working"}}});
+                            {"collapsed", QJsonArray{"status=failed", "status=working"}}});
         take(window, "sessions-columns-by-state");
         panel->setSettings({{"group", QJsonArray{"category", "project"}},
                             {"group_view", "columns"},
@@ -1347,7 +1347,7 @@ struct Pictures {
         take(window, "sessions-columns-headings");
         window.resize(1700, 950);
         panel->setSettings(
-            {{"group", QJsonArray{"state"}}, {"group_view", "columns"}, {"details_beside", true}});
+            {{"group", QJsonArray{"status"}}, {"group_view", "columns"}, {"details_beside", true}});
         panel->showSession("claude:checkout");
         take(window, "sessions-columns-details");
         panel->setSettings(original);
@@ -1375,10 +1375,10 @@ struct Pictures {
                             {"group_view", "tabs"},
                             {"group_colouring", "each"}});
         take(window, "sessions-tabs-headings");
-        panel->setSettings({{"group", QJsonArray{"state"}},
+        panel->setSettings({{"group", QJsonArray{"status"}},
                             {"group_view", "tabs"},
                             {"group_colouring", "each"},
-                            {"group_tab", "state=working"}});
+                            {"group_tab", "status=working"}});
         window.resize(1000, 700);
         take(window, "sessions-tabs-narrow");
         panel->setSettings(original);
@@ -1584,8 +1584,8 @@ struct Pictures {
                                       true};
         });
         auto *panel = window.findChild<SessionListPanel *>();
-        using Mark = SessionLook::Mark;
-        const SessionLook inWords = testing::onOneLine({.state = Mark::Label, .summary = false});
+        using Status = SessionLook::Status;
+        const SessionLook inWords = testing::onOneLine({.status = Status::Label, .summary = false});
         SessionLook below = inWords;
         below.title = SessionLook::Title::Below;
         panel->setSettings({{"group", QJsonArray()}});
@@ -1615,7 +1615,7 @@ struct Pictures {
         testing::useLook(panels.data, inWords);
         take(window, "sessions-work-narrow");
         testing::useLook(panels.data,
-                         testing::onOneLine({.status = Mark::Symbol, .summary = false}));
+                         testing::onOneLine({.status = Status::Symbol, .summary = false}));
         take(window, "sessions-symbols-narrow");
         window.resize(1200, 760);
         take(window, "sessions-symbols");

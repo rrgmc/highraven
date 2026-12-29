@@ -44,8 +44,7 @@ public struct SessionFilter: Hashable, Sendable {
         }
     }
 
-    public var state = Field()
-    /// The status, never the second one.
+    /// The `StatusKind`s.
     public var status = Field()
     public var project = Field()
     public var machine = Field()
@@ -70,21 +69,13 @@ public struct SessionFilter: Hashable, Sendable {
     }
 
     public func matches(_ session: Session, now: Instant) -> Bool {
-        matchesState(session) && matchesStatus(session) && project.matches(session.project)
+        matchesStatus(session) && project.matches(session.project)
             && machine.matches(session.machine) && account.matches(session.account)
             && category.matches(session.category.name) && agent.matches(session.agent)
             && attention.matches(session.level) && switches.matches(anyOf: session.switches)
             && (active == Field() || active.matches(session.isActiveNow(now) ? Self.activeNow : ""))
             && (maxAge == .zero
                 || .milliseconds(now.milliseconds - session.lastEventAt.orOldest.milliseconds) <= maxAge)
-    }
-
-    private func matchesState(_ session: Session) -> Bool {
-        // It is not in a list of only what needs me.
-        if session.isLeftOut && state.asksOnlyFor(SessionState.needsInput.rawValue, SessionState.error.rawValue) {
-            return false
-        }
-        return state.matches(session.state.rawValue)
     }
 
     /// One that is set aside counts among those that need me where the filter asks for others too, so that
@@ -114,7 +105,7 @@ public struct SessionFilter: Hashable, Sendable {
 
     private static var fields: [(String, WritableKeyPath<SessionFilter, Field>)] {
         [
-            ("state", \.state), ("status", \.status), ("project", \.project), ("machine", \.machine),
+            ("status", \.status), ("project", \.project), ("machine", \.machine),
             ("account", \.account), ("category", \.category), ("agent", \.agent),
             ("attention", \.attention), ("switches", \.switches), ("active", \.active),
         ]

@@ -168,10 +168,10 @@ int SessionDelegate::widestStatus(bool isNarrow, const RowStyle &style) const
 {
     constexpr int kAnyWidth = 100000;
     const SessionLook &look = m_model.look();
-    const SymbolLook symbols{look.state, look.status};
+    const SymbolLook symbols = look.symbols();
     const auto agent = isNarrow ? SessionParts::AgentState::Dot : SessionParts::AgentState::Badge;
     const auto marks =
-        look.isStateByTitle() ? SessionParts::Marks::Status : SessionParts::Marks::Both;
+        look.isStatusByTitle() ? SessionParts::Marks::Status : SessionParts::Marks::Both;
     const Time now = m_context.asOf();
     const auto widthOf = [&](const Session &session) {
         RowDrawing drawing;
@@ -324,7 +324,7 @@ int SessionDelegate::statusWidth(const RowLine &line, const Session &session) co
     RowDrawing drawing;
     RowLine status = line.elsewhere(drawing, kAnyWidth);
     SessionParts::addStatus(status, session, m_context.asOf(), SessionParts::AgentState::Badge,
-                            {look.state, look.status}, SessionParts::isBusy(session),
+                            look.symbols(), SessionParts::isBusy(session),
                             SessionParts::Marks::Both);
     return kAnyWidth - status.room();
 }
@@ -418,8 +418,6 @@ QColor colorOfGroup(const SessionRow &group, const GroupColors &colors)
         if (group.value == kHiddenStatus)
             return colorOf(SessionStatus::Kind::Ended);
         return colorOf(statusKindFromText(group.value).value_or(SessionStatus::Kind::Unknown));
-    case GroupLevel::State:
-        return colorOf(sessionStateFromText(group.value).value_or(SessionState::Unknown));
     default:
         return QColor(colors.given(group.level, group.value));
     }
@@ -797,18 +795,17 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
     }
 
     using Marks = SessionParts::Marks;
-    using Mark = SessionLook::Mark;
+    using Mark = SymbolLook::Mark;
     const bool isTiny = width < kTiny;
-    const bool isStateByTitle = look.isStateByTitle();
+    const bool isStatusByTitle = look.isStatusByTitle();
     const auto addMarks = [&](RowLine &into, Marks marks) {
         SessionParts::addStatus(
             into, session, now,
             isNarrow ? SessionParts::AgentState::Dot : SessionParts::AgentState::Badge,
-            isTiny ? SymbolLook{Mark::Symbol, Mark::Symbol} : SymbolLook{look.state, look.status},
-            isBusy, marks);
+            isTiny ? SymbolLook{Mark::Symbol, Mark::Symbol} : look.symbols(), isBusy, marks);
     };
     const int beforeStatus = line.room();
-    if (isStateByTitle)
+    if (isStatusByTitle)
         addMarks(line, Marks::Status);
     else if (!isTiny)
         addMarks(line, Marks::Both);
@@ -827,7 +824,7 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
     }
 
     RowLine titled = isBelow ? *second : line;
-    if (isStateByTitle)
+    if (isStatusByTitle)
         addMarks(titled, Marks::State);
     if (besideTitle > 0)
         titled.reserve(besideTitle + RowLine::kGap);

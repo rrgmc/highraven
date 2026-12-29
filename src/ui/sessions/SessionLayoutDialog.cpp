@@ -114,17 +114,19 @@ QWidget *SessionLayoutDialog::makeChoices()
     groups->setContentsMargins(0, 0, 0, 0);
     groups->setSpacing(10);
 
-    using Mark = SessionLook::Mark;
+    using Status = SessionLook::Status;
     using Title = SessionLook::Title;
     addGroup(tr("First line"));
-    addBox<Mark>(tr("Agent state"), u"stateLook"_s, &SessionLook::state,
-                 {{tr("Label"), Mark::Label}, {tr("Colored circle"), Mark::Symbol}});
-    addBox<Mark>(tr("Work status"), u"statusLook"_s, &SessionLook::status,
-                 {{tr("Label"), Mark::Label}, {tr("Colored square"), Mark::Symbol}});
+    addBox<Status>(tr("Status"), u"statusLook"_s, &SessionLook::status,
+                   {{tr("Label"), Status::Label},
+                    {tr("Colored circle"), Status::Symbol},
+                    {tr("Circle and label"), Status::SymbolAndLabel}});
     addBox<Title>(tr("Title"), u"titlePlace"_s, &SessionLook::title,
                   {{tr("Beside the status"), Title::Beside},
                    {tr("On its own line"), Title::Below},
-                   {tr("On its own line, with the state"), Title::BelowWithState}});
+                   {tr("On its own line, after the status"), Title::BelowWithStatus}})
+        ->setToolTip(tr("Of a circle and a label, only the circle is before the title. The "
+                        "label stays on the first line."));
 
     addGroup(tr("Pills"));
     addPills();

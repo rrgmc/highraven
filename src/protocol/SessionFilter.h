@@ -16,7 +16,7 @@ inline constexpr char kActiveNow[] = "now";
 // Which sessions a panel shows (docs/design.md, "Panel settings"). The UI applies it to the copy
 // that it holds, and the collector to the activity and the hours, so that both mean the same.
 //
-// {"state": {"include": ["working"], "exclude": ["ended"]}, "category": {"include": ["Work"]},
+// {"status": {"include": ["working"], "exclude": ["ended"]}, "category": {"include": ["Work"]},
 //  "max_age_seconds": 86400}
 //
 // A session that I set aside is not one of those that need me: a filter that asks for nothing else
@@ -34,8 +34,9 @@ struct SessionFilter {
     };
 
     // Each field narrows the others.
-    Field state;
-    Field status; // the one of now, also for an entry of the feed or an hour
+    // For an entry of the feed or an hour, the status that the session had then. "set_aside" alone
+    // is of now, as nothing tells when I did that.
+    Field status;
     Field project;
     Field machine;
     Field account;
@@ -54,9 +55,9 @@ struct SessionFilter {
     bool isEmpty() const { return *this == SessionFilter(); }
     // What it lets in changes with the clock alone.
     bool goesByTime() const { return maxAge.count() > 0 || !active.isEmpty(); }
-    // For an entry of the feed or an hour, `asOf` takes the place of the state the session has now.
-    // The age is not looked at.
-    bool matches(const Session &session, SessionState asOf, Time now) const;
+    // For an entry of the feed or an hour, `asOf` is the status that the session had then. The age
+    // is not looked at.
+    bool matches(const Session &session, SessionStatus::Kind asOf, Time now) const;
     bool matches(const Session &session, Time now) const;
 
     // The filter that lets in what both let in, whatever the order. Where the two ask for different
@@ -66,6 +67,9 @@ struct SessionFilter {
     QJsonObject toJson() const;
     static SessionFilter fromJson(const QJsonObject &json);
     bool operator==(const SessionFilter &) const = default;
+
+private:
+    bool matchesRest(const Session &session, Time now) const; // all but the status and the age
 };
 
 } // namespace highraven

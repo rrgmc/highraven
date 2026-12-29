@@ -35,8 +35,8 @@ private slots:
         shop = std::make_unique<Script>("shop");
         site = std::make_unique<Script>("site", "example/site");
         live->board().apply({shop->start(live->now() - 9min), site->start(live->now() - 5min)});
-        window = std::make_unique<MainWindow>(AppPaths(folder->path()), live->registry,
-                                              &live->data());
+        window =
+            std::make_unique<MainWindow>(AppPaths(folder->path()), live->registry, &live->data());
         window->start();
         QVERIFY(live->connect());
         live->windows.setSelectInList(
@@ -215,8 +215,8 @@ private slots:
         live.reset();
         live = std::make_unique<InMemoryPanels>();
         live->board().apply({shop->start(live->now() - 9min)});
-        window = std::make_unique<MainWindow>(AppPaths(folder->path()), live->registry,
-                                              &live->data());
+        window =
+            std::make_unique<MainWindow>(AppPaths(folder->path()), live->registry, &live->data());
         window->start();
         SessionWindows &windows = live->windows;
         const auto select = [this](const QString &id) { return window->selectSession(id); };
@@ -247,7 +247,7 @@ private:
     }
     static QJsonObject state(const QString &how)
     {
-        return {{"filter", QJsonObject{{"state", QJsonObject{{how, QJsonArray{"ended"}}}}}}};
+        return {{"filter", QJsonObject{{"status", QJsonObject{{how, QJsonArray{"ended"}}}}}}};
     }
     static LayoutNode withEndedBehind()
     {

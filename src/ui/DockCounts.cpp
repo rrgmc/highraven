@@ -34,7 +34,7 @@ DockCounts DockCounts::standard()
 {
     DockCounts counts;
     counts.right.isOn = true;
-    counts.right.filter.state.include = {toText(SessionState::NeedsInput)};
+    counts.right.filter.status.include = {toText(SessionStatus::Kind::NeedsYou)};
     counts.left.filter.status.include = {toText(SessionStatus::Kind::Finished)};
     return counts;
 }

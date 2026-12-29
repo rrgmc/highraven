@@ -11,9 +11,8 @@ enum class FilterField(
     val of: (SessionFilter) -> SessionFilter.Field,
     val put: (SessionFilter, SessionFilter.Field) -> SessionFilter,
 ) {
-    State({ it.state }, { filter, field -> filter.copy(state = field) }),
-    Active({ it.active }, { filter, field -> filter.copy(active = field) }),
     Status({ it.status }, { filter, field -> filter.copy(status = field) }),
+    Active({ it.active }, { filter, field -> filter.copy(active = field) }),
     Attention({ it.attention }, { filter, field -> filter.copy(attention = field) }),
 
     /** The desktop's "Marked as". */
@@ -68,7 +67,7 @@ fun SessionFilter.with(field: FilterField, value: String, choice: Choice): Sessi
     )
 }
 
-/** The archived sessions stand among the work statuses of the form, as "Hidden", but the collector has no such status: they show with the others, alone, or not. */
+/** The archived sessions stand among the statuses of the form, as "Hidden", but the collector has no such status: they show with the others, alone, or not. */
 val SessionListSettings.archivedChoice: Choice
     get() = when {
         !archived -> Choice.Not
@@ -121,7 +120,6 @@ data class FilterValues(private val known: Map<FilterField, List<String>>, priva
                 .sortedWith(compareBy<String, String>(byLetters) { Texts.project(it) }.thenBy { it })
             return FilterValues(
                 mapOf(
-                    FilterField.State to SessionState.entries.sortedBy(::stateRank).map { it.wire },
                     FilterField.Active to listOf(SessionFilter.ACTIVE_NOW),
                     FilterField.Status to StatusKind.entries.map { it.wire },
                     // A session says nothing of the default level, so the filter calls it "".

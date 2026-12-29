@@ -187,12 +187,12 @@ FilterForm *PanelSettingsDialog::addFilter(QVBoxLayout *column, FilterForm::Part
 
 void PanelSettingsDialog::addPages()
 {
-    QVBoxLayout *column = addPage(u"statePage"_s, tr("Agent and work"));
-    m_stateFilter = addFilter(column, FilterForm::Part::State);
+    QVBoxLayout *column = addPage(u"statusPage"_s, tr("Status"));
+    m_statusFilter = addFilter(column, FilterForm::Part::Status);
     if (m_kind != Kind::Filter)
-        m_stateFilter->offerArchived(!m_ownFilter.archived      ? ValueChip::Choice::Not
-                                     : m_ownFilter.onlyArchived ? ValueChip::Choice::Only
-                                                                : ValueChip::Choice::Any);
+        m_statusFilter->offerArchived(!m_ownFilter.archived      ? ValueChip::Choice::Not
+                                      : m_ownFilter.onlyArchived ? ValueChip::Choice::Only
+                                                                 : ValueChip::Choice::Any);
     auto *around = new CardForm(column->parentWidget());
     m_ignoresDashboard = addSwitch(around, tr("Ignore the dashboard's filter"),
                                    u"ignoresDashboard"_s, !m_ownFilter.usesDashboardFilter);
@@ -571,7 +571,7 @@ void PanelSettingsDialog::fit()
 
 void PanelSettingsDialog::clearFilter()
 {
-    m_stateFilter->clear();
+    m_statusFilter->clear();
     m_placeFilter->clear();
 }
 
@@ -583,9 +583,9 @@ void PanelSettingsDialog::markFilters()
         m_pages->setTabIcon(page, isSet ? icons::icon(icons::Icon::FilterOn) : QIcon());
         m_pages->setTabToolTip(page, isSet ? tr("Filters by something here") : QString());
     };
-    mark(0, m_stateFilter);
+    mark(0, m_statusFilter);
     mark(1, m_placeFilter);
-    m_clear->setEnabled(m_around->isOwn() && (!filter().isEmpty() || m_stateFilter->archived() ==
+    m_clear->setEnabled(m_around->isOwn() && (!filter().isEmpty() || m_statusFilter->archived() ==
                                                                          ValueChip::Choice::Only));
 }
 
@@ -596,7 +596,7 @@ std::optional<PanelLook> PanelSettingsDialog::look() const
 
 SessionFilter PanelSettingsDialog::filter() const
 {
-    SessionFilter filter = m_stateFilter->filter();
+    SessionFilter filter = m_statusFilter->filter();
     m_placeFilter->writeTo(filter);
     return filter;
 }
@@ -608,8 +608,8 @@ void PanelSettingsDialog::takeFilterInto(Settings &settings) const
     settings.usesDashboardFilter = !m_ignoresDashboard->isChecked();
     settings.filterFrom = m_around->chosen();
     if constexpr (requires { settings.archived; }) {
-        settings.archived = m_stateFilter->archived() != ValueChip::Choice::Not;
-        settings.onlyArchived = m_stateFilter->archived() == ValueChip::Choice::Only;
+        settings.archived = m_statusFilter->archived() != ValueChip::Choice::Not;
+        settings.onlyArchived = m_statusFilter->archived() == ValueChip::Choice::Only;
     }
 }
 

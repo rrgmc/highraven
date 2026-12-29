@@ -45,7 +45,7 @@ class ViewListTest {
         assertEquals(listOf("ended"), list.settings.filter.status.exclude)
         assertEquals(listOf(GroupLevel.Status) to listOf("status=finished", "status=idle"), list.settings.group to list.settings.collapsed)
         val settings = SessionListSettings.fromJson(checkNotNull(list.state.value).views[1].settings)
-        assertEquals(listOf("ended"), settings.filter.state.exclude)
+        assertEquals(listOf("ended"), settings.filter.status.exclude)
         assertEquals(listOf(GroupLevel.Project), settings.group)
         assertEquals(true to SessionOrder.LastActivity, settings.needsInputFirst to settings.order)
         // Who deletes one does not get it again.

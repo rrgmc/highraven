@@ -1,14 +1,13 @@
 #pragma once
 
-#include "ui/data/SessionLook.h"
-
 namespace highraven
 {
 
-// How a session shows its state and its status: as a label, or as a colored symbol alone with its
-// text in the tooltip (a circle for the state, a square for the status).
+// Whether a session shows its state and its status as a label, or as a colored symbol alone with
+// its text in the tooltip (a circle, or a square for a session that I set aside). One choice of the
+// layout says both (SessionLook::symbols()).
 struct SymbolLook {
-    using Mark = SessionLook::Mark;
+    enum class Mark { Label, Symbol };
 
     Mark state = Mark::Label;
     Mark status = Mark::Label;

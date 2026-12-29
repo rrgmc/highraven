@@ -754,8 +754,7 @@ private slots:
     void whatIsAlwaysThere()
     {
         start({{"group", QJsonArray()}});
-        SessionLook least{.state = SessionLook::Mark::Symbol,
-                          .status = SessionLook::Mark::Symbol,
+        SessionLook least{.status = SessionLook::Status::Symbol,
                           .project = Field::Hidden,
                           .account = Field::Hidden,
                           .agent = Field::Hidden,

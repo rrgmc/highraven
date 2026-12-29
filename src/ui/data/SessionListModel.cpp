@@ -24,30 +24,6 @@ namespace
 
 const QString kMime = QStringLiteral("application/x-highraven-sessions");
 
-// The order of the state groups: what needs me first.
-int rankOf(SessionState state)
-{
-    switch (state) {
-    case SessionState::NeedsInput:
-        return 0;
-    case SessionState::Error:
-        return 1;
-    case SessionState::Working:
-        return 2;
-    case SessionState::Background:
-        return 3;
-    case SessionState::Finished:
-        return 4;
-    case SessionState::Idle:
-        return 5;
-    case SessionState::Ended:
-        return 6;
-    case SessionState::Unknown:
-        break;
-    }
-    return 7;
-}
-
 // The order of the status groups: what needs me first, then what goes on without me. The kinds are
 // in this order, and leave room after each for a group that is no status.
 int rankOf(SessionStatus::Kind kind)
@@ -276,7 +252,7 @@ private:
         for (auto &[value, group] : byValue)
             groups.push_back(std::move(group));
         const bool hasOrder = level == GroupLevel::Category || level == GroupLevel::Status ||
-                              level == GroupLevel::State || level == GroupLevel::Attention;
+                              level == GroupLevel::Attention;
         // A column or a tab stays in its place: one that moves sideways is lost from sight.
         const bool needsInputFirst =
             !m_areGroupsAlone && !m_settings.isColumn(level) && !m_settings.isTab(level);
@@ -315,8 +291,6 @@ private:
             // No status has a name like this.
             return session.isApart() ? "attention:"_L1 + session.attention->level
                                      : toText(session.status.kind);
-        case GroupLevel::State:
-            return toText(session.state);
         case GroupLevel::Attention:
             return session.attention ? session.attention->level : QString();
         case GroupLevel::Agent:
@@ -352,10 +326,6 @@ private:
             else
                 header.label = texts::status(session.status.kind);
             group.rank = statusRankOf(session);
-            break;
-        case GroupLevel::State:
-            header.label = texts::state(session.state);
-            group.rank = rankOf(session.state);
             break;
         case GroupLevel::Attention: {
             nameByLevel(header, session);
@@ -433,7 +403,6 @@ SessionLook::Field choiceOf(const SessionLook &look, GroupLevel level)
         return look.machine;
     case GroupLevel::Category:
     case GroupLevel::Status:
-    case GroupLevel::State:
     case GroupLevel::Attention:
         break; // these have badges
     }
@@ -460,7 +429,6 @@ SessionField fieldOf(const Session &session, GroupLevel level)
         return {level, session.machine};
     case GroupLevel::Category:
     case GroupLevel::Status:
-    case GroupLevel::State:
     case GroupLevel::Attention:
         break; // these have badges
     }
@@ -479,7 +447,7 @@ struct Shown {
 Shown shownOf(const QHash<QString, SessionPointer> &sessions, const SessionListSettings &settings,
               const SessionSearch &search, Time now, const SessionFilter &outer)
 {
-    // Asked for alone, "Hidden" is one of the work statuses that the filter wants.
+    // Asked for alone, "Hidden" is one of the statuses that the filter wants.
     SessionFilter ofArchived = settings.filter;
     if (settings.onlyArchived)
         ofArchived.status.include.clear();
