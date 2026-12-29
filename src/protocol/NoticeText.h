@@ -10,8 +10,9 @@ namespace highraven
 // A notice as text (docs/collector.md, "Notifications"). Only what shows a notice turns it into
 // text. Everything before that passes its fields on.
 
-// The status in words: "Needs input". Empty for a kind that this version does not know.
-QString noticeHeading(const QString &kind);
+// The status in words: "Needs input", or "Needs approval" when that is the reason. Empty for a kind
+// that this version does not know.
+QString noticeHeading(const QString &kind, const QString &reason = {});
 // The question, why it failed, or which pull request it is about and why.
 QString noticeAbout(const Notice &notice);
 // What a notification says, where the project counts most:

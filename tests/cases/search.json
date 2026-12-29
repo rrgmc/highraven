@@ -90,6 +90,14 @@
       "expected": true
     },
     {
+      "name": "an approval as it is written",
+      "input": {
+        "search": "needs approval",
+        "session": {"id": "claude:a", "state": "needs_input", "status": {"kind": "needs_you"}, "needs": {"reason": "approval", "tool": "Bash"}}
+      },
+      "expected": true
+    },
+    {
       "name": "the status as it is not written",
       "input": {"search": "needs_you", "session": {"id": "claude:a", "state": "needs_input", "status": {"kind": "needs_you"}}},
       "expected": false

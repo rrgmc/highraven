@@ -28,8 +28,33 @@ constexpr NamedField kFields[] = {
 const QStringList &needsMe()
 {
     static const QStringList kinds{toText(SessionStatus::Kind::NeedsYou),
+                                   QString::fromLatin1(kNeedsApproval),
                                    toText(SessionStatus::Kind::Failed)};
     return kinds;
+}
+
+bool hasAny(const QStringList &values, const QStringList &names)
+{
+    return std::ranges::any_of(names, [&values](const QString &name) {
+        return values.contains(name, Qt::CaseInsensitive);
+    });
+}
+
+// The values that both ask for. One that asks for approvals asks for a part of what the other does
+// with "needs_you".
+QStringList inBoth(const QStringList &one, const QStringList &other)
+{
+    const QStringList approval{QString::fromLatin1(kNeedsApproval)};
+    const QStringList whole{toText(SessionStatus::Kind::NeedsYou)};
+    QStringList common;
+    for (const QString &value : one) {
+        if (other.contains(value, Qt::CaseInsensitive))
+            common << value;
+    }
+    if (!hasAny(common, approval) && ((hasAny(one, approval) && hasAny(other, whole)) ||
+                                      (hasAny(other, approval) && hasAny(one, whole))))
+        common << approval;
+    return common;
 }
 
 bool asksOnlyForMe(const SessionFilter::Field &field)
@@ -47,24 +72,25 @@ bool matchesStatus(const SessionFilter::Field &field, const Session &session)
     const bool isOnlyForMe = asksOnlyForMe(field);
     if (isOnlyForMe && session.isLeftOut() && needsMe().contains(kind))
         return false;
-    if (field.matches(kind))
+    if (field.matchesAny(namesOf({session.status.kind, session.needsApproval()})))
         return true;
     return session.isSetAside() && !field.exclude.contains(kind, Qt::CaseInsensitive) &&
-           !isOnlyForMe && field.matches(toText(statusOf(session).kind));
+           !isOnlyForMe && field.matchesAny(namesOf(statusThen(session)));
 }
 
 // The same for a status that it had once.
 bool matchesStatusThen(const SessionFilter::Field &field, const Session &session,
-                       SessionStatus::Kind then)
+                       const StatusThen &then)
 {
+    const QStringList names = namesOf(then);
     const QString aside = toText(SessionStatus::Kind::SetAside);
     if (session.isSetAside()) {
         if (field.exclude.contains(aside, Qt::CaseInsensitive))
             return false;
         if (field.include.contains(aside, Qt::CaseInsensitive))
-            return !field.exclude.contains(toText(then), Qt::CaseInsensitive);
+            return !hasAny(field.exclude, names);
     }
-    return field.matches(toText(then));
+    return field.matchesAny(names);
 }
 
 bool matchesSwitches(const SessionFilter::Field &field, const QStringList &switches)
@@ -78,11 +104,9 @@ bool matchesSwitches(const SessionFilter::Field &field, const QStringList &switc
 
 } // namespace
 
-bool SessionFilter::Field::matches(const QString &value) const
+bool SessionFilter::Field::matchesAny(const QStringList &names) const
 {
-    if (exclude.contains(value, Qt::CaseInsensitive))
-        return false;
-    return include.isEmpty() || include.contains(value, Qt::CaseInsensitive);
+    return !hasAny(exclude, names) && (include.isEmpty() || hasAny(include, names));
 }
 
 bool SessionFilter::matchesRest(const Session &session, Time now) const
@@ -97,7 +121,7 @@ bool SessionFilter::matchesRest(const Session &session, Time now) const
                                                      : QString()));
 }
 
-bool SessionFilter::matches(const Session &session, SessionStatus::Kind asOf, Time now) const
+bool SessionFilter::matches(const Session &session, const StatusThen &asOf, Time now) const
 {
     return matchesStatusThen(status, session, asOf) && matchesRest(session, now);
 }
@@ -117,12 +141,7 @@ SessionFilter SessionFilter::narrowedBy(const SessionFilter &other) const
         if (mine.include.isEmpty()) {
             mine.include = theirs.include;
         } else if (!theirs.include.isEmpty()) {
-            const Field asked{theirs.include, {}};
-            QStringList common;
-            for (const QString &value : std::as_const(mine.include)) {
-                if (asked.matches(value))
-                    common << value;
-            }
+            const QStringList common = inBoth(mine.include, theirs.include);
             // An empty list would let everything in. An exclusion wins, so this lets in nothing.
             if (common.isEmpty())
                 mine.exclude += mine.include;

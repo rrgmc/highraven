@@ -3928,6 +3928,89 @@
       "expected": {"count": 1, "needs_input": 1, "list": ["asks"]}
     },
     {
+      "name": "filter: only approvals",
+      "why": "A guess is none, and one that is set aside is not one that needs me.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": [], "order": "last_activity", "needs_input_first": false, "filter": {"status": {"include": ["Needs_Approval"]}}},
+        "sessions": [
+          {"id": "approval", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z", "status": {"kind": "needs_you"}, "needs": {"reason": "approval", "tool": "Bash"}},
+          {"id": "question", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:54:00.000Z", "status": {"kind": "needs_you"}, "needs": {"reason": "question", "message": "Which one?"}},
+          {"id": "plan", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:53:00.000Z", "status": {"kind": "needs_you"}, "needs": {"reason": "plan", "tool": "ExitPlanMode"}},
+          {"id": "guess", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:52:00.000Z", "status": {"kind": "needs_you"}, "needs": {"reason": "approval", "tool": "Bash"}, "state_confidence": "inferred"},
+          {"id": "aside", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:51:00.000Z", "status": {"kind": "set_aside"}, "needs": {"reason": "approval", "tool": "Bash"}},
+          {"id": "works", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:50:00.000Z", "status": {"kind": "working"}}
+        ]
+      },
+      "expected": {"count": 1, "needs_input": 1, "list": ["approval"]}
+    },
+    {
+      "name": "filter: needs you, with the approvals",
+      "why": "An approval is a part of it, so filters from before it was told apart mean the same.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": [], "order": "last_activity", "needs_input_first": false, "filter": {"status": {"include": ["needs_you"]}}},
+        "sessions": [
+          {"id": "approval", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z", "status": {"kind": "needs_you"}, "needs": {"reason": "approval", "tool": "Bash"}},
+          {"id": "question", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:54:00.000Z", "status": {"kind": "needs_you"}, "needs": {"reason": "question", "message": "Which one?"}},
+          {"id": "plan", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:53:00.000Z", "status": {"kind": "needs_you"}, "needs": {"reason": "plan", "tool": "ExitPlanMode"}},
+          {"id": "guess", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:52:00.000Z", "status": {"kind": "needs_you"}, "needs": {"reason": "approval", "tool": "Bash"}, "state_confidence": "inferred"},
+          {"id": "aside", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:51:00.000Z", "status": {"kind": "set_aside"}, "needs": {"reason": "approval", "tool": "Bash"}},
+          {"id": "works", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:50:00.000Z", "status": {"kind": "working"}}
+        ]
+      },
+      "expected": {"count": 4, "needs_input": 4, "list": ["approval", "question", "plan", "guess"]}
+    },
+    {
+      "name": "filter: needs you, but not the approvals",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": [], "order": "last_activity", "needs_input_first": false, "filter": {"status": {"include": ["needs_you"], "exclude": ["needs_approval"]}}},
+        "sessions": [
+          {"id": "approval", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z", "status": {"kind": "needs_you"}, "needs": {"reason": "approval", "tool": "Bash"}},
+          {"id": "question", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:54:00.000Z", "status": {"kind": "needs_you"}, "needs": {"reason": "question", "message": "Which one?"}},
+          {"id": "plan", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:53:00.000Z", "status": {"kind": "needs_you"}, "needs": {"reason": "plan", "tool": "ExitPlanMode"}},
+          {"id": "guess", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:52:00.000Z", "status": {"kind": "needs_you"}, "needs": {"reason": "approval", "tool": "Bash"}, "state_confidence": "inferred"},
+          {"id": "aside", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:51:00.000Z", "status": {"kind": "set_aside"}, "needs": {"reason": "approval", "tool": "Bash"}},
+          {"id": "works", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:50:00.000Z", "status": {"kind": "working"}}
+        ]
+      },
+      "expected": {"count": 3, "needs_input": 3, "list": ["question", "plan", "guess"]}
+    },
+    {
+      "name": "filter: approvals and others, with what is set aside",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": [], "order": "last_activity", "needs_input_first": false, "filter": {"status": {"include": ["needs_approval", "working"]}}},
+        "sessions": [
+          {"id": "approval", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z", "status": {"kind": "needs_you"}, "needs": {"reason": "approval", "tool": "Bash"}},
+          {"id": "question", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:54:00.000Z", "status": {"kind": "needs_you"}, "needs": {"reason": "question", "message": "Which one?"}},
+          {"id": "plan", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:53:00.000Z", "status": {"kind": "needs_you"}, "needs": {"reason": "plan", "tool": "ExitPlanMode"}},
+          {"id": "guess", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:52:00.000Z", "status": {"kind": "needs_you"}, "needs": {"reason": "approval", "tool": "Bash"}, "state_confidence": "inferred"},
+          {"id": "aside", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:51:00.000Z", "status": {"kind": "set_aside"}, "needs": {"reason": "approval", "tool": "Bash"}},
+          {"id": "works", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:50:00.000Z", "status": {"kind": "working"}}
+        ]
+      },
+      "expected": {"count": 3, "needs_input": 1, "list": ["approval", "aside", "works"]}
+    },
+    {
+      "name": "filter: no approvals, with what is set aside",
+      "why": "As without needs_you: only set_aside leaves it out.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": [], "order": "last_activity", "needs_input_first": false, "filter": {"status": {"exclude": ["needs_approval"]}}},
+        "sessions": [
+          {"id": "approval", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z", "status": {"kind": "needs_you"}, "needs": {"reason": "approval", "tool": "Bash"}},
+          {"id": "question", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:54:00.000Z", "status": {"kind": "needs_you"}, "needs": {"reason": "question", "message": "Which one?"}},
+          {"id": "plan", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:53:00.000Z", "status": {"kind": "needs_you"}, "needs": {"reason": "plan", "tool": "ExitPlanMode"}},
+          {"id": "guess", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:52:00.000Z", "status": {"kind": "needs_you"}, "needs": {"reason": "approval", "tool": "Bash"}, "state_confidence": "inferred"},
+          {"id": "aside", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:51:00.000Z", "status": {"kind": "set_aside"}, "needs": {"reason": "approval", "tool": "Bash"}},
+          {"id": "works", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:50:00.000Z", "status": {"kind": "working"}}
+        ]
+      },
+      "expected": {"count": 5, "needs_input": 3, "list": ["question", "plan", "guess", "aside", "works"]}
+    },
+    {
       "name": "filter: needs you, without what is set aside",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",

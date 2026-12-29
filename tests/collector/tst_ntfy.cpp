@@ -155,6 +155,10 @@ void NtfyTest::linksToTheSession()
     const QJsonObject without = Ntfy::message(notice, u"t"_s, Tap::OpensNtfy);
     QCOMPARE(QStringList(without.keys()),
              (QStringList{u"message"_s, u"priority"_s, u"tags"_s, u"title"_s, u"topic"_s}));
+    Notice approval = aNotice(1);
+    approval.reason = QString::fromLatin1(kReasonApproval);
+    QCOMPARE(Ntfy::message(approval, u"t"_s, Tap::OpensNtfy)["message"_L1].toString(),
+             u"Fix the tray icon \u2713\nNeeds approval"_s);
     QJsonObject message = Ntfy::message(notice, u"t"_s, Tap::OpensTheSession);
     QCOMPARE(message.take("click"_L1).toString(), u"highraven:session/claude:0a1b-2c3d"_s);
     QCOMPARE(message, without);
