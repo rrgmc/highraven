@@ -96,6 +96,7 @@ private slots:
         for (const auto &[name, choice] : {std::pair{"summaries", &SessionLook::summary},
                                            std::pair{"workingTime", &SessionLook::workingTime},
                                            std::pair{"wideBars", &SessionLook::wideBars},
+                                           std::pair{"equalHeights", &SessionLook::equalHeights},
                                            std::pair{"lastActivity", &SessionLook::lastActivity}}) {
             find<QCheckBox>(name)->click();
             expected.*choice = !(expected.*choice);
@@ -294,7 +295,7 @@ private slots:
             QVERIFY2(seen.removeDuplicates() == 0, pill);
         }
         const auto switches = choices()->findChildren<QCheckBox *>();
-        QCOMPARE(switches.size(), 4);
+        QCOMPARE(switches.size(), 5);
         for (QCheckBox *box : switches) {
             const QString before = drawn();
             box->click();
@@ -311,10 +312,9 @@ private slots:
         const QString usual = drawn();
         edit({}, {.highlight = RowsLook::Highlight::Stays});
         QCOMPARE(drawn(), usual);
-        for (const RowsLook &rows :
-             {RowsLook{.highlight = RowsLook::Highlight::Off},
-              RowsLook{.spacing = RowsLook::Spacing::Wide}, RowsLook{.stripes = false},
-              RowsLook{.edges = false}, RowsLook{.equalHeights = true}}) {
+        for (const RowsLook &rows : {RowsLook{.highlight = RowsLook::Highlight::Off},
+                                     RowsLook{.spacing = RowsLook::Spacing::Wide},
+                                     RowsLook{.stripes = false}, RowsLook{.edges = false}}) {
             edit({}, rows);
             QVERIFY(drawn() != usual);
         }
@@ -483,7 +483,7 @@ private slots:
 
         dialog->resize(1000, 600);
         QCoreApplication::processEvents();
-        auto *last = find<QCheckBox>("workingTime");
+        auto *last = find<QCheckBox>("equalHeights");
         page->ensureWidgetVisible(last);
         QCOMPARE(last->visibleRegion().boundingRect(), last->rect());
         QVERIFY(preview()->height() >= 300);

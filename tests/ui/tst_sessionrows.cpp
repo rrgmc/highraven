@@ -2349,7 +2349,7 @@ private slots:
         const int high = heightOf("Second");
         QVERIFY(high > single);
         QCOMPARE(heightOf("First"), single);
-        useRows(live->data(), {.equalHeights = true});
+        useLook(live->data(), {.equalHeights = true});
         for (const char *title : {"First", "Second", "Third"})
             QCOMPARE(heightOf(title), high);
         QCOMPARE(heightOf("shop"), heading);
@@ -2382,7 +2382,15 @@ private slots:
             addBranches(session, 1);
         });
         QCOMPARE(heightOf("First"), high);
-        useRows(live->data(), {});
+        // Only the lists whose layout says so have it.
+        const QJsonObject settings = panel->settings();
+        QJsonObject withFull = settings;
+        withFull.insert("layout", "full");
+        panel->setSettings(withFull);
+        QCOMPARE(heightOf("Third"), single);
+        panel->setSettings(settings);
+        QCOMPARE(heightOf("Third"), high);
+        useLook(live->data(), {});
         QCOMPARE(heightOf("Third"), single);
     }
 
