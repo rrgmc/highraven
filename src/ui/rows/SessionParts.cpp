@@ -1303,6 +1303,14 @@ std::vector<SessionParts::Tag> SessionParts::tagsOf(const Session &session)
     return tags;
 }
 
+std::optional<SessionParts::Tag> SessionParts::mergedTag(const Session &session)
+{
+    if (!isFinishedAndMerged(session))
+        return std::nullopt;
+    return Tag{tr("merged"), rowcolors::merged,
+               tr("Its work is merged, and no pull request of it is open."), false};
+}
+
 SessionParts::Tag SessionParts::categoryTag(const SessionCategory &category)
 {
     const bool isManual = category.source == SessionCategory::Source::Manual;

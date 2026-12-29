@@ -43,6 +43,7 @@ import com.rangelreale.highraven.meaning.Texts
 import com.rangelreale.highraven.meaning.WorkReason
 import com.rangelreale.highraven.meaning.completed
 import com.rangelreale.highraven.meaning.hasFailingChecks
+import com.rangelreale.highraven.meaning.isFinishedAndMerged
 import com.rangelreale.highraven.meaning.hasUnfinishedTasks
 import com.rangelreale.highraven.meaning.isLeftOut
 import com.rangelreale.highraven.meaning.isSetAside
@@ -115,7 +116,7 @@ private fun SymbolAlone(spoken: String, tone: Tone, isSquare: Boolean, form: Bad
     isBroken = form == BadgeForm.Broken,
 )
 
-/** Possibly stuck, failing checks, stale and archived. */
+/** Possibly stuck, failing checks, merged, stale and archived. */
 @Composable
 internal fun AttentionBadges(session: Session) {
     if (session.isStuck) Badge(stringResource(R.string.tag_stuck), if (session.isLeftOut) Tone.Neutral else Tone.Attention)
@@ -124,6 +125,7 @@ internal fun AttentionBadges(session: Session) {
     if (session.forge.hasFailingChecks && !isUnderWay) {
         Badge(stringResource(R.string.tag_checks_failing), Tone.Bad)
     }
+    if (session.isFinishedAndMerged) Badge(stringResource(R.string.tag_merged), Tone.Merged)
     if (session.isStale) Badge(stringResource(R.string.tag_stale), Tone.Neutral)
     if (session.isArchived) Badge(stringResource(R.string.tag_archived), Tone.Neutral)
 }

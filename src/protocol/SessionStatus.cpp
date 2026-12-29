@@ -117,6 +117,12 @@ bool dependsOnMe(const Session &session)
     return session.status.kind == Kind::NeedsYou || session.status.kind == Kind::Failed;
 }
 
+bool isFinishedAndMerged(const Session &session)
+{
+    return session.status.kind == Kind::Finished && session.work &&
+           session.work->kind == WorkStatus::Kind::Merged;
+}
+
 bool isWorkedIn(const Session &session, qsizetype repo)
 {
     // The first one is the last that was worked in: all there is to go by when none was since the

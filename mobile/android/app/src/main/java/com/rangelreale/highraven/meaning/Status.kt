@@ -51,6 +51,12 @@ val Session.dependsOnMe: Boolean
     get() = !isLeftOut &&
         (isStuck && state != SessionState.Ended || status.kind == StatusKind.NeedsYou || status.kind == StatusKind.Failed)
 
+/**
+ * Whether its turn is over, all its pull requests are merged and none is open. It tells such a one from a
+ * session that finished only for now. The status is "Finished" for both.
+ */
+val Session.isFinishedAndMerged: Boolean get() = status.kind == StatusKind.Finished && work?.kind == WorkKind.Merged
+
 /** It still waits, and does not count as one that needs me until it asks something new. */
 val Session.isSetAside: Boolean get() = status.kind == StatusKind.SetAside
 

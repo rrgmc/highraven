@@ -353,6 +353,14 @@ extension WindowTests {
             #expect(try await said("claude:map", hidingAll).localizedCaseInsensitiveContains("possibly stuck"))
         }
 
+        @Test func oneThatFinishedWithAllMergedSaysSo() async throws {
+            var session = try session("claude:start")
+            let merged = try await said(session, listLook(hidingAll))
+            #expect(merged.contains("Finished") && merged.contains("Merged"), "\(merged)")
+            session.work = nil
+            #expect(try await !said(session, listLook(hidingAll)).contains("Merged"))
+        }
+
         @Test func oneThatIsSetAsideSaysSo() async throws {
             var aside = try session("claude:search")
             aside.status = SessionStatus(.setAside)

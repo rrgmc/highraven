@@ -497,6 +497,13 @@ class SessionRowTest {
     }
 
     @Test
+    fun oneThatFinishedWithAllMergedSaysSo() {
+        val merged = sample("claude:start")
+        has(said(merged, withAccounts(hidesAll)), "Finished", "Merged")
+        hasNot(said(merged.copy(work = null), withAccounts(hidesAll)), "Merged")
+    }
+
+    @Test
     fun oneThatIsSetAsideDoesNotStandOut() {
         val aside = sample("claude:search").copy(status = SessionStatus(StatusKind.SetAside))
         has(said(aside, ListLook()), "Set aside")
