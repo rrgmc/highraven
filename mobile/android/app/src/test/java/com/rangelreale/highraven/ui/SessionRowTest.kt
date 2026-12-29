@@ -556,6 +556,10 @@ class SessionRowTest {
             colors().second
         }
         assertEquals(3, (grounds + plain.second).distinct().size)
+        // The rows of all lists can go without the edge.
+        ground = null
+        show(sample("claude:search"), ListLook(hidesAll, RowsLook(edges = false)))
+        assertEquals(plain.second to plain.second, colors())
     }
 
     /** From the rows of all lists down to each: the sessions of a group have the ground that their places give them. */

@@ -296,7 +296,8 @@ private slots:
         QCOMPARE(drawn(), usual);
         for (const RowsLook &rows :
              {RowsLook{.highlight = RowsLook::Highlight::Off},
-              RowsLook{.spacing = RowsLook::Spacing::Wide}, RowsLook{.stripes = false}}) {
+              RowsLook{.spacing = RowsLook::Spacing::Wide}, RowsLook{.stripes = false},
+              RowsLook{.edges = false}, RowsLook{.equalHeights = true}}) {
             edit({}, rows);
             QVERIFY(drawn() != usual);
         }

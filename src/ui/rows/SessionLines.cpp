@@ -127,4 +127,15 @@ int heightOf(const std::vector<SessionLine> &lines, const RowsLook &look, const 
     return height;
 }
 
+int heightWithoutBranches(const std::vector<SessionLine> &lines, const RowsLook &look,
+                          const RowStyle &style)
+{
+    int height = 2 * paddingOf(look);
+    for (const SessionLine &line : lines) {
+        if (line.kind != SessionLine::Kind::Repository)
+            height += heightOf(line, style);
+    }
+    return height;
+}
+
 } // namespace highraven::sessionlines

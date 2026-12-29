@@ -217,6 +217,7 @@ private fun AllLists(rows: RowsLook, onChange: ((RowsLook) -> RowsLook) -> Unit)
     SmallText(stringResource(R.string.layouts_highlight_hint), maxLines = Int.MAX_VALUE)
     ChoiceOf(R.string.layouts_space, SPACINGS, rows.spacing) { value -> onChange { it.copy(spacing = value) } }
     SwitchRow(stringResource(R.string.layouts_stripes), rows.stripes) { value -> onChange { it.copy(stripes = value) } }
+    SwitchRow(stringResource(R.string.layouts_edges), rows.edges) { value -> onChange { it.copy(edges = value) } }
 }
 
 private val HIGHLIGHTS = listOf(

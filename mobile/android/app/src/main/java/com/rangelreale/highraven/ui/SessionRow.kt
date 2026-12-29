@@ -93,7 +93,7 @@ import kotlin.math.roundToInt
 /**
  * A session in a view: what the desktop's row has, in lines of their own (docs/mobile.md, "A session's row").
  * [list] says which parts it has. No look hides the title, a question, a failure, the badges that ask for a
- * look, or the edge.
+ * look, or the edge, which only the rows of all lists can leave out.
  */
 @Composable
 internal fun SessionRow(
@@ -117,7 +117,7 @@ internal fun SessionRow(
             .fillMaxWidth()
             .ground(ground, highlight)
             .then(if (onOpen == null) Modifier.semantics(mergeDescendants = true) {} else Modifier.clicks(sessionClicks(session, onOpen)))
-            .edge(edgeOf(session))
+            .edge(if (list.rows.edges) edgeOf(session) else null)
             .padding(horizontal = 16.dp, vertical = list.rows.spacing.padding),
         badges = {
             BadgeLine {

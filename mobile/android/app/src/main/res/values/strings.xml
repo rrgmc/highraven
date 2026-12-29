@@ -667,6 +667,7 @@
     <string name="layouts_medium">Medium</string>
     <string name="layouts_large">Large</string>
     <string name="layouts_stripes">Shade every other session</string>
+    <string name="layouts_edges">Colored bar on sessions that need you</string>
     <string name="layouts_own">My layouts</string>
     <string name="layouts_none">None yet. Add one, or duplicate a built-in one.</string>
     <string name="layouts_built_in">Built in</string>

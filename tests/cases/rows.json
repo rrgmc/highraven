@@ -42,6 +42,21 @@
       "expected": {"shown": {"stripes": false}, "written": {"stripes": false}}
     },
     {
+      "name": "edges",
+      "input": {"rows": {"edges": true}},
+      "expected": {"shown": {"edges": true}, "written": {"edges": true}}
+    },
+    {
+      "name": "no edges",
+      "input": {"rows": {"edges": false}},
+      "expected": {"shown": {"edges": false}, "written": {"edges": false}}
+    },
+    {
+      "name": "edges, when nothing is said",
+      "input": {"rows": {}},
+      "expected": {"shown": {"edges": true}, "written": {"edges": true}}
+    },
+    {
       "name": "a value of a newer version",
       "why": "It shows as when nothing is said, and is written back.",
       "input": {"rows": {"spacing": "none", "font": "large"}},

@@ -106,7 +106,7 @@ private struct FadingGround: View {
 
 /// A session in a view: what the desktop's row has, in lines of their own (docs/mobile.md, "A session's
 /// row"). `list` says which parts it has. No look hides the title, a question, a failure, the badges that ask
-/// for a look, or the edge.
+/// for a look, or the edge, which only the rows of all lists can leave out.
 struct SessionRow: View {
     let session: Session
     let list: ListLook
@@ -159,6 +159,7 @@ struct SessionRow: View {
 
     /// A color at the row's beginning, for what the badges say too.
     private var edge: Color? {
+        if !list.rows.edges { return nil }
         if session.state == .error && !session.isLeftOut || isBlocked && !session.isApart { return Tone.bad.mark }
         return session.state == .needsInput && !session.isLeftOut ? Tone.attention.mark : nil
     }

@@ -350,6 +350,14 @@ private slots:
         const RowDrawing urgent = arranged();
         QCOMPARE(urgent.edge, rowcolors::attention);
         QCOMPARE(partOf(urgent, isMark).color, rowcolors::attention);
+        // The settings can leave out the edge, and only that.
+        useRows(live->data(), {.edges = false});
+        const RowDrawing plain = arranged();
+        QVERIFY(!plain.edge.isValid());
+        QCOMPARE(partOf(plain, isMark).color, rowcolors::attention);
+        QCOMPARE(plain.height, urgent.height);
+        useRows(live->data(), {});
+        QCOMPARE(arranged().edge, rowcolors::attention);
         QCOMPARE(partOf(urgent, isText).color, rowcolors::attention);
 
         session.state = SessionState::Background;
@@ -2083,6 +2091,82 @@ private slots:
         QCOMPARE(least, size_t(2)); // the question stays
         QCOMPARE(most, size_t(7));
         useLook(live->data(), {});
+    }
+
+    // All are as high as the highest one, whatever changes in it. Its branches do not count, and
+    // only the session that has them is higher.
+    void equalHeights()
+    {
+        start({{"group", QJsonArray{"project"}}});
+        const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
+        const auto heightOf = [&](const char *title) {
+            QCoreApplication::processEvents();
+            const int height = list()->visualRect(indexOf(list(), title)).height();
+            const int drawn = delegate
+                                  ->arrange(indexOf(list(), title), list()->viewport()->width(),
+                                            list()->width(), delegate->styleOf(*list()))
+                                  .height;
+            return drawn == height ? height : -1;
+        };
+        const auto change = [&](const Script &of, const auto &how) {
+            Session session = live->data().find(of.key())->session;
+            how(session);
+            live->data().put(session);
+        };
+        for (const Script *each : {&*one, &*two, &*three}) {
+            change(*each, [](Session &session) {
+                session.summary.clear();
+                session.needs.reset();
+                session.state = SessionState::Idle;
+                session.repos.clear();
+                session.pulls.clear();
+                session.forge.clear();
+            });
+        }
+        const int single = heightOf("First");
+        const int heading = heightOf("example/shop");
+        QVERIFY(single > 0);
+        QCOMPARE(heightOf("Third"), single);
+
+        change(*two, [](Session &session) { session.summary = "Moved the cart"; });
+        const int high = heightOf("Second");
+        QVERIFY(high > single);
+        QCOMPARE(heightOf("First"), single);
+        useRows(live->data(), {.equalHeights = true});
+        for (const char *title : {"First", "Second", "Third"})
+            QCOMPARE(heightOf(title), high);
+        QCOMPARE(heightOf("example/shop"), heading);
+
+        // They follow the highest one, also when it is another session that changes.
+        change(*two, [](Session &session) { session.summary.clear(); });
+        for (const char *title : {"First", "Second", "Third"})
+            QCOMPARE(heightOf(title), single);
+        change(*two, [](Session &session) { session.summary = "Moved the cart"; });
+        QCOMPARE(heightOf("First"), high);
+        QCOMPARE(heightOf("Third"), high);
+
+        const auto addBranches = [](Session &session, int count) {
+            for (int i = 0; i < count; ++i) {
+                Repo repo;
+                repo.dir = QString::number(i);
+                repo.repo = QStringLiteral("github.com/example/shop%1").arg(i);
+                repo.branch = QStringLiteral("feature-%1").arg(i);
+                repo.touchedAt = currentTime();
+                session.repos.append(repo);
+            }
+        };
+        change(*one, [&](Session &session) { addBranches(session, 3); });
+        QVERIFY(heightOf("First") > high);
+        QCOMPARE(heightOf("Second"), high);
+        QCOMPARE(heightOf("Third"), high);
+        // One that has room for its branch is no higher than the others.
+        change(*one, [&](Session &session) {
+            session.repos.clear();
+            addBranches(session, 1);
+        });
+        QCOMPARE(heightOf("First"), high);
+        useRows(live->data(), {});
+        QCOMPARE(heightOf("Third"), single);
     }
 
     // Only the width changes, and with it the height of the rows. Nothing else makes this list lay
