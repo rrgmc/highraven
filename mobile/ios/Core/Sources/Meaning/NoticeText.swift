@@ -21,10 +21,10 @@ public enum NoticeText {
         "all_merged", "not_landed", "turn_finished",
     ]
 
-    /// Empty for a kind that this version does not know.
-    public static func heading(kind: String) -> String {
+    /// Empty for a kind that this version does not know. `reason` is what the session waits for.
+    public static func heading(kind: String, reason: String = "") -> String {
         switch kind {
-        case "needs_input": "Needs input"
+        case "needs_input": reason == Needs.approvalReason ? "Needs approval" : "Needs input"
         case "may_need_input": "May need input"
         case "error": "Error"
         case "stuck": "Possibly stuck"
@@ -40,8 +40,8 @@ public enum NoticeText {
     }
 
     /// Of a line among the notifications: there is always one.
-    public static func state(kind: String) -> String {
-        let heading = heading(kind: kind)
+    public static func state(kind: String, reason: String = "") -> String {
+        let heading = heading(kind: kind, reason: reason)
         return heading.isEmpty ? "Notified" : heading
     }
 
@@ -49,7 +49,7 @@ public enum NoticeText {
     /// beside the text shows the status. Only then a question goes without its "Needs input".
     public static func lines(_ notice: Notice, showsStatus: Bool) -> NoticeLines {
         func joined(_ parts: String...) -> String { parts.filter { !$0.isEmpty }.joined(separator: ": ") }
-        let heading = heading(kind: notice.kind)
+        let heading = heading(kind: notice.kind, reason: notice.reason)
         let title = notice.title.isEmpty ? "a session" : notice.title
         let asked = Texts.asked(reason: notice.reason, question: notice.question)
         let about = asked.isEmpty ? Texts.reason(notice.status) : asked

@@ -16,6 +16,8 @@ final class SystemNotices: NSObject, NoticeSystem {
     private nonisolated static let noticeId = "notice"
     /// Of a kind that this version does not know.
     private nonisolated static let otherKind = "other"
+    /// Of "needs_input", with words of its own.
+    private nonisolated static let approvalKind = "needs_approval"
 
     /// Opens a session after a tap. A tap that started the app waits for it.
     var onTap: ((SessionTarget) -> Void)? {
@@ -82,7 +84,10 @@ final class SystemNotices: NSObject, NoticeSystem {
                 options: .customDismissAction)
         }
         return Set(NoticeText.kinds.map { category($0, NoticeText.heading(kind: $0)) })
-            .union([category(otherKind, "News of a session")])
+            .union([
+                category(approvalKind, NoticeText.heading(kind: "needs_input", reason: Needs.approvalReason)),
+                category(otherKind, "News of a session"),
+            ])
     }
 
     /// The system takes the file away. Nil when it could not be written.
@@ -105,7 +110,9 @@ final class SystemNotices: NSObject, NoticeSystem {
         content.body = lines.text
         content.attachments = picture.map { [$0] } ?? []
         content.sound = .default
-        content.categoryIdentifier = NoticeText.kinds.contains(about.kind) ? about.kind : otherKind
+        content.categoryIdentifier =
+            about.kind == "needs_input" && about.reason == Needs.approvalReason
+            ? approvalKind : NoticeText.kinds.contains(about.kind) ? about.kind : otherKind
         // The system puts those of one kind together.
         content.threadIdentifier = isAboutPulls(about.kind) ? "pulls" : "waits"
         content.userInfo = [

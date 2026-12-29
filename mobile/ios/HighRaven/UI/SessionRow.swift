@@ -261,7 +261,8 @@ private struct NoticeBell: View {
 
     private var said: String {
         let age = notice.time.map { moment.isJustNow($0) ? "just now" : "\(moment.age($0)) ago" }
-        return [NoticeText.heading(kind: notice.kind), age ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
+        return [NoticeText.heading(kind: notice.kind, reason: notice.reason), age ?? ""]
+            .filter { !$0.isEmpty }.joined(separator: ", ")
     }
 }
 

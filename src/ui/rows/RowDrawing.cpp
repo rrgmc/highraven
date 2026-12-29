@@ -7,6 +7,7 @@
 #include <QLinearGradient>
 #include <QPainter>
 #include <QPainterPath>
+#include <QTransform>
 
 #include <algorithm>
 #include <optional>
@@ -246,9 +247,9 @@ int RowLine::badgeWidth(const QString &text) const
     return m_style.width(text, Look::Small) + 2 * kBadgePadding;
 }
 
-RowPart *RowLine::badge(const QString &text, const QColor &color)
+RowPart *RowLine::badge(const QString &text, const QColor &color, Symbol symbol)
 {
-    return placeBadge(text, color, false);
+    return placeBadge(text, color, false, symbol);
 }
 
 RowPart *RowLine::busyBadge(const QString &text, const QColor &color)
@@ -276,14 +277,17 @@ RowPart *RowLine::badgeAtEnd(const QString &text, const QColor &color)
     return placeBadge(text, color, true);
 }
 
-RowPart *RowLine::placeBadge(const QString &text, const QColor &color, bool fromRight)
+RowPart *RowLine::placeBadge(const QString &text, const QColor &color, bool fromRight,
+                             Symbol symbol)
 {
     RowPart part;
     part.kind = RowPart::Kind::Badge;
     part.text = text;
     part.look = Look::Small;
     part.color = color;
-    return place(std::move(part), badgeWidth(text),
+    part.symbol = symbol;
+    const int before = symbol == Symbol::Lock ? kDot + kBusyGap : 0;
+    return place(std::move(part), badgeWidth(text) + before,
                  std::min(m_height, m_style.metrics(Look::Small).height() + 2), fromRight);
 }
 
@@ -493,12 +497,43 @@ void paintSegments(QPainter &painter, const QRectF &rect,
 
 } // namespace
 
+namespace
+{
+
+// Full, as its lines would be too thin at this size.
+QPainterPath lockIn(const QRectF &rect)
+{
+    // In a square of 10.
+    QPainterPath bow;
+    bow.moveTo(2.9, 5);
+    bow.lineTo(2.9, 3);
+    bow.arcTo(QRectF(2.9, 0.9, 4.2, 4.2), 180, -180);
+    bow.lineTo(7.1, 5);
+    QPainterPathStroker stroker;
+    stroker.setWidth(1.6);
+    stroker.setCapStyle(Qt::FlatCap);
+    QPainterPath body;
+    body.addRoundedRect(QRectF(1, 4.4, 8, 5.6), 1.2, 1.2);
+    const QTransform place =
+        QTransform::fromTranslate(rect.x(), rect.y()).scale(rect.width() / 10, rect.height() / 10);
+    return place.map(stroker.createStroke(bow).united(body));
+}
+
+} // namespace
+
 void paintSymbol(QPainter &painter, const QRectF &rect, Symbol symbol)
 {
-    if (symbol == Symbol::Circle)
+    switch (symbol) {
+    case Symbol::Circle:
         painter.drawEllipse(rect);
-    else
+        break;
+    case Symbol::Square:
         painter.drawRoundedRect(rect, 1.5, 1.5);
+        break;
+    case Symbol::Lock:
+        painter.drawPath(lockIn(rect));
+        break;
+    }
 }
 
 void paintUnderRow(QPainter &painter, const RowDrawing &drawing, const QRect &rect,
@@ -542,12 +577,17 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
                 painter.drawRoundedRect(rect, 4, 4);
             }
             const int padding = kBadgePadding - 1;
-            const int before = part.isBusy ? RowLine::kDot + kBusyGap : 0;
+            const bool isLocked = part.symbol == Symbol::Lock;
+            const int before = part.isBusy || isLocked ? RowLine::kDot + kBusyGap : 0;
+            const QRectF dot(rect.x() + kBadgePadding,
+                             rect.y() + (rect.height() - RowLine::kDot) / 2.0, RowLine::kDot,
+                             RowLine::kDot);
             if (part.isBusy) {
-                const QRectF dot(rect.x() + kBadgePadding,
-                                 rect.y() + (rect.height() - RowLine::kDot) / 2.0, RowLine::kDot,
-                                 RowLine::kDot);
                 paintBusy(painter, dot, style.inked(part.color));
+            } else if (isLocked) {
+                painter.setPen(Qt::NoPen);
+                painter.setBrush(style.inked(part.color));
+                paintSymbol(painter, dot, part.symbol);
             }
             paintText(painter, part, rect.adjusted(padding + before, 0, -padding, 0), style,
                       part.isSolid ? QColor(Qt::white) : style.inked(part.color), Qt::AlignHCenter);

@@ -60,9 +60,15 @@ FilterForm::FilterForm(const CollectorData &collector, const SessionFilter &filt
     using Kind = SessionStatus::Kind;
     for (const Kind kind :
          {Kind::NeedsYou, Kind::Failed, Kind::Working, Kind::Background, Kind::Waiting,
-          Kind::Finished, Kind::Idle, Kind::SetAside, Kind::Ended, Kind::Unknown})
+          Kind::Finished, Kind::Idle, Kind::SetAside, Kind::Ended, Kind::Unknown}) {
+        // The symbols are those of the rows.
         statuses.append({toText(kind), texts::status(kind), colorOf(kind),
-                         kind == Kind::SetAside ? Symbol::Square : Symbol::Circle}); // as in a row
+                         kind == Kind::SetAside ? Symbol::Square : Symbol::Circle});
+        if (kind == Kind::NeedsYou) { // and a part of it
+            const QString approval = QString::fromLatin1(kNeedsApproval);
+            statuses.append({approval, texts::statusValue(approval), colorOf(kind), Symbol::Lock});
+        }
+    }
     addField(tr("Status"), u"filterStatus"_s, statuses, &SessionFilter::status);
     addField(tr("Right now"), u"filterActive"_s,
              {{QString::fromLatin1(kActiveNow), texts::activeNow(), {}}}, &SessionFilter::active);

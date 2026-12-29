@@ -61,7 +61,7 @@ QJsonObject Ntfy::message(const Notice &notice, const QString &topic, Tap tap)
     // The project first, as in the apps. Never the question, nor what a status is about.
     QStringList lines{projectShortName(notice.project),
                       notice.title.isEmpty() ? u"a session"_s : notice.title,
-                      noticeHeading(notice.kind)};
+                      noticeHeading(notice.kind, notice.reason)};
     lines.removeAll(QString());
     const QString title = lines.takeFirst();
     QJsonObject message{{"topic"_L1, topic},

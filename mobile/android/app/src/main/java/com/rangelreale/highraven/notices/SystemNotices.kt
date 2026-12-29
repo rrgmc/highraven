@@ -98,7 +98,7 @@ class SystemNotices(
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setPublicVersion(
                 basic(channel)
-                    .setContentTitle(NoticeText.heading(notice.kind).ifEmpty { context.getString(R.string.notice_hidden) })
+                    .setContentTitle(NoticeText.heading(notice.kind, notice.reason).ifEmpty { context.getString(R.string.notice_hidden) })
                     .setWhen((notice.time ?: Instant.now()).toEpochMilli())
                     .setShowWhen(true)
                     .build(),

@@ -64,7 +64,7 @@ private val ToldByTheTurn = setOf("needs_input", "may_need_input", "error", "stu
 
 private fun textOf(entry: Activity, zone: ZoneId): String =
     if (entry.kind == ActivityKind.Notice) {
-        listOf(NoticeText.state(entry.detail), Texts.reason(entry.status)).filter { it.isNotEmpty() }.joinToString(": ")
+        listOf(NoticeText.state(entry.detail, entry.reason), Texts.reason(entry.status)).filter { it.isNotEmpty() }.joinToString(": ")
     } else {
         Texts.activity(entry, zone)
     }

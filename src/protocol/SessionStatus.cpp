@@ -74,6 +74,19 @@ SessionStatus statusOf(const Session &session)
     return {Kind::Unknown};
 }
 
+StatusThen statusThen(const Session &session)
+{
+    return {statusOf(session).kind, session.needsApproval()};
+}
+
+QStringList namesOf(const StatusThen &status)
+{
+    QStringList names{toText(status.kind)};
+    if (status.kind == Kind::NeedsYou && status.needsApproval)
+        names << QString::fromLatin1(kNeedsApproval);
+    return names;
+}
+
 bool isAtWork(const Session &session)
 {
     switch (session.state) {

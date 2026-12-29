@@ -25,12 +25,13 @@ struct NoticePicture {
         var isGuess = false
     }
 
-    private static func sign(of kind: String) -> Sign {
+    private static func sign(of kind: String, reason: String) -> Sign {
         let attention = RGB(0xd97706)
         let bad = RGB(0xdc2626)
         let good = RGB(0x16a34a)
         let merged = RGB(0x9333ea)
         return switch kind {
+        case "needs_input" where reason == Needs.approvalReason: Sign(color: attention, icon: "lucide:lock")
         case "needs_input": Sign(color: attention, letter: "?")
         case "may_need_input": Sign(color: attention, letter: "?", isGuess: true)
         case "stuck": Sign(color: attention, icon: "lucide:hourglass")
@@ -54,7 +55,7 @@ struct NoticePicture {
         let whole = CGRect(x: 0, y: 0, width: side, height: side)
         return UIGraphicsImageRenderer(size: whole.size, format: format).image { context in
             let canvas = Canvas(context: context.cgContext)
-            let sign = sign(of: notice.kind)
+            let sign = sign(of: notice.kind, reason: notice.reason)
             if notice.project.isEmpty { return canvas.draw(sign, in: whole.middle(0.94)) }
             canvas.draw(project: notice.project, looks: looks)
             // A gap between the two, through which the notification shows.

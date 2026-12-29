@@ -145,7 +145,7 @@ internal fun filterTabs(
                 SmallText(stringResource(R.string.form_filter_hint), maxLines = Int.MAX_VALUE)
                 FilterFields(part.fields, choices, state, filter, onChange) { field ->
                     if (field == FilterField.Status && archived != null) {
-                        ValueChip(stringResource(R.string.form_archived), toneOf(StatusKind.Ended).shades.mark, isSquare = false, archived, isGone = false, onTap = onArchived)
+                        ValueChip(stringResource(R.string.form_archived), toneOf(StatusKind.Ended).shades.mark, DotShape.Round, archived, isGone = false, onTap = onArchived)
                     }
                 }
                 if (part == FilterPart.Status) AgeRow(filter, onChange)
@@ -225,7 +225,7 @@ private fun Values(
                 textOf(field, it.value, data.attention),
                 dotOf(field, it.value, data.categories),
                 // As in the rows.
-                field == FilterField.Status && it.value == StatusKind.SetAside.wire,
+                if (field == FilterField.Status) shapeOfStatus(it.value) else DotShape.Round,
                 filter.choiceOf(field, it.value),
                 it.isGone,
                 // Who owns it tells two of the same name apart.
@@ -239,7 +239,7 @@ private fun Values(
 
 /** From "any" to "only this" to "not this". No button of the system has three such states. */
 @Composable
-private fun ValueChip(text: String, dot: Color?, isSquare: Boolean, choice: Choice, isGone: Boolean, fullName: String? = null, onTap: () -> Unit) {
+private fun ValueChip(text: String, dot: Color?, shape: DotShape, choice: Choice, isGone: Boolean, fullName: String? = null, onTap: () -> Unit) {
     val shades = when (choice) {
         Choice.Any -> null
         Choice.Only -> Tone.Busy.shades
@@ -292,7 +292,7 @@ private fun ValueChip(text: String, dot: Color?, isSquare: Boolean, choice: Choi
         // With room for the mark in every state, so that a tap moves nothing.
         Box(Modifier.size(16.dp), contentAlignment = Alignment.Center) {
             when (choice) {
-                Choice.Any -> if (dot != null) Dot(dot, isSquare = isSquare)
+                Choice.Any -> if (dot != null) Dot(dot, shape = shape)
                 Choice.Only -> Icon(painterResource(R.drawable.ic_done), contentDescription = null, tint = ink)
                 Choice.Not -> Icon(painterResource(R.drawable.ic_clear), contentDescription = null, tint = ink)
             }
@@ -325,7 +325,7 @@ private fun nameOf(field: FilterField): Int = when (field) {
 @Composable
 private fun textOf(field: FilterField, value: String, attention: AttentionChoices): String = when (field) {
     FilterField.Active -> if (value == SessionFilter.ACTIVE_NOW) stringResource(R.string.form_active_now) else value
-    FilterField.Status -> named<StatusKind>(value)?.let { Texts.status(it) } ?: value
+    FilterField.Status -> Texts.statusValue(value)
     FilterField.Attention -> Texts.level(attention, value)
     FilterField.Switches -> Texts.switchName(attention, value)
     FilterField.Agent -> Texts.agent(value)
@@ -341,9 +341,16 @@ private fun textOf(field: FilterField, value: String, attention: AttentionChoice
     }
 }
 
+private fun shapeOfStatus(value: String): DotShape = when (value) {
+    StatusKind.SetAside.wire -> DotShape.Square
+    SessionFilter.NEEDS_APPROVAL -> DotShape.Lock
+    else -> DotShape.Round
+}
+
 @Composable
 private fun dotOf(field: FilterField, value: String, categories: Categories): Color? = when (field) {
-    FilterField.Status -> named<StatusKind>(value)?.let { toneOf(it).shades.mark }
+    // An approval is a part of what needs me.
+    FilterField.Status -> (if (value == SessionFilter.NEEDS_APPROVAL) StatusKind.NeedsYou else named<StatusKind>(value))?.let { toneOf(it).shades.mark }
     FilterField.Category -> categories.categories.find { it.name.equals(value, ignoreCase = true) }?.let { colorFrom(it.color) }
     else -> null
 }

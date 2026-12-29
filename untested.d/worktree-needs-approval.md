@@ -1,0 +1,2 @@
+- windows: how the padlock looks in the rows, the filter and the picture of a notification was seen only on macOS. Look at `tst_sessionsymbols` and `tst_noticecases`.
+- sanitizers: the timeline of a session keeps whether it waited for an approval. Look at `tst_sessiontimeline` and `tst_board`.

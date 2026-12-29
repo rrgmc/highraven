@@ -66,13 +66,16 @@ data class SessionFilter(
      */
     private fun matchesStatus(session: Session): Boolean {
         val kind = session.status.kind
-        val isOnlyForMe = status.asksOnlyFor(StatusKind.NeedsYou.wire, StatusKind.Failed.wire)
+        val isOnlyForMe = status.asksOnlyFor(StatusKind.NeedsYou.wire, NEEDS_APPROVAL, StatusKind.Failed.wire)
+        // An approval goes by both names.
+        fun namesOf(kind: StatusKind) =
+            listOfNotNull(kind.wire, NEEDS_APPROVAL.takeIf { kind == StatusKind.NeedsYou && session.needsApproval })
         // Its level leaves out what it waits for, and its status still says so.
         if ((kind == StatusKind.NeedsYou || kind == StatusKind.Failed) && session.isLeftOut && isOnlyForMe) return false
-        if (status.matches(kind.wire)) return true
+        if (status.matchesAny(namesOf(kind))) return true
         return kind == StatusKind.SetAside &&
             status.exclude.none { it.equals(kind.wire, ignoreCase = true) } &&
-            !isOnlyForMe && status.matches(statusOf(session).wire)
+            !isOnlyForMe && status.matchesAny(namesOf(statusOf(session)))
     }
 
     private val fields: Map<String, Field>
@@ -97,6 +100,12 @@ data class SessionFilter(
 
     companion object {
         private const val MAX_AGE = "max_age_seconds"
+
+        /**
+         * What [status] calls an approval. It is no status of its own, but a part of "needs_you", so a filter for
+         * that one has it too (docs/protocol.md, "Status").
+         */
+        const val NEEDS_APPROVAL = "needs_approval"
 
         /** The one value of [active]. */
         const val ACTIVE_NOW = "now"

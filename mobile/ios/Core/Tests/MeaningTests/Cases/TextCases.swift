@@ -34,7 +34,7 @@ import Testing
         },
         "day": Text("day", "today") { Texts.day(day($0.text("day")), today: day($0.text("today"))) },
         "state": Text("state") { Texts.state(try #require(SessionState(rawValue: $0.text("state")))) },
-        "status": Text("kind") { Texts.status(try #require(StatusKind(rawValue: $0.text("kind")))) },
+        "status": Text("kind") { Texts.status(value: $0.text("kind")) },
         "badge": Text("session") { Texts.badge(Session(json: $0.object("session"))) },
         "reason": Text("status") { Texts.reason(WorkStatus(json: $0.object("status"))) },
         "background": Text("subagents", "wait_pr", "background") {
@@ -43,7 +43,7 @@ import Testing
         },
         "activity": Text("entry") { Texts.activity(Activity(json: $0.object("entry")), in: .gmt) },
         "activity_reason": Text("entry") { Texts.activityReason(Activity(json: $0.object("entry"))) },
-        "notice": Text("kind") { NoticeText.state(kind: $0.text("kind")) },
+        "notice": Text("kind", "reason") { NoticeText.state(kind: $0.text("kind"), reason: $0.text("reason")) },
         "asked": Text("reason", "question") { Texts.asked(reason: $0.text("reason"), question: $0.text("question")) },
         "agent": Text("agent") { Texts.agent($0.text("agent")) },
         "app": Text("agent") { Texts.app($0.text("agent")) },

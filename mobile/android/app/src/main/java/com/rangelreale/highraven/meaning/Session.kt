@@ -83,6 +83,7 @@ data class Needs(
 
     companion object {
         internal const val PLAN = "plan"
+        internal const val APPROVAL = "approval"
 
         fun fromJson(json: JsonObject) = Needs(
             cleanName(json.text("reason"), MAX_WORD).ifEmpty { "other" },
@@ -404,6 +405,9 @@ data class Session(
 ) {
     /** It may wait for me: a guess, where the agent does not say so. */
     val mayNeedInput: Boolean get() = state == SessionState.NeedsInput && stateConfidence == Confidence.Inferred
+
+    /** It stopped for a permission to use a tool. Never of a guess, nor of a plan to approve, which is more like a question. */
+    val needsApproval: Boolean get() = state == SessionState.NeedsInput && !mayNeedInput && needs?.reason == Needs.APPROVAL
 
     val isUnseen: Boolean get() = unseenSince != null
 
