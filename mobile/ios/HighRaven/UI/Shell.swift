@@ -342,7 +342,7 @@ struct ForgeBanner: View {
     }
 
     private static let newToken =
-        "On a computer, the window of High Raven has the page for a new token: Settings > GitHub and GitLab."
+        "To change it, choose GitHub and GitLab in the collector's menu, in High Raven on a computer."
 }
 
 private struct NotPaired: View {

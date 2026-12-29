@@ -533,7 +533,7 @@
     <string name="about_folder">Folder</string>
     <string name="about_agent">Agent</string>
     <string name="about_model">Model</string>
-    <string name="forge_new_token">On a computer, the window of High Raven has the page for a new token: Settings > GitHub and GitLab.</string>
+    <string name="forge_new_token">To change it, choose GitHub and GitLab in the collector\'s menu, in High Raven on a computer.</string>
     <string name="forge_dismiss">Dismiss</string>
     <string name="about_unreadable">Cannot be read</string>
     <string name="about_unreadable_text">%1$s. %2$s may write it in another way since an update.</string>
