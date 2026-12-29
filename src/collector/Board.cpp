@@ -580,7 +580,8 @@ Session Board::labeled(const Member &member) const
                                              .note = said.note,
                                              .since = said.since,
                                              .counts = counts(member, now()),
-                                             .dimmed = level.isDimmed};
+                                             .dimmed = level.isDimmed,
+                                             .held = level.isHeld};
     }
     for (const AttentionSwitch &one : m_settings.attention.switches) {
         if (member.attention.value(one.choice.id).value == Store::Attention::kOn)

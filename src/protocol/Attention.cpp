@@ -15,6 +15,7 @@ QJsonObject SessionAttention::toJson() const
     QJsonObject json{{"level"_L1, level}, {"counts"_L1, counts}, {"dimmed"_L1, dimmed}};
     put(json, "note"_L1, note);
     put(json, "since"_L1, since);
+    put(json, "held"_L1, held);
     return json;
 }
 
@@ -24,7 +25,8 @@ SessionAttention SessionAttention::fromJson(const QJsonObject &json)
             .note = json.value("note"_L1).toString(),
             .since = timeAt(json, "since"_L1),
             .counts = json.value("counts"_L1).toBool(),
-            .dimmed = json.value("dimmed"_L1).toBool()};
+            .dimmed = json.value("dimmed"_L1).toBool(),
+            .held = json.value("held"_L1).toBool()};
 }
 
 QJsonObject AttentionChoice::toJson() const
