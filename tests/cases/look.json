@@ -155,8 +155,8 @@
     },
     {
       "name": "what a phone does not offer",
-      "input": {"choices": {"title": "below_with_status", "working_time": false}, "change": {"summary": false}},
-      "expected": {"shown": {}, "written": {"title": "below_with_status", "working_time": false}}
+      "input": {"choices": {"title": "below", "working_time": false}, "change": {"summary": false}},
+      "expected": {"shown": {}, "written": {"title": "below", "working_time": false}}
     },
     {
       "name": "a change leaves the others as they were",
