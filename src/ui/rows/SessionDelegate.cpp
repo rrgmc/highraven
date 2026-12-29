@@ -254,8 +254,9 @@ SessionDelegate::HeadColumns SessionDelegate::headColumns(const RowLine &line, b
     using Context = SessionLook::Context;
     const SessionLook &look = m_model.look();
     const Widest &all = widest(line, style);
-    HeadColumns columns{.numbers = {kPieSize, style.width(u"999k"_s, Look::SmallDim),
-                                    style.width(u"23 h 59 min"_s, Look::SmallDim)}};
+    HeadColumns columns;
+    columns.numbers = {kPieSize, style.width(u"999k"_s, Look::SmallDim),
+                       style.width(u"23 h 59 min"_s, Look::SmallDim)};
     if (look.context == Context::Hidden || (look.context == Context::From80 && !all.isContextHigh))
         columns.numbers.count = columns.numbers.meter = 0;
     if (!look.workingTime)
