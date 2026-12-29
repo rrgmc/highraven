@@ -97,6 +97,8 @@ public:
     };
     // "possibly stuck", "checks failing", "stale", "archived".
     static std::vector<Tag> tagsOf(const Session &session);
+    // "merged", of a session that isFinishedAndMerged().
+    static std::optional<Tag> mergedTag(const Session &session);
     // Italic when it comes from the project's default.
     static Tag categoryTag(const SessionCategory &category);
     static void addTag(RowLine &line, const Tag &tag);

@@ -1600,6 +1600,19 @@ struct Pictures {
         panel->setSettings({{"group", QJsonArray()}});
         testing::useLook(panels.data, inWords);
         take(window, "sessions-work");
+        // The one of two finished sessions whose work is merged, where no pull request shows.
+        const Session finished = panels.data.find("claude:feeds")->session;
+        Session merged = finished;
+        merged.work = WorkStatus{Kind::Merged, Reason::None, finished.work->pull, {}, true};
+        panels.data.put(merged);
+        SessionLook withoutPulls = inWords;
+        withoutPulls.pulls = SessionLook::Pulls::Hidden;
+        testing::useLook(panels.data, withoutPulls);
+        take(window, "sessions-merged");
+        window.resize(560, 800);
+        take(window, "sessions-merged-narrow");
+        window.resize(1200, 760);
+        panels.data.put(finished);
         testing::useLook(panels.data, testing::onOneLine({.summary = false}));
         take(window, "sessions-work-state-symbols");
         testing::useLook(panels.data, below);

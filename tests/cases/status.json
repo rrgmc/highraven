@@ -1,5 +1,5 @@
 {
-  "about": "What a session is doing, once it is read: its status, how its pull requests and branch stand when that is said, and whether it depends on me.",
+  "about": "What a session is doing, once it is read: its status, how its pull requests and branch stand when that is said, and whether it depends on me, and whether it finished with all merged.",
   "cases": [
     {
       "name": "the collector says needs_you",
@@ -155,7 +155,19 @@
       "expected": {"status": {"kind": "finished"}, "work": {"kind": "not_landed", "reason": "no_pr", "branch": "cart", "left": true}, "depends_on_me": false}
     },
     {
-      "name": "all is merged",
+      "name": "it finished, and all is merged",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "finished",
+          "status": {"kind": "finished"},
+          "work": {"kind": "merged", "pull": "https://github.com/example/shop/pull/8", "left": true}
+        }
+      },
+      "expected": {"status": {"kind": "finished"}, "work": {"kind": "merged", "pull": "https://github.com/example/shop/pull/8", "left": true}, "depends_on_me": false, "finished_and_merged": true}
+    },
+    {
+      "name": "it ended, and all is merged",
       "input": {
         "session": {
           "id": "claude:s1",
