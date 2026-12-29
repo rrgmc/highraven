@@ -235,7 +235,7 @@ The status says one thing at a glance: what the session is doing now. How its pu
 
 | Status | The UI says | When |
 |---|---|---|
-| `needs_you` | Needs you, or May need you for [a guess](#guessed-waits) | the state is `needs_input`: it asked something, and stopped for me |
+| `needs_you` | Needs you, Needs approval for [an approval](#approvals), or May need you for [a guess](#guessed-waits) | the state is `needs_input`: it asked something, and stopped for me |
 | `failed` | Failed | the state is `error`: its turn ended with an error |
 | `working` | Working | the state is `working`: a turn is running |
 | `background` | Background | the state is `background`: the turn ended, and a subagent or a task of the agent's own goes on |
@@ -250,6 +250,16 @@ The status says one thing at a glance: what the session is doing now. How its pu
 - **"Finished" is said of the turn.** High Raven cannot know whether the whole job is done.
 - **The words are short, and there is one per session.** If a status ever needs to say more, it gets an optional second part, and not more kinds.
 - **What depends on me:** `needs_you`, `failed`, and a session that is possibly stuck and not ended: they wait for a decision of mine. The rest does not, `set_aside` included. Nor does a session whose [level](#attention) leaves it out: its `attention` has `counts: false`. The tray counts what depends on me, as `depend_on_you` in the collector's status (M19).
+
+### Approvals
+
+A session that stopped for a permission to use a tool needs an approval: its state is `needs_input`, its `needs` has the reason `approval`, and it is no [guess](#guessed-waits). It reads "Needs approval", with a padlock for a symbol, as it is often answered at a glance.
+
+- **It is no status of its own,** but a part of `needs_you`. So the order, the groups, the counts and the notification settings treat it as before, and an app that does not know it says "Needs you".
+- **A plan to approve is none.** It has to be read, so it is more like a question.
+- **An approval that comes while a question is open** does not take its place: the session still reads "Needs you".
+- **In a filter,** `status` takes `needs_approval`, which nothing has on the wire. An approval goes by both names: `needs_you` has the approvals too, `needs_you` without `needs_approval` is all else that needs me, and `needs_approval` alone is only the approvals. A collector that does not know the name finds none.
+- **The feed** says "Asked for approval" in its line, and its change of state still reads "Needs you", as an entry does not say why. The filter knows it there too.
 
 ### Work
 
@@ -850,7 +860,7 @@ A question that I have read and will answer later need not count until then. So 
 - **409 `conflict`** when the session waits for something else by now, or for nothing. So a new question that comes at the same moment is never set aside unseen. A `wait` that is missing, empty or no text is answered 400.
 - **It belongs to the wait and not to the session.** The next question has another ID, so the session counts again. A second question while the first is still open is a new one too.
 - **While it is set aside** the status is `set_aside`, with no reason. The state stays as it is, and so does its [work](#work).
-- **In a filter,** a session that is set aside is left out where the filter asks only for the statuses `needs_you` and `failed`, or for one of them. One that asks for others too still has it, unless it excludes `set_aside`. In the feed and in the hours, the filter goes by the status that it had then.
+- **In a filter,** a session that is set aside is left out where the filter asks only for the statuses `needs_you`, [`needs_approval`](#approvals) and `failed`, or for some of them. One that asks for others too still has it, unless it excludes `set_aside`. In the feed and in the hours, the filter goes by the status that it had then.
 
 What the collector does with it is in [collector.md](collector.md#set-aside).
 
