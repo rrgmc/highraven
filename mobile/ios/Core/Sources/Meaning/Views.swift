@@ -171,13 +171,14 @@ public struct SavedView: Hashable, Sendable, Identifiable {
     public static let activity = "activity"
     public static let notifications = "notifications"
     public static let hours = "hours"
+    public static let counts = "counts"
 
     public var id: String
     public var name: String
     /// `sessions` or another one here, or a type that shows as unknown.
     public var type: String
-    /// Those of its type: `SessionListSettings` for the sessions, `FeedSettings` for the activity and the
-    /// notifications, `HoursSettings` for the hours.
+    /// Those of its type: `SessionListSettings` for the sessions, `SessionCountsSettings` for their
+    /// counts, `FeedSettings` for the activity and the notifications, `HoursSettings` for the hours.
     public var settings: JSONObject
     /// As it was read.
     public private(set) var stored: JSONObject = [:]

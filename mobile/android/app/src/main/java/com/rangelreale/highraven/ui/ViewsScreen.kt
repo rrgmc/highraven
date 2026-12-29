@@ -44,6 +44,7 @@ import com.rangelreale.highraven.R
 import com.rangelreale.highraven.live.BoardState
 import com.rangelreale.highraven.live.SampleBoard
 import com.rangelreale.highraven.live.busy
+import com.rangelreale.highraven.meaning.GroupPlace
 import com.rangelreale.highraven.meaning.ListLook
 import com.rangelreale.highraven.meaning.RowsLook
 import com.rangelreale.highraven.meaning.Session
@@ -57,7 +58,7 @@ import com.rangelreale.highraven.meaning.grounds
 import com.rangelreale.highraven.meaning.missingFrom
 import com.rangelreale.highraven.meaning.sessionListOf
 
-/** One view of the sessions. */
+/** One view of the sessions, or with [inside] those of one group. */
 @Composable
 internal fun SessionsView(
     state: BoardState,
@@ -68,11 +69,12 @@ internal fun SessionsView(
     onEdit: () -> Unit,
     look: SessionLook = LocalLayouts.current.all.used(settings.layout).look,
     rows: RowsLook = LocalLayouts.current.all.rows,
+    inside: GroupPlace? = null,
 ) {
     val now = momentOf(state)
     // The minute that goes by moves a session too: a filter can have an age, and an order the time left.
-    val newest = remember(state.data, settings, search, now) {
-        sessionListOf(state.sessionsFor(settings), state.data.categories, settings, now, search, state.data.attention)
+    val newest = remember(state.data, settings, search, now, inside) {
+        sessionListOf(state.sessionsFor(settings, inside), state.data.categories, settings, now, search, state.data.attention)
     }
     val list = rememberLazyListState()
     val isTouched = remember { mutableStateOf(false) }
@@ -81,7 +83,7 @@ internal fun SessionsView(
     val grounds = remember(shown.rows, rows, settings.order) { shown.rows.grounds(rows, settings.order) }
 
     fun foldAll(isFolded: Boolean) {
-        val all = sessionListOf(state.sessionsFor(settings), state.data.categories, settings.copy(collapsed = emptyList()), now, attention = state.data.attention)
+        val all = sessionListOf(state.sessionsFor(settings, inside), state.data.categories, settings.copy(collapsed = emptyList()), now, attention = state.data.attention)
         val paths = all.rows.filterIsInstance<SessionList.GroupRow>().map { it.path }
         onChange { it.withAllCollapsed(if (isFolded) paths else emptyList()) }
     }
@@ -178,17 +180,17 @@ private fun RowScope.GroupTitle(row: SessionList.GroupRow) {
     )
 }
 
-private fun isWithoutArchived(state: BoardState, settings: SessionListSettings) = settings.archived && state.data.archived == null
+internal fun isWithoutArchived(state: BoardState, settings: SessionListSettings) = settings.archived && state.data.archived == null
 
 @Composable
-private fun ArchivedMissing() = SmallText(
+internal fun ArchivedMissing() = SmallText(
     stringResource(R.string.view_no_archived),
     Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
     maxLines = Int.MAX_VALUE,
 )
 
 @Composable
-private fun NothingInView(state: BoardState, settings: SessionListSettings, search: SessionSearch, onEdit: () -> Unit) {
+internal fun NothingInView(state: BoardState, settings: SessionListSettings, search: SessionSearch, onEdit: () -> Unit) {
     val hasAny = state.sessionsFor(settings).isNotEmpty()
     val (title, text) = when {
         !hasAny -> R.string.view_empty to R.string.view_empty_text

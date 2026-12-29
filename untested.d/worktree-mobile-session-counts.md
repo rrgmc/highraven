@@ -1,0 +1,2 @@
+- linux: `countsGroups` in `tst_viewcases`, with the new cases of `counts.json`, was compiled with Apple's clang only.
+- windows: the same test was never compiled with MSVC.

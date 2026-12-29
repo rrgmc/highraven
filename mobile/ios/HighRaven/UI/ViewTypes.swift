@@ -11,6 +11,7 @@ import SwiftUI
 enum ViewType: String, CaseIterable, Identifiable {
     // As they are stored, also on the desktop, so they never change.
     case sessions
+    case counts
     case activity
     case notifications
     case hours
@@ -21,6 +22,7 @@ enum ViewType: String, CaseIterable, Identifiable {
     var label: String {
         switch self {
         case .sessions: "Sessions"
+        case .counts: "Session counts"
         case .activity: "Activity"
         case .notifications: "Notifications"
         case .hours: "Hours"
@@ -31,6 +33,7 @@ enum ViewType: String, CaseIterable, Identifiable {
     var about: String {
         switch self {
         case .sessions: "The sessions of every computer, in groups"
+        case .counts: "How many sessions each group has, as colored boxes"
         case .activity: "What happened, the newest first"
         case .notifications: "The last notifications, with what each session asked"
         case .hours: "Each hour, with the working time of its sessions"
@@ -40,6 +43,7 @@ enum ViewType: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .sessions: "list.bullet.rectangle"
+        case .counts: "square.grid.2x2"
         case .activity: "waveform.path.ecg"
         case .notifications: "bell"
         case .hours: "clock"
@@ -49,7 +53,7 @@ enum ViewType: String, CaseIterable, Identifiable {
     /// Of the button for the settings, and of their form.
     var formTitle: String {
         switch self {
-        case .sessions: "Filter and groups"
+        case .sessions, .counts: "Filter and groups"
         case .activity, .notifications: "Filter and view"
         case .hours: "Filter and time"
         }
@@ -59,6 +63,7 @@ enum ViewType: String, CaseIterable, Identifiable {
     var newSettings: JSONObject {
         switch self {
         case .sessions: SessionListSettings().json
+        case .counts: SessionCountsSettings().json
         case .activity, .notifications: FeedSettings().json
         case .hours: HoursSettings().json
         }
@@ -100,6 +105,7 @@ extension ViewType {
                 state: shown.state, settings: SessionListSettings(json: shown.view.settings),
                 name: "view:\(shown.view.id)", search: shown.search, look: shown.parts.look,
                 selected: shown.selected, change: { $0(&settings.wrappedValue) }, edit: shown.openForm)
+        case .counts: CountsView(shown: shown, settings: SessionCountsSettings(json: shown.view.settings))
         case .activity, .notifications:
             FeedView(
                 shown: shown, settings: FeedSettings(json: shown.view.settings), onlyNotices: self == .notifications)
@@ -113,6 +119,7 @@ extension ViewType {
         switch self {
         case .sessions:
             SessionsForm(state: shown.state, settings: shown.settings(), layouts: shown.parts.layouts, start: start)
+        case .counts: CountsForm(state: shown.state, settings: shown.settings(), start: start)
         case .activity, .notifications: FeedForm(state: shown.state, settings: shown.settings(), start: start)
         case .hours: HoursForm(state: shown.state, settings: shown.settings(), start: start)
         }
