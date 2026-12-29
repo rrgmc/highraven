@@ -6,6 +6,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -109,8 +110,8 @@ class PillPageTest {
         choose("Short text")
         compose.onNodeWithText("Save").assertIsNotEnabled()
         compose.onNode(hasSetTextAction()).performScrollTo().performTextInput("Lap")
-        // Over 24 characters nothing more is taken.
-        compose.onNode(hasSetTextAction()).performTextInput(" and much more than there is room for")
+        // Over 64 characters nothing more is taken.
+        compose.onNode(hasSetTextAction()).performTextInput(" and much more than there is room for, even with a very long text")
         compose.onNodeWithText("Save").performClick()
         assertEquals(listOf(ChosenLook("machine", "laptop", PillLook("lucide:laptop", Shows.Text, "Lap"))), asked)
         // Back on the view, where the pill has it, and TalkBack still says the name.
@@ -142,6 +143,26 @@ class PillPageTest {
         compose.onNodeWithText("Save").performClick()
         assertEquals(listOf(ChosenLook("machine", "laptop", PillLook(id, Shows.Text, "Lap"))), asked)
         text("Lap").assertIsDisplayed()
+    }
+
+    /** Two projects can have one short name, so the page says whose it is. */
+    @Test
+    fun aProjectHasItsFullNameUnderTheShortOne() {
+        answer(LookAnswer.Done)
+        show()
+        press("Add a search field")
+        inMenu("Customize pills…").performClick()
+        inMenu("Project: shop").assert(hasText("example/shop")).performClick()
+        text("Project: shop").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Project: example/shop", useUnmergedTree = true).assertIsDisplayed()
+        text("example/shop").assertIsDisplayed()
+        choose("Short text")
+        compose.onNode(hasSetTextAction()).performScrollTo().performTextInput("Web shop")
+        compose.onNodeWithText("Save").performClick()
+        assertEquals(listOf(ChosenLook("project", "example/shop", PillLook(shows = Shows.Text, text = "Web shop"))), asked)
+        // The heading of its group.
+        text("Web shop").assertIsDisplayed()
+        compose.onNodeWithContentDescription("example/shop", useUnmergedTree = true).assertExists()
     }
 
     @Test

@@ -74,12 +74,13 @@ internal fun SessionsView(
     val now = momentOf(state)
     // The minute that goes by moves a session too: a filter can have an age, and an order the time left.
     val newest = remember(state.data, settings, search, now, inside) {
-        sessionListOf(state.sessionsFor(settings, inside), state.data.categories, settings, now, search, state.data.attention)
+        sessionListOf(state.sessionsFor(settings, inside), state.data.categories, settings, now, search, state.data.attention, state.data.looks)
     }
     val list = rememberLazyListState()
     val isTouched = remember { mutableStateOf(false) }
     val shown = heldWhile(isTouched.value || list.isScrollInProgress, newest)
     val rowLook = remember(look, rows, settings.group, state.data.accounts) { ListLook(look, rows, settings.group, areSeveral(state.data.accounts)) }
+    val forNumbers = widestNumbers(remember(shown.rows) { shown.rows.filterIsInstance<SessionList.SessionRow>().map { it.session } }, look, now)
     val grounds = remember(shown.rows, rows, settings.order) { shown.rows.grounds(rows, settings.order) }
 
     fun foldAll(isFolded: Boolean) {
@@ -111,6 +112,7 @@ internal fun SessionsView(
                             ground = ground,
                             notice = state.notices.of(row.session.id, now),
                             highlight = { highlight?.value ?: 1f },
+                            forNumbers = forNumbers,
                         )
                     }
                 }
@@ -163,7 +165,7 @@ private fun RowScope.GroupTitle(row: SessionList.GroupRow) {
     }
     Text(
         row.label,
-        Modifier.weight(1f),
+        Modifier.weight(1f).semantics { contentDescription = row.fullName },
         style = MaterialTheme.typography.titleMedium,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,

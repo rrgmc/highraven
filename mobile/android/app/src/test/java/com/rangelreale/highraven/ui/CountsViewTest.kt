@@ -18,18 +18,23 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import com.rangelreale.highraven.live.SampleBoard
 import com.rangelreale.highraven.meaning.CountsView
+import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionCountsSettings
+import com.rangelreale.highraven.meaning.SessionState
 import com.rangelreale.highraven.meaning.View
 import com.rangelreale.highraven.meaning.Views
 import com.rangelreale.highraven.meaning.jsonObjectOf
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE) // else a letter has no width
 @Config(qualifiers = "w411dp-h891dp")
 class CountsViewTest {
     @get:Rule
@@ -70,7 +75,7 @@ class CountsViewTest {
         restoration.emulateSavedInstanceStateRestore()
         text("Speed up the tests").performClick()
         assertEquals(listOf("claude:2"), opened)
-        text("example/shop · Working").performClick()
+        text("shop · Working").performClick()
         box("example/docs · Idle: 1 session").assertIsDisplayed()
     }
 
@@ -100,6 +105,41 @@ class CountsViewTest {
         }
     }
 
+    private fun having(vararg states: String) {
+        val sessions = states.map { Session(id = it, state = SessionState.Working, machine = it) }
+        sample.state.value = sample.state.value.let { it.copy(data = it.data.copy(sessions = sessions)) }
+    }
+
+    /** How many boxes are in each line, and whether all have one width. */
+    private fun lines(names: List<String>): List<Int> {
+        val places = names.map { box("$it: 1 session").fetchSemanticsNode().boundsInRoot }
+        val lines = places.groupBy { it.top }.values.map { it.size }
+        if (lines.size == 1) assertTrue("$places", places.maxOf { it.width } - places.minOf { it.width } <= 1f)
+        return lines
+    }
+
+    /** Of the three only the first is short. Whole, each would need a line of its own. */
+    @Test
+    fun theBoxesOfAGroupStayInOneLineWhileTheirNamesCanBeRead() {
+        val names = listOf("air", "the-computer-in-the-office", "the-computer-in-the-kitchen")
+        having(*names.toTypedArray())
+        for (view in listOf("boxes", "lines")) {
+            if (view == "boxes") show("""{"group": ["machine"]}""")
+            compose.runOnIdle { views = views.changed("counts") { it.copy(settings = checkNotNull(jsonObjectOf("""{"group": ["machine"], "view": "$view"}"""))) } }
+            compose.waitForIdle()
+            assertEquals(view, listOf(3), lines(names))
+        }
+    }
+
+    /** With less room for each than about 8 letters, they have whole names on more lines. */
+    @Test
+    fun tooManyBoxesHaveMoreLines() {
+        val names = List(7) { "the-computer-of-room-$it" }
+        having(*names.toTypedArray())
+        show("""{"group": ["machine"]}""")
+        assertEquals(listOf(2, 2, 2, 1), lines(names))
+    }
+
     @Test
     fun withoutGroupsOneBoxHasAll() {
         show("""{"group": [], "view": "table"}""")
@@ -115,7 +155,7 @@ class CountsViewTest {
             val state = sample.state.value
             sample.state.value = state.copy(data = state.data.copy(sessions = state.data.sessions.filter { it.project != "example/docs" }))
         }
-        text("example/docs · Idle").assertIsDisplayed()
+        text("docs · Idle").assertIsDisplayed()
         text("No sessions here now").assertIsDisplayed()
     }
 

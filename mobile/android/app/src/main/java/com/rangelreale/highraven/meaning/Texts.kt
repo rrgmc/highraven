@@ -26,6 +26,9 @@ object Texts {
     const val LOOKED_HERE = "You last looked here"
     private const val MAY_NEED_YOU = "May need you"
 
+    /** "shop" of "example/shop". Who owns a project says little, and takes much of a line. */
+    fun project(name: String): String = name.trimEnd('/').substringAfterLast('/').ifEmpty { name }
+
     fun state(state: SessionState): String = when (state) {
         SessionState.Idle, SessionState.Finished -> "Idle" // a finished turn asked nothing
         SessionState.Working -> "Working"

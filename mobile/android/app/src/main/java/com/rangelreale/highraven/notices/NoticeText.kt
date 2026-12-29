@@ -49,11 +49,8 @@ object NoticeText {
         val about = Texts.asked(notice.reason, notice.question).ifEmpty { Texts.reason(notice.status) }
         if (notice.project.isEmpty()) return NoticeLines(joined(heading, title), "", about)
         val isQuestion = notice.kind == "needs_input" && about.isNotEmpty()
-        return NoticeLines(shortName(notice.project), title, joined(if (isQuestion && showsStatus) "" else heading, about))
+        return NoticeLines(Texts.project(notice.project), title, joined(if (isQuestion && showsStatus) "" else heading, about))
     }
-
-    /** "shop" of "example/shop". */
-    fun shortName(project: String): String = project.trimEnd('/').substringAfterLast('/').ifEmpty { project }
 
     private fun joined(vararg parts: String) = parts.filter { it.isNotEmpty() }.joinToString(": ")
 }
@@ -64,7 +61,7 @@ object ProjectSign {
 
     /** "PA" of "example/personal-assistant", "SH" of "example/shop". */
     fun initialsOf(project: String): String {
-        val words = NoticeText.shortName(project).split(BETWEEN).filter { it.isNotEmpty() }
+        val words = Texts.project(project).split(BETWEEN).filter { it.isNotEmpty() }
         // Whole characters, also those outside of the basic plane.
         fun first(word: String, count: Int) = word.substring(0, word.offsetByCodePoints(0, minOf(count, word.codePointCount(0, word.length))))
         return when (words.size) {

@@ -370,7 +370,7 @@ private fun SessionSheet(
                     if (chosen == session.category.chosen) leave() else change(chosen)
                 }
                 SheetPart.Pills -> pills.forEach { owner ->
-                    MenuItem(owner.field.spoken(owner.name), null, board.isLive) { leave { onPill?.invoke(owner) } }
+                    MenuItem(owner.field.titled(owner.name), owner.name.takeIf { owner.field == Field.Project && owner.field.nameOf(it) != it }, board.isLive) { leave { onPill?.invoke(owner) } }
                 }
                 SheetPart.Menu -> {
                     if (session.isSetAside) {
@@ -459,7 +459,7 @@ private fun CategoryChoices(session: Session, board: BoardState, isEnabled: Bool
         choice(
             null,
             stringResource(R.string.category_default),
-            if (project.isEmpty()) default else stringResource(R.string.category_default_is, project, default),
+            if (project.isEmpty()) default else stringResource(R.string.category_default_is, Texts.project(project), default),
         )
     }
 }

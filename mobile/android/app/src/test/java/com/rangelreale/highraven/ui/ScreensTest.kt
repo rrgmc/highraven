@@ -233,10 +233,10 @@ class ScreensTest {
     @Test
     fun aGroupFolds() {
         showShell(ViewList.byProjectView("By project"))
-        text("example/shop").assertIsDisplayed()
+        text("shop").assertIsDisplayed()
         text("1 needs input").assertIsDisplayed()
         text("Add a search field").assertIsDisplayed()
-        text("example/shop").performClick()
+        text("shop").performClick()
         text("Add a search field").assertDoesNotExist()
         text("Write the install steps").assertIsDisplayed()
         compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Folded"))

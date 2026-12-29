@@ -130,6 +130,11 @@ data class ShownProgress(
 ) {
     enum class Source { Tasks, Report, Both }
 
+    /** Whether it says more than a text. The time left is one too, though it has no bar. */
+    val hasNumbers: Boolean get() = total > 0 || percent != null || secondsLeft != null
+
+    val hasBar: Boolean get() = steps.isNotEmpty() || percent != null
+
     val hasReport: Boolean get() = source != Source.Tasks
     val hasTasks: Boolean get() = source != Source.Report
 

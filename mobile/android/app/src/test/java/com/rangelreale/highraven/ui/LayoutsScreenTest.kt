@@ -207,7 +207,7 @@ class LayoutsScreenTest {
         }
         all("Agent state", SessionLook.Mark.entries, listOf("Label", "Colored circle")) { copy(state = it) }
         all("Work status", SessionLook.Mark.entries, listOf("Label", "Colored square")) { copy(status = it) }
-        all("Progress", SessionLook.Progress.entries, listOf("On a line of its own", "Only the count", "Hidden")) { copy(progress = it) }
+        all("Progress", SessionLook.Progress.entries, listOf("On a line of its own", "On its own line, without text", "Only the count", "Hidden")) { copy(progress = it) }
         all("Branches", SessionLook.Branches.entries, listOf("One line", "Up to 1", "Up to 2", "Up to 3", "Up to 5", "Hidden")) { copy(branches = it) }
         all("Pull requests", SessionLook.Pulls.entries, listOf("With their checks", "With checks unless all passed", "Only with a problem", "Summary in one line", "Hidden")) { copy(pulls = it) }
         all("Context size", SessionLook.Context.entries, listOf("Always", "Only from 80%", "Hidden")) { copy(context = it) }
@@ -233,11 +233,13 @@ class LayoutsScreenTest {
             assertEquals(name, false, of(mine))
             row(name).assertIsOff()
         }
+        row("Wide progress bars").assertIsOff().performClick().assertIsOn()
+        assertEquals(true, mine.wideBars)
     }
 
-    /** No choice waits for another one, also where nothing shows. */
+    /** The others wait for nothing, also where nothing shows. */
     @Test
-    fun noChoiceIsEverDisabled() {
+    fun onlyTheWidthOfTheBarsNeedsThem() {
         val hidden = SessionLook.Field.Hidden
         layouts = layouts.withLook(
             "mine",
@@ -249,7 +251,12 @@ class LayoutsScreenTest {
         )
         show()
         open("Mine")
-        compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Disabled)).assertCountEquals(0)
+        val disabled = SemanticsMatcher.keyIsDefined(SemanticsProperties.Disabled)
+        for ((choice, counts) in listOf("Only the count" to false, "On its own line, without text" to true, "On a line of its own" to true, "Hidden" to false)) {
+            choose("Progress", choice)
+            compose.onAllNodes(disabled).assertCountEquals(if (counts) 0 else 1)
+            row("Wide progress bars").assert(if (counts) !disabled else disabled)
+        }
     }
 
     /** It shows as in Full, and the file keeps its own until another is chosen. */

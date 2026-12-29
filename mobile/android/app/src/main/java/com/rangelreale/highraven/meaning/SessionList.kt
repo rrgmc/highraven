@@ -30,6 +30,7 @@ data class SessionList(
          * out of my way have "attention:" and the ID of their level.
          */
         val value: String,
+        /** A project goes by its short name, or by the text that I gave its pill. */
         val label: String,
         /** Of a category; empty otherwise. */
         val color: String,
@@ -43,13 +44,16 @@ data class SessionList(
     ) : Row {
         // No session's ID begins like this.
         override val key: String get() = "/$path"
+
+        /** For TalkBack, as a phone has no tooltips: also who owns a project. */
+        val fullName: String get() = if (level == GroupLevel.Project && value.isNotEmpty()) value else label
     }
 }
 
 /**
  * Which of the sessions show at [now], in which groups and in which order. The same rule as on the
  * desktop, which `tests/cases/view.json` compares. [categories] give the groups my own order, and
- * [attention] their names and order by the level.
+ * [attention] their names and order by the level. [looks] have the texts that I gave the projects.
  */
 fun sessionListOf(
     sessions: Collection<Session>,
@@ -59,11 +63,12 @@ fun sessionListOf(
     /** After the filter, and never saved with a view. */
     search: SessionSearch = SessionSearch(),
     attention: AttentionChoices = AttentionChoices(),
+    looks: PillLooks = PillLooks(),
 ): SessionList {
     val shown = sessions
         .filter { settings.letsIn(it, now) && search.matches(it) }
         .sortedWith(orderOf(settings, now))
-    val rows = groupRows(shown, categories, settings, attention) { session, depth -> SessionList.SessionRow(session, depth) }
+    val rows = groupRows(shown, categories, settings, attention, looks) { session, depth -> SessionList.SessionRow(session, depth) }
     return SessionList(rows, shown.size, shown.count { it.countsAsNeedingInput })
 }
 
@@ -76,6 +81,7 @@ internal fun groupRows(
     categories: Categories,
     settings: SessionListSettings,
     attention: AttentionChoices,
+    looks: PillLooks,
     rowOf: ((Session, depth: Int) -> SessionList.Row)?,
 ): List<SessionList.Row> {
     val categoryRanks = categories.categories.withIndex().associate { (index, category) -> category.id to index }
@@ -84,7 +90,7 @@ internal fun groupRows(
         val level = settings.group.getOrNull(depth) ?: return rowOf?.let { row -> sessions.map { row(it, depth) } }.orEmpty()
         return sessions
             .groupBy { valueOf(level, it) }
-            .map { (value, members) -> groupOf(level, value, members, depth, path, settings, attention) to members }
+            .map { (value, members) -> groupOf(level, value, members, depth, path, settings, attention, looks) to members }
             .sortedWith(groupOrder(level, categoryRanks, attention, needsInputFirst = rowOf != null))
             .flatMap { (row, members) ->
                 listOf(row) + if (row.isCollapsed) emptyList() else rowsOf(members, depth + 1, row.path)
@@ -185,9 +191,10 @@ internal fun valueOf(level: GroupLevel, session: Session): String = when (level)
     GroupLevel.Agent -> session.agent
 }
 
-private fun labelOf(level: GroupLevel, value: String, session: Session, attention: AttentionChoices): String = when (level) {
+private fun labelOf(level: GroupLevel, value: String, session: Session, attention: AttentionChoices, looks: PillLooks): String = when (level) {
     GroupLevel.Category -> value.ifEmpty { Texts.UNCATEGORIZED }
-    GroupLevel.Project -> value.ifEmpty { "(no project)" }
+    GroupLevel.Project ->
+        if (value.isEmpty()) "(no project)" else looks.of(level.wire, value).headingFor(Texts.project(value))
     GroupLevel.Machine -> value.ifEmpty { "(no machine)" }
     GroupLevel.Account -> value.ifEmpty { "(no account)" }
     GroupLevel.Status -> when {
@@ -223,13 +230,14 @@ private fun groupOf(
     outer: String,
     settings: SessionListSettings,
     attention: AttentionChoices,
+    looks: PillLooks,
 ): SessionList.GroupRow {
     val path = pathOf(outer, level, value)
     return SessionList.GroupRow(
         depth = depth,
         level = level,
         value = value,
-        label = labelOf(level, value, members.first(), attention),
+        label = labelOf(level, value, members.first(), attention, looks),
         color = if (level == GroupLevel.Category) members.first().category.color else "",
         path = path,
         count = members.size,

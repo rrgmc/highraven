@@ -1,5 +1,6 @@
 package com.rangelreale.highraven.meaning
 
+import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -42,5 +43,25 @@ class SessionCountsTest {
         assertEquals(listOf(2, 2), boxesInLines(4, 90, 300, 10))
         assertEquals(listOf(3, 2), boxesInLines(5, 90, 300, 10))
         assertEquals("one that is wider than the screen", listOf(1, 1), boxesInLines(2, 400, 300, 10))
+    }
+
+    /** Else they have whole names again, on more lines. */
+    @Test
+    fun boxesStayInOneLineWhileTheirNamesCanBeRead() {
+        assertEquals(listOf(4), boxesInLines(4, 140, 300, 10, cut = 67))
+        assertEquals(listOf(2, 2), boxesInLines(4, 140, 300, 10, cut = 68))
+        assertEquals(emptyList<Int>(), boxesInLines(0, 140, 300, 10, cut = 67))
+    }
+
+    @Test
+    fun aGroupHasItsShortNameAndTalkBackTheFullOne() {
+        val sessions = listOf(Session.fromJson(json("""{"id": "a", "state": "working", "project": "example/shop"}""")))
+        fun counts(looks: PillLooks) = sessionCountsOf(sessions, Categories(), SessionCountsSettings(), Instant.EPOCH, looks = looks)
+        val plain = counts(PillLooks())
+        assertEquals(listOf("shop", "shop · Working"), plain.groups.map(plain::nameOf))
+        assertEquals(listOf("example/shop", "example/shop · Working"), plain.groups.map(plain::fullNameOf))
+        val mine = counts(PillLooks().with(ChosenLook("project", "example/shop", PillLook(shows = PillLook.Shows.Text, text = "Web shop"))))
+        assertEquals("Web shop · Working", mine.nameOf(mine.groups.last()))
+        assertEquals("example/shop · Working", mine.fullNameOf(mine.groups.last()))
     }
 }

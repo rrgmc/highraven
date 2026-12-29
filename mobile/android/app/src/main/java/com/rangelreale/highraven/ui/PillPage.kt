@@ -106,13 +106,13 @@ private fun PillForm(owner: PillOwner, board: BoardState, onSave: suspend (Chose
         }
     }
     BackHandler(onBack = onBack)
-    // A short text that says nothing would show the full name.
+    // A text that says nothing would show the name.
     val canSave = board.isLive && !isSaving && (shows != Shows.Text || look.text.isNotEmpty())
     Page(
         stringResource(R.string.pill_title),
         onBack,
         actions = { TextButton(::save, enabled = canSave) { Text(stringResource(R.string.pill_save)) } },
-        subject = owner.field.spoken(owner.name),
+        subject = owner.field.titled(owner.name),
     ) { modifier ->
         Reading(modifier) {
             val trouble = when {
@@ -131,6 +131,8 @@ private fun PillForm(owner: PillOwner, board: BoardState, onSave: suspend (Chose
                 FieldPill(owner.field, owner.name, look)
                 if (isSaving) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
             }
+            // Who owns it tells two of the same name apart.
+            if (owner.field == Field.Project && owner.field.nameOf(owner.name) != owner.name) SmallText(owner.name, maxLines = 2)
             SmallText(stringResource(R.string.pill_scope, name), maxLines = Int.MAX_VALUE)
             IconChoice(owner, icon, onChoose = { isChoosing = true }, onOwn = { icon = "" })
             Column {
@@ -143,7 +145,7 @@ private fun PillForm(owner: PillOwner, board: BoardState, onSave: suspend (Chose
                             text,
                             { if (it.codePointCount(0, it.length) <= PillLook.MOST_TEXT) text = it },
                             Modifier.fillMaxWidth().padding(start = 36.dp, bottom = 8.dp),
-                            label = { Text(stringResource(R.string.pill_text)) },
+                            label = { Text(stringResource(R.string.pill_text, PillLook.MOST_TEXT)) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
                         )

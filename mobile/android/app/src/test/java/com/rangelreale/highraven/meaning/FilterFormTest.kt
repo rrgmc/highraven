@@ -33,6 +33,13 @@ class FilterFormTest {
     }
 
     @Test
+    fun projectsAreInTheOrderOfTheirShortNames() {
+        val projects = listOf("b/zebra", "z/api", "b/shop", "a/shop", "")
+        val some = FilterValues.from(projects.map { Session(id = it, project = it) }, categories)
+        assertEquals(listOf("", "z/api", "a/shop", "b/shop", "b/zebra"), some.texts(FilterField.Project))
+    }
+
+    @Test
     fun anOldProjectIsOnlyThereWhileItIsChosen() {
         val some = FilterValues.from(sessions, categories, oldProjects = setOf("Docs"))
         assertEquals(listOf("", "shop"), some.texts(FilterField.Project))
