@@ -172,6 +172,7 @@ public struct SavedView: Hashable, Sendable, Identifiable {
     public static let notifications = "notifications"
     public static let hours = "hours"
     public static let counts = "counts"
+    public static let usage = "usage"
 
     public var id: String
     public var name: String

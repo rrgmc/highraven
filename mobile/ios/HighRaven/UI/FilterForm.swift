@@ -12,13 +12,6 @@ enum FormTab: Hashable {
 /// The form of every type of view: its filter in two tabs, how things go and where, and after them a tab for
 /// what the type has of its own. Each tab has a scroll of its own.
 struct FilterForm<Own: View>: View {
-    /// When the values are other ones as a whole.
-    private struct Source: Hashable {
-        var collector: Fingerprint?
-        var isLive: Bool
-        var hasArchived: Bool
-    }
-
     let state: BoardState
     @Binding var filter: SessionFilter
     /// Of the sessions alone. It stands among the states.
@@ -46,21 +39,10 @@ struct FilterForm<Own: View>: View {
             }
             .id(chosen)
         }
-        .onChange(of: source, initial: true) {
-            let sessions = state.data.sessions + (state.data.archived ?? [])
-            let values = FilterValues(
-                sessions: sessions, categories: state.data.categories, attention: state.data.attention,
-                oldProjects: state.data.looks.map { oldProjects(sessions, looks: $0, now: .now) } ?? [])
-            if offered == nil { offered = OfferedValues(values, filter) } else { offered?.renew(values, filter) }
-        }
+        .modifier(OffersValues(state: state, filter: filter, offered: $offered))
     }
 
     private var isOnlyArchived: Bool { archived?.wrappedValue == .only }
-
-    private var source: Source {
-        Source(
-            collector: state.collector?.fingerprint, isLive: state.isLive, hasArchived: state.data.archived != nil)
-    }
 
     private func tab(_ tab: FormTab, _ title: String, isMarked: Bool = false) -> some View {
         TabButton(text: title, isShown: tab == chosen, mark: isMarked ? "Filters by something here" : nil) {
@@ -75,13 +57,7 @@ struct FilterForm<Own: View>: View {
         } footer: {
             Text("Tap a value to show only its sessions. Tap it again to leave them out.")
         }
-        if let offered {
-            ForEach(part.fields.filter { offered.offers($0, in: filter) }, id: \.self) { field in
-                FieldValues(
-                    field: field, values: offered.values(of: field, in: filter), data: state.data, filter: $filter,
-                    archived: field == .status ? archived : nil)
-            }
-        }
+        FilterFields(fields: part.fields, offered: offered, data: state.data, filter: $filter, archived: archived)
         if part == .state {
             Section {
                 Picker("Last active", selection: $filter.maxAge) {
@@ -97,6 +73,56 @@ struct FilterForm<Own: View>: View {
                 if isOnlyArchived { archived?.wrappedValue = .not }
             }
             .disabled(filter == SessionFilter() && !isOnlyArchived)
+        }
+    }
+}
+
+/// Works out what a form offers, for as long as it is open.
+struct OffersValues: ViewModifier {
+    /// When the values are other ones as a whole.
+    private struct Source: Hashable {
+        var collector: Fingerprint?
+        var isLive: Bool
+        var hasArchived: Bool
+    }
+
+    let state: BoardState
+    let filter: SessionFilter
+    /// Nil until the form is there.
+    @Binding var offered: OfferedValues?
+
+    func body(content: Content) -> some View {
+        content.onChange(of: source, initial: true) {
+            let sessions = state.data.sessions + (state.data.archived ?? [])
+            let values = FilterValues(
+                sessions: sessions, categories: state.data.categories, attention: state.data.attention,
+                oldProjects: state.data.looks.map { oldProjects(sessions, looks: $0, now: .now) } ?? [])
+            if offered == nil { offered = OfferedValues(values, filter) } else { offered?.renew(values, filter) }
+        }
+    }
+
+    private var source: Source {
+        Source(
+            collector: state.collector?.fingerprint, isLive: state.isLive, hasArchived: state.data.archived != nil)
+    }
+}
+
+/// Those of the fields that have something to choose, a section each.
+struct FilterFields: View {
+    let fields: [FilterField]
+    let offered: OfferedValues?
+    let data: BoardData
+    @Binding var filter: SessionFilter
+    /// Of the sessions alone. It stands among the work statuses.
+    var archived: Binding<Choice>?
+
+    var body: some View {
+        if let offered {
+            ForEach(fields.filter { offered.offers($0, in: filter) }, id: \.self) { field in
+                FieldValues(
+                    field: field, values: offered.values(of: field, in: filter), data: data, filter: $filter,
+                    archived: field == .status ? archived : nil)
+            }
         }
     }
 }

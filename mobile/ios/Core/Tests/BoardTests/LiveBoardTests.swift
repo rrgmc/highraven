@@ -97,10 +97,13 @@ import os
         stream.event("session", session(1, "One", #","archived": true"#))
         try await shows(board, "Two again", "Three")
         stream.event("categories", #"{"categories": [], "projects": {}}"#)
+        #expect(board.state.data.usage?.first?.limits.first?.used == 12)
+        stream.event("usage", #"{"usage": []}"#)
         stream.event("forges", #"{"troubles": []}"#)
         stream.event("accounts", #"{"accounts": [{"id": "b2", "name": "home"}, {"id": "a1", "name": "work"}]}"#)
         try await waitUntil("the accounts are there") { board.state.data.accounts.map(\.name) == ["home", "work"] }
         #expect(board.state.data.categories.categories.isEmpty && board.state.data.forgeTroubles.isEmpty)
+        #expect(board.state.data.usage == [])
         // What is for others, or only for a newer version, changes nothing.
         stream.event("settings")
         stream.event("later", "[1")

@@ -11,7 +11,7 @@ extension SampleBoard {
                 sessions: Session.list(from: read(busySessions)).map(withTotals),
                 categories: Categories(json: read(busyCategories)),
                 looks: PillLooks(json: read(busyLooks)),
-                attention: AttentionChoices(json: read(busyAttention))),
+                attention: AttentionChoices(json: read(busyAttention)), usage: someUsage),
             dataAt: now, isLoaded: true)
         state.notices.take(NoticeList(json: read(busyNotices)), now: now)
         return state
