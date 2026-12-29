@@ -79,6 +79,7 @@ import com.rangelreale.highraven.meaning.repoLines
 import com.rangelreale.highraven.meaning.reportedLeft
 import com.rangelreale.highraven.meaning.secondsLeft
 import com.rangelreale.highraven.meaning.shownProgress
+import com.rangelreale.highraven.meaning.tasksBar
 import com.rangelreale.highraven.meaning.summarySchedule
 import java.time.Duration
 import java.time.Instant
@@ -373,6 +374,7 @@ private fun Reported(session: Session, progress: Progress, now: Instant) {
 private fun Tasks(session: Session, now: Instant) {
     val title = if (session.tasksMayBeOutOfDate) R.string.tasks_title_old else R.string.tasks_title
     Section(stringResource(title, session.tasks.completed, session.tasks.size)) {
+        session.tasksBar(now)?.let { ProgressBars(it, BarsLook.Tasks, Modifier.fillMaxWidth().padding(bottom = 4.dp)) }
         session.tasks.forEach { TaskLine(it, isWorking = session.state == SessionState.Working, session.tasksMayBeOutOfDate, now) }
         val notes = listOfNotNull(
             if (session.tasksMayBeOutOfDate) stringResource(R.string.tasks_out_of_date, momentText(session.compactedAt, now)) else null,

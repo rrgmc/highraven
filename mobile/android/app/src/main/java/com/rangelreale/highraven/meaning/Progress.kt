@@ -232,6 +232,16 @@ fun Session.shownProgress(now: Instant): ShownProgress? {
     return shown.copy(secondsLeft = left, isLeftAtLeast = true)
 }
 
+/**
+ * The bar over its list of tasks in its details: that of the lists while it works, and a gray one when it stopped
+ * before the list was done. Null while a report shows, which has a bar of its own.
+ */
+fun Session.tasksBar(now: Instant): ShownProgress? = when {
+    reportToShow(now) != null -> null
+    hasUnfinishedTasks(now) -> shownTasks(null).copy(isOld = true)
+    else -> shownProgress(now)
+}
+
 private fun Session.listOrReport(now: Instant): ShownProgress? {
     // In another state the list says where it stopped, not what goes on.
     val step = tasks.current?.takeIf { state == SessionState.Working }
@@ -255,14 +265,14 @@ private fun Session.listOrReport(now: Instant): ShownProgress? {
     )
 }
 
-private fun Session.shownTasks(step: Task): ShownProgress = ShownProgress(
+private fun Session.shownTasks(step: Task?): ShownProgress = ShownProgress(
     source = ShownProgress.Source.Tasks,
     percent = tasks.completed * 100 / tasks.size,
     done = tasks.completed,
     total = tasks.size,
-    step = step.text,
+    step = step?.text.orEmpty(),
     isOld = tasksMayBeOutOfDate,
-    since = step.startedAt,
+    since = step?.startedAt,
     steps = if (tasks.size <= MOST_DRAWN_STEPS) tasks.map { it.status } else emptyList(),
 )
 
