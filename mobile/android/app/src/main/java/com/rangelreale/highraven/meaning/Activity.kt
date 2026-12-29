@@ -70,7 +70,7 @@ data class Activity(
     val repo: String = "",
     val tag: String = "",
     /** For a notice that tells of it. */
-    val status: SessionStatus = SessionStatus(),
+    val status: WorkStatus = WorkStatus(),
     /** What an entry in the background waits on. */
     val subagents: Int = 0,
     val waitPr: String = "",
@@ -102,7 +102,7 @@ data class Activity(
             pull = json.text("pull"),
             repo = json.text("repo"),
             tag = json.text("tag"),
-            status = SessionStatus.fromJson(json.obj("status")),
+            status = WorkStatus.fromJson(json.obj("status")),
             subagents = json.int("subagents"),
             waitPr = json.text("wait_pr"),
             background = json.flag("background"),

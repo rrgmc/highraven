@@ -181,11 +181,10 @@ private struct Header: View {
                 .accessibilityAddTraits(.isHeader)
             Flow {
                 StatusBadge(session: session)
-                // What its agent reported, where the status says something else.
-                if session.isStatusItsOwn {
+                // What its agent reported, for one that I set aside.
+                if session.isSetAside {
                     Badge(Texts.state(session), session.isLeftOut ? .neutral : Tone(session.state))
                 }
-                if let after = session.statusAfterWork { AfterWorkBadge(status: after) }
                 AttentionBadges(session: session)
                 if session.category.id != 0 { CategoryMark(category: session.category) }
             }
@@ -193,11 +192,9 @@ private struct Header: View {
             AttentionLines(session: session, moment: moment)
             let since = joined(moment.since(session.stateSince), session.backgroundText)
             if !since.isEmpty { Text(since).quiet(lines: 3) }
-            if let reason = session.status.troubleText ?? Texts.reason(session.status).nonEmpty {
-                Text(reason).font(.subheadline)
-            }
-            if let after = session.statusAfterWork?.afterWorkText(beside: session.status) {
-                Text(after).quiet(lines: nil)
+            // How its work stands is no part of the status, so only what it left is said here.
+            if let work = session.work, work.isLeft, let trouble = work.troubleText {
+                Text(trouble).font(.subheadline)
             }
             if session.isStuck { Text(session.stuckText(moment)).font(.subheadline) }
         }

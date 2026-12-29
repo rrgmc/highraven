@@ -230,19 +230,11 @@ import Testing
                 == "This is a guess: PreToolUse Bash at 11:56, and nothing after it for 80 s.")
     }
 
-    /// Only the first status says who is waited for.
-    @Test func explainsTheSecondStatus() throws {
-        let failed = SessionStatus(.pullBlocked, .checksFailed, pull: "https://github.com/a/b/pull/4")
-        #expect(
-            failed.afterWorkText(beside: SessionStatus(.needsYou))
-                == "A check of #4 failed. The session waits for you first.")
-        #expect(
-            failed.afterWorkText(beside: SessionStatus(.working))
-                == "A check of #4 failed. If it is still there a minute after the session stops, it becomes the session’s status."
-        )
-        let draft = SessionStatus(.yourTurn, .draft, pull: "https://github.com/a/b/pull/4")
-        #expect(draft.afterWorkText(beside: SessionStatus(.working)) == "#4 is a draft.")
-        #expect(SessionStatus(.idle).afterWorkText(beside: SessionStatus(.working)) == nil)
+    @Test func explainsWhatIsLeftOfTheWork() {
+        let failed = WorkStatus(.pullBlocked, .checksFailed, pull: "https://github.com/a/b/pull/4")
+        #expect(failed.troubleText == "A check of #4 failed.")
+        #expect(WorkStatus(.notLanded, .notPushed, branch: "cart").troubleText == "cart has work that is not pushed.")
+        #expect(WorkStatus(.merged).troubleText == nil)
     }
 
     @Test func countsTheChecks() {

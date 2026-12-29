@@ -42,8 +42,8 @@ class ViewListTest {
         list.load()
         assertEquals(listOf("Now", "By project", "Activity"), list.names)
         assertEquals(listOf("sessions", "sessions", "activity"), checkNotNull(list.state.value).views.map { it.type })
-        assertEquals(listOf("merged", "ended"), list.settings.filter.status.exclude)
-        assertEquals(listOf(GroupLevel.Status) to listOf("status=idle"), list.settings.group to list.settings.collapsed)
+        assertEquals(listOf("ended"), list.settings.filter.status.exclude)
+        assertEquals(listOf(GroupLevel.Status) to listOf("status=finished", "status=idle"), list.settings.group to list.settings.collapsed)
         val settings = SessionListSettings.fromJson(checkNotNull(list.state.value).views[1].settings)
         assertEquals(listOf("ended"), settings.filter.state.exclude)
         assertEquals(listOf(GroupLevel.Project), settings.group)
@@ -57,7 +57,7 @@ class ViewListTest {
     fun keepsWhatIsCollapsed() = runBlocking {
         val list = loaded()
         assertTrue(list.fold("project=a"))
-        assertEquals(listOf("status=idle", "project=a"), loaded().settings.collapsed)
+        assertEquals(listOf("status=finished", "status=idle", "project=a"), loaded().settings.collapsed)
         assertEquals("Now", loaded().first.name)
     }
 
@@ -84,7 +84,7 @@ class ViewListTest {
         val list = loaded()
         assertEquals("Now", list.first.name)
         assertFalse(list.fold("project=a"))
-        assertEquals(listOf("status=idle", "project=a"), list.settings.collapsed)
+        assertEquals(listOf("status=finished", "status=idle", "project=a"), list.settings.collapsed)
         assertEquals(newer, file.readText())
     }
 
@@ -97,7 +97,7 @@ class ViewListTest {
             assertEquals(broken, "Now", list.first.name)
             assertEquals("only looking changes nothing", broken, file.readText())
             assertTrue(broken, list.fold("project=a"))
-            assertEquals(broken, listOf("status=idle", "project=a"), loaded().settings.collapsed)
+            assertEquals(broken, listOf("status=finished", "status=idle", "project=a"), loaded().settings.collapsed)
             assertEquals(broken, File(folder.root, "views.json.broken").readText())
         }
     }
@@ -127,6 +127,6 @@ class ViewListTest {
     fun saysWhenItCannotBeStored() = runBlocking {
         val list = list(File(folder.newFile("not-a-folder"), "views.json")).also { it.load() }
         assertFalse(list.fold("project=a"))
-        assertEquals(listOf("status=idle", "project=a"), list.settings.collapsed)
+        assertEquals(listOf("status=finished", "status=idle", "project=a"), list.settings.collapsed)
     }
 }

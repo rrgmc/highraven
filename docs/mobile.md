@@ -123,8 +123,8 @@ A layout says which parts of a session show in a list, and how, as [on the deskt
 
 What needs me first, for a quick look. It is an ordinary view of the sessions, which can be changed, moved and deleted. It begins with these settings:
 
-- **The filter** leaves out the merged and the ended sessions.
-- **The groups** are the statuses, in the [desktop's order](design.md#panel-settings): what needs me is at the top. **Idle** is folded.
+- **The filter** leaves out the ended sessions.
+- **The groups** are the statuses, in the [desktop's order](design.md#panel-settings): what needs me is at the top. **Finished** and **Idle** are folded.
 - **It is the first tab of a new installation.** Deleted, it stays away.
 
 ## Screens
@@ -183,7 +183,7 @@ Built on iOS:
 
 What the [desktop's row](design.md#a-sessions-line) has, in the order of its narrow form. The third of these is at the end of the first line, before the age, where all of it fits there, which is most often with [symbols](#session-layouts) in place of labels or pills without a text:
 
-1. the status and the age, with [the second one](design.md#a-sessions-line) as a badge with an outline beside it, and below them the title, which so has the whole width. A guessed wait has a broken outline;
+1. the [status](protocol.md#status) and the age, and below them the title, which so has the whole width. A guessed wait has a broken outline;
 2. [why it failed](design.md#a-sessions-line), when its agent says so, or the question, when the session waits on one, else [how far it is](protocol.md#progress) with a bar of a piece for each step, the count, the time left ("~45 min left", "~45 min left after !123 merges" during [an open wait](protocol.md#progress), or ">28 min left" when only the checks of a pull request tell) and the step, with the percentage and the time left semibold, else the summary, at most two lines, but up to four for a question that waits for me. The summary stays under what the session reported. This line and the last ones start with [the desktop's icon](design.md#a-sessions-line) for what they are about, but those of a question and of a failure are rings, not filled. A failure is red. No layout hides a failure or a question;
 3. the project, account and machine that the groups don't name, in this order, as pills in the desktop's colors and with its icons, the category, and the context size as a pie with its percentage. The tokens are in the details. A [layout](#what-the-built-in-layouts-show) can add the agent, whose pill says its short name, such as "claude";
 4. the [most important](design.md#the-order-of-repositories) repository's pull request and checks, with "+2" for the others, or a line for each branch, up to a number of them. Then those with a problem come first, each with what is wrong ("#21 conflict"), and the last line ends with "+5 more", or in red "+5 more, 2 with a problem". [Old pull requests](design.md#a-sessions-line) are left out as they are there.
@@ -214,7 +214,7 @@ Their values were chosen on pictures of a busy day on a phone and a tablet, and 
 
 - **Compact has fewer pills than the desktop's.** With all four, most rows needed a line for the pills alone, and Compact was hardly shorter than Full. With two, they fit beside the symbols, so most sessions without a pull request have two lines.
 - **Compact sums up the pull requests,** as the desktop's does (December 2026). Before, it showed only one with a problem. On the pictures the list got 7% longer, as sessions with healthy pull requests have a line more. In return each says how far its checks are and when it is approved. A session with a problem in its checks has a line less.
-- **Calm leaves the pull requests out,** as the status says in words when one is blocked.
+- **Calm leaves the pull requests out,** as it is for what each session is doing. A failed check still has its badge.
 - **Pull requests keeps five lines,** as a session with so many branches is what it is for. Most have one.
 - **There are no stripes and no highlight at first.** A line between the rows parts them already, and the shade is close to that of the groups' headings, which are never far from it on a phone.
 
@@ -551,7 +551,7 @@ What other work leaves for the app is in the bullets `- ios:` of `untested.d/`.
 
    **Built** (December 2026): what shows and what is settled is in `Core`, as `NoticeDesk`, `NoticeMemory` (`notices.json`) and `isSettled`. The app has `SystemNotices`, which is all that asks the system, and the pages for the question, the notifications and the licenses. It was tried in the simulator of an iPhone with iOS 27.0, against an invented collector: the question after the first pairing and not after the second, a notice over Now and over another session, one that takes the place of the one before, and one that goes when its matter is settled, also while the app was away. A notice and a link opened the right session with the app open and closed, one of another collector offered to show that one, and bad links did nothing. On a real iPad with iPadOS 17, **Open the settings** led to the app's page. A notice first came there without a banner while the app was open, and a list froze after a touch: [both were faults with that version](platforms.md#ios). With both mended, the banner of a real question showed over the open app, and its row went on once it was answered on the computer. ntfy's own app was not tried.
    - **The desk does one thing after the other:** it shows what came, and then takes back what is settled, at most once a second. So nothing is taken back while a newer notice takes its place.
-   - **A failed check that no status tells of** stays until a newer notice, the session's end or the next start of the app: one of a tag, or one that is not required. Without that it would go in the moment it comes, as the status is the only sign that a trouble is over.
+   - **A failed check that the session's [work](protocol.md#work) does not tell of** stays until a newer notice, the session's end or the next start of the app: one of a tag, or one that is not required. Without that it would go in the moment it comes, as the work is the only sign that a trouble is over.
    - **A tap can come before the app has started,** or just before it is in front. `SystemNotices` keeps it until the app can open the session, and coming back after a long time does not close that session again.
    - **A link is untrusted,** as any app and any web page can open one. It opens the details of a session and does nothing else, and nothing at all while a pairing runs. `OpenedLink` refuses an ID that is too long, or that has control characters in it, and the ID is one part of a path, whatever is in it. The link names no collector, so it means the one that shows.
    - **A device that was paired before this version** is not asked. The permission is under **Collectors > Notifications**.

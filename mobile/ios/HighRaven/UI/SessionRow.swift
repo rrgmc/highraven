@@ -121,7 +121,6 @@ struct SessionRow: View {
         RowLines {
             Flow {
                 StatusBadge(session: session, look: look)
-                if let after = session.statusAfterWork { AfterWorkBadge(status: after, look: look) }
                 AttentionBadges(session: session)
                 CountBadge(session: session, progress: look.progress, moment: moment)
                 AttentionIcons(session: session, moment: moment)
@@ -165,9 +164,9 @@ struct SessionRow: View {
     }
 
     private var isBlocked: Bool {
-        if session.status.kind == .pullBlocked { return true }
-        // Not while a failed check waits beside the work: the session may fix it.
-        return session.forge.hasFailingChecks && session.statusAfterWork?.kind != .pullBlocked
+        // Not while the session goes on, as it may see to it.
+        if let work = session.work, work.kind == .pullBlocked { return work.isLeft }
+        return session.forge.hasFailingChecks
     }
 }
 

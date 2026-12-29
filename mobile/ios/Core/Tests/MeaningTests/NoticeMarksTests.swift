@@ -10,10 +10,10 @@ import Testing
         Notice(id: id, kind: kind, time: time ?? now, sessionId: session)
     }
 
-    private func session(_ state: SessionState, _ status: StatusKind = .unknown) -> Session {
+    private func session(_ state: SessionState, _ work: WorkKind? = nil) -> Session {
         changed(Session(id: "claude:1")) {
             $0.state = state
-            $0.status = SessionStatus(status)
+            $0.work = work.map { WorkStatus($0) }
         }
     }
 

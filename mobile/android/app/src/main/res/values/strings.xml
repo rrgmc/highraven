@@ -47,9 +47,6 @@
     <string name="open_app_account">Open in %1$s (%2$s)</string>
     <string name="open_browser">Open in the browser</string>
     <string name="cannot_open">This device has no app that opens %s</string>
-    <string name="after_work_spoken">Beside that: %s</string>
-    <string name="after_work_text">%s If it is still there a minute after the session stops, it becomes the session’s status.</string>
-    <string name="after_work_waits">%s The session waits for you first.</string>
     <string name="tag_stuck">Possibly stuck</string>
     <string name="tag_checks_failing">Checks failing</string>
     <string name="tag_stale">Stale</string>
@@ -68,8 +65,6 @@
     <string name="trouble_changes">Changes were requested on %s.</string>
     <string name="trouble_blocked">%s is blocked.</string>
     <string name="trouble_ready">%s is ready to merge.</string>
-    <string name="trouble_draft">%s is a draft.</string>
-    <string name="trouble_open">%s has no check that passed.</string>
     <string name="trouble_not_pushed">%s has work that is not pushed.</string>
     <string name="trouble_no_pull">%s has work that no pull request has.</string>
     <string name="project_spoken">Project: %s</string>

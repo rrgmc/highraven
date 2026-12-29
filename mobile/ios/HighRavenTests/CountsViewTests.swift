@@ -27,8 +27,8 @@ extension WindowTests {
             (settings.look, settings.centered) = (look, isCentered)
             let said = try await Spoken.text(of: view(parts(settings)))
             for text in [
-                "example/shop: 2 sessions, 1 needs input", "example/shop · Needs input: 1 session, 1 needs input",
-                "example/shop · Working: 1 session", "example/docs · Idle: 1 session",
+                "example/shop: 2 sessions, 1 needs input", "example/shop · Needs you: 1 session, 1 needs input",
+                "example/shop · Working: 1 session", "example/docs · Finished: 1 session",
             ] {
                 #expect(said.contains(text), "\(said)")
             }
@@ -49,7 +49,7 @@ extension WindowTests {
                 #expect(!Spoken.text(in: window).contains("Add a search field"))
                 #expect(parts.look.openGroups["counts"]?.name == "shop · Working")
                 #expect(Spoken.element("example/shop · Working", in: window)?.accessibilityActivate() == true)
-                try await waitUntil("the counts are back") { Spoken.element("example/docs · Idle", in: window) != nil }
+                try await waitUntil("the counts are back") { Spoken.element("example/docs · Finished", in: window) != nil }
                 #expect(parts.look.openGroups.isEmpty)
             }
         }

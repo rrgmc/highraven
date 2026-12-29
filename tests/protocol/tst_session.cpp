@@ -103,7 +103,8 @@ void SessionTest::sessionsGoBothWays()
         "cache":{"until":"2026-12-18T11:30:00.000Z","tokens":5000},"claude":{"remote_control":true},
         "open":{"web":"https://claude.ai/code/session_01AB","app":"claude://claude.ai/code/session_01AB",
                 "local":"claude://claude.ai/epitaxy/local_1a-2b"},
-        "status":{"kind":"not_landed","reason":"no_pr","branch":"cart"},
+        "status":{"kind":"needs_you"},
+        "work":{"kind":"not_landed","reason":"no_pr","branch":"cart","left":true},
         "tasks":[{"text":"Look","status":"completed"},
                  {"text":"Build","status":"in_progress","started_at":"2026-12-18T10:29:30.000Z"},
                  {"text":"Test","status":"pending"}],
@@ -293,19 +294,20 @@ void SessionTest::narrowsAFilter()
     QTEST(a.narrowedBy(b).matches(session, session.state, session.lastEventAt), "matches");
     QTEST(b.narrowedBy(a).matches(session, session.state, session.lastEventAt), "matches");
 
-    // Idle and finished are one state, and the shorter age counts.
-    SessionFilter idle;
-    idle.state.include = {u"idle"_s};
-    idle.maxAge = 60s;
+    // Idle and finished are two states, and the shorter age counts.
+    SessionFilter resting;
+    resting.state.include = {u"idle"_s, u"finished"_s};
+    resting.maxAge = 60s;
     SessionFilter finished;
     finished.state.include = {u"finished"_s};
     QVERIFY(
-        idle.narrowedBy(finished).matches(session, SessionState::Finished, session.lastEventAt));
-    QVERIFY(finished.narrowedBy(idle).matches(session, SessionState::Idle, session.lastEventAt));
-    QCOMPARE(finished.narrowedBy(idle).maxAge, 60s);
+        resting.narrowedBy(finished).matches(session, SessionState::Finished, session.lastEventAt));
+    QVERIFY(
+        !finished.narrowedBy(resting).matches(session, SessionState::Idle, session.lastEventAt));
+    QCOMPARE(finished.narrowedBy(resting).maxAge, 60s);
     finished.maxAge = 90s;
-    QCOMPARE(finished.narrowedBy(idle).maxAge, 60s);
-    QCOMPARE(idle.narrowedBy(finished).maxAge, 60s);
+    QCOMPARE(finished.narrowedBy(resting).maxAge, 60s);
+    QCOMPARE(resting.narrowedBy(finished).maxAge, 60s);
 }
 
 QTEST_GUILESS_MAIN(SessionTest)

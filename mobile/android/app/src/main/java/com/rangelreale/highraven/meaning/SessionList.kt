@@ -144,7 +144,7 @@ private fun eitherWay(order: SessionOrder, reversed: Boolean): Comparator<Sessio
 
 private fun finishedRank(session: Session, place: FinishedPlace): Int = when (session.status.kind) {
     // There is nothing left to do in it, for me or for the agent.
-    StatusKind.ReadyToArchive, StatusKind.Merged, StatusKind.Idle, StatusKind.Ended -> when (place) {
+    StatusKind.Finished, StatusKind.Idle, StatusKind.Ended -> when (place) {
         FinishedPlace.ByStatus -> 0
         FinishedPlace.First -> -1
         FinishedPlace.Last -> 1
@@ -186,7 +186,7 @@ internal fun valueOf(level: GroupLevel, session: Session): String = when (level)
         session.isApart -> "attention:" + session.attention?.level
         else -> session.status.kind.wire
     }
-    GroupLevel.State -> session.state.asSeen.wire
+    GroupLevel.State -> session.state.wire
     GroupLevel.Attention -> session.attention?.level.orEmpty()
     GroupLevel.Agent -> session.agent
 }
@@ -268,7 +268,7 @@ private fun groupOrder(
             { (_, members) -> members.first().let { if (it.isApart) StatusKind.SetAside else it.status.kind } },
             { (_, members) -> members.first().isApart },
         )
-        GroupLevel.State -> compareBy { (_, members) -> stateRank(members.first().state.asSeen) }
+        GroupLevel.State -> compareBy { (_, members) -> stateRank(members.first().state) }
         // In the order of the menu, and one that is not in it last.
         GroupLevel.Attention -> compareBy { (_, members) ->
             val at = attention.levels.indexOf(attention.levelOf(members.first().attention))

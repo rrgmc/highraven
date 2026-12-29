@@ -721,7 +721,7 @@ Session Board::described(const Member &member, Time now) const
     session.seenUntil = seenUntil(member);
     session.times = member.timeline.timesIn(kNoTime, now);
     session.tasksRest = member.timeline.tasksRest();
-    addShownStatus(session, member);
+    addStatus(session, member);
     return session;
 }
 
@@ -737,27 +737,18 @@ void Board::addStatus(Session &session, const Member &member) const
     const Time time = now();
     if (m_forges)
         session.forge = m_forges->statusOf(session);
-    SessionStatuses statuses = statusesOf(session, time, m_settings.rules.prAfterWork);
-    session.status = statuses.status;
-    session.statusAfterWork = std::move(statuses.afterWork);
+    session.status = statusOf(session);
+    session.work = workOf(session, time, m_settings.rules.prAfterWork);
     session.wait = waitOf(member, time);
     const bool isAside =
         session.wait == member.asideWait ||
         (levelOf(member).open == AttentionLevel::Open::SetAside && isLeftOut(member, session.wait));
     if (!session.wait.isEmpty() && isAside)
-        session.status = {SessionStatus::Kind::SetAside, SessionStatus::Reason::None, {}, {}};
+        session.status = {SessionStatus::Kind::SetAside};
 }
 
-void Board::addShownStatus(Session &session, const Member &member) const
-{
-    addStatus(session, member);
-    if (session.status.kind == SessionStatus::Kind::Merged &&
-        hasSwitch(member, &AttentionSwitch::isMergeNews))
-        session.status = statusWithNewMerges(session);
-}
-
-// A trouble of its pull requests or its branch, which waited since the session stopped, is the
-// status from then on. Nothing is logged for it: it is read from the clock, as a stuck spell is.
+// What its pull requests or its branch wait for counts as left once the session has stopped for a
+// while. Nothing is logged for it: it is read from the clock, as a stuck spell is.
 bool Board::isGraceOver(const Session &session, Time from, Time to) const
 {
     if (!isSet(from) ||
@@ -774,14 +765,14 @@ bool Board::isGraceOver(const Session &session, Time from, Time to) const
     Session withForge = session;
     if (m_forges)
         withForge.forge = m_forges->statusOf(withForge);
-    return statusesOf(withForge, from, grace).status != statusesOf(withForge, to, grace).status;
+    return workOf(withForge, from, grace) != workOf(withForge, to, grace);
 }
 
 Session Board::filterable(const Member &member, const SessionFilter &filter, Time now) const
 {
     Session session = labeled(member);
     if (!filter.status.isEmpty())
-        addShownStatus(session, member);
+        addStatus(session, member);
     if (!filter.active.isEmpty())
         session.stale = isStale(member, now);
     return session;
@@ -2402,9 +2393,9 @@ bool Board::isDue(Member &member, const Session &session, Time now)
     const Time polledAt = lastPolled(session);
     std::optional<Standing> &standing = member.standing;
     if (!standing || standing->news != news) {
-        // Work without a pull request is the status only after a rest, which counts as a part of
-        // its delay.
-        const bool hasRested = session.status.kind == SessionStatus::Kind::NotLanded &&
+        // Work without a pull request is left only after a rest, which counts as a part of its
+        // delay.
+        const bool hasRested = session.work && session.work->kind == WorkStatus::Kind::NotLanded &&
                                session.state != SessionState::Ended;
         const std::chrono::milliseconds rest = hasRested ? kNotLandedAfter : 0min;
         const bool isNews =
@@ -2417,7 +2408,8 @@ bool Board::isDue(Member &member, const Session &session, Time now)
     const NoticeRules &rules = m_settings.notices;
     // Its own notice told of the check.
     const bool isToldAlready = noticeWay(member, u"ci_failed"_s) == NoticeWay::Tell &&
-                               session.status.reason == SessionStatus::Reason::ChecksFailed;
+                               session.work &&
+                               session.work->reason == WorkStatus::Reason::ChecksFailed;
     return noticeWay(member, news->kind) == NoticeWay::Tell && !isToldAlready &&
            now - standing->since >= rules.afterFor(news->kind);
 }
@@ -2447,7 +2439,7 @@ void Board::tellStatuses(Time now)
         Store::Transaction transaction(m_store);
         const bool isFirst = m_toldStatuses.remember(id, news->kind, news->subject, now);
         Notice notice = noticeOf(session, news->kind, now);
-        notice.status = session.status;
+        notice.status = session.work.value_or(WorkStatus());
         notice.waitEventId = news->kind + u':' + news->subject;
         if (isFirst && !isOld)
             notice.id = m_store.addNotice(notice, mustPhonesWait());

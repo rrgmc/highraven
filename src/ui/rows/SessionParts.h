@@ -112,11 +112,11 @@ public:
     // the default level.
     static QString attentionToolTip(const Session &session, const AttentionChoices &choices,
                                     Time now);
-    // Its status, "PR blocked" in its color, or "May need you" in a broken outline. Then the state
-    // that the agent reported, when that says something else: a badge, or only a dot. What `look`
-    // asks for is a symbol alone, or nothing. A status that says the same as the state counts as
-    // the state, but shows as the status where the state is hidden, and as a label beside a state
-    // that is a symbol. Symbols go before labels, and the state's before all.
+    // Its status in its color, such as "Finished", or "May need you" in a broken outline. For one
+    // that I set aside, then also the state that the agent reported: a badge, or only a dot. What
+    // `look` asks for is a symbol alone, or nothing. Any other status counts as the state, but
+    // shows as the status where the state is hidden, and as a label beside a state that is a
+    // symbol. Symbols go before labels, and the state's before all.
     enum class AgentState { Badge, Dot };
     // Which of them, where they are on two lines. A status that is left out, as the state says the
     // same, is on neither.
@@ -127,30 +127,19 @@ public:
                           Marks marks = Marks::Both);
     // Whether it does something now, as far as is known.
     static bool isBusy(const Session &session);
-    // The trouble of its pull requests that waits beside the status while it is at work
-    // (Session::statusAfterWork): a badge in an outline of its color, or the outline of a square.
-    static void addAfterWork(RowLine &line, const Session &session, Time now, AgentState state,
-                             const SymbolLook &look = {});
     static QColor statusColor(const Session &session);
-    // A circle when the status says only the state, else a square.
+    // A circle, or a square for one that I set aside, whose state says more.
     static Symbol statusSymbol(const Session &session);
-    // Whether the red edge of a blocked pull request is drawn: only when that is the status.
+    // Whether the red edge of a blocked pull request is drawn: only once the session left it so.
     static bool isBlocked(const Session &session);
 
-    // The status with its reason, and the state that the agent reported.
+    // How long it is so, and what its pull requests or branch wait for since it stopped.
     static QString statusToolTip(const Session &session, Time now);
-    // What the trouble is and why it waits: "#123 has a conflict. The session is still at work and
-    // may fix it. …"
-    static QString afterWorkToolTip(const Session &session, Time now);
-    // "#123 has a conflict.": what a pull request or a branch waits for. Empty for any other
-    // status.
-    static QString troubleText(const SessionStatus &status);
-    // Of a trouble that is the status: "#123 has a conflict. The session stopped 3 min ago and
-    // left it." Empty otherwise.
-    static QString leftToolTip(const Session &session, Time now);
-    // Of an idle session: "Idle for 25 min, since its last reply at 14:02 (worked 40 min)", or
-    // "Opened 5 min ago, no prompt yet".
-    static QString idleToolTip(const Session &session, Time now);
+    // "#123 has a conflict.": what a pull request or a branch waits for. Empty for a merged one.
+    static QString troubleText(const WorkStatus &work);
+    // Of a session that rests: "Finished 25 min ago, at 14:02 (worked 40 min)", or "Opened 5 min
+    // ago, no prompt yet".
+    static QString restToolTip(const Session &session, Time now);
     // What it asks, in one line, and with the answers to choose from. Empty for an approval.
     static QString askedLine(const Needs &needs);
     static QString askedInFull(const Needs &needs);

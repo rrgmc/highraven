@@ -149,7 +149,7 @@ class FeedViewsTest {
         compose.onNode(hasText("Yesterday") and isHeading()).assertIsDisplayed()
         // TalkBack reads a line as a whole, and says what a tap does.
         val line = compose.onNode(hasText("Add a cart") and hasClickAction())
-        line.assertTextContains("Idle after 2 min").assertTextContains("shop").assertTextContains("00:12")
+        line.assertTextContains("Finished after 2 min").assertTextContains("shop").assertTextContains("00:12")
         assertEquals("Open the details", line.fetchSemanticsNode().config[SemanticsActions.OnClick].label)
         compose.onAllNodesWithText("Working", substring = true).assertCountEquals(0)
         compose.onNodeWithText("(no title)").assertIsDisplayed()

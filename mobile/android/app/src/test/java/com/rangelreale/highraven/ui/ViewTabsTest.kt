@@ -413,7 +413,7 @@ class ViewTabsTest {
         says("Left out", "3 sessions")
         // With the others they are no filter, so they stay.
         row("Hidden").performClick()
-        row("Error").performClick()
+        row("Set aside").performClick()
         row("Clear the filter").performClick()
         says("Not filtered", "4 sessions")
 
@@ -458,7 +458,7 @@ class ViewTabsTest {
         )
         choose("Sort by", "Finishes soonest")
         row("Then by").assertExists()
-        compose.onAllNodesWithText("Finished").assertCountEquals(0)
+        compose.onAllNodes(hasText("Finished") and hasText("Last")).assertCountEquals(0)
         row("Needs input first").assertIsOn().performClick()
         assertEquals(false to SessionOrder.Finish, settings(0).needsInputFirst to settings(0).order)
         row("Favorites first").performScrollTo().assertIsOff().performClick()

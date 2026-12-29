@@ -22,10 +22,10 @@ fun isSettled(kind: String, session: String, waiting: Waiting): Boolean =
  */
 fun isSettled(kind: String, session: Session?): Boolean {
     if (session == null) return true
-    fun isNoMore(what: StatusKind) = when (session.status.kind) {
-        // A question comes before a pull request, which may be as it was behind it.
-        what, StatusKind.NeedsYou, StatusKind.SetAside, StatusKind.Unknown -> false
-        else -> session.statusAfterWork?.kind != what
+    fun isNoMore(what: WorkKind) = when (session.state) {
+        // It says nothing of its work without a pull request while it asks something.
+        SessionState.NeedsInput, SessionState.Error, SessionState.Unknown -> false
+        else -> session.work?.kind != what
     }
     // I put off what it waits for, or its level leaves it out: it notifies again when it may need me
     // for something else.
@@ -35,9 +35,9 @@ fun isSettled(kind: String, session: Session?): Boolean {
             session.state != SessionState.NeedsInput && !session.asksMeanwhile && !session.stillAsks
         "error" -> session.state != SessionState.Error
         "stuck" -> !session.isStuck
-        "ci_failed", "pr_blocked" -> isNoMore(StatusKind.PullBlocked)
-        "ready_to_merge" -> isNoMore(StatusKind.ReadyToMerge)
-        "not_landed" -> isNoMore(StatusKind.NotLanded)
+        "ci_failed", "pr_blocked" -> isNoMore(WorkKind.PullBlocked)
+        "ready_to_merge" -> isNoMore(WorkKind.ReadyToMerge)
+        "not_landed" -> isNoMore(WorkKind.NotLanded)
         else -> false
     }
 }

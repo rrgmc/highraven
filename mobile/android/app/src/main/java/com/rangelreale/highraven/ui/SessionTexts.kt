@@ -12,10 +12,10 @@ import com.rangelreale.highraven.meaning.CategorySource
 import com.rangelreale.highraven.meaning.LinkKind
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionState
-import com.rangelreale.highraven.meaning.SessionStatus
-import com.rangelreale.highraven.meaning.StatusKind
-import com.rangelreale.highraven.meaning.StatusReason
 import com.rangelreale.highraven.meaning.Texts
+import com.rangelreale.highraven.meaning.WorkKind
+import com.rangelreale.highraven.meaning.WorkReason
+import com.rangelreale.highraven.meaning.WorkStatus
 import com.rangelreale.highraven.meaning.accountToOpenWith
 import com.rangelreale.highraven.meaning.mayOpen
 import com.rangelreale.highraven.system.AgentNotices
@@ -75,26 +75,23 @@ internal fun askText(session: Session, now: Instant): String? {
 internal fun answersOf(session: Session): List<String> =
     session.needs?.options.orEmpty().takeIf { session.state == SessionState.NeedsInput || session.asksMeanwhile }.orEmpty()
 
-/** What is left to do about a pull request or a branch. Null for a status without a trouble. */
+/** What is left to do about a pull request or a branch. Null for a merged one. */
 @Composable
-internal fun troubleText(status: SessionStatus): String? {
-    val text = when (status.kind) {
-        StatusKind.PullBlocked -> when (status.reason) {
-            StatusReason.ChecksFailed -> R.string.trouble_checks
-            StatusReason.Conflict -> R.string.trouble_conflict
-            StatusReason.ChangesRequested -> R.string.trouble_changes
+internal fun troubleText(work: WorkStatus): String? {
+    val text = when (work.kind) {
+        WorkKind.PullBlocked -> when (work.reason) {
+            WorkReason.ChecksFailed -> R.string.trouble_checks
+            WorkReason.Conflict -> R.string.trouble_conflict
+            WorkReason.ChangesRequested -> R.string.trouble_changes
             else -> R.string.trouble_blocked
         }
-        StatusKind.ReadyToMerge -> R.string.trouble_ready
-        StatusKind.YourTurn -> if (status.reason == StatusReason.Draft) R.string.trouble_draft else R.string.trouble_open
-        StatusKind.NotLanded ->
-            if (status.reason == StatusReason.NotPushed) R.string.trouble_not_pushed else R.string.trouble_no_pull
-        else -> return null
+        WorkKind.ReadyToMerge -> R.string.trouble_ready
+        WorkKind.NotLanded ->
+            if (work.reason == WorkReason.NotPushed) R.string.trouble_not_pushed else R.string.trouble_no_pull
+        WorkKind.Merged, WorkKind.Unknown -> return null
     }
-    return stringResource(text, if (status.kind == StatusKind.NotLanded) status.branch else "#" + pullNumber(status))
+    return stringResource(text, if (work.kind == WorkKind.NotLanded) work.branch else "#" + work.pull.substringAfterLast('/'))
 }
-
-internal fun pullNumber(status: SessionStatus): String = status.pull.substringAfterLast('/')
 
 /** "Open in Claude", with the account where there are several. */
 @Composable

@@ -148,9 +148,9 @@ class SessionRowTest {
         for (state in Mark.entries) {
             for (status in Mark.entries) {
                 val look = SessionLook(state = state, status = status)
-                has(said("claude:keys", look), "PR blocked")
+                has(said("claude:keys", look), "Finished")
                 has(said("claude:tests", look), "Working")
-                has(said("claude:search", look), "Needs input", "Beside that")
+                has(said("claude:search", look), "Needs you")
             }
         }
     }
