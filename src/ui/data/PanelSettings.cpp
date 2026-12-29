@@ -435,6 +435,7 @@ SessionCountsSettings SessionCountsSettings::fromJson(const QJsonObject &json)
         settings.group = levelsAt(json, "group"_L1);
     settings.view =
         fromText(kCountsViews, json.value("view"_L1).toString()).value_or(settings.view);
+    settings.centered = json.value("centered"_L1).toBool();
     settings.archived = json.value("archived"_L1).toBool();
     settings.onlyArchived = settings.archived && json.value("archived_only"_L1).toBool();
     return settings;
@@ -447,6 +448,7 @@ QJsonObject SessionCountsSettings::toJson() const
     putUnless(json, kFilterFromKey, filterFrom, QString());
     json.insert("group"_L1, highraven::toJson(group));
     putUnless(json, "view"_L1, toText(view), toText(CountsView::Boxes));
+    putUnless(json, "centered"_L1, centered, false);
     putUnless(json, "archived"_L1, archived, false);
     putUnless(json, "archived_only"_L1, archived && onlyArchived, false);
     return json;

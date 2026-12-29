@@ -41,6 +41,7 @@ void SessionCountsPanel::setSettings(const QJsonObject &settings)
 {
     m_settings = SessionCountsSettings::fromJson(settings);
     m_board->setView(m_settings.view);
+    m_board->setCentered(m_settings.centered);
     m_counts->setGroup(m_settings.group);
     takeFilter();
 }

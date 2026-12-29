@@ -329,6 +329,10 @@ void PanelSettingsDialog::addCountsView(CardForm *form)
     m_countsView->setCurrentIndex(m_countsView->findData(int(m_countsSettings.view)));
     m_countsView->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     form->addRow(tr("Show as"), m_countsView);
+    m_centered = addSwitch(form, tr("Center the text in the boxes"), u"centered"_s,
+                           m_countsSettings.centered);
+    m_centered->setToolTip(tr("Off, it is at the left. The numbers of a table are always "
+                              "centered."));
 }
 
 // What the lines say, or how the groups show.
@@ -586,6 +590,7 @@ SessionCountsSettings PanelSettingsDialog::countsSettings() const
     if (m_countsView) {
         settings.group = m_group->group();
         settings.view = CountsView(m_countsView->currentData().toInt());
+        settings.centered = m_centered->isChecked();
     }
     return settings;
 }

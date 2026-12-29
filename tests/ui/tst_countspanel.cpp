@@ -7,6 +7,7 @@
 #include "ui/sessions/PanelSettingsDialog.h"
 
 #include <QAction>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDialog>
 #include <QJsonArray>
@@ -134,9 +135,10 @@ private slots:
         QCOMPARE(ofShape(Shape::Cell).size(), std::size_t(3));
         QCOMPARE(board()->arranged().blanks.size(), std::size_t(3));
         for (const CountsBoard::Placed &cell : ofShape(Shape::Cell)) {
-            const auto column = std::ranges::find_if(columns, [&](const CountsBoard::Placed &one) {
-                return one.group.value == cell.group.value;
-            });
+            const auto column =
+                std::ranges::find_if(columns, [&](const CountsBoard::Placed &heading) {
+                    return heading.group.value == cell.group.value;
+                });
             QVERIFY(column != columns.end());
             QCOMPARE(cell.rect.left(), column->rect.left());
             QCOMPARE(cell.rect.right(), column->rect.right());
@@ -184,11 +186,14 @@ private slots:
             before = shown->findChild<GroupEditor *>()->group();
             auto *view = shown->findChild<QComboBox *>("countsView");
             view->setCurrentIndex(view->findText("Cards"));
+            shown->findChild<QCheckBox *>("centered")->click();
             qobject_cast<QDialog *>(shown)->accept();
         });
         panel->edit();
         QCOMPARE(before, (QList<GroupLevel>{GroupLevel::Project, GroupLevel::State}));
         QCOMPARE(panel->settings().value("view").toString(), QStringLiteral("cards"));
+        QCOMPARE(panel->settings().value("centered").toBool(), true);
+        QVERIFY(board()->isCentered());
         QCOMPARE(panel->settings().value("later").toInt(), 1); // of a newer version
         QCOMPARE(board()->arranged().cards.size(), std::size_t(2));
     }
@@ -207,6 +212,7 @@ private slots:
         QVERIFY(read.archived && !read.onlyArchived);
         const SessionCountsSettings first = SessionCountsSettings::fromJson({});
         QCOMPARE(first.view, CountsView::Boxes);
+        QVERIFY(!first.centered);
         QCOMPARE(first.group, (QList<GroupLevel>{GroupLevel::Project, GroupLevel::State}));
     }
 

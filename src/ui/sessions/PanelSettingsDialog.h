@@ -103,6 +103,7 @@ private:
     QComboBox *m_order = nullptr;
     QComboBox *m_groupView = nullptr;
     QComboBox *m_countsView = nullptr;
+    QCheckBox *m_centered = nullptr;
     QCheckBox *m_groupIcons = nullptr;
     QCheckBox *m_needsInputFirst = nullptr;
     QCheckBox *m_favoritesFirst = nullptr;

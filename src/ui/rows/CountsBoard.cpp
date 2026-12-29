@@ -375,6 +375,10 @@ protected:
         } else if (m_shape == Shape::Line) {
             const int width = style.width(number, Look::SmallStrong);
             QRect room = rect().adjusted(kLinePadding, 0, -kLinePadding, 0);
+            if (m_board.isCentered()) {
+                const int both = width + kGap + style.width(m_group.label, Look::Small);
+                room.setLeft(room.left() + std::max(0, (room.width() - both) / 2));
+            }
             paintText(painter, room, number, Look::SmallStrong, ink, Qt::AlignLeft);
             room.setLeft(room.left() + width + kGap);
             paintText(painter, room, m_group.label, Look::Small, ink, Qt::AlignLeft);
@@ -383,10 +387,11 @@ protected:
                 rect().adjusted(kBoxPadding, kBoxPadding / 2, -kBoxPadding, -kBoxPadding / 2);
             painter.setPen(ink);
             painter.setFont(numberFont(style));
-            painter.drawText(room, Qt::AlignLeft | Qt::AlignTop, number);
+            const Qt::Alignment side = m_board.isCentered() ? Qt::AlignHCenter : Qt::AlignLeft;
+            painter.drawText(room, int(side | Qt::AlignTop), number);
             QRect label = room;
             label.setTop(room.bottom() + 1 - style.smallLineHeight());
-            paintText(painter, label, m_group.label, Look::Small, ink, Qt::AlignLeft);
+            paintText(painter, label, m_group.label, Look::Small, ink, side);
         }
     }
 
@@ -487,6 +492,12 @@ const RowStyle &CountsBoard::rowStyle() const
 void CountsBoard::setView(CountsView view)
 {
     if (std::exchange(m_view, view) != view)
+        showAgain();
+}
+
+void CountsBoard::setCentered(bool centered)
+{
+    if (std::exchange(m_isCentered, centered) != centered)
         showAgain();
 }
 

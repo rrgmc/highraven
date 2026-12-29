@@ -201,9 +201,10 @@ struct SessionCountsSettings {
     bool usesDashboardFilter = true;                                 // as in FilterSettings
     QString filterFrom;                                              // this too
     QList<GroupLevel> group{GroupLevel::Project, GroupLevel::State}; // outermost first
-    // Written only when they are not as here: {"view": "table", "archived": true,
+    // Written only when they are not as here: {"view": "table", "centered": true, "archived": true,
     // "archived_only": true}. The last two are as in SessionListSettings.
     CountsView view = CountsView::Boxes;
+    bool centered = false; // the text in the boxes; the numbers of a table always are
     bool archived = false;
     bool onlyArchived = false;
     QJsonObject stored;

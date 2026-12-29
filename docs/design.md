@@ -618,6 +618,7 @@ example/shop  7
   - **Cards** (`cards`): a card for each group, side by side, with its boxes in it.
   - **Table** (`table`): a line for each group and a column for each innermost one. A dot means none. More columns than fit are scrolled to.
 - **Every view uses the whole width.** The boxes of a group are as wide as each other. Those that do not fit go on more lines. `linesFor` and `placeIn` in `CountsBoard.cpp` decide it for all views.
+- **The text in the boxes** is at the left, or in the middle with **Center the text in the boxes** (`centered`). The numbers of a table always are in the middle.
 - **The colors** are those that the groups have in a session list where each has its own, also the one chosen with **Group Color**.
 - **A box keeps its place** when one of its sessions needs input. A session list puts such a group first, but here the numbers would jump around.
 - **The tooltip** of a box or a heading names its groups, and says how many sessions need input or may be stuck.

@@ -1049,6 +1049,11 @@ struct Pictures {
                 }
             }
         }
+        for (const CountsView view : kCountsViews) {
+            panel->setSettings({{"view", toText(view)}, {"centered", true}});
+            panel->resize(900, 260);
+            take(*panel, QStringLiteral("counts-%1-centered").arg(toText(view)));
+        }
         panel->hide();
 
         const SessionCountsSettings settings;

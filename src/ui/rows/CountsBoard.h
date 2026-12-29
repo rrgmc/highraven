@@ -52,6 +52,9 @@ public:
                 QWidget *parent = nullptr);
 
     void setView(CountsView view);
+    // The text in the boxes, which is at the left otherwise.
+    void setCentered(bool centered);
+    bool isCentered() const { return m_isCentered; }
     // The counts, or the colors of the groups, have changed.
     void showAgain();
 
@@ -75,6 +78,7 @@ private:
     const SessionCounts &m_counts;
     const SessionContext &m_context;
     CountsView m_view = CountsView::Boxes;
+    bool m_isCentered = false;
     mutable std::optional<RowStyle> m_style;
     Arranged m_arranged;
     Content *m_content = nullptr;
