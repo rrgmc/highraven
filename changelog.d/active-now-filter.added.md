@@ -1,1 +1,0 @@
-- A filter for the sessions that are active now: a turn or a subagent runs, or a task in the background was heard of in the last 10 minutes. It is a button in the toolbar, and "Right now" in the filters of panels, dashboards and the phone apps.

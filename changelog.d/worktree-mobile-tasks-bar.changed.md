@@ -1,1 +1,0 @@
-- The phone and iPad apps: the details of a session show a bar over its tasks when there is no report of `/highraven-progress`, as the desktop app does.

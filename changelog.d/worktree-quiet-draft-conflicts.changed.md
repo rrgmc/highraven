@@ -1,1 +1,0 @@
-- A draft pull request with a conflict no longer makes its session "PR blocked", and notifies of nothing. The pull request still has its "conflict" label. A failed check or requested changes on a draft still block it.

@@ -1,3 +1,0 @@
-- A new panel, **Session counts**, shows how many sessions each group has, as colored boxes. It has the filter and the groups of a session list, and four views: large boxes, compact lines, cards and a table. The text in the boxes can be centered.
-- A panel can use the filter of another panel on its dashboard, and follow its changes. Choose it under **Filter** in **Edit Panel…**. The panel's own filter is kept, and is used again when you delete the other panel.
-- The settings of a panel show the dashboard's filter, and whether it counts there.

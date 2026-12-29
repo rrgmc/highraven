@@ -1,1 +1,0 @@
-- A session that stopped before its list of tasks was done, such as one that follows CI in the background, has the time left of the checks of its pull request beside its gray bar, such as ">28 min". This is in the session layouts that show the progress as **Bar and numbers in the first line**.
