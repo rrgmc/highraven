@@ -148,7 +148,9 @@ private struct FieldValues: View {
                         ValueChip(
                             text: field.text(of: value.value, data.attention),
                             spoken: field.spoken(of: value.value, data.attention), dot: dot(of: value.value),
-                            isSquare: field == .status && value.value == StatusKind.setAside.rawValue, choice: choice, isGone: value.isGone
+                            // As in the rows.
+                            isSquare: field == .status && value.value == StatusKind.setAside.rawValue,
+                            choice: choice, isGone: value.isGone
                         ) {
                             // Of what is chosen by then.
                             filter.choose(field, value.value, filter.choice(of: field, value.value).next)
