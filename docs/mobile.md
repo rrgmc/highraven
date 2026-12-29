@@ -222,6 +222,8 @@ Their values were chosen on pictures of a busy day on a phone and a tablet, and 
 
 From the top: the state and its question in full, with the names of [its answers](protocol.md#questions), or [why its turn failed](protocol.md#why-a-turn-failed), as far as it is known, the summary, the progress that it reported, with the percentage and the time left in large numbers, the repositories with their pull requests and checks, working time, tokens, and the timeline. A pull request or a failing check opens in the browser.
 
+- **The subagents** have [the desktop's lines](design.md#session-details): what each does, its type, its effort and how long it works, under the one that started it. `tests/cases/subagents.json` has the shared rules.
+- **The cache** has its line under the tokens, and the effort stands after the model, as on the desktop.
 - **The timeline** has [a row for each turn](design.md#the-timeline) under a strip of the day, as on the desktop. A tap on a turn opens it into its changes.
   - **No tooltips on a phone,** so an open turn also has what the desktop says in them. A text under a turn takes up to three lines.
   - **Show older** loads the next page. It can add only to the oldest turn, which then begins earlier.
@@ -272,6 +274,7 @@ The [levels and the switches](design.md#setting-a-session-aside) of a session wo
 - **Answers that are not "off":** `removed` means that the phone has to be paired again. `moved` names the new primary, and the app asks for its code. `others_off` is a secondary that takes no other computers for now: the app says so and goes on trying.
 - **Several collectors** can be paired, and one is shown, chosen by hand. The desktop has [a main one](design.md#the-main-collector) and a stand-in because a laptop has a collector of its own, and a phone does not.
 - **Away from home** the way in is Tailscale or a similar private network, as [everywhere](design.md#the-collector-on-a-server).
+- **A token for GitHub or GitLab that does not work** has a line at the top of the lists, with the desktop's words, as what shows of its pull requests and checks is old by then. **Dismiss** takes it away until the trouble is another one, or comes back after it was over. A phone [cannot change the token](#what-a-viewer-may-do), so the line says where a computer does.
 
 ### Pause
 
