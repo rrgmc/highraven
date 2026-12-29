@@ -14,10 +14,10 @@ namespace highraven
 QJsonObject filterToJson(const SessionFilter &filter, const QJsonObject &stored);
 
 // How the session list can be grouped, in the order in which the levels are offered.
-enum class GroupLevel { Category, Project, Machine, Account, Status, State, Attention, Agent };
+enum class GroupLevel { Category, Project, Machine, Account, Status, Attention, Agent };
 inline constexpr GroupLevel kGroupLevels[] = {
-    GroupLevel::Category, GroupLevel::Project, GroupLevel::Machine,   GroupLevel::Account,
-    GroupLevel::Status,   GroupLevel::State,   GroupLevel::Attention, GroupLevel::Agent};
+    GroupLevel::Category, GroupLevel::Project,   GroupLevel::Machine, GroupLevel::Account,
+    GroupLevel::Status,   GroupLevel::Attention, GroupLevel::Agent};
 QString toText(GroupLevel level); // "category", as it is saved
 QString nameOf(GroupLevel level); // translated
 // The field of a filter for the same thing.
@@ -201,9 +201,9 @@ QString nameOf(CountsView view);
 // The settings of a panel with the counts of the groups.
 struct SessionCountsSettings {
     SessionFilter filter;
-    bool usesDashboardFilter = true;                                 // as in FilterSettings
-    QString filterFrom;                                              // this too
-    QList<GroupLevel> group{GroupLevel::Project, GroupLevel::State}; // outermost first
+    bool usesDashboardFilter = true;                                  // as in FilterSettings
+    QString filterFrom;                                               // this too
+    QList<GroupLevel> group{GroupLevel::Project, GroupLevel::Status}; // outermost first
     // Written only when they are not as here: {"view": "table", "centered": true,
     // "group_icons": true, "archived": true, "archived_only": true}. The last two are as
     // in SessionListSettings.

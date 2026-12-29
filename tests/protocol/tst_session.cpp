@@ -223,9 +223,10 @@ void SessionTest::filters_data()
     QTest::addColumn<QByteArray>("filter");
     QTest::addColumn<bool>("matches");
     QTest::newRow("nothing said") << QByteArray("{}") << true;
-    QTest::newRow("one of the states")
-        << QByteArray(R"({"state":{"include":["finished","working"]}})") << true;
-    QTest::newRow("another state") << QByteArray(R"({"state":{"include":["finished"]}})") << false;
+    QTest::newRow("one of the statuses")
+        << QByteArray(R"({"status":{"include":["finished","working"]}})") << true;
+    QTest::newRow("another status")
+        << QByteArray(R"({"status":{"include":["finished"]}})") << false;
     QTest::newRow("excluded wins")
         << QByteArray(R"({"project":{"include":["example/shop"],"exclude":["example/shop"]}})")
         << false;
@@ -250,7 +251,7 @@ void SessionTest::filters()
     QFETCH(const QByteArray, filter);
     const SessionFilter parsed = SessionFilter::fromJson(parse(filter));
     QCOMPARE(parsed.toJson(), parse(filter));
-    QTEST(parsed.matches(sample(), SessionState::Working, sample().lastEventAt), "matches");
+    QTEST(parsed.matches(sample(), SessionStatus::Kind::Working, sample().lastEventAt), "matches");
 }
 
 void SessionTest::filtersByAge()
@@ -291,19 +292,19 @@ void SessionTest::narrowsAFilter()
     const SessionFilter a = SessionFilter::fromJson(parse(one));
     const SessionFilter b = SessionFilter::fromJson(parse(other));
     const Session session = sample();
-    QTEST(a.narrowedBy(b).matches(session, session.state, session.lastEventAt), "matches");
-    QTEST(b.narrowedBy(a).matches(session, session.state, session.lastEventAt), "matches");
+    QTEST(a.narrowedBy(b).matches(session, statusOf(session).kind, session.lastEventAt), "matches");
+    QTEST(b.narrowedBy(a).matches(session, statusOf(session).kind, session.lastEventAt), "matches");
 
-    // Idle and finished are two states, and the shorter age counts.
+    // Idle and finished are two statuses, and the shorter age counts.
     SessionFilter resting;
-    resting.state.include = {u"idle"_s, u"finished"_s};
+    resting.status.include = {u"idle"_s, u"finished"_s};
     resting.maxAge = 60s;
     SessionFilter finished;
-    finished.state.include = {u"finished"_s};
-    QVERIFY(
-        resting.narrowedBy(finished).matches(session, SessionState::Finished, session.lastEventAt));
-    QVERIFY(
-        !finished.narrowedBy(resting).matches(session, SessionState::Idle, session.lastEventAt));
+    finished.status.include = {u"finished"_s};
+    QVERIFY(resting.narrowedBy(finished).matches(session, SessionStatus::Kind::Finished,
+                                                 session.lastEventAt));
+    QVERIFY(!finished.narrowedBy(resting).matches(session, SessionStatus::Kind::Idle,
+                                                  session.lastEventAt));
     QCOMPARE(finished.narrowedBy(resting).maxAge, 60s);
     finished.maxAge = 90s;
     QCOMPARE(finished.narrowedBy(resting).maxAge, 60s);

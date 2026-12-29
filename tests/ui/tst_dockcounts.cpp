@@ -27,7 +27,7 @@ private slots:
         const DockCounts counts = DockCounts::fromJson({});
         QCOMPARE(counts, DockCounts::standard());
         QVERIFY(counts.right.isOn && !counts.left.isOn);
-        QCOMPARE(counts.right.filter.state.include, QStringList{"needs_input"});
+        QCOMPARE(counts.right.filter.status.include, QStringList{"needs_you"});
         QCOMPARE(counts.left.filter.status.include, QStringList{"finished"});
     }
 

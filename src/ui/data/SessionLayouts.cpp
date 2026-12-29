@@ -48,7 +48,7 @@ SessionLook shortLook()
 SessionLook compactLook()
 {
     SessionLook look = shortLook();
-    look.status = SessionLook::Mark::Symbol;
+    look.status = SessionLook::Status::Symbol;
     look.progress = SessionLook::Progress::Count;
     look.branches = SessionLook::Branches::Hidden;
     look.pulls = SessionLook::Pulls::Summary;

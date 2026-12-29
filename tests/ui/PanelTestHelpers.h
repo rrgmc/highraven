@@ -98,7 +98,7 @@ void inDialog(const QString &name, Does does)
 
 // The state in words beside the status, then the title, and the pills at the right. Full has them
 // on two lines, with the state as a symbol.
-inline SessionLook onOneLine(SessionLook look = {.state = SessionLook::Mark::Label})
+inline SessionLook onOneLine(SessionLook look = {.status = SessionLook::Status::Label})
 {
     look.title = SessionLook::Title::Beside;
     look.pills = SessionLook::Pills::Right;
@@ -108,7 +108,7 @@ inline SessionLook onOneLine(SessionLook look = {.state = SessionLook::Mark::Lab
 // So, with every pill and number, also those that a new layout leaves out.
 inline SessionLook everyPart()
 {
-    return onOneLine({.state = SessionLook::Mark::Label, .workingTime = true});
+    return onOneLine({.status = SessionLook::Status::Label, .workingTime = true});
 }
 
 // Of one account alone there is no pill.
