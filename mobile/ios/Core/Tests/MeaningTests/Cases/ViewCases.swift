@@ -59,6 +59,7 @@ import Testing
         (made.order, made.reversed) = (wanted.order, wanted.reversed)
         (made.thenBy, made.thenReversed, made.finished) = (wanted.thenBy, wanted.thenReversed, wanted.finished)
         (made.needsInputFirst, made.favoritesFirst) = (wanted.needsInputFirst, wanted.favoritesFirst)
+        made.heldLast = wanted.heldLast
         while made.archivedChoice != wanted.archivedChoice { made.archivedChoice = made.archivedChoice.next }
         for path in wanted.collapsed { made.setCollapsed(path, true) }
         for path in wanted.pinned { made.setPinned(path, true) }

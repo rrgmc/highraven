@@ -114,6 +114,7 @@ I can say [how much a session may disturb me](protocol.md#attention): it has a l
 | Dimmed | no | no | no | yes |
 | Its news [has a mark](#seen-and-unseen) | yes | yes | yes | no |
 | Kept on the board | no | no | yes | yes |
+| Can go [last in a list](design.md#panel-types) (`held`) | no | no | yes | yes |
 | Ends | once it told of a finished turn | never | at my next prompt | at my next prompt |
 
 - **"As set"** is what [the settings](#notifications) say. "Always" also tells of a kind that is off there. It changes neither [which computer shows it](#the-computer-in-use) nor [when phones get it](#phones-only-when-away). A kind in no group goes as set. `turn_finished` has no setting, so as set it is never told.
@@ -380,7 +381,7 @@ For the phone. Off until an address is set, and meant for a server of my own on 
 - Set in `config.json`: `"ntfy": {"address": "http://ntfy.example/topic", "token": "…"}`. The token may be left out, and one with a space or an odd character in it is not sent. With an empty address the token stays for later, and nothing is sent.
 - Publish as JSON to the server's root, with the topic in the body, so titles need no header encoding. No redirect is followed, and no proxy used.
 - The priority is high for needs input, but not for a guess. The question is never sent.
-- The title is the project without its owner. The message has the session's title and, on the next line, the status in words, such as "Needs input". Without a project, the title is the session's, and the message is the status.
+- The title is the project without its owner. The message has the session's title and, on the next line, the status in words, such as "Needs input", or "Needs approval" for [an approval](protocol.md#approvals). Without a project, the title is the session's, and the message is the status.
 - While a viewer (a phone or tablet with [the app](mobile.md)) is paired with this collector, a notice about a session has `click`, which a tap on the notification opens: `highraven:session/<id>`, with the session's ID as [the API](protocol.md#api) has it, percent-encoded but for its `:`. With no viewer paired there is no `click`, and a tap opens ntfy: without the app, nothing would open the link. It counts from the next notice after pairing or removing one. A phone that gets ntfy but has no app also gets the link while another is paired.
 - With [`"phones": "away"`](#phones-only-when-away) it gets only what is sent while no computer is in use.
 - A failed post is logged and dropped. One goes out at a time, with 10 s each.

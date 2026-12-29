@@ -249,6 +249,7 @@ An agent that is killed or crashes says nothing, and some never do. So the watch
 
 - the first after any state but `working`, so that approving a permission clears the wait at once;
 - one that carries a pull request link, or a changed list of repositories, branches or tasks;
+- one with a new title from the agent's own file;
 - one with which [paused reports](#on-demand) go on;
 - a subagent's first after its own question, which the tools of the others do not use up;
 - the end of a tool whose [start went out](#a-tool-that-is-about-to-run);
@@ -263,7 +264,7 @@ Per session, in a file readable by its owner only, and **never sent**:
 - the open question, and the CI waits;
 - when something happened that I may [not have seen](#a-session-that-i-read-in-the-desktop-app), for a session of the desktop app;
 - the list of tasks with when it began, what cannot be read, and whether the collector was told of both. A session that is resumed after its end has lost its list here, while the collector still has it. The first change to it that is not a whole list, or my next prompt, then sends an empty list, as the old one would stand still for good;
-- the repositories, the transcript positions, the token totals, the ID of Remote Control, and the title that the agent's app shows, where [only its file has it](antigravity.md#the-title);
+- the repositories, the transcript positions, the token totals, the ID of Remote Control, and the title that the agent's app shows, where a file has it before a hook does ([Claude Code](claude-code.md#the-title)) or [only a file has it](antigravity.md#the-title);
 - the process that runs it, whether that is in a terminal, the time of its newest event, and its link in the agent's own app;
 - for an agent whose turns can end without a word: the open turn's place in the transcript, a hash of the last prompt, and how far the transcript was read for prompts.
 

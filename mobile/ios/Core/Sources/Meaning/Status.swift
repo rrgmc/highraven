@@ -49,6 +49,14 @@ extension Session {
     /// not"). How its pull requests or branch stand never counts.
     public var dependsOnMe: Bool { !isLeftOut && ((isStuck && state != .ended) || status.kind.needsMe) }
 
+    /// What the badge beside a finished session says of its work: `readyToMerge` once it left it so, or
+    /// `merged`, with all its pull requests merged and none open. Nil for any other. It tells these from a
+    /// session that finished only for now, as the status is "Finished" for all.
+    public var workBadge: WorkKind? {
+        guard status.kind == .finished, let work, work.isLeft else { return nil }
+        return work.kind == .readyToMerge || work.kind == .merged ? work.kind : nil
+    }
+
     /// It still waits, and does not count as one that needs me until it asks something new.
     public var isSetAside: Bool { status.kind == .setAside }
 
@@ -61,6 +69,9 @@ extension Session {
     /// Its level keeps it out of the way: faded, after the others, and in a group of its own by status. One
     /// that counts again is among the others until I have answered.
     public var isApart: Bool { attention.map { $0.isDimmed && !$0.counts } ?? false }
+    /// Its level puts it off, as On Hold and Muted do, and it asked nothing new that counts. A collector from
+    /// before `held` says it only of those that are apart.
+    public var isPutOff: Bool { attention.map { ($0.isHeld || $0.isDimmed) && !$0.counts } ?? false }
 
     var isFavorite: Bool { switches.contains(AttentionChoices.favorite) }
 

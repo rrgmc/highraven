@@ -1303,6 +1303,17 @@ std::vector<SessionParts::Tag> SessionParts::tagsOf(const Session &session)
     return tags;
 }
 
+std::optional<SessionParts::Tag> SessionParts::workTag(const Session &session)
+{
+    const auto work = workBadge(session);
+    if (!work)
+        return std::nullopt;
+    if (*work == WorkStatus::Kind::ReadyToMerge)
+        return Tag{tr("ready to merge"), rowcolors::good, troubleText(*session.work), false};
+    return Tag{tr("merged"), rowcolors::merged,
+               tr("Its work is merged, and no pull request of it is open."), false};
+}
+
 SessionParts::Tag SessionParts::categoryTag(const SessionCategory &category)
 {
     const bool isManual = category.source == SessionCategory::Source::Manual;
@@ -1328,7 +1339,7 @@ void SessionParts::addNotice(RowLine &line, const Notice &notice)
         return;
     bell->color = rowcolors::notified;
     bell->toolTip = tr("Sent a notification: %1").arg(texts::fullMoment(notice.time));
-    QStringList what{noticeHeading(notice.kind), noticeAbout(notice)};
+    QStringList what{noticeHeading(notice.kind, notice.reason), noticeAbout(notice)};
     what.removeAll(QString());
     if (!what.isEmpty())
         bell->toolTip += u'\n' + what.join(u": "_s);
@@ -1398,7 +1409,9 @@ bool SessionParts::isBlocked(const Session &session)
 
 Symbol SessionParts::statusSymbol(const Session &session)
 {
-    return session.isSetAside() ? Symbol::Square : Symbol::Circle;
+    return session.isSetAside()      ? Symbol::Square
+           : session.needsApproval() ? Symbol::Lock
+                                     : Symbol::Circle;
 }
 
 bool SessionParts::isBusy(const Session &session)
@@ -1411,12 +1424,12 @@ void SessionParts::addStatus(RowLine &line, const Session &session, Time now, Ag
 {
     const QString toolTip = statusToolTip(session, now);
     const Symbol symbol = statusSymbol(session);
+    const bool isAside = session.isSetAside();
     using Mark = SymbolLook::Mark;
     // A circle alone does not say the status, so a label of it shows also when it says the same.
-    const bool isAlsoInWords =
-        symbol == Symbol::Circle && look.state == Mark::Symbol && look.status == Mark::Label;
+    const bool isAlsoInWords = !isAside && look.state == Mark::Symbol && look.status == Mark::Label;
     // Than the state, which then shows too.
-    const bool saysMore = symbol != Symbol::Circle || isAlsoInWords;
+    const bool saysMore = isAside || isAlsoInWords;
     // One that says the same as the state shows as that.
     const bool isAlone = (saysMore ? look.status : look.state) == Mark::Symbol;
     const bool isStateAlone = state == AgentState::Dot || look.state == Mark::Symbol;
@@ -1429,11 +1442,11 @@ void SessionParts::addStatus(RowLine &line, const Session &session, Time now, Ag
                                     ? rowcolors::neutral
                                 : session.isSetAside() ? colorOf(session.state)
                                                        : colorOf(session.status.kind);
-        if (RowPart *part = isStateAlone
-                                ? (isBusy ? line.busy(reported, dotSize(look))
-                                          : line.dot(reported, Symbol::Circle, dotSize(look)))
-                            : isBusy ? line.busyBadge(texts::state(session), reported)
-                                     : line.badge(texts::state(session), reported)) {
+        const Symbol asked = session.needsApproval() ? Symbol::Lock : Symbol::Circle;
+        if (RowPart *part = isStateAlone ? (isBusy ? line.busy(reported, dotSize(look))
+                                                   : line.dot(reported, asked, dotSize(look)))
+                            : isBusy     ? line.busyBadge(texts::state(session), reported)
+                                         : line.badge(texts::state(session), reported, asked)) {
             part->isGuess = isAlsoInWords && session.mayNeedInput() && !session.isLeftOut();
             part->isOutline = part->isGuess;
             part->toolTip = toolTip;
@@ -1447,7 +1460,9 @@ void SessionParts::addStatus(RowLine &line, const Session &session, Time now, Ag
         if (RowPart *part = isAlone ? (fades ? line.busy(color, dotSize(look))
                                              : line.dot(color, symbol, dotSize(look)))
                             : fades ? line.busyBadge(texts::status(session), color)
-                                    : line.badge(texts::status(session), color)) {
+                                    // One before it has the same symbol.
+                                    : line.badge(texts::status(session), color,
+                                                 isAlsoInWords ? Symbol::Circle : symbol)) {
             part->isGuess = session.mayNeedInput() && !session.isLeftOut();
             part->isOutline = isAlone && part->isGuess; // broken, as a badge's is
             part->toolTip = toolTip;
@@ -1829,6 +1844,39 @@ int SessionParts::progressNumbersWidth(const RowStyle &style, const ShownProgres
     return std::max(0, kAnyWidth - line.room() - RowLine::kGap);
 }
 
+void SessionParts::addLeftAfter(RowLine &line, const ShownProgress &shown, const QString &toolTip)
+{
+    if (shown.leftAfter.isEmpty())
+        return;
+    // The step needs room too.
+    if (RowPart *text =
+            line.text(tr("after %1").arg(shown.leftAfter), Look::SmallDim, line.room() / 2))
+        text->toolTip = toolTip;
+}
+
+void SessionParts::addStepText(RowLine &line, const Session &session, const ShownProgress &shown,
+                               Time now, const QString &toolTip)
+{
+    const Look faint = Look::SmallFaint;
+    // For how long it is at the step of its list, which may be long over, or how old its report is.
+    const Task *step = shown.isStepReported ? nullptr : currentTask(session.tasks);
+    const bool hasStart = step && isSet(step->startedAt);
+    const QString lasts = shown.isStepReported ? texts::age(session.progressAt, now)
+                          : shown.isOld        ? tr("out of date?")
+                          : hasStart           ? texts::age(step->startedAt, now)
+                                               : QString();
+    const int beside = line.textWidth(lasts, faint) + RowLine::kGap;
+    if (RowPart *text =
+            line.text(shown.step, shown.isStepOld() ? faint : Look::Small, line.room() - beside))
+        text->toolTip = toolTip;
+    if (RowPart *text = line.text(lasts, faint)) {
+        text->toolTip =
+            shown.isStepReported ? tr("Reported at %1").arg(texts::fullMoment(session.progressAt))
+            : shown.isOld        ? toolTip
+                          : tr("This step began at %1").arg(texts::fullMoment(step->startedAt));
+    }
+}
+
 void SessionParts::addProgressNumbers(RowLine &line, const ShownProgress &shown, bool showsWait,
                                       const QString &toolTip)
 {
@@ -1852,18 +1900,13 @@ void SessionParts::addProgressNumbers(RowLine &line, const ShownProgress &shown,
         return;
     if (RowPart *text = line.text(left, leftLook))
         text->toolTip = toolTip;
-    // The step needs room too.
-    if (showsWait && !shown.leftAfter.isEmpty()) {
-        if (RowPart *text =
-                line.text(tr("after %1").arg(shown.leftAfter), Look::SmallDim, line.room() / 2))
-            text->toolTip = toolTip;
-    }
+    if (showsWait)
+        addLeftAfter(line, shown, toolTip);
 }
 
 void SessionParts::addProgress(RowLine &line, const Session &session, const ShownProgress &shown,
                                Time now, const ProgressLook &look)
 {
-    // For how long it is at the step of its list, which may be long over, or how old its report is.
     const Task *step = shown.isStepReported ? nullptr : currentTask(session.tasks);
     const bool hasStart = step && isSet(step->startedAt);
     QString toolTip = look.toolTip.isEmpty() ? progressToolTip(session, shown, now) : look.toolTip;
@@ -1896,22 +1939,19 @@ void SessionParts::addProgress(RowLine &line, const Session &session, const Show
         line.skip(barWidth + RowLine::kGap);
     }
     addProgressNumbers(line, shown, look.showsStep, toolTip);
-    if (!look.showsStep)
-        return;
-    const QString lasts = shown.isStepReported ? texts::age(session.progressAt, now)
-                          : shown.isOld        ? tr("out of date?")
-                          : hasStart           ? texts::age(step->startedAt, now)
-                                               : QString();
-    const int beside = line.textWidth(lasts, faint) + RowLine::kGap;
-    if (RowPart *text =
-            line.text(shown.step, shown.isStepOld() ? faint : Look::Small, line.room() - beside))
-        text->toolTip = toolTip;
-    if (RowPart *text = line.text(lasts, faint)) {
-        text->toolTip =
-            shown.isStepReported ? tr("Reported at %1").arg(texts::fullMoment(session.progressAt))
-            : shown.isOld        ? toolTip
-                          : tr("This step began at %1").arg(texts::fullMoment(step->startedAt));
-    }
+    if (look.showsStep)
+        addStepText(line, session, shown, now, toolTip);
+}
+
+void SessionParts::addProgressStep(RowLine &line, const Session &session,
+                                   const ShownProgress &shown, Time now)
+{
+    const QString toolTip = progressToolTip(session, shown, now);
+    if (RowPart *icon = line.icon(icons::Icon::Tasks, Look::SmallFaint))
+        icon->toolTip = toolTip;
+    if (shown.left)
+        addLeftAfter(line, shown, toolTip);
+    addStepText(line, session, shown, now, toolTip);
 }
 
 std::optional<SessionParts::Tag> SessionParts::unfinishedTag(const Session &session, Time now)

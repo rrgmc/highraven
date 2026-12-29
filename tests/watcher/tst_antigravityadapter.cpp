@@ -468,8 +468,8 @@ void AntigravityAdapterTest::whereArchivesAre()
         QVERIFY(agent.archivedAt(id).isValid());
         // The ID comes from a hook, and is no path.
         QVERIFY(!agent.archivedAt(u"../annotations/"_s + id).isValid());
-        QCOMPARE(agent.titleOf(id), u"Fix it"_s);
-        QCOMPARE(agent.titleOf(u"../annotations/"_s + id), QString());
+        QCOMPARE(agent.titleOf(id, {}), u"Fix it"_s);
+        QCOMPARE(agent.titleOf(u"../annotations/"_s + id, {}), QString());
         QVERIFY(file.remove());
     }
 }

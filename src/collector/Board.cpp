@@ -580,7 +580,8 @@ Session Board::labeled(const Member &member) const
                                              .note = said.note,
                                              .since = said.since,
                                              .counts = counts(member, now()),
-                                             .dimmed = level.isDimmed};
+                                             .dimmed = level.isDimmed,
+                                             .held = level.isHeld};
     }
     for (const AttentionSwitch &one : m_settings.attention.switches) {
         if (member.attention.value(one.choice.id).value == Store::Attention::kOn)
@@ -2010,7 +2011,7 @@ Hour Board::hour(Time start, Time end, Time now, const SessionFilter &filter,
         const Session session = filterable(member, filter, now);
         const auto moment = timeline.momentBefore(until);
         const SessionState state = moment ? moment->state : session.state;
-        if (!filter.matches(session, moment ? moment->status : statusOf(session).kind, now))
+        if (!filter.matches(session, moment ? moment->status : statusThen(session), now))
             continue;
         const bool isOldNews =
             moment && ((rules.stale > 0ms && until - moment->lastEvent >= rules.stale) ||
@@ -2109,7 +2110,7 @@ void Board::addToFeed(Member &member, const Notice &notice)
     entry.kind = ActivityKind::Notice;
     const auto moment = member.timeline.momentBefore(notice.time);
     entry.state = moment ? moment->state : member.timeline.session().state;
-    entry.asOf = moment ? moment->status : statusOf(member.timeline.session()).kind;
+    entry.asOf = moment ? moment->status : statusThen(member.timeline.session());
     entry.isInferred = notice.kind == "may_need_input"_L1;
     entry.detail = notice.kind;
     entry.question = notice.question;

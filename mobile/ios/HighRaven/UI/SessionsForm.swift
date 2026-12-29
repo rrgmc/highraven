@@ -48,6 +48,7 @@ struct SessionsForm: View {
             }
             Toggle("Needs input first", isOn: $settings.needsInputFirst)
             Toggle("Favorites first", isOn: $settings.favoritesFirst)
+            Toggle("Muted and on hold last", isOn: $settings.heldLast)
         }
     }
 

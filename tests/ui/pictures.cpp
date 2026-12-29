@@ -27,6 +27,7 @@
 #include "platform/core/PrivateWrite.h"
 #include "platform/gui/AppPicture.h"
 #include "platform/gui/GuiApplication.h"
+#include "protocol/Event.h"
 #include "protocol/ProtocolVersion.h"
 #include "samples/SampleSessions.h"
 #include "secure/PairingLink.h"
@@ -239,9 +240,11 @@ void drawNoticePictures(const QString &file)
         {"ready_to_merge", "example/website"}, {"turn_finished", "example/tools"},
         {"pr_merged", "example/phone-app"},    {"all_merged", "example/notes"},
         {"not_landed", "example/music"},       {"main_away", ""},
+        {"approval", "example/bird"}, // of needs_input, with its reason
     };
     constexpr int cell = 150;
-    QImage sheet(6 * cell, 4 * cell, QImage::Format_ARGB32_Premultiplied);
+    constexpr int columns = 7;
+    QImage sheet(columns * cell, 4 * cell, QImage::Format_ARGB32_Premultiplied);
     QPainter painter(&sheet);
     painter.setRenderHint(QPainter::SmoothPixmapTransform);
     for (const bool dark : {false, true}) {
@@ -250,9 +253,13 @@ void drawNoticePictures(const QString &file)
         for (int i = 0; i < int(samples.size()); ++i) {
             Notice notice;
             notice.kind = QLatin1String(samples[size_t(i)].first);
+            if (notice.kind == QLatin1String(kReasonApproval)) {
+                notice.reason = notice.kind;
+                notice.kind = QStringLiteral("needs_input");
+            }
             notice.project = QLatin1String(samples[size_t(i)].second);
             const QImage picture = NoticePicture::draw(notice, looks);
-            const QPoint at(i % 6 * cell + 10, top + i / 6 * cell + 10);
+            const QPoint at(i % columns * cell + 10, top + i / columns * cell + 10);
             const auto draw = [&](const QPoint &place, int side) {
                 painter.drawImage(place, picture.scaled(side, side, Qt::KeepAspectRatio,
                                                         Qt::SmoothTransformation));
@@ -862,6 +869,8 @@ struct Pictures {
         tabs->setCurrentIndex(0);
         form.resize(380, 620);
         take(form, "filter-form-narrow");
+        tabs->setCurrentIndex(2);
+        take(form, "filter-form-view-narrow");
         form.hide();
         PanelSettingsDialog lines(panels.data, FilterSettings(),
                                   {GroupLevel::Machine, GroupLevel::Account}, &window);
@@ -1484,10 +1493,16 @@ struct Pictures {
         second.progressAt = now;
         panels.data.put(second);
         using Line = SessionLook::Progress;
-        testing::useLook(panels.data, {.progress = Line::Numbers});
+        testing::useLook(panels.data, {.progress = Line::Numbers, .progressWithoutText = true});
         take(window, "sessions-progress-numbers");
-        testing::useLook(panels.data, {.progress = Line::Numbers, .wideBars = true});
+        testing::useLook(
+            panels.data,
+            {.progress = Line::Numbers, .progressWithoutText = true, .wideBars = true});
         take(window, "sessions-progress-numbers-wide");
+        testing::useLook(panels.data, {.progress = Line::Numbers});
+        take(window, "sessions-progress-numbers-text");
+        testing::useLook(panels.data, {.progressWithoutText = true});
+        take(window, "sessions-progress-line-without-text");
         // One line for a session, also for one that stopped before its list was done.
         Session stopped = session;
         stopped.state = SessionState::Idle;
@@ -1496,6 +1511,7 @@ struct Pictures {
         testing::useLook(panels.data, {.title = SessionLook::Title::Beside,
                                        .pills = SessionLook::Pills::Right,
                                        .progress = Line::Numbers,
+                                       .progressWithoutText = true,
                                        .wideBars = true,
                                        .branches = SessionLook::Branches::Hidden,
                                        .context = SessionLook::Context::Hidden,
@@ -1591,6 +1607,20 @@ struct Pictures {
         panel->setSettings({{"group", QJsonArray()}});
         testing::useLook(panels.data, inWords);
         take(window, "sessions-work");
+        // Two finished sessions, where no pull request shows: one only has to be merged, and the other
+        // is, as withForge() worked out.
+        const Session finished = panels.data.find("claude:feeds")->session;
+        Session ready = finished;
+        ready.work->isLeft = true;
+        panels.data.put(ready);
+        SessionLook withoutPulls = inWords;
+        withoutPulls.pulls = SessionLook::Pulls::Hidden;
+        testing::useLook(panels.data, withoutPulls);
+        take(window, "sessions-merged");
+        window.resize(560, 800);
+        take(window, "sessions-merged-narrow");
+        window.resize(1200, 760);
+        panels.data.put(finished);
         testing::useLook(panels.data, testing::onOneLine({.summary = false}));
         take(window, "sessions-work-state-symbols");
         testing::useLook(panels.data, below);
@@ -1611,6 +1641,20 @@ struct Pictures {
         left.title = SessionLook::Title::Beside;
         testing::useLook(panels.data, left);
         take(window, "sessions-pills-left-beside");
+        // The title below, with each look of the status and both places of the pills.
+        for (const auto &[status, name] :
+             {std::pair{Status::Label, "label"}, std::pair{Status::Symbol, "circle"},
+              std::pair{Status::SymbolAndLabel, "both"}}) {
+            for (const bool isLeft : {true, false}) {
+                testing::useLook(panels.data, {.status = status,
+                                               .pills = isLeft ? SessionLook::Pills::Left
+                                                               : SessionLook::Pills::Right,
+                                               .summary = false});
+                take(window, QStringLiteral("sessions-below-%1-%2")
+                                 .arg(QLatin1StringView(name),
+                                      isLeft ? QStringLiteral("left") : QStringLiteral("right")));
+            }
+        }
         window.resize(560, 800);
         testing::useLook(panels.data, inWords);
         take(window, "sessions-work-narrow");
@@ -1741,7 +1785,8 @@ struct Pictures {
                                                      .note = note,
                                                      .since = now - ago,
                                                      .counts = false,
-                                                     .dimmed = isMuted};
+                                                     .dimmed = isMuted,
+                                                     .held = isMuted || level == "on_hold"};
             }
             // As the collector does with what On Hold leaves out.
             if (level == "on_hold" && session.state == SessionState::NeedsInput)
@@ -1889,6 +1934,7 @@ struct Pictures {
                                              .agent = SessionLook::Field::Icon,
                                              .pills = SessionLook::Pills::Right,
                                              .progress = SessionLook::Progress::Numbers,
+                                             .progressWithoutText = true,
                                              .wideBars = true,
                                              .branches = SessionLook::Branches::Hidden,
                                              .context = SessionLook::Context::Hidden}},

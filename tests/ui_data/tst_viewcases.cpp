@@ -9,6 +9,7 @@
 #include "ui/data/ActivityModel.h"
 #include "ui/data/HoursModel.h"
 #include "ui/data/OldProjects.h"
+#include "ui/data/OldSettings.h"
 #include "ui/data/PanelSettings.h"
 #include "ui/data/SessionListModel.h"
 #include "ui/data/Subagents.h"
@@ -177,6 +178,8 @@ private slots:
     void searchesNotes() { searches(); }
     void countsOn_data();
     void countsOn();
+    void readsOldSettings_data();
+    void readsOldSettings();
     void asksForHours_data();
     void asksForHours();
     void listsHours_data();
@@ -369,6 +372,16 @@ void ViewCasesTest::countsOn()
                                    {"background"_L1, times.background}}));
 }
 
+void ViewCasesTest::readsOldSettings_data()
+{
+    addSharedCases(u"old_settings.json"_s, {u"settings"_s});
+}
+
+void ViewCasesTest::readsOldSettings()
+{
+    COMPARE_WITH_CASE(panelWithOneStatus(caseInput().value("settings"_L1).toObject()));
+}
+
 void ViewCasesTest::asksForHours_data()
 {
     addSharedCases(u"hours_settings.json"_s, {u"settings"_s});
@@ -514,7 +527,7 @@ void ViewCasesTest::writesShortTexts_data()
                     {u"background"_s, {u"subagents"_s, u"wait_pr"_s, u"background"_s}},
                     {u"activity"_s, {u"entry"_s}},
                     {u"activity_reason"_s, {u"entry"_s}},
-                    {u"notice"_s, {u"kind"_s}},
+                    {u"notice"_s, {u"kind"_s, u"reason"_s}},
                     {u"asked"_s, {u"reason"_s, u"question"_s}},
                     {u"agent"_s, {u"agent"_s}},
                     {u"app"_s, {u"agent"_s}},
@@ -568,9 +581,7 @@ void ViewCasesTest::writesShortTexts()
         QVERIFY(state);
         written = texts::state(*state);
     } else if (what == "status"_L1) {
-        const auto kind = statusKindFromText(text("kind"_L1));
-        QVERIFY(kind);
-        written = texts::status(*kind);
+        written = texts::statusValue(text("kind"_L1));
     } else if (what == "reason"_L1) {
         written = statusReason(WorkStatus::fromJson(input.value("status"_L1).toObject()));
     } else if (what == "badge"_L1) {
@@ -586,6 +597,7 @@ void ViewCasesTest::writesShortTexts()
         Activity entry;
         entry.kind = ActivityKind::Notice;
         entry.detail = text("kind"_L1);
+        entry.reason = text("reason"_L1);
         written = texts::notice(entry);
     } else if (what == "asked"_L1) {
         written = askedText(text("reason"_L1), text("question"_L1));

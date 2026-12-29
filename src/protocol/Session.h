@@ -184,6 +184,13 @@ struct Session {
     {
         return state == SessionState::NeedsInput && stateConfidence == Confidence::Inferred;
     }
+    // It stopped for a permission to use a tool. Never of a guess, nor of a plan to approve, which
+    // is more like a question.
+    bool needsApproval() const
+    {
+        return state == SessionState::NeedsInput && !mayNeedInput() && needs &&
+               needs->reason == QLatin1String(kReasonApproval);
+    }
     // It asked something, and goes on without the answer for now.
     bool asksMeanwhile() const { return state == SessionState::Background && needs.has_value(); }
     // It needs me, and I said that I see to it later (docs/protocol.md, "Setting a session aside").
@@ -194,6 +201,12 @@ struct Session {
     // Its level keeps it out of my way: dimmed, and with nothing that counts. It goes after the
     // others then (docs/protocol.md, "Attention").
     bool isApart() const { return attention && attention->dimmed && !attention->counts; }
+    // Its level puts it off, as On Hold and Muted do, and it asked nothing new that counts. A list
+    // can have these last. A collector from before `held` says it only of those that are apart.
+    bool isPutOff() const
+    {
+        return attention && (attention->held || attention->dimmed) && !attention->counts;
+    }
     bool isFavorite() const { return switches.contains(kFavoriteSwitch); }
     // It has news from after I last looked. It says nothing of whose move it is.
     bool isUnseen() const { return isSet(unseenSince); }

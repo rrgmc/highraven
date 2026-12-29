@@ -242,7 +242,17 @@ private slots:
             drawing = arranged(SessionState::Finished);
             QCOMPARE(badge(drawing).text, QStringLiteral("Finished"));
             QVERIFY(!drawing.edge.isValid());
+            // Else it would look like one that finished only for now.
+            QCOMPARE(hasText(drawing, "merged"), kind == Kind::Merged);
+            QCOMPARE(hasText(drawing, "ready to merge"), kind == Kind::ReadyToMerge);
         }
+        // Right after its turn the session may still merge it.
+        session.work = WorkStatus{Kind::ReadyToMerge, Reason::None, pull.url, {}, false};
+        QVERIFY(!hasText(arranged(SessionState::Finished), "ready to merge"));
+        session.work = WorkStatus{Kind::Merged, Reason::None, pull.url, {}, true};
+        // Once it goes on, or is over, there is nothing to tell apart.
+        for (const SessionState state : {SessionState::Working, SessionState::Ended})
+            QVERIFY(!hasText(arranged(state), "merged"));
     }
 
     void whyItFailed()
@@ -1630,6 +1640,7 @@ private slots:
         };
         const auto look = [&](Look progress, bool isWide) {
             useLook(live->data(), {.progress = progress,
+                                   .progressWithoutText = progress != Look::Line,
                                    .wideBars = isWide,
                                    .branches = SessionLook::Branches::Hidden,
                                    .context = SessionLook::Context::Hidden});
@@ -1691,6 +1702,96 @@ private slots:
         QVERIFY(shows("First", "Accounts page"));
     }
 
+    // Whether the progress has its text is a choice of its own: on its line, and with the bar and
+    // the numbers in the first line, where the text has the line under the title.
+    void textOfTheProgress()
+    {
+        using Status = Task::Status;
+        using Look = SessionLook::Progress;
+        start();
+        Session session = live->data().find(two->key())->session;
+        session.state = SessionState::Working;
+        session.lastPromptAt = live->now() - std::chrono::hours(1);
+        session.summary = "Something was done.";
+        session.summaryAt = live->now();
+        session.tasks = {{"Look", Status::Completed, {}},
+                         {"Build", Status::InProgress, live->now() - std::chrono::minutes(12)},
+                         {"Try", Status::Pending, {}}};
+        session.tasksAt = live->now();
+        const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
+        const RowStyle &style = delegate->styleOf(*list());
+        int width = 1000;
+        const auto drawn = [&] {
+            live->data().put(session);
+            QCoreApplication::processEvents();
+            return delegate->arrange(indexOf(list(), "Second"), width, width, style);
+        };
+        // Where a text is, or the bar for an empty one.
+        const auto place = [&](const QString &text) {
+            for (const RowPart &part : drawn().parts) {
+                if (text.isEmpty() ? part.kind == RowPart::Kind::Steps : part.text == text)
+                    return part.rect;
+            }
+            return QRect();
+        };
+        const auto look = [&](Look progress, bool isWithoutText, bool isWide = false) {
+            useLook(live->data(), {.progress = progress,
+                                   .progressWithoutText = isWithoutText,
+                                   .wideBars = isWide,
+                                   .branches = SessionLook::Branches::Hidden,
+                                   .context = SessionLook::Context::Hidden});
+        };
+        const int firstLine = style.lineHeight();
+
+        // On a line of its own, without the text, also in a wide list. The summary is back.
+        look(Look::Line, false);
+        const int withText = drawn().height;
+        QVERIFY(place("Build").isValid() && place("12 min").isValid());
+        QVERIFY(place("").top() > firstLine && !place("Something was done.").isValid());
+        look(Look::Line, true);
+        QVERIFY(place("").top() > firstLine && place("1/3").top() > firstLine);
+        QVERIFY(!place("Build").isValid() && !place("12 min").isValid());
+        QVERIFY(place("Something was done.").isValid());
+        const int usual = place("").width();
+        look(Look::Line, true, true);
+        QVERIFY(place("").width() > usual);
+        QCOMPARE(place("").width(), 400);
+
+        // In the first line, with the text on a line under the title in place of the summary.
+        look(Look::Numbers, false);
+        QVERIFY(place("").isValid() && place("").top() < firstLine);
+        QVERIFY(place("1/3").top() < firstLine);
+        QVERIFY(place("Build").top() > firstLine);
+        QCOMPARE(place("12 min").center().y(), place("Build").center().y());
+        QVERIFY(!place("Something was done.").isValid());
+        QCOMPARE(drawn().height, withText);
+        look(Look::Numbers, true);
+        QVERIFY(place("").top() < firstLine && !place("Build").isValid());
+        QVERIFY(place("Something was done.").isValid());
+
+        // A narrow list has all of it on one line.
+        look(Look::Numbers, false);
+        width = 500;
+        QVERIFY(place("").top() > firstLine);
+        QCOMPARE(place("Build").center().y(), place("1/3").center().y());
+
+        // A report with a text alone has nothing in the column, and what the time waits for is by
+        // the text.
+        width = 1000;
+        session.tasks.clear();
+        session.progress.emplace().now = "Accounts page";
+        session.progressAt = live->now();
+        QVERIFY(place("Accounts page").top() > firstLine);
+        session.progress->percent = 40;
+        session.progress->etaSeconds = 45 * 60;
+        session.progress->after = "the review";
+        QVERIFY(place("40%").isValid() && place("40%").top() < firstLine);
+        QCOMPARE(place("after the review").center().y(), place("Accounts page").center().y());
+        QVERIFY(place("after the review").right() < place("Accounts page").left());
+        look(Look::Numbers, true);
+        QVERIFY(!place("Accounts page").isValid() && !place("after the review").isValid());
+    }
+
     // Without its text the progress is in a column of the first line, for all rows at one place.
     void progressInAColumn()
     {
@@ -1737,6 +1838,7 @@ private slots:
                     useLook(live->data(), {.title = title,
                                            .pills = pills,
                                            .progress = Look::Numbers,
+                                           .progressWithoutText = true,
                                            .wideBars = isWide,
                                            .branches = SessionLook::Branches::Hidden,
                                            .summary = false});
@@ -1829,6 +1931,7 @@ private slots:
         repo.repo = "github.com/owner/project";
         repo.pulls = {pull};
         useLook(live->data(), {.progress = SessionLook::Progress::Numbers,
+                               .progressWithoutText = true,
                                .branches = SessionLook::Branches::Hidden,
                                .summary = false});
         const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
@@ -1943,6 +2046,7 @@ private slots:
                     useLook(live->data(), {.title = title,
                                            .pills = pills,
                                            .progress = SessionLook::Progress::Numbers,
+                                           .progressWithoutText = true,
                                            .branches = SessionLook::Branches::Hidden,
                                            .pulls = SessionLook::Pulls::Hidden,
                                            .summary = false});
@@ -2023,6 +2127,7 @@ private slots:
             SessionLook look{.title = SessionLook::Title::Beside,
                              .pills = pills,
                              .progress = SessionLook::Progress::Numbers,
+                             .progressWithoutText = true,
                              .wideBars = true,
                              .branches = SessionLook::Branches::Hidden,
                              .context = SessionLook::Context::Hidden,
@@ -2276,6 +2381,32 @@ private slots:
         session.forge[0].pulls = {pull(6, "merged")};
         QCOMPARE(partOf(arranged(1000), "#6").color, rowcolors::merged);
 
+        // That chip says that the work is merged. A badge says it where there is none.
+        session.state = SessionState::Finished;
+        session.status = {SessionStatus::Kind::Finished};
+        session.work =
+            WorkStatus{WorkStatus::Kind::Merged, {}, session.forge[0].pulls[0].url, {}, true};
+        const auto mergedBadges = [&arranged](int width) {
+            return std::ranges::count(arranged(width).parts, QStringLiteral("merged"),
+                                      &RowPart::text);
+        };
+        for (const int width : {1000, 500})
+            QCOMPARE(mergedBadges(width), 0);
+        // None says that one is ready, so the badge does there too.
+        const Session merged = session;
+        session.forge[0].pulls = {pull(7, "open")};
+        session.work->kind = WorkStatus::Kind::ReadyToMerge;
+        for (const int width : {1000, 500})
+            QVERIFY(!partOf(arranged(width), "ready to merge").text.isEmpty());
+        session = merged;
+        useLook(live->data(),
+                {.branches = SessionLook::Branches::Hidden, .pulls = SessionLook::Pulls::Hidden});
+        for (const int width : {1000, 500})
+            QCOMPARE(mergedBadges(width), 1);
+        session.work.reset();
+        QCOMPARE(mergedBadges(1000), 0);
+        useLook(live->data(), {.branches = SessionLook::Branches::Hidden});
+
         // A branch without one has its checks while they run, and when they failed.
         session.forge[0].pulls.clear();
         CommitStatus commit;
@@ -2473,6 +2604,9 @@ private slots:
         change(&SessionLook::pills, SessionLook::Pills::Right);
         change(&SessionLook::progress, SessionLook::Progress::Numbers,
                SessionLook::Progress::Count);
+        change(&SessionLook::progressWithoutText, true);
+        for (const auto progress : {SessionLook::Progress::Numbers, SessionLook::Progress::Line})
+            looks.push_back({.progress = progress, .progressWithoutText = true});
         change(&SessionLook::branches, SessionLook::Branches::UpTo1);
         change(&SessionLook::pulls, SessionLook::Pulls::ChecksUnlessPassed,
                SessionLook::Pulls::Problems, SessionLook::Pulls::Summary);
@@ -2513,10 +2647,7 @@ private slots:
                         const int middle = part.rect.center().y();
                         return middle >= top && middle < bottom;
                     });
-                    // With the status by the title and all else hidden, the line above keeps its
-                    // place without a status that says the same.
-                    QVERIFY(count > 0 ||
-                            (line.kind == SessionLine::Kind::Status && look.isStatusByTitle()));
+                    QVERIFY(count > 0);
                     inLines += size_t(count);
                     top = bottom;
                 }

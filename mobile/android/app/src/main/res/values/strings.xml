@@ -49,6 +49,8 @@
     <string name="cannot_open">This device has no app that opens %s</string>
     <string name="tag_stuck">Possibly stuck</string>
     <string name="tag_checks_failing">Checks failing</string>
+    <string name="tag_ready_to_merge">Ready to merge</string>
+    <string name="tag_merged">Merged</string>
     <string name="tag_stale">Stale</string>
     <string name="tag_archived">Hidden</string>
     <string name="step_out_of_date">%s (out of date?)</string>
@@ -261,6 +263,7 @@
     <string name="form_finished">Finished</string>
     <string name="form_needs_input_first">Needs input first</string>
     <string name="form_favorites_first">Favorites first</string>
+    <string name="form_held_last">Muted and on hold last</string>
     <string name="form_archived">Hidden</string>
     <string name="form_choose">Choose another</string>
     <plurals name="form_shows">
@@ -409,6 +412,7 @@
     <string name="session_show_collector">Show %s</string>
     <string name="session_not_paired">This device is not paired with that collector any more</string>
     <string name="ask_waits">Waits for an answer</string>
+    <string name="ask_approval">Waits for your approval</string>
     <string name="ask_may_wait">May wait for you</string>
     <string name="ask_meanwhile">Asks you</string>
     <string name="ask_aside">Set aside for later</string>

@@ -330,6 +330,7 @@ SessionListSettings SessionListSettings::fromJson(const QJsonObject &json)
     // Once "needs_input" was an order of its own, and the others did without it.
     settings.needsInputFirst = json.value("needs_input_first"_L1).toBool(!order);
     settings.favoritesFirst = json.value("favorites_first"_L1).toBool(settings.favoritesFirst);
+    settings.heldLast = json.value("held_last"_L1).toBool(settings.heldLast);
     // That one had no other way, whatever was kept beside it.
     settings.reversed =
         orderText != "needs_input"_L1 && json.value("reversed"_L1).toBool(settings.reversed);
@@ -365,6 +366,7 @@ QJsonObject SessionListSettings::toJson() const
     putUnless(json, kLayoutKey, layout, QString());
     const SessionListSettings usual;
     putUnless(json, "favorites_first"_L1, favoritesFirst, usual.favoritesFirst);
+    putUnless(json, "held_last"_L1, heldLast, usual.heldLast);
     putUnless(json, "then_by"_L1, toText(thenBy), toText(usual.thenBy));
     putUnless(json, "then_reversed"_L1, thenReversed, usual.thenReversed);
     putUnless(json, "finished"_L1, toText(finished), toText(usual.finished));

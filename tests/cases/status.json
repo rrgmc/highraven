@@ -1,5 +1,5 @@
 {
-  "about": "What a session is doing, once it is read: its status, how its pull requests and branch stand when that is said, and whether it depends on me.",
+  "about": "What a session is doing, once it is read: its status, how its pull requests and branch stand when that is said, and whether it depends on me, and what the badge beside a finished one says of its work.",
   "cases": [
     {
       "name": "the collector says needs_you",
@@ -140,7 +140,7 @@
           "work": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/8", "left": true}
         }
       },
-      "expected": {"status": {"kind": "finished"}, "work": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/8", "left": true}, "depends_on_me": false}
+      "expected": {"status": {"kind": "finished"}, "work": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/8", "left": true}, "depends_on_me": false, "work_badge": "ready_to_merge"}
     },
     {
       "name": "work without a pull request",
@@ -155,7 +155,31 @@
       "expected": {"status": {"kind": "finished"}, "work": {"kind": "not_landed", "reason": "no_pr", "branch": "cart", "left": true}, "depends_on_me": false}
     },
     {
-      "name": "all is merged",
+      "name": "one that is ready to merge, right after the stop",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "finished",
+          "status": {"kind": "finished"},
+          "work": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/8"}
+        }
+      },
+      "expected": {"status": {"kind": "finished"}, "work": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}
+    },
+    {
+      "name": "it finished, and all is merged",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "finished",
+          "status": {"kind": "finished"},
+          "work": {"kind": "merged", "pull": "https://github.com/example/shop/pull/8", "left": true}
+        }
+      },
+      "expected": {"status": {"kind": "finished"}, "work": {"kind": "merged", "pull": "https://github.com/example/shop/pull/8", "left": true}, "depends_on_me": false, "work_badge": "merged"}
+    },
+    {
+      "name": "it ended, and all is merged",
       "input": {
         "session": {
           "id": "claude:s1",

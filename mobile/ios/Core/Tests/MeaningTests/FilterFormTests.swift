@@ -25,7 +25,8 @@ import Testing
     private func texts(_ field: FilterField) -> [String] { values.values(of: field, in: SessionFilter()).map(\.value) }
 
     @Test func offersWhatThereIs() {
-        #expect(texts(.status) == StatusKind.allCases.map(\.rawValue))
+        #expect(texts(.status).prefix(3) == ["needs_you", "needs_approval", "failed"])
+        #expect(texts(.status).filter { $0 != "needs_approval" } == StatusKind.allCases.map(\.rawValue))
         #expect(texts(.category) == ["Work", "Home", ""], "in my order, and Uncategorized")
         #expect(texts(.project) == ["", "Docs", "shop"], "by their letters, whatever their case")
         #expect(texts(.machine) == ["desk", "laptop"])
@@ -59,7 +60,8 @@ import Testing
         let codex = changed(Session(id: "4")) { $0.agent = "codex" }
         #expect(FilterValues(sessions: sessions + [codex], categories: categories).offers(.agent, in: SessionFilter()))
         let nothing = FilterValues(sessions: [], categories: Categories())
-        #expect(FilterField.allCases.filter { !nothing.offers($0, in: SessionFilter()) } == [.attention, .switches, .agent])
+        #expect(
+            FilterField.allCases.filter { !nothing.offers($0, in: SessionFilter()) } == [.attention, .switches, .agent])
     }
 
     @Test func aChosenValueThatNothingHasStaysAndIsMarked() {

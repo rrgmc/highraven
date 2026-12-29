@@ -22,6 +22,7 @@ class StatusCasesTest(private val case: SharedCase) {
                 put("status", session.status.toJson())
                 session.work?.let { put("work", it.toJson()) }
                 put("depends_on_me", JsonPrimitive(session.dependsOnMe))
+                session.workBadge?.let { put("work_badge", JsonPrimitive(it.wire)) }
             },
         )
     }

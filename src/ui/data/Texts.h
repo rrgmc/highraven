@@ -22,16 +22,18 @@ struct SessionTurn;
 namespace highraven::texts
 {
 
-QString state(SessionState state);        // "Needs you"
-QString state(const Session &session);    // also "May need you", for a guess
-QString status(SessionStatus::Kind kind); // "Finished", of a group or a filter
-QString hiddenStatus();                   // "Hidden", of the archived sessions
-QString status(const Session &session);   // also "May need you"
-QString agent(const QString &agent);      // "Claude Code"
-QString app(const QString &agent);        // "Claude", its own app or page
-QString uncategorized();                  // the name of no category
-QString count(qint64 count);              // of tokens: "870", "9.5k", "252k", "1.3M"
-QString percent(qint64 part, qint64 all); // "42%"
+QString state(SessionState state); // "Needs you"
+// Also "May need you", for a guess, and "Needs approval".
+QString state(const Session &session);
+QString status(SessionStatus::Kind kind);  // "Finished", of a group or a filter
+QString statusValue(const QString &value); // one of a filter: also "Needs approval"
+QString hiddenStatus();                    // "Hidden", of the archived sessions
+QString status(const Session &session);    // also as state() has it
+QString agent(const QString &agent);       // "Claude Code"
+QString app(const QString &agent);         // "Claude", its own app or page
+QString uncategorized();                   // the name of no category
+QString count(qint64 count);               // of tokens: "870", "9.5k", "252k", "1.3M"
+QString percent(qint64 part, qint64 all);  // "42%"
 
 // Over something that was loaded and is not live now: why, and the time that it is from.
 QString notLive(const CollectorData &data, Time now);

@@ -143,6 +143,7 @@ extension Session {
 
 /// The part of the list that it is in, whatever the order.
 private func part(of session: Session, _ settings: SessionListSettings) -> Int {
+    if settings.heldLast && session.isPutOff { return 12 }  // after the ended ones
     let part = settings.needsInputFirst ? 2 * needsInputRank(session) : 6
     // Before all those that do not need input, also when it ended.
     let isRaised = settings.favoritesFirst && session.isFavorite && !session.isApart

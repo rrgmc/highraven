@@ -61,6 +61,7 @@ private let toldByTheTurn: Set = ["needs_input", "may_need_input", "error", "stu
 extension Activity {
     fileprivate func lineText(in zone: TimeZone) -> String {
         guard kind == .notice else { return Texts.activity(self, in: zone) }
-        return [NoticeText.state(kind: detail), Texts.reason(status)].filter { !$0.isEmpty }.joined(separator: ": ")
+        return [NoticeText.state(kind: detail, reason: reason), Texts.reason(status)].filter { !$0.isEmpty }.joined(
+            separator: ": ")
     }
 }

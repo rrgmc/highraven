@@ -103,7 +103,7 @@ private fun Legend(spent: Spent, name: Int) = Row(
     Arrangement.spacedBy(6.dp),
     Alignment.CenterVertically,
 ) {
-    Dot(colorOf(spent), isSquare = true)
+    Dot(colorOf(spent), shape = DotShape.Square)
     SmallText(stringResource(name))
 }
 

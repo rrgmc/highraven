@@ -82,12 +82,17 @@ public struct SessionFilter: Hashable, Sendable {
     /// it stays in the lists that it was in.
     private func matchesStatus(_ session: Session) -> Bool {
         let kind = session.status.kind
-        let isOnlyForMe = status.asksOnlyFor(StatusKind.needsYou.rawValue, StatusKind.failed.rawValue)
+        let isOnlyForMe = status.asksOnlyFor(
+            StatusKind.needsYou.rawValue, Self.needsApproval, StatusKind.failed.rawValue)
+        // An approval goes by both names.
+        func names(_ kind: StatusKind) -> [String] {
+            [kind.rawValue] + (kind == .needsYou && session.needsApproval ? [Self.needsApproval] : [])
+        }
         // Neither is one whose level leaves it out in a list of only what needs me.
         if kind.needsMe && session.isLeftOut && isOnlyForMe { return false }
-        if status.matches(kind.rawValue) { return true }
+        if status.matches(anyOf: names(kind)) { return true }
         return kind == .setAside && Field(exclude: status.exclude).matches(kind.rawValue)
-            && !isOnlyForMe && status.matches(session.statusFromState.kind.rawValue)
+            && !isOnlyForMe && status.matches(anyOf: names(session.statusFromState.kind))
     }
 
     /// Over what was read, so that the keys that only a newer version knows are kept.
@@ -99,6 +104,9 @@ public struct SessionFilter: Hashable, Sendable {
         return json
     }
 
+    /// What `status` calls an approval. It is no status of its own, but a part of "needs_you", so a filter for
+    /// that one has it too (docs/protocol.md, "Status").
+    public static let needsApproval = "needs_approval"
     /// The one value of `active`.
     public static let activeNow = "now"
     private static let maxAgeKey = "max_age_seconds"

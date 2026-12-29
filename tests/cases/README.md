@@ -27,7 +27,7 @@ Sessions, settings, states and the other words are those of the [protocol](../..
 | File | `input` | `expected` | C++ test |
 |---|---|---|---|
 | `session.json` | `session`, as the collector sends it | what is read of it | `tst_protocolcases` |
-| `status.json` | `session` | `status`, `work` when there is any, `depends_on_me` | `tst_protocolcases` |
+| `status.json` | `session` | `status`, `work` when there is any, `depends_on_me`, and `work_badge` when it has one | `tst_protocolcases` |
 | `tasks.json` | `session`, `now` | of its list of tasks: how many are `completed`, the text of the `current` one or null, `may_be_out_of_date`, and `left_ms`, the milliseconds that it may still take, or null | `tst_protocolcases` |
 | `progress.json` | `session`, `now` | what its [line of progress](../../docs/protocol.md#progress) shows: the `source`, `tasks`, `report` or `both`, `percent` or null, whether it is a `guess`, `done` and `total`, the `step` and whether it is `step_from` the list or the report, whether it is `old`, `left_s`, the seconds that it may still take, or null, whether that is `at_least`, as the checks of a pull request say it, and `steps`, the status of each one when a bar draws them one by one, or null; or null for nothing | `tst_protocolcases` |
 | `schedules.json` | `session`, `now` | when the next `progress` report and the next `summary` are `due`, or null for no other, and when they end, `ends` or null; or null for one that comes at no interval any more ([rules](../../docs/protocol.md#progress)) | `tst_protocolcases` |
@@ -39,6 +39,7 @@ Sessions, settings, states and the other words are those of the [protocol](../..
 | `feed.json` | `entries` of the activity, newest first; `utc_offset` of the place | the lines, from the top | `tst_viewcases` |
 | `timeline.json` | `entries` of one session's [timeline](../../docs/design.md#the-timeline) with its details, newest first; `now`; `utc_offset` of the place; `is_complete`, whether nothing older can be loaded, which is so when it is missing; `open`, the cursors of the first entries of the turns that are open; `look`, the `seen_until` of the session, when I looked at it before | its rows, from the top ([below](#timelinejson)) | `tst_viewcases` |
 | `old_projects.json` | `sessions`, in any order; `now`; the `looks` of pills, when they matter | the [old projects](../../docs/design.md#old-projects), sorted | `tst_viewcases` |
+| `old_settings.json` | `settings` of a view or a panel, as [an earlier version](../../docs/design.md#settings-of-earlier-versions) saved them | the settings that they are read as | `tst_viewcases` |
 | `search.json` | `search`, as it was typed; `session` | whether it is found | `tst_viewcases` |
 | `times.json` | `session`, when it was received (`received_at`), `now` | the seconds of its life until now: `worked`, `waiting`, `idle`, and `background`, which is a part of `worked` | `tst_viewcases` |
 | `hours_settings.json` | `settings` of a view of the hours | what it asks the collector for: `filter` and `count`, whole; and its `columns` | `tst_viewcases` |
@@ -81,7 +82,7 @@ The status is read from the session. Without one, or with a kind that is not kno
 
 ### view.json
 
-`settings` is that of a [sessions panel](../../docs/design.md#storage): `filter`, `group`, `needs_input_first`, `favorites_first`, `order`, `reversed`, `then_by`, `then_reversed`, `finished`, `archived`, `collapsed` and `pinned`. `list` has, in order, a session's ID, or a group:
+`settings` is that of a [sessions panel](../../docs/design.md#storage): `filter`, `group`, `needs_input_first`, `favorites_first`, `held_last`, `order`, `reversed`, `then_by`, `then_reversed`, `finished`, `archived`, `collapsed` and `pinned`. `list` has, in order, a session's ID, or a group:
 
 | Key | |
 |---|---|
@@ -213,12 +214,12 @@ The texts are English, in US spelling, with the days and months of US English ("
 | `max_age` | `seconds` | a filter's age |
 | `clock`, `moment` | `time`, `utc_offset` of the place, and `now` for a moment | the time of day, with its day when that is not today |
 | `day` | `day`, `today` | a heading |
-| `state`, `status` | `state`; `kind` of a status | |
-| `badge` | `session` | its status, or that it is a guess |
+| `state`, `status` | `state`; `kind` of a status, or `needs_approval`, as a filter has it | |
+| `badge` | `session` | its status, that it is a guess, or that it needs an approval |
 | `reason` | `status`, the [work](../../docs/protocol.md#work) that a notice is about | why |
 | `background` | `subagents`, `wait_pr`, `background`, as in a session | what goes on |
 | `activity`, `activity_reason` | `entry` of a timeline | what happened; what there is to say of a change of state besides the two states |
-| `notice` | its `kind` | the state of a line among the notifications |
+| `notice` | its `kind`, and the `reason` of a wait | the state of a line among the notifications |
 | `asked` | `reason` and `question` of a wait | the question, or that there is a plan to approve; else nothing |
 | `agent`, `app` | `agent` | its name, and that of its app |
 | `unseen` | `since`, the `unseen_since` of a session; `now`; `utc_offset` of the place | the words for the badge "New", with when the news was |

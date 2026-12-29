@@ -62,6 +62,22 @@ extension WindowTests {
             }
         }
 
+        @Test func anApprovalHasWordsAndASymbolOfItsOwn() async throws {
+            let asks = try session("claude:search")
+            func waiting(_ reason: String) -> Session {
+                var one = asks
+                one.needs = Needs(json: ["reason": .text(reason), "message": .text("Go on?")])
+                return one
+            }
+            for look in SessionLook.Mark.allCases {
+                let text = try await said(waiting("approval"), listLook { $0.status = look })
+                #expect(text.contains("Needs approval") && !text.contains("Needs you"), "\(text)")
+                // The pictures differ too, not only what VoiceOver says.
+                let list = listLook { $0.status = look }
+                #expect(try picture(waiting("approval"), list) != picture(waiting("question"), list))
+            }
+        }
+
         /// The desktop's circle and label too. VoiceOver says a symbol as its label, so the pictures are
         /// compared.
         @Test func aStatusIsInWordsUnlessItsLayoutHasOnlyTheSymbol() throws {
@@ -353,6 +369,23 @@ extension WindowTests {
             #expect(try await said("claude:map", hidingAll).localizedCaseInsensitiveContains("possibly stuck"))
         }
 
+        @Test func oneThatIsReadyToMergeSaysSo() async throws {
+            var session = try session("claude:invoice")
+            let ready = try await said(session, listLook(hidingAll))
+            #expect(ready.contains("Finished") && ready.contains("Ready to merge"), "\(ready)")
+            // It may still merge it.
+            session.work?.isLeft = false
+            #expect(try await !said(session, listLook(hidingAll)).contains("Ready to merge"))
+        }
+
+        @Test func oneThatFinishedWithAllMergedSaysSo() async throws {
+            var session = try session("claude:start")
+            let merged = try await said(session, listLook(hidingAll))
+            #expect(merged.contains("Finished") && merged.contains("Merged"), "\(merged)")
+            session.work = nil
+            #expect(try await !said(session, listLook(hidingAll)).contains("Merged"))
+        }
+
         @Test func oneThatIsSetAsideSaysSo() async throws {
             var aside = try session("claude:search")
             aside.status = SessionStatus(.setAside)
@@ -391,7 +424,10 @@ extension WindowTests {
             session.switches = ["starred", "for_the_team"]
             for hidesAll in [false, true] {
                 let text = try await saidWithLevels(session) { if hidesAll { hidingAll(&$0) } }
-                #expect(text.contains("Attention: Asleep for 12 days: waits for the bank, Marked as Starred, Marked as For the team"), "\(text)")
+                #expect(
+                    text.contains(
+                        "Attention: Asleep for 12 days: waits for the bank, Marked as Starred, Marked as For the team"),
+                    "\(text)")
                 #expect(text.components(separatedBy: "waits for the bank").count == 2, "once: \(text)")
             }
             #expect(!(try await saidWithLevels(try self.session("claude:keys")).contains("Usual")))

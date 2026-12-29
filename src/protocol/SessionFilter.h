@@ -28,14 +28,17 @@ struct SessionFilter {
         QStringList include; // empty lets every value in
         QStringList exclude;
 
-        bool matches(const QString &value) const;
+        bool matches(const QString &value) const { return matchesAny({value}); }
+        // `names` are those that one value goes by.
+        bool matchesAny(const QStringList &names) const;
         bool isEmpty() const { return include.isEmpty() && exclude.isEmpty(); }
         bool operator==(const Field &) const = default;
     };
 
     // Each field narrows the others.
     // For an entry of the feed or an hour, the status that the session had then. "set_aside" alone
-    // is of now, as nothing tells when I did that.
+    // is of now, as nothing tells when I did that. "needs_approval" is a part of "needs_you"
+    // (kNeedsApproval).
     Field status;
     Field project;
     Field machine;
@@ -57,7 +60,7 @@ struct SessionFilter {
     bool goesByTime() const { return maxAge.count() > 0 || !active.isEmpty(); }
     // For an entry of the feed or an hour, `asOf` is the status that the session had then. The age
     // is not looked at.
-    bool matches(const Session &session, SessionStatus::Kind asOf, Time now) const;
+    bool matches(const Session &session, const StatusThen &asOf, Time now) const;
     bool matches(const Session &session, Time now) const;
 
     // The filter that lets in what both let in, whatever the order. Where the two ask for different

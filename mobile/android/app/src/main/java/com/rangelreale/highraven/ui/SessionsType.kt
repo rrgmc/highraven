@@ -139,6 +139,9 @@ private fun SessionsForm(
             SwitchRow(stringResource(R.string.form_favorites_first), settings.favoritesFirst) { isOn ->
                 onChange { it.copy(favoritesFirst = isOn) }
             }
+            SwitchRow(stringResource(R.string.form_held_last), settings.heldLast) { isOn ->
+                onChange { it.copy(heldLast = isOn) }
+            }
             LayoutChoice(settings.layout) { id -> onChange { it.copy(layout = id) } }
         }
     }

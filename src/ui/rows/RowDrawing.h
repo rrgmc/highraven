@@ -79,8 +79,9 @@ private:
     int m_clockWidth = 0;
 };
 
-// The shape of a small mark in a color: a state is round, and a status is square.
-enum class Symbol { Circle, Square };
+// The shape of a small mark in a color: a status is round, one that is set aside is square, and one
+// that waits for an approval is a padlock.
+enum class Symbol { Circle, Square, Lock };
 // With the painter's pen and brush.
 void paintSymbol(QPainter &painter, const QRectF &rect, Symbol symbol);
 
@@ -114,7 +115,7 @@ struct RowPart {
     icons::Icon icon = icons::Icon::Unknown; // of an icon or a pill
     QString chosenIcon;                      // of the icon set, in place of `icon`
     QIcon picture;                           // of a picture
-    Symbol symbol = Symbol::Circle;          // of a dot
+    Symbol symbol = Symbol::Circle;          // of a dot. A badge has only a lock, before its text
     bool isItalic = false;
     bool isGuess = false;   // a badge that is only a broken outline, or a dot that is a ring
     bool isOutline = false; // a dot that is only an outline
@@ -213,7 +214,8 @@ public:
     // From the left. What they give is good until the next part is placed. It is null when nothing
     // was placed.
     RowPart *text(const QString &text, Look look, int maxWidth = -1);
-    RowPart *badge(const QString &text, const QColor &color);
+    // With a lock before the text when the symbol is that one. The others are for dots.
+    RowPart *badge(const QString &text, const QColor &color, Symbol symbol = Symbol::Circle);
     RowPart *busyBadge(const QString &text, const QColor &color);
     RowPart *busy(const QColor &color, int size = kDot);
     // Stronger than a badge, to find at a glance.
@@ -246,7 +248,8 @@ private:
     RowPart *place(RowPart part, int width, int height, bool fromRight = false);
     RowPart pillPart(const PillFace &face) const;
     int pillHeight() const;
-    RowPart *placeBadge(const QString &text, const QColor &color, bool fromRight);
+    RowPart *placeBadge(const QString &text, const QColor &color, bool fromRight,
+                        Symbol symbol = Symbol::Circle);
 
     RowDrawing &m_drawing;
     const RowStyle &m_style;

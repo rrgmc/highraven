@@ -2,6 +2,7 @@
 
 #include "dialogs/AppStyle.h"
 #include "dialogs/Card.h"
+#include "dialogs/ChoiceBar.h"
 #include "dialogs/ColorChooser.h"
 #include "dialogs/SwitchBox.h"
 #include "dialogs/TabList.h"
@@ -38,6 +39,7 @@ namespace
 {
 
 constexpr int kPreviewHeight = 190;
+constexpr int kLeastPreviewHeight = 140; // on a low screen, before the page scrolls
 
 QString hint()
 {
@@ -284,13 +286,11 @@ void PanelSettingsDialog::addListView(CardForm *form)
     QWidget *content = form->parentWidget();
     m_group = new GroupEditor(m_settings.group, content);
     form->addRow(tr("Group by"), m_group);
-    m_groupView = new QComboBox(content);
+    m_groupView = new ChoiceBar(content);
     m_groupView->setObjectName(u"groupView"_s);
-    m_groupView->setAttribute(Qt::WA_LayoutUsesWidgetRect);
     for (const GroupView view : kGroupViews)
-        m_groupView->addItem(nameOf(view), int(view));
-    m_groupView->setCurrentIndex(m_groupView->findData(int(m_settings.groupView)));
-    m_groupView->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+        m_groupView->addChoice(nameOf(view), int(view));
+    m_groupView->setCurrent(int(m_settings.groupView));
     m_groupView->setToolTip(tr("Each group of the first level can be a column or a tab. The "
                                "other levels are headings in it."));
     const auto canChooseView = [this] { m_groupView->setEnabled(!m_group->group().isEmpty()); };
@@ -312,6 +312,10 @@ void PanelSettingsDialog::addListView(CardForm *form)
     m_favoritesFirst->setToolTip(tr("Sessions marked as Favorite go before the others, "
                                     "whatever the list is sorted by. With \"Needs input "
                                     "first\", they go after those that need input."));
+    m_heldLast = addSwitch(form, tr("Muted and on hold last"), u"heldLast"_s, m_settings.heldLast);
+    m_heldLast->setToolTip(tr("Sessions whose attention is On Hold or Muted go after all others, "
+                              "also after ended ones, whatever the list is sorted by. One on hold "
+                              "goes back to its usual place when it asks something new."));
     addLayout(form);
 }
 
@@ -389,9 +393,9 @@ void PanelSettingsDialog::addView()
     if (preview) {
         preview->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Ignored);
         column->addSpacing(6);
-        // It asks for no more than this, and takes what is left over.
+        // It asks for no more than this, and takes what is left over. fit() gives it more.
         auto *row = new QHBoxLayout;
-        row->addStrut(kPreviewHeight);
+        row->addStrut(kLeastPreviewHeight);
         row->addWidget(preview);
         column->addLayout(row, 1);
     } else {
@@ -562,7 +566,10 @@ void PanelSettingsDialog::fit()
     int highest = 0;
     for (int i = 0; i < m_pages->count(); ++i) {
         const auto *page = qobject_cast<QScrollArea *>(m_pages->widget(i));
-        highest = std::max(highest, page->widget()->layout()->totalHeightForWidth(width));
+        int wanted = page->widget()->layout()->totalHeightForWidth(width);
+        if (page->objectName() == "viewPage"_L1 && (m_preview || m_countsPreview))
+            wanted += kPreviewHeight - kLeastPreviewHeight;
+        highest = std::max(highest, wanted);
     }
     const int height =
         all - m_pages->sizeHint().height() + m_pages->tabBar()->sizeHint().height() + highest;
@@ -649,10 +656,11 @@ SessionListSettings PanelSettingsDialog::settings() const
     takeFilterInto(settings);
     if (m_groupView) {
         settings.group = m_group->group();
-        settings.groupView = GroupView(m_groupView->currentData().toInt());
+        settings.groupView = GroupView(m_groupView->current());
         settings.groupIcons = m_groupIcons->isChecked();
         settings.needsInputFirst = m_needsInputFirst->isChecked();
         settings.favoritesFirst = m_favoritesFirst->isChecked();
+        settings.heldLast = m_heldLast->isChecked();
         settings.order = SessionOrder(m_order->currentData().toInt());
         settings.reversed = m_direction->currentData().toBool();
         settings.thenBy = SessionOrder(m_thenBy->currentData().toInt());
