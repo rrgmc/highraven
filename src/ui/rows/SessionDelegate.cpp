@@ -282,9 +282,8 @@ int SessionDelegate::heightOf(const QModelIndex &index, int viewWidth, const Row
 int SessionDelegate::sessionHeight(const SessionRow &row, bool isNarrow,
                                    const RowStyle &style) const
 {
-    const RowsLook &look = m_model.rowsLook();
-    const int own = sessionlines::heightOf(linesOf(row, isNarrow), look, style);
-    return look.equalHeights ? std::max(own, equalHeight(isNarrow, style)) : own;
+    const int own = sessionlines::heightOf(linesOf(row, isNarrow), m_model.rowsLook(), style);
+    return m_model.look().equalHeights ? std::max(own, equalHeight(isNarrow, style)) : own;
 }
 
 int SessionDelegate::equalHeight(bool isNarrow, const RowStyle &style) const

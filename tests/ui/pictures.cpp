@@ -695,7 +695,7 @@ struct Pictures {
         server.board->setForges(nullptr);
         window.resize(1500, 900);
         take(window, "sessions-wide");
-        testing::useRows(panels.data, {.edges = false, .equalHeights = true});
+        testing::useLook(panels.data, {.equalHeights = true}, {.edges = false});
         take(window, "sessions-equal-heights");
         testing::useRows(panels.data, {});
         quickFilters(window, panels);

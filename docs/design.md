@@ -710,7 +710,7 @@ A **session layout** says how [a session's line](#a-sessions-line) looks in a li
 It opens from **Edit Layouts…** in the panel's menu, with the layout of that panel selected, and from **Session Layouts** in the toolbar and **View > Session Layouts…**, with the default selected. It opens only once. **Edit…** beside the choice in a panel's settings opens the dialog of the layout that is chosen there, without this window.
 
 - **At the left** are the layouts, and at the right the preview of the selected one. A toolbar above them has the commands: add, edit, duplicate, delete, reset and make default. Each counts at once, and deleting and resetting ask first.
-- **Adding, editing and duplicating open a dialog of their own** for one layout, with its name, every choice at the left, and the preview at the right. The choices are on one page in four groups: the first line, the pills, the work, and what else shows. On a small screen the choices scroll, and the preview stays in sight. **OK** applies the changes to every list that uses the layout, and **Cancel** drops them.
+- **Adding, editing and duplicating open a dialog of their own** for one layout, with its name, every choice at the left, and the preview at the right. The choices are on one page in four groups: the first line, the pills, the work, and the rows. On a small screen the choices scroll, and the preview stays in sight. **OK** applies the changes to every list that uses the layout, and **Cancel** drops them.
 - **Both say how many panels use the layout:** those of all dashboards of this computer, open, closed or in windows of their own. Panels that follow the default count for the default, as do those whose layout is gone.
 - **A built-in layout** can be edited but for its name, and not deleted. **Reset…** is for one that was changed. The window says which layouts are built in, and whether you changed them.
 - **The preview** has the rows of the real list, drawn by the same code, and follows each choice at once, before **OK**. The tab **View** of a panel's settings has it too, for the layout chosen there. A switch shows its wide or its narrow form. Where the window has no room for the wide form (600 pixels), the preview scrolls sideways.
@@ -731,8 +731,9 @@ It opens from **Edit Layouts…** in the panel's menu, with the layout of that p
 | Pull requests | with their checks, with checks unless all passed, only with a problem, summed up in one line, or hidden |
 | Context size | always, only from 80%, or hidden |
 | Summary, last activity, and working time | shown or hidden, for each |
+| Same height for all sessions | on or off, off at first |
 
-How the rows themselves look is [one setting for all lists](#the-rows-of-all-lists), and no part of a layout.
+How the rows are colored and how far apart they are is [one setting for all lists](#the-rows-of-all-lists), and no part of a layout.
 
 - **Fewer choices than before** (December 2026): there were 22, in three tabs, and some had an effect only with others. What nobody used, or what differed little from another one, is gone, and those that belong together are one. So every choice has an effect, and none is disabled. The one exception is **Wide progress bars**, which is disabled while no line has a bar.
 - **A progress line without text** has the bar, the count or the percentage, and the time left. The step, for how long it goes on, the age of a report and what the time left waits for are in the tooltip. The summary shows again under it, as the step no longer says what the session does. A report that has only text gets no line.
@@ -752,6 +753,7 @@ How the rows themselves look is [one setting for all lists](#the-rows-of-all-lis
 - **With the title on a line of its own,** pills at the left start at one place in all rows. It is the width of the widest usual label of a status, so that it is known before a session has it. A wider one moves the place for all rows, and it does not move back while the list is open. It is never past half of the row. A narrow panel has this common start too.
 - **As an icon,** a pill has no name. Its tooltip has it.
 - **Only the count** is the "4/6" beside the title that a session with an unfinished list has anyway, or "~60%". The summary then shows, unless it is hidden too.
+- **Same height for all sessions** makes every session as high as the highest one of its list, or of its column. The lines start at the top, so a title stays where it is when a line comes or goes. The lines of branches do not count for that height, as a session can have any number of them: one with more than fit is higher than the others. The phone apps do not have this choice, as they measure only the rows that are on the screen.
 - **A hidden column takes no room.** With "only from 80%" the context has a column only while a session of the list is that full.
 - **A narrow panel** has the line of the pills and the numbers only when it has something to show there. Otherwise the category, and a context that is nearly full, stand beside the title.
 
@@ -763,14 +765,11 @@ How the rows themselves look is [one setting for all lists](#the-rows-of-all-lis
 |---|---|---|
 | Highlight the last active session | off, for 15 seconds, or always | for 15 seconds |
 | Space between sessions | small, medium, or large | small |
-| Same height for all sessions | on or off | off |
 | Shade every other session | on or off | on |
 | Colored bar on sessions that need you | on or off | on |
 | Animate sessions at work | on or off | on |
 
 [The colors of the rows](#the-colors-of-the-rows) says what the highlight, the shade and the bar do. The animation is [what is at work](#a-line-of-activity-notifications-and-hours) in the lists and in the details, and is in `ui/config.json` as `animatesWork`. An exported dashboard has none of these.
-
-**Same height for all sessions** makes every session as high as the highest one of its list, or of its column. The lines start at the top, so a title stays where it is when a line comes or goes. The lines of branches do not count for that height, as a session can have any number of them: one with more than fit is higher than the others. The phone apps do not have this setting, as they measure only the rows that are on the screen.
 
 #### The built-in layouts
 
@@ -792,8 +791,7 @@ The layouts are in `ui/layouts.json`, one file for the program. Choices are save
     "highlight": "fades", // or "stays", "off"
     "spacing": "tight", // or "medium", "wide"
     "stripes": true,
-    "edges": true, // the colored bar at the left
-    "equal_heights": false },
+    "edges": true }, // the colored bar at the left
   "layouts": [ // with the built-in ones only when they were changed
     { "id": "…", "name": "Mine", "choices": {
         "state": "symbol", "status": "label", // each: one of these
@@ -805,7 +803,8 @@ The layouts are in `ui/layouts.json`, one file for the program. Choices are save
         "branches": "up_to_3", // or "all", "up_to_1", "up_to_2", "up_to_5", "hidden"
         "pulls": "all", // with their checks; or "checks_unless_passed", "problems", "summary", "hidden"
         "context": "pie", // or "from_80", "hidden"
-        "summary": false, "last_activity": true, "working_time": false } }
+        "summary": false, "last_activity": true, "working_time": false,
+        "equal_heights": false } }
   ]
 }
 ```
