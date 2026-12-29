@@ -25,6 +25,7 @@ highraven_add_library(highraven_ui_data
     SessionLook.cpp SessionLook.h
     SessionSearch.cpp SessionSearch.h
     SessionTurns.cpp SessionTurns.h
+    Subagents.cpp Subagents.h
     SymbolLook.h
     Texts.cpp Texts.h
     TimelineModel.cpp TimelineModel.h
