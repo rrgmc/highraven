@@ -1,1 +1,0 @@
-- windows: `claudeTitle()` in `src/watcher/ClaudeAdapter.cpp` reads Claude Code's `custom-title.json` with `openShared()`. Look at `tst_claudesessions` and `tst_claudeadapter`.

@@ -1,1 +1,0 @@
-- windows: `src/ui/data/OldSettings.cpp` was never compiled with MSVC. Look at `tst_viewcases`, `tst_sessionlayouts`, `tst_dockcounts` and `tst_dashboardstore`.

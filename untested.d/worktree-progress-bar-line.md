@@ -1,1 +1,0 @@
-- windows: the changes in `SessionLook.cpp`, `OldSettings.cpp`, `SessionLines.cpp`, `SessionDelegate.cpp`, `SessionParts.cpp` and `SessionLayoutDialog.cpp` were never compiled with MSVC. Look at `tst_sessionrows`, `tst_sessionlayouts` and `tst_sessionlayoutsdialog`.
