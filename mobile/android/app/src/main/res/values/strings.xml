@@ -461,6 +461,15 @@
     <string name="summary">Summary</string>
     <string name="summary_on_request">on request</string>
     <string name="summary_outdated">older than your last prompt</string>
+    <string name="subagents">Subagents</string>
+    <string name="subagents_running">Subagents: %d running</string>
+    <plurals name="subagents_others">
+        <item quantity="one">And %d more, of which nothing else is known.</item>
+        <item quantity="other">And %d more, of which nothing else is known.</item>
+    </plurals>
+    <string name="subagent_asks">%s: waits for you</string>
+    <string name="subagent_ended">%s: ended</string>
+    <string name="subagent_runs">%s: running</string>
     <string name="repositories">Repositories</string>
     <string name="not_pushed">not pushed</string>
     <string name="no_access">no access</string>
@@ -524,6 +533,8 @@
     <string name="about_folder">Folder</string>
     <string name="about_agent">Agent</string>
     <string name="about_model">Model</string>
+    <string name="forge_new_token">On a computer, the window of High Raven has the page for a new token: Settings > GitHub and GitLab.</string>
+    <string name="forge_dismiss">Dismiss</string>
     <string name="about_unreadable">Cannot be read</string>
     <string name="about_unreadable_text">%1$s. %2$s may write it in another way since an update.</string>
     <string name="about_started">Started</string>

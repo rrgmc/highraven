@@ -61,6 +61,11 @@ class TextCasesTest(private val case: SharedCase) {
                 Texts.attention(AttentionChoices.fromJson(it.obj("attention")), checkNotNull(session.attention), it.now())
             },
             "unseen" to Text("since", "now", "utc_offset") { Texts.unseen(it.time("since"), it.now(), it.zone()) },
+            "model" to Text("tokens") { Texts.model(Tokens.fromJson(it.obj("tokens"))) },
+            "cache" to Text("session", "now", "utc_offset") { Texts.cache(Session.fromJson(it.obj("session")), it.now(), it.zone()) },
+            "forge_trouble" to Text("trouble", "now", "utc_offset") {
+                Texts.forgeTrouble(ForgeTrouble.fromJson(it.obj("trouble")), it.now(), it.zone())
+            },
             "counted" to Text("count") { Texts.counted(HoursCount.fromJson(it.obj("count"))) },
         )
 

@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -51,14 +52,15 @@ import com.rangelreale.highraven.live.BoardState
 import com.rangelreale.highraven.meaning.Checks
 import com.rangelreale.highraven.meaning.ForgeItem
 import com.rangelreale.highraven.meaning.LinkKind
+import com.rangelreale.highraven.meaning.Progress
 import com.rangelreale.highraven.meaning.PullStatus
 import com.rangelreale.highraven.meaning.RepoLine
-import com.rangelreale.highraven.meaning.Progress
 import com.rangelreale.highraven.meaning.ReportSchedule
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionState
 import com.rangelreale.highraven.meaning.ShownProgress
 import com.rangelreale.highraven.meaning.StatusKind
+import com.rangelreale.highraven.meaning.Subagents
 import com.rangelreale.highraven.meaning.SummarySource
 import com.rangelreale.highraven.meaning.TagStatus
 import com.rangelreale.highraven.meaning.Task
@@ -178,13 +180,15 @@ private fun Details(state: BoardState, open: OpenSession, session: Session, acti
         item("ask") { Question(session, state.data.sessions, now) }
         session.reportToShow(now)?.let { progress -> item("progress") { Reported(session, progress, now) } }
         if (session.tasks.isNotEmpty()) item("tasks") { Tasks(session, now) }
+        val subagents = Subagents.of(session, now)
+        if (subagents.lines.isNotEmpty()) item("subagents") { SubagentList(session, subagents, state.isLive) }
         if (session.summary.isNotEmpty()) item("summary") { Summary(session, now) }
         val repos = session.repoLines
         if (repos.isNotEmpty()) item("repos") { Repositories(repos, now) }
         val times = if (open.receivedAt == null) session.times else session.timesAt(open.receivedAt, now)
         val days = timeline?.history?.days.orEmpty()
         if (!times.isEmpty || days.isNotEmpty()) item("times") { WorkingTime(times, timeline, now, zone) }
-        session.tokens?.let { tokens -> item("tokens") { TokenUse(tokens) } }
+        session.tokens?.let { tokens -> item("tokens") { TokenUse(tokens, Texts.cache(session, now, zone)) } }
         item("about") { About(session, news, now) }
         item("timeline") { SectionTitle(stringResource(R.string.timeline)) }
         timelineRows(rows, now, zone) { key -> openTurns = if (key in openTurns) openTurns - key else openTurns + key }
@@ -418,6 +422,53 @@ private fun TaskLine(task: Task, isWorking: Boolean, mayBeOver: Boolean, now: In
     }
 }
 
+// So that there is still room for the text.
+private const val DEEPEST = 4
+
+/** Who works for the session, each under the one that started it. */
+@Composable
+private fun SubagentList(session: Session, subagents: Subagents, isLive: Boolean) {
+    val running = session.subagents
+    Section(if (running == 0) stringResource(R.string.subagents) else stringResource(R.string.subagents_running, running)) {
+        subagents.lines.forEach { SubagentLine(it, isLive) }
+        if (subagents.others > 0) {
+            SmallText(pluralStringResource(R.plurals.subagents_others, subagents.others, subagents.others), maxLines = Int.MAX_VALUE)
+        }
+    }
+}
+
+@Composable
+private fun SubagentLine(line: Subagents.Line, isLive: Boolean) {
+    val state = when {
+        line.asks -> R.string.subagent_asks
+        line.isOver -> R.string.subagent_ended
+        else -> R.string.subagent_runs
+    }
+    val tone = when {
+        line.asks -> Tone.Attention
+        line.isOver || !isLive -> Tone.Neutral
+        else -> Tone.Busy
+    }
+    val spoken = listOf(stringResource(state, line.name), line.about).filter { it.isNotEmpty() }.joinToString(", ")
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp * line.depth.coerceAtMost(DEEPEST))
+            .clearAndSetSemantics { contentDescription = spoken },
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Dot(tone.shades.mark, Modifier.padding(vertical = 6.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                line.name,
+                color = if (line.isOver) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            if (line.about.isNotEmpty()) SmallText(line.about, maxLines = 2)
+        }
+    }
+}
+
 @Composable
 private fun Summary(session: Session, now: Instant) = Section(stringResource(R.string.summary)) {
     SelectionContainer { Text(session.summary, style = MaterialTheme.typography.bodyLarge) }
@@ -597,7 +648,7 @@ private fun WorkingTime(times: WorkTimes, timeline: Timeline?, now: Instant, zon
 }
 
 @Composable
-private fun TokenUse(tokens: Tokens) = Section(stringResource(R.string.tokens)) {
+private fun TokenUse(tokens: Tokens, cache: String) = Section(stringResource(R.string.tokens)) {
     val context = Texts.tokens(tokens.context)
     if (tokens.window > 0) {
         Text(
@@ -623,6 +674,7 @@ private fun TokenUse(tokens: Tokens) = Section(stringResource(R.string.tokens)) 
             R.string.tokens_output to tokens.output,
         ).map { (name, count) -> Triple(stringResource(name), Texts.tokens(count), null) },
     )
+    if (cache.isNotEmpty()) SmallText(cache, maxLines = Int.MAX_VALUE)
 }
 
 @Composable
@@ -633,7 +685,7 @@ private fun About(session: Session, news: Instant?, now: Instant) = Section(stri
     Fact(R.string.about_category, categoryText(session))
     Fact(R.string.about_folder, session.cwd)
     Fact(R.string.about_agent, "${Texts.agent(session.agent)} ${session.agentVersion}".trim())
-    Fact(R.string.about_model, session.tokens?.model.orEmpty())
+    Fact(R.string.about_model, session.tokens?.let(Texts::model).orEmpty())
     if (session.unreadable.isNotEmpty()) {
         val names = session.unreadable.map { name -> unreadableName(name)?.let { stringResource(it) } ?: name }
         Fact(R.string.about_unreadable, stringResource(R.string.about_unreadable_text, names.joinToString(", "), Texts.agent(session.agent)))

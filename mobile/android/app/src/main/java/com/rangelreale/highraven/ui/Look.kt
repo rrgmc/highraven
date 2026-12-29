@@ -26,9 +26,16 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import com.rangelreale.highraven.R
+import com.rangelreale.highraven.meaning.ForgeTrouble
 
 /** Where one is on the board, and what one looks for there. It stays when the device is turned. */
-internal class Look(nextView: String? = null, search: String? = null, view: String? = null, editing: String? = null) {
+internal class Look(
+    nextView: String? = null,
+    search: String? = null,
+    view: String? = null,
+    editing: String? = null,
+    dismissed: Set<String> = emptySet(),
+) {
     /** As it is typed, for every view. Null while there is no search. */
     var search by mutableStateOf(search)
 
@@ -40,6 +47,9 @@ internal class Look(nextView: String? = null, search: String? = null, view: Stri
 
     /** That of the view whose form is open. */
     var editing by mutableStateOf(editing)
+
+    /** The troubles with the collector's tokens that I have read, by [ForgeTrouble.key]. */
+    var dismissed by mutableStateOf(dismissed)
 
     val isSearching: Boolean get() = search != null
 
@@ -59,8 +69,9 @@ internal class Look(nextView: String? = null, search: String? = null, view: Stri
         /** The first view, whichever that is. No view has this ID. */
         const val FIRST = ""
 
-        val Saver = listSaver<Look, String?>({ listOf(it.nextView, it.search, it.view, it.editing) }) { (nextView, search, view, editing) ->
-            Look(nextView, search, view, editing)
+        val Saver = listSaver<Look, String?>({ listOf(it.nextView, it.search, it.view, it.editing) + it.dismissed }) { saved ->
+            val (nextView, search, view, editing) = saved
+            Look(nextView, search, view, editing, saved.drop(4).filterNotNull().toSet())
         }
     }
 }
