@@ -242,7 +242,12 @@ private slots:
             drawing = arranged(SessionState::Finished);
             QCOMPARE(badge(drawing).text, QStringLiteral("Finished"));
             QVERIFY(!drawing.edge.isValid());
+            // Else it would look like one that finished only for now.
+            QCOMPARE(hasText(drawing, "merged"), kind == Kind::Merged);
         }
+        // Once it goes on, or is over, there is nothing to tell apart.
+        for (const SessionState state : {SessionState::Working, SessionState::Ended})
+            QVERIFY(!hasText(arranged(state), "merged"));
     }
 
     void whyItFailed()
@@ -2371,6 +2376,25 @@ private slots:
         session.forge[0].pulls = {pull(6, "merged")};
         QCOMPARE(partOf(arranged(1000), "#6").color, rowcolors::merged);
 
+        // That chip says that the work is merged. A badge says it where there is none.
+        session.state = SessionState::Finished;
+        session.status = {SessionStatus::Kind::Finished};
+        session.work =
+            WorkStatus{WorkStatus::Kind::Merged, {}, session.forge[0].pulls[0].url, {}, true};
+        const auto mergedBadges = [&arranged](int width) {
+            return std::ranges::count(arranged(width).parts, QStringLiteral("merged"),
+                                      &RowPart::text);
+        };
+        for (const int width : {1000, 500})
+            QCOMPARE(mergedBadges(width), 0);
+        useLook(live->data(),
+                {.branches = SessionLook::Branches::Hidden, .pulls = SessionLook::Pulls::Hidden});
+        for (const int width : {1000, 500})
+            QCOMPARE(mergedBadges(width), 1);
+        session.work.reset();
+        QCOMPARE(mergedBadges(1000), 0);
+        useLook(live->data(), {.branches = SessionLook::Branches::Hidden});
+
         // A branch without one has its checks while they run, and when they failed.
         session.forge[0].pulls.clear();
         CommitStatus commit;
@@ -2611,10 +2635,7 @@ private slots:
                         const int middle = part.rect.center().y();
                         return middle >= top && middle < bottom;
                     });
-                    // With the status by the title and all else hidden, the line above keeps its
-                    // place without a status that says the same.
-                    QVERIFY(count > 0 ||
-                            (line.kind == SessionLine::Kind::Status && look.isStatusByTitle()));
+                    QVERIFY(count > 0);
                     inLines += size_t(count);
                     top = bottom;
                 }

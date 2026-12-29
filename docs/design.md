@@ -675,6 +675,7 @@ This is the line with the [layout](#session-layouts) Full, which has every part.
 - **Branches with nothing to say share a line,** one for each repository: `highraven · 6 branches`, then "not pushed", or "4 not pushed" when that is not true of all. A session with subagents has a worktree for each, and their lines said the same six times. A branch has nothing to say when its line would have only its name: no pull request, tag or checks that the layout shows, and no problem. A single one keeps its name. The shared line has the place of the first of them, and reads `highraven · 5 more branches` below one with a line of its own. Its tooltip names them all, and the [details window](#session-details) has a line for each. The phone apps do not do this.
 - **Old pull requests leave the list,** or a session that goes on for weeks would fill its row with them: a merged or closed one a day after the session last linked it, and one that no forge told of after three days, as it can still be open. An open one always stays, and the [details window](#session-details) has them all. Without the repositories and branches the same ones are left out.
 - **Without the repositories and branches,** the pull requests and checks are a choice of their own, and go beside the title, before the pills, so that a session can still be one line: the chips of those that are not over, or else of one that is, with "+2" for the others. A tag or a branch with no pull request shows only while its checks run or when one failed. With the repositories but without the pull requests, the lines have only the names.
+- **The badge "merged"** beside the title is on a session that finished with all its pull requests merged and none open. It tells it from one that finished only for now, such as one that waits for more commits, as the status says "Finished" for both. It goes by [the work](protocol.md#work) alone, so it says that nothing is left open, and not that the whole job is done. It goes when the session goes on, and shows in every layout. The one exception is a layout that has the pull requests beside the title: their chips say it there. *Why no status "Done":* the status says only what the session does, and "Done" beside "Finished" would be a guess. In ten days on one Mac in December 2026, 7% of such sessions got another prompt.
 - **Attention:** a blocked pull request gives the row the same edge as an error, and a failing check on an open one also a "checks failing" badge, without changing the state. Neither shows for a pull request that is blocked before the session [left it so](protocol.md#work), as the session may still see to it. The exception is a head commit on the default branch: that failure is the branch's, and would mark every session whose checkout sits on it. A tag that the session pushed, such as a release, counts on any branch, and shows as a chip with its own checks.
 - **Possibly stuck** and **stale** badges; stale and ended rows are faded.
 - **When room is short** the numbers go before the pills are cut: first the context's pie, then its number, then the working time. The age always stays. From 80% of the window the context's number stays too, and the working time goes in its place. In a wide panel all rows leave out the same ones, so that the columns line up, and one such context keeps the number in all of them.
@@ -713,7 +714,7 @@ A **session layout** says how [a session's line](#a-sessions-line) looks in a li
 It opens from **Edit Layouts…** in the panel's menu, with the layout of that panel selected, and from **Session Layouts** in the toolbar and **View > Session Layouts…**, with the default selected. It opens only once. **Edit…** beside the choice in a panel's settings opens the dialog of the layout that is chosen there, without this window.
 
 - **At the left** are the layouts, and at the right the preview of the selected one. A toolbar above them has the commands: add, edit, duplicate, delete, reset and make default. Each counts at once, and deleting and resetting ask first.
-- **Adding, editing and duplicating open a dialog of their own** for one layout, with its name, every choice at the left, and the preview at the right. The choices are on one page in four groups: the first line, the pills, the work, and the rows. On a small screen the choices scroll, and the preview stays in sight. **OK** applies the changes to every list that uses the layout, and **Cancel** drops them.
+- **Adding, editing and duplicating open a dialog of their own** for one layout, with its name, every choice at the left, and the preview at the right. The choices are on one page in four groups: the status and title, the pills, the work, and the rows. On a small screen the choices scroll, and the preview stays in sight. **OK** applies the changes to every list that uses the layout, and **Cancel** drops them.
 - **Both say how many panels use the layout:** those of all dashboards of this computer, open, closed or in windows of their own. Panels that follow the default count for the default, as do those whose layout is gone.
 - **A built-in layout** can be edited but for its name, and not deleted. **Reset…** is for one that was changed. The window says which layouts are built in, and whether you changed them.
 - **The preview** has the rows of the real list, drawn by the same code, and follows each choice at once, before **OK**. The tab **View** of a panel's settings has it too, for the layout chosen there. A switch shows its wide or its narrow form. The wide form is at least 600 pixels wide, or as wide as the layout needs for the column of the progress. The dialog opens wider then. Where it has no room for that, the preview scrolls sideways.
@@ -725,7 +726,7 @@ It opens from **Edit Layouts…** in the panel's menu, with the layout of that p
 | Part | Choices |
 |---|---|
 | Status | a label, a colored circle, or a circle and a label |
-| Title | beside the status, on a line of its own, or on a line of its own after the status |
+| Title | beside the status, or on a line of its own |
 | Project, account, agent, machine | for each: with its name, as an icon, or hidden |
 | Place of the pills | at the right, or at the left |
 | Progress | on a line of its own, the bar and the numbers in the first line, only the count beside the title, or hidden |
@@ -746,7 +747,7 @@ How the rows are colored and how far apart they are is [one setting for all list
   - **A session that stopped before its list was done** has a gray bar with its count in the column, in place of the "2/4" beside its title.
   - **Beside a gray bar** is [the time left of the checks](protocol.md#progress) of an open pull request, ">28 min", while they run. *Why:* a session that follows CI in the background does not work on its list, but the checks still say how long it takes at least. A session with neither a list nor a report has that time alone, at the end of the column, but only where it fits: no title is cut for it, and no bar gets shorter or moves.
 - **Wide progress bars** are all as wide as each other in a list, as bars that differ from row to row could not be compared. In the column they are up to 200 pixels, leave half of the room above 100 to the titles, and get shorter for a long title as the usual ones do. On a line, with the text, each takes half of it, since one long step would otherwise make all of them short. On a line without it they use what the widest numbers of the list leave. No bar is wider than 400 pixels, as a longer one crosses a wide list like a rule, and its numbers end up far from the title. A row with wider numbers makes all of them shorter, and they do not grow back while the list is open. A session that begins later then does not move them each time.
-- **The title after the status:** of a circle and a label, the circle is before the title, and the label stays on the first line with what waits beside it. A circle or a label alone is beside the title, so the first line has none. It keeps its place, so that all rows are alike.
+- **With the title on a line of its own,** the first line always has something of the status at its left. Of a circle and a label, the circle is before the title and the label is above it. A label alone or a circle alone is above the title. A panel too narrow for a label has only the circle, also above. *Why:* there was a third place, on a line of its own after the status. With a label or a circle alone, it left the first line empty but for the pills at the right.
 - **With a limit on the branches,** those with a problem come first, then the usual order. In a line with several pull requests, too, also before [what runs](#a-sessions-line). [Branches that share a line](#a-sessions-line) count as one for the limit. The last line ends with "+5 more", which counts every branch, with their names in the tooltip. When some of those have a problem it is red and says "+7 more, 1 with a problem", and the tooltip says which. Where room is short, only "+7 more" or "+7" is left, still in red.
 - **A problem** is an open pull request with a conflict, a request for changes or a failed check, or a failed check of a tag or of a branch with no pull request. The default branch does not count, as for the badge "checks failing".
 - **Only with a problem:** the other pull requests and tags have no chip. The repositories that the session works in keep their lines. The checks show unless all passed.
@@ -792,6 +793,8 @@ How the rows are colored and how far apart they are is [one setting for all list
 
 The layouts are in `ui/layouts.json`, one file for the program. Choices are saved as texts, so that they can get more values. A value or a key that a version does not know shows as in Full, or as the rows are at first, and is written back. A file that cannot be read, or that a newer version made in a way this one could damage, is left alone, and every list then looks as in Full.
 
+The choices that earlier versions saved are [converted](#settings-of-earlier-versions).
+
 ```jsonc
 {
   "version": 1, "default": "…", // the ID of a layout; built in are "full", "compact", "calm" and "pull_requests"
@@ -803,7 +806,7 @@ The layouts are in `ui/layouts.json`, one file for the program. Choices are save
   "layouts": [ // with the built-in ones only when they were changed
     { "id": "…", "name": "Mine", "choices": {
         "status": "symbol_and_label", // or "label", "symbol"
-        "title": "beside", // or "below", "below_with_status"
+        "title": "beside", // or "below"
         "project": "name", "account": "name", "agent": "icon", "machine": "hidden", // each: one of these
         "pills": "right", // or "left"
         "progress": "line", // or "numbers" (the bar and numbers in the first line), "count", "hidden"
@@ -1110,7 +1113,7 @@ A file that an earlier version saved is read as what it meant then. It is conver
 - **A status that is gone,** such as `pr_blocked`, has no new one. Where the status names only such ones, the state takes its place. Without a state it stays as it is, and the filter lets nothing in, rather than everything.
 - **The left number on the Dock icon** gets its new standard filter when it had the old one.
 - **Groups by the state** are by the status.
-- **A session layout** chose a symbol or a label for each of the two. On the desktop, two alike become that one, and two that differ become `symbol_and_label`. The phones do not offer that, so there it is a label unless both were symbols. The title `below_with_state` is now `below_with_status`.
+- **A session layout** chose a symbol or a label for each of the two. On the desktop, two alike become that one, and two that differ become `symbol_and_label`. The phones do not offer that, so there it is a label unless both were symbols. The title could be on a line of its own with the state before it (`below_with_state`). It is now on a line of its own. Where the status is only a label or only a circle, and no pills are at the left, it is beside the status, as the line above it would be empty at the left.
 
 **The text of the progress, after version 1.14.** `numbers` had no text until `progress_without_text` came. A layout on the desktop with the first and without the second reads as without text, so it looks as before.
 

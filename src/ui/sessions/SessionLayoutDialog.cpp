@@ -116,17 +116,15 @@ QWidget *SessionLayoutDialog::makeChoices()
 
     using Status = SessionLook::Status;
     using Title = SessionLook::Title;
-    addGroup(tr("First line"));
+    addGroup(tr("Status and title"));
     addBox<Status>(tr("Status"), u"statusLook"_s, &SessionLook::status,
                    {{tr("Label"), Status::Label},
                     {tr("Colored circle"), Status::Symbol},
                     {tr("Circle and label"), Status::SymbolAndLabel}});
     addBox<Title>(tr("Title"), u"titlePlace"_s, &SessionLook::title,
-                  {{tr("Beside the status"), Title::Beside},
-                   {tr("On its own line"), Title::Below},
-                   {tr("On its own line, after the status"), Title::BelowWithStatus}})
-        ->setToolTip(tr("Of a circle and a label, only the circle is before the title. The "
-                        "label stays on the first line."));
+                  {{tr("Beside the status"), Title::Beside}, {tr("On its own line"), Title::Below}})
+        ->setToolTip(tr("On its own line, the title is under the status and the pills. Of a "
+                        "circle and a label, the circle is before the title then."));
 
     addGroup(tr("Pills"));
     addPills();

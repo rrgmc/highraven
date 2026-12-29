@@ -22,6 +22,7 @@ class StatusCasesTest(private val case: SharedCase) {
                 put("status", session.status.toJson())
                 session.work?.let { put("work", it.toJson()) }
                 put("depends_on_me", JsonPrimitive(session.dependsOnMe))
+                if (session.isFinishedAndMerged) put("finished_and_merged", JsonPrimitive(true))
             },
         )
     }

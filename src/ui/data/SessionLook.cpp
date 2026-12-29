@@ -29,8 +29,7 @@ constexpr auto valuesOf(SessionLook::Status)
 constexpr auto valuesOf(SessionLook::Title)
 {
     using enum SessionLook::Title;
-    return std::array{Named{Beside, "beside"_L1}, Named{Below, "below"_L1},
-                      Named{BelowWithStatus, "below_with_status"_L1}};
+    return std::array{Named{Beside, "beside"_L1}, Named{Below, "below"_L1}};
 }
 
 constexpr auto valuesOf(SessionLook::Field)
