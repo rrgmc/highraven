@@ -91,6 +91,44 @@ class SessionLayoutsTest : public QObject
     Q_OBJECT
 
 private slots:
+    // docs/design.md, "Settings of earlier versions"
+    void readsTheMarksOfAnEarlierVersion_data()
+    {
+        QTest::addColumn<QString>("state");
+        QTest::addColumn<QString>("old");
+        QTest::addColumn<QString>("now");
+        QTest::newRow("as in Full") << "symbol" << "label" << "symbol_and_label";
+        QTest::newRow("the other way") << "label" << "symbol" << "symbol_and_label";
+        QTest::newRow("symbols") << "symbol" << "symbol" << "symbol";
+        QTest::newRow("labels") << "label" << "label" << "label";
+    }
+    void readsTheMarksOfAnEarlierVersion()
+    {
+        QFETCH(QString, state);
+        QFETCH(QString, old);
+        QFETCH(QString, now);
+        const QJsonObject stored{{"state", state},
+                                 {"status", old},
+                                 {"title", "below_with_state"},
+                                 {"pills", "right"},
+                                 {"later", 5}};
+        SessionLook look = SessionLook::fromJson(stored);
+        const bool isBelow = now == "symbol_and_label";
+        const auto title = isBelow ? SessionLook::Title::Below : SessionLook::Title::Beside;
+        QCOMPARE(look.title, title);
+        const QJsonObject written = look.toJson(stored);
+        QCOMPARE(written.value("status").toString(), now);
+        QCOMPARE(written.value("title").toString(), isBelow ? "below" : "beside");
+        QCOMPARE(written.value("later").toInt(), 5);
+        QVERIFY(!written.contains("state"));
+
+        // One that is chosen since then stays.
+        for (const Status chosen : {Status::Label, Status::Symbol, Status::SymbolAndLabel}) {
+            look.status = chosen;
+            QCOMPARE(SessionLook::fromJson(look.toJson(stored)), look);
+        }
+    }
+
     void everyChoiceIsSaved()
     {
         const QJsonObject full = SessionLook().toJson();
@@ -111,73 +149,48 @@ private slots:
         }
     }
 
-    // Up to version 1.14 there was a look for the state and one for the status, and a third place
-    // for the title.
-    void readsTheOldChoices_data()
+    // There was a third place for the title: on a line of its own, with the state or the status
+    // before it. It is below only where something else begins the line above.
+    void readsTheOldPlaceOfTheTitle_data()
     {
         using Title = SessionLook::Title;
         QTest::addColumn<QByteArray>("json");
-        QTest::addColumn<SessionLook::Status>("status");
         QTest::addColumn<SessionLook::Title>("title");
-        const auto row = [](const char *name, const QByteArray &json, Status status, Title title) {
-            QTest::newRow(name) << json << status << title;
+        const auto row = [](const char *name, const QByteArray &json, Title title) {
+            QTest::newRow(name) << json << title;
         };
-        row("as in Full", R"({"state": "symbol", "status": "label", "title": "below_with_state"})",
-            Status::SymbolAndLabel, Title::Below);
-        row("pills at the right",
-            R"({"state": "symbol", "status": "label", "title": "below_with_state",
-                "pills": "right"})",
-            Status::SymbolAndLabel, Title::Below);
-        row("title beside", R"({"state": "symbol", "status": "label", "title": "beside"})",
-            Status::SymbolAndLabel, Title::Beside);
-        row("labels after the pills",
-            R"({"state": "label", "status": "label", "title": "below_with_state",
-                "pills": "left"})",
-            Status::Label, Title::Below);
-        // Nothing would be at the left of the first line.
-        row("labels, pills at the right",
-            R"({"state": "label", "status": "label", "title": "below_with_state",
-                "pills": "right"})",
-            Status::Label, Title::Beside);
-        row("symbols, no pills",
-            R"({"state": "symbol", "status": "symbol", "title": "below_with_state",
-                "project": "hidden", "account": "hidden", "agent": "hidden",
-                "machine": "hidden"})",
-            Status::Symbol, Title::Beside);
-        row("the state in words", R"({"state": "label", "status": "symbol", "title": "below"})",
-            Status::Label, Title::Below);
-        row("a hidden status", R"({"state": "symbol", "status": "hidden", "title": "beside"})",
-            Status::Symbol, Title::Beside);
-        row("a hidden state", R"({"state": "hidden", "status": "label", "title": "below"})",
-            Status::Label, Title::Below);
-        // Of the versions between 1.14 and the next.
-        row("an old state beside a new choice",
-            R"({"state": "label", "status": "symbol_and_label", "title": "below"})",
-            Status::SymbolAndLabel, Title::Below);
-        row("after the status",
-            R"({"status": "label", "title": "below_with_status", "pills": "right"})", Status::Label,
+        row("as in Full", R"({"state": "symbol", "status": "label"})", Title::Below);
+        row("a circle and a label, pills at the right",
+            R"({"state": "symbol", "status": "label", "pills": "right"})", Title::Below);
+        row("a label after the pills", R"({"state": "label", "status": "label", "pills": "left"})",
+            Title::Below);
+        row("a label, pills at the right",
+            R"({"state": "label", "status": "label", "pills": "right"})", Title::Beside);
+        row("a circle, no pills",
+            R"({"state": "symbol", "status": "symbol", "project": "hidden", "account": "hidden",
+                "agent": "hidden", "machine": "hidden"})",
             Title::Beside);
-        row("circle after the status",
-            R"({"status": "symbol_and_label", "title": "below_with_status", "pills": "right"})",
-            Status::SymbolAndLabel, Title::Below);
+        row("a circle, one pill",
+            R"({"state": "symbol", "status": "symbol", "project": "hidden", "account": "hidden",
+                "agent": "hidden", "machine": "icon"})",
+            Title::Below);
+        row("a label without a state", R"({"status": "label", "pills": "right"})", Title::Beside);
     }
 
-    void readsTheOldChoices()
+    void readsTheOldPlaceOfTheTitle()
     {
         QFETCH(const QByteArray, json);
-        QFETCH(const SessionLook::Status, status);
         QFETCH(const SessionLook::Title, title);
-        const QJsonObject stored = jsonOf(json);
-        const SessionLook look = SessionLook::fromJson(stored);
-        QCOMPARE(look.status, status);
-        QCOMPARE(look.title, title);
-        // It is written as it was read, also after another change.
-        QVERIFY(!look.toJson(stored).contains("state"));
-        QCOMPARE(SessionLook::fromJson(look.toJson(stored)), look);
-        for (const Status other : {Status::Label, Status::Symbol, Status::SymbolAndLabel}) {
-            SessionLook changed = look;
-            changed.status = other;
-            QCOMPARE(SessionLook::fromJson(changed.toJson(stored)), changed);
+        for (const char *place : {"below_with_state", "below_with_status"}) {
+            QJsonObject stored = jsonOf(json);
+            stored.insert("title", place);
+            SessionLook look = SessionLook::fromJson(stored);
+            QCOMPARE(look.title, title);
+            // Another status does not move it later.
+            for (const Status other : {Status::Label, Status::Symbol, Status::SymbolAndLabel}) {
+                look.status = other;
+                QCOMPARE(SessionLook::fromJson(look.toJson(stored)), look);
+            }
         }
     }
 

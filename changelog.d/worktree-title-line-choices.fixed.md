@@ -1,1 +1,0 @@
-- Session layouts that were saved with a circle for the agent state and a label for the work status keep both.

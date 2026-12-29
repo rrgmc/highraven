@@ -1,5 +1,7 @@
 #include "ui/data/SessionLook.h"
 
+#include "ui/data/OldSettings.h"
+
 #include <array>
 
 namespace highraven
@@ -171,38 +173,6 @@ QJsonObject jsonOf(const Look &look, const QJsonObject &stored)
     return json;
 }
 
-// The choices of versions up to 1.14, as the ones that took their place. It had a look for the
-// agent's state and another for the status, and a title could be on its own line with the state
-// before it.
-//
-// The status is one now. As a label alone or a circle alone before such a title, it would leave
-// nothing at the left of the first line. The title goes beside it there, unless the pills begin
-// that line. A title "after the status" was never in a release, and is read in the same way.
-QJsonObject withOneStatus(QJsonObject json)
-{
-    const QJsonValue state = json.take("state"_L1);
-    const QString status = json.value("status"_L1).toString(u"label"_s);
-    if (status != "symbol_and_label"_L1) { // which only came when the state had gone
-        if (state == "label"_L1)
-            json.insert("status"_L1, "label"_L1);
-        else if (state == "symbol"_L1) // the status could be hidden up to 1.10
-            json.insert("status"_L1, status == "label"_L1 ? "symbol_and_label"_L1 : "symbol"_L1);
-    }
-
-    const QJsonValue title = json.value("title"_L1);
-    if (title != "below_with_state"_L1 && title != "below_with_status"_L1)
-        return json;
-    using enum SessionLook::Field;
-    const auto look = lookFrom<SessionLook>(json);
-    const bool hasPills = look.project != Hidden || look.account != Hidden ||
-                          look.agent != Hidden || look.machine != Hidden;
-    const bool isFilled = look.status == SessionLook::Status::SymbolAndLabel ||
-                          (look.pills == SessionLook::Pills::Left && hasPills);
-    json.insert("title"_L1,
-                written(isFilled ? SessionLook::Title::Below : SessionLook::Title::Beside));
-    return json;
-}
-
 } // namespace
 
 std::optional<int> SessionLook::mostBranches() const
@@ -232,12 +202,12 @@ SymbolLook SessionLook::symbols() const
 
 SessionLook SessionLook::fromJson(const QJsonObject &json)
 {
-    return lookFrom<SessionLook>(withOneStatus(json));
+    return lookFrom<SessionLook>(layoutWithOneStatus(json));
 }
 
 QJsonObject SessionLook::toJson(const QJsonObject &stored) const
 {
-    return jsonOf(*this, withOneStatus(stored));
+    return jsonOf(*this, layoutWithOneStatus(stored));
 }
 
 RowsLook RowsLook::fromJson(const QJsonObject &json)

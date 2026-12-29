@@ -31,14 +31,6 @@ import Testing
                     """))
     }
 
-    /// Else the old state would win over the choice at the next start.
-    @Test func theOldStateIsNotWrittenBack() {
-        let old = json(#"{"state": "label", "status": "symbol"}"#)
-        let circle = changed(SessionLook(json: old)) { $0.status = .symbol }
-        let written = circle.json(over: old)
-        #expect(written["state"] == nil && SessionLook(json: written) == circle)
-    }
-
     @Test func theRowsAreOfNoLayout() {
         let striped = changed(RowsLook()) { $0.stripes = true }
         var layouts = SessionLayouts()

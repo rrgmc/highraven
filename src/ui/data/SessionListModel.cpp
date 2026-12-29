@@ -67,6 +67,8 @@ int needsInputPart(const Session &session)
 // The part of the list that it is in, whatever the order.
 int partOf(const Session &session, const SessionListSettings &settings)
 {
+    if (settings.heldLast && session.isPutOff())
+        return 12; // after the ended ones
     const int part = settings.needsInputFirst ? 2 * needsInputPart(session) : 6;
     // Before all those that do not need input, also when it ended.
     const bool isRaised = settings.favoritesFirst && session.isFavorite() && !session.isApart();

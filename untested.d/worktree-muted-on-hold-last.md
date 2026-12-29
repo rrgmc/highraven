@@ -1,0 +1,1 @@
+- windows: how `ChoiceBar` looks and fits in the settings of a session list was seen only on macOS. Look at `tst_choicebar` and `tst_panelsettings`.

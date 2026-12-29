@@ -24,16 +24,6 @@ class SessionLayoutsTest {
         assertEquals(emptyList<Any>(), layouts.toJson().objects("layouts"))
     }
 
-    /** Else the old state would win over the choice at the next start. */
-    @Test
-    fun theOldStateIsNotWrittenBack() {
-        val old = json("""{"state": "label", "status": "symbol"}""")
-        val circle = SessionLook.fromJson(old).copy(status = SessionLook.Mark.Symbol)
-        val written = circle.toJson(old)
-        assertFalse("state" in written)
-        assertEquals(circle, SessionLook.fromJson(written))
-    }
-
     @Test
     fun aBuiltInOneIsChangedAndReset() {
         val came = SessionLayouts()

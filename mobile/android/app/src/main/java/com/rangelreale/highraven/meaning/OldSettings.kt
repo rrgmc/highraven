@@ -4,9 +4,10 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-// Up to version 1.14 a filter had the agent's "state" beside the "status", and a list could be
-// grouped by either. Now one status says both (docs/design.md, "Settings of earlier versions"). The
-// cases are in tests/cases/old_settings.json, for the desktop too.
+// Up to version 1.14 a filter had the agent's "state" beside the "status", a list could be grouped
+// by either, and a session layout chose how each one shows. Now one status says both (docs/design.md,
+// "Settings of earlier versions"). The cases of filters and groups are in tests/cases/old_settings.json,
+// for the desktop too.
 
 /** These settings of a view, with its filter and its groups by the status alone. */
 internal fun JsonObject.withOneStatus(): JsonObject {
@@ -21,6 +22,13 @@ internal fun JsonObject.withOneStatus(): JsonObject {
 }
 
 private val OLD = JsonPrimitive("state")
+
+/** These choices of a session layout, with one for the status: a label unless both were symbols. */
+internal fun JsonObject.withOneMark(): JsonObject {
+    if ("state" !in this) return this
+    val isSymbol = text("state") != "label" && text("status") == "symbol"
+    return JsonObject(this - "state" + ("status" to JsonPrimitive(if (isSymbol) "symbol" else "label")))
+}
 
 /** A status that was chosen beside the state stays, unless it names only what is no status any more. */
 private fun filterWithOneStatus(filter: JsonObject): JsonObject {
@@ -48,18 +56,3 @@ private fun statusesOf(state: String): List<String> = when (state) {
 
 /** They said how the work stood, which is no status any more. */
 private val GONE = setOf("pr_blocked", "ready_to_merge", "your_turn", "not_landed", "ready_to_archive", "merged")
-
-/**
- * The choices of a layout with the status alone. Up to version 1.14 the state had a look of its own, and stays in
- * words where it was. Up to 1.10 the status could be hidden.
- */
-internal fun choicesWithOneStatus(choices: JsonObject): JsonObject {
-    val state = choices.text("state")
-    val status = choices.text("status")
-    val rest = JsonObject(choices - "state")
-    return when {
-        state == "label" && status == "symbol" -> JsonObject(rest + ("status" to JsonPrimitive("label")))
-        state == "symbol" && status == "hidden" -> JsonObject(rest + ("status" to JsonPrimitive("symbol")))
-        else -> rest
-    }
-}
