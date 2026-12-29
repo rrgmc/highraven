@@ -1088,6 +1088,26 @@ Each dashboard is a JSON file in the app's own folder, `ui/dashboards/<id>.json`
 }
 ```
 
+### Settings of earlier versions
+
+A file that an earlier version saved is read as what it meant then. It is converted as it is read, and written in the new form with the next change. This holds for the dashboards, also imported ones, for the numbers on the Dock icon, for the session layouts, and for the views and layouts of the phone apps.
+
+**One status, after version 1.14.** Until then a filter had the agent's `state` beside the `status`, and a list could be grouped by either (`OldSettings` in each app, with the cases of `tests/cases/old_settings.json`).
+
+| `state` | `status` |
+|---|---|
+| `needs_input` | `needs_you` |
+| `error` | `failed` |
+| `finished` or `idle` | both, as the state took them as one |
+| `background` | `background` and `waiting`, as a wait on CI alone was in the background |
+| any other | the same name |
+
+- **A status beside the state stays,** and the state goes. It may have been chosen with a version that no longer read the state.
+- **A status that is gone,** such as `pr_blocked`, has no new one. Where the status names only such ones, the state takes its place. Without a state it stays as it is, and the filter lets nothing in, rather than everything.
+- **The left number on the Dock icon** gets its new standard filter when it had the old one.
+- **Groups by the state** are by the status.
+- **A session layout** chose a symbol or a label for each of the two. On the desktop, two alike become that one, and two that differ become `symbol_and_label`. The phones do not offer that, so there it is a label unless both were symbols. The title `below_with_state` is now `below_with_status`.
+
 ### The license
 
 - **All of the source code is under the MIT License** (`LICENSE`), since December 2026. Versions up to 1.4.0 were released under the GPLv3.

@@ -1,5 +1,7 @@
 #include "ui/data/SessionLook.h"
 
+#include "ui/data/OldSettings.h"
+
 #include <array>
 
 namespace highraven
@@ -201,12 +203,12 @@ SymbolLook SessionLook::symbols() const
 
 SessionLook SessionLook::fromJson(const QJsonObject &json)
 {
-    return lookFrom<SessionLook>(json);
+    return lookFrom<SessionLook>(layoutWithOneStatus(json));
 }
 
 QJsonObject SessionLook::toJson(const QJsonObject &stored) const
 {
-    return jsonOf(*this, stored);
+    return jsonOf(*this, layoutWithOneStatus(stored));
 }
 
 RowsLook RowsLook::fromJson(const QJsonObject &json)

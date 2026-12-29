@@ -1,0 +1,80 @@
+{
+  "about": "The settings of a view or a panel that an earlier version saved, and what they are read as. Up to version 1.14 a filter had a state beside the status, and a list could be grouped by either.",
+  "cases": [
+    {
+      "name": "nothing old",
+      "input": {"settings": {"filter": {"status": {"include": ["finished"], "exclude": ["ended"]}, "project": {"include": ["shop"]}}, "group": ["project", "status"], "archived": true}},
+      "expected": {"filter": {"status": {"include": ["finished"], "exclude": ["ended"]}, "project": {"include": ["shop"]}}, "group": ["project", "status"], "archived": true}
+    },
+    {
+      "name": "no filter and no groups",
+      "input": {"settings": {}},
+      "expected": {}
+    },
+    {
+      "name": "all but the ended ones",
+      "input": {"settings": {"filter": {"state": {"exclude": ["ended"]}}}},
+      "expected": {"filter": {"status": {"exclude": ["ended"]}}}
+    },
+    {
+      "name": "what needs me",
+      "why": "An error was a state of its own, and is the status Failed.",
+      "input": {"settings": {"filter": {"state": {"include": ["needs_input", "error"], "exclude": ["ended"]}}}},
+      "expected": {"filter": {"status": {"include": ["needs_you", "failed"], "exclude": ["ended"]}}}
+    },
+    {
+      "name": "finished or idle",
+      "why": "The filter by state took them as one, whichever was chosen.",
+      "input": {"settings": {"filter": {"state": {"include": ["idle"], "exclude": ["finished"]}}}},
+      "expected": {"filter": {"status": {"include": ["finished", "idle"], "exclude": ["finished", "idle"]}}}
+    },
+    {
+      "name": "finished and idle",
+      "input": {"settings": {"filter": {"state": {"include": ["finished", "idle"]}}}},
+      "expected": {"filter": {"status": {"include": ["finished", "idle"]}}}
+    },
+    {
+      "name": "at work",
+      "why": "A session that waits only for CI was in the background.",
+      "input": {"settings": {"filter": {"state": {"include": ["working", "background"]}}}},
+      "expected": {"filter": {"status": {"include": ["working", "background", "waiting"]}}}
+    },
+    {
+      "name": "the other fields stay",
+      "input": {"settings": {"filter": {"state": {"exclude": ["ended"]}, "account": {"include": ["work"]}, "max_age_seconds": 86400, "later": 5}, "order": "title"}},
+      "expected": {"filter": {"status": {"exclude": ["ended"]}, "account": {"include": ["work"]}, "max_age_seconds": 86400, "later": 5}, "order": "title"}
+    },
+    {
+      "name": "a status beside the state",
+      "why": "It may have been chosen with a version that no longer read the state, so it counts.",
+      "input": {"settings": {"filter": {"state": {"exclude": ["ended"]}, "status": {"include": ["needs_you"]}}}},
+      "expected": {"filter": {"status": {"include": ["needs_you"]}}}
+    },
+    {
+      "name": "a status that is gone beside the state",
+      "input": {"settings": {"filter": {"state": {"exclude": ["ended"]}, "status": {"exclude": ["merged", "ready_to_archive"]}}}},
+      "expected": {"filter": {"status": {"exclude": ["ended"]}}}
+    },
+    {
+      "name": "a status that is gone alone",
+      "why": "Nothing says the same now. Without it the filter would let everything in.",
+      "input": {"settings": {"filter": {"status": {"include": ["pr_blocked", "ready_to_merge"]}}}},
+      "expected": {"filter": {"status": {"include": ["pr_blocked", "ready_to_merge"]}}}
+    },
+    {
+      "name": "a state that says nothing",
+      "input": {"settings": {"filter": {"state": {}, "project": {"include": ["shop"]}}}},
+      "expected": {"filter": {"project": {"include": ["shop"]}}}
+    },
+    {
+      "name": "groups by the state",
+      "input": {"settings": {"group": ["project", "state"], "columns": ["state", "machine"]}},
+      "expected": {"group": ["project", "status"], "columns": ["status", "machine"]}
+    },
+    {
+      "name": "groups by both",
+      "input": {"settings": {"group": ["state", "project", "status"]}},
+      "expected": {"group": ["status", "project"]}
+    }
+  ]
+}

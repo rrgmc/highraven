@@ -79,7 +79,8 @@ public struct SessionLook: Hashable, Sendable {
 
     public init() {}
 
-    public init(json: JSONObject) {
+    public init(json stored: JSONObject) {
+        let json = stored.withOneMark
         status = json.named("status") ?? status
         project = json.named("project") ?? project
         account = json.named("account") ?? account
@@ -107,7 +108,7 @@ public struct SessionLook: Hashable, Sendable {
 
     /// Over what was read. A choice that is still the same stays as it was written there.
     public func json(over stored: JSONObject) -> JSONObject {
-        json.over(stored, readAs: SessionLook(json: stored).json)
+        json.over(stored.withOneMark, readAs: SessionLook(json: stored).json)
     }
 
     /// Without one, there are no bars.

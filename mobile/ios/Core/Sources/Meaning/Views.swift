@@ -199,7 +199,7 @@ public struct SavedView: Hashable, Sendable, Identifiable {
         id = json.text("id")
         name = json.text("name")
         type = json.text("type")
-        settings = json.object("settings")
+        settings = json.object("settings").withOneStatus
         stored = json
     }
 
