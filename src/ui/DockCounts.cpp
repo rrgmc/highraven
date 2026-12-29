@@ -1,7 +1,10 @@
 #include "ui/DockCounts.h"
 
 #include "ui/data/CollectorData.h"
+#include "ui/data/OldSettings.h"
 #include "ui/data/PanelSettings.h"
+
+#include <QJsonArray>
 
 #include <algorithm>
 
@@ -13,18 +16,28 @@ using namespace Qt::StringLiterals;
 namespace
 {
 
+// The left one as version 1.14 had it at first and wrote it with any other setting: the pull requests
+// that wait for me, which are no status any more.
+bool isOldLeft(const QJsonValue &filter)
+{
+    static const QJsonObject old{
+        {"status"_L1, QJsonObject{{"include"_L1, QJsonArray{"pr_blocked"_L1, "ready_to_merge"_L1}}}}};
+    return filter == old;
+}
+
 DockCount countFromJson(const QJsonObject &json, const DockCount &standard)
 {
     const QJsonValue filter = json.value("filter"_L1);
     return {json.value("on"_L1).toBool(standard.isOn),
-            filter.isObject() ? SessionFilter::fromJson(filter.toObject()) : standard.filter};
+            filter.isObject() ? SessionFilter::fromJson(withOneStatus(filter.toObject()))
+                              : standard.filter};
 }
 
 QJsonObject countToJson(const DockCount &count, QJsonObject stored)
 {
     stored.insert("on"_L1, count.isOn);
     // Also when it is empty: without one the standard filter would come back.
-    stored.insert("filter"_L1, filterToJson(count.filter, stored.value("filter"_L1).toObject()));
+    stored.insert("filter"_L1, filterToJson(count.filter, withOneStatus(stored.value("filter"_L1).toObject())));
     return stored;
 }
 
@@ -42,7 +55,10 @@ DockCounts DockCounts::standard()
 DockCounts DockCounts::fromJson(const QJsonObject &json)
 {
     const DockCounts usual = standard();
-    return {countFromJson(json.value("left"_L1).toObject(), usual.left),
+    QJsonObject left = json.value("left"_L1).toObject();
+    if (isOldLeft(left.value("filter"_L1)))
+        left.remove("filter"_L1);
+    return {countFromJson(left, usual.left),
             countFromJson(json.value("right"_L1).toObject(), usual.right)};
 }
 

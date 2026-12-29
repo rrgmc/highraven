@@ -8,6 +8,7 @@
 
 #include <QCheckBox>
 #include <QDialogButtonBox>
+#include <QJsonArray>
 #include <QLabel>
 #include <QPushButton>
 #include <QSignalSpy>
@@ -43,6 +44,28 @@ private slots:
         QCOMPARE(DockCounts::fromJson(json), counts);
         QCOMPARE(json.value("later").toInt(), 5);
         QCOMPARE(json.value("left")["colour"].toString(), QStringLiteral("green"));
+    }
+
+    // As version 1.14 wrote them with any other setting (docs/design.md, "Settings of earlier
+    // versions").
+    void readsThoseOfAnEarlierVersion()
+    {
+        const auto count = [](bool isOn, const char *field, const QJsonArray &include) {
+            return QJsonObject{
+                {"on", isOn},
+                {"filter", QJsonObject{{field, QJsonObject{{"include", include}}}}}};
+        };
+        const QJsonObject old{{"left", count(false, "status", {"pr_blocked", "ready_to_merge"})},
+                              {"right", count(true, "state", {"needs_input"})}};
+        const DockCounts counts = DockCounts::fromJson(old);
+        QCOMPARE(counts, DockCounts::standard());
+
+        // Once another filter was chosen, nothing is left that could be read as the old one.
+        DockCounts all = counts;
+        all.right.filter = {};
+        const QJsonObject json = all.toJson(old);
+        QVERIFY(!json.value("right")["filter"].toObject().contains("state"));
+        QCOMPARE(DockCounts::fromJson(json), all);
     }
 
     void followsTheSessions()

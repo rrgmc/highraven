@@ -210,6 +210,27 @@ private slots:
         QVERIFY(!error.isEmpty());
     }
 
+    // docs/design.md, "Settings of earlier versions"
+    void readsTheFiltersOfAnEarlierVersion()
+    {
+        const QJsonObject old{{"state", QJsonObject{{"exclude", QJsonArray{"ended"}}}}};
+        const QJsonObject now{{"status", QJsonObject{{"exclude", QJsonArray{"ended"}}}}};
+        Dashboard original = dashboard("One", splitOf({panelCell("a"), panelCell("b")}));
+        original.filter = old;
+        layout::forEachPanel(original.layout,
+                             [&old](Panel &panel) { panel.settings.insert("filter", old); });
+        std::optional<Dashboard> read =
+            dashboardFromJson(QJsonDocument(dashboardToJson(original)).toJson());
+        QVERIFY(read);
+        QCOMPARE(read->filter, now);
+        int panels = 0;
+        layout::forEachPanel(read->layout, [&](Panel &panel) {
+            ++panels;
+            QCOMPARE(panel.settings.value("filter").toObject(), now);
+        });
+        QCOMPARE(panels, 2);
+    }
+
     void duplicates()
     {
         QString copy;
