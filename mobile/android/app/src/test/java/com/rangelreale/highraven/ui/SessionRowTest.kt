@@ -215,7 +215,7 @@ class SessionRowTest {
                 .flatMap { text -> text.spanStyles.map { text.text.substring(it.start, it.end) } }
         }
         assertEquals(listOf("~65%", "~30 min left"), marked(sample("claude:links")))
-        assertEquals(listOf("~65%", "~30 min left"), marked(waits))
+        assertEquals(listOf("~65%", "∞ + 30 min left"), marked(waits))
         assertEquals(emptyList<String>(), marked(sample("claude:tests").copy(compactedAt = SampleBoard.now)))
         // Its own figure beside its list, but not one that was counted.
         val both = sample("claude:tests").copy(progress = Progress(percent = 70, isGuess = true), progressAt = sample("claude:links").progressAt)
