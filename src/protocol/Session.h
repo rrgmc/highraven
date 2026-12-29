@@ -237,6 +237,8 @@ struct Session {
     // What its line of progress shows (docs/protocol.md, "Progress"). Nothing when neither its list
     // of tasks nor a report says anything of now.
     std::optional<ShownProgress> shownProgress(Time now) const;
+    // Only how far its list of tasks is, whatever the session does.
+    ShownProgress tasksProgress() const;
 
     // Until when the pace of its list counts: the start of the step in progress, or the last change
     // of the list when none goes on.

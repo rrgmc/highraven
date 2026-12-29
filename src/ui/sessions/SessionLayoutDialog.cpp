@@ -138,15 +138,17 @@ QWidget *SessionLayoutDialog::makeChoices()
     addGroup(tr("Work"));
     addBox<Progress>(tr("Progress"), u"progress"_s, &SessionLook::progress,
                      {{tr("On a line of its own"), Progress::Line},
-                      {tr("On its own line, without text"), Progress::Numbers},
+                      {tr("Bar and numbers, without text"), Progress::Numbers},
                       {tr("Only the count"), Progress::Count},
                       {tr("Hidden"), Progress::Hidden}})
         ->setToolTip(tr("How far a session is and the step it works on, from its list of tasks or "
-                        "from /highraven-progress. Without text, the line has only the bar, "
-                        "the count and the time left. Only the count is beside the title."));
+                        "from /highraven-progress. Without text, the bar, the count and the time "
+                        "left are at the right of the first line, or on a line under the title "
+                        "in a narrow list. Only the count is beside the title."));
     m_wideBars = addSwitch(tr("Wide progress bars"), u"wideBars"_s, &SessionLook::wideBars);
-    m_wideBars->setToolTip(tr("The bars use the width that the line has left, and all are as wide "
-                              "as each other. With the text they take half of the line."));
+    m_wideBars->setToolTip(
+        tr("The bars are longer, and all in a list are as wide as each other. With "
+           "the text they take up to half of the line."));
     m_wideBars->setEnabled(m_look.hasProgressLine());
     addBox<Branches>(tr("Branches"), u"branches"_s, &SessionLook::branches,
                      {{tr("All"), Branches::All},
