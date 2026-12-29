@@ -508,6 +508,14 @@ void ClaudeAdapterTest::whatRunsAfterTheTurn()
     read = stop({task("m1", "monitor", "running")});
     QVERIFY(read->leavesWork);
     QCOMPARE(read->event.runningSubagents, 0);
+    // The watch on an artifact that the session published, as 2.1.358 lists it, is no work.
+    QJsonObject artifactWatch = task("s1", "monitor", "running");
+    artifactWatch["description"_L1] =
+        "live updates for artifact https://claude.ai/artifact/abc (auto-armed on publish)"_L1;
+    QVERIFY(!stop({artifactWatch})->leavesWork);
+    // It hides nothing that runs beside it.
+    QVERIFY(stop({artifactWatch, task("b1", "shell", "running")})->leavesWork);
+    QVERIFY(stop({task("m1", "monitor", "running"), artifactWatch})->leavesWork);
     // Two subagents, which have events of their own, and one that is over.
     read = stop({task("a1", "subagent", "running"), task("a2", "subagent", "running"),
                  task("a3", "subagent", "completed")});

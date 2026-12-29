@@ -108,6 +108,16 @@ bool isPeerMessage(QStringView text)
 // turned off then.
 constexpr bool kStopCountsSubagents = true;
 
+// Whether `task` is the watch that Claude Code starts by itself on an artifact that the session
+// published. It lasts as long as the session and only brings my comments, so it is no work. Its
+// description alone tells it from a monitor that the agent started (docs/claude-code.md, "Work in
+// the background").
+bool isArtifactWatch(const QJsonValue &task)
+{
+    return task["type"_L1].toString() == "monitor"_L1 &&
+           task["description"_L1].toString().startsWith("live updates for artifact "_L1);
+}
+
 // What still runs of the turn's work and has no events of its own, as a subagent has: a command, a
 // monitor, a workflow. What of it watches CI goes to `watches`, whether anything else is left to
 // `leaves`, and how many subagents run to the result. Nothing more of the list leaves the machine.
@@ -126,7 +136,7 @@ int readTasks(const QJsonArray &tasks, QList<CiWait> &watches, bool &leaves)
                 ++subagents;
             continue;
         }
-        if (status != "running"_L1)
+        if (status != "running"_L1 || isArtifactWatch(task))
             continue;
         if (const auto watch = ciWatchOf(task["command"_L1].toString()))
             watches.append(*watch);
