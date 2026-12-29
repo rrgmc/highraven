@@ -462,7 +462,10 @@
     <string name="summary_on_request">on request</string>
     <string name="summary_outdated">older than your last prompt</string>
     <string name="subagents">Subagents</string>
-    <string name="subagents_running">Subagents: %d running</string>
+    <plurals name="subagents_running">
+        <item quantity="one">Subagents: %d running</item>
+        <item quantity="other">Subagents: %d running</item>
+    </plurals>
     <plurals name="subagents_others">
         <item quantity="one">And %d more, of which nothing else is known.</item>
         <item quantity="other">And %d more, of which nothing else is known.</item>

@@ -429,7 +429,7 @@ private const val DEEPEST = 4
 @Composable
 private fun SubagentList(session: Session, subagents: Subagents, isLive: Boolean) {
     val running = session.subagents
-    Section(if (running == 0) stringResource(R.string.subagents) else stringResource(R.string.subagents_running, running)) {
+    Section(if (running == 0) stringResource(R.string.subagents) else pluralStringResource(R.plurals.subagents_running, running, running)) {
         subagents.lines.forEach { SubagentLine(it, isLive) }
         if (subagents.others > 0) {
             SmallText(pluralStringResource(R.plurals.subagents_others, subagents.others, subagents.others), maxLines = Int.MAX_VALUE)
