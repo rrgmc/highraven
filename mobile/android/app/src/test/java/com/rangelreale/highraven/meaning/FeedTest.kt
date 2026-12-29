@@ -78,12 +78,12 @@ class FeedTest {
     fun theStateOfALine() {
         fun text(entry: Activity, worked: Long? = null) = Texts.feed(Feed.Row.Entry(entry, worked), ZoneOffset.UTC)
         val done = Activity(kind = ActivityKind.State, state = SessionState.Finished, from = SessionState.Working)
-        assertEquals("Idle", text(done))
-        assertEquals("Idle after 2 min", text(done, 120))
+        assertEquals("Finished", text(done))
+        assertEquals("Finished after 2 min", text(done, 120))
         val quiet = done.copy(from = SessionState.Background, detail = "quiet")
-        assertEquals("Idle: its work in the background went quiet", text(quiet, 120))
+        assertEquals("Finished: its work in the background went quiet", text(quiet, 120))
         // What asks for me stands alone in its badge.
-        assertEquals("Needs input", text(done.copy(state = SessionState.NeedsInput), 120))
+        assertEquals("Needs you", text(done.copy(state = SessionState.NeedsInput), 120))
         assertEquals("Possibly stuck", text(Activity(kind = ActivityKind.Stuck)))
     }
 

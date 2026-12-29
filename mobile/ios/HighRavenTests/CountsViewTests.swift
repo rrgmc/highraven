@@ -27,8 +27,8 @@ extension WindowTests {
             (settings.look, settings.centered) = (look, isCentered)
             let said = try await Spoken.text(of: view(parts(settings)))
             for text in [
-                "example/shop: 2 sessions, 1 needs input", "example/shop · Needs input: 1 session, 1 needs input",
-                "example/shop · Working: 1 session", "example/docs · Idle: 1 session",
+                "example/shop: 2 sessions, 1 needs input", "example/shop · Needs you: 1 session, 1 needs input",
+                "example/shop · Working: 1 session", "example/docs · Finished: 1 session",
             ] {
                 #expect(said.contains(text), "\(said)")
             }

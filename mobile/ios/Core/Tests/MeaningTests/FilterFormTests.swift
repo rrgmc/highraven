@@ -25,7 +25,7 @@ import Testing
     private func texts(_ field: FilterField) -> [String] { values.values(of: field, in: SessionFilter()).map(\.value) }
 
     @Test func offersWhatThereIs() {
-        #expect(texts(.state) == ["needs_input", "error", "working", "background", "idle", "ended", "unknown"])
+        #expect(texts(.state) == ["needs_input", "error", "working", "background", "finished", "idle", "ended", "unknown"])
         #expect(texts(.status) == StatusKind.allCases.map(\.rawValue))
         #expect(texts(.category) == ["Work", "Home", ""], "in my order, and Uncategorized")
         #expect(texts(.project) == ["", "Docs", "shop"], "by their letters, whatever their case")
@@ -128,13 +128,11 @@ import Testing
         #expect(filter.category == Field(exclude: ["Work"]))
     }
 
-    /// They read as one, and a filter takes both for either.
-    @Test func idleStandsForReadyToo() {
-        var filter = changed(SessionFilter()) { $0.state.include = ["finished"] }
-        #expect(filter.choice(of: .state, "idle") == .only)
+    @Test func aFinishedTurnIsNotIdle() {
+        let filter = changed(SessionFilter()) { $0.state.include = ["finished"] }
+        #expect(filter.choice(of: .state, "finished") == .only)
+        #expect(filter.choice(of: .state, "idle") == .any)
         #expect(!values.values(of: .state, in: filter).contains { $0.isGone })
-        filter.choose(.state, "idle", .any)
-        #expect(filter.state == Field())
     }
 
     @Test func anAgeOfAnotherVersionIsAmongTheAges() {

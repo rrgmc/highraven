@@ -41,8 +41,8 @@ import Testing
         let list = loaded()
         #expect(list.views.views.map(\.name) == ["Now", "By project"])
         #expect(list.views.views.map(\.type) == ["sessions", "sessions"])
-        #expect(try settings(list).filter.status.exclude == ["merged", "ended"])
-        #expect(try settings(list).group == [.status] && settings(list).collapsed == ["status=idle"])
+        #expect(try settings(list).filter.status.exclude == ["ended"])
+        #expect(try settings(list).group == [.status] && settings(list).collapsed == ["status=finished", "status=idle"])
         let second = SessionListSettings(json: list.views.views[1].settings)
         #expect(second.filter.state.exclude == ["ended"] && second.group == [.project])
         #expect(second.needsInputFirst && second.order == .lastActivity)
@@ -74,7 +74,7 @@ import Testing
         let list = loaded()
         #expect(list.views.views.first?.name == "Now")
         #expect(try !fold(list, "project=a"))
-        #expect(try settings(list).collapsed == ["status=idle", "project=a"])
+        #expect(try settings(list).collapsed == ["status=finished", "status=idle", "project=a"])
         #expect(try written() == newer)
     }
 
@@ -90,7 +90,7 @@ import Testing
         #expect(list.views.views.first?.name == "Now")
         #expect(try written() == broken, "only looking changes nothing")
         #expect(try fold(list, "project=a"))
-        #expect(try settings(loaded()).collapsed == ["status=idle", "project=a"])
+        #expect(try settings(loaded()).collapsed == ["status=finished", "status=idle", "project=a"])
         #expect(try String(contentsOf: file.appendingPathExtension("broken"), encoding: .utf8) == broken)
     }
 
@@ -118,7 +118,7 @@ import Testing
         try write("no folder")
         let list = loaded(file.appending(path: "views.json"))
         #expect(try !fold(list, "project=a"))
-        #expect(try settings(list).collapsed == ["status=idle", "project=a"])
+        #expect(try settings(list).collapsed == ["status=finished", "status=idle", "project=a"])
     }
 }
 

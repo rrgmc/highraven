@@ -229,11 +229,11 @@ private func percentText(_ percent: Int, isGuess: Bool) -> String { isGuess ? "~
 
 private func spokenPercent(_ percent: Int, isGuess: Bool) -> String { isGuess ? "about \(percent)%" : "\(percent)%" }
 
-extension SessionStatus {
+extension WorkStatus {
     /// "8", of the pull request that it is about.
     var pullNumber: String { pull.split(separator: "/").last.map(String.init) ?? "" }
 
-    /// What is left to do about a pull request or a branch. Nil for a status without a trouble.
+    /// What is left to do about a pull request or a branch. Nil for a merged one.
     var troubleText: String? {
         let pull = "#\(pullNumber)"
         switch (kind, reason) {
@@ -242,21 +242,10 @@ extension SessionStatus {
         case (.pullBlocked, .changesRequested): return "Changes were requested on \(pull)."
         case (.pullBlocked, _): return "\(pull) is blocked."
         case (.readyToMerge, _): return "\(pull) is ready to merge."
-        case (.yourTurn, .draft): return "\(pull) is a draft."
-        case (.yourTurn, _): return "\(pull) has no check that passed."
         case (.notLanded, .notPushed): return "\(branch) has work that is not pushed."
         case (.notLanded, _): return "\(branch) has work that no pull request has."
-        default: return nil
+        case (.merged, _), (.unknown, _): return nil
         }
-    }
-
-    /// The same of the second status, and what it means while the first one still goes on.
-    func afterWorkText(beside first: SessionStatus) -> String? {
-        guard let text = troubleText else { return nil }
-        if first.kind == .needsYou || first.kind == .setAside { return "\(text) The session waits for you first." }
-        // It asks for nothing, so no more is said of it.
-        return kind == .yourTurn
-            ? text : "\(text) If it is still there a minute after the session stops, it becomes the session’s status."
     }
 }
 

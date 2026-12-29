@@ -126,7 +126,7 @@ extension Session {
         let number = 2 * status.kind.rank + (mayNeedInput ? 1 : 0)
         switch status.kind {
         // There is nothing left to do in it, for me or for the agent.
-        case .readyToArchive, .merged, .idle, .ended:
+        case .finished, .idle, .ended:
             // Further than the ranks of all kinds.
             switch finished {
             case .byStatus: return number
@@ -223,7 +223,7 @@ struct Groups {
         // With room after each for a group that is no status: a level goes after what I set aside.
         case .status:
             member.isArchived ? .max : member.isApart ? 2 * StatusKind.setAside.rank + 1 : 2 * member.status.kind.rank
-        case .state: member.state.asSeen.rank
+        case .state: member.state.rank
         // As in the menu.
         case .attention: attention.index(ofLevel: member.level) ?? .max
         // One that needs input goes first, and the one without a name last.
@@ -273,7 +273,7 @@ extension GroupLevel {
         // No status has a name like that of a level.
         case .status:
             session.isArchived ? hiddenStatus : session.isApart ? "attention:" + session.level : session.status.kind.rawValue
-        case .state: session.state.asSeen.rawValue
+        case .state: session.state.rawValue
         case .attention: session.level
         case .agent: session.agent
         }

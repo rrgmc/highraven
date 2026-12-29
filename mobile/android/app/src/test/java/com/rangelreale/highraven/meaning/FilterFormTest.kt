@@ -23,7 +23,7 @@ class FilterFormTest {
 
     @Test
     fun offersWhatThereIs() {
-        assertEquals(listOf("needs_input", "error", "working", "background", "idle", "ended", "unknown"), values.texts(FilterField.State))
+        assertEquals(listOf("needs_input", "error", "working", "background", "finished", "idle", "ended", "unknown"), values.texts(FilterField.State))
         assertEquals(listOf("now"), values.texts(FilterField.Active))
         assertEquals(StatusKind.entries.map { it.wire }, values.texts(FilterField.Status))
         assertEquals("in my order, and Uncategorized", listOf("Work", "Home", ""), values.texts(FilterField.Category))
@@ -115,13 +115,12 @@ class FilterFormTest {
         assertEquals(SessionFilter.Field(exclude = listOf("Work")), filter.category)
     }
 
-    /** They read as one, and a filter takes both for either. */
     @Test
-    fun idleStandsForReadyToo() {
+    fun aFinishedTurnIsNotIdle() {
         val filter = SessionFilter(state = SessionFilter.Field(include = listOf("finished")))
-        assertEquals(Choice.Only, filter.choiceOf(FilterField.State, "idle"))
+        assertEquals(Choice.Only, filter.choiceOf(FilterField.State, "finished"))
+        assertEquals(Choice.Any, filter.choiceOf(FilterField.State, "idle"))
         assertTrue(values.of(FilterField.State, filter).none { it.isGone })
-        assertEquals(SessionFilter.Field(), filter.with(FilterField.State, "idle", Choice.Any).state)
     }
 
     @Test
