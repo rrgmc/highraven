@@ -39,6 +39,12 @@ struct UsageRow {
     bool operator==(const UsageRow &) const = default;
 };
 
+// The lines of all readings, each account with its limits. Of the settings the filter has to be the
+// one that counts, also with those around the panel.
+std::vector<UsageRow> rowsOf(const QList<UsageReading> &readings,
+                             const QHash<QString, SessionPointer> &sessions,
+                             const UsageSettings &settings, Time now);
+
 // How much of each account's plan is used, from the copy of the collector's readings.
 class UsageModel : public RowModelOf<UsageRow>
 {
@@ -62,9 +68,7 @@ private:
     void refresh();
 
     CollectorData &m_data;
-    SessionFilter m_filter;
-    UsageOrder m_order = UsageOrder::Fullest;
-    bool m_modelLimits = true;
+    UsageSettings m_settings;
     bool m_isActive = false;
 };
 

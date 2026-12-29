@@ -1,6 +1,6 @@
 // The cases that the phone apps share (tests/cases/README.md): the filter, the groups and the
 // order of a view of the sessions, the lines of the activity, the search, the times that go on, the
-// hours of a day, and the short texts.
+// hours of a day, the account usage, and the short texts.
 #include "protocol/Json.h"
 #include "protocol/NoticeText.h"
 #include "support/SharedCases.h"
@@ -12,6 +12,7 @@
 #include "ui/data/SessionListModel.h"
 #include "ui/data/Texts.h"
 #include "ui/data/TimelineModel.h"
+#include "ui/data/UsageModel.h"
 
 #include <QTest>
 
@@ -178,6 +179,8 @@ private slots:
     void asksForHours();
     void listsHours_data();
     void listsHours();
+    void showsUsage_data();
+    void showsUsage();
     void writesShortTexts_data();
     void writesShortTexts();
     void writesOfAttention_data();
@@ -402,6 +405,59 @@ void ViewCasesTest::listsHours()
     }
     COMPARE_WITH_CASE(
         (QJsonObject{{"counted_seconds"_L1, shown.countedSeconds}, {"hours"_L1, hours}}));
+}
+
+void ViewCasesTest::showsUsage_data()
+{
+    addSharedCases(u"usage.json"_s,
+                   {u"usage"_s, u"sessions"_s, u"settings"_s, u"now"_s, u"utc_offset"_s});
+}
+
+void ViewCasesTest::showsUsage()
+{
+    const QJsonObject input = caseInput();
+    const Time now = timeFromText(input.value("now"_L1).toString());
+    QVERIFY(isSet(now));
+    QList<UsageReading> readings;
+    const QJsonArray given = input.value("usage"_L1).toArray();
+    for (const auto &value : given)
+        readings.append(UsageReading::fromJson(value.toObject()));
+    const TimeZoneOf here(input.value("utc_offset"_L1).toString());
+    const std::vector<UsageRow> rows =
+        rowsOf(readings, sessionsOf(input.value("sessions"_L1).toArray()),
+               UsageSettings::fromJson(input.value("settings"_L1).toObject()), now);
+    QJsonArray accounts;
+    QJsonObject account;
+    QJsonArray limits;
+    for (const UsageRow &row : rows) {
+        switch (row.kind) {
+        case UsageRow::Kind::Account:
+            account = {{"title"_L1, row.title()},
+                       {"agent"_L1, texts::agent(row.agent)},
+                       {"sessions"_L1, row.sessions},
+                       {"read"_L1, texts::readAgo(row.takenAt, now)}};
+            put(account, "old"_L1, row.isOld);
+            limits = {};
+            break;
+        case UsageRow::Kind::Limit: {
+            QJsonObject limit{{"name"_L1, texts::usageLimit(row.limit)},
+                              {"text"_L1, texts::usageOf(row.limit, now)}};
+            if (row.shown == UsageLimit::Shown::Used)
+                limit.insert("used"_L1, *row.limit.used);
+            limits.append(limit);
+            break;
+        }
+        case UsageRow::Kind::Trouble:
+            account.insert("trouble"_L1, texts::usageTrouble(row.trouble, row.agent));
+            break;
+        }
+        if (row.isLast) {
+            if (!limits.isEmpty())
+                account.insert("limits"_L1, limits);
+            accounts.append(account);
+        }
+    }
+    COMPARE_WITH_CASE(accounts);
 }
 
 void ViewCasesTest::writesShortTexts_data()
