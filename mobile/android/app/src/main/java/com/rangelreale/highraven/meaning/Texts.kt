@@ -4,6 +4,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 
 /**
  * How the app writes what the collector says: short, and as the desktop does. In English, whatever
@@ -336,6 +337,14 @@ object Texts {
         val day = time?.atZone(zone)?.toLocalDate() ?: return ""
         if (day == now.atZone(zone).toLocalDate()) return clock(time, zone)
         return "${shortDay(day)} ${clock(time, zone)}"
+    }
+
+    /** The same of a time to come, with its weekday while that says which day: "Sat 15:00". */
+    fun momentAhead(time: Instant, now: Instant, zone: ZoneId): String {
+        val local = time.atZone(zone)
+        val days = ChronoUnit.DAYS.between(now.atZone(zone).toLocalDate(), local.toLocalDate())
+        // Seven days ahead has the name of today.
+        return if (days in 1..6) "${Days[local.dayOfWeek.value - 1].take(3)} ${clock(time, zone)}" else moment(time, now, zone)
     }
 
     /** The same with the time of the oldest news: "New since you last looked (news from 14:02)". */

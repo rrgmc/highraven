@@ -15,6 +15,7 @@ enum ViewType: String, CaseIterable, Identifiable {
     case activity
     case notifications
     case hours
+    case usage
 
     var id: Self { self }
 
@@ -26,6 +27,7 @@ enum ViewType: String, CaseIterable, Identifiable {
         case .activity: "Activity"
         case .notifications: "Notifications"
         case .hours: "Hours"
+        case .usage: "Account usage"
         }
     }
 
@@ -37,6 +39,7 @@ enum ViewType: String, CaseIterable, Identifiable {
         case .activity: "What happened, the newest first"
         case .notifications: "The last notifications, with what each session asked"
         case .hours: "Each hour, with the working time of its sessions"
+        case .usage: "How much of each account’s plan is used"
         }
     }
 
@@ -47,6 +50,7 @@ enum ViewType: String, CaseIterable, Identifiable {
         case .activity: "waveform.path.ecg"
         case .notifications: "bell"
         case .hours: "clock"
+        case .usage: "gauge.with.dots.needle.50percent"
         }
     }
 
@@ -54,7 +58,7 @@ enum ViewType: String, CaseIterable, Identifiable {
     var formTitle: String {
         switch self {
         case .sessions, .counts: "Filter and groups"
-        case .activity, .notifications: "Filter and view"
+        case .activity, .notifications, .usage: "Filter and view"
         case .hours: "Filter and time"
         }
     }
@@ -66,6 +70,7 @@ enum ViewType: String, CaseIterable, Identifiable {
         case .counts: SessionCountsSettings().json
         case .activity, .notifications: FeedSettings().json
         case .hours: HoursSettings().json
+        case .usage: UsageSettings().json
         }
     }
 }
@@ -110,6 +115,7 @@ extension ViewType {
             FeedView(
                 shown: shown, settings: FeedSettings(json: shown.view.settings), onlyNotices: self == .notifications)
         case .hours: HoursView(shown: shown, settings: HoursSettings(json: shown.view.settings))
+        case .usage: UsageView(shown: shown, settings: UsageSettings(json: shown.view.settings))
         }
     }
 
@@ -122,6 +128,7 @@ extension ViewType {
         case .counts: CountsForm(state: shown.state, settings: shown.settings(), start: start)
         case .activity, .notifications: FeedForm(state: shown.state, settings: shown.settings(), start: start)
         case .hours: HoursForm(state: shown.state, settings: shown.settings(), start: start)
+        case .usage: UsageForm(state: shown.state, settings: shown.settings())
         }
     }
 }

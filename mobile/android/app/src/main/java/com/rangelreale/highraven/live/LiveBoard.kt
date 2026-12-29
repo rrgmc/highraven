@@ -27,6 +27,7 @@ import com.rangelreale.highraven.meaning.accountsFrom
 import com.rangelreale.highraven.meaning.forgeTroublesFrom
 import com.rangelreale.highraven.meaning.sessionsFrom
 import com.rangelreale.highraven.meaning.streamEventOf
+import com.rangelreale.highraven.meaning.usageFrom
 import com.rangelreale.highraven.store.BoardData
 import com.rangelreale.highraven.store.CollectorList
 import com.rangelreale.highraven.store.Collectors
@@ -409,6 +410,7 @@ class LiveBoard(
                 is StreamEvent.CategoriesChanged -> told.update { it.copy(data = it.data.copy(categories = change.categories)) }
                 is StreamEvent.LooksChanged -> told.update { it.copy(data = it.data.copy(looks = change.looks)) }
                 is StreamEvent.AccountsChanged -> told.update { it.copy(data = it.data.copy(accounts = change.accounts)) }
+                is StreamEvent.UsageChanged -> told.update { it.copy(data = it.data.copy(usage = change.usage)) }
                 is StreamEvent.ForgeTroublesChanged -> told.update { it.copy(data = it.data.copy(forgeTroubles = change.troubles)) }
                 else -> Unit
             }
@@ -431,6 +433,7 @@ class LiveBoard(
             val troubles = async { get("forges") }
             val looks = async { get("looks") }
             val attention = async { get("attention") }
+            val usage = async { get("usage") }
             // Also those that came while the app was closed, which the stream leaves out.
             val notices = async { get("notices") }
             val list = get("sessions", if (hasArchived) mapOf("archived" to "1") else emptyMap())
@@ -448,6 +451,7 @@ class LiveBoard(
                 forgeTroubles = (troubles.await() as? Answer.Ok)?.json?.let(::forgeTroublesFrom) ?: before.forgeTroubles,
                 looks = (looks.await() as? Answer.Ok)?.json?.let(PillLooks::fromJson) ?: before.looks,
                 attention = (attention.await() as? Answer.Ok)?.json?.let(AttentionChoices::fromJson) ?: before.attention,
+                usage = (usage.await() as? Answer.Ok)?.json?.let(::usageFrom) ?: before.usage,
             ).withSessions()
             lastHeard = clock()
             connection = place?.let { Connection(collector.fingerprint, client, it, token) }

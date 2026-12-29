@@ -173,6 +173,7 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
                 }
                 else -> json(200, """{"looks": [{"field": "machine", "value": "laptop", "icon": "lucide:laptop", "shows": "icon"}]}""")
             }
+            "/usage" -> json(200, """{"usage": [{"agent": "claude", "account_id": "a1", "taken_at": "2026-12-01T11:58:00Z", "limits": [{"minutes": 300, "used": 12}]}]}""")
             "/notices" -> json(200, notices)
             "/forges" -> json(200, """{"troubles": [{"host": "github.com", "kind": "github", "trouble": "rejected"}]}""")
             else -> refusal(404, "not_found")

@@ -354,6 +354,16 @@ public enum Texts {
         return day == LocalDate(now, in: zone) ? clock : "\(shortDay(day)) \(clock)"
     }
 
+    /// The same of a time to come, with its weekday while that says which day: "Sat 15:00".
+    static func momentAhead(_ time: Instant, now: Instant, in zone: TimeZone) -> String {
+        let day = LocalDate(time, in: zone)
+        // Seven days ahead has the name of today.
+        guard (1...6).contains(day.dayNumber - LocalDate(now, in: zone).dayNumber) else {
+            return moment(time, now: now, in: zone)
+        }
+        return "\(days[day.weekday].prefix(3)) \(clock(time, in: zone))"
+    }
+
     /// The same with the time of the oldest news: "New since you last looked (news from 14:02)".
     public static func unseen(_ since: Instant?, now: Instant, in zone: TimeZone) -> String {
         "\(unseen) (news from \(moment(since, now: now, in: zone)))"
