@@ -57,14 +57,43 @@ std::optional<ShownProgress> progressOf(const Session &session, const SessionLoo
     return progress;
 }
 
+RowForm formOf(const SessionLook &look, int viewWidth)
+{
+    RowForm form{.isNarrow = viewWidth < kWideFrom};
+    if (form.isNarrow || look.progress != SessionLook::Progress::Numbers)
+        return form;
+    int needed = kWideFrom;
+    // Beside a title that would be cut to a few letters, the column is not worth its room. The
+    // account is not counted, as its pill shows only when there are several.
+    if (!look.isTitleBelow()) {
+        using Field = SessionLook::Field;
+        for (const Field field : {look.project, look.agent, look.machine})
+            needed += field == Field::Name ? 100 : field == Field::Icon ? 40 : 0;
+        if (look.context != SessionLook::Context::Hidden)
+            needed += 70;
+        if (look.workingTime)
+            needed += 90;
+    }
+    form.hasProgressColumn = viewWidth >= needed;
+    return form;
+}
+
+std::optional<ShownProgress> progressInColumn(const Session &session, const SessionLook &look,
+                                              Time now)
+{
+    if (const auto progress = progressOf(session, look, now))
+        return progress;
+    return SessionParts::unfinishedProgress(session, now);
+}
+
 bool hasPullsBeside(const SessionLook &look)
 {
     return look.pulls != SessionLook::Pulls::Hidden && look.pulls != SessionLook::Pulls::Summary &&
            look.branches == SessionLook::Branches::Hidden;
 }
 
-std::vector<SessionLine> linesOf(const SessionRow &row, const SessionLook &look, bool isNarrow,
-                                 Time now)
+std::vector<SessionLine> linesOf(const SessionRow &row, const SessionLook &look,
+                                 const RowForm &form, Time now)
 {
     using Kind = SessionLine::Kind;
     const Session &session = row.session->session;
@@ -75,7 +104,7 @@ std::vector<SessionLine> linesOf(const SessionRow &row, const SessionLook &look,
         lines.push_back({Kind::Title});
     } else {
         lines.push_back({Kind::Head});
-        if (isNarrow && hasDetails(row, look, now))
+        if (form.isNarrow && hasDetails(row, look, now))
             lines.push_back({Kind::Details});
     }
     if (hasQuestion(session))
@@ -83,7 +112,7 @@ std::vector<SessionLine> linesOf(const SessionRow &row, const SessionLook &look,
     if (!SessionParts::failureLine(session, now).isEmpty())
         lines.push_back({Kind::Failure});
     const auto progress = progressOf(session, look, now);
-    if (progress)
+    if (progress && !form.hasProgressColumn)
         lines.push_back({Kind::Progress});
     if (hasNote(session, look))
         lines.push_back({Kind::Note});

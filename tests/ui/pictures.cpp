@@ -1434,7 +1434,7 @@ struct Pictures {
         session.progressAt = now;
         show(session, "own-share");
         take(window, "sessions-tasks-own-share");
-        // The line without its text, and the wide bars, beside a second line.
+        // The progress without its text, and the wide bars, of two sessions.
         const Session other = panels.data.find("claude:feeds")->session;
         Session second = other;
         second.progress = Progress{.percent = 35, .etaSeconds = 2 * 60 * 60, .now = "The feeds"};
@@ -1445,6 +1445,23 @@ struct Pictures {
         take(window, "sessions-progress-numbers");
         testing::useLook(panels.data, {.progress = Line::Numbers, .wideBars = true});
         take(window, "sessions-progress-numbers-wide");
+        // One line for a session, also for one that stopped before its list was done.
+        Session stopped = session;
+        stopped.state = SessionState::Idle;
+        stopped.progress.reset();
+        panels.data.put(stopped);
+        testing::useLook(panels.data, {.title = SessionLook::Title::Beside,
+                                       .pills = SessionLook::Pills::Right,
+                                       .progress = Line::Numbers,
+                                       .wideBars = true,
+                                       .branches = SessionLook::Branches::Hidden,
+                                       .context = SessionLook::Context::Hidden,
+                                       .summary = false});
+        const QSize usual = window.size();
+        window.resize(1600, usual.height());
+        take(window, "sessions-progress-column");
+        window.resize(usual);
+        panels.data.put(session);
         testing::useLook(panels.data, {.wideBars = true});
         take(window, "sessions-progress-wide");
         testing::useLook(panels.data, {});

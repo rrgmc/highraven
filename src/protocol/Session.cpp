@@ -140,6 +140,19 @@ std::optional<std::chrono::seconds> Session::checksLeft(Time now) const
     return longest >= std::chrono::minutes(1) ? longest : std::nullopt;
 }
 
+ShownProgress Session::tasksProgress() const
+{
+    ShownProgress shown;
+    shown.done = completedTasks(tasks);
+    shown.total = int(tasks.size());
+    shown.percent = percentOf(shown.done, shown.total);
+    if (shown.total <= kMostDrawnSteps) {
+        for (const Task &task : tasks)
+            shown.steps.append(task.status);
+    }
+    return shown;
+}
+
 std::optional<ShownProgress> Session::shownProgress(Time now) const
 {
     using Source = ShownProgress::Source;
@@ -163,22 +176,15 @@ std::optional<ShownProgress> Session::shownProgress(Time now) const
         return shown;
     };
 
-    ShownProgress shown;
+    ShownProgress shown = step ? tasksProgress() : ShownProgress();
     // A report that is out of date gives way to the list.
     shown.source = !hasReport                ? Source::Tasks
                    : !step                   ? Source::Report
                    : isProgressOutdated(now) ? Source::Tasks
                                              : Source::Both;
     if (shown.hasTasks()) {
-        shown.done = completedTasks(tasks);
-        shown.total = int(tasks.size());
-        shown.percent = percentOf(shown.done, shown.total);
         shown.step = step->text;
         shown.isOld = tasksMayBeOutOfDate();
-        if (shown.total <= kMostDrawnSteps) {
-            for (const Task &task : tasks)
-                shown.steps.append(task.status);
-        }
     }
     if (!shown.hasReport())
         return withLeft(shown);

@@ -28,6 +28,10 @@ constexpr int kIndent = 14;
 constexpr int kTiny = 280;        // the state is only a dot
 constexpr int kLeastOptions = 60; // for the answers after a question
 constexpr int kPieSize = 12;
+constexpr int kWidestBar = 400;     // a longer one crosses a wide list like a rule
+constexpr int kLeastColumnBar = 56; // of the column of the progress, where room is short
+constexpr int kColumnBar = 100;
+constexpr int kWideColumnBar = 200;
 constexpr int kTabPadding = 12;     // at both ends of a group's tab
 constexpr int kWidestTabName = 200; // a longer one is cut
 constexpr int kTitleLetters = 40;   // that the status and the title keep, before what is in columns
@@ -86,7 +90,8 @@ SessionDelegate::SessionDelegate(const SessionRowModel &model, const SessionCont
         m_equalHeight.reset();
         for (PillsStart &start : m_pillsStart)
             start.isMeasured = false;
-        m_numbers.isMeasured = false;
+        for (PillsStart &numbers : m_numbers)
+            numbers.isMeasured = false;
     });
     // A view can ask for a height while the rows change.
     const auto forgetLines = [this] {
@@ -103,11 +108,13 @@ SessionDelegate::SessionDelegate(const SessionRowModel &model, const SessionCont
         forgetLines();
         for (PillsStart &start : m_pillsStart)
             start = {};
-        m_numbers = {};
+        for (PillsStart &numbers : m_numbers)
+            numbers = {};
     });
     connect(&context, &SessionContext::clockTicked, this, [this, forgetLines] {
         forgetLines();
-        m_numbers.isMeasured = false; // the time left goes on
+        for (PillsStart &numbers : m_numbers)
+            numbers.isMeasured = false; // the time left goes on
     });
     connect(&context, &SessionContext::stateChanged, this, forgetLines);
     connect(&context, &SessionContext::looksChanged, this, [this] { m_widest.reset(); });
@@ -172,27 +179,43 @@ int SessionDelegate::pillsStart(bool isNarrow, int room, const RowStyle &style) 
     return std::min(start.width, room / 2);
 }
 
+int SessionDelegate::widestNumbers(bool isInColumn, const RowStyle &style) const
+{
+    PillsStart &numbers = m_numbers[isInColumn ? 1 : 0];
+    if (const QFont &font = style.font(Look::Small); numbers.font != font)
+        numbers = {font};
+    if (numbers.isMeasured)
+        return numbers.width;
+    const SessionLook &look = m_model.look();
+    const Time now = m_context.asOf();
+    bool isNeeded = false;
+    for (const SessionRow &row : m_model.rows()) {
+        if (!row.session)
+            continue;
+        const Session &session = row.session->session;
+        const auto progress = isInColumn ? sessionlines::progressInColumn(session, look, now)
+                                         : sessionlines::progressOf(session, look, now);
+        // On a line of their own, those without a bar have all of it.
+        if (progress && (isInColumn || progress->percent || !progress->steps.isEmpty())) {
+            isNeeded = true;
+            numbers.width =
+                std::max(numbers.width, SessionParts::progressNumbersWidth(style, *progress));
+        }
+    }
+    if (isInColumn && !isNeeded)
+        numbers.width = 0; // no column
+    numbers.isMeasured = true;
+    return numbers.width;
+}
+
 int SessionDelegate::progressBarWidth(int room, const RowStyle &style) const
 {
     const SessionLook &look = m_model.look();
     if (!look.wideBars)
         return 0;
     if (look.progress == SessionLook::Progress::Line)
-        return room / 2;
-    if (const QFont &font = style.font(Look::Small); m_numbers.font != font)
-        m_numbers = {font};
-    if (!m_numbers.isMeasured) {
-        for (const SessionRow &row : m_model.rows()) {
-            if (!row.session)
-                continue;
-            if (const auto progress =
-                    sessionlines::progressOf(row.session->session, look, m_context.asOf()))
-                m_numbers.width =
-                    std::max(m_numbers.width, SessionParts::progressNumbersWidth(style, *progress));
-        }
-        m_numbers.isMeasured = true;
-    }
-    return room - m_numbers.width - RowLine::kGap;
+        return std::min(room / 2, kWidestBar);
+    return std::min(room - widestNumbers(false, style) - RowLine::kGap, kWidestBar);
 }
 
 QColor colorOfGroup(const SessionRow &group, const GroupColors &colors)
@@ -276,37 +299,38 @@ int SessionDelegate::heightOf(const QModelIndex &index, int viewWidth, const Row
         return 0;
     if (row->isGroup)
         return style.lineHeight() + 2 * kPadding;
-    return sessionHeight(*row, viewWidth < kWideFrom, style);
+    return sessionHeight(*row, sessionlines::formOf(m_model.look(), viewWidth), style);
 }
 
-int SessionDelegate::sessionHeight(const SessionRow &row, bool isNarrow,
+int SessionDelegate::sessionHeight(const SessionRow &row, const RowForm &form,
                                    const RowStyle &style) const
 {
-    const int own = sessionlines::heightOf(linesOf(row, isNarrow), m_model.rowsLook(), style);
-    return m_model.look().equalHeights ? std::max(own, equalHeight(isNarrow, style)) : own;
+    const int own = sessionlines::heightOf(linesOf(row, form), m_model.rowsLook(), style);
+    return m_model.look().equalHeights ? std::max(own, equalHeight(form, style)) : own;
 }
 
-int SessionDelegate::equalHeight(bool isNarrow, const RowStyle &style) const
+int SessionDelegate::equalHeight(const RowForm &form, const RowStyle &style) const
 {
     const QFont &font = style.font(Look::Small);
-    if (!m_equalHeight || m_equalHeight->isNarrow != isNarrow || m_equalHeight->font != font) {
+    if (!m_equalHeight || m_equalHeight->form != form || m_equalHeight->font != font) {
         int highest = 0;
         for (const SessionRow &row : m_model.rows()) {
             if (row.session)
                 highest = std::max(highest, sessionlines::heightWithoutBranches(
-                                                linesOf(row, isNarrow), m_model.rowsLook(), style));
+                                                linesOf(row, form), m_model.rowsLook(), style));
         }
-        m_equalHeight = {font, isNarrow, highest};
+        m_equalHeight = {font, form, highest};
     }
     return m_equalHeight->height;
 }
 
-const std::vector<SessionLine> &SessionDelegate::linesOf(const SessionRow &row, bool isNarrow) const
+const std::vector<SessionLine> &SessionDelegate::linesOf(const SessionRow &row,
+                                                         const RowForm &form) const
 {
     Lines &known = m_lines[row.key];
-    if (known.session != row.session || known.isNarrow != isNarrow) {
-        known = {row.session, isNarrow,
-                 sessionlines::linesOf(row, m_model.look(), isNarrow, m_context.asOf())};
+    if (known.session != row.session || known.form != form) {
+        known = {row.session, form,
+                 sessionlines::linesOf(row, m_model.look(), form, m_context.asOf())};
     }
     return known.lines;
 }
@@ -328,7 +352,7 @@ RowDrawing SessionDelegate::arrange(const QModelIndex &index, int width, int vie
         }
         return drawing;
     }
-    arrangeSession(drawing, *row, width, viewWidth < kWideFrom, style);
+    arrangeSession(drawing, *row, width, sessionlines::formOf(m_model.look(), viewWidth), style);
     if (m_model.rowsLook().stripes && isStriped(index.row()))
         drawing.fill = colors::mix(base, style.palette().color(QPalette::Text),
                                    rowcolors::stripeShade(isDark));
@@ -422,7 +446,7 @@ void SessionDelegate::addHeading(RowLine &line, const SessionRow &row, int wides
 }
 
 void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row, int width,
-                                     bool isNarrow, const RowStyle &style) const
+                                     const RowForm &form, const RowStyle &style) const
 {
     const Session &session = row.session->session;
     const bool isDimmed = session.attention && session.attention->dimmed;
@@ -438,8 +462,8 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
     else if (session.state == SessionState::NeedsInput && needsMe)
         drawing.edge = session.mayNeedInput() ? rowcolors::guess : rowcolors::attention;
 
-    drawing.height = sessionHeight(row, isNarrow, style); // the lines start at the top of it
-    const std::vector<SessionLine> &lines = linesOf(row, isNarrow);
+    drawing.height = sessionHeight(row, form, style); // the lines start at the top of it
+    const std::vector<SessionLine> &lines = linesOf(row, form);
     int top = sessionlines::paddingOf(m_model.rowsLook());
     const auto next = [&](const SessionLine &line) {
         const int height = sessionlines::heightOf(line, style);
@@ -452,7 +476,7 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
                                                 lines[1].kind == SessionLine::Kind::Details);
     const RowLine first = next(lines[0]);
     arrangeHead(first, hasSecond ? std::optional(next(lines[1])) : std::nullopt, lines[0].kind, row,
-                width, isNarrow, style);
+                width, form, style);
     for (size_t i = hasSecond ? 2 : 1; i < lines.size(); ++i)
         arrangeLine(next(lines[i]), lines[i], row, style);
     if (!m_context.isLive())
@@ -461,8 +485,9 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
 
 void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
                                   SessionLine::Kind first, const SessionRow &row, int width,
-                                  bool isNarrow, const RowStyle &style) const
+                                  const RowForm &form, const RowStyle &style) const
 {
+    const bool isNarrow = form.isNarrow;
     const KnownSession &known = *row.session;
     const Session &session = known.session;
     const Time now = m_context.asOf();
@@ -541,6 +566,13 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
     // The pills that follow the status start at one place in all rows.
     const bool isAfterStatus = isBelow && isPillsLeft && width >= kTiny;
     const int start = isAfterStatus ? pillsStart(isNarrow, line.room(), style) : 0;
+    // How far it is, in a column of its own. One that stopped before its list was done has that
+    // there too, and not beside its title.
+    const auto unfinished = form.hasProgressColumn && !sessionlines::progressOf(session, look, now)
+                                ? SessionParts::unfinishedTag(session, now)
+                                : std::nullopt;
+    int progressBar = 0;
+    int progressWidth = 0;
     std::vector<FieldPills::Column> pillColumns;
     int besideTitle = 0; // the pills that follow the title
     if (!isNarrow) {
@@ -549,7 +581,19 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
         const Widest &all = widest(line, style);
         const int letters = (isBelow ? kStatusLetters : kTitleLetters) *
                             style.metrics(Look::Bold).averageCharWidth();
-        const int forRight = line.room() - (isAfterStatus ? start : letters);
+        int forRight = line.room() - (isAfterStatus ? start : letters);
+        if (const int most = form.hasProgressColumn ? widestNumbers(true, style) : 0; most > 0) {
+            // The bar gives way first, then the other columns.
+            const int others = FieldPills::width(all.fields) + columns.width() + RowLine::kGap;
+            const int beside = most + 2 * RowLine::kGap; // after the bar, and before the column
+            const int spare = forRight - others - beside;
+            progressBar = std::clamp(spare, kLeastColumnBar, kColumnBar);
+            // A longer one leaves half of the rest to the titles.
+            if (look.wideBars && spare > kColumnBar)
+                progressBar = std::min(kColumnBar + (spare - kColumnBar) / 2, kWideColumnBar);
+            progressWidth = progressBar + RowLine::kGap + most;
+            forRight -= progressWidth + RowLine::kGap;
+        }
         columns.fitInto(forRight - FieldPills::width(all.fields) - RowLine::kGap,
                         all.isContextHigh);
         const int forFields = std::max(line.room() / 3, forRight - columns.width() - RowLine::kGap);
@@ -560,6 +604,17 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
         else if (!isBelow)
             besideTitle =
                 std::min(FieldPills::width(line, row.fields, m_context.looks()), forFields);
+        if (progressWidth > 0) {
+            RowLine place = line.takeEnd(progressWidth);
+            if (const auto shown = sessionlines::progressInColumn(session, look, now))
+                SessionParts::addProgress(
+                    place, session, *shown, now,
+                    {.isBusy = isBusy,
+                     .showsStep = false,
+                     .barWidth = progressBar,
+                     .isColumn = true,
+                     .toolTip = unfinished ? unfinished->toolTip : QString()});
+        }
     } else if (!hasDetails) {
         columns.fitInto(line.room() / 2, isHigh);
         numbers(line);
@@ -604,7 +659,8 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
     // The title gives way to what stands after it, as far as a third of the room.
     std::vector<SessionParts::Tag> tags = SessionParts::tagsOf(session);
     using Progress = SessionLook::Progress;
-    if (const auto count = look.hasProgressLine() ? SessionParts::unfinishedTag(session, now)
+    if (const auto count = unfinished               ? std::nullopt
+                           : look.hasProgressLine() ? SessionParts::unfinishedTag(session, now)
                            : look.progress == Progress::Count
                                ? SessionParts::progressTag(session, now)
                                : std::nullopt)

@@ -36,15 +36,28 @@ struct SessionLine {
     bool operator==(const SessionLine &) const = default;
 };
 
+// What the rows of a list go by, from its width and never from a row, so that they are all alike.
+struct RowForm {
+    bool isNarrow = false;
+    // The progress without its text is in a column of the first line, and has no line of its own.
+    // That column also has how far a session came that stopped.
+    bool hasProgressColumn = false;
+
+    bool operator==(const RowForm &) const = default;
+};
+
 namespace sessionlines
 {
+
+inline constexpr int kWideFrom = 600; // a list; a smaller one is narrow
+RowForm formOf(const SessionLook &look, int viewWidth);
 
 inline constexpr int kPadding = 4;   // above and below the lines of a row
 int paddingOf(const RowsLook &look); // the same, with the space that the look asks for
 
 // Of a session.
-std::vector<SessionLine> linesOf(const SessionRow &row, const SessionLook &look, bool isNarrow,
-                                 Time now);
+std::vector<SessionLine> linesOf(const SessionRow &row, const SessionLook &look,
+                                 const RowForm &form, Time now);
 int heightOf(const SessionLine &line, const RowStyle &style);
 // Of the whole row.
 int heightOf(const std::vector<SessionLine> &lines, const RowsLook &look, const RowStyle &style);
@@ -55,6 +68,9 @@ int heightWithoutBranches(const std::vector<SessionLine> &lines, const RowsLook 
 // What more than the lines themselves goes by.
 // Its line of progress, unless the look has none, or it has nothing of what the look shows.
 std::optional<ShownProgress> progressOf(const Session &session, const SessionLook &look, Time now);
+// The same for the column.
+std::optional<ShownProgress> progressInColumn(const Session &session, const SessionLook &look,
+                                              Time now);
 // Its pull requests are beside the title when they have no line to be in.
 bool hasPullsBeside(const SessionLook &look);
 

@@ -196,6 +196,13 @@ public:
     void skip(int width) { m_left += width; }
     // Keeps room at the right end for what comes last, until it is given back with a negative one.
     void reserve(int width) { m_right -= width; }
+    // The end of this line as one of its own, which this one then leaves alone.
+    RowLine takeEnd(int width)
+    {
+        const RowLine end{m_drawing, m_style, m_right - width, m_right, m_top, m_height};
+        m_right -= width + kGap;
+        return end;
+    }
     // Another line in the same style, to measure in what is not placed in this one.
     RowLine elsewhere(RowDrawing &drawing, int width) const
     {

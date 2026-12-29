@@ -638,8 +638,7 @@ private slots:
                 }
                 const int hole = end - last->rect.right() - 1;
                 // The room divided among pills that are cut leaves less than a pixel for each.
-                QVERIFY2(hole >= 0 && hole < 4,
-                         qPrintable(QString("%1: %2").arg(width).arg(hole)));
+                QVERIFY2(hole >= 0 && hole < 4, qPrintable(QString("%1: %2").arg(width).arg(hole)));
             }
         }
     }
@@ -1657,11 +1656,12 @@ private slots:
         other.progressAt = live->now();
         const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
         const RowStyle &style = delegate->styleOf(*list());
+        int width = 800;
         const auto parts = [&](const QString &title) {
             live->data().put(session);
             live->data().put(other);
             QCoreApplication::processEvents();
-            return delegate->arrange(indexOf(list(), title), 800, 800, style).parts;
+            return delegate->arrange(indexOf(list(), title), width, width, style).parts;
         };
         const auto shows = [&](const QString &title, const QString &text) {
             return std::ranges::any_of(parts(title),
@@ -1687,7 +1687,8 @@ private slots:
         const int usual = bar("Second").rect.width();
         QCOMPARE(bar("First").rect.width(), usual);
 
-        // The rest is in the tooltip, and the summary is back.
+        // The rest is in the tooltip, and the summary is back. In a narrow list it is on a line.
+        width = 500;
         look(Look::Numbers, false);
         QVERIFY(shows("Second", "1/3") && !shows("Second", "Build") && !shows("Second", "12 min"));
         QVERIFY(shows("Second", "Something was done."));
@@ -1698,6 +1699,7 @@ private slots:
         QVERIFY(shows("First", "65%") && !shows("First", "Accounts page"));
 
         // Half of the line, whatever stands after it.
+        width = 800;
         look(Look::Line, true);
         const QRect half = bar("Second").rect;
         QVERIFY(half.width() > 350 && half.width() < 400);
@@ -1705,10 +1707,15 @@ private slots:
         QCOMPARE(bar("First").rect.left(), half.left());
         QVERIFY(shows("Second", "Build") && shows("Second", "12 min"));
 
+        // A wide list does not make them longer than this.
+        width = 1600;
+        QCOMPARE(bar("Second").rect.width(), 400);
+
         // All that the widest numbers leave, for every row.
+        width = 400;
         look(Look::Numbers, true);
         const int all = bar("Second").rect.width();
-        QVERIFY(all > 600);
+        QVERIFY(all > 250 && all < 400);
         QCOMPARE(bar("First").rect.width(), all);
         other.progress->etaSeconds = 45 * 60;
         QVERIFY(shows("First", "~45 min"));
@@ -1720,7 +1727,7 @@ private slots:
         QVERIFY(!shows("First", "~45 min"));
         QCOMPARE(bar("Second").rect.width(), less);
         for (const RowPart &part : parts("First"))
-            QVERIFY(part.rect.right() < 800);
+            QVERIFY(part.rect.right() < width);
 
         // With only a text there is nothing to show without it.
         other.progress->percent.reset();
@@ -1728,6 +1735,117 @@ private slots:
         QVERIFY(!shows("First", "Accounts page"));
         look(Look::Line, true);
         QVERIFY(shows("First", "Accounts page"));
+    }
+
+    // Without its text the progress is in a column of the first line, for all rows at one place.
+    void progressInAColumn()
+    {
+        using Status = Task::Status;
+        using Look = SessionLook::Progress;
+        start();
+        Session session = live->data().find(two->key())->session;
+        session.state = SessionState::Working;
+        session.tasks = {{"Look", Status::Completed, {}},
+                         {"Build", Status::InProgress, live->now() - std::chrono::minutes(12)},
+                         {"Try", Status::Pending, {}}};
+        session.tasksAt = live->now();
+        Session other = live->data().find(one->key())->session;
+        other.state = SessionState::Idle;
+        other.needs.reset();
+        other.tasks = {{"Look", Status::Completed, {}}, {"Build", Status::Pending, {}}};
+        other.tasksAt = live->now();
+        const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
+        const RowStyle &style = delegate->styleOf(*list());
+        int width = 1000;
+        const auto drawn = [&](const QString &title) {
+            live->data().put(session);
+            live->data().put(other);
+            QCoreApplication::processEvents();
+            return delegate->arrange(indexOf(list(), title), width, width, style);
+        };
+        const auto partOf = [&](const QString &title, const auto &is) {
+            for (const RowPart &part : drawn(title).parts) {
+                if (is(part))
+                    return part;
+            }
+            return RowPart();
+        };
+        const auto bar = [&](const QString &title) {
+            return partOf(title,
+                          [](const RowPart &part) { return part.kind == RowPart::Kind::Steps; });
+        };
+        const auto text = [&](const QString &title, const QString &of) {
+            return partOf(title, [&](const RowPart &part) { return part.text == of; });
+        };
+        for (const auto pills : {SessionLook::Pills::Right, SessionLook::Pills::Left}) {
+            for (const auto title : {SessionLook::Title::Beside, SessionLook::Title::Below}) {
+                const auto look = [&](bool isWide) {
+                    useLook(live->data(), {.title = title,
+                                           .pills = pills,
+                                           .progress = Look::Numbers,
+                                           .wideBars = isWide,
+                                           .branches = SessionLook::Branches::Hidden,
+                                           .summary = false});
+                };
+                width = 1000;
+                look(false);
+                const QRect usual = bar("Second").rect;
+                QCOMPARE(usual.width(), 100);
+                QCOMPARE(usual.center().y(), text("Second", "1/3").rect.center().y());
+                QVERIFY(usual.top() < style.lineHeight());
+                QVERIFY(text("Second", "1/3").rect.left() > usual.right());
+                // One that stopped has its bar there too, and no count beside its title.
+                QCOMPARE(bar("First").rect, usual);
+                QCOMPARE(text("First", "1/2").rect.left(), text("Second", "1/3").rect.left());
+                QCOMPARE(text("First", "1/2").kind, RowPart::Kind::Text);
+                QVERIFY2(bar("First").toolTip.contains("It stopped before its list was done"),
+                         qPrintable(bar("First").toolTip));
+                QVERIFY(!bar("First").isBusy);
+
+                look(true);
+                width = 1400;
+                QCOMPARE(bar("Second").rect.width(), 200);
+                QCOMPARE(bar("First").rect, bar("Second").rect);
+                // Where room is short, they give way, but not to nothing. Beside a title there is a
+                // column only in a list that leaves it some room.
+                const bool isBeside = title == SessionLook::Title::Beside;
+                if (isBeside) {
+                    width = 900;
+                    QVERIFY(bar("Second").rect.top() > style.lineHeight());
+                    QCOMPARE(text("First", "1/2").kind, RowPart::Kind::Badge);
+                }
+                width = isBeside ? 970 : 600;
+                QVERIFY(bar("Second").rect.width() >= 56);
+                QCOMPARE(bar("First").rect, bar("Second").rect);
+                for (const char *row : {"First", "Second"}) {
+                    const std::vector<RowPart> parts = drawn(row).parts;
+                    for (size_t i = 0; i < parts.size(); ++i) {
+                        QVERIFY(parts[i].rect.right() < width);
+                        for (size_t k = i + 1; k < parts.size(); ++k)
+                            QVERIFY(!parts[i].rect.intersects(parts[k].rect));
+                    }
+                }
+
+                // A narrow list has them on a line, and the count of the other by its title.
+                width = 500;
+                QVERIFY(bar("Second").rect.top() > style.lineHeight());
+                QCOMPARE(bar("First").rect, QRect());
+                QCOMPARE(text("First", "1/2").kind, RowPart::Kind::Badge);
+            }
+        }
+
+        // Without any progress, the title has that room.
+        width = 970;
+        useLook(live->data(),
+                {.title = SessionLook::Title::Beside, .progress = Look::Numbers, .summary = false});
+        session.title = QString(200, u'x');
+        const auto titleWidth = [&] { return text(session.title, session.title).rect.width(); };
+        const int beside = titleWidth();
+        QVERIFY(beside > 0);
+        session.tasks.clear();
+        other.tasks.clear();
+        QVERIFY(titleWidth() > beside);
+        QCOMPARE(bar("First").rect, QRect());
     }
 
     // A list can leave out the repositories and branches, so that a session can be one line.
@@ -2161,8 +2279,9 @@ private slots:
             const RowsLook rows{.spacing = spaces[i % spaces.size()]};
             useLook(live->data(), look, rows);
             for (const int width : {1400, 700, 500, 300}) {
-                const auto lines = sessionlines::linesOf(*model->at(index), look, width < 600,
-                                                         live->data().asOf());
+                const auto lines =
+                    sessionlines::linesOf(*model->at(index), look,
+                                          sessionlines::formOf(look, width), live->data().asOf());
                 least = std::min(least, lines.size());
                 most = std::max(most, lines.size());
                 const RowDrawing drawing = delegate->arrange(index, width, width, style);

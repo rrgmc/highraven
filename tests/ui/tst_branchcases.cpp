@@ -120,7 +120,7 @@ private slots:
         int more = 0;
         int problems = 0;
         const RowStyle style{QFont(), QPalette()};
-        for (const SessionLine &line : sessionlines::linesOf(row, look, false, now)) {
+        for (const SessionLine &line : sessionlines::linesOf(row, look, {}, now)) {
             if (line.kind != SessionLine::Kind::Repository)
                 continue;
             RowDrawing drawing;

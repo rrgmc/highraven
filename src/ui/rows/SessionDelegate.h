@@ -34,7 +34,7 @@ class SessionDelegate : public RowDelegate
 
 public:
     // The narrow form is for lists that are not so wide.
-    static constexpr int kWideFrom = 600;
+    static constexpr int kWideFrom = sessionlines::kWideFrom;
 
     SessionDelegate(const SessionRowModel &model, const SessionContext &context,
                     QObject *parent = nullptr);
@@ -73,16 +73,18 @@ private:
     // From the color to the counts. The name is no wider than `widestName`.
     void addHeading(RowLine &line, const SessionRow &row, int widestName,
                     const RowStyle &style) const;
-    void arrangeSession(RowDrawing &drawing, const SessionRow &row, int width, bool isNarrow,
+    void arrangeSession(RowDrawing &drawing, const SessionRow &row, int width, const RowForm &form,
                         const RowStyle &style) const;
     // Only until the next call: another row can move it.
-    const std::vector<SessionLine> &linesOf(const SessionRow &row, bool isNarrow) const;
+    const std::vector<SessionLine> &linesOf(const SessionRow &row, const RowForm &form) const;
     // Of the row of a session, with what the others ask for when all are to be as high.
-    int sessionHeight(const SessionRow &row, bool isNarrow, const RowStyle &style) const;
-    int equalHeight(bool isNarrow, const RowStyle &style) const; // of the highest, but for branches
+    int sessionHeight(const SessionRow &row, const RowForm &form, const RowStyle &style) const;
+    // Of the highest, but for branches.
+    int equalHeight(const RowForm &form, const RowStyle &style) const;
     // The status, the title, the pills and the numbers, on one line or two.
     void arrangeHead(RowLine line, std::optional<RowLine> second, SessionLine::Kind first,
-                     const SessionRow &row, int width, bool isNarrow, const RowStyle &style) const;
+                     const SessionRow &row, int width, const RowForm &form,
+                     const RowStyle &style) const;
     // Any line under them.
     void arrangeLine(RowLine line, const SessionLine &what, const SessionRow &row,
                      const RowStyle &style) const;
@@ -102,10 +104,13 @@ private:
     int pillsStart(bool isNarrow, int room, const RowStyle &style) const;
     int widestStatus(bool isNarrow, const RowStyle &style) const; // of the guess and every row
 
-    // How wide the bars of the progress are in all rows, when the look has wide ones: half of the
-    // line, or without the step all that the widest numbers leave. As pillsStart(), it only gets
-    // narrower while the list keeps its layout. 0 for the usual bars.
+    // How wide the bars of the progress are in all rows with a line for it, when the look has wide
+    // ones: half of the line, or without the step all that the widest numbers leave, up to a limit.
+    // As pillsStart(), it only gets narrower while the list keeps its layout. 0 for the usual bars.
     int progressBarWidth(int room, const RowStyle &style) const;
+    // What the widest numbers of the progress need, of all rows. In the column 0 when no row has
+    // any, as there is no column then.
+    int widestNumbers(bool isInColumn, const RowStyle &style) const;
 
     const SessionRowModel &m_model;
     const SessionContext &m_context;
@@ -117,18 +122,18 @@ private:
         bool isMeasured = false; // since the rows changed
     };
     mutable PillsStart m_pillsStart[2]; // wide and narrow, until the look changes
-    mutable PillsStart m_numbers;       // of the progress, as long
+    mutable PillsStart m_numbers[2];    // of the progress, on its line and in its column, as long
 
     // Of a session, so that its repositories are not put in order for each drawing.
     struct Lines {
         SessionPointer session;
-        bool isNarrow = false;
+        RowForm form;
         std::vector<SessionLine> lines;
     };
     mutable QHash<QString, Lines> m_lines; // until the rows, the look or the time change
     struct EqualHeight {
         QFont font;
-        bool isNarrow = false;
+        RowForm form;
         int height = 0;
     };
     mutable std::optional<EqualHeight> m_equalHeight; // as long, and until any row changes
