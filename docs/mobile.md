@@ -85,7 +85,7 @@ A **view** is a tab with one panel: a name, a [panel type](design.md#panel-types
 
 The desktop's [Session counts](design.md#session-counts), with the same four looks and the same settings. `tests/cases/counts.json` has the shared rules for the groups, their numbers and their order. On a phone, some things differ:
 
-- **A tap on a box or on a heading shows its sessions** in place of the counts, as there is no list beside them. They are in the rows of a view of sessions. Those of a heading are in the groups that are inside it. The desktop never opens a list from a box.
+- **A tap on a box or on a heading shows its sessions** in place of the counts, as there is no list beside them. They are in the rows of a view of sessions. Those of a heading are in the groups that are inside it. On the desktop, a click makes them flash in the lists beside the counts.
 - **A line at the top names the group,** such as "example/shop · Working". A tap on it leads back to the counts, as Back does on Android. When the last session leaves the group, the name stays and the view says that no session is here now.
 - **The group is not a setting.** What is open or folded there is not stored with the view. Another choice of groups closes it.
 - **The colors** of states, statuses and categories are the ones that they have everywhere in the app. A project, a machine, an account and an agent get a color from their name, as the picture of a notification does, as the colors that you chose for groups stay on the desktop.
