@@ -2,7 +2,7 @@ import Board
 import Meaning
 import SwiftUI
 
-/// The sessions, in groups: the desktop's session list.
+/// The sessions, in groups: the desktop's session list. Or only those of one group.
 struct SessionsView: View {
     let state: BoardState
     let settings: SessionListSettings
@@ -11,6 +11,7 @@ struct SessionsView: View {
     let search: SessionSearch
     let look: BoardLook
     var selected: String?
+    var inside: GroupPlace?
     let change: ((inout SessionListSettings) -> Void) -> Void
     /// Opens the form.
     let edit: () -> Void
@@ -23,6 +24,7 @@ struct SessionsView: View {
         var data: BoardData
         var settings: SessionListSettings
         var search: SessionSearch
+        var inside: GroupPlace?
         var now: Instant?
     }
 
@@ -30,7 +32,9 @@ struct SessionsView: View {
         AtMoment(state: state) { moment in
             let newest = newest(
                 // Only with an age in the filter, or in the order of the time left, does a minute move a session.
-                Key(data: state.data, settings: settings, search: search, now: settings.goesByTime ? moment.now : nil)
+                Key(
+                    data: state.data, settings: settings, search: search, inside: inside,
+                    now: settings.goesByTime ? moment.now : nil)
             ) {
                 SessionList(
                     sessions, categories: state.data.categories, attention: state.data.attention, settings: settings,
@@ -58,7 +62,7 @@ struct SessionsView: View {
         }
     }
 
-    private var sessions: [Session] { state.sessions(for: settings) }
+    private var sessions: [Session] { state.sessions(for: settings, inside: inside) }
 
     private var isWithoutArchived: Bool { settings.archived && state.data.archived == nil }
 
@@ -70,8 +74,8 @@ struct SessionsView: View {
             settings.collapse(all: [])
             if !isFolded { return }
             let rows = SessionList(
-                state.sessions(for: settings), categories: state.data.categories, attention: state.data.attention,
-                settings: settings, now: now
+                state.sessions(for: settings, inside: inside), categories: state.data.categories,
+                attention: state.data.attention, settings: settings, now: now
             ).rows
             settings.collapse(all: rows.compactMap { if case .group(let group) = $0 { group.path } else { nil } })
         }
@@ -184,7 +188,7 @@ extension SessionList.Row {
     }
 }
 
-private struct ArchivedMissing: View {
+struct ArchivedMissing: View {
     static let text = "The hidden sessions are not loaded yet."
 
     var body: some View {

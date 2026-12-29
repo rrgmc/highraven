@@ -12,6 +12,7 @@
         case now, nowIdle, screenSettings, nothing, old, search, views, unknownView, many, live
         case board, boardOld, boardRemoved, boardNothing, boardOpen, boardSettings, boardMore, boardStill, boardLive
         case manyViews, form, formPlace, formView, viewLayout, addView, renameView, deleteView, nothingInView
+        case counts, countsLines, countsCards, countsTable, countsWide, countsOpen, countsForm
         case activity, activityEmpty, activityOffline, notifications, activityForm
         case hours, hoursUnfolded, hoursYesterday, hoursOffline, hoursForm
         case details, tests, progress, turnFailed, merged, archived, gone, elsewhere, notThere, bright
@@ -153,6 +154,18 @@
             case .renameView: views { $0.openRename("4") }
             case .deleteView: views { $0.askToDelete("4") }
             case .nothingInView: views { $0.show("5") }
+            case .counts: view(.counts)
+            case .countsLines: counts(.lines)
+            case .countsCards: counts(.cards)
+            case .countsTable: counts(.table)
+            case .countsWide: counts(.table, by: [.machine, .project, .status])
+            case .countsOpen:
+                view(.counts) {
+                    let place = GroupPlace(levels: SessionCountsSettings().group, path: "project=example%2Fshop")
+                    $0.look.openGroups[ViewType.counts.rawValue] = OpenGroup(place: place, name: "example/shop")
+                }
+            case .countsForm:
+                form(.counts) { CountsForm(state: $0, settings: .constant(SessionCountsSettings()), start: .own) }
             case .activity: view(.activity)
             case .activityEmpty:
                 view(.activity) { parts in
@@ -367,6 +380,19 @@
                 }
                 parts.look.view = type.rawValue
                 change(parts)
+            }
+        }
+
+        @MainActor
+        private func counts(
+            _ look: CountsLook, by group: [GroupLevel] = SessionCountsSettings().group
+        ) -> some View {
+            view(.counts) {
+                $0.viewDesk.change { views in
+                    views.change(ViewType.counts.rawValue) { (one: inout SessionCountsSettings) in
+                        (one.look, one.group) = (look, group)
+                    }
+                }
             }
         }
 

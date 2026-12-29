@@ -26,10 +26,12 @@ import Testing
 
     @Test func aTypeIsStoredByTheNameOfTheDesktop() {
         #expect(ViewType.sessions.rawValue == SavedView.sessions)
+        #expect(ViewType.counts.rawValue == SavedView.counts)
         #expect(ViewType.activity.rawValue == SavedView.activity)
         #expect(ViewType.notifications.rawValue == SavedView.notifications)
         #expect(ViewType.hours.rawValue == SavedView.hours)
         #expect(ViewType.sessions.newSettings == SessionListSettings().json)
+        #expect(ViewType.counts.newSettings == SessionCountsSettings().json)
         #expect(ViewType.notifications.newSettings == FeedSettings().json)
         #expect(ViewType.hours.newSettings == HoursSettings().json)
         #expect(SavedView(id: "a", name: "A", type: "weather").knownType == nil)
