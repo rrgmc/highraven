@@ -221,7 +221,7 @@ void StatusNewsTest::holdsForAWhile()
     m_rig->board->tick();
     QCOMPARE(work(s), Work::Merged);
     QCOMPARE(kinds(), QStringList());
-    m_rig->pass(59s);
+    m_rig->pass(14s);
     m_rig->board->tick();
     QCOMPARE(kinds(), QStringList());
     m_rig->pass(1s);

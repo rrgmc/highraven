@@ -28,7 +28,7 @@ class SessionSymbolsTest : public InMemorySessionPanelFixture
     Q_OBJECT
 
     using Kind = SessionStatus::Kind;
-    using Mark = SessionLook::Mark;
+    using Status = SessionLook::Status;
 
 private slots:
     void labelsOrSymbols()
@@ -40,23 +40,16 @@ private slots:
         QCOMPARE(labels(), QStringList{"Working"});
         QVERIFY(symbols().empty());
 
-        useLook(live->data(), onOneLine({.state = Mark::Symbol}));
+        useLook(live->data(), onOneLine({.status = Status::SymbolAndLabel}));
         QCOMPARE(labels(), QStringList{"Working"});
         QCOMPARE(symbols().size(), size_t(1));
         QCOMPARE(symbols()[0].symbol, Symbol::Circle);
         QCOMPARE(symbols()[0].color, colorOf(Kind::Working));
         QVERIFY(symbols()[0].toolTip.startsWith("Working"));
 
-        useLook(live->data(), onOneLine({.state = Mark::Label, .status = Mark::Symbol}));
-        QCOMPARE(labels(), QStringList{"Working"});
-        QVERIFY(symbols().empty());
-
         // One that is set aside shows what it asks too, and the state is the round one.
         setAside();
-        QCOMPARE(labels(), QStringList{"Needs you"});
-        QCOMPARE(symbols().size(), size_t(1));
-        QCOMPARE(symbols()[0].symbol, Symbol::Square);
-        useLook(live->data(), onOneLine({.state = Mark::Symbol, .status = Mark::Symbol}));
+        useLook(live->data(), onOneLine({.status = Status::Symbol}));
         QCOMPARE(labels(), QStringList());
         QCOMPARE(symbols().size(), size_t(2));
         QCOMPARE(symbols()[0].symbol, Symbol::Circle);
@@ -77,7 +70,7 @@ private slots:
     {
         start({{"group", QJsonArray()}});
         session = live->data().find(two->key())->session;
-        useLook(live->data(), onOneLine({.state = Mark::Symbol}));
+        useLook(live->data(), onOneLine({.status = Status::SymbolAndLabel}));
         const std::vector<std::pair<SessionState, QString>> same{
             {SessionState::NeedsInput, "Needs you"}, {SessionState::Error, "Failed"},
             {SessionState::Working, "Working"},      {SessionState::Background, "Background"},
@@ -99,7 +92,7 @@ private slots:
 
         // Not where the status is a symbol, nor twice where the state is in words.
         become(SessionState::NeedsInput);
-        useLook(live->data(), onOneLine({.state = Mark::Symbol, .status = Mark::Symbol}));
+        useLook(live->data(), onOneLine({.status = Status::Symbol}));
         QCOMPARE(order(), QStringList{"circle"});
         useLook(live->data(), onOneLine());
         QCOMPARE(order(), QStringList{"Needs you"});
@@ -113,11 +106,9 @@ private slots:
         session = live->data().find(two->key())->session;
         setAside();
         QCOMPARE(order(), (QStringList{"Set aside", "Needs you"}));
-        useLook(live->data(), onOneLine({.state = Mark::Symbol}));
+        useLook(live->data(), onOneLine({.status = Status::SymbolAndLabel}));
         QCOMPARE(order(), (QStringList{"circle", "Set aside"}));
-        useLook(live->data(), onOneLine({.state = Mark::Label, .status = Mark::Symbol}));
-        QCOMPARE(order(), (QStringList{"square", "Needs you"}));
-        useLook(live->data(), onOneLine({.state = Mark::Symbol, .status = Mark::Symbol}));
+        useLook(live->data(), onOneLine({.status = Status::Symbol}));
         QCOMPARE(order(), (QStringList{"circle", "square"}));
         useLook(live->data(), onOneLine());
         QCOMPARE(order(500), (QStringList{"circle", "Set aside"})); // narrow
@@ -130,8 +121,7 @@ private slots:
         session = live->data().find(two->key())->session;
         setAside();
         SessionLayoutSet set;
-        const QString calm =
-            set.add("Calm", onOneLine({.state = Mark::Label, .status = Mark::Symbol}));
+        const QString calm = set.add("Calm", onOneLine({.status = Status::Symbol}));
         live->data().layouts().change(set);
         const auto second = live->make("sessions", {{"layout", calm}, {"group", QJsonArray()}});
         const auto third = live->make("sessions", {{"group", QJsonArray()}});
@@ -148,14 +138,14 @@ private slots:
         QCOMPARE(labels(), QStringList{"Set aside"}); // the default is Full
         const int full = heightAt(1400);
         sessions()->setSettings({{"layout", calm}, {"group", QJsonArray()}});
-        QCOMPARE(labels(), QStringList{"Needs you"});
-        QCOMPARE(symbols()[0].symbol, Symbol::Square);
+        QCOMPARE(labels(), QStringList());
+        QCOMPARE(symbols()[1].symbol, Symbol::Square);
         const int height = heightAt(1400);
         QVERIFY(height < full);
         QCOMPARE(heightIn(*second), height);
         QCOMPARE(heightIn(*third), full);
 
-        set.setLook(calm, {.state = Mark::Label, .title = SessionLook::Title::Below});
+        set.setLook(calm, {.status = Status::Label, .title = SessionLook::Title::Below});
         live->data().layouts().change(set);
         QCOMPARE(labels(), (QStringList{"Set aside", "Needs you"}));
         QVERIFY(heightAt(1400) > height);
@@ -177,7 +167,7 @@ private slots:
         session = live->data().find(two->key())->session;
         become(SessionState::NeedsInput);
         session.stateConfidence = Confidence::Inferred;
-        useLook(live->data(), onOneLine({.state = Mark::Symbol}));
+        useLook(live->data(), onOneLine({.status = Status::SymbolAndLabel}));
         const auto checkCircle = [this] {
             QCOMPARE(symbols()[0].symbol, Symbol::Circle);
             QVERIFY(symbols()[0].isGuess && symbols()[0].isOutline);
@@ -214,7 +204,7 @@ private slots:
             QVERIFY(beside.rect.left() > part(width, {}).rect.left());
             const int height = heightAt(width);
 
-            useLook(live->data(), {.state = Mark::Label,
+            useLook(live->data(), {.status = Status::Label,
                                    .title = SessionLook::Title::Below,
                                    .pills = SessionLook::Pills::Right});
             const RowPart status = part(width, {}); // the first of all
@@ -234,12 +224,12 @@ private slots:
         }
     }
 
-    // With the title on a line of its own, the state can be before it.
-    void stateByTitle()
+    // With the title on a line of its own, the status can be before it.
+    void statusByTitle()
     {
         start({{"group", QJsonArray()}});
         session = live->data().find(two->key())->session;
-        SessionLook look{.state = Mark::Label};
+        SessionLook look{.status = Status::Label};
         // What is on the line of the title, and what is above it.
         const auto lines = [&](int width) {
             useLook(live->data(), look);
@@ -267,7 +257,7 @@ private slots:
         QCOMPARE(lines(500), (Lines{{"Set aside"}, {"circle"}}));
         QCOMPARE(lines(200), (Lines{{"square"}, {"circle"}}));
         QVERIFY(part(1400, "Needs you").rect.right() < part(1400, "Second").rect.left());
-        look.state = Mark::Symbol;
+        look.status = Status::SymbolAndLabel;
         for (const int width : {1400, 500})
             QCOMPARE(lines(width), (Lines{{"Set aside"}, {"circle"}}));
         const int height = heightAt(1400);
@@ -276,13 +266,13 @@ private slots:
         become(SessionState::Finished);
         for (const int width : {1400, 500})
             QCOMPARE(lines(width), (Lines{{"Finished"}, {"circle"}}));
-        look.status = Mark::Symbol;
+        look.status = Status::Symbol;
         for (const int width : {1400, 500, 200})
             QCOMPARE(lines(width), (Lines{{}, {"circle"}}));
         QCOMPARE(heightAt(1400), height);
 
         // Beside the title there is one line.
-        look.status = Mark::Label;
+        look.status = Status::SymbolAndLabel;
         look.title = SessionLook::Title::Beside;
         QCOMPARE(lines(1400), (Lines{{}, {"circle", "Finished"}}));
     }
@@ -304,7 +294,7 @@ private slots:
         };
         QTRY_COMPARE(second(), first());
         const int beside = second();
-        useLook(live->data(), {.state = Mark::Label,
+        useLook(live->data(), {.status = Status::Label,
                                .title = SessionLook::Title::Below,
                                .pills = SessionLook::Pills::Right});
         QCOMPARE(second(), first());
@@ -325,15 +315,17 @@ private slots:
     {
         QVERIFY(live->connect());
         const FilterForm form(live->data(), {});
-        const auto are = [&form](const QString &field, Symbol symbol) {
-            const auto chips = form.findChild<QWidget *>(field)->findChildren<ValueChip *>();
-            return !chips.isEmpty() && std::ranges::all_of(chips, [symbol](const ValueChip *chip) {
-                return chip->symbol() == symbol;
-            });
+        const auto squares = [&form](const QString &field) {
+            QStringList values;
+            for (const ValueChip *chip :
+                 form.findChild<QWidget *>(field)->findChildren<ValueChip *>()) {
+                if (chip->symbol() == Symbol::Square)
+                    values << chip->value();
+            }
+            return values;
         };
-        QVERIFY(are("filterState", Symbol::Circle));
-        QVERIFY(are("filterStatus", Symbol::Square));
-        QVERIFY(are("filterCategory", Symbol::Circle));
+        QCOMPARE(squares("filterStatus"), QStringList{"set_aside"}); // as in the rows
+        QCOMPARE(squares("filterCategory"), QStringList());
     }
 
     void contextAndTimes()

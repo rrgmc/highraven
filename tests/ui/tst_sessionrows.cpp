@@ -712,7 +712,7 @@ private slots:
         QCOMPARE(startOf("First", kWide), moved);
         QCOMPARE(startOf("Second", kWide), moved);
         // Another layout starts anew.
-        look.status = look.state = SessionLook::Mark::Symbol;
+        look.status = SessionLook::Status::Symbol;
         useLook(live->data(), look);
         QVERIFY(startOf("First", kWide) < before);
         QCOMPARE(startOf("Second", kWide), startOf("First", kWide));
@@ -2440,10 +2440,9 @@ private slots:
         live->data().put(session);
         QCoreApplication::processEvents();
 
-        using Mark = SessionLook::Mark;
+        using Status = SessionLook::Status;
         using Field = SessionLook::Field;
-        const SessionLook hidden{.state = Mark::Symbol,
-                                 .status = Mark::Symbol,
+        const SessionLook hidden{.status = Status::Symbol,
                                  .title = SessionLook::Title::Below,
                                  .project = Field::Hidden,
                                  .account = Field::Hidden,
@@ -2466,8 +2465,7 @@ private slots:
                 }
             }
         };
-        change(&SessionLook::state, Mark::Label);
-        change(&SessionLook::status);
+        change(&SessionLook::status, Status::Label);
         change(&SessionLook::title, SessionLook::Title::Beside);
         for (const auto field : {&SessionLook::project, &SessionLook::account, &SessionLook::agent,
                                  &SessionLook::machine})
@@ -2515,10 +2513,10 @@ private slots:
                         const int middle = part.rect.center().y();
                         return middle >= top && middle < bottom;
                     });
-                    // With the state by the title and all else hidden, the line above keeps its
+                    // With the status by the title and all else hidden, the line above keeps its
                     // place without a status that says the same.
                     QVERIFY(count > 0 ||
-                            (line.kind == SessionLine::Kind::Status && look.isStateByTitle()));
+                            (line.kind == SessionLine::Kind::Status && look.isStatusByTitle()));
                     inLines += size_t(count);
                     top = bottom;
                 }

@@ -396,7 +396,7 @@ Set Aside puts off one question. A **level** is about the session, and lasts: **
 **Hide**, in the menu of a session and in its details, takes a session out of the lists, and **Unhide** takes its place. In the code, the settings and [the protocol](protocol.md#api) it is the **archive**.
 
 - **The name is not "Archive",** as Claude's app has an Archive of its own. Hiding sends nothing to the agent. Archiving a session there does not hide it here at once: it [ends the session](watcher.md#a-session-that-was-archived), and an ended one is hidden after an hour.
-- **A hidden session has the work status "Hidden"** in the filter and in the groups by status, where it comes last. Its row has the badge "hidden" beside its own status, such as "Finished".
+- **A hidden session has the status "Hidden"** in the filter and in the groups by status, where it comes last. Its row has the badge "hidden" beside its own status, such as "Finished".
 - **A line at the top of the main window says what was hidden,** with **Undo**, for 12 seconds. It covers all the sessions that one command hid, and goes when another collector is chosen.
 - **[The clocks](collector.md#clocks) hide sessions too:** those that ended, and those that are silent for long. No line tells of these.
 - **Anything new in the session brings it back.**
@@ -486,21 +486,21 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
   - A panel takes only what it can filter by: of a session list's filter, the account usage has the account and the agent.
 - **The dashboard's filter is shown in words** above the form, to read only, while there is one. The line says whether it counts in this panel or is ignored.
 - **Attention and "Marked as"** are for [what I say of a session](#setting-a-session-aside): its level, and the switches that are on. Their values are the collector's list. In the file they are `attention` and `switches`, with the IDs, and an empty text for the default level.
-- **"Right now"** has one value, **Active now**: [something happens in the session](protocol.md#active-now), such as a turn, a subagent, or a task in the background that was heard of in the last 10 minutes. The state "Background" alone does not say so. In the file it is `active`, with `now`. A list with this filter follows the clock, as one with an age does.
+- **"Right now"** has one value, **Active now**: [something happens in the session](protocol.md#active-now), such as a turn, a subagent, or a task in the background that was heard of in the last 10 minutes. The status "Background" alone does not say so. In the file it is `active`, with `now`. A list with this filter follows the clock, as one with an age does.
 - **Categories are matched by name,** because each collector has its own. When the current collector has no category of that name, the panel says so instead of looking empty.
 - **A value that no longer exists,** such as a project with no sessions left, stays in the filter and is marked in the form. An [old project](#old-projects) is not offered.
-- **In the form,** each field shows its values as buttons. A click goes from "any" to "only this" to "not this". They are drawn by us: no native control has three such states, and Qt's check boxes in lists are misplaced on macOS 27. A state and a category have a dot of their color, and a status has a square, which the tick or the cross of a choice replaces.
+- **In the form,** each field shows its values as buttons. A click goes from "any" to "only this" to "not this". They are drawn by us: no native control has three such states, and Qt's check boxes in lists are misplaced on macOS 27. A status and a category have a dot of their color (a square for "Set aside", as in the rows), which the tick or the cross of a choice replaces.
 - **The form has tabs,** under the title and the color, as one page of it all was too much to look through:
-  - **Agent and work:** the state of the agent, whether it is active now, the status of its work, attention, the switches, age, and "Ignore the dashboard's filter".
+  - **Status:** the [status](protocol.md#status), whether the session is active now, attention, the switches, age, and "Ignore the dashboard's filter".
   - **Project and machine:** category, project, machine, account and agent.
   - **View:** the groups, whether they are [side by side](#groups-side-by-side) or [in tabs](#groups-in-tabs), the order and the [session layout](#session-layouts), with its preview and a button to edit the layouts. The [session counts](#session-counts) have their groups and their view there, with a preview. The other panels have their columns there.
   - **Colors and details:** the [colors of the rows](#the-colors-of-the-rows), and the switch for [the details beside the list](#the-details-beside-the-list). Only the session list has it.
   - **Time:** what the hours count, in their panel alone.
 - **The row of tabs is a tinted track** as wide as the cards, shared by all tabs (`AppStyle::setFormTabs`). Without it the tabs that are not in front read as plain text. The tab groups in a dashboard have the same. Their tabs keep their own width: the empty part of the bar drags the group. The dashboards' own tabs have none.
 - **A tab of the filter is marked** with a funnel while something is chosen in it. **Clear Filter** clears both. The window is as high as its highest tab needs, so it keeps its size from one to the other.
-- **"State" and "status" alone are easily confused,** so what the user reads is **Agent state** (what the agent is doing) and **Work status** (where its work stands), in the forms, the groups and the order.
-- **"Hidden" is among the work statuses** of a session list, and left out at first. One click shows [hidden sessions](#hiding-a-session) with the others, the next only them and those with the other work statuses that are asked for. The collector has no such status: a hidden session keeps the one it has, and the settings have it apart from the filter (`archived`, `archived_only`).
-- **Ended sessions have no switch:** "Ended" among the states, left out, hides them. A panel saved with the old switch off is read as one with that filter.
+- **The status is one field, one group and one order.** Until December 2026 there were two, **Agent state** (what the agent does) and **Work status** (where its work stands), and a layout had a choice for each. Since the status says only what the session does, both offered nearly the same. For the feed and the hours the filter goes by [the status that the session had then](protocol.md#api).
+- **"Hidden" is among the statuses** of a session list, and left out at first. One click shows [hidden sessions](#hiding-a-session) with the others, the next only them and those with the other statuses that are asked for. The collector has no such status: a hidden session keeps the one it has, and the settings have it apart from the filter (`archived`, `archived_only`).
+- **Ended sessions have no switch:** "Ended" among the statuses, left out, hides them. A panel saved with the old switch off is read as one with that filter.
 - **The tabs are made of cards** (`src/dialogs/Card.h`), as the details window is.
 
 ### Panel types
@@ -610,7 +610,7 @@ laptop         CPU █████████░░░  81%   Memory ███�
 
 ### Session counts
 
-A panel (`SessionCountsPanel`) that counts the sessions of each group and lists none of them. It has the filter and the groups of a session list. At first it groups by project, then by agent state.
+A panel (`SessionCountsPanel`) that counts the sessions of each group and lists none of them. It has the filter and the groups of a session list. At first it groups by project, then by status.
 
 ```text
 shop  7
@@ -638,13 +638,13 @@ shop  7
 
 ### A session's line
 
-This is the line with the [layout](#session-layouts) Full, which has every part. The first line has the status, the pills, the numbers and the age. The title is under it, after the circle of the state.
+This is the line with the [layout](#session-layouts) Full, which has every part. The first line has the status, the pills, the numbers and the age. The title is under it, after the circle of the status.
 
 - **Always:** the badge of [its status](protocol.md#status), the title, the category's badge in its color (italic when it comes from the project's default), the project, account, agent and machine that its groups don't already name, and the age.
 - **The title** is always bold, and nothing else in the row is as bold, so that it is found at a glance also where a compact layout has the status, the pills and the counts beside it.
 - **The badge "New"** right after the title is news that I have not seen: since I last looked, the session needed me, failed or finished a turn ([collector.md](collector.md#seen-and-unseen)). It is the only solid badge, white on blue, as a dot would look like that of the state. It is so in every layout and width, and in a session that is muted, dimmed, stale or ended too, as the collector alone decides it. A long title is cut before it. Its tooltip says "New since you last looked (news from 14:02)", with the day when that is another one, and a screen reader says "New since you last looked" with the line. The row is no higher for it, and the status, the dot, the counts, the order and the filters stay as they are. In **Activity**, **Hours** and **Notifications** nothing shows it.
-- **The status** is what I look for: one badge of one or two words that says [what the session is doing](protocol.md#status), and nothing of its pull requests, whose chips say how they stand. Until December 2026 it said "PR blocked", "Ready to merge", "Draft PR", "Not landed" or "Merged" as soon as the session stopped, with a second badge beside the work. None of them told whether the session was done, had just begun or waited, so they went. The colors: amber for Needs you, red for Failed, blue for Working, teal for Background, purple for Waiting, green for Finished, and gray for Idle, Set aside, Ended and Unknown. The tooltip says since when: "Finished 25 min ago, at 14:02 (worked 40 min)", or "Opened 5 min ago, no prompt yet". When the session left something to do, it says that too, such as "#123 has a conflict", and that the agent offers to archive the session. The state that the agent reported is a circle of the same color before the title. It says something else only for a session that is set aside: then a layout that has it as a label shows both.
-- **As symbols alone,** for shorter lines: a [layout](#session-layouts) has a choice for the state and one for the status. Each is a circle, but "Set aside" is a square, so that it is told apart from the state beside it. The text is in the tooltip. Symbols go before labels, and the state's circle before all, so that the circles are in one column. Where both are symbols and say the same, as they nearly always do, there is only the state's circle. A status that is a label always shows beside the circle, also when it says the same: without it, the row looked as if the session had no status. A guess is a broken ring. The gray ones share a color, so only the tooltip tells those apart.
+- **The status** is what I look for: one badge of one or two words that says [what the session is doing](protocol.md#status), and nothing of its pull requests, whose chips say how they stand. Until December 2026 it said "PR blocked", "Ready to merge", "Draft PR", "Not landed" or "Merged" as soon as the session stopped, with a second badge beside the work. None of them told whether the session was done, had just begun or waited, so they went. The colors: amber for Needs you, red for Failed, blue for Working, teal for Background, purple for Waiting, green for Finished, and gray for Idle, Set aside, Ended and Unknown. The tooltip says since when: "Finished 25 min ago, at 14:02 (worked 40 min)", or "Opened 5 min ago, no prompt yet". When the session left something to do, it says that too, such as "#123 has a conflict", and that the agent offers to archive the session. The state that the agent reported is a circle of the same color before the title. It says something else only for a session that is set aside: then a layout that has labels alone shows both.
+- **As a circle alone,** for shorter lines, or as a circle and a label: a [layout](#the-choices) has the choice. The text of a circle is in its tooltip. "Set aside" is a square, so that it is told apart from the circle beside it, which says what the session asks. Circles go before labels, so that they are in one column. With a circle and a label the words always show: with the circle alone in a row of words, the session looked as if it had no status. A guess is a broken ring. The gray ones share a color, so only the tooltip tells those apart.
 - **The title on a line of its own,** so that all titles start in the same place. A [layout](#the-choices) can have it beside the status instead, as the other built-in ones do. The status stays on the first line with the pills, the numbers and the age. The title is under them, with what stands after it: the badges, the category and the pull requests. In a wide panel each session is one line higher. In a narrow one the two lines change places, so the category and the pull requests are on the first, and the height stays.
 - **The project, account, agent and machine** are pills, in this order: an outline and a pale tint in the field's color, with its icon, and its name in the tooltip. The tint is half as strong as a badge's fill, because filled badges say how a session is doing, in colors much like these. With no tint and dimmed text, the pills were hard to read. When room is short the longest are cut first, then the last are left out, and at the least the icon of the first stays. The agent's is slate: in the pink that it had before, it looked like an error.
 - **The pills are at the left,** after the status, and start at one place in all rows ([the choices](#the-choices)).
@@ -722,8 +722,8 @@ It opens from **Edit Layouts…** in the panel's menu, with the layout of that p
 
 | Part | Choices |
 |---|---|
-| Agent state, and work status | a label, or a symbol, for each |
-| Title | beside the status, on a line of its own, or on a line of its own with the state |
+| Status | a label, a colored circle, or a circle and a label |
+| Title | beside the status, on a line of its own, or on a line of its own after the status |
 | Project, account, agent, machine | for each: with its name, as an icon, or hidden |
 | Place of the pills | at the right, or at the left |
 | Progress | on a line of its own, the bar and the numbers without text, only the count beside the title, or hidden |
@@ -742,7 +742,7 @@ How the rows are colored and how far apart they are is [one setting for all list
   - **A session that stopped before its list was done** has a gray bar with its count in the column, in place of the "2/4" beside its title.
   - **Beside a gray bar** is [the time left of the checks](protocol.md#progress) of an open pull request, ">28 min", while they run. *Why:* a session that follows CI in the background does not work on its list, but the checks still say how long it takes at least. A session with neither a list nor a report has that time alone, at the end of the column, but only where it fits: no title is cut for it, and no bar gets shorter or moves.
 - **Wide progress bars** are all as wide as each other in a list, as bars that differ from row to row could not be compared. In the column they are up to 200 pixels, leave half of the room above 100 to the titles, and get shorter for a long title as the usual ones do. On a line, with the text, each takes half of it, since one long step would otherwise make all of them short. On a line without it they use what the widest numbers of the list leave. No bar is wider than 400 pixels, as a longer one crosses a wide list like a rule, and its numbers end up far from the title. A row with wider numbers makes all of them shorter, and they do not grow back while the list is open. A session that begins later then does not move them each time.
-- **The state with the title:** the first line then has the status and what waits beside it, and the state's circle or label is beside the title. Of two symbols or two labels that say the same, only the state's shows, so the first line has none. It keeps its place, so that all rows are alike.
+- **The title after the status:** of a circle and a label, the circle is before the title, and the label stays on the first line with what waits beside it. A circle or a label alone is beside the title, so the first line has none. It keeps its place, so that all rows are alike.
 - **With a limit on the branches,** those with a problem come first, then the usual order. In a line with several pull requests, too, also before [what runs](#a-sessions-line). [Branches that share a line](#a-sessions-line) count as one for the limit. The last line ends with "+5 more", which counts every branch, with their names in the tooltip. When some of those have a problem it is red and says "+7 more, 1 with a problem", and the tooltip says which. Where room is short, only "+7 more" or "+7" is left, still in red.
 - **A problem** is an open pull request with a conflict, a request for changes or a failed check, or a failed check of a tag or of a branch with no pull request. The default branch does not count, as for the badge "checks failing".
 - **Only with a problem:** the other pull requests and tags have no chip. The repositories that the session works in keep their lines. The checks show unless all passed.
@@ -778,9 +778,9 @@ How the rows are colored and how far apart they are is [one setting for all list
 #### The built-in layouts
 
 - **None has the working time.** That is in the [details window](#session-details).
-- **Full** has every other part. The title has a line of its own, after the state's circle, under the status as a label and the pills at the left. The pills show unless the list is grouped by them, and the account's when there are also several. A new layout begins with the same choices.
+- **Full** has every other part. The status is a circle and a label: the title has a line of its own, after the circle, and the label is above it, with the pills at the left. The pills show unless the list is grouped by them, and the account's when there are also several. A new layout begins with the same choices.
 - **The other three** have the title beside the status and the pills at the right, so that the title takes no line of its own.
-- **Compact** has the most in the fewest lines. The state and the status are symbols. The progress is a count beside the title, and the context a percentage. The pills are those of Full. There is no summary of the session, and no line for a branch. The pull requests are summed up in one line, so a session with nine branches takes two lines.
+- **Compact** has the most in the fewest lines. The status is a circle alone. The progress is a count beside the title, and the context a percentage. The pills are those of Full. There is no summary of the session, and no line for a branch. The pull requests are summed up in one line, so a session with nine branches takes two lines.
 - **Calm** is a dot, the status in words and the title, the last activity at the right, and one dim line with the summary. The status is in words. The branches and pull requests are hidden. The context shows from 80%.
 - **Pull requests** is for following branches and checks: at most five branches, those with a problem first, with all their pull requests and checks. There are no pills but the project, no progress, summary or context.
 
@@ -798,8 +798,8 @@ The layouts are in `ui/layouts.json`, one file for the program. Choices are save
     "edges": true }, // the colored bar at the left
   "layouts": [ // with the built-in ones only when they were changed
     { "id": "…", "name": "Mine", "choices": {
-        "state": "symbol", "status": "label", // each: one of these
-        "title": "beside", // or "below", "below_with_state"
+        "status": "symbol_and_label", // or "label", "symbol"
+        "title": "beside", // or "below", "below_with_status"
         "project": "name", "account": "name", "agent": "icon", "machine": "hidden", // each: one of these
         "pills": "right", // or "left"
         "progress": "line", // or "numbers" (the bar and numbers, without text), "count", "hidden"
@@ -953,7 +953,7 @@ The same on every computer and on the phones: three lines and a small picture (`
 
 - **The project comes first,** without its owner, as it is what I look for. Then the session's title. The computer is left out.
 - **The picture is the project's too:** [the icon chosen for its pill](pills.md), or else its initials on a color. That color is made of the project's full name, so it is always the same, on every device. Twelve colors are few, so two projects can have the same one.
-- **The status is a badge** at a corner of the picture. A question goes without "Needs input", as the badge says it. Everything else begins with its status in words: "CI failed: #8: a check failed", "Turn finished", "May need input". So does a question when there is no picture.
+- **The status is a badge** at a corner of the picture, 39% as wide as the project's icon. At 52%, as it was until December 2026, it hid too much of the icon. A question goes without "Needs input", as the badge says it. Everything else begins with its status in words: "CI failed: #8: a check failed", "Turn finished", "May need input". So does a question when there is no picture.
 - **Without a project,** as when the main collector is away, the title is the status and the session's title: "Needs input: Fix the tray icon". The picture is the status alone.
 - **The three languages have the same rules,** and the [shared cases](../tests/cases/README.md) `notice.json` check the lines, the initials and the colors. Each draws the picture itself, with the same measures.
 
@@ -1066,7 +1066,7 @@ Each dashboard is a JSON file in the app's own folder, `ui/dashboards/<id>.json`
           "hidesHeader": true, // only when on
           "background": "window", // or a color; left out for the usual one
           "settings": {
-            "filter": { "state": { "exclude": ["ended"] }, "category": { "include": ["Work"] } },
+            "filter": { "status": { "exclude": ["ended"] }, "category": { "include": ["Work"] } },
             "dashboard_filter": false, // only in a panel that does without the dashboard's
             "layout": "…", // the ID of a session layout; left out when it follows the default
             "group_view": "columns", // the groups side by side, or "tabs"; only when not one under the other

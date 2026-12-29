@@ -1920,7 +1920,7 @@ ActivityPage Board::activity(const QString &before, int limit, const SessionFilt
         const auto add = [&](const auto &entries) {
             for (const SessionTimeline::Entry &entry : entries) {
                 if ((kind ? entry.kind == *kind : !isDetail(entry.kind)) && entry.time >= oldest &&
-                    filter.matches(session, entry.state, time))
+                    filter.matches(session, entry.asOf, time))
                     places.append({&entry, &member});
             }
         };
@@ -2010,7 +2010,7 @@ Hour Board::hour(Time start, Time end, Time now, const SessionFilter &filter,
         const Session session = filterable(member, filter, now);
         const auto moment = timeline.momentBefore(until);
         const SessionState state = moment ? moment->state : session.state;
-        if (!filter.matches(session, state, now))
+        if (!filter.matches(session, moment ? moment->status : statusOf(session).kind, now))
             continue;
         const bool isOldNews =
             moment && ((rules.stale > 0ms && until - moment->lastEvent >= rules.stale) ||
@@ -2109,6 +2109,7 @@ void Board::addToFeed(Member &member, const Notice &notice)
     entry.kind = ActivityKind::Notice;
     const auto moment = member.timeline.momentBefore(notice.time);
     entry.state = moment ? moment->state : member.timeline.session().state;
+    entry.asOf = moment ? moment->status : statusOf(member.timeline.session()).kind;
     entry.isInferred = notice.kind == "may_need_input"_L1;
     entry.detail = notice.kind;
     entry.question = notice.question;
@@ -2225,9 +2226,7 @@ std::chrono::milliseconds Board::tickInterval() const
     const NoticeRules &notices = m_settings.notices;
     // The waits that come sooner have a time of their own: untilNextWait().
     std::chrono::milliseconds quarter =
-        std::min({notices.afterFor(u"pr_blocked"), notices.afterFor(u"all_merged"),
-                  notices.mayNeedInputAfter}) /
-        4;
+        std::min(notices.afterFor(u"pr_blocked"), notices.mayNeedInputAfter) / 4;
     // The end of the grace after work shows in time too.
     if (const auto grace = m_settings.rules.prAfterWork; grace > 0ms)
         quarter = std::min<std::chrono::milliseconds>(quarter, grace / 4);

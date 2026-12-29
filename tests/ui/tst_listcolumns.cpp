@@ -42,10 +42,10 @@ private slots:
         QCOMPARE(column("First")->width() + 1 + column("Third")->width(), columns()->width());
 
         // A further level has headings in them.
-        begin({{"group", QJsonArray{"project", "state"}}});
+        begin({{"group", QJsonArray{"project", "status"}}});
         QCOMPARE(shown().first(), (QStringList{"shop", "Needs you", "First", "Working", "Second"}));
         // Any level can make them, and the filter counts as ever.
-        begin({{"group", QJsonArray{"state"}}, {"filter", only("project", "example/shop")}});
+        begin({{"group", QJsonArray{"status"}}, {"filter", only("project", "example/shop")}});
         QCOMPARE(shown(), (QList<QStringList>{{"Needs you", "First"}, {"Working", "Second"}}));
         // Without groups there is the list.
         begin({{"group", QJsonArray()}});
@@ -145,7 +145,7 @@ private slots:
 
     void theKeys()
     {
-        begin({{"group", QJsonArray{"project", "state"}}});
+        begin({{"group", QJsonArray{"project", "status"}}});
         clickRow("Second");
         QSignalSpy chosen(sessions(), &SessionListPanel::selectedByUser);
         // To the row at the same height, or the last one of a shorter column.
@@ -430,7 +430,7 @@ private slots:
     void groupsThatComeAndGo()
     {
         live->board().apply({three->turn(live->now() - 1min)});
-        begin({{"group", QJsonArray{"state"}}});
+        begin({{"group", QJsonArray{"status"}}});
         QCOMPARE(shown(),
                  (QList<QStringList>{{"Needs you", "First"}, {"Working", "Third", "Second"}}));
         clickRow("Second");

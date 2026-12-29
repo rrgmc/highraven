@@ -429,7 +429,7 @@ constexpr int kBarsGap = 2;
 // A symbol that stands for a label is a little larger than a dot beside one.
 int dotSize(const SymbolLook &look)
 {
-    using Mark = SessionLook::Mark;
+    using Mark = SymbolLook::Mark;
     return look.state == Mark::Symbol || look.status == Mark::Symbol ? 10 : RowLine::kDot;
 }
 
@@ -1411,7 +1411,7 @@ void SessionParts::addStatus(RowLine &line, const Session &session, Time now, Ag
 {
     const QString toolTip = statusToolTip(session, now);
     const Symbol symbol = statusSymbol(session);
-    using Mark = SessionLook::Mark;
+    using Mark = SymbolLook::Mark;
     // A circle alone does not say the status, so a label of it shows also when it says the same.
     const bool isAlsoInWords =
         symbol == Symbol::Circle && look.state == Mark::Symbol && look.status == Mark::Label;

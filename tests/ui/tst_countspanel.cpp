@@ -33,7 +33,7 @@ class CountsPanelTest : public InMemorySessionPanelFixture
 private slots:
     void countsEachGroup()
     {
-        startCounts({{"group", QJsonArray{"project", "state"}}});
+        startCounts({{"group", QJsonArray{"project", "status"}}});
         QCOMPARE(panel->counts(), QStringLiteral("3 · 1 needs input"));
         QCOMPARE(namesOf(Shape::Name), (QStringList{"shop 2", "site 1"}));
         QCOMPARE(ofShape(Shape::Box).size(), std::size_t(3));
@@ -132,7 +132,7 @@ private slots:
     // A column for each innermost group, and a dot where a project has none.
     void table()
     {
-        startCounts({{"group", QJsonArray{"project", "state"}}, {"view", "table"}});
+        startCounts({{"group", QJsonArray{"project", "status"}}, {"view", "table"}});
         const auto columns = ofShape(Shape::Column);
         QCOMPARE(columns.size(), std::size_t(3));
         QCOMPARE(ofShape(Shape::Cell).size(), std::size_t(3));
@@ -229,7 +229,7 @@ private slots:
 
     void threeLevelsHaveHeadings()
     {
-        startCounts({{"group", QJsonArray{"machine", "project", "state"}}});
+        startCounts({{"group", QJsonArray{"machine", "project", "status"}}});
         QCOMPARE(ofShape(Shape::Heading).size(), std::size_t(1));
         QCOMPARE(ofShape(Shape::Heading).front().group.count, 3);
         QCOMPARE(ofShape(Shape::Box).front().around.size(), 2);
@@ -238,7 +238,7 @@ private slots:
     // In the menu of the panel, and kept.
     void choosesTheView()
     {
-        startCounts({{"group", QJsonArray{"project", "state"}}});
+        startCounts({{"group", QJsonArray{"project", "status"}}});
         QSignalSpy saved(panel.get(), &PanelWidget::settingsChanged);
         QMenu menu;
         panel->fillCellMenu(&menu);
@@ -262,7 +262,7 @@ private slots:
 
     void dialog()
     {
-        startCounts({{"group", QJsonArray{"project", "state"}}, {"later", 1}});
+        startCounts({{"group", QJsonArray{"project", "status"}}, {"later", 1}});
         QList<GroupLevel> before;
         inDialog("panelSettingsDialog", [&](QWidget *shown) {
             before = shown->findChild<GroupEditor *>()->group();
@@ -273,7 +273,7 @@ private slots:
             qobject_cast<QDialog *>(shown)->accept();
         });
         panel->edit();
-        QCOMPARE(before, (QList<GroupLevel>{GroupLevel::Project, GroupLevel::State}));
+        QCOMPARE(before, (QList<GroupLevel>{GroupLevel::Project, GroupLevel::Status}));
         QCOMPARE(panel->settings().value("view").toString(), QStringLiteral("cards"));
         QCOMPARE(panel->settings().value("centered").toBool(), true);
         QVERIFY(board()->isCentered());
@@ -290,7 +290,7 @@ private slots:
         const auto iconsOf = [this](Shape shape) {
             QStringList icons;
             for (const CountsBoard::Placed &item : ofShape(shape))
-                icons << (!item.icon                         ? QStringLiteral("none")
+                icons << (!item.icon                        ? QStringLiteral("none")
                           : item.icon->chosenIcon.isEmpty() ? QStringLiteral("own")
                                                             : item.icon->chosenIcon);
             return icons;
@@ -311,7 +311,7 @@ private slots:
         QTRY_COMPARE(iconsOf(Shape::Box), (QStringList{"lucide:store", "lucide:globe"}));
 
         // Also in the names over the boxes, and a state has none.
-        panel->setSettings({{"group", QJsonArray{"project", "state"}}, {"group_icons", true}});
+        panel->setSettings({{"group", QJsonArray{"project", "status"}}, {"group_icons", true}});
         QCOMPARE(iconsOf(Shape::Name), (QStringList{"lucide:store", "lucide:globe"}));
         QCOMPARE(iconsOf(Shape::Box), (QStringList{"none", "none", "none"}));
         panel->setSettings({{"group", QJsonArray{"agent"}}, {"group_icons", true}});
@@ -337,7 +337,7 @@ private slots:
         const SessionCountsSettings first = SessionCountsSettings::fromJson({});
         QCOMPARE(first.view, CountsView::Boxes);
         QVERIFY(!first.centered && !first.groupIcons);
-        QCOMPARE(first.group, (QList<GroupLevel>{GroupLevel::Project, GroupLevel::State}));
+        QCOMPARE(first.group, (QList<GroupLevel>{GroupLevel::Project, GroupLevel::Status}));
     }
 
 private:

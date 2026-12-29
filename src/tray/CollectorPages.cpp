@@ -214,8 +214,7 @@ void CollectorPages::addNotifications()
     m_after->setToolTip(tr("While it is stopped until you answer."));
     m_canWaitAfter = addTime(delays, u"canWaitAfter"_s, tr("When the answer can wait"));
     m_canWaitAfter->setToolTip(
-        tr("For a question that nothing stops for, and for pull requests that are ready to merge "
-           "or merged. Never sooner than the time above."));
+        tr("For a question that nothing stops for. Never sooner than the time above."));
     m_guessAfter = addTime(delays, u"guessAfter"_s, tr("One that may wait for you"));
     SettingsCard *where = page->addMore(tr("Where"));
     m_computers = where->addChoice(u"computers"_s, tr("Show it on"));

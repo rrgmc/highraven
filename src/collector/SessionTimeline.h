@@ -28,6 +28,7 @@ public:
         Time time;
         ActivityKind kind;
         SessionState state;
+        SessionStatus::Kind asOf = SessionStatus::Kind::Unknown; // the status then, for a filter
         bool isInferred = false;
         std::optional<SessionState> from;
         bool isMyPrompt = false; // a prompt of mine changed the state
@@ -51,6 +52,7 @@ public:
     // How the session was at some moment.
     struct Moment {
         SessionState state;
+        SessionStatus::Kind status; // never SetAside
         bool stuck;
         Time lastEvent;
         bool isLatest; // nothing has changed since
@@ -147,6 +149,7 @@ private:
         Time from;
         Time lastEvent; // the last one in it, or before it
         SessionState state;
+        SessionStatus::Kind status;
         bool stuck;
         Spent spent;
     };

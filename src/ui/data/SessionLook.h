@@ -1,5 +1,7 @@
 #pragma once
 
+#include "ui/data/SymbolLook.h"
+
 #include <QJsonObject>
 
 #include <optional>
@@ -13,9 +15,11 @@ namespace highraven
 // Each choice is saved as a text, so that it can get more values. One that this version does not
 // know shows as in Full, and is written back.
 struct SessionLook {
-    enum class Mark { Label, Symbol }; // a badge, or only its colored shape
-    // Beside the status, or on a line of its own under it, alone or with the state before it.
-    enum class Title { Beside, Below, BelowWithState };
+    // A badge, only its colored circle, or both.
+    enum class Status { Label, Symbol, SymbolAndLabel };
+    // Beside the status, or on a line of its own under it, alone or after the status. Of a
+    // circle and a label, only the circle is there then.
+    enum class Title { Beside, Below, BelowWithStatus };
     // Of what it belongs to: a pill with its name, or only its icon. It is left out when the list
     // is grouped by it, and the account also when the collector has only one.
     enum class Field { Name, Icon, Hidden };
@@ -34,9 +38,8 @@ struct SessionLook {
     // "46%" with a pie, always or from 80%.
     enum class Context { Pie, From80, Hidden };
 
-    Mark state = Mark::Symbol;
-    Mark status = Mark::Label;
-    Title title = Title::BelowWithState;
+    Status status = Status::SymbolAndLabel;
+    Title title = Title::BelowWithStatus;
     Field project = Field::Name;
     Field account = Field::Name;
     Field agent = Field::Name;
@@ -56,7 +59,8 @@ struct SessionLook {
     bool equalHeights = false;
 
     bool isTitleBelow() const { return title != Title::Beside; }
-    bool isStateByTitle() const { return title == Title::BelowWithState; }
+    bool isStatusByTitle() const { return title == Title::BelowWithStatus; }
+    SymbolLook symbols() const;
     bool hasProgressLine() const
     {
         return progress == Progress::Line || progress == Progress::Numbers;

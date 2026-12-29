@@ -242,7 +242,7 @@ DataPanel::Message DataPanel::noSessions() const
         return {tr("No session has \u201C%1\u201D").arg(collector().search().text()),
                 tr("Searched in the sessions that the filter lets in."), false};
     if (!isFiltered())
-        return {tr("No sessions"), tr("Those with the work status \"Hidden\" are left out."), true};
+        return {tr("No sessions"), tr("Those with the status \"Hidden\" are left out."), true};
     return {};
 }
 

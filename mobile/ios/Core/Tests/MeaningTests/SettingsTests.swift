@@ -9,7 +9,7 @@ import Testing
     @Test func whatIsNotKnownIsKept() {
         let stored = json(
             """
-            {"filter": {"mood": {"include": ["calm"]}, "state": {"exclude": ["ended"]}, "max_age_seconds": 60},
+            {"filter": {"mood": {"include": ["calm"]}, "status": {"exclude": ["ended"]}, "max_age_seconds": 60},
              "group": ["project"], "order": "title", "reversed": true, "collapsed": ["project=shop"],
              "size": {"rows": 3, "of": [1.5, null, "x"]}}
             """)
@@ -51,7 +51,7 @@ import Testing
             ]
         for stored in [
             #"{"title_below": true, "dashboard_filter": false, "size": [1]}"#,
-            #"{"title_below": false, "filter": {"mood": {"include": ["calm"]}, "state": {"exclude": ["ended"]}}}"#,
+            #"{"title_below": false, "filter": {"mood": {"include": ["calm"]}, "status": {"exclude": ["ended"]}}}"#,
         ].map(json) {
             for (number, change) in changes.enumerated() {
                 var views = SavedViews([SavedView(id: "a", name: "A", type: SavedView.sessions, settings: stored)])
@@ -144,7 +144,7 @@ import Testing
     }
 
     @Test func anEmptyFilterIsLeftOut() {
-        let settings = SessionListSettings(json: json(#"{"filter": {"state": {"include": ["idle"]}}}"#))
+        let settings = SessionListSettings(json: json(#"{"filter": {"status": {"include": ["idle"]}}}"#))
         #expect(changed(settings) { $0.filter = SessionFilter() }.json["filter"] == nil)
     }
 

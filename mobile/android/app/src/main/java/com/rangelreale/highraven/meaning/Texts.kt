@@ -14,7 +14,7 @@ object Texts {
     const val UNCATEGORIZED = "Uncategorized"
     const val ALL_SESSIONS = "All sessions"
 
-    /** The work status of an archived session. */
+    /** The status of an archived session. */
     const val HIDDEN = "Hidden"
 
     /** The badge after the title of a session with news. */

@@ -227,18 +227,18 @@ private slots:
     {
         const QJsonObject json{
             {"filter", QJsonObject{{"colour", "red"},
-                                   {"state", QJsonObject{{"exclude", QJsonArray{"ended"}}}}}},
-            {"group", QJsonArray{"account", "planet", "account", "state"}},
+                                   {"status", QJsonObject{{"exclude", QJsonArray{"ended"}}}}}},
+            {"group", QJsonArray{"account", "planet", "account", "status"}},
             {"order", "title"},
             {"layout", "calm"},
             {"later", 1}};
         SessionListSettings settings = SessionListSettings::fromJson(json);
-        QCOMPARE(settings.group, (QList{GroupLevel::Account, GroupLevel::State}));
+        QCOMPARE(settings.group, (QList{GroupLevel::Account, GroupLevel::Status}));
         QCOMPARE(settings.order, SessionOrder::Title);
-        QCOMPARE(settings.filter.state.exclude, QStringList{"ended"});
+        QCOMPARE(settings.filter.status.exclude, QStringList{"ended"});
         QCOMPARE(settings.layout, "calm");
 
-        settings.filter.state = {};
+        settings.filter.status = {};
         const QJsonObject written = settings.toJson();
         QCOMPARE(written.value("later").toInt(), 1);
         QCOMPARE(written.value("layout").toString(), "calm");
@@ -281,7 +281,7 @@ private slots:
     void wordsOfAFilter()
     {
         SessionFilter filter;
-        filter.state = {{"working"}, {"ended"}};
+        filter.status = {{"working"}, {"ended"}};
         filter.category.include = {"Work", ""};
         filter.maxAge = 24h;
         QCOMPARE(texts::filter(filter, {}),

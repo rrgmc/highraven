@@ -25,7 +25,6 @@ import Testing
     private func texts(_ field: FilterField) -> [String] { values.values(of: field, in: SessionFilter()).map(\.value) }
 
     @Test func offersWhatThereIs() {
-        #expect(texts(.state) == ["needs_input", "error", "working", "background", "finished", "idle", "ended", "unknown"])
         #expect(texts(.status) == StatusKind.allCases.map(\.rawValue))
         #expect(texts(.category) == ["Work", "Home", ""], "in my order, and Uncategorized")
         #expect(texts(.project) == ["", "Docs", "shop"], "by their letters, whatever their case")
@@ -82,7 +81,7 @@ import Testing
     }
 
     @Test func theTwoTabsHaveEveryField() {
-        #expect(FilterPart.state.fields == [.state, .active, .status, .attention, .switches])
+        #expect(FilterPart.status.fields == [.status, .active, .attention, .switches])
         #expect(FilterPart.place.fields == [.category, .project, .machine, .account, .agent])
         for field in FilterField.allCases {
             let filter = changed(SessionFilter()) { $0.choose(field, "x", .not) }
@@ -90,7 +89,7 @@ import Testing
         }
         #expect(!FilterPart.allCases.contains { $0.isSet(in: SessionFilter()) })
         let recent = changed(SessionFilter()) { $0.maxAge = .seconds(3600) }
-        #expect(FilterPart.state.isSet(in: recent) && !FilterPart.place.isSet(in: recent))
+        #expect(FilterPart.status.isSet(in: recent) && !FilterPart.place.isSet(in: recent))
     }
 
     /// The sessions go on changing behind the form.
@@ -129,10 +128,10 @@ import Testing
     }
 
     @Test func aFinishedTurnIsNotIdle() {
-        let filter = changed(SessionFilter()) { $0.state.include = ["finished"] }
-        #expect(filter.choice(of: .state, "finished") == .only)
-        #expect(filter.choice(of: .state, "idle") == .any)
-        #expect(!values.values(of: .state, in: filter).contains { $0.isGone })
+        let filter = changed(SessionFilter()) { $0.status.include = ["finished"] }
+        #expect(filter.choice(of: .status, "finished") == .only)
+        #expect(filter.choice(of: .status, "idle") == .any)
+        #expect(!values.values(of: .status, in: filter).contains { $0.isGone })
     }
 
     @Test func anAgeOfAnotherVersionIsAmongTheAges() {
@@ -146,9 +145,9 @@ import Testing
     @Test func eachLevelOffersWhatTheOuterOnesDoNotHave() {
         let outer: [GroupLevel] = [.category, .project, .machine]
         #expect(outer.choices(at: 0) == GroupLevel.allCases)
-        #expect(outer.choices(at: 1) == [.project, .machine, .account, .status, .state, .attention, .agent])
+        #expect(outer.choices(at: 1) == [.project, .machine, .account, .status, .attention, .agent])
         #expect(outer.with(.machine, at: 0) == [.machine, .project], "one from further in comes out")
-        #expect(outer.with(.state, at: 3) == [.category, .project, .machine, .state])
+        #expect(outer.with(.status, at: 3) == [.category, .project, .machine, .status])
         #expect(outer.with(.project, at: 1) == outer, "the same one again changes nothing")
         #expect(outer.with(nil, at: 1) == [.category])
         #expect(outer.with(nil, at: 0) == [])

@@ -5,7 +5,7 @@ import Foundation
 public enum Texts {
     public static let uncategorized = "Uncategorized"
     public static let allSessions = "All sessions"
-    /// The work status of an archived session.
+    /// The status of an archived session.
     public static let hidden = "Hidden"
     /// The badge after the title of a session with news.
     public static let newBadge = "New"

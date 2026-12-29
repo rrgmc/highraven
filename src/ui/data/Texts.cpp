@@ -448,13 +448,9 @@ QString filter(const SessionFilter &filter, const AttentionChoices &choices, Pro
 {
     const auto asIs = [](const QString &value) { return value.isEmpty() ? tr("none") : value; };
     QStringList parts;
-    addField(parts, filter.state, [](const QString &value) {
-        const auto known = sessionStateFromText(value);
-        return (known ? state(*known) : value).toLower();
-    });
     addField(parts, filter.status, [](const QString &value) {
         const auto known = statusKindFromText(value);
-        return known ? status(*known) : value;
+        return (known ? status(*known) : value).toLower();
     });
     addField(parts, filter.category, [](const QString &value) {
         return value.isEmpty() ? uncategorized().toLower() : value;

@@ -1246,7 +1246,7 @@
           {"id": "b", "agent": "claude", "account_id": "a2", "state": "working", "account": "home"},
           {"id": "c", "agent": "codex", "account_id": "a4", "state": "working", "account": "work"}
         ],
-        "settings": {"filter": {"project": {"include": ["example/shop"]}, "state": {"exclude": ["working"]}, "max_age_seconds": 3600}},
+        "settings": {"filter": {"project": {"include": ["example/shop"]}, "status": {"exclude": ["working"]}, "max_age_seconds": 3600}},
         "now": "2026-12-24T12:00:00.000Z",
         "utc_offset": "+00:00"
       },

@@ -16,15 +16,15 @@ using namespace highraven;
 namespace
 {
 
-using Mark = SessionLook::Mark;
+using Status = SessionLook::Status;
 
 // Each choice with a value that Full does not have, by its key in the file.
 std::vector<std::pair<QString, SessionLook>> eachChoice()
 {
     using Field = SessionLook::Field;
     using Branches = SessionLook::Branches;
-    return {{"state", {.state = Mark::Label}},
-            {"status", {.status = Mark::Symbol}},
+    return {{"status", {.status = Status::Label}},
+            {"status", {.status = Status::Symbol}},
             {"title", {.title = SessionLook::Title::Beside}},
             {"title", {.title = SessionLook::Title::Below}},
             {"project", {.project = Field::Icon}},
@@ -131,13 +131,12 @@ private slots:
         QCOMPARE(ids, (QStringList{"full", "compact", "calm", "pull_requests"}));
         const SessionLook full = set.find("full")->look;
         QCOMPARE(full, SessionLook());
-        QCOMPARE(full.state, Mark::Symbol);
-        QCOMPARE(full.status, Mark::Label);
+        QCOMPARE(full.status, Status::SymbolAndLabel);
         // Only Full has more than one line for every session.
         for (const SessionLayout &layout : set.layouts()) {
             const bool isFull = layout.id == "full";
             QCOMPARE(layout.look.title,
-                     isFull ? SessionLook::Title::BelowWithState : SessionLook::Title::Beside);
+                     isFull ? SessionLook::Title::BelowWithStatus : SessionLook::Title::Beside);
             QCOMPARE(layout.look.pills,
                      isFull ? SessionLook::Pills::Left : SessionLook::Pills::Right);
         }

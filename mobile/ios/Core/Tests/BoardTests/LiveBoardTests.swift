@@ -170,7 +170,7 @@ import os
         #expect(await board.history(of: "claude:9", before: "") == nil)
 
         var filter = SessionFilter()
-        filter.state = SessionFilter.Field(include: ["needs_input"])
+        filter.status = SessionFilter.Field(include: ["needs_you"])
         filter.maxAge = .seconds(300)
         collector.activity = #"{"entries": [{"cursor": "7", "kind": "notice"}], "more": "7"}"#
         let query = FeedQuery(filter: filter, onlyNotices: true)
@@ -180,7 +180,7 @@ import os
             collector.queries["/activity"] == [
                 [
                     "limit": "200", "before": "9", "kind": "notice",
-                    "filter": #"{"max_age_seconds":300,"state":{"include":["needs_input"]}}"#,
+                    "filter": #"{"max_age_seconds":300,"status":{"include":["needs_you"]}}"#,
                 ]
             ])
         #expect(await board.feed(of: collector.fingerprint, FeedQuery(), before: "", limit: 9)?.entries.count == 1)

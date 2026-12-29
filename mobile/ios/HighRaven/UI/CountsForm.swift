@@ -6,7 +6,7 @@ import SwiftUI
 struct CountsForm: View {
     let state: BoardState
     @Binding var settings: SessionCountsSettings
-    var start = FormTab.filter(.state)
+    var start = FormTab.filter(.status)
     @Environment(\.parts) private var parts
 
     var body: some View {

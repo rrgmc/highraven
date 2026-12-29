@@ -1,7 +1,7 @@
 import Foundation
 
 public enum GroupLevel: String, CaseIterable, Sendable {
-    case category, project, machine, account, status, state, attention, agent
+    case category, project, machine, account, status, attention, agent
 
     /// Without the names that only a newer version knows, and each once.
     static func levels(_ names: [String]) -> [GroupLevel] {
@@ -66,7 +66,7 @@ public struct SessionListSettings: ViewSettings {
     /// The ID of the `SessionLayout` that says how a session looks; empty to follow the default.
     public var layout = ""
     public var archived = false
-    /// Only the archived ones, and those with the work statuses that the filter asks for. Counts only with
+    /// Only the archived ones, and those with the statuses that the filter asks for. Counts only with
     /// `archived`.
     public var onlyArchived = false
     /// The paths of groups; the newest last.

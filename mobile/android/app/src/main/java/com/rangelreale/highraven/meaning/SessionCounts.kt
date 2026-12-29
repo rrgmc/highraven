@@ -25,7 +25,7 @@ enum class CountsView(override val wire: String) : Named {
 data class SessionCountsSettings(
     val filter: SessionFilter = SessionFilter(),
     /** Outermost first. */
-    val group: List<GroupLevel> = listOf(GroupLevel.Project, GroupLevel.State),
+    val group: List<GroupLevel> = listOf(GroupLevel.Project, GroupLevel.Status),
     val view: CountsView = CountsView.Boxes,
     /** The text in the boxes. The numbers of a table always are. */
     val centered: Boolean = false,
@@ -141,7 +141,7 @@ data class SessionCounts(
 private fun allOf(counts: SessionCounts) = SessionList.GroupRow(
     depth = 0,
     // It is no group, so nothing goes by its level.
-    level = GroupLevel.State,
+    level = GroupLevel.Status,
     value = "",
     label = Texts.ALL_SESSIONS,
     color = "",
