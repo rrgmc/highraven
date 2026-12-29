@@ -56,7 +56,7 @@ extension WindowTests {
 
         @Test func aGroupThatEmptiesKeepsItsName() async throws {
             let parts = parts()
-            let place = GroupPlace(levels: [.project, .state], path: "project=example%2Fgone/state=idle")
+            let place = GroupPlace(levels: [.project, .status], path: "project=example%2Fgone/status=idle")
             parts.look.openGroups["counts"] = OpenGroup(place: place, name: "example/gone · Idle")
             let said = try await Spoken.text(of: view(parts))
             #expect(said.contains("example/gone · Idle") && said.contains("No sessions here now"), "\(said)")

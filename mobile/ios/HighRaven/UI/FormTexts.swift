@@ -5,7 +5,7 @@ import Meaning
 extension FilterPart {
     var title: String {
         switch self {
-        case .state: "Agent and work"
+        case .status: "Status"
         case .place: "Project and machine"
         }
     }
@@ -14,9 +14,8 @@ extension FilterPart {
 extension FilterField {
     var title: String {
         switch self {
-        case .state: "Agent state"
         case .active: "Right now"
-        case .status: "Work status"
+        case .status: "Status"
         case .attention: "Attention"
         case .switches: "Marked as"
         case .category: "Category"
@@ -31,7 +30,6 @@ extension FilterField {
     func text(of value: String, _ attention: AttentionChoices) -> String {
         let text =
             switch self {
-            case .state: SessionState(rawValue: value).map(Texts.state) ?? value
             case .active: value == SessionFilter.activeNow ? "Active now" : value
             case .status: StatusKind(rawValue: value).map(Texts.status) ?? value
             case .agent: Texts.agent(value)
@@ -79,8 +77,7 @@ extension GroupLevel {
         case .project: "Project"
         case .machine: "Machine"
         case .account: "Account"
-        case .status: "Work status"
-        case .state: "Agent state"
+        case .status: "Status"
         case .attention: "Attention"
         case .agent: "Agent"
         }
@@ -96,10 +93,10 @@ extension GroupLevel {
 // What a layout says. The words are those of the desktop's window Session Layouts.
 
 extension SessionLook.Mark {
-    func title(symbol: String) -> String {
+    var title: String {
         switch self {
         case .label: "Label"
-        case .symbol: symbol
+        case .symbol: "Colored circle"
         }
     }
 }
@@ -229,7 +226,7 @@ extension FinishedPlace {
 extension SessionOrder {
     var title: String {
         switch self {
-        case .status: "Work status"
+        case .status: "Status"
         case .finish: "Finishes soonest"
         case .lastActivity: "Last activity"
         case .start: "Start"

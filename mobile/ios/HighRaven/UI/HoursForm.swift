@@ -9,7 +9,7 @@ struct HoursForm: View {
 
     let state: BoardState
     @Binding var settings: HoursSettings
-    var start = FormTab.filter(.state)
+    var start = FormTab.filter(.status)
     @FocusState private var field: Field?
 
     var body: some View {

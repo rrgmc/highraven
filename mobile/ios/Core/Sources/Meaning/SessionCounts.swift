@@ -16,7 +16,7 @@ public enum CountsLook: String, CaseIterable, Sendable {
 public struct SessionCountsSettings: ViewSettings {
     public var filter = SessionFilter()
     /// Outermost first.
-    public var group = [GroupLevel.project, .state]
+    public var group = [GroupLevel.project, .status]
     public var look = CountsLook.boxes
     /// The text in the boxes. The numbers of a table always are.
     public var centered = false
@@ -149,7 +149,7 @@ public struct SessionCounts: Hashable, Sendable {
     private var all: SessionList.GroupRow {
         // It is no group, so nothing goes by its level.
         SessionList.GroupRow(
-            depth: 0, level: .state, value: "", label: Texts.allSessions, color: "", icon: "", path: "", count: count,
+            depth: 0, level: .status, value: "", label: Texts.allSessions, color: "", icon: "", path: "", count: count,
             needsInput: needsInput, stuck: 0, isCollapsed: false, isPinned: false)
     }
 }

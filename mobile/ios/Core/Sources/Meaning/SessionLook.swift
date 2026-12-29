@@ -62,7 +62,7 @@ public struct SessionLook: Hashable, Sendable {
         case hidden
     }
 
-    public var state = Mark.symbol
+    /// The desktop can show both, and here that is a label.
     public var status = Mark.label
     public var project = Field.name
     public var account = Field.name
@@ -80,7 +80,6 @@ public struct SessionLook: Hashable, Sendable {
     public init() {}
 
     public init(json: JSONObject) {
-        state = json.named("state") ?? state
         status = json.named("status") ?? status
         project = json.named("project") ?? project
         account = json.named("account") ?? account
@@ -98,7 +97,7 @@ public struct SessionLook: Hashable, Sendable {
     /// Every choice.
     public var json: JSONObject {
         [
-            "state": .text(state.rawValue), "status": .text(status.rawValue), "project": .text(project.rawValue),
+            "status": .text(status.rawValue), "project": .text(project.rawValue),
             "account": .text(account.rawValue), "agent": .text(agent.rawValue), "machine": .text(machine.rawValue),
             "progress": .text(progress.rawValue), "wide_bars": .bool(wideBars), "summary": .bool(summary),
             "branches": .text(branches.rawValue), "pulls": .text(pulls.rawValue), "context": .text(context.rawValue),
@@ -145,7 +144,7 @@ public struct SessionLook: Hashable, Sendable {
         case .account: account
         case .agent: agent
         case .machine: machine
-        case .category, .status, .state, .attention: .hidden
+        case .category, .status, .attention: .hidden
         }
     }
 

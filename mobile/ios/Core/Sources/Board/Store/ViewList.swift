@@ -49,7 +49,7 @@ public final class ViewList {
 
     public nonisolated static func byProjectView(_ name: String) -> SavedView {
         var settings = SessionListSettings()
-        settings.filter.state.exclude = [SessionState.ended.rawValue]
+        settings.filter.status.exclude = [StatusKind.ended.rawValue]
         settings.group = [.project]
         return SavedView(id: "by-project", name: name, type: SavedView.sessions, settings: settings.json)
     }

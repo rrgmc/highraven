@@ -15,7 +15,7 @@ extension WindowTests {
         private func session(_ id: String) throws -> Session { try #require(SampleBoard.busy.data.session(id)) }
 
         private func hidingAll(_ look: inout SessionLook) {
-            (look.state, look.status) = (.symbol, .symbol)
+            look.status = .symbol
             (look.project, look.account, look.agent, look.machine) = (.hidden, .hidden, .hidden, .hidden)
             (look.progress, look.summary, look.branches) = (.hidden, false, .hidden)
             (look.pulls, look.context, look.lastActivity) = (.hidden, .hidden, false)
@@ -50,10 +50,10 @@ extension WindowTests {
             try #require(ImageRenderer(content: row(session, list)).uiImage?.pngData())
         }
 
-        @Test func theStateAndTheStatusAreAWordOrASymbol() async throws {
+        @Test func theStatusIsAWordOrASymbol() async throws {
             for look in SessionLook.Mark.allCases {
                 func text(_ id: String) async throws -> String {
-                    try await said(id) { ($0.state, $0.status) = (look, look) }
+                    try await said(id) { $0.status = look }
                 }
                 let keys = try await text("claude:keys")
                 #expect(keys.contains("Finished") && !keys.contains("PR blocked"), "\(keys)")
@@ -62,17 +62,18 @@ extension WindowTests {
             }
         }
 
-        /// Also when it says the same as the state, which is a symbol. VoiceOver says a symbol as its label, so
-        /// the pictures are compared.
-        @Test func aStatusThatIsALabelIsAlwaysInWords() throws {
-            func picture(_ session: Session, _ state: SessionLook.Mark, _ status: SessionLook.Mark) throws -> Data {
-                try self.picture(session, listLook { ($0.state, $0.status) = (state, status) })
+        /// The desktop's circle and label too. VoiceOver says a symbol as its label, so the pictures are
+        /// compared.
+        @Test func aStatusIsInWordsUnlessItsLayoutHasOnlyTheSymbol() throws {
+            func picture(_ session: Session, _ status: SessionLook.Mark) throws -> Data {
+                try self.picture(session, listLook { $0.status = status })
             }
+            let both = SessionLook(json: ["status": .text("symbol_and_label")])
             let asks = try session("claude:search")
             #expect(asks.status.kind == .needsYou)
             for one in [asks, try session("claude:tests")] {
-                #expect(try picture(one, .symbol, .label) == picture(one, .label, .label))
-                #expect(try picture(one, .symbol, .symbol) != picture(one, .label, .label))
+                #expect(try self.picture(one, listLook { $0 = both }) == picture(one, .label))
+                #expect(try picture(one, .symbol) != picture(one, .label))
             }
         }
 
@@ -99,7 +100,7 @@ extension WindowTests {
             func alone(_ progress: SessionLook.Progress) throws -> Double {
                 try height(session("claude:tests")) {
                     hidingAll(&$0)
-                    ($0.state, $0.progress) = (.label, progress)
+                    ($0.status, $0.progress) = (.label, progress)
                 }
             }
             #expect(try alone(.count) < alone(.line))
