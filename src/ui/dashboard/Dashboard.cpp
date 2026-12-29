@@ -111,9 +111,14 @@ Dashboard withNewIds(Dashboard dashboard)
     });
     // Those that go by another panel go by its copy.
     layout::forEachPanel(dashboard.layout, [&given](Panel &panel) {
-        const auto list = given.constFind(panel.settings.value(kListKey).toString());
-        if (panel.type == kSessionDetailsType && list != given.cend())
-            panel.settings.insert(kListKey, *list);
+        const auto change = [&panel, &given](QLatin1StringView key) {
+            const auto id = given.constFind(panel.settings.value(key).toString());
+            if (id != given.cend())
+                panel.settings.insert(key, *id);
+        };
+        change(kFilterFromKey);
+        if (panel.type == kSessionDetailsType)
+            change(kListKey);
     });
     return dashboard;
 }

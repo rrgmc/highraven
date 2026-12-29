@@ -97,6 +97,10 @@ QString background(int subagents, const QString &waitPr, bool otherWork);
 QString howToOpen(const QString &agent);
 // "1 needs input", "3 need input".
 QString needInput(int count);
+// "1 session", "12 sessions".
+QString sessions(int count);
+// For the header of a panel: "12 · 3 need input". Empty with none.
+QString counts(int all, int needInput);
 // "2 possibly stuck".
 QString possiblyStuck(int count);
 // Which token does not work, what that means and when it is tried again, in sentences.

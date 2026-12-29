@@ -20,4 +20,16 @@ void PanelWidget::changeLook(const PanelLook &look)
     emit lookChanged(look);
 }
 
+QStringList toldApart(const QStringList &names)
+{
+    QStringList told;
+    for (qsizetype i = 0; i < names.size(); ++i) {
+        const QString &name = names.at(i);
+        told << (names.count(name) > 1
+                     ? PanelWidget::tr("%1 (%2)").arg(name).arg(names.first(i + 1).count(name))
+                     : name);
+    }
+    return told;
+}
+
 } // namespace highraven

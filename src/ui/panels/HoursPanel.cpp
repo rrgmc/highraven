@@ -132,12 +132,11 @@ void HoursPanel::setSettings(const QJsonObject &settings)
     m_settings = FilterSettings::fromJson(settings);
     if (!m_settings.count) // a new panel
         m_settings.count.emplace();
-    applyFilter();
     m_model->setCount(*m_settings.count);
     showDay();
     m_delegate->setColumns(m_settings.columns);
     m_view->viewport()->update();
-    updateState();
+    takeFilter();
 }
 
 DataPanel::Message HoursPanel::emptyMessage() const

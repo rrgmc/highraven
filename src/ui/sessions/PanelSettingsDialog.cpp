@@ -38,17 +38,26 @@ namespace
 
 constexpr int kPreviewHeight = 190;
 
+QString hint()
+{
+    return PanelSettingsDialog::tr("Click a value to show only its sessions. Click it again to "
+                                   "leave them out.");
+}
+
 } // namespace
 
 PanelSettingsDialog::PanelSettingsDialog(const CollectorData &collector,
                                          const FilterSettings &settings,
                                          const QList<GroupLevel> &columns, QWidget *parent,
-                                         const std::optional<PanelLook> &look)
+                                         const std::optional<PanelLook> &look,
+                                         const FilterAround &around)
     : QDialog(parent),
       m_collector(collector),
-      m_isList(false),
+      m_kind(Kind::Filter),
+      m_ownFilter{settings.filter, settings.usesDashboardFilter},
       m_filterSettings(settings),
-      m_offered(columns)
+      m_offered(columns),
+      m_around(new FilterAroundParts(around, hint(), this))
 {
     build(look);
     fit();
@@ -56,12 +65,32 @@ PanelSettingsDialog::PanelSettingsDialog(const CollectorData &collector,
 
 PanelSettingsDialog::PanelSettingsDialog(CollectorData &collector,
                                          const SessionListSettings &settings, QWidget *parent,
-                                         const std::optional<PanelLook> &look)
+                                         const std::optional<PanelLook> &look,
+                                         const FilterAround &around)
     : QDialog(parent),
       m_collector(collector),
       m_layouts(&collector.layouts()),
-      m_isList(true),
-      m_settings(settings)
+      m_kind(Kind::List),
+      m_ownFilter{settings.filter, settings.usesDashboardFilter, settings.archived,
+                  settings.onlyArchived},
+      m_settings(settings),
+      m_around(new FilterAroundParts(around, hint(), this))
+{
+    build(look);
+    fit();
+}
+
+PanelSettingsDialog::PanelSettingsDialog(const CollectorData &collector,
+                                         const SessionCountsSettings &settings, QWidget *parent,
+                                         const std::optional<PanelLook> &look,
+                                         const FilterAround &around)
+    : QDialog(parent),
+      m_collector(collector),
+      m_kind(Kind::Counts),
+      m_ownFilter{settings.filter, settings.usesDashboardFilter, settings.archived,
+                  settings.onlyArchived},
+      m_countsSettings(settings),
+      m_around(new FilterAroundParts(around, hint(), this))
 {
     build(look);
     fit();
@@ -149,16 +178,11 @@ QVBoxLayout *PanelSettingsDialog::addPage(const QString &name, const QString &ti
 FilterForm *PanelSettingsDialog::addFilter(QVBoxLayout *column, FilterForm::Part part)
 {
     QWidget *content = column->parentWidget();
-    auto *hint = new QLabel(tr("Click a value to show only its sessions. Click it again to leave "
-                               "them out."),
-                            content);
-    hint->setWordWrap(true);
-    hint->setForegroundRole(QPalette::PlaceholderText);
-    column->addWidget(hint);
-    auto *filter = new FilterForm(
-        m_collector, m_isList ? m_settings.filter : m_filterSettings.filter, part, content);
+    m_around->addTexts(column);
+    auto *filter = new FilterForm(m_collector, m_ownFilter.filter, part, content);
     connect(filter, &FilterForm::changed, this, &PanelSettingsDialog::markFilters);
     column->addWidget(filter);
+    m_around->addOwn(filter);
     return filter;
 }
 
@@ -166,16 +190,16 @@ void PanelSettingsDialog::addPages()
 {
     QVBoxLayout *column = addPage(u"statePage"_s, tr("Agent and work"));
     m_stateFilter = addFilter(column, FilterForm::Part::State);
-    if (m_isList)
-        m_stateFilter->offerArchived(!m_settings.archived      ? ValueChip::Choice::Not
-                                     : m_settings.onlyArchived ? ValueChip::Choice::Only
-                                                               : ValueChip::Choice::Any);
+    if (m_kind != Kind::Filter)
+        m_stateFilter->offerArchived(!m_ownFilter.archived      ? ValueChip::Choice::Not
+                                     : m_ownFilter.onlyArchived ? ValueChip::Choice::Only
+                                                                : ValueChip::Choice::Any);
     auto *around = new CardForm(column->parentWidget());
-    m_ignoresDashboard = addSwitch(
-        around, tr("Ignore the dashboard's filter"), u"ignoresDashboard"_s,
-        !(m_isList ? m_settings.usesDashboardFilter : m_filterSettings.usesDashboardFilter));
+    m_ignoresDashboard = addSwitch(around, tr("Ignore the dashboard's filter"),
+                                   u"ignoresDashboard"_s, !m_ownFilter.usesDashboardFilter);
     m_ignoresDashboard->setToolTip(tr("On, this panel also shows sessions that the filter of its "
                                       "dashboard leaves out."));
+    m_around->addSwitch(m_ignoresDashboard);
     column->addWidget(around);
     column->addStretch(1);
 
@@ -183,11 +207,11 @@ void PanelSettingsDialog::addPages()
     m_placeFilter = addFilter(column, FilterForm::Part::Place);
     column->addStretch(1);
 
-    if (m_isList || !m_offered.isEmpty())
+    if (m_kind != Kind::Filter || !m_offered.isEmpty())
         addView();
-    if (m_isList)
+    if (m_kind == Kind::List)
         addColors();
-    if (!m_isList && m_filterSettings.count)
+    if (m_filterSettings.count)
         addTime(*m_filterSettings.count);
 }
 
@@ -255,44 +279,68 @@ void PanelSettingsDialog::addSorting(CardForm *form)
     form->addRow(tr("Sort by"), sorting);
 }
 
-// What the lines say, and for a session list its groups and its order.
+// The groups of a session list, its order and its layout.
+void PanelSettingsDialog::addListView(CardForm *form)
+{
+    QWidget *content = form->parentWidget();
+    m_group = new GroupEditor(m_settings.group, content);
+    form->addRow(tr("Group by"), m_group);
+    m_groupView = new QComboBox(content);
+    m_groupView->setObjectName(u"groupView"_s);
+    m_groupView->setAttribute(Qt::WA_LayoutUsesWidgetRect);
+    for (const GroupView view : kGroupViews)
+        m_groupView->addItem(nameOf(view), int(view));
+    m_groupView->setCurrentIndex(m_groupView->findData(int(m_settings.groupView)));
+    m_groupView->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    m_groupView->setToolTip(tr("Each group of the first level can be a column or a tab. The "
+                               "other levels are headings in it."));
+    const auto canChooseView = [this] { m_groupView->setEnabled(!m_group->group().isEmpty()); };
+    connect(m_group, &GroupEditor::changed, this, canChooseView);
+    canChooseView();
+    form->addRow(tr("Show groups"), m_groupView);
+    m_groupIcons =
+        addSwitch(form, tr("Show the icons of the groups"), u"groupIcons"_s, m_settings.groupIcons);
+    m_groupIcons->setToolTip(tr("A project, a machine, an account or an agent has the icon of "
+                                "its pill beside its name. Customize Pills... changes it."));
+    addSorting(form);
+    m_needsInputFirst =
+        addSwitch(form, tr("Needs input first"), u"needsInputFirst"_s, m_settings.needsInputFirst);
+    m_needsInputFirst->setToolTip(tr("Sessions that need input go before the others, and "
+                                     "ended ones after them, whatever the list is sorted "
+                                     "by."));
+    m_favoritesFirst =
+        addSwitch(form, tr("Favorites first"), u"favoritesFirst"_s, m_settings.favoritesFirst);
+    m_favoritesFirst->setToolTip(tr("Sessions marked as Favorite go before the others, "
+                                    "whatever the list is sorted by. With \"Needs input "
+                                    "first\", they go after those that need input."));
+    addLayout(form);
+}
+
+void PanelSettingsDialog::addCountsView(CardForm *form)
+{
+    m_group = new GroupEditor(m_countsSettings.group, form->parentWidget());
+    m_group->setToolTip(tr("The last one becomes the boxes, and the others their headings."));
+    form->addRow(tr("Group by"), m_group);
+    m_countsView = new QComboBox(form->parentWidget());
+    m_countsView->setObjectName(u"countsView"_s);
+    m_countsView->setAttribute(Qt::WA_LayoutUsesWidgetRect);
+    for (const CountsView view : kCountsViews)
+        m_countsView->addItem(nameOf(view), int(view));
+    m_countsView->setCurrentIndex(m_countsView->findData(int(m_countsSettings.view)));
+    m_countsView->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    form->addRow(tr("Show as"), m_countsView);
+}
+
+// What the lines say, or how the groups show.
 void PanelSettingsDialog::addView()
 {
     QVBoxLayout *column = addPage(u"viewPage"_s, tr("View"));
     QWidget *content = column->parentWidget();
     auto *form = new CardForm(content);
-    if (m_isList) {
-        m_group = new GroupEditor(m_settings.group, content);
-        form->addRow(tr("Group by"), m_group);
-        m_groupView = new QComboBox(content);
-        m_groupView->setObjectName(u"groupView"_s);
-        m_groupView->setAttribute(Qt::WA_LayoutUsesWidgetRect);
-        for (const GroupView view : kGroupViews)
-            m_groupView->addItem(nameOf(view), int(view));
-        m_groupView->setCurrentIndex(m_groupView->findData(int(m_settings.groupView)));
-        m_groupView->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-        m_groupView->setToolTip(tr("Each group of the first level can be a column or a tab. The "
-                                   "other levels are headings in it."));
-        const auto canChooseView = [this] { m_groupView->setEnabled(!m_group->group().isEmpty()); };
-        connect(m_group, &GroupEditor::changed, this, canChooseView);
-        canChooseView();
-        form->addRow(tr("Show groups"), m_groupView);
-        m_groupIcons = addSwitch(form, tr("Show the icons of the groups"), u"groupIcons"_s,
-                                 m_settings.groupIcons);
-        m_groupIcons->setToolTip(tr("A project, a machine, an account or an agent has the icon of "
-                                    "its pill beside its name. Customize Pills... changes it."));
-        addSorting(form);
-        m_needsInputFirst = addSwitch(form, tr("Needs input first"), u"needsInputFirst"_s,
-                                      m_settings.needsInputFirst);
-        m_needsInputFirst->setToolTip(tr("Sessions that need input go before the others, and "
-                                         "ended ones after them, whatever the list is sorted "
-                                         "by."));
-        m_favoritesFirst = addSwitch(form, tr("Favorites first"), u"favoritesFirst"_s,
-                                     m_settings.favoritesFirst);
-        m_favoritesFirst->setToolTip(tr("Sessions marked as Favorite go before the others, "
-                                        "whatever the list is sorted by. With \"Needs input "
-                                        "first\", they go after those that need input."));
-        addLayout(form);
+    if (m_kind == Kind::List) {
+        addListView(form);
+    } else if (m_kind == Kind::Counts) {
+        addCountsView(form);
     } else {
         m_columns.clear();
         for (const GroupLevel level : m_offered) {
@@ -449,6 +497,7 @@ void PanelSettingsDialog::build(const std::optional<PanelLook> &look)
     // Above the tabs, as it is no part of any one of them.
     if (look) {
         m_lookForm = new PanelLookForm(*look, this);
+        m_around->addChoice(m_lookForm);
         auto *top = new QVBoxLayout;
         top->setContentsMargins(16, 14, 16, 10);
         top->addWidget(m_lookForm);
@@ -465,6 +514,7 @@ void PanelSettingsDialog::build(const std::optional<PanelLook> &look)
 
     addPages();
     markFilters();
+    connect(m_around, &FilterAroundParts::changed, this, &PanelSettingsDialog::markFilters);
 }
 
 // Makes the window as high as its highest tab needs, where the screen has the room.
@@ -495,14 +545,14 @@ void PanelSettingsDialog::markFilters()
 {
     // A filter in a tab that is not in front is easily forgotten.
     const auto mark = [this](int page, const FilterForm *filter) {
-        const bool isSet = !filter->isEmpty();
+        const bool isSet = m_around->isOwn() && !filter->isEmpty();
         m_pages->setTabIcon(page, isSet ? icons::icon(icons::Icon::FilterOn) : QIcon());
         m_pages->setTabToolTip(page, isSet ? tr("Filters by something here") : QString());
     };
     mark(0, m_stateFilter);
     mark(1, m_placeFilter);
-    m_clear->setEnabled(!filter().isEmpty() ||
-                        m_stateFilter->archived() == ValueChip::Choice::Only);
+    m_clear->setEnabled(m_around->isOwn() && (!filter().isEmpty() || m_stateFilter->archived() ==
+                                                                         ValueChip::Choice::Only));
 }
 
 std::optional<PanelLook> PanelSettingsDialog::look() const
@@ -517,11 +567,33 @@ SessionFilter PanelSettingsDialog::filter() const
     return filter;
 }
 
+template <typename Settings>
+void PanelSettingsDialog::takeFilterInto(Settings &settings) const
+{
+    settings.filter = filter();
+    settings.usesDashboardFilter = !m_ignoresDashboard->isChecked();
+    settings.filterFrom = m_around->chosen();
+    if constexpr (requires { settings.archived; }) {
+        settings.archived = m_stateFilter->archived() != ValueChip::Choice::Not;
+        settings.onlyArchived = m_stateFilter->archived() == ValueChip::Choice::Only;
+    }
+}
+
+SessionCountsSettings PanelSettingsDialog::countsSettings() const
+{
+    SessionCountsSettings settings = m_countsSettings;
+    takeFilterInto(settings);
+    if (m_countsView) {
+        settings.group = m_group->group();
+        settings.view = CountsView(m_countsView->currentData().toInt());
+    }
+    return settings;
+}
+
 FilterSettings PanelSettingsDialog::filterSettings() const
 {
     FilterSettings settings = m_filterSettings;
-    settings.filter = filter();
-    settings.usesDashboardFilter = !m_ignoresDashboard->isChecked();
+    takeFilterInto(settings);
     settings.columns.clear();
     for (const auto &[level, box] : m_columns) {
         if (box->isChecked())
@@ -542,9 +614,8 @@ FilterSettings PanelSettingsDialog::filterSettings() const
 SessionListSettings PanelSettingsDialog::settings() const
 {
     SessionListSettings settings = m_settings;
-    settings.filter = filter();
-    settings.usesDashboardFilter = !m_ignoresDashboard->isChecked();
-    if (m_group) {
+    takeFilterInto(settings);
+    if (m_groupView) {
         settings.group = m_group->group();
         settings.groupView = GroupView(m_groupView->currentData().toInt());
         settings.groupIcons = m_groupIcons->isChecked();
@@ -556,8 +627,6 @@ SessionListSettings PanelSettingsDialog::settings() const
         settings.thenReversed = m_thenDirection->currentData().toBool();
         settings.finished = FinishedPlace(m_finished->currentData().toInt());
         settings.layout = m_layout->currentData().toString();
-        settings.archived = m_stateFilter->archived() != ValueChip::Choice::Not;
-        settings.onlyArchived = m_stateFilter->archived() == ValueChip::Choice::Only;
         settings.detailsBeside = m_detailsBeside->isChecked();
         settings.groupColoring = GroupColoring(m_groupColoring->currentData().toInt());
         settings.groupColor = settings.groupColoring == GroupColoring::One ? m_groupColor->color()

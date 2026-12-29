@@ -56,12 +56,12 @@ signals:
     void selectedByUser(const QString &session);
 
 protected:
-    SessionFilter filter() const override { return m_model->settings().filter; }
-    QString filterText() const override;
-    bool usesDashboardFilter() const override { return m_model->settings().usesDashboardFilter; }
-    void applyFilter() override { m_model->setOuterFilter(outerFilter()); }
+    PanelFilter ownFilter() const override;
+    QString filterFrom() const override { return m_model->settings().filterFrom; }
+    bool knowsHidden() const override { return true; }
+    void applyFilter() override;
     void setActive(bool active) override { m_model->setActive(active); }
-    Message emptyMessage() const override;
+    Message emptyMessage() const override { return noSessions(); }
     bool isEmpty() const override { return m_model->rowCount() == 0; }
     bool isLoaded() const override { return true; }
     void showEvent(QShowEvent *event) override;

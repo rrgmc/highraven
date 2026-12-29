@@ -188,10 +188,13 @@ struct Group {
 class Builder
 {
 public:
+    enum class Rows { All, Groups };
+
     Builder(const SessionListSettings &settings, const Categories &categories,
-            const AttentionChoices &attention)
+            const AttentionChoices &attention, Rows wanted = Rows::All)
         : m_settings(settings),
           m_attention(attention),
+          m_areGroupsAlone(wanted == Rows::Groups),
           m_groupsCategory(settings.group.contains(GroupLevel::Category))
     {
         int rank = 0;
@@ -205,6 +208,8 @@ public:
              std::optional<qint64> category)
     {
         if (level == m_settings.group.size()) {
+            if (m_areGroupsAlone)
+                return;
             const SessionPointer latest = m_settings.marksLatest() ? latestOf(sessions) : nullptr;
             for (const SessionPointer &session : sessions) {
                 rows.push_back(rowFor(session, int(level), category));
@@ -271,7 +276,8 @@ private:
         const bool hasOrder = level == GroupLevel::Category || level == GroupLevel::Status ||
                               level == GroupLevel::State || level == GroupLevel::Attention;
         // A column or a tab stays in its place: one that moves sideways is lost from sight.
-        const bool needsInputFirst = !m_settings.isColumn(level) && !m_settings.isTab(level);
+        const bool needsInputFirst =
+            !m_areGroupsAlone && !m_settings.isColumn(level) && !m_settings.isTab(level);
         std::ranges::sort(groups, [hasOrder, needsInputFirst](const Group &a, const Group &b) {
             if (a.header.isPinned != b.header.isPinned)
                 return a.header.isPinned;
@@ -391,6 +397,7 @@ private:
 
     const SessionListSettings &m_settings;
     const AttentionChoices &m_attention;
+    const bool m_areGroupsAlone;
     const bool m_groupsCategory;
     QHash<qint64, int> m_categoryRanks;
 };
@@ -502,6 +509,22 @@ SessionRows rowsOf(const QHash<QString, SessionPointer> &sessions, const Categor
     return {std::move(builder.rows), int(shown.sessions.size()), shown.needsInputCount};
 }
 
+SessionRows groupsOf(const QHash<QString, SessionPointer> &sessions, const Categories &categories,
+                     const PanelFilter &filter, const QList<GroupLevel> &group,
+                     const SessionSearch &search, Time now, const SessionFilter &outer,
+                     const AttentionChoices &attention)
+{
+    SessionListSettings settings;
+    settings.filter = filter.filter;
+    settings.archived = filter.archived;
+    settings.onlyArchived = filter.onlyArchived;
+    settings.group = group;
+    const Shown shown = shownOf(sessions, settings, search, now, outer);
+    Builder builder(settings, categories, attention, Builder::Rows::Groups);
+    builder.add(shown.sessions, 0, {}, std::nullopt);
+    return {std::move(builder.rows), int(shown.sessions.size()), shown.needsInputCount};
+}
+
 void takeFields(SessionRows &built, const SessionLook &look, const QList<GroupLevel> &group,
                 const QList<Account> &accounts)
 {
@@ -532,7 +555,7 @@ SessionListModel::SessionListModel(CollectorData &data, QObject *parent)
     connect(&data, &CollectorData::foldsSummariesChanged, this, &SessionListModel::refreshLook);
     connect(&data.layouts(), &SessionLayouts::changed, this, &SessionListModel::refreshLook);
     connect(&data, &CollectorData::clockTicked, this, [this] {
-        if (m_settings.filter.maxAge.count() > 0 || m_outerFilter.maxAge.count() > 0 ||
+        if (settingsInUse().filter.maxAge.count() > 0 || m_outerFilter.maxAge.count() > 0 ||
             m_settings.order == SessionOrder::Finish)
             refresh();
     });
@@ -543,10 +566,7 @@ SessionListModel::SessionListModel(CollectorData &data, QObject *parent)
 void SessionListModel::setSettings(const SessionListSettings &settings)
 {
     m_settings = settings;
-    if (!settings.archived)
-        m_archived.reset();
-    else if (!m_archived)
-        m_archived = m_data.needArchived();
+    takeArchived();
     const bool isNew = takeLook();
     refresh();
     if (isNew)
@@ -574,6 +594,34 @@ bool SessionListModel::takeLook()
     m_look = look;
     m_rowsLook = layouts.rows();
     return true;
+}
+
+SessionListSettings SessionListModel::settingsInUse() const
+{
+    SessionListSettings settings = m_settings;
+    if (m_takenFilter) {
+        settings.filter = m_takenFilter->filter;
+        settings.archived = m_takenFilter->archived;
+        settings.onlyArchived = m_takenFilter->onlyArchived;
+    }
+    return settings;
+}
+
+void SessionListModel::takeArchived()
+{
+    if (!(m_takenFilter ? m_takenFilter->archived : m_settings.archived))
+        m_archived.reset();
+    else if (!m_archived)
+        m_archived = m_data.needArchived();
+}
+
+void SessionListModel::setTakenFilter(const std::optional<PanelFilter> &filter)
+{
+    if (filter == m_takenFilter)
+        return;
+    m_takenFilter = filter;
+    takeArchived();
+    refresh();
 }
 
 void SessionListModel::setOuterFilter(const SessionFilter &filter)
@@ -627,7 +675,7 @@ void SessionListModel::setCounting(bool isCounting)
 void SessionListModel::count()
 {
     const Shown shown =
-        shownOf(m_data.sessions(), m_settings, m_data.search(), m_data.asOf(), m_outerFilter);
+        shownOf(m_data.sessions(), settingsInUse(), m_data.search(), m_data.asOf(), m_outerFilter);
     const int sessionCount = int(shown.sessions.size());
     if (sessionCount == m_sessionCount && shown.needsInputCount == m_needsInputCount)
         return;
@@ -651,8 +699,8 @@ void SessionListModel::refresh()
 bool SessionListModel::letsIn(const QString &session) const
 {
     const SessionPointer known = m_data.find(session);
-    return known && rowsOf({{session, known}}, m_data.categories(), m_settings, m_data.search(),
-                           m_data.asOf(), m_outerFilter)
+    return known && rowsOf({{session, known}}, m_data.categories(), settingsInUse(),
+                           m_data.search(), m_data.asOf(), m_outerFilter)
                             .sessionCount > 0;
 }
 
@@ -662,7 +710,7 @@ bool SessionListModel::expandTo(const QString &session)
     if (!known)
         return false;
     // Alone in a list with nothing closed, all the groups there are its own.
-    SessionListSettings settings = m_settings;
+    SessionListSettings settings = settingsInUse();
     settings.collapsed.clear();
     const SessionRows alone = rowsOf({{session, known}}, m_data.categories(), settings,
                                      m_data.search(), m_data.asOf(), m_outerFilter);
@@ -680,8 +728,8 @@ bool SessionListModel::expandTo(const QString &session)
 std::vector<SessionRow> SessionListModel::build()
 {
     m_attention = m_data.attention();
-    SessionRows built = rowsOf(m_data.sessions(), m_data.categories(), m_settings, m_data.search(),
-                               m_data.asOf(), m_outerFilter, m_attention);
+    SessionRows built = rowsOf(m_data.sessions(), m_data.categories(), settingsInUse(),
+                               m_data.search(), m_data.asOf(), m_outerFilter, m_attention);
     takeFields(built, m_look, m_settings.group, m_data.accounts());
     if (m_settings.groupColoring == GroupColoring::Each) {
         for (const SessionRow &row : built.rows) {

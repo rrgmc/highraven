@@ -81,6 +81,13 @@ SessionRows rowsOf(const QHash<QString, SessionPointer> &sessions, const Categor
                    const SessionFilter &outer = {}, // what is around the panel
                    const AttentionChoices &attention = {});
 
+// The groups alone, for a panel that only counts: by the same rule, but each keeps its place when
+// one of its sessions needs input. `filter` is the panel's.
+SessionRows groupsOf(const QHash<QString, SessionPointer> &sessions, const Categories &categories,
+                     const PanelFilter &filter, const QList<GroupLevel> &group,
+                     const SessionSearch &search, Time now, const SessionFilter &outer = {},
+                     const AttentionChoices &attention = {});
+
 // Leaves the fields that the look shows in a list with these groups, once rowsOf() has made the
 // rows. The accounts are all that the collector has.
 void takeFields(SessionRows &built, const SessionLook &look, const QList<GroupLevel> &group,
@@ -123,6 +130,8 @@ public:
     explicit SessionListModel(CollectorData &data, QObject *parent = nullptr);
 
     void setSettings(const SessionListSettings &settings);
+    // Another panel's, in place of the settings' own.
+    void setTakenFilter(const std::optional<PanelFilter> &filter);
     // Narrows the list on top of the settings' own filter, and is no part of them.
     void setOuterFilter(const SessionFilter &filter);
     void setCollapsed(const QString &path, bool isCollapsed);
@@ -160,6 +169,9 @@ signals:
     void countsChanged();
 
 private:
+    // The settings, with the filter in use.
+    SessionListSettings settingsInUse() const;
+    void takeArchived(); // or lets go of them
     void refresh();
     void count();
     void refreshLook();
@@ -168,6 +180,7 @@ private:
     std::optional<qint64> categoryToDrop(int row, const QModelIndex &parent) const;
 
     CollectorData &m_data;
+    std::optional<PanelFilter> m_takenFilter;
     SessionFilter m_outerFilter;
     std::shared_ptr<void> m_archived;
     int m_sessionCount = 0;
