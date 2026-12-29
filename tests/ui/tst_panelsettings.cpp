@@ -81,7 +81,7 @@ private slots:
     void editing()
     {
         QVERIFY(live->connect());
-        for (const char *type : {"sessions", "activity", "notifications", "hours"}) {
+        for (const char *type : {"sessions", "counts", "activity", "notifications", "hours"}) {
             panel = live->make(type, {{"filter", only("project", "example/shop")}});
             show();
             auto *button = qobject_cast<QToolButton *>(panel->headerWidget());
@@ -116,7 +116,7 @@ private slots:
     void titleAndColor()
     {
         QVERIFY(live->connect());
-        for (const char *type : {"sessions", "activity", "notifications", "hours"}) {
+        for (const char *type : {"sessions", "counts", "activity", "notifications", "hours"}) {
             panel = live->make(type, {});
             show();
             QSignalSpy changed(panel.get(), &PanelWidget::lookChanged);

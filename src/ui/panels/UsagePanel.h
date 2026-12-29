@@ -20,8 +20,6 @@ public:
 
     void setSettings(const QJsonObject &settings) override;
     QJsonObject settings() const override { return m_settings.toJson(); }
-    // Only the account and the agent of these count, and so only those show as a filter.
-    void setOuterFilters(const QJsonObject &dashboard, const QJsonObject &quick) override;
     void edit() override;
 
     // How high the panel has to be to show every line, or 0 without any.
@@ -31,8 +29,16 @@ signals:
     void changed(); // the lines, or only their ages
 
 protected:
-    SessionFilter filter() const override { return m_settings.filter; }
-    bool usesDashboardFilter() const override { return m_settings.usesDashboardFilter; }
+    PanelFilter ownFilter() const override
+    {
+        return {m_settings.filter, m_settings.usesDashboardFilter};
+    }
+    QString filterFrom() const override { return m_settings.filterFrom; }
+    // Only the account and the agent count.
+    SessionFilter partOf(const SessionFilter &filter) const override
+    {
+        return UsageSettings::ofAccounts(filter);
+    }
     void applyFilter() override;
     void setActive(bool active) override;
     Message emptyMessage() const override;

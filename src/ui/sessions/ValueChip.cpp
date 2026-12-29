@@ -96,6 +96,8 @@ void ValueChip::paintEvent(QPaintEvent * /*event*/)
                                                     : QColor();
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing);
+    if (!isEnabled())
+        painter.setOpacity(0.45);
 
     QPen border(accent.isValid() ? colors::mix(surface, accent, 0.55)
                                  : colors::mix(surface, ink, underMouse() ? 0.26 : 0.16));

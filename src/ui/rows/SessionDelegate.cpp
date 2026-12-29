@@ -157,6 +157,25 @@ int SessionDelegate::pillsStart(bool isNarrow, int room, const RowStyle &style) 
     return std::min(start.width, room / 2);
 }
 
+QColor colorOfGroup(const SessionRow &group, const GroupColors &colors)
+{
+    if (const QString chosen = colors.chosen(group.level, group.value); !chosen.isEmpty())
+        return QColor(chosen);
+    // Those that have a color everywhere keep it here.
+    switch (group.level) {
+    case GroupLevel::Category:
+        return QColor(group.color);
+    case GroupLevel::Status:
+        if (group.value == kHiddenStatus)
+            return colorOf(SessionStatus::Kind::Ended);
+        return colorOf(statusKindFromText(group.value).value_or(SessionStatus::Kind::Unknown));
+    case GroupLevel::State:
+        return colorOf(sessionStateFromText(group.value).value_or(SessionState::Unknown));
+    default:
+        return QColor(colors.given(group.level, group.value));
+    }
+}
+
 QColor SessionDelegate::tintOf(const SessionRow &row) const
 {
     const GroupColors &colors = m_context.groupColors();
@@ -165,21 +184,7 @@ QColor SessionDelegate::tintOf(const SessionRow &row) const
     const SessionListSettings &settings = m_model.settings();
     if (settings.groupColoring == GroupColoring::One)
         return QColor(settings.groupColor);
-    if (settings.groupColoring != GroupColoring::Each)
-        return {};
-    // Those that have a color everywhere keep it here.
-    switch (row.level) {
-    case GroupLevel::Category:
-        return QColor(row.color);
-    case GroupLevel::Status:
-        if (row.value == kHiddenStatus)
-            return colorOf(SessionStatus::Kind::Ended);
-        return colorOf(statusKindFromText(row.value).value_or(SessionStatus::Kind::Unknown));
-    case GroupLevel::State:
-        return colorOf(sessionStateFromText(row.value).value_or(SessionState::Unknown));
-    default:
-        return QColor(colors.given(row.level, row.value));
-    }
+    return settings.groupColoring == GroupColoring::Each ? colorOfGroup(row, colors) : QColor();
 }
 
 SessionDelegate::Highlight SessionDelegate::highlightOf(const SessionRow &row) const

@@ -91,15 +91,12 @@ void SessionDetailsPanel::setDashboardPanels(const QList<DashboardPanel> &panels
         if (auto *list = qobject_cast<SessionListPanel *>(panel.widget))
             m_lists.append({panel.id, panel.name, list});
     }
-    // Lists with the same name are told apart by their place in the layout.
     QStringList names;
     for (const List &list : std::as_const(m_lists))
         names << list.name;
-    for (qsizetype i = 0; i < m_lists.size(); ++i) {
-        if (names.count(names.at(i)) > 1)
-            m_lists[i].name =
-                tr("%1 (%2)").arg(names.at(i)).arg(names.first(i + 1).count(names.at(i)));
-    }
+    names = toldApart(names);
+    for (qsizetype i = 0; i < m_lists.size(); ++i)
+        m_lists[i].name = names.at(i);
     follow();
 }
 

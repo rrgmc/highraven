@@ -12,8 +12,12 @@ using namespace Qt::StringLiterals;
 
 UsageSettingsDialog::UsageSettingsDialog(const CollectorData &collector,
                                          const UsageSettings &settings, QWidget *parent,
-                                         const std::optional<PanelLook> &look)
-    : PlainSettingsDialog(collector, settings.filter, parent, look), m_settings(settings)
+                                         const std::optional<PanelLook> &look,
+                                         const FilterAround &around)
+    : PlainSettingsDialog(
+          collector, settings.filter, parent, look, around,
+          tr("Click a value to show only its accounts. Click it again to leave them out.")),
+      m_settings(settings)
 {
     setObjectName(u"usageSettingsDialog"_s);
     m_order = new QComboBox(form());
@@ -29,7 +33,7 @@ UsageSettingsDialog::UsageSettingsDialog(const CollectorData &collector,
     m_modelLimits->setToolTip(tr("An account that has only such limits shows them either way."));
     addDashboardSwitch(settings.usesDashboardFilter,
                        tr("Only the accounts and the agents of that filter count here."));
-    addHint(tr("Click a value to show only its accounts. Click it again to leave them out."));
+    addHint();
     addFilter(tr("Account"), &SessionFilter::account);
     addFilter(tr("Agent"), &SessionFilter::agent);
     finish();
@@ -42,6 +46,7 @@ UsageSettings UsageSettingsDialog::settings() const
     settings.order = UsageOrder(m_order->currentData().toInt());
     settings.modelLimits = m_modelLimits->isChecked();
     settings.usesDashboardFilter = usesDashboardFilter();
+    settings.filterFrom = filterFrom();
     return settings;
 }
 

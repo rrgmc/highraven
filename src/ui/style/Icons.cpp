@@ -279,6 +279,11 @@ void draw(QPainter *p, Icon which)
             p->drawLine(QPointF(6.6, y), QPointF(13.4, y));
         }
         break;
+    case Icon::SessionCounts: // a heading over three boxes
+        p->drawLine(QPointF(2.2, 4), QPointF(9.4, 4));
+        for (const qreal x : {2.2, 6.5, 10.8})
+            p->drawRoundedRect(QRectF(x, 7.4, 3, 5.6), 0.8, 0.8);
+        break;
     case Icon::SessionDetails: // a card with a title and its text
         p->drawRoundedRect(QRectF(2.2, 2.6, 11.6, 10.8), 1.8, 1.8);
         dot(p, QPointF(5.2, 5.8), 1.0);

@@ -3,6 +3,7 @@
 #include "ui/data/UsageModel.h"
 #include "ui/rows/RowListView.h"
 #include "ui/rows/UsageDelegate.h"
+#include "ui/sessions/FilterAround.h"
 #include "ui/sessions/UsageSettingsDialog.h"
 
 #include <QLayout>
@@ -44,21 +45,12 @@ void UsagePanel::setSettings(const QJsonObject &settings)
     m_settings = UsageSettings::fromJson(settings);
     m_model->setOrder(m_settings.order);
     m_model->setModelLimits(m_settings.modelLimits);
-    applyFilter();
-    updateState();
-}
-
-void UsagePanel::setOuterFilters(const QJsonObject &dashboard, const QJsonObject &quick)
-{
-    const auto own = [](const QJsonObject &filter) {
-        return UsageSettings::ofAccounts(SessionFilter::fromJson(filter)).toJson();
-    };
-    DataPanel::setOuterFilters(own(dashboard), own(quick));
+    takeFilter();
 }
 
 void UsagePanel::edit()
 {
-    UsageSettingsDialog dialog(collector(), m_settings, window(), look());
+    UsageSettingsDialog dialog(collector(), m_settings, window(), look(), filterAround());
     if (dialog.exec() != QDialog::Accepted)
         return;
     setSettings(dialog.settings().toJson());

@@ -98,7 +98,10 @@ FilterSettings FilterSettings::fromJson(const QJsonObject &json)
     if (const QJsonValue value = json.value("count"_L1); value.isObject())
         count = HoursCount::fromJson(value.toObject());
     return {SessionFilter::fromJson(json.value("filter"_L1).toObject()),
-            json.value("dashboard_filter"_L1).toBool(true), levelsAt(json, "columns"_L1), count,
+            json.value("dashboard_filter"_L1).toBool(true),
+            json.value(kFilterFromKey).toString(),
+            levelsAt(json, "columns"_L1),
+            count,
             json};
 }
 
@@ -106,6 +109,7 @@ QJsonObject FilterSettings::toJson() const
 {
     QJsonObject json = stored;
     putFilter(json, filter, usesDashboardFilter);
+    putUnless(json, kFilterFromKey, filterFrom, QString());
     if (columns.isEmpty())
         json.remove("columns"_L1);
     else
@@ -320,6 +324,7 @@ SessionListSettings SessionListSettings::fromJson(const QJsonObject &json)
     settings.stored = json;
     settings.filter = SessionFilter::fromJson(json.value("filter"_L1).toObject());
     settings.usesDashboardFilter = json.value("dashboard_filter"_L1).toBool(true);
+    settings.filterFrom = json.value(kFilterFromKey).toString();
     if (json.value("group"_L1).isArray())
         settings.group = levelsAt(json, "group"_L1);
     settings.groupView =
@@ -358,6 +363,7 @@ QJsonObject SessionListSettings::toJson() const
 {
     QJsonObject json = stored;
     putFilter(json, filter, usesDashboardFilter);
+    putUnless(json, kFilterFromKey, filterFrom, QString());
     json.insert("group"_L1, highraven::toJson(group));
     json.insert("needs_input_first"_L1, needsInputFirst);
     json.insert("order"_L1, toText(order));
@@ -388,6 +394,66 @@ QJsonObject SessionListSettings::toJson() const
     return json;
 }
 
+QString toText(CountsView view)
+{
+    switch (view) {
+    case CountsView::Lines:
+        return u"lines"_s;
+    case CountsView::Cards:
+        return u"cards"_s;
+    case CountsView::Table:
+        return u"table"_s;
+    case CountsView::Boxes:
+        break;
+    }
+    return u"boxes"_s;
+}
+
+QString nameOf(CountsView view)
+{
+    switch (view) {
+    case CountsView::Lines:
+        return tr("Compact lines");
+    case CountsView::Cards:
+        return tr("Cards");
+    case CountsView::Table:
+        return tr("Table");
+    case CountsView::Boxes:
+        break;
+    }
+    return tr("Large boxes");
+}
+
+SessionCountsSettings SessionCountsSettings::fromJson(const QJsonObject &json)
+{
+    SessionCountsSettings settings;
+    settings.stored = json;
+    settings.filter = SessionFilter::fromJson(json.value("filter"_L1).toObject());
+    settings.usesDashboardFilter = json.value("dashboard_filter"_L1).toBool(true);
+    settings.filterFrom = json.value(kFilterFromKey).toString();
+    if (json.value("group"_L1).isArray())
+        settings.group = levelsAt(json, "group"_L1);
+    settings.view =
+        fromText(kCountsViews, json.value("view"_L1).toString()).value_or(settings.view);
+    settings.centered = json.value("centered"_L1).toBool();
+    settings.archived = json.value("archived"_L1).toBool();
+    settings.onlyArchived = settings.archived && json.value("archived_only"_L1).toBool();
+    return settings;
+}
+
+QJsonObject SessionCountsSettings::toJson() const
+{
+    QJsonObject json = stored;
+    putFilter(json, filter, usesDashboardFilter);
+    putUnless(json, kFilterFromKey, filterFrom, QString());
+    json.insert("group"_L1, highraven::toJson(group));
+    putUnless(json, "view"_L1, toText(view), toText(CountsView::Boxes));
+    putUnless(json, "centered"_L1, centered, false);
+    putUnless(json, "archived"_L1, archived, false);
+    putUnless(json, "archived_only"_L1, archived && onlyArchived, false);
+    return json;
+}
+
 SessionFilter UsageSettings::ofAccounts(const SessionFilter &filter)
 {
     SessionFilter own;
@@ -402,6 +468,7 @@ UsageSettings UsageSettings::fromJson(const QJsonObject &json)
     settings.stored = json;
     settings.filter = ofAccounts(SessionFilter::fromJson(json.value("filter"_L1).toObject()));
     settings.usesDashboardFilter = json.value("dashboard_filter"_L1).toBool(true);
+    settings.filterFrom = json.value(kFilterFromKey).toString();
     if (json.value("order"_L1) == "name"_L1)
         settings.order = UsageOrder::Name;
     settings.modelLimits = json.value("model_limits"_L1).toBool(true);
@@ -412,6 +479,7 @@ QJsonObject UsageSettings::toJson() const
 {
     QJsonObject json = stored;
     putFilter(json, filter, usesDashboardFilter);
+    putUnless(json, kFilterFromKey, filterFrom, QString());
     putUnless(json, "order"_L1, order == UsageOrder::Name ? "name"_L1 : "fullest"_L1, "fullest"_L1);
     putUnless(json, "model_limits"_L1, modelLimits, true);
     return json;

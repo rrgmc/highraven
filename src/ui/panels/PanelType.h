@@ -6,6 +6,7 @@
 #include <QJsonObject>
 #include <QList>
 #include <QString>
+#include <QStringList>
 #include <QWidget>
 
 #include <optional>
@@ -41,6 +42,10 @@ struct DashboardPanel {
     QString name; // its title, or the name of its type
     PanelWidget *widget = nullptr;
 };
+
+// The names of panels, so that those with the same one are told apart by their place in the layout:
+// "Sessions (1)" and "Sessions (2)".
+QStringList toldApart(const QStringList &names);
 
 // The content of a cell. The header above it, with the type, the title, the counts and the menu, is
 // the cell's.

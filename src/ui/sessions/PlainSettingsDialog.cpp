@@ -22,8 +22,12 @@ using namespace Qt::StringLiterals;
 
 PlainSettingsDialog::PlainSettingsDialog(const CollectorData &collector,
                                          const SessionFilter &filter, QWidget *parent,
-                                         const std::optional<PanelLook> &look)
-    : QDialog(parent), m_collector(collector), m_filter(filter)
+                                         const std::optional<PanelLook> &look,
+                                         const FilterAround &around, const QString &hint)
+    : QDialog(parent),
+      m_collector(collector),
+      m_filter(filter),
+      m_around(new FilterAroundParts(around, hint, this))
 {
     setWindowTitle(tr("Edit panel"));
     m_content = new QWidget(this);
@@ -32,6 +36,7 @@ PlainSettingsDialog::PlainSettingsDialog(const CollectorData &collector,
     m_column->setSpacing(8);
     if (look) {
         m_look = new PanelLookForm(*look, m_content);
+        m_around->addChoice(m_look);
         m_column->addWidget(m_look);
     }
     m_form = new CardForm(m_content);
@@ -52,14 +57,12 @@ void PlainSettingsDialog::addDashboardSwitch(bool usesDashboardFilter, const QSt
     m_ignoresDashboard =
         addSwitch(tr("Ignore the dashboard's filter"), u"ignoresDashboard"_s, !usesDashboardFilter);
     m_ignoresDashboard->setToolTip(toolTip);
+    m_around->addSwitch(m_ignoresDashboard);
 }
 
-void PlainSettingsDialog::addHint(const QString &text)
+void PlainSettingsDialog::addHint()
 {
-    auto *hint = new QLabel(text, m_content);
-    hint->setWordWrap(true);
-    hint->setForegroundRole(QPalette::PlaceholderText);
-    m_column->addWidget(hint);
+    m_around->addTexts(m_column);
 }
 
 void PlainSettingsDialog::addFilter(const QString &heading,
@@ -74,6 +77,7 @@ void PlainSettingsDialog::addFilter(const QString &heading,
     title->setVisible(isUsed);
     filter->setVisible(isUsed);
     m_filters.push_back(filter);
+    m_around->addOwn(filter);
 }
 
 void PlainSettingsDialog::finish()
@@ -89,10 +93,13 @@ void PlainSettingsDialog::finish()
     QPushButton *clear = buttons->addButton(tr("Clear Filter"), QDialogButtonBox::ResetRole);
     clear->setObjectName(u"clearFilter"_s);
     const auto check = [this, clear] {
-        clear->setEnabled(std::ranges::any_of(
-            m_filters, [](const FilterForm *filter) { return !filter->isEmpty(); }));
+        clear->setEnabled(m_around->isOwn() &&
+                          std::ranges::any_of(m_filters, [](const FilterForm *filter) {
+                              return !filter->isEmpty();
+                          }));
     };
     check();
+    connect(m_around, &FilterAroundParts::changed, this, check);
     for (FilterForm *filter : m_filters) {
         connect(filter, &FilterForm::changed, this, check);
         connect(clear, &QPushButton::clicked, filter, &FilterForm::clear);

@@ -1,0 +1,1 @@
+- windows: `CountsBoard.cpp`, `FilterAround.cpp` and `SessionCounts.cpp` were never compiled with MSVC. Look at `tst_countspanel`, `tst_filterfrom` and `tst_panelsettings`.

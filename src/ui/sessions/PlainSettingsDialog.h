@@ -2,6 +2,7 @@
 
 #include "protocol/SessionFilter.h"
 #include "ui/panels/PanelLook.h"
+#include "ui/sessions/FilterAround.h"
 
 #include <QDialog>
 
@@ -27,24 +28,27 @@ class PlainSettingsDialog : public QDialog
     Q_OBJECT
 
 public:
-    // Without a look there is no title or color to set, as for a panel that is on no dashboard.
+    // `hint` says how the filter is used. Without a look there is no title or color to set, as for
+    // a panel that is on no dashboard.
     PlainSettingsDialog(const CollectorData &collector, const SessionFilter &filter,
-                        QWidget *parent, const std::optional<PanelLook> &look);
+                        QWidget *parent, const std::optional<PanelLook> &look,
+                        const FilterAround &around, const QString &hint);
 
     std::optional<PanelLook> look() const;
 
 protected:
     // What the subclass has goes in in this order, once each: the rows of the form, the switch
-    // about the dashboard's filter, the fields of the filter, and then finish().
+    // about the dashboard's filter, the hint, the fields of the filter, and then finish().
     CardForm *form() const { return m_form; }
     QCheckBox *addSwitch(const QString &text, const QString &name, bool isOn);
     void addDashboardSwitch(bool usesDashboardFilter, const QString &toolTip);
-    void addHint(const QString &text);
+    void addHint();
     void addFilter(const QString &heading, SessionFilter::Field SessionFilter::*field);
     void finish();
 
     void writeTo(SessionFilter &filter) const;
     bool usesDashboardFilter() const;
+    QString filterFrom() const { return m_around->chosen(); }
 
 private:
     const CollectorData &m_collector;
@@ -53,6 +57,7 @@ private:
     QVBoxLayout *m_column = nullptr;
     PanelLookForm *m_look = nullptr;
     CardForm *m_form = nullptr;
+    FilterAroundParts *const m_around;
     QCheckBox *m_ignoresDashboard = nullptr;
     std::vector<FilterForm *> m_filters;
 };

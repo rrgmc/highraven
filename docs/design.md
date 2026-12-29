@@ -472,6 +472,12 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - **Title:** optional. Without one, the header shows only the type and the counts. The tooltip of the filter button names the filter.
 - **Color:** optional, to make a panel stand out: its border is drawn wider in it and its header is tinted with it, in light and dark. Focus and edit mode still draw their own border over it.
 - **Filter:** a form. State, project, machine, account, category and age, plus the agent kind once there is more than one. Each field can include or exclude values. Values of one field are alternatives, fields narrow each other, and an exclusion always wins.
+- **The filter of another panel:** with others on the dashboard, **Filter** above the tabs has their names beside **Its own**. The panel then uses all of that one's filter and follows its changes: the form, the hidden sessions, and whether the dashboard's filter counts. Its own form is off, but kept.
+  - In the file it is `filter_from`, with the ID of the other panel. A copy of the dashboard has the new ID.
+  - When the other panel is deleted, the panel goes by its own filter again. The ID stays, so Undo brings both back.
+  - The other panel can use the filter of a third. A panel whose filter comes from this one is not offered. Panels that go round in a circle, from a file, use their own.
+  - A panel takes only what it can filter by: of a session list's filter, the account usage has the account and the agent.
+- **The dashboard's filter is shown in words** above the form, to read only, while there is one. The line says whether it counts in this panel or is ignored.
 - **Attention and "Marked as"** are for [what I say of a session](#setting-a-session-aside): its level, and the switches that are on. Their values are the collector's list. In the file they are `attention` and `switches`, with the IDs, and an empty text for the default level.
 - **"Right now"** has one value, **Active now**: [something happens in the session](protocol.md#active-now), such as a turn, a subagent, or a task in the background that was heard of in the last 10 minutes. The state "Background" alone does not say so. In the file it is `active`, with `now`. A list with this filter follows the clock, as one with an age does.
 - **Categories are matched by name,** because each collector has its own. When the current collector has no category of that name, the panel says so instead of looking empty.
@@ -495,6 +501,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 | Panel | Shows | Filter | Grouping | Order |
 |---|---|---|---|---|
 | **Session list** | collapsible groups, one line per session with its badges, and an optional summary line | yes | any of category, project, machine, account, status, state (and agent), in any order, or none | status, finishes soonest, last activity, start, or title; the last three either way (newest or oldest first, A to Z or Z to A). The first two have one of the last three as a second order. With any of them, what needs input first or not, and the favorites first or not |
+| [**Session counts**](#session-counts) | how many sessions each group has, as colored boxes | yes | as the session list | that of the groups |
 | [**Session details**](#the-details-in-a-panel) | the details of the session that was selected last in the session lists of the dashboard, or in one of them | that of the lists | none | none |
 | **Activity** | the [activity feed](collector.md#activity): starts, turns, summaries, notices and ends | yes | none | newest first |
 | **Notifications** | the last [notices](collector.md#notifications), with their question: what the collector sent, whichever computer showed it, and not what the watcher says by itself | yes | none | newest first |
@@ -593,6 +600,31 @@ laptop         CPU █████████░░░  81%   Memory ███�
 - **A narrow panel** has the bars below the name, then shorter ones, then "RAM" in place of "Memory" and none.
 - **Its settings** are a filter by machine, and whether the dashboard's filter counts. Of that one and of the quick filters, only the machine counts.
 - **A computer that never sent anything** is not in the list. With none, the panel says why.
+
+### Session counts
+
+A panel (`SessionCountsPanel`) that counts the sessions of each group and lists none of them. It has the filter and the groups of a session list. At first it groups by project, then by agent state.
+
+```text
+example/shop  7
+┌───────────────┐ ┌───────────────┐ ┌───────────────┐
+│ 2             │ │ 4             │ │ 1             │
+│ Needs input   │ │ Working       │ │ Idle          │
+└───────────────┘ └───────────────┘ └───────────────┘
+```
+
+- **The innermost groups are the boxes.** The groups around them are headings, with their totals. With one level there are only boxes, and without groups one box with all sessions.
+- **Show as,** in the settings and in the panel's menu, has four views (`view`):
+  - **Large boxes** (`boxes`, the first choice): the boxes are under the name of their group.
+  - **Compact lines** (`lines`): small boxes beside the name, or under it in a narrow panel.
+  - **Cards** (`cards`): a card for each group, side by side, with its boxes in it.
+  - **Table** (`table`): a line for each group and a column for each innermost one. A dot means none. More columns than fit are scrolled to.
+- **Every view uses the whole width.** The boxes of a group are as wide as each other. Those that do not fit go on more lines. `linesFor` and `placeIn` in `CountsBoard.cpp` decide it for all views.
+- **The text in the boxes** is at the left, or in the middle with **Center the text in the boxes** (`centered`). The numbers of a table always are in the middle.
+- **The colors** are those that the groups have in a session list where each has its own, also the one chosen with **Group Color**.
+- **A box keeps its place** when one of its sessions needs input. A session list puts such a group first, but here the numbers would jump around.
+- **The tooltip** of a box or a heading names its groups, and says how many sessions need input or may be stuck.
+- **A group's menu** has its color, the look of its pill, and the default category of a project.
 
 ### A session's line
 
