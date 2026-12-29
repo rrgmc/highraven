@@ -221,8 +221,7 @@ private slots:
     // As in the pills. The full names are in the tooltips.
     void shortNamesOfProjects()
     {
-        live->board().setLook(
-            {"project", "example/shop", {.shows = PillLook::Shows::Text, .text = "Web"}});
+        live->board().setLook({"project", "example/shop", {{}, PillLook::Shows::Text, "Web"}});
         startCounts({{"group", QJsonArray{"project"}}});
         QTRY_COMPARE(namesOf(Shape::Box), (QStringList{"site 1", "Web 2"}));
         QVERIFY(itemNamed("example/shop: 2 sessions"));

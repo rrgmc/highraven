@@ -471,8 +471,8 @@ private slots:
         QCOMPARE(selected(), QStringList{"Third"});
         QCOMPARE(focused(), column("Third"));
         QStringList sizes;
-        for (const QStringList &one : shown())
-            sizes << one.first() + ' ' + QString::number(one.size());
+        for (const QStringList &inColumn : shown())
+            sizes << inColumn.first() + ' ' + QString::number(inColumn.size());
         QVERIFY2(sizes.contains("shop 63"), qPrintable(sizes.join(u'\n')));
     }
 
