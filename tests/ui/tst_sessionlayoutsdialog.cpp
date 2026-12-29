@@ -483,7 +483,7 @@ private slots:
 
         dialog->resize(1000, 600);
         QCoreApplication::processEvents();
-        auto *last = find<QCheckBox>("workingTime");
+        auto *last = find<QCheckBox>("equalHeights");
         page->ensureWidgetVisible(last);
         QCOMPARE(last->visibleRegion().boundingRect(), last->rect());
         QVERIFY(preview()->height() >= 300);

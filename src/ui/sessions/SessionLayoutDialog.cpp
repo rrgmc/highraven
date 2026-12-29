@@ -173,12 +173,10 @@ QWidget *SessionLayoutDialog::makeChoices()
                      {tr("Hidden"), Context::Hidden}})
         ->setToolTip(tr("How full the context window is. The tooltip in the list has the tokens."));
 
-    addGroup(tr("Also show"));
+    addGroup(tr("Rows"));
     addSwitch(tr("Summary"), u"summaries"_s, &SessionLook::summary);
     addSwitch(tr("Last activity"), u"lastActivity"_s, &SessionLook::lastActivity);
     addSwitch(tr("Working time"), u"workingTime"_s, &SessionLook::workingTime);
-
-    addGroup(tr("Rows"));
     addSwitch(tr("Same height for all sessions"), u"equalHeights"_s, &SessionLook::equalHeights)
         ->setToolTip(tr("Every session in a list is as high as the highest one. The lines of "
                         "branches do not count for that, so a session with many of them can be "
