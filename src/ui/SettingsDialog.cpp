@@ -193,11 +193,6 @@ void SettingsDialog::addSessionLists(SettingsPage &page)
                                                                 {tr("Medium"), Spacing::Medium},
                                                                 {tr("Large"), Spacing::Wide}},
                        rows.spacing);
-    m_equalHeights = card->addSwitch(u"equalHeights"_s, tr("Same height for all sessions"),
-                                     rows.equalHeights);
-    m_equalHeights->setToolTip(tr("Every session in a list is as high as the highest one. The "
-                                  "lines of branches do not count for that, so a session with "
-                                  "many of them can be higher."));
     m_stripes = card->addSwitch(u"stripes"_s, tr("Shade every other session"), rows.stripes);
     m_edges = card->addSwitch(u"edges"_s, tr("Colored bar on sessions that need you"), rows.edges);
     m_edges->setToolTip(tr("The bar at the left of a session that needs input, stopped with an "
@@ -472,8 +467,7 @@ QString SettingsDialog::apply()
         set.setRows({.highlight = RowsLook::Highlight(m_highlight->currentData().toInt()),
                      .spacing = RowsLook::Spacing(m_spacing->currentData().toInt()),
                      .stripes = m_stripes->isChecked(),
-                     .edges = m_edges->isChecked(),
-                     .equalHeights = m_equalHeights->isChecked()});
+                     .edges = m_edges->isChecked()});
         // Those that cannot be written count until the program ends, and it says why.
         if (set != layouts.set())
             layouts.change(set);

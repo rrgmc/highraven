@@ -124,7 +124,6 @@ void forEachChoice(auto &look, Visit visit)
         visit("spacing"_L1, look.spacing);
         visit("stripes"_L1, look.stripes);
         visit("edges"_L1, look.edges);
-        visit("equal_heights"_L1, look.equalHeights);
     } else {
         visit("state"_L1, look.state);
         visit("status"_L1, look.status);
@@ -142,6 +141,7 @@ void forEachChoice(auto &look, Visit visit)
         visit("summary"_L1, look.summary);
         visit("last_activity"_L1, look.lastActivity);
         visit("working_time"_L1, look.workingTime);
+        visit("equal_heights"_L1, look.equalHeights);
     }
 }
 

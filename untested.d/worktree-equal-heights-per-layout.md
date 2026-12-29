@@ -1,0 +1,1 @@
+- windows: the changes in `SessionLook.cpp`, `SettingsDialog.cpp`, `SessionDelegate.cpp` and `SessionLayoutDialog.cpp` were never compiled with MSVC. Look at `tst_sessionrows`, `tst_listcolors`, `tst_sessionlayouts` and `tst_sessionlayoutsdialog`.
