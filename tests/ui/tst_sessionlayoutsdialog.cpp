@@ -278,6 +278,10 @@ private slots:
         const auto boxes = choices()->findChildren<QComboBox *>();
         QCOMPARE(boxes.size(), 8);
         for (QComboBox *box : boxes) {
+            // A label for either of the state and the status is a label for both.
+            const bool isStatus = box->objectName() == QStringLiteral("statusLook");
+            if (isStatus)
+                find<QComboBox>("stateLook")->setCurrentIndex(1);
             QStringList seen;
             for (int i = 0; i < box->count(); ++i) {
                 box->setCurrentIndex(i);
@@ -285,6 +289,8 @@ private slots:
             }
             QVERIFY2(seen.removeDuplicates() == 0, qPrintable(box->objectName()));
             box->setCurrentIndex(0);
+            if (isStatus)
+                find<QComboBox>("stateLook")->setCurrentIndex(0);
         }
         for (const auto &[pill, choice] : pillChoices) {
             QStringList seen;
@@ -412,8 +418,8 @@ private slots:
             }
         }
         QCOMPARE(pulls, 9);
-        for (const char *text : {"Needs input", "Working", "PR blocked", "Error", "3/6", "conflict",
-                                 "changes requested"})
+        for (const char *text :
+             {"Needs you", "Working", "Finished", "Failed", "3/6", "conflict", "changes requested"})
             QVERIFY2(all.contains(text), text);
         // Neither key does what it does in a real list.
         QTest::keyClick(preview(), Qt::Key_Down);

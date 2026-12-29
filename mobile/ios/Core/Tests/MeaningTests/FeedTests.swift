@@ -88,12 +88,12 @@ import Testing
 
     @Test func theStateOfALine() {
         let done = changed(Activity()) { ($0.state, $0.from) = (.finished, .working) }
-        #expect(Texts.feed(done, worked: nil, in: .gmt) == "Idle")
-        #expect(Texts.feed(done, worked: 120, in: .gmt) == "Idle after 2 min")
+        #expect(Texts.feed(done, worked: nil, in: .gmt) == "Finished")
+        #expect(Texts.feed(done, worked: 120, in: .gmt) == "Finished after 2 min")
         let quiet = changed(done) { ($0.from, $0.detail) = (.background, "quiet") }
-        #expect(Texts.feed(quiet, worked: 120, in: .gmt) == "Idle: its work in the background went quiet")
+        #expect(Texts.feed(quiet, worked: 120, in: .gmt) == "Finished: its work in the background went quiet")
         // What asks for me stands alone in its badge.
-        #expect(Texts.feed(changed(done) { $0.state = .needsInput }, worked: 120, in: .gmt) == "Needs input")
+        #expect(Texts.feed(changed(done) { $0.state = .needsInput }, worked: 120, in: .gmt) == "Needs you")
         #expect(Texts.feed(changed(Activity()) { $0.kind = .stuck }, worked: nil, in: .gmt) == "Possibly stuck")
     }
 

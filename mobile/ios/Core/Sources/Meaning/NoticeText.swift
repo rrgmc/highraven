@@ -116,11 +116,11 @@ func isSameMatter(_ kind: String, _ other: String) -> Bool {
 /// is archived or gone. What only tells of something that happened is never over by itself.
 public func isSettled(_ kind: String, _ session: Session?) -> Bool {
     guard let session else { return true }
-    func isNoMore(_ what: StatusKind) -> Bool {
-        switch session.status.kind {
-        // A question comes before a pull request, which may be as it was behind it.
-        case what, .needsYou, .setAside, .unknown: false
-        default: session.statusAfterWork?.kind != what
+    func isNoMore(_ what: WorkKind) -> Bool {
+        switch session.state {
+        // It says nothing of its work without a pull request while it asks something.
+        case .needsInput, .error, .unknown: false
+        default: session.work?.kind != what
         }
     }
     // I put off what it waits for, or its level leaves it out: it notifies again when it may need me for

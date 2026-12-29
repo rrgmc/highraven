@@ -107,10 +107,9 @@ AttentionTable AttentionTable::builtIn()
     table.switches = {
         {.choice = {.id = u"ongoing"_s,
                     .name = u"Ongoing"_s,
-                    .about = u"Stays on the board, and a merge does not finish it."_s,
+                    .about = u"Stays on the board, as its work has no end."_s,
                     .icon = u"lucide:infinity"_s},
-         .isKept = true,
-         .isMergeNews = true},
+         .isKept = true},
         {.choice = {.id = u"favorite"_s,
                     .name = u"Favorite"_s,
                     .about = u"Stays on the board. A filter can show only your favorites."_s,

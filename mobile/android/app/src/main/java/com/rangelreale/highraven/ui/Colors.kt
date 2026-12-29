@@ -17,7 +17,6 @@ import com.rangelreale.highraven.meaning.PullWait
 import com.rangelreale.highraven.meaning.RowGround
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionState
-import com.rangelreale.highraven.meaning.SessionStatus
 import com.rangelreale.highraven.meaning.StatusKind
 import com.rangelreale.highraven.meaning.TagStatus
 import com.rangelreale.highraven.meaning.isLeftOut
@@ -34,12 +33,13 @@ internal enum class Tone(private val light: Shades, private val dark: Shades) {
     Good(Shades(0xFF15803D, 0xFFDCFCE7, 0xFF166534), Shades(0xFF4ADE80, 0xFF14532D, 0xFFBBF7D0)),
     Busy(Shades(0xFF2563EB, 0xFFDBEAFE, 0xFF1E40AF), Shades(0xFF60A5FA, 0xFF1E3A8A, 0xFFBFDBFE)),
 
-    /** Goes on without the session: in the background, or on a forge. */
+    /** Goes on after the turn, in the background. */
     Elsewhere(Shades(0xFF0F766E, 0xFFCCFBF1, 0xFF115E59), Shades(0xFF2DD4BF, 0xFF134E4A, 0xFF99F6E4)),
     Merged(Shades(0xFF9333EA, 0xFFF3E8FF, 0xFF6B21A8), Shades(0xFFC084FC, 0xFF581C87, 0xFFE9D5FF)),
 
-    /** Work without a pull request. */
-    NotLanded(Shades(0xFFA16207, 0xFFFEF9C3, 0xFF713F12), Shades(0xFFFACC15, 0xFF713F12, 0xFFFEF08A)),
+    /** Waits for CI, and then goes on by itself. */
+    Waiting(Shades(0xFF9333EA, 0xFFF3E8FF, 0xFF6B21A8), Shades(0xFFC084FC, 0xFF581C87, 0xFFE9D5FF)),
+
     Neutral(Shades(0xFF71717A, 0xFFE4E4E7, 0xFF3F3F46), Shades(0xFFA1A1AA, 0xFF3F3F46, 0xFFE4E4E7)),
     ;
 
@@ -62,31 +62,26 @@ internal fun toneOf(state: SessionState): Tone = when (state) {
     SessionState.Working -> Tone.Busy
     SessionState.Background -> Tone.Elsewhere
     SessionState.Error -> Tone.Bad
-    SessionState.Finished, SessionState.Idle, SessionState.Ended, SessionState.Unknown -> Tone.Neutral
+    SessionState.Finished -> Tone.Good
+    SessionState.Idle, SessionState.Ended, SessionState.Unknown -> Tone.Neutral
 }
 
 internal fun toneOf(kind: StatusKind): Tone = when (kind) {
     StatusKind.NeedsYou -> Tone.Attention
-    StatusKind.PullBlocked -> Tone.Bad
-    StatusKind.ReadyToMerge, StatusKind.YourTurn -> Tone.Good
-    StatusKind.NotLanded -> Tone.NotLanded
-    // It is done, as a merged one is.
-    StatusKind.ReadyToArchive, StatusKind.Merged -> Tone.Merged
-    StatusKind.Waiting -> Tone.Elsewhere
+    StatusKind.Failed -> Tone.Bad
     StatusKind.Working -> Tone.Busy
+    StatusKind.Background -> Tone.Elsewhere
+    StatusKind.Waiting -> Tone.Waiting
+    StatusKind.Finished -> Tone.Good
     // One that is set aside is not to stand out.
     StatusKind.SetAside, StatusKind.Idle, StatusKind.Ended, StatusKind.Unknown -> Tone.Neutral
 }
 
-/** Of its status, or of its state where the status has several. */
 internal fun toneOf(session: Session): Tone = when (session.status.kind) {
     // One whose level leaves out what it waits for is not to stand out.
-    StatusKind.NeedsYou -> if (session.isLeftOut) Tone.Neutral else toneOf(session.state)
-    StatusKind.Working -> toneOf(session.state)
+    StatusKind.NeedsYou, StatusKind.Failed -> if (session.isLeftOut) Tone.Neutral else toneOf(session.status.kind)
     else -> toneOf(session.status.kind)
 }
-
-internal fun toneOf(status: SessionStatus): Tone = toneOf(status.kind)
 
 internal fun toneOf(pull: PullStatus): Tone = when {
     pull.isOpen -> if (pull.isDraft) Tone.Neutral else Tone.Good

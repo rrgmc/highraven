@@ -59,7 +59,6 @@ import com.rangelreale.highraven.meaning.ReportSchedule
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionState
 import com.rangelreale.highraven.meaning.ShownProgress
-import com.rangelreale.highraven.meaning.StatusKind
 import com.rangelreale.highraven.meaning.Subagents
 import com.rangelreale.highraven.meaning.SummarySource
 import com.rangelreale.highraven.meaning.TagStatus
@@ -205,9 +204,8 @@ private fun Header(session: Session, now: Instant) {
         }
         BadgeLine {
             StatusBadge(session)
-            // What its agent reported, where the status says something else.
-            if (Texts.state(session) != Texts.badge(session)) Badge(Texts.state(session), if (session.isLeftOut) Tone.Neutral else toneOf(session.state))
-            session.statusAfterWork?.let { AfterWorkBadge(it) }
+            // What its agent reported, for one that I set aside.
+            if (session.isSetAside) Badge(Texts.state(session), if (session.isLeftOut) Tone.Neutral else toneOf(session.state))
             AttentionBadges(session)
             if (session.category.id != 0L) CategoryMark(session.category.name, session.category.color)
         }
@@ -218,19 +216,8 @@ private fun Header(session: Session, now: Instant) {
             background.takeIf { session.state == SessionState.Background && it.isNotEmpty() },
         )
         if (lines.isNotEmpty()) SmallText(lines.joinToString(" · "), maxLines = 3)
-        val reason = troubleText(session.status) ?: Texts.reason(session.status).takeIf { it.isNotEmpty() }
-        if (reason != null) Text(reason, style = MaterialTheme.typography.bodyMedium)
-        session.statusAfterWork?.let { after ->
-            troubleText(after)?.let {
-                val text = when {
-                    session.status.kind == StatusKind.NeedsYou || session.isSetAside -> stringResource(R.string.after_work_waits, it)
-                    // It asks for nothing, so it is not said to need me.
-                    after.kind == StatusKind.YourTurn -> it
-                    else -> stringResource(R.string.after_work_text, it)
-                }
-                SmallText(text, maxLines = Int.MAX_VALUE)
-            }
-        }
+        // How its work stands is no part of the status, so only what it left is said here.
+        session.work?.takeIf { it.isLeft }?.let { troubleText(it) }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
         if (session.isStuck) {
             val text = session.lastEventAt?.let { stringResource(R.string.stuck_since, momentText(it, now)) }
                 ?: stringResource(R.string.stuck_text)

@@ -1,7 +1,7 @@
 #include "protocol/NoticeRules.h"
 
 #include "protocol/Rules.h"
-#include "protocol/SessionStatus.h"
+#include "protocol/WorkStatus.h"
 
 #include <QJsonObject>
 

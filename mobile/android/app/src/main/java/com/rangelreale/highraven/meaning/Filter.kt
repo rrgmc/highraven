@@ -8,7 +8,6 @@ import kotlinx.serialization.json.buildJsonObject
 /** Which sessions a view shows (docs/design.md, "Panel settings"). Each field narrows the others. */
 data class SessionFilter(
     val state: Field = Field(),
-    /** The status, never the second one. */
     val status: Field = Field(),
     val project: Field = Field(),
     val machine: Field = Field(),
@@ -66,8 +65,6 @@ data class SessionFilter(
     private fun matchesState(session: Session): Boolean = when {
         // It is not in a list of only what needs me.
         session.isLeftOut && state.asksOnlyFor(SessionState.NeedsInput.wire, SessionState.Error.wire) -> false
-        // Finished and idle read as one, so a value of either takes both.
-        session.state.asSeen == SessionState.Idle -> state.matches(SessionState.Idle.wire, SessionState.Finished.wire)
         else -> state.matches(session.state.wire)
     }
 
@@ -77,14 +74,13 @@ data class SessionFilter(
      */
     private fun matchesStatus(session: Session): Boolean {
         val kind = session.status.kind
-        val needsYou = StatusKind.NeedsYou.wire
-        val isOnlyForMe = status.asksOnlyFor(needsYou)
+        val isOnlyForMe = status.asksOnlyFor(StatusKind.NeedsYou.wire, StatusKind.Failed.wire)
         // Its level leaves out what it waits for, and its status still says so.
-        if (kind == StatusKind.NeedsYou && session.isLeftOut && isOnlyForMe) return false
+        if ((kind == StatusKind.NeedsYou || kind == StatusKind.Failed) && session.isLeftOut && isOnlyForMe) return false
         if (status.matches(kind.wire)) return true
         return kind == StatusKind.SetAside &&
             status.exclude.none { it.equals(kind.wire, ignoreCase = true) } &&
-            !isOnlyForMe && status.matches(needsYou)
+            !isOnlyForMe && status.matches(statusOf(session).wire)
     }
 
     private val fields: Map<String, Field>

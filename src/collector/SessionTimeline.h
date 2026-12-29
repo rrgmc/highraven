@@ -45,7 +45,7 @@ public:
         QString pull;                   // the URL of one that it linked
         QString repo;                   // of the tag
         QString tag;
-        SessionStatus status; // of a notice
+        WorkStatus status; // of a notice
     };
 
     // How the session was at some moment.

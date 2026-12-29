@@ -75,7 +75,7 @@ section.night { padding-top: 24px; }
 .input { background: light-dark(#fce8d2, #5e3a0c); color: light-dark(#8f4700, #ffc27a); }
 .error { background: light-dark(#fbdada, #641d1d); color: light-dark(#a31313, #ffb3b3); }
 .work { background: light-dark(#dbe6ff, #1d3a80); color: light-dark(#1a45b0, #b5ccff); }
-.merged { background: light-dark(#ecdffb, #4a2470); color: light-dark(#6420a8, #dfc2ff); }
+.done { background: light-dark(#d5f2de, #14492a); color: light-dark(#14602f, #b0efc5); }
 
 .split { display: grid; grid-template-columns: 5fr 7fr; gap: clamp(28px, 5vw, 72px); align-items: center; }
 .split ul, .points { padding-left: 20px; }

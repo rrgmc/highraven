@@ -206,9 +206,8 @@ Session failed(Time now)
 
 SessionPointer known(Session session, Time now)
 {
-    SessionStatuses statuses = statusesOf(session, now, 1min);
-    session.status = statuses.status;
-    session.statusAfterWork = std::move(statuses.afterWork);
+    session.status = statusOf(session);
+    session.work = workOf(session, now, 1min);
     return std::make_shared<const KnownSession>(KnownSession{std::move(session), now});
 }
 

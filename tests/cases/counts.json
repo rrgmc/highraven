@@ -22,7 +22,7 @@
         "needs_input": 1,
         "groups": [
           {"group": "project", "value": "Apple", "label": "Apple", "path": "project=Apple", "count": 2, "list": [{"group": "state", "value": "working", "label": "Working", "path": "project=Apple/state=working", "count": 2}]},
-          {"group": "project", "value": "zoo", "label": "zoo", "path": "project=zoo", "count": 2, "needs_input": 1, "list": [{"group": "state", "value": "needs_input", "label": "Needs input", "path": "project=zoo/state=needs_input", "count": 1, "needs_input": 1}, {"group": "state", "value": "working", "label": "Working", "path": "project=zoo/state=working", "count": 1}]},
+          {"group": "project", "value": "zoo", "label": "zoo", "path": "project=zoo", "count": 2, "needs_input": 1, "list": [{"group": "state", "value": "needs_input", "label": "Needs you", "path": "project=zoo/state=needs_input", "count": 1, "needs_input": 1}, {"group": "state", "value": "working", "label": "Working", "path": "project=zoo/state=working", "count": 1}]},
           {"group": "project", "value": "", "label": "(no project)", "path": "project=", "count": 1, "list": [{"group": "state", "value": "working", "label": "Working", "path": "project=/state=working", "count": 1}]}
         ],
         "columns": ["needs_input", "working"]

@@ -4,12 +4,15 @@ import Testing
 
 /// The same examples as those of Android, in SettledTest.kt.
 @Suite struct SettledTests {
-    private func session(_ state: SessionState, _ status: StatusKind = .unknown, after: StatusKind? = nil) -> Session {
-        changed(Session(id: "claude:1")) {
-            $0.state = state
-            $0.status = SessionStatus(status)
-            $0.statusAfterWork = after.map { SessionStatus($0) }
+    private func session(_ state: SessionState, _ work: WorkKind? = nil) -> Session {
+        // The status that it has when the collector says none.
+        changed(Session(json: ["id": .text("claude:1"), "state": .text(state.rawValue)])) {
+            $0.work = work.map { WorkStatus($0) }
         }
+    }
+
+    private func aside(_ state: SessionState) -> Session {
+        changed(session(state)) { $0.status = SessionStatus(.setAside) }
     }
 
     @Test(arguments: ["needs_input", "all_merged", "from_the_future"])
@@ -33,25 +36,26 @@ import Testing
     }
 
     @Test(arguments: [
-        ("ci_failed", StatusKind.pullBlocked), ("pr_blocked", .pullBlocked), ("ready_to_merge", .readyToMerge),
+        ("ci_failed", WorkKind.pullBlocked), ("pr_blocked", .pullBlocked), ("ready_to_merge", .readyToMerge),
         ("not_landed", .notLanded),
     ])
-    func aPullRequestIsSettledOnceItsTroubleIsNoStatusAnyMore(_ kind: String, _ status: StatusKind) {
-        #expect(!isSettled(kind, session(.finished, status)))
+    func aPullRequestIsSettledOnceItsTroubleIsOver(_ kind: String, _ work: WorkKind) {
+        #expect(!isSettled(kind, session(.finished, work)))
         // Still there beside the work, or behind a question.
-        #expect(!isSettled(kind, session(.working, .working, after: status)))
-        #expect(!isSettled(kind, session(.needsInput, .needsYou)))
-        #expect(!isSettled(kind, session(.finished)))
+        #expect(!isSettled(kind, session(.working, work)))
+        #expect(!isSettled(kind, session(.needsInput)))
+        #expect(!isSettled(kind, session(.unknown)))
+        #expect(isSettled(kind, session(.finished)))
         #expect(isSettled(kind, session(.finished, .merged)))
-        #expect(isSettled(kind, session(.working, .working)))
+        #expect(isSettled(kind, session(.working)))
     }
 
     /// I put off what it waits for. A pull request has nothing to do with that.
     @Test func settingAsideSettlesTheWait() {
-        let asks = session(.needsInput, .setAside)
+        let asks = aside(.needsInput)
         for kind in ["needs_input", "may_need_input"] { #expect(isSettled(kind, asks)) }
-        #expect(isSettled("error", session(.error, .setAside)))
-        #expect(isSettled("stuck", changed(session(.working, .setAside)) { $0.isStuck = true }))
+        #expect(isSettled("error", aside(.error)))
+        #expect(isSettled("stuck", changed(aside(.working)) { $0.isStuck = true }))
         for kind in ["pr_blocked", "ready_to_merge", "pr_merged"] { #expect(!isSettled(kind, asks)) }
     }
 
@@ -59,22 +63,23 @@ import Testing
     @Test func aLevelThatLeavesItOutSettlesTheWait() {
         for (state, kind) in [(SessionState.needsInput, "needs_input"), (.error, "error"), (.working, "stuck")] {
             func one(counts: Bool) -> Session {
-                changed(session(state, .needsYou)) {
+                changed(session(state)) {
                     $0.isStuck = kind == "stuck"
                     $0.attention = SessionAttention(level: "later_on", counts: counts)
                 }
             }
             #expect(isSettled(kind, one(counts: false)) && !isSettled(kind, one(counts: true)), "\(kind)")
-            for other in ["pr_blocked", "ready_to_merge", "turn_finished"] {
-                #expect(!isSettled(other, one(counts: false)), "\(other)")
+            #expect(!isSettled("turn_finished", one(counts: false)))
+            for (other, work) in [("pr_blocked", WorkKind.pullBlocked), ("ready_to_merge", .readyToMerge)] {
+                #expect(!isSettled(other, changed(one(counts: false)) { $0.work = WorkStatus(work) }), "\(other)")
             }
         }
     }
 
     @Test(arguments: ["pr_merged", "all_merged", "turn_finished", "from_the_future"])
     func whatOnlyHappenedStays(_ kind: String) {
-        #expect(!isSettled(kind, session(.ended, .ended)))
-        #expect(!isSettled(kind, session(.working, .working)))
+        #expect(!isSettled(kind, session(.ended)))
+        #expect(!isSettled(kind, session(.working)))
     }
 
     @Test func everyKindHasAHeading() {

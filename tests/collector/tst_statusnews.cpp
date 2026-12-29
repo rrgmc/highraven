@@ -5,7 +5,7 @@ using namespace highraven::testing;
 using namespace Qt::StringLiterals;
 using namespace std::chrono_literals;
 
-// The notices about a session's status.
+// The notices about how a session's work stands.
 class StatusNewsTest : public QObject
 {
     Q_OBJECT
@@ -13,7 +13,7 @@ class StatusNewsTest : public QObject
 private slots:
     void init();
     void tellsThatAllIsMergedOnce();
-    void tellsOfTheMergeBehindAnOfferToArchive();
+    void anOfferToArchiveIsNoNews();
     void waitsForTheTurnToEnd();
     void waitsForAllOfThem();
     void holdsForAWhile();
@@ -40,6 +40,10 @@ private:
     // A minute at a time, as the collector ticks.
     void pass(std::chrono::minutes time);
     QStringList kinds() const;
+    using Status = SessionStatus::Kind;
+    using Work = WorkStatus::Kind;
+    Status status(const Script &script) const;
+    Work work(const Script &script) const; // Unknown for none
 
     std::unique_ptr<ForgeRig> m_rig;
 };
@@ -77,6 +81,16 @@ void StatusNewsTest::pass(std::chrono::minutes time)
     }
 }
 
+StatusNewsTest::Status StatusNewsTest::status(const Script &script) const
+{
+    return m_rig->board->session(script.key()).status.kind;
+}
+
+StatusNewsTest::Work StatusNewsTest::work(const Script &script) const
+{
+    return m_rig->board->session(script.key()).work.value_or(WorkStatus()).kind;
+}
+
 QStringList StatusNewsTest::kinds() const
 {
     QStringList kinds;
@@ -86,7 +100,7 @@ QStringList StatusNewsTest::kinds() const
     return kinds;
 }
 
-void StatusNewsTest::tellsOfTheMergeBehindAnOfferToArchive()
+void StatusNewsTest::anOfferToArchiveIsNoNews()
 {
     Script s(u"s1"_s);
     makeAPull(s);
@@ -95,7 +109,7 @@ void StatusNewsTest::tellsOfTheMergeBehindAnOfferToArchive()
     offer.offersArchive = true;
     m_rig->board->apply({offer});
     pass(3min);
-    QCOMPARE(m_rig->board->session(s.key()).status.kind, SessionStatus::Kind::ReadyToArchive);
+    QCOMPARE(status(s), Status::Finished);
     QCOMPARE(kinds(), QStringList{u"all_merged"_s});
 
     // The same merge without the offer is no other news, nor is an offer with no merge.
@@ -103,7 +117,7 @@ void StatusNewsTest::tellsOfTheMergeBehindAnOfferToArchive()
     pass(1min);
     end(s);
     pass(3min);
-    QCOMPARE(m_rig->board->session(s.key()).status.kind, SessionStatus::Kind::Merged);
+    QCOMPARE(work(s), Work::Merged);
     QCOMPARE(kinds().size(), 1);
     // Any agent can make one.
     Script other(u"s2"_s);
@@ -114,7 +128,7 @@ void StatusNewsTest::tellsOfTheMergeBehindAnOfferToArchive()
     pass(5min);
     const Session ofCodex = m_rig->board->session(offer.sessionKey());
     QCOMPARE(ofCodex.agent, u"codex"_s);
-    QCOMPARE(ofCodex.status.kind, SessionStatus::Kind::ReadyToArchive);
+    QVERIFY(ofCodex.offersArchive && !ofCodex.work);
     QCOMPARE(kinds().size(), 1);
 }
 
@@ -128,7 +142,7 @@ void StatusNewsTest::tellsThatAllIsMergedOnce()
     QCOMPARE(notices.size(), 1);
     QCOMPARE(notices.first().kind, u"all_merged"_s);
     QCOMPARE(notices.first().sessionId, s.key());
-    QCOMPARE(notices.first().status.kind, SessionStatus::Kind::Merged);
+    QCOMPARE(notices.first().status.kind, Work::Merged);
     QCOMPARE(notices.first().status.pull, kFixUrl);
     QVERIFY(!notices.first().waitEventId.isEmpty());
     const Activity entry = m_rig->board->history(s.key(), {}, 10).page.entries.first();
@@ -205,7 +219,7 @@ void StatusNewsTest::holdsForAWhile()
     merge();
     m_rig->itemsAfter(1min);
     m_rig->board->tick();
-    QCOMPARE(m_rig->board->session(s.key()).status.kind, SessionStatus::Kind::Merged);
+    QCOMPARE(work(s), Work::Merged);
     QCOMPARE(kinds(), QStringList());
     m_rig->pass(59s);
     m_rig->board->tick();
@@ -242,7 +256,7 @@ void StatusNewsTest::isSilentOfAMergeFromBeforeTheEnd()
     m_rig->pass(1s);
     m_rig->board->apply({s.event(EventType::SessionEnd, m_rig->board.time())});
     pass(5min);
-    QCOMPARE(m_rig->board->session(s.key()).status.kind, SessionStatus::Kind::Merged);
+    QCOMPARE(work(s), Work::Merged);
     QCOMPARE(kinds(), before);
     // Nor when it comes back, or after a restart.
     m_rig->reopen();
@@ -250,7 +264,7 @@ void StatusNewsTest::isSilentOfAMergeFromBeforeTheEnd()
     m_rig->pass(1s);
     end(s);
     pass(3min);
-    QCOMPARE(m_rig->board->session(s.key()).status.kind, SessionStatus::Kind::Merged);
+    QCOMPARE(work(s), Work::Merged);
     QCOMPARE(kinds(), before);
 }
 
@@ -274,7 +288,7 @@ void StatusNewsTest::tellsOfAConflict()
     m_rig->shop().pulls[12].mergeable = u"CONFLICTING"_s;
     pass(3min);
     QCOMPARE(kinds(), QStringList{u"pr_blocked"_s});
-    QCOMPARE(m_rig->board->noticesAfter(0).first().status.reason, SessionStatus::Reason::Conflict);
+    QCOMPARE(m_rig->board->noticesAfter(0).first().status.reason, WorkStatus::Reason::Conflict);
     // Not again for the same commit, but for the next one.
     m_rig->shop().pulls[12].mergeable = u"MERGEABLE"_s;
     pass(5min);
@@ -295,8 +309,8 @@ void StatusNewsTest::tellsNothingOfATroubleMendedAtWork()
     m_rig->shop().pulls[12].mergeable = u"CONFLICTING"_s;
     pass(5min);
     Session session = m_rig->board->session(s.key());
-    QCOMPARE(session.status.kind, SessionStatus::Kind::Working);
-    QCOMPARE(session.statusAfterWork->kind, SessionStatus::Kind::PullBlocked);
+    QCOMPARE(session.status.kind, Status::Working);
+    QCOMPARE(session.work->kind, Work::PullBlocked);
     QCOMPARE(kinds(), QStringList());
     // It mends it, pushes, and stops while the checks run.
     m_rig->shop().pulls[12].mergeable = u"MERGEABLE"_s;
@@ -305,11 +319,11 @@ void StatusNewsTest::tellsNothingOfATroubleMendedAtWork()
     m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kNextSha)});
     end(s);
     pass(5min);
-    QCOMPARE(m_rig->board->session(s.key()).status.kind, SessionStatus::Kind::Waiting);
+    QCOMPARE(work(s), Work::Unknown);
     QCOMPARE(kinds(), QStringList());
 }
 
-// Told once, 15 s after it became the status, and not again after a restart.
+// Told once, 15 s after it was left, and not again after a restart.
 void StatusNewsTest::tellsOfATroubleLeftOnce()
 {
     Script s(u"s1"_s);
@@ -323,15 +337,15 @@ void StatusNewsTest::tellsOfATroubleLeftOnce()
     const auto at = [&](std::chrono::milliseconds after) {
         m_rig->board.setTime(stopped + after);
         m_rig->board->tick();
-        return m_rig->board->session(s.key()).status.kind;
+        return m_rig->board->session(s.key()).work->isLeft;
     };
-    QCOMPARE(at(59s), SessionStatus::Kind::Idle);
-    QCOMPARE(at(60s), SessionStatus::Kind::PullBlocked);
-    QCOMPARE(at(74s), SessionStatus::Kind::PullBlocked);
+    QVERIFY(!at(59s));
+    QVERIFY(at(60s));
+    QVERIFY(at(74s));
     QCOMPARE(kinds(), QStringList());
     at(75s);
     QCOMPARE(kinds(), QStringList{u"pr_blocked"_s});
-    QCOMPARE(m_rig->board->noticesAfter(0).first().status.reason, SessionStatus::Reason::Conflict);
+    QCOMPARE(m_rig->board->noticesAfter(0).first().status.reason, WorkStatus::Reason::Conflict);
     m_rig->reopen();
     pass(5min);
     QCOMPARE(kinds(), QStringList{u"pr_blocked"_s});
@@ -360,19 +374,19 @@ void StatusNewsTest::tellsOfWorkWithoutAPull()
     QCOMPARE(kinds(), QStringList()); // the branch is as it was made
     m_rig->work(s, {ForgeRig::repo(kShop, u"new"_s, kNextSha)});
     end(s);
-    // It rests for 30 minutes first, and is told of as soon as it is the status.
+    // It rests for 30 minutes first, and is told of as soon as it is left.
     pass(29min);
     QCOMPARE(kinds(), QStringList());
-    QCOMPARE(m_rig->board->session(s.key()).status.kind, SessionStatus::Kind::Idle);
+    QCOMPARE(work(s), Work::Unknown);
     pass(3min);
-    QCOMPARE(m_rig->board->session(s.key()).status.kind, SessionStatus::Kind::NotLanded);
+    QCOMPARE(work(s), Work::NotLanded);
     QCOMPARE(kinds(), QStringList{u"not_landed"_s});
     m_rig->reopen();
     pass(35min);
     QCOMPARE(kinds(), QStringList{u"not_landed"_s});
 }
 
-// The status is there at once, as nothing goes on with the work, and the notice 30 minutes later.
+// It is left at once, as nothing goes on with the work, and the notice 30 minutes later.
 void StatusNewsTest::tellsOfWorkLeftByAnEndedSession()
 {
     m_rig->notices.notLanded = true;
@@ -385,7 +399,7 @@ void StatusNewsTest::tellsOfWorkLeftByAnEndedSession()
     end(s);
     m_rig->board->apply({s.end(m_rig->board.time())});
     pass(2min);
-    QCOMPARE(m_rig->board->session(s.key()).status.kind, SessionStatus::Kind::NotLanded);
+    QCOMPARE(work(s), Work::NotLanded);
     pass(25min);
     QCOMPARE(kinds(), QStringList());
     pass(8min);
@@ -401,7 +415,7 @@ void StatusNewsTest::isSilentAtAFirstSight()
     end(s);
     m_rig->pass(2h);
     pass(5min);
-    QCOMPARE(m_rig->board->session(s.key()).status.kind, SessionStatus::Kind::Merged);
+    QCOMPARE(work(s), Work::Merged);
     QCOMPARE(kinds(), QStringList());
 }
 
@@ -444,7 +458,7 @@ void StatusNewsTest::isSilentAfterALongQuietSpell()
     pass(1min);
     m_rig->poller->setQuiet(false);
     pass(5min);
-    QCOMPARE(m_rig->board->session(s.key()).status.kind, SessionStatus::Kind::Merged);
+    QCOMPARE(work(s), Work::Merged);
     QCOMPARE(kinds(), QStringList());
 }
 

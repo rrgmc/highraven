@@ -44,7 +44,7 @@ class TextCasesTest(private val case: SharedCase) {
             "state" to Text("state") { Texts.state(checkNotNull(named<SessionState>(it.text("state")))) },
             "status" to Text("kind") { Texts.status(checkNotNull(named<StatusKind>(it.text("kind")))) },
             "badge" to Text("session") { Texts.badge(Session.fromJson(it.obj("session"))) },
-            "reason" to Text("status") { Texts.reason(SessionStatus.fromJson(it.obj("status"))) },
+            "reason" to Text("status") { Texts.reason(WorkStatus.fromJson(it.obj("status"))) },
             "background" to Text("subagents", "wait_pr", "background") {
                 Texts.background(it.int("subagents"), it.text("wait_pr"), it.flag("background"))
             },

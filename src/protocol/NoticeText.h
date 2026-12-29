@@ -42,6 +42,6 @@ QString askedText(const QString &reason, const QString &question);
 QString failureText(const Failure &failure, Time now);
 // What a status is about: "#8: conflict", "fix-login: not pushed". Empty when there is nothing to
 // add to its name.
-QString statusReason(const SessionStatus &status);
+QString statusReason(const WorkStatus &status);
 
 } // namespace highraven

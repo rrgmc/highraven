@@ -84,22 +84,19 @@ public struct SessionFilter: Hashable, Sendable {
         if session.isLeftOut && state.asksOnlyFor(SessionState.needsInput.rawValue, SessionState.error.rawValue) {
             return false
         }
-        // Finished and idle read as one, so a value of either takes both.
-        return session.state.asSeen == .idle
-            ? state.matches(SessionState.idle.rawValue, SessionState.finished.rawValue)
-            : state.matches(session.state.rawValue)
+        return state.matches(session.state.rawValue)
     }
 
     /// One that is set aside counts among those that need me where the filter asks for others too, so that
     /// it stays in the lists that it was in.
     private func matchesStatus(_ session: Session) -> Bool {
         let kind = session.status.kind
-        let needsYou = StatusKind.needsYou.rawValue
+        let isOnlyForMe = status.asksOnlyFor(StatusKind.needsYou.rawValue, StatusKind.failed.rawValue)
         // Neither is one whose level leaves it out in a list of only what needs me.
-        if kind == .needsYou && session.isLeftOut && status.asksOnlyFor(needsYou) { return false }
+        if kind.needsMe && session.isLeftOut && isOnlyForMe { return false }
         if status.matches(kind.rawValue) { return true }
         return kind == .setAside && Field(exclude: status.exclude).matches(kind.rawValue)
-            && !status.asksOnlyFor(needsYou) && status.matches(needsYou)
+            && !isOnlyForMe && status.matches(session.statusFromState.kind.rawValue)
     }
 
     /// Over what was read, so that the keys that only a newer version knows are kept.
