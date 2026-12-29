@@ -871,7 +871,7 @@ How much a session may disturb me ([collector.md](collector.md#attention)). It h
   {"id": "muted", "name": "Muted", "about": "Notifies nothing and never counts, until your next prompt.",
    "icon": "lucide:bell-off"}],
  "switches": [
-  {"id": "ongoing", "name": "Ongoing", "about": "Stays on the board, and a merge does not finish it.",
+  {"id": "ongoing", "name": "Ongoing", "about": "Stays on the board, as its work has no end.",
    "icon": "lucide:infinity"},
   {"id": "favorite", "name": "Favorite", "about": "Stays on the board. A filter can show only your favorites.",
    "icon": "lucide:star"}]}
