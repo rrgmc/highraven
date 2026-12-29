@@ -346,7 +346,7 @@
             shell(SampleBoard.busy) { parts in
                 var mine = SessionListSettings()
                 mine.group = [.machine, .project]
-                mine.filter.state.exclude = [SessionState.ended.rawValue]
+                mine.filter.status.exclude = [StatusKind.ended.rawValue]
                 mine.filter.machine.include = ["laptop", "attic"]
                 var none = SessionListSettings()
                 none.filter.category.include = ["Someday"]
@@ -458,7 +458,7 @@
 
         private static let ownLook: SessionLook = {
             var look = SessionLook()
-            look.state = .symbol
+            look.status = .symbol
             look.account = .icon
             look.agent = .icon
             look.branches = .upTo3

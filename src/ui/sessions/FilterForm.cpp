@@ -56,22 +56,16 @@ FilterForm::FilterForm(const CollectorData &collector, const SessionFilter &filt
                        SessionFilter::Field SessionFilter::*only, Part part, QWidget *parent)
     : CardForm(parent), m_filter(filter), m_only(only), m_part(part)
 {
-    using enum SessionState;
-    QList<Value> states;
-    for (const SessionState state :
-         {NeedsInput, Error, Working, Background, Idle, Ended, Unknown}) // Idle takes Finished too
-        states.append({toText(state), texts::state(state), colorOf(state)});
-    addField(tr("Agent state"), u"filterState"_s, states, &SessionFilter::state);
-    addField(tr("Right now"), u"filterActive"_s,
-             {{QString::fromLatin1(kActiveNow), texts::activeNow(), {}}}, &SessionFilter::active);
-
     QList<Value> statuses;
     using Kind = SessionStatus::Kind;
-    for (const Kind kind : {Kind::NeedsYou, Kind::PullBlocked, Kind::ReadyToMerge, Kind::YourTurn,
-                            Kind::NotLanded, Kind::SetAside, Kind::ReadyToArchive, Kind::Merged,
-                            Kind::Waiting, Kind::Working, Kind::Idle, Kind::Ended, Kind::Unknown})
-        statuses.append({toText(kind), texts::status(kind), colorOf(kind), Symbol::Square});
-    addField(tr("Work status"), u"filterStatus"_s, statuses, &SessionFilter::status);
+    for (const Kind kind :
+         {Kind::NeedsYou, Kind::Failed, Kind::Working, Kind::Background, Kind::Waiting,
+          Kind::Finished, Kind::Idle, Kind::SetAside, Kind::Ended, Kind::Unknown})
+        statuses.append({toText(kind), texts::status(kind), colorOf(kind),
+                         kind == Kind::SetAside ? Symbol::Square : Symbol::Circle}); // as in a row
+    addField(tr("Status"), u"filterStatus"_s, statuses, &SessionFilter::status);
+    addField(tr("Right now"), u"filterActive"_s,
+             {{QString::fromLatin1(kActiveNow), texts::activeNow(), {}}}, &SessionFilter::active);
 
     addAttention(collector.attention());
 
@@ -128,10 +122,9 @@ bool FilterForm::has(SessionFilter::Field SessionFilter::*member) const
 {
     if (m_only)
         return member == m_only;
-    const bool isState = member == &SessionFilter::state || member == &SessionFilter::active ||
-                         member == &SessionFilter::status || member == &SessionFilter::attention ||
-                         member == &SessionFilter::switches;
-    return m_part == Part::All || isState == (m_part == Part::State);
+    const bool isStatus = member == &SessionFilter::status || member == &SessionFilter::active ||
+                          member == &SessionFilter::attention || member == &SessionFilter::switches;
+    return m_part == Part::All || isStatus == (m_part == Part::Status);
 }
 
 // What there is to choose is the collector's to say. Until it has, a field shows only while the
@@ -258,7 +251,7 @@ void FilterForm::offerArchived(ValueChip::Choice choice)
         return;
     QWidget *box = status->chips.front()->parentWidget();
     m_archived = new ValueChip(u"archived"_s, texts::hiddenStatus(), box);
-    m_archived->setDot(colorOf(SessionStatus::Kind::Ended), Symbol::Square);
+    m_archived->setDot(colorOf(SessionStatus::Kind::Ended));
     m_archived->setChoice(choice);
     connect(m_archived, &ValueChip::choiceChanged, this, &FilterForm::changed);
     box->layout()->addWidget(m_archived);

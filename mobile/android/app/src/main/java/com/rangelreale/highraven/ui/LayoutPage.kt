@@ -129,8 +129,7 @@ private fun Choices(layout: SessionLayout, onLook: ((SessionLook) -> SessionLook
         Text(layout.name, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
     }
     Section(R.string.layout_first_line) {
-        Choice(R.string.field_state, marksWith(R.string.layout_circle), look.state) { copy(state = it) }
-        Choice(R.string.field_status, marksWith(R.string.layout_square), look.status) { copy(status = it) }
+        Choice(R.string.field_status, MARKS, look.status) { copy(status = it) }
     }
     Section(R.string.layout_pills) {
         Pill(R.string.field_project, look.project) { copy(project = it) }
@@ -152,9 +151,9 @@ private fun Choices(layout: SessionLayout, onLook: ((SessionLook) -> SessionLook
     Explanation(stringResource(R.string.layout_always))
 }
 
-private fun marksWith(symbol: Int) = listOf(
+private val MARKS = listOf(
     SessionLook.Mark.Label to R.string.layout_label,
-    SessionLook.Mark.Symbol to symbol,
+    SessionLook.Mark.Symbol to R.string.layout_circle,
 )
 
 private val FIELDS = listOf(

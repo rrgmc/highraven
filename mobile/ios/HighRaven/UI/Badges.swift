@@ -5,7 +5,7 @@ struct Badge: View {
     enum Form {
         /// What is so.
         case filled
-        /// What waits beside the status.
+        /// Of a pull request, such as its review.
         case outlined
         /// A guess.
         case broken
@@ -44,46 +44,18 @@ struct Badge: View {
     }
 }
 
-extension Session {
-    /// Whether its badge says more than the state, which is a circle where the status is a square.
-    var isStatusItsOwn: Bool { Texts.badge(self) != Texts.state(self) }
-}
-
-/// What a session's status is, as a label or a symbol, as `look` has them. A status that says the same as the
-/// state is a label where either of them is one.
+/// What a session's status is, as a label or a symbol, as `look` has it. One that is set aside is a square.
 struct StatusBadge: View {
     let session: Session
     var look = SessionLook()
 
     var body: some View {
-        if session.isStatusItsOwn {
-            mark(look.status, Texts.badge(session), Tone(session), isSquare: true)
-        } else {
-            mark(look.status == .label ? .label : look.state, Texts.badge(session), Tone(session))
-        }
-    }
-
-    @ViewBuilder
-    private func mark(_ mark: SessionLook.Mark, _ word: String, _ tone: Tone, isSquare: Bool = false) -> some View {
         let form = session.mayNeedInput && !session.isLeftOut ? Badge.Form.broken : .filled
-        switch mark {
-        case .label: Badge(word, tone, form: form)
-        case .symbol: SymbolAlone(spoken: word, tone: tone, isSquare: isSquare, form: form)
-        }
-    }
-}
-
-/// What waits beside the status.
-struct AfterWorkBadge: View {
-    let status: SessionStatus
-    var look = SessionLook()
-
-    var body: some View {
-        let word = Texts.status(status)
-        let spoken = "Beside that: \(word)"
         switch look.status {
-        case .label: Badge(word, Tone(status.kind), form: .outlined, spoken: spoken)
-        case .symbol: SymbolAlone(spoken: spoken, tone: Tone(status.kind), isSquare: true, form: .outlined)
+        case .label: Badge(Texts.badge(session), Tone(session), form: form)
+        case .symbol:
+            SymbolAlone(
+                spoken: Texts.badge(session), tone: Tone(session), isSquare: session.isSetAside, form: form)
         }
     }
 }
@@ -110,8 +82,9 @@ struct AttentionBadges: View {
 
     var body: some View {
         if session.isStuck { Badge("Possibly stuck", session.isLeftOut ? .neutral : .attention) }
-        // The second status says it already, while the session is at work.
-        if session.forge.hasFailingChecks && session.statusAfterWork?.reason != .checksFailed {
+        // While the session goes on it may see to it, and the pull request says it.
+        let isUnderWay = session.work.map { !$0.isLeft && $0.reason == .checksFailed } ?? false
+        if session.forge.hasFailingChecks && !isUnderWay {
             Badge("Checks failing", .bad)
         }
         if session.isStale { Badge("Stale", .neutral) }
@@ -139,7 +112,7 @@ struct CountBadge: View {
 }
 
 /// Says nothing by itself: what it stands for is written beside it, or said by `SymbolAlone`. As on the
-/// desktop, a status is square, and a state is round.
+/// desktop, one that is set aside is square, and any other status is round.
 struct Dot: View {
     let color: Color
     var isOutline: Bool

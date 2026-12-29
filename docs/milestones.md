@@ -468,6 +468,8 @@ Done when a session whose context was compacted while a step was in progress sho
 
 ## M19 Hours settings and idle
 
+**Replaced in December 2026:** the status says only [what the session is doing](protocol.md#status), and there is no second one. A finished turn reads "Finished", not "Idle", and an error "Failed".
+
 The main aim of the tool is to see at a glance which sessions depend on me and which do not. Today a finished turn reads "Your turn", though it asked nothing and may never get another prompt, and the Hours panel counts it as waiting on me. M19 makes a finished turn idle, in its words and in its time, then gives the Hours panel settings for what it counts as time and which sessions it lists in an hour. It follows M18.
 
 **Every text that M19 adds or changes says what I see and decide, never the name of a state.** That holds for the tooltips below and for the labels and tooltips of the Hours settings.
@@ -542,6 +544,8 @@ Done when a session whose turn finished reads "Idle" with a tooltip that says si
 **Not checked, 2026-12-21 (v0.5.0):** built and released in v0.5.0. The checks with real sessions ("Idle" and its tooltip, two Hours panels side by side) were not done as checks: the user tests in daily use instead.
 
 ## M20 A second status, and work after a turn
+
+**Replaced in December 2026:** the status says only [what the session is doing](protocol.md#status), and there is no second one. What is said below of pull requests as a status is now the session's [work](protocol.md#work), by which only the notifications go.
 
 One session's line said the wrong thing twice about whose move it was. The session coordinated subagents, and one of its pull requests had a merge conflict, which it was already resolving. Yet its line said "PR blocked", in red, and the tray counted it as depending on me. At another time the same line said "Ready" while its subagents, and waits that it had left running in the background, still ran after its turn. M20 lets a pull request's trouble wait beside the work while the session is at it, and keeps a session at work until what it left running ends. It follows M19, and is built after M17.
 
@@ -731,6 +735,8 @@ Changed after trying it: one layout is edited in a dialog of its own, the state 
 
 The Android and iOS apps get [session layouts](design.md#session-layouts) too: named ones, in the desktop's format, which the views of the sessions share. They replace the switches in each view's form and the page **Agent state and work status**.
 
+Replaced in December 2026: the state and the status are [one choice and one filter](design.md#panel-settings), **Status**. What follows says how it was built.
+
 Today a view can only switch parts on or off: the progress, the summary, the repository, the pull requests with their checks, the context size and the last activity. The state and the status can be symbols. The pills have no choice at all, and each view has to be set by itself.
 
 ### What a layout says there
@@ -794,6 +800,8 @@ Changed in December 2026: [fewer choices](mobile.md#session-layouts), as on the 
 Done when every view looks the same after the update as before it, one change of a layout shows in every view that uses it, and no layout can hide a question, a failure or its reason.
 
 ## M25 Attention and ongoing sessions
+
+**Replaced in December 2026:** the status says only [what the session is doing](protocol.md#status), and there is no second one. So "Merged" is no status any more, and Ongoing only keeps the session on the board.
 
 The app works out [a session's status](protocol.md#status) from what the agent and the forges say. Some things only I know: that a session waits for something outside, that I want nothing of it now, that I wait for it, or that its work has no end. M25 lets me say so by hand.
 

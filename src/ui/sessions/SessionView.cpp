@@ -827,7 +827,8 @@ void SessionView::show(const SessionPointer &known)
         RowLine line(drawing, style, 0, width, 0, drawing.height);
         SessionParts::addStatus(line, of, now, SessionParts::AgentState::Badge, {}, isBusy);
         line.text(tr("since %1").arg(texts::moment(of.stateSince, now)), Look::SmallDim);
-        line.text(statusReason(of.status), Look::Small);
+        if (of.work && of.work->isLeft)
+            line.text(SessionParts::troubleText(*of.work), Look::Small);
         if (const QString waits = texts::background(of.subagents, of.waitPr, of.background);
             of.state == SessionState::Background)
             line.text(waits, Look::SmallDim);
@@ -1019,8 +1020,7 @@ void SessionView::showProgress()
     // Another count than that of the tasks, which stand below, is only in the note. That of a list
     // which may be out of date is only over the tasks.
     const bool isListTrue = shown.hasTasks() && !shown.isOld;
-    const bool hasCount =
-        isListTrue || (progress.total > 0 && !session.reportsAnotherCount());
+    const bool hasCount = isListTrue || (progress.total > 0 && !session.reportsAnotherCount());
     const QString count = tr("%1 of %2 done").arg(shown.done).arg(shown.total);
     m_progressSection.heading->setText(hasCount ? tr("Progress: %1").arg(count) : tr("Progress"));
     const QString percent =
@@ -1039,10 +1039,9 @@ void SessionView::showProgress()
         RowPart bar;
         if (!shown.steps.isEmpty()) {
             // In the colors of the checklist under it, so that it is not taken for the whole bar.
-            bar = SessionParts::stepsBar(shown, isBusy(),
-                                         {.done = rowcolors::good,
-                                          .heightUnder = kStepsUnderHeight,
-                                          .gap = kProgressGap});
+            bar = SessionParts::stepsBar(
+                shown, isBusy(),
+                {.done = rowcolors::good, .heightUnder = kStepsUnderHeight, .gap = kProgressGap});
         } else {
             bar = meterOf(*shown.percent, isBusy(), isOld);
         }

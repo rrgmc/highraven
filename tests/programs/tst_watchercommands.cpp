@@ -483,12 +483,16 @@ void WatcherCommandsTest::writesTheSkill()
         QVERIFY(one.contains("## When a question of yours is still open"));
         QVERIFY(one.contains("`mcp__ccd_turn__wrap_up`"));
         QVERIFY(one.contains("Also pause the schedule then"));
+        // Reports of a wait without a known end would all say the same.
+        QVERIFY(one.contains("## When the work can only wait"));
+        QVERIFY(one.contains("such as `I will let you know`"));
     }
     QVERIFY(text.contains("`/highraven-summary forever`"));
     QVERIFY(text.contains("`/highraven-summary stop`"));
     // It says so by itself at a milestone, only while it comes at an interval.
     QVERIFY(other.contains("65% · 13/20 · 45m left · every 10m · Accounts page"));
     QVERIFY(other.contains("\nHigh Raven: 65% · 13/20 · 45m left · Accounts page\n"));
+    QVERIFY(other.contains("`High Raven: 65% · 45m left after !123 merges · Accounts page`"));
     // The count is of its list of tasks, which it is shown beside, and of nothing else.
     QVERIFY(other.contains("- `13/20`: ") && other.contains("only of the list of tasks"));
     // It asks for the time left, which was mostly left out when it was one more choice.

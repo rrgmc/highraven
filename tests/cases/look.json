@@ -6,19 +6,19 @@
       "why": "Only what Full has in the same way on the desktop and on a phone.",
       "input": {"choices": {}},
       "expected": {
-        "shown": {"state": "symbol", "status": "label", "project": "name", "account": "name", "machine": "name", "progress": "line", "wide_bars": false, "summary": true, "pulls": "all", "context": "pie", "last_activity": true},
-        "written": {"state": "symbol", "status": "label", "project": "name", "account": "name", "machine": "name", "progress": "line", "wide_bars": false, "summary": true, "pulls": "all", "context": "pie", "last_activity": true}
+        "shown": {"project": "name", "account": "name", "machine": "name", "progress": "line", "wide_bars": false, "summary": true, "pulls": "all", "context": "pie", "last_activity": true},
+        "written": {"project": "name", "account": "name", "machine": "name", "progress": "line", "wide_bars": false, "summary": true, "pulls": "all", "context": "pie", "last_activity": true}
       }
     },
     {
-      "name": "symbols",
-      "input": {"choices": {"state": "symbol", "status": "symbol"}},
-      "expected": {"shown": {"state": "symbol", "status": "symbol"}, "written": {"state": "symbol", "status": "symbol"}}
+      "name": "a symbol",
+      "input": {"choices": {"status": "symbol"}},
+      "expected": {"shown": {"status": "symbol"}, "written": {"status": "symbol"}}
     },
     {
-      "name": "labels",
-      "input": {"choices": {"state": "label", "status": "label"}},
-      "expected": {"shown": {"state": "label", "status": "label"}, "written": {"state": "label", "status": "label"}}
+      "name": "a label",
+      "input": {"choices": {"status": "label"}},
+      "expected": {"shown": {"status": "label"}, "written": {"status": "label"}}
     },
     {
       "name": "each field another way",
@@ -129,18 +129,18 @@
     {
       "name": "a value of a newer version",
       "why": "It shows as in Full, and is written back.",
-      "input": {"choices": {"state": "picture", "project": "short", "pulls": "mine", "context": "dial"}},
+      "input": {"choices": {"status": "picture", "project": "short", "pulls": "mine", "context": "dial"}},
       "expected": {
-        "shown": {"state": "symbol", "project": "name", "pulls": "all", "context": "pie"},
-        "written": {"state": "picture", "project": "short", "pulls": "mine", "context": "dial"}
+        "shown": {"project": "name", "pulls": "all", "context": "pie"},
+        "written": {"status": "picture", "project": "short", "pulls": "mine", "context": "dial"}
       }
     },
     {
       "name": "a value of another type",
-      "input": {"choices": {"status": 1, "summary": "no", "last_activity": null, "pulls": ["hidden"]}},
+      "input": {"choices": {"project": 1, "summary": "no", "last_activity": null, "pulls": ["hidden"]}},
       "expected": {
-        "shown": {"status": "label", "summary": true, "last_activity": true, "pulls": "all"},
-        "written": {"status": 1, "summary": "no", "last_activity": null, "pulls": ["hidden"]}
+        "shown": {"project": "name", "summary": true, "last_activity": true, "pulls": "all"},
+        "written": {"project": 1, "summary": "no", "last_activity": null, "pulls": ["hidden"]}
       }
     },
     {
@@ -155,8 +155,8 @@
     },
     {
       "name": "what a phone does not offer",
-      "input": {"choices": {"title": "below_with_state", "working_time": false}, "change": {"summary": false}},
-      "expected": {"shown": {}, "written": {"title": "below_with_state", "working_time": false}}
+      "input": {"choices": {"title": "below_with_status", "working_time": false}, "change": {"summary": false}},
+      "expected": {"shown": {}, "written": {"title": "below_with_status", "working_time": false}}
     },
     {
       "name": "a change leaves the others as they were",

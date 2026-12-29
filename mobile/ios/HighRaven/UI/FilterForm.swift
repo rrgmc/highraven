@@ -18,7 +18,7 @@ struct FilterForm<Own: View>: View {
     var archived: Binding<Choice>?
     /// Of the last tab.
     let ownTitle: String
-    @State var chosen = FormTab.filter(.state)
+    @State var chosen = FormTab.filter(.status)
     @ViewBuilder var own: Own
     /// Nil until the form is there.
     @State private var offered: OfferedValues?
@@ -27,7 +27,7 @@ struct FilterForm<Own: View>: View {
         VStack(spacing: 0) {
             TabRow(shown: chosen) {
                 ForEach(FilterPart.allCases, id: \.self) { part in
-                    tab(.filter(part), part.title, isMarked: part.isSet(in: filter) || part == .state && isOnlyArchived)
+                    tab(.filter(part), part.title, isMarked: part.isSet(in: filter) || part == .status && isOnlyArchived)
                 }
                 tab(.own, ownTitle)
             }
@@ -58,7 +58,7 @@ struct FilterForm<Own: View>: View {
             Text("Tap a value to show only its sessions. Tap it again to leave them out.")
         }
         FilterFields(fields: part.fields, offered: offered, data: state.data, filter: $filter, archived: archived)
-        if part == .state {
+        if part == .status {
             Section {
                 Picker("Last active", selection: $filter.maxAge) {
                     ForEach(filter.ages, id: \.self) { Text(Texts.maxAge($0).capitalizedFirst) }
@@ -113,7 +113,7 @@ struct FilterFields: View {
     let offered: OfferedValues?
     let data: BoardData
     @Binding var filter: SessionFilter
-    /// Of the sessions alone. It stands among the work statuses.
+    /// Of the sessions alone. It stands among the statuses.
     var archived: Binding<Choice>?
 
     var body: some View {
@@ -148,7 +148,9 @@ private struct FieldValues: View {
                         ValueChip(
                             text: field.text(of: value.value, data.attention),
                             spoken: field.spoken(of: value.value, data.attention), dot: dot(of: value.value),
-                            isSquare: field == .status, choice: choice, isGone: value.isGone
+                            // As in the rows.
+                            isSquare: field == .status && value.value == StatusKind.setAside.rawValue,
+                            choice: choice, isGone: value.isGone
                         ) {
                             // Of what is chosen by then.
                             filter.choose(field, value.value, filter.choice(of: field, value.value).next)
@@ -156,7 +158,7 @@ private struct FieldValues: View {
                     }
                     if let archived {
                         ValueChip(
-                            text: Texts.hidden, spoken: Texts.hidden, dot: Tone(StatusKind.ended).mark, isSquare: true,
+                            text: Texts.hidden, spoken: Texts.hidden, dot: Tone(StatusKind.ended).mark, isSquare: false,
                             choice: archived.wrappedValue, isGone: false
                         ) {
                             archived.wrappedValue = archived.wrappedValue.next
@@ -174,7 +176,6 @@ private struct FieldValues: View {
 
     private func dot(of value: String) -> Color? {
         switch field {
-        case .state: SessionState(rawValue: value).map { Tone($0).mark }
         case .status: StatusKind(rawValue: value).map { Tone($0).mark }
         case .category:
             data.categories.categories.first { $0.name.lowercased() == value.lowercased() }

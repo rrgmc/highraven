@@ -38,15 +38,14 @@ import com.rangelreale.highraven.meaning.Checks
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionLook
 import com.rangelreale.highraven.meaning.SessionLook.Mark
-import com.rangelreale.highraven.meaning.SessionStatus
-import com.rangelreale.highraven.meaning.StatusKind
-import com.rangelreale.highraven.meaning.StatusReason
 import com.rangelreale.highraven.meaning.TaskStatus
 import com.rangelreale.highraven.meaning.Texts
+import com.rangelreale.highraven.meaning.WorkReason
 import com.rangelreale.highraven.meaning.completed
 import com.rangelreale.highraven.meaning.hasFailingChecks
 import com.rangelreale.highraven.meaning.hasUnfinishedTasks
 import com.rangelreale.highraven.meaning.isLeftOut
+import com.rangelreale.highraven.meaning.isSetAside
 import com.rangelreale.highraven.meaning.shownProgress
 import java.time.Instant
 
@@ -55,7 +54,7 @@ internal enum class BadgeForm {
     /** What is so. */
     Filled,
 
-    /** What waits beside the status. */
+    /** Of a pull request, such as its review. */
     Outlined,
 
     /** A guess. */
@@ -96,31 +95,13 @@ internal fun Badge(text: String, tone: Tone, modifier: Modifier = Modifier, form
     )
 }
 
-/** Whether its badge says more than the state, which is a circle where the status is a square. */
-private val Session.isStatusItsOwn: Boolean get() = Texts.badge(this) != Texts.state(this)
-
-/**
- * What a session's status is, as a label or a symbol, as [look] has it. One that says the same as the state
- * is a label where either of them is one.
- */
+/** What a session's status is, as a label or a symbol, as [look] has it. One that is set aside is a square. */
 @Composable
 internal fun StatusBadge(session: Session, look: SessionLook = SessionLook()) {
     val form = if (session.mayNeedInput && !session.isLeftOut) BadgeForm.Broken else BadgeForm.Filled
-    val isItsOwn = session.isStatusItsOwn
-    when (if (isItsOwn || look.status == Mark.Label) look.status else look.state) {
-        Mark.Label -> Badge(Texts.badge(session), toneOf(session), form = form)
-        Mark.Symbol -> SymbolAlone(Texts.badge(session), toneOf(session), isSquare = isItsOwn, form)
-    }
-}
-
-/** What waits beside the status. */
-@Composable
-internal fun AfterWorkBadge(status: SessionStatus, look: SessionLook = SessionLook()) {
-    val word = Texts.status(status)
-    val spoken = stringResource(R.string.after_work_spoken, word)
     when (look.status) {
-        Mark.Label -> Badge(word, toneOf(status), form = BadgeForm.Outlined, spoken = spoken)
-        Mark.Symbol -> SymbolAlone(spoken, toneOf(status), isSquare = true, BadgeForm.Outlined)
+        Mark.Label -> Badge(Texts.badge(session), toneOf(session), form = form)
+        Mark.Symbol -> SymbolAlone(Texts.badge(session), toneOf(session), isSquare = session.isSetAside, form)
     }
 }
 
@@ -138,8 +119,9 @@ private fun SymbolAlone(spoken: String, tone: Tone, isSquare: Boolean, form: Bad
 @Composable
 internal fun AttentionBadges(session: Session) {
     if (session.isStuck) Badge(stringResource(R.string.tag_stuck), if (session.isLeftOut) Tone.Neutral else Tone.Attention)
-    // The second status says it already, while the session is at work.
-    if (session.forge.hasFailingChecks && session.statusAfterWork?.reason != StatusReason.ChecksFailed) {
+    // While the session goes on it may see to it, and the pull request says it.
+    val isUnderWay = session.work?.let { !it.isLeft && it.reason == WorkReason.ChecksFailed } == true
+    if (session.forge.hasFailingChecks && !isUnderWay) {
         Badge(stringResource(R.string.tag_checks_failing), Tone.Bad)
     }
     if (session.isStale) Badge(stringResource(R.string.tag_stale), Tone.Neutral)

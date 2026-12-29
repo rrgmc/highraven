@@ -37,8 +37,8 @@ struct NoticeRules {
     bool readyToMerge = true;
     bool allMerged = true;
     bool notLanded = false;
-    // While the session is stopped until I act, and while it is not: a question that can wait, and
-    // pull requests that are ready or merged. Those never come sooner than the others.
+    // While the session is stopped until I act, and for a question that can wait, which never comes
+    // sooner than the others.
     std::chrono::milliseconds after = std::chrono::seconds(5);
     std::chrono::milliseconds canWaitAfter = std::chrono::minutes(1);
     std::chrono::milliseconds mayNeedInputAfter = std::chrono::minutes(3);

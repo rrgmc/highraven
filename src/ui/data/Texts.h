@@ -22,13 +22,11 @@ struct SessionTurn;
 namespace highraven::texts
 {
 
-QString state(SessionState state);           // "Needs input"
-QString state(const Session &session);       // also "May need you", for a guess
-QString status(SessionStatus::Kind kind);    // "PR blocked", of a group or a filter
-QString hiddenStatus();                      // "Hidden", of the archived sessions
-QString status(const SessionStatus &status); // of one session: "Draft PR"
-// The same, with the state in place of "Needs you" and "Working", which say less.
-QString status(const Session &session);
+QString state(SessionState state);        // "Needs you"
+QString state(const Session &session);    // also "May need you", for a guess
+QString status(SessionStatus::Kind kind); // "Finished", of a group or a filter
+QString hiddenStatus();                   // "Hidden", of the archived sessions
+QString status(const Session &session);   // also "May need you"
 QString agent(const QString &agent);      // "Claude Code"
 QString app(const QString &agent);        // "Claude", its own app or page
 QString uncategorized();                  // the name of no category
@@ -44,6 +42,7 @@ QString duration(qint64 seconds); // "0 min", "45 min", "1 h 5 min"
 QString silence(qint64 seconds);  // "20 s", "2 min"
 QString timeLeft(int seconds);    // "<1 min", "~3 min", "~1 h 5 min"
 QString leastLeft(int seconds);   // ">3 min", ">1 h 5 min": more may follow
+QString waitLeft(int seconds);    // "∞ + 3 min": it begins after a wait without a known end
 
 // On this computer's clock.
 QDate dayOf(Time time);

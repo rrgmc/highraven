@@ -197,7 +197,7 @@ class LayoutsScreenTest {
     /** With the words of docs/design.md, "The choices", and nothing that a phone does not offer. */
     @Test
     fun everyChoiceCounts() {
-        val before = SessionLook(state = SessionLook.Mark.Label) // the first of each menu
+        val before = SessionLook() // the first of each menu
         layouts = layouts.withLook("mine", before)
         show()
         open("Mine")
@@ -205,8 +205,7 @@ class LayoutsScreenTest {
             assertEquals(row, values.size, texts.size)
             allCount(row, texts.zip(values.map { before.with(it) })) { mine }
         }
-        all("Agent state", SessionLook.Mark.entries, listOf("Label", "Colored circle")) { copy(state = it) }
-        all("Work status", SessionLook.Mark.entries, listOf("Label", "Colored square")) { copy(status = it) }
+        all("Status", SessionLook.Mark.entries, listOf("Label", "Colored circle")) { copy(status = it) }
         all("Progress", SessionLook.Progress.entries, listOf("On a line of its own", "On its own line, without text", "Only the count", "Hidden")) { copy(progress = it) }
         all("Branches", SessionLook.Branches.entries, listOf("One line", "Up to 1", "Up to 2", "Up to 3", "Up to 5", "Hidden")) { copy(branches = it) }
         all("Pull requests", SessionLook.Pulls.entries, listOf("With their checks", "With checks unless all passed", "Only with a problem", "Summary in one line", "Hidden")) { copy(pulls = it) }
@@ -320,15 +319,15 @@ class LayoutsScreenTest {
         compose.onNodeWithText("Preview, with invented sessions").assertIsDisplayed()
         for (title in listOf(asking, atWork, branches, failed)) compose.onNode(hasText(title)).assertHasNoClickAction()
         fun has(title: String, vararg parts: String) = parts.forEach { assertTrue("$it: ${sample(title)}", it in sample(title)) }
-        has(asking, "Should I change it?", "Needs input", "Project: shop", "Machine: air", "Account: work")
+        has(asking, "Should I change it?", "Needs you", "Project: shop", "Machine: air", "Account: work")
         has(atWork, "3/6 Use them in the code examples")
         has(branches, "All seven repositories", "shop-api · tax-rates", "+6")
         has(failed, "5-hour limit, resets")
         compose.onNodeWithText("The title, a question and the reason of a failure always show.", substring = true).assertExists()
 
-        choose("Work status", "Colored square")
+        choose("Status", "Colored circle")
         // Without a word on the screen TalkBack still has it.
-        has(asking, "Needs input")
+        has(asking, "Needs you")
         choose("Branches", "Up to 2")
         has(branches, "#41 conflict", "5 more")
         segment("Agent, Icon").performClick()
@@ -371,6 +370,6 @@ class LayoutsScreenTest {
         restoration.emulateSavedInstanceStateRestore()
         inDialog("Rename").performClick()
         assertEquals("Half a na", layouts["mine"]?.name)
-        row("Agent state").assertExists()
+        row("Status").assertExists()
     }
 }

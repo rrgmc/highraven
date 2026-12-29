@@ -13,11 +13,16 @@
       "expected": {"shown": {"branches": "one_line"}, "written": {"branches": "all"}}
     },
     {
+      "name": "a circle and a label",
+      "why": "Not offered here, where a label is enough.",
+      "input": {"rule": "choices", "choices": {"status": "symbol_and_label"}},
+      "expected": {"shown": {"status": "label"}, "written": {"status": "symbol_and_label"}}
+    },
+    {
       "name": "nothing is said",
       "input": {"rule": "choices", "choices": {}},
       "expected": {
         "shown": {
-          "state": "symbol",
           "status": "label",
           "project": "name",
           "account": "name",
@@ -32,7 +37,6 @@
           "last_activity": true
         },
         "written": {
-          "state": "symbol",
           "status": "label",
           "project": "name",
           "account": "name",

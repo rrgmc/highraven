@@ -78,7 +78,7 @@ extension SessionListSettings {
             return !(isOnly && filter.status.include.isEmpty) && filter.matches(session, now: now)
         }
         if !archived { return false }
-        // Asked for alone, "Hidden" is one of the work statuses that the filter wants.
+        // Asked for alone, "Hidden" is one of the statuses that the filter wants.
         var ofArchived = filter
         if isOnly { ofArchived.status.include = [] }
         return ofArchived.matches(session, now: now)
@@ -126,7 +126,7 @@ extension Session {
         let number = 2 * status.kind.rank + (mayNeedInput ? 1 : 0)
         switch status.kind {
         // There is nothing left to do in it, for me or for the agent.
-        case .readyToArchive, .merged, .idle, .ended:
+        case .finished, .idle, .ended:
             // Further than the ranks of all kinds.
             switch finished {
             case .byStatus: return number
@@ -223,7 +223,6 @@ struct Groups {
         // With room after each for a group that is no status: a level goes after what I set aside.
         case .status:
             member.isArchived ? .max : member.isApart ? 2 * StatusKind.setAside.rank + 1 : 2 * member.status.kind.rank
-        case .state: member.state.asSeen.rank
         // As in the menu.
         case .attention: attention.index(ofLevel: member.level) ?? .max
         // One that needs input goes first, and the one without a name last.
@@ -273,7 +272,6 @@ extension GroupLevel {
         // No status has a name like that of a level.
         case .status:
             session.isArchived ? hiddenStatus : session.isApart ? "attention:" + session.level : session.status.kind.rawValue
-        case .state: session.state.asSeen.rawValue
         case .attention: session.level
         case .agent: session.agent
         }
@@ -293,25 +291,8 @@ extension GroupLevel {
         case .status:
             session.isArchived
                 ? Texts.hidden : session.isApart ? Texts.level(attention, session.level) : Texts.status(session.status.kind)
-        case .state: Texts.state(session.state)
         case .attention: Texts.level(attention, value)
         case .agent: Texts.agent(value)
-        }
-    }
-}
-
-extension SessionState {
-    /// What needs me first.
-    var rank: Int {
-        switch self {
-        case .needsInput: 0
-        case .error: 1
-        case .working: 2
-        case .background: 3
-        case .finished: 4
-        case .idle: 5
-        case .ended: 6
-        case .unknown: 7
         }
     }
 }

@@ -49,7 +49,7 @@ struct Activity {
     QString pull;                   // for Pull: its URL
     QString repo;                   // for Tag: "github.com/example/shop"
     QString tag;                    // for Tag: its name
-    SessionStatus status;           // for a Notice that tells of it
+    WorkStatus status;              // for a Notice that tells of it
     // What a Background entry waits on.
     int subagents = 0;
     QString waitPr;

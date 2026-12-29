@@ -1037,8 +1037,8 @@ private slots:
         details->close();
     }
 
-    // M20: the details show the second status as the row does, with the same tooltips.
-    void detailsOfASecondStatus()
+    // The details show the status as the row does, and its tooltip says what the session left.
+    void detailsOfWhatItLeft()
     {
         PullStatus pull;
         pull.number = 41;
@@ -1062,21 +1062,15 @@ private slots:
             }
             return found;
         };
-        QTRY_VERIFY(badges().size() >= 2);
+        QTRY_VERIFY(!badges().empty());
         QCOMPARE(badges().at(0).text, QStringLiteral("Working"));
-        QCOMPARE(badges().at(1).text, QStringLiteral("PR blocked"));
-        QVERIFY(badges().at(1).isOutline);
-        QVERIFY(badges().at(1).toolTip.startsWith(
-            "#41 has a conflict. The session is still at work and may fix it."));
+        QVERIFY(!badges().at(0).toolTip.contains("#41"));
 
         // It stopped long enough ago, and left it.
         live->board().apply({s.turnEnd(live->now() - 3min)});
-        QTRY_COMPARE(badges().at(0).text, QStringLiteral("PR blocked"));
-        QVERIFY(!badges().at(0).isOutline);
-        QVERIFY2(badges().at(0).toolTip.contains("#41 has a conflict. The session stopped "),
+        QTRY_COMPARE(badges().at(0).text, QStringLiteral("Finished"));
+        QVERIFY2(badges().at(0).toolTip.contains("#41 has a conflict."),
                  qPrintable(badges().at(0).toolTip));
-        QVERIFY(badges().at(0).toolTip.contains(" ago and left it."));
-        QVERIFY(std::ranges::none_of(badges(), [](const RowPart &part) { return part.isOutline; }));
         details->close();
         live->board().setForges(nullptr);
     }
@@ -1440,9 +1434,9 @@ private slots:
                 view = menu->menu();
         }
         QVERIFY(view);
-        for (const char *name : {"toolbarAccounts", "toolbarUsage", "toolbarCustomizePills",
-                                 "toolbarFoldBranches", "toolbarFoldSummaries",
-                                 "toolbarHideTitleBars"}) {
+        for (const char *name :
+             {"toolbarAccounts", "toolbarUsage", "toolbarCustomizePills", "toolbarFoldBranches",
+              "toolbarFoldSummaries", "toolbarHideTitleBars"}) {
             auto *action = window.findChild<QAction *>(name);
             QVERIFY2(view->actions().contains(action), name);
             QVERIFY(!action->isIconVisibleInMenu());

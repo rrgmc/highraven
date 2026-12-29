@@ -39,10 +39,10 @@ private slots:
 
     void theSessionsOfABox()
     {
-        begin({{"group", QJsonArray{"project", "state"}}});
+        begin({{"group", QJsonArray{"project", "status"}}});
         const QImage before = rowOf(one);
         QSignalSpy picked(sessions(), &SessionListPanel::selectedSessionPicked);
-        click(Shape::Box, "Needs input");
+        click(Shape::Box, "Needs you");
         QCOMPARE(flashing(*list()), QStringList{"First"});
         m_time.advance(400ms); // the first of the two is at its strongest
         QVERIFY(rowOf(one) != before);
@@ -56,7 +56,7 @@ private slots:
 
     void aNameHasAllOfItsBoxes()
     {
-        begin({{"group", QJsonArray{"project", "state"}}});
+        begin({{"group", QJsonArray{"project", "status"}}});
         click(Shape::Name, "shop");
         QCOMPARE(flashing(*list()), (QStringList{"First", "Second"}));
         // The next one takes its place.
@@ -82,9 +82,9 @@ private slots:
     // The heading of a collapsed group stands for what is in it.
     void aCollapsedGroup()
     {
-        begin({{"group", QJsonArray{"state"}}},
+        begin({{"group", QJsonArray{"status"}}},
               {{"collapsed", QJsonArray{"project=example%2Fshop"}}});
-        click(Shape::Box, "Needs input");
+        click(Shape::Box, "Needs you");
         QCOMPARE(flashing(*list()), QStringList{"shop"});
     }
 
@@ -114,10 +114,10 @@ private slots:
     // With less motion the color stands still, and goes as well.
     void withLessMotion()
     {
-        begin({{"group", QJsonArray{"state"}}});
+        begin({{"group", QJsonArray{"status"}}});
         const QImage before = rowOf(one);
         busymotion::setOn(false);
-        click(Shape::Box, "Needs input");
+        click(Shape::Box, "Needs you");
         const QImage first = rowOf(one);
         QVERIFY(first != before);
         m_time.advance(600ms);

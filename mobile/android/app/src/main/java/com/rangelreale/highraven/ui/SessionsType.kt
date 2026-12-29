@@ -189,7 +189,6 @@ private fun nameOf(level: GroupLevel): Int = when (level) {
     GroupLevel.Machine -> R.string.field_machine
     GroupLevel.Account -> R.string.field_account
     GroupLevel.Status -> R.string.field_status
-    GroupLevel.State -> R.string.field_state
     GroupLevel.Attention -> R.string.field_attention
     GroupLevel.Agent -> R.string.field_agent
 }

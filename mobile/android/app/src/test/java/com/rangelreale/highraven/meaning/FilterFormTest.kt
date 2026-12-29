@@ -23,7 +23,6 @@ class FilterFormTest {
 
     @Test
     fun offersWhatThereIs() {
-        assertEquals(listOf("needs_input", "error", "working", "background", "idle", "ended", "unknown"), values.texts(FilterField.State))
         assertEquals(listOf("now"), values.texts(FilterField.Active))
         assertEquals(StatusKind.entries.map { it.wire }, values.texts(FilterField.Status))
         assertEquals("in my order, and Uncategorized", listOf("Work", "Home", ""), values.texts(FilterField.Category))
@@ -115,13 +114,12 @@ class FilterFormTest {
         assertEquals(SessionFilter.Field(exclude = listOf("Work")), filter.category)
     }
 
-    /** They read as one, and a filter takes both for either. */
     @Test
-    fun idleStandsForReadyToo() {
-        val filter = SessionFilter(state = SessionFilter.Field(include = listOf("finished")))
-        assertEquals(Choice.Only, filter.choiceOf(FilterField.State, "idle"))
-        assertTrue(values.of(FilterField.State, filter).none { it.isGone })
-        assertEquals(SessionFilter.Field(), filter.with(FilterField.State, "idle", Choice.Any).state)
+    fun aFinishedTurnIsNotIdle() {
+        val filter = SessionFilter(status = SessionFilter.Field(include = listOf("finished")))
+        assertEquals(Choice.Only, filter.choiceOf(FilterField.Status, "finished"))
+        assertEquals(Choice.Any, filter.choiceOf(FilterField.Status, "idle"))
+        assertTrue(values.of(FilterField.Status, filter).none { it.isGone })
     }
 
     @Test
@@ -138,7 +136,7 @@ class FilterFormTest {
         assertEquals("the levels are not loaded", GroupLevel.entries - GroupLevel.Attention, levelsAt(group, 0, hasAttention = false))
         assertTrue("the groups go by it already", GroupLevel.Attention in levelsAt(group + GroupLevel.Attention, 0, hasAttention = false))
         assertEquals("one from further in comes out", listOf(GroupLevel.Machine, GroupLevel.Project), withLevel(group, 0, GroupLevel.Machine))
-        assertEquals(group + GroupLevel.State, withLevel(group, 3, GroupLevel.State))
+        assertEquals(group + GroupLevel.Status, withLevel(group, 3, GroupLevel.Status))
         assertEquals("the same one again changes nothing", group, withLevel(group, 1, GroupLevel.Project))
         assertEquals(listOf(GroupLevel.Category), withLevel(group, 1, null))
         assertEquals(emptyList<GroupLevel>(), withLevel(group, 0, null))

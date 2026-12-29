@@ -26,6 +26,7 @@ import Testing
         "silence": Text("seconds") { Texts.silence($0.integer("seconds")) },
         "checks_left": Text("seconds") { Texts.checksLeft(seconds: $0.integer("seconds")) },
         "least_left": Text("seconds") { Texts.leastLeft(seconds: $0.integer("seconds")) },
+        "wait_left": Text("seconds") { Texts.waitLeft(seconds: $0.integer("seconds")) },
         "max_age": Text("seconds") { Texts.maxAge(.seconds($0.integer("seconds"))) },
         "clock": Text("time", "utc_offset") { Texts.clock($0.time("time"), in: zone($0.text("utc_offset"))) },
         "moment": Text("time", "now", "utc_offset") {
@@ -35,7 +36,7 @@ import Testing
         "state": Text("state") { Texts.state(try #require(SessionState(rawValue: $0.text("state")))) },
         "status": Text("kind") { Texts.status(try #require(StatusKind(rawValue: $0.text("kind")))) },
         "badge": Text("session") { Texts.badge(Session(json: $0.object("session"))) },
-        "reason": Text("status") { Texts.reason(SessionStatus(json: $0.object("status"))) },
+        "reason": Text("status") { Texts.reason(WorkStatus(json: $0.object("status"))) },
         "background": Text("subagents", "wait_pr", "background") {
             Texts.background(
                 subagents: $0.int("subagents"), waitPr: $0.text("wait_pr"), background: $0.flag("background"))

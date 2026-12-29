@@ -749,7 +749,7 @@ struct Pictures {
         }
         auto *panel = window.findChild<SessionListPanel *>();
         testing::useLook(panels.data, {.summary = false});
-        panel->setSettings({{"group", QJsonArray{"category", "state"}}});
+        panel->setSettings({{"group", QJsonArray{"category", "status"}}});
         take(window, "sessions-by-category");
         testing::useLook(panels.data,
                          {.branches = SessionLook::Branches::Hidden, .summary = false});
@@ -836,12 +836,12 @@ struct Pictures {
             details->close();
         }
         tasks(window, panels);
-        secondStatus(window, panels);
+        howWorkStands(window, panels);
         pullsInDetails(panels);
         setAside(window, panels);
 
         SessionListSettings settings;
-        settings.filter.state.exclude = {"ended"};
+        settings.filter.status.exclude = {"ended"};
         settings.filter.project.include = {"example/shop", "example/gone"};
         PanelSettingsDialog form(panels.data, settings, &window, PanelLook{"Shop", "#ec4899"});
         form.show();
@@ -852,7 +852,7 @@ struct Pictures {
         tabs->setCurrentIndex(2);
         take(form, "filter-form-view");
         auto *order = form.findChild<QComboBox *>("order");
-        order->setCurrentIndex(order->findText("Work status"));
+        order->setCurrentIndex(order->findText("Status"));
         auto *finished = form.findChild<QComboBox *>("finished");
         finished->setCurrentIndex(finished->findText("Finished last"));
         take(form, "filter-form-view-status");
@@ -1332,10 +1332,10 @@ struct Pictures {
         panel->showSession("claude:checkout");
         take(window, "sessions-columns");
         testing::useLook(panels.data, {});
-        panel->setSettings({{"group", QJsonArray{"state"}},
+        panel->setSettings({{"group", QJsonArray{"status"}},
                             {"group_view", "columns"},
                             {"group_colouring", "each"},
-                            {"collapsed", QJsonArray{"state=error", "state=working"}}});
+                            {"collapsed", QJsonArray{"status=failed", "status=working"}}});
         take(window, "sessions-columns-by-state");
         panel->setSettings({{"group", QJsonArray{"category", "project"}},
                             {"group_view", "columns"},
@@ -1347,7 +1347,7 @@ struct Pictures {
         take(window, "sessions-columns-headings");
         window.resize(1700, 950);
         panel->setSettings(
-            {{"group", QJsonArray{"state"}}, {"group_view", "columns"}, {"details_beside", true}});
+            {{"group", QJsonArray{"status"}}, {"group_view", "columns"}, {"details_beside", true}});
         panel->showSession("claude:checkout");
         take(window, "sessions-columns-details");
         panel->setSettings(original);
@@ -1375,10 +1375,10 @@ struct Pictures {
                             {"group_view", "tabs"},
                             {"group_colouring", "each"}});
         take(window, "sessions-tabs-headings");
-        panel->setSettings({{"group", QJsonArray{"state"}},
+        panel->setSettings({{"group", QJsonArray{"status"}},
                             {"group_view", "tabs"},
                             {"group_colouring", "each"},
-                            {"group_tab", "state=working"}});
+                            {"group_tab", "status=working"}});
         window.resize(1000, 700);
         take(window, "sessions-tabs-narrow");
         panel->setSettings(original);
@@ -1500,6 +1500,24 @@ struct Pictures {
                                        .branches = SessionLook::Branches::Hidden,
                                        .context = SessionLook::Context::Hidden,
                                        .summary = false});
+        // One with neither a list nor a report has the time of its checks alone.
+        const Session quiet = panels.data.find("claude:notes")->session;
+        Session onlyChecks = quiet;
+        PullStatus pull;
+        pull.url = "https://github.com/example/tools/pull/150";
+        pull.number = 150;
+        pull.state = "open";
+        Checks &checks = pull.checks.emplace();
+        checks.state = "running";
+        checks.total = 9;
+        checks.passed = 4;
+        checks.running = 5;
+        checks.etaSeconds = 36 * 60 + 30;
+        pull.polledAt = now;
+        RepoStatus &repo = onlyChecks.forge.emplaceBack();
+        repo.repo = "github.com/example/tools";
+        repo.pulls = {pull};
+        panels.data.put(onlyChecks);
         const QSize usual = window.size();
         window.resize(1600, usual.height());
         take(window, "sessions-progress-column");
@@ -1510,6 +1528,7 @@ struct Pictures {
         panels.data.put(longTitle);
         take(window, "sessions-progress-column-long-title");
         panels.data.put(second);
+        panels.data.put(quiet);
         window.resize(usual);
         panels.data.put(session);
         testing::useLook(panels.data, {.wideBars = true});
@@ -1524,12 +1543,12 @@ struct Pictures {
         panels.data.put(original);
     }
 
-    // M20: a trouble of a pull request beside the work: while at work, beside a question, in the
-    // minute after a stop, and as the status after it.
-    void secondStatus(MainWindow &window, testing::RealPanels &panels) const
+    // How the pull requests stand while the session is at work, beside a question, in the minute
+    // after a stop, and once the session left it so.
+    void howWorkStands(MainWindow &window, testing::RealPanels &panels) const
     {
-        using Kind = SessionStatus::Kind;
-        using Reason = SessionStatus::Reason;
+        using Kind = WorkStatus::Kind;
+        using Reason = WorkStatus::Reason;
         const Time now = currentTime();
         QList<Session> originals;
         const auto change = [&](const QString &id, auto how) {
@@ -1541,36 +1560,39 @@ struct Pictures {
         // "prices" works on its conflict, as withForge() worked out. "checkout" asks something
         // beside a failed check.
         change("claude:checkout", [](Session &session) {
-            session.statusAfterWork = SessionStatus{Kind::PullBlocked,
-                                                    Reason::ChecksFailed,
-                                                    "https://github.com/example/shop/pull/123",
-                                                    {}};
+            session.work = WorkStatus{Kind::PullBlocked,
+                                      Reason::ChecksFailed,
+                                      "https://github.com/example/shop/pull/123",
+                                      {}};
         });
         change("claude:feeds", [&](Session &session) {
             session.state = SessionState::Finished;
             session.stateSince = now - std::chrono::seconds(20);
             session.subagents = 0;
-            session.status = {Kind::Idle, Reason::None, {}, {}};
-            session.statusAfterWork = SessionStatus{
+            session.status = statusOf(session);
+            session.work = WorkStatus{
                 Kind::ReadyToMerge, Reason::None, "https://github.com/example/site/pull/21", {}};
         });
         change("claude:notes", [&](Session &session) {
             session.state = SessionState::Finished;
             session.stateSince = now - std::chrono::minutes(3);
-            session.status = {
-                Kind::PullBlocked, Reason::Conflict, "https://github.com/example/tools/pull/9", {}};
-            session.statusAfterWork.reset();
+            session.status = statusOf(session);
+            session.work = WorkStatus{Kind::PullBlocked,
+                                      Reason::Conflict,
+                                      "https://github.com/example/tools/pull/9",
+                                      {},
+                                      true};
         });
         auto *panel = window.findChild<SessionListPanel *>();
-        using Mark = SessionLook::Mark;
-        const SessionLook inWords = testing::onOneLine({.state = Mark::Label, .summary = false});
+        using Status = SessionLook::Status;
+        const SessionLook inWords = testing::onOneLine({.status = Status::Label, .summary = false});
         SessionLook below = inWords;
         below.title = SessionLook::Title::Below;
         panel->setSettings({{"group", QJsonArray()}});
         testing::useLook(panels.data, inWords);
-        take(window, "sessions-second-status");
+        take(window, "sessions-work");
         testing::useLook(panels.data, testing::onOneLine({.summary = false}));
-        take(window, "sessions-second-status-state-symbols");
+        take(window, "sessions-work-state-symbols");
         testing::useLook(panels.data, below);
         take(window, "sessions-title-below");
         testing::useLook(panels.data, {.summary = false});
@@ -1591,9 +1613,9 @@ struct Pictures {
         take(window, "sessions-pills-left-beside");
         window.resize(560, 800);
         testing::useLook(panels.data, inWords);
-        take(window, "sessions-second-status-narrow");
+        take(window, "sessions-work-narrow");
         testing::useLook(panels.data,
-                         testing::onOneLine({.status = Mark::Symbol, .summary = false}));
+                         testing::onOneLine({.status = Status::Symbol, .summary = false}));
         take(window, "sessions-symbols-narrow");
         window.resize(1200, 760);
         take(window, "sessions-symbols");
@@ -1604,7 +1626,7 @@ struct Pictures {
         SessionDetails *details = panels.windows.open("claude:prices");
         wait(
             [&] { return details->findChild<RowListView *>("timeline")->model()->rowCount() > 1; });
-        take(*details, "details-second-status");
+        take(*details, "details-work");
         details->close();
         panel->setSettings({});
         for (const Session &session : std::as_const(originals))
@@ -1670,7 +1692,7 @@ struct Pictures {
         panels.data.put(session);
         wait([&] { return button->text() == SessionCommands::asideText(); });
         take(*details, "details-can-be-set-aside");
-        session.status = {SessionStatus::Kind::SetAside, SessionStatus::Reason::None, {}, {}};
+        session.status = {SessionStatus::Kind::SetAside};
         panels.data.put(session);
         wait([&] { return button->text() == SessionCommands::takeBackText(); });
         take(*details, "details-set-aside");
@@ -1723,8 +1745,7 @@ struct Pictures {
             }
             // As the collector does with what On Hold leaves out.
             if (level == "on_hold" && session.state == SessionState::NeedsInput)
-                session.status = {
-                    SessionStatus::Kind::SetAside, SessionStatus::Reason::None, {}, {}};
+                session.status = {SessionStatus::Kind::SetAside};
             session.switches = switches;
             panels.data.put(session);
         };
@@ -2395,18 +2416,12 @@ int main(int argc, char *argv[])
     QApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
     QApplication application(argc, argv);
     const std::vector<std::pair<QString, void (Pictures::*)() const>> parts{
-        {"windows", &Pictures::all},
-        {"sessions", &Pictures::sessions},
-        {"layouts", &Pictures::layouts},
-        {"layouts-window", &Pictures::layoutsWindow},
-        {"collectors", &Pictures::collectors},
-        {"usage", &Pictures::usage},
-        {"computers", &Pictures::computers},
-        {"counts", &Pictures::counts},
-        {"accounts", &Pictures::accounts},
-        {"settings", &Pictures::settings},
-        {"attention", &Pictures::attention},
-        {"window-colors", &Pictures::windowColors}};
+        {"windows", &Pictures::all},           {"sessions", &Pictures::sessions},
+        {"layouts", &Pictures::layouts},       {"layouts-window", &Pictures::layoutsWindow},
+        {"collectors", &Pictures::collectors}, {"usage", &Pictures::usage},
+        {"computers", &Pictures::computers},   {"counts", &Pictures::counts},
+        {"accounts", &Pictures::accounts},     {"settings", &Pictures::settings},
+        {"attention", &Pictures::attention},   {"window-colors", &Pictures::windowColors}};
     const QStringList wanted = application.arguments().sliced(1);
     const bool isKnown = std::ranges::all_of(wanted.mid(1), [&parts](const QString &name) {
         return std::ranges::any_of(parts, [&name](const auto &part) { return part.first == name; });

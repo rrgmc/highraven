@@ -140,8 +140,8 @@ class HoursViewTest {
         text("1 possibly stuck").assertIsDisplayed()
         // The one of the digest with its state then, the other without. The project has no owner here.
         text("The field finds old orders too").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Needs input at the end of the hour, shop", useUnmergedTree = true).assertIsDisplayed()
-        text("Needs input · shop").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Needs you at the end of the hour, shop", useUnmergedTree = true).assertIsDisplayed()
+        text("Needs you · shop").assertIsDisplayed()
         none("laptop")
         none("Nothing")
 

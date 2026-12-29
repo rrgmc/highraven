@@ -63,12 +63,12 @@ private slots:
             expected.*choice = all[1];
             return is();
         };
-        using Mark = SessionLook::Mark;
-        QVERIFY(choose("stateLook", &SessionLook::state, Mark::Label, Mark::Symbol));
-        QVERIFY(choose("statusLook", &SessionLook::status, Mark::Label, Mark::Symbol));
+        using Status = SessionLook::Status;
+        QVERIFY(choose("statusLook", &SessionLook::status, Status::Label, Status::Symbol,
+                       Status::SymbolAndLabel));
         using Title = SessionLook::Title;
         QVERIFY(choose("titlePlace", &SessionLook::title, Title::Beside, Title::Below,
-                       Title::BelowWithState));
+                       Title::BelowWithStatus));
         using Pills = SessionLook::Pills;
         QVERIFY(choose("pillsPlace", &SessionLook::pills, Pills::Right, Pills::Left));
         using Progress = SessionLook::Progress;
@@ -108,7 +108,7 @@ private slots:
         edit(all);
         QCOMPARE(editor()->look(), all);
         for (const auto &[name, value] :
-             {std::pair{"stateLook", "Colored circle"}, std::pair{"branches", "Up to 1"},
+             {std::pair{"statusLook", "Colored circle"}, std::pair{"branches", "Up to 1"},
               std::pair{"pulls", "With checks unless all passed"}})
             QCOMPARE(find<QComboBox>(name)->currentText(), value);
         QVERIFY(find<QRadioButton>("machineIcon")->isChecked());
@@ -276,7 +276,7 @@ private slots:
         dialog->resize(1800, 1400); // room for every number
         find<QRadioButton>(isWide ? "previewWide" : "previewNarrow")->click();
         const auto boxes = choices()->findChildren<QComboBox *>();
-        QCOMPARE(boxes.size(), 8);
+        QCOMPARE(boxes.size(), 7);
         for (QComboBox *box : boxes) {
             QStringList seen;
             for (int i = 0; i < box->count(); ++i) {
@@ -412,8 +412,8 @@ private slots:
             }
         }
         QCOMPARE(pulls, 9);
-        for (const char *text : {"Needs input", "Working", "PR blocked", "Error", "3/6", "conflict",
-                                 "changes requested"})
+        for (const char *text :
+             {"Needs you", "Working", "Finished", "Failed", "3/6", "conflict", "changes requested"})
             QVERIFY2(all.contains(text), text);
         // Neither key does what it does in a real list.
         QTest::keyClick(preview(), Qt::Key_Down);
@@ -493,7 +493,7 @@ private slots:
     {
         edit({});
         find<QLineEdit>("layoutName")->setFocus();
-        for (const char *name : {"stateLook", "context"}) {
+        for (const char *name : {"statusLook", "context"}) {
             auto *field = find<QWidget>(name);
             find<QScrollArea>("layoutChoices")->ensureWidgetVisible(field);
             QVERIFY(field->isVisible());

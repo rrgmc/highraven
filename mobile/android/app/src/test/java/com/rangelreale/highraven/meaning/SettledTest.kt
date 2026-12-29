@@ -5,8 +5,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SettledTest {
-    private fun session(state: SessionState, status: StatusKind = StatusKind.Unknown, after: StatusKind? = null) =
-        Session("claude:1", state = state, status = SessionStatus(status), statusAfterWork = after?.let { SessionStatus(it) })
+    private fun session(state: SessionState, work: WorkKind? = null) =
+        Session("claude:1", state = state, work = work?.let { WorkStatus(it) }).let { it.copy(status = SessionStatus(statusOf(it))) }
+
+    private fun aside(state: SessionState) = session(state).copy(status = SessionStatus(StatusKind.SetAside))
 
     @Test
     fun aSessionThatIsArchivedOrGoneSettlesEverything() {
@@ -34,31 +36,32 @@ class SettledTest {
     }
 
     @Test
-    fun aPullRequestIsSettledOnceItsTroubleIsNoStatusAnyMore() {
+    fun aPullRequestIsSettledOnceItsTroubleIsOver() {
         val kinds = mapOf(
-            "ci_failed" to StatusKind.PullBlocked,
-            "pr_blocked" to StatusKind.PullBlocked,
-            "ready_to_merge" to StatusKind.ReadyToMerge,
-            "not_landed" to StatusKind.NotLanded,
+            "ci_failed" to WorkKind.PullBlocked,
+            "pr_blocked" to WorkKind.PullBlocked,
+            "ready_to_merge" to WorkKind.ReadyToMerge,
+            "not_landed" to WorkKind.NotLanded,
         )
-        for ((kind, status) in kinds) {
-            assertFalse(kind, isSettled(kind, session(SessionState.Finished, status)))
+        for ((kind, work) in kinds) {
+            assertFalse(kind, isSettled(kind, session(SessionState.Finished, work)))
             // Still there beside the work, or behind a question.
-            assertFalse(kind, isSettled(kind, session(SessionState.Working, StatusKind.Working, status)))
-            assertFalse(kind, isSettled(kind, session(SessionState.NeedsInput, StatusKind.NeedsYou)))
-            assertFalse(kind, isSettled(kind, session(SessionState.Finished)))
-            assertTrue(kind, isSettled(kind, session(SessionState.Finished, StatusKind.Merged)))
-            assertTrue(kind, isSettled(kind, session(SessionState.Working, StatusKind.Working)))
+            assertFalse(kind, isSettled(kind, session(SessionState.Working, work)))
+            assertFalse(kind, isSettled(kind, session(SessionState.NeedsInput)))
+            assertFalse(kind, isSettled(kind, session(SessionState.Unknown)))
+            assertTrue(kind, isSettled(kind, session(SessionState.Finished, WorkKind.Merged)))
+            assertTrue(kind, isSettled(kind, session(SessionState.Finished)))
+            assertTrue(kind, isSettled(kind, session(SessionState.Working)))
         }
     }
 
     /** I put off what it waits for. A pull request has nothing to do with that. */
     @Test
     fun settingAsideSettlesTheWait() {
-        val asks = session(SessionState.NeedsInput, StatusKind.SetAside)
+        val asks = aside(SessionState.NeedsInput)
         for (kind in listOf("needs_input", "may_need_input")) assertTrue(kind, isSettled(kind, asks))
-        assertTrue(isSettled("error", session(SessionState.Error, StatusKind.SetAside)))
-        assertTrue(isSettled("stuck", session(SessionState.Working, StatusKind.SetAside).copy(isStuck = true)))
+        assertTrue(isSettled("error", aside(SessionState.Error)))
+        assertTrue(isSettled("stuck", aside(SessionState.Working).copy(isStuck = true)))
         for (kind in listOf("pr_blocked", "ready_to_merge", "pr_merged")) assertFalse(kind, isSettled(kind, asks))
     }
 
@@ -67,21 +70,21 @@ class SettledTest {
     fun aLevelThatLeavesItOutSettlesTheWait() {
         fun held(session: Session, counts: Boolean) = session.copy(attention = SessionAttention("quiet", counts = counts, dimmed = true))
         val waits = mapOf(
-            "needs_input" to session(SessionState.NeedsInput, StatusKind.NeedsYou),
-            "error" to session(SessionState.Error, StatusKind.NeedsYou),
-            "stuck" to session(SessionState.Working, StatusKind.Working).copy(isStuck = true),
+            "needs_input" to session(SessionState.NeedsInput),
+            "error" to session(SessionState.Error),
+            "stuck" to session(SessionState.Working).copy(isStuck = true),
         )
         for ((kind, session) in waits) {
             assertTrue(kind, isSettled(kind, held(session, counts = false)))
             assertFalse(kind, isSettled(kind, held(session, counts = true)))
         }
-        assertFalse(isSettled("pr_blocked", held(session(SessionState.Finished, StatusKind.PullBlocked), counts = false)))
+        assertFalse(isSettled("pr_blocked", held(session(SessionState.Finished, WorkKind.PullBlocked), counts = false)))
     }
 
     @Test
     fun whatOnlyHappenedStays() {
         for (kind in listOf("turn_finished", "pr_merged", "all_merged", "from_the_future")) {
-            assertFalse(kind, isSettled(kind, session(SessionState.Ended, StatusKind.Ended)))
+            assertFalse(kind, isSettled(kind, session(SessionState.Ended)))
         }
     }
 }

@@ -32,11 +32,10 @@ QJsonObject countToJson(const DockCount &count, QJsonObject stored)
 
 DockCounts DockCounts::standard()
 {
-    using Kind = SessionStatus::Kind;
     DockCounts counts;
     counts.right.isOn = true;
-    counts.right.filter.state.include = {toText(SessionState::NeedsInput)};
-    counts.left.filter.status.include = {toText(Kind::PullBlocked), toText(Kind::ReadyToMerge)};
+    counts.right.filter.status.include = {toText(SessionStatus::Kind::NeedsYou)};
+    counts.left.filter.status.include = {toText(SessionStatus::Kind::Finished)};
     return counts;
 }
 

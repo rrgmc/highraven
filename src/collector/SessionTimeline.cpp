@@ -221,7 +221,7 @@ SessionTimeline SessionTimeline::fromBase(const QJsonObject &base)
     timeline.m_session = Session::fromJson(base.value("session"_L1).toObject());
     // Worked out when it is asked for, and never kept.
     timeline.m_session.status = {};
-    timeline.m_session.statusAfterWork.reset();
+    timeline.m_session.work.reset();
     timeline.m_asked = base.value("asked"_L1).toBool();
     timeline.m_stateEventId = base.value("state_event_id"_L1).toString();
     timeline.m_askEventId = base.value("ask_event_id"_L1).toString();
@@ -781,8 +781,8 @@ bool SessionTimeline::asksTheSame(const Event &event) const
 
 bool SessionTimeline::leavesItOpen(const Event &event) const
 {
-    if (!m_held || event.type != EventType::TurnEnd || !event.subagentId.isEmpty() ||
-        event.needs || event.offersArchive || event.stopReason == "error"_L1)
+    if (!m_held || event.type != EventType::TurnEnd || !event.subagentId.isEmpty() || event.needs ||
+        event.offersArchive || event.stopReason == "error"_L1)
         return false;
     // Only one that a turn ended with. An approval and a subagent's question have events of their
     // own, which may have been missed.
@@ -1048,6 +1048,7 @@ SessionTimeline::Entry &SessionTimeline::add(Time time, ActivityKind kind)
     entry.time = time;
     entry.kind = kind;
     entry.state = m_session.state;
+    entry.asOf = statusOf(m_session).kind;
     entry.isInferred = m_session.mayNeedInput();
     return m_entries.emplace_back(std::move(entry));
 }
@@ -1133,10 +1134,13 @@ SessionTimeline::Spent SessionTimeline::spent() const
 // Begins a new stretch when something that it holds has changed.
 void SessionTimeline::mark(Time time)
 {
-    const Stretch next{time, m_session.lastEventAt, m_session.state, m_session.stuck, spent()};
+    const Stretch next{
+        time,   m_session.lastEventAt, m_session.state, statusOf(m_session).kind, m_session.stuck,
+        spent()};
     if (!m_stretches.empty()) {
         Stretch &last = m_stretches.back();
-        if (last.state == next.state && last.stuck == next.stuck && last.spent == next.spent)
+        if (last.state == next.state && last.status == next.status && last.stuck == next.stuck &&
+            last.spent == next.spent)
             return;
         if (last.from == time) {
             last = next;
@@ -1283,7 +1287,8 @@ std::optional<SessionTimeline::Moment> SessionTimeline::momentBefore(Time time) 
                                     [time](const Stretch &stretch) { return stretch.from < time; });
     if (after == m_stretches.rend())
         return std::nullopt;
-    return Moment{after->state, after->stuck, after->lastEvent, after == m_stretches.rbegin()};
+    return Moment{after->state, after->status, after->stuck, after->lastEvent,
+                  after == m_stretches.rbegin()};
 }
 
 Time SessionTimeline::firstKnown() const

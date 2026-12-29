@@ -33,7 +33,7 @@ The sessions are kept in memory. A start goes through the log once: 4.3 s for 18
 | Subagent gone quiet | 1 h | an open subagent is dropped when the session's next event comes |
 | Silent tool | 20 s | a tool that began, with nothing since, [counts as waiting for me](protocol.md#guessed-waits). Only where the agent cannot announce an approval. An event can bring a time of its own |
 | CI wait | 2 h | the wait ends, and the session is `finished` |
-| Pull request after work | 1 min | a trouble of a session's pull requests waits [beside the status](protocol.md#at-work-and-a-second-status) for this long after the session stopped, and is the status after it. `0` makes it the status at once. Not for `not_landed`, which always [waits for 30 minutes](protocol.md#at-work-and-a-second-status) |
+| Pull request after work | 1 min | what a session's pull requests wait for counts as [left](protocol.md#work) this long after the session stopped, and notifies from then on. `0` is at once. Not for `not_landed`, which always takes 30 minutes |
 | Stale | 12 h | a session that has not ended, with no event. Stale wins over stuck |
 | Archive ended | 1 h | after a session's end |
 | Archive idle | 7 days | after any session's last event |
@@ -117,7 +117,7 @@ I can say [how much a session may disturb me](protocol.md#attention): it has a l
 | Ends | once it told of a finished turn | never | at my next prompt | at my next prompt |
 
 - **"As set"** is what [the settings](#notifications) say. "Always" also tells of a kind that is off there. It changes neither [which computer shows it](#the-computer-in-use) nor [when phones get it](#phones-only-when-away). A kind in no group goes as set. `turn_finished` has no setting, so as set it is never told.
-- **A switch** is a row of what it adds: keeping the session on the board, and making "Merged" news. There are two: [Ongoing](#ongoing) does both, and [Favorite](#favorite) only the first.
+- **A switch** is a row of what it adds: keeping the session on the board. There are two, [Ongoing](#ongoing) and [Favorite](#favorite), and both do that.
 - **On Hold and Muted end at my next prompt:** `my_prompt_at` of the session is after the time when I set the level. This is worked out and not stored, so a prompt that comes late ends it too, and one from before that comes late does not. [The agent's own prompt](protocol.md#fields-by-type), an answer to a question and a permission do not end it.
 - **The computers' clocks can differ.** When the session's computer is ahead, its last prompt can seem to come after the moment when I set the level. The level then counts from that prompt on, and `since` says that time. When it is behind, a prompt from the first minutes can seem to come before the level, which then ends at the next one.
 - **When I set a level,** what it silences is [handled on every device](#handled-on-one-device). So are the notices of what the session waits for already, when the level leaves that out. A change of the note alone handles nothing.
@@ -160,23 +160,14 @@ The level **Priority** (`priority`) is for a session that I wait for. It tells o
 The switch `ongoing` says that the session's work has no end, as when it coordinates a project. It stands beside any level, and only I turn it off.
 
 - **The session is kept on the board,** as with On Hold.
-- **"Merged" is news, not its last word.** The session reads "Merged" until my next prompt after the merge. Then it reads what it would without that merge, which is "Idle" or "Ended" when there is nothing else. Another merge is news again. Without the switch "Merged" stays.
-- **My prompt** is `my_prompt_at` of the session, so neither [the agent's own prompt](protocol.md#fields-by-type) counts nor one for a report.
-- **A merge is old when one of these is true:**
-  - My last prompt came after the poll that [found the merge](protocol.md#when-it-was-merged). The board showed it by then.
-  - My last prompt came more than 20 minutes after the merge itself. This is for a merge that was found late, such as an old pull request that the session only named.
-  - The time of the merge is not known.
-- **Otherwise it shows,** also when I prompted between the merge and the poll that found it. The 20 minutes cover the longest pause between two polls, which is 15 minutes, and clocks that differ: the time of the merge is the forge's, and that of the prompt is of the session's computer. So such a merge can show once more than it needs to, rather than never.
-- **A computer whose clock is ahead** can date a prompt after a poll that it came before. Then that merge does not show.
-- **It changes no notification and no count.** `pr_merged` and `all_merged` are told as for any other session, also of a merge that does not show.
-- **Turned on for a session that reads "Merged",** it counts at once: the session reads "Idle" if I prompted it since the merge. Turned off, it reads "Merged" as before.
+- **It changes nothing else:** no notification, no count and no status. Until December 2026 it also took the status "Merged" away after my next prompt. The [status](protocol.md#status) says nothing of merges any more.
 
 ### Favorite
 
 The switch `favorite` marks a session that I want to find again. A session is a favorite or not: there are no lists and no names. It stands beside any level, and only I turn it off.
 
 - **The session is kept on the board,** as with On Hold. I can still archive it by hand, and it is a favorite in the archive too.
-- **It changes nothing else:** no notification, no count and no status. A merged favorite still reads "Merged" after my next prompt. For work that goes on after a merge there is [Ongoing](#ongoing), and a session can be both.
+- **It changes nothing else:** no notification, no count and no status. A session can be [ongoing](#ongoing) too.
 - **A filter can ask for the favorites, or leave them out,** as for [any switch](protocol.md#attention). A session list [can put them first](design.md#panel-types).
 
 ## Seen and unseen
@@ -282,7 +273,7 @@ It comes from the same replay as the feed, so late events correct it, and nothin
 - **When:** a wait starts with the event that put the session in its state, by that event's time, and ends with the first newer event that moves it out. It notifies once, when it is older than [its delay](#how-long-a-wait-is-left-alone) and still there, so a prompt answered at once never does. Coming back starts a new wait.
 - **A guess** ([a wait that the agent did not announce](protocol.md#guessed-waits)) is a kind of its own, `may_need_input`, and notifies only once it is older than 3 minutes. It is on as long as needs input is, and can be turned off alone. When the agent then does say that it waits, that is a new wait, and notifies as one.
 - Possibly stuck notifies once per spell.
-- **Those of [the status](protocol.md#status)** (`pr_blocked`, `ready_to_merge`, `all_merged`, `not_landed`) notify when it has held for [their delay](#how-long-a-wait-is-left-alone), so a session that goes on at once says nothing. While the session is at work, and for the minute after it stopped, a trouble is only [beside the status](protocol.md#at-work-and-a-second-status), so it waits by itself: `pr_blocked` tells about 75 seconds after the stop and `ready_to_merge` about 2 minutes after it, once, and nothing when the session mended it meanwhile, since my acting would cross the session's work (M20). `not_landed` tells 30 minutes after the stop, when it becomes the status, as work often rests before its pull request. Each is told once per session for what it is about: the pull request, its head commit and the reason, or all the merged ones together. Only a change that was seen counts: within 30 minutes of the session's last event, or of the poll before. A failed check is left to `ci_failed` where that is on.
+- **Those of [the work](protocol.md#work)** (`pr_blocked`, `ready_to_merge`, `all_merged`, `not_landed`) notify when it has been left for [their delay](#how-long-a-wait-is-left-alone), so a session that goes on at once says nothing. While the session is at work, and for the minute after it stopped, nothing is left yet: `pr_blocked` and `ready_to_merge` tell about 75 seconds after the stop, once, and nothing when the session mended it meanwhile, since my acting would cross the session's work (M20). `not_landed` tells 30 minutes after the stop, as work often rests before its pull request. Each is told once per session for what it is about: the pull request, its head commit and the reason, or all the merged ones together. Only a change that was seen counts: within 30 minutes of the session's last event, or of the poll before. A failed check is left to `ci_failed` where that is on.
 - **A merge from before the session's end is no news:** `all_merged` is not told of a session that ended after the last of its merges, and counts as told. Sessions often end with "Archive this session?", which hides that all is merged until I archive it, and I know of the merge then. A merge that comes after the end is told. It goes by the forge's time of the merge, or by the poll that found it when the forge gives none.
 - **Never:** archived and stale sessions, and those known only from a summary.
 - **[Its level](#attention)** can silence a kind for one session, or tell of it although it is off. What was silenced counts as notified.
@@ -299,8 +290,8 @@ The delay is there for what is over without a notice. So it is short where the s
 | What | Delay | Setting |
 |---|---|---|
 | `needs_input` that stops the session: an approval, a plan, a question in the middle of a turn that the agent waits for, or one that it says it stops for. Also `error` and `stuck` | 5 seconds | `after` |
-| `needs_input` of [a question that can wait](protocol.md#questions-that-can-wait), `ready_to_merge`, `all_merged` | 1 minute | `can_wait_after`, and never less than `after` |
-| `turn_finished`, `pr_blocked` | 15 seconds, as the agent often goes on by itself | none, but never less than `after` |
+| `needs_input` of [a question that can wait](protocol.md#questions-that-can-wait) | 1 minute | `can_wait_after`, and never less than `after` |
+| `turn_finished`, `pr_blocked`, `ready_to_merge`, `all_merged` | 15 seconds, as the agent often goes on by itself | none, but never less than `after` |
 | `may_need_input` | 3 minutes | `may_need_input_after` |
 | `not_landed` | 30 minutes from the session's stop | none, but never less than `after` |
 
@@ -404,7 +395,7 @@ Each session's repositories show their pull request and its checks. Sessions rep
 - For each repository of a session that is not archived, and for an hour after it ends: its pull request, linked or looked up by branch, and with none, the checks of its head commit.
 - **A session that is [kept on the board](#attention)** goes on after that hour, while a pull request of it is open: only those that are open, every 15 min. Its merge can be what I wait for.
 - **Every 60 s** while a check is queued or running, while it is in a merge queue, for the first two minutes of a head commit without checks, since they take a while to show, and while a session waits on it or the forge has not said yet whether it can be merged; **every 5 min** otherwise. A new head commit is looked up at once. A merged or closed one is polled once more, then left.
-- **When a session stops,** its open pull requests are asked about at the next tick, so that a push that mended a trouble is seen within [the minute after work](protocol.md#at-work-and-a-second-status) (M20).
+- **When a session stops,** its open pull requests are asked about at the next tick, so that a push that mended a trouble is seen within [the minute after work](protocol.md#work) (M20).
 - **Commits that are not pushed:** when the head commit of a session's branch is another one than that of its open pull request, the forge is asked whether it has it, and every 5 min for as long as it does not. That it is another one is not enough: somebody else can have pushed, and then the session's is only older. While the forge does not have it, the pull request is [`unpushed`](protocol.md#pull-requests-in-a-session), and is polled every 60 s while the session is at work, since the push can come at any time.
 - A branch without an open pull request is looked up again every 5 min, so one made later, or after the last was merged, is found.
 - A merged or closed one is polled again when a session begins to wait on it.

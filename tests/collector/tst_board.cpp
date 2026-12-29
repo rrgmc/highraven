@@ -65,6 +65,7 @@ private slots:
     void goesStale();
     void endsAWaitOnCi();
     void pagesTheActivity();
+    void filtersByTheStatusOfThen();
     void filtersTheActivity();
     void refusesAnOddCursor();
     void tellsASessionsDays();
@@ -275,7 +276,7 @@ void BoardTest::tellsWhatChanged()
     QCOMPARE(activity.count(), 3);
 }
 
-// Work without a pull request is the status only after 30 minutes, whatever the minute of the pull
+// Work without a pull request is told only after 30 minutes, whatever the minute of the pull
 // requests is set to.
 void BoardTest::restsBeforeItIsNotLanded()
 {
@@ -304,21 +305,23 @@ void BoardTest::restsBeforeItIsNotLanded()
     board.setTime(kNoon + 30min + 59s);
     board->tick();
     Session session = board->session(s.key());
-    QCOMPARE(session.status.kind, Kind::Idle);
-    QVERIFY(!session.statusAfterWork);
+    QCOMPARE(session.status.kind, Kind::Finished);
+    QVERIFY(!session.work);
     QSignalSpy sessions(&*board, &Board::sessionsChanged);
     board.setTime(kNoon + 31min);
     board->tick();
     QCOMPARE(sessions.count(), 1);
     QCOMPARE(sessions.takeFirst().first().value<QSet<QString>>(), QSet<QString>{s.key()});
-    QCOMPARE(board->session(s.key()).status.kind, Kind::NotLanded);
+    session = board->session(s.key());
+    QCOMPARE(session.status.kind, Kind::Finished);
+    QCOMPARE(session.work->kind, WorkStatus::Kind::NotLanded);
     board.setTime(kNoon + 32min);
     board->tick();
     QCOMPARE(sessions.count(), 0);
 }
 
-// M20: a trouble of its pull requests waits beside the work, and a minute after the session
-// stopped it is the status. The tick that sees it sends the session on the stream.
+// A trouble of its pull requests is left a minute after the session stopped (M20). The tick that
+// sees it sends the session on the stream.
 void BoardTest::endsTheGraceByTheClock()
 {
     Script s(u"s1"_s);
@@ -340,7 +343,8 @@ void BoardTest::endsTheGraceByTheClock()
     board->apply({s.turn(kNoon)});
     Session session = board->session(s.key());
     QCOMPARE(session.status.kind, Kind::Working);
-    QCOMPARE(session.statusAfterWork->kind, Kind::PullBlocked);
+    QCOMPARE(session.work->kind, WorkStatus::Kind::PullBlocked);
+    QVERIFY(!session.work->isLeft);
     QVERIFY(!dependsOnMe(session));
 
     board->apply({s.turnEnd(kNoon + 1min)});
@@ -351,8 +355,8 @@ void BoardTest::endsTheGraceByTheClock()
     board->tick();
     QCOMPARE(sessions.count(), 0);
     session = board->session(s.key());
-    QCOMPARE(session.status.kind, Kind::Idle);
-    QCOMPARE(session.statusAfterWork->kind, Kind::PullBlocked);
+    QCOMPARE(session.status.kind, Kind::Finished);
+    QVERIFY(!session.work->isLeft);
     QVERIFY(!dependsOnMe(session));
 
     board.setTime(kNoon + 2min);
@@ -360,8 +364,9 @@ void BoardTest::endsTheGraceByTheClock()
     QCOMPARE(sessions.count(), 1);
     QCOMPARE(sessions.takeFirst().first().value<QSet<QString>>(), QSet<QString>{s.key()});
     session = board->session(s.key());
-    QCOMPARE(session.status.kind, Kind::PullBlocked);
-    QVERIFY(!session.statusAfterWork);
+    QCOMPARE(session.status.kind, Kind::Finished);
+    QCOMPARE(session.work->kind, WorkStatus::Kind::PullBlocked);
+    QVERIFY(session.work->isLeft);
     board.setTime(kNoon + 3min);
     board->tick();
     QCOMPARE(sessions.count(), 0);
@@ -552,6 +557,29 @@ void BoardTest::pagesTheActivity()
     QCOMPARE(seen, expected);
 }
 
+// The status goes by what was so then, and "set aside" by what is so now.
+void BoardTest::filtersByTheStatusOfThen()
+{
+    Script s(u"s1"_s);
+    TestBoard board;
+    board.setTime(kNoon + 1h);
+    board->apply({s.turn(kNoon), s.turnEnd(kNoon + 5min, u"ci"_s),
+                  s.event(EventType::CiWaitEnd, kNoon + 10min)});
+    const auto count = [&board](const SessionFilter::Field &status) {
+        SessionFilter filter;
+        filter.status = status;
+        return board->activity({}, 100, filter).entries.size();
+    };
+    QCOMPARE(count({}), 3);
+    QCOMPARE(count({{u"working"_s}, {}}), 1);
+    QCOMPARE(count({{u"waiting"_s}, {}}), 1);
+    QCOMPARE(count({{u"background"_s}, {}}), 0);
+    QCOMPARE(count({{u"finished"_s}, {}}), 1);
+    QCOMPARE(count({{}, {u"waiting"_s}}), 2);
+    QCOMPARE(count({{u"set_aside"_s}, {}}), 0);
+    QCOMPARE(count({{}, {u"set_aside"_s}}), 3);
+}
+
 void BoardTest::filtersTheActivity()
 {
     Script shop(u"s1"_s);
@@ -562,9 +590,11 @@ void BoardTest::filtersTheActivity()
     SessionFilter filter;
     filter.project.include = {u"example/shop"_s};
     QCOMPARE(board->activity({}, 100, filter).entries.size(), 3); // stuck in between
-    // By the state it had then.
-    filter.state.include = {u"working"_s};
+    // By the status it had then.
+    filter.status.include = {u"working"_s};
     QCOMPARE(board->activity({}, 100, filter).entries.size(), 2);
+    filter.status = {{u"finished"_s}, {}};
+    QCOMPARE(board->activity({}, 100, filter).entries.size(), 1);
     filter = {};
     filter.maxAge = 15min;
     QCOMPARE(board->activity({}, 100, filter).entries.size(), 1);
@@ -838,14 +868,14 @@ void BoardTest::countsWhatAnHoursPanelAsks()
     // Which sessions are listed changes nothing in what the heading counts.
     QCOMPARE(at(board->hours({}, {}, most), 13).needsInput, 1);
 
-    // A finished turn is idle in the session's own times too.
+    // A finished turn counts as idle in the session's own times too.
     const QList<Session> sessions = board->sessions(false);
     const auto finished = std::ranges::find_if(
         sessions, [&](const Session &session) { return session.id == done.key(); });
     QVERIFY(finished != sessions.end());
     QCOMPARE(finished->times.waiting, 0);
     QCOMPARE(finished->times.worked, 20 * 60);
-    QCOMPARE(finished->status.kind, SessionStatus::Kind::Idle);
+    QCOMPARE(finished->status.kind, SessionStatus::Kind::Finished);
 }
 
 void BoardTest::categorizes()

@@ -330,7 +330,7 @@ void ScriptedDayTest::sessionsAtWork()
                               kArrives);
     QCOMPARE(session(u"leaves-work"_s)["subagents"_L1].toInt(), 1);
     QVERIFY(session(u"leaves-work"_s)["background"_L1].toBool());
-    QCOMPARE(session(u"leaves-work"_s)["status"_L1]["kind"_L1].toString(), u"working"_s);
+    QCOMPARE(session(u"leaves-work"_s)["status"_L1]["kind"_L1].toString(), u"background"_s);
     hook(u"leaves-work"_s, u"SubagentStop"_s, {{"agent_id"_L1, "c1"_L1}});
     QTRY_COMPARE_WITH_TIMEOUT(session(u"leaves-work"_s)["subagents"_L1].toInt(), 0, kArrives);
     QCOMPARE(session(u"leaves-work"_s)["state"_L1].toString(), u"background"_s); // the command

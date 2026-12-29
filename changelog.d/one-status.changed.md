@@ -1,0 +1,3 @@
+- The filters "Agent state" and "Work status" are now one, "Status", and so are the groups of those names, on the desktop and the phones. In Activity, Notifications and Hours the filter goes by the status that a session had at that time.
+- A session layout has one choice for the status in place of two: a label, a colored circle, or, on the desktop, a circle and a label.
+- Filters and groups by "Agent state" that were saved before no longer apply, and have to be chosen again. A list that left out the ended sessions with one shows them again.

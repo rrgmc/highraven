@@ -8,8 +8,8 @@
     },
     {
       "name": "everything is set",
-      "input": {"settings": {"filter": {"project": {"include": ["example/shop"]}, "state": {"exclude": ["ended"]}, "max_age_seconds": 3600}, "columns": ["machine"], "count": {"waiting": true, "background": false, "longest_wait_seconds": 600, "least_seconds": 0, "list": "summary"}}},
-      "expected": {"filter": {"project": {"include": ["example/shop"]}, "state": {"exclude": ["ended"]}, "max_age_seconds": 3600}, "count": {"waiting": true, "background": false, "longest_wait_seconds": 600, "least_seconds": 0, "list": "summary"}, "columns": ["machine"]}
+      "input": {"settings": {"filter": {"project": {"include": ["example/shop"]}, "status": {"exclude": ["ended"]}, "max_age_seconds": 3600}, "columns": ["machine"], "count": {"waiting": true, "background": false, "longest_wait_seconds": 600, "least_seconds": 0, "list": "summary"}}},
+      "expected": {"filter": {"project": {"include": ["example/shop"]}, "status": {"exclude": ["ended"]}, "max_age_seconds": 3600}, "count": {"waiting": true, "background": false, "longest_wait_seconds": 600, "least_seconds": 0, "list": "summary"}, "columns": ["machine"]}
     },
     {
       "name": "only some of what counts",

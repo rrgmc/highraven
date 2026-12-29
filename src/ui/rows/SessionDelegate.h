@@ -83,7 +83,7 @@ private:
     const std::vector<SessionLine> &linesOf(const SessionRow &row, const RowForm &form) const;
     // Of the row of a session, with what the others ask for when all are to be as high.
     int sessionHeight(const SessionRow &row, const RowForm &form, const RowStyle &style) const;
-    // Of the highest, but for branches.
+    // Of the highest, but for branches and a question.
     int equalHeight(const RowForm &form, const RowStyle &style) const;
     // The status, the title, the pills and the numbers, on one line or two.
     void arrangeHead(RowLine line, std::optional<RowLine> second, SessionLine::Kind first,
@@ -132,6 +132,12 @@ private:
         QSet<QString> below; // the keys of the rows that have it on a line
     };
     const ProgressColumn &progressColumn(int viewWidth, const RowStyle &style) const;
+    // The least time left by the checks of a session that has nothing in that column: at the end
+    // of it, or of the line without one. Only where nothing in the row gives way to it, and it
+    // never counts for the column, so no other row does either.
+    void addChecksLeft(RowLine &line, const SessionRow &row, const HeadColumns &columns,
+                       const RowStyle &style) const;
+    int statusWidth(const RowLine &line, const Session &session) const;
     // What the first line of a row needs so that nothing at its left is cut.
     int headWidth(const RowLine &line, const SessionRow &row, const RowStyle &style) const;
 

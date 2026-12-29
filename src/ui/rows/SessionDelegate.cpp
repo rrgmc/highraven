@@ -168,10 +168,10 @@ int SessionDelegate::widestStatus(bool isNarrow, const RowStyle &style) const
 {
     constexpr int kAnyWidth = 100000;
     const SessionLook &look = m_model.look();
-    const SymbolLook symbols{look.state, look.status};
+    const SymbolLook symbols = look.symbols();
     const auto agent = isNarrow ? SessionParts::AgentState::Dot : SessionParts::AgentState::Badge;
     const auto marks =
-        look.isStateByTitle() ? SessionParts::Marks::Status : SessionParts::Marks::Both;
+        look.isStatusByTitle() ? SessionParts::Marks::Status : SessionParts::Marks::Both;
     const Time now = m_context.asOf();
     const auto widthOf = [&](const Session &session) {
         RowDrawing drawing;
@@ -180,14 +180,13 @@ int SessionDelegate::widestStatus(bool isNarrow, const RowStyle &style) const
                                 marks);
         return kAnyWidth - line.room();
     };
-    // What sessions have most often: at work, or stopped with a pull request.
+    // What sessions have most often, so that the pills do not move with each change.
     int widest = 0;
-    using Kind = SessionStatus::Kind;
-    for (const Kind kind : {Kind::PullBlocked, Kind::ReadyToMerge, Kind::YourTurn, Kind::NotLanded,
-                            Kind::ReadyToArchive, Kind::Merged, Kind::Waiting, Kind::Working}) {
+    using enum SessionState;
+    for (const SessionState state : {NeedsInput, Error, Working, Background, Finished}) {
         Session usual;
-        usual.state = kind == Kind::Working ? SessionState::Working : SessionState::Idle;
-        usual.status.kind = kind;
+        usual.state = state;
+        usual.status = statusOf(usual);
         widest = std::max(widest, widthOf(usual));
     }
     for (const SessionRow &row : m_model.rows()) {
@@ -289,18 +288,53 @@ SessionDelegate::HeadColumns SessionDelegate::headColumns(const RowLine &line, b
     return columns;
 }
 
-int SessionDelegate::headWidth(const RowLine &line, const SessionRow &row,
-                               const RowStyle &style) const
+void SessionDelegate::addChecksLeft(RowLine &line, const SessionRow &row,
+                                    const HeadColumns &columns, const RowStyle &style) const
+{
+    const SessionLook &look = m_model.look();
+    const Session &session = row.session->session;
+    const Time now = m_context.asOf();
+    if (sessionlines::progressInColumn(session, look, now))
+        return;
+    const auto left = SessionParts::checksProgress(session, now);
+    if (!left)
+        return;
+    // With the other numbers when it is no wider, and else to the same end.
+    const int width =
+        std::max(SessionParts::progressNumbersWidth(style, *left), columns.progressNumbers);
+    int needed = 0;
+    if (!look.isTitleBelow())
+        needed = headWidth(line, row, style);
+    else if (look.pills == SessionLook::Pills::Left)
+        needed = std::max(columns.pillsStart, statusWidth(line, session)) +
+                 FieldPills::width(columns.pills);
+    else
+        needed = statusWidth(line, session);
+    if (line.room() < needed + RowLine::kGap + width)
+        return;
+    RowLine place = line.takeEnd(width);
+    SessionParts::addProgressNumbers(place, *left, false,
+                                     SessionParts::checksLeftToolTip(*left->left));
+}
+
+int SessionDelegate::statusWidth(const RowLine &line, const Session &session) const
 {
     constexpr int kAnyWidth = 100000;
-    const Session &session = row.session->session;
     const SessionLook &look = m_model.look();
     RowDrawing drawing;
     RowLine status = line.elsewhere(drawing, kAnyWidth);
     SessionParts::addStatus(status, session, m_context.asOf(), SessionParts::AgentState::Badge,
-                            {look.state, look.status}, SessionParts::isBusy(session),
+                            look.symbols(), SessionParts::isBusy(session),
                             SessionParts::Marks::Both);
-    int width = kAnyWidth - status.room() + style.width(titleOf(session), Look::Bold) +
+    return kAnyWidth - status.room();
+}
+
+int SessionDelegate::headWidth(const RowLine &line, const SessionRow &row,
+                               const RowStyle &style) const
+{
+    const Session &session = row.session->session;
+    const SessionLook &look = m_model.look();
+    int width = statusWidth(line, session) + style.width(titleOf(session), Look::Bold) +
                 afterTitle(line, row, {.hasProgressColumn = true}, false, style).width;
     // The bell comes and goes by itself, and must not move anything.
     if (!m_context.noticeOf(session.id))
@@ -384,8 +418,6 @@ QColor colorOfGroup(const SessionRow &group, const GroupColors &colors)
         if (group.value == kHiddenStatus)
             return colorOf(SessionStatus::Kind::Ended);
         return colorOf(statusKindFromText(group.value).value_or(SessionStatus::Kind::Unknown));
-    case GroupLevel::State:
-        return colorOf(sessionStateFromText(group.value).value_or(SessionState::Unknown));
     default:
         return QColor(colors.given(group.level, group.value));
     }
@@ -470,8 +502,8 @@ int SessionDelegate::equalHeight(const RowForm &form, const RowStyle &style) con
         int highest = 0;
         for (const SessionRow &row : m_model.rows()) {
             if (row.session)
-                highest = std::max(highest, sessionlines::heightWithoutBranches(
-                                                linesOf(row, form), m_model.rowsLook(), style));
+                highest = std::max(highest, sessionlines::heightForAll(linesOf(row, form),
+                                                                       m_model.rowsLook(), style));
         }
         m_equalHeight = {font, form, highest};
     }
@@ -612,7 +644,7 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
     if (!m_model.rowsLook().edges)
         drawing.edge = QColor(); // the badges say it too
     else if ((session.state == SessionState::Error && needsMe) ||
-        (SessionParts::isBlocked(session) && !session.isApart()))
+             (SessionParts::isBlocked(session) && !session.isApart()))
         drawing.edge = rowcolors::bad;
     else if (session.state == SessionState::NeedsInput && needsMe)
         drawing.edge = session.mayNeedInput() ? rowcolors::guess : rowcolors::attention;
@@ -754,6 +786,8 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
                                        .barWidth = progressBar,
                                        .isColumn = true,
                                        .toolTip = unfinished ? unfinished->toolTip : QString()});
+        } else if (sessionlines::formOf(look, viewWidth).hasProgressColumn) {
+            addChecksLeft(line, row, shared, style);
         }
     } else if (!hasDetails) {
         columns.fitInto(line.room() / 2, isHigh);
@@ -761,18 +795,17 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
     }
 
     using Marks = SessionParts::Marks;
-    using Mark = SessionLook::Mark;
+    using Mark = SymbolLook::Mark;
     const bool isTiny = width < kTiny;
-    const bool isStateByTitle = look.isStateByTitle();
+    const bool isStatusByTitle = look.isStatusByTitle();
     const auto addMarks = [&](RowLine &into, Marks marks) {
         SessionParts::addStatus(
             into, session, now,
             isNarrow ? SessionParts::AgentState::Dot : SessionParts::AgentState::Badge,
-            isTiny ? SymbolLook{Mark::Symbol, Mark::Symbol} : SymbolLook{look.state, look.status},
-            isBusy, marks);
+            isTiny ? SymbolLook{Mark::Symbol, Mark::Symbol} : look.symbols(), isBusy, marks);
     };
     const int beforeStatus = line.room();
-    if (isStateByTitle)
+    if (isStatusByTitle)
         addMarks(line, Marks::Status);
     else if (!isTiny)
         addMarks(line, Marks::Both);
@@ -782,7 +815,6 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
         if (RowPart *dot =
                 isBusy && symbol == Symbol::Circle ? line.busy(color) : line.dot(color, symbol))
             dot->toolTip = SessionParts::statusToolTip(session, now);
-        SessionParts::addAfterWork(line, session, now, SessionParts::AgentState::Dot);
     }
 
     if (isAfterStatus)
@@ -792,7 +824,7 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
     }
 
     RowLine titled = isBelow ? *second : line;
-    if (isStateByTitle)
+    if (isStatusByTitle)
         addMarks(titled, Marks::State);
     if (besideTitle > 0)
         titled.reserve(besideTitle + RowLine::kGap);

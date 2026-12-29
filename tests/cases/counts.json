@@ -2,7 +2,7 @@
   "about": "The counts of the groups: how many sessions each has at `now` for these settings, and in which order.",
   "cases": [
     {
-      "name": "without settings: by project, then by state",
+      "name": "without settings: by project, then by status",
       "why": "A session list puts a group first when one of its sessions needs input. Here it keeps its place, so that the numbers do not jump around.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
@@ -21,11 +21,11 @@
         "count": 5,
         "needs_input": 1,
         "groups": [
-          {"group": "project", "value": "Apple", "label": "Apple", "path": "project=Apple", "count": 2, "list": [{"group": "state", "value": "working", "label": "Working", "path": "project=Apple/state=working", "count": 2}]},
-          {"group": "project", "value": "zoo", "label": "zoo", "path": "project=zoo", "count": 2, "needs_input": 1, "list": [{"group": "state", "value": "needs_input", "label": "Needs input", "path": "project=zoo/state=needs_input", "count": 1, "needs_input": 1}, {"group": "state", "value": "working", "label": "Working", "path": "project=zoo/state=working", "count": 1}]},
-          {"group": "project", "value": "", "label": "(no project)", "path": "project=", "count": 1, "list": [{"group": "state", "value": "working", "label": "Working", "path": "project=/state=working", "count": 1}]}
+          {"group": "project", "value": "Apple", "label": "Apple", "path": "project=Apple", "count": 2, "list": [{"group": "status", "value": "working", "label": "Working", "path": "project=Apple/status=working", "count": 2}]},
+          {"group": "project", "value": "zoo", "label": "zoo", "path": "project=zoo", "count": 2, "needs_input": 1, "list": [{"group": "status", "value": "needs_you", "label": "Needs you", "path": "project=zoo/status=needs_you", "count": 1, "needs_input": 1}, {"group": "status", "value": "working", "label": "Working", "path": "project=zoo/status=working", "count": 1}]},
+          {"group": "project", "value": "", "label": "(no project)", "path": "project=", "count": 1, "list": [{"group": "status", "value": "working", "label": "Working", "path": "project=/status=working", "count": 1}]}
         ],
-        "columns": ["needs_input", "working"]
+        "columns": ["needs_you", "working"]
       }
     },
     {
@@ -93,7 +93,7 @@
       "name": "the filter counts, and unknown and repeated levels are left out",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "settings": {"filter": {"state": {"exclude": ["ended"]}}, "group": ["mood", "project", "project"]},
+        "settings": {"filter": {"status": {"exclude": ["ended"]}}, "group": ["mood", "project", "project"]},
         "sessions": [
           {"id": "a", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "b", "state": "ended", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"}
@@ -115,7 +115,7 @@
       "why": "The columns are the innermost groups wherever they are, in their own order.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "settings": {"group": ["project", "machine", "state"]},
+        "settings": {"group": ["project", "machine", "status"]},
         "sessions": [
           {"id": "a", "state": "idle", "project": "zoo", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "b", "state": "working", "project": "Apple", "machine": "desktop", "last_event_at": "2026-12-18T11:55:00.000Z"},
@@ -128,8 +128,8 @@
         "count": 3,
         "needs_input": 0,
         "groups": [
-          {"group": "project", "value": "Apple", "label": "Apple", "path": "project=Apple", "count": 1, "list": [{"group": "machine", "value": "desktop", "label": "desktop", "path": "project=Apple/machine=desktop", "count": 1, "list": [{"group": "state", "value": "working", "label": "Working", "path": "project=Apple/machine=desktop/state=working", "count": 1}]}]},
-          {"group": "project", "value": "zoo", "label": "zoo", "path": "project=zoo", "count": 2, "list": [{"group": "machine", "value": "laptop", "label": "laptop", "path": "project=zoo/machine=laptop", "count": 2, "list": [{"group": "state", "value": "idle", "label": "Idle", "path": "project=zoo/machine=laptop/state=idle", "count": 2}]}]}
+          {"group": "project", "value": "Apple", "label": "Apple", "path": "project=Apple", "count": 1, "list": [{"group": "machine", "value": "desktop", "label": "desktop", "path": "project=Apple/machine=desktop", "count": 1, "list": [{"group": "status", "value": "working", "label": "Working", "path": "project=Apple/machine=desktop/status=working", "count": 1}]}]},
+          {"group": "project", "value": "zoo", "label": "zoo", "path": "project=zoo", "count": 2, "list": [{"group": "machine", "value": "laptop", "label": "laptop", "path": "project=zoo/machine=laptop", "count": 2, "list": [{"group": "status", "value": "idle", "label": "Idle", "path": "project=zoo/machine=laptop/status=idle", "count": 2}]}]}
         ],
         "columns": ["working", "idle"]
       }

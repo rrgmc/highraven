@@ -310,8 +310,7 @@ struct LayoutChoices: View {
 
     var body: some View {
         Section("First line") {
-            Choice("Agent state", $look.state) { $0.title(symbol: "Colored circle") }
-            Choice("Work status", $look.status) { $0.title(symbol: "Colored square") }
+            Choice("Status", $look.status) { $0.title }
         }
         Section {
             PillChoice("Project", $look.project)

@@ -186,7 +186,7 @@ private slots:
             return QJsonObject{{field, QJsonObject{{"include"_L1, QJsonArray{value}}}}};
         };
         const auto *button = qobject_cast<QToolButton *>(panel->headerWidget());
-        panel->setOuterFilters(only(u"project"_s, u"nothing"_s), only(u"state"_s, u"error"_s));
+        panel->setOuterFilters(only(u"project"_s, u"nothing"_s), only(u"status"_s, u"failed"_s));
         QCOMPARE(model().rowCount(), 2);
         QVERIFY(!button->toolTip().contains("nothing"_L1));
         panel->setOuterFilters(only(u"machine"_s, u"laptop"_s), {});

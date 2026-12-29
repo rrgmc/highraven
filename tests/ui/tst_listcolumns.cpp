@@ -42,12 +42,11 @@ private slots:
         QCOMPARE(column("First")->width() + 1 + column("Third")->width(), columns()->width());
 
         // A further level has headings in them.
-        begin({{"group", QJsonArray{"project", "state"}}});
-        QCOMPARE(shown().first(),
-                 (QStringList{"shop", "Needs input", "First", "Working", "Second"}));
+        begin({{"group", QJsonArray{"project", "status"}}});
+        QCOMPARE(shown().first(), (QStringList{"shop", "Needs you", "First", "Working", "Second"}));
         // Any level can make them, and the filter counts as ever.
-        begin({{"group", QJsonArray{"state"}}, {"filter", only("project", "example/shop")}});
-        QCOMPARE(shown(), (QList<QStringList>{{"Needs input", "First"}, {"Working", "Second"}}));
+        begin({{"group", QJsonArray{"status"}}, {"filter", only("project", "example/shop")}});
+        QCOMPARE(shown(), (QList<QStringList>{{"Needs you", "First"}, {"Working", "Second"}}));
         // Without groups there is the list.
         begin({{"group", QJsonArray()}});
         QVERIFY(list()->isVisible() && !columns()->isVisible());
@@ -146,7 +145,7 @@ private slots:
 
     void theKeys()
     {
-        begin({{"group", QJsonArray{"project", "state"}}});
+        begin({{"group", QJsonArray{"project", "status"}}});
         clickRow("Second");
         QSignalSpy chosen(sessions(), &SessionListPanel::selectedByUser);
         // To the row at the same height, or the last one of a shorter column.
@@ -164,9 +163,9 @@ private slots:
         QTest::keyClick(column("First"), Qt::Key_Home);
         QCOMPARE(selected(), QStringList{"shop"});
         QTest::keyClick(column("First"), Qt::Key_Down);
-        QCOMPARE(selected(), QStringList{"Needs input"});
+        QCOMPARE(selected(), QStringList{"Needs you"});
         QTest::keyClick(column("Second"), Qt::Key_Left);
-        QCOMPARE(shown().first(), (QStringList{"shop", "Needs input", "Working", "Second"}));
+        QCOMPARE(shown().first(), (QStringList{"shop", "Needs you", "Working", "Second"}));
         QTest::keyClick(column("Second"), Qt::Key_Right);
         QCOMPARE(shown().first().size(), 5);
         QTest::keyClick(column("Second"), Qt::Key_Right); // is open already
@@ -431,15 +430,15 @@ private slots:
     void groupsThatComeAndGo()
     {
         live->board().apply({three->turn(live->now() - 1min)});
-        begin({{"group", QJsonArray{"state"}}});
+        begin({{"group", QJsonArray{"status"}}});
         QCOMPARE(shown(),
-                 (QList<QStringList>{{"Needs input", "First"}, {"Working", "Third", "Second"}}));
+                 (QList<QStringList>{{"Needs you", "First"}, {"Working", "Third", "Second"}}));
         clickRow("Second");
         SessionColumnView *working = column("Second");
         QSignalSpy chosen(sessions(), &SessionListPanel::selectedByUser);
         live->board().apply({two->ask(live->now(), "May I?")});
         QCOMPARE(shown(),
-                 (QList<QStringList>{{"Needs input", "Second", "First"}, {"Working", "Third"}}));
+                 (QList<QStringList>{{"Needs you", "Second", "First"}, {"Working", "Third"}}));
         QCOMPARE(selected(), QStringList{"Second"});
         QCOMPARE(focused(), column("Second"));
         QCOMPARE(column("Third"), working); // a group keeps its view

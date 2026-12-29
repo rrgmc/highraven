@@ -4,7 +4,6 @@ import com.rangelreale.highraven.meaning.FeedSettings
 import com.rangelreale.highraven.meaning.GroupLevel
 import com.rangelreale.highraven.meaning.SessionFilter
 import com.rangelreale.highraven.meaning.SessionListSettings
-import com.rangelreale.highraven.meaning.SessionState
 import com.rangelreale.highraven.meaning.StatusKind
 import com.rangelreale.highraven.meaning.View
 import com.rangelreale.highraven.meaning.Views
@@ -69,16 +68,16 @@ class ViewList(
         /** What needs me first, by status, without what is over (docs/mobile.md, "Views"). */
         fun nowView(name: String): View {
             val settings = SessionListSettings(
-                filter = SessionFilter(status = SessionFilter.Field(exclude = listOf(StatusKind.Merged.wire, StatusKind.Ended.wire))),
+                filter = SessionFilter(status = SessionFilter.Field(exclude = listOf(StatusKind.Ended.wire))),
                 group = listOf(GroupLevel.Status),
-                collapsed = listOf("${GroupLevel.Status.wire}=${StatusKind.Idle.wire}"),
+                collapsed = listOf(StatusKind.Finished, StatusKind.Idle).map { "${GroupLevel.Status.wire}=${it.wire}" },
             )
             return View("now", name, View.SESSIONS, settings.toJson())
         }
 
         fun byProjectView(name: String): View {
             val settings = SessionListSettings(
-                filter = SessionFilter(state = SessionFilter.Field(exclude = listOf(SessionState.Ended.wire))),
+                filter = SessionFilter(status = SessionFilter.Field(exclude = listOf(StatusKind.Ended.wire))),
                 group = listOf(GroupLevel.Project),
             )
             return View("by-project", name, View.SESSIONS, settings.toJson())

@@ -1,88 +1,44 @@
 import Foundation
 
-/// Whose move it is, in the order in which they are shown: what is mine to do first.
+/// What a session is doing now, in the order in which the groups are shown: what needs me first.
 public enum StatusKind: String, CaseIterable, Sendable {
-    /// It asks something, or its turn failed.
+    /// It asked something, and stopped for me.
     case needsYou = "needs_you"
-    /// It stopped, and its pull request cannot go on.
-    case pullBlocked = "pr_blocked"
-    case readyToMerge = "ready_to_merge"
-    /// A pull request that is a draft, or has no check that passed.
-    case yourTurn = "your_turn"
-    /// It stopped, with work on a branch that has no pull request.
-    case notLanded = "not_landed"
+    /// Its turn ended with an error.
+    case failed
+    /// A turn is running.
+    case working
+    /// Its turn ended, and its own tasks or subagents go on.
+    case background
+    /// Its turn ended, and it waits only for CI.
+    case waiting
+    /// Its turn ended, and it asked nothing.
+    case finished
+    /// Open, with no turn yet.
+    case idle
     /// It needs me, and I said that I see to it later.
     case setAside = "set_aside"
-    /// It stopped, says that nothing is left to do, and offers to be archived in its own app.
-    case readyToArchive = "ready_to_archive"
-    /// Every pull request is merged, and nothing is left open.
-    case merged
-    /// On a forge, or on a review.
-    case waiting
-    case working
-    case idle
     case ended
     case unknown
 
     /// Its place in that order.
     var rank: Int { Self.ranks[self, default: 0] }
 
+    /// It asks something, or its turn failed.
+    var needsMe: Bool { self == .needsYou || self == .failed }
+
     private static let ranks = Dictionary(uniqueKeysWithValues: allCases.enumerated().map { ($1, $0) })
 }
 
-public enum StatusReason: String, Sendable {
-    case notSaid = ""
-    case checksFailed = "checks_failed"
-    case conflict
-    case changesRequested = "changes_requested"
-    /// In the merge queue.
-    case queue
-    /// They run, or the session waits on them.
-    case checks
-    /// Nobody has approved it yet.
-    case review
-    /// The forge has not worked out yet whether it can be merged.
-    case forge
-    /// Without checks, so that whether to merge is nobody's but mine to judge.
-    case open
-    case draft
-    /// The branch is pushed.
-    case noPull = "no_pr"
-    case notPushed = "not_pushed"
-}
-
-/// Whose move it is, and why (docs/protocol.md, "Status").
+/// Never how a pull request stands: that is `WorkStatus` (docs/protocol.md, "Status").
 public struct SessionStatus: Hashable, Sendable {
     public var kind: StatusKind
-    public var reason: StatusReason
-    /// The address of the pull request that the reason is about.
-    public var pull: String
-    /// For `StatusReason.noPull` and `StatusReason.notPushed`.
-    public var branch: String
 
-    public init(
-        _ kind: StatusKind = .unknown, _ reason: StatusReason = .notSaid, pull: String = "", branch: String = ""
-    ) {
-        self.kind = kind
-        self.reason = reason
-        self.pull = pull
-        self.branch = branch
-    }
+    public init(_ kind: StatusKind = .unknown) { self.kind = kind }
 
-    public init(json: JSONObject) {
-        kind = json.named("kind") ?? .unknown
-        reason = json.named("reason") ?? .notSaid
-        pull = json.text("pull")
-        branch = json.text("branch")
-    }
+    public init(json: JSONObject) { kind = json.named("kind") ?? .unknown }
 
-    public var json: JSONObject {
-        var json: JSONObject = ["kind": .text(kind.rawValue)]
-        json.say("reason", reason.rawValue)
-        json.say("pull", pull)
-        json.say("branch", branch)
-        return json
-    }
+    public var json: JSONObject { ["kind": .text(kind.rawValue)] }
 }
 
 /// A touch is told again only after this long, so the last one can be up to this much later. In seconds.
@@ -91,7 +47,7 @@ private let touchAgain = 600
 extension Session {
     /// Whether the session waits for a decision of mine (docs/milestones.md, "Depends on me, or
     /// not"). How its pull requests or branch stand never counts.
-    public var dependsOnMe: Bool { !isLeftOut && ((isStuck && state != .ended) || status.kind == .needsYou) }
+    public var dependsOnMe: Bool { !isLeftOut && ((isStuck && state != .ended) || status.kind.needsMe) }
 
     /// It still waits, and does not count as one that needs me until it asks something new.
     public var isSetAside: Bool { status.kind == .setAside }
@@ -114,9 +70,13 @@ extension Session {
     /// Its status when the collector says none, or one that is not known here.
     var statusFromState: SessionStatus {
         switch state {
-        case .needsInput, .error: SessionStatus(.needsYou)
-        case .working, .background: SessionStatus(.working)
-        case .finished, .idle: SessionStatus(.idle)
+        case .needsInput: SessionStatus(.needsYou)
+        case .error: SessionStatus(.failed)
+        case .working: SessionStatus(.working)
+        case .background:
+            SessionStatus(subagents == 0 && !background && !waitPr.isEmpty ? .waiting : .background)
+        case .finished: SessionStatus(.finished)
+        case .idle: SessionStatus(.idle)
         case .ended: SessionStatus(.ended)
         case .unknown: SessionStatus()
         }

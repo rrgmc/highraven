@@ -52,6 +52,7 @@ import com.rangelreale.highraven.meaning.SessionSearch
 import com.rangelreale.highraven.meaning.SessionStatus
 import com.rangelreale.highraven.meaning.StatusKind
 import com.rangelreale.highraven.meaning.Texts
+import com.rangelreale.highraven.meaning.jsonObjectOf
 import com.rangelreale.highraven.meaning.obj
 import com.rangelreale.highraven.meaning.shownProgress
 import com.rangelreale.highraven.meaning.text
@@ -88,7 +89,6 @@ class SessionRowTest {
     private var isShown = false
 
     private val hidesAll = SessionLook(
-        state = Mark.Symbol,
         status = Mark.Symbol,
         project = Field.Hidden,
         account = Field.Hidden,
@@ -144,28 +144,27 @@ class SessionRowTest {
     private fun hasNot(text: String, vararg parts: String) = parts.forEach { assertFalse("$it: $text", it in text) }
 
     @Test
-    fun theStateAndTheStatusAreAlwaysSaid() {
-        for (state in Mark.entries) {
-            for (status in Mark.entries) {
-                val look = SessionLook(state = state, status = status)
-                has(said("claude:keys", look), "PR blocked")
-                has(said("claude:tests", look), "Working")
-                has(said("claude:search", look), "Needs input", "Beside that")
-            }
+    fun theStatusIsAlwaysSaid() {
+        for (status in Mark.entries) {
+            val look = SessionLook(status = status)
+            has(said("claude:keys", look), "Finished")
+            has(said("claude:tests", look), "Working")
+            has(said("claude:search", look), "Needs you")
         }
     }
 
-    /** Also when it says the same as the state, which is a symbol. TalkBack says a symbol as its label. */
+    /** The desktop's circle and label too. TalkBack says a symbol as its label. */
     @Test
-    fun aStatusThatIsALabelIsAlwaysInWords() {
-        fun drawn(id: String, state: Mark, status: Mark): Bitmap {
-            show(sample(id), withAccounts(SessionLook(state = state, status = status)))
+    fun aStatusIsInWordsUnlessItsLayoutHasOnlyTheSymbol() {
+        fun drawn(id: String, look: SessionLook): Bitmap {
+            show(sample(id), withAccounts(look))
             return picture()
         }
+        val both = SessionLook.fromJson(checkNotNull(jsonObjectOf("""{"status": "symbol_and_label"}""")))
         for (id in listOf("claude:tests", "claude:search")) {
-            val label = drawn(id, Mark.Label, Mark.Label)
-            assertTrue(id, label.sameAs(drawn(id, Mark.Symbol, Mark.Label)))
-            assertFalse(id, label.sameAs(drawn(id, Mark.Symbol, Mark.Symbol)))
+            val label = drawn(id, SessionLook(status = Mark.Label))
+            assertTrue(id, label.sameAs(drawn(id, both)))
+            assertFalse(id, label.sameAs(drawn(id, SessionLook(status = Mark.Symbol))))
         }
     }
 
@@ -205,8 +204,8 @@ class SessionRowTest {
         has(said("claude:links", count), "13 of 20 done, ~30 min left")
         // It is only of the work that follows a wait.
         val waits = sample("claude:links").let { it.copy(progress = it.progress?.copy(etaSeconds = 1800, after = "!123 merges")) }
-        has(said(waits, withAccounts(SessionLook())), "13/20 · ~30 min left after !123 merges · The pages about maps · 10 min")
-        has(said(waits, withAccounts(count)), "13 of 20 done, ~30 min left after !123 merges")
+        has(said(waits, withAccounts(SessionLook())), "13/20 · ∞ + 30 min left after !123 merges · The pages about maps · 10 min")
+        has(said(waits, withAccounts(count)), "13 of 20 done, ∞ + 30 min left after !123 merges")
         // The percentage and the time left stand out from the rest of their line, but not once they are old.
         fun marked(one: Session): List<String> {
             show(one, withAccounts(SessionLook()))
@@ -215,7 +214,7 @@ class SessionRowTest {
                 .flatMap { text -> text.spanStyles.map { text.text.substring(it.start, it.end) } }
         }
         assertEquals(listOf("~65%", "~30 min left"), marked(sample("claude:links")))
-        assertEquals(listOf("~65%", "~30 min left"), marked(waits))
+        assertEquals(listOf("~65%", "∞ + 30 min left"), marked(waits))
         assertEquals(emptyList<String>(), marked(sample("claude:tests").copy(compactedAt = SampleBoard.now)))
         // Its own figure beside its list, but not one that was counted.
         val both = sample("claude:tests").copy(progress = Progress(percent = 70, isGuess = true), progressAt = sample("claude:links").progressAt)
@@ -314,6 +313,66 @@ class SessionRowTest {
         assertEquals(half, width(), 0f)
         look = SessionLook(progress = SessionLook.Progress.Numbers, wideBars = true)
         assertEquals(whole, width(), 0f)
+    }
+
+    private fun promotion(etaSeconds: Int) = sample("claude:links").copy(
+        progress = Progress(percent = 10, isGuess = true, done = 2, total = 7, etaSeconds = etaSeconds, after = "the new checks pass"),
+        progressAt = SampleBoard.now,
+    )
+
+    private fun boundsOf(text: String) =
+        compose.onNode(hasText(text, substring = true), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+
+    private fun barBounds() = compose.onNodeWithTag(BAR_TAG, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+
+    /** The time left is not split between two lines beside the bar: it goes below, where there is more room. */
+    @Test
+    @Config(qualifiers = "w360dp-h780dp", fontScale = 1.35f)
+    fun numbersThatDoNotFitBesideTheBarAreBelowIt() {
+        for (progress in listOf(SessionLook.Progress.Line, SessionLook.Progress.Numbers)) {
+            val look = SessionLook(progress = progress)
+            val short = height(promotion(etaSeconds = 60), look)
+            val usual = barBounds()
+            assertTrue("$progress", boundsOf("2/7").left > usual.right)
+            val long = height(promotion(etaSeconds = 11 * 3600 + 58 * 60), look)
+            val bar = barBounds()
+            val words = boundsOf("2/7")
+            assertTrue("$progress: $words $bar", words.top >= bar.bottom)
+            assertEquals("$progress", bar.left, words.left, 0f)
+            assertTrue("$progress: one line", words.height < 1.5f * bar.height)
+            assertTrue("$progress: the percentage is beside the bar", boundsOf("10%").let { it.left > bar.right && it.top < bar.bottom })
+            assertTrue("$progress: $bar", bar.width > 2 * usual.width)
+            // The text beside the bar had two lines too.
+            if (progress == SessionLook.Progress.Line) assertEquals(short, long, 1f)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h780dp")
+    fun withTheUsualTextTheNumbersAreBesideTheBar() {
+        show(promotion(etaSeconds = 11 * 3600 + 58 * 60), ListLook())
+        assertTrue(boundsOf("2/7").left > barBounds().right)
+    }
+
+    /** With the largest text the time left can be wider than the row, and is still all there. */
+    @Test
+    @Config(qualifiers = "w320dp-h780dp", fontScale = 2f)
+    fun theTimeLeftIsNeverCut() {
+        show(promotion(etaSeconds = 11 * 3600 + 58 * 60), ListLook())
+        val words = boundsOf("2/7")
+        assertTrue(words.top >= barBounds().bottom)
+        assertTrue(words.height > barBounds().height * 1.5f)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h780dp", fontScale = 1.35f)
+    fun wideBarsKeepTheirWidthOverTheNumbers() {
+        val look = ListLook(SessionLook(wideBars = true))
+        show(promotion(etaSeconds = 60), look)
+        val beside = barBounds()
+        show(promotion(etaSeconds = 11 * 3600 + 58 * 60), look)
+        assertTrue(boundsOf("2/7").top >= barBounds().bottom)
+        assertEquals(beside.width, barBounds().width, 0f)
     }
 
     /** On the page of a session the two bars are apart, and a step that is done has not the color of the whole one. */

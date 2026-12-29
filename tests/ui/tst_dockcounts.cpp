@@ -27,9 +27,8 @@ private slots:
         const DockCounts counts = DockCounts::fromJson({});
         QCOMPARE(counts, DockCounts::standard());
         QVERIFY(counts.right.isOn && !counts.left.isOn);
-        QCOMPARE(counts.right.filter.state.include, QStringList{"needs_input"});
-        // Not "your_turn", a draft or one without checks: it asks nothing of the user.
-        QCOMPARE(counts.left.filter.status.include, (QStringList{"pr_blocked", "ready_to_merge"}));
+        QCOMPARE(counts.right.filter.status.include, QStringList{"needs_you"});
+        QCOMPARE(counts.left.filter.status.include, QStringList{"finished"});
     }
 
     void comesBack()
@@ -146,7 +145,7 @@ private slots:
         QVERIFY(left && right && choose && chosen);
         QVERIFY(right->isChecked() && !left->isChecked() && !choose->isVisible());
         QCOMPARE(dialog.findChild<QLabel *>("dockRightChosen")->text(),
-                 QStringLiteral("Counts: needs input"));
+                 QStringLiteral("Counts: needs you"));
 
         left->click();
         QVERIFY(choose->isVisible());

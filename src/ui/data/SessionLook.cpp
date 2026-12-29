@@ -17,17 +17,18 @@ struct Named {
 };
 
 // The values of each choice.
-constexpr auto valuesOf(SessionLook::Mark)
+constexpr auto valuesOf(SessionLook::Status)
 {
-    using enum SessionLook::Mark;
-    return std::array{Named{Label, "label"_L1}, Named{Symbol, "symbol"_L1}};
+    using enum SessionLook::Status;
+    return std::array{Named{Label, "label"_L1}, Named{Symbol, "symbol"_L1},
+                      Named{SymbolAndLabel, "symbol_and_label"_L1}};
 }
 
 constexpr auto valuesOf(SessionLook::Title)
 {
     using enum SessionLook::Title;
     return std::array{Named{Beside, "beside"_L1}, Named{Below, "below"_L1},
-                      Named{BelowWithState, "below_with_state"_L1}};
+                      Named{BelowWithStatus, "below_with_status"_L1}};
 }
 
 constexpr auto valuesOf(SessionLook::Field)
@@ -125,7 +126,6 @@ void forEachChoice(auto &look, Visit visit)
         visit("stripes"_L1, look.stripes);
         visit("edges"_L1, look.edges);
     } else {
-        visit("state"_L1, look.state);
         visit("status"_L1, look.status);
         visit("title"_L1, look.title);
         visit("project"_L1, look.project);
@@ -190,6 +190,13 @@ std::optional<int> SessionLook::mostBranches() const
         break;
     }
     return std::nullopt;
+}
+
+SymbolLook SessionLook::symbols() const
+{
+    using Mark = SymbolLook::Mark;
+    return {status == Status::Label ? Mark::Label : Mark::Symbol,
+            status == Status::Symbol ? Mark::Symbol : Mark::Label};
 }
 
 SessionLook SessionLook::fromJson(const QJsonObject &json)

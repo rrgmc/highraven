@@ -5,13 +5,12 @@ import Foundation
 
 /// The fields of a filter whose values can be chosen, in the form's order.
 public enum FilterField: CaseIterable, Sendable {
-    case state, active, status, attention, switches, category, project, machine, account, agent
+    case status, active, attention, switches, category, project, machine, account, agent
 
     public var path: WritableKeyPath<SessionFilter, SessionFilter.Field> {
         switch self {
-        case .state: \.state
-        case .active: \.active
         case .status: \.status
+        case .active: \.active
         case .attention: \.attention
         case .switches: \.switches
         case .category: \.category
@@ -27,8 +26,6 @@ public enum FilterField: CaseIterable, Sendable {
         switch self {
         // Matched whatever their case, as each collector has its own.
         case .category, .attention, .switches: areSame(a, b)
-        // Finished and idle read as one.
-        case .state: a == b || Set([a, b]) == [SessionState.finished.rawValue, SessionState.idle.rawValue]
         default: Letters(a) == Letters(b)
         }
     }
@@ -36,11 +33,11 @@ public enum FilterField: CaseIterable, Sendable {
 
 /// The fields in the two tabs of a form: how things go, and where.
 public enum FilterPart: CaseIterable, Sendable {
-    case state, place
+    case status, place
 
     public var fields: [FilterField] {
         switch self {
-        case .state: [.state, .active, .status, .attention, .switches]
+        case .status: [.status, .active, .attention, .switches]
         case .place: [.category, .project, .machine, .account, .agent]
         }
     }
@@ -48,7 +45,7 @@ public enum FilterPart: CaseIterable, Sendable {
     /// Whether the filter has something of this tab, which is easily forgotten while another one shows.
     public func isSet(in filter: SessionFilter) -> Bool {
         fields.contains { filter[keyPath: $0.path] != SessionFilter.Field() }
-            || self == .state && filter.maxAge != .zero
+            || self == .status && filter.maxAge != .zero
     }
 }
 
@@ -96,7 +93,7 @@ extension SessionFilter {
 }
 
 extension SessionListSettings {
-    /// The archived sessions stand among the work statuses of the form, as "Hidden", but are none: they show with the
+    /// The archived sessions stand among the statuses of the form, as "Hidden", but are none: they show with the
     /// others, alone, or not.
     public var archivedChoice: Choice {
         get { !archived ? .not : onlyArchived ? .only : .any }
@@ -123,8 +120,6 @@ public struct FilterValues: Hashable, Sendable {
             }
         }
         known = [
-            // Idle takes a finished turn too.
-            .state: SessionState.allCases.filter { $0 != .finished }.sorted { $0.rank < $1.rank }.map(\.rawValue),
             .active: [SessionFilter.activeNow],
             .status: StatusKind.allCases.map(\.rawValue),
             // The default one is that of the sessions that have none.

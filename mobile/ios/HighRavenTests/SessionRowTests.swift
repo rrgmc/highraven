@@ -15,7 +15,7 @@ extension WindowTests {
         private func session(_ id: String) throws -> Session { try #require(SampleBoard.busy.data.session(id)) }
 
         private func hidingAll(_ look: inout SessionLook) {
-            (look.state, look.status) = (.symbol, .symbol)
+            look.status = .symbol
             (look.project, look.account, look.agent, look.machine) = (.hidden, .hidden, .hidden, .hidden)
             (look.progress, look.summary, look.branches) = (.hidden, false, .hidden)
             (look.pulls, look.context, look.lastActivity) = (.hidden, .hidden, false)
@@ -50,33 +50,30 @@ extension WindowTests {
             try #require(ImageRenderer(content: row(session, list)).uiImage?.pngData())
         }
 
-        @Test func theStateAndTheStatusAreAWordOrASymbol() async throws {
+        @Test func theStatusIsAWordOrASymbol() async throws {
             for look in SessionLook.Mark.allCases {
                 func text(_ id: String) async throws -> String {
-                    try await said(id) { ($0.state, $0.status) = (look, look) }
+                    try await said(id) { $0.status = look }
                 }
                 let keys = try await text("claude:keys")
-                #expect(keys.contains("PR blocked") && !keys.contains("Idle"), "\(keys)")
+                #expect(keys.contains("Finished") && !keys.contains("PR blocked"), "\(keys)")
                 #expect(try await text("claude:tests").contains("Working"))
-                #expect(try await text("claude:search").contains("Beside that"))
+                #expect(try await text("claude:search").contains("Needs you"))
             }
         }
 
-        /// Also when it says the same as the state, which is a symbol. VoiceOver says a symbol as its label, so
-        /// the pictures are compared.
-        @Test func aStatusThatIsALabelIsAlwaysInWords() throws {
-            func picture(_ session: Session, _ state: SessionLook.Mark, _ status: SessionLook.Mark) throws -> Data {
-                try self.picture(session, listLook { ($0.state, $0.status) = (state, status) })
+        /// The desktop's circle and label too. VoiceOver says a symbol as its label, so the pictures are
+        /// compared.
+        @Test func aStatusIsInWordsUnlessItsLayoutHasOnlyTheSymbol() throws {
+            func picture(_ session: Session, _ status: SessionLook.Mark) throws -> Data {
+                try self.picture(session, listLook { $0.status = status })
             }
-            var asks = try session("claude:search")
+            let both = SessionLook(json: ["status": .text("symbol_and_label")])
+            let asks = try session("claude:search")
             #expect(asks.status.kind == .needsYou)
-            asks.statusAfterWork = SessionStatus(.pullBlocked)
-            #expect(try picture(asks, .symbol, .label) == picture(asks, .label, .label))
-            #expect(try picture(asks, .symbol, .symbol) != picture(asks, .label, .label))
-            asks.statusAfterWork = nil
             for one in [asks, try session("claude:tests")] {
-                #expect(try picture(one, .symbol, .label) == picture(one, .label, .label))
-                #expect(try picture(one, .symbol, .symbol) != picture(one, .label, .label))
+                #expect(try self.picture(one, listLook { $0 = both }) == picture(one, .label))
+                #expect(try picture(one, .symbol) != picture(one, .label))
             }
         }
 
@@ -103,7 +100,7 @@ extension WindowTests {
             func alone(_ progress: SessionLook.Progress) throws -> Double {
                 try height(session("claude:tests")) {
                     hidingAll(&$0)
-                    ($0.state, $0.progress) = (.label, progress)
+                    ($0.status, $0.progress) = (.label, progress)
                 }
             }
             #expect(try alone(.count) < alone(.line))
@@ -129,7 +126,7 @@ extension WindowTests {
             var links = try session("claude:links")
             links.progress?.after = "!123 merges"
             let shown = try #require(links.shownProgress(now: moment.now))
-            #expect(shown.numbers == "~65% 13/20 · ~40 min left", "\(shown.numbers)")
+            #expect(shown.numbers == "~65% 13/20 · ∞ + 40 min left", "\(shown.numbers)")
             #expect(!shown.spoken(moment, hasStep: false).contains("!123") && shown.spoken(moment).contains("!123"))
             // One that has only a text has no line.
             links.progress = SessionProgress(json: ["now": .text("The pages about maps")])
@@ -171,8 +168,49 @@ extension WindowTests {
             #expect(abs(ends[0] - (364 - 6 - long)) <= 1 && ends[0] == ends[1], "\(ends)")
         }
 
+        /// The time left is not split between two lines beside the bar: it goes below, where there is more room.
+        @Test func numbersThatDoNotFitBesideTheBarAreBelowIt() async throws {
+            func promotion(_ seconds: Int) throws -> Session {
+                var session = try session("claude:links")
+                session.progress?.etaSeconds = seconds
+                session.progressAt = moment.now
+                return session
+            }
+            let (short, long) = (try promotion(60), try promotion(11 * 3600 + 58 * 60))
+            func list(_ progress: SessionLook.Progress, isWide: Bool = false) -> ListLook {
+                listLook {
+                    hidingAll(&$0)
+                    ($0.progress, $0.wideBars) = (progress, isWide)
+                }
+            }
+            func large(_ session: Session, _ list: ListLook) -> some View {
+                row(session, list).environment(\.dynamicTypeSize, .xxxLarge)
+            }
+            func height(_ view: some View) throws -> Double {
+                try #require(ImageRenderer(content: view).uiImage).size.height
+            }
+            for progress in [SessionLook.Progress.line, .numbers] {
+                let look = list(progress)
+                #expect(try barEnd(row(long, look)) == 96, "with the usual text")
+                let usual = try barEnd(large(short, look), from: 46)
+                #expect(usual < 110, "\(progress): \(usual)")
+                let wide = try barEnd(large(long, look), from: 46)
+                #expect(wide > 250, "\(progress): \(wide)")
+            }
+            // The text beside the bar had two lines too.
+            let heights = [try height(large(short, list(.line))), try height(large(long, list(.line)))]
+            #expect(abs(heights[0] - heights[1]) <= 2, "\(heights)")
+            // The wide bars of a list keep their half.
+            let ends = try [short, long].map { try barEnd(large($0, list(.line, isWide: true)), from: 46) }
+            #expect(abs(ends[0] - ends[1]) <= 1 && ends[0] < 210, "\(ends)")
+            // VoiceOver says all of it once.
+            let said = try await Spoken.text(of: large(long, list(.line)))
+            #expect(said.contains("about 65%, 13 of 20 done") && !said.contains("~65%"), "\(said)")
+        }
+
         /// Where the bar of a row ends, in points from the left. Nothing else there goes on for so long without a gap.
-        private func barEnd(_ view: some View) throws -> Double {
+        /// `start` is on the bar, which begins further right beside a larger icon.
+        private func barEnd(_ view: some View, from start: Int = 36) throws -> Double {
             let renderer = ImageRenderer(content: view.background(.white))
             renderer.scale = 1
             let image = try #require(renderer.cgImage)
@@ -186,15 +224,15 @@ extension WindowTests {
             var (longest, end) = (0, 0)
             for y in 0..<height {
                 var run = 0
-                for x in 36..<width {
+                for x in start..<width {
                     let at = (y * width + x) * 4
                     // The gaps between the steps are thinner than those between letters and words.
                     let isPlain = pixels[at..<(at + 3)].allSatisfy { $0 > 250 }
                     let isNextPlain = x + 2 >= width || pixels[(at + 8)..<(at + 11)].allSatisfy { $0 > 250 }
                     if isPlain && isNextPlain { break }
-                    run = x - 35
+                    run = x - start + 1
                 }
-                if run > longest { (longest, end) = (run, 36 + run) }
+                if run > longest { (longest, end) = (run, start + run) }
             }
             return Double(end)
         }

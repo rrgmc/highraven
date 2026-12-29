@@ -65,9 +65,10 @@ std::vector<SessionLine> linesOf(const SessionRow &row, const SessionLook &look,
 int heightOf(const SessionLine &line, const RowStyle &style);
 // Of the whole row.
 int heightOf(const std::vector<SessionLine> &lines, const RowsLook &look, const RowStyle &style);
-// The same without the branches, of which a session can have any number.
-int heightWithoutBranches(const std::vector<SessionLine> &lines, const RowsLook &look,
-                          const RowStyle &style);
+// What it asks of the others when all are to be as high. The branches do not count, as a session
+// can have any number of them, nor does the question, as few sessions have one at a time.
+int heightForAll(const std::vector<SessionLine> &lines, const RowsLook &look,
+                 const RowStyle &style);
 
 // What more than the lines themselves goes by.
 // Its line of progress, unless the look has none, or it has nothing of what the look shows.

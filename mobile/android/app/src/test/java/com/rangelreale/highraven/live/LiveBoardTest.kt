@@ -244,7 +244,7 @@ class LiveBoardTest {
         assertNull(board.history("claude:9"))
 
         val query = FeedQuery(
-            SessionFilter(state = SessionFilter.Field(include = listOf("needs_input")), maxAge = java.time.Duration.ofMinutes(5)),
+            SessionFilter(status = SessionFilter.Field(include = listOf("needs_you")), maxAge = java.time.Duration.ofMinutes(5)),
             onlyNotices = true,
         )
         collector.activity = """{"entries": [{"cursor": "7", "kind": "notice"}], "more": "7", "log_start": "2026-12-01T00:00:00Z"}"""
@@ -254,7 +254,7 @@ class LiveBoardTest {
             mapOf(
                 "limit" to "200",
                 "before" to "9",
-                "filter" to """{"state":{"include":["needs_input"]},"max_age_seconds":300}""",
+                "filter" to """{"status":{"include":["needs_you"]},"max_age_seconds":300}""",
                 "kind" to "notice",
             ),
             collector.activityQueries.single(),

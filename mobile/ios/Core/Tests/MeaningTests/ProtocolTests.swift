@@ -70,7 +70,7 @@ import Testing
             $0.machine = "laptop"
             $0.question = "Which one?"
             $0.reason = "question"
-            $0.status = SessionStatus(.pullBlocked, .conflict, pull: "https://github.com/example/shop/pull/8")
+            $0.status = WorkStatus(.pullBlocked, .conflict, pull: "https://github.com/example/shop/pull/8")
             $0.waitEventId = "e1"
         }
         let data = """
