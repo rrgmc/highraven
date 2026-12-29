@@ -86,6 +86,7 @@ SessionDelegate::SessionDelegate(const SessionRowModel &model, const SessionCont
         m_equalHeight.reset();
         for (PillsStart &start : m_pillsStart)
             start.isMeasured = false;
+        m_numbers.isMeasured = false;
     });
     // A view can ask for a height while the rows change.
     const auto forgetLines = [this] {
@@ -102,8 +103,12 @@ SessionDelegate::SessionDelegate(const SessionRowModel &model, const SessionCont
         forgetLines();
         for (PillsStart &start : m_pillsStart)
             start = {};
+        m_numbers = {};
     });
-    connect(&context, &SessionContext::clockTicked, this, forgetLines);
+    connect(&context, &SessionContext::clockTicked, this, [this, forgetLines] {
+        forgetLines();
+        m_numbers.isMeasured = false; // the time left goes on
+    });
     connect(&context, &SessionContext::stateChanged, this, forgetLines);
     connect(&context, &SessionContext::looksChanged, this, [this] { m_widest.reset(); });
 }
@@ -165,6 +170,29 @@ int SessionDelegate::pillsStart(bool isNarrow, int room, const RowStyle &style) 
         start.isMeasured = true;
     }
     return std::min(start.width, room / 2);
+}
+
+int SessionDelegate::progressBarWidth(int room, const RowStyle &style) const
+{
+    const SessionLook &look = m_model.look();
+    if (!look.wideBars)
+        return 0;
+    if (look.progress == SessionLook::Progress::Line)
+        return room / 2;
+    if (const QFont &font = style.font(Look::Small); m_numbers.font != font)
+        m_numbers = {font};
+    if (!m_numbers.isMeasured) {
+        for (const SessionRow &row : m_model.rows()) {
+            if (!row.session)
+                continue;
+            if (const auto progress =
+                    sessionlines::progressOf(row.session->session, look, m_context.asOf()))
+                m_numbers.width = std::max(m_numbers.width,
+                                           SessionParts::progressNumbersWidth(style, *progress));
+        }
+        m_numbers.isMeasured = true;
+    }
+    return room - m_numbers.width - RowLine::kGap;
 }
 
 QColor colorOfGroup(const SessionRow &group, const GroupColors &colors)
@@ -578,7 +606,7 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
     std::vector<SessionParts::Tag> tags = SessionParts::tagsOf(session);
     using Progress = SessionLook::Progress;
     if (const auto count =
-            look.progress == Progress::Line    ? SessionParts::unfinishedTag(session, now)
+            look.hasProgressLine()             ? SessionParts::unfinishedTag(session, now)
             : look.progress == Progress::Count ? SessionParts::progressTag(session, now)
                                                : std::nullopt)
         tags.push_back(*count);
@@ -706,7 +734,11 @@ void SessionDelegate::arrangeLine(RowLine line, const SessionLine &what, const S
         if (const auto progress = sessionlines::progressOf(session, m_model.look(), now))
             SessionParts::addProgress(
                 line, session, *progress, now,
-                {.isBusy = m_context.isLive() && SessionParts::isBusy(session)});
+                {.isBusy = m_context.isLive() && SessionParts::isBusy(session),
+                 .showsStep = m_model.look().progress == SessionLook::Progress::Line,
+                 // The icon comes first.
+                 .barWidth = progressBarWidth(line.room() - line.iconSize() - RowLine::kGap,
+                                              style)});
         break;
     case SessionLine::Kind::Note: {
         const QString toolTip = SessionParts::attentionToolTip(session, m_context.attention(), now);

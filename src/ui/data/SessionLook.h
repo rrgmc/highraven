@@ -22,8 +22,9 @@ struct SessionLook {
     // Where those pills are. At the left of a list whose titles have a line of their own, they
     // start at one place in all rows.
     enum class Pills { Right, Left };
-    // A line with a bar, or only "4/6" beside the title.
-    enum class Progress { Line, Count, Hidden };
+    // A line with a bar, the numbers and the step, or without the step, or only "4/6" beside the
+    // title.
+    enum class Progress { Line, Numbers, Count, Hidden };
     // Those with a problem come first, unless all of them show.
     enum class Branches { All, UpTo1, UpTo2, UpTo3, UpTo5, Hidden };
     // Under it with their branches, or beside its title without. A problem is a conflict, a request
@@ -42,6 +43,8 @@ struct SessionLook {
     Field machine = Field::Name;
     Pills pills = Pills::Left;
     Progress progress = Progress::Line;
+    // The bars of the progress take what the line has left, all as wide as each other.
+    bool wideBars = false;
     Branches branches = Branches::All;
     Pulls pulls = Pulls::All;
     Context context = Context::Pie;
@@ -51,6 +54,10 @@ struct SessionLook {
 
     bool isTitleBelow() const { return title != Title::Beside; }
     bool isStateByTitle() const { return title == Title::BelowWithState; }
+    bool hasProgressLine() const
+    {
+        return progress == Progress::Line || progress == Progress::Numbers;
+    }
     // How many branches have a line at most; empty when all have one, or none.
     std::optional<int> mostBranches() const;
 

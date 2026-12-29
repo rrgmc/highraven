@@ -102,6 +102,11 @@ private:
     int pillsStart(bool isNarrow, int room, const RowStyle &style) const;
     int widestStatus(bool isNarrow, const RowStyle &style) const; // of the guess and every row
 
+    // How wide the bars of the progress are in all rows, when the look has wide ones: half of the
+    // line, or without the step all that the widest numbers leave. As pillsStart(), it only gets
+    // narrower while the list keeps its layout. 0 for the usual bars.
+    int progressBarWidth(int room, const RowStyle &style) const;
+
     const SessionRowModel &m_model;
     const SessionContext &m_context;
     mutable std::optional<Widest> m_widest; // until the rows change
@@ -112,6 +117,7 @@ private:
         bool isMeasured = false; // since the rows changed
     };
     mutable PillsStart m_pillsStart[2]; // wide and narrow, until the look changes
+    mutable PillsStart m_numbers;       // of the progress, as long
 
     // Of a session, so that its repositories are not put in order for each drawing.
     struct Lines {
