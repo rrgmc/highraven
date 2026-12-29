@@ -271,6 +271,44 @@ object Texts {
     /** "Claude": the agent's own app or page. */
     fun app(agent: String): String = if (agent == "claude") "Claude" else agent(agent)
 
+    /** "claude-opus-5-6, medium effort". Empty when the model is not known. */
+    fun model(tokens: Tokens): String =
+        if (tokens.model.isEmpty() || tokens.effort.isEmpty()) tokens.model else "${tokens.model}, ${tokens.effort} effort"
+
+    /**
+     * Until when the cache is warm, or what the next prompt costs since it went cold. Empty when that is not
+     * known, while a turn uses it, and once the session has ended.
+     */
+    fun cache(session: Session, now: Instant, zone: ZoneId): String {
+        val cache = session.cache
+        if (cache == null || session.state == SessionState.Working || session.state == SessionState.Ended) return ""
+        val until = moment(cache.until, now, zone)
+        if (now < cache.until) return "The cache stays warm until $until."
+        val cold = "The cache went cold at $until."
+        return if (cache.tokens == 0L) cold else "$cold The next prompt writes about ${tokens(cache.tokens)} tokens to it again."
+    }
+
+    /** Which token does not work, what that means and when it is tried again, in sentences. */
+    fun forgeTrouble(trouble: ForgeTrouble, now: Instant, zone: ZoneId): String {
+        val host = trouble.host
+        val owners = trouble.owners.joinToString(", ")
+        // The time can be over while the collector is asking.
+        val until = trouble.until?.takeIf { it > now }?.let { moment(it, now, zone) }
+        if (trouble.trouble == ForgeTrouble.RATE_LIMITED) {
+            val about = if (owners.isEmpty()) "" else " about $owners"
+            val end = if (until == null) "" else " until $until"
+            return "$host takes no more questions$about for now. Its pull requests and checks can be out of date$end."
+        }
+        val what = when {
+            trouble.trouble == ForgeTrouble.REJECTED -> "$host rejects the collector's token" + if (owners.isEmpty()) "." else " for $owners."
+            // From a newer collector.
+            owners.isEmpty() -> "The collector's token for $host does not work."
+            else -> "The collector's token for $host, $owners, does not work."
+        }
+        val next = if (until == null) "" else " Next try: $until."
+        return "$what Its pull requests and checks are out of date.$next"
+    }
+
     /** Of tokens: "870", "9.5k", "252k", "1.3M". Cut, never rounded up. */
     fun tokens(count: Long): String = when {
         count < 1_000 -> "$count"

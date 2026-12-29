@@ -1,0 +1,2 @@
+- linux: `listsSubagents` and `writesShortTexts` in `tst_viewcases`, with the new cases, were compiled with Apple's clang only.
+- windows: the same tests, and the new `Subagents.cpp`, were never compiled with MSVC.

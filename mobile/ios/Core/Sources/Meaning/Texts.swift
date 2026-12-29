@@ -92,6 +92,44 @@ public enum Texts {
         return [what, why].filter { !$0.isEmpty }.joined(separator: ": ")
     }
 
+    /// "claude-opus-5-6, medium effort". Empty when the model is not known.
+    public static func model(_ tokens: Tokens) -> String {
+        tokens.model.isEmpty || tokens.effort.isEmpty ? tokens.model : "\(tokens.model), \(tokens.effort) effort"
+    }
+
+    /// Until when the cache is warm, or what the next prompt costs since it went cold. Empty when that is not known,
+    /// while a turn uses it, and once the session has ended.
+    public static func cache(of session: Session, now: Instant, in zone: TimeZone) -> String {
+        guard let cache = session.cache, session.state != .working, session.state != .ended else { return "" }
+        let until = moment(cache.until, now: now, in: zone)
+        if now < cache.until { return "The cache stays warm until \(until)." }
+        let cold = "The cache went cold at \(until)."
+        return cache.tokens == 0
+            ? cold : "\(cold) The next prompt writes about \(tokens(cache.tokens)) tokens to it again."
+    }
+
+    /// Which token does not work, what that means and when it is tried again, in sentences.
+    public static func forgeTrouble(_ trouble: ForgeTrouble, now: Instant, in zone: TimeZone) -> String {
+        let host = trouble.host
+        let owners = trouble.owners.joined(separator: ", ")
+        // The time can be over while the collector is asking.
+        let until = trouble.until.flatMap { $0 > now ? moment($0, now: now, in: zone) : nil }
+        if trouble.trouble == ForgeTrouble.rateLimited {
+            return "\(host) takes no more questions\(owners.isEmpty ? "" : " about \(owners)") for now. "
+                + "Its pull requests and checks can be out of date\(until.map { " until \($0)" } ?? "")."
+        }
+        let what =
+            if trouble.trouble == ForgeTrouble.rejected {
+                "\(host) rejects the collector's token\(owners.isEmpty ? "" : " for \(owners)")."
+            } else if owners.isEmpty {
+                // From a newer collector.
+                "The collector's token for \(host) does not work."
+            } else {
+                "The collector's token for \(host), \(owners), does not work."
+            }
+        return "\(what) Its pull requests and checks are out of date.\(until.map { " Next try: \($0)." } ?? "")"
+    }
+
     /// What goes on in the background: "2 subagents, waits on CI". Empty when nothing does.
     public static func background(subagents: Int, waitPr: String, background: Bool) -> String {
         var parts: [String] = []

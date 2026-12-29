@@ -21,6 +21,7 @@ import com.rangelreale.highraven.meaning.ScheduleCasesTest
 import com.rangelreale.highraven.meaning.SearchCasesTest
 import com.rangelreale.highraven.meaning.SessionCasesTest
 import com.rangelreale.highraven.meaning.StatusCasesTest
+import com.rangelreale.highraven.meaning.SubagentCasesTest
 import com.rangelreale.highraven.meaning.TaskCasesTest
 import com.rangelreale.highraven.meaning.TextCasesTest
 import com.rangelreale.highraven.meaning.TimelineCasesTest
@@ -70,6 +71,7 @@ class SharedCasesTest {
             "session.json" to SessionCasesTest.cases(),
             "status.json" to StatusCasesTest.cases(),
             "progress.json" to ProgressCasesTest.cases(),
+            "subagents.json" to SubagentCasesTest.cases(),
             "tasks.json" to TaskCasesTest.cases(),
             "text.json" to TextCasesTest.cases(),
             "timeline.json" to TimelineCasesTest.cases(),

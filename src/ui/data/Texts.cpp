@@ -537,6 +537,28 @@ QString possiblyStuck(int count)
     return tr("%1 possibly stuck").arg(count);
 }
 
+QString model(const Tokens &tokens)
+{
+    return tokens.model.isEmpty() || tokens.effort.isEmpty()
+               ? tokens.model
+               : tr("%1, %2 effort").arg(tokens.model, tokens.effort);
+}
+
+QString cacheNote(const Session &session, Time now)
+{
+    if (!session.cache || session.state == SessionState::Working ||
+        session.state == SessionState::Ended)
+        return {};
+    const ContextCache &cache = *session.cache;
+    if (now < cache.until)
+        return tr("The cache stays warm until %1.").arg(moment(cache.until, now));
+    const QString cold = tr("The cache went cold at %1.").arg(moment(cache.until, now));
+    if (cache.tokens == 0)
+        return cold;
+    return tr("%1 The next prompt writes about %2 tokens to it again.")
+        .arg(cold, count(cache.tokens));
+}
+
 QString forgeTrouble(const ForgeTrouble &trouble, Time now)
 {
     const QString owners = trouble.owners.join(", "_L1);

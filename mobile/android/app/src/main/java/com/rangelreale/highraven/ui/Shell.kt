@@ -19,6 +19,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
@@ -40,6 +41,7 @@ import com.rangelreale.highraven.live.SampleBoard
 import com.rangelreale.highraven.live.Trouble
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionSearch
+import com.rangelreale.highraven.meaning.ForgeTrouble
 import com.rangelreale.highraven.meaning.Texts
 import com.rangelreale.highraven.meaning.Views
 import java.time.Instant
@@ -117,6 +119,7 @@ internal fun Shell(
             collector == null -> NotPaired(stringResource(R.string.not_paired), actions.onPair, Modifier.padding(padding))
             else -> Column(Modifier.padding(padding).fillMaxSize()) {
                 LinkBanner(state, collector.name, actions)
+                ForgeBanner(state, look)
                 if (state.dataAt == null) {
                     if (state.link !is Link.Trying) Text(stringResource(R.string.no_data), Modifier.padding(16.dp))
                     return@Column
@@ -184,6 +187,34 @@ internal fun LinkBanner(state: BoardState, name: String, actions: ShellActions) 
             Text(words, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium)
             state.dataAt?.let { Text(stringResource(R.string.data_from, at(it)), style = MaterialTheme.typography.bodySmall) }
             help?.let { (text, act) -> QuietButton(stringResource(text), act) }
+        }
+    }
+}
+
+/** Which tokens for GitHub and GitLab do not work, so that what the sessions show of them is old. Until one has read it. */
+@Composable
+private fun ForgeBanner(state: BoardState, look: Look) {
+    // Without the collector nobody knows, and the other banner says what is wrong.
+    if (!state.isLive) return
+    val troubles = state.data.forgeTroubles
+    // What is over can be told again.
+    LaunchedEffect(troubles) { look.dismissed = look.dismissed intersect troubles.mapTo(HashSet()) { it.key } }
+    val shown = troubles.filter { it.key !in look.dismissed }
+    if (shown.isEmpty()) return
+    val now = momentOf(state)
+    Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (trouble in shown) {
+                Text(
+                    Texts.forgeTrouble(trouble, now, ZoneId.systemDefault()),
+                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            if (shown.any { it.trouble == ForgeTrouble.REJECTED }) {
+                Text(stringResource(R.string.forge_new_token), style = MaterialTheme.typography.bodySmall)
+            }
+            QuietButton(stringResource(R.string.forge_dismiss)) { look.dismissed += shown.map { it.key } }
         }
     }
 }

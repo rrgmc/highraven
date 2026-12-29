@@ -56,6 +56,14 @@ import Testing
         "unseen": Text("since", "now", "utc_offset") {
             Texts.unseen($0.time("since"), now: try now($0), in: zone($0.text("utc_offset")))
         },
+        "model": Text("tokens") { Texts.model(Tokens(json: $0.object("tokens"))) },
+        "cache": Text("session", "now", "utc_offset") {
+            Texts.cache(of: Session(json: $0.object("session")), now: try now($0), in: zone($0.text("utc_offset")))
+        },
+        "forge_trouble": Text("trouble", "now", "utc_offset") {
+            Texts.forgeTrouble(
+                ForgeTrouble(json: $0.object("trouble")), now: try now($0), in: zone($0.text("utc_offset")))
+        },
         "counted": Text("count") { Texts.counted(HoursCount(json: $0.object("count"))) },
     ]
 

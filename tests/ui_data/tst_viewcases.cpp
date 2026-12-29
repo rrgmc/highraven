@@ -1,6 +1,7 @@
 // The cases that the phone apps share (tests/cases/README.md): the filter, the groups and the
 // order of a view of the sessions, the lines of the activity, the search, the times that go on, the
 // hours of a day, the account usage, and the short texts.
+#include "protocol/ForgeTrouble.h"
 #include "protocol/Json.h"
 #include "protocol/NoticeText.h"
 #include "support/SharedCases.h"
@@ -10,6 +11,7 @@
 #include "ui/data/OldProjects.h"
 #include "ui/data/PanelSettings.h"
 #include "ui/data/SessionListModel.h"
+#include "ui/data/Subagents.h"
 #include "ui/data/Texts.h"
 #include "ui/data/TimelineModel.h"
 #include "ui/data/UsageModel.h"
@@ -181,6 +183,8 @@ private slots:
     void listsHours();
     void showsUsage_data();
     void showsUsage();
+    void listsSubagents_data();
+    void listsSubagents();
     void writesShortTexts_data();
     void writesShortTexts();
     void writesOfAttention_data();
@@ -460,6 +464,34 @@ void ViewCasesTest::showsUsage()
     COMPARE_WITH_CASE(accounts);
 }
 
+void ViewCasesTest::listsSubagents_data()
+{
+    addSharedCases(u"subagents.json"_s, {u"session"_s, u"now"_s});
+}
+
+void ViewCasesTest::listsSubagents()
+{
+    const QJsonObject input = caseInput();
+    const SubagentList subagents =
+        subagentsOf(Session::fromJson(input.value("session"_L1).toObject()),
+                    timeFromText(input.value("now"_L1).toString()));
+    QJsonArray lines;
+    for (const SubagentLine &one : subagents.lines) {
+        QJsonObject line;
+        put(line, "name"_L1, one.name);
+        put(line, "about"_L1, one.about);
+        put(line, "depth"_L1, qint64(one.depth));
+        put(line, "asks"_L1, one.asks);
+        put(line, "over"_L1, one.isOver());
+        lines.append(line);
+    }
+    QJsonObject shown;
+    if (!lines.isEmpty())
+        shown.insert("lines"_L1, lines);
+    put(shown, "others"_L1, subagents.others);
+    COMPARE_WITH_CASE(shown);
+}
+
 void ViewCasesTest::writesShortTexts_data()
 {
     addSharedCases(u"text.json"_s, u"text"_s,
@@ -486,6 +518,9 @@ void ViewCasesTest::writesShortTexts_data()
                     {u"agent"_s, {u"agent"_s}},
                     {u"app"_s, {u"agent"_s}},
                     {u"unseen"_s, {u"since"_s, u"now"_s, u"utc_offset"_s}},
+                    {u"model"_s, {u"tokens"_s}},
+                    {u"cache"_s, {u"session"_s, u"now"_s, u"utc_offset"_s}},
+                    {u"forge_trouble"_s, {u"trouble"_s, u"now"_s, u"utc_offset"_s}},
                     {u"counted"_s, {u"count"_s}}});
 }
 
@@ -558,6 +593,16 @@ void ViewCasesTest::writesShortTexts()
     } else if (what == "unseen"_L1) {
         const TimeZoneOf here(text("utc_offset"_L1));
         written = texts::unseen(time("since"_L1), time("now"_L1));
+    } else if (what == "model"_L1) {
+        written = texts::model(Tokens::fromJson(input.value("tokens"_L1).toObject()));
+    } else if (what == "cache"_L1) {
+        const TimeZoneOf here(text("utc_offset"_L1));
+        written = texts::cacheNote(Session::fromJson(input.value("session"_L1).toObject()),
+                                   time("now"_L1));
+    } else if (what == "forge_trouble"_L1) {
+        const TimeZoneOf here(text("utc_offset"_L1));
+        written = texts::forgeTrouble(ForgeTrouble::fromJson(input.value("trouble"_L1).toObject()),
+                                      time("now"_L1));
     } else if (what == "counted"_L1) {
         written = texts::counted(HoursCount::fromJson(input.value("count"_L1).toObject()));
     } else {

@@ -16,6 +16,7 @@
         case activity, activityEmpty, activityOffline, notifications, activityForm
         case hours, hoursUnfolded, hoursYesterday, hoursOffline, hoursForm
         case usage, usageNone, usageForm
+        case tokenTrouble
         case details, tests, progress, turnFailed, merged, archived, gone, elsewhere, notThere, bright
         case onHold, byAttention, note, noteEnded
         case archiving, undo, refusedChange, categories, pills, pill, icons
@@ -202,6 +203,13 @@
                 form(.hours) { HoursForm(state: $0, settings: .constant(HoursSettings()), start: .own) }
             case .many: shell(SampleBoard.many(600)) { $0.look.view = "by-project" }
             case .live: shell(SampleBoard.many(600)) { Self.keepChanging($0) }
+            case .tokenTrouble:
+                shell(SampleBoard.busy) {
+                    ($0.board as? SampleBoard)?.state.data.forgeTroubles = [
+                        ForgeTrouble(
+                            host: "github.com", kind: "github", owners: ["example"], trouble: ForgeTrouble.rejected)
+                    ]
+                }
             case .details: details("claude:search")
             case .tests: details("claude:tests")
             case .progress: details("claude:links")

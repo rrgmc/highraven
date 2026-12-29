@@ -107,6 +107,11 @@ QString sessions(int count);
 QString counts(int all, int needInput);
 // "2 possibly stuck".
 QString possiblyStuck(int count);
+// "claude-opus-5-6, medium effort". Empty when the model is not known.
+QString model(const Tokens &tokens);
+// Until when the cache is warm, or what the next prompt costs since it went cold. Empty when that
+// is not known, while a turn uses it, and once the session has ended.
+QString cacheNote(const Session &session, Time now);
 // Which token does not work, what that means and when it is tried again, in sentences.
 QString forgeTrouble(const ForgeTrouble &trouble, Time now);
 // "May need you", for an entry whose state is a guess.

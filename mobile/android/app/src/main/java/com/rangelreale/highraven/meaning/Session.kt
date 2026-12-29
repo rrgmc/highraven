@@ -221,6 +221,8 @@ data class Tokens(
     val cacheWrite: Long = 0,
     val cacheRead: Long = 0,
     val output: Long = 0,
+    /** How hard the model thinks: "medium". Empty when it is not known. */
+    val effort: String = "",
 ) {
     fun toJson(): JsonObject = buildJsonObject {
         say("model", model)
@@ -230,6 +232,7 @@ data class Tokens(
         say("cache_write", cacheWrite)
         say("cache_read", cacheRead)
         say("output", output)
+        say("effort", effort)
     }
 
     companion object {
@@ -243,6 +246,7 @@ data class Tokens(
                 count("cache_write"),
                 count("cache_read"),
                 count("output"),
+                cleanName(json.text("effort"), MAX_WORD),
             )
         }
     }
@@ -330,6 +334,10 @@ data class Session(
     val failure: Failure? = null,
     /** Running now. */
     val subagents: Int = 0,
+    /** Those that run, and that ended a short while ago, by their start. [subagents] can be more. */
+    val subagentRuns: List<SubagentRun> = emptyList(),
+    /** Null when it is not known. */
+    val cache: ContextCache? = null,
     /** The CI wait: an address, [WAIT_ON_CI], [WAIT_ON_RUN], or empty. */
     val waitPr: String = "",
     /** Something else that the last turn started goes on. */
@@ -510,6 +518,8 @@ data class Session(
         say("still_asks", stillAsks)
         if (failure != null) put("failure", failure.toJson())
         say("subagents", subagents)
+        say("subagent_runs", subagentRuns.map { it.toJson() })
+        if (cache != null) put("cache", cache.toJson())
         say("wait_pr", waitPr)
         say("background", background)
         say("wait_since", waitSince)
@@ -583,6 +593,8 @@ data class Session(
                 stillAsks = json.flag("still_asks"),
                 failure = json.objectOrNull("failure")?.let(Failure::fromJson),
                 subagents = json.int("subagents"),
+                subagentRuns = json.objects("subagent_runs").map(SubagentRun::fromJson),
+                cache = json.objectOrNull("cache")?.let(ContextCache::fromJson),
                 waitPr = json.text("wait_pr"),
                 background = json.flag("background"),
                 waitSince = json.time("wait_since"),

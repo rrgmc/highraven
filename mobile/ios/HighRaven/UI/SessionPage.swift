@@ -126,6 +126,11 @@ private struct Details: View {
                         Reported(session: session, progress: progress, moment: moment).id("progress")
                     }
                     if !session.tasks.isEmpty { Tasks(session: session, moment: moment).id("tasks") }
+                    let subagents = Subagents(of: session, now: moment.now)
+                    if !subagents.lines.isEmpty {
+                        SubagentList(running: session.subagents, subagents: subagents, isLive: state.isLive)
+                            .id("subagents")
+                    }
                     if !session.summary.isEmpty { Summary(session: session, moment: moment).id("summary") }
                     let repos = session.repoLines
                     if !repos.isEmpty { Repositories(repos: repos, now: moment.now).id("repos") }
@@ -135,7 +140,7 @@ private struct Details: View {
                     if !times.isEmpty || !days.isEmpty {
                         WorkingTime(times: times, days: days, moment: moment).id("times")
                     }
-                    if let tokens = session.tokens { TokenUse(tokens: tokens).id("tokens") }
+                    if let tokens = session.tokens { TokenUse(tokens: tokens, cache: Texts.cache(of: session, now: moment.now, in: moment.zone)).id("tokens") }
                     About(
                         session: session, news: news.take(session.unseenSince, isHeld: !session.isUnseen),
                         moment: moment
@@ -406,6 +411,40 @@ extension View {
     func asLetter() -> some View { alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 } }
 }
 
+/// Who works for the session, each under the one that started it.
+private struct SubagentList: View {
+    /// So that there is still room for the text.
+    private static let deepest = 4
+
+    let running: Int
+    let subagents: Subagents
+    let isLive: Bool
+
+    var body: some View {
+        Part(running == 0 ? "Subagents" : "Subagents: \(running) running") {
+            ForEach(subagents.lines.indices, id: \.self) { line(subagents.lines[$0]) }
+            if subagents.others > 0 {
+                Text("And \(subagents.others) more, of which nothing else is known.").quiet(lines: nil)
+            }
+        }
+    }
+
+    private func line(_ line: Subagents.Line) -> some View {
+        let tone = line.asks ? Tone.attention : line.isOver || !isLive ? .neutral : .busy
+        let state = line.asks ? "waits for you" : line.isOver ? "ended" : "running"
+        return HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Dot(tone.mark).asLetter()
+            VStack(alignment: .leading, spacing: 0) {
+                Text(line.name).font(.subheadline).foregroundStyle(line.isOver ? .secondary : .primary)
+                if !line.about.isEmpty { Text(line.about).quiet(lines: 2) }
+            }
+        }
+        .padding(.leading, 16 * Double(min(line.depth, Self.deepest)))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(joined("\(line.name): \(state)", line.about, by: ", "))
+    }
+}
+
 private struct Summary: View {
     let session: Session
     let moment: Moment
@@ -622,6 +661,8 @@ private struct WorkingTime: View {
 
 private struct TokenUse: View {
     let tokens: Tokens
+    /// Until when it is warm, or empty.
+    let cache: String
 
     var body: some View {
         Part("Tokens") {
@@ -642,6 +683,7 @@ private struct TokenUse: View {
                 Number(name: "Cache reads", number: Texts.tokens(tokens.cacheRead))
                 Number(name: "Output", number: Texts.tokens(tokens.output))
             }
+            if !cache.isEmpty { Text(cache).quiet(lines: nil) }
         }
     }
 }
@@ -660,7 +702,7 @@ private struct About: View {
             fact("Category", session.categoryText)
             fact("Folder", session.cwd)
             fact("Agent", joined(Texts.agent(session.agent), session.agentVersion, by: " "))
-            fact("Model", session.tokens?.model)
+            fact("Model", session.tokens.map(Texts.model))
             fact("Cannot be read", session.unreadableText)
             fact("Started", moment.text(session.startedAt))
             fact("Last activity", moment.text(session.lastEventAt))

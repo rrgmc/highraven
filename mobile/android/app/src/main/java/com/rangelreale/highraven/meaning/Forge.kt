@@ -258,7 +258,14 @@ data class ForgeTrouble(
     /** When the collector tries it again. */
     val until: Instant?,
 ) {
+    /** The same for as long as it is the same trouble: each new try changes [until]. */
+    val key: String get() = listOf(host, kind, owners.joinToString(","), trouble).joinToString(" ")
+
     companion object {
+        /** The collector's token is not taken any more, so only a new one helps. */
+        const val REJECTED = "rejected"
+        const val RATE_LIMITED = "rate_limited"
+
         fun fromJson(json: JsonObject) = ForgeTrouble(
             json.text("host"),
             json.text("kind"),

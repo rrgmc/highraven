@@ -43,6 +43,7 @@ Sessions, settings, states and the other words are those of the [protocol](../..
 | `times.json` | `session`, when it was received (`received_at`), `now` | the seconds of its life until now: `worked`, `waiting`, `idle`, and `background`, which is a part of `worked` | `tst_viewcases` |
 | `hours_settings.json` | `settings` of a view of the hours | what it asks the collector for: `filter` and `count`, whole; and its `columns` | `tst_viewcases` |
 | `hours.json` | `answer`, what the collector gives for a day | `counted_seconds` of the day, and its `hours` | `tst_viewcases` |
+| `subagents.json` | `session`; `now` | the `lines` of its subagents, and how many `others` run of which nothing is known | `tst_viewcases` |
 | `usage.json` | `usage`, the readings as [`GET /usage`](../../docs/protocol.md#account-usage) gives them; `sessions`, in any order; `settings` of a view of the account usage; `now`; `utc_offset` of the place | the accounts, in order ([below](#usagejson)) | `tst_viewcases` |
 | `text.json` | `text`, which one it is; the rest depends on it | the text | `tst_viewcases` |
 | `notice.json` | `notice`, as the collector sends it; `shows_status`, whether a picture with the badge of its status is beside the text | the `title`, `subtitle` and `text` of its [notification](../../docs/design.md#what-a-notification-looks-like); with a project also what its picture has without a chosen icon: the `initials`, and their `color` | `tst_noticecases` |
@@ -113,6 +114,10 @@ A line is a day's heading, `{"day": "2026-12-18"}`, or an entry by its `cursor`,
 ### hours.json
 
 `answer` is that of [`GET /hours`](../../docs/protocol.md#what-an-hour-counts). Each of the `hours` has, in order, its heading (`start`, `end`, `counted_seconds`, and `current`, `needs_input`, `stuck` and `ended` when they say something) and its `sessions`, one line each: the `summary`, the `state` and `stuck` when its summary changed in the hour, and all of its times, whichever of them count.
+
+### subagents.json
+
+A line has the `name` of what the subagent does, what else is known `about` it, its `depth` under those that started it, `asks` when it waits for my answer, and `over` once it has ended. What says nothing is left out: an empty text, `false` and 0.
 
 ### usage.json
 
@@ -216,6 +221,9 @@ The texts are English, in US spelling, with the days and months of US English ("
 | `asked` | `reason` and `question` of a wait | the question, or that there is a plan to approve; else nothing |
 | `agent`, `app` | `agent` | its name, and that of its app |
 | `unseen` | `since`, the `unseen_since` of a session; `now`; `utc_offset` of the place | the words for the badge "New", with when the news was |
+| `model` | `tokens` of a session | the model with its effort |
+| `cache` | `session`; `now`; `utc_offset` of the place | until when the cache is warm, or what the next prompt writes again |
+| `forge_trouble` | `trouble`, one of those of `GET /forges`; `now`; `utc_offset` of the place | why a token does not work, and what is old by it |
 | `counted` | `count` of a view of the hours | what counts as time, before "of all sessions together" |
 
 ### unseen.json
