@@ -50,7 +50,7 @@ class NoticePictureTest {
         // Only the badge differs, at the lower right, and each has its own.
         assertTrue(drawn.all { it.project().sameAs(drawn[0].project()) })
         drawn.forEachIndexed { at, one -> assertTrue(kinds[at], drawn.drop(at + 1).none { it.sameAs(one) }) }
-        assertEquals("a gap around it", 0, Color.alpha(drawn[0].getPixel(190, 131)))
+        assertEquals("a gap around it", 0, Color.alpha(drawn[0].getPixel(200, 159)))
     }
 
     @Test

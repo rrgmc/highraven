@@ -28,7 +28,7 @@ constexpr qreal kRound = 0.22; // of a tile's side
 constexpr QRectF kWhole(0, 0, kSide, kSide);
 // The project leaves room at its lower right for the badge, which covers a corner of it.
 constexpr QRectF kProject(4, 4, 216, 216);
-constexpr QRectF kBadge(136, 136, 112, 112);
+constexpr QRectF kBadge(164, 164, 84, 84);
 constexpr qreal kGapAround = 8; // of the badge
 
 struct Sign {
