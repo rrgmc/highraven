@@ -1,1 +1,0 @@
-- windows: nothing was compiled there. Look at `milestones` in tst_sessionqueues, `reportedProgress` and `equalHeights` in tst_sessionrows, and the `wait_left` cases of tst_viewcases, whose text has a "∞".
