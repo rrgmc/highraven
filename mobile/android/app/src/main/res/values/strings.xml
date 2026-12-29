@@ -327,6 +327,18 @@
     <string name="fold">Fold</string>
     <string name="unfold">Unfold</string>
 
+    <!-- A view of the account usage, and its form -->
+    <string name="type_usage">Account usage</string>
+    <string name="type_usage_about">How much of each account’s plan is used</string>
+    <string name="usage_failed">The usage of the accounts cannot be loaded</string>
+    <string name="usage_empty">No usage was read yet</string>
+    <string name="usage_empty_text">Each computer asks Claude Code, Codex and Antigravity how much of an account’s plan is used while a session of that account is at work there. The page “General” of the Collector Settings of the computer turns this on and off.</string>
+    <string name="usage_filter_hint">Tap a value to show only its accounts. Tap it again to leave them out.</string>
+    <string name="usage_fullest_first">Fullest limit first</string>
+    <string name="usage_by_name">Name</string>
+    <string name="usage_model_limits">Show the limits of single models</string>
+    <string name="usage_model_limits_hint">An account that has only such limits shows them either way.</string>
+
     <!-- A view of the hours, and its form -->
     <string name="type_hours">Hours</string>
     <string name="type_hours_about">Each hour, with the working time of its sessions</string>

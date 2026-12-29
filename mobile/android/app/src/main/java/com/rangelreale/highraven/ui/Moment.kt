@@ -37,6 +37,13 @@ internal val LocalClock = staticCompositionLocalOf<() -> Instant> { Instant::now
  */
 @Composable
 internal fun momentOf(state: BoardState): Instant {
+    val now = currentMoment()
+    return if (state.isLive) now else state.dataAt ?: now
+}
+
+/** Now, which goes on while the screen is seen, whatever the connection does. */
+@Composable
+internal fun currentMoment(): Instant {
     val clock = LocalClock.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var now by remember(clock) { mutableStateOf(clock()) }
@@ -48,7 +55,7 @@ internal fun momentOf(state: BoardState): Instant {
             }
         }
     }
-    return if (state.isLive) now else state.dataAt ?: now
+    return now
 }
 
 /** No text here changes more often than each minute, and this is how late one can be. */
