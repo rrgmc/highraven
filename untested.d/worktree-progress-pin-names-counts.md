@@ -1,0 +1,2 @@
+- windows: the changes in `SessionDelegate.cpp`, `SessionParts.cpp`, `SessionDetailsPanel.cpp`, `CountsBoard.cpp` and `FilterForm.cpp` were never compiled with MSVC. Look at `tst_sessionrows`, `tst_detailspanel` and `tst_countspanel`, which measure text in the fonts of the system.
+- linux: the same tests go by the widths of text, and ran only with the fonts of macOS.
