@@ -83,7 +83,7 @@ private:
     const std::vector<SessionLine> &linesOf(const SessionRow &row, const RowForm &form) const;
     // Of the row of a session, with what the others ask for when all are to be as high.
     int sessionHeight(const SessionRow &row, const RowForm &form, const RowStyle &style) const;
-    // Of the highest, but for branches.
+    // Of the highest, but for branches and a question.
     int equalHeight(const RowForm &form, const RowStyle &style) const;
     // The status, the title, the pills and the numbers, on one line or two.
     void arrangeHead(RowLine line, std::optional<RowLine> second, SessionLine::Kind first,

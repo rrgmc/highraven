@@ -168,12 +168,11 @@ int heightOf(const std::vector<SessionLine> &lines, const RowsLook &look, const 
     return height;
 }
 
-int heightWithoutBranches(const std::vector<SessionLine> &lines, const RowsLook &look,
-                          const RowStyle &style)
+int heightForAll(const std::vector<SessionLine> &lines, const RowsLook &look, const RowStyle &style)
 {
     int height = 2 * paddingOf(look);
     for (const SessionLine &line : lines) {
-        if (line.kind != SessionLine::Kind::Repository)
+        if (line.kind != SessionLine::Kind::Repository && line.kind != SessionLine::Kind::Question)
             height += heightOf(line, style);
     }
     return height;

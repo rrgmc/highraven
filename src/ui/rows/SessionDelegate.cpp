@@ -469,8 +469,8 @@ int SessionDelegate::equalHeight(const RowForm &form, const RowStyle &style) con
         int highest = 0;
         for (const SessionRow &row : m_model.rows()) {
             if (row.session)
-                highest = std::max(highest, sessionlines::heightWithoutBranches(
-                                                linesOf(row, form), m_model.rowsLook(), style));
+                highest = std::max(highest, sessionlines::heightForAll(linesOf(row, form),
+                                                                       m_model.rowsLook(), style));
         }
         m_equalHeight = {font, form, highest};
     }

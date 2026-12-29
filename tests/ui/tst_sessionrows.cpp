@@ -2432,8 +2432,8 @@ private slots:
         useLook(live->data(), {});
     }
 
-    // All are as high as the highest one, whatever changes in it. Its branches do not count, and
-    // only the session that has them is higher.
+    // All are as high as the highest one, whatever changes in it. Its branches and its question do
+    // not count, and only the session that has them is higher.
     void equalHeights()
     {
         start({{"group", QJsonArray{"project"}}});
@@ -2504,6 +2504,22 @@ private slots:
             addBranches(session, 1);
         });
         QCOMPARE(heightOf("First"), high);
+        // A question makes only its own row higher, and only where it has no room.
+        const auto ask = [](Session &session) {
+            session.needs = Needs{.reason = "question", .message = "Which one?"};
+            session.state = SessionState::NeedsInput;
+        };
+        change(*three, ask);
+        QCOMPARE(heightOf("Third"), high);
+        change(*two, [](Session &session) { session.summary.clear(); });
+        QCOMPARE(heightOf("Third"), high);
+        QCOMPARE(heightOf("Second"), single);
+        change(*three, [](Session &session) {
+            session.needs.reset();
+            session.state = SessionState::Idle;
+        });
+        QCOMPARE(heightOf("Third"), single);
+        change(*two, [](Session &session) { session.summary = "Moved the cart"; });
         // Only the lists whose layout says so have it.
         const QJsonObject settings = panel->settings();
         QJsonObject withFull = settings;
