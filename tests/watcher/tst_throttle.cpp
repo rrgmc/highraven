@@ -48,6 +48,7 @@ private slots:
     void repositories();
     void pullRequests();
     void tasks();
+    void titles();
     void reportsThatGoOn();
     void aSubagentsQuestion();
     void afterAToolThatBegan();
@@ -125,6 +126,17 @@ void ThrottleTest::tasks()
     Event changed = tool(kStart + 1s);
     changed.tasks.emplace(); // that there is none any more is news too
     QVERIFY(throttle.passes(changed));
+    QVERIFY(!throttle.passes(tool(kStart + 2s)));
+}
+
+void ThrottleTest::titles()
+{
+    Throttle throttle(30s);
+    QVERIFY(throttle.passes(made(EventType::TurnStart, kStart)));
+    Event named = tool(kStart + 1s);
+    named.title = u"Repair the shop"_s;
+    named.titleSource = TitleSource::Custom;
+    QVERIFY(throttle.passes(named));
     QVERIFY(!throttle.passes(tool(kStart + 2s)));
 }
 

@@ -34,7 +34,7 @@ Every hook gets JSON on stdin with `session_id`, `transcript_path`, `cwd`, `hook
 - **Notification types that mean a wait:** `permission_prompt`, `elicitation_dialog`, `elicitation_url_dialog`, `agent_needs_input`. `idle_prompt` comes about 60 s after a turn ends with nothing typed since. The rest (`auth_success`, `quota_*`, …) say nothing about the state.
 - `permission_prompt` comes about six seconds after the dialog; `PermissionRequest` is the earlier signal. Use both.
 - **A settings file that names a hook unknown to it** makes Claude Code 2.1.331 and older open a dialog at the start, by its changelog. `Interrupt` is such a hook there, so High Raven asks for [2.1.332 or newer](install.md#the-hooks). Not tried.
-- **`session_title` is there only for custom titles** (`--name`, `/rename`). Titles the app makes itself never reach hooks, so the first prompt is the fallback.
+- **`session_title` is there only for custom titles** (`--name`, `/rename`, and those of the Desktop app), and only in `SessionStart` and `UserPromptSubmit`. The app makes its title after the first prompt, so no hook has it before the second one: the watcher reads [the file that has it](#the-title). A title that the terminal makes itself never reaches hooks, so there the first prompt is the fallback.
 - Prompts can start with Claude Code's own tags. For a title, take out `<pasted_content …>` and `<command-name>` but keep the text they wrap, and skip whole blocks of `<system-reminder>` and `<local-command-caveat>`.
 - **A clear in the Desktop app ends one session and starts another** (app 19.39161.4, Claude Code 2.1.353, Windows 11, seen once): `SessionEnd` with `reason` `other`, not `clear`, then 6 s later a new session ID whose `SessionStart` has `source` `startup`. The app's own ID and link stay the same, and so does its custom title: the first prompt after the clear came without `session_title`, and every later one had the old title. So nothing tells the clear apart from closing a session and starting another, and the new session shows under the old title.
 - **`cwd` follows `cd`.** From the `cd` call on, every hook reports the shell's current folder. So the project of a session changes when its shell moves to another repository. That is wanted.
@@ -223,6 +223,15 @@ The docs call its format internal and changing. Use it only for token counts, wh
 - Lines can be 150 KB and files over 100 MB. A whole read took 0.1 to 0.4 s: fine once per session, not at every turn.
 - **The last reply may not be whole yet** when an async `Stop` hook runs; it was 27 ms short once. Read again until it is.
 - The model's window is not in the transcript but in the `Stop` input. Every model seen reported 1,000,000.
+
+### The title
+
+Seen with 2.1.352 to 2.1.358 (macOS). Not documented.
+
+- **The file `<session id>/custom-title.json`** beside the transcript has the title in `customTitle`. `by` says who gave it: `host` is the Desktop app, and `user`, `remote`, `command` and `carried` were seen too.
+- **The Desktop app writes it after the first prompt,** 2 s after it in the one session that was timed, and again when the title changes. All 352 sessions with a custom title had the file, with the same title as the last `custom-title` line of the transcript.
+- **The watcher reads it** at every event of the session whose hook has no `session_title`, and sends a new title at once, as a [custom one](protocol.md#the-event). The file is small, and the transcript need not be read for it.
+- **The terminal's own title** is in a line `ai-title` of the transcript. It is not used.
 
 ### A turn that is broken off
 

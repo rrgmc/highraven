@@ -26,6 +26,10 @@ QString claudeRemoteId(const QString &remoteSession);
 // or the desktop app sent it. When that is not sure, it counts as mine.
 bool isClaudesOwnPrompt(const QString &prompt);
 
+// The title of the session with this transcript, given by me or by the desktop app, from the file
+// that Claude Code keeps beside it (docs/claude-code.md, "The title"). Empty while there is none.
+QString claudeTitle(const QString &transcript);
+
 // What Claude Code's name of an error means, or nothing for one that says too little.
 std::optional<Failure> claudeFailure(const QString &error);
 
