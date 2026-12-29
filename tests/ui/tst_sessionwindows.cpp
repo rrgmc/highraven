@@ -531,6 +531,56 @@ private slots:
         QTRY_VERIFY(hasHeading("Progress: 5 of 5 done"));
     }
 
+    // Without a report they have the bar that the lists show for the tasks.
+    void tasksHaveTheBarOfTheLists()
+    {
+        using Status = Task::Status;
+        QVERIFY(live->connect());
+        Session session = live->data().find("claude:release")->session;
+        session.state = SessionState::Working;
+        session.tasks = {{"Look", Status::Completed, {}},
+                         {"Build", Status::InProgress, {}},
+                         {"Try", Status::Pending, {}}};
+        session.tasksAt = live->now();
+        live->data().put(session);
+        SessionDetails *details = live->windows.open("claude:release");
+        QVERIFY(waitForWindowExposed(details));
+        const auto *tasks = details->findChild<PartsWidget *>("tasksBar");
+        const auto *progress = details->findChild<QWidget *>("progress");
+        const auto bar = [&] { return tasks->shown().parts.front(); };
+        // The report has a bar of its own.
+        QTRY_VERIFY(progress->isVisible());
+        QVERIFY(!tasks->isVisible());
+
+        session.progress.reset();
+        live->data().put(session);
+        QTRY_VERIFY(tasks->isVisible());
+        QVERIFY(!progress->isVisible());
+        QCOMPARE(tasks->accessibleDescription(), QStringLiteral("1 of 3 done"));
+        QCOMPARE(bar().segments.size(), size_t(3));
+        QCOMPARE(bar().segments.front().first, rowcolors::busy);
+
+        // One that stopped has a gray bar, as in the column of a list.
+        session.state = SessionState::Idle;
+        live->data().put(session);
+        QTRY_COMPARE(bar().segments.front().first, rowcolors::neutral);
+        QVERIFY(tasks->isVisible() && !bar().isBusy);
+
+        // A long list has a whole bar.
+        session.state = SessionState::Working;
+        for (int i = 0; i < 17; ++i)
+            session.tasks.append({"More", Status::Pending, {}});
+        live->data().put(session);
+        QTRY_COMPARE(bar().kind, RowPart::Kind::Meter);
+        QCOMPARE(bar().share, 0.05);
+
+        // All done: the lists show nothing either.
+        session.state = SessionState::Idle;
+        session.tasks = {{"Look", Status::Completed, {}}};
+        live->data().put(session);
+        QTRY_VERIFY(!tasks->isVisible());
+    }
+
     // From my last prompt, which is a look too. Opening the details is the next one.
     void timelineSaysWhereILastLooked()
     {

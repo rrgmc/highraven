@@ -109,6 +109,16 @@ void showBar(PartsWidget *widget, const RowPart &part, int height = kBarHeight)
     });
 }
 
+RowPart meterOf(int percent, bool isBusy, bool isOld)
+{
+    RowPart bar;
+    bar.kind = RowPart::Kind::Meter;
+    bar.share = percent / 100.0;
+    bar.isBusy = isBusy && !isOld;
+    bar.color = SessionParts::progressColor(percent, isOld);
+    return bar;
+}
+
 // How a list of steps is to be drawn.
 struct StepsLook {
     bool isBusy = false;    // a dot fades before the step in progress
@@ -520,7 +530,10 @@ QWidget *SessionView::makeInfo()
     auto *tasks = new Card(info);
     m_tasks = new PartsWidget(tasks);
     m_tasks->setObjectName(u"tasks"_s);
+    m_tasksBar = new PartsWidget(tasks);
+    m_tasksBar->setObjectName(u"tasksBar"_s);
     QVBoxLayout *tasksColumn = inside(tasks);
+    tasksColumn->addWidget(m_tasksBar);
     tasksColumn->addWidget(m_tasks);
     m_tasksNote = caption({}, tasks);
     m_tasksNote->setObjectName(u"tasksNote"_s);
@@ -1031,10 +1044,7 @@ void SessionView::showProgress()
                                           .heightUnder = kStepsUnderHeight,
                                           .gap = kProgressGap});
         } else {
-            bar.kind = RowPart::Kind::Meter;
-            bar.share = *shown.percent / 100.0;
-            bar.isBusy = isBusy() && !isOld;
-            bar.color = SessionParts::progressColor(*shown.percent, isOld);
+            bar = meterOf(*shown.percent, isBusy(), isOld);
         }
         showBar(m_progressBar, bar, kProgressHeight);
         m_progressBar->setAccessibleName(tr("Progress"));
@@ -1075,6 +1085,25 @@ void SessionView::showTasks()
     const QString heading =
         mayBeOver ? tr("Tasks: %1 of %2 done, out of date?") : tr("Tasks: %1 of %2 done");
     m_tasksSection.heading->setText(heading.arg(completedTasks(tasks)).arg(tasks.size()));
+    // The bar of the lists, unless a report has its own above.
+    std::optional<ShownProgress> shown;
+    if (!session.hasReportToShow(asOf)) {
+        shown = session.shownProgress(asOf);
+        if (!shown)
+            shown = SessionParts::unfinishedProgress(session, asOf);
+    }
+    const bool hasBar = shown && (!shown->steps.isEmpty() || shown->percent);
+    m_tasksBar->setVisible(hasBar);
+    if (hasBar) {
+        showBar(m_tasksBar,
+                shown->steps.isEmpty()
+                    ? meterOf(*shown->percent, isBusy(), shown->isOld)
+                    : SessionParts::stepsBar(*shown, isBusy(), {.done = rowcolors::busy}),
+                kProgressHeight);
+        m_tasksBar->setAccessibleName(tr("Progress"));
+        m_tasksBar->setAccessibleDescription(
+            tr("%1 of %2 done").arg(shown->done).arg(shown->total));
+    }
     showSteps(m_tasks, tasks, tr("Tasks"),
               {.isBusy = isBusy(), .isWorking = isWorking, .mayBeOver = mayBeOver, .now = asOf});
     QStringList notes;
