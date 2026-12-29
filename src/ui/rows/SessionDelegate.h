@@ -132,6 +132,12 @@ private:
         QSet<QString> below; // the keys of the rows that have it on a line
     };
     const ProgressColumn &progressColumn(int viewWidth, const RowStyle &style) const;
+    // The least time left by the checks of a session that has nothing in that column: at the end
+    // of it, or of the line without one. Only where nothing in the row gives way to it, and it
+    // never counts for the column, so no other row does either.
+    void addChecksLeft(RowLine &line, const SessionRow &row, const HeadColumns &columns,
+                       const RowStyle &style) const;
+    int statusWidth(const RowLine &line, const Session &session) const;
     // What the first line of a row needs so that nothing at its left is cut.
     int headWidth(const RowLine &line, const SessionRow &row, const RowStyle &style) const;
 
