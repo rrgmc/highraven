@@ -24,6 +24,7 @@ struct SessionLine {
         Question,
         Failure,
         Progress,
+        Step, // what the progress is at, when its bar and numbers are in the column
         Note, // mine, in place of the summary
         Summary,
         Pulls, // all pull requests, summed up
@@ -39,7 +40,7 @@ struct SessionLine {
 // What the rows of a list go by.
 struct RowForm {
     bool isNarrow = false; // by the width of the list alone, so that all rows are alike
-    // The progress without its text is in a column of the first line, and has no line of its own.
+    // The bar and the numbers of the progress are in a column of the first line, not on a line.
     // That column also has how far a session came that stopped. A row whose title leaves it no room
     // does without, in a list where others have it.
     bool hasProgressColumn = false;
@@ -73,7 +74,7 @@ int heightForAll(const std::vector<SessionLine> &lines, const RowsLook &look,
 // What more than the lines themselves goes by.
 // Its line of progress, unless the look has none, or it has nothing of what the look shows.
 std::optional<ShownProgress> progressOf(const Session &session, const SessionLook &look, Time now);
-// The same for the column.
+// What the column shows: the bar and the numbers, so nothing for a report that has only text.
 std::optional<ShownProgress> progressInColumn(const Session &session, const SessionLook &look,
                                               Time now);
 // Its pull requests are beside the title when they have no line to be in.

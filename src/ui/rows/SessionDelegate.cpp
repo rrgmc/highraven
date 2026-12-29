@@ -171,7 +171,7 @@ int SessionDelegate::widestStatus(bool isNarrow, const RowStyle &style) const
     const SymbolLook symbols = look.symbols();
     const auto agent = isNarrow ? SessionParts::AgentState::Dot : SessionParts::AgentState::Badge;
     const auto marks =
-        look.isStatusByTitle() ? SessionParts::Marks::Status : SessionParts::Marks::Both;
+        look.isStatusSplit() ? SessionParts::Marks::Status : SessionParts::Marks::Both;
     const Time now = m_context.asOf();
     const auto widthOf = [&](const Session &session) {
         RowDrawing drawing;
@@ -242,7 +242,7 @@ int SessionDelegate::progressBarWidth(int room, const RowStyle &style) const
     const SessionLook &look = m_model.look();
     if (!look.wideBars)
         return 0;
-    if (look.progress == SessionLook::Progress::Line)
+    if (look.showsStep())
         return std::min(room / 2, kWidestBar);
     return std::min(room - widestNumbers(false, style) - RowLine::kGap, kWidestBar);
 }
@@ -762,7 +762,9 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
                                      : shared.pillsStart;
     // How far it is, in a column of its own. One that stopped before its list was done has that
     // there too, and not beside its title.
-    const auto unfinished = form.hasProgressColumn && !sessionlines::progressOf(session, look, now)
+    const auto progress = sessionlines::progressOf(session, look, now);
+    const bool hasNumbers = progress && SessionParts::hasProgressNumbers(*progress);
+    const auto unfinished = form.hasProgressColumn && !hasNumbers
                                 ? SessionParts::unfinishedTag(session, now)
                                 : std::nullopt;
     int besideTitle = 0; // the pills that follow the title
@@ -795,17 +797,16 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
     }
 
     using Marks = SessionParts::Marks;
-    using Mark = SymbolLook::Mark;
     const bool isTiny = width < kTiny;
-    const bool isStatusByTitle = look.isStatusByTitle();
+    const bool isStatusSplit = look.isStatusSplit() && !isTiny; // a tiny one has no label
     const auto addMarks = [&](RowLine &into, Marks marks) {
-        SessionParts::addStatus(
-            into, session, now,
-            isNarrow ? SessionParts::AgentState::Dot : SessionParts::AgentState::Badge,
-            isTiny ? SymbolLook{Mark::Symbol, Mark::Symbol} : look.symbols(), isBusy, marks);
+        SessionParts::addStatus(into, session, now,
+                                isNarrow ? SessionParts::AgentState::Dot
+                                         : SessionParts::AgentState::Badge,
+                                look.symbols(), isBusy, marks);
     };
     const int beforeStatus = line.room();
-    if (isStatusByTitle)
+    if (isStatusSplit)
         addMarks(line, Marks::Status);
     else if (!isTiny)
         addMarks(line, Marks::Both);
@@ -824,7 +825,7 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
     }
 
     RowLine titled = isBelow ? *second : line;
-    if (isStatusByTitle)
+    if (isStatusSplit)
         addMarks(titled, Marks::State);
     if (besideTitle > 0)
         titled.reserve(besideTitle + RowLine::kGap);
@@ -983,10 +984,14 @@ void SessionDelegate::arrangeLine(RowLine line, const SessionLine &what, const S
             SessionParts::addProgress(
                 line, session, *progress, now,
                 {.isBusy = m_context.isLive() && SessionParts::isBusy(session),
-                 .showsStep = m_model.look().progress == SessionLook::Progress::Line,
+                 .showsStep = m_model.look().showsStep(),
                  // The icon comes first.
                  .barWidth =
                      progressBarWidth(line.room() - line.iconSize() - RowLine::kGap, style)});
+        break;
+    case SessionLine::Kind::Step:
+        if (const auto progress = sessionlines::progressOf(session, m_model.look(), now))
+            SessionParts::addProgressStep(line, session, *progress, now);
         break;
     case SessionLine::Kind::Note: {
         const QString toolTip = SessionParts::attentionToolTip(session, m_context.attention(), now);

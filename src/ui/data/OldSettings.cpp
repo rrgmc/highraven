@@ -5,6 +5,7 @@
 #include <QJsonArray>
 
 #include <algorithm>
+#include <array>
 
 namespace highraven
 {
@@ -57,6 +58,19 @@ void renameLevel(QJsonObject &settings, QLatin1StringView key)
     settings.insert(key, renamed);
 }
 
+// Whether something was at the left of the first line of a layout whose status was before a title
+// on the next one: the label of a circle and a label, or the pills.
+bool startsTheFirstLine(const QJsonObject &choices)
+{
+    const QJsonValue status = choices.value("status"_L1);
+    if (status != "label"_L1 && status != "symbol"_L1)
+        return true;
+    return choices.value("pills"_L1) != "right"_L1 &&
+           std::ranges::any_of(
+               std::array{"project"_L1, "account"_L1, "agent"_L1, "machine"_L1},
+               [&](QLatin1StringView pill) { return choices.value(pill) != "hidden"_L1; });
+}
+
 } // namespace
 
 QJsonObject withOneStatus(QJsonObject filter)
@@ -93,16 +107,25 @@ QJsonObject panelWithOneStatus(QJsonObject settings)
 
 QJsonObject layoutWithOneStatus(QJsonObject choices)
 {
-    if (choices.value("title"_L1) == "below_with_state"_L1)
-        choices.insert("title"_L1, "below_with_status"_L1);
-    if (!choices.contains("state"_L1))
-        return choices;
-    // Without a known value the state was a symbol, and the status a label.
-    const bool isStateLabel = choices.take("state"_L1) == "label"_L1;
-    const bool isStatusLabel = choices.value("status"_L1) != "symbol"_L1;
-    choices.insert("status"_L1, isStateLabel != isStatusLabel ? "symbol_and_label"_L1
-                                : isStatusLabel               ? "label"_L1
-                                                              : "symbol"_L1);
+    if (choices.contains("state"_L1)) {
+        // Without a known value the state was a symbol, and the status a label.
+        const bool isStateLabel = choices.take("state"_L1) == "label"_L1;
+        const bool isStatusLabel = choices.value("status"_L1) != "symbol"_L1;
+        choices.insert("status"_L1, isStateLabel != isStatusLabel ? "symbol_and_label"_L1
+                                    : isStatusLabel               ? "label"_L1
+                                                                  : "symbol"_L1);
+    }
+    const QJsonValue title = choices.value("title"_L1);
+    if (title == "below_with_state"_L1 || title == "below_with_status"_L1)
+        choices.insert("title"_L1, startsTheFirstLine(choices) ? "below"_L1 : "beside"_L1);
+    return choices;
+}
+
+QJsonObject layoutWithTextChoice(QJsonObject choices)
+{
+    constexpr auto kWithoutText = "progress_without_text"_L1;
+    if (choices.value("progress"_L1) == "numbers"_L1 && !choices.contains(kWithoutText))
+        choices.insert(kWithoutText, true);
     return choices;
 }
 

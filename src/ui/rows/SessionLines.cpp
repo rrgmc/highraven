@@ -26,8 +26,8 @@ bool hasNote(const Session &session, const SessionLook &look)
 bool hasSummary(const Session &session, const SessionLook &look,
                 const std::optional<ShownProgress> &progress)
 {
-    const bool saysStep = look.progress == SessionLook::Progress::Line && progress;
-    return look.summary && !session.summary.isEmpty() && !(saysStep && progress->hasTasks());
+    const bool saysStep = look.showsStep() && progress && progress->hasTasks();
+    return look.summary && !session.summary.isEmpty() && !saysStep;
 }
 
 // Whether a narrow list needs a line for the pills and the numbers. The category, or a context that
@@ -51,8 +51,7 @@ std::optional<ShownProgress> progressOf(const Session &session, const SessionLoo
         return std::nullopt;
     const auto progress = session.shownProgress(now);
     // Without its step there has to be a number.
-    if (progress && look.progress == SessionLook::Progress::Numbers &&
-        !SessionParts::hasProgressNumbers(*progress))
+    if (progress && !look.showsStep() && !SessionParts::hasProgressNumbers(*progress))
         return std::nullopt;
     return progress;
 }
@@ -85,7 +84,8 @@ RowForm formOf(const SessionLook &look, int viewWidth)
 std::optional<ShownProgress> progressInColumn(const Session &session, const SessionLook &look,
                                               Time now)
 {
-    if (const auto progress = progressOf(session, look, now))
+    if (const auto progress = progressOf(session, look, now);
+        progress && SessionParts::hasProgressNumbers(*progress))
         return progress;
     return SessionParts::unfinishedProgress(session, now);
 }
@@ -118,6 +118,8 @@ std::vector<SessionLine> linesOf(const SessionRow &row, const SessionLook &look,
     const auto progress = progressOf(session, look, now);
     if (progress && !form.hasProgressColumn)
         lines.push_back({Kind::Progress});
+    else if (progress && look.showsStep() && !progress->step.isEmpty())
+        lines.push_back({Kind::Step});
     if (hasNote(session, look))
         lines.push_back({Kind::Note});
     else if (hasSummary(session, look, progress))

@@ -1844,6 +1844,39 @@ int SessionParts::progressNumbersWidth(const RowStyle &style, const ShownProgres
     return std::max(0, kAnyWidth - line.room() - RowLine::kGap);
 }
 
+void SessionParts::addLeftAfter(RowLine &line, const ShownProgress &shown, const QString &toolTip)
+{
+    if (shown.leftAfter.isEmpty())
+        return;
+    // The step needs room too.
+    if (RowPart *text =
+            line.text(tr("after %1").arg(shown.leftAfter), Look::SmallDim, line.room() / 2))
+        text->toolTip = toolTip;
+}
+
+void SessionParts::addStepText(RowLine &line, const Session &session, const ShownProgress &shown,
+                               Time now, const QString &toolTip)
+{
+    const Look faint = Look::SmallFaint;
+    // For how long it is at the step of its list, which may be long over, or how old its report is.
+    const Task *step = shown.isStepReported ? nullptr : currentTask(session.tasks);
+    const bool hasStart = step && isSet(step->startedAt);
+    const QString lasts = shown.isStepReported ? texts::age(session.progressAt, now)
+                          : shown.isOld        ? tr("out of date?")
+                          : hasStart           ? texts::age(step->startedAt, now)
+                                               : QString();
+    const int beside = line.textWidth(lasts, faint) + RowLine::kGap;
+    if (RowPart *text =
+            line.text(shown.step, shown.isStepOld() ? faint : Look::Small, line.room() - beside))
+        text->toolTip = toolTip;
+    if (RowPart *text = line.text(lasts, faint)) {
+        text->toolTip =
+            shown.isStepReported ? tr("Reported at %1").arg(texts::fullMoment(session.progressAt))
+            : shown.isOld        ? toolTip
+                          : tr("This step began at %1").arg(texts::fullMoment(step->startedAt));
+    }
+}
+
 void SessionParts::addProgressNumbers(RowLine &line, const ShownProgress &shown, bool showsWait,
                                       const QString &toolTip)
 {
@@ -1867,18 +1900,13 @@ void SessionParts::addProgressNumbers(RowLine &line, const ShownProgress &shown,
         return;
     if (RowPart *text = line.text(left, leftLook))
         text->toolTip = toolTip;
-    // The step needs room too.
-    if (showsWait && !shown.leftAfter.isEmpty()) {
-        if (RowPart *text =
-                line.text(tr("after %1").arg(shown.leftAfter), Look::SmallDim, line.room() / 2))
-            text->toolTip = toolTip;
-    }
+    if (showsWait)
+        addLeftAfter(line, shown, toolTip);
 }
 
 void SessionParts::addProgress(RowLine &line, const Session &session, const ShownProgress &shown,
                                Time now, const ProgressLook &look)
 {
-    // For how long it is at the step of its list, which may be long over, or how old its report is.
     const Task *step = shown.isStepReported ? nullptr : currentTask(session.tasks);
     const bool hasStart = step && isSet(step->startedAt);
     QString toolTip = look.toolTip.isEmpty() ? progressToolTip(session, shown, now) : look.toolTip;
@@ -1911,22 +1939,19 @@ void SessionParts::addProgress(RowLine &line, const Session &session, const Show
         line.skip(barWidth + RowLine::kGap);
     }
     addProgressNumbers(line, shown, look.showsStep, toolTip);
-    if (!look.showsStep)
-        return;
-    const QString lasts = shown.isStepReported ? texts::age(session.progressAt, now)
-                          : shown.isOld        ? tr("out of date?")
-                          : hasStart           ? texts::age(step->startedAt, now)
-                                               : QString();
-    const int beside = line.textWidth(lasts, faint) + RowLine::kGap;
-    if (RowPart *text =
-            line.text(shown.step, shown.isStepOld() ? faint : Look::Small, line.room() - beside))
-        text->toolTip = toolTip;
-    if (RowPart *text = line.text(lasts, faint)) {
-        text->toolTip =
-            shown.isStepReported ? tr("Reported at %1").arg(texts::fullMoment(session.progressAt))
-            : shown.isOld        ? toolTip
-                          : tr("This step began at %1").arg(texts::fullMoment(step->startedAt));
-    }
+    if (look.showsStep)
+        addStepText(line, session, shown, now, toolTip);
+}
+
+void SessionParts::addProgressStep(RowLine &line, const Session &session,
+                                   const ShownProgress &shown, Time now)
+{
+    const QString toolTip = progressToolTip(session, shown, now);
+    if (RowPart *icon = line.icon(icons::Icon::Tasks, Look::SmallFaint))
+        icon->toolTip = toolTip;
+    if (shown.left)
+        addLeftAfter(line, shown, toolTip);
+    addStepText(line, session, shown, now, toolTip);
 }
 
 std::optional<SessionParts::Tag> SessionParts::unfinishedTag(const Session &session, Time now)

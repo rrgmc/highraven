@@ -1493,10 +1493,16 @@ struct Pictures {
         second.progressAt = now;
         panels.data.put(second);
         using Line = SessionLook::Progress;
-        testing::useLook(panels.data, {.progress = Line::Numbers});
+        testing::useLook(panels.data, {.progress = Line::Numbers, .progressWithoutText = true});
         take(window, "sessions-progress-numbers");
-        testing::useLook(panels.data, {.progress = Line::Numbers, .wideBars = true});
+        testing::useLook(
+            panels.data,
+            {.progress = Line::Numbers, .progressWithoutText = true, .wideBars = true});
         take(window, "sessions-progress-numbers-wide");
+        testing::useLook(panels.data, {.progress = Line::Numbers});
+        take(window, "sessions-progress-numbers-text");
+        testing::useLook(panels.data, {.progressWithoutText = true});
+        take(window, "sessions-progress-line-without-text");
         // One line for a session, also for one that stopped before its list was done.
         Session stopped = session;
         stopped.state = SessionState::Idle;
@@ -1505,6 +1511,7 @@ struct Pictures {
         testing::useLook(panels.data, {.title = SessionLook::Title::Beside,
                                        .pills = SessionLook::Pills::Right,
                                        .progress = Line::Numbers,
+                                       .progressWithoutText = true,
                                        .wideBars = true,
                                        .branches = SessionLook::Branches::Hidden,
                                        .context = SessionLook::Context::Hidden,
@@ -1640,6 +1647,20 @@ struct Pictures {
         left.title = SessionLook::Title::Beside;
         testing::useLook(panels.data, left);
         take(window, "sessions-pills-left-beside");
+        // The title below, with each look of the status and both places of the pills.
+        for (const auto &[status, name] :
+             {std::pair{Status::Label, "label"}, std::pair{Status::Symbol, "circle"},
+              std::pair{Status::SymbolAndLabel, "both"}}) {
+            for (const bool isLeft : {true, false}) {
+                testing::useLook(panels.data, {.status = status,
+                                               .pills = isLeft ? SessionLook::Pills::Left
+                                                               : SessionLook::Pills::Right,
+                                               .summary = false});
+                take(window, QStringLiteral("sessions-below-%1-%2")
+                                 .arg(QLatin1StringView(name),
+                                      isLeft ? QStringLiteral("left") : QStringLiteral("right")));
+            }
+        }
         window.resize(560, 800);
         testing::useLook(panels.data, inWords);
         take(window, "sessions-work-narrow");
@@ -1919,6 +1940,7 @@ struct Pictures {
                                              .agent = SessionLook::Field::Icon,
                                              .pills = SessionLook::Pills::Right,
                                              .progress = SessionLook::Progress::Numbers,
+                                             .progressWithoutText = true,
                                              .wideBars = true,
                                              .branches = SessionLook::Branches::Hidden,
                                              .context = SessionLook::Context::Hidden}},
