@@ -164,6 +164,16 @@ void SessionStatusTest::comesFromAPull_data()
         of.draft = true;
         of.checks->running = 1;
     });
+    add("a draft with a conflict", Kind::YourTurn, Reason::Draft, [](PullStatus &of) {
+        of.draft = true;
+        of.mergeable = u"conflicting"_s;
+    });
+    add("a draft with a conflict and a failed check", Kind::PullBlocked, Reason::ChecksFailed,
+        [](PullStatus &of) {
+            of.draft = true;
+            of.mergeable = u"conflicting"_s;
+            of.checks->failed = 1;
+        });
     add("not said whether it can be merged", Kind::Waiting, Reason::Forge,
         [](PullStatus &of) { of.mergeable.clear(); });
     add("no checks", Kind::YourTurn, Reason::Open, [](PullStatus &of) { of.checks.reset(); });

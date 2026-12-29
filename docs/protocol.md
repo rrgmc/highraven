@@ -238,7 +238,7 @@ A finished turn says little by itself: the work can be merged, stuck on a confli
 | `set_aside` | the session needs me, and I [set it aside](#setting-a-session-aside), or its [level](#attention) did: the state is `needs_input` or `error`, or it is possibly stuck |
 | `needs_you` | the state is `needs_input` or `error` |
 | `working` | the session is [at work](#at-work-and-a-second-status): the state is `working`, or `background` with a subagent or a task of the agent's own |
-| `pr_blocked` | an open pull request has a failed check (`checks_failed`), a conflict (`conflict`) or requested changes (`changes_requested`) |
+| `pr_blocked` | an open pull request has a failed check (`checks_failed`), a conflict (`conflict`) or requested changes (`changes_requested`). The conflict of a draft does not count, as nobody merges it yet |
 | `ready_to_merge` | the checks of an open one passed, it can be merged, and no review is missing |
 | `your_turn` | an open one is a draft (`draft`) or has no check that passed (`open`). The UI says "Draft PR" and "PR has no checks", and "Draft or no checks" of a group or a filter: how it stands, not that I have to do something now |
 | `waiting` | all that is open is in the merge queue (`queue`), runs checks or has none yet within two minutes of its head commit (`checks`), lacks a review (`review`), or the forge has not worked out yet whether it can be merged (`forge`). Also a turn that ended waiting on CI |
