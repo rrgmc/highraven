@@ -2604,7 +2604,9 @@ private slots:
         QCOMPARE(heightOf("First"), high);
         // A question makes only its own row higher, and only where it has no room.
         const auto ask = [](Session &session) {
-            session.needs = Needs{.reason = "question", .message = "Which one?"};
+            session.needs = Needs{};
+            session.needs->reason = "question";
+            session.needs->message = "Which one?";
             session.state = SessionState::NeedsInput;
         };
         change(*three, ask);
