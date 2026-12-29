@@ -229,7 +229,7 @@ public:
         }
         return {};
     }
-    QString titleOf(const QString &sessionId) const override
+    QString titleOf(const QString &sessionId, const QString & /*transcript*/) const override
     {
         const QList<QByteArray> notes = annotationsOf(sessionId);
         for (const QByteArray &note : notes) {

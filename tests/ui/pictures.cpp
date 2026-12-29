@@ -27,6 +27,7 @@
 #include "platform/core/PrivateWrite.h"
 #include "platform/gui/AppPicture.h"
 #include "platform/gui/GuiApplication.h"
+#include "protocol/Event.h"
 #include "protocol/ProtocolVersion.h"
 #include "samples/SampleSessions.h"
 #include "secure/PairingLink.h"
@@ -239,9 +240,11 @@ void drawNoticePictures(const QString &file)
         {"ready_to_merge", "example/website"}, {"turn_finished", "example/tools"},
         {"pr_merged", "example/phone-app"},    {"all_merged", "example/notes"},
         {"not_landed", "example/music"},       {"main_away", ""},
+        {"approval", "example/bird"}, // of needs_input, with its reason
     };
     constexpr int cell = 150;
-    QImage sheet(6 * cell, 4 * cell, QImage::Format_ARGB32_Premultiplied);
+    constexpr int columns = 7;
+    QImage sheet(columns * cell, 4 * cell, QImage::Format_ARGB32_Premultiplied);
     QPainter painter(&sheet);
     painter.setRenderHint(QPainter::SmoothPixmapTransform);
     for (const bool dark : {false, true}) {
@@ -250,9 +253,13 @@ void drawNoticePictures(const QString &file)
         for (int i = 0; i < int(samples.size()); ++i) {
             Notice notice;
             notice.kind = QLatin1String(samples[size_t(i)].first);
+            if (notice.kind == QLatin1String(kReasonApproval)) {
+                notice.reason = notice.kind;
+                notice.kind = QStringLiteral("needs_input");
+            }
             notice.project = QLatin1String(samples[size_t(i)].second);
             const QImage picture = NoticePicture::draw(notice, looks);
-            const QPoint at(i % 6 * cell + 10, top + i / 6 * cell + 10);
+            const QPoint at(i % columns * cell + 10, top + i / columns * cell + 10);
             const auto draw = [&](const QPoint &place, int side) {
                 painter.drawImage(place, picture.scaled(side, side, Qt::KeepAspectRatio,
                                                         Qt::SmoothTransformation));
@@ -1593,6 +1600,19 @@ struct Pictures {
         panel->setSettings({{"group", QJsonArray()}});
         testing::useLook(panels.data, inWords);
         take(window, "sessions-work");
+        // The one of two finished sessions whose work is merged, where no pull request shows.
+        const Session finished = panels.data.find("claude:feeds")->session;
+        Session merged = finished;
+        merged.work = WorkStatus{Kind::Merged, Reason::None, finished.work->pull, {}, true};
+        panels.data.put(merged);
+        SessionLook withoutPulls = inWords;
+        withoutPulls.pulls = SessionLook::Pulls::Hidden;
+        testing::useLook(panels.data, withoutPulls);
+        take(window, "sessions-merged");
+        window.resize(560, 800);
+        take(window, "sessions-merged-narrow");
+        window.resize(1200, 760);
+        panels.data.put(finished);
         testing::useLook(panels.data, testing::onOneLine({.summary = false}));
         take(window, "sessions-work-state-symbols");
         testing::useLook(panels.data, below);

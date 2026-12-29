@@ -121,7 +121,9 @@ public struct FilterValues: Hashable, Sendable {
         }
         known = [
             .active: [SessionFilter.activeNow],
-            .status: StatusKind.allCases.map(\.rawValue),
+            .status: StatusKind.allCases.flatMap {
+                $0 == .needsYou ? [$0.rawValue, SessionFilter.needsApproval] : [$0.rawValue]
+            },
             // The default one is that of the sessions that have none.
             .attention: attention.levels.map { $0.isDefault ? "" : $0.id },
             .switches: attention.switches.map(\.id),

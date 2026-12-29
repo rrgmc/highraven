@@ -3,6 +3,7 @@
 #include "collector/SessionTimeline.h"
 #include "support/Wait.h"
 #include "watcher/BrokenTurns.h"
+#include "watcher/ClaudeAdapter.h"
 #include "watcher/SessionQueues.h"
 
 #include <QJsonArray>
@@ -71,6 +72,7 @@ private slots:
     void whyItStopped();
     void withoutALine();
     void aForkCountsItsOwnReplies();
+    void theAppsTitle();
 
 private:
     void watch();
@@ -92,7 +94,8 @@ private:
     QString sent() const { return m_fixture->sink.types(); }
     const Event &last() const { return m_fixture->sink.events.last(); }
     const CachedSession *cached() const { return m_fixture->cache.find(u"claude:s1"_s); }
-    QString state() const
+    QString state() const { return toText(session().state); }
+    Session session() const
     {
         SessionTimeline timeline;
         for (const Event &event : m_fixture->sink.events) {
@@ -101,7 +104,7 @@ private:
                 qFatal("the collector refuses it");
             timeline.apply(*read, {});
         }
-        return toText(timeline.session().state);
+        return timeline.session();
     }
 
     std::unique_ptr<QueueFixture> m_fixture;
@@ -370,6 +373,43 @@ void ClaudeSessionsTest::aForkCountsItsOwnReplies()
     QCOMPARE(forked.context, 111);
     // One that is opened again has used what is in its transcript itself.
     QCOMPARE(run("resume").output, 3040);
+}
+
+// The desktop app gives it after the first prompt, which no hook says before the next one.
+void ClaudeSessionsTest::theAppsTitle()
+{
+    const auto name = [this](const QByteArray &file) {
+        m_fixture->write(u"t/custom-title.json"_s, file, QIODevice::WriteOnly);
+    };
+    prompt(1);
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(session().title, u"Fix it"_s);
+    name(R"({"customTitle":"Repair the shop","by":"host"})");
+    take(2, "PostToolUse", {{"tool_name"_L1, "Read"_L1}});
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start tool.end"_s);
+    QCOMPARE(session().title, u"Repair the shop"_s);
+    QVERIFY(!cached()->titleChanged);
+
+    // A hook that has one is newer than the file, and is not said again.
+    take(3, "UserPromptSubmit", {{"prompt"_L1, "Go on"_L1}, {"session_title"_L1, "The shop"_L1}});
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(session().title, u"The shop"_s);
+    name(R"({"customTitle":"The shop"})");
+    take(4, "Interrupt");
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(last().type, EventType::TurnEnd);
+    QCOMPARE(last().titleSource, TitleSource::None);
+
+    // A file that cannot be read changes nothing, and a key stays out of it.
+    for (const QByteArray &file : {QByteArray("{"), QByteArray(R"({"customTitle":7})")}) {
+        name(file);
+        QCOMPARE(claudeTitle(m_fixture->at(u"t.jsonl"_s)), QString());
+    }
+    name(R"({"customTitle":"Shop TOKEN=abcd1234"})");
+    QCOMPARE(claudeTitle(m_fixture->at(u"t.jsonl"_s)), u"Shop TOKEN=[secret]"_s);
+    QCOMPARE(claudeTitle(m_fixture->at(u"other.jsonl"_s)), QString());
+    QCOMPARE(claudeTitle({}), QString());
 }
 
 QTEST_GUILESS_MAIN(ClaudeSessionsTest)

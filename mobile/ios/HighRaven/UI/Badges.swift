@@ -16,35 +16,42 @@ struct Badge: View {
     var form = Form.filled
     /// When the text alone does not say it.
     var spoken: String?
+    /// Before the text: a padlock.
+    var isLocked: Bool
 
-    init(_ text: String, _ tone: Tone, form: Form = .filled, spoken: String? = nil) {
+    init(_ text: String, _ tone: Tone, form: Form = .filled, spoken: String? = nil, isLocked: Bool = false) {
         self.text = text
         self.tone = tone
         self.form = form
         self.spoken = spoken
+        self.isLocked = isLocked
     }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 6)
-        Text(text)
-            .font(.caption.weight(.medium))
-            .lineLimit(1)
-            // On the screen's own color the words need no more than the usual ink.
-            .foregroundStyle(form == .filled ? tone.ink : .primary)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 2)
-            .background {
-                switch form {
-                case .filled: shape.fill(tone.fill)
-                case .outlined: shape.strokeBorder(tone.mark)
-                case .broken: shape.strokeBorder(tone.mark, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
-                }
+        HStack(spacing: 4) {
+            if isLocked { Image(systemName: DotShape.lockSymbol).imageScale(.small).accessibilityHidden(true) }
+            Text(text).lineLimit(1)
+        }
+        .font(.caption.weight(.medium))
+        // On the screen's own color the words need no more than the usual ink.
+        .foregroundStyle(form == .filled ? tone.ink : .primary)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 2)
+        .background {
+            switch form {
+            case .filled: shape.fill(tone.fill)
+            case .outlined: shape.strokeBorder(tone.mark)
+            case .broken: shape.strokeBorder(tone.mark, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
             }
-            .accessibilityLabel(spoken ?? text)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken ?? text)
     }
 }
 
-/// What a session's status is, as a label or a symbol, as `look` has it. One that is set aside is a square.
+/// What a session's status is, as a label or a symbol, as `look` has it. One that is set aside is a square,
+/// and an approval a padlock.
 struct StatusBadge: View {
     let session: Session
     var look = SessionLook()
@@ -52,10 +59,11 @@ struct StatusBadge: View {
     var body: some View {
         let form = session.mayNeedInput && !session.isLeftOut ? Badge.Form.broken : .filled
         switch look.status {
-        case .label: Badge(Texts.badge(session), Tone(session), form: form)
+        case .label:
+            Badge(Texts.badge(session), Tone(session), form: form, isLocked: DotShape(session) == .lock)
         case .symbol:
             SymbolAlone(
-                spoken: Texts.badge(session), tone: Tone(session), isSquare: session.isSetAside, form: form)
+                spoken: Texts.badge(session), tone: Tone(session), shape: DotShape(session), form: form)
         }
     }
 }
@@ -64,19 +72,19 @@ struct StatusBadge: View {
 private struct SymbolAlone: View {
     let spoken: String
     let tone: Tone
-    let isSquare: Bool
+    let shape: DotShape
     let form: Badge.Form
 
     var body: some View {
         Dot(
-            tone.mark, size: 14, isOutline: form != .filled, isSquare: isSquare, isBroken: form == .broken
+            tone.mark, size: 14, isOutline: form != .filled, shape: shape, isBroken: form == .broken
         )
         .accessibilityElement()
         .accessibilityLabel(spoken)
     }
 }
 
-/// Possibly stuck, failing checks, stale and archived.
+/// Possibly stuck, failing checks, merged, stale and archived.
 struct AttentionBadges: View {
     let session: Session
 
@@ -87,6 +95,7 @@ struct AttentionBadges: View {
         if session.forge.hasFailingChecks && !isUnderWay {
             Badge("Checks failing", .bad)
         }
+        if session.isFinishedAndMerged { Badge("Merged", .merged) }
         if session.isStale { Badge("Stale", .neutral) }
         if session.isArchived { Badge(Texts.hidden, .neutral) }
     }
@@ -111,31 +120,55 @@ struct CountBadge: View {
     }
 }
 
-/// Says nothing by itself: what it stands for is written beside it, or said by `SymbolAlone`. As on the
-/// desktop, one that is set aside is square, and any other status is round.
+/// What a mark looks like, as on the desktop: a status is round, one that is set aside is square, and one that
+/// waits for an approval is a padlock.
+enum DotShape {
+    case round, square, lock
+
+    static let lockSymbol = "lock.fill"
+
+    init(_ session: Session) { self = session.isSetAside ? .square : session.needsApproval ? .lock : .round }
+
+    /// Of a value of a filter.
+    init(status value: String) {
+        self =
+            switch value {
+            case StatusKind.setAside.rawValue: .square
+            case SessionFilter.needsApproval: .lock
+            default: .round
+            }
+    }
+}
+
+/// Says nothing by itself: what it stands for is written beside it, or said by `SymbolAlone`.
 struct Dot: View {
     let color: Color
     var isOutline: Bool
-    var isSquare: Bool
+    var shape: DotShape
     /// Of an outline: that of a guess.
     var isBroken: Bool
     @ScaledMetric(relativeTo: .caption) private var side = 10.0
 
-    init(_ color: Color, size: Double = 10, isOutline: Bool = false, isSquare: Bool = false, isBroken: Bool = false) {
+    init(
+        _ color: Color, size: Double = 10, isOutline: Bool = false, shape: DotShape = .round, isBroken: Bool = false
+    ) {
         self.color = color
         self.isOutline = isOutline
-        self.isSquare = isSquare
+        self.shape = shape
         self.isBroken = isBroken
         _side = ScaledMetric(wrappedValue: size, relativeTo: .caption)
     }
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: isSquare ? side / 5 : side / 2)
+        let outline = RoundedRectangle(cornerRadius: shape == .square ? side / 5 : side / 2)
         Group {
-            if isOutline {
-                shape.strokeBorder(color, style: StrokeStyle(lineWidth: 2, dash: isBroken ? [3, 2] : []))
+            if shape == .lock {
+                // Always filled, as no guess has it.
+                Image(systemName: DotShape.lockSymbol).resizable().scaledToFit().foregroundStyle(color)
+            } else if isOutline {
+                outline.strokeBorder(color, style: StrokeStyle(lineWidth: 2, dash: isBroken ? [3, 2] : []))
             } else {
-                shape.fill(color)
+                outline.fill(color)
             }
         }
         .frame(width: side, height: side)

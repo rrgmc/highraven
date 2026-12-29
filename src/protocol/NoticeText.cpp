@@ -32,10 +32,11 @@ QString limitName(const QString &limit)
 
 } // namespace
 
-QString noticeHeading(const QString &kind)
+QString noticeHeading(const QString &kind, const QString &reason)
 {
     if (kind == "needs_input"_L1)
-        return words("Needs input");
+        return reason == QLatin1String(kReasonApproval) ? words("Needs approval")
+                                                        : words("Needs input");
     if (kind == "may_need_input"_L1)
         return words("May need input");
     if (kind == "error"_L1)
@@ -68,7 +69,7 @@ NoticeLines noticeLines(const Notice &notice, bool showsStatus)
         return parts.join(u": "_s);
     };
     const QString about = noticeAbout(notice);
-    const QString heading = noticeHeading(notice.kind);
+    const QString heading = noticeHeading(notice.kind, notice.reason);
     const QString title = notice.title.isEmpty() ? words("a session") : notice.title;
     if (notice.project.isEmpty())
         return {joined({heading, title}), {}, about};

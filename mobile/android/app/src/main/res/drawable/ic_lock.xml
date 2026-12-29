@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Before an approval that a session waits for, as on the desktop: src/ui/rows/RowDrawing.cpp. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="10dp"
+    android:height="10dp"
+    android:viewportWidth="10"
+    android:viewportHeight="10">
+    <path
+        android:pathData="M2.9,5V3A2.1,2.1 0,0 1,7.1 3V5"
+        android:strokeWidth="1.6"
+        android:strokeColor="#FFFFFF" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M2.2,4.4H7.8A1.2,1.2 0,0 1,9 5.6V8.8A1.2,1.2 0,0 1,7.8 10H2.2A1.2,1.2 0,0 1,1 8.8V5.6A1.2,1.2 0,0 1,2.2 4.4Z" />
+</vector>

@@ -90,7 +90,9 @@ QString state(SessionState state)
 
 QString state(const Session &session)
 {
-    return session.mayNeedInput() ? tr("May need you") : state(session.state);
+    return session.mayNeedInput()    ? tr("May need you")
+           : session.needsApproval() ? tr("Needs approval")
+                                     : state(session.state);
 }
 
 QString status(SessionStatus::Kind kind)
@@ -119,6 +121,14 @@ QString status(SessionStatus::Kind kind)
         break;
     }
     return state(SessionState::Unknown);
+}
+
+QString statusValue(const QString &value)
+{
+    if (value.compare(QLatin1StringView(kNeedsApproval), Qt::CaseInsensitive) == 0)
+        return tr("Needs approval");
+    const auto known = statusKindFromText(value);
+    return known ? status(*known) : value;
 }
 
 QString hiddenStatus()
@@ -448,10 +458,8 @@ QString filter(const SessionFilter &filter, const AttentionChoices &choices, Pro
 {
     const auto asIs = [](const QString &value) { return value.isEmpty() ? tr("none") : value; };
     QStringList parts;
-    addField(parts, filter.status, [](const QString &value) {
-        const auto known = statusKindFromText(value);
-        return (known ? status(*known) : value).toLower();
-    });
+    addField(parts, filter.status,
+             [](const QString &value) { return statusValue(value).toLower(); });
     addField(parts, filter.category, [](const QString &value) {
         return value.isEmpty() ? uncategorized().toLower() : value;
     });
@@ -632,7 +640,8 @@ QString activity(const Activity &entry)
                                                             : tr("Summary");
     case ActivityKind::Notice:
         if (entry.detail == "needs_input"_L1)
-            return tr("Notified: needs input");
+            return entry.reason == QLatin1String(kReasonApproval) ? tr("Notified: needs approval")
+                                                                  : tr("Notified: needs input");
         if (entry.detail == "may_need_input"_L1)
             return tr("Notified: may need input");
         if (entry.detail == "error"_L1)
@@ -684,7 +693,7 @@ QString reason(const Activity &entry)
 
 QString notice(const Activity &entry)
 {
-    const QString heading = noticeHeading(entry.detail);
+    const QString heading = noticeHeading(entry.detail, entry.reason);
     return heading.isEmpty() ? tr("Notified") : heading;
 }
 

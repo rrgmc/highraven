@@ -834,6 +834,8 @@ void SessionView::show(const SessionPointer &known)
             line.text(waits, Look::SmallDim);
         for (const SessionParts::Tag &tag : SessionParts::tagsOf(of))
             SessionParts::addTag(line, tag);
+        if (const auto merged = SessionParts::mergedTag(of))
+            SessionParts::addTag(line, *merged);
         if (of.category.id != 0)
             SessionParts::addTag(line, SessionParts::categoryTag(of.category));
         // At the end, as it goes once the session counts as seen, which is soon.
@@ -873,10 +875,11 @@ void SessionView::show(const SessionPointer &known)
         if (canWait)
             text += u'\n' + SessionParts::whyItCanWait();
         m_question->setText(text);
-        m_questionSection.heading->setText(isSetAside               ? tr("Set aside for later")
-                                           : canWait                ? tr("Asks you")
-                                           : session.mayNeedInput() ? tr("May wait for you")
-                                                                    : tr("Waits for an answer"));
+        m_questionSection.heading->setText(isSetAside                ? tr("Set aside for later")
+                                           : canWait                 ? tr("Asks you")
+                                           : session.mayNeedInput()  ? tr("May wait for you")
+                                           : session.needsApproval() ? tr("Waits for your approval")
+                                                                     : tr("Waits for an answer"));
     }
     // One that failed waits for me too, and asks nothing.
     const QString failure = SessionParts::failureLine(session, now);

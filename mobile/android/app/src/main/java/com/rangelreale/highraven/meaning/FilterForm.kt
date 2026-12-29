@@ -121,7 +121,9 @@ data class FilterValues(private val known: Map<FilterField, List<String>>, priva
             return FilterValues(
                 mapOf(
                     FilterField.Active to listOf(SessionFilter.ACTIVE_NOW),
-                    FilterField.Status to StatusKind.entries.map { it.wire },
+                    FilterField.Status to StatusKind.entries.flatMap {
+                        if (it == StatusKind.NeedsYou) listOf(it.wire, SessionFilter.NEEDS_APPROVAL) else listOf(it.wire)
+                    },
                     // A session says nothing of the default level, so the filter calls it "".
                     FilterField.Attention to attention.levels.map { if (it.isDefault) "" else it.id },
                     FilterField.Switches to attention.switches.map { it.id },

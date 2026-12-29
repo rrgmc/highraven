@@ -26,6 +26,7 @@ object Texts {
     /** Between what is new in a timeline and what I have seen. */
     const val LOOKED_HERE = "You last looked here"
     private const val MAY_NEED_YOU = "May need you"
+    private const val NEEDS_APPROVAL = "Needs approval"
 
     /** "shop" of "example/shop". Who owns a project says little, and takes much of a line. */
     fun project(name: String): String = name.trimEnd('/').substringAfterLast('/').ifEmpty { name }
@@ -41,8 +42,12 @@ object Texts {
         SessionState.Unknown -> "Unknown"
     }
 
-    /** The state that its agent reported, or that it is a guess. */
-    fun state(session: Session): String = if (session.mayNeedInput) MAY_NEED_YOU else state(session.state)
+    /** The state that its agent reported, that it is a guess, or that it waits for an approval. */
+    fun state(session: Session): String = when {
+        session.mayNeedInput -> MAY_NEED_YOU
+        session.needsApproval -> NEEDS_APPROVAL
+        else -> state(session.state)
+    }
 
     fun state(entry: Activity): String =
         if (entry.isInferred && entry.state == SessionState.NeedsInput) MAY_NEED_YOU else state(entry.state)
@@ -60,7 +65,11 @@ object Texts {
         StatusKind.Unknown -> state(SessionState.Unknown)
     }
 
-    /** The status, or that it is a guess. */
+    /** A value of a filter's status. One that only a newer version knows is written as it is. */
+    fun statusValue(value: String): String =
+        if (value == SessionFilter.NEEDS_APPROVAL) NEEDS_APPROVAL else named<StatusKind>(value)?.let { status(it) } ?: value
+
+    /** The status, that it is a guess, or that it waits for an approval. */
     fun badge(session: Session): String =
         if (session.status.kind == StatusKind.NeedsYou) state(session) else status(session.status.kind)
 
@@ -105,7 +114,7 @@ object Texts {
         ActivityKind.Stuck -> "Possibly stuck"
         ActivityKind.Summary -> if (entry.summarySource == SummarySource.Manual) "Summary, on request" else "Summary"
         ActivityKind.Notice -> when (entry.detail) {
-            "needs_input" -> "Notified: needs input"
+            "needs_input" -> if (entry.reason == Needs.APPROVAL) "Notified: needs approval" else "Notified: needs input"
             "may_need_input" -> "Notified: may need input"
             "error" -> "Notified: error"
             "stuck" -> "Notified: possibly stuck"
@@ -126,7 +135,7 @@ object Texts {
         }
         val asked = asked(entry.reason, entry.question)
         if (asked.isNotEmpty()) return "Asked: $asked"
-        val what = if (entry.reason == "approval") "Asked for approval" else "Asked for an answer"
+        val what = if (entry.reason == Needs.APPROVAL) "Asked for approval" else "Asked for an answer"
         return if (entry.tool.isEmpty()) what else "$what: ${entry.tool}"
     }
 

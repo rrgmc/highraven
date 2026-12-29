@@ -78,6 +78,7 @@ import Testing
         #expect(FilterField.status.title == "Status" && GroupLevel.status.title == "Status")
         #expect(SessionOrder.status.title == "Status")
         #expect(FilterField.status.text(of: "needs_you", AttentionChoices()) == "Needs you")
+        #expect(FilterField.status.text(of: "needs_approval", AttentionChoices()) == "Needs approval")
         #expect(FilterField.status.text(of: "dreaming", AttentionChoices()) == "dreaming")
         #expect(FilterField.status.text(of: "set_aside", AttentionChoices()) == "Set aside")
         #expect(FilterField.agent.text(of: "claude", AttentionChoices()) == "Claude Code")
@@ -91,7 +92,8 @@ import Testing
         #expect(FilterField.attention.title == "Attention" && FilterField.switches.title == "Marked as")
         #expect(GroupLevel.attention.title == "Attention")
         let attention = SampleBoard.busy.data.attention
-        #expect(attention.levels.map { FilterField.attention.text(of: $0.id, attention) } == attention.levels.map(\.name))
+        #expect(
+            attention.levels.map { FilterField.attention.text(of: $0.id, attention) } == attention.levels.map(\.name))
         #expect(FilterField.attention.text(of: "later_on", attention) == "Later on")
         #expect(attention.switches.map { FilterField.switches.text(of: $0.id, attention) } == ["Ongoing", "Favorite"])
         #expect(GroupLevel.text(nil, at: 0) == "No groups" && GroupLevel.text(nil, at: 1) == "No subgroups")

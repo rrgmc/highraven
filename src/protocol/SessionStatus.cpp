@@ -74,6 +74,19 @@ SessionStatus statusOf(const Session &session)
     return {Kind::Unknown};
 }
 
+StatusThen statusThen(const Session &session)
+{
+    return {statusOf(session).kind, session.needsApproval()};
+}
+
+QStringList namesOf(const StatusThen &status)
+{
+    QStringList names{toText(status.kind)};
+    if (status.kind == Kind::NeedsYou && status.needsApproval)
+        names << QString::fromLatin1(kNeedsApproval);
+    return names;
+}
+
 bool isAtWork(const Session &session)
 {
     switch (session.state) {
@@ -115,6 +128,12 @@ bool dependsOnMe(const Session &session)
     if (session.stuck && session.state != SessionState::Ended)
         return true;
     return session.status.kind == Kind::NeedsYou || session.status.kind == Kind::Failed;
+}
+
+bool isFinishedAndMerged(const Session &session)
+{
+    return session.status.kind == Kind::Finished && session.work &&
+           session.work->kind == WorkStatus::Kind::Merged;
 }
 
 bool isWorkedIn(const Session &session, qsizetype repo)

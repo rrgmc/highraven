@@ -93,7 +93,7 @@ private struct DayRow: View {
 
     private func legend(_ name: String, _ spent: Spent) -> some View {
         HStack(spacing: 6) {
-            Dot(spent.color, isSquare: true)
+            Dot(spent.color, shape: .square)
             Text(name).quiet()
         }
     }

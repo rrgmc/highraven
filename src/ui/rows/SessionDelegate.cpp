@@ -901,6 +901,13 @@ SessionDelegate::AfterTitle SessionDelegate::afterTitle(const RowLine &line, con
     const SessionLook &look = m_model.look();
     const Time now = m_context.asOf();
     AfterTitle after{.tags = SessionParts::tagsOf(session)};
+    // Where the pull requests are beside the title too, their chips say it.
+    const SessionParts::RepoLook repos(look);
+    const bool hasPullsBeside = sessionlines::hasPullsBeside(look);
+    if (!hasPullsBeside || !SessionParts::hasPulls(session, repos, now)) {
+        if (auto merged = SessionParts::mergedTag(session))
+            after.tags.push_back(*std::move(merged));
+    }
     // In a column of its own it is not here too.
     const auto count =
         look.hasProgressLine()
@@ -919,8 +926,8 @@ SessionDelegate::AfterTitle SessionDelegate::afterTitle(const RowLine &line, con
         after.width += line.iconSize() + RowLine::kGap;
     for (const SessionParts::Tag &tag : after.tags)
         after.width += line.badgeWidth(tag.text) + RowLine::kGap;
-    if (!form.isNarrow && sessionlines::hasPullsBeside(look))
-        after.pulls = SessionParts::pullsWidth(session, SessionParts::RepoLook(look), now, style);
+    if (!form.isNarrow && hasPullsBeside)
+        after.pulls = SessionParts::pullsWidth(session, repos, now, style);
     after.width += after.pulls;
     return after;
 }

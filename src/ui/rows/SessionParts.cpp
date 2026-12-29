@@ -1303,6 +1303,14 @@ std::vector<SessionParts::Tag> SessionParts::tagsOf(const Session &session)
     return tags;
 }
 
+std::optional<SessionParts::Tag> SessionParts::mergedTag(const Session &session)
+{
+    if (!isFinishedAndMerged(session))
+        return std::nullopt;
+    return Tag{tr("merged"), rowcolors::merged,
+               tr("Its work is merged, and no pull request of it is open."), false};
+}
+
 SessionParts::Tag SessionParts::categoryTag(const SessionCategory &category)
 {
     const bool isManual = category.source == SessionCategory::Source::Manual;
@@ -1328,7 +1336,7 @@ void SessionParts::addNotice(RowLine &line, const Notice &notice)
         return;
     bell->color = rowcolors::notified;
     bell->toolTip = tr("Sent a notification: %1").arg(texts::fullMoment(notice.time));
-    QStringList what{noticeHeading(notice.kind), noticeAbout(notice)};
+    QStringList what{noticeHeading(notice.kind, notice.reason), noticeAbout(notice)};
     what.removeAll(QString());
     if (!what.isEmpty())
         bell->toolTip += u'\n' + what.join(u": "_s);
@@ -1398,7 +1406,9 @@ bool SessionParts::isBlocked(const Session &session)
 
 Symbol SessionParts::statusSymbol(const Session &session)
 {
-    return session.isSetAside() ? Symbol::Square : Symbol::Circle;
+    return session.isSetAside()      ? Symbol::Square
+           : session.needsApproval() ? Symbol::Lock
+                                     : Symbol::Circle;
 }
 
 bool SessionParts::isBusy(const Session &session)
@@ -1411,12 +1421,12 @@ void SessionParts::addStatus(RowLine &line, const Session &session, Time now, Ag
 {
     const QString toolTip = statusToolTip(session, now);
     const Symbol symbol = statusSymbol(session);
+    const bool isAside = session.isSetAside();
     using Mark = SymbolLook::Mark;
     // A circle alone does not say the status, so a label of it shows also when it says the same.
-    const bool isAlsoInWords =
-        symbol == Symbol::Circle && look.state == Mark::Symbol && look.status == Mark::Label;
+    const bool isAlsoInWords = !isAside && look.state == Mark::Symbol && look.status == Mark::Label;
     // Than the state, which then shows too.
-    const bool saysMore = symbol != Symbol::Circle || isAlsoInWords;
+    const bool saysMore = isAside || isAlsoInWords;
     // One that says the same as the state shows as that.
     const bool isAlone = (saysMore ? look.status : look.state) == Mark::Symbol;
     const bool isStateAlone = state == AgentState::Dot || look.state == Mark::Symbol;
@@ -1429,11 +1439,11 @@ void SessionParts::addStatus(RowLine &line, const Session &session, Time now, Ag
                                     ? rowcolors::neutral
                                 : session.isSetAside() ? colorOf(session.state)
                                                        : colorOf(session.status.kind);
-        if (RowPart *part = isStateAlone
-                                ? (isBusy ? line.busy(reported, dotSize(look))
-                                          : line.dot(reported, Symbol::Circle, dotSize(look)))
-                            : isBusy ? line.busyBadge(texts::state(session), reported)
-                                     : line.badge(texts::state(session), reported)) {
+        const Symbol asked = session.needsApproval() ? Symbol::Lock : Symbol::Circle;
+        if (RowPart *part = isStateAlone ? (isBusy ? line.busy(reported, dotSize(look))
+                                                   : line.dot(reported, asked, dotSize(look)))
+                            : isBusy     ? line.busyBadge(texts::state(session), reported)
+                                         : line.badge(texts::state(session), reported, asked)) {
             part->isGuess = isAlsoInWords && session.mayNeedInput() && !session.isLeftOut();
             part->isOutline = part->isGuess;
             part->toolTip = toolTip;
@@ -1447,7 +1457,9 @@ void SessionParts::addStatus(RowLine &line, const Session &session, Time now, Ag
         if (RowPart *part = isAlone ? (fades ? line.busy(color, dotSize(look))
                                              : line.dot(color, symbol, dotSize(look)))
                             : fades ? line.busyBadge(texts::status(session), color)
-                                    : line.badge(texts::status(session), color)) {
+                                    // One before it has the same symbol.
+                                    : line.badge(texts::status(session), color,
+                                                 isAlsoInWords ? Symbol::Circle : symbol)) {
             part->isGuess = session.mayNeedInput() && !session.isLeftOut();
             part->isOutline = isAlone && part->isGuess; // broken, as a badge's is
             part->toolTip = toolTip;

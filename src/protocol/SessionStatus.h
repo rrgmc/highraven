@@ -4,6 +4,7 @@
 
 #include <QJsonObject>
 #include <QString>
+#include <QStringList>
 
 #include <chrono>
 #include <optional>
@@ -44,6 +45,22 @@ std::optional<SessionStatus::Kind> statusKindFromText(QStringView text);
 // From its state alone, so never SetAside, which only the collector knows.
 SessionStatus statusOf(const Session &session);
 
+// The status that a session had at some time, as a filter asks for it.
+struct StatusThen {
+    SessionStatus::Kind kind = SessionStatus::Kind::Unknown;
+    bool needsApproval = false; // Session::needsApproval()
+
+    bool operator==(const StatusThen &) const = default;
+};
+// The one of its state, so never SetAside.
+StatusThen statusThen(const Session &session);
+
+// What a filter calls an approval. It is no status of its own, but a part of "needs_you", so a
+// filter for that one has it too (docs/protocol.md, "Status").
+inline constexpr char kNeedsApproval[] = "needs_approval";
+// All that a filter can call it by: "needs_you", and "needs_approval" for an approval.
+QStringList namesOf(const StatusThen &status);
+
 // Whether the session works on by itself: a turn runs, or a subagent, a task of its own, or a wait
 // on CI that it armed itself goes on after it.
 bool isAtWork(const Session &session);
@@ -59,6 +76,10 @@ bool isActiveNow(const Session &session, Time now);
 // something, failed or may be stuck. How its pull requests or branch stand never counts. Nor does
 // one that I set aside, or whose level leaves it out (Session::attention).
 bool dependsOnMe(const Session &session);
+
+// Whether its turn is over, all its pull requests are merged and none is open. It tells such a one
+// from a session that finished only for now. The status is "Finished" for both.
+bool isFinishedAndMerged(const Session &session);
 
 // Whether the session works in that one of its repositories: since its last prompt, or else last of
 // all.

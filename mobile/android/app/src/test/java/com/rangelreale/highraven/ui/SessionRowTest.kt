@@ -35,6 +35,7 @@ import com.rangelreale.highraven.meaning.AttentionChoices
 import com.rangelreale.highraven.meaning.Checks
 import com.rangelreale.highraven.meaning.GroupLevel
 import com.rangelreale.highraven.meaning.ListLook
+import com.rangelreale.highraven.meaning.Needs
 import com.rangelreale.highraven.meaning.Progress
 import com.rangelreale.highraven.meaning.PullStatus
 import com.rangelreale.highraven.meaning.RepoStatus
@@ -151,6 +152,23 @@ class SessionRowTest {
             has(said("claude:tests", look), "Working")
             has(said("claude:search", look), "Needs you")
         }
+    }
+
+    @Test
+    fun anApprovalHasWordsAndASymbolOfItsOwn() {
+        val asks = sample("claude:search")
+        val approval = asks.copy(needs = Needs("approval", tool = "Bash"))
+        for (status in Mark.entries) {
+            val how = withAccounts(SessionLook(status = status))
+            has(said(approval, how), "Needs approval")
+            hasNot(said(approval, how), "Needs you")
+        }
+        // The symbols differ too, not only what TalkBack says.
+        fun drawn(needs: Needs): Bitmap {
+            show(asks.copy(needs = needs), withAccounts(SessionLook(status = Mark.Symbol)))
+            return picture()
+        }
+        assertFalse(drawn(Needs("approval", "Go on?")).sameAs(drawn(Needs("question", "Go on?"))))
     }
 
     /** The desktop's circle and label too. TalkBack says a symbol as its label. */
@@ -494,6 +512,13 @@ class SessionRowTest {
         hasNot(asking, "#42")
         has(said("claude:export", hidesAll), "5-hour limit, resets")
         assertTrue(said("claude:map", hidesAll).contains("possibly stuck", ignoreCase = true))
+    }
+
+    @Test
+    fun oneThatFinishedWithAllMergedSaysSo() {
+        val merged = sample("claude:start")
+        has(said(merged, withAccounts(hidesAll)), "Finished", "Merged")
+        hasNot(said(merged.copy(work = null), withAccounts(hidesAll)), "Merged")
     }
 
     @Test
