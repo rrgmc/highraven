@@ -1058,7 +1058,7 @@ struct Pictures {
             panel->resize(900, 260);
             take(*panel, QStringLiteral("counts-%1-centered").arg(toText(view)));
         }
-        server.board->setLook({"project", "example/shop", {.icon = "lucide:store"}});
+        server.board->setLook({"project", "example/shop", {.icon = "lucide:store", .text = {}}});
         wait([&] { return !panels.data.looks().isEmpty(); });
         for (const CountsView view : kCountsViews) {
             for (const auto &[group, name] : {std::pair{QJsonArray{"project"}, "project"},

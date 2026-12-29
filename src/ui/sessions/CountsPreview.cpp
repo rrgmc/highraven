@@ -26,9 +26,9 @@ CountsPreview::CountsPreview(const CollectorData &collector, QWidget *parent)
     }
     // The other project, machine and account have none, as a group needs none.
     const Session &first = counted.front()->session;
-    m_looks.set(u"project"_s, u"shop"_s, {.icon = u"lucide:store"_s});
-    m_looks.set(u"machine"_s, first.machine, {.icon = u"lucide:laptop"_s});
-    m_looks.set(u"account"_s, first.account, {.icon = u"lucide:briefcase"_s});
+    m_looks.set(u"project"_s, u"shop"_s, {.icon = u"lucide:store"_s, .text = {}});
+    m_looks.set(u"machine"_s, first.machine, {.icon = u"lucide:laptop"_s, .text = {}});
+    m_looks.set(u"account"_s, first.account, {.icon = u"lucide:briefcase"_s, .text = {}});
     m_board = new CountsBoard(m_groups, m_colors, m_looks, this);
     m_board->setObjectName(u"previewBoard"_s);
     m_board->setAccessibleName(tr("Preview"));

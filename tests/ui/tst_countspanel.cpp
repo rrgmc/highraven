@@ -214,7 +214,7 @@ private slots:
             return icons;
         };
         const auto choose = [this](const char *field, const char *value, const char *icon) {
-            live->board().setLook({field, value, {.icon = icon}});
+            live->board().setLook({field, value, {.icon = icon, .text = {}}});
         };
         choose("project", "example/shop", "lucide:store");
         choose("project", "example/site", "lucide:of-a-newer-version");
