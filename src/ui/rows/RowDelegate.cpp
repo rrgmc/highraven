@@ -49,6 +49,8 @@ void RowDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option,
     } else if (option.state & QStyle::State_MouseOver) {
         fill = colors::mix(fill, text, drawing.isHeading ? 0.037 : 0.03);
     }
+    if (const QColor flash = m_flash ? m_flash(index) : QColor(); flash.isValid())
+        fill = colors::mix(fill, QColor(flash.rgb()), flash.alphaF());
     drawing.fill = fill;
     paintUnderRow(*painter, drawing, rect, style);
     paintRow(*painter, drawing, rect.topLeft(), style);

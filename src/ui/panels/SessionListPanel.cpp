@@ -122,6 +122,10 @@ SessionListPanel::SessionListPanel(const PanelServices &services, QWidget *paren
         connect(&services.data, change, this, &SessionListPanel::repaintRows);
     // One row can make the columns of all wider.
     connect(m_model, &RowModel::updated, this, &SessionListPanel::repaintRows);
+    connect(&services.data, &CollectorData::flashWanted, this,
+            [this](const QStringList &sessions, const QString &color) {
+                flash(sessions, QColor(color));
+            });
 }
 
 void SessionListPanel::listenTo(RowListView *view)
@@ -174,6 +178,20 @@ void SessionListPanel::repaintRows()
 {
     m_view->viewport()->update();
     m_columns->repaintAll();
+}
+
+void SessionListPanel::flash(const QStringList &sessions, const QColor &color)
+{
+    if (!isVisible())
+        return;
+    QStringList keys;
+    for (const QString &session : sessions) {
+        if (const QString key = m_model->keyShowing(session); !key.isEmpty())
+            keys << key;
+    }
+    m_view->flash(keys, color);
+    for (SessionColumnView *view : m_columns->columns())
+        view->flash(keys, color);
 }
 
 void SessionListPanel::placeGroups()

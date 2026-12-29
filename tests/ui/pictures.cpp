@@ -1056,6 +1056,26 @@ struct Pictures {
         }
         panel->hide();
 
+        // The rows that flash after a click on a box, at their strongest.
+        const std::unique_ptr<PanelWidget> list(
+            panels.registry.type("sessions").createWidget(nullptr));
+        if (QWidget *button = list->headerWidget())
+            button->hide();
+        list->setSettings({});
+        list->resize(900, 420);
+        list->show();
+        settle();
+        busymotion::setOn(false); // then the color stands still
+        QStringList working;
+        for (const SessionPointer &known : panels.data.sessions()) {
+            if (known->session.state == SessionState::Working)
+                working << known->session.id;
+        }
+        emit panels.data.flashWanted(working, "#3b82f6");
+        take(*list, "counts-flash");
+        busymotion::setOn(true);
+        list->hide();
+
         const SessionCountsSettings settings;
         const FilterAround around{
             {{"a", "Mine", "project example/site", true}}, {}, "state working"};
@@ -1065,7 +1085,11 @@ struct Pictures {
         dialog.findChild<QComboBox *>("filterFrom")->setCurrentIndex(1);
         take(dialog, "counts-settings-other-filter");
         dialog.findChild<QTabWidget *>()->setCurrentIndex(2);
-        take(dialog, "counts-settings-view");
+        auto *shownAs = dialog.findChild<QComboBox *>("countsView");
+        for (const CountsView view : kCountsViews) {
+            shownAs->setCurrentIndex(shownAs->findData(int(view)));
+            take(dialog, "counts-settings-view-" + toText(view));
+        }
         dialog.hide();
     }
 

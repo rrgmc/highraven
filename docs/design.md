@@ -486,7 +486,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - **The form has tabs,** under the title and the color, as one page of it all was too much to look through:
   - **Agent and work:** the state of the agent, whether it is active now, the status of its work, attention, the switches, age, and "Ignore the dashboard's filter".
   - **Project and machine:** category, project, machine, account and agent.
-  - **View:** the groups, whether they are [side by side](#groups-side-by-side) or [in tabs](#groups-in-tabs), the order and the [session layout](#session-layouts), with its preview and a button to edit the layouts. The other panels have their columns there.
+  - **View:** the groups, whether they are [side by side](#groups-side-by-side) or [in tabs](#groups-in-tabs), the order and the [session layout](#session-layouts), with its preview and a button to edit the layouts. The [session counts](#session-counts) have their groups and their view there, with a preview. The other panels have their columns there.
   - **Colors and details:** the [colors of the rows](#the-colors-of-the-rows), and the switch for [the details beside the list](#the-details-beside-the-list). Only the session list has it.
   - **Time:** what the hours count, in their panel alone.
 - **The row of tabs is a tinted track** as wide as the cards, shared by all tabs (`AppStyle::setFormTabs`). Without it the tabs that are not in front read as plain text. The tab groups in a dashboard have the same. Their tabs keep their own width: the empty part of the bar drags the group. The dashboards' own tabs have none.
@@ -621,9 +621,11 @@ example/shop  7
   - **Table** (`table`): a line for each group and a column for each innermost one. A dot means none. More columns than fit are scrolled to.
 - **Every view uses the whole width.** The boxes of a group are as wide as each other. Those that do not fit go on more lines. `linesFor` and `placeIn` in `CountsBoard.cpp` decide it for all views.
 - **The text in the boxes** is at the left, or in the middle with **Center the text in the boxes** (`centered`). The numbers of a table always are in the middle.
+- **The settings have a preview** (`CountsPreview`) below these choices. It follows each of them at once, before **OK**. It counts invented sessions, as [the preview of a layout](#the-window-session-layouts) does, with the code of the panel. The filter does not change it. Its groups have the colors that you chose for them, and what is invented gets none among yours.
 - **The colors** are those that the groups have in a session list where each has its own, also the one chosen with **Group Color**.
 - **A box keeps its place** when one of its sessions needs input. A session list puts such a group first, but here the numbers would jump around.
 - **The tooltip** of a box or a heading names its groups, and says how many sessions need input or may be stuck.
+- **A click on a box or a name** shows where its sessions are: their rows flash twice in the color of the box, in 1.6 seconds, in every session list that is in sight, also in columns, tabs and other windows. A name or a column's name in a table flashes all of its sessions. In a collapsed group, its heading flashes. Nothing scrolls, opens or is selected. With less motion, the rows have the color for as long, without flashing. A list learns of it from `CollectorData::flashWanted`, and `RowListView::flash` shows it.
 - **A group's menu** has its color, the look of its pill, and the default category of a project.
 
 ### A session's line

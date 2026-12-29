@@ -5,6 +5,7 @@
 #include "ui/data/HoursModel.h"
 #include "ui/data/PanelSettings.h"
 #include "ui/data/SessionListModel.h"
+#include "ui/rows/CountsBoard.h"
 #include "ui/rows/RowListView.h"
 #include "ui/sessions/FilterForm.h"
 #include "ui/sessions/GroupEditor.h"
@@ -29,6 +30,8 @@
 #include <QSpinBox>
 #include <QTabWidget>
 #include <QToolButton>
+
+#include <algorithm>
 
 using namespace highraven;
 using namespace highraven::testing;
@@ -381,6 +384,49 @@ private slots:
         QVERIFY(thenBy->isHidden());
         QCOMPARE(dialog.settings().thenBy, SessionOrder::Start);
         QCOMPARE(dialog.settings().finished, FinishedPlace::Last);
+    }
+
+    // The preview of the counts follows the groups, the view and the switch, and has its own
+    // sessions.
+    void previewOfTheCounts()
+    {
+        using Shape = CountsBoard::Placed::Shape;
+        QVERIFY(live->connect());
+        SessionCountsSettings settings;
+        settings.group = {GroupLevel::Project, GroupLevel::State};
+        settings.view = CountsView::Table;
+        const GroupColors before = live->data().groupColors();
+        const PanelSettingsDialog dialog(live->data(), settings, nullptr);
+        const auto *board = dialog.findChild<CountsBoard *>("previewBoard");
+        QVERIFY(board);
+        const auto countOf = [board](Shape shape) {
+            return std::ranges::count(board->arranged().items, shape, &CountsBoard::Placed::shape);
+        };
+        QCOMPARE(board->view(), CountsView::Table);
+        QCOMPARE(countOf(Shape::Name), 2);
+        QCOMPARE(countOf(Shape::Column), 3);
+        QVERIFY(!board->isCentered());
+
+        auto *view = dialog.findChild<QComboBox *>("countsView");
+        view->setCurrentIndex(view->findData(int(CountsView::Cards)));
+        QCOMPARE(board->view(), CountsView::Cards);
+        QCOMPARE(board->arranged().cards.size(), std::size_t(2));
+        dialog.findChild<QCheckBox *>("centered")->click();
+        QVERIFY(board->isCentered());
+
+        // Every level has more than one group.
+        for (const GroupLevel level : kGroupLevels) {
+            settings.group = {level};
+            const PanelSettingsDialog other(live->data(), settings, nullptr);
+            const auto *boxes = other.findChild<CountsBoard *>("previewBoard");
+            QVERIFY2(boxes->arranged().items.size() > 1, qPrintable(toText(level)));
+        }
+        settings.group.clear();
+        const PanelSettingsDialog none(live->data(), settings, nullptr);
+        QCOMPARE(none.findChild<CountsBoard *>("previewBoard")->arranged().items.size(),
+                 std::size_t(1));
+        // What is invented gets no color among the real ones.
+        QCOMPARE(live->data().groupColors(), before);
     }
 
     void layoutOfAList()
