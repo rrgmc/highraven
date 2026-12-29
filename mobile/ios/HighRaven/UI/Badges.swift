@@ -270,6 +270,8 @@ struct ProgressBars: View {
         static let row = Look(height: 6, stepsUnder: 3, gap: 2, done: .busy)
         /// There is more room, and the steps have the colors of the checklist under them.
         static let page = Look(height: 10, stepsUnder: 8, gap: 6, done: .good)
+        /// Alone over the checklist, in the colors of the lists.
+        static let tasks = Look(height: 10, stepsUnder: 8, gap: 6, done: .busy)
     }
 
     let progress: ShownProgress

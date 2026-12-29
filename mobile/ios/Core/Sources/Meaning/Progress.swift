@@ -258,6 +258,16 @@ extension Session {
         return shown
     }
 
+    /// The bar over its list of tasks in its details: that of the lists while it works, and a gray one when it
+    /// stopped before the list was done. Nil while a report shows, which has a bar of its own.
+    public func tasksBar(now: Instant) -> ShownProgress? {
+        if reportToShow(now: now) != nil { return nil }
+        guard hasUnfinishedTasks(now: now) else { return shownProgress(now: now) }
+        var shown = shownTasks(nil)
+        shown.isOld = true
+        return shown
+    }
+
     private func listOrReport(now: Instant) -> ShownProgress? {
         // In another state the list says where it stopped, not what goes on.
         let step = state == .working ? tasks.current : nil
@@ -278,11 +288,11 @@ extension Session {
         return shown
     }
 
-    private func shownTasks(_ step: SessionTask) -> ShownProgress {
+    private func shownTasks(_ step: SessionTask?) -> ShownProgress {
         let done = tasks.completed
         return ShownProgress(
-            source: .tasks, percent: done * 100 / tasks.count, done: done, total: tasks.count, step: step.text,
-            isOld: tasksMayBeOutOfDate, since: step.startedAt,
+            source: .tasks, percent: done * 100 / tasks.count, done: done, total: tasks.count, step: step?.text ?? "",
+            isOld: tasksMayBeOutOfDate, since: step?.startedAt,
             steps: tasks.count <= ShownProgress.mostDrawnSteps ? tasks.map(\.status) : [])
     }
 

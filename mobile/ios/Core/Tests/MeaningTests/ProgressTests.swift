@@ -50,6 +50,34 @@ import Testing
         #expect(reported.progressAt != nil)
     }
 
+    /// The details have the bar of the lists over the tasks, unless a report has its own.
+    @Test func theTasksHaveABarWithoutAReport() {
+        func bar(_ state: String, _ statuses: [String], _ more: String = "") -> ShownProgress? {
+            let tasks = statuses.map { #"{"text": "Build", "status": "\#($0)"}"# }.joined(separator: ",")
+            return session(
+                #"{"id": "claude:1", "state": "\#(state)", "tasks": [\#(tasks)], "tasks_at": "2026-12-18T11:30:00Z"\#(more)}"#
+            ).tasksBar(now: now)
+        }
+        let working = bar("working", ["completed", "in_progress", "pending"])
+        #expect(working?.steps == [.completed, .inProgress, .pending] && working?.isOld == false)
+        let stopped = bar("idle", ["completed", "in_progress", "pending"])
+        #expect(stopped?.steps == [.completed, .inProgress, .pending] && stopped?.isOld == true)
+        let long = bar("working", ["completed", "in_progress"] + Array(repeating: "pending", count: 18))
+        #expect(long?.steps == [] && long?.percent == 5)
+
+        #expect(bar("idle", ["completed"]) == nil)
+        #expect(bar("ended", ["completed", "pending"]) == nil)
+        #expect(bar("idle", []) == nil)
+        func report(_ percent: Int) -> String {
+            #", "progress": {"percent": \#(percent)}, "progress_at": "2026-12-18T11:40:00Z""#
+        }
+        for state in ["working", "idle"] {
+            #expect(bar(state, ["completed", "in_progress"], report(60)) == nil, "it has a bar of its own")
+            let asked = #", "my_prompt_at": "2026-12-18T11:50:00Z""#
+            #expect(bar(state, ["completed", "in_progress"], report(100) + asked) != nil, "a report that was dropped")
+        }
+    }
+
     @Test func aReportTakesThePlaceOfAnUnfinishedList() {
         func stopped(_ state: String = "finished", _ status: String = "pending", _ more: String = "") -> Session {
             session(
