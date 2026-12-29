@@ -1,1 +1,1 @@
-- On Android, with large text, the time left of a session's progress is no longer split between two lines beside the bar: where it does not fit there, it goes below the bar.
+- On the phone, with large text, the time left of a session's progress is no longer split between two lines beside the bar: where it does not fit there, it goes below the bar.

@@ -110,6 +110,21 @@ import Testing
         #expect(unknown.spoken(moment) == "Progress: Ship it, reported 10 min ago")
     }
 
+    @Test func thePercentageCanStandApart() throws {
+        func parts(_ progress: ShownProgress, hasStep: Bool = true) -> [String?] {
+            let parts = progress.markedParts(moment, hasStep: hasStep)
+            #expect(parts.rest.runs.contains { $0.font != nil } == (progress.secondsLeft != nil))
+            return [parts.share.map { String($0.characters) }, String(parts.rest.characters)]
+        }
+        var report = try #require(try session("claude:links").shownProgress(now: moment.now))
+        #expect(parts(report) == ["~65%", "13/20 · ~30 min left · The pages about maps · 10 min"])
+        #expect(parts(report, hasStep: false) == ["~65%", "13/20 · ~30 min left"])
+        report.total = 0
+        #expect(parts(report, hasStep: false) == ["~65%", "~30 min left"])
+        let list = try #require(try session("claude:tests").shownProgress(now: moment.now))
+        #expect(parts(list) == [nil, "1/3 Share the database · 5 min"])
+    }
+
     /// The percentage and the time left are what I look for.
     @Test func marksWhatILookFor() throws {
         func marked(_ progress: ShownProgress) -> [String] {
