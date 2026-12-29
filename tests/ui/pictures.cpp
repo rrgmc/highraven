@@ -862,6 +862,8 @@ struct Pictures {
         tabs->setCurrentIndex(0);
         form.resize(380, 620);
         take(form, "filter-form-narrow");
+        tabs->setCurrentIndex(2);
+        take(form, "filter-form-view-narrow");
         form.hide();
         PanelSettingsDialog lines(panels.data, FilterSettings(),
                                   {GroupLevel::Machine, GroupLevel::Account}, &window);
