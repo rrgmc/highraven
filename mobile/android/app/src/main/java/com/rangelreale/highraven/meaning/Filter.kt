@@ -7,7 +7,6 @@ import kotlinx.serialization.json.buildJsonObject
 
 /** Which sessions a view shows (docs/design.md, "Panel settings"). Each field narrows the others. */
 data class SessionFilter(
-    val state: Field = Field(),
     val status: Field = Field(),
     val project: Field = Field(),
     val machine: Field = Field(),
@@ -50,8 +49,7 @@ data class SessionFilter(
     }
 
     fun matches(session: Session, now: Instant): Boolean =
-        matchesState(session) &&
-            matchesStatus(session) &&
+        matchesStatus(session) &&
             project.matches(session.project) &&
             machine.matches(session.machine) &&
             account.matches(session.account) &&
@@ -61,12 +59,6 @@ data class SessionFilter(
             switches.matchesAny(session.switches) &&
             (active == Field() || active.matches(if (session.isActiveNow(now)) ACTIVE_NOW else "")) &&
             (maxAge.isZero || Duration.between(session.lastEventAt.orOldest(), now) <= maxAge)
-
-    private fun matchesState(session: Session): Boolean = when {
-        // It is not in a list of only what needs me.
-        session.isLeftOut && state.asksOnlyFor(SessionState.NeedsInput.wire, SessionState.Error.wire) -> false
-        else -> state.matches(session.state.wire)
-    }
 
     /**
      * One that is set aside counts among those that need me where the filter asks for others too, so
@@ -85,7 +77,6 @@ data class SessionFilter(
 
     private val fields: Map<String, Field>
         get() = mapOf(
-            "state" to state,
             "status" to status,
             "project" to project,
             "machine" to machine,
@@ -113,7 +104,6 @@ data class SessionFilter(
         fun fromJson(json: JsonObject): SessionFilter {
             fun field(key: String) = json.obj(key).let { Field(it.texts("include"), it.texts("exclude")) }
             return SessionFilter(
-                field("state"),
                 field("status"),
                 field("project"),
                 field("machine"),

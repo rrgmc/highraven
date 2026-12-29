@@ -15,7 +15,7 @@ class SettingsTest {
     fun whatIsNotKnownIsKept() {
         val stored = json(
             """
-            {"filter": {"mood": {"include": ["calm"]}, "state": {"exclude": ["ended"]}, "max_age_seconds": 60},
+            {"filter": {"mood": {"include": ["calm"]}, "status": {"exclude": ["ended"]}, "max_age_seconds": 60},
              "group": ["project"], "order": "title", "reversed": true, "collapsed": ["project=shop"], "size": {"rows": 3}}
             """,
         )
@@ -37,7 +37,7 @@ class SettingsTest {
             ),
             changed.toJson(),
         )
-        val idle = SessionListSettings.fromJson(json("""{"filter": {"state": {"include": ["idle"]}}}"""))
+        val idle = SessionListSettings.fromJson(json("""{"filter": {"status": {"include": ["idle"]}}}"""))
         assertFalse("an empty filter is left out", "filter" in idle.copy(filter = SessionFilter()).toJson())
     }
 

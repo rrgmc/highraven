@@ -258,7 +258,7 @@ class ScreensTest {
     @Test
     fun thePillsAreOnTheFirstLineOnlyWhereTheyFit() {
         var machine by mutableStateOf("laptop")
-        var look by mutableStateOf(SessionLook(state = SessionLook.Mark.Symbol))
+        var look by mutableStateOf(SessionLook(status = SessionLook.Mark.Symbol))
         show {
             SessionRow(
                 session("""{"id": "claude:1", "title": "One", "state": "working", "machine": "$machine", "account": "work"}"""),
@@ -369,9 +369,6 @@ class ScreensTest {
                 if (label !in labels) compose.onNodeWithContentDescription(label, useUnmergedTree = true).assertIsDisplayed()
             }
         }
-        check("Finished", "Set aside")
-        // A status that is a label is in words, also one that says the same as the state.
-        look = SessionLook(state = SessionLook.Mark.Symbol)
         check("Finished", "Set aside")
         look = look.copy(status = SessionLook.Mark.Symbol)
         check()

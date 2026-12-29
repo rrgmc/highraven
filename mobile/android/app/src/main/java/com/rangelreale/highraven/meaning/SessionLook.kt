@@ -12,7 +12,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * of the pills, the working time and a line for every branch are only the desktop's.
  */
 data class SessionLook(
-    val state: Mark = Mark.Symbol,
+    /** The desktop can show both, and here that is a label. */
     val status: Mark = Mark.Label,
     val project: Field = Field.Name,
     val account: Field = Field.Name,
@@ -102,7 +102,7 @@ data class SessionLook(
         GroupLevel.Account -> account
         GroupLevel.Agent -> agent
         GroupLevel.Machine -> machine
-        GroupLevel.Category, GroupLevel.Status, GroupLevel.State, GroupLevel.Attention -> Field.Hidden
+        GroupLevel.Category, GroupLevel.Status, GroupLevel.Attention -> Field.Hidden
     }
 
     /** Of the pull requests, tags and commits that show with their branch, or alone. */
@@ -117,7 +117,6 @@ data class SessionLook(
 
     private val written: Map<String, JsonPrimitive>
         get() = mapOf(
-            "state" to JsonPrimitive(state.wire),
             "status" to JsonPrimitive(status.wire),
             "project" to JsonPrimitive(project.wire),
             "account" to JsonPrimitive(account.wire),
@@ -136,7 +135,6 @@ data class SessionLook(
         fun fromJson(json: JsonObject): SessionLook {
             val full = SessionLook()
             return SessionLook(
-                state = named<Mark>(json.text("state")) ?: full.state,
                 status = named<Mark>(json.text("status")) ?: full.status,
                 project = named<Field>(json.text("project")) ?: full.project,
                 account = named<Field>(json.text("account")) ?: full.account,

@@ -95,17 +95,13 @@ internal fun Badge(text: String, tone: Tone, modifier: Modifier = Modifier, form
     )
 }
 
-/**
- * What a session's status is, as a label or a symbol, as [look] has it. One that says the same as the state
- * is a label where either of them is one.
- */
+/** What a session's status is, as a label or a symbol, as [look] has it. One that is set aside is a square. */
 @Composable
 internal fun StatusBadge(session: Session, look: SessionLook = SessionLook()) {
     val form = if (session.mayNeedInput && !session.isLeftOut) BadgeForm.Broken else BadgeForm.Filled
-    val isItsOwn = session.isSetAside
-    when (if (isItsOwn || look.status == Mark.Label) look.status else look.state) {
+    when (look.status) {
         Mark.Label -> Badge(Texts.badge(session), toneOf(session), form = form)
-        Mark.Symbol -> SymbolAlone(Texts.badge(session), toneOf(session), isSquare = isItsOwn, form)
+        Mark.Symbol -> SymbolAlone(Texts.badge(session), toneOf(session), isSquare = session.isSetAside, form)
     }
 }
 
