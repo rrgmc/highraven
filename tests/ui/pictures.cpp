@@ -1500,6 +1500,24 @@ struct Pictures {
                                        .branches = SessionLook::Branches::Hidden,
                                        .context = SessionLook::Context::Hidden,
                                        .summary = false});
+        // One with neither a list nor a report has the time of its checks alone.
+        const Session quiet = panels.data.find("claude:notes")->session;
+        Session onlyChecks = quiet;
+        PullStatus pull;
+        pull.url = "https://github.com/example/tools/pull/150";
+        pull.number = 150;
+        pull.state = "open";
+        Checks &checks = pull.checks.emplace();
+        checks.state = "running";
+        checks.total = 9;
+        checks.passed = 4;
+        checks.running = 5;
+        checks.etaSeconds = 36 * 60 + 30;
+        pull.polledAt = now;
+        RepoStatus &repo = onlyChecks.forge.emplaceBack();
+        repo.repo = "github.com/example/tools";
+        repo.pulls = {pull};
+        panels.data.put(onlyChecks);
         const QSize usual = window.size();
         window.resize(1600, usual.height());
         take(window, "sessions-progress-column");
@@ -1510,6 +1528,7 @@ struct Pictures {
         panels.data.put(longTitle);
         take(window, "sessions-progress-column-long-title");
         panels.data.put(second);
+        panels.data.put(quiet);
         window.resize(usual);
         panels.data.put(session);
         testing::useLook(panels.data, {.wideBars = true});

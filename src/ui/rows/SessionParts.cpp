@@ -1681,12 +1681,6 @@ QString said(const std::optional<ReportSchedule> &schedule, Time now, const QStr
     return said.join(u' ');
 }
 
-QString leastLeft(std::chrono::seconds left)
-{
-    return SessionParts::tr("At least %1 left: the checks of a pull request still run.")
-        .arg(texts::duration(left.count()));
-}
-
 // Of all that its line of progress is made from.
 QString progressToolTip(const Session &session, const ShownProgress &shown, Time now)
 {
@@ -1696,7 +1690,7 @@ QString progressToolTip(const Session &session, const ShownProgress &shown, Time
     if (shown.hasReport())
         parts << reportToolTip(session, now);
     if (shown.isLeftAtLeast)
-        parts << leastLeft(*shown.left);
+        parts << SessionParts::checksLeftToolTip(*shown.left);
     return parts.join(u"\n\n"_s);
 }
 
@@ -1929,7 +1923,7 @@ std::optional<SessionParts::Tag> SessionParts::unfinishedTag(const Session &sess
                                              : tr("It stopped before its list was done:")) +
                       u'\n' + tasksToolTip(session, now);
     if (const auto left = session.checksLeft(now))
-        toolTip += u"\n\n"_s + leastLeft(*left);
+        toolTip += u"\n\n"_s + checksLeftToolTip(*left);
     return Tag{
         .text = progressOf(session), .color = rowcolors::neutral, .toolTip = std::move(toolTip)};
 }
@@ -1944,6 +1938,20 @@ std::optional<ShownProgress> SessionParts::unfinishedProgress(const Session &ses
     shown.left = session.checksLeft(now);
     shown.isLeftAtLeast = shown.left.has_value();
     return shown;
+}
+
+std::optional<ShownProgress> SessionParts::checksProgress(const Session &session, Time now)
+{
+    const auto left = session.checksLeft(now);
+    if (!left || session.state == SessionState::Ended)
+        return std::nullopt;
+    return ShownProgress{.left = left, .isLeftAtLeast = true};
+}
+
+QString SessionParts::checksLeftToolTip(std::chrono::seconds left)
+{
+    return tr("At least %1 left: the checks of a pull request still run.")
+        .arg(texts::duration(left.count()));
 }
 
 std::optional<SessionParts::Tag> SessionParts::progressTag(const Session &session, Time now)
