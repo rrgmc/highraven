@@ -173,7 +173,6 @@ extension WindowTests {
             func promotion(_ seconds: Int) throws -> Session {
                 var session = try session("claude:links")
                 session.progress?.etaSeconds = seconds
-                session.progress?.after = "the new checks pass"
                 session.progressAt = moment.now
                 return session
             }
