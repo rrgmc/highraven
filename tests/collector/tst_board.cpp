@@ -569,6 +569,19 @@ void BoardTest::filtersTheActivity()
     filter.maxAge = 15min;
     QCOMPARE(board->activity({}, 100, filter).entries.size(), 1);
 
+    // By whether something happens in the session now, also for its entries of before. One turn has
+    // ended, and the other goes on.
+    filter = {};
+    filter.active.include = {u"now"_s};
+    const ActivityPage active = board->activity({}, 100, filter);
+    QVERIFY(!active.entries.isEmpty());
+    for (const Activity &entry : active.entries)
+        QCOMPARE(entry.sessionId, tools.key());
+    board.setTime(kNoon + 2h); // possibly stuck
+    QVERIFY(board->activity({}, 100, filter).entries.isEmpty());
+    board.setTime(kNoon + 24h); // stale, so not stuck
+    QVERIFY(board->activity({}, 100, filter).entries.isEmpty());
+
     // By what I say of the session now.
     board->setAttention(tools.key(), u"muted"_s, {});
     filter = {};

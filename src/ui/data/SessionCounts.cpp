@@ -13,7 +13,7 @@ SessionCounts::SessionCounts(CollectorData &data, QObject *parent) : QObject(par
     connect(&data, &CollectorData::attentionChanged, this, &SessionCounts::refresh);
     connect(&data, &CollectorData::searchChanged, this, &SessionCounts::refresh);
     connect(&data, &CollectorData::clockTicked, this, [this] {
-        if (m_filter.filter.maxAge.count() > 0 || m_outerFilter.maxAge.count() > 0)
+        if (m_filter.filter.goesByTime() || m_outerFilter.goesByTime())
             refresh();
     });
 }

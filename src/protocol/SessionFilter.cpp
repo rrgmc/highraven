@@ -22,7 +22,7 @@ constexpr NamedField kFields[] = {
     {"project"_L1, &SessionFilter::project},   {"machine"_L1, &SessionFilter::machine},
     {"account"_L1, &SessionFilter::account},   {"category"_L1, &SessionFilter::category},
     {"agent"_L1, &SessionFilter::agent},       {"attention"_L1, &SessionFilter::attention},
-    {"switches"_L1, &SessionFilter::switches},
+    {"switches"_L1, &SessionFilter::switches}, {"active"_L1, &SessionFilter::active},
 };
 
 // Finished and idle read as one, so a value of either takes both.
@@ -82,14 +82,17 @@ bool SessionFilter::Field::matches(const QString &value) const
     return include.isEmpty() || include.contains(value, Qt::CaseInsensitive);
 }
 
-bool SessionFilter::matches(const Session &session, SessionState asOf) const
+bool SessionFilter::matches(const Session &session, SessionState asOf, Time now) const
 {
     return matchesState(state, asOf) && matchesStatus(status, session) &&
            project.matches(session.project) && machine.matches(session.machine) &&
            account.matches(session.account) && category.matches(session.category.name) &&
            agent.matches(session.agent) &&
            attention.matches(session.attention ? session.attention->level : QString()) &&
-           matchesSwitches(switches, session.switches);
+           matchesSwitches(switches, session.switches) &&
+           (active.isEmpty() ||
+            active.matches(isActiveNow(session, now) ? QString::fromLatin1(kActiveNow)
+                                                     : QString()));
 }
 
 bool SessionFilter::matches(const Session &session, Time now) const
@@ -97,7 +100,7 @@ bool SessionFilter::matches(const Session &session, Time now) const
     if (session.isLeftOut() &&
         asksOnlyFor(state, {toText(SessionState::NeedsInput), toText(SessionState::Error)}))
         return false;
-    return matches(session, session.state) &&
+    return matches(session, session.state, now) &&
            (maxAge.count() == 0 || now - session.lastEventAt <= maxAge);
 }
 

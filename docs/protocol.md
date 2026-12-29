@@ -272,6 +272,21 @@ A session is **at work** while its state is `working`, or `background` with a su
 - **On the wire:** `"status_after_work": {"kind", "reason", "pull", "branch"}` beside `status`, left out when there is none.
 - The filter, the groups, the order, notifications and the tray go by the status alone, since they say whose move it is.
 
+#### Active now
+
+`background` also covers a session that only waits, such as one with a script that watches a pull request for comments. So a filter can ask for the sessions in which something happens now. One is **active now** when it is neither possibly stuck nor stale, and one of these is true:
+
+- Its state is `working`.
+- Its state is `background`, and a subagent runs.
+- Its state is `background`, it has a task of its own, and its last event is 10 minutes old at most.
+- The same with an older event, while its last [progress report](#progress) still says something of now: the next one is not overdue by a whole interval, or its time left has not run out. A report of 100%, one that is out of date, and one that names what it waits for (`after`) do not count.
+
+A wait on CI alone does not count, as it is the forge that works. A session that asks me something is not active, also while a subagent runs.
+
+*Why 10 minutes:* in ten days on one Mac in December 2026, 88% of 1,791 such waits were over by then, and 96% after 20 minutes. A long and silent build without reports is therefore left out until it ends, and a session that watches something counts for 10 minutes after each time it wakes. Nothing tells a task that works from one that waits.
+
+The apps work it out, and the collector does for the feed and the hours: `isActiveNow()` in `src/protocol`, with cases in `tests/cases/view.json`. It is not on the wire.
+
 ### From event to state
 
 | Event | State |
@@ -426,7 +441,7 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 - **A secondary whose switch for other computers is off** ([one-app.md](one-app.md#a-secondary-for-other-computers)) answers every token of another computer 503 `others_off`, `/healthz` too, before anything else: the tokens of its own computer, paired by [`local`](#the-collectors-own-machine), and the owner's go on. It listens on loopback alone then, so nothing from another computer should arrive, unless a port is forwarded. Not 401 or 403, which would tell the machine to look whether it was removed: it stays paired, and its events wait. `POST /pairing` is answered 409, as only its own computer pairs then, by itself.
 - **A secondary changes nothing that it copies** from its primary ([one-app.md](one-app.md#what-is-copied)), whoever asks, the owner too: every request but `GET` to `/categories`, `/projects/…`, `/accounts/…`, `/looks` and `/forges/tokens`, and a `PUT /settings` with `rules` or `notify`, is answered 409 `read_only`, with `primary`, its `name` and `fingerprint`, after the check of the token and before anything else. Nothing of it changes then. A session's archive and category are marks, not settings, and stay changeable, as do `ntfy` and [its own settings](#its-own-settings).
 - **A page goes on** from the `cursor` of its last entry, in `before`. `log_start` says how far back the log reaches, and `start_is_cut` that a session began before it.
-- **The filter** is JSON in the query: `state`, `status`, `project`, `machine`, `account`, `category` and `agent`, each `{"include": […], "exclude": […]}`, and `max_age_seconds`. `status` is the one that the session has now, also for an entry of the feed and for the hours.
+- **The filter** is JSON in the query: `state`, `status`, `project`, `machine`, `account`, `category`, `agent`, `attention`, `switches` and `active`, each `{"include": […], "exclude": […]}`, and `max_age_seconds`. `status` is the one that the session has now, also for an entry of the feed and for the hours. So is `active`, whose one value is `now` ([Active now](#active-now)).
 - **Times** are UTC with milliseconds, and durations are whole seconds (`worked_seconds`, `waiting_seconds`, `idle_seconds`). `worked_seconds` holds `background_seconds`: the time while only subagents, a task of the agent's own or a wait on CI went on.
 
 #### The details of a timeline

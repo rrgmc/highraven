@@ -61,6 +61,8 @@ FilterForm::FilterForm(const CollectorData &collector, const SessionFilter &filt
          {NeedsInput, Error, Working, Background, Idle, Ended, Unknown}) // Idle takes Finished too
         states.append({toText(state), texts::state(state), colorOf(state)});
     addField(tr("Agent state"), u"filterState"_s, states, &SessionFilter::state);
+    addField(tr("Right now"), u"filterActive"_s,
+             {{QString::fromLatin1(kActiveNow), texts::activeNow(), {}}}, &SessionFilter::active);
 
     QList<Value> statuses;
     using Kind = SessionStatus::Kind;
@@ -125,8 +127,9 @@ bool FilterForm::has(SessionFilter::Field SessionFilter::*member) const
 {
     if (m_only)
         return member == m_only;
-    const bool isState = member == &SessionFilter::state || member == &SessionFilter::status ||
-                         member == &SessionFilter::attention || member == &SessionFilter::switches;
+    const bool isState = member == &SessionFilter::state || member == &SessionFilter::active ||
+                         member == &SessionFilter::status || member == &SessionFilter::attention ||
+                         member == &SessionFilter::switches;
     return m_part == Part::All || isState == (m_part == Part::State);
 }
 

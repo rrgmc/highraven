@@ -85,6 +85,7 @@ QString attention(const AttentionChoices &choices, const SessionAttention &atten
 
 // "working, shop, not ended": the short form of a filter, for a panel's header.
 QString filter(const SessionFilter &filter, const AttentionChoices &choices);
+QString activeNow();                      // a session in which something happens now, in a filter
 QString maxAge(std::chrono::seconds age); // "last 24 h"
 
 // What an Hours panel counts as time: "Working and waiting for my answer (30 min a wait at most),",

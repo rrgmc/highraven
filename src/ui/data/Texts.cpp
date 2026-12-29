@@ -381,6 +381,11 @@ QString fullMoment(Time time)
     return isSet(time) ? QLocale().toString(local(time), QLocale::ShortFormat) : tr("unknown");
 }
 
+QString activeNow()
+{
+    return tr("Active now");
+}
+
 QString maxAge(std::chrono::seconds age)
 {
     const qint64 seconds = age.count();
@@ -474,6 +479,9 @@ QString filter(const SessionFilter &filter, const AttentionChoices &choices)
              [&choices](const QString &value) { return level(choices, value); });
     addField(parts, filter.switches,
              [&choices](const QString &value) { return switchName(choices, value); });
+    addField(parts, filter.active, [](const QString &value) {
+        return value == QLatin1StringView(kActiveNow) ? activeNow().toLower() : value;
+    });
     if (filter.maxAge.count() > 0)
         parts << maxAge(filter.maxAge);
     return parts.join(", "_L1);

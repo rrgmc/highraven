@@ -401,7 +401,7 @@ private:
     // A mark made here that the primary has not taken, and that is not too old to wait for it.
     static bool hasMarkToSend(const Member &member, Time now);
     // labeled(), with its status when `filter` asks for that.
-    Session filterable(const Member &member, const SessionFilter &filter) const;
+    Session filterable(const Member &member, const SessionFilter &filter, Time now) const;
     // What it needs me for now. A stale one that may be stuck is old news.
     QString waitOf(const Member &member, Time now) const;
     // With its status goes what it waits for.

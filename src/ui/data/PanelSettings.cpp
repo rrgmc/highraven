@@ -84,7 +84,7 @@ QJsonObject filterToJson(const SessionFilter &filter, const QJsonObject &stored)
     QJsonObject merged = stored;
     for (const auto key :
          {"state"_L1, "status"_L1, "project"_L1, "machine"_L1, "account"_L1, "category"_L1,
-          "agent"_L1, "attention"_L1, "switches"_L1, "max_age_seconds"_L1})
+          "agent"_L1, "attention"_L1, "switches"_L1, "active"_L1, "max_age_seconds"_L1})
         merged.remove(key);
     const QJsonObject known = filter.toJson();
     for (auto it = known.begin(); it != known.end(); ++it)

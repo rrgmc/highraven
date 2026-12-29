@@ -194,6 +194,23 @@ fun Session.reportedLeft(now: Instant): Long? {
     return (eta - Duration.between(from, until).seconds.coerceAtLeast(0)).takeIf { it > 0 }
 }
 
+/** How long a session that only has a task of its own counts as active after its last event. */
+private val ACTIVE_WITHIN = Duration.ofMinutes(10)
+
+/** Something happens in it now: a turn, a subagent, or a task of its own that is not silent (docs/protocol.md, "Active now"). */
+fun Session.isActiveNow(now: Instant): Boolean = when {
+    isStuck || isStale -> false
+    state == SessionState.Working -> true
+    state != SessionState.Background -> false
+    subagents > 0 -> true
+    // A wait on CI alone is the forge's work.
+    !background -> false
+    Duration.between(lastEventAt.orOldest(), now) <= ACTIVE_WITHIN -> true
+    // It said not long ago how far it is, and that the rest waits for nothing.
+    else -> progress != null && progress.percent != 100 && progress.after.isEmpty() && !isProgressOutdated(now) &&
+        (progressSchedule(now) != null || reportedLeft(now) != null)
+}
+
 /**
  * How many seconds the checks of its open pull requests still run, the longest of them. Null for
  * less than a minute.

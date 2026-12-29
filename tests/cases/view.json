@@ -4355,6 +4355,85 @@
       "expected": {"count": 5, "needs_input": 0, "list": ["ahead", "exact", "just over", "old", "never"]}
     },
     {
+      "name": "filter: active now",
+      "why": "A turn or a subagent, unless it may be stuck. A task of its own counts for exactly 10 minutes after the last event. A wait on CI alone is the forge's work.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": [], "order": "last_activity", "filter": {"active": {"include": ["now"]}}},
+        "sessions": [
+          {"id": "turn", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:45:00.000Z"},
+          {"id": "stuck", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:30:00.000Z", "stuck": true},
+          {"id": "stale", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:29:00.000Z", "stale": true},
+          {"id": "subagent", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:28:00.000Z", "subagents": 1},
+          {"id": "stuck subagent", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:10:00.000Z", "subagents": 1, "stuck": true},
+          {"id": "task", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:50:00.000Z", "background": true},
+          {"id": "silent task", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:49:59.999Z", "background": true},
+          {"id": "task and ci", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z", "background": true, "wait_pr": "ci"},
+          {"id": "only ci", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:59:00.000Z", "wait_pr": "ci"},
+          {"id": "asks", "state": "needs_input", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:58:00.000Z", "subagents": 1},
+          {"id": "failed", "state": "error", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:57:00.000Z"},
+          {"id": "done", "state": "finished", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:56:00.000Z"},
+          {"id": "over", "state": "ended", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:54:00.000Z"}
+        ]
+      },
+      "expected": {"count": 4, "needs_input": 0, "list": ["task and ci", "task", "turn", "subagent"]}
+    },
+    {
+      "name": "filter: not active now",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": [], "order": "last_activity", "filter": {"active": {"exclude": ["now"]}}},
+        "sessions": [
+          {"id": "turn", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:45:00.000Z"},
+          {"id": "stuck", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:30:00.000Z", "stuck": true},
+          {"id": "stale", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:29:00.000Z", "stale": true},
+          {"id": "subagent", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:28:00.000Z", "subagents": 1},
+          {"id": "stuck subagent", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:10:00.000Z", "subagents": 1, "stuck": true},
+          {"id": "task", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:50:00.000Z", "background": true},
+          {"id": "silent task", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:49:59.999Z", "background": true},
+          {"id": "task and ci", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z", "background": true, "wait_pr": "ci"},
+          {"id": "only ci", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:59:00.000Z", "wait_pr": "ci"},
+          {"id": "asks", "state": "needs_input", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:58:00.000Z", "subagents": 1},
+          {"id": "failed", "state": "error", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:57:00.000Z"},
+          {"id": "done", "state": "finished", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:56:00.000Z"},
+          {"id": "over", "state": "ended", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:54:00.000Z"}
+        ]
+      },
+      "expected": {"count": 9, "needs_input": 1, "list": ["only ci", "asks", "failed", "done", "over", "silent task", "stuck", "stale", "stuck subagent"]}
+    },
+    {
+      "name": "filter: active now, by a report of its progress",
+      "why": "A task that is silent for longer is active while the last report still says something of now.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": [], "order": "last_activity", "filter": {"active": {"include": ["now"]}}},
+        "sessions": [
+          {"id": "at an interval", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:35:00.000Z", "background": true, "progress": {"percent": 40, "every_seconds": 1800}, "progress_at": "2026-12-18T11:35:00.000Z"},
+          {"id": "one left out", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:34:00.000Z", "background": true, "progress": {"percent": 40, "every_seconds": 1800}, "progress_at": "2026-12-18T11:00:00.000Z"},
+          {"id": "time left", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:33:00.000Z", "background": true, "progress": {"percent": 40, "eta_seconds": 3600}, "progress_at": "2026-12-18T11:33:00.000Z"},
+          {"id": "time over", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:32:00.000Z", "background": true, "progress": {"percent": 40, "eta_seconds": 600}, "progress_at": "2026-12-18T11:32:00.000Z"},
+          {"id": "says no time", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:31:00.000Z", "background": true, "progress": {"percent": 40}, "progress_at": "2026-12-18T11:31:00.000Z"},
+          {"id": "all done", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:30:00.000Z", "background": true, "progress": {"percent": 100, "every_seconds": 3600}, "progress_at": "2026-12-18T11:30:00.000Z"},
+          {"id": "waits for a merge", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:29:00.000Z", "background": true, "progress": {"percent": 40, "eta_seconds": 3600, "after": "#12 merges"}, "progress_at": "2026-12-18T11:29:00.000Z"},
+          {"id": "asked since", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:28:00.000Z", "background": true, "my_prompt_at": "2026-12-18T11:28:00.000Z", "progress": {"percent": 40, "eta_seconds": 7200}, "progress_at": "2026-12-18T11:27:00.000Z"},
+          {"id": "report and ci", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:26:00.000Z", "wait_pr": "ci", "progress": {"percent": 40, "eta_seconds": 7200}, "progress_at": "2026-12-18T11:26:00.000Z"}
+        ]
+      },
+      "expected": {"count": 2, "needs_input": 0, "list": ["at an interval", "time left"]}
+    },
+    {
+      "name": "filter: active now, of a newer version",
+      "why": "A value that is not known here lets nothing in.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": [], "order": "last_activity", "filter": {"active": {"include": ["soon"]}}},
+        "sessions": [
+          {"id": "turn", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:45:00.000Z"}
+        ]
+      },
+      "expected": {"count": 0, "needs_input": 0, "list": []}
+    },
+    {
       "name": "filter: ended ones show and archived ones do not",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",

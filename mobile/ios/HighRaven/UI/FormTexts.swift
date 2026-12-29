@@ -15,6 +15,7 @@ extension FilterField {
     var title: String {
         switch self {
         case .state: "Agent state"
+        case .active: "Right now"
         case .status: "Work status"
         case .attention: "Attention"
         case .switches: "Marked as"
@@ -31,6 +32,7 @@ extension FilterField {
         let text =
             switch self {
             case .state: SessionState(rawValue: value).map(Texts.state) ?? value
+            case .active: value == SessionFilter.activeNow ? "Active now" : value
             case .status: StatusKind(rawValue: value).map(Texts.status) ?? value
             case .agent: Texts.agent(value)
             case .attention: Texts.level(attention, value)
