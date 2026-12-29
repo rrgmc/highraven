@@ -1507,8 +1507,12 @@ struct Pictures {
         pull.url = "https://github.com/example/tools/pull/150";
         pull.number = 150;
         pull.state = "open";
-        pull.checks = Checks{.state = "running", .total = 9, .passed = 4, .running = 5};
-        pull.checks->etaSeconds = 36 * 60 + 30;
+        Checks &checks = pull.checks.emplace();
+        checks.state = "running";
+        checks.total = 9;
+        checks.passed = 4;
+        checks.running = 5;
+        checks.etaSeconds = 36 * 60 + 30;
         pull.polledAt = now;
         RepoStatus &repo = onlyChecks.forge.emplaceBack();
         repo.repo = "github.com/example/tools";
