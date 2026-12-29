@@ -49,7 +49,7 @@ So the apps take the settings and leave the layout on the desktop.
 
 ## Views
 
-A **view** is a tab with one panel: a name, a [panel type](design.md#panel-types) (sessions, activity, notifications or hours) and that panel's own settings, in the [format of the desktop's dashboards](design.md#storage):
+A **view** is a tab with one panel: a name, a [panel type](design.md#panel-types) (sessions, session counts, activity, notifications or hours) and that panel's own settings, in the [format of the desktop's dashboards](design.md#storage):
 
 ```jsonc
 {
@@ -77,9 +77,21 @@ A **view** is a tab with one panel: a name, a [panel type](design.md#panel-types
 - **The archived sessions** are asked for only while a view that shows them is on the screen, and are never on disk. Until they are there, the view says so.
 - Keys and types that a version does not know are kept, as on the desktop. Groups and an order that it does not know stay until one changes them.
 - **A file that cannot be read** never keeps the app from starting: it begins with Now and "By project". One of a newer version is left as it is, and changes then last until the app ends. A broken one is set aside, as `views.json.broken`, at the first change.
-- **Each type has the settings that it has on the desktop:** sessions have a filter, groups and an order, activity and notifications a filter, and hours a filter and what counts as time.
+- **Each type has the settings that it has on the desktop:** sessions have a filter, groups and an order, session counts a filter, groups and a look, activity and notifications a filter, and hours a filter and what counts as time.
 - A type that this version does not know shows as unknown, and keeps its settings.
 - **Hours** shows one day, as the [desktop's panel](design.md#panel-types) does: today at each start, with the days before it one by one or from a list. Below its name is the day's sum, and each hour has a line per session. A tap on a session opens it, and one on an hour tells all its times, which the desktop has in tooltips. On iOS they unfold in the list, below each session. The day and its hours are the collector's, told by the phone's own clock, so an hour that is on another date here says which. It asks again as the desktop does, and only while it shows. The search leaves it alone, and it says so.
+
+### Session counts
+
+The desktop's [Session counts](design.md#session-counts), with the same four looks and the same settings. `tests/cases/counts.json` has the shared rules for the groups, their numbers and their order. On a phone, some things differ:
+
+- **A tap on a box or on a heading shows its sessions** in place of the counts, as there is no list beside them. They are in the rows of a view of sessions. Those of a heading are in the groups that are inside it. The desktop never opens a list from a box.
+- **A line at the top names the group,** such as "example/shop · Working". A tap on it leads back to the counts, as Back does on Android. When the last session leaves the group, the name stays and the view says that no session is here now.
+- **The group is not a setting.** What is open or folded there is not stored with the view. Another choice of groups closes it.
+- **The colors** of states, statuses and categories are the ones that they have everywhere in the app. A project, a machine, an account and an agent get a color from their name, as the picture of a notification does, as the colors that you chose for groups stay on the desktop.
+- **Compact lines** always have the boxes under the name.
+- **A table that is too wide** scrolls to the side, and the names of the groups stay.
+- **TalkBack and VoiceOver** say each box as one sentence, such as "example/shop · Working: 2 sessions", and how many need input or may be stuck, as a phone has no tooltips.
 
 ### Session layouts
 
