@@ -1,0 +1,1 @@
+- Filters and groups by "Agent state" that version 1.14 or earlier saved apply again, as "Status": in the dashboards, for the number on the Dock icon, and in the views of the Android and iOS apps. Without this they let in every session, and the Dock icon counted them all. A filter that you have chosen again since then stays as it is.
