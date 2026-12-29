@@ -176,10 +176,14 @@ public:
         bool isBusy = false;   // a light band glides along the bar
         bool showsStep = true; // else only the bar and the numbers, and the tooltip has the rest
         int barWidth = 0;      // 0 is the usual one, which is also the least
+        // In a column of a list: without the icon, and the numbers have their place also when there
+        // is no bar.
+        bool isColumn = false;
+        QString toolTip = {}; // in place of its own
     };
     // Whether the line has more than a step to say.
     static bool hasProgressNumbers(const ShownProgress &shown);
-    // What the numbers take after the bar, without the step. 0 when it has no bar.
+    // What the numbers take, without the step.
     static int progressNumbersWidth(const RowStyle &style, const ShownProgress &shown);
     // "~45 min", or ">28 min" when more work may follow. Empty when it is not known.
     static QString timeLeft(const ShownProgress &shown);
@@ -211,6 +215,8 @@ public:
     static QString aboutReport(const Session &session, Time now);
     // Of one that stopped before its list was done: how far it came.
     static std::optional<Tag> unfinishedTag(const Session &session, Time now);
+    // The same as a bar and a count, in gray, as nothing goes on.
+    static std::optional<ShownProgress> unfinishedProgress(const Session &session, Time now);
     // In place of the line of its progress: "4/6" or "~60%". None when it has no number.
     static std::optional<Tag> progressTag(const Session &session, Time now);
     // "Updated 3 h ago": when the agent last changed its list. Empty when that is not known.

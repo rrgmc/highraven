@@ -1885,8 +1885,6 @@ bool SessionParts::hasProgressNumbers(const ShownProgress &shown)
 
 int SessionParts::progressNumbersWidth(const RowStyle &style, const ShownProgress &shown)
 {
-    if (shown.steps.isEmpty() && !shown.percent)
-        return 0;
     constexpr int kAnyWidth = 100000;
     RowDrawing drawing;
     RowLine line(drawing, style, 0, kAnyWidth, 0, style.smallLineHeight());
@@ -1931,12 +1929,13 @@ void SessionParts::addProgress(RowLine &line, const Session &session, const Show
     // For how long it is at the step of its list, which may be long over, or how old its report is.
     const Task *step = shown.isStepReported ? nullptr : currentTask(session.tasks);
     const bool hasStart = step && isSet(step->startedAt);
-    QString toolTip = progressToolTip(session, shown, now);
+    QString toolTip = look.toolTip.isEmpty() ? progressToolTip(session, shown, now) : look.toolTip;
     if (!look.showsStep && hasStart && !shown.isOld)
         toolTip += u"\n\n"_s + tr("At this step for %1").arg(texts::age(step->startedAt, now));
     const Look faint = Look::SmallFaint;
-    if (RowPart *icon = line.icon(icons::Icon::Tasks, faint)) {
-        icon->toolTip = toolTip;
+    if (!look.isColumn) {
+        if (RowPart *icon = line.icon(icons::Icon::Tasks, faint))
+            icon->toolTip = toolTip;
     }
     const int barWidth = std::max(kBarWidth, look.barWidth);
     if (!shown.steps.isEmpty()) {
@@ -1956,6 +1955,8 @@ void SessionParts::addProgress(RowLine &line, const Session &session, const Show
             bar->color = progressColor(*shown.percent, shown.isShareOld());
             bar->toolTip = toolTip;
         }
+    } else if (look.isColumn) {
+        line.skip(barWidth + RowLine::kGap);
     }
     addProgressNumbers(line, shown, look.showsStep, toolTip);
     if (!look.showsStep)
@@ -1989,6 +1990,15 @@ std::optional<SessionParts::Tag> SessionParts::unfinishedTag(const Session &sess
                .toolTip = (isOver(session.tasks) ? tr("Not all of its list worked out:")
                                                  : tr("It stopped before its list was done:")) +
                           u'\n' + tasksToolTip(session, now)};
+}
+
+std::optional<ShownProgress> SessionParts::unfinishedProgress(const Session &session, Time now)
+{
+    if (!unfinishedTag(session, now))
+        return std::nullopt;
+    ShownProgress shown = session.tasksProgress();
+    shown.isOld = true;
+    return shown;
 }
 
 std::optional<SessionParts::Tag> SessionParts::progressTag(const Session &session, Time now)

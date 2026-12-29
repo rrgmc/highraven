@@ -22,8 +22,8 @@ struct SessionLook {
     // Where those pills are. At the left of a list whose titles have a line of their own, they
     // start at one place in all rows.
     enum class Pills { Right, Left };
-    // A line with a bar, the numbers and the step, or without the step, or only "4/6" beside the
-    // title.
+    // A line with a bar, the numbers and the step; or the bar and the numbers, in a column of the
+    // first line, and on a line of their own in a narrow list; or only "4/6" beside the title.
     enum class Progress { Line, Numbers, Count, Hidden };
     // Those with a problem come first, unless all of them show.
     enum class Branches { All, UpTo1, UpTo2, UpTo3, UpTo5, Hidden };
@@ -43,7 +43,8 @@ struct SessionLook {
     Field machine = Field::Name;
     Pills pills = Pills::Left;
     Progress progress = Progress::Line;
-    // The bars of the progress take what the line has left, all as wide as each other.
+    // The bars of the progress take what the line has left, up to a limit, all as wide as each
+    // other. Those in a column are up to twice as wide.
     bool wideBars = false;
     Branches branches = Branches::All;
     Pulls pulls = Pulls::All;
