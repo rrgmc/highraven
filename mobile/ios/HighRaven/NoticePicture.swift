@@ -14,7 +14,7 @@ struct NoticePicture {
     private static let round = 0.22  // of a tile's side
     private static let project = CGRect(x: 4, y: 4, width: 216, height: 216)
     /// It covers a corner of the project.
-    private static let badge = CGRect(x: 136, y: 136, width: 112, height: 112)
+    private static let badge = CGRect(x: 164, y: 164, width: 84, height: 84)
     private static let gap = 8.0  // around the badge
 
     /// What the badge of a status has: a letter, or an icon of the set.

@@ -953,7 +953,7 @@ The same on every computer and on the phones: three lines and a small picture (`
 
 - **The project comes first,** without its owner, as it is what I look for. Then the session's title. The computer is left out.
 - **The picture is the project's too:** [the icon chosen for its pill](pills.md), or else its initials on a color. That color is made of the project's full name, so it is always the same, on every device. Twelve colors are few, so two projects can have the same one.
-- **The status is a badge** at a corner of the picture. A question goes without "Needs input", as the badge says it. Everything else begins with its status in words: "CI failed: #8: a check failed", "Turn finished", "May need input". So does a question when there is no picture.
+- **The status is a badge** at a corner of the picture, 39% as wide as the project's icon. At 52%, as it was until December 2026, it hid too much of the icon. A question goes without "Needs input", as the badge says it. Everything else begins with its status in words: "CI failed: #8: a check failed", "Turn finished", "May need input". So does a question when there is no picture.
 - **Without a project,** as when the main collector is away, the title is the status and the session's title: "Needs input: Fix the tray icon". The picture is the status alone.
 - **The three languages have the same rules,** and the [shared cases](../tests/cases/README.md) `notice.json` check the lines, the initials and the colors. Each draws the picture itself, with the same measures.
 
