@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -44,10 +45,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -403,63 +407,95 @@ private fun Session.lineOfProgress(look: SessionLook, now: Instant): ShownProgre
 
 /**
  * [ProgressBars], with "50%" beside them unless the steps say it, and [progressText] or only its numbers. The
- * percentage and the time left are what I look for, so they stand out unless they are old.
+ * percentage and the time left are what I look for, so they stand out unless they are old. Where the numbers do not
+ * fit beside the bar, as with large text, all but the percentage goes below it.
+ *
+ * A wide bar has half of the line, or without the text of the progress all that [forNumbers] leaves, so that all wide
+ * bars of a list are as wide as each other. None is smaller than a usual one.
  */
 @Composable
 private fun ProgressLine(progress: ShownProgress, look: SessionLook, now: Instant, forNumbers: Int) {
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val style = MaterialTheme.typography.bodyMedium
     val height = with(LocalDensity.current) { style.lineHeight.toDp() }
+    val share = shareOf(progress)
+    val count = countAndLeft(progress)
+    val numbers = numbersOf(progress)
+    val text = if (look.progress == SessionLook.Progress.Numbers) count else progressText(progress, now, marked)
+
+    @Composable
+    fun Share() {
+        if (share != null) Text(share, color = quiet, style = style, maxLines = 1)
+    }
+
+    @Composable
+    fun Words(maxLines: Int, modifier: Modifier = Modifier) {
+        if (text.isNotEmpty()) Text(text, modifier, color = quiet, style = style, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+    }
+
+    @Composable
+    fun Bar(modifier: Modifier) = Box(modifier.testTag(BAR_TAG).height(height), contentAlignment = Alignment.Center) {
+        ProgressBars(progress, BarsLook.Row, Modifier.fillMaxWidth())
+    }
+
+    val wordsLines = if (look.progress == SessionLook.Progress.Numbers) 1 else 2
+    val measurer = rememberTextMeasurer()
     IconLine(R.drawable.ic_tasks, quiet, height) {
-        val text = @Composable {
-            Row(horizontalArrangement = Arrangement.spacedBy(NUMBERS_GAP)) {
-                if (look.progress == SessionLook.Progress.Numbers) {
-                    for (part in numbersOf(progress)) Text(part, color = quiet, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                } else {
-                    shareOf(progress)?.let { Text(it, color = quiet, style = style) }
-                    Text(progressText(progress, now, marked), Modifier.weight(1f), color = quiet, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
-            }
-        }
         if (!progress.hasBar) {
-            Box(Modifier.weight(1f)) { text() }
-        } else {
-            BarBeside(look, forNumbers, Modifier.weight(1f), text) {
-                Box(Modifier.testTag(BAR_TAG).height(height), contentAlignment = Alignment.Center) { ProgressBars(progress, BarsLook.Row, Modifier.fillMaxWidth()) }
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(NUMBERS_GAP)) {
+                Share()
+                Words(wordsLines, Modifier.weight(1f))
+            }
+            return@IconLine
+        }
+        BoxWithConstraints(Modifier.weight(1f)) {
+            val density = LocalDensity.current
+            val whole = constraints.maxWidth
+            val room = whole - with(density) { BAR_GAP.roundToPx() }
+            val needed = remember(numbers, style, density, measurer) { measurer.widthOf(numbers, style, density) }
+            val usual = with(density) { BAR.roundToPx() }
+            val bar = when {
+                !look.wideBars -> usual
+                look.progress == SessionLook.Progress.Numbers -> room - if (forNumbers > 0) forNumbers else needed
+                else -> room / 2
+            }.coerceAtLeast(usual)
+            val barWidth = Modifier.width(with(density) { bar.toDp() })
+            if (needed <= room - bar) {
+                Row(horizontalArrangement = Arrangement.spacedBy(BAR_GAP)) {
+                    Bar(barWidth)
+                    Row(horizontalArrangement = Arrangement.spacedBy(NUMBERS_GAP)) {
+                        Share()
+                        Words(wordsLines, Modifier.weight(1f))
+                    }
+                }
+            } else {
+                // One line, so that the row is no higher than with two beside the bar, unless it would cut the time left.
+                val isCut = remember(count, style, density, measurer) { measurer.widthOf(listOf(count), style, density) } > whole
+                Column {
+                    Row(horizontalArrangement = Arrangement.spacedBy(BAR_GAP)) {
+                        Bar(if (look.wideBars) barWidth else Modifier.weight(1f))
+                        Share()
+                    }
+                    Words(if (isCut) 2 else 1)
+                }
             }
         }
     }
 }
 
-/**
- * The bar and the [text] after it. A wide bar has half of the line, or without the text of the progress all that
- * [forNumbers] leaves, so that all bars of a list are as wide as each other. None is smaller than a usual one.
- */
-@Composable
-private fun BarBeside(look: SessionLook, forNumbers: Int, modifier: Modifier, text: @Composable () -> Unit, bar: @Composable () -> Unit) =
-    Layout(listOf(bar, text), modifier) { (barPart, textPart), constraints ->
-        val usual = BAR.roundToPx()
-        val gap = 6.dp.roundToPx()
-        val room = constraints.maxWidth - gap
-        val width = when {
-            !look.wideBars -> usual
-            look.progress == SessionLook.Progress.Numbers ->
-                room - if (forNumbers > 0) forNumbers else textPart.first().maxIntrinsicWidth(Constraints.Infinity)
-            else -> room / 2
-        }.coerceAtLeast(usual)
-        val barBox = barPart.first().measure(Constraints.fixedWidth(width))
-        val textBox = textPart.first().measure(Constraints(maxWidth = (room - width).coerceAtLeast(0)))
-        layout(constraints.maxWidth, maxOf(barBox.height, textBox.height)) {
-            barBox.placeRelative(0, 0)
-            textBox.placeRelative(width + gap, 0)
-        }
-    }
+/** How wide these are beside each other, each in one line, in pixels. */
+private fun TextMeasurer.widthOf(parts: List<AnnotatedString>, style: TextStyle, density: Density): Int =
+    parts.sumOf { measure(it, style, softWrap = false, maxLines = 1, density = density).size.width } +
+        with(density) { NUMBERS_GAP.roundToPx() } * (parts.size - 1).coerceAtLeast(0)
 
 /** For the tests: it is only drawn. */
 internal const val BAR_TAG = "bar"
 
 /** How wide the bar of a row is, unless they are wide. */
 private val BAR = 60.dp
+
+/** Between the bar and what is after it. */
+private val BAR_GAP = 6.dp
 
 /** Between the percentage and what is after it. */
 private val NUMBERS_GAP = 6.dp
@@ -476,16 +512,20 @@ private fun shareOf(progress: ShownProgress): AnnotatedString? {
     return if (progress.isShareOld) AnnotatedString(text) else AnnotatedString(text, marked)
 }
 
-/** "50%" and "2/4 · ~30 min left", without what is not known. What the time left waits for is on the session's page. */
+/** "2/4 · ~30 min left", without what is not known. What the time left waits for is on the session's page. */
 @Composable
-private fun numbersOf(progress: ShownProgress): List<AnnotatedString> {
+private fun countAndLeft(progress: ShownProgress): AnnotatedString {
     val count = if (progress.total > 0) "${progress.done}/${progress.total}" else ""
     val left = leftText(progress).orEmpty()
     val text = listOf(count, left).filter { it.isNotEmpty() }.joinToString(" · ")
     val isMarked = left.isNotEmpty() && !progress.isShareOld
-    val rest = AnnotatedString(text, if (isMarked) listOf(AnnotatedString.Range(marked, text.length - left.length, text.length)) else emptyList())
-    return listOfNotNull(shareOf(progress), rest.takeIf { it.isNotEmpty() })
+    return AnnotatedString(text, if (isMarked) listOf(AnnotatedString.Range(marked, text.length - left.length, text.length)) else emptyList())
 }
+
+/** "50%" and [countAndLeft]. */
+@Composable
+private fun numbersOf(progress: ShownProgress): List<AnnotatedString> =
+    listOfNotNull(shareOf(progress), countAndLeft(progress).takeIf { it.isNotEmpty() })
 
 /**
  * How much the wide bars of a list of these [sessions] leave to the numbers beside them, in pixels, and 0 for a [look]
@@ -500,8 +540,7 @@ internal fun widestNumbers(sessions: List<Session>, look: SessionLook, now: Inst
     val measurer = rememberTextMeasurer()
     val numbers = sessions.mapNotNull { it.lineOfProgress(look, now)?.takeIf { shown -> shown.hasBar } }.map { numbersOf(it) }.distinct()
     val needed = remember(numbers, style, density, measurer) {
-        val gap = with(density) { NUMBERS_GAP.roundToPx() }
-        numbers.maxOfOrNull { parts -> parts.sumOf { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width } + gap * (parts.size - 1) } ?: 0
+        numbers.maxOfOrNull { measurer.widthOf(it, style, density) } ?: 0
     }
     val widest = remember(look, style, density) { intArrayOf(0) }
     widest[0] = maxOf(widest[0], needed)
