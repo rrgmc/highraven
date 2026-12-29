@@ -1,0 +1,2 @@
+- linux: the merged filter and layout choice were tested on macOS only. Look at `tst_session`, `tst_board`, `tst_panelsettings`, `tst_sessionlayoutsdialog` and `tst_sessionsymbols`.
+- windows: the same tests, and the tabs of the panel settings.
