@@ -5,6 +5,7 @@
 #include "ui/data/SessionCounts.h"
 #include "ui/data/Texts.h"
 #include "ui/rows/SessionDelegate.h"
+#include "ui/style/IconLibrary.h"
 
 #include <QContextMenuEvent>
 #include <QMouseEvent>
@@ -32,6 +33,7 @@ constexpr int kBoxPadding = 9;
 constexpr int kLinePadding = 7;
 constexpr int kCardPadding = 9;
 constexpr int kDot = 8;
+constexpr int kIconGap = 4; // between an icon and its name
 constexpr qreal kRound = 6;
 
 // The large number of a box.
@@ -55,22 +57,36 @@ int lineBoxHeight(const RowStyle &style)
     return style.smallLineHeight() + 2;
 }
 
-int nameWidth(const SessionRow &group, const RowStyle &style)
+// As high as the small text, in every line.
+int iconSide(const RowStyle &style)
 {
-    return kDot + kGap + style.width(group.label, Look::Strong) + RowLine::kGap +
+    return style.metrics(Look::Small).height();
+}
+
+// What an icon takes before a name.
+int iconRoom(bool hasIcon, const RowStyle &style)
+{
+    return hasIcon ? iconSide(style) + kIconGap : 0;
+}
+
+int nameWidth(const SessionRow &group, bool hasIcon, const RowStyle &style)
+{
+    return kDot + kGap + iconRoom(hasIcon, style) + style.width(group.label, Look::Strong) +
+           RowLine::kGap +
            style.width(QString::number(group.count), Look::Dim);
 }
 
 // The width that a box needs for its number and its name. A long name is cut.
-int neededWidth(const SessionRow &group, Shape shape, const RowStyle &style)
+int neededWidth(const SessionRow &group, bool hasIcon, Shape shape, const RowStyle &style)
 {
+    const int label = iconRoom(hasIcon, style) + style.width(group.label, Look::Small);
     const int most = 11 * style.lineHeight();
     const QString number = QString::number(group.count);
     if (shape == Shape::Line)
-        return std::min(most, style.width(number, Look::SmallStrong) + kGap +
-                                  style.width(group.label, Look::Small) + 2 * kLinePadding);
-    const int wide = std::max(QFontMetrics(numberFont(style)).horizontalAdvance(number) + 1,
-                              style.width(group.label, Look::Small));
+        return std::min(most, style.width(number, Look::SmallStrong) + kGap + label +
+                                  2 * kLinePadding);
+    const int wide =
+        std::max(QFontMetrics(numberFont(style)).horizontalAdvance(number) + 1, label);
     return std::clamp(wide + 2 * kBoxPadding, 3 * style.lineHeight(), most);
 }
 
@@ -99,9 +115,12 @@ QRect placeIn(int at, int count, const QRect &line, int gap)
 class Arranger
 {
 public:
-    Arranger(const CountedGroups &groups, CountsView view, const RowStyle &style, int width)
+    // Without `looks`, no group has an icon.
+    Arranger(const CountedGroups &groups, CountsView view, const PillLooks *looks,
+             const RowStyle &style, int width)
         : m_groups(groups),
           m_view(view),
+          m_looks(looks),
           m_style(style),
           m_rows(groups.rows),
           m_boxes(std::max(0, int(groups.group.size()) - 1)),
@@ -139,7 +158,7 @@ private:
     {
         for (const SessionRow &row : m_rows) {
             if (row.depth == m_boxes - 1)
-                m_names = std::max(m_names, nameWidth(row, m_style));
+                m_names = std::max(m_names, nameWidth(row, iconOf(row).has_value(), m_style));
         }
         m_names = std::min(m_names, m_width * 2 / 5);
         if (m_view == CountsView::Table) {
@@ -150,9 +169,14 @@ private:
         }
     }
 
+    std::optional<PillFace> iconOf(const SessionRow &group) const
+    {
+        return m_looks ? iconOfGroup(group, *m_looks) : std::nullopt;
+    }
+
     void add(Shape shape, const SessionRow &group, const QStringList &around, const QRect &rect)
     {
-        m_arranged.items.push_back({shape, group, around, rect});
+        m_arranged.items.push_back({shape, group, around, rect, iconOf(group)});
     }
 
     // Boxes as wide as each other. Gives where they end.
@@ -160,7 +184,8 @@ private:
     {
         int least = 1;
         for (size_t row = begin; row < end; ++row)
-            least = std::max(least, neededWidth(m_rows[row], shape, m_style));
+            least = std::max(least, neededWidth(m_rows[row], iconOf(m_rows[row]).has_value(),
+                                                shape, m_style));
         line.setHeight(shape == Shape::Line ? lineBoxHeight(m_style) : boxHeight(m_style));
         size_t row = begin;
         for (const int count : linesFor(int(end - begin), least, line.width(), kGap)) {
@@ -303,6 +328,7 @@ private:
 
     const CountedGroups &m_groups;
     const CountsView m_view;
+    const PillLooks *const m_looks;
     const RowStyle &m_style;
     const std::vector<SessionRow> &m_rows;
     const int m_boxes; // the depth of the innermost groups
@@ -323,6 +349,7 @@ public:
     {
         m_shape = placed.shape;
         m_group = placed.group;
+        m_icon = placed.icon;
         m_color = color;
         const QStringList names = placed.around + QStringList{m_group.label};
         const QString said = u"%1: %2"_s.arg(names.join(u", "_s), texts::sessions(m_group.count));
@@ -364,7 +391,7 @@ protected:
             paintName(painter, rect());
             return;
         case Shape::Column:
-            paintText(painter, rect(), m_group.label, Look::SmallDim, {}, Qt::AlignCenter);
+            paintLabel(painter, rect(), Look::SmallDim, {}, Qt::AlignHCenter, {});
             return;
         case Shape::Box:
         case Shape::Line:
@@ -383,12 +410,13 @@ protected:
             const int width = style.width(number, Look::SmallStrong);
             QRect room = rect().adjusted(kLinePadding, 0, -kLinePadding, 0);
             if (m_board.isCentered()) {
-                const int both = width + kGap + style.width(m_group.label, Look::Small);
+                const int both = width + kGap + iconRoom(m_icon.has_value(), style) +
+                                 style.width(m_group.label, Look::Small);
                 room.setLeft(room.left() + std::max(0, (room.width() - both) / 2));
             }
             paintText(painter, room, number, Look::SmallStrong, ink, Qt::AlignLeft);
             room.setLeft(room.left() + width + kGap);
-            paintText(painter, room, m_group.label, Look::Small, ink, Qt::AlignLeft);
+            paintLabel(painter, room, Look::Small, ink, Qt::AlignLeft, style.fill(color));
         } else {
             const QRect room =
                 rect().adjusted(kBoxPadding, kBoxPadding / 2, -kBoxPadding, -kBoxPadding / 2);
@@ -398,7 +426,7 @@ protected:
             painter.drawText(room, int(side | Qt::AlignTop), number);
             QRect label = room;
             label.setTop(room.bottom() + 1 - style.smallLineHeight());
-            paintText(painter, label, m_group.label, Look::Small, ink, side);
+            paintLabel(painter, label, Look::Small, ink, side, style.fill(color));
         }
     }
 
@@ -441,12 +469,40 @@ private:
         }
         const QString number = QString::number(m_group.count);
         const int forNumber = style.width(number, Look::Dim) + RowLine::kGap;
-        const int width =
-            std::min(style.width(m_group.label, Look::Strong), room.width() - forNumber);
-        paintText(painter, {room.left(), room.top(), width, room.height()}, m_group.label,
-                  Look::Strong, {}, Qt::AlignLeft);
+        const int width = std::min(iconRoom(m_icon.has_value(), style) +
+                                       style.width(m_group.label, Look::Strong),
+                                   room.width() - forNumber);
+        paintLabel(painter, {room.left(), room.top(), width, room.height()}, Look::Strong, {},
+                   Qt::AlignLeft, {});
         room.setLeft(room.left() + width + RowLine::kGap);
         paintText(painter, room, number, Look::Dim, {}, Qt::AlignLeft);
+    }
+
+    // The name after its icon, if it has one. Without a `color`, both have their own. The icon is
+    // to show on the `ground`, which is that of the board when it is invalid.
+    void paintLabel(QPainter &painter, QRect room, Look look, const QColor &color,
+                    Qt::Alignment side, const QColor &ground) const
+    {
+        const RowStyle &style = m_board.rowStyle();
+        if (m_icon) {
+            const int before = iconRoom(true, style);
+            if (side & Qt::AlignHCenter) {
+                const int both = before + style.width(m_group.label, look);
+                room.setLeft(room.left() + std::max(0, (room.width() - both) / 2));
+                side = Qt::AlignLeft;
+            }
+            const int size = iconSide(style);
+            const QRectF place(room.left(), room.top() + (room.height() - size) / 2, size, size);
+            const QColor ink = color.isValid()           ? color
+                               : m_icon->color.isValid() ? m_icon->color
+                                                         : style.color(Look::Dim);
+            const QColor under =
+                ground.isValid() ? ground : style.palette().color(QPalette::Base);
+            if (!iconlibrary::paint(painter, place, m_icon->chosenIcon, ink, under))
+                icons::paint(painter, place, m_icon->icon, ink);
+            room.setLeft(room.left() + before);
+        }
+        paintText(painter, room, m_group.label, look, color, side);
     }
 
     void paintText(QPainter &painter, const QRect &room, const QString &text, Look look,
@@ -462,6 +518,7 @@ private:
     CountsBoard &m_board;
     Shape m_shape = Shape::Box;
     SessionRow m_group;
+    std::optional<PillFace> m_icon;
     QColor m_color;
 };
 
@@ -495,8 +552,13 @@ private:
     const CountsBoard &m_board;
 };
 
-CountsBoard::CountsBoard(const CountedGroups &groups, const GroupColors &colors, QWidget *parent)
-    : QScrollArea(parent), m_groups(groups), m_colors(colors), m_content(new Content(*this))
+CountsBoard::CountsBoard(const CountedGroups &groups, const GroupColors &colors,
+                         const PillLooks &looks, QWidget *parent)
+    : QScrollArea(parent),
+      m_groups(groups),
+      m_colors(colors),
+      m_looks(looks),
+      m_content(new Content(*this))
 {
     setFrameShape(QFrame::NoFrame);
     viewport()->setBackgroundRole(QPalette::Base);
@@ -523,6 +585,12 @@ void CountsBoard::setCentered(bool centered)
         showAgain();
 }
 
+void CountsBoard::setIcons(bool icons)
+{
+    if (std::exchange(m_hasIcons, icons) != icons)
+        showAgain();
+}
+
 void CountsBoard::setClickable(bool clickable)
 {
     if (std::exchange(m_isClickable, clickable) != clickable)
@@ -531,7 +599,9 @@ void CountsBoard::setClickable(bool clickable)
 
 void CountsBoard::showAgain()
 {
-    m_arranged = Arranger(m_groups, m_view, rowStyle(), viewport()->width()).arrange();
+    m_arranged = Arranger(m_groups, m_view, m_hasIcons ? &m_looks : nullptr, rowStyle(),
+                          viewport()->width())
+                     .arrange();
     m_content->resize(m_arranged.size);
     verticalScrollBar()->setSingleStep(rowStyle().lineHeight());
     while (m_items.size() < m_arranged.items.size())

@@ -122,6 +122,8 @@ void forEachChoice(auto &look, Visit visit)
         visit("highlight"_L1, look.highlight);
         visit("spacing"_L1, look.spacing);
         visit("stripes"_L1, look.stripes);
+        visit("edges"_L1, look.edges);
+        visit("equal_heights"_L1, look.equalHeights);
     } else {
         visit("state"_L1, look.state);
         visit("status"_L1, look.status);

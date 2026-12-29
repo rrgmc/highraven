@@ -377,7 +377,9 @@ private slots:
         const QString path = folder.filePath("layouts.json");
         const RowsLook changed{.highlight = RowsLook::Highlight::Stays,
                                .spacing = RowsLook::Spacing::Wide,
-                               .stripes = false};
+                               .stripes = false,
+                               .edges = false,
+                               .equalHeights = true};
         {
             SessionLayouts layouts;
             QVERIFY(layouts.load(path).isEmpty());
@@ -390,7 +392,11 @@ private slots:
         }
         QJsonObject json = jsonOf(contentOf(path));
         QCOMPARE(json.value("rows").toObject(),
-                 (QJsonObject{{"highlight", "stays"}, {"spacing", "wide"}, {"stripes", false}}));
+                 (QJsonObject{{"highlight", "stays"},
+                              {"spacing", "wide"},
+                              {"stripes", false},
+                              {"edges", false},
+                              {"equal_heights", true}}));
         QCOMPARE(json.value("layouts").toArray().size(), 0);
 
         // What a newer version put there stays.

@@ -140,6 +140,12 @@ private slots:
             auto *stripes = dialog.findChild<QCheckBox *>("stripes");
             QVERIFY(stripes->isChecked());
             stripes->click();
+            auto *edges = dialog.findChild<QCheckBox *>("edges");
+            QVERIFY(edges->isChecked());
+            edges->click();
+            auto *equalHeights = dialog.findChild<QCheckBox *>("equalHeights");
+            QVERIFY(!equalHeights->isChecked());
+            equalHeights->click();
             if (isOk)
                 dialog.okButton()->click();
         };
@@ -149,7 +155,9 @@ private slots:
         change(true);
         QCOMPARE(layouts.set().rows(), (RowsLook{.highlight = Highlight::Stays,
                                                  .spacing = RowsLook::Spacing::Wide,
-                                                 .stripes = false}));
+                                                 .stripes = false,
+                                                 .edges = false,
+                                                 .equalHeights = true}));
         QCOMPARE(layouts.set().layouts(), before.layouts());
         QVERIFY(drawn("First").fill.isValid());
         QVERIFY(!drawn("Second").fill.isValid());
@@ -197,6 +205,9 @@ private slots:
         panel->setSettings({{"group_colouring", "one"}, {"group_colour", "#ff0000"}});
         QCOMPARE(drawn("example/shop").edge, QColor("#ff0000"));
         QCOMPARE(drawn("example/site").edge, QColor("#ff0000"));
+        // Only the sessions go without theirs.
+        useRows(live->data(), {.edges = false});
+        QCOMPARE(drawn("example/shop").edge, QColor("#ff0000"));
 
         panel->setSettings({{"group_colouring", "each"}});
         const QColor shop = drawn("example/shop").edge;

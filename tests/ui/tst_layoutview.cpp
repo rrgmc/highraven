@@ -6,12 +6,17 @@
 #include "support/Wait.h"
 #include "ui/layout/CellFactory.h"
 #include "ui/layout/CellFrame.h"
+#include "ui/layout/HeaderPill.h"
 #include "ui/layout/LayoutView.h"
 #include "ui/layout/TabCount.h"
+#include "ui/style/Icons.h"
 
 #include <QApplication>
+#include <QCursor>
+#include <QEnterEvent>
 #include <QKeySequence>
 #include <QLabel>
+#include <QMenu>
 #include <QMouseEvent>
 #include <QPointer>
 #include <QSignalSpy>
@@ -140,6 +145,7 @@ private slots:
     void detachAndReattach();
     void frameBody();
     void frameHeaderWidget();
+    void hiddenHeader();
     void maximizeButton();
 
 private:
@@ -637,20 +643,28 @@ void TestLayoutView::frameBody()
     frame.show();
     QVERIFY(body->isVisible());
 
-    // A title the panel was not given is plain. A name the user gave stands out from the type and
-    // the counts, in the same size.
-    const auto *name = frame.findChild<QWidget *>(QStringLiteral("cellTitle"));
-    const auto *type = frame.findChild<QWidget *>(QStringLiteral("cellType"));
-    const auto *counts = frame.findChild<QWidget *>(QStringLiteral("cellCounts"));
-    QVERIFY(name && type && counts);
-    QVERIFY(!name->font().bold());
+    // A title the panel was not given stands after the type. A name the user gave takes the place
+    // of the type's, in the same pill.
+    const auto *name = frame.findChild<HeaderPill *>(QStringLiteral("cellTitle"));
+    const auto *type = frame.findChild<HeaderPill *>(QStringLiteral("cellType"));
+    QVERIFY(name && type);
+    const QIcon icon = icons::icon(icons::Icon::Project);
+    frame.setType(QStringLiteral("hours"), QStringLiteral("Hours"), icon);
+    QCOMPARE(type->text(), QStringLiteral("Hours"));
+    QCOMPARE(name->text(), QStringLiteral("Item"));
+    const QColor fill = type->fillColor(frame.palette());
     frame.setTitle(QStringLiteral("My name"), true);
-    QVERIFY(name->font().bold());
-    QVERIFY(!type->font().bold());
-    QVERIFY(!counts->font().bold());
-    QCOMPARE(name->font().pointSizeF(), type->font().pointSizeF());
+    QCOMPARE(type->text(), QStringLiteral("My name"));
+    QVERIFY(type->toolTip().contains(QStringLiteral("Hours")));
+    QCOMPARE(type->fillColor(frame.palette()), fill);
+    QVERIFY(!type->icon().isNull());
+    QVERIFY(name->isBlank());
+    QCOMPARE(frame.title(), QStringLiteral("My name"));
+    frame.setTitle(QString(), true);
+    QCOMPARE(type->text(), QStringLiteral("Hours"));
     frame.setTitle(QStringLiteral("Waiting"));
-    QVERIFY(!name->font().bold());
+    QCOMPARE(type->text(), QStringLiteral("Hours"));
+    QCOMPARE(name->text(), QStringLiteral("Waiting"));
 }
 
 void TestLayoutView::frameHeaderWidget()
@@ -693,6 +707,92 @@ void TestLayoutView::frameHeaderWidget()
     frame.setHeaderWidget(toolbar.get());
     QVERIFY(frame.isAncestorOf(toolbar.get()));
     frame.setHeaderWidget(nullptr);
+}
+
+// The body has the whole cell, and the header comes over it when the mouse rests at the top edge.
+void TestLayoutView::hiddenHeader()
+{
+    CellFrame frame;
+    frame.setType(QStringLiteral("hours"), QStringLiteral("Hours"), QIcon());
+    auto *body = new QWidget;
+    frame.setBody(body);
+    frame.setMaximizeButtonVisible(true);
+    frame.resize(400, 200);
+    frame.show();
+    QVERIFY(testing::waitForWindowExposed(&frame));
+    auto *header = frame.findChild<QWidget *>(QStringLiteral("cellHeader"));
+    auto *edge = frame.findChild<QWidget *>(QStringLiteral("headerEdge"));
+    QVERIFY(header && edge);
+    QVERIFY(header->isVisible() && !edge->isVisible());
+    const int headerHeight = header->height();
+    const int bodyHeight = body->height();
+
+    // Qt tells what is under the pointer whenever something shows or closes.
+    QCursor::setPos(frame.mapToGlobal(QPoint(200, 150)));
+    frame.setHeaderHidden(true);
+    QVERIFY(!header->isVisible() && edge->isVisible());
+    QTRY_COMPARE(body->height(), bodyHeight + headerHeight);
+
+    const auto enter = [](QWidget *widget) {
+        QEnterEvent event(QPointF(5, 2), QPointF(5, 2), QPointF(5, 2));
+        QApplication::sendEvent(widget, &event);
+    };
+    const auto leave = [](QWidget *widget) {
+        QEvent event(QEvent::Leave);
+        QApplication::sendEvent(widget, &event);
+    };
+    // Going by does not show it.
+    enter(edge);
+    m_time.advance(100ms);
+    leave(edge);
+    m_time.advance(1s);
+    QVERIFY(!header->isVisible());
+
+    // Resting there does. The body keeps its place under it.
+    enter(edge);
+    m_time.advance(300ms);
+    QVERIFY(header->isVisible());
+    QCOMPARE(header->geometry(), QRect(2, 2, 396, headerHeight));
+    QCOMPARE(body->height(), bodyHeight + headerHeight);
+    // It stays while the mouse is on it, and its buttons work.
+    leave(edge);
+    enter(header);
+    m_time.advance(5s);
+    QVERIFY(header->isVisible());
+    QSignalSpy requested(&frame, &CellFrame::maximizeRequested);
+    frame.findChild<QToolButton *>(QStringLiteral("maximizeButton"))->click();
+    QCOMPARE(requested.count(), 1);
+
+    // Also while a menu of it is open.
+    QMenu menu(&frame);
+    menu.addAction(QStringLiteral("One"));
+    menu.popup(frame.mapToGlobal(QPoint(0, 50)));
+    leave(header);
+    m_time.advance(5s);
+    QVERIFY(header->isVisible());
+    menu.close();
+    m_time.advance(1s);
+    QVERIFY(!header->isVisible());
+
+    // A click at the edge does not wait, and a new body goes under it too.
+    frame.setBody(new QWidget);
+    QTest::mousePress(edge, Qt::LeftButton);
+    QVERIFY(header->isVisible());
+    leave(edge);
+    m_time.advance(1s);
+    QVERIFY(!header->isVisible());
+
+    // It has its place in edit mode and in a maximized cell.
+    frame.setEditMode(true);
+    QVERIFY(header->isVisible() && !edge->isVisible());
+    frame.setMaximized(true);
+    frame.setEditMode(false);
+    QVERIFY(header->isVisible());
+    frame.setMaximized(false);
+    QVERIFY(!header->isVisible() && edge->isVisible());
+    frame.setHeaderHidden(false);
+    QVERIFY(header->isVisible() && !edge->isVisible());
+    QTRY_COMPARE(frame.body()->height(), bodyHeight);
 }
 
 void TestLayoutView::maximizeButton()

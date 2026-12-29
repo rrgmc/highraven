@@ -20,6 +20,10 @@ namespace highraven
 // was given. Invalid without any.
 QColor colorOfGroup(const SessionRow &group, const GroupColors &colors);
 
+// The icon that was chosen for a group, or the logo of an agent. Nothing where there would only be
+// the general icon of its level.
+std::optional<PillFace> iconOfGroup(const SessionRow &group, const PillLooks &looks);
+
 // A line of the session list (docs/design.md, "A session's line"). A wide one has its pills and
 // numbers in columns at the right; a narrow one has them on a second line, also at the right. The
 // title can have a line of its own under the status; then those of a narrow one are on the first. A
@@ -71,7 +75,11 @@ private:
                     const RowStyle &style) const;
     void arrangeSession(RowDrawing &drawing, const SessionRow &row, int width, bool isNarrow,
                         const RowStyle &style) const;
+    // Only until the next call: another row can move it.
     const std::vector<SessionLine> &linesOf(const SessionRow &row, bool isNarrow) const;
+    // Of the row of a session, with what the others ask for when all are to be as high.
+    int sessionHeight(const SessionRow &row, bool isNarrow, const RowStyle &style) const;
+    int equalHeight(bool isNarrow, const RowStyle &style) const; // of the highest, but for branches
     // The status, the title, the pills and the numbers, on one line or two.
     void arrangeHead(RowLine line, std::optional<RowLine> second, SessionLine::Kind first,
                      const SessionRow &row, int width, bool isNarrow, const RowStyle &style) const;
@@ -112,6 +120,12 @@ private:
         std::vector<SessionLine> lines;
     };
     mutable QHash<QString, Lines> m_lines; // until the rows, the look or the time change
+    struct EqualHeight {
+        QFont font;
+        bool isNarrow = false;
+        int height = 0;
+    };
+    mutable std::optional<EqualHeight> m_equalHeight; // as long, and until any row changes
 };
 
 } // namespace highraven

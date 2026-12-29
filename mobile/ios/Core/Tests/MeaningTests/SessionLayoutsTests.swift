@@ -27,7 +27,7 @@ import Testing
                 == json(
                     """
                     {"version": 1, "default": "full", "layouts": [],
-                     "rows": {"highlight": "off", "spacing": "tight", "stripes": false}}
+                     "rows": {"highlight": "off", "spacing": "tight", "stripes": false, "edges": true}}
                     """))
     }
 
@@ -134,7 +134,7 @@ import Testing
         let stored = json(
             """
             {"version": 1, "default": "loud", "later": 2,
-             "rows": {"highlight": "glows", "spacing": "wide", "stripes": false, "font": "large"}, "layouts": [
+             "rows": {"highlight": "glows", "spacing": "wide", "stripes": false, "edges": true, "font": "large"}, "layouts": [
               {"id": "a", "name": "Mine", "later": [1], "choices": {"title": "below", "pulls": "mine", "summary": false}}]}
             """)
         func others(_ json: JSONObject) -> JSONObject { changed(json) { $0["layouts"] = nil } }
@@ -157,7 +157,7 @@ import Testing
         layouts.rows.stripes = true
         #expect(
             layouts.json.object("rows")
-                == json(#"{"highlight": "glows", "spacing": "wide", "stripes": true, "font": "large"}"#))
+                == json(#"{"highlight": "glows", "spacing": "wide", "stripes": true, "edges": true, "font": "large"}"#))
     }
 
     @Test func aFileCanHaveWhatCannotBeUsed() {

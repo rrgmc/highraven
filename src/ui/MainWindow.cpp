@@ -290,6 +290,11 @@ void MainWindow::Private::load()
             state.foldsSummaries = services.data->foldsSummaries();
             saveSoon.start();
         });
+        services.data->setHidesTitleBars(state.hidesTitleBars);
+        connect(services.data, &CollectorData::hidesTitleBarsChanged, q, [this] {
+            state.hidesTitleBars = services.data->hidesTitleBars();
+            saveSoon.start();
+        });
     }
     const QStringList open = state.open;
     const QString current = state.current;
@@ -484,6 +489,7 @@ void MainWindow::Private::buildMenus()
         if (appBar) {
             view->addAction(appBar->foldBranchesAction());
             view->addAction(appBar->foldSummariesAction());
+            view->addAction(appBar->hideTitleBarsAction());
             view->addSeparator();
             view->addAction(appBar->accountsAction());
             if (QAction *usage = appBar->usageAction())

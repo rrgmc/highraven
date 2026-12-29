@@ -1,0 +1,3 @@
+- windows: the changes in `SessionLook.cpp`, `SettingsDialog.cpp`, `SessionLines.cpp` and `SessionDelegate.cpp` were never compiled with MSVC. Look at `tst_sessionrows`, `tst_listcolors` and `tst_sessionlayoutsdialog`.
+- windows: `CountsBoard.cpp`, `CountsPreview.cpp`, `PanelSettingsDialog.cpp` and `CellFrame.cpp` neither. Look at `tst_countspanel`, `tst_panelsettings` and `tst_layoutview`.
+- windows, linux: the hidden title bar of `CellFrame.cpp` goes by the mouse entering and leaving. Look at `tst_layoutview`, `tst_dashboardpage` and `tst_sessionwindows`.

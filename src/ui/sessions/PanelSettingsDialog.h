@@ -78,6 +78,7 @@ private:
     void showLayouts(const QString &chosen);
     void showPreview(); // of the chosen one
     void showCountsPreview();
+    void takeCountsViewInto(SessionCountsSettings &settings) const;
     QCheckBox *addSwitch(CardForm *form, const QString &text, const QString &name, bool isOn);
     void addTime(const HoursCount &count);
     QSpinBox *addMinutes(int at, int most, const QString &name);

@@ -346,6 +346,7 @@ private slots:
         state.current = "b";
         state.foldsBranches = true;
         state.foldsSummaries = true;
+        state.hidesTitleBars = true;
         state.setPlace("main", "desk", {QRect(10, 20, 300, 200), true});
         QVERIFY(state.save());
 
@@ -356,6 +357,7 @@ private slots:
         QCOMPARE(again.current, state.current);
         QVERIFY(again.foldsBranches);
         QVERIFY(again.foldsSummaries);
+        QVERIFY(again.hidesTitleBars);
         QVERIFY(again.place("main", "desk")->maximized);
         // A setup never seen starts from the last one.
         QCOMPARE(again.place("main", "train")->geometry, QRect(10, 20, 300, 200));

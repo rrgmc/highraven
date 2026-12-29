@@ -14,6 +14,8 @@ data class RowsLook(
     val spacing: Spacing = Spacing.Tight,
     /** Every other session a little darker. */
     val stripes: Boolean = false,
+    /** A color at the beginning of what needs me. */
+    val edges: Boolean = true,
 ) {
     enum class Highlighted(override val wire: String) : Named {
         Off("off"),
@@ -37,6 +39,7 @@ data class RowsLook(
             "highlight" to JsonPrimitive(highlight.wire),
             "spacing" to JsonPrimitive(spacing.wire),
             "stripes" to JsonPrimitive(stripes),
+            "edges" to JsonPrimitive(edges),
         )
 
     companion object {
@@ -46,6 +49,7 @@ data class RowsLook(
                 highlight = named<Highlighted>(json.text("highlight")) ?: first.highlight,
                 spacing = named<Spacing>(json.text("spacing")) ?: first.spacing,
                 stripes = json.flagOrNull("stripes") ?: first.stripes,
+                edges = json.flagOrNull("edges") ?: first.edges,
             )
         }
     }

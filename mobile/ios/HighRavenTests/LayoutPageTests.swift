@@ -151,6 +151,7 @@ extension WindowTests {
             for part in [
                 "All lists", "Highlight the last active session, Off, Space between sessions, Small, "
                     + "Shade every other session",
+                "Colored bar on sessions that need you",
                 "A view sorted by last activity never shows the highlight.",
             ] {
                 #expect(first.contains(part), "\(part) in \(first)")
@@ -196,6 +197,7 @@ extension WindowTests {
             #expect(try picture(RowsLook()) == first)
             #expect(try picture(changed { $0.spacing = .medium }) != first)
             #expect(try picture(changed { $0.stripes = true }) != first)
+            #expect(try picture(changed { $0.edges = false }) != first)
             #expect(try picture(changed { $0.highlight = .stays }) != first)
         }
 

@@ -252,7 +252,7 @@ Both may decide that the same session needs me.
 
 ### The toolbar
 
-Over the tabs, every window has a row for the whole program: **Pause Updates** (or Resume), **Accounts**, [**Usage**](#account-usage), [**Session Layouts**](#the-window-session-layouts), [**Customize Pills**](pills.md#where-looks-are-kept) and, while the tray is used, **Settings**. The next section has the switches of what shows, **Fold Branches**, **Fold Summaries** and **Stay on Top**. Then come the [quick filters](#quick-filters), and the search at its end. **View > Toolbar** hides it in every window, and `ui/state.json` keeps the choice. Its buttons have a border and a face, also without the mouse over them, and one with a filter chosen stays down in the highlight color. On macOS they look as the title bar's do and show only their icons. **A tooltip is the name of the button,** with no explanation: "Session Layouts". It adds only what the icon cannot show, such as a key or the filter that is chosen.
+Over the tabs, every window has a row for the whole program: **Pause Updates** (or Resume), **Accounts**, [**Usage**](#account-usage), [**Session Layouts**](#the-window-session-layouts), [**Customize Pills**](pills.md#where-looks-are-kept) and, while the tray is used, **Settings**. The next section has the switches of what shows, **Fold Branches**, **Fold Summaries**, **Hide Title Bars** and **Stay on Top**. Then come the [quick filters](#quick-filters), and the search at its end. **View > Toolbar** hides it in every window, and `ui/state.json` keeps the choice. Its buttons have a border and a face, also without the mouse over them, and one with a filter chosen stays down in the highlight color. On macOS they look as the title bar's do and show only their icons. **A tooltip is the name of the button,** with no explanation: "Session Layouts". It adds only what the icon cannot show, such as a key or the filter that is chosen.
 
 **Each command is in the menu of the main window too:** Settings under **File** (on macOS in the app's own menu), the others under **View**. The quick filters are not. **Usage** opens its list under its button, or at the top of the window while the toolbar is hidden. The menu of a detached dashboard has only Stay on Top.
 
@@ -265,6 +265,8 @@ Over the tabs, every window has a row for the whole program: **Pause Updates** (
 **Fold Branches** hides the [lines of the repositories and branches](#a-sessions-line) in every session list, and shows them again. The pull requests then go beside the titles. It changes no panel's settings, and `ui/state.json` keeps it.
 
 **Fold Summaries** does the same for the line of the summary in every session list. My own note goes too, as it takes the place of the summary. What a session asks, its progress and why it failed stay.
+
+**Hide Title Bars** hides the title bar of every panel, in every window, and shows them again. A panel that [hides its own](#panel-settings) keeps it hidden. The bars come back as that one does: with the mouse at the top edge of the panel, while the layout is edited, and in a maximized panel. While it is on, the menu of a panel does not offer to hide its own. `ui/state.json` keeps it.
 
 ### Window color
 
@@ -445,7 +447,7 @@ A dashboard's layout is a tree of three kinds of node, nested in any combination
 - **Locked by default.** The pencil or `F2` turns editing on for the current dashboard. A bar in the accent color above it says so, and has the buttons for it: **Add Panel**, the starting layouts, undo, redo and **Done**. Splits can be resized while locked.
 - **One dashboard at a time.** Going to another tab ends editing, and so does starting it in another window. Going to another window does not, as the dashboard stays in sight.
 - **Dragging.** A cell is dragged by its header, a tab by its tab, a tab group by the empty part of its bar. Five zones show on the cell under the cursor: an edge splits it on that side, and the center makes a tab, or fills an empty cell. Holding `Ctrl` replaces the cell's content. Dropping on a tab bar inserts a tab there, and holding over a tab opens it; holding over a dashboard's tab opens that dashboard, so a panel can move there. Editing goes with the panel, to a dashboard in a window of its own too.
-- **Menus.** Split right, split down, wrap in tabs, add tab, duplicate panel, clear cell and remove cell; on a tab, rename, [show session count](#the-count-on-a-tab), move, delete and ungroup. The menu of a panel also has **Edit Panel…**, for [all its settings](#panel-settings), for a session list **[Session Layout](#session-layouts)**, and **Maximize**, locked or not.
+- **Menus.** Split right, split down, wrap in tabs, add tab, duplicate panel, clear cell and remove cell; on a tab, rename, [show session count](#the-count-on-a-tab), move, delete and ungroup. The menu of a panel also has **Edit Panel…**, for [all its settings](#panel-settings), **[Hide Title Bar](#panel-settings)**, for a session list **[Session Layout](#session-layouts)**, and **Maximize**, locked or not.
 - **Maximize** shows one cell over the whole dashboard, and back.
 - **Starting layouts:** full, two side by side, two stacked, grid of four, one large with two small, tabs.
 
@@ -469,8 +471,11 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 ### Panel settings
 
 - **One dialog has all of them:** **Edit Panel…** in the panel's menu, or the filter button in its header. **OK** saves them for good. What should last only for a while belongs in the [quick filters](#quick-filters). Which groups are collapsed or pinned is saved as it changes.
-- **Title:** optional. Without one, the header shows only the type and the counts. The tooltip of the filter button names the filter.
+- **Title:** optional. It takes the place of the type's name in the header, with the same icon and color, and the tooltip still says the type. Without one, the header shows the type. The tooltip of the filter button names the filter.
 - **Color:** optional, to make a panel stand out: its border is drawn wider in it and its header is tinted with it, in light and dark. Focus and edit mode still draw their own border over it.
+- **Hide the title bar** (`hidesHeader`), also **Hide Title Bar** and **Show Title Bar** in the panel's menu: the panel then has the whole cell. Off at first, and for each panel. [**Hide Title Bars**](#the-toolbar) in the toolbar does it for all of them.
+  - The title bar comes back over the top of the panel while the mouse rests at its top edge, or at once with a click there, so its buttons and its menu stay in reach. It goes when the mouse leaves it, but not while a menu is open.
+  - It is in its place while the layout is edited, as it is the handle that drags the panel, and in a maximized panel.
 - **Filter:** a form. State, project, machine, account, category and age, plus the agent kind once there is more than one. Each field can include or exclude values. Values of one field are alternatives, fields narrow each other, and an exclusion always wins.
 - **The filter of another panel:** with others on the dashboard, **Filter** above the tabs has their names beside **Its own**. The panel then uses all of that one's filter and follows its changes: the form, the hidden sessions, and whether the dashboard's filter counts. Its own form is off, but kept.
   - In the file it is `filter_from`, with the ID of the other panel. A copy of the dashboard has the new ID.
@@ -621,6 +626,7 @@ example/shop  7
   - **Table** (`table`): a line for each group and a column for each innermost one. A dot means none. More columns than fit are scrolled to.
 - **Every view uses the whole width.** The boxes of a group are as wide as each other. Those that do not fit go on more lines. `linesFor` and `placeIn` in `CountsBoard.cpp` decide it for all views.
 - **The text in the boxes** is at the left, or in the middle with **Center the text in the boxes** (`centered`). The numbers of a table always are in the middle.
+- **The groups can have icons:** with **Show the icons of the groups** (`group_icons`), off at first, the name of a group has its icon before it, in the boxes, the headings and the columns of a table. It is the icon that was chosen for its [pill](pills.md) or its level of attention, or the logo of an agent. A group without one has its name alone, and not the general icon that a pill has.
 - **The settings have a preview** (`CountsPreview`) below these choices. It follows each of them at once, before **OK**. It counts invented sessions, as [the preview of a layout](#the-window-session-layouts) does, with the code of the panel. The filter does not change it. Its groups have the colors that you chose for them, and what is invented gets none among yours.
 - **The colors** are those that the groups have in a session list where each has its own, also the one chosen with **Group Color**.
 - **A box keeps its place** when one of its sessions needs input. A session list puts such a group first, but here the numbers would jump around.
@@ -693,7 +699,7 @@ Within each, the one that the session changed last comes first, then those that 
 A **session layout** says how [a session's line](#a-sessions-line) looks in a list: which parts it has, and how each one shows ([M23](milestones.md#m23-session-layouts)). Layouts have names and belong to the program, not to a panel.
 
 - **Each session list chooses one,** in the tab **View** of its settings, or under **Session Layout** in the panel's menu. A change of a layout shows at once in every list that uses it.
-- **No layout hides** the title, a question, why a session failed, the badges such as "possibly stuck", or the edge of a row. What a layout hides is still in the [details window](#session-details).
+- **No layout hides** the title, a question, why a session failed, the badges such as "possibly stuck", or the edge of a row, which only [the settings of all lists](#the-rows-of-all-lists) can leave out. What a layout hides is still in the [details window](#session-details).
 - **Four layouts are built in.** Their choices can be changed, and **Reset** puts them back as they came. They cannot be renamed or deleted, as a list falls back to Full. [What they choose](#the-built-in-layouts) is below.
 - **One layout is the default,** at first Full. A list that has chosen none follows it, as a new one does, and so does a list whose layout is gone.
 - **[Fold Branches and Fold Summaries](#the-toolbar)** stay on top of any layout. The filter, groups, order, group colors, archived sessions and the details beside the list are the panel's own.
@@ -754,10 +760,14 @@ How the rows themselves look is [one setting for all lists](#the-rows-of-all-lis
 |---|---|---|
 | Highlight the last active session | off, for 15 seconds, or always | for 15 seconds |
 | Space between sessions | small, medium, or large | small |
+| Same height for all sessions | on or off | off |
 | Shade every other session | on or off | on |
+| Colored bar on sessions that need you | on or off | on |
 | Animate sessions at work | on or off | on |
 
-[The colors of the rows](#the-colors-of-the-rows) says what the highlight and the shade do. The animation is [what is at work](#a-line-of-activity-notifications-and-hours) in the lists and in the details, and is in `ui/config.json` as `animatesWork`. An exported dashboard has none of these.
+[The colors of the rows](#the-colors-of-the-rows) says what the highlight, the shade and the bar do. The animation is [what is at work](#a-line-of-activity-notifications-and-hours) in the lists and in the details, and is in `ui/config.json` as `animatesWork`. An exported dashboard has none of these.
+
+**Same height for all sessions** makes every session as high as the highest one of its list, or of its column. The lines start at the top, so a title stays where it is when a line comes or goes. The lines of branches do not count for that height, as a session can have any number of them: one with more than fit is higher than the others. The phone apps do not have this setting, as they measure only the rows that are on the screen.
 
 #### The built-in layouts
 
@@ -778,7 +788,9 @@ The layouts are in `ui/layouts.json`, one file for the program. Choices are save
   "rows": { // of all lists
     "highlight": "fades", // or "stays", "off"
     "spacing": "tight", // or "medium", "wide"
-    "stripes": true },
+    "stripes": true,
+    "edges": true, // the colored bar at the left
+    "equal_heights": false },
   "layouts": [ // with the built-in ones only when they were changed
     { "id": "…", "name": "Mine", "choices": {
         "state": "symbol", "status": "label", // each: one of these
@@ -813,10 +825,11 @@ These lists have a line for everything that happened, so each line is quiet: pil
 
 ### The colors of the rows
 
-All of these are backgrounds, faint enough for the text and the badges on them:
+All but the edge are backgrounds, faint enough for the text and the badges on them:
 
 - **The last active session of each group** has a pale cyan background, unless [the settings](#the-rows-of-all-lists) leave it out. It shows only in a list that is not sorted by last activity, where it would always be the first, and in groups of two or more. The tooltip of its age says what the color means. It fades within 2 s once the session's last event is 15 s old, and comes back with the next one. Where the system is set to less motion, it goes at once. The settings can keep it. The preview of a layout shows it whenever the lists do, and there it does not fade.
 - **Stripes** shade every other session, unless [the settings](#the-rows-of-all-lists) leave them out. They start again in each group. The highlight goes before them.
+- **The edge of a session** is a colored bar at its left: red for an error and for [a blocked pull request](#a-sessions-line), amber for one that needs input, and paler for a guess. [The settings](#the-rows-of-all-lists) can leave it out in all lists, as the badges say the same. The bar of a group is its own color, and stays.
 - **Group rows** have no color at first. A list can give all of them one, or another one to each. A category, a status and a state then have their own color. The other groups get the one of twelve that the fewest have, and keep it.
 - **A group's own color** is in its menu, under **Group Color**. It goes before what the list says, and shows in every list of this computer. Both kinds are in `ui/config.json`, not in the dashboard and not on the collector, so an exported dashboard has none of them.
 
@@ -1042,6 +1055,7 @@ Each dashboard is a JSON file in the app's own folder, `ui/dashboards/<id>.json`
     "children": [
       { "type": "cell", "panel": {
           "id": "…", "type": "sessions", "title": "", "colour": "#ec4899",
+          "hidesHeader": true, // only when on
           "settings": {
             "filter": { "state": { "exclude": ["ended"] }, "category": { "include": ["Work"] } },
             "dashboard_filter": false, // only in a panel that does without the dashboard's
@@ -1081,7 +1095,7 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 | `src/core/LayoutTree.*`, `LayoutTreeJson.cpp`, `LayoutNormalise.cpp` | copied; `CellRef` becomes the panel (ID, type, title, color, settings) |
 | `src/layout/LayoutView.*`, `DropOverlay.*`, `LockState.*`, `Presets.*` | copied |
 | `src/layout/LayoutEditor.*`, `DragMime.*` | adapted: they edit through Mirante's model and item types |
-| `src/layout/CellFrame.*`, `HeaderPill.*` | adapted: the header shows the panel type, the title, counts and the menu, and the panel's color tints the header and the border |
+| `src/layout/CellFrame.*`, `HeaderPill.*` | adapted: the header shows the panel type, or the panel's name in its place with the same icon and color, counts and the menu, and the panel's color tints the header and the border |
 | `src/layout/CellFactory.h` | copied; the app's factory makes panels from the registry |
 | `src/ui/AppStyle.*` (here in `src/dialogs`, as the collector app has it too), `RootTabBar.*`, `RootDashboardsDialog.*`, `DetachedWindow.*`, `ColourChooser.*` | adapted, for the same look and the same tab row |
 | their tests in `tests/core/` and `tests/layout/` | copied with them, and passing before the first panel is written |

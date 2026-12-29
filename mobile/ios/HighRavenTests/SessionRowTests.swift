@@ -432,6 +432,10 @@ extension WindowTests {
             let striped = try colors(row(asking, bare, ground: RowGround(isStriped: true)), [1, 10])
             let latest = try colors(row(asking, bare, ground: RowGround(isStriped: true, isLatest: true)), [1, 10])
             #expect(striped[1] != white && latest[1] != white && striped[1] != latest[1])
+            // The rows of all lists can go without the edge.
+            var without = bare
+            without.rows.edges = false
+            #expect(try colors(row(asking, without), [1, 10]) == [white, white])
         }
     }
 }

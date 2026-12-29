@@ -187,6 +187,7 @@ private slots:
             auto *view = shown->findChild<QComboBox *>("countsView");
             view->setCurrentIndex(view->findText("Cards"));
             shown->findChild<QCheckBox *>("centered")->click();
+            shown->findChild<QCheckBox *>("groupIcons")->click();
             qobject_cast<QDialog *>(shown)->accept();
         });
         panel->edit();
@@ -194,8 +195,49 @@ private slots:
         QCOMPARE(panel->settings().value("view").toString(), QStringLiteral("cards"));
         QCOMPARE(panel->settings().value("centered").toBool(), true);
         QVERIFY(board()->isCentered());
+        QCOMPARE(panel->settings().value("group_icons").toBool(), true);
+        QVERIFY(board()->hasIcons());
         QCOMPARE(panel->settings().value("later").toInt(), 1); // of a newer version
         QCOMPARE(board()->arranged().cards.size(), std::size_t(2));
+    }
+
+    // The one that was chosen, or the logo of an agent. A group without one has its name alone.
+    void icons()
+    {
+        startCounts({{"group", QJsonArray{"project"}}});
+        const auto iconsOf = [this](Shape shape) {
+            QStringList icons;
+            for (const CountsBoard::Placed &item : ofShape(shape))
+                icons << (!item.icon                         ? QStringLiteral("none")
+                          : item.icon->chosenIcon.isEmpty() ? QStringLiteral("own")
+                                                            : item.icon->chosenIcon);
+            return icons;
+        };
+        const auto choose = [this](const char *field, const char *value, const char *icon) {
+            live->board().setLook({field, value, {.icon = icon, .text = {}}});
+        };
+        choose("project", "example/shop", "lucide:store");
+        choose("project", "example/site", "lucide:of-a-newer-version");
+        QTRY_COMPARE(live->data().looks().size(), 2);
+        QCOMPARE(iconsOf(Shape::Box), (QStringList{"none", "none"})); // it is off at first
+        const QImage without = board()->grab().toImage();
+        panel->setSettings({{"group", QJsonArray{"project"}}, {"group_icons", true}});
+        QCOMPARE(iconsOf(Shape::Box), (QStringList{"lucide:store", "none"}));
+        QVERIFY(board()->grab().toImage() != without);
+        // It follows what is chosen.
+        choose("project", "example/site", "lucide:globe");
+        QTRY_COMPARE(iconsOf(Shape::Box), (QStringList{"lucide:store", "lucide:globe"}));
+
+        // Also in the names over the boxes, and a state has none.
+        panel->setSettings({{"group", QJsonArray{"project", "state"}}, {"group_icons", true}});
+        QCOMPARE(iconsOf(Shape::Name), (QStringList{"lucide:store", "lucide:globe"}));
+        QCOMPARE(iconsOf(Shape::Box), (QStringList{"none", "none", "none"}));
+        panel->setSettings({{"group", QJsonArray{"agent"}}, {"group_icons", true}});
+        QCOMPARE(iconsOf(Shape::Box), QStringList{"own"});
+        panel->setSettings({{"group", QJsonArray{"machine"}}, {"group_icons", true}});
+        QCOMPARE(iconsOf(Shape::Box), QStringList{"none"});
+        panel->setSettings({{"group", QJsonArray()}, {"group_icons", true}});
+        QCOMPARE(iconsOf(Shape::Box), QStringList{"none"});
     }
 
     void settingsComeBack()
@@ -212,7 +254,7 @@ private slots:
         QVERIFY(read.archived && !read.onlyArchived);
         const SessionCountsSettings first = SessionCountsSettings::fromJson({});
         QCOMPARE(first.view, CountsView::Boxes);
-        QVERIFY(!first.centered);
+        QVERIFY(!first.centered && !first.groupIcons);
         QCOMPARE(first.group, (QList<GroupLevel>{GroupLevel::Project, GroupLevel::State}));
     }
 

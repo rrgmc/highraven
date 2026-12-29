@@ -6,6 +6,7 @@
 #include "ui/rows/BusyMotion.h"
 #include "ui/rows/SessionLines.h"
 #include "ui/rows/SessionParts.h"
+#include "ui/style/IconLibrary.h"
 
 #include <algorithm>
 #include <chrono>
@@ -82,11 +83,20 @@ SessionDelegate::SessionDelegate(const SessionRowModel &model, const SessionCont
         m_widest.reset();
         m_stripes.clear();
         m_lines.clear();
+        m_equalHeight.reset();
         for (PillsStart &start : m_pillsStart)
             start.isMeasured = false;
     });
     // A view can ask for a height while the rows change.
-    const auto forgetLines = [this] { m_lines.clear(); };
+    const auto forgetLines = [this] {
+        m_lines.clear();
+        m_equalHeight.reset();
+    };
+    const auto forgetHeight = [this] { m_equalHeight.reset(); };
+    connect(&model, &QAbstractItemModel::dataChanged, this, forgetHeight);
+    connect(&model, &QAbstractItemModel::rowsInserted, this, forgetHeight);
+    connect(&model, &QAbstractItemModel::rowsRemoved, this, forgetHeight);
+    connect(&model, &QAbstractItemModel::modelReset, this, forgetHeight);
     connect(&model, &RowModel::aboutToUpdate, this, forgetLines);
     connect(&model, &SessionRowModel::lookChanged, this, [this, forgetLines] {
         forgetLines();
@@ -176,6 +186,21 @@ QColor colorOfGroup(const SessionRow &group, const GroupColors &colors)
     }
 }
 
+std::optional<PillFace> iconOfGroup(const SessionRow &group, const PillLooks &looks)
+{
+    PillFace face;
+    if (group.icon)
+        face.chosenIcon = *group.icon;
+    else if (isPillLevel(group.level) && !group.value.isEmpty())
+        face = FieldPills::faceOf({group.level, group.value}, looks);
+    if (iconlibrary::find(face.chosenIcon) || !iconlibrary::imageOf(face.chosenIcon).isNull())
+        return face;
+    if (group.level != GroupLevel::Agent || group.value.isEmpty() ||
+        face.icon == icons::Icon::Agent)
+        return std::nullopt;
+    return face;
+}
+
 QColor SessionDelegate::tintOf(const SessionRow &row) const
 {
     const GroupColors &colors = m_context.groupColors();
@@ -223,7 +248,30 @@ int SessionDelegate::heightOf(const QModelIndex &index, int viewWidth, const Row
         return 0;
     if (row->isGroup)
         return style.lineHeight() + 2 * kPadding;
-    return sessionlines::heightOf(linesOf(*row, viewWidth < kWideFrom), m_model.rowsLook(), style);
+    return sessionHeight(*row, viewWidth < kWideFrom, style);
+}
+
+int SessionDelegate::sessionHeight(const SessionRow &row, bool isNarrow,
+                                   const RowStyle &style) const
+{
+    const RowsLook &look = m_model.rowsLook();
+    const int own = sessionlines::heightOf(linesOf(row, isNarrow), look, style);
+    return look.equalHeights ? std::max(own, equalHeight(isNarrow, style)) : own;
+}
+
+int SessionDelegate::equalHeight(bool isNarrow, const RowStyle &style) const
+{
+    const QFont &font = style.font(Look::Small);
+    if (!m_equalHeight || m_equalHeight->isNarrow != isNarrow || m_equalHeight->font != font) {
+        int highest = 0;
+        for (const SessionRow &row : m_model.rows()) {
+            if (row.session)
+                highest = std::max(highest, sessionlines::heightWithoutBranches(
+                                                linesOf(row, isNarrow), m_model.rowsLook(), style));
+        }
+        m_equalHeight = {font, isNarrow, highest};
+    }
+    return m_equalHeight->height;
 }
 
 const std::vector<SessionLine> &SessionDelegate::linesOf(const SessionRow &row, bool isNarrow) const
@@ -355,14 +403,16 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
     // One that is set aside, or left out by its level, has no edge of its own: it is not to stand
     // out. Nor does a pull request, of one that is dimmed.
     const bool needsMe = !session.isLeftOut();
-    if ((session.state == SessionState::Error && needsMe) ||
+    if (!m_model.rowsLook().edges)
+        drawing.edge = QColor(); // the badges say it too
+    else if ((session.state == SessionState::Error && needsMe) ||
         (SessionParts::isBlocked(session) && !session.isApart()))
         drawing.edge = rowcolors::bad;
     else if (session.state == SessionState::NeedsInput && needsMe)
         drawing.edge = session.mayNeedInput() ? rowcolors::guess : rowcolors::attention;
 
+    drawing.height = sessionHeight(row, isNarrow, style); // the lines start at the top of it
     const std::vector<SessionLine> &lines = linesOf(row, isNarrow);
-    drawing.height = sessionlines::heightOf(lines, m_model.rowsLook(), style);
     int top = sessionlines::paddingOf(m_model.rowsLook());
     const auto next = [&](const SessionLine &line) {
         const int height = sessionlines::heightOf(line, style);

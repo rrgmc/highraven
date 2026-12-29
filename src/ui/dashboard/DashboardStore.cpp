@@ -253,9 +253,11 @@ void DashboardStore::setPanel(const QString &dashboard, const Panel &panel)
         if (stored.id != panel.id)
             return;
         isChanged |= stored.title != panel.title || stored.color != panel.color ||
+                     stored.hidesHeader != panel.hidesHeader ||
                      stored.settings != panel.settings;
         stored.title = panel.title;
         stored.color = panel.color;
+        stored.hidesHeader = panel.hidesHeader;
         stored.settings = panel.settings;
     });
     if (!isChanged)

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "protocol/PillLook.h"
 #include "ui/data/GroupColors.h"
 #include "ui/data/PanelSettings.h"
 #include "ui/data/SessionCounts.h"
@@ -21,7 +22,7 @@ public:
     // The groups have the colors, and the levels of attention the names, that they have there.
     explicit CountsPreview(const CollectorData &collector, QWidget *parent = nullptr);
 
-    void showCounts(const QList<GroupLevel> &group, CountsView view, bool centered);
+    void showCounts(const SessionCountsSettings &settings);
 
 private:
     const Time m_now = currentTime();
@@ -29,6 +30,7 @@ private:
     QHash<QString, SessionPointer> m_sessions;
     Categories m_categories; // for their order
     GroupColors m_colors;
+    PillLooks m_looks; // for some of what is invented, so that the icons can be seen
     CountedGroups m_groups;
     CountsBoard *m_board = nullptr;
 };

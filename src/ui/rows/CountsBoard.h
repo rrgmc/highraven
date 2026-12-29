@@ -17,6 +17,7 @@ namespace highraven
 
 class CountItem;
 class GroupColors;
+class PillLooks;
 struct CountedGroups;
 
 // The groups of a panel with their counts, in one of the CountsViews (docs/design.md, "Session
@@ -40,6 +41,7 @@ public:
         SessionRow group;
         QStringList around; // the names of the groups that it is in, outermost first
         QRect rect;
+        std::optional<PillFace> icon; // before its name, for a group that has one
     };
     struct Arranged {
         std::vector<Placed> items;
@@ -49,18 +51,22 @@ public:
         QSize size;
     };
 
-    // Both have to outlive it.
-    CountsBoard(const CountedGroups &groups, const GroupColors &colors, QWidget *parent = nullptr);
+    // All have to outlive it.
+    CountsBoard(const CountedGroups &groups, const GroupColors &colors, const PillLooks &looks,
+                QWidget *parent = nullptr);
 
     void setView(CountsView view);
     // The text in the boxes, which is at the left otherwise.
     void setCentered(bool centered);
+    // Before the names of the groups that have one.
+    void setIcons(bool icons);
     CountsView view() const { return m_view; }
     bool isCentered() const { return m_isCentered; }
+    bool hasIcons() const { return m_hasIcons; }
     // Whether a click on a name or a box is told, and the tooltips say what it does.
     void setClickable(bool clickable);
     bool isClickable() const { return m_isClickable; }
-    // The counts, or the colors of the groups, have changed.
+    // The counts, or the colors or the icons of the groups, have changed.
     void showAgain();
 
     const Arranged &arranged() const { return m_arranged; }
@@ -84,8 +90,10 @@ private:
 
     const CountedGroups &m_groups;
     const GroupColors &m_colors;
+    const PillLooks &m_looks;
     CountsView m_view = CountsView::Boxes;
     bool m_isCentered = false;
+    bool m_hasIcons = false;
     bool m_isClickable = false;
     mutable std::optional<RowStyle> m_style;
     Arranged m_arranged;

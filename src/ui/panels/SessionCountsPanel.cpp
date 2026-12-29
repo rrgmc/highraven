@@ -18,7 +18,8 @@ using namespace Qt::StringLiterals;
 SessionCountsPanel::SessionCountsPanel(const PanelServices &services, QWidget *parent)
     : DataPanel(services, parent), m_counts(new SessionCounts(services.data, this))
 {
-    m_board = new CountsBoard(m_counts->groups(), services.data.groupColors(), this);
+    m_board = new CountsBoard(m_counts->groups(), services.data.groupColors(),
+                              services.data.looks(), this);
     m_board->setObjectName(u"countsBoard"_s);
     m_board->setAccessibleName(tr("Session counts"));
     setList(m_board);
@@ -29,6 +30,7 @@ SessionCountsPanel::SessionCountsPanel(const PanelServices &services, QWidget *p
         emit countsChanged();
     });
     connect(&services.data, &CollectorData::groupColorsChanged, m_board, &CountsBoard::showAgain);
+    connect(&services.data, &CollectorData::looksChanged, m_board, &CountsBoard::showAgain);
     m_board->setClickable(true);
     connect(m_board, &CountsBoard::clicked, this,
             [this](const SessionRow &group, const QColor &color) {
@@ -48,6 +50,7 @@ void SessionCountsPanel::setSettings(const QJsonObject &settings)
     m_settings = SessionCountsSettings::fromJson(settings);
     m_board->setView(m_settings.view);
     m_board->setCentered(m_settings.centered);
+    m_board->setIcons(m_settings.groupIcons);
     m_counts->setGroup(m_settings.group);
     takeFilter();
 }

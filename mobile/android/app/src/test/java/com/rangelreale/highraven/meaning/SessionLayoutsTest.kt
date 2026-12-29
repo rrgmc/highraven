@@ -87,7 +87,7 @@ class SessionLayoutsTest {
     fun whatIsNotKnownIsKept() {
         val stored = json(
             """
-            {"version": 1, "default": "loud", "later": 2, "rows": {"highlight": "stays", "spacing": "none", "stripes": true, "font": 3}, "layouts": [
+            {"version": 1, "default": "loud", "later": 2, "rows": {"highlight": "stays", "spacing": "none", "stripes": true, "edges": true, "font": 3}, "layouts": [
               {"id": "a", "name": "Mine", "later": [1], "choices": {"title": "below", "pulls": "mine", "summary": false}}]}
             """,
         )
@@ -121,7 +121,7 @@ class SessionLayoutsTest {
         )
         assertEquals(listOf("a" to "Calm 2", "b" to "Layout"), layouts.own.map { it.id to it.name })
         assertEquals("full", layouts.defaultId)
-        assertEquals(json("""{"version": 1, "default": "full", "rows": {"highlight": "off", "spacing": "tight", "stripes": false}, "layouts": []}"""), SessionLayouts().toJson())
+        assertEquals(json("""{"version": 1, "default": "full", "rows": {"highlight": "off", "spacing": "tight", "stripes": false, "edges": true}, "layouts": []}"""), SessionLayouts().toJson())
     }
 
     /** Beside the layouts, and for all of them. */
@@ -133,9 +133,9 @@ class SessionLayoutsTest {
         assertEquals(RowsLook(spacing = RowsLook.Spacing.Wide), layouts.rows)
         fun written(all: SessionLayouts) = all.toJson().obj("rows")
         val striped = layouts.copy(rows = layouts.rows.copy(stripes = true))
-        assertEquals(json("""{"highlight": "blinks", "spacing": "wide", "font": 3, "stripes": true}"""), written(striped))
+        assertEquals(json("""{"highlight": "blinks", "spacing": "wide", "font": 3, "stripes": true, "edges": true}"""), written(striped))
         val chosen = striped.copy(rows = striped.rows.copy(highlight = RowsLook.Highlighted.Stays))
-        assertEquals(json("""{"highlight": "stays", "spacing": "wide", "font": 3, "stripes": true}"""), written(chosen))
+        assertEquals(json("""{"highlight": "stays", "spacing": "wide", "font": 3, "stripes": true, "edges": true}"""), written(chosen))
         assertEquals(chosen.rows, SessionLayouts.fromJson(chosen.toJson()).rows)
         // What is done to a layout leaves them alone.
         assertEquals(chosen.rows, chosen.added("a", "Mine", noSummary).withLook("full", noSummary).reset("full").without("a").rows)

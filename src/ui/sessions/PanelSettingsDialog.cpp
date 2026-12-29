@@ -332,18 +332,33 @@ void PanelSettingsDialog::addCountsView(CardForm *form)
                            m_countsSettings.centered);
     m_centered->setToolTip(tr("Off, it is at the left. The numbers of a table are always "
                               "centered."));
+    m_groupIcons = addSwitch(form, tr("Show the icons of the groups"), u"groupIcons"_s,
+                             m_countsSettings.groupIcons);
+    m_groupIcons->setToolTip(tr("Before the name of a group, the icon that you chose for its pill "
+                                "with Customize Pills..., or the logo of an agent. A group "
+                                "without one has only its name."));
     m_countsPreview = new CountsPreview(m_collector, form->parentWidget());
     connect(m_group, &GroupEditor::changed, this, &PanelSettingsDialog::showCountsPreview);
     connect(m_countsView, &QComboBox::currentIndexChanged, this,
             &PanelSettingsDialog::showCountsPreview);
     connect(m_centered, &QCheckBox::toggled, this, &PanelSettingsDialog::showCountsPreview);
+    connect(m_groupIcons, &QCheckBox::toggled, this, &PanelSettingsDialog::showCountsPreview);
     showCountsPreview();
 }
 
 void PanelSettingsDialog::showCountsPreview()
 {
-    m_countsPreview->showCounts(m_group->group(), CountsView(m_countsView->currentData().toInt()),
-                                m_centered->isChecked());
+    SessionCountsSettings shown;
+    takeCountsViewInto(shown);
+    m_countsPreview->showCounts(shown);
+}
+
+void PanelSettingsDialog::takeCountsViewInto(SessionCountsSettings &settings) const
+{
+    settings.group = m_group->group();
+    settings.view = CountsView(m_countsView->currentData().toInt());
+    settings.centered = m_centered->isChecked();
+    settings.groupIcons = m_groupIcons->isChecked();
 }
 
 // What the lines say, or how the groups show.
@@ -602,11 +617,8 @@ SessionCountsSettings PanelSettingsDialog::countsSettings() const
 {
     SessionCountsSettings settings = m_countsSettings;
     takeFilterInto(settings);
-    if (m_countsView) {
-        settings.group = m_group->group();
-        settings.view = CountsView(m_countsView->currentData().toInt());
-        settings.centered = m_centered->isChecked();
-    }
+    if (m_countsView)
+        takeCountsViewInto(settings);
     return settings;
 }
 

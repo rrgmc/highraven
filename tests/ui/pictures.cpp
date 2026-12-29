@@ -54,6 +54,7 @@
 #include "ui/dashboard/DetachedWindow.h"
 #include "ui/dashboard/PanelTypeList.h"
 #include "ui/data/TimelineModel.h"
+#include "ui/layout/CellFrame.h"
 #include "ui/layout/DragMime.h"
 #include "ui/layout/LayoutView.h"
 #include "ui/layout/LockState.h"
@@ -694,6 +695,9 @@ struct Pictures {
         server.board->setForges(nullptr);
         window.resize(1500, 900);
         take(window, "sessions-wide");
+        testing::useRows(panels.data, {.edges = false, .equalHeights = true});
+        take(window, "sessions-equal-heights");
+        testing::useRows(panels.data, {});
         quickFilters(window, panels);
         {
             const std::unique_ptr<PanelWidget> told(
@@ -1054,7 +1058,47 @@ struct Pictures {
             panel->resize(900, 260);
             take(*panel, QStringLiteral("counts-%1-centered").arg(toText(view)));
         }
+        server.board->setLook({"project", "example/shop", {.icon = "lucide:store", .text = {}}});
+        wait([&] { return !panels.data.looks().isEmpty(); });
+        for (const CountsView view : kCountsViews) {
+            for (const auto &[group, name] : {std::pair{QJsonArray{"project"}, "project"},
+                                              std::pair{QJsonArray{"agent", "project"}, "agent"}}) {
+                panel->setSettings({{"view", toText(view)},
+                                    {"group", group},
+                                    {"centered", view == CountsView::Boxes},
+                                    {"group_icons", true}});
+                take(*panel, QStringLiteral("counts-%1-icons-%2").arg(toText(view), name));
+            }
+        }
+        server.board->setLook({"project", "example/shop", {}});
+        wait([&] { return panels.data.looks().isEmpty(); });
         panel->hide();
+
+        // In their cells: with a name, without one, and with the title bar hidden and over it.
+        const PanelType &type = panels.registry.type("counts");
+        QWidget cells;
+        auto *column = new QVBoxLayout(&cells);
+        QList<CellFrame *> frames;
+        for (const char *name : {"Projects", "", "Hidden", "Over the panel"}) {
+            auto *frame = new CellFrame(&cells);
+            PanelWidget *counts = type.createWidget(frame);
+            counts->setSettings({{"group", QJsonArray{"project"}}, {"centered", true}});
+            frame->setType(type.id(), type.name(), type.icon());
+            frame->setTitle(QString::fromLatin1(name), true);
+            frame->setBody(counts);
+            frame->setHeaderWidget(counts->headerWidget());
+            frame->setCounts(counts->counts());
+            frame->setMaximizeButtonVisible(true);
+            frame->setHeaderHidden(frames.size() >= 2);
+            column->addWidget(frame);
+            frames << frame;
+        }
+        cells.resize(600, 520);
+        cells.show();
+        settle();
+        QTest::mousePress(frames.last()->findChild<QWidget *>("headerEdge"), Qt::LeftButton);
+        take(cells, "counts-title-bars");
+        cells.hide();
 
         // The rows that flash after a click on a box, at their strongest.
         const std::unique_ptr<PanelWidget> list(
