@@ -1,5 +1,6 @@
 #include "ui/dashboard/Dashboard.h"
 
+#include "ui/data/OldSettings.h"
 #include "ui/data/PanelSettings.h"
 
 #include <QColor>
@@ -85,7 +86,7 @@ std::optional<Dashboard> dashboardFromJson(const QByteArray &json, QString *erro
     if (color.isValid())
         dashboard.color = color.name();
     dashboard.order = object.value(OrderKey).toInt();
-    dashboard.filter = object.value(FilterKey).toObject();
+    dashboard.filter = withOneStatus(object.value(FilterKey).toObject());
     dashboard.layout = layout::normalize(layoutFromJson(object.value(LayoutKey).toObject()));
     dashboard.extra = object;
     for (const QString &key :
@@ -97,6 +98,7 @@ std::optional<Dashboard> dashboardFromJson(const QByteArray &json, QString *erro
         if (panel.id.isEmpty() || seen.contains(panel.id))
             panel.id = newId();
         seen.insert(panel.id);
+        panel.settings = panelWithOneStatus(panel.settings);
     });
     return dashboard;
 }

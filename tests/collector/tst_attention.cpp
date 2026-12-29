@@ -207,11 +207,11 @@ void AttentionTest::isSaidOfTheSession()
     QCOMPARE(said->level, kMuted);
     QCOMPARE(said->note, u"Waits for the vendor"_s);
     QCOMPARE(said->since, kNoon + 1min);
-    QVERIFY(said->dimmed && !said->counts);
+    QVERIFY(said->dimmed && said->held && !said->counts);
     // Also in the list.
     QCOMPARE(board->sessions(false).first().attention->level, kMuted);
     set(board, s, kOnHold);
-    QVERIFY(!sessionOf(board, s).attention->dimmed);
+    QVERIFY(!sessionOf(board, s).attention->dimmed && sessionOf(board, s).attention->held);
     QCOMPARE(sessionOf(board, s).attention->note, QString()); // that was of the other level
     set(board, s, kNormal);
     QVERIFY(!sessionOf(board, s).attention);

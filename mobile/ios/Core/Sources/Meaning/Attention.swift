@@ -15,6 +15,8 @@ public struct SessionAttention: Hashable, Sendable {
     public var counts: Bool
     /// How its line is drawn.
     public var isDimmed: Bool
+    /// The level puts the session off, so a list can have it last.
+    public var isHeld: Bool
 
     /// The start of what was typed that fits in a note. A character of Unicode counts as one, as at the
     /// collector, so an emoji of several is kept as a whole or not at all.
@@ -27,12 +29,16 @@ public struct SessionAttention: Hashable, Sendable {
     /// The note that comes of what was typed: one line, as the collector keeps it.
     public static func note(of typed: String) -> String { fitting(oneLine(withoutControls(typed))) }
 
-    public init(level: String, note: String = "", since: Instant? = nil, counts: Bool = false, isDimmed: Bool = false) {
+    public init(
+        level: String, note: String = "", since: Instant? = nil, counts: Bool = false, isDimmed: Bool = false,
+        isHeld: Bool = false
+    ) {
         self.level = level
         self.note = note
         self.since = since
         self.counts = counts
         self.isDimmed = isDimmed
+        self.isHeld = isHeld
     }
 
     public init(json: JSONObject) {
@@ -41,6 +47,7 @@ public struct SessionAttention: Hashable, Sendable {
         since = json.time("since")
         counts = json.flag("counts")
         isDimmed = json.flag("dimmed")
+        isHeld = json.flag("held")
     }
 
     public var json: JSONObject {
@@ -48,6 +55,7 @@ public struct SessionAttention: Hashable, Sendable {
         var json: JSONObject = ["level": .text(level), "counts": .bool(counts), "dimmed": .bool(isDimmed)]
         json.say("note", note)
         json.say("since", since)
+        if isHeld { json["held"] = .bool(true) }
         return json
     }
 }

@@ -21,6 +21,7 @@ namespace highraven
 {
 
 class CardForm;
+class ChoiceBar;
 class CollectorData;
 class ColorChooser;
 class CountsPreview;
@@ -104,13 +105,14 @@ private:
     QCheckBox *m_ignoresDashboard = nullptr;
     GroupEditor *m_group = nullptr;
     QComboBox *m_order = nullptr;
-    QComboBox *m_groupView = nullptr;
+    ChoiceBar *m_groupView = nullptr;
     QComboBox *m_countsView = nullptr;
     QCheckBox *m_centered = nullptr;
     CountsPreview *m_countsPreview = nullptr;
     QCheckBox *m_groupIcons = nullptr;
     QCheckBox *m_needsInputFirst = nullptr;
     QCheckBox *m_favoritesFirst = nullptr;
+    QCheckBox *m_heldLast = nullptr;
     QComboBox *m_direction = nullptr; // of an order that can go both ways
     QComboBox *m_thenBy = nullptr;    // of the others, with its own direction
     QComboBox *m_thenDirection = nullptr;

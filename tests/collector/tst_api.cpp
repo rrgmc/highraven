@@ -2114,7 +2114,8 @@ void ApiTest::setsALevel()
                           {"note"_L1, "The vendor"_L1},
                           {"since"_L1, timeToText(server.board.time())},
                           {"counts"_L1, false},
-                          {"dimmed"_L1, true}}));
+                          {"dimmed"_L1, true},
+                          {"held"_L1, true}}));
     QCOMPARE(put({{"level"_L1, "on_hold"_L1}}), 204);
     QCOMPARE(session()["status"_L1]["kind"_L1].toString(), u"set_aside"_s);
     QCOMPARE(put({{"level"_L1, "normal"_L1}}), 204);

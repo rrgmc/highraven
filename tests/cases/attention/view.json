@@ -764,6 +764,104 @@
           {"group": "project", "value": "example/site", "label": "site", "path": "project=example%2Fsite", "count": 2, "list": ["working-favorite", "ongoing"]}
         ]
       }
+    },
+    {
+      "name": "held last: after the ended ones",
+      "why": "The level says that it puts a session off, whatever it is called. One that asks something new is back in its place, and a favorite is no exception.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "attention": {
+          "levels": [
+            {"id": "urgent", "name": "Urgent", "about": "Always notifies.", "icon": "lucide:bell-ring"},
+            {"id": "normal", "name": "Normal", "about": "As the settings say.", "icon": "lucide:bell", "default": true},
+            {"id": "later", "name": "Later", "about": "Only what is new counts.", "icon": "lucide:circle-pause"},
+            {"id": "muted", "name": "Muted", "about": "Never counts.", "icon": "lucide:bell-off"}
+          ],
+          "switches": [
+            {"id": "favorite", "name": "Favorite", "about": "Easy to find.", "icon": "lucide:star"}
+          ]
+        },
+        "settings": {"group": [], "needs_input_first": true, "favorites_first": true, "held_last": true, "order": "last_activity"},
+        "sessions": [
+          {"id": "asks", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:50:00.000Z"},
+          {"id": "urgent", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:49:00.000Z", "attention": {"level": "urgent", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": false}},
+          {"id": "working", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:52:00.000Z"},
+          {"id": "later", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:58:00.000Z", "attention": {"level": "later", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": false, "held": true}},
+          {"id": "later-asks-anew", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:51:00.000Z", "attention": {"level": "later", "since": "2026-12-06T12:00:00.000Z", "counts": true, "dimmed": false, "held": true}},
+          {"id": "later-favorite", "state": "ended", "project": "example/shop", "last_event_at": "2026-12-18T11:57:00.000Z", "attention": {"level": "later", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": false, "held": true}, "switches": ["favorite"]},
+          {"id": "muted", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:59:00.000Z", "attention": {"level": "muted", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": true, "held": true}},
+          {"id": "ended", "state": "ended", "project": "example/shop", "last_event_at": "2026-12-18T11:56:00.000Z"}
+        ]
+      },
+      "expected": {
+        "count": 8,
+        "needs_input": 2,
+        "list": ["later-asks-anew", "asks", "working", "urgent", "ended", "later", "later-favorite", "muted"]
+      }
+    },
+    {
+      "name": "held last: not chosen",
+      "why": "It is off at first. Then only one that is out of my way has a place of its own.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "attention": {
+          "levels": [
+            {"id": "urgent", "name": "Urgent", "about": "Always notifies.", "icon": "lucide:bell-ring"},
+            {"id": "normal", "name": "Normal", "about": "As the settings say.", "icon": "lucide:bell", "default": true},
+            {"id": "later", "name": "Later", "about": "Only what is new counts.", "icon": "lucide:circle-pause"},
+            {"id": "muted", "name": "Muted", "about": "Never counts.", "icon": "lucide:bell-off"}
+          ],
+          "switches": [
+            {"id": "favorite", "name": "Favorite", "about": "Easy to find.", "icon": "lucide:star"}
+          ]
+        },
+        "settings": {"group": [], "needs_input_first": true, "favorites_first": true, "order": "last_activity"},
+        "sessions": [
+          {"id": "asks", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:50:00.000Z"},
+          {"id": "urgent", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:49:00.000Z", "attention": {"level": "urgent", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": false}},
+          {"id": "working", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:52:00.000Z"},
+          {"id": "later", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:58:00.000Z", "attention": {"level": "later", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": false, "held": true}},
+          {"id": "later-asks-anew", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:51:00.000Z", "attention": {"level": "later", "since": "2026-12-06T12:00:00.000Z", "counts": true, "dimmed": false, "held": true}},
+          {"id": "later-favorite", "state": "ended", "project": "example/shop", "last_event_at": "2026-12-18T11:57:00.000Z", "attention": {"level": "later", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": false, "held": true}, "switches": ["favorite"]},
+          {"id": "muted", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:59:00.000Z", "attention": {"level": "muted", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": true, "held": true}},
+          {"id": "ended", "state": "ended", "project": "example/shop", "last_event_at": "2026-12-18T11:56:00.000Z"}
+        ]
+      },
+      "expected": {
+        "count": 8,
+        "needs_input": 2,
+        "list": ["later-asks-anew", "asks", "later-favorite", "later", "working", "urgent", "muted", "ended"]
+      }
+    },
+    {
+      "name": "held last: from a collector that does not say it",
+      "why": "Then only one that is out of my way counts as put off. Turning the order round never puts it first.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "attention": {
+          "levels": [
+            {"id": "urgent", "name": "Urgent", "about": "Always notifies.", "icon": "lucide:bell-ring"},
+            {"id": "normal", "name": "Normal", "about": "As the settings say.", "icon": "lucide:bell", "default": true},
+            {"id": "later", "name": "Later", "about": "Only what is new counts.", "icon": "lucide:circle-pause"},
+            {"id": "muted", "name": "Muted", "about": "Never counts.", "icon": "lucide:bell-off"}
+          ],
+          "switches": [
+            {"id": "favorite", "name": "Favorite", "about": "Easy to find.", "icon": "lucide:star"}
+          ]
+        },
+        "settings": {"group": [], "needs_input_first": true, "held_last": true, "order": "last_activity", "reversed": true},
+        "sessions": [
+          {"id": "working", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:52:00.000Z"},
+          {"id": "later", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:58:00.000Z", "attention": {"level": "later", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": false}},
+          {"id": "muted", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:59:00.000Z", "attention": {"level": "muted", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": true}},
+          {"id": "ended", "state": "ended", "project": "example/shop", "last_event_at": "2026-12-18T11:56:00.000Z"}
+        ]
+      },
+      "expected": {
+        "count": 4,
+        "needs_input": 0,
+        "list": ["working", "later", "ended", "muted"]
+      }
     }
   ]
 }

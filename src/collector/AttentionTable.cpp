@@ -86,6 +86,7 @@ AttentionTable AttentionTable::builtIn()
          .counts = Counts::New,
          .open = Open::SetAside,
          .isKept = true,
+         .isHeld = true,
          .ends = Ends::Prompt},
         {.choice = {.id = u"muted"_s,
                     .name = u"Muted"_s,
@@ -101,6 +102,7 @@ AttentionTable AttentionTable::builtIn()
          .open = Open::LeftOut,
          .isDimmed = true,
          .isKept = true,
+         .isHeld = true,
          .hidesNews = true,
          .ends = Ends::Prompt},
     };

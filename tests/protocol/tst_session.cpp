@@ -112,7 +112,7 @@ void SessionTest::sessionsGoBothWays()
         "compacted_at":"2026-12-18T10:29:50.000Z",
         "unreadable":["tokens"],"wait":"e1",
         "attention":{"level":"on_hold","note":"The vendor","since":"2026-12-18T10:28:00.000Z",
-                     "counts":false,"dimmed":false},"switches":["ongoing"],
+                     "counts":false,"dimmed":false,"held":true},"switches":["ongoing"],
         "unseen_since":"2026-12-18T10:26:00.000Z",
         "stuck":true,"stale":true,"archived":true,
         "category":{"id":3,"name":"Work","colour":"#0d6efd","source":"project"},

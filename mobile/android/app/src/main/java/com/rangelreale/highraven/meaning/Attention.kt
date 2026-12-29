@@ -22,6 +22,8 @@ data class SessionAttention(
     val counts: Boolean = false,
     /** Whether its row is drawn faded. */
     val dimmed: Boolean = false,
+    /** Whether the level puts the session off, so that a list can have it last. */
+    val held: Boolean = false,
 ) {
     fun toJson(): JsonObject = buildJsonObject {
         put("level", JsonPrimitive(level))
@@ -29,6 +31,7 @@ data class SessionAttention(
         say("since", since)
         put("counts", JsonPrimitive(counts))
         put("dimmed", JsonPrimitive(dimmed))
+        say("held", held)
     }
 
     companion object {
@@ -41,6 +44,7 @@ data class SessionAttention(
             json.time("since"),
             json.flag("counts"),
             json.flag("dimmed"),
+            json.flag("held"),
         )
     }
 }
@@ -103,5 +107,11 @@ val Session.isLeftOut: Boolean get() = isSetAside || attention?.counts == false
 
 /** It is out of my way: after the others, and in a group of its level where they go by status. */
 val Session.isApart: Boolean get() = attention != null && attention.dimmed && !attention.counts
+
+/**
+ * Its level puts it off, as On Hold and Muted do, and it asked nothing new that counts. A collector
+ * from before [SessionAttention.held] says it only of those that are apart.
+ */
+val Session.isPutOff: Boolean get() = attention != null && (attention.held || attention.dimmed) && !attention.counts
 
 internal val Session.isFavorite: Boolean get() = FAVORITE_SWITCH in switches

@@ -134,6 +134,10 @@ struct SessionListSettings {
     // One that is out of my way stays after the others. Written only when they do:
     // {"favorites_first": true}.
     bool favoritesFirst = false;
+    // Those that their level puts off (Session::isPutOff()) go after all others, also after the
+    // ended ones. Without it only those that are out of my way do, and before the ended ones where
+    // what needs input is first. Written only when they do: {"held_last": true}.
+    bool heldLast = false;
     SessionOrder order = SessionOrder::LastActivity;
     // The other way than the order's own: the oldest first, or Z to A. Kept when the order cannot
     // go the other way, and only counts with one that can.

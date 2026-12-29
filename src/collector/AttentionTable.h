@@ -47,6 +47,7 @@ struct AttentionLevel {
     Open open = Open::Counts;
     bool isDimmed = false;
     bool isKept = false;    // on the board, whatever the clocks say
+    bool isHeld = false;    // puts the session off (SessionAttention::held)
     bool hidesNews = false; // no mark of what I have not seen (Session::unseenSince)
     Ends ends = Ends::Never;
 

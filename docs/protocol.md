@@ -892,12 +892,13 @@ How much a session may disturb me ([collector.md](collector.md#attention)). It h
 
 ```json
 {"attention": {"level": "on_hold", "note": "The vendor", "since": "2026-12-18T12:00:00.000Z",
-               "counts": false, "dimmed": false},
+               "counts": false, "dimmed": false, "held": true},
  "switches": ["ongoing", "favorite"]}
 ```
 
 - **`attention` is left out** for the default level, and once a level has ended. `note` is left out when it is empty, and `switches` when none is on.
 - **`counts`** says whether what the session waits for now [depends on me](#status). It is `false` too while it waits for nothing. **`dimmed`** says how its line is drawn. So an app counts and draws a session rightly also with a level that it does not know.
+- **`held`** is `true` when the level puts the session off, as On Hold and Muted do, and left out otherwise. It belongs to the level, so it stays while the session asks something new. A session list [can put these last](design.md#panel-types), for as long as `counts` is `false`. `counts` alone does not say it, as it is `false` also for a session with Priority that waits for nothing.
 - **What a switch changes of the status** is in [`status`](#status) already.
 - **Out of my way** is a session with `dimmed: true` and `counts: false`. The apps put it after the others, and in a group of its level where they group by status. No field says it, as it follows from the two: a level that dims a session but lets a question count gives it back to the group of its status for as long as it asks.
 - **In a filter,** `attention` has the IDs of levels, with an empty text for the default one, and `switches` those of switches, of which one that is on is enough. A filter that asks only for what needs me leaves out a session with `counts: false`, as it does [one that is set aside](#setting-a-session-aside).
