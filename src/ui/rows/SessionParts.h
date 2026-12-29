@@ -215,11 +215,9 @@ public:
     static QString aboutReport(const Session &session, Time now);
     // Of one that stopped before its list was done: how far it came.
     static std::optional<Tag> unfinishedTag(const Session &session, Time now);
-    // The same as a bar and a count, in gray, as nothing goes on, with the least time left by the
-    // checks of its pull requests, which do go on.
+    // The same as a bar and a count, in gray, as nothing goes on. The checks of its pull requests
+    // do, so it has the least time left by them.
     static std::optional<ShownProgress> unfinishedProgress(const Session &session, Time now);
-    // Only that time, for a session that says nothing of how far it is.
-    static std::optional<ShownProgress> checksProgress(const Session &session, Time now);
     // In place of the line of its progress: "4/6" or "~60%". None when it has no number.
     static std::optional<Tag> progressTag(const Session &session, Time now);
     // "Updated 3 h ago": when the agent last changed its list. Empty when that is not known.

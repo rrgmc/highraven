@@ -1,1 +1,1 @@
-- The session list shows the time left of the checks of a pull request, such as ">28 min", for each session that has no better one, also while it follows them in the background. This is in the column of the layouts that show the progress as **Bar and numbers, without text**.
+- A session that stopped before its list of tasks was done, such as one that follows CI in the background, has the time left of the checks of its pull request beside its gray bar, such as ">28 min". This is in the session layouts that show the progress as **Bar and numbers, without text**.

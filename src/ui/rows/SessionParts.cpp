@@ -1751,19 +1751,11 @@ QString leastLeft(std::chrono::seconds left)
         .arg(texts::duration(left.count()));
 }
 
-// Without a time of its own it takes at least as long as the checks of its pull requests, which go
-// on whatever the session does.
-void addChecksLeft(ShownProgress &shown, const Session &session, Time now)
-{
-    shown.left = session.checksLeft(now);
-    shown.isLeftAtLeast = shown.left.has_value();
-}
-
 // Of all that its line of progress is made from.
 QString progressToolTip(const Session &session, const ShownProgress &shown, Time now)
 {
     QStringList parts;
-    if (shown.hasTasks() && !session.tasks.isEmpty())
+    if (shown.hasTasks())
         parts << tasksToolTip(session, now);
     if (shown.hasReport())
         parts << reportToolTip(session, now);
@@ -2013,17 +2005,10 @@ std::optional<ShownProgress> SessionParts::unfinishedProgress(const Session &ses
         return std::nullopt;
     ShownProgress shown = session.tasksProgress();
     shown.isOld = true;
-    addChecksLeft(shown, session, now);
+    // The checks go on whatever the session does.
+    shown.left = session.checksLeft(now);
+    shown.isLeftAtLeast = shown.left.has_value();
     return shown;
-}
-
-std::optional<ShownProgress> SessionParts::checksProgress(const Session &session, Time now)
-{
-    if (session.state == SessionState::Ended)
-        return std::nullopt;
-    ShownProgress shown;
-    addChecksLeft(shown, session, now);
-    return shown.left ? std::optional(shown) : std::nullopt;
 }
 
 std::optional<SessionParts::Tag> SessionParts::progressTag(const Session &session, Time now)

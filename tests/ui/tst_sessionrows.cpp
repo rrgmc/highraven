@@ -1849,8 +1849,8 @@ private slots:
         QCOMPARE(bar("First").rect, QRect());
     }
 
-    // The checks of a pull request go on whatever the session does, so the column has their time
-    // where nothing better is known.
+    // The checks of a pull request go on whatever the session does, so the gray bar of one that
+    // stopped has their time where nothing better is known.
     void checksLeftInTheColumn()
     {
         using Status = Task::Status;
@@ -1901,12 +1901,9 @@ private slots:
                  qPrintable(beside->toolTip));
         QCOMPARE(text("0/2")->look, Look::SmallFaint);
 
-        // Without a list there is only the time.
+        // Without a list there is nothing in the column, and the title has its room.
         const QList<Task> tasks = std::exchange(session.tasks, {});
-        const auto alone = text(">28 min");
-        QVERIFY(alone);
-        QCOMPARE(alone->rect.top(), beside->rect.top());
-        QCOMPARE(alone->toolTip, why);
+        QVERIFY(!text(">28 min"));
         session.tasks = tasks;
 
         // The session's own word is better.
