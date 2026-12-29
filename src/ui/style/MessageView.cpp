@@ -1,5 +1,7 @@
 #include "ui/style/MessageView.h"
 
+#include "dialogs/FrameColor.h"
+
 #include <QLabel>
 #include <QPainter>
 #include <QVBoxLayout>
@@ -30,7 +32,12 @@ protected:
     {
         QPainter painter(this);
         painter.setOpacity(0.6);
-        m_icon.paint(&painter, rect());
+        // On a color of the user's, the system's may not show.
+        const QIcon icon = framecolor::isFramed(this)
+                               ? framecolor::readableIcon(m_icon, QSize(iconSize, iconSize),
+                                                          devicePixelRatioF(), palette())
+                               : m_icon;
+        icon.paint(&painter, rect());
     }
 
 private:

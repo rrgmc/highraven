@@ -2,6 +2,8 @@
 // and adapted. Copyright (c) 2026 Rangel Reale, MIT license: licenses/mirante-core.txt
 #include "ui/layout/LayoutTree.h"
 
+#include "dialogs/FrameColor.h"
+
 #include <QColor>
 #include <QJsonArray>
 #include <QJsonValue>
@@ -25,6 +27,7 @@ const QString TabsKey = QStringLiteral("tabs");
 const QString TitleKey = QStringLiteral("title");
 const QString ColorKey = QStringLiteral("colour");
 const QString HidesHeaderKey = QStringLiteral("hidesHeader");
+const QString BackgroundKey = QStringLiteral("background");
 const QString NodeKey = QStringLiteral("node");
 const QString CountKey = QStringLiteral("count");
 const QString CurrentKey = QStringLiteral("current");
@@ -75,9 +78,15 @@ Panel panelFromJson(const QJsonObject &json)
     if (const QString color = json.value(ColorKey).toString(); QColor(color).isValid())
         panel.color = QColor(color).name();
     panel.hidesHeader = json.value(HidesHeaderKey).toBool();
+    if (const QString background = json.value(BackgroundKey).toString();
+        background == framecolor::kOfWindow)
+        panel.background = background;
+    else if (QColor(background).isValid())
+        panel.background = QColor(background).name();
     panel.settings = json.value(SettingsKey).toObject();
     panel.extra = json;
-    for (const QString &key : {IdKey, TypeKey, TitleKey, ColorKey, HidesHeaderKey, SettingsKey})
+    for (const QString &key :
+         {IdKey, TypeKey, TitleKey, ColorKey, HidesHeaderKey, BackgroundKey, SettingsKey})
         panel.extra.remove(key);
     return panel;
 }
@@ -93,6 +102,8 @@ QJsonObject panelToJson(const Panel &panel)
         json.insert(ColorKey, panel.color);
     if (panel.hidesHeader)
         json.insert(HidesHeaderKey, true);
+    if (!panel.background.isEmpty())
+        json.insert(BackgroundKey, panel.background);
     json.insert(SettingsKey, panel.settings);
     return json;
 }

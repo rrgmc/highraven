@@ -26,11 +26,14 @@ constexpr char framedProperty[] = "highravenFramed";
 
 constexpr double kHighlightContrast = 1.5; // the least of the selection with the frame
 constexpr double kIconContrast = 3.0;
+constexpr double kLinkContrast = 4.0;
 
 // How far these go from the frame's color towards that of its text.
 constexpr double kPlaceholder = 0.65;
 constexpr double kDisabled = 0.45;
 constexpr double kField = 0.14;
+constexpr double kAlternate = 0.04;
+constexpr double kLinkInk = 0.6; // of a link that does not stand out, from its own color
 
 QColor mixed(const QColor &one, const QColor &other, double part)
 {
@@ -135,6 +138,23 @@ void setColor(QWidget *widget, const QColor &color)
     widget->setProperty(framedProperty, color.isValid());
     // An empty palette takes each color from the parent again.
     widget->setPalette(color.isValid() ? palette(QApplication::palette(), color) : QPalette());
+}
+
+void setGround(QWidget *widget, const QColor &color)
+{
+    setColor(widget, color);
+    if (!color.isValid())
+        return;
+    QPalette ground = widget->palette();
+    const QColor text = textOn(color);
+    for (const auto group : {QPalette::Active, QPalette::Inactive, QPalette::Disabled}) {
+        ground.setColor(group, QPalette::Base, color);
+        ground.setColor(group, QPalette::AlternateBase, mixed(color, text, kAlternate));
+        if (const QColor link = ground.color(group, QPalette::Link);
+            contrast(link, color) < kLinkContrast)
+            ground.setColor(group, QPalette::Link, mixed(link, text, kLinkInk));
+    }
+    widget->setPalette(ground);
 }
 
 bool isFramed(const QWidget *widget)

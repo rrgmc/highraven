@@ -15,6 +15,7 @@
 #include "dialogs/ConnectDialog.h"
 #include "dialogs/ForgeTokenDialog.h"
 #include "dialogs/ForgeTokensDialog.h"
+#include "dialogs/FrameColor.h"
 #include "dialogs/MachinesDialog.h"
 #include "dialogs/PairMachineDialog.h"
 #include "dialogs/SettingsPage.h"
@@ -563,6 +564,27 @@ struct Pictures {
         }
     }
 
+    // Every panel in the window's color, then in a dark one of its own.
+    void panelBackgrounds(MainWindow &window) const
+    {
+        const LayoutNode before = *window.store().layout(window.current());
+        const auto setAll = [&](const QString &background) {
+            LayoutNode layout = before;
+            layout::forEachPanel(layout, [&](Panel &panel) { panel.background = background; });
+            window.store().setLayout(window.current(), layout);
+        };
+        WindowColor painter;
+        painter.add(&window);
+        setAll(framecolor::kOfWindow);
+        take(window, "panel-background-window-uncolored");
+        painter.setColor(QColor("#d0e2f7"));
+        take(window, "panel-background-window");
+        painter.setColor({});
+        setAll(QStringLiteral("#2c3b57"));
+        take(window, "panel-background-dark");
+        window.store().setLayout(window.current(), before);
+    }
+
     // The panels and the details window, over a collector with invented sessions.
     void sessions() const
     {
@@ -632,6 +654,7 @@ struct Pictures {
             take(window, "tab-count-behind");
             window.store().setLayout(window.current(), before);
         }
+        panelBackgrounds(window);
         columns(window, panels);
         groupTabs(window, panels);
         colorsAndDetails(window, panels);
@@ -1104,6 +1127,12 @@ struct Pictures {
         settle();
         QTest::mousePress(frames.last()->findChild<QWidget *>("headerEdge"), Qt::LeftButton);
         take(cells, "counts-title-bars");
+        for (const char *background : {"#d0e2f7", "#2c3b57", ""}) {
+            for (CellFrame *frame : std::as_const(frames))
+                frame->setBackground(QLatin1String(background));
+            if (*background)
+                take(cells, QStringLiteral("counts-background-%1").arg(background + 1));
+        }
         cells.hide();
 
         // The rows that flash after a click on a box, at their strongest.
@@ -1387,6 +1416,11 @@ struct Pictures {
         take(window, "details-panel-timeline-under");
         panel->setSettings({{"timeline", false}});
         take(window, "details-panel-no-timeline");
+        panel->setSettings({});
+        LayoutNode dark = *window.store().layout(id);
+        layout::forEachPanel(dark, [](Panel &each) { each.background = "#2c3b57"; });
+        window.store().setLayout(id, dark);
+        take(window, "details-panel-background");
         testing::onDialogShown("panelDialog", [this](QWidget *dialog) {
             take(*dialog, "details-panel-settings");
             qobject_cast<QDialog *>(dialog)->reject();

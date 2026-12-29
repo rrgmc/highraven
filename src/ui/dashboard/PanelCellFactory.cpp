@@ -65,6 +65,7 @@ QWidget *PanelCellFactory::createCell(const std::optional<Panel> &panel, QWidget
         changed.title = look.title;
         changed.color = look.color;
         changed.hidesHeader = look.hidesHeader;
+        changed.background = look.background;
         m_store.setPanel(m_dashboard, changed);
     });
     connect(&m_store, &DashboardStore::filterChanged, widget, [this, widget](const QString &id) {
@@ -129,9 +130,10 @@ void PanelCellFactory::setFilters(PanelWidget *widget) const
 void PanelCellFactory::showLook(CellFrame *frame, PanelWidget *widget, const Panel &panel) const
 {
     frame->setColor(QColor(panel.color));
+    frame->setBackground(panel.background);
     frame->setTitle(panel.title, true);
     showHeader(frame, panel.hidesHeader);
-    widget->setLook({panel.title, panel.color, panel.hidesHeader});
+    widget->setLook({panel.title, panel.color, panel.hidesHeader, panel.background});
 }
 
 void PanelCellFactory::showHeader(CellFrame *frame, bool isHidden) const

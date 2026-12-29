@@ -22,7 +22,10 @@ public:
     // With colors of its own, which can be close to that of the window.
     ColorChooser(const QStringList &colors, const QString &dialogTitle, QWidget *parent);
 
-    // "#4a7bd0", or empty for none.
+    // Another choice beside "None", for a value that is no color, such as "window".
+    void addChoice(const QString &value, const QString &text, const QString &toolTip);
+
+    // "#4a7bd0", the value of a choice that was added, or empty for none.
     QString color() const { return m_color; }
     void setColor(const QString &color);
 
@@ -37,6 +40,7 @@ private:
     QString m_dialogTitle;
     bool m_hasEdges = false;
     QString m_color;
+    QStringList m_choices; // the values that were added
     QButtonGroup *m_swatches = nullptr;
     QToolButton *m_none = nullptr;
     QToolButton *m_custom = nullptr; // one that is not in the row; hidden without one

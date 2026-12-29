@@ -80,6 +80,13 @@ private slots:
         QCOMPARE(frame({0})->title(), QStringLiteral("Mine"));
         QCOMPARE(frame({0})->color(), QColor("#ec4899"));
         QCOMPARE(a->look(), (PanelLook{"Mine", "#ec4899"}));
+        emit a->lookChanged({"Mine", "#ec4899", false, "#2c3b57"});
+        QCOMPARE(layout::findPanel(tree(), "a")->background, QStringLiteral("#2c3b57"));
+        QCOMPARE(a->look()->background, QStringLiteral("#2c3b57"));
+        QCOMPARE(a->palette().color(QPalette::Base), QColor("#2c3b57"));
+        QCOMPARE(a->palette().color(QPalette::Text), QColor(Qt::white));
+        emit a->lookChanged({"Mine", "#ec4899"});
+        QCOMPARE(a->palette().color(QPalette::Base), QApplication::palette().color(QPalette::Base));
         QCOMPARE(FakePanel::made, 0); // the same panel, with a new header
         QVERIFY(!store->canUndo(id)); // not an edit of the layout
 

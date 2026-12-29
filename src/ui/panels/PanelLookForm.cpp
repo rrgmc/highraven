@@ -1,6 +1,7 @@
 #include "ui/panels/PanelLookForm.h"
 
 #include "dialogs/ColorChooser.h"
+#include "dialogs/FrameColor.h"
 #include "dialogs/SwitchBox.h"
 
 #include <QLineEdit>
@@ -23,6 +24,14 @@ PanelLookForm::PanelLookForm(const PanelLook &look, QWidget *parent) : CardForm(
     m_color->setColor(look.color);
     m_color->setToolTip(tr("Draws the panel's border and header in it, to make it stand out."));
     addRow(tr("Color"), m_color);
+    m_background = new ColorChooser(framecolor::presets(), tr("Background"), this);
+    m_background->setObjectName(u"panelBackground"_s);
+    m_background->addChoice(framecolor::kOfWindow, tr("Window"),
+                            tr("The color around the panels. It follows the window color of the "
+                               "settings."));
+    m_background->setColor(look.background);
+    m_background->setToolTip(tr("Of the panel's content, in place of the usual one."));
+    addRow(tr("Background"), m_background);
     m_hidesHeader = new SwitchBox(tr("Hide the title bar"), this);
     m_hidesHeader->setObjectName(u"hidesHeader"_s);
     m_hidesHeader->setChecked(look.hidesHeader);
@@ -33,7 +42,8 @@ PanelLookForm::PanelLookForm(const PanelLook &look, QWidget *parent) : CardForm(
 
 PanelLook PanelLookForm::look() const
 {
-    return {m_title->text().trimmed(), m_color->color(), m_hidesHeader->isChecked()};
+    return {m_title->text().trimmed(), m_color->color(), m_hidesHeader->isChecked(),
+            m_background->color()};
 }
 
 } // namespace highraven

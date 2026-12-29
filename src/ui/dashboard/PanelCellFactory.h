@@ -44,7 +44,7 @@ signals:
 private:
     void fillEmptyCell(CellFrame *frame);
     void setFilters(PanelWidget *widget) const; // those around the panel
-    // The title, the color and the title bar.
+    // The title, the colors and the title bar.
     void showLook(CellFrame *frame, PanelWidget *widget, const Panel &panel) const;
     void showHeader(CellFrame *frame, bool isHidden) const; // hidden by the panel's own setting
 

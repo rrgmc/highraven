@@ -57,6 +57,13 @@ public:
     void setColor(const QColor &color);
     QColor color() const;
 
+    // What is under the panel's content: "#d0e2f7", framecolor::kOfWindow for the color around the
+    // cells, or empty for the usual one. The header keeps its own.
+    void setBackground(const QString &background);
+    // The color that the user gave the window, for a background that follows it. An invalid one is
+    // the system's.
+    void setFrameColor(const QColor &color);
+
     // Without its header the body has the whole cell. The header then shows over the body while the
     // mouse rests at the top edge, so that its buttons and its menu stay in reach. It is back in
     // its place in edit mode, where it is the drag handle, and while the cell is maximized.
@@ -93,6 +100,7 @@ signals:
 protected:
     void paintEvent(QPaintEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
+    void changeEvent(QEvent *event) override;
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
@@ -103,6 +111,8 @@ private:
     void hideHeaderOverBody(); // later, while a menu is open
     void hideHeader();
     QColor headerColor() const;
+    QColor backgroundColor() const; // invalid for the usual one
+    void showBackground();
 
     struct Private;
     std::unique_ptr<Private> d;

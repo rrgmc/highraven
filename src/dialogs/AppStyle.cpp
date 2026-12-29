@@ -8,6 +8,7 @@
 #include "platform/gui/Desktop.h"
 
 #include <QAbstractButton>
+#include <QApplication>
 #include <QCommonStyle>
 #include <QCursor>
 #include <QEvent>
@@ -368,6 +369,17 @@ void AppStyle::drawControl(ControlElement element, const QStyleOption *option, Q
             plain.drawControl(element, &label, painter, widget);
         else
             QProxyStyle::drawControl(element, &label, painter, widget);
+        return;
+    }
+    // A push button has the system's face on every color, so its text is the system's too.
+    if (const auto *push = qstyleoption_cast<const QStyleOptionButton *>(option);
+        element == CE_PushButtonLabel && push && framecolor::isFramed(widget)) {
+        QStyleOptionButton label = *push;
+        const QPalette app = QApplication::palette();
+        for (const auto group : {QPalette::Active, QPalette::Inactive, QPalette::Disabled})
+            label.palette.setColor(group, QPalette::ButtonText,
+                                   app.color(group, QPalette::ButtonText));
+        QProxyStyle::drawControl(element, &label, painter, widget);
         return;
     }
     // In a dialog macOS gives a toolbar the gray gradient of a window's.

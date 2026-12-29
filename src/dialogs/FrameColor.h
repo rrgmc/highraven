@@ -4,6 +4,7 @@
 
 #include <QColor>
 #include <QIcon>
+#include <QLatin1StringView>
 #include <QPalette>
 #include <QSize>
 #include <QStringList>
@@ -31,9 +32,14 @@ QColor fieldColor(const QColor &color);
 // color that is not valid.
 QPalette palette(const QPalette &app, const QColor &color);
 
+// Stands in for a panel's own color, as "#rrggbb", and means the one of the window around it.
+inline constexpr QLatin1StringView kOfWindow("window");
+
 // Gives a widget and what is in it that palette, and has AppStyle draw them for it. Without a valid
 // color they are as before.
 void setColor(QWidget *widget, const QColor &color);
+// The same for the content of a panel, whose lists and cards then lie on the color too.
+void setGround(QWidget *widget, const QColor &color);
 bool isFramed(const QWidget *widget);
 
 // The icon's shape in one color.
