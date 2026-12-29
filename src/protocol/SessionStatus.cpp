@@ -64,7 +64,8 @@ SessionStatus statusOf(const PullStatus &pull)
         return is(Kind::Waiting, Reason::Queue);
     if (pull.checks && pull.checks->failed > 0)
         return is(Kind::PullBlocked, Reason::ChecksFailed);
-    if (pull.mergeable == "conflicting"_L1)
+    // Nobody merges a draft yet, so its conflict can wait.
+    if (!pull.draft && pull.mergeable == "conflicting"_L1)
         return is(Kind::PullBlocked, Reason::Conflict);
     if (pull.review == "changes_requested"_L1)
         return is(Kind::PullBlocked, Reason::ChangesRequested);
