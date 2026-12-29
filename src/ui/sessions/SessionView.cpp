@@ -806,6 +806,8 @@ void SessionView::ask()
                 showMessage(tr("%1 does not know this session").arg(m_data.collectorName()),
                             tr("It may belong to another collector: choose that one in the main "
                                "window. Or it was old, and was deleted."));
+                // Later, as whoever hears it may let go of this.
+                QMetaObject::invokeMethod(this, &SessionView::isGone, Qt::QueuedConnection);
             } else if (!m_known) {
                 showMessage(tr("The session could not be loaded"), answer.error);
             }

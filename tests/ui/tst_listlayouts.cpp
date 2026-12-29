@@ -99,6 +99,17 @@ private slots:
         QVERIFY(QFile::exists(folder->filePath("other/layouts.json")));
     }
 
+    // Another collector does not know the session that a panel is pinned to.
+    void withoutThePins()
+    {
+        Panel details = listOf({}, {{"pinned", "claude:1"}, {"timeline", false}});
+        details.type = "details";
+        const Dashboard dashboard = dashboardOf("Main", {listOf({}, {}), details});
+        const Dashboard exported = listlayouts::toExport(dashboard, layouts->set());
+        QCOMPARE(exported.layout.children[1].panel->settings, (QJsonObject{{"timeline", false}}));
+        QCOMPARE(dashboard.layout.children[1].panel->settings, details.settings);
+    }
+
     // Of every dashboard, and only of its session lists. Nothing is for the default.
     void whatTheListsHaveChosen()
     {

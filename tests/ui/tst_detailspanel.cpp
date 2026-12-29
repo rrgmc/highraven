@@ -15,6 +15,7 @@
 #include <QComboBox>
 #include <QJsonArray>
 #include <QLabel>
+#include <QMenu>
 #include <QScrollArea>
 #include <QTemporaryDir>
 #include <QToolButton>
@@ -380,6 +381,99 @@ private slots:
         QVERIFY(!isUnder());
     }
 
+    // It keeps its session until it is unpinned. A second panel goes on with the selection.
+    void aPinnedSession()
+    {
+        const QString id = add({cell("a"), cell("d", {}, "details"), cell("e", {}, "details")});
+        QList<SessionDetailsPanel *> both = page()->findChildren<SessionDetailsPanel *>();
+        QCOMPARE(both.size(), 2);
+        std::ranges::sort(both, {}, [this](const SessionDetailsPanel *panel) {
+            return panel->mapTo(page(), QPoint()).x();
+        });
+        SessionDetailsPanel *pinned = both[0];
+        const SessionDetailsPanel *other = both[1];
+        auto *button = pinned->headerWidget()->findChild<QToolButton *>("pinSession");
+        QVERIFY(!button->isEnabled());
+        pinned->setPinned(true); // nothing shows
+        QVERIFY(!pinned->isPinned());
+
+        click("Shop");
+        button->click();
+        QVERIFY(button->isChecked() && pinned->isPinned() && !other->isPinned());
+        QTRY_COMPARE(pinOf(id, "d"), shop->key());
+        click("Site");
+        QCOMPARE(pinned->session(), shop->key());
+        QCOMPARE(other->session(), site->key());
+        click("Site", Qt::ControlModifier); // nothing is selected
+        QCOMPARE(pinned->session(), shop->key());
+        QCOMPARE(other->session(), QString());
+
+        // It stays when the session leaves the list.
+        live->data().setArchived(QStringList{shop->key()}, true);
+        QTRY_COMPARE(rowOf(view(), "Shop"), -1);
+        QCOMPARE(pinned->session(), shop->key());
+
+        click("Site");
+        button->click();
+        QVERIFY(!button->isChecked() && !pinned->isPinned());
+        QCOMPARE(pinned->session(), site->key());
+        QTRY_COMPARE(pinOf(id, "d"), QString());
+    }
+
+    void pinsFromTheMenu()
+    {
+        add({cell("a"), cell("d", {}, "details")});
+        const auto pin = [this](bool isEnabled, bool isChecked) {
+            QMenu menu;
+            details()->fillCellMenu(&menu);
+            auto *action = menu.findChild<QAction *>("pinSession");
+            QCOMPARE(action->isEnabled(), isEnabled);
+            QCOMPARE(action->isChecked(), isChecked);
+            action->trigger();
+        };
+        pin(false, false);
+        click("Shop");
+        pin(true, false);
+        click("Site");
+        QCOMPARE(details()->session(), shop->key());
+        pin(true, true);
+        QCOMPARE(details()->session(), site->key());
+    }
+
+    // As after a restart, and without any list.
+    void aPinThatWasSaved()
+    {
+        add({cell("d", {{"pinned", shop->key()}}, "details")});
+        QCOMPARE(details()->session(), shop->key());
+        QVERIFY(details()->isPinned());
+        add({cell("a"), cell("d", {{"pinned", site->key()}}, "details")});
+        QCOMPARE(details()->session(), site->key());
+        click("Shop");
+        QCOMPARE(details()->session(), site->key());
+    }
+
+    // The collector does not have it any more.
+    void aPinnedSessionThatIsGone()
+    {
+        const QString id = add({cell("a"), cell("d", {{"pinned", "claude:gone"}}, "details")});
+        QTRY_VERIFY(!details()->isPinned());
+        QVERIFY(says("No session selected"));
+        QTRY_COMPARE(pinOf(id, "d"), QString());
+        click("Shop");
+        QCOMPARE(details()->session(), shop->key());
+    }
+
+    // The list only selects, as while the panel shows the selection.
+    void aPinnedPanelIsStillInPlaceOfThoseBeside()
+    {
+        add({cell("a", {{"details_beside", true}}), cell("d", {}, "details")});
+        click("Shop");
+        details()->setPinned(true);
+        click("Site");
+        QVERIFY(staysFalse([this] { return side()->isOpen(); }, 100ms));
+        QCOMPARE(details()->session(), shop->key());
+    }
+
     // The copy goes by its own list.
     void inACopyOfTheDashboard()
     {
@@ -461,7 +555,7 @@ private:
     SessionSide *side() const { return list()->findChild<SessionSide *>("sessionSide"); }
     QToolButton *windowButton() const
     {
-        return qobject_cast<QToolButton *>(details()->headerWidget());
+        return details()->headerWidget()->findChild<QToolButton *>("detailsWindow");
     }
     void click(const QString &title, Qt::KeyboardModifiers modifiers = {},
                const QString &id = {}) const
@@ -481,6 +575,12 @@ private:
             qobject_cast<QDialog *>(dialog)->accept();
         });
         details()->edit();
+    }
+    QString pinOf(const QString &dashboard, const QString &panel) const
+    {
+        return layout::findPanel(*window->store().layout(dashboard), panel)
+            ->settings.value("pinned")
+            .toString();
     }
     RowListView *timeline() const { return details()->findChild<RowListView *>("timeline"); }
     void setTimeline(bool isShown, bool mayBeBeside) const

@@ -55,6 +55,8 @@ public:
 
 signals:
     void titleChanged(const QString &title);
+    // The collector does not have the session, or not any more.
+    void isGone();
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
