@@ -1,2 +1,0 @@
-- "Ready to merge" and "All merged" now notify 15 seconds after the pull request got there, not a minute. **When the answer can wait** in the collector's settings is only for questions now.
-- The status in the picture of a notification is smaller, so that it hides less of the project's icon, on computers and on phones.

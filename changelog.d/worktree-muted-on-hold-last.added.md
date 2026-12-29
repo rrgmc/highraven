@@ -1,1 +1,0 @@
-- A session list can put the sessions that are muted or on hold after all others, also after ended ones: **Muted and on hold last**, below **Favorites first** in its settings, on the desktop and in the phone apps. One on hold goes back to its usual place when it asks something new.

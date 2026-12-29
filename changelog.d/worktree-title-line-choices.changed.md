@@ -1,1 +1,0 @@
-- The title in a session layout has two places in place of three: beside the status, or on its own line. The first line is no longer empty at the left. With a circle and a label, the circle stays before the title and the label is above it.

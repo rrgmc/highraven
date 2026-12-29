@@ -4,6 +4,74 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.15.0] - 2026-12-29
+
+### Added
+
+- A filter for the sessions that are active now: a turn or a subagent runs, or a task in the background was heard of in the last 10 minutes. It is a button in the toolbar, and "Right now" in the filters of panels, dashboards and the phone apps.
+- The settings of the **Session counts** panel show a preview below **Show as**. It follows the groups, the view and the centering as you choose them.
+- A click on a box in the **Session counts** panel makes its sessions flash for a moment in the session lists.
+- A button beside **Layout**, while you edit a dashboard, shows or hides the title bars that are hidden outside of editing. High Raven remembers your choice. With them hidden, rest the mouse at the top edge of a panel to drag it.
+- `/highraven-progress` says which test run or build goes on, and how far it is when its output has a count, such as "desktop tests 120/250". At an interval, a session also reports when a long one starts and ends.
+- A new panel, **Session counts**, shows how many sessions each group has, as colored boxes. It has the filter and the groups of a session list, and four views: large boxes, compact lines, cards and a table. The text in the boxes can be centered.
+- A panel can use the filter of another panel on its dashboard, and follow its changes. Choose it under **Filter** in **Edit Panel…**. The panel's own filter is kept, and is used again when you delete the other panel.
+- The settings of a panel show the dashboard's filter, and whether it counts there.
+- A session that finished with all its pull requests merged has a "merged" badge beside its title. So it can be told from one that finished only for now. The Android and iOS apps have it beside the status.
+- The phone and tablet apps have a view of the **Account usage**: how much of each account's plan is used, and when each limit starts again. It has the settings of the desktop's panel.
+- The phone and tablet apps have a view of the **Session counts**: how many sessions each group has, as colored boxes. It has the desktop's four looks. A tap on a box shows its sessions.
+- The details of a session in the phone and tablet apps list its subagents: what each does, its type, its effort and how long it works. They also say how hard the model thinks, and until when the cache of the context stays warm.
+- The phone and tablet apps say when a token of the collector for GitHub or GitLab does not work, so that pull requests and checks are out of date.
+- A session list can put the sessions that are muted or on hold after all others, also after ended ones: **Muted and on hold last**, below **Favorites first** in its settings, on the desktop and in the phone apps. One on hold goes back to its usual place when it asks something new.
+- A session that waits for a permission to use a tool says **Needs approval**, with a padlock, in place of "Needs you". So do its notifications. Your settings for notifications count as before.
+- The filters have **Needs approval** too, right after "Needs you": show only the approvals, or leave them out.
+- Every panel can have a background color of its own, under **Background** in **Edit Panel…**. **Window** gives it the window color of the settings, and follows it.
+- The progress can go without its text: **Without text** in a session layout leaves the bar, the count or the percentage, and the time left. The summary of the session shows again. On the phones it is the choice **Progress > On its own line, without text**.
+- **Progress > Bar and numbers in the first line** in a session layout puts them in a column at the right of the first line, in a wide list of the desktop. The text has a line under the title, or none with **Without text**, so that a session needs no second line. A narrow list has all of it on one line.
+- **Wide progress bars** in a session layout makes the bars of a list longer, all with the same width. On the desktop and the phones. On the desktop no bar is wider than 400 pixels.
+- The panel **Session details** can be pinned to its session, with the pin in its header or **Pin This Session** in its menu. It then keeps the session until you unpin it, also after a restart. A second panel can follow the selection beside it.
+- A finished session with a pull request that only has to be merged has a "ready to merge" badge beside its title, a minute after it stopped. The Android and iOS apps have it beside the status.
+- The colored bar at the left of sessions that need you can be turned off, for all lists: **File > Settings… > Appearance > Colored bar on sessions that need you**. The phone apps have the same switch at the top of **Session layouts**. The colors of groups stay.
+- **Same height for all sessions**, a choice of each session layout, makes every session in a list as high as the highest one. The lines of branches do not count, so a session with many of them can still be higher.
+- The **Session counts** panel can show the icons of its groups: **Show the icons of the groups** in its settings. A group without an icon has only its name.
+- A panel can hide its title bar, from its menu or in **Edit Panel…**. It comes back while the mouse rests at the top edge of the panel, while you edit the layout, and in a maximized panel.
+- **Hide Title Bars**, in the toolbar and in the **View** menu, hides the title bars of all panels at once, and shows them again.
+
+### Changed
+
+- The filters "Agent state" and "Work status" are now one, "Status", and so are the groups of those names, on the desktop and the phones. In Activity, Notifications and Hours the filter goes by the status that a session had at that time.
+- A session layout has one choice for the status in place of two: a label, a colored circle, or, on the desktop, a circle and a label.
+- A session that stopped before its list of tasks was done, such as one that follows CI in the background, has the time left of the checks of its pull request beside its gray bar, such as ">28 min". This is in the session layouts that show the progress as **Bar and numbers in the first line**.
+- A session with neither a list of tasks nor a progress report has the time left of the checks of its pull request in the column of the progress, such as ">28 min", where the row has room for it. This is in the session layouts that show the progress as **Bar and numbers in the first line**.
+- The phone and iPad apps: the details of a session show a bar over its tasks when there is no report of `/highraven-progress`, as the desktop app does.
+- **Show groups**, in the settings of a session list, shows its three choices side by side in place of a menu.
+- The status of a session now says only what the session is doing: Needs you, Failed, Working, Background, Waiting, Finished, Idle, Set aside or Ended. How its pull request stands is on the pull request's own label. "PR blocked", "Ready to merge", "Draft PR", "PR has no checks", "Not landed", "Merged" and "Ready to archive" are no longer statuses, and the second badge beside the status is gone. Notifications stay as they were.
+- A turn that ended without a question now reads "Finished", in green. "Idle" is only for a session with no prompt yet. Filters and groups tell the two apart.
+- Filters by a status that is gone no longer apply. The left number on the Dock icon, when it is on, counts the finished sessions unless you chose another filter.
+- Ongoing now only keeps a session on the board, as there is no status "Merged" any more that it could take away.
+- The apps and the collector have to be updated together.
+- Projects show their short names, such as "shop" for "example/shop", in pills, group headings, counts, filters and menus. The full name is in the tooltip, and on the page of a pill in the phone apps. To see it in a pill, write it as the short text in **Customize Pills…**, which now takes up to 64 characters.
+- The heading of a project's group shows the short text that you chose for the project's pill.
+- The boxes of the **Session counts** stay in one line for as long as about 8 letters of each name show. Longer names are cut, and the tooltip has them in full.
+- "Ready to merge" and "All merged" now notify 15 seconds after the pull request got there, not a minute. **When the answer can wait** in the collector's settings is only for questions now.
+- The status in the picture of a notification is smaller, so that it hides less of the project's icon, on computers and on phones.
+- A draft pull request with a conflict no longer makes its session "PR blocked", and notifies of nothing. The pull request still has its "conflict" label. A failed check or requested changes on a draft still block it.
+- A panel with a name shows it in place of its type, with the icon and the color of the type. The tooltip still says the type.
+- The progress bars in the column of a session list no longer cut the titles. They get shorter first, and a session whose title still has no room has its bar on the next line. With **Same height for all sessions**, all bars go to the next line together. A session without a bar uses the empty column for its title.
+- The details of a session show the bar of its tasks as the list does, also without a report of `/highraven-progress`.
+- The title in a session layout has two places in place of three: beside the status, or on its own line. The first line is no longer empty at the left. With a circle and a label, the circle stays before the title and the label is above it.
+- While a session waits for something that nobody knows the end of, such as a review, its time left reads "∞ + 45 min": the wait, then the work that follows. This is in the desktop, Android and iOS apps.
+- The reports of `/highraven-progress` and `/highraven-summary` at an interval pause while the work can only wait for such a thing. They go on when the session has work to do again, and no longer at any answer, such as "I will let you know". Press **Update Hooks** in **Coding Agents** to get the new commands, for new sessions.
+- With **Same height for all sessions**, the line of a question makes only its own session higher, and leaves no empty line in the others.
+
+### Fixed
+
+- On the phone, with large text, the time left of a session's progress is no longer split between two lines beside the bar: where it does not fit there, it goes below the bar.
+- A Claude Code session that published an artifact no longer shows "Background" after every turn. Its questions show as "Needs input" at once, and not only after 20 minutes.
+- A Claude Code session of the desktop app shows the app's short title soon after its first prompt. Until now it showed the prompt itself, cut to 80 characters, until the second prompt.
+- Filters and groups by "Agent state" that version 1.14 or earlier saved apply again, as "Status": in the dashboards, for the number on the Dock icon, and in the views of the Android and iOS apps. Without this they let in every session, and the Dock icon counted them all. A filter that you have chosen again since then stays as it is.
+- Session layouts that version 1.14 or earlier saved keep the colored circle beside the status label. If you have chosen "Label" for such a layout since then, choose it once more.
+- The wide preview of a session layout shows the progress in its column at the right, as a wide list does.
+
 ## [1.14.0] - 2026-12-28
 
 ### Added

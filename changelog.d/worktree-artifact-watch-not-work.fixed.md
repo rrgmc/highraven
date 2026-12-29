@@ -1,1 +1,0 @@
-- A Claude Code session that published an artifact no longer shows "Background" after every turn. Its questions show as "Needs input" at once, and not only after 20 minutes.

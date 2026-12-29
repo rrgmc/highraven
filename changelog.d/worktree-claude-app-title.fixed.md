@@ -1,1 +1,0 @@
-- A Claude Code session of the desktop app shows the app's short title soon after its first prompt. Until now it showed the prompt itself, cut to 80 characters, until the second prompt.

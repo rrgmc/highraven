@@ -1,1 +1,0 @@
-- **Show groups**, in the settings of a session list, shows its three choices side by side in place of a menu.

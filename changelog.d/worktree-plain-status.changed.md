@@ -1,5 +1,0 @@
-- The status of a session now says only what the session is doing: Needs you, Failed, Working, Background, Waiting, Finished, Idle, Set aside or Ended. How its pull request stands is on the pull request's own label. "PR blocked", "Ready to merge", "Draft PR", "PR has no checks", "Not landed", "Merged" and "Ready to archive" are no longer statuses, and the second badge beside the status is gone. Notifications stay as they were.
-- A turn that ended without a question now reads "Finished", in green. "Idle" is only for a session with no prompt yet. Filters and groups tell the two apart.
-- Filters by a status that is gone no longer apply. The left number on the Dock icon, when it is on, counts the finished sessions unless you chose another filter.
-- Ongoing now only keeps a session on the board, as there is no status "Merged" any more that it could take away.
-- The apps and the collector have to be updated together.
