@@ -7,6 +7,7 @@
 #include "dialogs/TabList.h"
 #include "ui/data/CollectorData.h"
 #include "ui/panels/PanelLookForm.h"
+#include "ui/sessions/CountsPreview.h"
 #include "ui/sessions/GroupEditor.h"
 #include "ui/sessions/LayoutPreview.h"
 #include "ui/sessions/SessionLayoutsDialog.h"
@@ -118,8 +119,6 @@ void PanelSettingsDialog::addLayout(CardForm *form)
                             "default is for every list that has chosen no other."));
     m_preview =
         new LayoutPreview(m_collector.looks(), m_layouts->set().rows(), form->parentWidget());
-    // As high as addView() makes it.
-    m_preview->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Ignored);
     connect(m_layout, &QComboBox::currentIndexChanged, this, &PanelSettingsDialog::showPreview);
     showLayouts(m_settings.layout);
     auto *edit = new QPushButton(tr("Edit..."), choice);
@@ -333,6 +332,18 @@ void PanelSettingsDialog::addCountsView(CardForm *form)
                            m_countsSettings.centered);
     m_centered->setToolTip(tr("Off, it is at the left. The numbers of a table are always "
                               "centered."));
+    m_countsPreview = new CountsPreview(m_collector, form->parentWidget());
+    connect(m_group, &GroupEditor::changed, this, &PanelSettingsDialog::showCountsPreview);
+    connect(m_countsView, &QComboBox::currentIndexChanged, this,
+            &PanelSettingsDialog::showCountsPreview);
+    connect(m_centered, &QCheckBox::toggled, this, &PanelSettingsDialog::showCountsPreview);
+    showCountsPreview();
+}
+
+void PanelSettingsDialog::showCountsPreview()
+{
+    m_countsPreview->showCounts(m_group->group(), CountsView(m_countsView->currentData().toInt()),
+                                m_centered->isChecked());
 }
 
 // What the lines say, or how the groups show.
@@ -357,12 +368,16 @@ void PanelSettingsDialog::addView()
         }
     }
     column->addWidget(form);
-    if (m_preview) {
+    QWidget *preview = m_preview;
+    if (m_countsPreview)
+        preview = m_countsPreview;
+    if (preview) {
+        preview->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Ignored);
         column->addSpacing(6);
         // It asks for no more than this, and takes what is left over.
         auto *row = new QHBoxLayout;
         row->addStrut(kPreviewHeight);
-        row->addWidget(m_preview);
+        row->addWidget(preview);
         column->addLayout(row, 1);
     } else {
         column->addStretch(1);

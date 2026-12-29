@@ -143,6 +143,9 @@ public:
 
     // Whether the filters and the search let the session in, also while nobody sees the panel.
     bool letsIn(const QString &session) const;
+    // The key of the row that shows the session: its own, or the heading of the collapsed group
+    // that it is in. Empty when the filters or the search leave it out.
+    QString keyShowing(const QString &session) const;
     // Opens the groups that it is in, and makes sure of its row. False when none was closed.
     bool expandTo(const QString &session);
 

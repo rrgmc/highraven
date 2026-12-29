@@ -23,6 +23,7 @@ namespace highraven
 class CardForm;
 class CollectorData;
 class ColorChooser;
+class CountsPreview;
 class GroupEditor;
 class LayoutPreview;
 class PanelLookForm;
@@ -76,6 +77,7 @@ private:
     // The choice of a layout, with this one chosen.
     void showLayouts(const QString &chosen);
     void showPreview(); // of the chosen one
+    void showCountsPreview();
     QCheckBox *addSwitch(CardForm *form, const QString &text, const QString &name, bool isOn);
     void addTime(const HoursCount &count);
     QSpinBox *addMinutes(int at, int most, const QString &name);
@@ -104,6 +106,7 @@ private:
     QComboBox *m_groupView = nullptr;
     QComboBox *m_countsView = nullptr;
     QCheckBox *m_centered = nullptr;
+    CountsPreview *m_countsPreview = nullptr;
     QCheckBox *m_groupIcons = nullptr;
     QCheckBox *m_needsInputFirst = nullptr;
     QCheckBox *m_favoritesFirst = nullptr;

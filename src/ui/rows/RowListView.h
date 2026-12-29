@@ -1,10 +1,13 @@
 #pragma once
 
+#include "platform/core/SteadyClock.h"
 #include "ui/rows/BusyMotion.h"
 
+#include <QColor>
 #include <QListView>
 #include <QPointer>
 #include <QRegion>
+#include <QSet>
 #include <QTimer>
 #include <QUrl>
 
@@ -40,6 +43,12 @@ public:
 
     // Places and draws the rows again: with time alone, one can have fewer lines.
     void showTimeAgain();
+
+    // The rows with these keys flash twice, and are then as before. With less motion, they only
+    // have the color for as long. An invalid one is that of a selection. Out of sight, nothing
+    // happens.
+    void flash(const QStringList &keys, const QColor &color);
+    bool isFlashing(const QString &key) const { return m_flashing.contains(key); }
 
     // As high as all its rows, to scroll with the page that it is in, or null to scroll by itself.
     // The page must be above it already. What loads more rows at the end has to look at the page's
@@ -87,6 +96,8 @@ private:
     void remember();
     void restore();
     QUrl linkAt(const QPoint &position) const;
+    QColor flashOf(const QModelIndex &index) const; // at this moment
+    void stepFlash();
 
     RowModel *m_model;
     RowDelegate *m_delegate;
@@ -98,6 +109,11 @@ private:
     QRegion m_changing;           // these rows, painted since it last ran out
     bool m_middlePressed = false; // the middle button, or Option/Alt and the left one, is down
     QString m_middleKey;          // of the row that it went down on
+
+    QSet<QString> m_flashing; // the keys of the rows
+    QColor m_flashColor;
+    SteadyClock::time_point m_flashStart;
+    QTimer m_flashSteps;
 
     // Around a change of rows.
     QString m_topKey; // of the first row in sight; empty when the list is at its start

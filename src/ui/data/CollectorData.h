@@ -212,6 +212,9 @@ signals:
     void pageWanted(const Session &session);
     // The user wants the terminal of a session in front (ui/sessions/TerminalShower.h).
     void terminalWanted(const QString &session);
+    // The user wants to see where these are: the session lists in sight flash their rows for a
+    // moment, in this color ("#3b82f6"), or in that of a selection when it is empty.
+    void flashWanted(const QStringList &sessions, const QString &color);
     // The user went to this session: its details, its app, its page or its terminal, or its row by
     // a click on a notification. Selecting a row is none, unless that shows the details for a while
     // (ui/sessions/SelectionSeen.h).

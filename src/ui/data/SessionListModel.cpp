@@ -704,6 +704,17 @@ bool SessionListModel::letsIn(const QString &session) const
                             .sessionCount > 0;
 }
 
+QString SessionListModel::keyShowing(const QString &session) const
+{
+    const SessionPointer known = m_data.find(session);
+    if (!known)
+        return {};
+    // Alone in a list, the last row is its own, or the closed group that ends the list.
+    const SessionRows alone = rowsOf({{session, known}}, m_data.categories(), settingsInUse(),
+                                     m_data.search(), m_data.asOf(), m_outerFilter);
+    return alone.rows.empty() ? QString() : alone.rows.back().key;
+}
+
 bool SessionListModel::expandTo(const QString &session)
 {
     const SessionPointer known = m_data.find(session);

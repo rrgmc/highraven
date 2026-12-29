@@ -75,6 +75,8 @@ private:
     // What is done in a view of the sessions: the list, or one of the columns.
     void listenTo(RowListView *view);
     void repaintRows();
+    // Those of these sessions that are in sight, or the collapsed groups that they are in.
+    void flash(const QStringList &sessions, const QColor &color);
     // The groups one under the other, side by side or in tabs, as the settings have it.
     void placeGroups();
     void focusList();

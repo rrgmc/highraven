@@ -6,11 +6,29 @@
 
 #include <QObject>
 
+#include <functional>
 #include <memory>
 #include <vector>
 
 namespace highraven
 {
+
+// The groups of some sessions, each with its count.
+struct CountedGroups {
+    QList<GroupLevel> group; // the levels, outermost first
+    // The headings of the groups, each before those in it. Without any level, one for all of the
+    // sessions, which is no group (its path is empty).
+    std::vector<SessionRow> rows;
+    // The innermost groups wherever they are, in their order: the columns of a table.
+    std::vector<SessionRow> columns;
+    int sessionCount = 0;
+    int needsInputCount = 0;
+
+    bool operator==(const CountedGroups &) const = default;
+};
+// `groupedBy` gives the groups of the same sessions with any levels, as groupsOf() does.
+CountedGroups countGroups(const QList<GroupLevel> &group,
+                          const std::function<SessionRows(const QList<GroupLevel> &)> &groupedBy);
 
 // How many sessions each group has, from the one copy that all panels share.
 class SessionCounts : public QObject
@@ -26,14 +44,10 @@ public:
     // While nobody sees the panel, it does no work.
     void setActive(bool active);
 
-    const QList<GroupLevel> &group() const { return m_group; }
-    // The headings of the groups, each before those in it. Without any level, one for all of the
-    // sessions, which is no group (its path is empty).
-    const std::vector<SessionRow> &rows() const { return m_rows; }
-    // The innermost groups wherever they are, in their order: the columns of a table.
-    const std::vector<SessionRow> &columns() const { return m_columns; }
-    int sessionCount() const { return m_sessionCount; }
-    int needsInputCount() const { return m_needsInputCount; }
+    // As of the last changed(). The reference stays good.
+    const CountedGroups &groups() const { return m_groups; }
+    // The IDs of the sessions that one of the rows or the columns counts.
+    QStringList sessionsOf(const SessionRow &group) const;
 
 signals:
     void changed();
@@ -46,10 +60,7 @@ private:
     SessionFilter m_outerFilter;
     QList<GroupLevel> m_group;
     std::shared_ptr<void> m_archived;
-    std::vector<SessionRow> m_rows;
-    std::vector<SessionRow> m_columns;
-    int m_sessionCount = 0;
-    int m_needsInputCount = 0;
+    CountedGroups m_groups;
     bool m_isActive = false;
 };
 

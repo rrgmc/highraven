@@ -7,6 +7,7 @@
 #include "ui/rows/SessionDelegate.h"
 
 #include <QContextMenuEvent>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QScrollBar>
 
@@ -98,12 +99,12 @@ QRect placeIn(int at, int count, const QRect &line, int gap)
 class Arranger
 {
 public:
-    Arranger(const SessionCounts &counts, CountsView view, const RowStyle &style, int width)
-        : m_counts(counts),
+    Arranger(const CountedGroups &groups, CountsView view, const RowStyle &style, int width)
+        : m_groups(groups),
           m_view(view),
           m_style(style),
-          m_rows(counts.rows()),
-          m_boxes(std::max(0, int(counts.group().size()) - 1)),
+          m_rows(groups.rows),
+          m_boxes(std::max(0, int(groups.group.size()) - 1)),
           m_width(width - 2 * kMargin)
     {
     }
@@ -143,7 +144,7 @@ private:
         m_names = std::min(m_names, m_width * 2 / 5);
         if (m_view == CountsView::Table) {
             const int least = 3 * m_style.lineHeight();
-            const int columns = int(m_counts.columns().size());
+            const int columns = int(m_groups.columns.size());
             // More than fit are scrolled to.
             m_width = std::max(m_width, m_names + kApart + columns * (least + kGap) - kGap);
         }
@@ -272,7 +273,7 @@ private:
 
     int addTable(const Groups &groups, int top, const QStringList &around)
     {
-        const std::vector<SessionRow> &columns = m_counts.columns();
+        const std::vector<SessionRow> &columns = m_groups.columns;
         const int count = int(columns.size());
         const int left = m_names + kApart;
         QRect line(kMargin + left, top, m_width - left, m_style.smallLineHeight());
@@ -300,7 +301,7 @@ private:
         return line.top() - kGap / 2;
     }
 
-    const SessionCounts &m_counts;
+    const CountedGroups &m_groups;
     const CountsView m_view;
     const RowStyle &m_style;
     const std::vector<SessionRow> &m_rows;
@@ -331,7 +332,13 @@ public:
             lines << texts::needInput(m_group.needsInput);
         if (m_group.stuck > 0)
             lines << texts::possiblyStuck(m_group.stuck);
+        if (m_board.isClickable())
+            lines << CountsBoard::tr("Click to flash them in the session lists.");
         setToolTip(dialogs::plainToolTip(lines.join(u'\n')));
+        if (m_board.isClickable())
+            setCursor(Qt::PointingHandCursor);
+        else
+            unsetCursor();
         setGeometry(placed.rect);
         setVisible(true);
         update();
@@ -393,6 +400,22 @@ protected:
             label.setTop(room.bottom() + 1 - style.smallLineHeight());
             paintText(painter, label, m_group.label, Look::Small, ink, side);
         }
+    }
+
+    void mousePressEvent(QMouseEvent *event) override
+    {
+        event->setAccepted(m_board.isClickable() && event->button() == Qt::LeftButton);
+    }
+
+    void mouseReleaseEvent(QMouseEvent *event) override
+    {
+        if (!m_board.isClickable() || event->button() != Qt::LeftButton ||
+            !rect().contains(event->position().toPoint()))
+            return;
+        // Whoever is told can make this item another one.
+        const SessionRow group = m_group;
+        const QColor color = m_color;
+        emit m_board.clicked(group, color);
     }
 
     void contextMenuEvent(QContextMenuEvent *event) override
@@ -472,9 +495,8 @@ private:
     const CountsBoard &m_board;
 };
 
-CountsBoard::CountsBoard(const SessionCounts &counts, const SessionContext &context,
-                         QWidget *parent)
-    : QScrollArea(parent), m_counts(counts), m_context(context), m_content(new Content(*this))
+CountsBoard::CountsBoard(const CountedGroups &groups, const GroupColors &colors, QWidget *parent)
+    : QScrollArea(parent), m_groups(groups), m_colors(colors), m_content(new Content(*this))
 {
     setFrameShape(QFrame::NoFrame);
     viewport()->setBackgroundRole(QPalette::Base);
@@ -501,9 +523,15 @@ void CountsBoard::setCentered(bool centered)
         showAgain();
 }
 
+void CountsBoard::setClickable(bool clickable)
+{
+    if (std::exchange(m_isClickable, clickable) != clickable)
+        showAgain();
+}
+
 void CountsBoard::showAgain()
 {
-    m_arranged = Arranger(m_counts, m_view, rowStyle(), viewport()->width()).arrange();
+    m_arranged = Arranger(m_groups, m_view, rowStyle(), viewport()->width()).arrange();
     m_content->resize(m_arranged.size);
     verticalScrollBar()->setSingleStep(rowStyle().lineHeight());
     while (m_items.size() < m_arranged.items.size())
@@ -513,7 +541,7 @@ void CountsBoard::showAgain()
             const Placed &placed = m_arranged.items[i];
             m_items[i]->show(placed, placed.group.path.isEmpty()
                                          ? QColor() // all of the sessions
-                                         : colorOfGroup(placed.group, m_context.groupColors()));
+                                         : colorOfGroup(placed.group, m_colors));
         } else {
             m_items[i]->hide();
         }

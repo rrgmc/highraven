@@ -43,8 +43,14 @@ public:
     using Painted = std::function<void(const RowDrawing &drawing, const QPoint &at)>;
     void setPainted(Painted painted) { m_painted = std::move(painted); }
 
+    // Asked for every row: the color that is laid over its background now, as strong as its alpha.
+    // An invalid one for none.
+    using Flash = std::function<QColor(const QModelIndex &index)>;
+    void setFlash(Flash flash) { m_flash = std::move(flash); }
+
 private:
     Painted m_painted;
+    Flash m_flash;
     mutable std::optional<RowStyle> m_style;
 };
 

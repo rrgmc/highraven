@@ -18,7 +18,7 @@ using namespace Qt::StringLiterals;
 SessionCountsPanel::SessionCountsPanel(const PanelServices &services, QWidget *parent)
     : DataPanel(services, parent), m_counts(new SessionCounts(services.data, this))
 {
-    m_board = new CountsBoard(*m_counts, services.data, this);
+    m_board = new CountsBoard(m_counts->groups(), services.data.groupColors(), this);
     m_board->setObjectName(u"countsBoard"_s);
     m_board->setAccessibleName(tr("Session counts"));
     setList(m_board);
@@ -29,6 +29,12 @@ SessionCountsPanel::SessionCountsPanel(const PanelServices &services, QWidget *p
         emit countsChanged();
     });
     connect(&services.data, &CollectorData::groupColorsChanged, m_board, &CountsBoard::showAgain);
+    m_board->setClickable(true);
+    connect(m_board, &CountsBoard::clicked, this,
+            [this](const SessionRow &group, const QColor &color) {
+                emit collector().flashWanted(m_counts -> sessionsOf(group),
+                                             color.isValid() ? color.name() : QString());
+            });
     connect(m_board, &CountsBoard::menuWanted, this,
             [this](const SessionRow &group, const QPoint &position) {
                 QMenu menu(this);
@@ -48,7 +54,7 @@ void SessionCountsPanel::setSettings(const QJsonObject &settings)
 
 QString SessionCountsPanel::counts() const
 {
-    return texts::counts(m_counts->sessionCount(), m_counts->needsInputCount());
+    return texts::counts(m_counts->groups().sessionCount, m_counts->groups().needsInputCount);
 }
 
 void SessionCountsPanel::edit()
@@ -99,7 +105,7 @@ void SessionCountsPanel::setActive(bool active)
 
 bool SessionCountsPanel::isEmpty() const
 {
-    return m_counts->sessionCount() == 0;
+    return m_counts->groups().sessionCount == 0;
 }
 
 } // namespace highraven
