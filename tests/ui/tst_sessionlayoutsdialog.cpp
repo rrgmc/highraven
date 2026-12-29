@@ -67,8 +67,7 @@ private slots:
         QVERIFY(choose("statusLook", &SessionLook::status, Status::Label, Status::Symbol,
                        Status::SymbolAndLabel));
         using Title = SessionLook::Title;
-        QVERIFY(choose("titlePlace", &SessionLook::title, Title::Beside, Title::Below,
-                       Title::BelowWithStatus));
+        QVERIFY(choose("titlePlace", &SessionLook::title, Title::Beside, Title::Below));
         using Pills = SessionLook::Pills;
         QVERIFY(choose("pillsPlace", &SessionLook::pills, Pills::Right, Pills::Left));
         using Progress = SessionLook::Progress;

@@ -18,7 +18,8 @@ QJsonObject withOneStatus(QJsonObject filter);
 QJsonObject panelWithOneStatus(QJsonObject settings);
 
 // The choices of a session layout, with one for the status: a circle and a label where the two had
-// different ones.
+// different ones. A title after the status is on a line of its own, or beside the status where the
+// line above it would be empty at the left.
 QJsonObject layoutWithOneStatus(QJsonObject choices);
 
 } // namespace highraven

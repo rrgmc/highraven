@@ -171,7 +171,7 @@ int SessionDelegate::widestStatus(bool isNarrow, const RowStyle &style) const
     const SymbolLook symbols = look.symbols();
     const auto agent = isNarrow ? SessionParts::AgentState::Dot : SessionParts::AgentState::Badge;
     const auto marks =
-        look.isStatusByTitle() ? SessionParts::Marks::Status : SessionParts::Marks::Both;
+        look.isStatusSplit() ? SessionParts::Marks::Status : SessionParts::Marks::Both;
     const Time now = m_context.asOf();
     const auto widthOf = [&](const Session &session) {
         RowDrawing drawing;
@@ -795,17 +795,16 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
     }
 
     using Marks = SessionParts::Marks;
-    using Mark = SymbolLook::Mark;
     const bool isTiny = width < kTiny;
-    const bool isStatusByTitle = look.isStatusByTitle();
+    const bool isStatusSplit = look.isStatusSplit() && !isTiny; // a tiny one has no label
     const auto addMarks = [&](RowLine &into, Marks marks) {
-        SessionParts::addStatus(
-            into, session, now,
-            isNarrow ? SessionParts::AgentState::Dot : SessionParts::AgentState::Badge,
-            isTiny ? SymbolLook{Mark::Symbol, Mark::Symbol} : look.symbols(), isBusy, marks);
+        SessionParts::addStatus(into, session, now,
+                                isNarrow ? SessionParts::AgentState::Dot
+                                         : SessionParts::AgentState::Badge,
+                                look.symbols(), isBusy, marks);
     };
     const int beforeStatus = line.room();
-    if (isStatusByTitle)
+    if (isStatusSplit)
         addMarks(line, Marks::Status);
     else if (!isTiny)
         addMarks(line, Marks::Both);
@@ -824,7 +823,7 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
     }
 
     RowLine titled = isBelow ? *second : line;
-    if (isStatusByTitle)
+    if (isStatusSplit)
         addMarks(titled, Marks::State);
     if (besideTitle > 0)
         titled.reserve(besideTitle + RowLine::kGap);
