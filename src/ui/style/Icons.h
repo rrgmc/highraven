@@ -60,6 +60,7 @@ enum class Icon {
     Account,
     Category,
     Status,
+    ActiveNow, // something happens in it: a bolt
     // What a line of a session says, with Branch
     Tasks,   // the step that it works on
     Summary, // what it had done

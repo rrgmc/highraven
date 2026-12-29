@@ -777,11 +777,13 @@ bool Board::isGraceOver(const Session &session, Time from, Time to) const
     return statusesOf(withForge, from, grace).status != statusesOf(withForge, to, grace).status;
 }
 
-Session Board::filterable(const Member &member, const SessionFilter &filter) const
+Session Board::filterable(const Member &member, const SessionFilter &filter, Time now) const
 {
     Session session = labeled(member);
     if (!filter.status.isEmpty())
         addShownStatus(session, member);
+    if (!filter.active.isEmpty())
+        session.stale = isStale(member, now);
     return session;
 }
 
@@ -1923,11 +1925,11 @@ ActivityPage Board::activity(const QString &before, int limit, const SessionFilt
         // Its start and end say nothing.
         if (endedEmpty(member.timeline.session(), member.unarchivedAt))
             continue;
-        const Session session = filterable(member, filter);
+        const Session session = filterable(member, filter, time);
         const auto add = [&](const auto &entries) {
             for (const SessionTimeline::Entry &entry : entries) {
                 if ((kind ? entry.kind == *kind : !isDetail(entry.kind)) && entry.time >= oldest &&
-                    filter.matches(session, entry.state))
+                    filter.matches(session, entry.state, time))
                     places.append({&entry, &member});
             }
         };
@@ -2014,10 +2016,10 @@ Hour Board::hour(Time start, Time end, Time now, const SessionFilter &filter,
     const Rules &rules = m_settings.rules;
     for (const auto &[id, member] : m_members) {
         const SessionTimeline &timeline = member.timeline;
-        const Session session = filterable(member, filter);
+        const Session session = filterable(member, filter, now);
         const auto moment = timeline.momentBefore(until);
         const SessionState state = moment ? moment->state : session.state;
-        if (!filter.matches(session, state))
+        if (!filter.matches(session, state, now))
             continue;
         const bool isOldNews =
             moment && ((rules.stale > 0ms && until - moment->lastEvent >= rules.stale) ||

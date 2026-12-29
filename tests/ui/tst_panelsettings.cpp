@@ -186,6 +186,8 @@ private slots:
         chipOf(form, "filterState", "ended")->click();
         QCOMPARE(changed.size(), 2);
         QCOMPARE(form.filter().state.exclude, QStringList{"ended"});
+        chipOf(form, "filterActive", "now")->click();
+        QCOMPARE(form.filter().active.include, QStringList{"now"});
         form.clear();
         QVERIFY(form.filter().isEmpty());
     }

@@ -1088,6 +1088,7 @@ struct Pictures {
         filter.project.include = {"example/shop"};
         filter.status.exclude = {"ended"};
         filter.switches.exclude = {"favorite"};
+        filter.active.include = {"now"};
         panels.data.setQuickFilter(filter);
         window.store().setFilter(window.current(),
                                  {{"agent", QJsonObject{{"include", QJsonArray{"claude"}}}}});

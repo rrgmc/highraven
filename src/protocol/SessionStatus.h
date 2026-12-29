@@ -79,6 +79,13 @@ inline constexpr std::chrono::minutes kNotLandedAfter{30};
 // on CI that it armed itself goes on after it.
 bool isAtWork(const Session &session);
 
+// How long a session that only has a task of its own counts as active after its last event.
+inline constexpr std::chrono::minutes kActiveWithin{10};
+// Something happens in it now, not only by its state (docs/protocol.md, "Active now"): a turn, a
+// subagent, or a task of its own that is not silent. Such a task can also be a server that was
+// left running, or a script that waits for a review, and nothing tells those from work.
+bool isActiveNow(const Session &session, Time now);
+
 // From the session's state, repositories and `forge`, at `now`: a trouble that its pull requests
 // have is the status only once the session has stopped for `grace`. A session that stopped before
 // `now - grace` has its trouble as the status. Work without a pull request has kNotLandedAfter in

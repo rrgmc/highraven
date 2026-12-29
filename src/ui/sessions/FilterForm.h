@@ -23,9 +23,9 @@ class FilterForm : public CardForm
     Q_OBJECT
 
 public:
-    // How things go (the state, the status, what I said of it by hand, and when it was last
-    // active), and where: the category,
-    // the project, the machine, the account and the agent.
+    // How things go (the state, whether something happens now, the status, what I said of it by
+    // hand, and when it was last active), and where: the category, the project, the machine, the
+    // account and the agent.
     enum class Part { All, State, Place };
 
     FilterForm(const CollectorData &collector, const SessionFilter &filter,

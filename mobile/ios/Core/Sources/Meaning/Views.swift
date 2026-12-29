@@ -105,9 +105,11 @@ public struct SessionListSettings: ViewSettings {
 
     public var isReversed: Bool { reversed && order.canReverse }
 
-    /// Whether the minute that goes by can move a session too: a filter with an age, or an order by the time
-    /// that is left.
-    public var goesByTime: Bool { filter.maxAge != .zero || order == .finish }
+    /// Whether the minute that goes by can move a session too: a filter with an age or by what is active now,
+    /// or an order by the time that is left.
+    public var goesByTime: Bool {
+        filter.maxAge != .zero || filter.active != SessionFilter.Field() || order == .finish
+    }
 
     public mutating func setCollapsed(_ path: String, _ isCollapsed: Bool) { collapsed.set(path, isIn: isCollapsed) }
 

@@ -228,6 +228,30 @@ private slots:
         QCOMPARE(titles(), all);
     }
 
+    // Of one value, so a click chooses it and no list opens.
+    void quickFilterOfWhatIsActive()
+    {
+        auto *button = window->findChild<QToolButton *>("quickFilter-active");
+        QVERIFY(button && button->isVisible());
+        QCOMPARE(button->text(), QStringLiteral("Active now"));
+        QVERIFY(!button->icon().isNull());
+        Script two("two");
+        two.start(live->now()); // its ID is that of the start in init()
+        live->board().apply({two.turn(live->now())});
+        QCOMPARE(live->data().find(two.key())->session.state, SessionState::Working);
+
+        button->click();
+        QVERIFY(!windowNamed("quickFilterPopup"));
+        QCOMPARE(titles(), (QStringList{"example/shop", "Second"}));
+        QCOMPARE(button->text(), QStringLiteral("active now"));
+        button->click(); // left out
+        QCOMPARE(titles(), (QStringList{"example/shop", "First", "example/site", "Third"}));
+        QCOMPARE(button->text(), QStringLiteral("not active now"));
+        button->click();
+        QVERIFY(live->data().quickFilter().isEmpty());
+        QCOMPARE(button->text(), QStringLiteral("Active now"));
+    }
+
     // One set for the whole program, and none of it for the list under the bell.
     void everyWindowHasTheSame()
     {

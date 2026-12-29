@@ -297,6 +297,12 @@ private slots:
         filter.switches.include = {"starred"};
         QCOMPARE(texts::filter(filter, choices),
                  QStringLiteral("As Usual, Not there, not Away, Starred"));
+
+        filter = {};
+        filter.active.include = {"now"};
+        QCOMPARE(texts::filter(filter, {}), QStringLiteral("active now"));
+        filter.active = {{}, {"now"}};
+        QCOMPARE(texts::filter(filter, {}), QStringLiteral("not active now"));
     }
 
 private:

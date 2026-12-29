@@ -112,7 +112,7 @@ internal fun FormTabs(tabs: List<FormTab>, modifier: Modifier = Modifier) = Colu
     key(current) { Reading(Modifier.weight(1f), tabs[current].content) }
 }
 
-private val HOW = listOf(FilterField.State, FilterField.Status, FilterField.Attention, FilterField.Switches)
+private val HOW = listOf(FilterField.State, FilterField.Active, FilterField.Status, FilterField.Attention, FilterField.Switches)
 
 /** The fields of the filter in two tabs: how things go, and where. */
 private enum class FilterPart(@param:StringRes val title: Int, val fields: List<FilterField>) {
@@ -281,6 +281,7 @@ private fun ValueChip(text: String, dot: Color?, isSquare: Boolean, choice: Choi
 @StringRes
 private fun nameOf(field: FilterField): Int = when (field) {
     FilterField.State -> R.string.field_state
+    FilterField.Active -> R.string.field_active
     FilterField.Status -> R.string.field_status
     FilterField.Attention -> R.string.field_attention
     FilterField.Switches -> R.string.field_switches
@@ -295,6 +296,7 @@ private fun nameOf(field: FilterField): Int = when (field) {
 @Composable
 private fun textOf(field: FilterField, value: String, attention: AttentionChoices): String = when (field) {
     FilterField.State -> named<SessionState>(value)?.let { Texts.state(it) } ?: value
+    FilterField.Active -> if (value == SessionFilter.ACTIVE_NOW) stringResource(R.string.form_active_now) else value
     FilterField.Status -> named<StatusKind>(value)?.let { Texts.status(it) } ?: value
     FilterField.Attention -> Texts.level(attention, value)
     FilterField.Switches -> Texts.switchName(attention, value)

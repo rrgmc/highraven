@@ -12,6 +12,7 @@ enum class FilterField(
     val put: (SessionFilter, SessionFilter.Field) -> SessionFilter,
 ) {
     State({ it.state }, { filter, field -> filter.copy(state = field) }),
+    Active({ it.active }, { filter, field -> filter.copy(active = field) }),
     Status({ it.status }, { filter, field -> filter.copy(status = field) }),
     Attention({ it.attention }, { filter, field -> filter.copy(attention = field) }),
 
@@ -121,6 +122,7 @@ data class FilterValues(private val known: Map<FilterField, List<String>>, priva
                 mapOf(
                     // Idle takes a finished turn too.
                     FilterField.State to (SessionState.entries - SessionState.Finished).sortedBy(::stateRank).map { it.wire },
+                    FilterField.Active to listOf(SessionFilter.ACTIVE_NOW),
                     FilterField.Status to StatusKind.entries.map { it.wire },
                     // A session says nothing of the default level, so the filter calls it "".
                     FilterField.Attention to attention.levels.map { if (it.isDefault) "" else it.id },
