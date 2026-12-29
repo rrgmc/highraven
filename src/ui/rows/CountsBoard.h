@@ -1,10 +1,10 @@
 #pragma once
 
 #include "ui/data/PanelSettings.h"
-#include "ui/data/SessionContext.h"
 #include "ui/data/SessionListModel.h"
 #include "ui/rows/RowDrawing.h"
 
+#include <QColor>
 #include <QRect>
 #include <QScrollArea>
 #include <QStringList>
@@ -16,7 +16,8 @@ namespace highraven
 {
 
 class CountItem;
-class SessionCounts;
+class GroupColors;
+struct CountedGroups;
 
 // The groups of a panel with their counts, in one of the CountsViews (docs/design.md, "Session
 // counts"). Every view uses the whole width.
@@ -48,13 +49,17 @@ public:
         QSize size;
     };
 
-    CountsBoard(const SessionCounts &counts, const SessionContext &context,
-                QWidget *parent = nullptr);
+    // Both have to outlive it.
+    CountsBoard(const CountedGroups &groups, const GroupColors &colors, QWidget *parent = nullptr);
 
     void setView(CountsView view);
     // The text in the boxes, which is at the left otherwise.
     void setCentered(bool centered);
+    CountsView view() const { return m_view; }
     bool isCentered() const { return m_isCentered; }
+    // Whether a click on a name or a box is told, and the tooltips say what it does.
+    void setClickable(bool clickable);
+    bool isClickable() const { return m_isClickable; }
     // The counts, or the colors of the groups, have changed.
     void showAgain();
 
@@ -65,6 +70,8 @@ public:
     QSize sizeHint() const override { return {320, 240}; }
 
 signals:
+    // With the color that the group has here. An invalid one for all of the sessions.
+    void clicked(const highraven::SessionRow &group, const QColor &color);
     // The context menu of a group.
     void menuWanted(const highraven::SessionRow &group, const QPoint &position);
 
@@ -75,10 +82,11 @@ protected:
 private:
     class Content;
 
-    const SessionCounts &m_counts;
-    const SessionContext &m_context;
+    const CountedGroups &m_groups;
+    const GroupColors &m_colors;
     CountsView m_view = CountsView::Boxes;
     bool m_isCentered = false;
+    bool m_isClickable = false;
     mutable std::optional<RowStyle> m_style;
     Arranged m_arranged;
     Content *m_content = nullptr;

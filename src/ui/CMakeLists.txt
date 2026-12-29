@@ -97,6 +97,7 @@ highraven_add_library(highraven_ui
     sessions/AccountsDialog.cpp sessions/AccountsDialog.h
     sessions/AttentionNoteDialog.cpp sessions/AttentionNoteDialog.h
     sessions/ComputersSettingsDialog.cpp sessions/ComputersSettingsDialog.h
+    sessions/CountsPreview.cpp sessions/CountsPreview.h
     sessions/FilterAround.cpp sessions/FilterAround.h
     sessions/FilterDialog.cpp sessions/FilterDialog.h
     sessions/FilterForm.cpp sessions/FilterForm.h

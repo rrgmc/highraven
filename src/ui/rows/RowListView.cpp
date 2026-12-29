@@ -16,11 +16,24 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
+#include <numbers>
 #include <set>
 #include <utility>
 
 namespace highraven
 {
+
+namespace
+{
+
+using namespace std::chrono_literals;
+
+constexpr std::chrono::milliseconds kFlash = 1600ms; // both times: slow enough for everyone's eyes
+constexpr std::chrono::milliseconds kFlashStep = 40ms;
+constexpr qreal kFlashPeak = 0.5; // of the color, so that the row stays readable
+
+} // namespace
 
 RowListView::RowListView(RowModel *model, RowDelegate *delegate, QWidget *parent)
     : QListView(parent),
@@ -32,6 +45,9 @@ RowListView::RowListView(RowModel *model, RowDelegate *delegate, QWidget *parent
     setItemDelegate(delegate);
     delegate->setPainted(
         [this](const RowDrawing &drawing, const QPoint &at) { painted(drawing, at); });
+    delegate->setFlash([this](const QModelIndex &index) { return flashOf(index); });
+    m_flashSteps.setInterval(kFlashStep);
+    connect(&m_flashSteps, &QTimer::timeout, this, &RowListView::stepFlash);
     // The painting starts it again, so a list that nobody sees does nothing.
     m_changes.setSingleShot(true);
     connect(&m_changes, &QTimer::timeout, this,
@@ -57,6 +73,43 @@ void RowListView::painted(const RowDrawing &drawing, const QPoint &at)
     m_changing += QRect(at, QSize(viewport()->width(), drawing.height));
     if (!m_changes.isActive() || m_changes.remainingTimeAsDuration() > drawing.lasts)
         m_changes.start(drawing.lasts);
+}
+
+void RowListView::flash(const QStringList &keys, const QColor &color)
+{
+    if (!isVisible())
+        return;
+    m_flashing = QSet<QString>(keys.begin(), keys.end());
+    m_flashColor = color.isValid() ? color : palette().color(QPalette::Active, QPalette::Highlight);
+    m_flashStart = SteadyClock::now();
+    m_flashSteps.start();
+    viewport()->update(); // also those of the last time
+}
+
+QColor RowListView::flashOf(const QModelIndex &index) const
+{
+    if (m_flashing.isEmpty() || !m_flashing.contains(m_model->keyAt(index.row())))
+        return {};
+    const qreal at = std::chrono::duration<qreal>(SteadyClock::now() - m_flashStart) / kFlash;
+    if (at >= 1)
+        return {};
+    const qreal wave = busymotion::isOn() ? std::pow(std::sin(2 * std::numbers::pi * at), 2) : 1;
+    QColor color = m_flashColor;
+    color.setAlphaF(float(kFlashPeak * wave));
+    return color;
+}
+
+void RowListView::stepFlash()
+{
+    const QSet<QString> rows = m_flashing;
+    if (SteadyClock::now() - m_flashStart >= kFlash) {
+        m_flashing.clear();
+        m_flashSteps.stop();
+    }
+    for (const QString &key : rows) {
+        if (const int row = m_model->rowOf(key); row >= 0)
+            viewport()->update(visualRect(m_model->index(row)));
+    }
 }
 
 void RowListView::showTimeAgain()
