@@ -1779,7 +1779,7 @@ private slots:
         // the text.
         width = 1000;
         session.tasks.clear();
-        session.progress = Progress{.now = "Accounts page"};
+        session.progress.emplace().now = "Accounts page";
         session.progressAt = live->now();
         QVERIFY(place("Accounts page").top() > firstLine);
         session.progress->percent = 40;
