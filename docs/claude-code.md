@@ -178,6 +178,13 @@ The Desktop app shows a list of steps under the last reply, which the session ke
 - **By number, from 1:** `{"done": [2, 3], "start": 4}`.
 - **`mcp__ccd_turn__wrap_up` ticks the whole list off,** but only on the screen: the tool itself keeps it, and a later `advance` goes on from where it was. With `"blocked": true` too: the session may go on with its list after my answer, or answer with no word of it: one did, in December 2026, with a step still in progress whose work was done.
 
+**When the app shows the list** (read in the code of the Desktop app 20.10192.1, 2026-12-30):
+
+- While a turn runs, it shows an unfinished list, also one of an earlier turn.
+- Between turns, it shows the list only when `update_plan` was called since the latest prompt, and only while subagents or linked sessions named in the list still work, or when the turn was cut short. With neither, the list goes at the end of each turn.
+- Any call that succeeds counts, also one that changes nothing, such as `{"start": 2}` for the step that is already in progress. So [the skills](watcher.md#on-demand) use that one: `/highraven-progress` is a prompt too, and its report had hidden the list of a session whose subagents worked.
+- Not known: whether a prompt that nobody typed, such as `<task-notification>`, hides the list in the same way.
+
 So the watcher has to keep the list itself. A list that it never saw whole stays unknown, and numbers outside of it are ignored. A new prompt takes away a list that is done, and leaves one that is not. One that `wrap_up` ticked off while it stopped for my answer is kept for the turn of the answer, and goes at the prompt after it unless that turn went on with it.
 
 **After a compaction a session may stop keeping its list** (Desktop app, December 2026): it went on with its work, and the list stood for hours with a step in progress that was long done. Nothing says that the session forgot it, so the collector [marks such a list](protocol.md#how-old-a-list-of-tasks-is) as possibly out of date until it changes again.
