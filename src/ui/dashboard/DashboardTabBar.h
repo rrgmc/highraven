@@ -13,7 +13,8 @@ namespace highraven
 struct Dashboard;
 
 // The row of dashboards, and of the pages that are open (PageTabs), which come after them behind a
-// thin line. Its owner does what it asks, and keeps its tabs.
+// line. Fainter lines part the tabs that nothing else does. Its owner does what it asks, and keeps
+// its tabs.
 class DashboardTabBar : public QTabBar
 {
     Q_OBJECT
@@ -54,6 +55,7 @@ protected:
     QSize tabSizeHint(int index) const override;
     void initStyleOption(QStyleOptionTab *option, int tabIndex) const override;
     void tabRemoved(int index) override;
+    bool event(QEvent *event) override;
     void paintEvent(QPaintEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
     void mouseDoubleClickEvent(QMouseEvent *event) override;
@@ -64,12 +66,15 @@ protected:
     void dragLeaveEvent(QDragLeaveEvent *event) override;
 
 private:
-    bool startsPages(int index) const; // the line is at its left
+    bool startsPages(int index) const; // the strong line is at its left
+    // Marked by the style, so that it needs no line beside it.
+    bool standsOut(int index) const;
     void updateSeparator();
     void putPagesLast();
 
     QTimer m_open;
     int m_held = -1;        // the tab under the drag
+    int m_hovered = -1;     // the tab under the mouse, where the style marks it
     int m_separatorAt = -1; // the tab right of the line, as last laid out
     bool m_isFilterable = false;
 };

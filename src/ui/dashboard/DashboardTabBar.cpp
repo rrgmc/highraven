@@ -4,12 +4,14 @@
 #include "ui/dashboard/DashboardTabBar.h"
 
 #include "dialogs/PlainText.h"
+#include "platform/gui/Desktop.h"
 #include "ui/dashboard/Dashboard.h"
 #include "ui/layout/DragMime.h"
 #include "ui/layout/DropOverlay.h"
 #include "ui/style/Icons.h"
 
 #include <QContextMenuEvent>
+#include <QHoverEvent>
 #include <QMenu>
 #include <QMimeData>
 #include <QMouseEvent>
@@ -32,6 +34,7 @@ struct PageId {
 constexpr int separatorGap = 12;
 constexpr int separatorInset = 7;
 constexpr int separatorAlpha = 90;
+constexpr int tabLineAlpha = 45;
 constexpr int widestTitle = 180; // of a page, which can be a sentence
 
 } // namespace
@@ -192,18 +195,41 @@ void DashboardTabBar::tabRemoved(int index)
     updateSeparator();
 }
 
+bool DashboardTabBar::standsOut(int index) const
+{
+    return index == currentIndex() || index == m_hovered;
+}
+
+bool DashboardTabBar::event(QEvent *event)
+{
+    // macOS does not mark the tab under the mouse.
+    if (!desktop::macLook()) {
+        int hovered = m_hovered;
+        if (event->type() == QEvent::HoverEnter || event->type() == QEvent::HoverMove)
+            hovered = tabAt(static_cast<QHoverEvent *>(event)->position().toPoint());
+        else if (event->type() == QEvent::HoverLeave)
+            hovered = -1;
+        if (std::exchange(m_hovered, hovered) != hovered)
+            update(); // the lines at both of its sides
+    }
+    return QTabBar::event(event);
+}
+
 void DashboardTabBar::paintEvent(QPaintEvent *event)
 {
     QTabBar::paintEvent(event);
-    if (m_separatorAt < 0)
-        return;
-    const QRect tab = tabRect(m_separatorAt);
-    QColor line = palette().color(QPalette::WindowText);
-    line.setAlpha(separatorAlpha);
     QPainter painter(this);
-    painter.setPen(line);
-    const int x = tab.left() + separatorGap / 2;
-    painter.drawLine(x, tab.top() + separatorInset, x, tab.bottom() - separatorInset);
+    for (int i = 1; i < count(); ++i) {
+        const bool isStrong = i == m_separatorAt;
+        if (!isStrong && (standsOut(i - 1) || standsOut(i)))
+            continue;
+        const QRect tab = tabRect(i);
+        QColor line = palette().color(QPalette::WindowText);
+        line.setAlpha(isStrong ? separatorAlpha : tabLineAlpha);
+        painter.setPen(line);
+        const int x = tab.left() + (isStrong ? separatorGap / 2 : 0);
+        painter.drawLine(x, tab.top() + separatorInset, x, tab.bottom() - separatorInset);
+    }
 }
 
 // A tab that was let go on the wrong side of the line goes back to its own.
