@@ -171,12 +171,10 @@ private fun Details(state: BoardState, open: OpenSession, session: Session, acti
     // The last that the page knew of, also once it was seen.
     var news by remember(session.id) { mutableStateOf(session.unseenSince) }
     if (session.isUnseen && news != session.unseenSince) news = session.unseenSince
-    // The keys of the turns that show their entries.
-    var openTurns by rememberSaveable(session.id) { mutableStateOf(emptySet<String>()) }
-    val rows = remember(timeline, zone, openTurns, open.look) { timeline?.rows(zone, openTurns, open.look).orEmpty() }
+    val rows = remember(timeline, zone, open.look) { timeline?.rows(zone, open.look).orEmpty() }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item("header") { Header(session, now) }
-        item("attention") { AttentionOnPage(session, canChange = open.found != Found.Unknown, now) }
+        item("attention") { AttentionOnPage(session, now) }
         item("ask") { Question(session, state.data.sessions, now) }
         session.reportToShow(now)?.let { progress -> item("progress") { Reported(session, progress, now) } }
         if (session.tasks.isNotEmpty()) item("tasks") { Tasks(session, now) }
@@ -191,7 +189,7 @@ private fun Details(state: BoardState, open: OpenSession, session: Session, acti
         session.tokens?.let { tokens -> item("tokens") { TokenUse(tokens, Texts.cache(session, now, zone)) } }
         item("about") { About(session, news, now) }
         item("timeline") { SectionTitle(stringResource(R.string.timeline)) }
-        timelineRows(rows, now, zone) { key -> openTurns = if (key in openTurns) openTurns - key else openTurns + key }
+        timelineRows(rows, now, zone)
         item("end") { TimelineEnd(state, open, actions, now) }
     }
 }
