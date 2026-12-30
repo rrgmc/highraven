@@ -497,8 +497,6 @@ void MainWindow::Private::buildMenus()
             view->addAction(appBar->hideTitleBarsAction());
             view->addSeparator();
             view->addAction(appBar->accountsAction());
-            if (QAction *usage = appBar->usageAction())
-                view->addAction(usage);
         }
         QAction *looks =
             action(MainWindow::tr("Session Layouts..."), {}, [this] { q->showSessionLayouts(); });
@@ -758,6 +756,8 @@ void MainWindow::Private::about()
     QMessageBox::about(
         q, MainWindow::tr("About High Raven"),
         MainWindow::tr("<b>High Raven</b> %1<p>The AI coding sessions of all your computers.</p>"
+                       "<p><a href=\"https://rrgmc.github.io/highraven/\">"
+                       "rrgmc.github.io/highraven</a></p>"
                        "<p>Free software under the MIT License. It uses Qt %2 under the GNU Lesser "
                        "General Public License, version 3.</p>")
             .arg(QLatin1String(kVersion), QLatin1String(qVersion())));
