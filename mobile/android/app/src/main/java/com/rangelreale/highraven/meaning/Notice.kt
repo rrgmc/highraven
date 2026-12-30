@@ -9,7 +9,7 @@ data class Notice(
     val id: Long,
     /**
      * "needs_input", "may_need_input", "error", "stuck", "ci_failed", "pr_merged", "pr_blocked",
-     * "ready_to_merge", "all_merged", "not_landed", or one of a newer collector
+     * "ready_to_merge", "all_merged", "tag_passed", "pushed", "not_landed", or one of a newer collector
      */
     val kind: String,
     val time: Instant?,

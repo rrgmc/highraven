@@ -50,6 +50,8 @@
     <string name="tag_checks_failing">Checks failing</string>
     <string name="tag_ready_to_merge">Ready to merge</string>
     <string name="tag_merged">Merged</string>
+    <string name="tag_passed">%1$s passed</string>
+    <string name="tag_pushed">Pushed to %1$s</string>
     <string name="tag_stale">Stale</string>
     <string name="tag_archived">Hidden</string>
     <string name="step_out_of_date">%s (out of date?)</string>

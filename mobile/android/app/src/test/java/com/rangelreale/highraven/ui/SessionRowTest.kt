@@ -530,6 +530,15 @@ class SessionRowTest {
     }
 
     @Test
+    fun oneWhoseTagPassedOrThatPushedSaysSo() {
+        val merged = sample("claude:start")
+        val tagged = merged.copy(work = WorkStatus(WorkKind.TagPassed, isLeft = true, tag = "cli/v1.4.0"))
+        has(said(tagged, withAccounts(hidesAll)), "Finished", "v1.4.0 passed")
+        val pushed = merged.copy(work = WorkStatus(WorkKind.Pushed, branch = "main", isLeft = true))
+        has(said(pushed, withAccounts(hidesAll)), "Finished", "Pushed to main")
+    }
+
+    @Test
     fun oneThatIsSetAsideDoesNotStandOut() {
         val aside = sample("claude:search").copy(status = SessionStatus(StatusKind.SetAside))
         has(said(aside, ListLook()), "Set aside")

@@ -50,11 +50,11 @@ extension Session {
     public var dependsOnMe: Bool { !isLeftOut && ((isStuck && state != .ended) || status.kind.needsMe) }
 
     /// What the badge beside a finished session says of its work: `readyToMerge` once it left it so, or
-    /// `merged`, with all its pull requests merged and none open. Nil for any other. It tells these from a
-    /// session that finished only for now, as the status is "Finished" for all.
+    /// how it landed: `merged`, with all its pull requests merged and none open, `tagPassed` or `pushed`. Nil for
+    /// any other. It tells these from a session that finished only for now, as the status is "Finished" for all.
     public var workBadge: WorkKind? {
         guard status.kind == .finished, let work, work.isLeft else { return nil }
-        return work.kind == .readyToMerge || work.kind == .merged ? work.kind : nil
+        return [.readyToMerge, .merged, .tagPassed, .pushed].contains(work.kind) ? work.kind : nil
     }
 
     /// It still waits, and does not count as one that needs me until it asks something new.

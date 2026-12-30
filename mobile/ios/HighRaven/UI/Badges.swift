@@ -97,6 +97,8 @@ struct AttentionBadges: View {
         }
         if session.workBadge == .readyToMerge { Badge("Ready to merge", .good) }
         if session.workBadge == .merged { Badge("Merged", .merged) }
+        if session.workBadge == .tagPassed { Badge("\(Texts.shortRef(session.work?.tag ?? "")) passed", .good) }
+        if session.workBadge == .pushed { Badge("Pushed to \(Texts.shortRef(session.work?.branch ?? ""))", .merged) }
         if session.isStale { Badge("Stale", .neutral) }
         if session.isArchived { Badge(Texts.hidden, .neutral) }
     }

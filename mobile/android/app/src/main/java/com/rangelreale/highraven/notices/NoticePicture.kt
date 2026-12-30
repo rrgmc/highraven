@@ -153,6 +153,8 @@ class NoticePicture(private val assets: AssetManager) {
             "turn_finished" -> Sign(GOOD, icon = "lucide:check")
             "pr_merged" -> Sign(MERGED, icon = "lucide:git-merge")
             "all_merged" -> Sign(MERGED, icon = "lucide:check-check")
+            "tag_passed" -> Sign(GOOD, icon = "lucide:tag")
+            "pushed" -> Sign(MERGED, icon = "lucide:arrow-up-to-line")
             "not_landed" -> Sign(UNLANDED, icon = "lucide:arrow-up")
             else -> Sign(NEUTRAL, "i") // one that this version does not know
         }
