@@ -4,6 +4,42 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.16.0] - 2026-12-30
+
+### Added
+
+- **Activity** tells what your sessions asked, which steps they finished, and their pull requests and tags. The collector has to be updated too.
+- **The quick filters** in the toolbar have their names on macOS too, where there is room.
+- **About High Raven** has a link to the website.
+
+### Changed
+
+- **New lists of sessions** start with "Needs input first", "Favorites first" and "Muted and on hold last" on, and without the ended sessions. Lists that you have stay as they are.
+- **The timeline** of a session is one list of what happened: questions and how long they waited, failures, finished steps, summaries, pull requests and tags. It no longer repeats "Working" and "Background", and there are no turns to open.
+- **Activity** leaves out plain changes of state, such as "Background" and "Waiting".
+- **Projects** show as pills in Activity, Notifications and Hours, and so do machines and accounts where you show them.
+- **Notifications** say how long ago they came, for the first 6 hours.
+- **Hide** is only in the menu of a session in the lists, no longer in its details. A hidden session has **Unhide** there.
+- **The progress** in the first line of a session becomes a small ring beside a long title, and no longer moves to a second line. A title that is still too long is cut.
+- **The preview** in the settings of a session list and of Session counts always shows.
+- **The dashboard's filter** is a colored line in the settings of a panel, with a switch that turns it off for that panel.
+- **Dashboard tabs** have thin lines between them.
+- **Usage** is the first button of the toolbar's second part, and no longer in the View menu.
+- **Quit Collector** is the new name of Stop Collector. It is only in the menu of the collector's icon.
+- **Android and iOS:** every other session is shaded at first.
+- **Android:** the entries in the menu of a session have icons, and an arrow where more choices follow.
+
+### Removed
+
+- **The details beside a list** are gone, as the panel Session details does it better. A dashboard that had them gets that panel.
+- **Settings > Appearance** no longer has Session Layouts and Customize Pills. Both are in the toolbar and in the View menu.
+- **Android:** the button "Attention…" is no longer on a session's page. The page's ⋮ menu has it.
+- **The menu of the collector button** no longer has Name Accounts, Customize Pills and Pause Updates, which are in the toolbar and in the View menu.
+
+### Fixed
+
+- **Open in the Built-in Browser** can sign in with any Google account. Google's sign-in pages no longer refuse it with "This browser or app may not be secure". On macOS, choose "Try another way" when Google asks for a passkey.
+
 ## [1.15.0] - 2026-12-29
 
 ### Added

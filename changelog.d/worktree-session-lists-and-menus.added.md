@@ -1,3 +1,0 @@
-- **Activity** tells what your sessions asked, which steps they finished, and their pull requests and tags. The collector has to be updated too.
-- **The quick filters** in the toolbar have their names on macOS too, where there is room.
-- **About High Raven** has a link to the website.

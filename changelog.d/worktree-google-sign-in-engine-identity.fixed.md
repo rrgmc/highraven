@@ -1,1 +1,0 @@
-- **Open in the Built-in Browser** can sign in with any Google account. Google's sign-in pages no longer refuse it with "This browser or app may not be secure". On macOS, choose "Try another way" when Google asks for a passkey.
