@@ -304,6 +304,8 @@ void CollectorPages::addLimits()
         tr("While a session works, a pull request of it that is blocked or ready to merge shows "
            "beside it, as the session may still see to it. It needs you this long after the "
            "session stops."));
+    add(needs, u"newBadge"_s, tr("The badge \"New\" goes away after"), never, &Rules::newBadge,
+        tr("It goes away sooner when you open the session or prompt it."));
     SettingsCard *old = page->addCard(
         tr("Old sessions"), tr("A hidden session is out of the lists, and can be shown again. One "
                                "that is deleted is gone for good."));

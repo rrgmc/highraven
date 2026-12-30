@@ -225,7 +225,7 @@ void NoticesTest::aReportAsksNothingAnew()
     QFETCH(QString, second);
     QFETCH(bool, isReport);
     QFETCH(int, expected);
-    TestBoard board;
+    TestBoard board(withoutNewsLimit());
     Script s(u"s1"_s);
     board->apply({s.turn(kNoon), s.question(kNoon + 1min, u"Which one?"_s)});
     tickAt(board, kNoon + 10min);

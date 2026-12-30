@@ -31,7 +31,9 @@ public:
 private slots:
     void init()
     {
-        setUp({});
+        InMemoryPanels::Config config;
+        config.rules = withoutNewsLimit();
+        setUp(config);
         // As SettledNotices does in the app.
         connect(&live->data(), &CollectorData::sessionOpened, this, [this](const QString &session) {
             m_opened << session;

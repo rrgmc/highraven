@@ -2009,6 +2009,7 @@ void ApiTest::takesWhatWasHandled()
 void ApiTest::takesWhatWasSeen()
 {
     TestServer server;
+    server.board->setRules(withoutNewsLimit(), {});
     server.machines.add(viewer(u"phone"_s, kViewerToken));
     Script s(u"s1"_s);
     const auto since = [&server] {

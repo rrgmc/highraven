@@ -25,6 +25,9 @@ struct Rules {
     // How long a trouble of a session's pull requests waits beside its status once the session has
     // stopped working, before it is the status (docs/protocol.md, "Status").
     Duration prAfterWork = std::chrono::minutes(1);
+    // How long news that I have not seen stays marked with the badge "New" (docs/collector.md,
+    // "Seen and unseen").
+    Duration newBadge = std::chrono::minutes(1);
     Duration stale = std::chrono::hours(12);
     Duration archiveEnded = std::chrono::hours(1);
     Duration archiveIdle = std::chrono::days(7);

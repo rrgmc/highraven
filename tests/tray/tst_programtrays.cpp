@@ -737,6 +737,8 @@ void ProgramTraysTest::collectorPages()
     part<DurationField>(dialog.get(), "stuckLimit")->setValue(std::chrono::hours(1));
     QVERIFY(part<DurationField>(dialog.get(), "prAfterWork")->value() == std::chrono::minutes(1));
     part<DurationField>(dialog.get(), "prAfterWork")->setValue(std::chrono::minutes(3));
+    QVERIFY(part<DurationField>(dialog.get(), "newBadge")->value() == std::chrono::minutes(1));
+    part<DurationField>(dialog.get(), "newBadge")->setValue(std::chrono::minutes(5));
     part<DurationField>(dialog.get(), "archiveIdle")->setValue({});
     QVERIFY(part<DurationField>(dialog.get(), "keepSessions")->value() == std::chrono::days(365));
     part<DurationField>(dialog.get(), "keepSessions")->setValue(std::chrono::days(90));
@@ -763,6 +765,7 @@ void ProgramTraysTest::collectorPages()
                                                            {"away_after"_L1, "10m"_L1}}));
     QCOMPARE(written["rules"_L1].toObject(), (QJsonObject{{"stuck"_L1, "1h"_L1},
                                                           {"pr_after_work"_L1, "3m"_L1},
+                                                          {"new_badge"_L1, "5m"_L1},
                                                           {"archive_idle"_L1, "0"_L1},
                                                           {"keep_sessions"_L1, "90d"_L1}}));
     QCOMPARE(written["ntfy"_L1].toObject(),
@@ -772,6 +775,7 @@ void ProgramTraysTest::collectorPages()
     QJsonObject now = settings();
     QCOMPARE(now["rules"_L1]["stuck"_L1].toString(), u"1h"_s);
     QCOMPARE(now["rules"_L1]["pr_after_work"_L1].toString(), u"3m"_s);
+    QCOMPARE(now["rules"_L1]["new_badge"_L1].toString(), u"5m"_s);
     QCOMPARE(now["notify"_L1]["error"_L1].toBool(), true);
     QCOMPARE(now["notify"_L1]["phones"_L1].toString(), u"away"_s);
     QCOMPARE(now["ntfy"_L1]["address"_L1].toString(), u"https://ntfy.example/topic"_s);
@@ -914,7 +918,7 @@ void ProgramTraysTest::pagesOfASecondary()
     for (const char *name : {"error", "stuck", "readyToMerge", "notLanded"})
         QVERIFY2(!part<QCheckBox>(dialog.get(), name)->isEnabled(), name);
     for (const char *name : {"after", "canWaitAfter", "guessAfter", "awayAfter", "stuckLimit",
-                             "keepEvents", "keepSessions"})
+                             "newBadge", "keepEvents", "keepSessions"})
         QVERIFY2(!part<DurationField>(dialog.get(), name)->isEnabled(), name);
     for (const char *name : {"needsInput", "blocked", "merged", "computers", "phones"})
         QVERIFY2(!part<QComboBox>(dialog.get(), name)->isEnabled(), name);

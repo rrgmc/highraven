@@ -925,7 +925,7 @@ What is new since I last looked, the same on every device ([what counts](collect
 {"id": "claude:…", "state": "working", "unseen_since": "2026-12-18T10:26:00.000Z"}
 ```
 
-- **It is left out** when there is nothing new, and for a session that is archived or has a [level](#attention) that hides its news, such as Muted. An app needs only to know whether it is there.
+- **It is left out** when there is nothing new, once the news is older than [the limit of the badge "New"](collector.md#clocks), and for a session that is archived or has a [level](#attention) that hides its news, such as Muted. An app needs only to know whether it is there.
 - **A session at work can have it:** a turn that failed or finished stays news when the agent goes on by itself.
 - **A change goes to every follower** as [`session`](#the-live-stream), also when nothing else changed.
 

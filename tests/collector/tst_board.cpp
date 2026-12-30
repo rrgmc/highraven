@@ -337,7 +337,7 @@ void BoardTest::endsTheGraceByTheClock()
     repo.pulls = {pull};
     FakeForges forges;
     forges.statuses.insert(s.key(), {repo});
-    TestBoard board;
+    TestBoard board(withoutNewsLimit()); // its end is a change of its own
     board->setForges(&forges);
     using Kind = SessionStatus::Kind;
 
