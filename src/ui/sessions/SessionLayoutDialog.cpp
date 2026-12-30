@@ -33,7 +33,7 @@ namespace
 {
 
 constexpr int kNameWidth = 280;
-constexpr QSize kSize{1040, 740}; // where the screen has the room: the preview's wide form fits
+constexpr QSize kSize{1040, 772}; // where the screen has the room: the preview's wide form fits
 
 } // namespace
 
@@ -133,6 +133,14 @@ QWidget *SessionLayoutDialog::makeChoices()
                                 {tr("At the left"), SessionLook::Pills::Left}})
         ->setToolTip(tr("At the left they follow the title, or the status where the title is on a "
                         "line of its own."));
+    using ProjectPlace = SessionLook::ProjectPlace;
+    addBox<ProjectPlace>(tr("Project's place"), u"projectPlace"_s, &SessionLook::projectPlace,
+                         {{tr("With the other pills"), ProjectPlace::Pills},
+                          {tr("Also a picture at the left"), ProjectPlace::Picture},
+                          {tr("After the title"), ProjectPlace::AfterTitle}})
+        ->setToolTip(tr("The picture is the icon of the project's pill, or its initials, as in "
+                        "notifications. It shows also when the pill is hidden. After the title, "
+                        "the project has no pill, but its icon and name without an outline."));
 
     using Progress = SessionLook::Progress;
     using Branches = SessionLook::Branches;

@@ -67,6 +67,8 @@ std::optional<int> progressColumnFrom(const SessionLook &look)
         using Field = SessionLook::Field;
         for (const Field field : {look.project, look.agent, look.machine})
             needed += field == Field::Name ? 100 : field == Field::Icon ? 40 : 0;
+        if (look.projectPlace == SessionLook::ProjectPlace::Picture)
+            needed += 30;
         if (look.context != SessionLook::Context::Hidden)
             needed += 70;
         if (look.workingTime)

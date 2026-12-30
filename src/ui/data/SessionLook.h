@@ -26,6 +26,9 @@ struct SessionLook {
     // Where those pills are. At the left of a list whose titles have a line of their own, they
     // start at one place in all rows.
     enum class Pills { Right, Left };
+    // Where the project shows: with the other pills; there and as a picture before the status and
+    // the title; or in place of its pill right after the title.
+    enum class ProjectPlace { Pills, Picture, AfterTitle };
     // A line with a bar, the numbers and the step; or the bar and the numbers in a column of the
     // first line, with the step on a line under it, and all on one line in a narrow list; or only
     // "4/6" beside the title.
@@ -46,6 +49,7 @@ struct SessionLook {
     Field agent = Field::Name;
     Field machine = Field::Name;
     Pills pills = Pills::Left;
+    ProjectPlace projectPlace = ProjectPlace::Pills;
     Progress progress = Progress::Line;
     bool progressWithoutText = false; // only the bar and the numbers
     // The bars of the progress take what the line has left, up to a limit, all as wide as each

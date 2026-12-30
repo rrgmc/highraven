@@ -2002,6 +2002,28 @@ struct Pictures {
             panel->resize(1100, 420);
             take(*panel, "layout-" + id + "-shop");
         }
+
+        // The other places of the project, with an icon for some of them.
+        for (const auto &[project, icon] : {std::pair{"example/shop", "lucide:store"},
+                                            std::pair{"example/site", "lucide:globe"}})
+            server.board->setLook(
+                {"project", project, {QLatin1String(icon), PillLook::Shows::Name, {}}});
+        wait([&] { return !panels.data.looks().of("project", "example/site").icon.isEmpty(); });
+        using Place = SessionLook::ProjectPlace;
+        panel->setSettings({{"group", QJsonArray{"account"}}});
+        for (const auto &[place, name] :
+             {std::pair{Place::Pills, "pills"}, std::pair{Place::Picture, "picture"},
+              std::pair{Place::AfterTitle, "after-title"}}) {
+            for (const char *of : {"full", "compact", "calm"}) {
+                SessionLook look = SessionLayoutSet().find(QLatin1String(of))->look;
+                look.projectPlace = place;
+                testing::useLook(panels.data, look);
+                panel->resize(1100, 700);
+                take(*panel, QStringLiteral("project-%1-%2").arg(QLatin1String(name), of));
+                panel->resize(420, 700);
+                take(*panel, QStringLiteral("project-%1-%2-narrow").arg(QLatin1String(name), of));
+            }
+        }
     }
 
     // The window for them, with a built-in one and with one of the user's own.

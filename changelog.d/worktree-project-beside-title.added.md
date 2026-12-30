@@ -1,0 +1,1 @@
+- A session layout can show the project beside the title, with **Project's place** under **Pills**: as a picture at the left of each session, or by name right after the title. It stays with the other pills until you choose one of them.

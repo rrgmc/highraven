@@ -5,6 +5,7 @@
 
 #include <QBuffer>
 #include <QFileInfo>
+#include <QPainter>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -34,6 +35,7 @@ private slots:
     void shortensAProjectToInitials();
     void keepsTheColorOfAProject();
     void showsTheChosenIcon();
+    void paintsAProjectAlone();
     void showsTheStatus();
     void leavesOutAProjectThatIsNotThere();
     void goesRoundAFewFiles();
@@ -88,6 +90,26 @@ void NoticePictureTest::showsTheChosenIcon()
               {PillLook::imageId(png), PillLook::Shows::Name, {}, png});
     iconlibrary::addImages(looks);
     QCOMPARE(NoticePicture::draw(sample(), looks).pixelColor(60, 60), QColor(Qt::red));
+}
+
+// In a list it is small, and has all of its square.
+void NoticePictureTest::paintsAProjectAlone()
+{
+    const auto painted = [](const QString &project, const QString &icon) {
+        QImage image(40, 40, QImage::Format_ARGB32_Premultiplied);
+        image.fill(Qt::transparent);
+        QPainter painter(&image);
+        NoticePicture::paintProject(painter, QRectF(4, 4, 32, 32), project, icon);
+        return image;
+    };
+    const QImage shop = painted(u"example/shop"_s, {});
+    const QColor color = NoticePicture::projectColor(u"example/shop"_s);
+    QCOMPARE(shop.pixelColor(20, 5), color);
+    QCOMPARE(shop.pixelColor(20, 34), color);
+    QCOMPARE(shop.pixelColor(20, 2).alpha(), 0);
+    QVERIFY(painted(u"example/web"_s, {}) != shop);
+    QVERIFY(painted(u"example/shop"_s, u"lucide:bird"_s) != shop);
+    QCOMPARE(painted(u"example/shop"_s, u"lucide:not-there"_s), shop);
 }
 
 void NoticePictureTest::showsTheStatus()

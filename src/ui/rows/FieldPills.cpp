@@ -58,6 +58,7 @@ QString nameOf(const SessionField &field)
 }
 
 constexpr int kFieldGap = 4;
+constexpr int kWidestPlain = 160; // a longer one is cut, so that the title keeps its room
 
 // The width that each may have so that all fit in the room: only the long ones are cut.
 int widestOf(std::vector<int> widths, int room, int gap)
@@ -139,6 +140,36 @@ void FieldPills::add(RowLine &line, const std::vector<SessionField> &fields, con
             }
         }
         return;
+    }
+}
+
+int FieldPills::plainWidth(const RowLine &line, const SessionField &field, const PillLooks &looks)
+{
+    return std::min(line.pillWidth(faceOf(field, looks).text), kWidestPlain);
+}
+
+void FieldPills::addPlain(RowLine &line, const SessionField &field, const PillLooks &looks)
+{
+    PillFace face = faceOf(field, looks);
+    RowPart *pill = line.pill(face, kWidestPlain);
+    if (!pill) {
+        face.text.clear();
+        pill = line.pill(face);
+    }
+    if (!pill)
+        return;
+    pill->isPlain = true;
+    pill->look = Look::SmallDim;
+    pill->toolTip = lookOf(field).toolTip;
+}
+
+void FieldPills::addPicture(RowLine &line, const SessionField &project, const PillLooks &looks,
+                            int side)
+{
+    if (RowPart *picture = line.shape(RowPart::Kind::Project, side, side)) {
+        picture->text = project.text;
+        picture->chosenIcon = looks.of(toText(project.level), project.text).icon;
+        picture->toolTip = lookOf(project).toolTip;
     }
 }
 

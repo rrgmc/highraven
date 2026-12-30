@@ -92,6 +92,7 @@ struct RowPart {
         Icon,     // alone, in the look's color
         Pill,     // an icon and a text, in an outline and a pale tint of its color
         Picture,  // `picture`, in its own colors
+        Project,  // the picture of the project `text`, as its notifications have it
         Dot,      // filled with the color, or only an outline for a guess
         Rail,     // the line that joins the dots of a timeline
         Arrow,    // of a group: `share` is 1 when it is open, and -1 points up
@@ -114,7 +115,7 @@ struct RowPart {
     Look look = Look::Plain;
     QColor color;                            // in place of the look's
     icons::Icon icon = icons::Icon::Unknown; // of an icon or a pill
-    QString chosenIcon;                      // of the icon set, in place of `icon`
+    QString chosenIcon;                      // of the icon set, in place of `icon` or initials
     QIcon picture;                           // of a picture
     Symbol symbol = Symbol::Circle;          // of a dot. A badge has only a lock, before its text
     bool isItalic = false;
@@ -122,6 +123,7 @@ struct RowPart {
     bool isOutline = false; // a dot that is only an outline
                             // (a dot that is a guess too has a broken one)
     bool isSolid = false;   // a badge in its full color, with white text
+    bool isPlain = false;   // a pill without its outline and tint
     bool isRight = false;   // the text ends at the right edge
     bool isBusy = false;    // a badge with such a dot before its text, or a meter, steps or
                             // segments that a light band glides along

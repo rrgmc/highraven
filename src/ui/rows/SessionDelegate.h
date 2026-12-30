@@ -80,6 +80,12 @@ private:
     RowForm formOf(int viewWidth, const RowStyle &style) const;
     // Only until the next call: another row can move it.
     const std::vector<SessionLine> &linesOf(const SessionRow &row, const RowForm &form) const;
+    // Of the square before the lines of a session, with its project. It is as high as the first
+    // line, or as the first two where the title is on the second, so that no row is higher for it.
+    // 0 when the look has none, or no session of the list has a project to show.
+    int pictureSide(const RowStyle &style) const;
+    // Where the lines of a session start, after that.
+    int linesLeft(const SessionRow &row, const RowStyle &style) const;
     // Of the row of a session, with what the others ask for when all are to be as high.
     int sessionHeight(const SessionRow &row, const RowForm &form, const RowStyle &style) const;
     // Of the highest, but for branches and a question.
@@ -90,6 +96,7 @@ private:
                      const RowStyle &style) const;
     // What stands after the title, on its line.
     struct AfterTitle {
+        int project = 0; // how wide it is, when it is there
         std::vector<SessionParts::Tag> tags;
         int pulls = 0; // how wide the pull requests are
         int width = 0; // of everything
@@ -151,8 +158,9 @@ private:
 
     const SessionRowModel &m_model;
     const SessionContext &m_context;
-    mutable std::optional<Widest> m_widest; // until the rows change
-    mutable std::vector<bool> m_stripes;    // as long
+    mutable std::optional<Widest> m_widest;    // until the rows change
+    mutable std::vector<bool> m_stripes;       // as long
+    mutable std::optional<bool> m_hasPictures; // as long
     struct PillsStart {
         QFont font;
         int width = 0;
