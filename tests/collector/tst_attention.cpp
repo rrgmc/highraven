@@ -46,14 +46,16 @@ AttentionTable ownTable()
     return table;
 }
 
-const QStringList kKinds{
-    u"needs_input"_s, u"may_need_input"_s, u"error"_s,          u"stuck"_s,     u"pr_blocked"_s,
-    u"ci_failed"_s,   u"not_landed"_s,     u"ready_to_merge"_s, u"pr_merged"_s, u"all_merged"_s};
+const QStringList kKinds{u"needs_input"_s, u"may_need_input"_s, u"error"_s,
+                         u"stuck"_s,       u"pr_blocked"_s,     u"ci_failed"_s,
+                         u"not_landed"_s,  u"ready_to_merge"_s, u"pr_merged"_s,
+                         u"all_merged"_s,  u"tag_passed"_s,     u"pushed"_s};
 
 NoticeRules allOn()
 {
     NoticeRules rules;
-    rules.error = rules.stuck = rules.ciFailed = rules.prMerged = rules.notLanded = true;
+    rules.error = rules.stuck = rules.ciFailed = rules.prMerged = rules.notLanded = rules.pushed =
+        true;
     return rules;
 }
 
@@ -61,7 +63,7 @@ NoticeRules allOff()
 {
     NoticeRules rules;
     rules.needsInput = rules.mayNeedInput = rules.prBlocked = rules.readyToMerge = rules.allMerged =
-        false;
+        rules.tagPassed = false;
     return rules;
 }
 
@@ -79,6 +81,8 @@ NoticeRules only(const QString &kind)
     rules.readyToMerge = kind == "ready_to_merge"_L1;
     rules.prMerged = kind == "pr_merged"_L1;
     rules.allMerged = kind == "all_merged"_L1;
+    rules.tagPassed = kind == "tag_passed"_L1;
+    rules.pushed = kind == "pushed"_L1;
     return rules;
 }
 
@@ -282,7 +286,8 @@ void AttentionTest::notifies_data()
     QTest::addColumn<bool>("isTold");
     QTest::addColumn<bool>("isFavorite");
     const QStringList questions{u"needs_input"_s, u"may_need_input"_s};
-    const QStringList good{u"ready_to_merge"_s, u"pr_merged"_s, u"all_merged"_s};
+    const QStringList good{u"ready_to_merge"_s, u"pr_merged"_s, u"all_merged"_s, u"tag_passed"_s,
+                           u"pushed"_s};
     const QStringList trouble{u"pr_blocked"_s, u"ci_failed"_s, u"not_landed"_s};
     const QStringList wait{u"error"_s, u"stuck"_s};
     const QHash<QString, QStringList> told{{kPriority, kKinds},

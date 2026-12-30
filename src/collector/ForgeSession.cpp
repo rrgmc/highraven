@@ -55,13 +55,20 @@ ForgeSession ForgeSession::of(const Session &session, const ForgeConfig &config)
 {
     ForgeSession known;
     known.id = session.id;
+    for (BranchPush push : session.pushes) {
+        push.repo = forgeRepo(push.repo);
+        known.pushes.append(push);
+    }
     for (const Repo &repo : session.repos) {
         const auto entry = config.choose(repo.repo);
         if (!entry)
             continue;
         const QString sha = repo.headSha.toLower();
-        known.lines.append({repo.dir, repo.repo, forgeRepo(repo.repo), repo.branch,
-                            isWholeHash(sha) ? sha : QString(), *entry});
+        const QString name = forgeRepo(repo.repo);
+        const auto push = std::ranges::find(known.pushes, name, &BranchPush::repo);
+        known.lines.append({repo.dir, repo.repo, name, repo.branch,
+                            isWholeHash(sha) ? sha : QString(), *entry,
+                            push == known.pushes.end() ? kNoTime : push->pushedAt});
     }
     for (const PullLink &pull : session.pulls) {
         if (const auto link = linkOf(pull.url, pull.repo, pull.number, config))

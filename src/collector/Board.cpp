@@ -2434,11 +2434,10 @@ void Board::tellStatuses(Time now)
         // What was so before its kind was on was seen, and must not come up all at once. Nor what
         // its level silences, once that has ended. Nor a merge from before the session's end, which
         // its last question hid until then.
-        const bool isOld =
-            news &&
-            (newKinds.contains(news->kind) ||
-             (!member.standing->isSettled && (noticeWay(member, news->kind) == NoticeWay::Silent ||
-                                              wasMergedBeforeItsEnd(session))));
+        const bool isOld = news && (newKinds.contains(news->kind) ||
+                                    (!member.standing->isSettled &&
+                                     (noticeWay(member, news->kind) == NoticeWay::Silent ||
+                                      hadLandedBeforeItsEnd(session, member.standing->since))));
         if (!isOld && (isOut || !due))
             continue;
         Store::Transaction transaction(m_store);

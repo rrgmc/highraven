@@ -20,6 +20,11 @@ private slots:
     void isSilentOfAMergeFromBeforeTheEnd_data();
     void isSilentOfAMergeFromBeforeTheEnd();
     void tellsOfAMergeAfterTheEnd();
+    void tellsOfATagThatPassed();
+    void isSilentOfATagThatPassedBeforeTheEnd();
+    void tellsOfATagThatPassesAfterTheEnd();
+    void tellsOfAPushWhenAsked();
+    void looksAgainAfterAPush();
     void tellsOfAConflict();
     void tellsNothingOfATroubleMendedAtWork();
     void tellsOfATroubleLeftOnce();
@@ -35,6 +40,8 @@ private slots:
 private:
     // It made a pull request for "fix-login", whose check runs, and stopped.
     void makeAPull(Script &script);
+    // It works on the default branch, and pushed "v1.7.0", whose check runs.
+    void makeATag(Script &script);
     void end(Script &script);
     void merge(int number = 12);
     // A minute at a time, as the collector ticks.
@@ -61,6 +68,17 @@ void StatusNewsTest::makeAPull(Script &script)
     end(script);
     m_rig->board->tick();
     m_rig->pass(1s);
+}
+
+void StatusNewsTest::makeATag(Script &script)
+{
+    m_rig->shop().tags.insert(u"v1.7.0"_s, kNextSha);
+    m_rig->shop().commits.insert(kNextSha,
+                                 {FakeGitHub::running(u"release"_s, m_rig->board.time())});
+    m_rig->work(script, {ForgeRig::repo(kShop, u"main"_s, kMainSha)});
+    m_rig->pushBranch(script, u"main"_s, kNextSha.first(7));
+    m_rig->push(script, {{kShop, u"v1.7.0"_s}});
+    pass(2min);
 }
 
 void StatusNewsTest::end(Script &script)
@@ -279,6 +297,96 @@ void StatusNewsTest::tellsOfAMergeAfterTheEnd()
     m_rig->shop().pulls[12].mergedAt = m_rig->board.time();
     pass(4min);
     QCOMPARE(kinds(), QStringList{u"all_merged"_s});
+}
+
+// As after a release that was merged on this computer.
+void StatusNewsTest::tellsOfATagThatPassed()
+{
+    Script s(u"s1"_s);
+    makeATag(s);
+    end(s);
+    pass(2min);
+    QCOMPARE(work(s), Work::Unknown);
+    m_rig->shop().commits[kNextSha] = {FakeGitHub::passed(u"release"_s)};
+    pass(3min);
+    QCOMPARE(work(s), Work::TagPassed);
+    QCOMPARE(kinds(), QStringList{u"tag_passed"_s});
+    QCOMPARE(m_rig->board->noticesAfter(0).first().status.tag, u"v1.7.0"_s);
+    // Only once, also when the session comes back to it.
+    m_rig->board->apply({s.turn(m_rig->board.time())});
+    pass(1min);
+    end(s);
+    pass(3min);
+    QCOMPARE(work(s), Work::TagPassed);
+    QCOMPARE(kinds().size(), 1);
+}
+
+void StatusNewsTest::isSilentOfATagThatPassedBeforeTheEnd()
+{
+    Script s(u"s1"_s);
+    makeATag(s);
+    m_rig->shop().commits[kNextSha] = {FakeGitHub::passed(u"release"_s)};
+    pass(2min);
+    end(s);
+    m_rig->board->tick();
+    m_rig->pass(5s);
+    m_rig->board->apply({s.event(EventType::SessionEnd, m_rig->board.time())});
+    pass(3min);
+    QCOMPARE(work(s), Work::TagPassed);
+    QCOMPARE(kinds(), QStringList());
+}
+
+void StatusNewsTest::tellsOfATagThatPassesAfterTheEnd()
+{
+    Script s(u"s1"_s);
+    makeATag(s);
+    m_rig->board->apply({s.event(EventType::SessionEnd, m_rig->board.time())});
+    pass(2min);
+    QCOMPARE(kinds(), QStringList());
+    m_rig->shop().commits[kNextSha] = {FakeGitHub::passed(u"release"_s)};
+    pass(3min);
+    QCOMPARE(kinds(), QStringList{u"tag_passed"_s});
+}
+
+void StatusNewsTest::tellsOfAPushWhenAsked()
+{
+    for (const bool isOn : {false, true}) {
+        m_rig->notices.pushed = isOn;
+        m_rig->startOver();
+        Script s(u"s1"_s);
+        m_rig->work(s, {ForgeRig::repo(kShop, u"main"_s, kMainSha)});
+        m_rig->poll();
+        m_rig->pushBranch(s, u"cart"_s, kNextSha.first(7));
+        end(s);
+        pass(2min);
+        QCOMPARE(work(s), Work::Unknown); // not the default one
+        m_rig->board->apply({s.turn(m_rig->board.time())});
+        m_rig->pushBranch(s, u"main"_s, kMainSha.first(7));
+        end(s);
+        pass(2min);
+        QCOMPARE(work(s), Work::Pushed);
+        QCOMPARE(kinds(), isOn ? QStringList{u"pushed"_s} : QStringList());
+    }
+}
+
+// A commit that the forge did not have before the push, in a worktree that is still there.
+void StatusNewsTest::looksAgainAfterAPush()
+{
+    Script s(u"s1"_s);
+    Repo tree = ForgeRig::repo(kShop, u"cart"_s, kMainSha);
+    tree.isWorktree = true;
+    m_rig->work(s, {tree});
+    m_rig->poll();
+    Event commit = s.tool(m_rig->board.time());
+    tree.headSha = kNextSha;
+    commit.repos = QList<Repo>{tree};
+    m_rig->board->apply({commit});
+    pass(1min);
+    m_rig->shop().commits.insert(kNextSha, {FakeGitHub::passed(u"test"_s)});
+    m_rig->pushBranch(s, u"main"_s, u"1234567"_s);
+    end(s);
+    pass(1min);
+    QCOMPARE(work(s), Work::Pushed);
 }
 
 void StatusNewsTest::tellsOfAConflict()

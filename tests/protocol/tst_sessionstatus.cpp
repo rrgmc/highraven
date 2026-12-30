@@ -52,6 +52,30 @@ Session withoutPull(const QString &why = {})
     return session;
 }
 
+// It pushed a tag an hour after the prompt, whose checks passed.
+Session withTag()
+{
+    Session session = stopped();
+    session.tags = {{kShop, u"v1.2.0"_s, kPrompt + 1h}};
+    TagStatus tag;
+    tag.name = u"v1.2.0"_s;
+    tag.checks.emplace();
+    tag.checks->passed = 2;
+    tag.checks->skipped = 1;
+    session.forge = {{u"."_s, kShop, {}, {}, {}, {tag}}};
+    return session;
+}
+
+// It pushed to the default branch.
+Session withPush()
+{
+    Session session = stopped();
+    RepoStatus shop{u"."_s, kShop, {}, {}, {}, {}};
+    shop.pushed = BranchPush{kShop, u"main"_s, u"99d072e"_s, kPrompt + 1h};
+    session.forge = {shop};
+    return session;
+}
+
 // Long after it stopped.
 std::optional<WorkStatus> workOf(const Session &session)
 {
@@ -81,6 +105,9 @@ private slots:
     void workComesFromAPull();
     void takesWhatIsMineToDo();
     void needsAllToBeMerged();
+    void knowsATagThatPassed();
+    void knowsAPushToTheDefaultBranch();
+    void takesWhatLandedLast();
     void knowsWorkWithoutAPull();
     void aWaitOnCiHidesOnlyWhatIsReady();
     void isLeftOnceItStopped_data();
@@ -98,7 +125,7 @@ void SessionStatusTest::namesGoBothWays()
         QCOMPARE(statusKindFromText(toText(Status(i))), Status(i));
     }
     QCOMPARE(SessionStatus::fromJson({{"kind"_L1, "dreaming"_L1}}).kind, Status::Unknown);
-    for (int i = 0; i <= int(Kind::Merged); ++i) {
+    for (int i = 0; i <= int(Kind::Pushed); ++i) {
         const WorkStatus work{Kind(i), Reason::None, {}, {}};
         QVERIFY(!toText(Kind(i)).isEmpty());
         QCOMPARE(WorkStatus::fromJson(work.toJson()), work);
@@ -109,6 +136,8 @@ void SessionStatusTest::namesGoBothWays()
         QCOMPARE(WorkStatus::fromJson(work.toJson()), work);
     }
     QCOMPARE(WorkStatus::fromJson({{"kind"_L1, "dreaming"_L1}}).kind, Kind::Unknown);
+    const WorkStatus tag{Kind::TagPassed, Reason::None, {}, {}, true, u"v1.2.0"_s};
+    QCOMPARE(WorkStatus::fromJson(tag.toJson()), tag);
 }
 
 void SessionStatusTest::comesFromTheState_data()
@@ -277,6 +306,105 @@ void SessionStatusTest::needsAllToBeMerged()
     session = withoutPull(u"not_pushed"_s);
     session.forge.first().pulls = {merged};
     QCOMPARE(kindOf(session), Kind::NotLanded);
+}
+
+void SessionStatusTest::knowsATagThatPassed()
+{
+    const WorkStatus work = *workOf(withTag());
+    QCOMPARE(work.kind, Kind::TagPassed);
+    QCOMPARE(work.tag, u"v1.2.0"_s);
+    QVERIFY(work.isLeft);
+
+    const auto kindWith = [](auto change) {
+        Session session = withTag();
+        change(session);
+        return kindOf(session);
+    };
+    const auto checks = [](Session &of) -> Checks & {
+        return *of.forge.first().tags.first().checks;
+    };
+    QCOMPARE(kindWith([&](Session &of) { checks(of).running = 1; }), kNothing);
+    QCOMPARE(kindWith([&](Session &of) { checks(of).queued = 1; }), kNothing);
+    QCOMPARE(kindWith([&](Session &of) { checks(of).failed = 1; }), kNothing);
+    QCOMPARE(kindWith([&](Session &of) { checks(of).passed = 0; }), kNothing);
+    QCOMPARE(kindWith([](Session &of) { of.forge.first().tags.first().checks.reset(); }), kNothing);
+    // A newer one that nobody knows of yet.
+    QCOMPARE(kindWith([](Session &of) { of.tags.prepend({kShop, u"v1.2.1"_s, kPrompt + 2h}); }),
+             kNothing);
+    // What is left open comes first, and a session that goes on has nothing to tell yet.
+    QCOMPARE(kindWith([](Session &of) { of.forge.first().pulls = {pull(8)}; }), Kind::ReadyToMerge);
+    QCOMPARE(kindWith([](Session &of) { of.waitPr = QString(kWaitOnRun); }), kNothing);
+    QCOMPARE(kindWith([](Session &of) { of.state = SessionState::Working; }), kNothing);
+}
+
+void SessionStatusTest::knowsAPushToTheDefaultBranch()
+{
+    const WorkStatus work = *workOf(withPush());
+    QCOMPARE(work.kind, Kind::Pushed);
+    QCOMPARE(work.branch, u"main"_s);
+    QVERIFY(work.isLeft);
+    Session session = withPush();
+    session.forge.first().pushed.reset(); // the forge calls another branch the default one
+    QCOMPARE(kindOf(session), kNothing);
+
+    // The checks of what it pushed, while they run.
+    session = withPush();
+    CommitStatus commit;
+    commit.sha = u"99d072e1"_s;
+    commit.isOnDefaultBranch = true;
+    commit.checks.emplace();
+    commit.checks->running = 1;
+    session.forge.first().commit = commit;
+    QCOMPARE(kindOf(session), kNothing);
+    session.forge.first().commit->sha = u"1234567"_s;
+    QCOMPARE(kindOf(session), Kind::Pushed);
+
+    // It merged its branch on this computer, so the forge has the commit from that push alone.
+    session = withoutPull();
+    session.forge.first().pushed = withPush().forge.first().pushed;
+    session.pushes = {*session.forge.first().pushed};
+    QCOMPARE(kindOf(session), Kind::Pushed);
+    session.pushes.append({kShop, u"cart"_s, {}, kPrompt});
+    QCOMPARE(kindOf(session), Kind::NotLanded);
+    session.pushes.removeLast();
+    session.forge.first().commit->status = u"not_pushed"_s;
+    QCOMPARE(kindOf(session), Kind::NotLanded);
+}
+
+void SessionStatusTest::takesWhatLandedLast()
+{
+    // The tag was pushed one hour after the prompt.
+    Session session = withTag();
+    BranchPush push{kShop, u"main"_s, u"99d072e"_s, kPrompt + 30min};
+    session.forge.first().pushed = push;
+    QCOMPARE(kindOf(session), Kind::TagPassed);
+    session.forge.first().tags.first().checks->running = 1;
+    QCOMPARE(kindOf(session), kNothing); // the release still goes on
+    session.forge.first().tags.first().checks.reset();
+    QCOMPARE(kindOf(session), Kind::Pushed); // it has none
+
+    // The next version's number belongs to the release, but not what I asked for later.
+    session = withTag();
+    push.pushedAt = kPrompt + 2h;
+    session.forge.first().pushed = push;
+    session.myPromptAt = kPrompt;
+    QCOMPARE(kindOf(session), Kind::TagPassed);
+    session.myPromptAt = kPrompt + 90min;
+    QCOMPARE(kindOf(session), Kind::Pushed);
+
+    PullStatus merged = pull(8, u"merged"_s);
+    merged.mergedAt = kPrompt + 30min;
+    session = withTag();
+    session.forge.first().pulls = {merged};
+    QCOMPARE(kindOf(session), Kind::TagPassed);
+    session.forge.first().tags.first().checks->running = 1;
+    QCOMPARE(kindOf(session), Kind::Merged);
+    session.forge.first().tags.first().checks->running = 0;
+    session.forge.first().pulls.first().mergedAt = kPrompt + 2h;
+    QCOMPARE(kindOf(session), Kind::Merged);
+    session = withPush();
+    session.forge.first().pulls = {merged};
+    QCOMPARE(kindOf(session), Kind::Merged);
 }
 
 void SessionStatusTest::knowsWorkWithoutAPull()
@@ -456,6 +584,8 @@ void SessionStatusTest::saysWhy_data()
     QTest::newRow("only which one") << WorkStatus{Kind::Merged, Reason::None, url, {}} << u"#8"_s;
     QTest::newRow("a branch") << WorkStatus{Kind::NotLanded, Reason::NotPushed, {}, u"cart"_s}
                               << u"cart: not pushed"_s;
+    QTest::newRow("a tag") << WorkStatus{Kind::TagPassed, Reason::None, {}, {}, true, u"v1.2.0"_s}
+                           << u"v1.2.0"_s;
     QTest::newRow("only why") << WorkStatus{Kind::PullBlocked, Reason::ChecksFailed, {}, {}}
                               << u"a check failed"_s;
     QTest::newRow("nothing") << WorkStatus{Kind::Merged, Reason::None, {}, {}} << QString();

@@ -193,6 +193,16 @@
       "expected": "#8: changes requested"
     },
     {
+      "name": "reason: a tag that passed",
+      "input": {"text": "reason", "status": {"kind": "tag_passed", "tag": "v1.2.0"}},
+      "expected": "v1.2.0"
+    },
+    {
+      "name": "reason: a push",
+      "input": {"text": "reason", "status": {"kind": "pushed", "branch": "main"}},
+      "expected": "main"
+    },
+    {
       "name": "reason: no_pr",
       "input": {"text": "reason", "status": {"kind": "not_landed", "reason": "no_pr", "branch": "cart"}},
       "expected": "cart: no pull request"
@@ -540,6 +550,16 @@
       "name": "notice: all_merged",
       "input": {"text": "notice", "kind": "all_merged", "reason": ""},
       "expected": "All merged"
+    },
+    {
+      "name": "notice: tag_passed",
+      "input": {"text": "notice", "kind": "tag_passed", "reason": ""},
+      "expected": "Tag passed"
+    },
+    {
+      "name": "notice: pushed",
+      "input": {"text": "notice", "kind": "pushed", "reason": ""},
+      "expected": "Pushed"
     },
     {
       "name": "notice: not_landed",
