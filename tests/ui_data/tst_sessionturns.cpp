@@ -89,6 +89,23 @@ private slots:
         QVERIFY(rows[0].isFirst && !rows[2].isFirst);
         QVERIFY(!rows[0].isPartial && rows[2].isPartial);
     }
+
+    // Then the entries are not in the order of their times.
+    void clockSetBack()
+    {
+        QList<Activity> entries;
+        for (const Time time : {kNoon, kNoon - 48h, kNoon - 1h}) {
+            Activity entry;
+            entry.cursor = QString::number(entries.size());
+            entry.kind = ActivityKind::Tag;
+            entry.time = time;
+            entries.append(entry);
+        }
+        QStringList told;
+        for (const TimelineRow &row : timelineRows(entries, true))
+            told.append(row.kind == TimelineRow::Kind::Day ? "day" : row.entry.cursor);
+        QCOMPARE(told, (QStringList{"day", "0", "2", "day", "1"}));
+    }
 };
 
 QTEST_GUILESS_MAIN(SessionTurnsTest)

@@ -6,6 +6,7 @@
 
 #include <QDateTime>
 
+#include <algorithm>
 #include <functional>
 #include <map>
 #include <optional>
@@ -56,6 +57,9 @@ std::vector<TimelineRow> entryRows(const QList<Activity> &entries, const Session
         row.waitedSeconds = told[i].waitedSeconds;
         rows.push_back(std::move(row));
     }
+    // A clock that was set back can bring a day twice.
+    std::ranges::stable_sort(rows, std::ranges::greater{},
+                             [](const TimelineRow &row) { return row.entry.time; });
     return rows;
 }
 
