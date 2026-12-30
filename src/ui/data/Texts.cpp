@@ -48,12 +48,12 @@ QString oneDecimal(qint64 value, qint64 unit)
 }
 
 template <typename NameOf>
-void addField(QStringList &parts, const SessionFilter::Field &field, NameOf nameOf)
+void addField(QList<FilterPart> &parts, const SessionFilter::Field &field, NameOf nameOf)
 {
     for (const QString &value : field.include)
-        parts << nameOf(value);
+        parts.append({nameOf(value), false});
     for (const QString &value : field.exclude)
-        parts << tr("not %1").arg(nameOf(value));
+        parts.append({nameOf(value), true});
 }
 
 // "on_hold" as "On hold": better than nothing for one that the list does not have.
@@ -456,8 +456,22 @@ QString attention(const AttentionChoices &choices, const SessionAttention &atten
 
 QString filter(const SessionFilter &filter, const AttentionChoices &choices, ProjectNames projects)
 {
+    return joined(filterParts(filter, choices, projects));
+}
+
+QString joined(const QList<FilterPart> &parts)
+{
+    QStringList texts;
+    for (const FilterPart &part : parts)
+        texts << (part.isLeftOut ? tr("not %1").arg(part.text) : part.text);
+    return texts.join(", "_L1);
+}
+
+QList<FilterPart> filterParts(const SessionFilter &filter, const AttentionChoices &choices,
+                              ProjectNames projects)
+{
     const auto asIs = [](const QString &value) { return value.isEmpty() ? tr("none") : value; };
-    QStringList parts;
+    QList<FilterPart> parts;
     addField(parts, filter.status,
              [](const QString &value) { return statusValue(value).toLower(); });
     addField(parts, filter.category, [](const QString &value) {
@@ -477,8 +491,8 @@ QString filter(const SessionFilter &filter, const AttentionChoices &choices, Pro
         return value == QLatin1StringView(kActiveNow) ? activeNow().toLower() : value;
     });
     if (filter.maxAge.count() > 0)
-        parts << maxAge(filter.maxAge);
-    return parts.join(", "_L1);
+        parts.append({maxAge(filter.maxAge), false});
+    return parts;
 }
 
 QString counted(const HoursCount &count)

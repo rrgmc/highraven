@@ -34,16 +34,18 @@ using namespace highraven;
 using namespace highraven::testing;
 using namespace std::chrono_literals;
 
-// A window with only the toolbar, as Windows and Linux show it, and its text at `percent`.
+// A window with only the toolbar, as Windows and Linux show it unless told otherwise, and its text
+// at `percent`.
 class NamedToolBar
 {
 public:
-    NamedToolBar(InMemoryPanels &live, int percent) : m_window(std::make_unique<QMainWindow>())
+    NamedToolBar(InMemoryPanels &live, int percent, ToolBarLook look = ToolBarLook::Names)
+        : m_window(std::make_unique<QMainWindow>())
     {
         QFont font = m_window->font();
         font.setPointSizeF(QFontInfo(font).pointSizeF() * percent / 100);
         m_window->setFont(font);
-        m_bar = new AppToolBar(live.data(), live.registry, m_window.get(), ToolBarLook::Names);
+        m_bar = new AppToolBar(live.data(), live.registry, m_window.get(), look);
         m_bar->addCommand(
             new QAction(icons::icon(icons::Icon::Settings), QStringLiteral("Settings..."), m_bar));
         m_window->addToolBar(m_bar);
@@ -385,6 +387,34 @@ private slots:
         }
     }
 
+    // As in the title bar of macOS: the quick filters have names where there is room, the commands
+    // never.
+    void toolbarOfIcons()
+    {
+        const NamedToolBar bar(*live, 100, ToolBarLook::IconsOnly);
+        const QToolButton *status = bar.filter("status");
+        const QToolButton *project = bar.filter("project");
+        SessionFilter filter;
+        filter.project.include = {"example/shop"};
+        live->data().setQuickFilter(filter);
+        bar.resize(bar.wide());
+        QVERIFY(bar.showsAll());
+        QVERIFY(hasName(status) && hasName(project));
+        QCOMPARE(bar->searchField()->width(), 280);
+        int width = bar.wide();
+        for (; width > 400 && (bar.resize(width), hasName(status)); width -= 10) {
+        }
+        QVERIFY(!hasName(status));
+        QVERIFY(hasName(project)); // what is chosen stays longer
+        QVERIFY(bar.showsAll());
+        for (; width > 300 && (bar.resize(width), hasName(project)); width -= 10) {
+        }
+        QVERIFY(!hasName(project));
+        QVERIFY(bar.showsAll());
+        for (const QToolButton *button : bar.commands())
+            QCOMPARE(button->toolButtonStyle(), Qt::ToolButtonIconOnly);
+    }
+
     // A change of what is in it counts too, without a resize.
     void toolbarFollowsItsButtons()
     {
@@ -426,7 +456,7 @@ private slots:
         QCOMPARE(window->store().find(id)->filter, only("project", "example/site")["filter"]);
         QCOMPARE(titles(), (QStringList{"site", "Third"}));
         QVERIFY(button->toolTip().contains("example/site"));
-        QCOMPARE(sessions()->settings(), SessionListSettings().toJson());
+        QCOMPARE(sessions()->settings(), SessionListSettings::ofNewList().toJson());
 
         // On top of it, a panel's own.
         sessions()->setSettings(only("project", "example/shop"));
@@ -477,18 +507,20 @@ private slots:
     void theSwitchInThePanelsForm()
     {
         const SessionListSettings list;
-        const PanelSettingsDialog ofList(live->data(), list, nullptr);
-        auto *ignores = ofList.findChild<QCheckBox *>("ignoresDashboard");
-        QVERIFY(ignores && !ignores->isChecked());
+        FilterAround around;
+        around.dashboard = {{"shop", false}, {"laptop", true}};
+        const PanelSettingsDialog ofList(live->data(), list, nullptr, {}, around);
+        auto *uses = ofList.findChild<QCheckBox *>("usesDashboardFilter");
+        QVERIFY(uses && uses->isChecked());
         QVERIFY(!ofList.settings().toJson().contains("dashboard_filter"));
-        ignores->click();
+        uses->click();
         const QJsonObject kept = ofList.settings().toJson();
         QCOMPARE(kept.value("dashboard_filter"), QJsonValue(false));
         QVERIFY(!SessionListSettings::fromJson(kept).usesDashboardFilter);
 
         const FilterSettings without = FilterSettings::fromJson({{"dashboard_filter", false}});
-        const PanelSettingsDialog ofFeed(live->data(), without, {}, nullptr);
-        QVERIFY(ofFeed.findChild<QCheckBox *>("ignoresDashboard")->isChecked());
+        const PanelSettingsDialog ofFeed(live->data(), without, {}, nullptr, {}, around);
+        QVERIFY(!ofFeed.findChild<QCheckBox *>("usesDashboardFilter")->isChecked());
         QCOMPARE(ofFeed.filterSettings().toJson(), without.stored);
     }
 

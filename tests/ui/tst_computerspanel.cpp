@@ -204,13 +204,16 @@ private slots:
     void itsSettings()
     {
         show({computer(u"desktop"_s, 7, 61), computer(u"laptop"_s, 84, 97)});
+        SessionFilter ofDashboard;
+        ofDashboard.machine.include = {u"laptop"_s};
+        panel->setOuterFilters(ofDashboard.toJson(), {});
         panel->setSettings({{"later"_L1, 1}});
         const QSignalSpy told(panel.get(), &PanelWidget::settingsChanged);
         inDialog(u"computersSettingsDialog"_s, [](QWidget *dialog) {
             const auto chips = dialog->findChildren<ValueChip *>();
             QCOMPARE(chips.size(), 2);
             chips.last()->setChoice(ValueChip::Choice::Only);
-            dialog->findChild<QCheckBox *>(u"ignoresDashboard"_s)->setChecked(true);
+            dialog->findChild<QCheckBox *>(u"usesDashboardFilter"_s)->setChecked(false);
             dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->click();
         });
         panel->edit();

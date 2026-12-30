@@ -9,6 +9,7 @@
 #include "ui/panels/SessionCountsPanel.h"
 #include "ui/panels/SessionListPanel.h"
 #include "ui/panels/UsagePanel.h"
+#include "ui/sessions/FilterBand.h"
 #include "ui/sessions/FilterForm.h"
 
 #include <QCheckBox>
@@ -149,6 +150,7 @@ private slots:
              cell("b", "counts", siteOnly())});
         QStringList offered;
         QString hint;
+        QString filter;
         bool wasOn = false;
         bool isOff = false;
         inDialog("panelSettingsDialog", [&](QWidget *dialog) {
@@ -159,9 +161,11 @@ private slots:
             const auto *clear = dialog->findChild<QPushButton *>("clearFilter");
             wasOn = form->isEnabled() && clear->isEnabled();
             choice->setCurrentIndex(1);
-            isOff = !form->isEnabled() && !clear->isEnabled() &&
-                    !dialog->findChild<QCheckBox *>("ignoresDashboard")->isEnabled();
+            isOff = !form->isEnabled() && !clear->isEnabled();
             hint = dialog->findChild<QLabel *>("filterHint")->text();
+            const auto *band = dialog->findChild<FilterBand *>("sourceFilterBand");
+            if (!band->isHidden())
+                filter = band->accessibleName();
             qobject_cast<QDialog *>(dialog)->accept();
         });
         counts()->edit();
@@ -169,7 +173,8 @@ private slots:
         QCOMPARE(offered, (QStringList{"Its own", "That of \"Sessions\""}));
         QVERIFY(wasOn);
         QVERIFY(isOff);
-        QVERIFY(hint.contains("shop"));
+        QVERIFY(hint.contains("Sessions"));
+        QCOMPARE(filter, QStringLiteral("Filter of \"Sessions\": shop"));
         QCOMPARE(counts()->settings().value("filter_from").toString(), QStringLiteral("a"));
         QCOMPARE(counts()->settings().value("filter"), siteOnly().value("filter"));
         QCOMPARE(counts()->counts(), QStringLiteral("2"));
@@ -196,31 +201,55 @@ private slots:
                  QStringLiteral("a"));
     }
 
-    // To read only, beside the panel's own.
+    // Beside the panel's own, in each tab of the filter, with a switch that turns it off.
     void theDialogShowsTheDashboardsFilter()
     {
-        add({cell("b", "counts", {})}, shopOnly().value("filter").toObject());
-        QString before;
-        QString after;
+        const QJsonObject shop = shopOnly().value("filter").toObject();
+        QJsonObject withoutDashboard = siteOnly();
+        withoutDashboard.insert("dashboard_filter", false);
+        add({cell("a", "sessions", withoutDashboard), cell("b", "counts", {})}, shop);
+        QStringList said;
+        QList<bool> on;
+        bool isLocked = false;
         inDialog("panelSettingsDialog", [&](QWidget *dialog) {
-            const auto *text = dialog->findChild<QLabel *>("dashboardFilterText");
-            before = text->text();
-            dialog->findChild<QCheckBox *>("ignoresDashboard")->click();
-            after = text->text();
-            qobject_cast<QDialog *>(dialog)->reject();
+            const auto bands = dialog->findChildren<FilterBand *>("dashboardFilterBand");
+            const auto note = [&] {
+                said << bands.first()->accessibleName();
+                for (const FilterBand *band : bands)
+                    on << band->isOn();
+            };
+            note();
+            auto *box = bands.last()->findChild<QCheckBox *>("usesDashboardFilter");
+            box->click();
+            note();
+            box->click();
+            note();
+            // With another panel's filter, it is as in that panel.
+            dialog->findChild<QComboBox *>("filterFrom")->setCurrentIndex(1);
+            note();
+            isLocked = !box->isEnabled();
+            dialog->findChild<QComboBox *>("filterFrom")->setCurrentIndex(0);
+            box->click();
+            qobject_cast<QDialog *>(dialog)->accept();
         });
         counts()->edit();
-        QVERIFY(before.contains("shop") && before.contains("counts too"));
-        QVERIFY(after.contains("shop") && after.contains("ignored"));
+        const QString is = "Dashboard's filter: shop";
+        const QString isNot = is + " (not used here)";
+        QCOMPARE(said, (QStringList{is, isNot, is, isNot}));
+        QCOMPARE(on, (QList<bool>{true, true, false, false, true, true, false, false}));
+        QVERIFY(isLocked);
+        QCOMPARE(counts()->settings().value("dashboard_filter"), QJsonValue(false));
 
-        add({cell("b", "counts", {})});
-        bool hasText = true;
+        // Without a filter there is nothing to show, and what was chosen is kept.
+        add({cell("b", "counts", {{"dashboard_filter", false}})});
+        bool hasBand = true;
         inDialog("panelSettingsDialog", [&](QWidget *dialog) {
-            hasText = dialog->findChild<QLabel *>("dashboardFilterText");
-            qobject_cast<QDialog *>(dialog)->reject();
+            hasBand = dialog->findChild<FilterBand *>("dashboardFilterBand");
+            qobject_cast<QDialog *>(dialog)->accept();
         });
         counts()->edit();
-        QVERIFY(!hasText);
+        QVERIFY(!hasBand);
+        QCOMPARE(counts()->settings().value("dashboard_filter"), QJsonValue(false));
     }
 
     // The copy of a dashboard has other IDs.

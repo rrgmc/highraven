@@ -89,6 +89,16 @@ QString attention(const AttentionChoices &choices, const SessionAttention &atten
 enum class ProjectNames { Short, Full };
 QString filter(const SessionFilter &filter, const AttentionChoices &choices,
                ProjectNames projects = ProjectNames::Short);
+// The same, value by value.
+struct FilterPart {
+    QString text;
+    bool isLeftOut = false;
+
+    bool operator==(const FilterPart &) const = default;
+};
+QList<FilterPart> filterParts(const SessionFilter &filter, const AttentionChoices &choices,
+                              ProjectNames projects = ProjectNames::Short);
+QString joined(const QList<FilterPart> &parts);
 QString activeNow();                      // a session in which something happens now, in a filter
 QString maxAge(std::chrono::seconds age); // "last 24 h"
 

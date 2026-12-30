@@ -21,8 +21,10 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
+#include <QResizeEvent>
 #include <QScreen>
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QSpinBox>
 #include <QTabBar>
 #include <QTabWidget>
@@ -47,6 +49,50 @@ QString hint()
                                    "leave them out.");
 }
 
+QString aboutDashboard()
+{
+    return PanelSettingsDialog::tr("Whether the dashboard's filter counts in this panel. Off, it "
+                                   "also shows sessions that this filter leaves out.");
+}
+
+// As high as its content, so that what is under it stands right there, and lower with a scroll bar
+// where the page has no room for both.
+class ChoicesArea : public QScrollArea
+{
+public:
+    explicit ChoicesArea(QWidget *parent) : QScrollArea(parent)
+    {
+        setFrameShape(QFrame::NoFrame);
+        setWidgetResizable(true);
+        setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
+    }
+
+    QSize sizeHint() const override
+    {
+        const QLayout *content = widget()->layout();
+        const int wide = std::max(viewport()->width(), content->totalMinimumSize().width());
+        const QSize hint = content->totalSizeHint();
+        return {hint.width(),
+                content->hasHeightForWidth() ? content->totalHeightForWidth(wide) : hint.height()};
+    }
+    QSize minimumSizeHint() const override { return {widget()->minimumSizeHint().width(), 60}; }
+
+protected:
+    void resizeEvent(QResizeEvent *event) override
+    {
+        QScrollArea::resizeEvent(event);
+        if (event->oldSize().width() != event->size().width())
+            updateGeometry();
+    }
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (watched == widget() && event->type() == QEvent::LayoutRequest)
+            updateGeometry();
+        return QScrollArea::eventFilter(watched, event);
+    }
+};
+
 } // namespace
 
 PanelSettingsDialog::PanelSettingsDialog(const CollectorData &collector,
@@ -60,7 +106,8 @@ PanelSettingsDialog::PanelSettingsDialog(const CollectorData &collector,
       m_ownFilter{settings.filter, settings.usesDashboardFilter},
       m_filterSettings(settings),
       m_offered(columns),
-      m_around(new FilterAroundParts(around, hint(), this))
+      m_around(new FilterAroundParts(around, m_ownFilter.usesDashboardFilter, hint(),
+                                     aboutDashboard(), this))
 {
     build(look);
     fit();
@@ -77,7 +124,8 @@ PanelSettingsDialog::PanelSettingsDialog(CollectorData &collector,
       m_ownFilter{settings.filter, settings.usesDashboardFilter, settings.archived,
                   settings.onlyArchived},
       m_settings(settings),
-      m_around(new FilterAroundParts(around, hint(), this))
+      m_around(new FilterAroundParts(around, m_ownFilter.usesDashboardFilter, hint(),
+                                     aboutDashboard(), this))
 {
     build(look);
     fit();
@@ -93,7 +141,8 @@ PanelSettingsDialog::PanelSettingsDialog(const CollectorData &collector,
       m_ownFilter{settings.filter, settings.usesDashboardFilter, settings.archived,
                   settings.onlyArchived},
       m_countsSettings(settings),
-      m_around(new FilterAroundParts(around, hint(), this))
+      m_around(new FilterAroundParts(around, m_ownFilter.usesDashboardFilter, hint(),
+                                     aboutDashboard(), this))
 {
     build(look);
     fit();
@@ -110,7 +159,7 @@ QCheckBox *PanelSettingsDialog::addSwitch(CardForm *form, const QString &text, c
 }
 
 // How the sessions look: one of the layouts, which are the same for every list.
-void PanelSettingsDialog::addLayout(CardForm *form)
+void PanelSettingsDialog::addLayout(CardForm *form, QWidget *page)
 {
     auto *choice = new QWidget(form);
     m_layout = new QComboBox(choice);
@@ -119,8 +168,7 @@ void PanelSettingsDialog::addLayout(CardForm *form)
     m_layout->setSizeAdjustPolicy(QComboBox::AdjustToContents);
     m_layout->setToolTip(tr("How the sessions look in this list, and which parts they have. The "
                             "default is for every list that has chosen no other."));
-    m_preview =
-        new LayoutPreview(m_collector.looks(), m_layouts->set().rows(), form->parentWidget());
+    m_preview = new LayoutPreview(m_collector.looks(), m_layouts->set().rows(), page);
     connect(m_layout, &QComboBox::currentIndexChanged, this, &PanelSettingsDialog::showPreview);
     showLayouts(m_settings.layout);
     auto *edit = new QPushButton(tr("Edit..."), choice);
@@ -195,13 +243,6 @@ void PanelSettingsDialog::addPages()
         m_statusFilter->offerArchived(!m_ownFilter.archived      ? ValueChip::Choice::Not
                                       : m_ownFilter.onlyArchived ? ValueChip::Choice::Only
                                                                  : ValueChip::Choice::Any);
-    auto *around = new CardForm(column->parentWidget());
-    m_ignoresDashboard = addSwitch(around, tr("Ignore the dashboard's filter"),
-                                   u"ignoresDashboard"_s, !m_ownFilter.usesDashboardFilter);
-    m_ignoresDashboard->setToolTip(tr("On, this panel also shows sessions that the filter of its "
-                                      "dashboard leaves out."));
-    m_around->addSwitch(m_ignoresDashboard);
-    column->addWidget(around);
     column->addStretch(1);
 
     column = addPage(u"placePage"_s, tr("Project and machine"));
@@ -280,7 +321,7 @@ void PanelSettingsDialog::addSorting(CardForm *form)
     form->addRow(tr("Sort by"), sorting);
 }
 
-// The groups of a session list, its order and its layout.
+// The groups of a session list and its order.
 void PanelSettingsDialog::addListView(CardForm *form)
 {
     QWidget *content = form->parentWidget();
@@ -316,10 +357,9 @@ void PanelSettingsDialog::addListView(CardForm *form)
     m_heldLast->setToolTip(tr("Sessions whose attention is On Hold or Muted go after all others, "
                               "also after ended ones, whatever the list is sorted by. One on hold "
                               "goes back to its usual place when it asks something new."));
-    addLayout(form);
 }
 
-void PanelSettingsDialog::addCountsView(CardForm *form)
+void PanelSettingsDialog::addCountsView(CardForm *form, QWidget *page)
 {
     m_group = new GroupEditor(m_countsSettings.group, form->parentWidget());
     m_group->setToolTip(tr("The last one becomes the boxes, and the others their headings."));
@@ -341,7 +381,7 @@ void PanelSettingsDialog::addCountsView(CardForm *form)
     m_groupIcons->setToolTip(tr("Before the name of a group, the icon that you chose for its pill "
                                 "with Customize Pills..., or the logo of an agent. A group "
                                 "without one has only its name."));
-    m_countsPreview = new CountsPreview(m_collector, form->parentWidget());
+    m_countsPreview = new CountsPreview(m_collector, page);
     connect(m_group, &GroupEditor::changed, this, &PanelSettingsDialog::showCountsPreview);
     connect(m_countsView, &QComboBox::currentIndexChanged, this,
             &PanelSettingsDialog::showCountsPreview);
@@ -368,45 +408,81 @@ void PanelSettingsDialog::takeCountsViewInto(SessionCountsSettings &settings) co
 // What the lines say, or how the groups show.
 void PanelSettingsDialog::addView()
 {
+    if (m_kind != Kind::Filter) {
+        addViewWithPreview();
+        return;
+    }
     QVBoxLayout *column = addPage(u"viewPage"_s, tr("View"));
-    QWidget *content = column->parentWidget();
-    auto *form = new CardForm(content);
-    if (m_kind == Kind::List) {
-        addListView(form);
-    } else if (m_kind == Kind::Counts) {
-        addCountsView(form);
-    } else {
-        m_columns.clear();
-        for (const GroupLevel level : m_offered) {
-            m_columns.append(
-                {level,
-                 addSwitch(form,
-                           level == GroupLevel::Account ? tr("Show the account")
-                                                        : tr("Show the machine"),
-                           toText(level) + "Column"_L1, m_filterSettings.columns.contains(level))});
-        }
+    auto *form = new CardForm(column->parentWidget());
+    m_columns.clear();
+    for (const GroupLevel level : m_offered) {
+        m_columns.append({level, addSwitch(form,
+                                           level == GroupLevel::Account ? tr("Show the account")
+                                                                        : tr("Show the machine"),
+                                           toText(level) + "Column"_L1,
+                                           m_filterSettings.columns.contains(level))});
     }
     column->addWidget(form);
+    column->addStretch(1);
+}
+
+// Under many choices, the preview was easily missed.
+void PanelSettingsDialog::addViewWithPreview()
+{
+    auto *page = new QWidget(m_pages);
+    page->setObjectName(u"viewPage"_s);
+    auto *content = new QWidget;
+    auto *form = new CardForm(content);
+    auto *choices = new QVBoxLayout(content);
+    choices->setContentsMargins(16, 14, 16, 4);
+    choices->addWidget(form);
+    m_viewFoot = new QWidget(page);
+    auto *foot = new QVBoxLayout(m_viewFoot);
+    foot->setContentsMargins(16, 8, 16, 16);
+    foot->setSpacing(8);
+    if (m_kind == Kind::List) {
+        addListView(form);
+        // The only choice that the preview goes by.
+        auto *layoutForm = new CardForm(m_viewFoot);
+        addLayout(layoutForm, m_viewFoot);
+        foot->addWidget(layoutForm);
+    } else {
+        addCountsView(form, m_viewFoot);
+    }
     QWidget *preview = m_preview;
     if (m_countsPreview)
         preview = m_countsPreview;
-    if (preview) {
-        preview->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Ignored);
-        column->addSpacing(6);
-        // It asks for no more than this, and takes what is left over. fit() gives it more.
-        auto *row = new QHBoxLayout;
-        row->addStrut(kLeastPreviewHeight);
-        row->addWidget(preview);
-        column->addLayout(row, 1);
-    } else {
-        column->addStretch(1);
-    }
+    preview->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Ignored);
+    // It asks for no more than this, and takes what is left over. fit() gives it more.
+    auto *row = new QHBoxLayout;
+    row->addStrut(kLeastPreviewHeight);
+    row->addWidget(preview);
+    foot->addLayout(row, 1);
+
+    m_viewChoices = new ChoicesArea(page);
+    m_viewChoices->setObjectName(u"viewChoices"_s);
+    m_viewChoices->setWidget(content);
+    auto *column = new QVBoxLayout(page);
+    column->setContentsMargins(0, 0, 0, 0);
+    column->setSpacing(0);
+    column->addWidget(m_viewChoices);
+    // Where the choices go on under the edge.
+    auto *edge = new Hairline(page);
+    QSizePolicy keepsPlace = edge->sizePolicy();
+    keepsPlace.setRetainSizeWhenHidden(true);
+    edge->setSizePolicy(keepsPlace);
+    edge->hide();
+    connect(m_viewChoices->verticalScrollBar(), &QScrollBar::rangeChanged, edge,
+            [edge](int, int most) { edge->setVisible(most > 0); });
+    column->addWidget(edge);
+    column->addWidget(m_viewFoot, 1);
+    m_pages->addTab(page, tr("View"));
 }
 
-// The backgrounds of the rows, and where the details show.
+// The backgrounds of the rows.
 void PanelSettingsDialog::addColors()
 {
-    QVBoxLayout *column = addPage(u"colorsPage"_s, tr("Colors and details"));
+    QVBoxLayout *column = addPage(u"colorsPage"_s, tr("Colors"));
     QWidget *content = column->parentWidget();
     auto *form = new CardForm(content);
     m_groupColoring = new QComboBox(content);
@@ -437,12 +513,6 @@ void PanelSettingsDialog::addColors()
     showColor();
     connect(m_groupColoring, &QComboBox::currentIndexChanged, this, showColor);
     form->addRow(tr("Rows of groups"), coloring);
-    m_detailsBeside = addSwitch(form, tr("One click shows the details beside the list"),
-                                u"detailsBeside"_s, m_settings.detailsBeside);
-    m_detailsBeside->setToolTip(tr("They open at the right, inside of this panel. A double "
-                                   "click opens them in a window of their own either way. While "
-                                   "a panel with the session details goes by this list and is "
-                                   "in sight, they show there instead."));
     column->addWidget(form);
     column->addStretch(1);
 }
@@ -565,10 +635,15 @@ void PanelSettingsDialog::fit()
                                                   : layout()->totalSizeHint().height();
     int highest = 0;
     for (int i = 0; i < m_pages->count(); ++i) {
+        const auto heightOf = [width](const QWidget *part) {
+            const QLayout *content = part->layout();
+            return content->hasHeightForWidth() ? content->totalHeightForWidth(width)
+                                                : content->totalSizeHint().height();
+        };
         const auto *page = qobject_cast<QScrollArea *>(m_pages->widget(i));
-        int wanted = page->widget()->layout()->totalHeightForWidth(width);
-        if (page->objectName() == "viewPage"_L1 && (m_preview || m_countsPreview))
-            wanted += kPreviewHeight - kLeastPreviewHeight;
+        const int wanted = page ? heightOf(page->widget())
+                                : heightOf(m_viewChoices->widget()) + heightOf(m_viewFoot) +
+                                      kPreviewHeight - kLeastPreviewHeight;
         highest = std::max(highest, wanted);
     }
     const int height =
@@ -612,7 +687,7 @@ template <typename Settings>
 void PanelSettingsDialog::takeFilterInto(Settings &settings) const
 {
     settings.filter = filter();
-    settings.usesDashboardFilter = !m_ignoresDashboard->isChecked();
+    settings.usesDashboardFilter = m_around->usesDashboard();
     settings.filterFrom = m_around->chosen();
     if constexpr (requires { settings.archived; }) {
         settings.archived = m_statusFilter->archived() != ValueChip::Choice::Not;
@@ -667,7 +742,6 @@ SessionListSettings PanelSettingsDialog::settings() const
         settings.thenReversed = m_thenDirection->currentData().toBool();
         settings.finished = FinishedPlace(m_finished->currentData().toInt());
         settings.layout = m_layout->currentData().toString();
-        settings.detailsBeside = m_detailsBeside->isChecked();
         settings.groupColoring = GroupColoring(m_groupColoring->currentData().toInt());
         settings.groupColor = settings.groupColoring == GroupColoring::One ? m_groupColor->color()
                                                                            : m_settings.groupColor;
