@@ -53,6 +53,8 @@ import com.rangelreale.highraven.meaning.SessionSearch
 import com.rangelreale.highraven.meaning.SessionStatus
 import com.rangelreale.highraven.meaning.StatusKind
 import com.rangelreale.highraven.meaning.Texts
+import com.rangelreale.highraven.meaning.WorkKind
+import com.rangelreale.highraven.meaning.WorkStatus
 import com.rangelreale.highraven.meaning.jsonObjectOf
 import com.rangelreale.highraven.meaning.obj
 import com.rangelreale.highraven.meaning.shownProgress
