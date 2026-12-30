@@ -38,7 +38,8 @@ private:
     QHash<QString, QWebEngineProfile *> m_profiles; // by the name
 };
 
-// Chromium's own user agent, without the "QtWebEngine/<version>" that some sites refuse.
+// Chromium's own user agent, without the "QtWebEngine/<version>" that some sites refuse. Google's sign-in
+// pages want it (EngineIdentity.h).
 QString plainUserAgent(const QString &userAgent);
 
 } // namespace highraven
