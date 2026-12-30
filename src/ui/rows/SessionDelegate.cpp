@@ -386,23 +386,19 @@ const SessionDelegate::ProgressColumn &SessionDelegate::progressColumn(int viewW
     for (const SessionRow *row : rows) {
         const int spare = room - headWidth(line, *row, style);
         if (spare < 0)
-            column.below.insert(row->key);
+            column.rings.insert(row->key);
         else
             column.bar = std::min(column.bar, kLeastColumnBar + spare);
     }
-    if (column.below.size() == qsizetype(rows.size()) ||
-        (look.equalHeights && !column.below.isEmpty()))
-        column.bar = 0;
+    if (column.rings.size() == qsizetype(rows.size()))
+        column.bar = SessionParts::kRing; // no wider for anybody
     return column;
 }
 
-RowForm SessionDelegate::formOf(const SessionRow &row, int viewWidth, const RowStyle &style) const
+RowForm SessionDelegate::formOf(int viewWidth, const RowStyle &style) const
 {
     RowForm form = sessionlines::formOf(m_model.look(), viewWidth);
-    if (form.hasProgressColumn) {
-        const ProgressColumn &column = progressColumn(viewWidth, style);
-        form.hasProgressColumn = column.bar > 0 && !column.below.contains(row.key);
-    }
+    form.hasProgressColumn = form.hasProgressColumn && progressColumn(viewWidth, style).bar > 0;
     return form;
 }
 
@@ -485,7 +481,7 @@ int SessionDelegate::heightOf(const QModelIndex &index, int viewWidth, const Row
         return 0;
     if (row->isGroup)
         return style.lineHeight() + 2 * kPadding;
-    return sessionHeight(*row, formOf(*row, viewWidth, style), style);
+    return sessionHeight(*row, formOf(viewWidth, style), style);
 }
 
 int SessionDelegate::sessionHeight(const SessionRow &row, const RowForm &form,
@@ -634,7 +630,7 @@ void SessionDelegate::addHeading(RowLine &line, const SessionRow &row, int wides
 void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row, int width,
                                      int viewWidth, const RowStyle &style) const
 {
-    const RowForm form = formOf(row, viewWidth, style);
+    const RowForm form = formOf(viewWidth, style);
     const Session &session = row.session->session;
     const bool isDimmed = session.attention && session.attention->dimmed;
     drawing.isFaded = isDimmed || session.stale || session.state == SessionState::Ended;
@@ -780,13 +776,15 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
                                ? sessionlines::progressInColumn(session, look, now)
                                : std::nullopt;
         if (shown) {
-            shared.bar = progressBar;
+            const bool isRing = progressColumn(viewWidth, style).rings.contains(row.key);
+            shared.bar = isRing ? SessionParts::kRing : progressBar;
             RowLine place = line.takeEnd(shared.progress());
             SessionParts::addProgress(place, session, *shown, now,
                                       {.isBusy = isBusy,
                                        .showsStep = false,
                                        .barWidth = progressBar,
                                        .isColumn = true,
+                                       .isRing = isRing,
                                        .toolTip = unfinished ? unfinished->toolTip : QString()});
         } else if (sessionlines::formOf(look, viewWidth).hasProgressColumn) {
             addChecksLeft(line, row, shared, style);

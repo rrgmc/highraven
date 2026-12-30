@@ -704,6 +704,20 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
             painter.drawPie(rect, whole / 4, -qRound(whole * part.share));
             break;
         }
+        case RowPart::Kind::Ring: {
+            constexpr int whole = 360 * 16;
+            constexpr qreal thick = 3;
+            const QRectF middle =
+                QRectF(rect).adjusted(thick / 2, thick / 2, -thick / 2, -thick / 2);
+            painter.setBrush(Qt::NoBrush);
+            painter.setPen(QPen(trackColor(style), thick));
+            painter.drawEllipse(middle);
+            if (part.share > 0) {
+                painter.setPen(QPen(part.color, thick, Qt::SolidLine, Qt::FlatCap));
+                painter.drawArc(middle, whole / 4, -qRound(whole * part.share));
+            }
+            break;
+        }
         case RowPart::Kind::Meter: {
             painter.setPen(Qt::NoPen);
             painter.setBrush(trackColor(style));

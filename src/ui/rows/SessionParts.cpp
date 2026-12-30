@@ -1918,7 +1918,20 @@ void SessionParts::addProgress(RowLine &line, const Session &session, const Show
             icon->toolTip = toolTip;
     }
     const int barWidth = std::max(kBarWidth, look.barWidth);
-    if (!shown.steps.isEmpty()) {
+    if (look.isRing) {
+        // The share that the bar shows at once, and the steps are in the tooltip.
+        const bool isCounted = !shown.steps.isEmpty() && !shown.hasOwnShare();
+        if (!isCounted && !shown.percent) {
+            line.skip(kRing + RowLine::kGap);
+        } else if (RowPart *ring = line.shape(RowPart::Kind::Ring, kRing, kRing)) {
+            const qreal share =
+                isCounted ? shown.done / qreal(std::max(shown.total, 1)) : *shown.percent / 100.0;
+            ring->share = std::clamp(share, 0.0, 1.0);
+            ring->color =
+                progressColor(int(ring->share * 100), isCounted ? shown.isOld : shown.isShareOld());
+            ring->toolTip = toolTip;
+        }
+    } else if (!shown.steps.isEmpty()) {
         const int height = kBarHeight + (shown.hasOwnShare() ? kBarsGap + kStepsUnderHeight : 0);
         if (RowPart *bar = line.shape(RowPart::Kind::Steps, barWidth, height)) {
             const QRect place = bar->rect;

@@ -1534,7 +1534,7 @@ struct Pictures {
         const QSize usual = window.size();
         window.resize(1600, usual.height());
         take(window, "sessions-progress-column");
-        // Only the one with a title that leaves the shortest bar no room has it on another line.
+        // Only the one with a title that leaves the shortest bar no room has a ring.
         Session longTitle = second;
         longTitle.title += QStringLiteral(" and also of every other page that has a list of them, "
                                           "with their pictures and prices");
