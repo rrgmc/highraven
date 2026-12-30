@@ -386,6 +386,15 @@ extension WindowTests {
             #expect(try await !said(session, listLook(hidingAll)).contains("Merged"))
         }
 
+        @Test func oneWhoseTagPassedOrThatPushedSaysSo() async throws {
+            var session = try session("claude:start")
+            session.work = WorkStatus(.tagPassed, isLeft: true, tag: "cli/v1.4.0")
+            let tagged = try await said(session, listLook(hidingAll))
+            #expect(tagged.contains("Finished") && tagged.contains("v1.4.0 passed"), "\(tagged)")
+            session.work = WorkStatus(.pushed, branch: "main", isLeft: true)
+            #expect(try await said(session, listLook(hidingAll)).contains("Pushed to main"))
+        }
+
         @Test func oneThatIsSetAsideSaysSo() async throws {
             var aside = try session("claude:search")
             aside.status = SessionStatus(.setAside)
@@ -582,6 +591,33 @@ extension WindowTests {
             }
         }
 
+        /// Only what surely needs me has a solid badge. The words of all are the same without their colors.
+        @Test func whatNeedsMeHasASolidBadge() throws {
+            func hasSolid(_ session: Session, _ list: ListLook = ListLook()) throws -> Bool {
+                let image = try #require(ImageRenderer(content: row(session, list).background(.white)).cgImage)
+                return try pixels(of: image).contains([0xB4, 0x53, 0x09])
+            }
+            let asks = try session("claude:search")
+            #expect(try hasSolid(asks))
+            #expect(try !hasSolid(asks, listLook { $0.status = .symbol }))
+            var guess = asks
+            guess.stateConfidence = .inferred
+            #expect(try !hasSolid(guess))
+            #expect(try !hasSolid(try marked("claude:search")))
+            #expect(try !hasSolid(try session("claude:tests")))
+        }
+
+        private func pixels(of image: CGImage) throws -> Set<[UInt8]> {
+            var bytes = [UInt8](repeating: 0, count: image.width * image.height * 4)
+            let context = try #require(
+                CGContext(
+                    data: &bytes, width: image.width, height: image.height, bitsPerComponent: 8,
+                    bytesPerRow: image.width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+            return Set(stride(from: 0, to: bytes.count, by: 4).map { Array(bytes[$0..<$0 + 3]) })
+        }
+
         @Test func theEdgeStaysAndTheGroundIsBehindTheRow() throws {
             let asking = try session("claude:search")
             let bare = listLook(hidingAll)
@@ -591,6 +627,8 @@ extension WindowTests {
             let striped = try colors(row(asking, bare, ground: RowGround(isStriped: true)), [1, 10])
             let latest = try colors(row(asking, bare, ground: RowGround(isStriped: true, isLatest: true)), [1, 10])
             #expect(striped[1] != white && latest[1] != white && striped[1] != latest[1])
+            let mine = try colors(row(asking, bare, ground: RowGround(needsMe: true)), [1, 10])
+            #expect(mine[1] != white && mine[1] != striped[1] && mine[1] != latest[1] && mine[0] != mine[1])
             // The rows of all lists can go without the edge.
             var without = bare
             without.rows.edges = false

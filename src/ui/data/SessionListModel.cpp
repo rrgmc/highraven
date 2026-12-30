@@ -247,6 +247,7 @@ private:
             group.sessions.push_back(known);
             ++group.header.count;
             group.header.needsInput += countsAsNeedingInput(known->session) ? 1 : 0;
+            group.header.surelyNeedsMe += known->session.surelyNeedsMe() ? 1 : 0;
             group.header.stuck += known->session.stuck && !known->session.isLeftOut() ? 1 : 0;
         }
         std::vector<Group> groups;
@@ -510,10 +511,23 @@ void takeFields(SessionRows &built, const SessionLook &look, const QList<GroupLe
         return choiceOf(look, field.level) == Field::Hidden || group.contains(field.level) ||
                (field.level == GroupLevel::Account && !hasSeveralAccounts);
     };
+    using Place = SessionLook::ProjectPlace;
     for (SessionRow &row : built.rows) {
+        const auto project =
+            std::ranges::find(row.fields, GroupLevel::Project, &SessionField::level);
+        // The picture shows also when the pill is hidden.
+        if (look.projectPlace == Place::Picture && project != row.fields.end() &&
+            !group.contains(GroupLevel::Project))
+            row.projectAtTitle = *project;
         std::erase_if(row.fields, isHidden);
         for (SessionField &field : row.fields)
             field.isIcon = choiceOf(look, field.level) == Field::Icon;
+        // It is the first one.
+        if (look.projectPlace == Place::AfterTitle && !row.fields.empty() &&
+            row.fields.front().level == GroupLevel::Project) {
+            row.projectAtTitle = std::move(row.fields.front());
+            row.fields.erase(row.fields.begin());
+        }
     }
 }
 

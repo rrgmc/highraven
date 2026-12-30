@@ -298,6 +298,8 @@ QJsonObject Session::toJson() const
         json.insert("pulls"_L1, toJsonArray(pulls));
     if (!tags.isEmpty())
         json.insert("tags"_L1, toJsonArray(tags));
+    if (!pushes.isEmpty())
+        json.insert("pushes"_L1, toJsonArray(pushes));
     if (!forge.isEmpty())
         json.insert("forge"_L1, toJsonArray(forge));
     if (tokens)
@@ -392,6 +394,11 @@ Session Session::fromJson(const QJsonObject &json)
     for (const auto &value : tags) {
         if (const auto tag = TagLink::fromJson(value.toObject()))
             session.tags.append(*tag);
+    }
+    const QJsonArray pushes = json.value("pushes"_L1).toArray();
+    for (const auto &value : pushes) {
+        if (const auto push = BranchPush::fromJson(value.toObject()))
+            session.pushes.append(*push);
     }
     session.forge = fromJsonArray<RepoStatus>(json.value("forge"_L1).toArray());
     if (json.value("tokens"_L1).isObject())

@@ -46,6 +46,8 @@ public struct SessionList: Hashable, Sendable {
         public var path: String
         public var count: Int
         public var needsInput: Int
+        /// Of those, without the guesses.
+        public var surelyNeedsMe: Int
         public var stuck: Int
         public var isCollapsed: Bool
         public var isPinned: Bool
@@ -139,6 +141,9 @@ extension Session {
 
     /// Not one that I set aside, or whose level leaves it out.
     var countsAsNeedingInput: Bool { state == .needsInput && !isLeftOut }
+
+    /// It waits for me, which is no guess: this is what stands out.
+    public var surelyNeedsMe: Bool { countsAsNeedingInput && !mayNeedInput }
 }
 
 /// The part of the list that it is in, whatever the order.
@@ -212,6 +217,7 @@ struct Groups {
                 ? attention.level(members[0].level)?.icon ?? "" : "",
             path: path, count: members.count,
             needsInput: members.count(where: \.countsAsNeedingInput),
+            surelyNeedsMe: members.count(where: \.surelyNeedsMe),
             stuck: members.count { $0.isStuck && !$0.isLeftOut },
             isCollapsed: collapsed.contains(path), isPinned: pinned.contains(path))
     }

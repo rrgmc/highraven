@@ -4,6 +4,24 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.17.0] - 2026-12-30
+
+### Added
+
+- A finished session now says when its work landed without a pull request: "v1.4.0 passed" once all checks of the tag that it pushed last have passed, and "pushed to main" after a push to the default branch. A passed tag also notifies. You can turn that off, and turn on notifications for pushes, in the settings of the collector's app, under **Tags and pushes**.
+- A session layout can show the project beside the title, with **Project's place** under **Pills**: as a picture at the left of each session, or by name right after the title. It stays with the other pills until you choose one of them.
+
+### Changed
+
+- The badge **New** goes away by itself after a minute, on the computer and on the phones. Choose another time, or never, in **Collector Settings > Time Limits**.
+- On macOS a click on the Dock icon and Cmd+Tab go to the desktop that the main window is on, as for other apps. The icon in the menu bar, the hotkey and notifications still bring the window to the desktop you are on.
+- Android and iOS: a session that needs you stands out as on the desktop, with a solid amber badge, a pale amber row and a solid count in the heading of its group. **Session layouts > Color sessions that need you** turns off the bar and the background.
+- A session that needs you stands out more in the session lists: its status is a solid amber badge, its row has a pale amber background, and the count in the heading of its group is solid too. A guess, "May need you", stays as it was. **Settings > Appearance > Color sessions that need you** turns off the bar and the background.
+
+### Fixed
+
+- `/highraven-progress` and `/highraven-summary` no longer make Claude's desktop app hide the session's list of tasks while its subagents work. Write the commands again for it, with **Update Hooks** in **Coding Agents** or `highraven-collector skill`.
+
 ## [1.16.0] - 2026-12-30
 
 ### Added

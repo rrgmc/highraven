@@ -32,6 +32,8 @@ std::vector<std::pair<QString, SessionLook>> eachChoice()
             {"agent", {.agent = Field::Icon}},
             {"machine", {.machine = Field::Hidden}},
             {"pills", {.pills = SessionLook::Pills::Right}},
+            {"project_place", {.projectPlace = SessionLook::ProjectPlace::Picture}},
+            {"project_place", {.projectPlace = SessionLook::ProjectPlace::AfterTitle}},
             {"progress", {.progress = SessionLook::Progress::Numbers}},
             {"progress", {.progress = SessionLook::Progress::Count}},
             {"progress", {.progress = SessionLook::Progress::Hidden}},

@@ -317,9 +317,23 @@ namespace highraven::desktop
 
 void followToCurrentSpace(QWidget *window)
 {
+    NSWindow *native = nativeWindow(window);
+    if (!native)
+        return;
     // AppKit moves a window that is on another Space when it is activated next.
-    if (NSWindow *native = nativeWindow(window))
-        native.collectionBehavior |= NSWindowCollectionBehaviorMoveToActiveSpace;
+    native.collectionBehavior |= NSWindowCollectionBehaviorMoveToActiveSpace;
+    // The app becomes active only later, so the flag stays a while. Left on the window, it would
+    // move it at a click on the Dock icon too (docs/platforms.md, "From the Qt 6 guide").
+    // Only the latest call takes it away.
+    static char latestKey;
+    NSObject *call = [[NSObject alloc] init];
+    objc_setAssociatedObject(native, &latestKey, call, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    __weak NSWindow *weakWindow = native;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        NSWindow *later = weakWindow;
+        if (later && objc_getAssociatedObject(later, &latestKey) == call)
+            later.collectionBehavior &= ~NSWindowCollectionBehaviorMoveToActiveSpace;
+    });
 }
 
 void bringToCurrentDesktop(QWidget *window)

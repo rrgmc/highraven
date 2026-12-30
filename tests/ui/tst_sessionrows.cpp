@@ -246,6 +246,10 @@ private slots:
             QCOMPARE(hasText(drawing, "merged"), kind == Kind::Merged);
             QCOMPARE(hasText(drawing, "ready to merge"), kind == Kind::ReadyToMerge);
         }
+        session.work = WorkStatus{Kind::TagPassed, Reason::None, {}, {}, true, "cli/v1.2.0"};
+        QVERIFY(hasText(arranged(SessionState::Finished), "v1.2.0 passed"));
+        session.work = WorkStatus{Kind::Pushed, Reason::None, {}, "main", true};
+        QVERIFY(hasText(arranged(SessionState::Finished), "pushed to main"));
         // Right after its turn the session may still merge it.
         session.work = WorkStatus{Kind::ReadyToMerge, Reason::None, pull.url, {}, false};
         QVERIFY(!hasText(arranged(SessionState::Finished), "ready to merge"));

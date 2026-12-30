@@ -1,0 +1,1 @@
+- manual: `package` in `update.json` is only written by a release. Check that the next one names the Android app's package.

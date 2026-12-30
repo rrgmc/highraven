@@ -14,6 +14,14 @@
 namespace highraven::testing
 {
 
+// News stays news until I look, without the limit of the badge "New".
+inline Rules withoutNewsLimit()
+{
+    Rules rules;
+    rules.newBadge = std::chrono::milliseconds::zero();
+    return rules;
+}
+
 // A board over a database of its own, with a clock that only the test moves. The database is in
 // memory until the first reopen(): a file takes many times longer, most of all on Windows.
 class TestBoard

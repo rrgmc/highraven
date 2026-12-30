@@ -11,6 +11,7 @@
 namespace highraven
 {
 
+struct BranchPush;
 struct Session;
 
 // How a session's pull requests and branch stand (docs/protocol.md, "Work"). It is worked out from
@@ -21,7 +22,9 @@ struct WorkStatus {
         PullBlocked,  // a pull request cannot go on
         ReadyToMerge, // a pull request only has to be merged
         NotLanded,    // it stopped, with work on a branch that has no pull request
-        Merged        // it stopped, every pull request is merged, and nothing is left open
+        Merged,       // it stopped, every pull request is merged, and nothing is left open
+        TagPassed,    // it stopped, and every check of the tag that it pushed last passed
+        Pushed        // it stopped, and pushed to the default branch without a pull request
     };
     enum class Reason {
         None,
@@ -35,9 +38,10 @@ struct WorkStatus {
     Kind kind = Kind::Unknown;
     Reason reason = Reason::None;
     QString pull = {};   // the address of the pull request that it is about
-    QString branch = {}; // for NotLanded
+    QString branch = {}; // for NotLanded and Pushed
     // The session stopped a while ago and left it so. Until then it may still see to it.
     bool isLeft = false;
+    QString tag = {}; // for TagPassed
 
     QJsonObject toJson() const;
     static WorkStatus fromJson(const QJsonObject &json);
@@ -56,5 +60,9 @@ inline constexpr std::chrono::minutes kNotLandedAfter{30};
 // left only once the session has stopped for `grace`. Nothing when there is nothing to do or to
 // tell, such as with a draft or a review that is missing: the pull request's chip says that.
 std::optional<WorkStatus> workOf(const Session &session, Time now, std::chrono::milliseconds grace);
+
+// The session's last push to a repository's default branch, by its `forge`. Null when there is
+// none.
+const BranchPush *lastLanding(const Session &session);
 
 } // namespace highraven

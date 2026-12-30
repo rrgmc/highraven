@@ -65,7 +65,7 @@ public enum Texts {
 
     /// What its work waits for: "#8: conflict", "cart: not pushed". Empty when its name says it all.
     public static func reason(_ work: WorkStatus) -> String {
-        let what = work.pull.isEmpty ? work.branch : pullNumber(work.pull)
+        let what = !work.pull.isEmpty ? pullNumber(work.pull) : work.tag.isEmpty ? work.branch : work.tag
         let why =
             switch work.reason {
             case .notSaid: ""
@@ -76,6 +76,12 @@ public enum Texts {
             case .notPushed: "not pushed"
             }
         return [what, why].filter { !$0.isEmpty }.joined(separator: ": ")
+    }
+
+    /// A tag or a branch as a badge has it: "v1.2.0" of "cli/v1.2.0", and never long.
+    public static func shortRef(_ name: String) -> String {
+        let last = name.split(separator: "/").last.map(String.init) ?? name
+        return last.count <= 20 ? last : last.prefix(19) + "…"
     }
 
     /// "claude-opus-5-6, medium effort". Empty when the model is not known.

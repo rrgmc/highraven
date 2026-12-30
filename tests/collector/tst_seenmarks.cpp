@@ -86,8 +86,8 @@ QList<Event> failure(Script &script, Time time)
 class Pair
 {
 public:
-    TestBoard primary;
-    TestBoard secondary;
+    TestBoard primary{withoutNewsLimit()};
+    TestBoard secondary{withoutNewsLimit()};
 
     void setTime(Time time)
     {
@@ -143,7 +143,7 @@ private slots:
 
 void SeenMarksTest::onlyMyOwnLooksAreMarks()
 {
-    TestBoard board;
+    TestBoard board(withoutNewsLimit());
     Script s(u"s1"_s);
     board.setTime(kNoon + 10min);
     board->apply({s.turn(kNoon)});
@@ -359,7 +359,7 @@ void SeenMarksTest::staysAfterARestart()
 
 void SeenMarksTest::aLookWhileItIsSent()
 {
-    TestBoard secondary;
+    TestBoard secondary{withoutNewsLimit()};
     Script s(u"s1"_s);
     secondary.setTime(kNoon + 10min);
     secondary->apply({s.turn(kNoon)});
@@ -557,7 +557,7 @@ void SeenMarksTest::skipsAClockThatIsFarAhead()
 
 void SeenMarksTest::waitsThirtyDaysAtMost()
 {
-    TestBoard secondary;
+    TestBoard secondary{withoutNewsLimit()};
     Script s(u"s1"_s), later(u"s2"_s);
     secondary->apply({s.turn(kNoon), later.turn(kNoon)});
     secondary->handleNoticesOf(s.key());
@@ -577,7 +577,7 @@ void SeenMarksTest::waitsThirtyDaysAtMost()
 // docs/collector.md, "Old sessions": a look at one that is due to go does not hold it back.
 void SeenMarksTest::keepsNoSessionFromBeingDeleted()
 {
-    TestBoard board;
+    TestBoard board(withoutNewsLimit());
     Script s(u"s1"_s);
     board->apply({s.turn(kNoon), s.end(kNoon + 1min)});
     const auto keep = Rules().sessionsKeptFor();
@@ -607,7 +607,7 @@ void SeenMarksTest::goesToANewPrimary()
     Pair pair;
     Script opened(u"s1"_s), inTheApp(u"s2"_s), left(u"s3"_s), old(u"s4"_s);
     pair.setTime(kNoon + 10min);
-    TestBoard next;
+    TestBoard next(withoutNewsLimit());
     next.setTime(kNoon + 10min);
     pair.secondary->takeCopy({}, {}, {}, u"home"_s, [] {});
     for (Script *s : {&opened, &inTheApp, &left, &old}) {
@@ -644,7 +644,7 @@ void SeenMarksTest::goesToANewPrimary()
 // docs/one-app.md, "When the primary is gone for good".
 void SeenMarksTest::staysOnTheNewPrimary()
 {
-    TestBoard secondary;
+    TestBoard secondary{withoutNewsLimit()};
     Script s(u"s1"_s), left(u"s2"_s);
     secondary.setTime(kNoon + 10min);
     secondary->takeCopy({}, {}, {}, u"home"_s, [] {});

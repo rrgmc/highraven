@@ -904,8 +904,6 @@ void MainWindow::start(bool hidden)
     }
     d->keeper->restore();
     show();
-    // As after showInFront(), so that a click on the Dock icon does the same from the start.
-    desktop::followToCurrentSpace(this);
     const QStringList detachedBefore = d->state.detached;
     for (const QString &id : detachedBefore)
         detach(id);
@@ -922,6 +920,8 @@ void MainWindow::showInFront()
         if (const std::optional<HiddenPlace> place = std::exchange(d->hidPlace, std::nullopt))
             returnToPlace(this, *place);
     }
+    // Before the icon comes back to the Dock, which can activate the app.
+    desktop::followToCurrentSpace(this);
     desktop::setInDock(true);
     if (std::exchange(d->detachedPending, false)) {
         const QStringList detachedBefore = d->state.detached;
@@ -937,6 +937,7 @@ void MainWindow::showInFront()
         if (!other.window || other.window->isVisible())
             continue;
         returnToPlace(other.window, other.place);
+        desktop::followToCurrentSpace(other.window);
         other.window->show();
         desktop::bringToCurrentDesktop(other.window);
     }

@@ -5,7 +5,10 @@
 
 #include <QColor>
 #include <QImage>
+#include <QRectF>
 #include <QString>
+
+class QPainter;
 
 namespace highraven
 {
@@ -21,6 +24,11 @@ public:
     // Writes it into `folder` as PNG, and gives its path; empty on failure. The names go round a
     // few files: a notification that still shows keeps its own while the next ones are written.
     static QString write(const QString &folder, const Notice &notice, const PillLooks &looks);
+
+    // The project alone, in the middle of a square of any size, as a session list has it. `icon` is
+    // the one chosen for its pill, or empty.
+    static void paintProject(QPainter &painter, const QRectF &rect, const QString &project,
+                             const QString &icon);
 
     // "PA" of "example/personal-assistant", "SH" of "example/shop".
     static QString initials(const QString &project);

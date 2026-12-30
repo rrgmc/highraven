@@ -113,10 +113,14 @@ public:
     // finish() says, stays so when the agent goes on by itself.
 
     // The oldest from after both `seen` and what I last did in the session, as of `now`. A finished
-    // turn is news once nothing went on for `held`. kNoTime for none.
-    Time newsSince(Time seen, Time now, std::chrono::milliseconds held) const;
-    // When the turn that finished last becomes news, should nothing go on; kNoTime when it cannot.
-    Time nextNews(Time seen, std::chrono::milliseconds held) const;
+    // turn is news once nothing went on for `held`. Each is news for `limit`, or until it is seen
+    // with a limit of 0. kNoTime for none.
+    Time newsSince(Time seen, Time now, std::chrono::milliseconds held,
+                   std::chrono::milliseconds limit) const;
+    // When that changes next by the clock alone, should nothing go on: the turn that finished last
+    // becomes news, or the limit of some is over. kNoTime when nothing will.
+    Time nextNews(Time seen, Time now, std::chrono::milliseconds held,
+                  std::chrono::milliseconds limit) const;
     // How far the session has come: what it has said or done, or the clock made of it.
     Time cameUntil() const { return std::max(m_session.lastEventAt, m_session.stateSince); }
 
@@ -268,6 +272,10 @@ private:
         std::optional<Time> until; // when another turn began after one that finished
     };
     QList<News> m_news; // the newest last, without m_finish
+    // Calls `visit(at, shownFrom)` for all that newsSince() can count: when it was, and from when
+    // it is news.
+    template <typename Visit>
+    void visitNews(Time seen, std::chrono::milliseconds held, const Visit &visit) const;
     // What was until then, I have seen: I prompted the session, answered it or broke it off.
     Time m_actedAt{};
     Event m_last;          // only what isNext() compares

@@ -34,12 +34,12 @@ namespace
 {
 
 // The repository that a tag was pushed from, whose remote "origin" has it.
-QString tagFolder(const TagPush &push)
+QString pushFolder(const QString &folder)
 {
-    if (push.folder.isEmpty())
+    if (folder.isEmpty())
         return {};
-    const QString repository = repositoryOf(push.folder);
-    return repository.isEmpty() ? push.folder : repository;
+    const QString repository = repositoryOf(folder);
+    return repository.isEmpty() ? folder : repository;
 }
 
 constexpr qint64 kForgetQueueMs = std::chrono::milliseconds(24h).count();
@@ -147,8 +147,8 @@ struct SessionQueues::Work {
     QString id; // the hand-over's
     AgentEvent read;
     QStringList repositories; // the folders of event.repos, in the same order
-    QList<TagPush> tagPushes; // of event.tags, whose repositories are named with the others
-    bool looksOn = false;     // whether it goes out is up to the transcript
+    Pushes pushes; // of event.tags and event.pushes, whose repositories are named with the others
+    bool looksOn = false; // whether it goes out is up to the transcript
     // What I wrote since it was read last. Nothing when it cannot be read.
     std::optional<TranscriptRead> prompts = std::nullopt;
     QString title = {};     // that the agent shows, when it was looked for
@@ -727,10 +727,12 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
     }
     if (read.call) {
         event.prUrls = pullRequestsOf(*read.call);
-        work->tagPushes = tagPushesOf(*read.call, event.cwd);
+        work->pushes = pushesOf(*read.call, event.cwd);
         // Without a repository for now, which addNames() gives: so that it goes out.
-        for (const TagPush &push : std::as_const(work->tagPushes))
+        for (const TagPush &push : std::as_const(work->pushes.tags))
             event.tags.append({push.repo, push.name});
+        for (const PushedBranch &push : std::as_const(work->pushes.branches))
+            event.pushes.append({push.repo, push.name, push.sha});
     }
     if (session->tasksChanged)
         event.tasks = session->tasks.tasks();
@@ -1068,7 +1070,7 @@ bool SessionQueues::goesOut(AgentEvent &read, CachedSession &session, bool hasGo
     const bool isLeftWork = read.event.type == EventType::ToolEnd &&
                             read.event.subagentId.isEmpty() && session.turnOver;
     if (isLeftWork || saysNothingOfAWait(read, session, hasGoneOn)) {
-        if (read.event.prUrls.isEmpty() && read.event.tags.isEmpty())
+        if (read.event.prUrls.isEmpty() && read.event.tags.isEmpty() && read.event.pushes.isEmpty())
             return false;
         read.event.type = EventType::PullRequestLink; // which says nothing else
         read.event.tasks.reset();
@@ -1083,10 +1085,14 @@ void SessionQueues::askForNames(const WorkPointer &work)
     QStringList folders = work->repositories;
     if (const QString &cwd = work->read.event.cwd; !cwd.isEmpty() && !folders.contains(cwd))
         folders.append(cwd);
-    for (const TagPush &push : std::as_const(work->tagPushes)) {
-        if (const QString folder = tagFolder(push); !folder.isEmpty() && !folders.contains(folder))
+    const auto addFolder = [&folders](const QString &of) {
+        if (const QString folder = pushFolder(of); !folder.isEmpty() && !folders.contains(folder))
             folders.append(folder);
-    }
+    };
+    for (const TagPush &push : std::as_const(work->pushes.tags))
+        addFolder(push.folder);
+    for (const PushedBranch &push : std::as_const(work->pushes.branches))
+        addFolder(push.folder);
     const QDateTime now = QDateTime::currentDateTimeUtc();
     folders.removeIf(
         [&](const QString &folder) { return m_projects.known(folder, now).has_value(); });
@@ -1117,14 +1123,22 @@ void SessionQueues::addNames(const WorkPointer &work)
         (*event.repos)[i].repo =
             m_projects.known(work->repositories[i], now).value_or(Project()).repository;
     event.tags.clear();
-    for (const TagPush &push : std::as_const(work->tagPushes)) {
-        const QString repo =
-            push.repo.isEmpty()
-                ? m_projects.known(tagFolder(push), now).value_or(Project()).repository
-                : push.repo;
+    const auto repoOf = [this, now](const auto &push) {
+        return push.repo.isEmpty()
+                   ? m_projects.known(pushFolder(push.folder), now).value_or(Project()).repository
+                   : push.repo;
+    };
+    for (const TagPush &push : std::as_const(work->pushes.tags)) {
+        const QString repo = repoOf(push);
         const TagLink tag{repo, push.name};
         if (isRepoName(repo) && isTagName(push.name) && !event.tags.contains(tag))
             event.tags.append(tag);
+    }
+    event.pushes.clear();
+    for (const PushedBranch &push : std::as_const(work->pushes.branches)) {
+        const BranchPush branch{repoOf(push), push.name, push.sha};
+        if (isRepoName(branch.repo) && isTagName(branch.branch) && !event.pushes.contains(branch))
+            event.pushes.append(branch);
     }
     readTokens(work);
 }

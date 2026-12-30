@@ -192,10 +192,11 @@ void SettingsDialog::addSessionLists(SettingsPage &page)
                                                                 {tr("Large"), Spacing::Wide}},
                        rows.spacing);
     m_stripes = card->addSwitch(u"stripes"_s, tr("Shade every other session"), rows.stripes);
-    m_edges = card->addSwitch(u"edges"_s, tr("Colored bar on sessions that need you"), rows.edges);
+    m_edges = card->addSwitch(u"edges"_s, tr("Color sessions that need you"), rows.edges);
     m_edges->setToolTip(tr("The bar at the left of a session that needs input, stopped with an "
-                           "error or has a blocked pull request. Without it the badges still say "
-                           "so. The colors of groups stay."));
+                           "error or has a blocked pull request, and the amber background of one "
+                           "that needs input. Without them the badges still say so. The colors of "
+                           "groups stay."));
     m_animatesWork =
         card->addSwitch(u"animatesWork"_s, tr("Animate sessions at work"), m_isWorkAnimated);
     m_animatesWork->setToolTip(tr("The dot of a session at work fades slowly, and a light glides "

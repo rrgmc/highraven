@@ -50,7 +50,7 @@ Moving the shop to the new checkout: 4 of 9 pages are done.
 
 Plain text only: no other markdown, no secrets, no file contents, no local folder paths (name the project or file instead). Run no command and use no tool%EXCEPT%: High Raven takes the status from your reply.
 
-%QUESTION%%SCHEDULE%
+%LIST%%QUESTION%%SCHEDULE%
 ## Link a pull request instead
 
 When the user asks to link a pull or merge request to this session because High Raven does not show it (it sees only those that gh, glab, git push or a GitHub or GitLab tool printed), run this command once in place of the above, and reply with the line it printed. Put the full URL that the user gave in place of URL and keep the single quotes. Do not run it when that URL holds a quote or a space.
@@ -86,7 +86,7 @@ Keep this cheap: spend few tokens on it, and do not think it over for long. Go f
 
 Plain text only: no list of the steps, no secrets, no file contents, no local folder paths (name the project or file instead). High Raven reads the line from your reply.
 
-%QUESTION%%MILESTONES%%SCHEDULE%)");
+%LIST%%QUESTION%%MILESTONES%%SCHEDULE%)");
 
 // The command prints only that it did it, or why not.
 const QString kOpenText = QStringLiteral(R"(---
@@ -110,7 +110,7 @@ It finds this session by itself and opens a window, so a sandbox can stop it. Th
 // Claude Code's own scheduler does it, so nothing runs when the session is closed.
 const QString kScheduleText = QStringLiteral(R"(## At an interval, or stop
 
-Only when the user gave an interval, such as `every 10 minutes`, or `stop`. Use the tools CronList, CronDelete and CronCreate for it, which may have to be loaded first, and no others but the command in step 3 and the one for an open question:
+Only when the user gave an interval, such as `every 10 minutes`, or `stop`. Use the tools CronList, CronDelete and CronCreate for it, which may have to be loaded first, and no others but the command in step 3 and those for your list of tasks and for an open question:
 
 1. Delete each scheduled task of this session whose prompt is `%SIGN%%NAME%`, `%SIGN%%NAME% forever` or `%SIGN%%NAME% stop`. Leave all others.
 2. For an interval, create a recurring one whose prompt is exactly `%SIGN%%NAME%`, without the interval. Only when the user also wrote `forever`, the prompt is exactly `%SIGN%%NAME% forever`. The shortest interval is one minute.
@@ -123,6 +123,15 @@ Only when the user gave an interval, such as `every 10 minutes`, or `stop`. Use 
 Only when this skill was run as `%SIGN%%NAME%` with nothing after it, and nothing is left of the work that the user asked for: delete each scheduled task of this session whose prompt is exactly `%SIGN%%NAME%` or `%SIGN%%NAME% stop`, with CronList and CronDelete. Then reply as above, and do not mention the schedule. While a question of yours is still open, pause it instead, as the sections above say.
 
 Work is left while a step is still to do, while something runs in the background, or while the work waits for a result or for an answer that it needs to go on. An offer to do more, which the user has not taken up, is not work that is left. Work that can only wait pauses the schedule, as said above. When you are not sure, leave the schedule as it is.
+)");
+
+// Between turns the desktop app shows the list of tasks only while subagents work, and only when the
+// list was updated since the last prompt, which a report is too. Beginning the step that is already
+// in progress counts as an update, and changes nothing.
+const QString kListText = QStringLiteral(R"(## When you keep a list of tasks
+
+The app hides that list when a report comes, until you update it again. So when a subagent of yours still runs, and the list that you keep with the tool `mcp__ccd_turn__update_plan` still has a step to do, call that tool once, just before your reply, with only the number of the step that is in progress, counted from 1, such as `{"start": 2}`. That shows the list again and changes nothing in it. Do not send the whole list for it, and do not mention it. Leave it out when no subagent runs, when you no longer know the list, as after the context was compacted, or when you called `mcp__ccd_turn__wrap_up` after you last updated it.
+
 )");
 
 // The desktop app takes the box with the question away as soon as another prompt comes. So the
@@ -194,6 +203,7 @@ QList<Part> partsOf(const QString &name, bool atIntervals)
                 {"%SHELLS%"_L1, u"agents use"_s},
                 {"%EXCEPT%"_L1, {}},
                 {"%EVERY_PART%"_L1, {}},
+                {"%LIST%"_L1, {}},
                 {"%QUESTION%"_L1, {}},
                 {"%MILESTONES%"_L1, {}},
                 {"%EVERY%"_L1, {}},
@@ -208,8 +218,9 @@ QList<Part> partsOf(const QString &name, bool atIntervals)
         {"%HINT%"_L1,
          u"argument-hint: \"[every <interval> [for <duration> | forever] | stop]\"\n"_s},
         {"%SHELLS%"_L1, u"Claude Code uses"_s},
-        {"%EXCEPT%"_L1, u", except those for an interval and for an open question"_s},
+        {"%EXCEPT%"_L1, u", except those for your list of tasks, for an interval and for an open question"_s},
         {"%EVERY_PART%"_L1, u" · every 10m"_s},
+        {"%LIST%"_L1, kListText},
         {"%QUESTION%"_L1, kQuestionText},
         {"%STILL%"_L1, isProgress ? kStillText : QString()}, // in the text of the one before
         {"%MILESTONES%"_L1, kMilestoneText},

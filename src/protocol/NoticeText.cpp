@@ -53,6 +53,10 @@ QString noticeHeading(const QString &kind, const QString &reason)
         return words("Ready to merge");
     if (kind == "all_merged"_L1)
         return words("All merged");
+    if (kind == "tag_passed"_L1)
+        return words("Tag passed");
+    if (kind == "pushed"_L1)
+        return words("Pushed");
     if (kind == "not_landed"_L1)
         return words("Not landed");
     if (kind == "turn_finished"_L1)
@@ -162,8 +166,9 @@ QString statusReason(const WorkStatus &status)
         }
         return {};
     }();
-    const QString what =
-        status.pull.isEmpty() ? status.branch : u'#' + status.pull.section(u'/', -1);
+    const QString what = !status.pull.isEmpty()  ? u'#' + status.pull.section(u'/', -1)
+                         : !status.tag.isEmpty() ? status.tag
+                                                 : status.branch;
     if (what.isEmpty() || why.isEmpty())
         return what + why;
     return what + u": "_s + why;

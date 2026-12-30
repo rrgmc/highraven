@@ -5,7 +5,7 @@ public struct Notice: Hashable, Sendable {
     /// Grows, and is never used again.
     public var id: Int
     /// "needs_input", "may_need_input", "error", "stuck", "ci_failed", "pr_merged", "pr_blocked",
-    /// "ready_to_merge", "all_merged", "not_landed", or one of a newer collector
+    /// "ready_to_merge", "all_merged", "tag_passed", "pushed", "not_landed", or one of a newer collector
     public var kind: String
     public var time: Instant?
     public var sessionId: String

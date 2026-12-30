@@ -29,6 +29,7 @@ constexpr qsizetype kMaxSha = 64;
 constexpr qsizetype kMaxRepos = 10;
 constexpr qsizetype kMaxPrUrls = 5;
 constexpr qsizetype kMaxTags = 5;
+constexpr qsizetype kMaxPushes = 5;
 constexpr qsizetype kMaxUnreadable = 20;
 // More than any agent runs at once: so that a wrong count cannot hold a session for long.
 constexpr int kMaxRunningSubagents = 100;
@@ -345,6 +346,8 @@ QJsonObject Event::toJson() const
     put(json, "pr_urls"_L1, prUrls);
     if (!tags.isEmpty())
         json.insert("tags"_L1, toJsonArray(tags));
+    if (!pushes.isEmpty())
+        json.insert("pushes"_L1, toJsonArray(pushes));
     put(json, "wait_pr"_L1, waitPr);
     put(json, "background"_L1, background);
     put(json, "offers_archive"_L1, offersArchive);
@@ -500,6 +503,15 @@ std::optional<Event> Event::fromJson(const QJsonObject &json, QString *error)
             tag->linkedAt = kNoTime; // the event's own time says it
             if (!event.tags.contains(*tag) && event.tags.size() < kMaxTags)
                 event.tags.append(*tag);
+        }
+        const QJsonArray pushes = json.value("pushes"_L1).toArray();
+        for (const auto &value : pushes) {
+            auto push = BranchPush::fromJson(value.toObject());
+            if (!push)
+                continue;
+            push->pushedAt = kNoTime;
+            if (!event.pushes.contains(*push) && event.pushes.size() < kMaxPushes)
+                event.pushes.append(*push);
         }
     }
     if (is(EventType::Summary)) {

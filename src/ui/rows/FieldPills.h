@@ -31,6 +31,16 @@ public:
     static void add(RowLine &line, const std::vector<SessionField> &fields, const PillLooks &looks,
                     SessionLook::Pills place = SessionLook::Pills::Left);
 
+    // One that stands beside a title: its icon and its text without the outline of a pill, which
+    // would draw the eye from the title. A long one is cut, and is its icon alone where that says
+    // nothing.
+    static int plainWidth(const RowLine &line, const SessionField &field, const PillLooks &looks);
+    static void addPlain(RowLine &line, const SessionField &field, const PillLooks &looks);
+
+    // The picture of a project, as a square of this side at the left of the line.
+    static void addPicture(RowLine &line, const SessionField &project, const PillLooks &looks,
+                           int side);
+
     // In columns, so that they line up from row to row.
     struct Column {
         GroupLevel level = GroupLevel::Project;

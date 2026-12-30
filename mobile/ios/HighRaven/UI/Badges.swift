@@ -5,6 +5,8 @@ struct Badge: View {
     enum Form {
         /// What is so.
         case filled
+        /// What waits for me, to find at a glance: white on `Color.urgent`, whatever the tone.
+        case solid
         /// Of a pull request, such as its review.
         case outlined
         /// A guess.
@@ -33,20 +35,29 @@ struct Badge: View {
             if isLocked { Image(systemName: DotShape.lockSymbol).imageScale(.small).accessibilityHidden(true) }
             Text(text).lineLimit(1)
         }
-        .font(.caption.weight(.medium))
-        // On the screen's own color the words need no more than the usual ink.
-        .foregroundStyle(form == .filled ? tone.ink : .primary)
+        .font(.caption.weight(form == .solid ? .semibold : .medium))
+        .foregroundStyle(ink)
         .padding(.horizontal, 7)
         .padding(.vertical, 2)
         .background {
             switch form {
             case .filled: shape.fill(tone.fill)
+            case .solid: shape.fill(Color.urgent)
             case .outlined: shape.strokeBorder(tone.mark)
             case .broken: shape.strokeBorder(tone.mark, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
             }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken ?? text)
+    }
+
+    private var ink: Color {
+        switch form {
+        case .filled: tone.ink
+        case .solid: .white
+        // On the screen's own color the words need no more than the usual ink.
+        case .outlined, .broken: .primary
+        }
     }
 }
 
@@ -60,7 +71,9 @@ struct StatusBadge: View {
         let form = session.mayNeedInput && !session.isLeftOut ? Badge.Form.broken : .filled
         switch look.status {
         case .label:
-            Badge(Texts.badge(session), Tone(session), form: form, isLocked: DotShape(session) == .lock)
+            Badge(
+                Texts.badge(session), Tone(session), form: session.surelyNeedsMe ? .solid : form,
+                isLocked: DotShape(session) == .lock)
         case .symbol:
             SymbolAlone(
                 spoken: Texts.badge(session), tone: Tone(session), shape: DotShape(session), form: form)
@@ -97,6 +110,8 @@ struct AttentionBadges: View {
         }
         if session.workBadge == .readyToMerge { Badge("Ready to merge", .good) }
         if session.workBadge == .merged { Badge("Merged", .merged) }
+        if session.workBadge == .tagPassed { Badge("\(Texts.shortRef(session.work?.tag ?? "")) passed", .good) }
+        if session.workBadge == .pushed { Badge("Pushed to \(Texts.shortRef(session.work?.branch ?? ""))", .merged) }
         if session.isStale { Badge("Stale", .neutral) }
         if session.isArchived { Badge(Texts.hidden, .neutral) }
     }

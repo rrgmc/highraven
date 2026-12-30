@@ -116,13 +116,17 @@ private slots:
     void onHoldSetsTheQuestionAside();
     void archivedShowsNone();
     void aStaleOneStaysUnseen();
+    void isNewsForAMinute_data();
+    void isNewsForAMinute();
+    void eachNewsHasItsOwnMinute();
+    void oldNewsIsNoneAfterARestart();
     void changesNothingElse();
 };
 
 // The later of my last look and my last prompt: from then on the details say what happened.
 void SeenTest::howFarIHaveSeenIt()
 {
-    TestBoard board;
+    TestBoard board(withoutNewsLimit());
     board.setTime(kNoon + 1h);
     Script s(u"s1"_s);
     const auto until = [&] { return board->session(s.key()).seenUntil; };
@@ -210,7 +214,7 @@ void SeenTest::whatIsNews()
     QFETCH(const QList<Event>, events);
     QFETCH(const Time, since);
     // Silence is no news: with it the session would be stuck, and nothing else.
-    TestBoard board;
+    TestBoard board(withoutNewsLimit());
     Script s(u"first"_s);
     Event prompt = s.turn(kNoon);
     prompt.sessionId = u"s1"_s;
@@ -224,7 +228,7 @@ void SeenTest::whatIsNews()
     QCOMPARE(board->session(u"claude:s1"_s).isUnseen(), isSet(since));
 
     // The same when all of it comes at once and in another order, as after a day offline.
-    TestBoard later;
+    TestBoard later(withoutNewsLimit());
     later.setTime(kNoon + 1h);
     for (auto event = events.crbegin(); event != events.crend(); ++event)
         later->apply({*event});
@@ -283,7 +287,7 @@ void SeenTest::whatMakesItSeen()
 {
     QFETCH(const std::function<void(TestBoard &, Script &)>, act);
     QFETCH(const Time, left);
-    TestBoard board;
+    TestBoard board(withoutNewsLimit());
     Script s(u"s1"_s);
     board->apply({s.turn(kNoon), failed(s, kNoon + 1min), own(s, kNoon + 1min + 1s),
                   approval(s, kNoon + 2min, u"Bash"_s)});
@@ -298,7 +302,7 @@ void SeenTest::whatMakesItSeen()
 // I closed its notification, which does not say that I looked at the session.
 void SeenTest::aSingleNoticeSaysNothing()
 {
-    TestBoard board;
+    TestBoard board(withoutNewsLimit());
     Script s(u"s1"_s);
     board->apply({s.turn(kNoon), s.ask(kNoon + 1min, u"May I?"_s)});
     tickAt(board, kNoon + 2min);
@@ -312,7 +316,7 @@ void SeenTest::aSingleNoticeSaysNothing()
 
 void SeenTest::aSecondQuestionIsNewAgain()
 {
-    TestBoard board;
+    TestBoard board(withoutNewsLimit());
     Script s(u"s1"_s);
     board.setTime(kNoon + 5min);
     board->apply({s.turn(kNoon), s.ask(kNoon + 1min, u"May I?"_s, u"a1"_s)});
@@ -326,7 +330,7 @@ void SeenTest::aSecondQuestionIsNewAgain()
 // It is no news before the work beside it is over.
 void SeenTest::aQuestionThatCanWait()
 {
-    TestBoard board;
+    TestBoard board(withoutNewsLimit());
     Script s(u"s1"_s);
     board->apply({s.turn(kNoon), s.subagent(EventType::SubagentStart, kNoon + 1min, u"a1"_s),
                   s.questionMeanwhile(kNoon + 2min, u"Which?"_s)});
@@ -340,7 +344,7 @@ void SeenTest::aQuestionThatCanWait()
 // By a timer of its own, and nobody has to ask.
 void SeenTest::aFinishIsNewsAtItsMoment()
 {
-    TestBoard board;
+    TestBoard board(withoutNewsLimit());
     Script s(u"s1"_s);
     board->apply({s.turn(kNoon)});
     QVERIFY(!board->untilNextNews());
@@ -370,7 +374,7 @@ void SeenTest::aFinishIsNewsAtItsMoment()
 
 void SeenTest::aLookWithinThe15SecondsCounts()
 {
-    TestBoard board;
+    TestBoard board(withoutNewsLimit());
     Script s(u"s1"_s);
     board->apply({s.turn(kNoon), s.turnEnd(kNoon + 1min)});
     board.setTime(kNoon + 1min + 5s);
@@ -383,7 +387,7 @@ void SeenTest::aLookWithinThe15SecondsCounts()
 // The last event that I have seen can be the news itself. One a moment later is new.
 void SeenTest::newsAtTheMomentOfTheLook()
 {
-    TestBoard board;
+    TestBoard board(withoutNewsLimit());
     Script s(u"s1"_s);
     board.setTime(kNoon + 5min);
     board->apply({s.turn(kNoon), s.ask(kNoon + 1min, u"May I?"_s)});
@@ -394,7 +398,7 @@ void SeenTest::newsAtTheMomentOfTheLook()
     QCOMPARE(unseen(board, s), kNoTime);
     // Both reach the collector together, in either order.
     for (const bool isFirst : {true, false}) {
-        TestBoard other;
+        TestBoard other(withoutNewsLimit());
         Script o(u"s2"_s);
         other.setTime(kNoon + 5min);
         other->apply({o.turn(kNoon), o.turnEnd(kNoon + 1min), own(o, kNoon + 2min)});
@@ -409,7 +413,7 @@ void SeenTest::newsAtTheMomentOfTheLook()
 
 void SeenTest::aLateEventBringsNothingOldBack()
 {
-    TestBoard board;
+    TestBoard board(withoutNewsLimit());
     Script s(u"s1"_s);
     board.setTime(kNoon + 10min);
     const Event late = failed(s, kNoon + 2min);
@@ -428,7 +432,7 @@ void SeenTest::aLateEventBringsNothingOldBack()
 
 void SeenTest::aLateLookNeverGoesBack()
 {
-    TestBoard board;
+    TestBoard board(withoutNewsLimit());
     Script s(u"s1"_s);
     board.setTime(kNoon + 10min);
     board->apply(
@@ -442,7 +446,7 @@ void SeenTest::aLateLookNeverGoesBack()
 void SeenTest::aClockThatIsAheadOrBehind()
 {
     for (const auto off : {std::chrono::minutes(5), std::chrono::minutes(-5)}) {
-        TestBoard board;
+        TestBoard board(withoutNewsLimit());
         Script s(u"s1"_s);
         const Time start = kNoon + off;
         board->apply({s.turn(start), failed(s, start + 1min)});
@@ -462,7 +466,7 @@ void SeenTest::aClockThatIsAheadOrBehind()
 // Its events count with the time they arrived, and its looks not at all: they name other times.
 void SeenTest::aClockThatIsFarAhead()
 {
-    TestBoard board;
+    TestBoard board(withoutNewsLimit());
     Script s(u"s1"_s);
     const Time ahead = kNoon + 24h;
     board->apply({s.turn(ahead), failed(s, ahead + 1s)});
@@ -479,7 +483,7 @@ void SeenTest::aClockThatIsFarAhead()
 
 void SeenTest::aLookIsNoSignOfLife()
 {
-    TestBoard board;
+    TestBoard board(withoutNewsLimit());
     Script s(u"s1"_s);
     board->apply({s.turn(kNoon), s.turnEnd(kNoon + 1min)});
     tickAt(board, kNoon + 5min);
@@ -496,7 +500,7 @@ void SeenTest::aLookIsNoSignOfLife()
 
 void SeenTest::aLookAtASessionThatIsNotKnown()
 {
-    TestBoard board;
+    TestBoard board(withoutNewsLimit());
     Script s(u"s1"_s);
     const QSignalSpy changed(&*board, &Board::sessionsChanged);
     board.setTime(kNoon + 5min);
@@ -511,7 +515,7 @@ void SeenTest::aLookAtASessionThatIsNotKnown()
 
 void SeenTest::aLookAndItsSessionInOneBatch()
 {
-    TestBoard board;
+    TestBoard board(withoutNewsLimit());
     Script s(u"s1"_s);
     board.setTime(kNoon + 5min);
     board->apply({s.turn(kNoon), failed(s, kNoon + 1min), seen(s, kNoon + 2min, kNoon + 1min)});
@@ -522,7 +526,7 @@ void SeenTest::aLookAndItsSessionInOneBatch()
 
 void SeenTest::staysAfterARestart()
 {
-    TestBoard board;
+    TestBoard board(withoutNewsLimit());
     Script looked(u"s1"_s), left(u"s2"_s), soon(u"s3"_s);
     board->apply({looked.turn(kNoon), failed(looked, kNoon + 1min), left.turn(kNoon),
                   failed(left, kNoon + 1min), own(left, kNoon + 2min), soon.turn(kNoon),
@@ -540,7 +544,7 @@ void SeenTest::staysAfterARestart()
 // What is news, and what I have seen, stays when the events are gone.
 void SeenTest::outlivesTheLog()
 {
-    TestBoard board;
+    TestBoard board(withoutNewsLimit());
     Script finished(u"s1"_s), wentOn(u"s2"_s), looked(u"s3"_s), broken(u"s4"_s), answered(u"s5"_s);
     board.setTime(kNoon + 5min);
     for (Script *s : {&finished, &wentOn, &looked, &broken, &answered})
@@ -573,7 +577,7 @@ void SeenTest::outlivesTheLog()
 // An agent that wakes up again and again does not push out what I have not seen.
 void SeenTest::theOldestStaysThroughManyTurns()
 {
-    TestBoard board;
+    TestBoard board(withoutNewsLimit());
     Script s(u"s1"_s);
     board.setTime(kNoon + 3h);
     QList<Event> events{s.turn(kNoon), s.turnEnd(kNoon + 1min)};
@@ -587,7 +591,7 @@ void SeenTest::theOldestStaysThroughManyTurns()
 
 void SeenTest::aDatabaseFromBefore()
 {
-    TestBoard board;
+    TestBoard board(withoutNewsLimit());
     Script waits(u"s1"_s), finished(u"s2"_s), reported(u"s3"_s);
     const Event late = failed(finished, kNoon + 1min);
     board.setTime(kNoon + 5min);
@@ -617,7 +621,7 @@ void SeenTest::aDatabaseFromBefore()
 
 void SeenTest::mutedHidesItAndOnHoldDoesNot()
 {
-    TestBoard board;
+    TestBoard board(withoutNewsLimit());
     Script s(u"s1"_s);
     board->apply({s.turn(kNoon), s.turnEnd(kNoon + 1min)});
     tickAt(board, kNoon + 2min);
@@ -645,7 +649,7 @@ void SeenTest::goesByTheTableOfLevels()
     AttentionTable table = AttentionTable::builtIn();
     table.levels.append({.choice = {.id = u"quiet"_s, .name = u"Quiet"_s, .about = {}, .icon = {}},
                          .hidesNews = true});
-    TestBoard board(Rules(), QTimeZone::UTC, {}, table);
+    TestBoard board(withoutNewsLimit(), QTimeZone::UTC, {}, table);
     Script s(u"s1"_s);
     board->apply({s.turn(kNoon), failed(s, kNoon + 1min)});
     board->setAttention(s.key(), u"quiet"_s, {});
@@ -655,7 +659,7 @@ void SeenTest::goesByTheTableOfLevels()
 // As with Set Aside, the question that I put off is no news.
 void SeenTest::onHoldSetsTheQuestionAside()
 {
-    TestBoard board;
+    TestBoard board(withoutNewsLimit());
     Script s(u"s1"_s);
     board.setTime(kNoon + 5min);
     board->apply({s.turn(kNoon), s.ask(kNoon + 1min, u"May I?"_s, u"a1"_s)});
@@ -669,7 +673,7 @@ void SeenTest::onHoldSetsTheQuestionAside()
 
 void SeenTest::archivedShowsNone()
 {
-    TestBoard board;
+    TestBoard board(withoutNewsLimit());
     Script s(u"s1"_s);
     board->apply({s.turn(kNoon), failed(s, kNoon + 1min)});
     QCOMPARE(unseen(board, s), kNoon + 1min);
@@ -689,7 +693,7 @@ void SeenTest::archivedShowsNone()
 // Nobody looked for a day, which makes it no less new.
 void SeenTest::aStaleOneStaysUnseen()
 {
-    TestBoard board;
+    TestBoard board(withoutNewsLimit());
     Script s(u"s1"_s);
     board->apply({s.turn(kNoon), s.turnEnd(kNoon + 1min)});
     tickAt(board, kNoon + 24h);
@@ -697,10 +701,84 @@ void SeenTest::aStaleOneStaysUnseen()
     QCOMPARE(unseen(board, s), kNoon + 1min);
 }
 
+// By the rule "new_badge", and by a timer of its own.
+void SeenTest::isNewsForAMinute_data()
+{
+    QTest::addColumn<Event>("event");
+    QTest::addColumn<std::chrono::milliseconds>("after"); // until it is news
+    Script s(u"s1"_s);
+    s.turn(kNoon); // that of the test, so that no other event has its ID
+    const Time t = kNoon + 10min;
+    QTest::newRow("it fails") << failed(s, t) << 0ms;
+    QTest::newRow("it asks") << s.ask(t, u"May I?"_s) << 0ms;
+    QTest::newRow("it finishes") << s.turnEnd(t) << std::chrono::milliseconds(15s);
+}
+
+void SeenTest::isNewsForAMinute()
+{
+    QFETCH(const Event, event);
+    QFETCH(const std::chrono::milliseconds, after);
+    const Time from = event.time + after;
+    TestBoard board;
+    Script s(u"s1"_s);
+    board->apply({s.turn(kNoon)});
+    board.setTime(event.time);
+    board->apply({event});
+    tickAt(board, from);
+    QCOMPARE(unseen(board, s), event.time);
+    QVERIFY(board->untilNextNews() == 1min);
+    const SessionState state = board->session(s.key()).state;
+    const QSignalSpy changed(&*board, &Board::sessionsChanged);
+    tickAt(board, from + 59s);
+    QCOMPARE(unseen(board, s), event.time);
+    QCOMPARE(changed.count(), 0);
+    QVERIFY(board->untilNextNews() == 1s);
+    tickAt(board, from + 1min);
+    QCOMPARE(unseen(board, s), kNoTime);
+    QCOMPARE(changed.count(), 1); // the apps are told
+    QVERIFY(!board->untilNextNews());
+    // Only the badge goes: I have still not looked, and it still waits.
+    QCOMPARE(board->session(s.key()).state, state);
+    QCOMPARE(board->session(s.key()).seenUntil, kNoon);
+}
+
+void SeenTest::eachNewsHasItsOwnMinute()
+{
+    TestBoard board;
+    Script s(u"s1"_s);
+    board->apply({s.turn(kNoon)});
+    board.setTime(kNoon + 1min);
+    board->apply({s.ask(kNoon + 1min, u"May I?"_s, u"a1"_s)});
+    board.setTime(kNoon + 1min + 40s);
+    board->apply({s.ask(kNoon + 1min + 40s, u"And I?"_s, u"a2"_s)});
+    QCOMPARE(unseen(board, s), kNoon + 1min);
+    tickAt(board, kNoon + 2min);
+    QCOMPARE(unseen(board, s), kNoon + 1min + 40s);
+    QVERIFY(board->untilNextNews() == 40s);
+    tickAt(board, kNoon + 2min + 40s);
+    QCOMPARE(unseen(board, s), kNoTime);
+}
+
+// Nor when its events come late, as from a laptop that was offline.
+void SeenTest::oldNewsIsNoneAfterARestart()
+{
+    TestBoard board;
+    Script s(u"s1"_s), late(u"s2"_s);
+    board.setTime(kNoon + 1min);
+    board->apply({s.turn(kNoon), failed(s, kNoon + 1min)});
+    QCOMPARE(unseen(board, s), kNoon + 1min);
+    board.setTime(kNoon + 5min);
+    board.reopen();
+    QCOMPARE(unseen(board, s), kNoTime);
+    board->apply({late.turn(kNoon), failed(late, kNoon + 1min)});
+    QCOMPARE(unseen(board, late), kNoTime);
+    QVERIFY(!board->untilNextNews());
+}
+
 // The same events with and without looks: the board, the counts and the notices are the same.
 void SeenTest::changesNothingElse()
 {
-    TestBoard looked, left;
+    TestBoard looked(withoutNewsLimit()), left(withoutNewsLimit());
     NoticeRules all;
     all.error = all.stuck = true;
     looked.startOver(all);

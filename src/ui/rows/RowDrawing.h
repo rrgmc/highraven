@@ -92,6 +92,7 @@ struct RowPart {
         Icon,     // alone, in the look's color
         Pill,     // an icon and a text, in an outline and a pale tint of its color
         Picture,  // `picture`, in its own colors
+        Project,  // the picture of the project `text`, as its notifications have it
         Dot,      // filled with the color, or only an outline for a guess
         Rail,     // the line that joins the dots of a timeline
         Arrow,    // of a group: `share` is 1 when it is open, and -1 points up
@@ -114,7 +115,7 @@ struct RowPart {
     Look look = Look::Plain;
     QColor color;                            // in place of the look's
     icons::Icon icon = icons::Icon::Unknown; // of an icon or a pill
-    QString chosenIcon;                      // of the icon set, in place of `icon`
+    QString chosenIcon;                      // of the icon set, in place of `icon` or initials
     QIcon picture;                           // of a picture
     Symbol symbol = Symbol::Circle;          // of a dot. A badge has only a lock, before its text
     bool isItalic = false;
@@ -122,6 +123,7 @@ struct RowPart {
     bool isOutline = false; // a dot that is only an outline
                             // (a dot that is a guess too has a broken one)
     bool isSolid = false;   // a badge in its full color, with white text
+    bool isPlain = false;   // a pill without its outline and tint
     bool isRight = false;   // the text ends at the right edge
     bool isBusy = false;    // a badge with such a dot before its text, or a meter, steps or
                             // segments that a light band glides along
@@ -153,6 +155,8 @@ QColor colorOf(SessionStatus::Kind kind);
 namespace rowcolors
 {
 inline const QColor attention{0xd9, 0x77, 0x06};   // waits on me
+// The same in a solid badge: darker, so that its white text is easy to read.
+inline const QColor urgent{0xb4, 0x53, 0x09};
 inline const QColor guess{0xd9, 0x77, 0x06, 0x70}; // may wait on me: only for an edge
 inline const QColor bad{0xdc, 0x26, 0x26};
 inline const QColor good{0x16, 0xa3, 0x4a};
@@ -178,6 +182,11 @@ inline qreal headingShade(bool isDark)
 inline qreal stripeShade(bool isDark)
 {
     return isDark ? 0.035 : 0.025;
+}
+// How much of `attention` the background of a session that needs me has.
+inline qreal attentionShade(bool isDark)
+{
+    return isDark ? 0.2 : 0.14;
 }
 } // namespace rowcolors
 
@@ -220,7 +229,7 @@ public:
     RowPart *busyBadge(const QString &text, const QColor &color);
     RowPart *busy(const QColor &color, int size = kDot);
     // Stronger than a badge, to find at a glance.
-    RowPart *solidBadge(const QString &text, const QColor &color);
+    RowPart *solidBadge(const QString &text, const QColor &color, Symbol symbol = Symbol::Circle);
     int solidBadgeWidth(const QString &text) const;
     // Quieter than a badge: it names something, and says nothing of how it goes.
     RowPart *pill(const PillFace &face, int maxWidth = -1);

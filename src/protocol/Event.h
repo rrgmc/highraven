@@ -1,5 +1,6 @@
 #pragma once
 
+#include "protocol/BranchPush.h"
 #include "protocol/Capabilities.h"
 #include "protocol/Failure.h"
 #include "protocol/OpenLinks.h"
@@ -216,7 +217,8 @@ struct Event {
     // again.
     std::optional<QStringList> unreadable;
     QStringList prUrls;
-    QList<TagLink> tags; // ToolEnd and PullRequestLink: those that it pushed, without linkedAt
+    QList<TagLink> tags;      // ToolEnd and PullRequestLink: those that it pushed, without linkedAt
+    QList<BranchPush> pushes; // the same of branches, without pushedAt
     QString waitPr; // TurnEnd: the wait on CI it left armed: an address, kWaitOnCi or kWaitOnRun
     // TurnEnd: something that it started, and that is neither a subagent nor a wait on CI, goes on.
     // The agent goes on by itself once that is over.

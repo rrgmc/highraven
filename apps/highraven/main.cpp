@@ -214,6 +214,8 @@ int main(int argc, char *argv[])
         sessions.open(id);
     };
     QObject::connect(&notices, &Notices::clicked, &window, [&](const QString &id) {
+        // At once: macOS is activating the app already, and would go to the window's Space.
+        desktop::followToCurrentSpace(&window);
         if (id.isEmpty())
             window.showInFront();
         else

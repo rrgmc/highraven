@@ -827,7 +827,7 @@ void SessionView::show(const SessionPointer &known)
             SessionParts::addTag(line, tag);
         // One that is ready to merge is said in words before.
         if (const auto work = SessionParts::workTag(of);
-            work && workBadge(of) == WorkStatus::Kind::Merged)
+            work && workBadge(of) != WorkStatus::Kind::ReadyToMerge)
             SessionParts::addTag(line, *work);
         if (of.category.id != 0)
             SessionParts::addTag(line, SessionParts::categoryTag(of.category));

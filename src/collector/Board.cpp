@@ -481,7 +481,8 @@ Time Board::unseenSince(const Member &member, Time now) const
     if (isArchived(member) || levelOf(member).hidesNews)
         return kNoTime;
     return member.timeline.newsSince(member.seen.until, now,
-                                     m_settings.notices.afterFor(kTurnFinished));
+                                     m_settings.notices.afterFor(kTurnFinished),
+                                     m_settings.rules.newBadge);
 }
 
 Time Board::shownUntil(const Member &member, Time now) const
@@ -2268,12 +2269,15 @@ std::optional<std::chrono::milliseconds> Board::untilNextNews() const
 {
     const Time time = now();
     const auto held = m_settings.notices.afterFor(kTurnFinished);
+    const auto limit = m_settings.rules.newBadge;
     Time next{};
     for (const auto &[id, member] : m_members) {
-        // With older news it changes nothing.
-        if (isArchived(member) || levelOf(member).hidesNews || isSet(member.unseenSince))
+        if (isArchived(member) || levelOf(member).hidesNews)
             continue;
-        const Time due = member.timeline.nextNews(member.seen.until, held);
+        // Without a limit, more news changes nothing where there is older.
+        if (limit <= 0ms && isSet(member.unseenSince))
+            continue;
+        const Time due = member.timeline.nextNews(member.seen.until, time, held, limit);
         if (due > time && (!isSet(next) || due < next))
             next = due;
     }
@@ -2430,11 +2434,10 @@ void Board::tellStatuses(Time now)
         // What was so before its kind was on was seen, and must not come up all at once. Nor what
         // its level silences, once that has ended. Nor a merge from before the session's end, which
         // its last question hid until then.
-        const bool isOld =
-            news &&
-            (newKinds.contains(news->kind) ||
-             (!member.standing->isSettled && (noticeWay(member, news->kind) == NoticeWay::Silent ||
-                                              wasMergedBeforeItsEnd(session))));
+        const bool isOld = news && (newKinds.contains(news->kind) ||
+                                    (!member.standing->isSettled &&
+                                     (noticeWay(member, news->kind) == NoticeWay::Silent ||
+                                      hadLandedBeforeItsEnd(session, member.standing->since))));
         if (!isOld && (isOut || !due))
             continue;
         Store::Transaction transaction(m_store);

@@ -64,6 +64,10 @@ Sign signOf(const QString &kind, const QString &reason)
         return {merged, {}, u"lucide:git-merge"_s};
     if (kind == "all_merged"_L1)
         return {merged, {}, u"lucide:check-check"_s};
+    if (kind == "tag_passed"_L1)
+        return {good, {}, u"lucide:tag"_s};
+    if (kind == "pushed"_L1)
+        return {merged, {}, u"lucide:arrow-up-to-line"_s};
     if (kind == "not_landed"_L1)
         return {unlanded, {}, u"lucide:arrow-up"_s};
     if (kind == "main_away"_L1)
@@ -118,15 +122,17 @@ void drawSign(QPainter &painter, const QRectF &rect, const Sign &sign)
         iconlibrary::paint(painter, middle(rect, 0.74), sign.icon, ink, sign.color);
 }
 
-void drawProject(QPainter &painter, const QString &project, const QString &chosen)
+// A tile in `rect`, with the icon or the initials in the places for them.
+void drawProject(QPainter &painter, const QRectF &rect, const QRectF &iconPlace,
+                 const QRectF &initialsPlace, const QString &project, const QString &chosen)
 {
     if (const QImage image = iconlibrary::imageOf(chosen); !image.isNull()) {
         // It has its own shape, and only loses its corners where it fills the square.
         QPainterPath shape;
-        shape.addRoundedRect(kProject, kProject.width() * kRound, kProject.width() * kRound);
+        shape.addRoundedRect(rect, rect.width() * kRound, rect.width() * kRound);
         painter.save();
-        painter.setClipPath(shape);
-        iconlibrary::paint(painter, kProject, chosen, {}, {});
+        painter.setClipPath(shape, Qt::IntersectClip);
+        iconlibrary::paint(painter, rect, chosen, {}, {});
         painter.restore();
         return;
     }
@@ -135,15 +141,11 @@ void drawProject(QPainter &painter, const QString &project, const QString &chose
     const QColor color =
         icon && icon->color.isValid() ? icon->color : NoticePicture::projectColor(project);
     const QColor ink = qGray(color.rgb()) > 170 ? QColor(Qt::black) : QColor(Qt::white);
-    tile(painter, kProject, color);
-    // Up and to the left, away from the badge.
-    if (icon) {
-        const QRectF place(kProject.x() + 26, kProject.y() + 22, 136, 136);
-        iconlibrary::paint(painter, place, chosen, ink, color);
-    } else {
-        const QRectF place(kProject.x() + 22, kProject.y() + 32, 156, 80);
-        letters(painter, place, NoticePicture::initials(project), ink);
-    }
+    tile(painter, rect, color);
+    if (icon)
+        iconlibrary::paint(painter, iconPlace, chosen, ink, color);
+    else
+        letters(painter, initialsPlace, NoticePicture::initials(project), ink);
 }
 
 } // namespace
@@ -189,6 +191,17 @@ QColor NoticePicture::projectColor(const QString &project)
     return QColor::fromRgb(kColors[uchar(hash[0]) % std::size(kColors)]);
 }
 
+void NoticePicture::paintProject(QPainter &painter, const QRectF &rect, const QString &project,
+                                 const QString &icon)
+{
+    QRectF initialsPlace(0, 0, rect.width() * 0.72, rect.height() * 0.42);
+    initialsPlace.moveCenter(rect.center());
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing);
+    drawProject(painter, rect, middle(rect, 0.7), initialsPlace, project, icon);
+    painter.restore();
+}
+
 QImage NoticePicture::draw(const Notice &notice, const PillLooks &looks)
 {
     QImage image(NoticePicture::kSide, NoticePicture::kSide, QImage::Format_ARGB32_Premultiplied);
@@ -200,7 +213,10 @@ QImage NoticePicture::draw(const Notice &notice, const PillLooks &looks)
         drawSign(painter, middle(kWhole, 0.94), sign);
         return image;
     }
-    drawProject(painter, notice.project, looks.of(u"project"_s, notice.project).icon);
+    // The icon and the initials are up and to the left, away from the badge.
+    drawProject(painter, kProject, {kProject.x() + 26, kProject.y() + 22, 136, 136},
+                {kProject.x() + 22, kProject.y() + 32, 156, 80}, notice.project,
+                looks.of(u"project"_s, notice.project).icon);
     // A gap between the two, through which the notification shows.
     painter.setCompositionMode(QPainter::CompositionMode_Clear);
     tile(painter, kBadge.adjusted(-kGapAround, -kGapAround, kGapAround, kGapAround), Qt::black);

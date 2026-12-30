@@ -114,6 +114,52 @@ private slots:
         QCOMPARE(model->rows()[2].fields, (Fields{{GroupLevel::Machine, "laptop"}}));
     }
 
+    // The picture is there besides the pill, and the name in its place.
+    void hasTheProjectAtTheTitle()
+    {
+        using Field = SessionLook::Field;
+        using Place = SessionLook::ProjectPlace;
+        put(madeSession("a"));
+        const auto look = [this](Field project, Place place) {
+            SessionLayoutSet layouts;
+            layouts.setLook(SessionLayoutSet::kFull, {.project = project, .projectPlace = place});
+            data->layouts().change(layouts);
+        };
+        const auto hasPill = [this](int row) {
+            const std::vector<SessionField> &fields = model->rows()[size_t(row)].fields;
+            return std::ranges::find(fields, GroupLevel::Project, &SessionField::level) !=
+                   fields.end();
+        };
+        const auto atTitle = [this](int row) {
+            return model->rows()[size_t(row)].projectAtTitle;
+        };
+        const SessionField shop{GroupLevel::Project, "example/shop"};
+        const SessionField icon{GroupLevel::Project, "example/shop", {}, true};
+        show(groupedBy({GroupLevel::Machine}));
+        look(Field::Name, Place::Pills);
+        QVERIFY(hasPill(1) && !atTitle(1));
+        look(Field::Name, Place::Picture);
+        QVERIFY(hasPill(1));
+        QCOMPARE(atTitle(1), shop);
+        look(Field::Hidden, Place::Picture);
+        QVERIFY(!hasPill(1));
+        QCOMPARE(atTitle(1), shop);
+        look(Field::Name, Place::AfterTitle);
+        QVERIFY(!hasPill(1));
+        QCOMPARE(atTitle(1), shop);
+        look(Field::Icon, Place::AfterTitle);
+        QCOMPARE(atTitle(1), icon);
+        look(Field::Hidden, Place::AfterTitle);
+        QVERIFY(!hasPill(1) && !atTitle(1));
+
+        // The heading says it already.
+        show(groupedBy({GroupLevel::Project}));
+        for (const Place place : {Place::Picture, Place::AfterTitle}) {
+            look(Field::Name, place);
+            QVERIFY(!hasPill(1) && !atTitle(1));
+        }
+    }
+
     void collapses()
     {
         put(madeSession("a", SessionState::Working, "shop"));

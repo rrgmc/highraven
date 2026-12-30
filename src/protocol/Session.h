@@ -141,9 +141,10 @@ struct Session {
     Time progressAt{};
     Time progressResumedAt{}; // the same of its reports
 
-    QList<Repo> repos;     // most recently touched first
-    QList<PullLink> pulls; // most recently linked first
-    QList<TagLink> tags;   // most recently pushed first
+    QList<Repo> repos;        // most recently touched first
+    QList<PullLink> pulls;    // most recently linked first
+    QList<TagLink> tags;      // most recently pushed first
+    QList<BranchPush> pushes; // the same of branches
     std::optional<Tokens> tokens;
     std::optional<ContextCache> cache; // as of its last turn's end
     OpenLinks open;
@@ -183,6 +184,11 @@ struct Session {
     bool mayNeedInput() const
     {
         return state == SessionState::NeedsInput && stateConfidence == Confidence::Inferred;
+    }
+    // It waits for me, which is no guess, and nothing I said of it leaves that out.
+    bool surelyNeedsMe() const
+    {
+        return state == SessionState::NeedsInput && !mayNeedInput() && !isLeftOut();
     }
     // It stopped for a permission to use a tool. Never of a guess, nor of a plan to approve, which
     // is more like a question.

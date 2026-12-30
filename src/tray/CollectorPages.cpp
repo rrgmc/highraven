@@ -197,6 +197,12 @@ void CollectorPages::addNotifications()
             &NoticeRules::notLanded)
         ->setToolTip(tr("Half an hour after the session stopped."));
 
+    SettingsCard *pushes = page->addCard(tr("Tags and pushes"));
+    addKind(pushes, u"tagPassed"_s, tr("All checks of a tag passed"), &NoticeRules::tagPassed)
+        ->setToolTip(tr("Of the last tag that the session pushed, such as a release."));
+    addKind(pushes, u"pushed"_s, tr("Work was pushed to the default branch"), &NoticeRules::pushed)
+        ->setToolTip(tr("Without a pull request, once the session has stopped."));
+
     const NoticeRules standard;
     const auto addTime = [&](SettingsCard *card, const QString &name, const QString &text) {
         auto *field = new DurationField(tr("at once"), card);
@@ -304,6 +310,8 @@ void CollectorPages::addLimits()
         tr("While a session works, a pull request of it that is blocked or ready to merge shows "
            "beside it, as the session may still see to it. It needs you this long after the "
            "session stops."));
+    add(needs, u"newBadge"_s, tr("The badge \"New\" goes away after"), never, &Rules::newBadge,
+        tr("It goes away sooner when you open the session or prompt it."));
     SettingsCard *old = page->addCard(
         tr("Old sessions"), tr("A hidden session is out of the lists, and can be shown again. One "
                                "that is deleted is gone for good."));

@@ -21,6 +21,8 @@ data class RowGround(
     val isStriped: Boolean = false,
     /** The session of its group that was active last. Its highlight goes before the stripe. */
     val isLatest: Boolean = false,
+    /** It waits for me, which goes before both. */
+    val needsMe: Boolean = false,
 )
 
 /** How the highlight of the last active session goes, as on the desktop (docs/design.md, "The colors of the rows"). */
@@ -36,17 +38,21 @@ object Highlight {
 /**
  * By the ID of the session, for a list in this [order]. The stripes start again in each group, and the
  * last active session goes before them. It is not marked where it is alone in its group, nor in a list
- * by last activity, where its place says it already.
+ * by last activity, where its place says it already. One that needs me has that ground alone.
  */
 fun List<SessionList.Row>.grounds(rows: RowsLook, order: SessionOrder): Map<String, RowGround> {
     val marksLatest = rows.highlight != RowsLook.Highlighted.Off && order != SessionOrder.LastActivity
-    if (!rows.stripes && !marksLatest) return emptyMap()
+    if (!rows.stripes && !marksLatest && !rows.edges) return emptyMap()
     val members = mutableListOf<Session>()
     return buildMap {
         fun endGroup() {
             val latest = if (marksLatest && members.size > 1) members.maxBy { it.lastEventAt.orOldest() } else null
             members.forEachIndexed { at, one ->
-                val ground = RowGround(isStriped = rows.stripes && at % 2 == 1, isLatest = one === latest)
+                val ground = if (rows.edges && one.surelyNeedsMe) {
+                    RowGround(needsMe = true)
+                } else {
+                    RowGround(isStriped = rows.stripes && at % 2 == 1, isLatest = one === latest)
+                }
                 if (ground != RowGround()) put(one.id, ground)
             }
             members.clear()

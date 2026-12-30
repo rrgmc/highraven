@@ -225,7 +225,7 @@ void NoticesTest::aReportAsksNothingAnew()
     QFETCH(QString, second);
     QFETCH(bool, isReport);
     QFETCH(int, expected);
-    TestBoard board;
+    TestBoard board(withoutNewsLimit());
     Script s(u"s1"_s);
     board->apply({s.turn(kNoon), s.question(kNoon + 1min, u"Which one?"_s)});
     tickAt(board, kNoon + 10min);
@@ -646,6 +646,9 @@ void NoticesTest::readsItsSettings()
     QVERIFY(defaults->afterFor(u"ready_to_merge") == 15s);
     QVERIFY(defaults->afterFor(u"all_merged") == 15s);
     QVERIFY(defaults->afterFor(u"pr_blocked") == 15s);
+    QVERIFY(defaults->afterFor(u"tag_passed") == 15s);
+    QVERIFY(defaults->isOn(u"tag_passed"));
+    QVERIFY(!defaults->isOn(u"pushed")); // a session can push many times as it works
     QVERIFY(defaults->afterFor(u"turn_finished") == 15s);
     QVERIFY(defaults->afterFor(u"not_landed") == 30min);
     // What can wait never comes before what cannot.
