@@ -1,1 +1,0 @@
-- A session that needs you stands out more in the session lists: its status is a solid amber badge, its row has a pale amber background, and the count in the heading of its group is solid too. A guess, "May need you", stays as it was. **Settings > Appearance > Color sessions that need you** turns off the bar and the background.
