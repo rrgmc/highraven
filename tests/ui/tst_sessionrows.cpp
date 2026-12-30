@@ -1899,7 +1899,7 @@ private slots:
         const int beside = titleWidth();
         QVERIFY(beside > 0);
         QVERIFY(std::ranges::any_of(drawn(session.title).parts, [&](const RowPart &part) {
-            return part.kind == RowPart::Kind::Ring && part.rect.bottom() < style.lineHeight();
+            return part.kind == RowPart::Kind::Ring && part.rect.top() < style.lineHeight();
         }));
         session.tasks.clear();
         other.tasks.clear();

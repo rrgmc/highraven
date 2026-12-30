@@ -1,2 +1,1 @@
-- windows: the panel settings, the toolbar, the dashboard tabs and the rows were changed, and seen on macOS only. Look at tst_panelsettings, tst_sessionrows, tst_sessionwindows and the tests of the toolbar and of the tray's menu.
 - sanitizers: ActivityModel and TimelineModel ask for the next page by themselves when a page brings no row. Look at tst_collectordata and tst_sessionwindows.
