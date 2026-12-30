@@ -85,7 +85,13 @@ They are drawn with invented sessions, and no window shows. After a change to ho
 cmake --build --preset windows --target highraven_pictures
 ```
 
-To draw only some of them, name the parts after the folder, such as `sessions` or `window-colors`. Run without a folder, it lists them.
+To draw only some of them, name the parts after the folder, such as `sessions` or `window-colors`. Run without a folder, it lists them. These parts draw all that the README and the website need, here on a Mac:
+
+```sh
+build/macos/bin/Release/highraven_pictures build/pictures calm sessions layouts layouts-window
+```
+
+The part `calm` is the first picture. Its sessions are `fewEvents` in `tests/samples/SampleSessions.cpp`. They are dated from the moment of the drawing, so only times such as "since 10:58" differ from one run to the next.
 
 On a Mac, run it without `QT_QPA_PLATFORM`, on a screen with twice the pixels, so that they have the look and the size of those that are there.
 
@@ -93,13 +99,14 @@ Then copy these from that folder to `docs/images`:
 
 | Drawn | In `docs/images` |
 |---|---|
-| `light-sessions-wide.png` | `dashboard.png` |
-| `dark-sessions-wide.png` | `dashboard-dark.png` |
+| `light-calm.png` | `dashboard.png` |
+| `dark-calm.png` | `dashboard-dark.png` |
+| `light-sessions-wide.png` | `dashboard-full.png` |
 | `light-details-checkout.png` | `details.png` |
 | `light-layout-calm.png`, without the empty part at the bottom | `layout-calm.png` |
 | `light-session-layout.png` | `layout-settings.png` |
 
-The website shows them too.
+The website shows them too. The first picture in both is what a new user sees first: keep it calm, with few sessions, and put the busier ones under "With everything shown".
 
 ## The website
 
