@@ -1,0 +1,1 @@
+- `/highraven-progress` and `/highraven-summary` no longer make Claude's desktop app hide the session's list of tasks while its subagents work. Write the commands again for it, with **Update Hooks** in **Coding Agents** or `highraven-collector skill`.
