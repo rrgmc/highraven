@@ -33,7 +33,7 @@ namespace
 {
 
 constexpr int kNameWidth = 280;
-constexpr QSize kSize{1040, 772}; // where the screen has the room: the preview's wide form fits
+constexpr QSize kSize{1060, 772}; // where the screen has the room: the preview's wide form fits
 
 } // namespace
 

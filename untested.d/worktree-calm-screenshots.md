@@ -1,1 +1,0 @@
-- windows: the new sample sessions in `tests/samples/SampleSessions.cpp` were compiled on macOS only. A build of the tests is enough.
