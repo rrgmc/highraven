@@ -15,7 +15,8 @@ public:
 
     explicit ProgramMenu(Tray::Program program) : m_program(std::move(program)) {}
 
-    // As in the program's own icon, with its title as the first line.
+    // As in the program's own icon, with its title as the first line, for the menu bar of another
+    // program. Without the stop: there it would seem to be about that other program.
     SharedMenu own() const;
     // As it is in the icon of another program, under names that say whose the entries are.
     SharedMenu beside() const;

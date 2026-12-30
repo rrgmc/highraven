@@ -591,7 +591,7 @@ void ProgramTraysTest::oneApp()
     };
     QTRY_VERIFY_WITH_TIMEOUT(shows(u"Sessions kept on this computer: running"_s), kLongMs);
     QVERIFY(place.icon->toolTip.contains("High Raven Collector"_L1));
-    QVERIFY(hasEntry(tray.menu(), u"Stop Collector"_s));
+    QVERIFY(hasEntry(tray.menu(), u"Quit Collector"_s));
     QVERIFY(hasEntry(tray.menu(), u"Connect to a Collector"_s));
     QVERIFY(!hasEntry(tray.menu(), u"Pair a Machine"_s)); // only programs of this computer reach it
 
@@ -634,7 +634,7 @@ void ProgramTraysTest::oneApp()
         collector.starter().state() == State::Off && !collector.starter().isStopping(), kLongMs);
     QVERIFY(!isProgramRunning(*m_paths, App::Collector));
     // The menu is as with Watcher alone.
-    QVERIFY(shows(u"Stop Collector"_s));
+    QVERIFY(shows(u"Quit Collector"_s));
     QVERIFY(!shows(u"Sessions kept on this computer"_s));
 
     // While it is Off, only its role shows; choosing Primary starts it.

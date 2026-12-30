@@ -7,6 +7,7 @@ SharedMenu ProgramMenu::own() const
 {
     SharedMenu own = menu(false);
     own.lines.prepend(m_program.title());
+    own.entries.removeLast();
     return own;
 }
 

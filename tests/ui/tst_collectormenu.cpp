@@ -58,9 +58,8 @@ private slots:
     {
         startApp();
         open();
-        const QStringList all{u"Collector 1.2.3"_s, u"A && B"_s,   u"-"_s,
-                              u"&Connect..."_s,     u"&Pair..."_s, u"-"_s,
-                              u"Pause"_s,           u"-"_s,        u"Stop"_s};
+        const QStringList all{u"Collector 1.2.3"_s, u"A && B"_s, u"-"_s,    u"&Connect..."_s,
+                              u"&Pair..."_s,        u"-"_s,      u"Pause"_s}; // without the stop
         QTRY_COMPARE(shownIn(*m_menu), all);
         QVERIFY(!entry(u"Collector 1.2.3"_s)->isEnabled());
         QVERIFY(entry(u"&Connect..."_s)->isEnabled());
@@ -85,8 +84,7 @@ private slots:
         QTRY_VERIFY(entry(u"Pause"_s) && entry(u"Pause"_s)->isChecked());
         entry(u"Pause"_s)->trigger();
         QTRY_COMPARE(m_on, false);
-        entry(u"Stop"_s)->trigger();
-        QTRY_COMPARE(m_stops, 1);
+        QCOMPARE(m_stops, 0);
     }
 
     // The entries before it keep their numbers when one is hidden.
@@ -100,8 +98,8 @@ private slots:
         open();
         QTRY_VERIFY(entry(u"&Connect..."_s) && !entry(u"&Pair..."_s));
         QVERIFY(!entry(u"Pause"_s)->isEnabled());
-        entry(u"Stop"_s)->trigger();
-        QTRY_COMPARE(m_stops, 1);
+        entry(u"&Connect..."_s)->trigger();
+        QTRY_COMPARE(m_connects, 1);
         QCOMPARE(m_pairs, 0);
     }
 
@@ -134,13 +132,13 @@ private slots:
         QCOMPARE(shownIn(*m_menu), noApp);
         startApp();
         open();
-        QTRY_VERIFY(entry(u"Stop"_s));
+        QTRY_VERIFY(entry(u"&Connect..."_s));
         m_host.reset();
         m_channel.reset();
-        entry(u"Stop"_s)->trigger(); // nobody hears it
+        entry(u"&Connect..."_s)->trigger(); // nobody hears it
         open();
         QCOMPARE(shownIn(*m_menu), noApp);
-        QCOMPARE(m_stops, 0);
+        QCOMPARE(m_connects, 0);
     }
 
     // A headless Watcher.
@@ -170,7 +168,7 @@ private slots:
         QVERIFY(menu);
         QVERIFY(window.menuBar()->actions().contains(menu->menuAction()));
         emit menu->aboutToShow();
-        QTRY_VERIFY(shownIn(*menu).contains(u"Stop"_s));
+        QTRY_VERIFY(shownIn(*menu).contains(u"Pause"_s));
     }
 
 private:
