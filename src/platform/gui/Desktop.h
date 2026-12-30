@@ -34,10 +34,10 @@ void showInFront(QWidget *window);
 // does this.
 void bringToCurrentDesktop(QWidget *window);
 
-// macOS: from now on, activating the app moves the window, once it was shown, to the Space that the
-// user looks at, instead of taking the user to the window's Space. A click on the Dock icon does
-// this too. bringToCurrentDesktop() does it as well, so a window that calls this first acts the
-// same before and after. Elsewhere nothing.
+// macOS: for the next two seconds, showing the window or activating the app moves the window to the
+// Space that the user looks at, instead of taking the user to the window's Space. Afterwards a click
+// on the Dock icon and Cmd+Tab go to the window, as for other apps. bringToCurrentDesktop() does this
+// too. Call it before anything that activates the app or shows the window. Elsewhere nothing.
 void followToCurrentSpace(QWidget *window);
 
 // Keeps a window above those of the other programs, or lets it go under them again. It is not

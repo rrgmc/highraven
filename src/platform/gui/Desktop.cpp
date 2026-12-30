@@ -27,7 +27,6 @@ void setStaysOnTop(QWidget *window, bool isOnTop)
 
 void renew(QWidget *window)
 {
-    followToCurrentSpace(window);
     if (staysOnTop(window))
         changeStaysOnTop(window, true);
 }
@@ -41,6 +40,8 @@ void showInFront(QWidget *window)
 {
     if (window->isMinimized())
         window->setWindowState(window->windowState() & ~Qt::WindowMinimized);
+    // First, as a hidden window would show on the Space that it was on.
+    followToCurrentSpace(window);
     window->show();
     bringToCurrentDesktop(window);
     window->raise();
