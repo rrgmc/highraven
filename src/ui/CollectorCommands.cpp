@@ -94,6 +94,7 @@ void CollectorCommands::fill(QMenu *menu, CollectorData &data)
         add(tr("Pair a Machine..."), u"pairMachine"_s, &CollectorCommands::pairMachine);
     if (data.client().state() == CollectorClient::State::Connected) {
         add(tr("Paired Machines..."), u"pairedMachines"_s, &CollectorCommands::showMachines);
+        menu->addSeparator();
         add(tr("GitHub and GitLab..."), u"forgeTokens"_s, &CollectorCommands::showForgeTokens);
     }
 }
