@@ -1,25 +1,16 @@
 import Meaning
 import SwiftUI
 
-/// A row of a session's timeline: a day with how it was spent, or one of its turns, which opens into its
-/// entries.
+/// A row of a session's timeline: a day with how it was spent, or something that happened.
 struct TimelineRow: View {
     let row: Timeline.Row
     let moment: Moment
-    /// Opens or closes the turn.
-    let fold: () -> Void
 
     var body: some View {
         switch row {
         case .day(let day): DayRow(day: day, moment: moment)
-        case .turn(let turn, let lines, let isOpen):
-            TurnRow(turn: turn, lines: lines, isOpen: isOpen, moment: moment, fold: fold)
-        case .entry(let entry, let lasted): EntryRow(entry: entry, lasted: lasted, moment: moment).padding(.leading, 24)
-        case .idle(let seconds, _):
-            Text(Texts.idle(for: seconds)).quiet().padding(.leading, 40).padding(.trailing, 16).padding(.vertical, 4)
+        case .entry(let one): EntryRow(entry: one.entry, waited: one.waited, moment: moment)
         case .look: LookedHere()
-        // It is no work.
-        case .moment(let entry): EntryRow(entry: entry, lasted: nil, moment: moment, isOutside: true)
         }
     }
 }
@@ -132,75 +123,25 @@ private struct Strip: View {
     }
 }
 
-private struct TurnRow: View {
-    let turn: SessionTurn
-    let lines: [TimelineLine]
-    let isOpen: Bool
+/// A pull request opens in the browser when its address is a plain one.
+private struct EntryRow: View {
+    let entry: Activity
+    let waited: Int?
     let moment: Moment
-    let fold: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if turn.canOpen {
-                Button(action: fold) { head }
-                    .buttonStyle(.plain)
-                    .accessibilityValue(isOpen ? "Unfolded" : "Folded")
-                    .accessibilityHint(isOpen ? "Hides the times" : "Shows each change with its time")
-            } else {
-                head.accessibilityElement(children: .combine)
-            }
-            ForEach(lines, id: \.self) { TurnLine(line: $0) }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-        .contentShape(.rect)
-        // Also beside the head. A line with a page of its own takes its taps itself.
-        .onTapGesture { if turn.canOpen { fold() } }
-    }
-
-    private var head: some View {
-        let more = joined(turn.goesOn ? Texts.activityReason(turn.last) : nil, Texts.waited(turn))
-        return HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(Texts.clock(turn.start, in: moment.zone)).quiet().monospacedDigit()
-            Dot(
-                (turn.goesOn ? Tone(turn.last) : .neutral).mark, isOutline: turn.goesOn && turn.last.isInferred
-            ).asLetter()
-            VStack(alignment: .leading, spacing: 2) {
-                Text(Texts.turn(turn, now: moment.now)).font(.subheadline.weight(.semibold))
-                if !more.isEmpty { Text(more).quiet(lines: 3) }
-            }
-            .multilineTextAlignment(.leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if turn.canOpen {
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .rotationEffect(.degrees(isOpen ? 90 : 0))
-                    .accessibilityHidden(true)
-            }
-        }
-        .frame(minHeight: 28)
-        .contentShape(.rect)
-    }
-}
-
-/// What happened in a turn. A pull request opens in the browser when its address is a plain one.
-private struct TurnLine: View {
-    let line: TimelineLine
     @Environment(\.parts) private var parts
     /// The marks grow with the text.
     @ScaledMetric(relativeTo: .caption) private var markWidth = 16.0
 
     var body: some View {
-        if line.kind == .pull && mayOpen(.pullRequest, line.link) {
+        if entry.kind == .pull && mayOpen(.pullRequest, entry.pull) {
             Button {
-                parts?.links.open(.pullRequest, line.link)
+                parts?.links.open(.pullRequest, entry.pull)
             } label: {
                 HStack(spacing: 8) {
                     content
                     Image(systemName: "arrow.up.right.square").foregroundStyle(.secondary).accessibilityHidden(true)
                 }
+                .padding(.trailing, 16)
                 .frame(minHeight: 44)
                 .contentShape(.rect)
             }
@@ -213,29 +154,47 @@ private struct TurnLine: View {
     }
 
     private var content: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(Texts.clock(entry.time, in: moment.zone)).quiet().monospacedDigit()
             mark.frame(width: markWidth).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
-            Text(line.text)
-                .quiet(lines: 3)
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 2) {
+                // There is no tooltip with the rest.
+                Text(entry.timelineText(in: moment.zone))
+                    .font(.subheadline)
+                    .foregroundStyle(isLoud ? .primary : .secondary)
+                    .atMost(6)
+                if let waited { Text(Texts.waited(waited)).quiet() }
+            }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.leading, 24)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
         .accessibilityElement(children: .combine)
+    }
+
+    /// What I read first.
+    private var isLoud: Bool {
+        switch entry.kind {
+        case .summary, .need, .state, .stuck: true
+        default: false
+        }
     }
 
     @ViewBuilder
     private var mark: some View {
-        switch line.kind {
+        switch entry.kind {
         case .summary: icon(.summary)
-        case .failure: icon(.failure, Tone.bad.mark)
         case .steps: symbol("checkmark", Tone.good.mark)
         case .pull: icon(.branch)
         case .tag: symbol("tag", .secondary)
-        case .need: icon(.question, Tone.attention.mark)
+        case .need: entry.failure == nil ? icon(.question, Tone.attention.mark) : icon(.failure, Tone.bad.mark)
+        case .state: entry.state == .error ? icon(.failure, Tone.bad.mark) : icon(.question, Tone.attention.mark)
+        case .stuck: icon(.failure, Tone.attention.mark)
         case .notice: icon(.bell)
         case .compact: icon(.note)
-        case .more: Color.clear.frame(height: 1)
+        // It is no work.
+        case .start, .end: Dot(Tone.neutral.mark, isOutline: true)
         }
     }
 
@@ -245,39 +204,5 @@ private struct TurnLine: View {
 
     private func symbol(_ name: String, _ color: Color) -> some View {
         Image(systemName: name).font(.caption.weight(.bold)).foregroundStyle(color).accessibilityHidden(true)
-    }
-}
-
-/// One entry: in the turn above it, which is open, or outside of any.
-private struct EntryRow: View {
-    let entry: Activity
-    let lasted: Int?
-    let moment: Moment
-    var isOutside = false
-
-    var body: some View {
-        let isState = entry.kind == .state
-        let what = Texts.activity(entry, in: moment.zone)
-        let more = joined(
-            isState ? what : nil, entry.isInferred && isState ? "a guess" : nil,
-            lasted.map { "for \(Texts.silence($0))" })
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(Texts.clock(entry.time, in: moment.zone)).quiet().monospacedDigit()
-            // An outline for a guess, and for what changed nothing.
-            Dot(
-                (isOutside ? .neutral : Tone(entry)).mark,
-                isOutline: isOutside || entry.isInferred || !entry.changesState
-            ).asLetter()
-            VStack(alignment: .leading, spacing: 2) {
-                Text(isState ? Texts.state(entry) : what)
-                    .font(.subheadline)
-                    .foregroundStyle(isOutside ? .secondary : .primary)
-                if !more.isEmpty { Text(more).quiet(lines: 3) }
-                if !entry.moreInTimeline.isEmpty { Text(entry.moreInTimeline).quiet(lines: 12) }
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 5)
-        .accessibilityElement(children: .combine)
     }
 }

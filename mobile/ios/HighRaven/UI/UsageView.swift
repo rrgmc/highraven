@@ -75,7 +75,7 @@ private struct AccountRows: View {
         .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
-        .background(Color.primary.opacity(0.08))
+        .background(Color.headingBand)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
     }

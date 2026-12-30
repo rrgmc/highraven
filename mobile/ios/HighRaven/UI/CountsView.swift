@@ -58,7 +58,7 @@ private struct GroupBar: View {
             .contentShape(.rect)
         }
         .buttonStyle(Tappable())
-        .background(Color.primary.opacity(0.08))
+        .background(Color.headingBand)
         .accessibilityAddTraits(.isHeader)
         .accessibilityHint("Goes back to the counts")
     }

@@ -66,7 +66,7 @@ enum ViewType: String, CaseIterable, Identifiable {
     /// Those of a new view.
     var newSettings: JSONObject {
         switch self {
-        case .sessions: SessionListSettings().json
+        case .sessions: SessionListSettings.ofNewList.json
         case .counts: SessionCountsSettings().json
         case .activity, .notifications: FeedSettings().json
         case .hours: HoursSettings().json

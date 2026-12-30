@@ -143,8 +143,8 @@ extension Tone {
         switch entry.kind {
         case .stuck: self = .attention
         case .need: self = entry.failure == nil ? .attention : .bad
-        case .steps: self = .good
-        case .summary, .notice, .end, .pull, .tag, .compact: self = .neutral
+        // Green is for a session that is done, not for a step.
+        case .summary, .notice, .end, .steps, .pull, .tag, .compact: self = .neutral
         case .start, .state: self.init(entry.state)
         }
     }
@@ -167,11 +167,14 @@ extension RowGround {
         }
     }
 
-    private static let stripeColor = Color(light: 0x000000, 0.04, dark: 0xFFFFFF, 0.06)
+    private static let stripeColor = Color(light: 0x000000, 0.04, dark: 0xFFFFFF, 0.05)
     private static let latestColor = Color(light: 0x06B6D4, 0.06, dark: 0x06B6D4, 0.09)
 }
 
 extension Color {
+    /// Behind the heading of a group, clearly stronger than the shade of every other session.
+    static let headingBand = Color(light: 0x000000, 0.1, dark: 0xFFFFFF, 0.13)
+
     init(_ rgb: RGB) {
         self.init(.sRGB, red: rgb.red, green: rgb.green, blue: rgb.blue)
     }

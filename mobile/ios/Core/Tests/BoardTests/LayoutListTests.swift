@@ -30,10 +30,10 @@ import Testing
             loaded().change {
                 $0.add("x", name: "Mine", look: changed(SessionLook()) { $0.summary = false })
                 $0.setDefault("x")
-                $0.rows.stripes = true
+                $0.rows.stripes = false
             })
         let again = loaded().layouts
-        #expect(again.standard.name == "Mine" && !again.standard.look.summary && again.rows.stripes)
+        #expect(again.standard.name == "Mine" && !again.standard.look.summary && !again.rows.stripes)
     }
 
     @Test func keepsWhatOnlyANewerVersionKnows() throws {
