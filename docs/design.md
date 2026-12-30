@@ -394,7 +394,7 @@ Set Aside puts off one question. A **level** is about the session, and lasts: **
 
 ### Hiding a session
 
-**Hide**, in the menu of a session and in its details, takes a session out of the lists, and **Unhide** takes its place. In the code, the settings and [the protocol](protocol.md#api) it is the **archive**.
+**Hide**, in the menu of a session in the lists, takes it out of them, and **Unhide** takes its place. The details have only **Unhide**, for a session that is hidden: a button there that hides what I am looking at was confusing. In the code, the settings and [the protocol](protocol.md#api) it is the **archive**.
 
 - **The name is not "Archive",** as Claude's app has an Archive of its own. Hiding sends nothing to the agent. Archiving a session there does not hide it here at once: it [ends the session](watcher.md#a-session-that-was-archived), and an ended one is hidden after an hour.
 - **A hidden session has the status "Hidden"** in the filter and in the groups by status, where it comes last. Its row has the badge "hidden" beside its own status, such as "Finished".
@@ -512,7 +512,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 | **Session list** | collapsible groups, one line per session with its badges, and an optional summary line | yes | any of category, project, machine, account, status, state (and agent), in any order, or none | status, finishes soonest, last activity, start, or title; the last three either way (newest or oldest first, A to Z or Z to A). The first two have one of the last three as a second order. With any of them, what needs input first or not, the favorites first or not, and the muted and on hold ones last or not |
 | [**Session counts**](#session-counts) | how many sessions each group has, as colored boxes | yes | as the session list | that of the groups |
 | [**Session details**](#the-details-in-a-panel) | the details of the session that was selected last in the session lists of the dashboard, or in one of them | that of the lists | none | none |
-| **Activity** | the [activity feed](collector.md#activity): starts, turns, summaries, notices and ends | yes | none | newest first |
+| **Activity** | the [activity feed](collector.md#activity): questions, failures, finished turns and steps, summaries, pull requests, tags and notices | yes | none | newest first |
 | **Notifications** | the last [notices](collector.md#notifications), with their question: what the collector sent, whichever computer showed it, and not what the watcher says by itself | yes | none | newest first |
 | **Hours** | the [hourly digests](collector.md#hours-and-the-digest) with each session's time, and a day picker. Its tab **Time** says what it counts and which sessions an hour lists ([M19](milestones.md#hours-settings)) | yes | by hour | newest first |
 | [**Account usage**](#account-usage) | how much of each account's plan is used, and when each limit starts again | agent, account | by account | fullest limit first, or by name |
@@ -830,13 +830,15 @@ The choices that earlier versions saved are [converted](#settings-of-earlier-ver
 
 ### A line of Activity, Notifications and Hours
 
-These lists have a line for everything that happened, so each line is quiet: pills and badges on all of them hid what they said.
+Activity tells what the sessions asked, finished and brought about. *Why:* it had a line for every change of state, and "Background" and "Waiting" hid the lines that say something.
 
-- **One line for a turn.** "Working" goes away once a later entry says what became of it: "Finished after 2 min", which is how long the session worked, without the time that it was possibly stuck. So "Working" stands only where the work goes on. The [timeline](#the-timeline) has every entry.
-- **The collector sends every change**, and the UI folds them. An entry ends a spell of work only when it says itself that the session was working, so a filter or a page that leaves some out never joins two turns. The time is missing while the start of the turn is on a page that is not loaded yet.
-- **The state** is a dot in its color and a dim text at the right. Only what asks for me is in a badge: needs input, an error, possibly stuck, and among the notifications a failed check and a pull request that is blocked or ready to merge.
-- **The project** is a dim text in a column, without its owner. The machine and the account are in the title's tooltip, and have a column when the panel's settings say so (**Show the machine**, **Show the account**; the digest behind Hours has no account).
-- **One line high at every width**, and one more for a summary, or for the question or the reason of a notice. A narrow panel leaves out the last column first and the project last, then how long the turn took, and then cuts the title.
+- **It has** what the [timeline](#the-timeline) has, without starts, ends and compactions, and "Finished after 2 min": how long the session worked, without the time that it was possibly stuck. The time is missing while the start of that work is on a page that is not loaded yet.
+- **The same again is one line** when nothing else of the session is in between, on each day: "Finished 5 times", and all the steps that it finished.
+- **A question** is in a badge with the question under it, and once it is over says how long it waited, without the badge. Only what asks for me is in one: a question, an error, possibly stuck, and among the notifications a failed check and a pull request that is blocked or ready to merge.
+- **The collector sends every change**, and [the details](protocol.md#the-details-of-a-timeline) on request, and the UI folds them. A filter can leave the end of a wait or of work out, so an entry ends one only when it says itself what was before it. An older collector sends no details: then the changes of state that need me are told instead, and no steps, pull requests and tags.
+- **The project** is [its pill](pills.md), in a column at the right. The machine and the account are in the title's tooltip, and have a column when the panel's settings say so (**Show the machine**, **Show the account**; the digest behind Hours has no account). Each column is as wide as its widest pill.
+- **The time of a notification** is how long ago it came, "now", "40 min" or "3 h", for 6 hours, and then the time of day: later, several in a row would say the same. Its tooltip has the date and the time. Activity has the time of day.
+- **One line high at every width**, and one more for a summary, the steps, a question or the reason of a notice. A narrow panel leaves out the last column first and the project last, then how long the turn took, and then cuts the title.
 
 - **What is at work fades down and up.** While a session works, the color of its state's dot fades to pale and back, and so does the dot of the step it works on, in the list of steps in its details. The bar of its progress has a light band that glides along it, in the list and in its details. So has a bar of checks while one of them runs, whatever the session does: not while they only wait in a queue, nor when the last poll was over 10 minutes ago. Down and up takes 2.4 s and the band 1.8 s. Both begin together and then rest for 5 s, in which nothing is painted (`kRest` in `src/ui/rows/BusyMotion.cpp`). All dots and bars of all windows do it at the same time, so that several are as calm as one; the icon before the bar stays still, since a second dot under the state's was confusing. A bar whose numbers may be out of date does not move, nor do the bars of the context and of the usage, which show an amount and no work. Nothing turns: a turning ring distracted. The dot of a session that may be stuck, or that nothing was heard of for long, does not fade, and neither does any while the collector does not answer. Where the system is set to less motion, or **Animate sessions at work** is off in [the settings](#the-rows-of-all-lists), the dots keep their full color and the bars stay still. A step paints only the dots and bars that are in sight, 10 times a second, or 17 times where a bar moves. It takes them from the last painting of the row: to arrange a row again costs many times more than its dot. A window that nobody sees paints nothing.
 
@@ -887,18 +889,18 @@ For a guessed wait it says what the guess is made from: "PreToolUse run_command 
 
 #### The timeline
 
-A list of every change of state repeated three words and never said what happened, so the timeline has a row for each turn.
+The timeline is one list, the newest first, of what happened. It leaves out what tells nothing. *Why:* first it repeated three states without end, and then it had a row for each turn that opened into them, so what mattered was a click away.
 
-- **A turn** goes from a prompt of mine until the session rests, or until my next prompt. So the answer to an approval belongs to the turn, and the answer to a question that ended a turn begins the next one. When the agent goes on by itself after a rest, that is a turn too.
-- **Its row** says how long it worked, and at the right how long it waited for me. One that goes on says what it does now and for how long. The time that it was possibly stuck, or waited only on CI, is in neither.
-- **Under it is what happened:** the newest summary, why it failed, the steps it finished, its pull requests and tags, what it asked, the notices that say more than the turn does, and that the context was compacted. The same line twice is one with a count. There are 6 lines at most; the last one then says how many are left, and has them in its tooltip.
-- **A click opens a turn** and shows each change of state with its time and how long it lasted, and each of those things, oldest first. The right and left keys and Return do it too. An outlined dot there is a guess, or something that changed no state.
+- **It has** what the session asked me, why a turn failed, that it was possibly stuck, the steps it finished, its summaries, its pull requests and tags, that the context was compacted, the notices that say something new, and each start, resume and end.
+- **It leaves out** that the session worked, went on in the background, finished or was idle: the strip of the day shows that. So are a notice of what the session says itself, and every summary but the newest one of a turn. That it needs me, or failed, is there only where no question or reason says so.
+- **A question says how long it waited** for me, at the right, once that is over. One that is followed by another waited until that one.
+- **Steps that follow one another** are one line, unless midnight or my last look is between them.
+- **A turn** goes from a prompt of mine until the session rests, or until my next prompt. It has no row; the heading of the day counts the turns, and how often they waited for me.
 - **Each day has a strip** under its heading: when the session worked, waited for me and was idle, from its first work of the day to its last. A rest of 5 minutes or more is cut out, and only its length stands there, or a gap where there is no room for that. The colors are explained above the newest day.
-- **A rest of 5 minutes or more** between two turns is a line of its own. A start, a resume and an end are lines too.
 - **You last looked here** is a line between what is new and what I have seen: all above it came after [my look before this one](protocol.md#since-i-last-looked), or after my last prompt. It is there only when there is something on both sides. It stays until the details are closed, and says no time, as the app knows how far the session had come then, not when I looked.
-- **A turn that began before the log** says that it worked, without a time. The oldest day that is loaded says nothing of how many turns it had while more of it can be loaded.
+- **The oldest day** that is loaded says nothing of how many turns it had while more of it can be loaded.
 
-The phones have the same turns ([mobile.md](mobile.md#a-session)), and the rules of all three are shared cases (`tests/cases/timeline.json`).
+The phones have the same timeline ([mobile.md](mobile.md#a-session)), and the rules of all three are shared cases (`tests/cases/timeline.json`).
 
 When the current collector does not know the session, as with a notification from before a switch, the window says so and names the collector. It does not ask the others; another collector can be chosen by hand.
 

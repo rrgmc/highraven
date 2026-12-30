@@ -18,14 +18,16 @@ struct ActivityRow {
     Activity entry;
     // How long the session had worked until this entry ended that; -1 when not known.
     qint64 workedSeconds = -1;
+    qint64 waitedSeconds = -1; // as Telling has it
+    int times = 1;             // how often the session finished, with nothing else in between
 
     bool isDay() const { return day.isValid(); }
     bool operator==(const ActivityRow &) const = default;
 };
 
-// The activity feed, newest first, with one line for a turn: that a session began to work goes away
-// once an entry says what became of it. It is loaded in pages as the view comes to the end, and the
-// collector applies the filter.
+// The activity feed, newest first: what sessions asked, finished and brought about, without the
+// plain changes of state. It is loaded in pages as the view comes to the end, and the collector
+// applies the filter.
 class ActivityModel : public RowModelOf<ActivityRow>
 {
     Q_OBJECT
@@ -57,9 +59,16 @@ signals:
 private:
     const Shows m_shows;
     ActivityLoader m_loader;
+    int m_rowsBefore = 0; // the page that was asked for last
 };
 
 // The lines of the feed for these entries, newest first (tests/cases/feed.json).
 std::vector<ActivityRow> feedRows(const QList<Activity> &entries);
+// Of these notices: each one, under its day.
+std::vector<ActivityRow> noticeRows(const QList<Activity> &entries);
+// What a line of the feed says beside its title: "Finished after 2 min".
+QString feedText(const ActivityRow &row);
+// The line of its own under an entry, or nothing: a summary, a question, why something failed.
+QString longTextOf(const Activity &entry);
 
 } // namespace highraven

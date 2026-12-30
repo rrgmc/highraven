@@ -115,7 +115,7 @@ private slots:
         const QString last = keyOf(list, rows - 1);
         Script fresh("fresh");
         live->setTime(live->now() + 1s); // later than the notices
-        live->board().apply({fresh.start(live->now())});
+        live->board().apply({fresh.ask(live->now(), "Which?")});
         // The first of a day comes with the day's heading.
         const auto *model = qobject_cast<ActivityModel *>(list->model());
         QTRY_VERIFY(model->at(1) && model->at(1)->entry.sessionId == fresh.key());
@@ -316,7 +316,7 @@ private slots:
         QTest::newRow("hours") << "hours" << "hoursList" << QStringList{"Project", "Machine"};
     }
 
-    // A line has no pills, and is as high at every width. Its columns are at the same place in
+    // A line is as high at every width. Its columns are at the same place in
     // each, and the project's is the last to go.
     void columns()
     {
@@ -345,13 +345,12 @@ private slots:
                     for (const RowPart &part : drawing.parts) {
                         QVERIFY(part.rect.left() >= 0 && part.rect.right() < width);
                         QVERIFY(part.rect.bottom() < drawing.height);
-                        QVERIFY(part.kind != RowPart::Kind::Pill);
                         const bool isTitle =
                             part.toolTip.contains(u'\n') &&
                             (part.look == Look::Strong || part.look == Look::Plain);
                         hasTitle = hasTitle || isTitle;
                         const QString field = part.toolTip.section(u':', 0, 0);
-                        if (isTitle || part.look != Look::SmallDim || !fields.contains(field))
+                        if (part.kind != RowPart::Kind::Pill)
                             continue;
                         shown.prepend(field); // they are placed from the right
                         QCOMPARE(places.value(field, part.rect.left()), part.rect.left());
@@ -592,8 +591,8 @@ private slots:
         summary.summarySource = SummarySource::Manual;
         summary.everySeconds = 600;
         summary.until = live->now() + 1h;
-        live->board().apply({script.turn(live->now() - 30min), script.turnEnd(live->now() - 20min),
-                             script.turn(live->now() - 10min), summary});
+        live->board().apply(
+            {script.start(live->now() - 30min), script.turn(live->now() - 10min), summary});
         QTRY_VERIFY(live->data().find(script.key()));
         QTRY_COMPARE(live->data().find(script.key())->session.summary, summary.summary);
         SessionDetails *details = live->windows.open(script.key());
@@ -606,7 +605,7 @@ private slots:
             return all;
         };
         using Kind = TimelineRow::Kind;
-        const QList<Kind> withLine{Kind::Day, Kind::Turn, Kind::Idle, Kind::Look, Kind::Turn};
+        const QList<Kind> withLine{Kind::Day, Kind::Entry, Kind::Look, Kind::Entry};
         QTRY_COMPARE(kinds(), withLine);
         QCOMPARE(details->findChild<QLabel *>("summary")->text(), summary.summary);
         const QString note = details->findChild<QLabel *>("summaryNote")->text();
@@ -623,7 +622,7 @@ private slots:
         QTRY_VERIFY(!closed);
         details = live->windows.open(script.key());
         QVERIFY(waitForWindowExposed(details));
-        const QList<Kind> without{Kind::Day, Kind::Turn, Kind::Idle, Kind::Turn};
+        const QList<Kind> without{Kind::Day, Kind::Entry, Kind::Entry};
         QTRY_COMPARE(kinds(), without);
     }
 
@@ -788,20 +787,22 @@ private slots:
         QTRY_COMPARE(aside->text(), QStringLiteral("Set Aside"));
 
         auto *archive = details->findChild<QToolButton *>("archiveButton");
-        QCOMPARE(archive->text(), QStringLiteral("Hide"));
-        archive->click();
+        QVERIFY(!archive->isVisible()); // only the lists hide a session
+        live->data().setArchived("claude:checkout", true);
         // It is gone from the copy, and the window still knows it.
         QTRY_COMPARE(archive->text(), QStringLiteral("Unhide"));
+        QVERIFY(archive->isVisible());
         QVERIFY(!live->data().find("claude:checkout"));
         archive->click();
-        QTRY_COMPARE(archive->text(), QStringLiteral("Hide"));
+        QTRY_VERIFY(!archive->isVisible());
+        QVERIFY(live->data().find("claude:checkout"));
 
         const QPointer<SessionDetails> guard(details);
         QTest::keyClick(details, Qt::Key_Escape);
         QTRY_VERIFY(!guard);
     }
 
-    // Whatever is in a row stays inside of it, at every width, and each turn has its dot.
+    // Whatever is in a row stays inside of it, at every width.
     void timelineRows()
     {
         QVERIFY(live->connect());
@@ -809,14 +810,7 @@ private slots:
         const auto *view = details->findChild<RowListView *>("timeline");
         auto *model = qobject_cast<TimelineModel *>(view->model());
         QTRY_VERIFY(model->loader().isComplete() && model->rowCount() > 2);
-        for (int row = model->rowCount() - 1; row >= 0; --row)
-            model->setOpen(model->index(row), true);
-        // All after the oldest turn is new.
-        const auto oldest = std::ranges::find_if(
-            model->rows().crbegin(), model->rows().crend(),
-            [](const TimelineRow &row) { return row.kind == TimelineRow::Kind::Turn; });
-        QVERIFY(oldest != model->rows().crend());
-        model->setLook(oldest->turn.last.time);
+        model->setLook(model->rows().back().entry.time); // all but the oldest is new
         const auto *delegate = qobject_cast<RowDelegate *>(view->itemDelegate());
         const RowStyle &style = delegate->styleOf(*view);
         for (const int width : {30, 60, 120, 200, 400, 900}) {
@@ -826,20 +820,14 @@ private slots:
                 const TimelineRow *shown = model->at(index);
                 const RowDrawing drawing = delegate->arrange(index, width, width, style);
                 QCOMPARE(drawing.height, delegate->heightOf(index, width, style));
-                int dots = 0;
                 for (const RowPart &part : drawing.parts) {
                     QVERIFY2(part.rect.left() >= 0 && part.rect.right() < width,
                              qPrintable(part.text));
                     QVERIFY(part.rect.top() >= 0 && part.rect.bottom() < drawing.height);
-                    dots += part.kind == RowPart::Kind::Dot || part.kind == RowPart::Kind::Busy;
                 }
                 kinds.insert(shown->kind);
-                if (width == 900 && (shown->kind == TimelineRow::Kind::Turn ||
-                                     shown->kind == TimelineRow::Kind::Entry))
-                    QCOMPARE(dots, 1);
             }
             QVERIFY(kinds.contains(TimelineRow::Kind::Day));
-            QVERIFY(kinds.contains(TimelineRow::Kind::Turn));
             QVERIFY(kinds.contains(TimelineRow::Kind::Entry));
             QVERIFY(kinds.contains(TimelineRow::Kind::Look));
         }
@@ -858,7 +846,7 @@ private slots:
         SessionDetails *details = live->windows.open(shop.key());
         const auto *view = details->findChild<RowListView *>("timeline");
         const auto *model = qobject_cast<TimelineModel *>(view->model());
-        QTRY_VERIFY(model->loader().isComplete() && model->rowCount() > 2);
+        QTRY_VERIFY(model->loader().isComplete() && model->rowCount() > 1);
         if (model->at(0)->spells.size() < 5)
             QSKIP("Midnight was in the last hour");
         const auto *delegate = qobject_cast<RowDelegate *>(view->itemDelegate());
@@ -887,39 +875,6 @@ private slots:
         details->close();
     }
 
-    // A click opens a turn into its entries, and the keys do too.
-    void timelineOpens()
-    {
-        QVERIFY(live->connect());
-        SessionDetails *details = live->windows.open("claude:checkout");
-        QVERIFY(waitForWindowExposed(details));
-        auto *view = details->findChild<RowListView *>("timeline");
-        const auto *model = qobject_cast<TimelineModel *>(view->model());
-        const auto turn = [model] {
-            for (int row = 0; row < model->rowCount(); ++row) {
-                if (model->at(row)->canOpen())
-                    return model->index(row);
-            }
-            return QModelIndex();
-        };
-        QTRY_VERIFY(turn().isValid());
-        const int before = model->rowCount();
-        view->scrollTo(turn());
-        const QRect place = view->visualRect(turn());
-        QTest::mouseClick(view->viewport(), Qt::LeftButton, Qt::NoModifier,
-                          place.topLeft() + QPoint(20, 10));
-        QVERIFY(model->at(turn())->isOpen);
-        QCOMPARE(model->rowCount(), before + int(model->at(turn())->turn.entries.size()));
-        QTest::keyClick(view, Qt::Key_Left);
-        QVERIFY(!model->at(turn())->isOpen);
-        QCOMPARE(model->rowCount(), before);
-        QTest::keyClick(view, Qt::Key_Right);
-        QVERIFY(model->at(turn())->isOpen);
-        QTest::keyClick(view, Qt::Key_Return);
-        QVERIFY(!model->at(turn())->isOpen);
-        details->close();
-    }
-
     // Narrow, the timeline is under the rest and has no scroll bar of its own. It loads a page only
     // when the end is near, and what is in sight stays there when something new comes.
     void timelineScrollsWithTheRest()
@@ -927,10 +882,10 @@ private slots:
         Script busy("busy");
         QList<Event> events{busy.start(live->now() - 48h)};
         for (int i = 0; i < 300; ++i) {
-            Event turn = busy.event(i % 2 ? EventType::TurnEnd : EventType::TurnStart,
-                                    live->now() - 47h + std::chrono::minutes(i * 9));
-            turn.id = QStringLiteral("turn-%1").arg(i);
-            events << turn;
+            const Time at = live->now() - 47h + std::chrono::minutes(i * 9);
+            Event event = i % 2 ? busy.ask(at, "Go on?") : busy.turn(at);
+            event.id = QStringLiteral("turn-%1").arg(i);
+            events << event;
         }
         live->board().apply(events);
         QVERIFY(live->connect());
@@ -974,7 +929,7 @@ private slots:
         const QString key = keyOf(view, view->indexAt(QPoint(5, middle.y() + 100)).row());
         const int top = rowTop(key);
         const int height = view->height();
-        Event fresh = busy.event(EventType::TurnStart, live->now());
+        Event fresh = busy.ask(live->now(), "And now?");
         fresh.id = "fresh";
         live->board().apply({fresh});
         QTRY_VERIFY(view->height() != height);
@@ -1147,7 +1102,7 @@ private slots:
         auto *note = details->findChild<QLabel *>("panelNote");
         QVERIFY(note->isVisible());
         QVERIFY(details->known()); // with what it had
-        QVERIFY(!details->findChild<QToolButton *>("archiveButton")->isEnabled());
+        QVERIFY(!details->findChild<QToolButton *>("asideButton")->isEnabled());
         details->close();
     }
 

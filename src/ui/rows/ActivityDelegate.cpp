@@ -2,7 +2,6 @@
 
 #include "protocol/NoticeText.h"
 #include "ui/data/Texts.h"
-#include "ui/rows/FieldColumns.h"
 #include "ui/rows/NoticePicture.h"
 
 #include <QPixmap>
@@ -13,6 +12,7 @@ namespace highraven
 {
 
 using namespace Qt::StringLiterals;
+using namespace std::chrono_literals;
 
 namespace
 {
@@ -25,43 +25,34 @@ constexpr int kPicture = 26;
 constexpr int kLettersLeft = 44; // for the title and the state, before there is a column
 constexpr int kLeastStatus = 5;  // in letters: less of it says nothing
 
-// What asks for the user. Only this is in a badge, so that it stands out.
-bool isForMe(const Activity &entry)
+// What asks for the user. Only this is in a badge, so that it stands out. A question that is over
+// asks no more.
+bool isForMe(const ActivityRow &row)
 {
-    return entry.kind == ActivityKind::Stuck ||
+    const Activity &entry = row.entry;
+    if (row.waitedSeconds >= 0)
+        return false;
+    return entry.kind == ActivityKind::Stuck || entry.kind == ActivityKind::Need ||
            (entry.kind == ActivityKind::State &&
             (entry.state == SessionState::NeedsInput || entry.state == SessionState::Error));
 }
 
-// "Idle after 2 min", or what happened when that is not a change of state.
-QString statusOf(const ActivityRow &row)
-{
-    const Activity &entry = row.entry;
-    if (entry.kind != ActivityKind::State)
-        return texts::activity(entry);
-    const QString state = texts::state(entry);
-    if (isForMe(entry))
-        return state;
-    if (const QString reason = texts::reason(entry); !reason.isEmpty())
-        return state + ": "_L1 + reason;
-    return row.workedSeconds < 0
-               ? state
-               : ActivityDelegate::tr("%1 after %2").arg(state, texts::silence(row.workedSeconds));
-}
-
 QString statusToolTip(const ActivityRow &row)
 {
-    const Activity &entry = row.entry;
-    if (entry.kind != ActivityKind::State)
-        return texts::activity(entry);
-    QString text = texts::state(entry);
-    if (const QString more = texts::activity(entry); !more.isEmpty())
-        text += ": "_L1 + more;
-    if (row.workedSeconds >= 0) {
-        text += u'\n' + ActivityDelegate::tr("It worked for %1 before that")
-                            .arg(texts::silence(row.workedSeconds));
+    QString text = feedText(row);
+    if (row.times > 1 && row.workedSeconds >= 0) {
+        text +=
+            u'\n' +
+            ActivityDelegate::tr("The last time after %1").arg(texts::silence(row.workedSeconds));
     }
     return text;
+}
+
+FieldColumns::Fields fieldsOf(const Activity &entry)
+{
+    return {{GroupLevel::Project, entry.project},
+            {GroupLevel::Machine, entry.machine},
+            {GroupLevel::Account, entry.account}};
 }
 
 // The same among notices, where each would be one.
@@ -90,7 +81,18 @@ QColor markOfNotice(const QString &kind)
 
 ActivityDelegate::ActivityDelegate(const ActivityModel &model, const SessionContext &context,
                                    QObject *parent)
-    : RowDelegate(parent), m_model(model), m_context(context)
+    : RowDelegate(parent),
+      m_model(model),
+      m_context(context),
+      m_columns(new FieldColumns(
+          model, context,
+          [&model] {
+              FieldColumns::Fields all;
+              for (const ActivityRow &row : model.rows())
+                  std::ranges::move(fieldsOf(row.entry), std::back_inserter(all));
+              return all;
+          },
+          this))
 {
     connect(&context, &SessionContext::looksChanged, this, [this] { m_pictures.clear(); });
 }
@@ -130,16 +132,6 @@ QColor ActivityDelegate::markOf(const Activity &entry)
     return colorOf(entry.state);
 }
 
-QString ActivityDelegate::longTextOf(const Activity &entry)
-{
-    if (!entry.summary.isEmpty())
-        return entry.summary;
-    const QString asked = askedText(entry.reason, entry.question);
-    if (!asked.isEmpty())
-        return asked;
-    return entry.failure ? failureText(*entry.failure, entry.time) : statusReason(entry.status);
-}
-
 int ActivityDelegate::heightOf(const QModelIndex &index, int /*viewWidth*/,
                                const RowStyle &style) const
 {
@@ -172,17 +164,25 @@ RowDrawing ActivityDelegate::arrange(const QModelIndex &index, int width, int vi
     }
 
     const Activity &entry = row->entry;
-    const int inner = kLeft + style.clockWidth() + RowLine::kGap;
-    if (RowPart *clock = start.text(texts::clock(entry.time), Look::SmallDim))
-        clock->toolTip = texts::fullMoment(entry.time);
     const bool isNotice = showsNotices();
+    // The widest of what noticeTime() says.
+    const int timeWidth =
+        isNotice ? std::max(style.clockWidth(), style.width(u"59 min"_s, Look::SmallDim))
+                 : style.clockWidth();
+    const int inner = kLeft + timeWidth + RowLine::kGap;
+    const QString time =
+        isNotice ? texts::noticeTime(entry.time, currentTime()) : texts::clock(entry.time);
+    if (RowPart *clock = start.text(time, Look::SmallDim))
+        clock->toolTip = texts::fullMoment(entry.time);
+    if (isNotice)
+        drawing.lasts = 30s;
     const int markWidth = isNotice ? kPicture : kDot; // with the texts after it
     RowLine line(drawing, style, inner, right, top, style.lineHeight());
     const QString title = entry.title.isEmpty() ? tr("(no title)") : entry.title;
-    QString status = isNotice ? texts::notice(entry) : statusOf(*row);
+    QString status = isNotice ? texts::notice(entry) : feedText(*row);
     const QString toolTip = isNotice ? status : statusToolTip(*row);
     const QColor mark = isNotice ? markOfNotice(entry.detail) : markOf(entry);
-    const bool isGuess = (isNotice || entry.kind == ActivityKind::State) && entry.isInferred;
+    const bool isGuess = entry.isInferred && (isNotice || isForMe(*row));
     if (isNotice) {
         RowLine whole(drawing, style, inner, right, 0, drawing.height);
         if (RowPart *picture = whole.shape(RowPart::Kind::Picture, kPicture, kPicture)) {
@@ -194,23 +194,24 @@ RowDrawing ActivityDelegate::arrange(const QModelIndex &index, int width, int vi
         dot->isGuess = isGuess;
         dot->toolTip = toolTip;
     }
-    const std::vector<SessionField> fields{{GroupLevel::Project, entry.project},
-                                           {GroupLevel::Machine, entry.machine},
-                                           {GroupLevel::Account, entry.account}};
-    fieldcolumns::add(line, style, fieldcolumns::pick(fields, m_columns), kLettersLeft);
+    const FieldColumns::Fields fields = fieldsOf(entry);
+    m_columns->add(line, style, fields, kLettersLeft);
 
     // The title keeps at least half of what is left. Then the dot or the picture says the rest.
     const int most = line.room() / 2;
     // How long it took can be left to the tooltip, where the title needs the room.
-    if (row->workedSeconds >= 0 && entry.kind == ActivityKind::State &&
+    if (row->workedSeconds >= 0 && row->times == 1 &&
         style.width(title, Look::Strong) + RowLine::kGap + style.width(status, Look::SmallDim) >
             line.room())
         status = texts::state(entry);
-    if (!(isNotice ? isNoticeForMe(entry.detail) : isForMe(entry))) {
+    if (!(isNotice ? isNoticeForMe(entry.detail) : isForMe(*row))) {
         const int needed = std::min(style.width(status, Look::SmallDim), most);
         if (needed >= kLeastStatus * style.metrics(Look::Small).averageCharWidth()) {
-            if (RowPart *text = line.column(status, Look::SmallDim, needed))
+            if (RowPart *text = line.column(status, Look::SmallDim, needed)) {
                 text->toolTip = toolTip;
+                if (entry.kind == ActivityKind::Pull)
+                    text->link = QUrl(entry.pull);
+            }
         }
     } else if (line.badgeWidth(status) <= most) {
         if (RowPart *badge = line.badgeAtEnd(status, mark)) {
@@ -219,14 +220,15 @@ RowDrawing ActivityDelegate::arrange(const QModelIndex &index, int width, int vi
         }
     }
     if (RowPart *text = line.text(title, Look::Strong))
-        text->toolTip = fieldcolumns::toolTip(title, fields);
+        text->toolTip = FieldColumns::toolTip(title, fields);
 
     if (const QString &longText = longTextOf(entry); !longText.isEmpty()) {
         RowLine last(drawing, style, inner, right, top + style.lineHeight(),
                      style.smallLineHeight());
         last.skip(markWidth + RowLine::kGap); // under the title
-        if (RowPart *text = last.text(longText.simplified(), Look::SmallDim))
-            text->toolTip = longText;
+        if (RowPart *text = last.text(longText.simplified(), Look::SmallDim)) {
+            text->toolTip = entry.kind == ActivityKind::Steps ? entry.steps.join(u'\n') : longText;
+        }
     }
     return drawing;
 }

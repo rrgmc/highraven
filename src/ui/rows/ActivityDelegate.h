@@ -3,6 +3,7 @@
 #include "ui/data/ActivityModel.h"
 #include "ui/data/PanelSettings.h"
 #include "ui/data/SessionContext.h"
+#include "ui/rows/FieldColumns.h"
 #include "ui/rows/RowDelegate.h"
 
 #include <QHash>
@@ -24,12 +25,10 @@ public:
                      QObject *parent = nullptr);
 
     // Those that show beside the project.
-    void setColumns(const QList<GroupLevel> &columns) { m_columns = columns; }
+    void setColumns(const QList<GroupLevel> &columns) { m_columns->setShown(columns); }
 
     // The color that marks an entry: the state after it, but for what is not about the state.
     static QColor markOf(const Activity &entry);
-    // The line of its own under an entry. Only a summary or a notice has one, and never both.
-    static QString longTextOf(const Activity &entry);
 
     RowDrawing arrange(const QModelIndex &index, int width, int viewWidth,
                        const RowStyle &style) const override;
@@ -42,7 +41,7 @@ private:
 
     const ActivityModel &m_model;
     const SessionContext &m_context;
-    QList<GroupLevel> m_columns;
+    FieldColumns *const m_columns;
     // By the kind of the notice and the project, until the looks change.
     mutable QHash<std::pair<QString, QString>, QIcon> m_pictures;
 };

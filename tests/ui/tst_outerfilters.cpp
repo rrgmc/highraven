@@ -117,6 +117,14 @@ private slots:
         add(one.start(now - 50min), "First");
         add(two.start(now - 40min), "Second");
         add(three.start(now - 30min), "Third");
+        // The feed has nothing of a session that only started.
+        for (Script *script : {&one, &two, &three}) {
+            Event summary = script->event(EventType::Summary, now - 20min);
+            summary.id += "-summary"; // the tests go on counting without it
+            summary.summary = "It works";
+            summary.summarySource = SummarySource::Manual;
+            events << summary;
+        }
         live->board().apply(events);
         folder = std::make_unique<QTemporaryDir>();
         window =

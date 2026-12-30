@@ -2,7 +2,6 @@
 
 #include "protocol/NoticeText.h"
 #include "protocol/PullRequestUrl.h"
-#include "ui/data/SessionTurns.h"
 
 #include <QCoreApplication>
 #include <QDateTime>
@@ -206,6 +205,11 @@ QString age(Time then, Time now)
     if (seconds < 2 * kDay)
         return tr("%1 h").arg(seconds / kHour);
     return tr("%1 d").arg(seconds / kDay);
+}
+
+QString noticeTime(Time then, Time now)
+{
+    return now - then < std::chrono::hours(6) ? age(then, now) : clock(then);
 }
 
 QString duration(qint64 seconds)
@@ -711,33 +715,14 @@ QString notice(const Activity &entry)
     return heading.isEmpty() ? tr("Notified") : heading;
 }
 
-QString turn(const SessionTurn &turn, Time now)
+QString waited(qint64 seconds)
 {
-    if (!turn.goesOn()) {
-        // What came before its first entry is not known.
-        return turn.isCut ? tr("Worked") : tr("Worked %1").arg(silence(turn.workedSeconds));
-    }
-    if (turn.last.kind == ActivityKind::Stuck)
-        return tr("Possibly stuck");
-    const QString what = state(turn.last);
-    const qint64 seconds =
-        std::chrono::duration_cast<std::chrono::seconds>(now - turn.since).count();
-    return seconds < kMinute ? what : tr("%1 for %2").arg(what, duration(seconds));
-}
-
-QString waited(const SessionTurn &turn)
-{
-    return turn.waitedSeconds > 0 ? tr("waited %1").arg(silence(turn.waitedSeconds)) : QString();
+    return tr("waited %1").arg(silence(seconds));
 }
 
 QString lookedHere()
 {
     return tr("You last looked here");
-}
-
-QString idleFor(qint64 seconds)
-{
-    return tr("Idle for %1").arg(duration(seconds));
 }
 
 QString turnsOfDay(int turns, int waits)
@@ -749,16 +734,6 @@ QString turnsOfDay(int turns, int waits)
         return text;
     return text + ", "_L1 +
            (waits == 1 ? tr("waited for you once") : tr("waited for you %1 times").arg(waits));
-}
-
-QString times(const QString &text, int count)
-{
-    return tr("%1 (%2 times)").arg(text, QString::number(count));
-}
-
-QString more(int count)
-{
-    return tr("and %1 more").arg(count);
 }
 
 } // namespace highraven::texts

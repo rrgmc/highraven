@@ -3,8 +3,6 @@
 #include "protocol/Activity.h"
 
 #include <chrono>
-#include <optional>
-#include <utility>
 #include <vector>
 
 namespace highraven
@@ -27,36 +25,17 @@ struct Spell {
     bool operator==(const Spell &) const = default;
 };
 
-// What a session did for one prompt: from there until it rests, or until my next prompt.
-struct SessionTurn {
-    Time start{};
-    Time end{}; // not set while it goes on
-    // As of its last change: "working" or "needs input" while it goes on, and after it what it
-    // ended with.
-    Activity last;
-    // While it goes on: since when it is so, and how it spends that time, which is not counted yet.
-    Time since{};
-    Spent spent = Spent::Working;
-    qint64 workedSeconds = 0;
-    qint64 waitedSeconds = 0;
-    int waits = 0;
-    bool isCut = false; // it began before the first entry, so that its times say too little
-    std::vector<Activity> entries; // oldest first, without the one that ended it
-
-    bool goesOn() const;
-    bool operator==(const SessionTurn &) const = default;
-};
-
-// The timeline of a session, read as turns.
+// The timeline of a session, read as turns: what it did for one prompt, from there until it rests,
+// or until my next prompt.
 struct SessionTurns {
-    // A turn, or something outside of any: a start, an end.
-    struct Item {
-        std::optional<SessionTurn> turn;
-        Activity moment;
+    struct Turn {
+        Time start{};
+        int waits = 0; // how often it waited for me
 
-        Time time() const { return turn ? turn->start : moment.time; }
+        bool operator==(const Turn &) const = default;
     };
-    std::vector<Item> items;   // oldest first
+    std::vector<Turn> turns;   // oldest first
+    std::vector<int> turnOf;   // of each entry, newest first as they came; -1 before any turn
     std::vector<Spell> spells; // oldest first, one after the other
 };
 

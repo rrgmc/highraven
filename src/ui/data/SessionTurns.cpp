@@ -1,6 +1,7 @@
 #include "ui/data/SessionTurns.h"
 
 #include <algorithm>
+#include <utility>
 
 namespace highraven
 {
@@ -61,59 +62,31 @@ class Reader
 public:
     void read(const Activity &entry)
     {
-        if (changesState(entry.kind) || (entry.kind == ActivityKind::Stuck && isOpen()))
+        if (changesState(entry.kind) || (entry.kind == ActivityKind::Stuck && m_isOpen))
             change(entry);
-        else if (SessionTurn *turn = lastTurn())
-            turn->entries.push_back(entry); // also what is told after its end
-        else
-            m_read.items.push_back({{}, entry});
+        // What is told after the end of a turn is of that turn too.
+        m_read.turnOf.push_back(int(m_read.turns.size()) - 1);
     }
 
-    SessionTurns take() && { return std::move(m_read); }
+    SessionTurns take() &&
+    {
+        std::ranges::reverse(m_read.turnOf);
+        return std::move(m_read);
+    }
 
 private:
-    SessionTurn *lastTurn() { return m_turn < 0 ? nullptr : &*m_read.items[size_t(m_turn)].turn; }
-    bool isOpen() { return lastTurn() && lastTurn()->goesOn(); }
-
     void change(const Activity &entry)
     {
-        const bool isFirst = m_read.spells.empty();
         const Spent spent = spentAfter(entry);
-        if (!isFirst && isOpen())
-            count(*lastTurn(), entry.time);
-        spend(entry.time, spent);
-
         const bool goesOn = entry.kind != ActivityKind::End && isInTurn(entry.state);
-        if (isOpen() && (!goesOn || entry.isMyPrompt))
-            lastTurn()->end = entry.time;
-        if (goesOn && !isOpen()) {
-            SessionTurn turn;
-            turn.start = entry.time;
-            turn.isCut = isFirst && entry.from && isInTurn(*entry.from) && !entry.isMyPrompt;
-            m_turn = qsizetype(m_read.items.size());
-            m_read.items.push_back({turn, {}});
-        }
-        if (isOpen()) {
-            SessionTurn &turn = *lastTurn();
-            if (spent == Spent::Waiting && (turn.entries.empty() || turn.spent != Spent::Waiting))
-                ++turn.waits;
-            turn.last = entry;
-            turn.since = entry.time;
-            turn.spent = spent;
-            turn.entries.push_back(entry);
-        }
-        if (entry.kind == ActivityKind::Start || entry.kind == ActivityKind::End)
-            m_read.items.push_back({{}, entry});
-    }
-
-    static void count(SessionTurn &turn, Time until)
-    {
-        const qint64 seconds =
-            std::chrono::duration_cast<std::chrono::seconds>(until - turn.since).count();
-        if (turn.spent == Spent::Working)
-            turn.workedSeconds += seconds;
-        else if (turn.spent == Spent::Waiting)
-            turn.waitedSeconds += seconds;
+        const bool isNew = goesOn && (!m_isOpen || entry.isMyPrompt);
+        if (isNew)
+            m_read.turns.push_back({entry.time, 0});
+        m_isOpen = goesOn;
+        if (goesOn && spent == Spent::Waiting && (isNew || m_spent != Spent::Waiting))
+            ++m_read.turns.back().waits;
+        m_spent = spent;
+        spend(entry.time, spent);
     }
 
     void spend(Time time, Spent spent)
@@ -128,15 +101,11 @@ private:
     }
 
     SessionTurns m_read;
-    qsizetype m_turn = -1; // the last one's place
+    bool m_isOpen = false; // the last turn goes on
+    Spent m_spent = Spent::Idle;
 };
 
 } // namespace
-
-bool SessionTurn::goesOn() const
-{
-    return !isSet(end);
-}
 
 SessionTurns turnsOf(const QList<Activity> &entries)
 {
