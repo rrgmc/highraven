@@ -254,7 +254,7 @@ TrayDialog settings(Watcher &watcher, const AppPaths &paths, OwnCollector *colle
     return dialog;
 }
 
-// Stopping the app stops both. With computers that report to this one, it asks first.
+// Quitting the app stops both. With computers that report to this one, it asks first.
 std::function<void()> stop(Watcher &watcher, const OwnCollector *collector, const AppPaths &paths)
 {
     const TrayDialog question([&watcher, collector, paths]() -> std::unique_ptr<QDialog> {
@@ -264,14 +264,14 @@ std::function<void()> stop(Watcher &watcher, const OwnCollector *collector, cons
             return nullptr;
         }
         auto box = std::make_unique<QMessageBox>(
-            QMessageBox::Question, paths.titled(Tr::tr("Stop High Raven Collector")),
+            QMessageBox::Question, paths.titled(Tr::tr("Quit High Raven Collector")),
             Tr::tr("%n other computers report to the collector of this computer.", nullptr, others),
             QMessageBox::Cancel);
         box->setObjectName(u"confirmStop"_s);
         box->setTextFormat(Qt::PlainText);
         box->setInformativeText(Tr::tr("Their events wait on them until it is "
                                        "back."));
-        QAbstractButton *yes = box->addButton(Tr::tr("Stop"), QMessageBox::DestructiveRole);
+        QAbstractButton *yes = box->addButton(Tr::tr("Quit"), QMessageBox::DestructiveRole);
         box->setDefaultButton(QMessageBox::Cancel);
         QObject::connect(yes, &QAbstractButton::clicked, &watcher,
                          [&watcher] { watcher.quitOnPurpose(); });
@@ -305,7 +305,7 @@ Tray::Program watcherTray(Watcher &watcher, const AppPaths &paths, OwnCollector 
             .openUi = [&watcher] { watcher.openUi(); },
             .commands = commands,
             .switches = {pause(paths)},
-            .stopText = Tr::tr("S&top Collector"),
+            .stopText = Tr::tr("Qu&it Collector"),
             .stop = stop(watcher, collector, paths),
             .version = QLatin1String(kVersion),
             .openSettings =

@@ -102,6 +102,7 @@ struct RowPart {
         Steps,    // the same with the round ends and the light band of a meter, and with a
                   // `stepsHeight` under a meter that is filled up to `share`
         Pie,      // filled up to `share`, clockwise from the top
+        Ring,     // the same as a ring: a bar where there is no room for one
         Question, // the mark before one
         Failure,  // the mark before why a turn failed
         Busy      // a dot that fades down and up: it is at work (BusyMotion.h)

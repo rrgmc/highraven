@@ -15,7 +15,8 @@ class FeedCasesTest(private val case: SharedCase) {
     @Test
     fun folds() {
         val feed = Feed().withNewest(ActivityPage.fromJson(case.input))
-        val rows = feed.rows(ZoneOffset.of(case.input.text("utc_offset")))
+        val zone = ZoneOffset.of(case.input.text("utc_offset"))
+        val rows = feed.rows(zone)
         case.expect(
             JsonArray(
                 rows.map { row ->
@@ -24,7 +25,8 @@ class FeedCasesTest(private val case: SharedCase) {
                             is Feed.Row.Day -> put("day", JsonPrimitive(row.day.toString()))
                             is Feed.Row.Entry -> {
                                 put("cursor", JsonPrimitive(row.entry.cursor))
-                                row.worked?.let { put("worked_seconds", JsonPrimitive(it)) }
+                                put("text", JsonPrimitive(Texts.feed(row, zone)))
+                                longTextOf(row.entry, zone).takeIf { it.isNotEmpty() }?.let { put("more", JsonPrimitive(it)) }
                             }
                         }
                     }

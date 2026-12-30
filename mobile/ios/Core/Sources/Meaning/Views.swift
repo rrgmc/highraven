@@ -82,6 +82,16 @@ public struct SessionListSettings: ViewSettings {
 
     public init() {}
 
+    /// Those of a new list: what I am done with goes last or is left out, and the favorites go before the others.
+    /// They are no defaults, or the lists of before, which do not say it, would change too.
+    public static var ofNewList: SessionListSettings {
+        var settings = SessionListSettings()
+        settings.favoritesFirst = true
+        settings.heldLast = true
+        settings.filter.status.exclude = [StatusKind.ended.rawValue]
+        return settings
+    }
+
     public init(json: JSONObject) {
         filter = SessionFilter(json: json.object("filter"))
         if case .list = json["group"] { group = GroupLevel.levels(json.texts("group")) }

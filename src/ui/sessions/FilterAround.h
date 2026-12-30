@@ -1,10 +1,11 @@
 #pragma once
 
+#include "ui/data/Texts.h"
+
 #include <QList>
 #include <QObject>
 #include <QString>
 
-class QCheckBox;
 class QComboBox;
 class QLabel;
 class QVBoxLayout;
@@ -13,6 +14,7 @@ namespace highraven
 {
 
 class CardForm;
+class FilterBand;
 
 // What the settings of a panel have to know of the filters around its own.
 struct FilterAround {
@@ -20,35 +22,37 @@ struct FilterAround {
     struct Source {
         QString id;
         QString name;
-        QString text; // its filter in words, or empty without one
+        QList<texts::FilterPart> filter;
         bool usesDashboardFilter = true;
     };
     QList<Source> sources;
-    QString chosen;    // the ID of one of them, or of one that is gone; empty for the panel's own
-    QString dashboard; // the dashboard's filter in words, or empty without one
+    QString chosen; // the ID of one of them, or of one that is gone; empty for the panel's own
+    QList<texts::FilterPart> dashboard; // the dashboard's filter
 };
 
 // The part of a panel's settings about them: the choice of another panel's filter, which turns the
-// form of its own off, and the filters that count beside the form, in words.
+// form of its own off, and the filters that count beside the form. That of the dashboard has a
+// switch, with which the panel can do without it.
 class FilterAroundParts : public QObject
 {
     Q_OBJECT
 
 public:
-    // `hint` says how the form is used.
-    FilterAroundParts(FilterAround around, QString hint, QObject *parent);
+    // `hint` says how the form is used, and `about` what the switch does.
+    FilterAroundParts(FilterAround around, bool usesDashboard, QString hint, QString about,
+                      QObject *parent);
 
     // A row with the choice. None without a panel to choose.
     void addChoice(CardForm *form);
-    // The hint, and what counts beside the form that comes after it.
+    // What counts beside the form that comes after it, and the hint.
     void addTexts(QVBoxLayout *column);
     // What is of the panel's own filter: off while another one's is used.
     void addOwn(QWidget *part);
-    // Whether the dashboard's filter counts.
-    void addSwitch(QCheckBox *ignoresDashboard);
 
     bool isOwn() const { return !source(); }
     QString chosen() const; // as in FilterAround
+    // Whether the dashboard's filter counts beside the panel's own.
+    bool usesDashboard() const { return m_usesDashboard; }
 
 signals:
     void changed();
@@ -59,11 +63,13 @@ private:
 
     const FilterAround m_around;
     const QString m_hint;
+    const QString m_about;
     QComboBox *m_choice = nullptr;
     int m_before = 0; // what was chosen in it
-    QCheckBox *m_ignoresDashboard = nullptr;
+    bool m_usesDashboard;
     QList<QLabel *> m_hints;
-    QList<QLabel *> m_dashboardTexts;
+    QList<FilterBand *> m_dashboardBands;
+    QList<FilterBand *> m_sourceBands;
     QList<QWidget *> m_own;
 };
 

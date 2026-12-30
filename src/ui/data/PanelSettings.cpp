@@ -312,6 +312,15 @@ void SessionListSettings::setPinned(const QString &path, bool isPinned)
         pinned.remove(0, pinned.size() - kMaxGroupPaths);
 }
 
+SessionListSettings SessionListSettings::ofNewList()
+{
+    SessionListSettings settings;
+    settings.favoritesFirst = true;
+    settings.heldLast = true;
+    settings.filter.status.exclude = {toText(SessionStatus::Kind::Ended)};
+    return settings;
+}
+
 SessionListSettings SessionListSettings::fromJson(const QJsonObject &json)
 {
     SessionListSettings settings;
@@ -344,9 +353,6 @@ SessionListSettings SessionListSettings::fromJson(const QJsonObject &json)
     settings.groupColoring = fromText(kGroupColorings, json.value("group_colouring"_L1).toString())
                                  .value_or(settings.groupColoring);
     settings.groupColor = json.value("group_colour"_L1).toString();
-    settings.detailsBeside = json.value("details_beside"_L1).toBool(settings.detailsBeside);
-    settings.detailsShare =
-        std::clamp(json.value("details_share"_L1).toInt(settings.detailsShare), 10, 90);
     settings.archived = json.value("archived"_L1).toBool(settings.archived);
     settings.onlyArchived = settings.archived && json.value("archived_only"_L1).toBool();
     settings.collapsed = textsAt(json, "collapsed"_L1);
@@ -375,8 +381,6 @@ QJsonObject SessionListSettings::toJson() const
     putUnless(json, "group_icons"_L1, groupIcons, usual.groupIcons);
     putUnless(json, "group_colouring"_L1, toText(groupColoring), toText(usual.groupColoring));
     putUnless(json, "group_colour"_L1, groupColor, QString());
-    putUnless(json, "details_beside"_L1, detailsBeside, usual.detailsBeside);
-    putUnless(json, "details_share"_L1, detailsShare, usual.detailsShare);
     json.insert("archived"_L1, archived);
     putUnless(json, "archived_only"_L1, archived && onlyArchived, false);
     if (collapsed.isEmpty())

@@ -77,8 +77,7 @@ private:
                     const RowStyle &style) const;
     void arrangeSession(RowDrawing &drawing, const SessionRow &row, int width, int viewWidth,
                         const RowStyle &style) const;
-    // Of this row, whose title can be too long for the column of the progress.
-    RowForm formOf(const SessionRow &row, int viewWidth, const RowStyle &style) const;
+    RowForm formOf(int viewWidth, const RowStyle &style) const;
     // Only until the next call: another row can move it.
     const std::vector<SessionLine> &linesOf(const SessionRow &row, const RowForm &form) const;
     // Of the row of a session, with what the others ask for when all are to be as high.
@@ -123,13 +122,14 @@ private:
     HeadColumns headColumns(const RowLine &line, bool hasProgress, const RowStyle &style) const;
 
     // The column of the progress. Its bars are all as wide as each other. They get shorter before
-    // a title is cut, and a row whose title has no room beside the shortest one has its progress on
-    // a line of its own. So have all rows then when they are to be as high as each other.
+    // a title is cut, and a row whose title has no room beside the shortest one has a ring in its
+    // place, before its numbers. A title that is longer still is cut, so that no title changes how
+    // high its row is.
     struct ProgressColumn {
         QFont font;
         int viewWidth = 0;
         int bar = 0;         // 0 without such a column
-        QSet<QString> below; // the keys of the rows that have it on a line
+        QSet<QString> rings; // the keys of the rows with a ring
     };
     const ProgressColumn &progressColumn(int viewWidth, const RowStyle &style) const;
     // The least time left by the checks of a session that has nothing in that column: at the end

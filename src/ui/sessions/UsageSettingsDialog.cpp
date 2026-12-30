@@ -15,8 +15,10 @@ UsageSettingsDialog::UsageSettingsDialog(const CollectorData &collector,
                                          const std::optional<PanelLook> &look,
                                          const FilterAround &around)
     : PlainSettingsDialog(
-          collector, settings.filter, parent, look, around,
-          tr("Click a value to show only its accounts. Click it again to leave them out.")),
+          collector, settings.filter, settings.usesDashboardFilter, parent, look, around,
+          tr("Click a value to show only its accounts. Click it again to leave them out."),
+          tr("Whether the dashboard's filter counts in this panel. Only its accounts and its "
+             "agents do here.")),
       m_settings(settings)
 {
     setObjectName(u"usageSettingsDialog"_s);
@@ -31,8 +33,6 @@ UsageSettingsDialog::UsageSettingsDialog(const CollectorData &collector,
     m_modelLimits =
         addSwitch(tr("Show the limits of single models"), u"modelLimits"_s, settings.modelLimits);
     m_modelLimits->setToolTip(tr("An account that has only such limits shows them either way."));
-    addDashboardSwitch(settings.usesDashboardFilter,
-                       tr("Only the accounts and the agents of that filter count here."));
     addHint();
     addFilter(tr("Account"), &SessionFilter::account);
     addFilter(tr("Agent"), &SessionFilter::agent);

@@ -5,37 +5,20 @@
 #include "ui/data/SessionTurns.h"
 
 #include <QDate>
-#include <QSet>
-#include <QUrl>
 
 #include <vector>
 
 namespace highraven
 {
 
-// Something that happened in a turn, in a line under it.
-struct TimelineLine {
-    enum class Kind { Summary, Failure, Steps, Pull, Tag, Need, Notice, Compact, More };
-
-    Kind kind = Kind::Summary;
-    QString text;
-    QString toolTip;
-    QUrl link;
-
-    bool operator==(const TimelineLine &) const = default;
-};
-
 struct TimelineRow {
     enum class Kind {
-        Day,    // its heading, with how the session spent it
-        Turn,   // one turn, with what happened in it
-        Entry,  // one entry of the turn above, which is open
-        Idle,   // a long rest between two turns
-        Moment, // something outside of any turn: a start, an end
-        Look,   // all above it is new since I last looked
+        Day,   // its heading, with how the session spent it
+        Entry, // something that happened
+        Look,  // all above it is new since I last looked
     };
 
-    Kind kind = Kind::Moment;
+    Kind kind = Kind::Entry;
     QString key;
     // Of a day
     QDate day;
@@ -43,23 +26,15 @@ struct TimelineRow {
     int turns = 0;
     int waits = 0;
     bool isPartial = false; // more of it can be loaded
-    // Of a turn
-    SessionTurn turn;
-    std::vector<TimelineLine> lines;
-    bool isOpen = false;
-    // Of an entry or a moment
+    bool isFirst = false;   // the newest one explains the colors
+    // Of an entry. Steps that were finished one after the other are one.
     Activity entry;
-    // Of the entries of its turn, or of the days: the newest one explains the colors.
-    bool isFirst = false;
-    bool isLast = false;
-    // How long the entry's state, or the rest, lasted; -1 when that is not known or not over.
-    qint64 seconds = -1;
+    qint64 waitedSeconds = -1; // as Telling has it
 
-    bool canOpen() const { return kind == Kind::Turn && turn.entries.size() > 1; }
     bool operator==(const TimelineRow &) const = default;
 };
 
-// The timeline of a session, newest first: a row for each turn, which opens into its entries. It is
+// The timeline of a session, newest first: what happened, without the plain changes of state. It is
 // loaded in pages as the view comes to the end.
 class TimelineModel : public RowModelOf<TimelineRow>
 {
@@ -70,7 +45,6 @@ public:
 
     const ActivityLoader &loader() const { return m_loader; }
 
-    void setOpen(const QModelIndex &turn, bool isOpen);
     // Whether the end of it is in sight, or nearly. Only a view as high as all its rows has to
     // tell: such a view would load all pages at once, as its last row is always inside of it.
     void setNearEnd(bool isNear) { m_isNearEnd = isNear; }
@@ -81,9 +55,8 @@ public:
     bool canFetchMore(const QModelIndex &parent) const override;
     void fetchMore(const QModelIndex &parent) override;
 
-    // A shorter rest shows only as the time between two turns.
+    // A longer rest is cut out of the strip of a day.
     static constexpr std::chrono::minutes kLongRest{5};
-    static constexpr int kMostLines = 6; // under a turn
 
 signals:
     void changed(); // anything of loader()
@@ -92,7 +65,6 @@ private:
     void show();
 
     ActivityLoader m_loader;
-    QSet<QString> m_open; // the keys of the turns
     bool m_isNearEnd = true;
     Time m_look{};
     int m_rowsBefore = 0; // the page that was asked for last
@@ -100,8 +72,8 @@ private:
 
 // The rows of these entries, newest first, with a line above what I had seen by `look`.
 std::vector<TimelineRow> timelineRows(const QList<Activity> &entries, bool isComplete,
-                                      const QSet<QString> &open, Time look = {});
-// What happened in a turn, the most telling first.
-std::vector<TimelineLine> linesOf(const SessionTurn &turn);
+                                      Time look = {});
+// What the row of an entry says.
+QString timelineText(const Activity &entry);
 
 } // namespace highraven

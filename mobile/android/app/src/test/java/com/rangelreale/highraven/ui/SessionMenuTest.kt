@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsEnabled
@@ -25,6 +26,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -435,7 +437,7 @@ class SessionMenuTest {
     }
 
     @Test
-    fun thePageSaysItInWordsAndLeadsToTheChoices() {
+    fun thePageSaysItInWordsAndItsMenuHasTheChoices() {
         withAttention()
         val since = SampleBoard.now.minusSeconds(12 * 24 * 3600)
         val session = board.state.value.data.sessions.first()
@@ -452,7 +454,9 @@ class SessionMenuTest {
         // One that is not in the list goes by its ID.
         text("Gone since").assertIsDisplayed()
         text("Its level leaves it out").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Attention…").performScrollTo().performClick()
+        compose.onAllNodesWithText("Attention…").assertCountEquals(0)
+        compose.onNodeWithContentDescription("Set the category and more…").performClick()
+        inMenu("Attention…").performClick()
         inMenu("Waits for something outside.").assertIsSelected()
         inMenu("Never counts.").performClick()
         assertEquals("claude:1" to SessionChange.SetLevel(sampleAttention.levels[3]), asked.single())
@@ -462,7 +466,9 @@ class SessionMenuTest {
     @Config(fontScale = 2f)
     fun everyChoiceCanBeReachedWithLargeText() {
         show(details = board.state.value.data.sessions.first().copy(title = "A very long title that goes on, ".repeat(8)))
-        compose.onNodeWithContentDescription("Hide or set the category…").performClick()
+        compose.onNodeWithContentDescription("Set the category and more…").performClick()
+        // It would hide what one looks at.
+        compose.onAllNodesWithText("Hide").assertCountEquals(0)
         inMenu("Category…").performScrollTo().performClick()
         inMenu("The project's default").performScrollTo().assertIsDisplayed()
     }

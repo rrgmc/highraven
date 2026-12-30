@@ -2,6 +2,7 @@
 
 #include "ui/data/HoursModel.h"
 #include "ui/data/PanelSettings.h"
+#include "ui/rows/FieldColumns.h"
 #include "ui/rows/RowDelegate.h"
 
 namespace highraven
@@ -13,10 +14,11 @@ class HoursDelegate : public RowDelegate
     Q_OBJECT
 
 public:
-    explicit HoursDelegate(const HoursModel &model, QObject *parent = nullptr);
+    HoursDelegate(const HoursModel &model, const SessionContext &context,
+                  QObject *parent = nullptr);
 
     // Those that show beside the project.
-    void setColumns(const QList<GroupLevel> &columns) { m_columns = columns; }
+    void setColumns(const QList<GroupLevel> &columns) { m_columns->setShown(columns); }
 
     RowDrawing arrange(const QModelIndex &index, int width, int viewWidth,
                        const RowStyle &style) const override;
@@ -24,7 +26,7 @@ public:
 
 private:
     const HoursModel &m_model;
-    QList<GroupLevel> m_columns;
+    FieldColumns *const m_columns;
 };
 
 } // namespace highraven

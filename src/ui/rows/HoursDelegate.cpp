@@ -1,7 +1,6 @@
 #include "ui/rows/HoursDelegate.h"
 
 #include "ui/data/Texts.h"
-#include "ui/rows/FieldColumns.h"
 
 namespace highraven
 {
@@ -53,10 +52,26 @@ QString timesToolTip(const HourRow &row, const HoursCount &count)
     return lines.join(u'\n');
 }
 
+FieldColumns::Fields fieldsOf(const HourRow &row)
+{
+    return {{GroupLevel::Project, row.project}, {GroupLevel::Machine, row.machine}};
+}
+
 } // namespace
 
-HoursDelegate::HoursDelegate(const HoursModel &model, QObject *parent)
-    : RowDelegate(parent), m_model(model)
+HoursDelegate::HoursDelegate(const HoursModel &model, const SessionContext &context,
+                             QObject *parent)
+    : RowDelegate(parent),
+      m_model(model),
+      m_columns(new FieldColumns(
+          model, context,
+          [&model] {
+              FieldColumns::Fields all;
+              for (const HourRow &row : model.rows())
+                  std::ranges::move(fieldsOf(row), std::back_inserter(all));
+              return all;
+          },
+          this))
 {
 }
 
@@ -106,9 +121,8 @@ RowDrawing HoursDelegate::arrange(const QModelIndex &index, int width, int viewW
                         Look::SmallDim, style.width(u"59 min"_s, Look::SmallDim));
         counted && !row->times.isEmpty())
         counted->toolTip = timesToolTip(*row, m_model.count());
-    const std::vector<SessionField> fields{{GroupLevel::Project, row->project},
-                                           {GroupLevel::Machine, row->machine}};
-    fieldcolumns::add(line, style, fieldcolumns::pick(fields, m_columns), kLettersLeft);
+    const FieldColumns::Fields fields = fieldsOf(*row);
+    m_columns->add(line, style, fields, kLettersLeft);
     if (row->state) {
         if (RowPart *dot = line.dot(row->isStuck ? rowcolors::attention : colorOf(*row->state)))
             dot->toolTip = row->isStuck
@@ -119,7 +133,7 @@ RowDrawing HoursDelegate::arrange(const QModelIndex &index, int width, int viewW
     }
     const QString title = row->title.isEmpty() ? tr("(no title)") : row->title;
     if (RowPart *text = line.text(title, Look::Plain))
-        text->toolTip = fieldcolumns::toolTip(title, fields);
+        text->toolTip = FieldColumns::toolTip(title, fields);
     if (!row->summary.isEmpty()) {
         RowLine summary(drawing, style, left, right, kPadding + style.lineHeight(),
                         style.smallLineHeight());

@@ -63,13 +63,13 @@ A **view** is a tab with one panel: a name, a [panel type](design.md#panel-types
 }
 ```
 
-- **The first start makes three:** [Now](#the-view-now), "By project", without the ended sessions, and "Activity".
+- **The first start makes three:** [Now](#the-view-now), "By project", with the settings of a new view, and "Activity".
 - Views are added, renamed, reordered, duplicated and deleted. The last one cannot be deleted.
 - The filter, grouping and order mean exactly what they do on the [desktop](design.md#panel-settings), with the same form: a tap goes from "any" to "only this" to "not this".
-- **A new view** has the desktop's default settings and its type's name, unless one writes another, and its form opens. Now and "By project" do not come back by themselves after they were deleted.
+- **A new view** has [the desktop's settings of a new panel](design.md#panel-settings) and its type's name, unless one writes another, and its form opens. One of the sessions begins with "Needs input first", "Favorites first" and "Muted and on hold last" on, and with Ended left out. A view that was there before stays as it was, also when nobody had changed it: until 1.15 the apps wrote the first views only with their first change, so they now look whether the app was used before. Now and "By project" do not come back by themselves after they were deleted.
 - **A change counts at once and is kept.** The form says how many sessions it lets through, as the list is behind it.
 - **How the sessions look** in a view of the sessions is a [session layout](#session-layouts), which several views can share. The view chooses it under **View** in its form, or in the menu of its tab.
-- **The form has every setting of the desktop's,** in the same tabs, but "Ignore the dashboard's filter": there are no dashboards here, and no [quick filters](design.md#quick-filters) either.
+- **The form has every setting of the desktop's,** in the same tabs, but the line with the dashboard's filter: there are no dashboards here, and no [quick filters](design.md#quick-filters) either.
 - **The names are the desktop's:** one [**Status**](design.md#panel-settings), in the form, the groups, the order and the layouts. The form's first tab has that name too.
 - **"Hidden" is among the statuses** in the form of a sessions view, and left out at first. It stands for the [archived sessions](design.md#hiding-a-session). A tap shows them with the others, the next only them and those with the other statuses that are asked for, and the next leaves them out. The settings say it as the desktop's do (`archived`, `archived_only`). An app from before `archived_only` shows them with the others.
 - **In the form,** a value that was chosen and that nothing has now has a broken outline, and stays until it is let go of. The values are those from when the form opened, so that none moves under the finger.
@@ -80,6 +80,8 @@ A **view** is a tab with one panel: a name, a [panel type](design.md#panel-types
 - **Each type has the settings that it has on the desktop:** sessions have a filter, groups and an order, session counts a filter, groups and a look, activity and notifications a filter, hours a filter and what counts as time, and account usage a filter by account and agent, an order and a switch for the limits of single models.
 - A type that this version does not know shows as unknown, and keeps its settings.
 - **Hours** shows one day, as the [desktop's panel](design.md#panel-types) does: today at each start, with the days before it one by one or from a list. Below its name is the day's sum, and each hour has a line per session. A tap on a session opens it, and one on an hour tells all its times, which the desktop has in tooltips. On iOS they unfold in the list, below each session. The day and its hours are the collector's, told by the phone's own clock, so an hour that is on another date here says which. It asks again as the desktop does, and only while it shows. The search leaves it alone, and it says so.
+
+- **Activity and Notifications** follow [the desktop's rules](design.md#a-line-of-activity-notifications-and-hours) (`tests/cases/feed.json`), also for how long ago a notification came. The project is a text and no pill, as a line has little room.
 
 ### Session counts
 
@@ -114,7 +116,7 @@ A layout says which parts of a session show in a list, and how, as [on the deskt
 - **The branches** show as one line, as up to 1, 2, 3 or 5 lines, or not at all. All of them are not offered, as one session could fill the screen.
 - **The pull requests** have all of the desktop's choices, also [the summary in one line](design.md#the-choices).
 - **The progress** has the desktop's choices too, with the wide bars. The line without text is one of them here, and no switch, as a phone has no place for the bar in the first line. The step is on the session's page. Where the numbers do not fit beside the bar, as with large text, all but the percentage goes below it, at the full width.
-- **How the rows look** is one setting for all views, at the top of the page **Session layouts**: the highlight of the last active session, the space between sessions, the shade of every other one, and the colored bar on sessions that need me. They are [the desktop's](design.md#the-rows-of-all-lists). At first there is no highlight, small space and no shade, and the bar shows.
+- **How the rows look** is one setting for all views, at the top of the page **Session layouts**: the highlight of the last active session, the space between sessions, the shade of every other one, and the colored bar on sessions that need me. They are [the desktop's](design.md#the-rows-of-all-lists). At first there is no highlight and small space, and the shade and the bar show.
 - **The title is always on a line of its own,** and the pills are at the left, so there is no choice for either.
 - **TalkBack and VoiceOver** say the full name of a symbol, an icon or a project, as a phone has no tooltips. A session's details have it in words.
 
@@ -218,7 +220,7 @@ Their values were chosen on pictures of a busy day on a phone and a tablet, and 
 - **Compact sums up the pull requests,** as the desktop's does (December 2026). Before, it showed only one with a problem. On the pictures the list got 7% longer, as sessions with healthy pull requests have a line more. In return each says how far its checks are and when it is approved. A session with a problem in its checks has a line less.
 - **Calm leaves the pull requests out,** as it is for what each session is doing. A failed check still has its badge.
 - **Pull requests keeps five lines,** as a session with so many branches is what it is for. Most have one.
-- **There are no stripes and no highlight at first.** A line between the rows parts them already, and the shade is close to that of the groups' headings, which are never far from it on a phone.
+- **The stripes show at first, and the highlight does not,** as on the desktop. The shade was off before, as it was close to that of the groups' headings, which are never far from it on a phone. So the headings are darker now (10% of the text's color, 13% in the dark) and the shade is fainter (4% and 5%). Who had saved these settings keeps them.
 
 ### A session
 
@@ -226,9 +228,9 @@ From the top: the state and its question in full, with the names of [its answers
 
 - **The subagents** have [the desktop's lines](design.md#session-details): what each does, its type, its effort and how long it works, under the one that started it. `tests/cases/subagents.json` has the shared rules.
 - **The cache** has its line under the tokens, and the effort stands after the model, as on the desktop.
-- **The timeline** has [a row for each turn](design.md#the-timeline) under a strip of the day, as on the desktop. A tap on a turn opens it into its changes.
-  - **No tooltips on a phone,** so an open turn also has what the desktop says in them. A text under a turn takes up to three lines.
-  - **Show older** loads the next page. It can add only to the oldest turn, which then begins earlier.
+- **The timeline** tells [what happened](design.md#the-timeline) under a strip of the day, by the desktop's rules (`tests/cases/timeline.json`).
+  - **No tooltips on a phone,** so an entry takes up to 12 lines. How long a question waited is below it.
+  - **Show older** loads the next page, and up to 10 for as long as they tell nothing.
   - **You last looked here** parts what is new from what I have seen, [as on the desktop](design.md#the-timeline).
 - **What makes it seen,** on every device: a tap on its row or on an entry in Activity, Notifications or Hours, a tap on its notification, a link to it, and **Open in Claude**. Each sends [`POST /notices/handled`](protocol.md#handling-a-notice) with the session, once, also when it has no notice. A page that stays open while news comes says nothing, nor does one that shows again after the device was turned or the app was started anew. Without an answer nothing is tried again, and the session stays unseen until the next look.
 - **News** is the last line under **About**: "New since you last looked (news from 14:02)". It goes once the collector has heard of the look, which is soon after the page opened. Its place stays empty until the page is closed, so that nothing moves.
@@ -240,7 +242,7 @@ From the top: the state and its question in full, with the names of [its answers
   - **The session's ID finds the notification,** which has [a hash of it](claude-code.md#remote-control). When there is none, the link opens as before.
   - iOS lets no app see the notifications of another.
 
-The menu has **Hide** ([the archive](design.md#hiding-a-session)), **Set Aside** for a session that needs me, [**Attention** and the switches](#attention), **Category** and **Customize Pills**, the [changes a viewer may make](#what-a-viewer-may-do). A long press on a row has them too, and so has the list of actions of TalkBack and VoiceOver. As on the desktop, the row changes when the collector says so, not before.
+The menu has **Set Aside** for a session that needs me, [**Attention** and the switches](#attention), **Category** and **Customize Pills**, the [changes a viewer may make](#what-a-viewer-may-do). A long press on a row has them too, and so has the list of actions of TalkBack and VoiceOver. Only there is **Hide** ([the archive](design.md#hiding-a-session)), as it would hide the page's own session. As on the desktop, the row changes when the collector says so, not before.
 
 - **On its way,** the row and the details say "Hiding…", and the session takes no second change until that one ends.
 - **Set Aside** takes the session [out of what needs me](design.md#setting-a-session-aside) until it asks something new. **Take Back** then takes its place. If the session waits for something else by now, nothing is changed and a message says so.
@@ -248,17 +250,17 @@ The menu has **Hide** ([the archive](design.md#hiding-a-session)), **Set Aside**
 - **A failure is a short message,** and nothing is tried again or kept for later. Without an answer it says that the change *may* not have been made, since the request can have arrived.
 - **While the data is old** they are off, and the menu says why.
 - **The category is of this session alone,** and the choice says so. A project's default is only named, as what the session has without a category of its own: a viewer [may not change it](#what-a-viewer-may-do).
-- **The details of a hidden session** have **Unhide** at the top too.
+- **The details of a hidden session** have **Unhide**, at the top and in the menu.
 
 #### Attention
 
 The [levels and the switches](design.md#setting-a-session-aside) of a session work as on the desktop, and all of them are [the collector's list](protocol.md#attention): the apps name none of them. A collector that has no list offers none of this.
 
-- **In the menu,** **Attention** has the levels in the collector's order, with a tick at the current one, what each does below its name, and **Note…** under them, which is off for the default level. Each switch, such as **Ongoing** or **Favorite**, is a line of its own with a tick. A choice counts at once and closes the menu. The current level again changes nothing. On Android **Attention…** is a page of the menu, and the switches are on it too. On iOS it is a submenu, where the system cuts a long sentence after three lines. The details have all of it.
+- **In the menu,** **Attention** has the levels in the collector's order, with a tick at the current one, what each does below its name, and **Note…** under them, which is off for the default level. Each switch, such as **Ongoing** or **Favorite**, is a line of its own with a tick. A choice counts at once and closes the menu. The current level again changes nothing. On Android **Attention…** is a page of the menu, and the switches are on it too. An entry of the menu that leads to a page has an arrow at its end, as it looked like a heading without one (December 2026). On iOS it is a submenu, where the system cuts a long sentence after three lines. The details have all of it.
 - **The note** has a page or a dialog of its own, with a count up to 200 characters. An empty note is removed. If the level ends while one writes, it says so and saves nothing.
 - **A message after a change of the level offers no Undo,** as the former level would begin anew: it would leave out what the session asks now. iOS offers it when the session had the default level before, which has nothing to begin anew.
 - **A row** has the icon of the level, but for the default one, and of each switch that is on, such as the star of a favorite, after the badges. The note has the place of the summary, with the age of the level, also below a question or a progress, where the [layout](#session-layouts) shows summaries. A row that the level dims is gray, and what the level leaves out has no edge and no strong color. An icon that the app does not have shows as a flag.
-- **The details** say it in words below the title: "On Hold for 12 days: waits for the design team", with what the level does, and the same for the switches. On Android **Attention…** is there too, and on iOS it is in the menu of the page.
+- **The details** say it in words below the title: "On Hold for 12 days: waits for the design team", with what the level does, and the same for the switches. The menu of the page changes it.
 - **TalkBack and VoiceOver** say "Attention: On Hold for 12 days" and "Marked as Ongoing" for a row, with the note, also where the layout shows none. VoiceOver has each other level, the note and the switches as actions of the row, such as "Attention: Muted" and "Turn on Ongoing".
 - **In the form of a view,** "Attention" and "Marked as" are under **Status**, and "Attention" is among the groups. So a view can show only the favorites, or leave them out.
 - **What a level leaves out** counts nowhere: not in the heading of a group, and not in a view of only what needs me. A notification for it goes as if the session was set aside.

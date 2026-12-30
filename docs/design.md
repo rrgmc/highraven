@@ -252,9 +252,9 @@ Both may decide that the same session needs me.
 
 ### The toolbar
 
-Over the tabs, every window has a row for the whole program: **Pause Updates** (or Resume), **Accounts**, [**Usage**](#account-usage), [**Session Layouts**](#the-window-session-layouts), [**Customize Pills**](pills.md#where-looks-are-kept) and, while the tray is used, **Settings**. The next section has the switches of what shows, **Fold Branches**, **Fold Summaries**, **Hide Title Bars** and **Stay on Top**. Then come the [quick filters](#quick-filters), and the search at its end. **View > Toolbar** hides it in every window, and `ui/state.json` keeps the choice. Its buttons have a border and a face, also without the mouse over them, and one with a filter chosen stays down in the highlight color. On macOS they look as the title bar's do and show only their icons. **A tooltip is the name of the button,** with no explanation: "Session Layouts". It adds only what the icon cannot show, such as a key or the filter that is chosen.
+Over the tabs, every window has a row for the whole program: **Pause Updates** (or Resume), **Accounts**, [**Session Layouts**](#the-window-session-layouts), [**Customize Pills**](pills.md#where-looks-are-kept) and, while the tray is used, **Settings**. The next section has [**Usage**](#account-usage) and the switches of what shows, **Fold Branches**, **Fold Summaries**, **Hide Title Bars** and **Stay on Top**. Then come the [quick filters](#quick-filters), and the search at its end. **View > Toolbar** hides it in every window, and `ui/state.json` keeps the choice. Its buttons have a border and a face, also without the mouse over them, and one with a filter chosen stays down in the highlight color. On macOS they look as the title bar's do, and the commands show only their icons. **A tooltip is the name of the button,** with no explanation: "Session Layouts". It adds only what the icon cannot show, such as a key or the filter that is chosen.
 
-**Each command is in the menu of the main window too:** Settings under **File** (on macOS in the app's own menu), the others under **View**. The quick filters are not. **Usage** opens its list under its button, or at the top of the window while the toolbar is hidden. The menu of a detached dashboard has only Stay on Top.
+**Each command is in the menu of the main window too:** Settings under **File** (on macOS in the app's own menu), the others under **View**. The quick filters are not, and neither is **Usage**, whose list opens under its button. The menu of a detached dashboard has only Stay on Top.
 
 **Stay on Top**, the pin, keeps its window above those of the other programs. The main window and each detached dashboard have one of their own, also in the menu (**View**, and **File** of a detached one), and `ui/state.json` keeps them.
 
@@ -286,13 +286,13 @@ Over the tabs, every window has a row for the whole program: **Pause Updates** (
 - **They narrow every panel of every dashboard,** Activity, Notifications and Hours included, on top of what each panel and its dashboard filter. A session shows only when all of them let it in. The list under the bell always shows everything.
 - **They change no panel's settings** and are never saved: like the search they are for the program, show in every window, and end with it.
 - **A panel with no filter of its own says so when they empty it,** with their values. One with a filter shows its empty list, as always: a filter such as "needs you" is often empty. The tooltip of a panel's filter button names all the filters that count in it.
-- Where the window is narrow the buttons lose their names, those with nothing chosen first, and the search gets shorter. When that is not enough, the commands before them lose theirs too, which can leave room again for what is chosen. On macOS only what is chosen has a text.
+- Where the window is narrow the buttons lose their names, those with nothing chosen first, and the search gets shorter. When that is not enough, the commands before them lose theirs too, which can leave room again for what is chosen. On macOS the commands never have names, and the quick filters have theirs by the same rule.
 
 ### The filter of a dashboard
 
 - **A dashboard can have a filter of its own,** for all of its panels: the funnel beside the pencil, **Dashboard > Dashboard Filter…**, or the menu of any dashboard's tab, opens the same fields on one page. It is saved with the dashboard at once, and an export has it.
 - **It adds to each panel's filter,** as the quick filters do: fields narrow each other, and where both ask for values of one field, only those of both show.
-- **A panel can do without it:** "Ignore the dashboard's filter", in the panel's form, is off at first. On, only the panel's own filter and the quick filters count.
+- **A panel can do without it.** While the dashboard has a filter, the panel's form shows it in a highlighted line above the panel's own (`FilterBand`), with small chips in the colors of the form. The switch at its right end is on at first. Off, the line is gray, and only the panel's own filter and the quick filters count (`dashboard_filter`). Without a filter there is no line, and what was chosen is kept.
 - The tooltip of a panel's filter button names the panel's own filter and the dashboard's. The tooltip of the funnel names the dashboard's.
 
 ### Searching
@@ -349,12 +349,13 @@ A computer with the UI and the [collector's app](watcher.md#the-tray) shows one 
 
 ### The Collector menu
 
-The menu bar of the main window has **Collector**, with the menu of the [collector's app](watcher.md#the-tray) of this computer: the app's name with its version, its state in words, **Connect to a Collector…**, **Pair a Machine…**, **Settings…**, **Pause tracking** and **Stop Collector**. It is there with any choice in the settings of the tray, and also where the desktop has no place for icons.
+The menu bar of the main window has **Collector**, with the menu of the [collector's app](watcher.md#the-tray) of this computer: the app's name with its version, its state in words, **Connect to a Collector…**, **Pair a Machine…**, **Settings…** and **Pause tracking**. It is there with any choice in the settings of the tray, and also where the desktop has no place for icons.
 
+- **It has no Quit Collector,** which only the icon's menu has: in this window it would seem to be about High Raven. Without an icon, `highraven-collector stop` ends the app.
 - **The collector's app does the work.** The UI knows none of the entries. It asks for them over the app's [local socket](watcher.md#commands) each time the menu opens, `{"do":"menu"}`, and sends a click back, `{"do":"runEntry","id":2}`. The settings of the UI ask for a page of the app's own in the same way, `{"do":"settings","page":"notifications"}`. A dialog is the app's own, the same as from its icon. An entry that the app gets later is in this menu too, without a change here (`src/tray/MenuHost.h`, `src/ui/CollectorMenu.h`).
 - **The menu waits 200 ms at most** for the answer. One that comes later goes into the open menu.
 - **Without the app** it says only that the collector's app is not running. That is so with a headless watcher too, which has no dialogs.
-- **It is about the app of this computer,** also while the window shows the collector of another one. The button of the collector in the toolbar has the commands for the one that is shown.
+- **It is about the app of this computer,** also while the window shows the collector of another one. The button of the collector, at the end of the row of tabs, has the commands for the one that is shown: which one that is, connecting, pairing, and its access to GitHub and GitLab. **Resume Updates** is there only while updates are paused.
 
 ### The next session that needs you
 
@@ -393,7 +394,7 @@ Set Aside puts off one question. A **level** is about the session, and lasts: **
 
 ### Hiding a session
 
-**Hide**, in the menu of a session and in its details, takes a session out of the lists, and **Unhide** takes its place. In the code, the settings and [the protocol](protocol.md#api) it is the **archive**.
+**Hide**, in the menu of a session in the lists, takes it out of them, and **Unhide** takes its place. The details have only **Unhide**, for a session that is hidden: a button there that hides what I am looking at was confusing. In the code, the settings and [the protocol](protocol.md#api) it is the **archive**.
 
 - **The name is not "Archive",** as Claude's app has an Archive of its own. Hiding sends nothing to the agent. Archiving a session there does not hide it here at once: it [ends the session](watcher.md#a-session-that-was-archived), and an ended one is hidden after an hour.
 - **A hidden session has the status "Hidden"** in the filter and in the groups by status, where it comes last. Its row has the badge "hidden" beside its own status, such as "Finished".
@@ -491,14 +492,15 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - **A value that no longer exists,** such as a project with no sessions left, stays in the filter and is marked in the form. An [old project](#old-projects) is not offered.
 - **In the form,** each field shows its values as buttons. A click goes from "any" to "only this" to "not this". They are drawn by us: no native control has three such states, and Qt's check boxes in lists are misplaced on macOS 27. A status and a category have a dot of their color (a square for "Set aside" and a padlock for "Needs approval", as in the rows), which the tick or the cross of a choice replaces.
 - **The form has tabs,** under the title and the color, as one page of it all was too much to look through:
-  - **Status:** the [status](protocol.md#status), whether the session is active now, attention, the switches, age, and "Ignore the dashboard's filter".
+  - **Status:** the [status](protocol.md#status), whether the session is active now, attention, the switches, and age. [The dashboard's filter](#the-filter-of-a-dashboard) is above it, and above the next tab too.
   - **Project and machine:** category, project, machine, account and agent.
-  - **View:** the groups, whether they are [side by side](#groups-side-by-side) or [in tabs](#groups-in-tabs), the order and the [session layout](#session-layouts), with its preview and a button to edit the layouts. The [session counts](#session-counts) have their groups and their view there, with a preview. The other panels have their columns there.
-  - **Colors and details:** the [colors of the rows](#the-colors-of-the-rows), and the switch for [the details beside the list](#the-details-beside-the-list). Only the session list has it.
+  - **View:** the groups, whether they are [side by side](#groups-side-by-side) or [in tabs](#groups-in-tabs), the order and the [session layout](#session-layouts), with a button to edit the layouts. The [session counts](#session-counts) have their groups and their view there. Both have a preview, which always shows at the bottom of the tab, with the layout above it: where the window is too low, the other choices scroll. The other panels have their columns there.
+  - **Colors:** the [colors of the rows](#the-colors-of-the-rows). Only the session list has it.
   - **Time:** what the hours count, in their panel alone.
 - **The row of tabs is a tinted track** as wide as the cards, shared by all tabs (`AppStyle::setFormTabs`). Without it the tabs that are not in front read as plain text. The tab groups in a dashboard have the same. Their tabs keep their own width: the empty part of the bar drags the group. The dashboards' own tabs have none.
 - **A tab of the filter is marked** with a funnel while something is chosen in it. **Clear Filter** clears both. The window is as high as its highest tab needs, so it keeps its size from one to the other.
 - **The status is one field, one group and one order.** Until December 2026 there were two, **Agent state** (what the agent does) and **Work status** (where its work stands), and a layout had a choice for each. Since the status says only what the session does, both offered nearly the same. For the feed and the hours the filter goes by [the status that the session had then](protocol.md#api).
+- **A new session list leaves out ended sessions,** also that of the first dashboard. This is a choice of its filter, so its Status tab is marked, and **Clear Filter** brings them back (`SessionListSettings::ofNewList`).
 - **"Hidden" is among the statuses** of a session list, and left out at first. One click shows [hidden sessions](#hiding-a-session) with the others, the next only them and those with the other statuses that are asked for. The collector has no such status: a hidden session keeps the one it has, and the settings have it apart from the filter (`archived`, `archived_only`).
 - **Ended sessions have no switch:** "Ended" among the statuses, left out, hides them. A panel saved with the old switch off is read as one with that filter.
 - **The tabs are made of cards** (`src/dialogs/Card.h`), as the details window is.
@@ -510,7 +512,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 | **Session list** | collapsible groups, one line per session with its badges, and an optional summary line | yes | any of category, project, machine, account, status, state (and agent), in any order, or none | status, finishes soonest, last activity, start, or title; the last three either way (newest or oldest first, A to Z or Z to A). The first two have one of the last three as a second order. With any of them, what needs input first or not, the favorites first or not, and the muted and on hold ones last or not |
 | [**Session counts**](#session-counts) | how many sessions each group has, as colored boxes | yes | as the session list | that of the groups |
 | [**Session details**](#the-details-in-a-panel) | the details of the session that was selected last in the session lists of the dashboard, or in one of them | that of the lists | none | none |
-| **Activity** | the [activity feed](collector.md#activity): starts, turns, summaries, notices and ends | yes | none | newest first |
+| **Activity** | the [activity feed](collector.md#activity): questions, failures, finished turns and steps, summaries, pull requests, tags and notices | yes | none | newest first |
 | **Notifications** | the last [notices](collector.md#notifications), with their question: what the collector sent, whichever computer showed it, and not what the watcher says by itself | yes | none | newest first |
 | **Hours** | the [hourly digests](collector.md#hours-and-the-digest) with each session's time, and a day picker. Its tab **Time** says what it counts and which sessions an hour lists ([M19](milestones.md#hours-settings)) | yes | by hour | newest first |
 | [**Account usage**](#account-usage) | how much of each account's plan is used, and when each limit starts again | agent, account | by account | fullest limit first, or by name |
@@ -520,8 +522,8 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - It changes things too: [hide](#hiding-a-session), [set aside](#setting-a-session-aside), set a category, drag a session to another category group, set a project's default category.
 - **A row's menu opens a session's links** in the browser. They are in one submenu, **Open Link in the Browser**, because their number varies: first its pull requests, at most five, then the home pages of the repositories it works in and of those of its pull requests. Only a host with plain names after it is opened (`OpenLinks.cpp` is as strict with the agents' links), over `https` unless the repository's pull requests are on plain `http`.
 - **Needs input first is a switch beside the order,** on at first. It parts the list, or each innermost group: those that need input, those that may, those that ask something while they work or are [set aside](#setting-a-session-aside), the others, and the ended ones last. The order and its direction hold within each part, so turning it round never puts what is mine to do last. Once it was an order of its own: a list saved with it has the switch on and goes by last activity, and one saved with another order has it off.
-- **Favorites first is a switch below it,** off at first (`favorites_first`). [Favorites](#setting-a-session-aside) go before the others, whatever the order and its direction, and also when they ended. With "needs input first", they go right after the sessions that it puts first. A favorite that needs input is among those, in the usual order. One that is out of my way stays after the others. The switch does not move groups.
-- **Muted and on hold last is a switch below that one,** off at first (`held_last`). Sessions with [a level](#setting-a-session-aside) that puts them off go after all others, whatever the order, and also after the ended ones: first those on hold, then the muted ones. A favorite is no exception. One on hold that asks something new goes back to its usual place. Without the switch, one on hold is among the others, and a muted one goes [after them](#a-sessions-line). The switch does not move groups. With a collector from before `held`, it moves only the muted ones.
+- **Favorites first is a switch below it** (`favorites_first`), on in a new list. [Favorites](#setting-a-session-aside) go before the others, whatever the order and its direction, and also when they ended. With "needs input first", they go right after the sessions that it puts first. A favorite that needs input is among those, in the usual order. One that is out of my way stays after the others. The switch does not move groups.
+- **Muted and on hold last is a switch below that one** (`held_last`), on in a new list. Sessions with [a level](#setting-a-session-aside) that puts them off go after all others, whatever the order, and also after the ended ones: first those on hold, then the muted ones. A favorite is no exception. One on hold that asks something new goes back to its usual place. Without the switch, one on hold is among the others, and a muted one goes [after them](#a-sessions-line). The switch does not move groups. With a collector from before `held`, it moves only the muted ones.
 - **Status goes one way only,** for the same reason. A direction chosen for another order is kept, and counts again with it.
 - **A second order** decides between sessions that are alike in one of the two that go one way only, status and finishes soonest: last activity, start or title, either way (`then_by`, `then_reversed`). At first it is last activity, the newest first. The orders that go both ways need none, as hardly two sessions are alike in them. Two that are still alike go by last activity.
 - **Finished sessions can go first or last** in the order by status (`finished`: `first` or `last`). They are those with the status Finished, Idle or Ended, and keep the order of their status among themselves. At first each is where its status puts it, after those that work or wait. It holds within each part of "needs input first", whose last part is always the ended ones. Sessions that are out of my way or hidden stay after the others. It does not move groups by status.
@@ -535,7 +537,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 
 ### Accounts
 
-**Name Accounts…**, in the menu of the collector, or **Accounts** in the toolbar, lists the accounts of the collector's sessions, each with its agent and where it is signed in, to give them names. The names are the collector's, so nothing is set on the machines that run the sessions ([how an account is known](watcher.md#accounts)).
+**Accounts…**, in the toolbar and under **View**, lists the accounts of the collector's sessions, each with its agent and where it is signed in, to give them names. The names are the collector's, so nothing is set on the machines that run the sessions ([how an account is known](watcher.md#accounts)).
 
 ### Account usage
 
@@ -572,7 +574,6 @@ With **Show groups: Side by side**, the session list shows each group of its fir
 - **The arrow keys** left and right go to the row at the same height in the next column, or to its last one. With `Shift` they extend the selection. On a heading inside a column they first open or close it. On the heading of a column they only move, and `Return` closes and opens it.
 - **A drag to another category** can end anywhere in the column of that category, also in its empty part. It takes all sessions that are selected, from every column. Near the left or the right end of the panel it scrolls the columns.
 - **A session that changes its group** goes to the other column with the selection and the keyboard. The panel does not scroll to it, as what the user looks at stays in its place. A click on a notification does scroll to the session, and opens its column.
-- **With [the details beside the list](#the-details-beside-the-list),** the columns have the rest of the width, and scroll to that of the session when the details open.
 - **Only on the desktop.** The phone apps have lists of their own.
 - **How it is built:** `SessionListModel` makes all rows as ever, and the hidden list keeps the one selection. A `SessionColumnModel` for each column has a copy of its part of the rows, and tells its view what is different in it. `SessionColumns` places the views and passes what is selected both ways.
 
@@ -651,7 +652,7 @@ This is the line with the [layout](#session-layouts) Full, which has every part.
 - **The project, account, agent and machine** are pills, in this order: an outline and a pale tint in the field's color, with its icon, and its name in the tooltip. The tint is half as strong as a badge's fill, because filled badges say how a session is doing, in colors much like these. With no tint and dimmed text, the pills were hard to read. When room is short the longest are cut first, then the last are left out, and at the least the icon of the first stays. The agent's is slate: in the pink that it had before, it looked like an error.
 - **The pills are at the left,** after the status, and start at one place in all rows ([the choices](#the-choices)).
 - **In a layout with the pills at the right,** they are in columns before the numbers, one for each field that a session of the list has, as wide as its widest pill, so that a machine or an account is found by looking down the list. A field that a session has nothing for leaves its place empty. The status and the title keep room for about 40 letters before them. What says how the session is doing (the badges, the category, the pull requests) stays beside the title.
-- **I can give a pill another icon, and a short text or none** ([pills.md](pills.md)), with **Customize Pills…** in the toolbar, the **View** menu, and the menu of the collector's button, of a session or of a group. It counts on every computer.
+- **I can give a pill another icon, and a short text or none** ([pills.md](pills.md)), with **Customize Pills…** in the toolbar, the **View** menu, and the menu of a session or of a group. It counts on every computer.
 - **The agent's pill** has its name, since an icon alone did not tell one agent from another, and its version in the tooltip. The icon is a small drawing of our own, never its maker's logo. An agent that we have no drawing for gets a robot. The icons are in `src/ui/style/Icons.cpp`.
 - **A guessed wait** ([protocol.md](protocol.md#guessed-waits)) reads "May need you", in a broken outline instead of a filled badge, with a paler edge. Filters, groups, counts and the order treat it as one that needs input, except that "needs input first" puts it after the certain ones. The state's tooltip says what the guess is made from.
 - **What an agent cannot report** is a dash in its column, with the reason in the tooltip, such as "No context window from Antigravity". An empty place means that there is no number yet.
@@ -707,7 +708,7 @@ A **session layout** says how [a session's line](#a-sessions-line) looks in a li
 - **No layout hides** the title, a question, why a session failed, the badges such as "possibly stuck", or the edge of a row, which only [the settings of all lists](#the-rows-of-all-lists) can leave out. What a layout hides is still in the [details window](#session-details).
 - **Four layouts are built in.** Their choices can be changed, and **Reset** puts them back as they came. They cannot be renamed or deleted, as a list falls back to Full. [What they choose](#the-built-in-layouts) is below.
 - **One layout is the default,** at first Full. A list that has chosen none follows it, as a new one does, and so does a list whose layout is gone.
-- **[Fold Branches and Fold Summaries](#the-toolbar)** stay on top of any layout. The filter, groups, order, group colors, archived sessions and the details beside the list are the panel's own.
+- **[Fold Branches and Fold Summaries](#the-toolbar)** stay on top of any layout. The filter, groups, order, group colors and archived sessions are the panel's own.
 - **One list of lines** (`SessionLines`) says which lines a row has, for the layout and the width. Both the height of the row and its drawing come from it. The delegate keeps it until the session, the layout or the time changes.
 
 #### The window Session Layouts
@@ -744,7 +745,7 @@ How the rows are colored and how far apart they are is [one setting for all list
 - **Fewer choices than before** (December 2026): there were 22, in three tabs, and some had an effect only with others. What nobody used, or what differed little from another one, is gone, and those that belong together are one. So every choice has an effect, and none is disabled. The exceptions are **Without text** and **Wide progress bars**, which are disabled while nothing has a bar.
 - **Without text** the progress is only the bar, the count or the percentage, and the time left, on a line of its own as well as in the first line. The step, for how long it goes on, the age of a report and what the time left waits for are in the tooltip. The summary shows again, as the step no longer says what the session does. A report that has only text shows nothing here.
 - **The bar and numbers in the first line** are in a column at its right in a wide list, before the pills or the numbers there. The text has a line of its own under the title. Without it a session needs no second line. The bars and the numbers of all rows start at one place. A narrow list has no room for that, and shows all of it on a line under the title. So does a wider one that has the title beside the status, until the title keeps enough room: from 600 to 1060 pixels, by the pills and the numbers that the layout shows.
-  - **The titles go before the bars.** The bars of the column get shorter, all alike, until no title beside one is cut, from 100 pixels down to 56. A session whose title has no room beside the shortest bar has its progress on a line under the title, as in a narrow list, and the other bars do not count that title. What stands after a title counts as part of it. With **Same height for all sessions** all bars go to that line together, as every row is as high then anyway. A session with nothing in the column has its room for the title.
+  - **The titles go before the bars.** The bars of the column get shorter, all alike, until no title beside one is cut, from 100 pixels down to 56. A session whose title has no room beside the shortest bar has a small ring in its place, right before the numbers, and the other bars do not count that title. A title that has no room beside the ring either is cut, and its tooltip has all of it. What stands after a title counts as part of it. *Why:* the progress of such a session was on a line under the title before, so that a title that changed made the row higher or lower, and the list jumped. A session with nothing in the column has its room for the title.
   - **A session that stopped before its list was done** has a gray bar with its count in the column, in place of the "2/4" beside its title.
   - **Beside a gray bar** is [the time left of the checks](protocol.md#progress) of an open pull request, ">28 min", while they run. *Why:* a session that follows CI in the background does not work on its list, but the checks still say how long it takes at least. A session with neither a list nor a report has that time alone, at the end of the column, but only where it fits: no title is cut for it, and no bar gets shorter or moves.
 - **Wide progress bars** are all as wide as each other in a list, as bars that differ from row to row could not be compared. In the column they are up to 200 pixels, leave half of the room above 100 to the titles, and get shorter for a long title as the usual ones do. On a line, with the text, each takes half of it, since one long step would otherwise make all of them short. On a line without it they use what the widest numbers of the list leave. No bar is wider than 400 pixels, as a longer one crosses a wide list like a rule, and its numbers end up far from the title. A row with wider numbers makes all of them shorter, and they do not grow back while the list is open. A session that begins later then does not move them each time.
@@ -769,7 +770,7 @@ How the rows are colored and how far apart they are is [one setting for all list
 
 #### The rows of all lists
 
-**File > Settings… > Appearance** has a part for every list of the program, beside the buttons for [the layouts](#session-layouts) and the pills. These are about my taste and my screen, not about what a list is for:
+**File > Settings… > Appearance** has a part for every list of the program. [The layouts](#session-layouts) and the pills have windows of their own, under **View**. These are about my taste and my screen, not about what a list is for:
 
 | Setting | Choices | At first |
 |---|---|---|
@@ -829,13 +830,15 @@ The choices that earlier versions saved are [converted](#settings-of-earlier-ver
 
 ### A line of Activity, Notifications and Hours
 
-These lists have a line for everything that happened, so each line is quiet: pills and badges on all of them hid what they said.
+Activity tells what the sessions asked, finished and brought about. *Why:* it had a line for every change of state, and "Background" and "Waiting" hid the lines that say something.
 
-- **One line for a turn.** "Working" goes away once a later entry says what became of it: "Finished after 2 min", which is how long the session worked, without the time that it was possibly stuck. So "Working" stands only where the work goes on. The [timeline](#the-timeline) has every entry.
-- **The collector sends every change**, and the UI folds them. An entry ends a spell of work only when it says itself that the session was working, so a filter or a page that leaves some out never joins two turns. The time is missing while the start of the turn is on a page that is not loaded yet.
-- **The state** is a dot in its color and a dim text at the right. Only what asks for me is in a badge: needs input, an error, possibly stuck, and among the notifications a failed check and a pull request that is blocked or ready to merge.
-- **The project** is a dim text in a column, without its owner. The machine and the account are in the title's tooltip, and have a column when the panel's settings say so (**Show the machine**, **Show the account**; the digest behind Hours has no account).
-- **One line high at every width**, and one more for a summary, or for the question or the reason of a notice. A narrow panel leaves out the last column first and the project last, then how long the turn took, and then cuts the title.
+- **It has** what the [timeline](#the-timeline) has, without starts, ends and compactions, and "Finished after 2 min": how long the session worked, without the time that it was possibly stuck. The time is missing while the start of that work is on a page that is not loaded yet.
+- **The same again is one line** when nothing else of the session is in between, on each day: "Finished 5 times", and all the steps that it finished.
+- **A question** is in a badge with the question under it, and once it is over says how long it waited, without the badge. Only what asks for me is in one: a question, an error, possibly stuck, and among the notifications a failed check and a pull request that is blocked or ready to merge.
+- **The collector sends every change**, and [the details](protocol.md#the-details-of-a-timeline) on request, and the UI folds them. A filter can leave the end of a wait or of work out, so an entry ends one only when it says itself what was before it. An older collector sends no details: then the changes of state that need me are told instead, and no steps, pull requests and tags.
+- **The project** is [its pill](pills.md), in a column at the right. The machine and the account are in the title's tooltip, and have a column when the panel's settings say so (**Show the machine**, **Show the account**; the digest behind Hours has no account). Each column is as wide as its widest pill.
+- **The time of a notification** is how long ago it came, "now", "40 min" or "3 h", for 6 hours, and then the time of day: later, several in a row would say the same. Its tooltip has the date and the time. Activity has the time of day.
+- **One line high at every width**, and one more for a summary, the steps, a question or the reason of a notice. A narrow panel leaves out the last column first and the project last, then how long the turn took, and then cuts the title.
 
 - **What is at work fades down and up.** While a session works, the color of its state's dot fades to pale and back, and so does the dot of the step it works on, in the list of steps in its details. The bar of its progress has a light band that glides along it, in the list and in its details. So has a bar of checks while one of them runs, whatever the session does: not while they only wait in a queue, nor when the last poll was over 10 minutes ago. Down and up takes 2.4 s and the band 1.8 s. Both begin together and then rest for 5 s, in which nothing is painted (`kRest` in `src/ui/rows/BusyMotion.cpp`). All dots and bars of all windows do it at the same time, so that several are as calm as one; the icon before the bar stays still, since a second dot under the state's was confusing. A bar whose numbers may be out of date does not move, nor do the bars of the context and of the usage, which show an amount and no work. Nothing turns: a turning ring distracted. The dot of a session that may be stuck, or that nothing was heard of for long, does not fade, and neither does any while the collector does not answer. Where the system is set to less motion, or **Animate sessions at work** is off in [the settings](#the-rows-of-all-lists), the dots keep their full color and the bars stay still. A step paints only the dots and bars that are in sight, 10 times a second, or 17 times where a bar moves. It takes them from the last painting of the row: to arrange a row again costs many times more than its dot. A window that nobody sees paints nothing.
 
@@ -849,33 +852,21 @@ All but the edge are backgrounds, faint enough for the text and the badges on th
 - **Group rows** have no color at first. A list can give all of them one, or another one to each. A category, a status and a state then have their own color. The other groups get the one of twelve that the fewest have, and keep it.
 - **A group's own color** is in its menu, under **Group Color**. It goes before what the list says, and shows in every list of this computer. Both kinds are in `ui/config.json`, not in the dashboard and not on the collector, so an exported dashboard has none of them.
 
-### The details beside the list
-
-With **One click shows the details beside the list**, off at first, a click on a session shows [its details](#session-details) at the right of the list, inside of the panel. The next click, or the arrow keys, show those of another session.
-
-- **To close them:** the cross over them, or Esc. The button beside it moves them to a window.
-- **A double click opens the window,** as without the setting.
-- **While [a panel with the details](#the-details-in-a-panel) goes by the list and is in sight,** they show there instead.
-- **In a panel narrower than 720 pixels** they cover the list until they are closed. They come a moment after the click there, once it cannot become a double click.
-- **Their width** is saved with the panel, as a share of it.
-- **A session has been seen** once they showed it for a second, by [the rules of the panel](#the-details-in-a-panel). A click in a list without them is no look.
-
 ### The details in a panel
 
 A panel **Session details** shows [the details](#session-details) of the session that is selected in a session list of the same dashboard. One click there is enough, and the arrow keys do it too.
 
 - **Which list:** a panel goes by all session lists of the dashboard, and shows the session that was selected last. A click on a session that is selected already counts too. **Edit Panel…** can choose one list in place of **All session lists**. Lists without a title are numbered in the order of the layout: "Sessions (1)". The choice is the ID of the list's panel, in the settings of the details panel. A copy or an import of the dashboard links the copies.
 - **Nothing selected, nothing shown:** when a list has no session selected any more, the panel goes back to the list where one was selected before that. When no list has one, it is empty. A selection ends with a click on the empty part of the list or on a group, and when the session leaves the list. While several are selected in a list, the one that was selected before them counts.
-- **The timeline:** **Edit Panel…** can leave it out with **Show the timeline**, and keep it under the other sections with **Timeline at the right when there is room**. Both are on at first, and hold for this panel alone: the details window and the details beside a list always have the timeline.
+- **The timeline:** **Edit Panel…** can leave it out with **Show the timeline**, and keep it under the other sections with **Timeline at the right when there is room**. Both are on at first, and hold for this panel alone: the details window always has the timeline.
 - **Pinned, it keeps its session,** whatever is selected in the lists. The pin is a button in its header, which stays pressed, and **Pin This Session** in the panel's menu. It holds also when the session leaves the list, and after a restart (`pinned` in the panel's settings). Unpinning shows the session that is selected then. It ends by itself only when the collector does not have the session any more. Each panel has a pin of its own, so a second one can follow the selection beside it. An exported dashboard leaves the pin out, as another collector does not know the session.
 - **The other button in its header** opens the same details in a window.
 - **A session has been seen** ([collector.md](collector.md#seen-and-unseen)) once the panel showed it for a second after I selected it: the collector is told as when its window opens, and its notices are handled too (`SelectionSeen`). Sessions that the arrow keys pass by within the second are not. Neither is one that was selected before the panel was in sight, one that is selected because the rows changed, or one with news while it stays there, as an open panel does not say that somebody looks. A click on the session that is selected already counts.
-- **They do not open beside the list too:** while a panel that goes by a list is in sight, [the list's own switch](#the-details-beside-the-list) for that waits, and details that are open beside the list close. So it is with a pinned panel, which shows another session: a click then only selects. A panel in a tab at the back, or behind a maximized list, does not count. A double click opens the window, as ever.
 - **When the chosen list is removed,** the panel goes by all the others. Undo brings the choice back.
 
 ### A click on a notification
 
-It selects the session in a session list, and brings that list to the front. It looks in the dashboard in front first, then in the dashboards in windows of their own. It never goes to another tab, so the main window keeps the dashboard that it shows. In a dashboard it goes before the others to a list that is in sight, opens the tab that the list is in, and opens the session's group when it is closed. A list with the details beside it shows them, and so does [a panel that goes by the list](#the-details-in-a-panel). When none of these lists lets the session in, its details window opens, also when a list in another tab has it. A double click on a line of the panels Activity and Notifications does the same. A click that starts the program waits up to 5 s for the sessions first.
+It selects the session in a session list, and brings that list to the front. It looks in the dashboard in front first, then in the dashboards in windows of their own. It never goes to another tab, so the main window keeps the dashboard that it shows. In a dashboard it goes before the others to a list that is in sight, opens the tab that the list is in, and opens the session's group when it is closed. [A panel that goes by the list](#the-details-in-a-panel) shows its details. When none of these lists lets the session in, its details window opens, also when a list in another tab has it. A double click on a line of the panels Activity and Notifications does the same. A click that starts the program waits up to 5 s for the sessions first.
 
 ### Session details
 
@@ -898,18 +889,18 @@ For a guessed wait it says what the guess is made from: "PreToolUse run_command 
 
 #### The timeline
 
-A list of every change of state repeated three words and never said what happened, so the timeline has a row for each turn.
+The timeline is one list, the newest first, of what happened. It leaves out what tells nothing. *Why:* first it repeated three states without end, and then it had a row for each turn that opened into them, so what mattered was a click away.
 
-- **A turn** goes from a prompt of mine until the session rests, or until my next prompt. So the answer to an approval belongs to the turn, and the answer to a question that ended a turn begins the next one. When the agent goes on by itself after a rest, that is a turn too.
-- **Its row** says how long it worked, and at the right how long it waited for me. One that goes on says what it does now and for how long. The time that it was possibly stuck, or waited only on CI, is in neither.
-- **Under it is what happened:** the newest summary, why it failed, the steps it finished, its pull requests and tags, what it asked, the notices that say more than the turn does, and that the context was compacted. The same line twice is one with a count. There are 6 lines at most; the last one then says how many are left, and has them in its tooltip.
-- **A click opens a turn** and shows each change of state with its time and how long it lasted, and each of those things, oldest first. The right and left keys and Return do it too. An outlined dot there is a guess, or something that changed no state.
+- **It has** what the session asked me, why a turn failed, that it was possibly stuck, the steps it finished, its summaries, its pull requests and tags, that the context was compacted, the notices that say something new, and each start, resume and end.
+- **It leaves out** that the session worked, went on in the background, finished or was idle: the strip of the day shows that. So are a notice of what the session says itself, and every summary but the newest one of a turn. That it needs me, or failed, is there only where no question or reason says so.
+- **A question says how long it waited** for me, at the right, once that is over. One that is followed by another waited until that one.
+- **Steps that follow one another** are one line, unless midnight or my last look is between them.
+- **A turn** goes from a prompt of mine until the session rests, or until my next prompt. It has no row; the heading of the day counts the turns, and how often they waited for me.
 - **Each day has a strip** under its heading: when the session worked, waited for me and was idle, from its first work of the day to its last. A rest of 5 minutes or more is cut out, and only its length stands there, or a gap where there is no room for that. The colors are explained above the newest day.
-- **A rest of 5 minutes or more** between two turns is a line of its own. A start, a resume and an end are lines too.
 - **You last looked here** is a line between what is new and what I have seen: all above it came after [my look before this one](protocol.md#since-i-last-looked), or after my last prompt. It is there only when there is something on both sides. It stays until the details are closed, and says no time, as the app knows how far the session had come then, not when I looked.
-- **A turn that began before the log** says that it worked, without a time. The oldest day that is loaded says nothing of how many turns it had while more of it can be loaded.
+- **The oldest day** that is loaded says nothing of how many turns it had while more of it can be loaded.
 
-The phones have the same turns ([mobile.md](mobile.md#a-session)), and the rules of all three are shared cases (`tests/cases/timeline.json`).
+The phones have the same timeline ([mobile.md](mobile.md#a-session)), and the rules of all three are shared cases (`tests/cases/timeline.json`).
 
 When the current collector does not know the session, as with a notification from before a switch, the window says so and names the collector. It does not ask the others; another collector can be chosen by hand.
 
@@ -1024,7 +1015,7 @@ An agent's app is signed in to one account. A program such as [AI Account Switch
 - **Settings > Opening Sessions > More options** changes both numbers. They are in `ui/config.json`, as `pagesKeptLoaded` and `unloadUnseenPagesAfter`, in minutes, where 0 is never.
 - **Each account has its own web folder,** so the page is signed in to the account that owns the session, whatever the browser is signed in to. The user signs in once for each account, on each computer. The page's toolbar names the account.
 - **Where they are:** `ui/web/<name>` in the app's own folder, with the cookies, the site data and the answers about the clipboard, and `cache/ui/web/<name>`, which can be deleted. The name is a hash of the agent and [the account's ID](watcher.md#accounts), as both come from other computers. Sessions without an account share one folder for each agent. The folders are readable by their owner only.
-- **Signing in:** the window of a site that signs in for another opens beside it, in the same web folder. Google refuses to sign in some accounts in an embedded browser. The code that Claude sends by email works in its place, and so does **Open in the Browser**.
+- **Signing in:** the window of a site that signs in for another opens beside it, in the same web folder. Google's sign-in pages refuse a browser that looks like Chrome and is not, so they alone are told that this is Qt WebEngine ([why](platforms.md#qt-webengine)). At Google's passkey step on macOS, the user chooses "Try another way". Google can change its check at any time. Then the code that Claude sends by email works in its place, and so does **Open in the Browser**.
 - **What a page may do:** other links open in the browser. A page never starts another program. A download asks where to save it, and is marked as one from the internet, so that the system checks it before it runs. The clipboard is asked about once for each site. The camera, the microphone, the location and notifications are refused.
 - **The toolbar shows the host of the page,** since the address came from another computer. So does the window of a sign-in, on a line of its own, where a long name is cut off at its start: its end says whose it is. A name with letters of other alphabets shows in its encoded form (`xn--…`), as some of them look like Latin ones.
 - **High Raven reads nothing of the page.** What is typed there goes to its site, as in a browser.
@@ -1052,7 +1043,7 @@ The tabs and the web folders follow [Mirante Pages](https://github.com/rrgmc/mir
 - One live connection and one copy of the sessions serve every panel. Panels filter, group and order that copy themselves, so ten panels cost the collector the same as one.
 - Activity and Notifications are loaded in pages, so their filter is applied by the collector, through the API. It is sent as one, made of the panel's, the dashboard's and the quick filters (`SessionFilter::narrowedBy()`).
 - With no collector reachable, the panels keep what they last showed, marked with its time. What would change something is disabled until it answers.
-- **Pause Updates**, in the collector button's menu and under View, is for a time without a network. The UI closes its connection, tries none, searches for no collector and asks about none, and the panels say that they are paused and since when. **Resume Updates** loads everything again, and which collectors answer is found out anew, as after a start. A pause ends with the program. No notification shows meanwhile; afterwards those of the last 10 minutes do. It is the UI's alone: the watcher goes on, and keeps the events for later.
+- **Pause Updates**, in the toolbar and under View, is for a time without a network. The UI closes its connection, tries none, searches for no collector and asks about none, and the panels say that they are paused and since when. **Resume Updates** loads everything again, and which collectors answer is found out anew, as after a start. A pause ends with the program. No notification shows meanwhile; afterwards those of the last 10 minutes do. It is the UI's alone: the watcher goes on, and keeps the events for later.
 - **Hidden panels do no work.** A panel in another tab, or on another dashboard, is brought up to date when it is shown. A session list only counts its sessions while [its tab shows the number](#the-count-on-a-tab).
 - **What the user looks at stays in its place** when sessions come, go or move, and so does the selection.
 - **A change shows when the collector tells it,** never before, so every window and every computer shows the same.
@@ -1082,7 +1073,6 @@ Each dashboard is a JSON file in the app's own folder, `ui/dashboards/<id>.json`
             "group_tab": "project=example%2Fshop", // the tab that was chosen last
             "group_icons": true, // only when on
             "group_colouring": "one", "group_colour": "#3b82f6", // or "each", without a color; only when not as at first, as all below
-            "details_beside": true, "details_share": 40, // percent of the panel's width
             "group": ["project"], "order": "needs_input" } } },
       { "type": "cell", "panel": { "id": "…", "type": "details", "settings": {
           "list": "…", // the ID of a session list's panel
@@ -1115,6 +1105,8 @@ A file that an earlier version saved is read as what it meant then. It is conver
 - **The left number on the Dock icon** gets its new standard filter when it had the old one.
 - **Groups by the state** are by the status.
 - **A session layout** chose a symbol or a label for each of the two. On the desktop, two alike become that one, and two that differ become `symbol_and_label`. The phones do not offer that, so there it is a label unless both were symbols. The title could be on a line of its own with the state before it (`below_with_state`). It is now on a line of its own. Where the status is only a label or only a circle, and no pills are at the left, it is beside the status, as the line above it would be empty at the left.
+
+**The details beside a list, after version 1.15.** A session list could show the details at its right, inside of its panel (`details_beside`), with a share of its width (`details_share`). A dashboard with such a list now has a panel **Session details** at the right of it, as wide as they were, which goes by that list. It gets none where a panel of the dashboard shows what is selected in the list already.
 
 **The text of the progress, after version 1.14.** `numbers` had no text until `progress_without_text` came. A layout on the desktop with the first and without the second reads as without text, so it looks as before.
 

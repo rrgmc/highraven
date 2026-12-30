@@ -8,8 +8,10 @@
 #include "ui/data/SessionListModel.h"
 #include "ui/rows/CountsBoard.h"
 #include "ui/rows/RowListView.h"
+#include "ui/sessions/CountsPreview.h"
 #include "ui/sessions/FilterForm.h"
 #include "ui/sessions/GroupEditor.h"
+#include "ui/sessions/LayoutPreview.h"
 #include "ui/sessions/PanelSettingsDialog.h"
 #include "ui/sessions/SessionLayoutsDialog.h"
 #include "ui/sessions/ValueChip.h"
@@ -241,6 +243,35 @@ private slots:
         QVERIFY(editor.group().isEmpty());
     }
 
+    // On a low window the choices scroll, and the preview with its layout stays where it is.
+    void previewStaysInSight()
+    {
+        QVERIFY(live->connect());
+        PanelSettingsDialog ofList(live->data(), SessionListSettings(), nullptr);
+        PanelSettingsDialog ofCounts(live->data(), SessionCountsSettings(), nullptr);
+        for (PanelSettingsDialog *dialog : {&ofList, &ofCounts}) {
+            dialog->show();
+            auto *page = dialog->findChild<QWidget *>("viewPage");
+            dialog->findChild<QTabWidget *>("pages")->setCurrentWidget(page);
+            const bool isList = dialog == &ofList;
+            QWidget *preview = isList ? static_cast<QWidget *>(page->findChild<LayoutPreview *>())
+                                      : page->findChild<CountsPreview *>();
+            QVERIFY(preview);
+            const auto *choices = page->findChild<QScrollArea *>("viewChoices");
+            dialog->resize(dialog->width(), isList ? 480 : 360);
+            QCoreApplication::processEvents();
+            QVERIFY(choices->verticalScrollBar()->maximum() > 0);
+            const QRect at(preview->mapTo(page, QPoint()), preview->size());
+            QVERIFY(page->rect().contains(at));
+            QVERIFY(at.height() >= 100);
+            if (isList) {
+                QWidget *layout = dialog->findChild<QWidget *>("layout");
+                QVERIFY(page->rect().contains(layout->mapTo(page, layout->rect().center())));
+                QVERIFY(!choices->isAncestorOf(layout));
+            }
+        }
+    }
+
     void settingsDialog()
     {
         QVERIFY(live->connect());
@@ -251,10 +282,13 @@ private slots:
         // High enough for each tab.
         dialog.show();
         for (const char *page : {"statusPage", "placePage", "viewPage", "colorsPage"}) {
-            auto *scroll = dialog.findChild<QScrollArea *>(page);
-            QVERIFY(scroll);
-            dialog.findChild<QTabWidget *>("pages")->setCurrentWidget(scroll);
+            auto *shown = dialog.findChild<QWidget *>(page);
+            QVERIFY(shown);
+            dialog.findChild<QTabWidget *>("pages")->setCurrentWidget(shown);
             QCoreApplication::processEvents();
+            const auto *scroll = qobject_cast<QScrollArea *>(shown);
+            if (!scroll)
+                scroll = shown->findChild<QScrollArea *>("viewChoices");
             QCOMPARE(scroll->verticalScrollBar()->maximum(), 0);
         }
         QVERIFY(!dialog.findChild<QWidget *>("ended")); // the filter says it
@@ -281,9 +315,11 @@ private slots:
         QVERIFY(!dialog.settings().archived);
         archived->click();
         // A switch takes a click on its text too.
-        auto *ignores = dialog.findChild<QCheckBox *>("ignoresDashboard");
-        QTest::mouseClick(ignores, Qt::LeftButton, Qt::NoModifier, QPoint(4, 4));
-        QVERIFY(ignores->isChecked());
+        auto *icons = dialog.findChild<QCheckBox *>("groupIcons");
+        const bool hadIcons = icons->isChecked();
+        QTest::mouseClick(icons, Qt::LeftButton, Qt::NoModifier, QPoint(4, 4));
+        QCOMPARE(icons->isChecked(), !hadIcons);
+        icons->setChecked(hadIcons);
         auto *order = dialog.findChild<QComboBox *>("order");
         QCOMPARE(order->currentText(), "Last activity");
         QCOMPARE(order->findText("Needs input first"), -1); // a switch, beside any order
@@ -598,8 +634,7 @@ private slots:
                 marked << !pages->tabIcon(i).isNull();
             return marked;
         };
-        QCOMPARE(names(pages),
-                 (QStringList{"Status", "Project and machine", "View", "Colors and details"}));
+        QCOMPARE(names(pages), (QStringList{"Status", "Project and machine", "View", "Colors"}));
         QCOMPARE(pages->currentIndex(), 0);
         QCOMPARE(marks(), (QList<bool>{false, true, false, false}));
         chipOf(dialog, "filterStatus", "ended")->click();

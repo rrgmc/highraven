@@ -1,0 +1,1 @@
+- sanitizers: ActivityModel and TimelineModel ask for the next page by themselves when a page brings no row. Look at tst_collectordata and tst_sessionwindows.

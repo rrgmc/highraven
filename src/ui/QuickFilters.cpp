@@ -235,7 +235,7 @@ ToolBarLook systemToolBarLook()
 }
 
 QuickFilters::QuickFilters(CollectorData &data, ToolBarLook look, QWidget *parent)
-    : QWidget(parent), m_data(data), m_look(look)
+    : QWidget(parent), m_data(data)
 {
     setObjectName(u"quickFilters"_s);
     setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
@@ -326,11 +326,9 @@ int QuickFilters::widthWith(Names names) const
     return width;
 }
 
-// Where icons go alone, what is chosen must be seen.
 QSize QuickFilters::sizeHint() const
 {
-    return {widthWith(m_look == ToolBarLook::IconsOnly ? Names::Chosen : Names::All),
-            m_clear->sizeHint().height()};
+    return {widthWith(Names::All), m_clear->sizeHint().height()};
 }
 
 QSize QuickFilters::minimumSizeHint() const
@@ -347,7 +345,7 @@ void QuickFilters::resizeEvent(QResizeEvent *event)
 void QuickFilters::fit()
 {
     Names names = Names::None;
-    if (m_look == ToolBarLook::Names && width() >= widthWith(Names::All))
+    if (width() >= widthWith(Names::All))
         names = Names::All;
     else if (width() >= widthWith(Names::Chosen))
         names = Names::Chosen;

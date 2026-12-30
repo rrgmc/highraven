@@ -25,121 +25,46 @@ public struct Spell: Hashable, Sendable {
     }
 }
 
-/// What a session did for one prompt: from there until it rests, or until my next prompt.
-public struct SessionTurn: Hashable, Sendable {
-    public var start: Instant
-    /// Nil while it goes on.
-    public var end: Instant?
-    /// As of its last change: "working" or "needs input" while it goes on.
-    public var last: Activity
-    /// While it goes on: since when it is so, and how it spends that time, which is not counted yet.
-    public var since: Instant
-    public var spent: Spent
-    public var workedSeconds = 0
-    public var waitedSeconds = 0
-    public var waits = 0
-    /// It began before the first entry, so its times say too little.
-    public var isCut = false
-    /// Oldest first, without the one that ended it. Never empty.
-    public var entries: [Activity] = []
-
-    public var goesOn: Bool { end == nil }
-
-    /// Whether opening it shows more than it says by itself.
-    public var canOpen: Bool { entries.count > 1 }
-
-    var cursor: String { entries.first?.cursor ?? "" }
-
-    mutating func count(until time: Instant) {
-        let seconds = max(0, since.seconds(to: time))
-        switch spent {
-        case .working: workedSeconds += seconds
-        case .waiting: waitedSeconds += seconds
-        case .idle, .away: break
-        }
-    }
-}
-
-/// The timeline of a session, read as turns: the same rules as src/ui/data/SessionTurns.cpp.
+/// The timeline of a session, read as turns: what it did for one prompt, from there until it rests, or until my
+/// next prompt. The same rules as src/ui/data/SessionTurns.cpp.
 struct SessionTurns {
-    enum Item {
-        case turn(SessionTurn)
-        /// Something outside of any turn: a start, an end.
-        case moment(Activity, at: Instant)
-
-        var time: Instant {
-            switch self {
-            case .turn(let turn): turn.start
-            case .moment(_, let time): time
-            }
-        }
-
-        var turn: SessionTurn? { if case .turn(let turn) = self { turn } else { nil } }
-
-        var cursor: String {
-            switch self {
-            case .turn(let turn): turn.cursor
-            case .moment(let entry, _): entry.cursor
-            }
-        }
+    struct Turn: Hashable {
+        var start: Instant
+        /// How often it waited for me.
+        var waits = 0
     }
 
     /// Oldest first.
-    private(set) var items: [Item] = []
+    private(set) var turns: [Turn] = []
+    /// The place in `turns` of each entry, newest first as they came. Nil before any turn.
+    private(set) var turnOf: [Int?] = []
     /// Oldest first, one after the other.
     private(set) var spells: [Spell] = []
-    /// The last turn, and its place.
-    private var turn: SessionTurn?
-    private var place = 0
+    /// The last turn goes on.
+    private var isOpen = false
+    private var spent = Spent.idle
 
     /// Of these entries of one session, newest first, as the collector gives them.
     init(_ entries: [Activity]) {
         for entry in entries.reversed() {
-            if let time = entry.time { read(entry, at: time) }
+            if let time = entry.time, entry.changesState || (entry.kind == .stuck && isOpen) {
+                change(entry, at: time)
+            }
+            // What is told after the end of a turn is of that turn too.
+            turnOf.append(turns.indices.last)
         }
-        keepTurn()
-    }
-
-    private var isOpen: Bool { turn?.goesOn == true }
-
-    private mutating func keepTurn() {
-        if let turn { items[place] = .turn(turn) }
-    }
-
-    private mutating func read(_ entry: Activity, at time: Instant) {
-        if entry.changesState || (entry.kind == .stuck && isOpen) {
-            change(entry, at: time)
-        } else if turn != nil {
-            turn?.entries.append(entry)  // also what is told after its end
-        } else {
-            items.append(.moment(entry, at: time))
-        }
+        turnOf.reverse()
     }
 
     private mutating func change(_ entry: Activity, at time: Instant) {
-        let isFirst = spells.isEmpty
-        let spent = Spent(after: entry)
-        if isOpen { turn?.count(until: time) }
-        spend(time, spent)
-
+        let now = Spent(after: entry)
         let goesOn = entry.kind != .end && entry.state.isInTurn
-        if isOpen && (!goesOn || entry.isMyPrompt) { turn?.end = time }
-        if goesOn {
-            if !isOpen {
-                keepTurn()
-                var new = SessionTurn(start: time, last: entry, since: time, spent: spent)
-                new.isCut = isFirst && entry.from?.isInTurn == true && !entry.isMyPrompt
-                turn = new
-                place = items.count
-                items.append(.turn(new))
-            }
-            if spent == .waiting && (turn?.entries.isEmpty == true || turn?.spent != .waiting) { turn?.waits += 1 }
-            turn?.last = entry
-            turn?.since = time
-            turn?.spent = spent
-            turn?.entries.append(entry)
-        }
-        if entry.kind == .start || entry.kind == .end { items.append(.moment(entry, at: time)) }
+        let isNew = goesOn && (!isOpen || entry.isMyPrompt)
+        if isNew { turns.append(Turn(start: time)) }
+        isOpen = goesOn
+        if goesOn && now == .waiting && (isNew || spent != .waiting) { turns[turns.count - 1].waits += 1 }
+        spent = now
+        spend(time, now)
     }
 
     private mutating func spend(_ time: Instant, _ spent: Spent) {

@@ -395,7 +395,7 @@ private slots:
     void anotherCollector()
     {
         Script shop("s1");
-        apply({shop.start(kNoon)});
+        apply({shop.start(kNoon - 1min), shop.ask(kNoon, "Merge?")});
         TestServer second(quickStream());
         choice->known.append({"two", "Laptop", second.place(), true, {}});
         data->start();
@@ -506,53 +506,59 @@ private slots:
         QList<Event> events{shop.start(kNoon - 10h), site.start(kNoon - 9h)};
         for (int i = 0; i < 130; ++i) {
             events << shop.turn(kNoon - 8h + i * 2min);
-            events << shop.turnEnd(kNoon - 8h + i * 2min + 1min);
+            // All turns of a day that only finish are one line.
+            events << shop.ask(kNoon - 8h + i * 2min + 1min, "Go on?");
         }
         apply(events);
         data->start();
         ActivityModel feed(*data);
-        QTRY_COMPARE(entriesOf(feed), 50); // of 100 entries: each turn is a line
+        QTRY_COMPARE(entriesOf(feed), 34); // of 100 entries: the questions, not the states
         QVERIFY(!feed.isComplete());
         QVERIFY(feed.rows()[0].isDay());
         QVERIFY(feed.canFetchMore({}));
         feed.fetchMore({});
-        QTRY_COMPARE(entriesOf(feed), 100);
+        QTRY_COMPARE(entriesOf(feed), 67);
 
         // Something new leaves what was loaded where it is.
         const QSignalSpy reset(&feed, &QAbstractItemModel::modelReset);
-        apply({site.turn(kNoon - 1min)});
-        QTRY_COMPARE(entriesOf(feed), 101);
+        apply({site.ask(kNoon - 1min, "Merge?")});
+        QTRY_COMPARE(entriesOf(feed), 68);
         QCOMPARE(feed.rows()[1].entry.sessionId, site.key());
         QCOMPARE(reset.size(), 0);
         while (feed.canFetchMore({})) {
             const int before = entriesOf(feed);
             feed.fetchMore({});
-            QTRY_VERIFY(entriesOf(feed) > before);
+            QTRY_VERIFY(entriesOf(feed) > before || feed.isComplete());
         }
-        QCOMPARE(entriesOf(feed), 133);
+        QCOMPARE(entriesOf(feed), 131);
         QVERIFY(feed.isComplete());
 
         SessionFilter filter;
         filter.project.include = {"example/site"};
         feed.setFilter(filter);
-        QTRY_COMPARE(entriesOf(feed), 2);
+        QTRY_COMPARE(entriesOf(feed), 1);
     }
 
-    // A timeline has a row for each turn. A page that brings only more of the oldest turn is
-    // followed by the next one, or the view would never ask for it.
+    // A page that has only changes of state is followed by the next one, or the view would never
+    // ask for it.
     void timelineInPages()
     {
         Script shop("s1");
-        QList<Event> events{shop.start(kNoon - 10h), shop.turn(kNoon - 9h)};
+        QList<Event> events{shop.start(kNoon - 10h)};
         for (int i = 0; i < 150; ++i) {
-            events << shop.ask(kNoon - 8h + i * 2min, "Go on?");
-            events << shop.tool(kNoon - 8h + i * 2min + 1min);
+            events << shop.turn(kNoon - 8h + i * 2min);
+            events << shop.turnEnd(kNoon - 8h + i * 2min + 1min);
         }
-        events << shop.turnEnd(kNoon - 2h) << shop.turn(kNoon - 1min);
+        events << shop.turn(kNoon - 2min) << shop.ask(kNoon - 1min, "Go on?");
         apply(events);
         data->start();
         TimelineModel timeline(*data, shop.key());
-        QTRY_VERIFY(timeline.rowCount() > 0);
+        const auto count = [&](ActivityKind kind) {
+            return std::ranges::count_if(timeline.rows(), [&](const TimelineRow &row) {
+                return row.kind == TimelineRow::Kind::Entry && row.entry.kind == kind;
+            });
+        };
+        QTRY_COMPARE(count(ActivityKind::Need), 1);
         QVERIFY(!timeline.loader().isComplete());
         // Midnight can be among them where this runs.
         const auto isPartial = [&timeline] {
@@ -562,31 +568,16 @@ private slots:
         timeline.fetchMore({});
         QTRY_VERIFY(timeline.loader().isComplete());
         QTRY_VERIFY(!isPartial());
+        QCOMPARE(count(ActivityKind::Start), 1);
+        QCOMPARE(count(ActivityKind::State), 0);
         int turns = 0;
-        int turnsOfDays = 0;
         int waits = 0;
         for (const TimelineRow &row : timeline.rows()) {
-            turns += row.kind == TimelineRow::Kind::Turn;
-            turnsOfDays += row.kind == TimelineRow::Kind::Day ? row.turns : 0;
-            waits += row.kind == TimelineRow::Kind::Day ? row.waits : 0;
+            turns += row.turns;
+            waits += row.waits;
         }
-        QCOMPARE(turns, 2);
-        QCOMPARE(turnsOfDays, 2);
-        QCOMPARE(waits, 150);
-
-        // It opens into its entries, and closes again.
-        const auto worked = std::ranges::find_if(timeline.rows(), [](const TimelineRow &row) {
-            return row.kind == TimelineRow::Kind::Turn && row.canOpen();
-        });
-        QVERIFY(worked != timeline.rows().end());
-        const QModelIndex index = timeline.index(int(worked - timeline.rows().begin()));
-        const int before = timeline.rowCount();
-        timeline.setOpen(index, true);
-        QVERIFY(timeline.at(index)->isOpen);
-        // Its state changed at each question and after it, and each question is an entry.
-        QVERIFY(timeline.rowCount() >= before + 1 + 150 * 3);
-        timeline.setOpen(index, false);
-        QCOMPARE(timeline.rowCount(), before);
+        QCOMPARE(turns, 151);
+        QCOMPARE(waits, 1);
     }
 
     // Only the notices, which come again after a restart of the collector with what was asked.
@@ -622,7 +613,7 @@ private slots:
         apply({shop.start(kNoon - 30min), shop.turn(kNoon - 15min), site.start(kNoon)});
         data->start();
         TimelineModel timeline(*data, shop.key());
-        QTRY_COMPARE(timeline.rowCount(), 3); // the day, the turn and the start
+        QTRY_COMPARE(timeline.rowCount(), 2); // the day and the start
         QCOMPARE(timeline.loader().days().size(), 1);
         QCOMPARE(timeline.loader().days().at(0).times.worked, 15 * 60);
         TimelineModel nobody(*data, "claude:nobody");

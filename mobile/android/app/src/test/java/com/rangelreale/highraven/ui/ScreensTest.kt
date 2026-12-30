@@ -343,8 +343,8 @@ class ScreensTest {
         val shown = session("""{"id": "claude:1", "title": "One", "state": "working"}""")
         fun entry(json: String) = Activity.fromJson(checkNotNull(jsonObjectOf(json)))
         val entries = listOf(
-            entry("""{"cursor": "2", "kind": "summary", "time": "2026-12-01T11:50:00Z", "summary": "The field is there."}"""),
-            entry("""{"cursor": "1", "kind": "summary", "time": "2026-12-01T10:50:00Z", "summary": "Nothing yet."}"""),
+            entry("""{"cursor": "2", "kind": "tag", "time": "2026-12-01T11:50:00Z", "tag": "v2.0"}"""),
+            entry("""{"cursor": "1", "kind": "tag", "time": "2026-12-01T10:50:00Z", "tag": "v1.0"}"""),
         )
         val timeline = Timeline(entries)
         fun open(look: String) = OpenSession(SessionTarget("claude:1"), Found.Here, shown, SampleBoard.now, Instant.parse(look), timeline)
@@ -442,18 +442,12 @@ class ScreensTest {
         details(full, timeline = Timeline().withNewest(SessionHistory.fromJson(history)))
         text("Add a search field").assertIsDisplayed()
         text("A check of #8 failed.").assertIsDisplayed()
-        for (part in listOf("Tasks: 1 of 2 done", "The field is there.", "1 passed, 2 failed", "Working time", "170k of 200k", "laptop", "Worked 50 s", "Asked: Which name?", "Resumed", "Show older")) {
+        for (part in listOf("Tasks: 1 of 2 done", "The field is there.", "1 passed, 2 failed", "Working time", "170k of 200k", "laptop", "Asked: Which name?", "waited 70 s", "Resumed", "Show older")) {
             scrollTo(part)
         }
         scrollTo("Pull request example/shop#8")
         text("Pull request example/shop#8").assertIsDisplayed()
-        // The turn opens into what happened in it, and closes.
         text("was working").assertDoesNotExist()
-        text("Worked 50 s").performClick()
-        scrollTo("was needs you")
-        scrollTo("Worked 50 s")
-        text("Worked 50 s").performClick()
-        text("was needs you").assertDoesNotExist()
     }
 
     /** It goes soon after the page was opened, and nothing may move then. */

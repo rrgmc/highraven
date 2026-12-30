@@ -20,7 +20,7 @@ using namespace Qt::StringLiterals;
 HoursPanel::HoursPanel(const PanelServices &services, QWidget *parent)
     : DataPanel(services, parent),
       m_model(new HoursModel(services.data, this)),
-      m_delegate(new HoursDelegate(*m_model, this))
+      m_delegate(new HoursDelegate(*m_model, services.data, this))
 {
     m_model->setActive(false); // until it is shown
     auto *view = m_view = new RowListView(m_model, m_delegate, this);

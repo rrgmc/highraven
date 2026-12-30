@@ -128,7 +128,7 @@ internal fun toneOf(entry: Activity): Tone = when (entry.kind) {
 internal fun Modifier.ground(ground: RowGround?, strength: () -> Float): Modifier {
     if (ground == null) return this
     val isDark = isSystemInDarkTheme()
-    val stripe = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDark) 0.06f else 0.04f)
+    val stripe = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDark) 0.05f else 0.04f)
     val latest = Color(0xFF06B6D4).copy(alpha = if (isDark) 0.09f else 0.06f)
     return drawBehind {
         val share = if (ground.isLatest) strength() else 0f
@@ -151,7 +151,10 @@ internal fun colorFrom(text: String): Color? =
 
 /** Behind the heading of a group, a day or an hour, as on the desktop: a little of the text's own color. */
 @Composable
-internal fun Modifier.headingBand(): Modifier = background(MaterialTheme.colorScheme.onSurface.copy(alpha = HEADING_BAND))
+internal fun Modifier.headingBand(): Modifier =
+    background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (isSystemInDarkTheme()) HEADING_BAND_DARK else HEADING_BAND))
 
-// The desktop has 4.5 %, which is hard to see on a phone's screen.
-private const val HEADING_BAND = 0.08f
+// The desktop has 4.5 %, which is hard to see on a phone's screen, and hard to tell from the shade of
+// every other session.
+private const val HEADING_BAND = 0.1f
+private const val HEADING_BAND_DARK = 0.13f

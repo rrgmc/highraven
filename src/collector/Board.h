@@ -233,9 +233,10 @@ public:
     const MachineLoads &loads() const { return m_loads; }
 
     // The entries older than the one that the cursor `before` names; empty starts at the newest.
-    // Of one kind, or of all.
+    // Of one kind, or of all; then with the details (protocol/Activity.h) only when they are asked
+    // for.
     ActivityPage activity(const QString &before, int limit, const SessionFilter &filter = {},
-                          std::optional<ActivityKind> kind = {});
+                          std::optional<ActivityKind> kind = {}, bool hasDetails = false);
     // With the details of its timeline (protocol/Activity.h) only when they are asked for.
     SessionHistory history(const QString &sessionId, const QString &before, int limit,
                            bool hasDetails = false);

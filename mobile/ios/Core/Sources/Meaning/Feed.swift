@@ -48,7 +48,12 @@ public struct FeedQuery: Hashable, Sendable {
     public var parameters: [String: String] {
         var parameters: [String: String] = [:]
         if filter != SessionFilter() { parameters["filter"] = filter.json().jsonText }
-        if onlyNotices { parameters["kind"] = ActivityKind.notice.rawValue }
+        if onlyNotices {
+            parameters["kind"] = ActivityKind.notice.rawValue
+        } else {
+            // An older collector does not know it, and leaves the details out.
+            parameters["details"] = "1"
+        }
         return parameters
     }
 }
@@ -93,30 +98,99 @@ public struct Feed: Hashable, Sendable {
             logStart: page.logStart ?? logStart)
     }
 
+    /// What the sessions asked, finished and brought about.
     public func rows(in zone: TimeZone) -> [Row] {
-        let turns = turns(of: entries)
+        let telling = entries.telling
+        let worked = workedBefore(entries)
         var rows: [Row] = []
         var headings = DayHeadings(zone: zone)
-        for (entry, turn) in zip(entries, turns) {
-            if turn.isOver { continue }
+        // Of each session, the row of what it did next.
+        var newer: [String: Int] = [:]
+        for (at, entry) in entries.enumerated() where entry.isInFeed(telling[at]) {
+            // The same again, with nothing else of the session in between, is one row on each day.
+            if let next = newer[entry.sessionId], case .entry(var line) = rows[next],
+                LocalDate(line.entry.time.orOldest, in: zone) == LocalDate(entry.time.orOldest, in: zone),
+                line.takes(entry)
+            {
+                rows[next] = .entry(line)
+                continue
+            }
             if let (day, key) = headings.heading(before: entry) { rows.append(.day(day, key: key)) }
-            rows.append(.entry(entry, worked: turn.worked))
+            newer[entry.sessionId] = rows.count
+            rows.append(
+                .entry(Line(entry: entry, worked: entry.isFinish ? worked[at] : nil, waited: telling[at].waited)))
         }
         return rows
     }
 
+    /// Every entry, for the notifications.
+    public func notices(in zone: TimeZone) -> [Row] {
+        var headings = DayHeadings(zone: zone)
+        return entries.flatMap { entry -> [Row] in
+            let heading = headings.heading(before: entry).map { Row.day($0, key: $1) }
+            return (heading.map { [$0] } ?? []) + [.entry(Line(entry: entry))]
+        }
+    }
+
+    /// What happened, once or several times.
+    public struct Line: Hashable, Sendable {
+        /// The newest one. Steps that were finished one after the other are all in it.
+        public private(set) var entry: Activity
+        /// How many seconds the session had worked until this ended that. Nil when that is not known.
+        public private(set) var worked: Int?
+        /// Of a question: how many seconds until it was answered. Nil when that is not known, or not over.
+        public private(set) var waited: Int?
+        public private(set) var times = 1
+
+        public init(entry: Activity, worked: Int? = nil, waited: Int? = nil) {
+            self.entry = entry
+            self.worked = worked
+            self.waited = waited
+        }
+
+        /// What asks for me. Only this is in a badge, so that it stands out. A question that is over asks no more.
+        public var isForMe: Bool {
+            guard waited == nil else { return false }
+            return switch entry.kind {
+            case .stuck, .need: true
+            case .state: entry.state == .needsInput || entry.state == .error
+            default: false
+            }
+        }
+
+        /// Whether the older entry is the same again, and is in this line now.
+        fileprivate mutating func takes(_ older: Activity) -> Bool {
+            if entry.isFinish && older.isFinish {
+                times += 1
+            } else if entry.kind == .steps && older.kind == .steps {
+                entry.steps = older.steps + entry.steps
+            } else {
+                return false
+            }
+            return true
+        }
+    }
+
     public enum Row: Hashable, Sendable, Identifiable {
         case day(LocalDate, key: String)
-        /// With how many seconds the session had worked until this ended that. Nil when that is not known.
-        case entry(Activity, worked: Int?)
+        case entry(Line)
 
         /// The same for as long as the row stands for the same thing, and no other row has it.
         public var id: String {
             switch self {
             case .day(_, let key): key
-            case .entry(let entry, _): "e:" + entry.cursor
+            case .entry(let line): "e:" + line.entry.cursor
             }
         }
+    }
+}
+
+extension Activity {
+    fileprivate var isFinish: Bool { kind == .state && state == .finished }
+
+    /// That a session opened or closed says nothing of its work.
+    fileprivate func isInFeed(_ telling: Telling) -> Bool {
+        isFinish || (telling.isTold && kind != .start && kind != .end && kind != .compact)
     }
 }
 
@@ -151,25 +225,16 @@ extension [Activity] {
     }
 }
 
-private struct Turn {
-    /// A later entry says how this spell of work went on.
-    var isOver = false
-    /// Of the spell that this entry ended.
-    var worked: Int?
-}
-
-/// For each entry how it belongs to its session's spells of work, as on the desktop. A filter can
-/// leave entries out, so one ends a spell only when it says itself that the session was working.
-private func turns(of entries: [Activity]) -> [Turn] {
+/// For each entry, newest first, how many seconds the session had worked until this entry ended that. A filter can
+/// leave entries out, so one ends a spell of work only when it says itself that the session was working.
+private func workedBefore(_ entries: [Activity]) -> [Int?] {
     struct Spell {
-        /// Its newest "working" entry.
-        var last: Int
         var since: Instant
         /// Silence is no work.
         var stuckAt: Instant?
     }
 
-    var turns = Array(repeating: Turn(), count: entries.count)
+    var worked = [Int?](repeating: nil, count: entries.count)
     var spells: [String: Spell] = [:]
     for (at, entry) in entries.enumerated().reversed() {
         let time = entry.time.orOldest
@@ -177,25 +242,18 @@ private func turns(of entries: [Activity]) -> [Turn] {
         guard entry.changesState else { continue }
 
         var spell = entry.kind == .end || entry.from == .working ? spells[entry.sessionId] : nil
-        if let last = spell?.last { turns[last].isOver = true }
         if let stuckAt = spell?.stuckAt {
             spell?.since.milliseconds += time.milliseconds - stuckAt.milliseconds
             spell?.stuckAt = nil
         }
         if entry.kind == .state && entry.state == .working {
-            spell?.last = at
-            spells[entry.sessionId] = spell ?? Spell(last: at, since: time)
+            spells[entry.sessionId] = spell ?? Spell(since: time)
         } else {
-            turns[at].worked = spell?.since.seconds(to: time)
+            worked[at] = spell?.since.seconds(to: time)
             spells[entry.sessionId] = nil
         }
     }
-    return turns
-}
-
-extension Activity {
-    /// What asks for me. Only this is in a badge, so that it stands out.
-    public var isForMe: Bool { kind == .stuck || (kind == .state && (state == .needsInput || state == .error)) }
+    return worked
 }
 
 extension Notice {

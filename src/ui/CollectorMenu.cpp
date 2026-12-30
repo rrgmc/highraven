@@ -119,7 +119,7 @@ void CollectorMenu::showMenu(const SharedMenu &menu)
     for (const QString &line : menu.lines)
         showLine(line);
     addSeparator();
-    // Lines between what opens a window, the switches and the stop, as in the icon's menu.
+    // Lines around the switches, as in the icon's menu.
     bool inSwitches = false;
     for (const SharedMenu::Entry &entry : menu.entries) {
         if (entry.on.has_value() != inSwitches) {

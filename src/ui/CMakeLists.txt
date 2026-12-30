@@ -99,6 +99,7 @@ highraven_add_library(highraven_ui
     sessions/ComputersSettingsDialog.cpp sessions/ComputersSettingsDialog.h
     sessions/CountsPreview.cpp sessions/CountsPreview.h
     sessions/FilterAround.cpp sessions/FilterAround.h
+    sessions/FilterBand.cpp sessions/FilterBand.h
     sessions/FilterDialog.cpp sessions/FilterDialog.h
     sessions/FilterForm.cpp sessions/FilterForm.h
     sessions/GroupEditor.cpp sessions/GroupEditor.h
@@ -117,7 +118,6 @@ highraven_add_library(highraven_ui
     sessions/SessionDetails.cpp sessions/SessionDetails.h
     sessions/SessionLayoutDialog.cpp sessions/SessionLayoutDialog.h
     sessions/SessionLayoutsDialog.cpp sessions/SessionLayoutsDialog.h
-    sessions/SessionSide.cpp sessions/SessionSide.h
     sessions/SessionView.cpp sessions/SessionView.h
     sessions/SessionWindows.cpp sessions/SessionWindows.h
     sessions/TerminalShower.cpp sessions/TerminalShower.h

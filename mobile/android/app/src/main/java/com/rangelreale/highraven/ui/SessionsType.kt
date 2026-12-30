@@ -43,7 +43,7 @@ internal class SessionsType(private val board: Board) : ViewType {
     override val about = R.string.type_sessions_about
     override val formTitle = R.string.form_sessions
 
-    override fun newSettings(): JsonObject = SessionListSettings().toJson()
+    override fun newSettings(): JsonObject = SessionListSettings.ofNewView().toJson()
 
     @Composable
     override fun Content(shown: ShownView) {

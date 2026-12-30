@@ -29,25 +29,25 @@ class PlainSettingsDialog : public QDialog
 
 public:
     // `hint` says how the filter is used. Without a look there is no title or color to set, as for
-    // a panel that is on no dashboard.
+    // a panel that is on no dashboard. `aboutDashboard` says what the dashboard's filter does here.
     PlainSettingsDialog(const CollectorData &collector, const SessionFilter &filter,
-                        QWidget *parent, const std::optional<PanelLook> &look,
-                        const FilterAround &around, const QString &hint);
+                        bool usesDashboardFilter, QWidget *parent,
+                        const std::optional<PanelLook> &look, const FilterAround &around,
+                        const QString &hint, const QString &aboutDashboard);
 
     std::optional<PanelLook> look() const;
 
 protected:
-    // What the subclass has goes in in this order, once each: the rows of the form, the switch
-    // about the dashboard's filter, the hint, the fields of the filter, and then finish().
+    // What the subclass has goes in in this order, once each: the rows of the form, the hint with
+    // the dashboard's filter, the fields of the filter, and then finish().
     CardForm *form() const { return m_form; }
     QCheckBox *addSwitch(const QString &text, const QString &name, bool isOn);
-    void addDashboardSwitch(bool usesDashboardFilter, const QString &toolTip);
     void addHint();
     void addFilter(const QString &heading, SessionFilter::Field SessionFilter::*field);
     void finish();
 
     void writeTo(SessionFilter &filter) const;
-    bool usesDashboardFilter() const;
+    bool usesDashboardFilter() const { return m_around->usesDashboard(); }
     QString filterFrom() const { return m_around->chosen(); }
 
 private:
@@ -58,7 +58,6 @@ private:
     PanelLookForm *m_look = nullptr;
     CardForm *m_form = nullptr;
     FilterAroundParts *const m_around;
-    QCheckBox *m_ignoresDashboard = nullptr;
     std::vector<FilterForm *> m_filters;
 };
 

@@ -152,14 +152,12 @@ struct SessionListSettings {
     // How its sessions look: the ID of a layout (SessionLayouts), or empty for the default one.
     QString layout;
     // Written only when they are not as here: {"group_icons": true, "group_colouring": "one",
-    // "group_colour": "#3b82f6", "details_beside": true}.
+    // "group_colour": "#3b82f6"}.
     // Whether the header of a project, a machine, an account or an agent has the icon of its pill.
     bool groupIcons = false;
     GroupColoring groupColoring = GroupColoring::None;
-    QString groupColor;         // with One
-    bool detailsBeside = false; // a click on a session shows its details at the right of the list
-    int detailsShare = 50;      // how much of the width they have there, in percent
-    bool archived = false;      // whether they show
+    QString groupColor;    // with One
+    bool archived = false; // whether they show
     // Then only they do, beside those with the statuses that the filter asks for: {"archived":
     // true, "archived_only": true}.
     bool onlyArchived = false;
@@ -179,6 +177,9 @@ struct SessionListSettings {
     // it already.
     bool marksLatest() const { return order != SessionOrder::LastActivity; }
 
+    // Those of a new list: what I am done with goes last or is left out, and the favorites go
+    // first. A saved list without these keys has them off, so they are no defaults of the fields.
+    static SessionListSettings ofNewList();
     static SessionListSettings fromJson(const QJsonObject &json);
     QJsonObject toJson() const;
 

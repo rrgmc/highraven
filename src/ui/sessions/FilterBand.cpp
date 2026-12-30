@@ -1,0 +1,175 @@
+#include "ui/sessions/FilterBand.h"
+
+#include "dialogs/Card.h"
+#include "dialogs/Colors.h"
+#include "dialogs/PlainText.h"
+#include "dialogs/SwitchBox.h"
+#include "ui/rows/RowDrawing.h"
+#include "ui/style/Icons.h"
+
+#include <QPainter>
+#include <QSignalBlocker>
+
+#include <algorithm>
+
+namespace highraven
+{
+
+using namespace Qt::StringLiterals;
+
+namespace
+{
+
+constexpr int kPadding = 10;
+constexpr int kIcon = 16;
+constexpr int kGap = 6;
+constexpr int kSwitch = 40;
+constexpr int kChipPadding = 7;
+constexpr int kWidestChip = 180;
+
+} // namespace
+
+FilterBand::FilterBand(QWidget *parent) : QWidget(parent)
+{
+    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+}
+
+void FilterBand::setFilter(const QString &name, const QList<texts::FilterPart> &parts)
+{
+    m_name = name;
+    m_parts = parts;
+    describe();
+    update();
+}
+
+void FilterBand::addSwitch(const QString &name, const QString &toolTip)
+{
+    m_switch = new SwitchBox(QString(), this);
+    m_switch->setObjectName(name);
+    m_switch->setAccessibleName(tr("Use the dashboard's filter"));
+    m_switch->setToolTip(toolTip);
+    m_switch->setChecked(m_isOn);
+    connect(m_switch, &QCheckBox::toggled, this, [this](bool isOn) {
+        setOn(isOn);
+        emit toggled(isOn);
+    });
+}
+
+void FilterBand::setOn(bool isOn)
+{
+    m_isOn = isOn;
+    if (m_switch) {
+        const QSignalBlocker quiet(m_switch);
+        m_switch->setChecked(isOn);
+        m_switch->update();
+    }
+    describe();
+    update();
+}
+
+void FilterBand::setSwitchEnabled(bool isEnabled)
+{
+    if (m_switch)
+        m_switch->setEnabled(isEnabled);
+}
+
+void FilterBand::describe()
+{
+    const QString all = tr("%1: %2").arg(m_name, texts::joined(m_parts));
+    const QString text = m_isOn ? all : tr("%1 (not used here)").arg(all);
+    setAccessibleName(text);
+    setToolTip(dialogs::plainToolTip(text));
+}
+
+QSize FilterBand::sizeHint() const
+{
+    return {320, std::max(fontMetrics().height() + 16, 32)};
+}
+
+QSize FilterBand::minimumSizeHint() const
+{
+    return {160, sizeHint().height()};
+}
+
+void FilterBand::resizeEvent(QResizeEvent *event)
+{
+    QWidget::resizeEvent(event);
+    if (m_switch) {
+        const int high = m_switch->sizeHint().height();
+        m_switch->setGeometry(width() - kPadding - kSwitch, (height() - high) / 2, kSwitch, high);
+    }
+}
+
+void FilterBand::paintEvent(QPaintEvent * /*event*/)
+{
+    const QColor surface = Card::fillOf(palette());
+    const QColor ink = palette().color(QPalette::Active, QPalette::WindowText);
+    const QColor accent = palette().color(QPalette::Active, QPalette::Accent);
+    const RowStyle style(font(), palette());
+    QPainter painter(this);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(m_isOn ? colors::mix(surface, accent, 0.5) : colors::mix(surface, ink, 0.14));
+    const QColor fill = m_isOn ? colors::mix(surface, accent, 0.14) : surface;
+    painter.setBrush(fill);
+    painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 7, 7);
+
+    int x = kPadding;
+    painter.setOpacity(m_isOn ? 1 : 0.5);
+    icons::icon(icons::Icon::FilterOn)
+        .paint(&painter, QRect(x, (height() - kIcon) / 2, kIcon, kIcon));
+    painter.setOpacity(1);
+    x += kIcon + kGap;
+    const int end = width() - kPadding - (m_switch ? kSwitch + kGap : 0);
+
+    QFont bold = font();
+    bold.setWeight(QFont::DemiBold);
+    painter.setFont(bold);
+    painter.setPen(m_isOn ? ink : colors::mix(surface, ink, 0.55));
+    // At most half, so that the values have room beside the name of a panel.
+    const QFontMetrics boldMetrics(bold);
+    const QString name = boldMetrics.elidedText(m_name, Qt::ElideRight, (end - x) / 2);
+    painter.drawText(QRect(x, 0, end - x, height()), Qt::AlignVCenter | Qt::TextSingleLine, name);
+    x += boldMetrics.horizontalAdvance(name) + kGap + 2;
+
+    painter.setFont(font());
+    const QFontMetrics metrics = fontMetrics();
+    const int high = metrics.height() + 4;
+    const auto widthOf = [&](const QString &text) {
+        return std::min(metrics.horizontalAdvance(text) + 2 * kChipPadding, kWidestChip);
+    };
+    const auto more = [](qsizetype count) { return u"+%1"_s.arg(count); };
+    for (qsizetype i = 0; i < m_parts.size(); ++i) {
+        const texts::FilterPart &part = m_parts.at(i);
+        const qsizetype after = m_parts.size() - i - 1;
+        int wide = widthOf(part.text);
+        // The number of those that have no room needs some itself.
+        const int room = end - x - (after > 0 ? kGap + widthOf(more(after)) : 0);
+        if (wide > room) {
+            if (i > 0 || room < 40) {
+                painter.setPen(colors::mix(surface, ink, m_isOn ? 0.75 : 0.5));
+                painter.drawText(QRect(x, 0, end - x, height()),
+                                 Qt::AlignVCenter | Qt::TextSingleLine, more(after + 1));
+                break;
+            }
+            wide = room;
+        }
+        const QRectF chip =
+            QRectF(x, (height() - high) / 2.0, wide, high).adjusted(0.5, 0, -0.5, 0);
+        const QColor tone = part.isLeftOut ? rowcolors::bad : rowcolors::busy;
+        painter.setPen(m_isOn ? colors::mix(surface, tone, 0.55) : colors::mix(surface, ink, 0.2));
+        painter.setBrush(m_isOn ? colors::mix(surface, tone, 0.13) : QColor(Qt::transparent));
+        painter.drawRoundedRect(chip, chip.height() / 2, chip.height() / 2);
+        QFont text = font();
+        text.setStrikeOut(part.isLeftOut);
+        painter.setFont(text);
+        painter.setPen(m_isOn ? style.inked(tone) : colors::mix(surface, ink, 0.5));
+        painter.drawText(
+            chip.adjusted(kChipPadding, 0, -kChipPadding + 1, 0),
+            Qt::AlignVCenter | Qt::TextSingleLine,
+            metrics.elidedText(part.text, Qt::ElideMiddle, wide - 2 * kChipPadding + 1));
+        painter.setFont(font());
+        x += wide + kGap;
+    }
+}
+
+} // namespace highraven

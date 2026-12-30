@@ -15,7 +15,7 @@ ctest --preset macos
 
 With [go-task](https://taskfile.dev), `task test` does all of it, and `task run` starts a test copy that keeps its files in the build folder. `task linux` builds and tests in a Linux container for the computer's own processor, and `task linux-package` makes the Linux archives in one.
 
-When Claude Code sessions build in several worktrees at once, they can take turns: `/personal-rules:build-queue on`, a command of the plugin [personal-rules](https://github.com/RangelReale/personal-ai-rules), turns that on for your computer. The commands that wait are listed in `.github/personal-rules.yml`. There, one worktree at a time also tests and merges, so that no session tests again after the merge of another one, and `build-queue --report` says how long the commands waited and ran.
+When Claude Code sessions build in several worktrees at once, they can take turns: `/personal-rules:build-queue on`, a command of the plugin [personal-rules](https://github.com/RangelReale/personal-ai-rules), turns that on for your computer. The commands that wait are listed in `.github/personal-rules.yml`. There, one worktree at a time also tests and merges, so that no session tests again after the merge of another one. The next in line can already test on top of the work that merges before it. `build-queue --report` says how long the commands waited and ran.
 
 On macOS, `brew install ccache` makes builds in a new worktree or build folder much faster: when it is there, it is used by itself.
 
@@ -86,6 +86,8 @@ cmake --build --preset windows --target highraven_pictures
 ```
 
 To draw only some of them, name the parts after the folder, such as `sessions` or `window-colors`. Run without a folder, it lists them.
+
+On a Mac, run it without `QT_QPA_PLATFORM`, on a screen with twice the pixels, so that they have the look and the size of those that are there.
 
 Then copy these from that folder to `docs/images`:
 

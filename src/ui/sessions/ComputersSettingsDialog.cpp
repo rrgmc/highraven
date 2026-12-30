@@ -10,13 +10,12 @@ ComputersSettingsDialog::ComputersSettingsDialog(const CollectorData &collector,
                                                  const std::optional<PanelLook> &look,
                                                  const FilterAround &around)
     : PlainSettingsDialog(
-          collector, settings.filter, parent, look, around,
-          tr("Click a machine to show only that one. Click it again to leave it out.")),
+          collector, settings.filter, settings.usesDashboardFilter, parent, look, around,
+          tr("Click a machine to show only that one. Click it again to leave it out."),
+          tr("Whether the dashboard's filter counts in this panel. Only its machines do here.")),
       m_settings(settings)
 {
     setObjectName(u"computersSettingsDialog"_s);
-    addDashboardSwitch(settings.usesDashboardFilter,
-                       tr("Only the machines of that filter count here."));
     addHint();
     addFilter(tr("Machine"), &SessionFilter::machine);
     finish();

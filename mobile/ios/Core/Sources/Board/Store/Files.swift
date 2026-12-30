@@ -50,6 +50,8 @@ struct KeptFile {
 
     init(_ url: URL) { self.url = url }
 
+    var exists: Bool { FileManager.default.fileExists(atPath: url.path) }
+
     /// Nil when it is not there, or of no use here. `version` is the newest one that is known here.
     mutating func read(version: Int, isUsable: (JSONObject) -> Bool) -> JSONObject? {
         switch StoredText(url) {

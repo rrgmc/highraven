@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
@@ -99,16 +100,14 @@ internal fun AttentionMarks(session: Session, look: SessionLook, now: Instant) {
     }
 }
 
-/** On the page of a session: what its row has as icons, in words, and the way to change it. */
+/** On the page of a session: what its row has as icons, in words. The page's menu changes it. */
 @Composable
-internal fun AttentionOnPage(session: Session, canChange: Boolean, now: Instant) {
+internal fun AttentionOnPage(session: Session, now: Instant) {
     val choices = LocalAttention.current
-    val menu = LocalSessionMenu.current.takeIf { canChange && !choices.isEmpty }
-    if (menu == null && session.attention == null && session.switches.isEmpty()) return
+    if (session.attention == null && session.switches.isEmpty()) return
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         session.attention?.let { InWords(choices.levelOf(it), Texts.attention(choices, it, now)) }
         for (id in session.switches) InWords(choices.switchOf(id), Texts.switchName(choices, id))
-        if (menu != null) QuietButton(stringResource(R.string.attention_choose)) { menu.openAttention(session) }
     }
 }
 
@@ -157,7 +156,7 @@ internal fun AttentionPart(session: Session, isEnabled: Boolean, onSame: () -> U
             stringResource(R.string.attention_note),
             session.attention?.note.orEmpty().ifEmpty { stringResource(R.string.attention_note_text) },
             isEnabled && session.attention != null,
-            onNote,
+            onClick = onNote,
         )
     }
     if (choices.levels.isNotEmpty() && choices.switches.isNotEmpty()) {
@@ -179,15 +178,16 @@ internal fun SwitchItems(session: Session, isEnabled: Boolean, onChange: (Sessio
                 .alpha(if (isEnabled) 1f else DISABLED)
                 .heightIn(min = 56.dp)
                 .padding(horizontal = 24.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Checkbox(isOn, onCheckedChange = null)
-            ChoiceIcon(choice, MaterialTheme.colorScheme.onSurfaceVariant, size = 20.sp)
+            // In line with the other entries of the menu.
+            Box(Modifier.widthIn(min = 24.dp), Alignment.Center) { ChoiceIcon(choice, MaterialTheme.colorScheme.onSurfaceVariant, size = 20.sp) }
             Column(Modifier.weight(1f)) {
                 Text(Texts.switchName(choices, choice.id), style = MaterialTheme.typography.bodyLarge)
                 if (choice.about.isNotEmpty()) SmallText(choice.about, maxLines = Int.MAX_VALUE)
             }
+            Checkbox(isOn, onCheckedChange = null)
         }
     }
 }

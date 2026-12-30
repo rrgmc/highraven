@@ -418,7 +418,7 @@ void ApiTest::pagesHistoryAndActivity()
     QCOMPARE(server.get(u"/sessions/claude:s1/history"_s).json.value("days"_L1).toArray().size(),
              1);
 
-    // The details are only for who asks for them, and never in the feed.
+    // The details are only for who asks for them.
     server.board->apply({s.ask(kNoon - 30s, u"Merge?"_s)});
     const auto needs = [&server](const QString &path) {
         const QJsonArray entries = server.get(path).json.value("entries"_L1).toArray();
@@ -430,6 +430,8 @@ void ApiTest::pagesHistoryAndActivity()
     QCOMPARE(needs(u"/sessions/claude:s1/history?details=1"_s), 1);
     QCOMPARE(needs(u"/sessions/claude:s1/history"_s), 0);
     QCOMPARE(needs(u"/activity"_s), 0);
+    QCOMPARE(needs(u"/activity?details=1"_s), 1);
+    QCOMPARE(needs(u"/activity?details=1&kind=notice"_s), 0);
 }
 
 void ApiTest::filters()

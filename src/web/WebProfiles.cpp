@@ -4,6 +4,7 @@
 #include "web/AccessibilityGuard.h"
 #include "web/ChromeFolders.h"
 #include "web/DownloadMark.h"
+#include "web/EngineIdentity.h"
 #include "web/WorkingFolder.h"
 
 #include <QCryptographicHash>
@@ -113,7 +114,8 @@ QWebEngineProfile *WebProfiles::profile(const QString &agent, const QString &acc
             *error = tr("The web folder %1 cannot be used").arg(QDir::toNativeSeparators(folder));
         return nullptr;
     }
-    profile->setHttpUserAgent(plainUserAgent(profile->httpUserAgent()));
+    const QString engineAgent = profile->httpUserAgent();
+    setEngineIdentity(profile, engineAgent, plainUserAgent(engineAgent));
     // A failed load shows our own message.
     profile->settings()->setAttribute(QWebEngineSettings::ErrorPageEnabled, false);
     profile->settings()->setAttribute(QWebEngineSettings::NavigateOnDropEnabled, false);

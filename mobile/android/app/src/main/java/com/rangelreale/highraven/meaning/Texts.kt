@@ -1,5 +1,6 @@
 package com.rangelreale.highraven.meaning
 
+import com.rangelreale.highraven.notices.NoticeText
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -151,19 +152,8 @@ object Texts {
         return "Pull request $repo${pullNumber(url)}"
     }
 
-    /** What a turn does or did: "Working for 5 min", "Worked 35 s". */
-    fun turn(turn: SessionTurn, now: Instant): String {
-        // What came before its first entry is not known.
-        if (!turn.goesOn) return if (turn.isCut) "Worked" else "Worked ${silence(turn.worked)}"
-        if (turn.last.kind == ActivityKind.Stuck) return "Possibly stuck"
-        val seconds = Duration.between(turn.since, now).seconds
-        return if (seconds < MINUTE) state(turn.last) else "${state(turn.last)} for ${duration(seconds)}"
-    }
-
-    /** "waited 26 s". Empty when it did not. */
-    fun waited(turn: SessionTurn): String = if (turn.waited > 0) "waited ${silence(turn.waited)}" else ""
-
-    fun idleFor(seconds: Long): String = "Idle for ${duration(seconds)}"
+    /** "waited 26 s" */
+    fun waited(seconds: Long): String = "waited ${silence(seconds)}"
 
     /** "2 turns, waited for you once". Empty without any. */
     fun turnsOfDay(turns: Int, waits: Int): String {
@@ -175,10 +165,6 @@ object Texts {
             else -> "$text, waited for you $waits times"
         }
     }
-
-    fun times(text: String, count: Int): String = "$text ($count times)"
-
-    fun more(count: Int): String = "and $count more"
 
     /** Of a change of state, what there is to say besides the two states: "waits on CI". Mostly empty. */
     fun activityReason(entry: Activity): String = when (entry.detail) {
@@ -200,17 +186,26 @@ object Texts {
         }
     }
 
-    /** The state of a line of the activity: "Idle after 2 min", or what happened when that is no change of state. */
+    /** What a line of the activity says beside its title: "Finished after 2 min". */
     fun feed(row: Feed.Row.Entry, zone: ZoneId): String {
         val entry = row.entry
-        if (entry.kind != ActivityKind.State) return activity(entry, zone)
-        val state = state(entry)
-        if (entry.isForMe) return state
-        val reason = activityReason(entry)
-        return when {
-            reason.isNotEmpty() -> "$state: $reason"
-            row.worked != null -> "$state after ${silence(row.worked)}"
-            else -> state
+        val isWait = entry.kind == ActivityKind.Need || entry.kind == ActivityKind.State
+        if (isWait && row.waited != null) return "Waited ${silence(row.waited)}"
+        return when (entry.kind) {
+            ActivityKind.Need -> when {
+                entry.failure != null -> state(SessionState.Error)
+                entry.isInferred -> state(entry)
+                entry.reason == Needs.APPROVAL -> NEEDS_APPROVAL
+                else -> state(SessionState.NeedsInput)
+            }
+            ActivityKind.Steps -> if (entry.steps.size == 1) "Finished a step" else "Finished ${entry.steps.size} steps"
+            ActivityKind.Notice -> NoticeText.state(entry.detail, entry.reason)
+            ActivityKind.State -> when {
+                row.times > 1 -> "Finished ${row.times} times"
+                row.worked != null -> "${state(entry)} after ${silence(row.worked)}"
+                else -> state(entry)
+            }
+            else -> activity(entry, zone)
         }
     }
 
@@ -223,7 +218,7 @@ object Texts {
         if (session.state == SessionState.Error) session.failure?.let { failure(it, now, zone) }.orEmpty() else ""
 
     /** "5-hour limit, resets at 07:00", and "5-hour limit, over since 07:00" afterwards. */
-    private fun failure(failure: Failure, now: Instant, zone: ZoneId): String = when (failure.reason) {
+    fun failure(failure: Failure, now: Instant, zone: ZoneId): String = when (failure.reason) {
         Failure.LIMIT -> limit(failure, now, zone)
         "too_many" -> "Too many requests at once"
         "sign_in" -> "Its sign-in does not work"
@@ -322,6 +317,13 @@ object Texts {
             else -> "${seconds / DAY} d"
         }
     }
+
+    /**
+     * When a notice came: how long ago, and from 6 hours on the time of day, since several in a row would say
+     * the same then.
+     */
+    fun noticeTime(then: Instant?, now: Instant, zone: ZoneId): String =
+        if (then == null || Duration.between(then, now) < Duration.ofHours(6)) age(then, now) else clock(then, zone)
 
     /** "0 min", "45 min", "1 h 5 min" */
     fun duration(seconds: Long): String {

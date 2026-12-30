@@ -184,7 +184,7 @@ import os
                 ]
             ])
         #expect(await board.feed(of: collector.fingerprint, FeedQuery(), before: "", limit: 9)?.entries.count == 1)
-        #expect(collector.queries["/activity"]?.last == ["limit": "9"])
+        #expect(collector.queries["/activity"]?.last == ["limit": "9", "details": "1"])
         #expect(await board.feed(of: fingerprint("9"), FeedQuery(), before: "", limit: 9) == nil, "another one's")
 
         var news = board.activity().makeAsyncIterator()

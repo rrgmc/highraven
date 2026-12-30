@@ -74,8 +74,8 @@
       "name": "the rows, when nothing is said",
       "input": {"rule": "rows", "rows": {}},
       "expected": {
-        "shown": {"highlight": "off", "spacing": "tight", "stripes": false, "edges": true},
-        "written": {"highlight": "off", "spacing": "tight", "stripes": false, "edges": true}
+        "shown": {"highlight": "off", "spacing": "tight", "stripes": true, "edges": true},
+        "written": {"highlight": "off", "spacing": "tight", "stripes": true, "edges": true}
       }
     },
     {"name": "Full", "input": {"rule": "built_in", "id": "full"}, "expected": {"name": "Full", "choices": {}}},

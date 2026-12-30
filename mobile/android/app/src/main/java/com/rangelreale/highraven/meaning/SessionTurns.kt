@@ -1,6 +1,5 @@
 package com.rangelreale.highraven.meaning
 
-import java.time.Duration
 import java.time.Instant
 
 /** How a session spends its time, as its timeline shows it. */
@@ -28,116 +27,58 @@ data class Spell(
     val spent: Spent,
 )
 
-/** What a session did for one prompt: from there until it rests, or until my next prompt. */
-data class SessionTurn(
-    val start: Instant,
-    /** Null while it goes on. */
-    val end: Instant? = null,
-    /** As of its last change: "working" or "needs input" while it goes on. */
-    val last: Activity,
-    /** While it goes on: since when it is so, and how it spends that time, which is not counted yet. */
-    val since: Instant,
-    val spent: Spent,
-    val worked: Long = 0,
-    val waited: Long = 0,
-    val waits: Int = 0,
-    /** It began before the first entry, so its times say too little. */
-    val isCut: Boolean = false,
-    /** Oldest first, without the one that ended it. */
-    val entries: List<Activity> = emptyList(),
-) {
-    val goesOn: Boolean get() = end == null
-
-    /** Whether opening it shows more than it says by itself. */
-    val canOpen: Boolean get() = entries.size > 1
-}
-
 /** The timeline of a session, read as turns: the same rules as src/ui/data/SessionTurns.cpp. */
 data class SessionTurns(
     /** Oldest first. */
-    val items: List<Item>,
+    val turns: List<Turn>,
+    /** The place in [turns] of each entry, newest first as they came. -1 before any turn. */
+    val turnOf: List<Int>,
     /** Oldest first, one after the other. */
     val spells: List<Spell>,
 ) {
-    sealed interface Item {
-        val time: Instant
-
-        data class Turn(val turn: SessionTurn) : Item {
-            override val time get() = turn.start
-        }
-
-        /** Something outside of any turn: a start, an end. */
-        data class Moment(val entry: Activity, override val time: Instant) : Item
-    }
+    /** What a session did for one prompt: from there until it rests, or until my next prompt. */
+    data class Turn(
+        val start: Instant,
+        /** How often it waited for me. */
+        val waits: Int = 0,
+    )
 
     companion object {
         /** Of these entries of one session, newest first, as the collector gives them. */
         fun of(entries: List<Activity>): SessionTurns =
-            TurnReader().apply { entries.asReversed().forEach(::read) }.let { SessionTurns(it.items, it.spells) }
+            TurnReader().apply { entries.asReversed().forEach(::read) }.let { SessionTurns(it.turns, it.turnOf.asReversed(), it.spells) }
     }
 }
 
 private class TurnReader {
-    val items = mutableListOf<SessionTurns.Item>()
+    val turns = mutableListOf<SessionTurns.Turn>()
+
+    /** Oldest first. */
+    val turnOf = mutableListOf<Int>()
     val spells = mutableListOf<Spell>()
 
-    /** The place of the last turn. */
-    private var place = -1
-
-    private var turn: SessionTurn?
-        get() = (items.getOrNull(place) as? SessionTurns.Item.Turn)?.turn
-        set(value) {
-            if (value != null) items[place] = SessionTurns.Item.Turn(value)
-        }
-
-    private val open: SessionTurn? get() = turn?.takeIf { it.goesOn }
+    /** The last turn goes on. */
+    private var isOpen = false
+    private var spent = Spent.Idle
 
     fun read(entry: Activity) {
-        val time = entry.time ?: return
-        val last = turn
-        when {
-            entry.changesState || (entry.kind == ActivityKind.Stuck && open != null) -> change(entry, time)
-            // Also what is told after its end.
-            last != null -> turn = last.copy(entries = last.entries + entry)
-            else -> items += SessionTurns.Item.Moment(entry, time)
-        }
+        val time = entry.time
+        if (time != null && (entry.changesState || (entry.kind == ActivityKind.Stuck && isOpen))) change(entry, time)
+        // What is told after the end of a turn is of that turn too.
+        turnOf += turns.lastIndex
     }
 
     private fun change(entry: Activity, time: Instant) {
-        val isFirst = spells.isEmpty()
-        val spent = spentAfter(entry)
-        open?.let { turn = it.counted(time) }
-        spend(time, spent)
-
+        val now = spentAfter(entry)
         val goesOn = entry.kind != ActivityKind.End && entry.state.isInTurn
-        open?.let { if (!goesOn || entry.isMyPrompt) turn = it.copy(end = time) }
-        if (goesOn) {
-            if (open == null) {
-                place = items.size
-                val isCut = isFirst && entry.from?.isInTurn == true && !entry.isMyPrompt
-                items += SessionTurns.Item.Turn(SessionTurn(time, last = entry, since = time, spent = spent, isCut = isCut))
-            }
-            open?.let {
-                val beginsToWait = spent == Spent.Waiting && (it.entries.isEmpty() || it.spent != Spent.Waiting)
-                turn = it.copy(
-                    last = entry,
-                    since = time,
-                    spent = spent,
-                    waits = it.waits + if (beginsToWait) 1 else 0,
-                    entries = it.entries + entry,
-                )
-            }
+        val isNew = goesOn && (!isOpen || entry.isMyPrompt)
+        if (isNew) turns += SessionTurns.Turn(time)
+        isOpen = goesOn
+        if (goesOn && now == Spent.Waiting && (isNew || spent != Spent.Waiting)) {
+            turns[turns.lastIndex] = turns.last().run { copy(waits = waits + 1) }
         }
-        if (entry.kind == ActivityKind.Start || entry.kind == ActivityKind.End) items += SessionTurns.Item.Moment(entry, time)
-    }
-
-    private fun SessionTurn.counted(until: Instant): SessionTurn {
-        val seconds = Duration.between(since, until).seconds.coerceAtLeast(0)
-        return when (spent) {
-            Spent.Working -> copy(worked = worked + seconds)
-            Spent.Waiting -> copy(waited = waited + seconds)
-            Spent.Idle, Spent.Away -> this
-        }
+        spent = now
+        spend(time, now)
     }
 
     private fun spend(time: Instant, spent: Spent) {

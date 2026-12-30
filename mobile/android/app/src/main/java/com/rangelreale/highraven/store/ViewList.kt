@@ -2,7 +2,6 @@ package com.rangelreale.highraven.store
 
 import com.rangelreale.highraven.meaning.FeedSettings
 import com.rangelreale.highraven.meaning.GroupLevel
-import com.rangelreale.highraven.meaning.SessionFilter
 import com.rangelreale.highraven.meaning.SessionListSettings
 import com.rangelreale.highraven.meaning.StatusKind
 import com.rangelreale.highraven.meaning.View
@@ -27,7 +26,7 @@ import kotlinx.serialization.json.JsonObject
  * a file that is no JSON at all is set aside.
  */
 class ViewList(
-    file: File,
+    private val file: File,
     /** Those of the first start, and of a file that cannot be used. */
     private val first: List<View>,
 ) {
@@ -42,9 +41,20 @@ class ViewList(
     /** Null until the file was read. Never without a view, and each has an ID of its own. */
     val state: StateFlow<Views?> = told.asStateFlow()
 
-    suspend fun load() = withContext(Dispatchers.IO) {
-        mutex.withLock { told.value = (kept.read()?.let(Views::fromJson) ?: Views(first)).withOwnIds() }
+    /**
+     * [wasUsed] is whether the app was used here before. Until 1.15 the views of the first start were
+     * written only with their first change, so without a file such an app keeps them as they were.
+     */
+    suspend fun load(wasUsed: Boolean = false) = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val isNew = !file.exists()
+            val views = kept.read()?.let(Views::fromJson) ?: Views(if (isNew && wasUsed) first.map { it.asBefore() } else first)
+            told.value = views.withOwnIds().also { if (isNew) kept.write(it.toJson()) }
+        }
     }
+
+    /** Without what the views of the first start did not have until 1.15. */
+    private fun View.asBefore() = copy(settings = JsonObject(settings - setOf("favorites_first", "held_last")))
 
     /** False when it could not be written: it stays for as long as the app runs. */
     suspend fun change(how: (Views) -> Views): Boolean {
@@ -67,21 +77,14 @@ class ViewList(
 
         /** What needs me first, by status, without what is over (docs/mobile.md, "Views"). */
         fun nowView(name: String): View {
-            val settings = SessionListSettings(
-                filter = SessionFilter(status = SessionFilter.Field(exclude = listOf(StatusKind.Ended.wire))),
+            val settings = SessionListSettings.ofNewView(
                 group = listOf(GroupLevel.Status),
                 collapsed = listOf(StatusKind.Finished, StatusKind.Idle).map { "${GroupLevel.Status.wire}=${it.wire}" },
             )
             return View("now", name, View.SESSIONS, settings.toJson())
         }
 
-        fun byProjectView(name: String): View {
-            val settings = SessionListSettings(
-                filter = SessionFilter(status = SessionFilter.Field(exclude = listOf(StatusKind.Ended.wire))),
-                group = listOf(GroupLevel.Project),
-            )
-            return View("by-project", name, View.SESSIONS, settings.toJson())
-        }
+        fun byProjectView(name: String) = View("by-project", name, View.SESSIONS, SessionListSettings.ofNewView().toJson())
 
         fun activityView(name: String) = View("activity", name, View.ACTIVITY, FeedSettings().toJson())
     }

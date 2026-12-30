@@ -34,79 +34,90 @@ public struct Timeline: Hashable, Sendable {
     /// The log begins after the session did, and everything that it has is here.
     public var isCut: Bool { more.isEmpty && history.isStartCut }
 
-    /// Newest first: a row for each turn, which opens into its entries when its ID is in `open`. A line stands
-    /// above what I had seen by `look`, which is nil when I never looked.
-    public func rows(in zone: TimeZone, open: Set<String> = [], look: Instant? = nil) -> [Row] {
+    /// Newest first: what happened, without the plain changes of state, below the heading of each day. A line
+    /// stands above what I had seen by `look`, which is nil when I never looked.
+    public func rows(in zone: TimeZone, look: Instant? = nil) -> [Row] {
         let read = SessionTurns(entries)
-        let isComplete = more.isEmpty
-        var rows: [Row] = []
-        var days: Set<LocalDate> = []
-        // The last one, whose turns are still counted, and its place.
-        var heading: (day: Day, place: Int)?
-        // The rest, from here on.
-        var isSeen = false
-        func keepHeading() { if let heading { rows[heading.place] = .day(heading.day) } }
-
-        for (at, item) in read.items.enumerated().reversed() {
-            // It belongs to a turn whose beginning is not loaded yet.
-            if !isComplete, case .moment(let entry, _) = item, !entry.changesState { continue }
-            // A turn that went on after the look is new as a whole.
-            if let look, !isSeen, item.newest <= look {
-                isSeen = true
-                if !rows.isEmpty { rows.append(.look) }
-            }
-            let date = LocalDate(item.time, in: zone)
-            if heading?.day.date != date {
-                keepHeading()
-                let day = Day(
-                    date: date,
-                    // A clock that was set back can bring a day twice.
-                    key: days.insert(date).inserted ? "d:\(date)" : "d:\(date) \(item.cursor)",
-                    spells: read.spells.between(date.start(in: zone), date.adding(days: 1).start(in: zone)),
-                    isFirst: heading == nil)
-                heading = (day, rows.count)
-                rows.append(.day(day))
-            }
-            switch item {
-            case .moment(let entry, _): rows.append(.moment(entry))
-            case .turn(let turn):
-                heading?.day.turns += 1
-                heading?.day.waits += turn.waits
-                let isOpen = turn.canOpen && open.contains(Row.turnKey(turn))
-                rows.append(.turn(turn, lines: turn.lines(in: zone), isOpen: isOpen))
-                if isOpen { rows += entryRows(of: turn) }
-                // Of two turns with nothing between them.
-                if at > 0, let rested = read.items[at - 1].turn?.end {
-                    let seconds = rested.seconds(to: turn.start)
-                    if seconds >= longRest { rows.append(.idle(seconds: seconds, key: "i:" + turn.cursor)) }
-                }
+        // A day also has a heading when it has only turns that say nothing.
+        var days: [LocalDate: (day: Day, entries: [Row.Entry])] = [:]
+        func change(_ time: Instant, _ how: (inout (day: Day, entries: [Row.Entry])) -> Void) {
+            let date = LocalDate(time, in: zone)
+            how(&days[date, default: (Day(date: date), [])])
+        }
+        for one in happened(read, in: zone, look: look) {
+            change(one.entry.time.orOldest) { $0.entries.append(one) }
+        }
+        for turn in read.turns {
+            change(turn.start) {
+                $0.day.turns += 1
+                $0.day.waits += turn.waits
             }
         }
-        heading?.day.isPartial = !isComplete
-        keepHeading()
+
+        var rows: [Row] = []
+        let dates = days.keys.sorted(by: >)
+        func isSeen(_ one: Row.Entry) -> Bool { look.map { one.entry.time.orOldest <= $0 } ?? false }
+        // The line stands once, and only below something new.
+        var hasLine = look == nil || (dates.lazy.compactMap { days[$0]?.entries.first }.first).map(isSeen) ?? true
+        func addLine(before one: Row.Entry) {
+            if hasLine || !isSeen(one) { return }
+            hasLine = true
+            rows.append(.look)
+        }
+        for date in dates {
+            guard let (its, entries) = days[date] else { continue }
+            var day = its
+            day.spells = read.spells.between(date.start(in: zone), date.adding(days: 1).start(in: zone))
+            day.isFirst = date == dates.first
+            day.isPartial = !more.isEmpty && date == dates.last
+            if let first = entries.first { addLine(before: first) }
+            rows.append(.day(day))
+            for one in entries {
+                addLine(before: one)
+                rows.append(.entry(one))
+            }
+        }
         return rows
     }
 
-    private func entryRows(of turn: SessionTurn) -> [Row] {
-        turn.entries.indices.map { at in
-            let entry = turn.entries[at]
-            let until = turn.entries[(at + 1)...].first { $0.kind == .state }?.time ?? turn.end
-            guard entry.kind == .state, let since = entry.time, let until else { return .entry(entry, lasted: nil) }
-            return .entry(entry, lasted: max(0, since.seconds(to: until)))
+    /// Newest first.
+    private func happened(_ read: SessionTurns, in zone: TimeZone, look: Instant?) -> [Row.Entry] {
+        var rows: [Row.Entry] = []
+        /// The turn whose summary is there. Nil inside is before any turn.
+        var summed: Int??
+        for (at, telling) in entries.telling.enumerated() where telling.isTold {
+            let entry = entries[at]
+            guard let time = entry.time else { continue }
+            if entry.kind == .summary {
+                // The newest one of a turn says what the ones before it said.
+                if let summed, summed == read.turnOf[at] { continue }
+                summed = .some(read.turnOf[at])
+            }
+            if entry.kind == .steps, let newer = rows.last?.entry, newer.kind == .steps, let its = newer.time,
+                LocalDate(its, in: zone) == LocalDate(time, in: zone),
+                look.map({ (its <= $0) == (time <= $0) }) ?? true
+            {
+                rows[rows.count - 1].entry.steps = entry.steps + newer.steps
+                continue
+            }
+            rows.append(Row.Entry(entry: entry, waited: telling.waited))
         }
+        // A clock that was set back can bring a day twice. What has the same time keeps its order.
+        return rows.sorted { $0.entry.time.orOldest > $1.entry.time.orOldest }
     }
 
     /// The heading of a day, with how the session spent it.
     public struct Day: Hashable, Sendable {
-        public var date: LocalDate
-        fileprivate var key: String
-        public fileprivate(set) var spells: [Spell]
+        public let date: LocalDate
+        public fileprivate(set) var spells: [Spell] = []
         public fileprivate(set) var turns = 0
         public fileprivate(set) var waits = 0
         /// More of it can be loaded.
         public fileprivate(set) var isPartial = false
         /// The newest one explains the colors.
-        public fileprivate(set) var isFirst: Bool
+        public fileprivate(set) var isFirst = false
+
+        fileprivate init(date: LocalDate) { self.date = date }
 
         public var goesOn: Bool { spells.last.map { $0.to == nil } ?? false }
 
@@ -121,63 +132,56 @@ public struct Timeline: Hashable, Sendable {
 
     public enum Row: Hashable, Sendable, Identifiable {
         case day(Day)
-        /// With what happened in it.
-        case turn(SessionTurn, lines: [TimelineLine], isOpen: Bool)
-        /// One entry of the turn above, which is open, with how many seconds that state lasted. Nil while it
-        /// goes on, and for what is no state.
-        case entry(Activity, lasted: Int?)
-        /// A long rest between two turns.
-        case idle(seconds: Int, key: String)
+        case entry(Entry)
         /// All above it is new since I last looked.
         case look
-        /// Something outside of any turn: a start, an end.
-        case moment(Activity)
+
+        /// Something that happened. Steps that were finished one after the other are one, that of the newest.
+        public struct Entry: Hashable, Sendable {
+            public fileprivate(set) var entry: Activity
+            /// Of a question: how many seconds until it was answered. Nil when that is not known, or not over.
+            public fileprivate(set) var waited: Int?
+        }
 
         /// The same for as long as the row stands for the same thing, and no other row has it.
         public var id: String {
             switch self {
-            case .day(let day): day.key
-            case .turn(let turn, _, _): Self.turnKey(turn)
-            case .entry(let entry, _): "e:" + entry.cursor
-            case .idle(_, let key): key
+            case .day(let day): "d:\(day.date)"
+            case .entry(let one): "e:" + one.entry.cursor
             case .look: "look"
-            case .moment(let entry): "m:" + entry.cursor
             }
         }
-
-        fileprivate static func turnKey(_ turn: SessionTurn) -> String { "t:" + turn.cursor }
     }
 }
 
-extension SessionTurns.Item {
-    /// When the last of it happened, its end too.
-    fileprivate var newest: Instant {
-        switch self {
-        case .moment(let entry, _): entry.time.orOldest
-        case .turn(let turn): max((turn.entries.last?.time).orOldest, turn.end.orOldest)
-        }
-    }
-}
-
-/// In seconds. A shorter rest shows only as the time between two turns.
+/// In seconds. A longer one is cut out of the strip of a day.
 let longRest = 5 * 60
 
 extension Activity {
     public var changesState: Bool { kind == .state || kind == .start || kind == .end }
 
-    /// What it says besides its heading: a summary, a question, or what a notice was about.
-    public var longText: String {
+    /// What it says besides its heading: a summary, a question, the steps, or what a notice was about.
+    public func longText(in zone: TimeZone) -> String {
         if !summary.isEmpty { return oneLine(summary) }
+        if kind == .steps { return oneLine(steps.joined(separator: ", ")) }
         let asked = Texts.asked(reason: reason, question: question)
-        return asked.isEmpty ? Texts.reason(status) : asked
+        if !asked.isEmpty { return oneLine(asked) }
+        if kind == .need && !tool.isEmpty { return Texts.activity(self, in: zone) }
+        // As it was then, so a limit says when it is over.
+        if let failure { return Texts.failure(failure, now: time.orOldest, in: zone) }
+        return Texts.reason(status)
     }
 
-    /// The same in the timeline, where a question and a failure are in the heads of their own entries. What a
-    /// detail says is all in its head.
-    public var moreInTimeline: String {
+    /// What it says in the timeline of its session.
+    public func timelineText(in zone: TimeZone) -> String {
         switch kind {
-        case .need, .steps, .pull, .tag, .compact: ""
-        default: question.isEmpty && reason.isEmpty && failure == nil ? longText : ""
+        case .state: return Texts.state(self)
+        case .summary: return oneLine(summary)
+        case .notice:
+            let why = oneLine(Texts.reason(status))
+            let what = NoticeText.state(kind: detail, reason: reason)
+            return why.isEmpty ? what : "\(what): \(why)"
+        default: return oneLine(Texts.activity(self, in: zone))
         }
     }
 }

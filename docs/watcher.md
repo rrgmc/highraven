@@ -533,7 +533,7 @@ The app, `highraven-collector-tray`, has one icon for the watcher and for [this 
 
 - **It starts again when it ends by itself,** after 5 s, then 1 min, then every 5 min, as [the Windows service](collector.md#the-windows-service) does. Meanwhile the icon shows trouble, and the menu the collector's last words.
 - **One that runs already is used as it is,** such as one started in a terminal, or by the app before it crashed: the lock says so. When the app crashes, the collector goes on, and the next start finds it.
-- **Stopping the app stops both,** from the menu (**Stop Collector**) or with `highraven-collector stop`. With other computers that report to this one, the menu asks first and says how many.
+- **Quitting the app stops both,** from the icon's menu (**Quit Collector**) or with `highraven-collector stop`. With other computers that report to this one, the menu asks first and says how many.
 - **At the end of the session the app stops the collector** before it ends itself, asking it again until it answers, for 5 s at most, and never with a question. On Windows nothing else tells the collector of a sign-out ([why](platforms.md#ending-with-the-app-and-at-a-sign-out-windows)). On macOS an ordinary quit arrives the same way. Past the limit, one that the app started is ended the hard way, which loses nothing. When the app still runs a minute later, the sign-out was canceled, and it starts the collector again.
 - **A collector that runs as a Windows service** is shown, and left alone, and the app starts none of its own.
 - **A headless watcher starts the storing part too,** when [both are wanted](one-app.md#the-two-parts). When a hook started it first, the app [takes over](design.md#the-watcher), and starts the collector then.

@@ -5,7 +5,7 @@ import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * How the rows of every list look, whatever its layout is (docs/design.md, "The rows of all lists"). The
- * keys and values are those of the desktop, which begins with others. What this version does not know
+ * keys and values are those of the desktop, which begins with another highlight. What this version does not know
  * shows as at first, and is written back.
  */
 data class RowsLook(
@@ -13,7 +13,7 @@ data class RowsLook(
     val highlight: Highlighted = Highlighted.Off,
     val spacing: Spacing = Spacing.Tight,
     /** Every other session a little darker. */
-    val stripes: Boolean = false,
+    val stripes: Boolean = true,
     /** A color at the beginning of what needs me. */
     val edges: Boolean = true,
 ) {

@@ -178,7 +178,7 @@ public enum Texts {
     }
 
     /// "Finished: Draw it", "Finished 2 steps: Draw it, Test it"
-    static func steps(_ steps: [String]) -> String {
+    private static func steps(_ steps: [String]) -> String {
         let names = steps.joined(separator: ", ")
         return steps.count == 1 ? "Finished: \(names)" : "Finished \(steps.count) steps: \(names)"
     }
@@ -192,21 +192,8 @@ public enum Texts {
         return "Pull request \(parts[3..<(parts.count - after)].joined(separator: "/"))\(pullNumber(url))"
     }
 
-    /// What a turn does or did: "Working for 5 min", "Worked 35 s".
-    public static func turn(_ turn: SessionTurn, now: Instant) -> String {
-        // What came before its first entry is not known.
-        if !turn.goesOn { return turn.isCut ? "Worked" : "Worked \(silence(turn.workedSeconds))" }
-        if turn.last.kind == .stuck { return "Possibly stuck" }
-        let seconds = turn.since.seconds(to: now)
-        return seconds < minute ? state(turn.last) : "\(state(turn.last)) for \(duration(seconds: seconds))"
-    }
-
-    /// "waited 26 s". Empty when it did not.
-    public static func waited(_ turn: SessionTurn) -> String {
-        turn.waitedSeconds > 0 ? "waited \(silence(turn.waitedSeconds))" : ""
-    }
-
-    public static func idle(for seconds: Int) -> String { "Idle for \(duration(seconds: seconds))" }
+    /// Of a question that is over: "waited 26 s".
+    public static func waited(_ seconds: Int) -> String { "waited \(silence(seconds))" }
 
     /// "2 turns, waited for you once". Empty without any.
     public static func turnsOfDay(_ turns: Int, waits: Int) -> String {
@@ -215,10 +202,6 @@ public enum Texts {
         if waits <= 0 { return text }
         return waits == 1 ? "\(text), waited for you once" : "\(text), waited for you \(waits) times"
     }
-
-    static func times(_ text: String, _ count: Int) -> String { "\(text) (\(count) times)" }
-
-    static func more(_ count: Int) -> String { "and \(count) more" }
 
     /// Of a change of state, what there is to say besides the two states: "waits on CI". Mostly empty.
     public static func activityReason(_ entry: Activity) -> String {
@@ -239,15 +222,22 @@ public enum Texts {
         return entry.state == .needsInput ? "it says so now" : "going on"
     }
 
-    /// The state of a line of the activity: "Idle after 2 min", or what happened when that is no change of
-    /// state. `worked` is that of the line (`Feed.Row.entry`).
-    public static func feed(_ entry: Activity, worked: Int?, in zone: TimeZone) -> String {
-        guard entry.kind == .state else { return activity(entry, in: zone) }
-        let state = state(entry)
-        if entry.isForMe { return state }
-        let reason = activityReason(entry)
-        if !reason.isEmpty { return "\(state): \(reason)" }
-        return worked.map { "\(state) after \(silence($0))" } ?? state
+    /// What a line of the activity says beside the title: "Finished after 2 min", "Needs approval".
+    public static func feed(_ line: Feed.Line, in zone: TimeZone) -> String {
+        let entry = line.entry
+        if let waited = line.waited, entry.kind == .need || entry.kind == .state { return "Waited \(silence(waited))" }
+        switch entry.kind {
+        case .need:
+            if entry.failure != nil { return state(.error) }
+            if entry.isInferred { return state(entry) }  // may need me
+            return entry.reason == Needs.approvalReason ? needsApproval : state(.needsInput)
+        case .steps: return entry.steps.count == 1 ? "Finished a step" : "Finished \(entry.steps.count) steps"
+        case .notice: return NoticeText.state(kind: entry.detail, reason: entry.reason)
+        case .state:
+            if line.times > 1 { return "Finished \(line.times) times" }
+            return line.worked.map { "\(state(entry)) after \(silence($0))" } ?? state(entry)
+        default: return activity(entry, in: zone)
+        }
     }
 
     /// What a session asks: its question, or that it has a plan to approve. Empty for any other wait.
@@ -261,7 +251,7 @@ public enum Texts {
         return self.failure(failure, now: now, in: zone)
     }
 
-    private static func failure(_ failure: Failure, now: Instant, in zone: TimeZone) -> String {
+    static func failure(_ failure: Failure, now: Instant, in zone: TimeZone) -> String {
         switch failure.reason {
         case Failure.limitReason: limit(failure, now: now, in: zone)
         case "too_many": "Too many requests at once"
@@ -334,6 +324,13 @@ public enum Texts {
         case ..<(2 * day): return "\(seconds / hour) h"
         default: return "\(seconds / day) d"
         }
+    }
+
+    /// When a notice came: how long ago, and from 6 hours on the time of day, since several in a row would say
+    /// the same then.
+    public static func noticeTime(_ then: Instant?, now: Instant, in zone: TimeZone) -> String {
+        guard let then else { return "" }
+        return then.seconds(to: now) < 6 * hour ? age(then, now: now) : clock(then, in: zone)
     }
 
     /// "0 min", "45 min", "1 h 5 min"

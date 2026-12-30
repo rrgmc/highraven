@@ -8,7 +8,6 @@
 #include "ui/rows/RowDelegate.h"
 #include "ui/sessions/SelectionSeen.h"
 #include "ui/sessions/SessionDetails.h"
-#include "ui/sessions/SessionSide.h"
 
 #include <QHBoxLayout>
 #include <QJsonArray>
@@ -348,53 +347,6 @@ private slots:
         QVERIFY(m_opened.isEmpty());
     }
 
-    // The list's own details go by the same rules.
-    void besideTheList_data()
-    {
-        QTest::addColumn<int>("width");
-        QTest::newRow("beside it") << 1000;
-        QTest::newRow("over it") << 500;
-    }
-    void besideTheList()
-    {
-        QFETCH(int, width);
-        const bool isOver = width < 720;
-        start({{"group", QJsonArray()}, {"details_beside", true}});
-        panel->resize(width, 500);
-        click("First");
-        if (isOver)
-            m_time.advance(std::chrono::milliseconds(QApplication::doubleClickInterval()));
-        QCOMPARE(side()->session(), one->key());
-        m_time.advance(SelectionSeen::kAfter - 1ms);
-        QVERIFY(m_opened.isEmpty());
-        m_time.advance(1ms);
-        QCOMPARE(m_opened, QStringList{one->key()});
-        m_time.advance(1min);
-        QCOMPARE(m_opened.size(), 1);
-        if (isOver)
-            return;
-
-        // The keys pass one by, and stop at the next.
-        m_opened.clear();
-        click(titleAt(0));
-        for (int i = 0; i < 2; ++i) {
-            m_time.advance(SelectionSeen::kAfter / 2);
-            QTest::keyClick(list(), Qt::Key_Down);
-        }
-        m_time.advance(SelectionSeen::kAfter);
-        QCOMPARE(m_opened, QStringList{side()->session()});
-        // Closed within the second.
-        click(titleAt(0));
-        QTest::keyClick(list(), Qt::Key_Escape);
-        QVERIFY(!side()->isOpen());
-        m_time.advance(1min);
-        QCOMPARE(m_opened.size(), 1);
-        // Without details, a selection is no look.
-        QTest::keyClick(list(), Qt::Key_Down);
-        m_time.advance(1min);
-        QCOMPARE(m_opened.size(), 1);
-    }
-
 private:
     // The list and the panel with the details in one window, as on a dashboard.
     void startWithDetails(bool hasDetails = true)
@@ -422,7 +374,6 @@ private:
     {
         return m_window->findChild<SessionDetailsPanel *>(Qt::FindDirectChildrenOnly);
     }
-    SessionSide *side() const { return panel->findChild<SessionSide *>("sessionSide"); }
     QString titleAt(int row) const { return list()->model()->index(row, 0).data().toString(); }
     QString saidOf(const QString &title) const
     {

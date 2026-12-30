@@ -1,12 +1,12 @@
 {
-  "about": "How a session's timeline reads as turns (docs/design.md, \"The timeline\"): its rows, from the top.",
+  "about": "The timeline of a session: what happened, newest first, below the heading of each day with how the session spent it. A line is the cursor of its entry, or of the newest of steps that follow one another.",
   "cases": [
     {"name": "nothing",
-     "input": {"now": "2026-12-18T12:00:00.000Z", "utc_offset": "+00:00", "entries": []},
+     "input": {"utc_offset": "+00:00", "entries": []},
      "expected": []},
-    {"name": "a turn goes from the prompt to the rest",
+    {"name": "a question with how long it waited, and no change of state",
      "why": "The summary comes after the rest, and is of the turn before it.",
-     "input": {"now": "2026-12-18T13:00:00.000Z", "utc_offset": "+00:00", "entries": [
+     "input": {"utc_offset": "+00:00", "entries": [
        {"cursor": "6", "time": "2026-12-18T12:00:46.000Z", "kind": "summary", "state": "finished", "summary": "Added a cart"},
        {"cursor": "5", "time": "2026-12-18T12:00:45.000Z", "kind": "state", "state": "finished", "from": "working"},
        {"cursor": "4", "time": "2026-12-18T12:00:43.000Z", "kind": "state", "state": "working", "from": "needs_input"},
@@ -14,72 +14,30 @@
        {"cursor": "2", "time": "2026-12-18T12:00:21.000Z", "kind": "state", "state": "needs_input", "from": "working"},
        {"cursor": "1", "time": "2026-12-18T12:00:00.000Z", "kind": "state", "state": "working", "from": "idle", "my_prompt": true}]},
      "expected": [
-       {"day": "2026-12-18", "text": "1 turn, waited for you once", "spells": [{"spent": "working", "from": "2026-12-18T12:00:00.000Z", "to": "2026-12-18T12:00:21.000Z"}, {"spent": "waiting", "from": "2026-12-18T12:00:21.000Z", "to": "2026-12-18T12:00:43.000Z"}, {"spent": "working", "from": "2026-12-18T12:00:43.000Z", "to": "2026-12-18T12:00:45.000Z"}]},
-       {"turn": "1", "text": "Worked 23 s", "waited": "waited 22 s", "lines": [{"kind": "summary", "text": "Added a cart"}, {"kind": "need", "text": "Asked: Which?"}]}]},
-    {"name": "an open turn has its entries, the oldest first",
-     "why": "The change that ended it is not one of them.",
-     "input": {"now": "2026-12-18T13:00:00.000Z", "utc_offset": "+00:00", "open": ["1"], "entries": [
-       {"cursor": "6", "time": "2026-12-18T12:00:46.000Z", "kind": "summary", "state": "finished", "summary": "Added a cart"},
-       {"cursor": "5", "time": "2026-12-18T12:00:45.000Z", "kind": "state", "state": "finished", "from": "working"},
-       {"cursor": "4", "time": "2026-12-18T12:00:43.000Z", "kind": "state", "state": "working", "from": "needs_input"},
-       {"cursor": "3", "time": "2026-12-18T12:00:21.000Z", "kind": "need", "state": "needs_input", "reason": "question", "question": "Which?"},
-       {"cursor": "2", "time": "2026-12-18T12:00:21.000Z", "kind": "state", "state": "needs_input", "from": "working"},
-       {"cursor": "1", "time": "2026-12-18T12:00:00.000Z", "kind": "state", "state": "working", "from": "idle", "my_prompt": true}]},
-     "expected": [
-       {"day": "2026-12-18", "text": "1 turn, waited for you once", "spells": [{"spent": "working", "from": "2026-12-18T12:00:00.000Z", "to": "2026-12-18T12:00:21.000Z"}, {"spent": "waiting", "from": "2026-12-18T12:00:21.000Z", "to": "2026-12-18T12:00:43.000Z"}, {"spent": "working", "from": "2026-12-18T12:00:43.000Z", "to": "2026-12-18T12:00:45.000Z"}]},
-       {"turn": "1", "text": "Worked 23 s", "waited": "waited 22 s", "open": true, "lines": [{"kind": "summary", "text": "Added a cart"}, {"kind": "need", "text": "Asked: Which?"}]},
-       {"entry": "1", "seconds": 21},
-       {"entry": "2", "seconds": 22},
-       {"entry": "3"},
-       {"entry": "4", "seconds": 2},
-       {"entry": "6"}]},
-    {"name": "a turn with one entry does not open",
-     "input": {"now": "2026-12-18T13:00:00.000Z", "utc_offset": "+00:00", "open": ["1"], "entries": [
-       {"cursor": "2", "time": "2026-12-18T12:03:00.000Z", "kind": "state", "state": "finished", "from": "working"},
-       {"cursor": "1", "time": "2026-12-18T12:00:00.000Z", "kind": "state", "state": "working", "from": "idle", "my_prompt": true}]},
-     "expected": [
-       {"day": "2026-12-18", "text": "1 turn", "spells": [{"spent": "working", "from": "2026-12-18T12:00:00.000Z", "to": "2026-12-18T12:03:00.000Z"}]},
-       {"turn": "1", "text": "Worked 3 min", "lines": []}]},
-    {"name": "a prompt begins a turn without a rest",
-     "input": {"now": "2026-12-18T12:25:00.000Z", "utc_offset": "+00:00", "entries": [
+       {"day": "2026-12-18", "spells": [{"from": "2026-12-18T12:00:00.000Z", "spent": "working", "to": "2026-12-18T12:00:21.000Z"}, {"from": "2026-12-18T12:00:21.000Z", "spent": "waiting", "to": "2026-12-18T12:00:43.000Z"}, {"from": "2026-12-18T12:00:43.000Z", "spent": "working", "to": "2026-12-18T12:00:45.000Z"}], "text": "1 turn, waited for you once"},
+       {"entry": "6", "text": "Added a cart"},
+       {"entry": "3", "text": "Asked: Which?", "waited": "waited 22 s"}]},
+    {"name": "a wait that nothing explains",
+     "why": "A failure does not say how long it waited, and each prompt begins a turn.",
+     "input": {"utc_offset": "+00:00", "entries": [
        {"cursor": "5", "time": "2026-12-18T12:20:00.000Z", "kind": "state", "state": "working", "from": "error", "my_prompt": true},
        {"cursor": "4", "time": "2026-12-18T12:12:00.000Z", "kind": "state", "state": "error", "from": "working"},
        {"cursor": "3", "time": "2026-12-18T12:11:00.000Z", "kind": "state", "state": "working", "from": "needs_input", "my_prompt": true},
        {"cursor": "2", "time": "2026-12-18T12:01:00.000Z", "kind": "state", "state": "needs_input", "from": "working"},
        {"cursor": "1", "time": "2026-12-18T12:00:00.000Z", "kind": "state", "state": "working", "from": "idle", "my_prompt": true}]},
      "expected": [
-       {"day": "2026-12-18", "text": "3 turns, waited for you 2 times", "spells": [{"spent": "working", "from": "2026-12-18T12:00:00.000Z", "to": "2026-12-18T12:01:00.000Z"}, {"spent": "waiting", "from": "2026-12-18T12:01:00.000Z", "to": "2026-12-18T12:11:00.000Z"}, {"spent": "working", "from": "2026-12-18T12:11:00.000Z", "to": "2026-12-18T12:12:00.000Z"}, {"spent": "waiting", "from": "2026-12-18T12:12:00.000Z", "to": "2026-12-18T12:20:00.000Z"}, {"spent": "working", "from": "2026-12-18T12:20:00.000Z"}]},
-       {"turn": "5", "text": "Working for 5 min", "lines": []},
-       {"turn": "3", "text": "Worked 60 s", "waited": "waited 8 min", "lines": []},
-       {"turn": "1", "text": "Worked 60 s", "waited": "waited 10 min", "lines": []}]},
-    {"name": "only a long rest has a row",
-     "input": {"now": "2026-12-18T10:13:30.000Z", "utc_offset": "+00:00", "entries": [
-       {"cursor": "7", "time": "2026-12-18T10:13:00.000Z", "kind": "state", "state": "working", "from": "idle", "my_prompt": true},
-       {"cursor": "6", "time": "2026-12-18T10:08:00.000Z", "kind": "state", "state": "finished", "from": "working"},
-       {"cursor": "5", "time": "2026-12-18T10:07:00.000Z", "kind": "state", "state": "working", "from": "idle", "my_prompt": true},
-       {"cursor": "4", "time": "2026-12-18T10:03:00.000Z", "kind": "state", "state": "finished", "from": "working"},
-       {"cursor": "3", "time": "2026-12-18T10:00:00.000Z", "kind": "state", "state": "working", "from": "idle", "my_prompt": true},
-       {"cursor": "2", "time": "2026-12-17T10:01:00.000Z", "kind": "state", "state": "finished", "from": "working"},
-       {"cursor": "1", "time": "2026-12-17T10:00:00.000Z", "kind": "state", "state": "working", "from": "idle", "my_prompt": true}]},
-     "expected": [
-       {"day": "2026-12-18", "text": "3 turns", "spells": [{"spent": "working", "from": "2026-12-18T10:00:00.000Z", "to": "2026-12-18T10:03:00.000Z"}, {"spent": "idle", "from": "2026-12-18T10:03:00.000Z", "to": "2026-12-18T10:07:00.000Z"}, {"spent": "working", "from": "2026-12-18T10:07:00.000Z", "to": "2026-12-18T10:08:00.000Z"}, {"spent": "idle", "from": "2026-12-18T10:08:00.000Z", "to": "2026-12-18T10:13:00.000Z"}, {"spent": "working", "from": "2026-12-18T10:13:00.000Z"}]},
-       {"turn": "7", "text": "Working", "lines": []},
-       {"idle": "Idle for 5 min"},
-       {"turn": "5", "text": "Worked 60 s", "lines": []},
-       {"turn": "3", "text": "Worked 3 min", "lines": []},
-       {"idle": "Idle for 23 h 59 min"},
-       {"day": "2026-12-17", "text": "1 turn", "spells": [{"spent": "working", "from": "2026-12-17T10:00:00.000Z", "to": "2026-12-17T10:01:00.000Z"}]},
-       {"turn": "1", "text": "Worked 60 s", "lines": []}]},
-    {"name": "a turn is on the day that it began",
-     "why": "There it is ten to midnight. The strip ends with the day.",
-     "input": {"now": "2026-12-18T04:00:00.000Z", "utc_offset": "-03:00", "entries": [
+       {"day": "2026-12-18", "spells": [{"from": "2026-12-18T12:00:00.000Z", "spent": "working", "to": "2026-12-18T12:01:00.000Z"}, {"from": "2026-12-18T12:01:00.000Z", "spent": "waiting", "to": "2026-12-18T12:11:00.000Z"}, {"from": "2026-12-18T12:11:00.000Z", "spent": "working", "to": "2026-12-18T12:12:00.000Z"}, {"from": "2026-12-18T12:12:00.000Z", "spent": "waiting", "to": "2026-12-18T12:20:00.000Z"}, {"from": "2026-12-18T12:20:00.000Z", "spent": "working"}], "text": "3 turns, waited for you 2 times"},
+       {"entry": "4", "text": "Failed"},
+       {"entry": "2", "text": "Needs you", "waited": "waited 10 min"}]},
+    {"name": "a turn that says nothing has only the strip of its day",
+     "why": "It is on the day that it began: there it is ten to midnight. The strip ends with the day.",
+     "input": {"utc_offset": "-03:00", "entries": [
        {"cursor": "2", "time": "2026-12-18T03:10:00.000Z", "kind": "state", "state": "finished", "from": "working"},
        {"cursor": "1", "time": "2026-12-18T02:50:00.000Z", "kind": "state", "state": "working", "from": "idle", "my_prompt": true}]},
      "expected": [
-       {"day": "2026-12-17", "text": "1 turn", "spells": [{"spent": "working", "from": "2026-12-18T02:50:00.000Z", "to": "2026-12-18T03:00:00.000Z"}]},
-       {"turn": "1", "text": "Worked 20 min", "lines": []}]},
+       {"day": "2026-12-17", "spells": [{"from": "2026-12-18T02:50:00.000Z", "spent": "working", "to": "2026-12-18T03:00:00.000Z"}], "text": "1 turn"}]},
     {"name": "silence and a wait on CI are no work",
-     "input": {"now": "2026-12-18T13:00:00.000Z", "utc_offset": "+00:00", "entries": [
+     "input": {"utc_offset": "+00:00", "entries": [
        {"cursor": "7", "time": "2026-12-18T12:40:00.000Z", "kind": "state", "state": "finished", "from": "background"},
        {"cursor": "6", "time": "2026-12-18T12:25:00.000Z", "kind": "state", "state": "background", "from": "working", "wait_pr": "https://github.com/example/shop/pull/8"},
        {"cursor": "5", "time": "2026-12-18T12:24:00.000Z", "kind": "state", "state": "working", "from": "background"},
@@ -88,66 +46,60 @@
        {"cursor": "2", "time": "2026-12-18T12:01:00.000Z", "kind": "stuck", "state": "working"},
        {"cursor": "1", "time": "2026-12-18T12:00:00.000Z", "kind": "state", "state": "working", "from": "idle", "my_prompt": true}]},
      "expected": [
-       {"day": "2026-12-18", "text": "1 turn", "spells": [{"spent": "working", "from": "2026-12-18T12:00:00.000Z", "to": "2026-12-18T12:01:00.000Z"}, {"spent": "idle", "from": "2026-12-18T12:01:00.000Z", "to": "2026-12-18T12:21:00.000Z"}, {"spent": "working", "from": "2026-12-18T12:21:00.000Z", "to": "2026-12-18T12:25:00.000Z"}]},
-       {"turn": "1", "text": "Worked 5 min", "lines": []}]},
+       {"day": "2026-12-18", "spells": [{"from": "2026-12-18T12:00:00.000Z", "spent": "working", "to": "2026-12-18T12:01:00.000Z"}, {"from": "2026-12-18T12:01:00.000Z", "spent": "idle", "to": "2026-12-18T12:21:00.000Z"}, {"from": "2026-12-18T12:21:00.000Z", "spent": "working", "to": "2026-12-18T12:25:00.000Z"}], "text": "1 turn"},
+       {"entry": "2", "text": "Possibly stuck"}]},
     {"name": "possibly stuck now",
-     "input": {"now": "2026-12-18T12:30:00.000Z", "utc_offset": "+00:00", "entries": [
+     "input": {"utc_offset": "+00:00", "entries": [
        {"cursor": "2", "time": "2026-12-18T12:10:00.000Z", "kind": "stuck", "state": "working"},
        {"cursor": "1", "time": "2026-12-18T12:00:00.000Z", "kind": "state", "state": "working", "from": "idle", "my_prompt": true}]},
      "expected": [
-       {"day": "2026-12-18", "text": "1 turn", "spells": [{"spent": "working", "from": "2026-12-18T12:00:00.000Z", "to": "2026-12-18T12:10:00.000Z"}]},
-       {"turn": "1", "text": "Possibly stuck", "lines": []}]},
+       {"day": "2026-12-18", "spells": [{"from": "2026-12-18T12:00:00.000Z", "spent": "working", "to": "2026-12-18T12:10:00.000Z"}], "text": "1 turn"},
+       {"entry": "2", "text": "Possibly stuck"}]},
     {"name": "a guess that it waits",
-     "input": {"now": "2026-12-18T12:30:00.000Z", "utc_offset": "+00:00", "entries": [
+     "input": {"utc_offset": "+00:00", "entries": [
        {"cursor": "2", "time": "2026-12-18T12:10:00.000Z", "kind": "state", "state": "needs_input", "from": "working", "inferred": true},
        {"cursor": "1", "time": "2026-12-18T12:00:00.000Z", "kind": "state", "state": "working", "from": "idle", "my_prompt": true}]},
      "expected": [
-       {"day": "2026-12-18", "text": "1 turn, waited for you once", "spells": [{"spent": "working", "from": "2026-12-18T12:00:00.000Z", "to": "2026-12-18T12:10:00.000Z"}, {"spent": "waiting", "from": "2026-12-18T12:10:00.000Z"}]},
-       {"turn": "1", "text": "May need you for 20 min", "lines": []}]},
+       {"day": "2026-12-18", "spells": [{"from": "2026-12-18T12:00:00.000Z", "spent": "working", "to": "2026-12-18T12:10:00.000Z"}, {"from": "2026-12-18T12:10:00.000Z", "spent": "waiting"}], "text": "1 turn, waited for you once"},
+       {"entry": "2", "text": "May need you"}]},
     {"name": "a turn that began before the log",
-     "why": "How long it worked before is not known.",
-     "input": {"now": "2026-12-18T13:00:00.000Z", "utc_offset": "+00:00", "entries": [
+     "input": {"utc_offset": "+00:00", "entries": [
        {"cursor": "2", "time": "2026-12-18T12:01:00.000Z", "kind": "state", "state": "finished", "from": "working"},
        {"cursor": "1", "time": "2026-12-18T12:00:00.000Z", "kind": "state", "state": "working", "from": "needs_input"}]},
      "expected": [
-       {"day": "2026-12-18", "text": "1 turn", "spells": [{"spent": "working", "from": "2026-12-18T12:00:00.000Z", "to": "2026-12-18T12:01:00.000Z"}]},
-       {"turn": "1", "text": "Worked", "lines": []}]},
+       {"day": "2026-12-18", "spells": [{"from": "2026-12-18T12:00:00.000Z", "spent": "working", "to": "2026-12-18T12:01:00.000Z"}], "text": "1 turn"}]},
     {"name": "a session that ended and went on",
-     "why": "It was not idle in between, so no row says so.",
-     "input": {"now": "2026-12-18T13:01:30.000Z", "utc_offset": "+00:00", "entries": [
+     "input": {"utc_offset": "+00:00", "entries": [
        {"cursor": "5", "time": "2026-12-18T13:01:00.000Z", "kind": "state", "state": "working", "from": "idle", "my_prompt": true},
        {"cursor": "4", "time": "2026-12-18T13:00:00.000Z", "kind": "start", "state": "idle", "detail": "resume"},
        {"cursor": "3", "time": "2026-12-18T12:02:00.000Z", "kind": "end", "state": "ended"},
        {"cursor": "2", "time": "2026-12-18T12:01:00.000Z", "kind": "state", "state": "working", "from": "idle", "my_prompt": true},
        {"cursor": "1", "time": "2026-12-18T12:00:00.000Z", "kind": "start", "state": "idle"}]},
      "expected": [
-       {"day": "2026-12-18", "text": "2 turns", "spells": [{"spent": "working", "from": "2026-12-18T12:01:00.000Z", "to": "2026-12-18T12:02:00.000Z"}, {"spent": "away", "from": "2026-12-18T12:02:00.000Z", "to": "2026-12-18T13:00:00.000Z"}, {"spent": "idle", "from": "2026-12-18T13:00:00.000Z", "to": "2026-12-18T13:01:00.000Z"}, {"spent": "working", "from": "2026-12-18T13:01:00.000Z"}]},
-       {"turn": "5", "text": "Working", "lines": []},
-       {"moment": "4", "text": "Resumed"},
-       {"moment": "3", "text": "Ended"},
-       {"turn": "2", "text": "Worked 60 s", "lines": []},
-       {"moment": "1", "text": "Started"}]},
+       {"day": "2026-12-18", "spells": [{"from": "2026-12-18T12:01:00.000Z", "spent": "working", "to": "2026-12-18T12:02:00.000Z"}, {"from": "2026-12-18T12:02:00.000Z", "spent": "away", "to": "2026-12-18T13:00:00.000Z"}, {"from": "2026-12-18T13:00:00.000Z", "spent": "idle", "to": "2026-12-18T13:01:00.000Z"}, {"from": "2026-12-18T13:01:00.000Z", "spent": "working"}], "text": "2 turns"},
+       {"entry": "4", "text": "Resumed"},
+       {"entry": "3", "text": "Ended"},
+       {"entry": "1", "text": "Started"}]},
     {"name": "a summary before every turn",
-     "input": {"now": "2026-12-18T13:00:00.000Z", "utc_offset": "+00:00", "entries": [
+     "input": {"utc_offset": "+00:00", "entries": [
        {"cursor": "3", "time": "2026-12-18T12:01:00.000Z", "kind": "state", "state": "finished", "from": "working"},
        {"cursor": "2", "time": "2026-12-18T12:00:00.000Z", "kind": "state", "state": "working", "from": "idle", "my_prompt": true},
        {"cursor": "1", "time": "2026-12-18T11:59:00.000Z", "kind": "summary", "state": "finished", "summary": "Old"}]},
      "expected": [
-       {"day": "2026-12-18", "text": "1 turn", "spells": [{"spent": "working", "from": "2026-12-18T12:00:00.000Z", "to": "2026-12-18T12:01:00.000Z"}]},
-       {"turn": "2", "text": "Worked 60 s", "lines": []},
-       {"moment": "1", "text": "Summary"}]},
+       {"day": "2026-12-18", "spells": [{"from": "2026-12-18T12:00:00.000Z", "spent": "working", "to": "2026-12-18T12:01:00.000Z"}], "text": "1 turn"},
+       {"entry": "1", "text": "Old"}]},
     {"name": "more can be loaded",
-     "why": "The summary may be of a turn that is not loaded yet, and the day may have more turns.",
-     "input": {"now": "2026-12-18T13:00:00.000Z", "utc_offset": "+00:00", "is_complete": false, "entries": [
+     "why": "The day may have more turns, so it does not say how many.",
+     "input": {"utc_offset": "+00:00", "is_complete": false, "entries": [
        {"cursor": "3", "time": "2026-12-18T12:01:00.000Z", "kind": "state", "state": "finished", "from": "working"},
        {"cursor": "2", "time": "2026-12-18T12:00:00.000Z", "kind": "state", "state": "working", "from": "idle", "my_prompt": true},
        {"cursor": "1", "time": "2026-12-18T11:59:00.000Z", "kind": "summary", "state": "finished", "summary": "Old"}]},
      "expected": [
-       {"day": "2026-12-18", "partial": true, "spells": [{"spent": "working", "from": "2026-12-18T12:00:00.000Z", "to": "2026-12-18T12:01:00.000Z"}]},
-       {"turn": "2", "text": "Worked 60 s", "lines": []}]},
+       {"day": "2026-12-18", "partial": true, "spells": [{"from": "2026-12-18T12:00:00.000Z", "spent": "working", "to": "2026-12-18T12:01:00.000Z"}]},
+       {"entry": "1", "text": "Old"}]},
     {"name": "what happened in a turn",
-     "why": "The newest summary, all steps in one line, and no notice of what the turn says itself.",
-     "input": {"now": "2026-12-18T12:00:30.000Z", "utc_offset": "+00:00", "entries": [
+     "why": "The newest summary, and no notice of what the session says itself.",
+     "input": {"utc_offset": "+00:00", "entries": [
        {"cursor": "13", "time": "2026-12-18T12:00:11.000Z", "kind": "notice", "state": "working", "detail": "needs_input"},
        {"cursor": "12", "time": "2026-12-18T12:00:10.000Z", "kind": "summary", "state": "working", "summary": "Added  a\ncart"},
        {"cursor": "11", "time": "2026-12-18T12:00:09.000Z", "kind": "summary", "state": "working", "summary": "Old"},
@@ -162,50 +114,139 @@
        {"cursor": "2", "time": "2026-12-18T12:00:01.000Z", "kind": "steps", "state": "working", "steps": ["Read"]},
        {"cursor": "1", "time": "2026-12-18T12:00:00.000Z", "kind": "state", "state": "working", "from": "idle", "my_prompt": true}]},
      "expected": [
-       {"day": "2026-12-18", "text": "1 turn, waited for you once", "spells": [{"spent": "working", "from": "2026-12-18T12:00:00.000Z", "to": "2026-12-18T12:00:02.000Z"}, {"spent": "waiting", "from": "2026-12-18T12:00:02.000Z", "to": "2026-12-18T12:00:06.000Z"}, {"spent": "working", "from": "2026-12-18T12:00:06.000Z"}]},
-       {"turn": "1", "text": "Working", "waited": "waited 4 s", "lines": [{"kind": "summary", "text": "Added a cart"}, {"kind": "steps", "text": "Finished 3 steps: Read, Write, Test"}, {"kind": "pull", "text": "Pull request example/shop#41", "link": "https://github.com/example/shop/pull/41"}, {"kind": "need", "text": "Asked: Which?"}, {"kind": "need", "text": "Asked for approval: Bash (3 times)"}]}]},
-    {"name": "only so many lines",
-     "why": "Left out are the plan, the notice and the compaction.",
-     "input": {"now": "2026-12-18T12:03:00.000Z", "utc_offset": "+00:00", "entries": [
-       {"cursor": "10", "time": "2026-12-18T12:01:00.000Z", "kind": "need", "state": "error", "failure": {"reason": "server"}},
-       {"cursor": "9", "time": "2026-12-18T12:01:00.000Z", "kind": "state", "state": "error", "from": "working"},
-       {"cursor": "8", "time": "2026-12-18T12:00:07.000Z", "kind": "summary", "state": "working", "summary": "Tagged it"},
-       {"cursor": "7", "time": "2026-12-18T12:00:06.000Z", "kind": "notice", "state": "working", "detail": "ci_failed", "status": {"kind": "pr_blocked", "reason": "checks_failed", "pull": "https://github.com/example/shop/pull/41"}},
-       {"cursor": "6", "time": "2026-12-18T12:00:05.000Z", "kind": "compact", "state": "working"},
-       {"cursor": "5", "time": "2026-12-18T12:00:04.000Z", "kind": "pull", "state": "working", "pull": "https://github.com/example/shop/pull/41"},
-       {"cursor": "4", "time": "2026-12-18T12:00:03.000Z", "kind": "tag", "state": "working", "repo": "github.com/example/shop", "tag": "v1.7.0"},
-       {"cursor": "3", "time": "2026-12-18T12:00:02.000Z", "kind": "need", "state": "needs_input", "reason": "plan"},
-       {"cursor": "2", "time": "2026-12-18T12:00:01.000Z", "kind": "steps", "state": "working", "steps": ["Read"]},
-       {"cursor": "1", "time": "2026-12-18T12:00:00.000Z", "kind": "state", "state": "working", "from": "idle", "my_prompt": true}]},
-     "expected": [
-       {"day": "2026-12-18", "text": "1 turn, waited for you once", "spells": [{"spent": "working", "from": "2026-12-18T12:00:00.000Z", "to": "2026-12-18T12:01:00.000Z"}, {"spent": "waiting", "from": "2026-12-18T12:01:00.000Z"}]},
-       {"turn": "1", "text": "Failed for 2 min", "lines": [{"kind": "summary", "text": "Tagged it"}, {"kind": "failure", "text": "Failed: The model's server failed"}, {"kind": "steps", "text": "Finished: Read"}, {"kind": "tag", "text": "Pushed the tag v1.7.0"}, {"kind": "pull", "text": "Pull request example/shop#41", "link": "https://github.com/example/shop/pull/41"}, {"kind": "more", "text": "and 3 more"}]}]},
+       {"day": "2026-12-18", "spells": [{"from": "2026-12-18T12:00:00.000Z", "spent": "working", "to": "2026-12-18T12:00:02.000Z"}, {"from": "2026-12-18T12:00:02.000Z", "spent": "waiting", "to": "2026-12-18T12:00:06.000Z"}, {"from": "2026-12-18T12:00:06.000Z", "spent": "working"}], "text": "1 turn, waited for you once"},
+       {"entry": "12", "text": "Added a cart"},
+       {"entry": "10", "text": "Pull request example/shop#41"},
+       {"entry": "9", "text": "Finished 2 steps: Write, Test"},
+       {"entry": "7", "text": "Asked for approval: Bash", "waited": "waited 1 s"},
+       {"entry": "6", "text": "Asked for approval: Bash", "waited": "waited 1 s"},
+       {"entry": "5", "text": "Asked for approval: Bash", "waited": "waited 1 s"},
+       {"entry": "4", "text": "Asked: Which?", "waited": "waited 1 s"},
+       {"entry": "2", "text": "Finished: Read"}]},
     {"name": "a notice and a compaction",
-     "input": {"now": "2026-12-18T12:00:30.000Z", "utc_offset": "+00:00", "entries": [
+     "input": {"utc_offset": "+00:00", "entries": [
        {"cursor": "5", "time": "2026-12-18T12:00:08.000Z", "kind": "need", "state": "needs_input", "reason": "plan"},
        {"cursor": "4", "time": "2026-12-18T12:00:07.000Z", "kind": "notice", "state": "working", "detail": "pr_merged"},
        {"cursor": "3", "time": "2026-12-18T12:00:06.000Z", "kind": "notice", "state": "working", "detail": "ci_failed", "status": {"kind": "pr_blocked", "reason": "checks_failed", "pull": "https://github.com/example/shop/pull/41"}},
        {"cursor": "2", "time": "2026-12-18T12:00:05.000Z", "kind": "compact", "state": "working"},
        {"cursor": "1", "time": "2026-12-18T12:00:00.000Z", "kind": "state", "state": "working", "from": "idle", "my_prompt": true}]},
      "expected": [
-       {"day": "2026-12-18", "text": "1 turn", "spells": [{"spent": "working", "from": "2026-12-18T12:00:00.000Z"}]},
-       {"turn": "1", "text": "Working", "lines": [{"kind": "need", "text": "Asked: Plan to approve"}, {"kind": "notice", "text": "CI failed: #41: a check failed"}, {"kind": "notice", "text": "Merged"}, {"kind": "compact", "text": "The context was compacted"}]}]},
+       {"day": "2026-12-18", "spells": [{"from": "2026-12-18T12:00:00.000Z", "spent": "working"}], "text": "1 turn"},
+       {"entry": "5", "text": "Asked: Plan to approve"},
+       {"entry": "4", "text": "Merged"},
+       {"entry": "3", "text": "CI failed: #41: a check failed"},
+       {"entry": "2", "text": "The context was compacted"}]},
     {"name": "a limit says when it is over, as it was then",
-     "input": {"now": "2026-12-18T16:00:00.000Z", "utc_offset": "+01:00", "entries": [
+     "input": {"utc_offset": "+01:00", "entries": [
        {"cursor": "5", "time": "2026-12-18T15:02:00.000Z", "kind": "state", "state": "finished", "from": "working"},
        {"cursor": "4", "time": "2026-12-18T15:00:00.000Z", "kind": "state", "state": "working", "from": "error", "my_prompt": true},
        {"cursor": "3", "time": "2026-12-18T12:10:00.000Z", "kind": "need", "state": "error", "failure": {"reason": "limit", "limit": "five_hours", "until": "2026-12-18T14:30:00.000Z"}},
        {"cursor": "2", "time": "2026-12-18T12:10:00.000Z", "kind": "state", "state": "error", "from": "working"},
        {"cursor": "1", "time": "2026-12-18T12:00:00.000Z", "kind": "state", "state": "working", "from": "idle", "my_prompt": true}]},
      "expected": [
-       {"day": "2026-12-18", "text": "2 turns, waited for you once", "spells": [{"spent": "working", "from": "2026-12-18T12:00:00.000Z", "to": "2026-12-18T12:10:00.000Z"}, {"spent": "waiting", "from": "2026-12-18T12:10:00.000Z", "to": "2026-12-18T15:00:00.000Z"}, {"spent": "working", "from": "2026-12-18T15:00:00.000Z", "to": "2026-12-18T15:02:00.000Z"}]},
-       {"turn": "4", "text": "Worked 2 min", "lines": []},
-       {"turn": "1", "text": "Worked 10 min", "waited": "waited 2 h 50 min", "lines": [{"kind": "failure", "text": "Failed: 5-hour limit, resets at 15:30"}]}]},
-    {"name": "where I last looked", "why": "What happened at that moment is seen.", "input": {"now": "2026-12-18T12:00:00.000Z", "utc_offset": "+00:00", "look": "2026-12-18T10:03:00.000Z", "entries": [{"cursor": "4", "time": "2026-12-18T10:06:00.000Z", "kind": "state", "state": "finished", "from": "working"}, {"cursor": "3", "time": "2026-12-18T10:05:00.000Z", "kind": "state", "state": "working", "from": "finished", "my_prompt": true}, {"cursor": "2", "time": "2026-12-18T10:03:00.000Z", "kind": "state", "state": "finished", "from": "working"}, {"cursor": "1", "time": "2026-12-18T10:00:00.000Z", "kind": "state", "state": "working", "from": "idle", "my_prompt": true}]}, "expected": [{"day": "2026-12-18", "text": "2 turns", "spells": [{"spent": "working", "from": "2026-12-18T10:00:00.000Z", "to": "2026-12-18T10:03:00.000Z"}, {"spent": "idle", "from": "2026-12-18T10:03:00.000Z", "to": "2026-12-18T10:05:00.000Z"}, {"spent": "working", "from": "2026-12-18T10:05:00.000Z", "to": "2026-12-18T10:06:00.000Z"}]}, {"turn": "3", "text": "Worked 60 s", "lines": []}, {"look": "You last looked here"}, {"turn": "1", "text": "Worked 3 min", "lines": []}]},
-    {"name": "a turn that went on after I looked", "why": "My prompt is a look, and the turn that it began is new as a whole.", "input": {"now": "2026-12-18T12:00:00.000Z", "utc_offset": "+00:00", "look": "2026-12-18T10:05:00.000Z", "entries": [{"cursor": "4", "time": "2026-12-18T10:06:00.000Z", "kind": "state", "state": "finished", "from": "working"}, {"cursor": "3", "time": "2026-12-18T10:05:00.000Z", "kind": "state", "state": "working", "from": "finished", "my_prompt": true}, {"cursor": "2", "time": "2026-12-18T10:03:00.000Z", "kind": "state", "state": "finished", "from": "working"}, {"cursor": "1", "time": "2026-12-18T10:00:00.000Z", "kind": "state", "state": "working", "from": "idle", "my_prompt": true}]}, "expected": [{"day": "2026-12-18", "text": "2 turns", "spells": [{"spent": "working", "from": "2026-12-18T10:00:00.000Z", "to": "2026-12-18T10:03:00.000Z"}, {"spent": "idle", "from": "2026-12-18T10:03:00.000Z", "to": "2026-12-18T10:05:00.000Z"}, {"spent": "working", "from": "2026-12-18T10:05:00.000Z", "to": "2026-12-18T10:06:00.000Z"}]}, {"turn": "3", "text": "Worked 60 s", "lines": []}, {"look": "You last looked here"}, {"turn": "1", "text": "Worked 3 min", "lines": []}]},
-    {"name": "nothing new since I looked", "input": {"now": "2026-12-18T12:00:00.000Z", "utc_offset": "+00:00", "look": "2026-12-18T10:06:00.000Z", "entries": [{"cursor": "4", "time": "2026-12-18T10:06:00.000Z", "kind": "state", "state": "finished", "from": "working"}, {"cursor": "3", "time": "2026-12-18T10:05:00.000Z", "kind": "state", "state": "working", "from": "finished", "my_prompt": true}, {"cursor": "2", "time": "2026-12-18T10:03:00.000Z", "kind": "state", "state": "finished", "from": "working"}, {"cursor": "1", "time": "2026-12-18T10:00:00.000Z", "kind": "state", "state": "working", "from": "idle", "my_prompt": true}]}, "expected": [{"day": "2026-12-18", "text": "2 turns", "spells": [{"spent": "working", "from": "2026-12-18T10:00:00.000Z", "to": "2026-12-18T10:03:00.000Z"}, {"spent": "idle", "from": "2026-12-18T10:03:00.000Z", "to": "2026-12-18T10:05:00.000Z"}, {"spent": "working", "from": "2026-12-18T10:05:00.000Z", "to": "2026-12-18T10:06:00.000Z"}]}, {"turn": "3", "text": "Worked 60 s", "lines": []}, {"turn": "1", "text": "Worked 3 min", "lines": []}]},
-    {"name": "all that is loaded is new", "input": {"now": "2026-12-18T12:00:00.000Z", "utc_offset": "+00:00", "look": "2026-12-18T09:00:00.000Z", "is_complete": false, "entries": [{"cursor": "4", "time": "2026-12-18T10:06:00.000Z", "kind": "state", "state": "finished", "from": "working"}, {"cursor": "3", "time": "2026-12-18T10:05:00.000Z", "kind": "state", "state": "working", "from": "finished", "my_prompt": true}, {"cursor": "2", "time": "2026-12-18T10:03:00.000Z", "kind": "state", "state": "finished", "from": "working"}, {"cursor": "1", "time": "2026-12-18T10:00:00.000Z", "kind": "state", "state": "working", "from": "idle", "my_prompt": true}]}, "expected": [{"day": "2026-12-18", "spells": [{"spent": "working", "from": "2026-12-18T10:00:00.000Z", "to": "2026-12-18T10:03:00.000Z"}, {"spent": "idle", "from": "2026-12-18T10:03:00.000Z", "to": "2026-12-18T10:05:00.000Z"}, {"spent": "working", "from": "2026-12-18T10:05:00.000Z", "to": "2026-12-18T10:06:00.000Z"}], "partial": true}, {"turn": "3", "text": "Worked 60 s", "lines": []}, {"turn": "1", "text": "Worked 3 min", "lines": []}]},
-    {"name": "I looked on the day before", "why": "The line stands before the heading of that day.", "input": {"now": "2026-12-18T12:00:00.000Z", "utc_offset": "+00:00", "look": "2026-12-17T20:03:00.000Z", "entries": [{"cursor": "4", "time": "2026-12-18T10:06:00.000Z", "kind": "state", "state": "finished", "from": "working"}, {"cursor": "3", "time": "2026-12-18T10:05:00.000Z", "kind": "state", "state": "working", "from": "finished", "my_prompt": true}, {"cursor": "2", "time": "2026-12-17T20:03:00.000Z", "kind": "state", "state": "finished", "from": "working"}, {"cursor": "1", "time": "2026-12-17T20:00:00.000Z", "kind": "state", "state": "working", "from": "idle", "my_prompt": true}]}, "expected": [{"day": "2026-12-18", "text": "1 turn", "spells": [{"spent": "working", "from": "2026-12-18T10:05:00.000Z", "to": "2026-12-18T10:06:00.000Z"}]}, {"turn": "3", "text": "Worked 60 s", "lines": []}, {"idle": "Idle for 14 h 2 min"}, {"look": "You last looked here"}, {"day": "2026-12-17", "text": "1 turn", "spells": [{"spent": "working", "from": "2026-12-17T20:00:00.000Z", "to": "2026-12-17T20:03:00.000Z"}]}, {"turn": "1", "text": "Worked 3 min", "lines": []}]},
-    {"name": "I looked before an open turn", "why": "The line stands under its entries.", "input": {"now": "2026-12-18T12:00:00.000Z", "utc_offset": "+00:00", "look": "2026-12-18T10:03:00.000Z", "open": ["3"], "entries": [{"cursor": "4", "time": "2026-12-18T10:06:00.000Z", "kind": "state", "state": "finished", "from": "working"}, {"cursor": "5", "time": "2026-12-18T10:05:30.000Z", "kind": "summary", "state": "working", "summary": "It works"}, {"cursor": "3", "time": "2026-12-18T10:05:00.000Z", "kind": "state", "state": "working", "from": "finished", "my_prompt": true}, {"cursor": "2", "time": "2026-12-18T10:03:00.000Z", "kind": "state", "state": "finished", "from": "working"}, {"cursor": "1", "time": "2026-12-18T10:00:00.000Z", "kind": "state", "state": "working", "from": "idle", "my_prompt": true}]}, "expected": [{"day": "2026-12-18", "text": "2 turns", "spells": [{"spent": "working", "from": "2026-12-18T10:00:00.000Z", "to": "2026-12-18T10:03:00.000Z"}, {"spent": "idle", "from": "2026-12-18T10:03:00.000Z", "to": "2026-12-18T10:05:00.000Z"}, {"spent": "working", "from": "2026-12-18T10:05:00.000Z", "to": "2026-12-18T10:06:00.000Z"}]}, {"turn": "3", "text": "Worked 60 s", "lines": [{"kind": "summary", "text": "It works"}], "open": true}, {"entry": "3", "seconds": 60}, {"entry": "5"}, {"look": "You last looked here"}, {"turn": "1", "text": "Worked 3 min", "lines": []}]}
+       {"day": "2026-12-18", "spells": [{"from": "2026-12-18T12:00:00.000Z", "spent": "working", "to": "2026-12-18T12:10:00.000Z"}, {"from": "2026-12-18T12:10:00.000Z", "spent": "waiting", "to": "2026-12-18T15:00:00.000Z"}, {"from": "2026-12-18T15:00:00.000Z", "spent": "working", "to": "2026-12-18T15:02:00.000Z"}], "text": "2 turns, waited for you once"},
+       {"entry": "3", "text": "Failed: 5-hour limit, resets at 15:30"}]},
+    {"name": "where I last looked",
+     "why": "What happened at that moment is seen.",
+     "input": {"utc_offset": "+00:00", "look": "2026-12-18T10:03:00.000Z", "entries": [
+       {"cursor": "4s", "time": "2026-12-18T10:06:00.000Z", "kind": "summary", "state": "finished", "summary": "Turn 4"},
+       {"cursor": "4", "time": "2026-12-18T10:06:00.000Z", "kind": "state", "state": "finished", "from": "working"},
+       {"cursor": "3", "time": "2026-12-18T10:05:00.000Z", "kind": "state", "state": "working", "from": "finished", "my_prompt": true},
+       {"cursor": "2s", "time": "2026-12-18T10:03:00.000Z", "kind": "summary", "state": "finished", "summary": "Turn 2"},
+       {"cursor": "2", "time": "2026-12-18T10:03:00.000Z", "kind": "state", "state": "finished", "from": "working"},
+       {"cursor": "1", "time": "2026-12-18T10:00:00.000Z", "kind": "state", "state": "working", "from": "idle", "my_prompt": true}]},
+     "expected": [
+       {"day": "2026-12-18", "spells": [{"from": "2026-12-18T10:00:00.000Z", "spent": "working", "to": "2026-12-18T10:03:00.000Z"}, {"from": "2026-12-18T10:03:00.000Z", "spent": "idle", "to": "2026-12-18T10:05:00.000Z"}, {"from": "2026-12-18T10:05:00.000Z", "spent": "working", "to": "2026-12-18T10:06:00.000Z"}], "text": "2 turns"},
+       {"entry": "4s", "text": "Turn 4"},
+       {"look": "You last looked here"},
+       {"entry": "2s", "text": "Turn 2"}]},
+    {"name": "nothing new since I looked",
+     "input": {"utc_offset": "+00:00", "look": "2026-12-18T10:06:00.000Z", "entries": [
+       {"cursor": "4s", "time": "2026-12-18T10:06:00.000Z", "kind": "summary", "state": "finished", "summary": "Turn 4"},
+       {"cursor": "4", "time": "2026-12-18T10:06:00.000Z", "kind": "state", "state": "finished", "from": "working"},
+       {"cursor": "3", "time": "2026-12-18T10:05:00.000Z", "kind": "state", "state": "working", "from": "finished", "my_prompt": true},
+       {"cursor": "2s", "time": "2026-12-18T10:03:00.000Z", "kind": "summary", "state": "finished", "summary": "Turn 2"},
+       {"cursor": "2", "time": "2026-12-18T10:03:00.000Z", "kind": "state", "state": "finished", "from": "working"},
+       {"cursor": "1", "time": "2026-12-18T10:00:00.000Z", "kind": "state", "state": "working", "from": "idle", "my_prompt": true}]},
+     "expected": [
+       {"day": "2026-12-18", "spells": [{"from": "2026-12-18T10:00:00.000Z", "spent": "working", "to": "2026-12-18T10:03:00.000Z"}, {"from": "2026-12-18T10:03:00.000Z", "spent": "idle", "to": "2026-12-18T10:05:00.000Z"}, {"from": "2026-12-18T10:05:00.000Z", "spent": "working", "to": "2026-12-18T10:06:00.000Z"}], "text": "2 turns"},
+       {"entry": "4s", "text": "Turn 4"},
+       {"entry": "2s", "text": "Turn 2"}]},
+    {"name": "all that is loaded is new",
+     "input": {"utc_offset": "+00:00", "look": "2026-12-18T09:00:00.000Z", "is_complete": false, "entries": [
+       {"cursor": "4", "time": "2026-12-18T10:06:00.000Z", "kind": "state", "state": "finished", "from": "working"},
+       {"cursor": "3", "time": "2026-12-18T10:05:00.000Z", "kind": "state", "state": "working", "from": "finished", "my_prompt": true},
+       {"cursor": "2", "time": "2026-12-18T10:03:00.000Z", "kind": "state", "state": "finished", "from": "working"},
+       {"cursor": "1", "time": "2026-12-18T10:00:00.000Z", "kind": "state", "state": "working", "from": "idle", "my_prompt": true}]},
+     "expected": [
+       {"day": "2026-12-18", "partial": true, "spells": [{"from": "2026-12-18T10:00:00.000Z", "spent": "working", "to": "2026-12-18T10:03:00.000Z"}, {"from": "2026-12-18T10:03:00.000Z", "spent": "idle", "to": "2026-12-18T10:05:00.000Z"}, {"from": "2026-12-18T10:05:00.000Z", "spent": "working", "to": "2026-12-18T10:06:00.000Z"}]}]},
+    {"name": "I looked on the day before",
+     "why": "The line stands before the heading of that day.",
+     "input": {"utc_offset": "+00:00", "look": "2026-12-17T20:03:00.000Z", "entries": [
+       {"cursor": "4s", "time": "2026-12-18T10:06:00.000Z", "kind": "summary", "state": "finished", "summary": "Turn 4"},
+       {"cursor": "4", "time": "2026-12-18T10:06:00.000Z", "kind": "state", "state": "finished", "from": "working"},
+       {"cursor": "3", "time": "2026-12-18T10:05:00.000Z", "kind": "state", "state": "working", "from": "finished", "my_prompt": true},
+       {"cursor": "2s", "time": "2026-12-17T20:03:00.000Z", "kind": "summary", "state": "finished", "summary": "Turn 2"},
+       {"cursor": "2", "time": "2026-12-17T20:03:00.000Z", "kind": "state", "state": "finished", "from": "working"},
+       {"cursor": "1", "time": "2026-12-17T20:00:00.000Z", "kind": "state", "state": "working", "from": "idle", "my_prompt": true}]},
+     "expected": [
+       {"day": "2026-12-18", "spells": [{"from": "2026-12-18T10:05:00.000Z", "spent": "working", "to": "2026-12-18T10:06:00.000Z"}], "text": "1 turn"},
+       {"entry": "4s", "text": "Turn 4"},
+       {"look": "You last looked here"},
+       {"day": "2026-12-17", "spells": [{"from": "2026-12-17T20:00:00.000Z", "spent": "working", "to": "2026-12-17T20:03:00.000Z"}], "text": "1 turn"},
+       {"entry": "2s", "text": "Turn 2"}]},
+    {"name": "steps that follow one another are one line",
+     "why": "The summary parts them, and so does midnight.",
+     "input": {"utc_offset": "+00:00", "entries": [
+       {"cursor": "6", "time": "2026-12-18T00:08:00.000Z", "kind": "steps", "state": "working", "steps": ["Tidy up"]},
+       {"cursor": "5", "time": "2026-12-18T00:07:00.000Z", "kind": "summary", "state": "working", "summary": "It works"},
+       {"cursor": "4", "time": "2026-12-18T00:06:00.000Z", "kind": "steps", "state": "working", "steps": ["Test", "Check"]},
+       {"cursor": "3", "time": "2026-12-18T00:05:00.000Z", "kind": "steps", "state": "working", "steps": ["Write"]},
+       {"cursor": "2", "time": "2026-12-17T23:55:00.000Z", "kind": "steps", "state": "working", "steps": ["Plan"]},
+       {"cursor": "1", "time": "2026-12-17T23:50:00.000Z", "kind": "state", "state": "working", "from": "idle", "my_prompt": true}]},
+     "expected": [
+       {"day": "2026-12-18", "spells": [{"from": "2026-12-18T00:00:00.000Z", "spent": "working"}], "text": ""},
+       {"entry": "6", "text": "Finished: Tidy up"},
+       {"entry": "5", "text": "It works"},
+       {"entry": "4", "text": "Finished 3 steps: Write, Test, Check"},
+       {"day": "2026-12-17", "spells": [{"from": "2026-12-17T23:50:00.000Z", "spent": "working"}], "text": "1 turn"},
+       {"entry": "2", "text": "Finished: Plan"}]},
+    {"name": "steps before and after I looked",
+     "input": {"utc_offset": "+00:00", "look": "2026-12-18T10:02:00.000Z", "entries": [
+       {"cursor": "3", "time": "2026-12-18T10:05:00.000Z", "kind": "steps", "state": "working", "steps": ["Test"]},
+       {"cursor": "2", "time": "2026-12-18T10:01:00.000Z", "kind": "steps", "state": "working", "steps": ["Write"]},
+       {"cursor": "1", "time": "2026-12-18T10:00:00.000Z", "kind": "state", "state": "working", "from": "idle", "my_prompt": true}]},
+     "expected": [
+       {"day": "2026-12-18", "spells": [{"from": "2026-12-18T10:00:00.000Z", "spent": "working"}], "text": "1 turn"},
+       {"entry": "3", "text": "Finished: Test"},
+       {"look": "You last looked here"},
+       {"entry": "2", "text": "Finished: Write"}]},
+    {"name": "one question after the other",
+     "why": "Each waited until the next one, or until its answer. The last one still waits.",
+     "input": {"utc_offset": "+00:00", "entries": [
+       {"cursor": "7", "time": "2026-12-18T10:10:00.000Z", "kind": "need", "state": "needs_input", "reason": "approval", "tool": "Bash"},
+       {"cursor": "6", "time": "2026-12-18T10:10:00.000Z", "kind": "state", "state": "needs_input", "from": "working"},
+       {"cursor": "5", "time": "2026-12-18T10:09:00.000Z", "kind": "state", "state": "working", "from": "needs_input"},
+       {"cursor": "4", "time": "2026-12-18T10:04:00.000Z", "kind": "need", "state": "needs_input", "reason": "question", "question": "And where?"},
+       {"cursor": "3", "time": "2026-12-18T10:01:00.000Z", "kind": "need", "state": "needs_input", "reason": "question", "question": "Which?"},
+       {"cursor": "2", "time": "2026-12-18T10:01:00.000Z", "kind": "state", "state": "needs_input", "from": "working"},
+       {"cursor": "1", "time": "2026-12-18T10:00:00.000Z", "kind": "state", "state": "working", "from": "idle", "my_prompt": true}]},
+     "expected": [
+       {"day": "2026-12-18", "spells": [{"from": "2026-12-18T10:00:00.000Z", "spent": "working", "to": "2026-12-18T10:01:00.000Z"}, {"from": "2026-12-18T10:01:00.000Z", "spent": "waiting", "to": "2026-12-18T10:09:00.000Z"}, {"from": "2026-12-18T10:09:00.000Z", "spent": "working", "to": "2026-12-18T10:10:00.000Z"}, {"from": "2026-12-18T10:10:00.000Z", "spent": "waiting"}], "text": "1 turn, waited for you 2 times"},
+       {"entry": "7", "text": "Asked for approval: Bash"},
+       {"entry": "4", "text": "Asked: And where?", "waited": "waited 5 min"},
+       {"entry": "3", "text": "Asked: Which?", "waited": "waited 3 min"}]},
+    {"name": "the newest summary of each turn",
+     "input": {"utc_offset": "+00:00", "entries": [
+       {"cursor": "6", "time": "2026-12-18T10:06:00.000Z", "kind": "summary", "state": "working", "summary": "Second is begun"},
+       {"cursor": "5", "time": "2026-12-18T10:05:00.000Z", "kind": "state", "state": "working", "from": "finished", "my_prompt": true},
+       {"cursor": "4", "time": "2026-12-18T10:03:00.000Z", "kind": "summary", "state": "finished", "summary": "First is done"},
+       {"cursor": "3", "time": "2026-12-18T10:02:00.000Z", "kind": "state", "state": "finished", "from": "working"},
+       {"cursor": "2", "time": "2026-12-18T10:01:00.000Z", "kind": "summary", "state": "working", "summary": "Begun"},
+       {"cursor": "1", "time": "2026-12-18T10:00:00.000Z", "kind": "state", "state": "working", "from": "idle", "my_prompt": true}]},
+     "expected": [
+       {"day": "2026-12-18", "spells": [{"from": "2026-12-18T10:00:00.000Z", "spent": "working", "to": "2026-12-18T10:02:00.000Z"}, {"from": "2026-12-18T10:02:00.000Z", "spent": "idle", "to": "2026-12-18T10:05:00.000Z"}, {"from": "2026-12-18T10:05:00.000Z", "spent": "working"}], "text": "2 turns"},
+       {"entry": "6", "text": "Second is begun"},
+       {"entry": "4", "text": "First is done"}]}
   ]
 }

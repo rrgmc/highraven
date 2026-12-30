@@ -100,19 +100,7 @@ QJsonObject told(const Spell &spell)
     return json;
 }
 
-QJsonObject told(const TimelineLine &line)
-{
-    using Kind = TimelineLine::Kind;
-    static const QHash<Kind, QString> names{
-        {Kind::Summary, u"summary"_s}, {Kind::Failure, u"failure"_s}, {Kind::Steps, u"steps"_s},
-        {Kind::Pull, u"pull"_s},       {Kind::Tag, u"tag"_s},         {Kind::Need, u"need"_s},
-        {Kind::Notice, u"notice"_s},   {Kind::Compact, u"compact"_s}, {Kind::More, u"more"_s}};
-    QJsonObject json{{"kind"_L1, names.value(line.kind)}, {"text"_L1, line.text}};
-    put(json, "link"_L1, line.link.toString());
-    return json;
-}
-
-QJsonObject told(const TimelineRow &row, Time now)
+QJsonObject told(const TimelineRow &row)
 {
     switch (row.kind) {
     case TimelineRow::Kind::Day: {
@@ -126,31 +114,15 @@ QJsonObject told(const TimelineRow &row, Time now)
             json.insert("text"_L1, texts::turnsOfDay(row.turns, row.waits));
         return json;
     }
-    case TimelineRow::Kind::Turn: {
-        QJsonArray lines;
-        for (const TimelineLine &line : row.lines)
-            lines.append(told(line));
-        QJsonObject json{{"turn"_L1, row.turn.entries.front().cursor},
-                         {"text"_L1, texts::turn(row.turn, now)},
-                         {"lines"_L1, lines}};
-        put(json, "waited"_L1, texts::waited(row.turn));
-        put(json, "open"_L1, row.isOpen);
-        return json;
-    }
-    case TimelineRow::Kind::Entry: {
-        QJsonObject json{{"entry"_L1, row.entry.cursor}};
-        if (row.seconds >= 0)
-            json.insert("seconds"_L1, row.seconds);
-        return json;
-    }
-    case TimelineRow::Kind::Idle:
-        return {{"idle"_L1, texts::idleFor(row.seconds)}};
     case TimelineRow::Kind::Look:
         return {{"look"_L1, texts::lookedHere()}};
-    case TimelineRow::Kind::Moment:
+    case TimelineRow::Kind::Entry:
         break;
     }
-    return {{"moment"_L1, row.entry.cursor}, {"text"_L1, texts::activity(row.entry)}};
+    QJsonObject json{{"entry"_L1, row.entry.cursor}, {"text"_L1, timelineText(row.entry)}};
+    if (row.waitedSeconds >= 0)
+        json.insert("waited"_L1, texts::waited(row.waitedSeconds));
+    return json;
 }
 
 } // namespace
@@ -282,9 +254,8 @@ void ViewCasesTest::foldsTheFeed()
             lines.append(QJsonObject{{"day"_L1, row.day.toString(Qt::ISODate)}});
             continue;
         }
-        QJsonObject line{{"cursor"_L1, row.entry.cursor}};
-        if (row.workedSeconds >= 0)
-            line.insert("worked_seconds"_L1, row.workedSeconds);
+        QJsonObject line{{"cursor"_L1, row.entry.cursor}, {"text"_L1, feedText(row)}};
+        put(line, "more"_L1, longTextOf(row.entry));
         lines.append(line);
     }
     COMPARE_WITH_CASE(lines);
@@ -292,25 +263,19 @@ void ViewCasesTest::foldsTheFeed()
 
 void ViewCasesTest::readsTurns_data()
 {
-    addSharedCases(u"timeline.json"_s, {u"entries"_s, u"now"_s, u"utc_offset"_s},
-                   {u"is_complete"_s, u"open"_s, u"look"_s});
+    addSharedCases(u"timeline.json"_s, {u"entries"_s, u"utc_offset"_s},
+                   {u"is_complete"_s, u"look"_s});
 }
 
 void ViewCasesTest::readsTurns()
 {
     const QJsonObject input = caseInput();
-    const Time now = timeFromText(input.value("now"_L1).toString());
-    QVERIFY(isSet(now));
     const TimeZoneOf here(input.value("utc_offset"_L1).toString());
-    QSet<QString> open;
-    const QJsonArray opened = input.value("open"_L1).toArray();
-    for (const auto &cursor : opened)
-        open.insert("turn:"_L1 + cursor.toString());
     QJsonArray rows;
     for (const TimelineRow &row : timelineRows(ActivityPage::fromJson(input).entries,
-                                               input.value("is_complete"_L1).toBool(true), open,
+                                               input.value("is_complete"_L1).toBool(true),
                                                timeFromText(input.value("look"_L1).toString())))
-        rows.append(told(row, now));
+        rows.append(told(row));
     COMPARE_WITH_CASE(rows);
 }
 
@@ -511,6 +476,7 @@ void ViewCasesTest::writesShortTexts_data()
                    {{u"tokens"_s, {u"count"_s}},
                     {u"percent"_s, {u"part"_s, u"all"_s}},
                     {u"age"_s, {u"then"_s, u"now"_s}},
+                    {u"notice_time"_s, {u"then"_s, u"now"_s, u"utc_offset"_s}},
                     {u"duration"_s, {u"seconds"_s}},
                     {u"silence"_s, {u"seconds"_s}},
                     {u"checks_left"_s, {u"seconds"_s}},
@@ -555,6 +521,9 @@ void ViewCasesTest::writesShortTexts()
         written = texts::percent(number("part"_L1), number("all"_L1));
     } else if (what == "age"_L1) {
         written = texts::age(time("then"_L1), time("now"_L1));
+    } else if (what == "notice_time"_L1) {
+        const TimeZoneOf here(text("utc_offset"_L1));
+        written = texts::noticeTime(time("then"_L1), time("now"_L1));
     } else if (what == "duration"_L1) {
         written = texts::duration(number("seconds"_L1));
     } else if (what == "silence"_L1) {

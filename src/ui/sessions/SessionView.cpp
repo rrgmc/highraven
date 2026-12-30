@@ -476,9 +476,11 @@ QWidget *SessionView::makeHeader()
     commands->addWidget(m_asideButton);
     m_archiveButton = new CommandButton(CommandButton::Kind::Plain, header);
     m_archiveButton->setObjectName(u"archiveButton"_s);
+    m_archiveButton->setText(SessionCommands::unhideText());
+    m_archiveButton->setToolTip(SessionCommands::hideToolTip(false));
     connect(m_archiveButton, &QToolButton::clicked, this, [this] {
         if (m_known)
-            m_data.setArchived(m_session, !m_known->session.archived);
+            m_data.setArchived(m_session, false);
     });
     commands->addWidget(m_archiveButton);
     commands->addStretch(1);
@@ -688,16 +690,6 @@ QWidget *SessionView::makeTimeline()
     auto *view = new RowListView(m_timeline, new TimelineDelegate(*m_timeline, this), card);
     view->setObjectName(u"timeline"_s);
     view->setAccessibleName(tr("Timeline"));
-    const auto turnOver = [this](const QModelIndex &index) {
-        if (const TimelineRow *row = m_timeline->at(index))
-            m_timeline->setOpen(index, !row->isOpen);
-    };
-    connect(view, &RowListView::clicked, this, [view, turnOver](const QModelIndex &index) {
-        if (!view->isOnLink())
-            turnOver(index);
-    });
-    connect(view, &RowListView::returnPressed, this, turnOver);
-    connect(view, &RowListView::expandRequested, m_timeline, &TimelineModel::setOpen);
     inCard->addWidget(view, 1);
     m_timelineView = view;
     connect(m_info->verticalScrollBar(), &QScrollBar::valueChanged, this,
@@ -811,9 +803,8 @@ void SessionView::show(const SessionPointer &known)
     const QString title = session.title.isEmpty() ? tr("(no title)") : session.title;
     setTitle(title);
     m_title->setText(title);
-    m_archiveButton->setText(session.archived ? SessionCommands::unhideText()
-                                              : SessionCommands::hideText());
-    m_archiveButton->setToolTip(SessionCommands::hideToolTip(!session.archived));
+    // To hide what I am looking at would be confusing: only the lists have that.
+    m_archiveButton->setVisible(session.archived);
     const bool isSetAside = session.isSetAside();
     m_asideButton->setVisible(isSetAside || SessionCommands::canSetAside(session));
     m_asideButton->setText(isSetAside ? SessionCommands::takeBackText()

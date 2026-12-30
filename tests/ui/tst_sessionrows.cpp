@@ -1890,7 +1890,7 @@ private slots:
             }
         }
 
-        // A title that is too long for any bar has the whole line, as without any progress.
+        // A title that is too long for any bar is cut for a ring, and never moves the progress.
         width = 970;
         useLook(live->data(),
                 {.title = SessionLook::Title::Beside, .progress = Look::Numbers, .summary = false});
@@ -1898,10 +1898,12 @@ private slots:
         const auto titleWidth = [&] { return text(session.title, session.title).rect.width(); };
         const int beside = titleWidth();
         QVERIFY(beside > 0);
-        QVERIFY(bar(session.title).rect.top() > style.lineHeight());
+        QVERIFY(std::ranges::any_of(drawn(session.title).parts, [&](const RowPart &part) {
+            return part.kind == RowPart::Kind::Ring && part.rect.top() < style.lineHeight();
+        }));
         session.tasks.clear();
         other.tasks.clear();
-        QCOMPARE(titleWidth(), beside);
+        QVERIFY(titleWidth() > beside);
         QCOMPARE(bar("First").rect, QRect());
     }
 
@@ -2080,7 +2082,7 @@ private slots:
     }
 
     // The bars of that column get shorter before a title is cut, and then only the row with the
-    // long title has its bar on a line of its own.
+    // long title has a ring in place of its bar.
     void titlesBeforeBars()
     {
         using Status = Task::Status;
@@ -2114,14 +2116,23 @@ private slots:
             }
             return QRect();
         };
-        const auto isCut = [&](const QString &title) {
+        const auto ring = [&](const QString &title) -> std::optional<RowPart> {
+            for (const RowPart &part : drawn(title).parts) {
+                if (part.kind == RowPart::Kind::Ring)
+                    return part;
+            }
+            return std::nullopt;
+        };
+        const auto widthOf = [&](const QString &title) {
             for (const RowPart &part : drawn(title).parts) {
                 if (part.text == title)
-                    return part.rect.width() < style.width(title, Look::Bold);
+                    return part.rect.width();
             }
-            return true;
+            return 0;
         };
-        const auto isBelow = [&](const QRect &rect) { return rect.top() > style.lineHeight(); };
+        const auto isCut = [&](const QString &title) {
+            return widthOf(title) < style.width(title, Look::Bold);
+        };
 
         for (const auto pills : {SessionLook::Pills::Right, SessionLook::Pills::Left}) {
             SessionLook look{.title = SessionLook::Title::Beside,
@@ -2138,8 +2149,9 @@ private slots:
             QVERIFY(longest > 100);
 
             // One letter more each time.
+            const int height = drawn("First").height;
             int shortest = longest;
-            while (!isBelow(bar(session.title))) {
+            while (!ring(session.title)) {
                 QVERIFY(!isCut(session.title));
                 const QRect own = bar(session.title);
                 QVERIFY(own.width() >= 56 && own.width() <= shortest);
@@ -2149,26 +2161,32 @@ private slots:
                 QVERIFY(session.title.size() < 300);
             }
             QVERIFY(shortest < 70);
-            // Only that one moves, and the others have the room again.
-            QVERIFY(!isCut(session.title));
-            QCOMPARE(bar("First").width(), longest);
-            QVERIFY(!isBelow(bar("First")));
-            QVERIFY(drawn(session.title).height > drawn("First").height);
-
-            // Where all rows are as high as each other, the bars stay together.
-            look.equalHeights = true;
-            useLook(live->data(), look);
-            QVERIFY(isBelow(bar("First")));
-            QCOMPARE(bar("First"), bar(session.title));
-
-            // A row with nothing in the column has its room for the title.
-            look.equalHeights = false;
-            useLook(live->data(), look);
-            const QList<Task> tasks = std::exchange(session.tasks, {});
-            QVERIFY(!isBelow(bar("First")));
-            QCOMPARE(bar("First").width(), longest);
+            // Only that one has a ring, right before its numbers, and the others have the room.
             QCOMPARE(bar(session.title), QRect());
             QVERIFY(!isCut(session.title));
+            QCOMPARE(ring(session.title)->share, 0.5);
+            QCOMPARE(bar("First").width(), longest);
+            QVERIFY(!ring("First"));
+            QCOMPARE(ring(session.title)->rect.right(), bar("First").right());
+            // A title that is longer still is cut, and never makes the row higher.
+            for (int i = 0; i < 120; ++i) {
+                session.title += u'x';
+                QCOMPARE(drawn(session.title).height, height);
+            }
+            QVERIFY(isCut(session.title));
+            QVERIFY(ring(session.title)->rect.top() < style.lineHeight());
+            QCOMPARE(bar("First").width(), longest);
+            // Where every title is as long, all have rings.
+            const QString first = std::exchange(other.title, session.title + u'y');
+            QVERIFY(ring(session.title) && ring(other.title));
+            other.title = first;
+
+            // A row with nothing in the column has its room for the title.
+            const int cutTo = widthOf(session.title);
+            const QList<Task> tasks = std::exchange(session.tasks, {});
+            QCOMPARE(bar("First").width(), longest);
+            QVERIFY(!ring(session.title));
+            QVERIFY(widthOf(session.title) > cutTo);
             session.tasks = tasks;
         }
     }

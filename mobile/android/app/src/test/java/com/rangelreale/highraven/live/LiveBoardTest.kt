@@ -260,7 +260,7 @@ class LiveBoardTest {
             collector.activityQueries.single(),
         )
         assertEquals(1, board.feed(collector.fingerprint, FeedQuery(), limit = 100)?.entries?.size)
-        assertEquals(mapOf("limit" to "100"), collector.activityQueries.last())
+        assertEquals(mapOf("limit" to "100", "details" to "1"), collector.activityQueries.last())
         assertNull("another one's", board.feed(fingerprintOf(newKey()), FeedQuery(), limit = 100))
 
         val news = async(start = CoroutineStart.UNDISPATCHED) { board.activity.first() }

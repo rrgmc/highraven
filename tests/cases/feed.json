@@ -1,412 +1,217 @@
 {
-  "about": "The lines of the activity and of the notifications: one for a turn, with how long the session worked, below the day of each. A line is the cursor of its entry.",
+  "about": "The lines of the activity: what sessions asked, finished and brought about, below the day of each. A line is the cursor of its entry, what it says beside the title, and in `more` the line under it.",
   "cases": [
-    {
-      "name": "nothing",
-      "input": {"utc_offset": "+00:00", "entries": []},
-      "expected": []
-    },
-    {
-      "name": "work that goes on",
-      "input": {
-        "utc_offset": "+00:00",
-        "entries": [
-          {
-            "cursor": "2",
-            "time": "2026-12-18T10:05:00.000Z",
-            "kind": "state",
-            "state": "working",
-            "from": "finished",
-            "session": "claude:s1"
-          },
-          {"cursor": "1", "time": "2026-12-18T10:00:00.000Z", "kind": "start", "state": "idle", "session": "claude:s1"}
-        ]
-      },
-      "expected": [{"day": "2026-12-18"}, {"cursor": "2"}, {"cursor": "1"}]
-    },
-    {
-      "name": "a finished turn is one line",
-      "input": {
-        "utc_offset": "+00:00",
-        "entries": [
-          {
-            "cursor": "3",
-            "time": "2026-12-18T10:07:00.000Z",
-            "kind": "state",
-            "state": "finished",
-            "from": "working",
-            "session": "claude:s1"
-          },
-          {
-            "cursor": "2",
-            "time": "2026-12-18T10:05:00.000Z",
-            "kind": "state",
-            "state": "working",
-            "from": "finished",
-            "session": "claude:s1"
-          },
-          {"cursor": "1", "time": "2026-12-18T10:00:00.000Z", "kind": "start", "state": "idle", "session": "claude:s1"}
-        ]
-      },
-      "expected": [{"day": "2026-12-18"}, {"cursor": "3", "worked_seconds": 120}, {"cursor": "1"}]
-    },
-    {
-      "name": "a question ends a spell of work, and its answer begins another",
-      "input": {
-        "utc_offset": "+00:00",
-        "entries": [
-          {
-            "cursor": "4",
-            "time": "2026-12-18T10:20:00.000Z",
-            "kind": "state",
-            "state": "finished",
-            "from": "working",
-            "session": "claude:s1"
-          },
-          {
-            "cursor": "3",
-            "time": "2026-12-18T10:15:00.000Z",
-            "kind": "state",
-            "state": "working",
-            "from": "needs_input",
-            "session": "claude:s1"
-          },
-          {
-            "cursor": "2",
-            "time": "2026-12-18T10:10:00.000Z",
-            "kind": "state",
-            "state": "needs_input",
-            "from": "working",
-            "session": "claude:s1"
-          },
-          {
-            "cursor": "1",
-            "time": "2026-12-18T10:00:00.000Z",
-            "kind": "state",
-            "state": "working",
-            "from": "idle",
-            "session": "claude:s1"
-          }
-        ]
-      },
-      "expected": [{"day": "2026-12-18"}, {"cursor": "4", "worked_seconds": 300}, {"cursor": "2", "worked_seconds": 600}]
-    },
-    {
-      "name": "work in the background is no spell of its own",
-      "input": {
-        "utc_offset": "+00:00",
-        "entries": [
-          {
-            "cursor": "4",
-            "time": "2026-12-18T10:10:00.000Z",
-            "kind": "state",
-            "state": "finished",
-            "from": "working",
-            "session": "claude:s1"
-          },
-          {
-            "cursor": "3",
-            "time": "2026-12-18T10:08:00.000Z",
-            "kind": "state",
-            "state": "working",
-            "from": "background",
-            "session": "claude:s1"
-          },
-          {
-            "cursor": "2",
-            "time": "2026-12-18T10:05:00.000Z",
-            "kind": "state",
-            "state": "background",
-            "from": "working",
-            "session": "claude:s1",
-            "subagents": 2
-          },
-          {
-            "cursor": "1",
-            "time": "2026-12-18T10:00:00.000Z",
-            "kind": "state",
-            "state": "working",
-            "from": "finished",
-            "session": "claude:s1"
-          }
-        ]
-      },
-      "expected": [{"day": "2026-12-18"}, {"cursor": "4", "worked_seconds": 120}, {"cursor": "2", "worked_seconds": 300}]
-    },
-    {
-      "name": "the silence of a session that was possibly stuck is no work",
-      "why": "From 10:00 to 10:20, and from 10:30 to 10:40.",
-      "input": {
-        "utc_offset": "+00:00",
-        "entries": [
-          {
-            "cursor": "4",
-            "time": "2026-12-18T10:40:00.000Z",
-            "kind": "state",
-            "state": "finished",
-            "from": "working",
-            "session": "claude:s1"
-          },
-          {
-            "cursor": "3",
-            "time": "2026-12-18T10:30:00.000Z",
-            "kind": "state",
-            "state": "working",
-            "from": "working",
-            "session": "claude:s1"
-          },
-          {"cursor": "2", "time": "2026-12-18T10:20:00.000Z", "kind": "stuck", "state": "working", "session": "claude:s1"},
-          {
-            "cursor": "1",
-            "time": "2026-12-18T10:00:00.000Z",
-            "kind": "state",
-            "state": "working",
-            "from": "finished",
-            "session": "claude:s1"
-          }
-        ]
-      },
-      "expected": [{"day": "2026-12-18"}, {"cursor": "4", "worked_seconds": 1800}, {"cursor": "2"}]
-    },
-    {
-      "name": "possibly stuck until it ended",
-      "input": {
-        "utc_offset": "+00:00",
-        "entries": [
-          {"cursor": "3", "time": "2026-12-18T10:50:00.000Z", "kind": "end", "state": "ended", "session": "claude:s1"},
-          {"cursor": "2", "time": "2026-12-18T10:20:00.000Z", "kind": "stuck", "state": "working", "session": "claude:s1"},
-          {
-            "cursor": "1",
-            "time": "2026-12-18T10:00:00.000Z",
-            "kind": "state",
-            "state": "working",
-            "from": "finished",
-            "session": "claude:s1"
-          }
-        ]
-      },
-      "expected": [{"day": "2026-12-18"}, {"cursor": "3", "worked_seconds": 1200}, {"cursor": "2"}]
-    },
-    {
-      "name": "an end after a finished turn has no working time",
-      "input": {
-        "utc_offset": "+00:00",
-        "entries": [
-          {"cursor": "3", "time": "2026-12-18T10:30:00.000Z", "kind": "end", "state": "ended", "session": "claude:s1"},
-          {
-            "cursor": "2",
-            "time": "2026-12-18T10:01:00.000Z",
-            "kind": "state",
-            "state": "finished",
-            "from": "working",
-            "session": "claude:s1"
-          },
-          {
-            "cursor": "1",
-            "time": "2026-12-18T10:00:00.000Z",
-            "kind": "state",
-            "state": "working",
-            "from": "finished",
-            "session": "claude:s1"
-          }
-        ]
-      },
-      "expected": [{"day": "2026-12-18"}, {"cursor": "3"}, {"cursor": "2", "worked_seconds": 60}]
-    },
-    {
-      "name": "summaries and notices do not end a turn",
-      "input": {
-        "utc_offset": "+00:00",
-        "entries": [
-          {
-            "cursor": "4",
-            "time": "2026-12-18T10:05:00.000Z",
-            "kind": "state",
-            "state": "finished",
-            "from": "working",
-            "session": "claude:s1"
-          },
-          {
-            "cursor": "3",
-            "time": "2026-12-18T10:03:00.000Z",
-            "kind": "notice",
-            "state": "working",
-            "session": "claude:s1",
-            "detail": "ready_to_merge"
-          },
-          {
-            "cursor": "2",
-            "time": "2026-12-18T10:02:00.000Z",
-            "kind": "summary",
-            "state": "working",
-            "session": "claude:s1",
-            "summary": "The cart has a total"
-          },
-          {
-            "cursor": "1",
-            "time": "2026-12-18T10:00:00.000Z",
-            "kind": "state",
-            "state": "working",
-            "from": "finished",
-            "session": "claude:s1"
-          }
-        ]
-      },
-      "expected": [{"day": "2026-12-18"}, {"cursor": "4", "worked_seconds": 300}, {"cursor": "3"}, {"cursor": "2"}]
-    },
-    {
-      "name": "two turns of which a filter left the ends out",
-      "why": "The later one says that the session did not work before it.",
-      "input": {
-        "utc_offset": "+00:00",
-        "entries": [
-          {
-            "cursor": "2",
-            "time": "2026-12-18T10:10:00.000Z",
-            "kind": "state",
-            "state": "working",
-            "from": "finished",
-            "session": "claude:s1"
-          },
-          {
-            "cursor": "1",
-            "time": "2026-12-18T10:00:00.000Z",
-            "kind": "state",
-            "state": "working",
-            "from": "finished",
-            "session": "claude:s1"
-          }
-        ]
-      },
-      "expected": [{"day": "2026-12-18"}, {"cursor": "2"}, {"cursor": "1"}]
-    },
-    {
-      "name": "a turn whose start is not loaded",
-      "input": {
-        "utc_offset": "+00:00",
-        "entries": [
-          {
-            "cursor": "2",
-            "time": "2026-12-18T10:10:00.000Z",
-            "kind": "state",
-            "state": "finished",
-            "from": "working",
-            "session": "claude:s1"
-          }
-        ]
-      },
-      "expected": [{"day": "2026-12-18"}, {"cursor": "2"}]
-    },
-    {
-      "name": "a session that opened again",
-      "why": "What it did before says nothing of what came after.",
-      "input": {
-        "utc_offset": "+00:00",
-        "entries": [
-          {
-            "cursor": "3",
-            "time": "2026-12-18T10:10:00.000Z",
-            "kind": "state",
-            "state": "finished",
-            "from": "working",
-            "session": "claude:s1"
-          },
-          {
-            "cursor": "2",
-            "time": "2026-12-18T10:05:00.000Z",
-            "kind": "start",
-            "state": "idle",
-            "session": "claude:s1",
-            "detail": "resume"
-          },
-          {
-            "cursor": "1",
-            "time": "2026-12-18T10:00:00.000Z",
-            "kind": "state",
-            "state": "working",
-            "from": "finished",
-            "session": "claude:s1"
-          }
-        ]
-      },
-      "expected": [{"day": "2026-12-18"}, {"cursor": "3"}, {"cursor": "2"}, {"cursor": "1"}]
-    },
-    {
-      "name": "sessions at the same time",
-      "input": {
-        "utc_offset": "+00:00",
-        "entries": [
-          {
-            "cursor": "4",
-            "time": "2026-12-18T10:06:00.000Z",
-            "kind": "state",
-            "state": "finished",
-            "from": "working",
-            "session": "claude:s1"
-          },
-          {
-            "cursor": "3",
-            "time": "2026-12-18T10:05:00.000Z",
-            "kind": "state",
-            "state": "error",
-            "from": "working",
-            "session": "claude:s2"
-          },
-          {
-            "cursor": "2",
-            "time": "2026-12-18T10:02:00.000Z",
-            "kind": "state",
-            "state": "working",
-            "from": "idle",
-            "session": "claude:s2"
-          },
-          {
-            "cursor": "1",
-            "time": "2026-12-18T10:00:00.000Z",
-            "kind": "state",
-            "state": "working",
-            "from": "idle",
-            "session": "claude:s1"
-          }
-        ]
-      },
-      "expected": [{"day": "2026-12-18"}, {"cursor": "4", "worked_seconds": 360}, {"cursor": "3", "worked_seconds": 180}]
-    },
-    {
-      "name": "the days are those of the place",
-      "input": {
-        "utc_offset": "+01:00",
-        "entries": [
-          {"cursor": "2", "time": "2026-12-18T23:30:00.000Z", "kind": "start", "state": "idle", "session": "claude:s1"},
-          {"cursor": "1", "time": "2026-12-18T22:30:00.000Z", "kind": "start", "state": "idle", "session": "claude:s2"}
-        ]
-      },
-      "expected": [{"day": "2026-12-19"}, {"cursor": "2"}, {"day": "2026-12-18"}, {"cursor": "1"}]
-    },
-    {
-      "name": "a turn over midnight stands on the day of its end",
-      "input": {
-        "utc_offset": "+00:00",
-        "entries": [
-          {
-            "cursor": "2",
-            "time": "2026-12-19T00:10:00.000Z",
-            "kind": "state",
-            "state": "finished",
-            "from": "working",
-            "session": "claude:s1"
-          },
-          {
-            "cursor": "1",
-            "time": "2026-12-18T23:50:00.000Z",
-            "kind": "state",
-            "state": "working",
-            "from": "idle",
-            "session": "claude:s1"
-          }
-        ]
-      },
-      "expected": [{"day": "2026-12-19"}, {"cursor": "2", "worked_seconds": 1200}]
-    }
+    {"name": "nothing",
+     "input": {"utc_offset": "+00:00", "entries": []},
+     "expected": []},
+    {"name": "what goes on is not told",
+     "input": {"utc_offset": "+00:00", "entries": [
+       {"cursor": "2", "time": "2026-12-18T10:05:00.000Z", "kind": "state", "state": "working", "from": "finished", "session": "claude:s1"},
+       {"cursor": "1", "time": "2026-12-18T10:00:00.000Z", "kind": "start", "state": "idle", "session": "claude:s1"}]},
+     "expected": []},
+    {"name": "a finished turn is one line",
+     "input": {"utc_offset": "+00:00", "entries": [
+       {"cursor": "3", "time": "2026-12-18T10:07:00.000Z", "kind": "state", "state": "finished", "from": "working", "session": "claude:s1"},
+       {"cursor": "2", "time": "2026-12-18T10:05:00.000Z", "kind": "state", "state": "working", "from": "finished", "session": "claude:s1"},
+       {"cursor": "1", "time": "2026-12-18T10:00:00.000Z", "kind": "start", "state": "idle", "session": "claude:s1"}]},
+     "expected": [
+       {"day": "2026-12-18"},
+       {"cursor": "3", "text": "Finished after 2 min"}]},
+    {"name": "a question ends a spell of work, and its answer begins another",
+     "input": {"utc_offset": "+00:00", "entries": [
+       {"cursor": "4", "time": "2026-12-18T10:20:00.000Z", "kind": "state", "state": "finished", "from": "working", "session": "claude:s1"},
+       {"cursor": "3", "time": "2026-12-18T10:15:00.000Z", "kind": "state", "state": "working", "from": "needs_input", "session": "claude:s1"},
+       {"cursor": "2", "time": "2026-12-18T10:10:00.000Z", "kind": "state", "state": "needs_input", "from": "working", "session": "claude:s1"},
+       {"cursor": "1", "time": "2026-12-18T10:00:00.000Z", "kind": "state", "state": "working", "from": "idle", "session": "claude:s1"}]},
+     "expected": [
+       {"day": "2026-12-18"},
+       {"cursor": "4", "text": "Finished after 5 min"},
+       {"cursor": "2", "text": "Waited 5 min"}]},
+    {"name": "work in the background is no spell of its own",
+     "input": {"utc_offset": "+00:00", "entries": [
+       {"cursor": "4", "time": "2026-12-18T10:10:00.000Z", "kind": "state", "state": "finished", "from": "working", "session": "claude:s1"},
+       {"cursor": "3", "time": "2026-12-18T10:08:00.000Z", "kind": "state", "state": "working", "from": "background", "session": "claude:s1"},
+       {"cursor": "2", "time": "2026-12-18T10:05:00.000Z", "kind": "state", "state": "background", "from": "working", "session": "claude:s1", "subagents": 2},
+       {"cursor": "1", "time": "2026-12-18T10:00:00.000Z", "kind": "state", "state": "working", "from": "finished", "session": "claude:s1"}]},
+     "expected": [
+       {"day": "2026-12-18"},
+       {"cursor": "4", "text": "Finished after 2 min"}]},
+    {"name": "the silence of a session that was possibly stuck is no work",
+     "why": "From 10:00 to 10:20, and from 10:30 to 10:40.",
+     "input": {"utc_offset": "+00:00", "entries": [
+       {"cursor": "4", "time": "2026-12-18T10:40:00.000Z", "kind": "state", "state": "finished", "from": "working", "session": "claude:s1"},
+       {"cursor": "3", "time": "2026-12-18T10:30:00.000Z", "kind": "state", "state": "working", "from": "working", "session": "claude:s1"},
+       {"cursor": "2", "time": "2026-12-18T10:20:00.000Z", "kind": "stuck", "state": "working", "session": "claude:s1"},
+       {"cursor": "1", "time": "2026-12-18T10:00:00.000Z", "kind": "state", "state": "working", "from": "finished", "session": "claude:s1"}]},
+     "expected": [
+       {"day": "2026-12-18"},
+       {"cursor": "4", "text": "Finished after 30 min"},
+       {"cursor": "2", "text": "Possibly stuck"}]},
+    {"name": "possibly stuck until it ended",
+     "input": {"utc_offset": "+00:00", "entries": [
+       {"cursor": "3", "time": "2026-12-18T10:50:00.000Z", "kind": "end", "state": "ended", "session": "claude:s1"},
+       {"cursor": "2", "time": "2026-12-18T10:20:00.000Z", "kind": "stuck", "state": "working", "session": "claude:s1"},
+       {"cursor": "1", "time": "2026-12-18T10:00:00.000Z", "kind": "state", "state": "working", "from": "finished", "session": "claude:s1"}]},
+     "expected": [
+       {"day": "2026-12-18"},
+       {"cursor": "2", "text": "Possibly stuck"}]},
+    {"name": "the end of a session is not told",
+     "input": {"utc_offset": "+00:00", "entries": [
+       {"cursor": "3", "time": "2026-12-18T10:30:00.000Z", "kind": "end", "state": "ended", "session": "claude:s1"},
+       {"cursor": "2", "time": "2026-12-18T10:01:00.000Z", "kind": "state", "state": "finished", "from": "working", "session": "claude:s1"},
+       {"cursor": "1", "time": "2026-12-18T10:00:00.000Z", "kind": "state", "state": "working", "from": "finished", "session": "claude:s1"}]},
+     "expected": [
+       {"day": "2026-12-18"},
+       {"cursor": "2", "text": "Finished after 60 s"}]},
+    {"name": "summaries and notices do not end a turn",
+     "input": {"utc_offset": "+00:00", "entries": [
+       {"cursor": "4", "time": "2026-12-18T10:05:00.000Z", "kind": "state", "state": "finished", "from": "working", "session": "claude:s1"},
+       {"cursor": "3", "time": "2026-12-18T10:03:00.000Z", "kind": "notice", "state": "working", "session": "claude:s1", "detail": "ready_to_merge"},
+       {"cursor": "2", "time": "2026-12-18T10:02:00.000Z", "kind": "summary", "state": "working", "session": "claude:s1", "summary": "The cart has a total"},
+       {"cursor": "1", "time": "2026-12-18T10:00:00.000Z", "kind": "state", "state": "working", "from": "finished", "session": "claude:s1"}]},
+     "expected": [
+       {"day": "2026-12-18"},
+       {"cursor": "4", "text": "Finished after 5 min"},
+       {"cursor": "3", "text": "Ready to merge"},
+       {"cursor": "2", "more": "The cart has a total", "text": "Summary"}]},
+    {"name": "two turns of which a filter left the ends out",
+     "why": "The later one says that the session did not work before it.",
+     "input": {"utc_offset": "+00:00", "entries": [
+       {"cursor": "2", "time": "2026-12-18T10:10:00.000Z", "kind": "state", "state": "working", "from": "finished", "session": "claude:s1"},
+       {"cursor": "1", "time": "2026-12-18T10:00:00.000Z", "kind": "state", "state": "working", "from": "finished", "session": "claude:s1"}]},
+     "expected": []},
+    {"name": "a turn whose start is not loaded",
+     "input": {"utc_offset": "+00:00", "entries": [
+       {"cursor": "2", "time": "2026-12-18T10:10:00.000Z", "kind": "state", "state": "finished", "from": "working", "session": "claude:s1"}]},
+     "expected": [
+       {"day": "2026-12-18"},
+       {"cursor": "2", "text": "Finished"}]},
+    {"name": "a session that opened again",
+     "why": "What it did before says nothing of what came after.",
+     "input": {"utc_offset": "+00:00", "entries": [
+       {"cursor": "3", "time": "2026-12-18T10:10:00.000Z", "kind": "state", "state": "finished", "from": "working", "session": "claude:s1"},
+       {"cursor": "2", "time": "2026-12-18T10:05:00.000Z", "kind": "start", "state": "idle", "session": "claude:s1", "detail": "resume"},
+       {"cursor": "1", "time": "2026-12-18T10:00:00.000Z", "kind": "state", "state": "working", "from": "finished", "session": "claude:s1"}]},
+     "expected": [
+       {"day": "2026-12-18"},
+       {"cursor": "3", "text": "Finished"}]},
+    {"name": "sessions at the same time",
+     "input": {"utc_offset": "+00:00", "entries": [
+       {"cursor": "4", "time": "2026-12-18T10:06:00.000Z", "kind": "state", "state": "finished", "from": "working", "session": "claude:s1"},
+       {"cursor": "3", "time": "2026-12-18T10:05:00.000Z", "kind": "state", "state": "error", "from": "working", "session": "claude:s2"},
+       {"cursor": "2", "time": "2026-12-18T10:02:00.000Z", "kind": "state", "state": "working", "from": "idle", "session": "claude:s2"},
+       {"cursor": "1", "time": "2026-12-18T10:00:00.000Z", "kind": "state", "state": "working", "from": "idle", "session": "claude:s1"}]},
+     "expected": [
+       {"day": "2026-12-18"},
+       {"cursor": "4", "text": "Finished after 6 min"},
+       {"cursor": "3", "text": "Failed"}]},
+    {"name": "the days are those of the place",
+     "input": {"utc_offset": "+01:00", "entries": [
+       {"cursor": "2", "time": "2026-12-18T23:30:00.000Z", "kind": "summary", "state": "finished", "session": "claude:s1", "summary": "Done"},
+       {"cursor": "1", "time": "2026-12-18T22:30:00.000Z", "kind": "summary", "state": "finished", "session": "claude:s2", "summary": "Done"}]},
+     "expected": [
+       {"day": "2026-12-19"},
+       {"cursor": "2", "more": "Done", "text": "Summary"},
+       {"day": "2026-12-18"},
+       {"cursor": "1", "more": "Done", "text": "Summary"}]},
+    {"name": "a turn over midnight stands on the day of its end",
+     "input": {"utc_offset": "+00:00", "entries": [
+       {"cursor": "2", "time": "2026-12-19T00:10:00.000Z", "kind": "state", "state": "finished", "from": "working", "session": "claude:s1"},
+       {"cursor": "1", "time": "2026-12-18T23:50:00.000Z", "kind": "state", "state": "working", "from": "idle", "session": "claude:s1"}]},
+     "expected": [
+       {"day": "2026-12-19"},
+       {"cursor": "2", "text": "Finished after 20 min"}]},
+    {"name": "a question with how long it waited",
+     "why": "The change of state says nothing that the question does not. The last one still waits.",
+     "input": {"utc_offset": "+00:00", "entries": [
+       {"cursor": "6", "time": "2026-12-18T10:10:00.000Z", "kind": "need", "state": "needs_input", "reason": "approval", "tool": "Bash", "session": "claude:s1"},
+       {"cursor": "5", "time": "2026-12-18T10:10:00.000Z", "kind": "state", "state": "needs_input", "from": "working", "session": "claude:s1"},
+       {"cursor": "4", "time": "2026-12-18T10:09:00.000Z", "kind": "state", "state": "working", "from": "needs_input", "session": "claude:s1"},
+       {"cursor": "3", "time": "2026-12-18T10:01:00.000Z", "kind": "need", "state": "needs_input", "reason": "question", "question": "Which?", "session": "claude:s1"},
+       {"cursor": "2", "time": "2026-12-18T10:01:00.000Z", "kind": "state", "state": "needs_input", "from": "working", "session": "claude:s1"},
+       {"cursor": "1", "time": "2026-12-18T10:00:00.000Z", "kind": "state", "state": "working", "from": "idle", "session": "claude:s1"}]},
+     "expected": [
+       {"day": "2026-12-18"},
+       {"cursor": "6", "more": "Asked for approval: Bash", "text": "Needs approval"},
+       {"cursor": "3", "more": "Which?", "text": "Waited 8 min"}]},
+    {"name": "a guess that a session waits",
+     "input": {"utc_offset": "+00:00", "entries": [
+       {"cursor": "1", "time": "2026-12-18T10:01:00.000Z", "kind": "state", "state": "needs_input", "from": "working", "session": "claude:s1", "inferred": true}]},
+     "expected": [
+       {"day": "2026-12-18"},
+       {"cursor": "1", "text": "May need you"}]},
+    {"name": "a guess that a session waits for an approval",
+     "input": {"utc_offset": "+00:00", "entries": [
+       {"cursor": "2", "time": "2026-12-18T10:01:00.000Z", "kind": "need", "state": "needs_input", "inferred": true, "reason": "approval", "tool": "run_command", "session": "claude:s1"},
+       {"cursor": "1", "time": "2026-12-18T10:01:00.000Z", "kind": "state", "state": "needs_input", "from": "working", "inferred": true, "session": "claude:s1"}]},
+     "expected": [
+       {"day": "2026-12-18"},
+       {"cursor": "2", "text": "May need you", "more": "Asked for approval: run_command"}]},
+    {"name": "a wait whose end a filter left out",
+     "why": "It is not known how long it waited.",
+     "input": {"utc_offset": "+00:00", "entries": [
+       {"cursor": "3", "time": "2026-12-18T12:00:00.000Z", "kind": "state", "state": "finished", "from": "working", "session": "claude:s1"},
+       {"cursor": "2", "time": "2026-12-18T10:01:00.000Z", "kind": "need", "state": "needs_input", "reason": "question", "question": "Which?", "session": "claude:s1"},
+       {"cursor": "1", "time": "2026-12-18T10:01:00.000Z", "kind": "state", "state": "needs_input", "from": "working", "session": "claude:s1"}]},
+     "expected": [
+       {"day": "2026-12-18"},
+       {"cursor": "3", "text": "Finished"},
+       {"cursor": "2", "more": "Which?", "text": "Needs you"}]},
+    {"name": "a failure",
+     "why": "Its wait is no answer of mine.",
+     "input": {"utc_offset": "+00:00", "entries": [
+       {"cursor": "3", "time": "2026-12-18T11:00:00.000Z", "kind": "state", "state": "working", "from": "error", "session": "claude:s1"},
+       {"cursor": "2", "time": "2026-12-18T10:00:00.000Z", "kind": "need", "state": "error", "failure": {"reason": "server"}, "session": "claude:s1"},
+       {"cursor": "1", "time": "2026-12-18T10:00:00.000Z", "kind": "state", "state": "error", "from": "working", "session": "claude:s1"}]},
+     "expected": [
+       {"day": "2026-12-18"},
+       {"cursor": "2", "more": "The model's server failed", "text": "Failed"}]},
+    {"name": "what a session brought about",
+     "why": "A notice that says what the session says itself is left out, and so is a compaction.",
+     "input": {"utc_offset": "+00:00", "entries": [
+       {"cursor": "8", "time": "2026-12-18T10:07:00.000Z", "kind": "steps", "state": "working", "steps": ["Tidy up"], "session": "claude:s1"},
+       {"cursor": "7", "time": "2026-12-18T10:06:00.000Z", "kind": "notice", "state": "working", "detail": "ci_failed", "status": {"kind": "pr_blocked", "reason": "checks_failed", "pull": "https://github.com/example/shop/pull/41"}, "session": "claude:s1"},
+       {"cursor": "6", "time": "2026-12-18T10:05:00.000Z", "kind": "notice", "state": "needs_input", "detail": "needs_input", "session": "claude:s1"},
+       {"cursor": "5", "time": "2026-12-18T10:04:00.000Z", "kind": "tag", "state": "working", "repo": "github.com/example/shop", "tag": "v1.2.0", "session": "claude:s1"},
+       {"cursor": "4", "time": "2026-12-18T10:03:00.000Z", "kind": "pull", "state": "working", "pull": "https://github.com/example/shop/pull/41", "session": "claude:s1"},
+       {"cursor": "3", "time": "2026-12-18T10:02:00.000Z", "kind": "steps", "state": "working", "steps": ["Test", "Check"], "session": "claude:s1"},
+       {"cursor": "2", "time": "2026-12-18T10:01:00.000Z", "kind": "compact", "state": "working", "session": "claude:s1"},
+       {"cursor": "1", "time": "2026-12-18T10:00:00.000Z", "kind": "steps", "state": "working", "steps": ["Write"], "session": "claude:s1"}]},
+     "expected": [
+       {"day": "2026-12-18"},
+       {"cursor": "8", "more": "Tidy up", "text": "Finished a step"},
+       {"cursor": "7", "more": "#41: a check failed", "text": "CI failed"},
+       {"cursor": "5", "text": "Pushed the tag v1.2.0"},
+       {"cursor": "4", "text": "Pull request example/shop#41"},
+       {"cursor": "3", "more": "Write, Test, Check", "text": "Finished 3 steps"}]},
+    {"name": "a session that finished again and again",
+     "why": "Of one day, whatever other sessions did.",
+     "input": {"utc_offset": "+00:00", "entries": [
+       {"cursor": "9", "time": "2026-12-18T12:03:00.000Z", "kind": "state", "state": "finished", "from": "working", "session": "claude:s1"},
+       {"cursor": "8", "time": "2026-12-18T12:00:00.000Z", "kind": "state", "state": "working", "from": "finished", "session": "claude:s1"},
+       {"cursor": "7", "time": "2026-12-18T10:03:00.000Z", "kind": "state", "state": "finished", "from": "working", "session": "claude:s1"},
+       {"cursor": "6", "time": "2026-12-18T10:00:00.000Z", "kind": "state", "state": "working", "from": "finished", "session": "claude:s1"},
+       {"cursor": "5", "time": "2026-12-18T09:30:00.000Z", "kind": "summary", "state": "finished", "summary": "Other work", "session": "claude:s2"},
+       {"cursor": "4", "time": "2026-12-18T09:03:00.000Z", "kind": "state", "state": "finished", "from": "working", "session": "claude:s1"},
+       {"cursor": "3", "time": "2026-12-18T09:00:00.000Z", "kind": "state", "state": "working", "from": "finished", "session": "claude:s1"},
+       {"cursor": "2", "time": "2026-12-17T22:03:00.000Z", "kind": "state", "state": "finished", "from": "working", "session": "claude:s1"},
+       {"cursor": "1", "time": "2026-12-17T22:00:00.000Z", "kind": "state", "state": "working", "from": "finished", "session": "claude:s1"}]},
+     "expected": [
+       {"day": "2026-12-18"},
+       {"cursor": "9", "text": "Finished 3 times"},
+       {"cursor": "5", "more": "Other work", "text": "Summary"},
+       {"day": "2026-12-17"},
+       {"cursor": "2", "text": "Finished after 3 min"}]},
+    {"name": "a question between two turns",
+     "input": {"utc_offset": "+00:00", "entries": [
+       {"cursor": "4", "time": "2026-12-18T10:09:00.000Z", "kind": "state", "state": "finished", "from": "working", "session": "claude:s1"},
+       {"cursor": "3", "time": "2026-12-18T10:07:00.000Z", "kind": "state", "state": "working", "from": "needs_input", "session": "claude:s1"},
+       {"cursor": "2", "time": "2026-12-18T10:05:00.000Z", "kind": "state", "state": "needs_input", "from": "finished", "session": "claude:s1"},
+       {"cursor": "1", "time": "2026-12-18T10:00:00.000Z", "kind": "state", "state": "finished", "from": "working", "session": "claude:s1"}]},
+     "expected": [
+       {"day": "2026-12-18"},
+       {"cursor": "4", "text": "Finished after 2 min"},
+       {"cursor": "2", "text": "Waited 2 min"},
+       {"cursor": "1", "text": "Finished"}]}
   ]
 }

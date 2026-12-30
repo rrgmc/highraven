@@ -1,7 +1,6 @@
 #include "ui/rows/TimelineDelegate.h"
 
 #include "ui/data/Texts.h"
-#include "ui/rows/ActivityDelegate.h"
 
 #include <QDateTime>
 
@@ -20,10 +19,8 @@ namespace
 
 constexpr int kPadding = 5;
 constexpr int kLeft = 14;
-constexpr int kDot = 10;
 constexpr int kRail = 2;
-constexpr int kAroundDot = 12;
-constexpr int kArrow = 10;
+constexpr int kAfterClock = 10;
 constexpr int kStrip = 14; // its height
 constexpr int kAroundStrip = 3;
 constexpr int kLeastSpell = 2; // of a spell in the strip
@@ -33,16 +30,6 @@ constexpr int kBreakPadding = 6; // on both sides of a long rest's time
 int stripHeight(const RowStyle &style)
 {
     return std::max(kStrip, style.smallLineHeight()) + 2 * kAroundStrip;
-}
-
-// Where the marks of the turns are, and where their texts begin.
-int dotLeft(const RowStyle &style)
-{
-    return kLeft + style.clockWidth() + kAroundDot;
-}
-int textLeft(const RowStyle &style)
-{
-    return dotLeft(style) + kDot + kAroundDot;
 }
 
 qint64 secondsOf(const Spell &spell)
@@ -189,15 +176,8 @@ void addStrip(std::vector<RowPart> &parts, const std::vector<Spell> &spells, int
     }
 }
 
-// What an entry says besides its head. The questions are in the heads of their own entries.
-QString moreOf(const Activity &entry)
-{
-    const bool isAsked = !entry.question.isEmpty() || !entry.reason.isEmpty() || entry.failure;
-    return isDetail(entry.kind) || isAsked ? QString() : ActivityDelegate::longTextOf(entry);
-}
-
-// The mark before what happened.
-RowPart *addMark(RowLine &line, TimelineLine::Kind kind)
+// The mark before what happened, whose places line up.
+RowPart *addMark(RowLine &line, const Activity &entry)
 {
     const auto shape = [&line](RowPart::Kind mark, const QColor &color) {
         RowPart *part = line.shape(mark, line.iconSize(), line.iconSize());
@@ -205,28 +185,66 @@ RowPart *addMark(RowLine &line, TimelineLine::Kind kind)
             part->color = color;
         return part;
     };
-    switch (kind) {
-    case TimelineLine::Kind::Summary:
+    switch (entry.kind) {
+    case ActivityKind::Summary:
         return line.icon(icons::Icon::Summary, Look::SmallDim);
-    case TimelineLine::Kind::Failure:
-        return shape(RowPart::Kind::Failure, rowcolors::bad);
-    case TimelineLine::Kind::Steps:
+    case ActivityKind::Steps:
         return shape(RowPart::Kind::Done, rowcolors::good);
-    case TimelineLine::Kind::Pull:
+    case ActivityKind::Pull:
         return line.icon(icons::Icon::Branch, Look::SmallDim);
-    case TimelineLine::Kind::Tag:
+    case ActivityKind::Tag:
         return line.icon(icons::Icon::Pin, Look::SmallDim);
-    case TimelineLine::Kind::Need:
-        return shape(RowPart::Kind::Question, rowcolors::attention);
-    case TimelineLine::Kind::Notice:
+    case ActivityKind::Need:
+        return entry.failure ? shape(RowPart::Kind::Failure, rowcolors::bad)
+                             : shape(RowPart::Kind::Question, rowcolors::attention);
+    case ActivityKind::State:
+        return entry.state == SessionState::Error
+                   ? shape(RowPart::Kind::Failure, rowcolors::bad)
+                   : shape(RowPart::Kind::Question, rowcolors::attention);
+    case ActivityKind::Stuck:
+        return shape(RowPart::Kind::Failure, rowcolors::attention);
+    case ActivityKind::Notice:
         return line.icon(icons::Icon::Notifications, Look::SmallDim);
-    case TimelineLine::Kind::Compact:
+    case ActivityKind::Compact:
         return line.icon(icons::Icon::Note, Look::SmallDim);
-    case TimelineLine::Kind::More:
+    case ActivityKind::Start:
+    case ActivityKind::End:
         break;
     }
-    line.skip(line.iconSize() + RowLine::kGap);
-    return nullptr;
+    // A ring in the middle of the place: it is no work.
+    const int around = (line.iconSize() - RowLine::kDot) / 2;
+    line.skip(around);
+    RowPart *dot = line.dot(rowcolors::neutral);
+    if (dot)
+        dot->isGuess = true;
+    line.skip(around);
+    return dot;
+}
+
+// What I read first. The rest is dim.
+bool isLoud(const Activity &entry)
+{
+    switch (entry.kind) {
+    case ActivityKind::Summary:
+    case ActivityKind::Need:
+    case ActivityKind::State:
+    case ActivityKind::Stuck:
+        return true;
+    default:
+        return false;
+    }
+}
+
+QString toolTipOf(const Activity &entry)
+{
+    switch (entry.kind) {
+    case ActivityKind::Summary:
+        return entry.summary;
+    case ActivityKind::Steps:
+        return entry.steps.join(u'\n');
+    default:
+        return timelineText(entry);
+    }
 }
 
 } // namespace
@@ -264,15 +282,9 @@ int TimelineDelegate::heightOf(const QModelIndex &index, int /*viewWidth*/,
             return 2 * kPadding + style.lineHeight();
         return 2 * kPadding + style.lineHeight() + stripHeight(style) +
                style.smallLineHeight() * (row->isFirst ? 2 : 1);
-    case TimelineRow::Kind::Turn:
-        return 2 * kPadding + style.lineHeight() + int(row->lines.size()) * style.smallLineHeight();
-    case TimelineRow::Kind::Idle:
     case TimelineRow::Kind::Look:
         return 2 * (kPadding - 2) + style.smallLineHeight();
     case TimelineRow::Kind::Entry:
-        return style.smallLineHeight() * (moreOf(row->entry).isEmpty() ? 1 : 2) +
-               (row->isLast ? kPadding : 0);
-    case TimelineRow::Kind::Moment:
         break;
     }
     return 2 * kPadding + style.lineHeight();
@@ -291,32 +303,12 @@ RowDrawing TimelineDelegate::arrange(const QModelIndex &index, int width, int vi
     case TimelineRow::Kind::Day:
         arrangeDay(drawing, *row, right, style);
         break;
-    case TimelineRow::Kind::Turn:
-        arrangeTurn(drawing, *row, right, style);
+    case TimelineRow::Kind::Look:
+        arrangeLook(drawing, right, style);
         break;
     case TimelineRow::Kind::Entry:
         arrangeEntry(drawing, *row, right, style);
         break;
-    case TimelineRow::Kind::Idle: {
-        RowLine line(drawing, style, textLeft(style), right, kPadding - 2, style.smallLineHeight());
-        line.text(texts::idleFor(row->seconds), Look::SmallDim);
-        break;
-    }
-    case TimelineRow::Kind::Look:
-        arrangeLook(drawing, right, style);
-        break;
-    case TimelineRow::Kind::Moment: {
-        RowLine line(drawing, style, kLeft, right, kPadding, style.lineHeight());
-        if (RowPart *clock =
-                line.text(texts::clock(row->entry.time), Look::SmallDim, style.clockWidth()))
-            clock->toolTip = texts::fullMoment(row->entry.time);
-        RowLine what(drawing, style, dotLeft(style), right, kPadding, style.lineHeight());
-        if (RowPart *dot = what.dot(rowcolors::neutral, Symbol::Circle, kDot))
-            dot->isGuess = true; // a ring: it is no work
-        RowLine text(drawing, style, textLeft(style), right, kPadding, style.lineHeight());
-        text.text(texts::activity(row->entry), Look::Dim);
-        break;
-    }
     }
     return drawing;
 }
@@ -393,122 +385,30 @@ void TimelineDelegate::arrangeDay(RowDrawing &drawing, const TimelineRow &row, i
     }
 }
 
-void TimelineDelegate::arrangeTurn(RowDrawing &drawing, const TimelineRow &row, int right,
-                                   const RowStyle &style) const
-{
-    const SessionTurn &turn = row.turn;
-    drawing.hasLine = !row.isOpen;
-    RowLine line(drawing, style, kLeft, right, kPadding, style.lineHeight());
-    if (RowPart *clock = line.text(texts::clock(turn.start), Look::SmallDim, style.clockWidth())) {
-        clock->toolTip =
-            turn.goesOn()
-                ? texts::fullMoment(turn.start)
-                : tr("%1, until %2").arg(texts::fullMoment(turn.start), texts::clock(turn.end));
-    }
-
-    RowLine mark(drawing, style, dotLeft(style), right, kPadding, style.lineHeight());
-    const bool isStuck = turn.last.kind == ActivityKind::Stuck;
-    if (turn.goesOn() && turn.spent == Spent::Working) {
-        mark.busy(highraven::colorOf(turn.last.state), kDot);
-    } else if (RowPart *dot = mark.dot(!turn.goesOn() ? rowcolors::neutral
-                                       : isStuck      ? rowcolors::attention
-                                                      : highraven::colorOf(turn.last.state),
-                                       Symbol::Circle, kDot)) {
-        dot->isGuess = turn.goesOn() && turn.last.isInferred;
-    }
-
-    if (turn.goesOn())
-        drawing.lasts = 10s; // it says for how long
-    RowLine what(drawing, style, textLeft(style), right, kPadding, style.lineHeight());
-    const QString head = texts::turn(turn, currentTime());
-    const QString waited = texts::waited(turn);
-    const int needed = style.width(waited, Look::SmallDim);
-    if (!waited.isEmpty() &&
-        what.room() > style.width(head, Look::Strong) + needed + kArrow + 2 * RowLine::kGap) {
-        if (RowPart *text = what.column(waited, Look::SmallDim, needed)) {
-            text->toolTip = turn.waits == 1 ? tr("It waited for you once")
-                                            : tr("It waited for you %1 times").arg(turn.waits);
-        }
-    }
-    const int arrow = row.canOpen() ? kArrow + RowLine::kGap : 0;
-    if (RowPart *text = what.text(head, Look::Strong, std::max(0, what.room() - arrow)))
-        text->toolTip = turn.isCut ? tr("The log does not have its beginning") : QString();
-    if (turn.goesOn())
-        what.text(texts::reason(turn.last), Look::SmallDim, std::max(0, what.room() - arrow));
-    if (row.canOpen()) {
-        if (RowPart *part = what.shape(RowPart::Kind::Arrow, kArrow, kArrow)) {
-            part->share = row.isOpen ? 1 : 0;
-            part->toolTip =
-                row.isOpen ? tr("Hide the times") : tr("Show each change with its time");
-        }
-    }
-
-    int top = kPadding + style.lineHeight();
-    for (const TimelineLine &one : row.lines) {
-        RowLine its(drawing, style, textLeft(style), right, top, style.smallLineHeight());
-        addMark(its, one.kind);
-        const Look look = one.kind == TimelineLine::Kind::Summary ? Look::Small : Look::SmallDim;
-        if (RowPart *text = its.text(one.text, look)) {
-            text->toolTip = one.toolTip;
-            text->link = one.link;
-        }
-        top += style.smallLineHeight();
-    }
-}
-
 void TimelineDelegate::arrangeEntry(RowDrawing &drawing, const TimelineRow &row, int right,
                                     const RowStyle &style) const
 {
     const Activity &entry = row.entry;
-    const bool isState = entry.kind == ActivityKind::State;
-    drawing.hasLine = row.isLast;
-    const int height = style.smallLineHeight();
-    RowLine line(drawing, style, textLeft(style), right, 0, height);
-    if (RowPart *clock = line.text(texts::clock(entry.time), Look::SmallDim, style.clockWidth()))
+    RowLine start(drawing, style, kLeft, right, kPadding, style.lineHeight());
+    if (RowPart *clock = start.text(texts::clock(entry.time), Look::SmallDim, style.clockWidth()))
         clock->toolTip = texts::fullMoment(entry.time);
 
-    // The line goes from the first dot of the turn to the last.
-    const int mark = textLeft(style) + style.clockWidth() + kAroundDot;
-    const int small = RowLine::kDot;
-    if (mark + small < right) {
-        const int from = row.isFirst ? height / 2 : 0;
-        const int to = row.isLast ? height / 2 : drawing.height;
-        if (to > from) {
-            RowPart rail;
-            rail.kind = RowPart::Kind::Rail;
-            rail.rect = QRect(mark + (small - kRail) / 2, from, kRail, to - from);
-            drawing.parts.push_back(rail);
-        }
-        RowPart dot;
-        dot.kind = RowPart::Kind::Dot;
-        dot.rect = QRect(mark, (height - small) / 2, small, small);
-        dot.color = ActivityDelegate::markOf(entry);
-        // Only an outline for a guess, and for what changed nothing, such as a summary.
-        dot.isGuess = entry.isInferred || !(isState || entry.kind == ActivityKind::Stuck);
-        drawing.parts.push_back(dot);
+    RowLine line(drawing, style, kLeft + style.clockWidth() + kAfterClock, right, kPadding,
+                 style.lineHeight());
+    addMark(line, entry);
+    const QString text = timelineText(entry);
+    const Look look = isLoud(entry) ? Look::Plain : Look::Dim;
+    if (row.waitedSeconds >= 0) {
+        // What it asked comes first when there is little room.
+        const QString waited = texts::waited(row.waitedSeconds);
+        const int needed = style.width(waited, Look::SmallDim);
+        if (line.room() / 2 > needed)
+            line.column(waited, Look::SmallDim, needed);
     }
-
-    const int inner = mark + small + kAroundDot;
-    RowLine what(drawing, style, inner, right, 0, height);
-    const QString head = isState ? texts::state(entry) : texts::activity(entry);
-    if (row.seconds >= 0) {
-        const QString lasted = texts::silence(row.seconds);
-        // What happened comes first when there is no room for both.
-        const int needed = style.width(lasted, Look::SmallDim);
-        if (what.room() > style.width(head, Look::Small) + needed + RowLine::kGap)
-            what.column(lasted, Look::SmallDim, needed);
-    }
-    if (RowPart *text = what.text(head, isState ? Look::Small : Look::SmallDim)) {
-        text->toolTip = isState ? texts::activity(entry) : head;
+    if (RowPart *part = line.text(text, look)) {
+        part->toolTip = toolTipOf(entry);
         if (entry.kind == ActivityKind::Pull)
-            text->link = QUrl(entry.pull);
-    }
-    if (isState)
-        what.text(texts::reason(entry), Look::SmallDim);
-    if (const QString longText = moreOf(entry); !longText.isEmpty()) {
-        RowLine last(drawing, style, inner, right, height, height);
-        if (RowPart *text = last.text(longText.simplified(), Look::SmallDim))
-            text->toolTip = longText;
+            part->link = QUrl(entry.pull);
     }
 }
 

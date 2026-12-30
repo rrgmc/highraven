@@ -141,6 +141,22 @@ import Testing
         #expect(open.timeline?.entries.map(\.cursor) == (5...10).reversed().map { "\($0)" })
     }
 
+    @Test func loadsOnWhileThePagesTellNothing() async throws {
+        let told = SessionHistory(
+            page: ActivityPage(
+                entries: [
+                    changed(Activity()) { ($0.cursor, $0.kind, $0.summary, $0.time) = ("7", .summary, "Done", .now) }
+                ], more: "7"))
+        let pages = ["": page([9], more: "9"), "9": page([8], more: "8"), "8": told, "7": page([6])]
+        board.histories = { _, before in pages[before] }
+        desk.open(target)
+        _ = try await waitFor("the first page is there") { $0.timeline?.entries.count == 1 }
+        desk.loadOlder()
+        let open = try await waitFor("something is told") { !$0.isLoadingOlder }
+        #expect(open.timeline?.entries.map(\.cursor) == ["9", "8", "7"], "and no more than needed")
+        #expect(open.timeline?.more == "7")
+    }
+
     @Test func saysThatTheTimelineFailedAndTriesAgain() async throws {
         board.histories = { _, _ in nil }
         desk.open(target)

@@ -21,6 +21,7 @@
 #include <QToolButton>
 
 #include <algorithm>
+#include <span>
 
 namespace highraven
 {
@@ -70,8 +71,8 @@ AppToolBar::AppToolBar(CollectorData &data, const PanelRegistry &registry, QMain
     setFloatable(false);
     toggleViewAction()->setVisible(false); // View > Toolbar has it, for every window at once
     setIconSize(QSize(16, 16));
-    // On macOS the toolbar is the title bar's, where icons go alone (the Qt 6 guide, "macOS
-    // look"). Elsewhere the names say what a new icon does.
+    // On macOS the toolbar is the title bar's, where the icons of commands go alone (the Qt 6
+    // guide, "macOS look"). Elsewhere the names say what a new icon does.
     setToolButtonStyle(look == ToolBarLook::IconsOnly ? Qt::ToolButtonIconOnly
                                                       : Qt::ToolButtonTextBesideIcon);
 
@@ -99,11 +100,6 @@ AppToolBar::AppToolBar(CollectorData &data, const PanelRegistry &registry, QMain
     connect(m_accounts, &QAction::triggered, this,
             [this] { SessionCommands::manageAccounts(m_data, this->window()); });
 
-    if (UsagePopup::isPossible(registry)) {
-        m_usageAction = command(tr("Usage"), u"toolbarUsage"_s, icons::Icon::Usage);
-        connect(m_usageAction, &QAction::triggered, this, &AppToolBar::showUsage);
-    }
-
     QAction *layouts =
         command(tr("Session Layouts"), u"toolbarSessionLayouts"_s, icons::Icon::SessionLayout);
     connect(layouts, &QAction::triggered, this, [this] {
@@ -119,6 +115,11 @@ AppToolBar::AppToolBar(CollectorData &data, const PanelRegistry &registry, QMain
     connect(&data, &CollectorData::looksChanged, m_pills, showPills);
 
     m_switches = addSeparator();
+    // Only here, in no menu: its list opens under the button.
+    if (UsagePopup::isPossible(registry)) {
+        m_usageAction = command(tr("Usage"), u"toolbarUsage"_s, icons::Icon::Usage);
+        connect(m_usageAction, &QAction::triggered, this, &AppToolBar::showUsage);
+    }
     m_foldBranches = command(tr("Fold Branches"), u"toolbarFoldBranches"_s, icons::Icon::Branch);
     m_foldBranches->setCheckable(true);
     const auto showFoldBranches = [this] { m_foldBranches->setChecked(m_data.foldsBranches()); };
@@ -228,8 +229,7 @@ void AppToolBar::insert(QAction *before, QAction *action)
 QSize AppToolBar::sizeHint() const
 {
     QSize size = QToolBar::sizeHint();
-    if (m_look == ToolBarLook::Names)
-        size.setWidth(widthWith(true, QuickFilters::Names::All) + kFieldWidth);
+    size.setWidth(widthWith(m_look == ToolBarLook::Names, QuickFilters::Names::All) + kFieldWidth);
     return size;
 }
 
@@ -257,7 +257,8 @@ int AppToolBar::widthWith(bool hasCommandNames, QuickFilters::Names names) const
             continue;
         if (widget == m_filters)
             width += m_filters->widthWith(names);
-        else if (const auto *button = qobject_cast<const QToolButton *>(widget))
+        else if (const auto *button = qobject_cast<const QToolButton *>(widget);
+                 button && m_look == ToolBarLook::Names)
             width += commandWidth(*button, hasCommandNames);
         else
             width += std::max({0, widget->minimumWidth(), widget->sizeHint().width()});
@@ -272,7 +273,7 @@ int AppToolBar::widthWith(bool hasCommandNames, QuickFilters::Names names) const
 void AppToolBar::fit()
 {
     using Names = QuickFilters::Names;
-    if (m_look == ToolBarLook::IconsOnly || !m_field)
+    if (!m_field)
         return;
     struct Step {
         bool hasCommandNames;
@@ -287,17 +288,25 @@ void AppToolBar::fit()
     const auto roomForField = [this](const Step &step) {
         return width() - widthWith(step.hasCommandNames, step.filters);
     };
-    const auto *step = std::ranges::find_if(
-        kSteps, [&](const Step &each) { return roomForField(each) >= each.field; });
-    if (step == std::end(kSteps))
+    constexpr Step kIconSteps[] = {{false, Names::All, kFieldWidth},
+                                   {false, Names::Chosen, kNarrowField},
+                                   {false, Names::None, kNarrowField}};
+    const bool canNameCommands = m_look == ToolBarLook::Names;
+    const std::span<const Step> steps =
+        canNameCommands ? std::span<const Step>(kSteps) : std::span<const Step>(kIconSteps);
+    auto step = std::ranges::find_if(
+        steps, [&](const Step &each) { return roomForField(each) >= each.field; });
+    if (step == steps.end())
         --step;
 
-    for (QAction *action : actions()) {
-        if (auto *button = qobject_cast<QToolButton *>(widgetForAction(action)))
-            button->setMinimumWidth(commandWidth(*button, false));
+    if (canNameCommands) {
+        for (QAction *action : actions()) {
+            if (auto *button = qobject_cast<QToolButton *>(widgetForAction(action)))
+                button->setMinimumWidth(commandWidth(*button, false));
+        }
+        setToolButtonStyle(step->hasCommandNames ? Qt::ToolButtonTextBesideIcon
+                                                 : Qt::ToolButtonIconOnly);
     }
-    setToolButtonStyle(step->hasCommandNames ? Qt::ToolButtonTextBesideIcon
-                                             : Qt::ToolButtonIconOnly);
     m_filters->setMaximumWidth(m_filters->widthWith(step->filters));
     m_field->setMaximumWidth(std::clamp(roomForField(*step), kNarrowField, kFieldWidth));
     layout()->activate(); // now, so that nothing is painted in between

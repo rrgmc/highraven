@@ -14,6 +14,8 @@ extension EnvironmentValues {
 struct SessionMenuItems: View {
     let session: Session
     let parts: BoardParts
+    /// Only the lists hide a session: here that would hide what I am looking at.
+    var isInDetails = false
     @Environment(\.menuOffer) private var offer
 
     var body: some View {
@@ -32,12 +34,14 @@ struct SessionMenuItems: View {
                     }
                 }
                 AttentionItems(session: session, parts: parts)
-                Button {
-                    parts.marks.change(session, .archive(!session.isArchived))
-                } label: {
-                    Label(session.archiveText, systemImage: session.isArchived ? "eye" : "eye.slash")
-                    if !session.isArchived {
-                        Text("It leaves the views until something new happens in it. Nothing changes in its agent's app.")
+                if !isInDetails || session.isArchived {
+                    Button {
+                        parts.marks.change(session, .archive(!session.isArchived))
+                    } label: {
+                        Label(session.archiveText, systemImage: session.isArchived ? "eye" : "eye.slash")
+                        if !session.isArchived {
+                            Text("It leaves the views until something new happens in it. Nothing changes in its agent's app.")
+                        }
                     }
                 }
                 Button {
@@ -105,7 +109,9 @@ struct SessionMenuButton: View {
     let parts: BoardParts
 
     var body: some View {
-        Menu("Change the session", systemImage: "ellipsis.circle") { SessionMenuItems(session: session, parts: parts) }
+        Menu("Change the session", systemImage: "ellipsis.circle") {
+            SessionMenuItems(session: session, parts: parts, isInDetails: true)
+        }
     }
 }
 

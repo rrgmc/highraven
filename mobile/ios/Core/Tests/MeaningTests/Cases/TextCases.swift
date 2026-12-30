@@ -22,6 +22,9 @@ import Testing
         "tokens": Text("count") { Texts.tokens($0.integer("count")) },
         "percent": Text("part", "all") { Texts.percent($0.integer("part"), of: $0.integer("all")) },
         "age": Text("then", "now") { Texts.age($0.time("then"), now: try now($0)) },
+        "notice_time": Text("then", "now", "utc_offset") {
+            Texts.noticeTime($0.time("then"), now: try now($0), in: zone($0.text("utc_offset")))
+        },
         "duration": Text("seconds") { Texts.duration(seconds: $0.integer("seconds")) },
         "silence": Text("seconds") { Texts.silence($0.integer("seconds")) },
         "checks_left": Text("seconds") { Texts.checksLeft(seconds: $0.integer("seconds")) },

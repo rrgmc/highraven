@@ -104,15 +104,12 @@ private struct Details: View {
     let open: OpenSession
     let session: Session
     @State private var timelineRows = Memo<TimelineKey, [Timeline.Row]>()
-    /// The IDs of the turns that show their entries.
-    @State private var openTurns: Set<String> = []
     /// The last news, which keeps its place once it is seen.
     @State private var news = Held<Instant?>()
 
     private struct TimelineKey: Equatable {
         var timeline: Timeline?
         var zone: TimeZone
-        var open: Set<String>
         var look: Instant?
     }
 
@@ -150,11 +147,11 @@ private struct Details: View {
                 }
                 .inColumn()
                 ForEach(
-                    timelineRows(TimelineKey(timeline: open.timeline, zone: moment.zone, open: openTurns, look: open.look)) {
-                        open.timeline?.rows(in: moment.zone, open: openTurns, look: open.look) ?? []
+                    timelineRows(TimelineKey(timeline: open.timeline, zone: moment.zone, look: open.look)) {
+                        open.timeline?.rows(in: moment.zone, look: open.look) ?? []
                     }
                 ) { row in
-                    TimelineRow(row: row, moment: moment) { openTurns.formSymmetricDifference([row.id]) }.inColumn()
+                    TimelineRow(row: row, moment: moment).inColumn()
                 }
                 TimelineEnd(state: state, open: open, desk: parts.desk, moment: moment).inColumn().id("end")
             }

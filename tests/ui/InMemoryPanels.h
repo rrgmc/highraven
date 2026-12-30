@@ -182,10 +182,9 @@ public:
         const auto it = m_boards.constFind(current->address);
         if (it == m_boards.constEnd() || !it->board) {
             disconnectBoard();
-            setState(State::Offline,
-                     current->address.isEmpty()
-                         ? tr("The collector was not found.")
-                         : tr("No collector answers at %1.").arg(current->address));
+            setState(State::Offline, current->address.isEmpty()
+                                         ? tr("The collector was not found.")
+                                         : tr("No collector answers at %1.").arg(current->address));
             choice().failed();
             return;
         }
@@ -281,11 +280,10 @@ private:
             if (state() == State::Connected && m_activeBoard)
                 emit looksChanged(m_activeBoard->looks());
         }));
-        m_boardConnections.push_back(
-            connect(&board->usage(), &AccountUsage::changed, this, [this] {
-                if (state() == State::Connected && m_activeBoard)
-                    emit usageChanged(m_activeBoard->usage().current());
-            }));
+        m_boardConnections.push_back(connect(&board->usage(), &AccountUsage::changed, this, [this] {
+            if (state() == State::Connected && m_activeBoard)
+                emit usageChanged(m_activeBoard->usage().current());
+        }));
         m_boardConnections.push_back(connect(&board->loads(), &MachineLoads::changed, this, [this] {
             if (state() == State::Connected && m_activeBoard)
                 emit machineLoadsChanged(m_activeBoard->loads().current());
@@ -510,10 +508,9 @@ private:
             const qint64 id = path.sliced("/categories/"_L1.size()).toLongLong(&isNumber);
             if (isNumber) {
                 if (method == "PATCH") {
-                    return ok(board
-                                  .updateCategory(id, textIn(body, "name"_L1),
-                                                  textIn(body, "colour"_L1))
-                                  .toJson());
+                    return ok(
+                        board.updateCategory(id, textIn(body, "name"_L1), textIn(body, "colour"_L1))
+                            .toJson());
                 }
                 if (method == "DELETE") {
                     board.deleteCategory(id);
@@ -587,7 +584,7 @@ private:
         if (path == "/activity"_L1 && method == "GET") {
             return ok(board
                           .activity(parameter(query, u"before"_s), pageSize(query), filterOf(query),
-                                    kindOf(query))
+                                    kindOf(query), parameter(query, u"details"_s) == "1"_L1)
                           .toJson());
         }
         if (path == "/hours"_L1 && method == "GET") {
@@ -610,11 +607,10 @@ private:
 
         if (const auto id = between(path, kSessions, "/history"_L1); id && method == "GET") {
             return {.status = 200,
-                    .json =
-                        board
-                            .history(*id, parameter(query, u"before"_s), pageSize(query),
-                                     parameter(query, u"details"_s) == "1"_L1)
-                            .toJson(),
+                    .json = board
+                                .history(*id, parameter(query, u"before"_s), pageSize(query),
+                                         parameter(query, u"details"_s) == "1"_L1)
+                                .toJson(),
                     .error = {}};
         }
         if (const auto id = between(path, kSessions, "/archived"_L1); id && method == "PUT") {

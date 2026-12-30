@@ -5,7 +5,6 @@
 #include "ui/rows/SessionColumnView.h"
 #include "ui/rows/SessionColumns.h"
 #include "ui/sessions/SessionDetails.h"
-#include "ui/sessions/SessionSide.h"
 
 #include <QDropEvent>
 #include <QJsonArray>
@@ -473,36 +472,6 @@ private slots:
         for (const QStringList &inColumn : shown())
             sizes << inColumn.first() + ' ' + QString::number(inColumn.size());
         QVERIFY2(sizes.contains("shop 63"), qPrintable(sizes.join(u'\n')));
-    }
-
-    void theDetailsBeside()
-    {
-        addProjects(3);
-        panel.reset();
-        begin({{"details_beside", true}});
-        panel->resize(1300, 500);
-        auto *side = panel->findChild<SessionSide *>("sessionSide");
-        QVERIFY(isInSight("Session 1"));
-        const QPoint at = middleOf(column("Session 1"), "Session 1");
-        QWidget *under = column("Session 1")->viewport();
-        QTest::mouseClick(under, Qt::LeftButton, {}, at);
-        QVERIFY(side->isVisible());
-        QCOMPARE(side->session(), QStringLiteral("claude:p1"));
-        QVERIFY(isInSight("Session 1")); // with less room for the columns
-        QTest::keyClick(focused(), Qt::Key_Left);
-        QCOMPARE(side->session(), QStringLiteral("claude:p0"));
-        QTest::keyClick(focused(), Qt::Key_Escape);
-        QVERIFY(!side->isVisible());
-        QCOMPARE(focused(), column("Session 0"));
-
-        // The second click of a double click means the row of the first.
-        clickRow("Session 1");
-        QVERIFY(side->isVisible());
-        QTest::mouseDClick(focused()->viewport(), Qt::LeftButton, {}, QPoint(5, 200));
-        auto *details = qobject_cast<SessionDetails *>(windowNamed("sessionDetails"));
-        QVERIFY(details);
-        QCOMPARE(details->session(), QStringLiteral("claude:p1"));
-        details->close();
     }
 
     // Another layout, and the colors of the groups.

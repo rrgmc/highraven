@@ -32,6 +32,7 @@ class ViewListTest {
 
     private val ViewList.settings get() = SessionListSettings.fromJson(first.settings)
 
+    private val ViewList.all get() = checkNotNull(state.value).views.map { it.name to it.settings }
     private val ViewList.names get() = checkNotNull(state.value).views.map { it.name }
 
     /** Those of docs/mobile.md, "Views". */
@@ -48,9 +49,25 @@ class ViewListTest {
         assertEquals(listOf("ended"), settings.filter.status.exclude)
         assertEquals(listOf(GroupLevel.Project), settings.group)
         assertEquals(true to SessionOrder.LastActivity, settings.needsInputFirst to settings.order)
+        for (one in listOf(list.settings, settings)) assertEquals(true to true, one.favoritesFirst to one.heldLast)
+        // A list that was kept without them stays as it was.
+        assertEquals(false to false, SessionListSettings.fromJson(SessionListSettings().toJson()).run { favoritesFirst to heldLast })
         // Who deletes one does not get it again.
         assertTrue(list.change { it.without(list.first.id) })
         assertEquals(listOf("By project", "Activity"), loaded().names)
+    }
+
+    /** Until 1.15 they were written only with the first change. */
+    @Test
+    fun theViewsOfAnAppThatWasUsedStayAsTheyWere() = runBlocking {
+        val before = list().also { it.load(wasUsed = true) }
+        assertEquals(false to false, before.settings.favoritesFirst to before.settings.heldLast)
+        assertEquals(listOf("ended"), before.settings.filter.status.exclude)
+        assertEquals(before.all, loaded().all)
+        // Those of a new app are written at once too.
+        file.delete()
+        val new = loaded().all
+        assertEquals(new, list().also { it.load(wasUsed = true) }.all)
     }
 
     @Test
