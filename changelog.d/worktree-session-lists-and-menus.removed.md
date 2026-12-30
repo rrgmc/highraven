@@ -1,0 +1,4 @@
+- **The details beside a list** are gone, as the panel Session details does it better. A dashboard that had them gets that panel.
+- **Settings > Appearance** no longer has Session Layouts and Customize Pills. Both are in the toolbar and in the View menu.
+- **Android:** the button "Attention…" is no longer on a session's page. The page's ⋮ menu has it.
+- **The menu of the collector button** no longer has Name Accounts, Customize Pills and Pause Updates, which are in the toolbar and in the View menu.
