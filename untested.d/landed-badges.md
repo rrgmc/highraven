@@ -1,0 +1,1 @@
+- windows: only built and tested on a Mac. Look at `tst_pushedtags`, `tst_statusnews` and `tst_programtrays`.
