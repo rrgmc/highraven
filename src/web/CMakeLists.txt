@@ -4,6 +4,7 @@ highraven_add_library(highraven_web
     AccessibilityGuard.h
     ChromeFolders.h
     DownloadMark.h
+    EngineIdentity.cpp EngineIdentity.h
     PageDialog.cpp PageDialog.h
     SessionPage.cpp SessionPage.h
     SessionPages.cpp SessionPages.h

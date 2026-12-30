@@ -24,6 +24,7 @@
 #include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QWebEngineProfile>
+#include <QWebEngineScriptCollection>
 
 #include <algorithm>
 #include <memory>
@@ -157,6 +158,9 @@ private slots:
         QCOMPARE(page->findChild<QLabel *>(u"pageAccount"_s)->text(), u"Account: work"_s);
         QVERIFY(site->lastRequest.contains("Chrome/"));
         QVERIFY(!site->lastRequest.contains("QtWebEngine"));
+        // Which Google's sign-in pages see nevertheless (tst_engineidentity).
+        QCOMPARE(page->page()->profile()->scripts()->find(u"highraven-engine-identity"_s).size(),
+                 1);
 
         // The same session goes to its tab.
         window->openDashboard(dashboard);
