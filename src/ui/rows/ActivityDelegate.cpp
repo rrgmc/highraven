@@ -70,9 +70,9 @@ QColor markOfNotice(const QString &kind)
         return rowcolors::attention;
     if (kind == "error"_L1 || kind == "ci_failed"_L1 || kind == "pr_blocked"_L1)
         return rowcolors::bad;
-    if (kind == "pr_merged"_L1 || kind == "all_merged"_L1)
+    if (kind == "pr_merged"_L1 || kind == "all_merged"_L1 || kind == "pushed"_L1)
         return rowcolors::merged;
-    if (kind == "ready_to_merge"_L1)
+    if (kind == "ready_to_merge"_L1 || kind == "tag_passed"_L1)
         return rowcolors::good;
     return rowcolors::neutral;
 }

@@ -64,6 +64,10 @@ Sign signOf(const QString &kind, const QString &reason)
         return {merged, {}, u"lucide:git-merge"_s};
     if (kind == "all_merged"_L1)
         return {merged, {}, u"lucide:check-check"_s};
+    if (kind == "tag_passed"_L1)
+        return {good, {}, u"lucide:tag"_s};
+    if (kind == "pushed"_L1)
+        return {merged, {}, u"lucide:arrow-up-to-line"_s};
     if (kind == "not_landed"_L1)
         return {unlanded, {}, u"lucide:arrow-up"_s};
     if (kind == "main_away"_L1)
