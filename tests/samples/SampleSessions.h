@@ -16,6 +16,10 @@ QList<Event> events(Time now);
 // The IDs of their accounts. The collector has a name for none, until it is given one.
 inline const QStringList kAccounts{QStringLiteral("work"), QStringLiteral("home")};
 
+// The events of only a few of them, with short titles and one pull request each at most: for the
+// first picture that somebody sees of the app. `withForge` knows them too.
+QList<Event> fewEvents(Time now);
+
 // What no collector says yet (M8): the state of the pull requests that those sessions link. Gives
 // the session with it, or as it was when it has none.
 Session withForge(Session session, Time now);
