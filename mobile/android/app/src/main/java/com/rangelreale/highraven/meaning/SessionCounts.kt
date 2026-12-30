@@ -148,6 +148,8 @@ private fun allOf(counts: SessionCounts) = SessionList.GroupRow(
     path = "",
     count = counts.count,
     needsInput = counts.needsInput,
+    // Counts have no such badge.
+    surelyNeedsMe = 0,
     stuck = 0,
     isCollapsed = false,
     isPinned = false,

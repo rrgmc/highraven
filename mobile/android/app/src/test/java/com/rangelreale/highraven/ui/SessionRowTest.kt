@@ -32,7 +32,9 @@ import com.rangelreale.highraven.live.BoardState
 import com.rangelreale.highraven.live.SampleBoard
 import com.rangelreale.highraven.live.busy
 import com.rangelreale.highraven.meaning.AttentionChoices
+import com.rangelreale.highraven.meaning.Categories
 import com.rangelreale.highraven.meaning.Checks
+import com.rangelreale.highraven.meaning.Confidence
 import com.rangelreale.highraven.meaning.GroupLevel
 import com.rangelreale.highraven.meaning.ListLook
 import com.rangelreale.highraven.meaning.Needs
@@ -44,6 +46,7 @@ import com.rangelreale.highraven.meaning.RowsLook
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionAttention
 import com.rangelreale.highraven.meaning.SessionLayouts
+import com.rangelreale.highraven.meaning.SessionList
 import com.rangelreale.highraven.meaning.SessionListSettings
 import com.rangelreale.highraven.meaning.SessionLook
 import com.rangelreale.highraven.meaning.SessionLook.Field
@@ -57,6 +60,7 @@ import com.rangelreale.highraven.meaning.WorkKind
 import com.rangelreale.highraven.meaning.WorkStatus
 import com.rangelreale.highraven.meaning.jsonObjectOf
 import com.rangelreale.highraven.meaning.obj
+import com.rangelreale.highraven.meaning.sessionListOf
 import com.rangelreale.highraven.meaning.shownProgress
 import com.rangelreale.highraven.meaning.text
 import com.rangelreale.highraven.meaning.time
@@ -726,6 +730,47 @@ class SessionRowTest {
         assertNotEquals(red, edge(held("claude:keys", counts = false, dimmed = true)))
     }
 
+    private fun hasSolidBadge(): Boolean = picture().let { shown ->
+        val urgent = urgentColor.toArgb()
+        (0 until shown.width).any { x -> (0 until shown.height).any { shown.getPixel(x, it) == urgent } }
+    }
+
+    /** Only what surely needs me has a solid badge. */
+    @Test
+    fun whatNeedsMeHasASolidBadge() {
+        attention = sampleAttention
+        val asks = sample("claude:search")
+        fun isSolid(one: Session, look: SessionLook = SessionLook()): Boolean {
+            show(one, ListLook(look))
+            return hasSolidBadge()
+        }
+        assertTrue(isSolid(asks))
+        assertFalse("a symbol", isSolid(asks, SessionLook(status = Mark.Symbol)))
+        assertFalse("a guess", isSolid(asks.copy(stateConfidence = Confidence.Inferred)))
+        assertFalse("left out", isSolid(held("claude:search", counts = false, dimmed = false)))
+        assertFalse("at work", isSolid(sample("claude:tests")))
+    }
+
+    /** So that it is seen when the group is folded too. */
+    @Test
+    fun aGroupThatNeedsMeHasASolidCount() {
+        var asks by mutableStateOf(sample("claude:search"))
+        val byProject = SessionListSettings(group = listOf(GroupLevel.Project))
+        val group = sessionListOf(listOf(asks), Categories(), byProject, SampleBoard.now).rows.first() as SessionList.GroupRow
+        val folded = byProject.withCollapsed(group.path, true)
+        compose.setContent {
+            CompositionLocalProvider(LocalClock provides { SampleBoard.now }) {
+                val board = SampleBoard.busy.copy(data = SampleBoard.busy.data.copy(sessions = listOf(asks)))
+                HighRavenTheme { SessionsView(board, folded, SessionSearch(), {}, {}, {}) }
+            }
+        }
+        compose.onNode(hasText("Needs you"), useUnmergedTree = true).assertDoesNotExist()
+        assertTrue(hasSolidBadge())
+        asks = asks.copy(stateConfidence = Confidence.Inferred)
+        compose.waitForIdle()
+        assertFalse(hasSolidBadge())
+    }
+
     private fun picture(): Bitmap = compose.onRoot().captureToImage().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
 
     @Test
@@ -735,11 +780,11 @@ class SessionRowTest {
         fun colors(): Pair<Int, Int> = compose.runOnIdle {}.let { picture() }.let { it.getPixel(1, 30) to it.getPixel(10, 30) }
         val plain = colors()
         assertNotEquals(plain.first, plain.second)
-        val grounds = listOf(RowGround(isStriped = true), RowGround(isStriped = true, isLatest = true)).map {
+        val grounds = listOf(RowGround(isStriped = true), RowGround(isStriped = true, isLatest = true), RowGround(needsMe = true)).map {
             ground = it
             colors().second
         }
-        assertEquals(3, (grounds + plain.second).distinct().size)
+        assertEquals(4, (grounds + plain.second).distinct().size)
         // The rows of all lists can go without the edge.
         ground = null
         show(sample("claude:search"), ListLook(hidesAll, RowsLook(edges = false)))

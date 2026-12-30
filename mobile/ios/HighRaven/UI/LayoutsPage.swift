@@ -295,7 +295,7 @@ private struct RowsChoices: View {
             Choice("Highlight the last active session", $rows.highlight, \.title)
             Choice("Space between sessions", $rows.spacing, \.title)
             Toggle("Shade every other session", isOn: $rows.stripes)
-            Toggle("Colored bar on sessions that need you", isOn: $rows.edges)
+            Toggle("Color sessions that need you", isOn: $rows.edges)
         } header: {
             Text("All lists")
         } footer: {

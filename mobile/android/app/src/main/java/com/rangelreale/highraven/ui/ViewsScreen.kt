@@ -171,7 +171,14 @@ private fun RowScope.GroupTitle(row: SessionList.GroupRow) {
         overflow = TextOverflow.Ellipsis,
     )
     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        if (row.needsInput > 0) Badge(pluralStringResource(R.plurals.need_input, row.needsInput, row.needsInput), Tone.Attention)
+        if (row.needsInput > 0) {
+            Badge(
+                pluralStringResource(R.plurals.need_input, row.needsInput, row.needsInput),
+                Tone.Attention,
+                // Pale while all of them are guesses.
+                form = if (row.surelyNeedsMe > 0) BadgeForm.Solid else BadgeForm.Filled,
+            )
+        }
         if (row.stuck > 0) Badge(stringResource(R.string.possibly_stuck, row.stuck), Tone.Neutral)
     }
     Text(

@@ -130,6 +130,9 @@ internal fun Modifier.ground(ground: RowGround?, strength: () -> Float): Modifie
     val isDark = isSystemInDarkTheme()
     val stripe = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDark) 0.05f else 0.04f)
     val latest = Color(0xFF06B6D4).copy(alpha = if (isDark) 0.09f else 0.06f)
+    // The desktop's `attention`, and as much of it (src/ui/rows/RowDrawing.h).
+    val needsMe = Color(0xFFD97706).copy(alpha = if (isDark) 0.2f else 0.14f)
+    if (ground.needsMe) return background(needsMe)
     return drawBehind {
         val share = if (ground.isLatest) strength() else 0f
         if (ground.isStriped) drawRect(stripe, alpha = 1 - share)
@@ -141,6 +144,9 @@ internal fun Modifier.ground(ground: RowGround?, strength: () -> Float): Modifie
 internal val notifiedColor: Color
     @Composable @ReadOnlyComposable
     get() = Color(if (isSystemInDarkTheme()) 0xFFFACC15 else 0xFFB88700)
+
+/** Of a solid badge, under white text: [Tone.Attention], but dark enough for it. */
+internal val urgentColor = Color(0xFFB45309)
 
 /** Of the badge "New", under white text. */
 internal val newsColor = Color(0xFF2563EB)

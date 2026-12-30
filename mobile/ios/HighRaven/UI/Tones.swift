@@ -62,6 +62,8 @@ extension Color {
     /// Of the bell of a session that sent a notification: yellow, not the amber of `Tone.attention`, and dark
     /// enough on white.
     static let notified = Color(light: 0xB88700, dark: 0xFACC15)
+    /// Of a solid badge, under white text: `Tone.attention`, but dark enough for it.
+    static let urgent = Color(light: 0xB45309, dark: 0xB45309)
     /// Of the badge "New", under white text.
     static let news = Color(light: 0x2563EB, dark: 0x2563EB)
 }
@@ -164,10 +166,13 @@ extension RowGround {
         return ZStack {
             if isStriped { Self.stripeColor.opacity(1 - share) }
             if isLatest { Self.latestColor.opacity(share) }
+            if needsMe { Self.needsMeColor }
         }
     }
 
     private static let stripeColor = Color(light: 0x000000, 0.04, dark: 0xFFFFFF, 0.05)
+    /// The desktop's `attention`, and as much of it (src/ui/rows/RowDrawing.h).
+    private static let needsMeColor = Color(light: 0xD97706, 0.14, dark: 0xD97706, 0.2)
     private static let latestColor = Color(light: 0x06B6D4, 0.06, dark: 0x06B6D4, 0.09)
 }
 

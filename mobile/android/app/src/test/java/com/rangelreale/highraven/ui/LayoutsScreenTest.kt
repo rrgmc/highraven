@@ -295,7 +295,7 @@ class LayoutsScreenTest {
         allCount("Highlight the last active session", listOf("Off", "For 15 seconds", "Always").zip(RowsLook.Highlighted.entries.map { striped.copy(highlight = it) })) { layouts.rows }
         choose("Highlight the last active session", "Always")
         assertEquals("""{"highlight":"stays","font":3,"stripes":true,"spacing":"tight","edges":true}""", layouts.toJson()["rows"].toString())
-        row("Colored bar on sessions that need you").assertIsOn().performClick().assertIsOff()
+        row("Color sessions that need you").assertIsOn().performClick().assertIsOff()
         assertEquals("""{"highlight":"stays","font":3,"stripes":true,"spacing":"tight","edges":false}""", layouts.toJson()["rows"].toString())
         assertEquals("no layout changes", before.all, layouts.all)
     }

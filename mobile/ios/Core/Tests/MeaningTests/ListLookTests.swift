@@ -68,6 +68,36 @@ import Testing
         }
     }
 
+    /// Before the stripes and the last active one. A guess has only those.
+    @Test func whatNeedsMeHasAGroundOfItsOwn() throws {
+        func one(_ id: String, _ more: String = "") -> Session {
+            Session(
+                json: json(
+                    #"{"id": "\#(id)", "title": "\#(id)", "last_event_at": "2026-12-01T09:00:00Z", "state": "needs_input"\#(more)}"#
+                ))
+        }
+        let sessions = [one("a"), one("b"), one("c"), one("d", #", "state_confidence": "inferred""#)]
+        let settings = changed(SessionListSettings()) {
+            ($0.group, $0.order, $0.needsInputFirst) = ([.project], .title, false)
+        }
+        let list = SessionList(
+            sessions, categories: Categories(json: [:]), settings: settings, now: time("2026-12-01T12:00:00Z"))
+        func grounds(_ change: (inout RowsLook) -> Void) -> [String: RowGround] {
+            list.rows.grounds(changed(RowsLook(), change), order: settings.order)
+        }
+        let mine = RowGround(needsMe: true)
+        #expect(
+            grounds { ($0.stripes, $0.highlight) = (true, .stays) }
+                == ["a": mine, "b": mine, "c": mine, "d": RowGround(isStriped: true)])
+        #expect(grounds { $0.stripes = false } == ["a": mine, "b": mine, "c": mine])
+        #expect(grounds { ($0.stripes, $0.edges) = (false, false) }.isEmpty)
+        guard case .group(let group) = try #require(list.rows.first) else {
+            Issue.record("no group")
+            return
+        }
+        #expect(group.needsInput == 4 && group.surelyNeedsMe == 3)
+    }
+
     @Test func theHighlightStaysAndThenFades() {
         #expect([-5, 0, 15, 16, 17, 300].map { Highlight.strength(at: $0) } == [1, 1, 1, 0.5, 0, 0])
         #expect(Highlight.strength(at: .infinity) == 0)

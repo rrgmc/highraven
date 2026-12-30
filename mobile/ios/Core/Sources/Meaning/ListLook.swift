@@ -34,10 +34,13 @@ public struct RowGround: Hashable, Sendable {
     public var isStriped: Bool
     /// The session of its group that was active last. Its highlight goes before the stripe.
     public var isLatest: Bool
+    /// It waits for me, which goes before both.
+    public var needsMe: Bool
 
-    public init(isStriped: Bool = false, isLatest: Bool = false) {
+    public init(isStriped: Bool = false, isLatest: Bool = false, needsMe: Bool = false) {
         self.isStriped = isStriped
         self.isLatest = isLatest
+        self.needsMe = needsMe
     }
 }
 
@@ -55,10 +58,10 @@ public enum Highlight {
 extension [SessionList.Row] {
     /// By the ID of the session, for a list in this order. The stripes start again in each group, and the
     /// last active session goes before them. It is not marked where it is alone in its group, nor in a list
-    /// by last activity, where its place says it already.
+    /// by last activity, where its place says it already. One that needs me has that ground alone.
     public func grounds(_ look: RowsLook, order: SessionOrder) -> [String: RowGround] {
         let marksLatest = look.highlight != .off && order != .lastActivity
-        if !look.stripes && !marksLatest { return [:] }
+        if !look.stripes && !marksLatest && !look.edges { return [:] }
         var grounds: [String: RowGround] = [:]
         var members: [Session] = []
         func endGroup() {
@@ -69,6 +72,9 @@ extension [SessionList.Row] {
                 let latest = members.max(by: { $0.lastEventAt.orOldest < $1.lastEventAt.orOldest })
             {
                 grounds[latest.id, default: RowGround()].isLatest = true
+            }
+            if look.edges {
+                for one in members where one.surelyNeedsMe { grounds[one.id] = RowGround(needsMe: true) }
             }
             members = []
         }
