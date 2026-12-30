@@ -121,16 +121,16 @@ class SessionLayoutsTest {
         )
         assertEquals(listOf("a" to "Calm 2", "b" to "Layout"), layouts.own.map { it.id to it.name })
         assertEquals("full", layouts.defaultId)
-        assertEquals(json("""{"version": 1, "default": "full", "rows": {"highlight": "off", "spacing": "tight", "stripes": false, "edges": true}, "layouts": []}"""), SessionLayouts().toJson())
+        assertEquals(json("""{"version": 1, "default": "full", "rows": {"highlight": "off", "spacing": "tight", "stripes": true, "edges": true}, "layouts": []}"""), SessionLayouts().toJson())
     }
 
     /** Beside the layouts, and for all of them. */
     @Test
     fun theRowsOfAllListsAreKeptWithTheLayouts() {
         assertEquals("a file without them", RowsLook(), SessionLayouts.fromJson(json("""{"version": 1, "layouts": []}""")).rows)
-        val stored = json("""{"version": 1, "rows": {"highlight": "blinks", "spacing": "wide", "font": 3}, "layouts": []}""")
+        val stored = json("""{"version": 1, "rows": {"highlight": "blinks", "spacing": "wide", "font": 3, "stripes": false}, "layouts": []}""")
         val layouts = SessionLayouts.fromJson(stored)
-        assertEquals(RowsLook(spacing = RowsLook.Spacing.Wide), layouts.rows)
+        assertEquals(RowsLook(spacing = RowsLook.Spacing.Wide, stripes = false), layouts.rows)
         fun written(all: SessionLayouts) = all.toJson().obj("rows")
         val striped = layouts.copy(rows = layouts.rows.copy(stripes = true))
         assertEquals(json("""{"highlight": "blinks", "spacing": "wide", "font": 3, "stripes": true, "edges": true}"""), written(striped))
