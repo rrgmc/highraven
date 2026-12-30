@@ -2,7 +2,7 @@
 
 See every AI coding session on all your computers in one window: which ones are waiting for you, which are working, which are done, and what each is about.
 
-![The High Raven window: a list of sessions by project, with the activity feed beside it](docs/images/dashboard.png)
+![The High Raven window: five sessions in a short list, one of them marked as needing input, with the details of the selected session beside it](docs/images/dashboard.png)
 
 If you run several sessions of Claude Code, OpenAI Codex or Google Antigravity at once, on one computer or on many, High Raven tells you where you are needed, so you do not have to go from terminal to terminal to find out.
 
@@ -42,7 +42,7 @@ An agent notifies for its own session alone. With many sessions, you get too man
 
 ## As much or as little as you want
 
-The picture above has the layout **Full**, which shows almost every part of a session at once. You start with it, but you do not have to keep it. This is the same kind of list with the layout **Calm**:
+The picture at the top is a dashboard with few panels and a short list: one line for each session, and the rest in the details beside it. High Raven starts with the layout **Full**, which shows [almost every part of a session at once](#with-everything-shown). You do not have to keep it. This is a list with the layout **Calm**:
 
 ![A session list with the layout Calm: each session has a colored dot, its status, its title and at most a line or two](docs/images/layout-calm.png)
 
@@ -63,13 +63,19 @@ Every session list can have a different layout. The highlight, the space and the
 
 ## Screenshots
 
+The dashboard at the top, in the dark theme:
+
+![The same dashboard in the dark theme](docs/images/dashboard-dark.png)
+
+### With everything shown
+
+These show what is there when you want to see more. A dashboard with the layout **Full**, more sessions, and the activity feed beside them:
+
+![A dashboard with the layout Full: sessions by project, with their questions, tasks, branches, pull requests and checks, and the activity feed beside them](docs/images/dashboard-full.png)
+
 The details of a session, with its pull requests, tasks and timeline:
 
 ![The details window of one session](docs/images/details.png)
-
-The same dashboard in the dark theme:
-
-![The dashboard in the dark theme](docs/images/dashboard-dark.png)
 
 The sessions in these pictures are invented.
 

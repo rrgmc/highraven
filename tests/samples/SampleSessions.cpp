@@ -377,6 +377,85 @@ QList<Event> events(Time now)
     return events;
 }
 
+QList<Event> fewEvents(Time now)
+{
+    QList<Event> events;
+    {
+        Maker made(events, u"few-login"_s, u"example/shop"_s, u"laptop"_s, u"work"_s,
+                   u"Fix the login button"_s);
+        made.start(now - 50min);
+        made.work(now - 50min, now - 4min);
+        made.tokens(48000);
+        made.tasks({u"Find every use of the old layout"_s, u"Move the button on the login page"_s,
+                    u"The same on the registration page"_s, u"Run the tests"_s},
+                   2, now - 12min);
+        made.repos({repo(u"example/shop"_s, u"fix-login"_s, now - 4min)});
+        Event &asks = made.add(EventType::InputRequired, now - 4min);
+        asks.needs = Needs{
+            u"question"_s, u"Should I change the print view too, or leave it as it is?"_s, {}, {}};
+        asks.needs->options = {u"Change it too"_s, u"Leave it"_s};
+    }
+    {
+        Maker made(events, u"few-taxes"_s, u"example/shop"_s, u"desktop"_s, u"work"_s,
+                   u"Charge the new tax rates"_s);
+        made.start(now - 95min);
+        made.work(now - 95min, now - 1min);
+        made.tokens(72000);
+        made.repos({repo(u"example/shop"_s, u"new-tax-rates"_s, now - 2min)});
+        made.pull(now - 20min, pullUrl(u"example/shop"_s, 150));
+        for (const auto &[id, task] :
+             {std::pair{u"a"_s, u"Test the rates of each country"_s},
+              std::pair{u"b"_s, u"Compare the invoices with last month's"_s}}) {
+            Event &subagent = made.add(EventType::SubagentStart, now - 6min);
+            subagent.subagentId = id;
+            subagent.subagentType = u"general-purpose"_s;
+            Event &details = made.add(EventType::Details, now - 6min + 1s);
+            details.subagentId = id;
+            details.subagentTask = task;
+        }
+        Progress report;
+        report.percent = 70;
+        report.done = 3;
+        report.total = 5;
+        report.etaSeconds = 20 * 60;
+        report.everySeconds = 10 * 60;
+        report.now = u"Testing the rates, and comparing the invoices with last month's"_s;
+        made.progress(now - 1min, report);
+    }
+    {
+        Maker made(events, u"few-release"_s, u"example/shop"_s, u"desktop"_s, u"work"_s,
+                   u"Prepare release 4.2"_s);
+        made.start(now - 3h);
+        made.work(now - 3h, now - 13min);
+        made.tokens(61000);
+        made.repos({repo(u"example/shop"_s, u"release-4.2"_s, now - 14min)});
+        made.pull(now - 14min, pullUrl(u"example/shop"_s, 140));
+        Event &end = made.add(EventType::TurnEnd, now - 12min);
+        end.waitPr = pullUrl(u"example/shop"_s, 140);
+        Progress report;
+        report.percent = 85;
+        report.done = 4;
+        report.total = 5;
+        report.etaSeconds = 18 * 60;
+        report.now = u"The checks of the release branch"_s;
+        made.progress(now - 11min, report);
+    }
+    {
+        Maker made(events, u"few-blog"_s, u"example/site"_s, u"laptop"_s, u"home"_s,
+                   u"Dark theme for the blog"_s);
+        made.start(now - 2h);
+        made.turn(now - 2h, now - 34min);
+        made.tokens(43000);
+        made.summary(now - 34min, u"Both themes work."_s);
+    }
+    {
+        Maker made(events, u"few-notes"_s, u"example/notes"_s, u"desktop"_s, u"home"_s,
+                   u"Sort the notes by month"_s, u"codex"_s);
+        made.start(now - 50min);
+    }
+    return events;
+}
+
 Session withForge(Session session, Time now)
 {
     const QString id = session.id.section(u':', -1);
@@ -457,6 +536,17 @@ Session withForge(Session session, Time now)
         one(u"shop-search"_s, 19, checks(6, 0, 0, 0)).review = u"changes_requested"_s;
         add(u"example/shop-docs"_s, u"shop-docs"_s, {});
         session.forge.last().status = u"not_pushed"_s;
+    } else if (id == "few-taxes"_L1) {
+        PullStatus open = pull(u"example/shop"_s, 150, u"Read the tax rates"_s);
+        open.review = u"approved"_s;
+        open.mergeable = u"mergeable"_s;
+        open.checks = checks(16, 0, 0, 0);
+        add(u"example/shop"_s, u"."_s, {open});
+    } else if (id == "few-release"_L1) {
+        PullStatus open = pull(u"example/shop"_s, 140, u"Release 4.2"_s);
+        open.mergeable = u"mergeable"_s;
+        open.checks = checks(12, 0, 5, 3);
+        add(u"example/shop"_s, u"."_s, {open});
     } else if (id == "search"_L1) {
         add(u"example/shop"_s, u"."_s, {});
         session.forge.last().status = u"not_pushed"_s;
