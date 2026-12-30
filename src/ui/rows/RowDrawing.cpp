@@ -2,6 +2,7 @@
 
 #include "dialogs/Colors.h"
 #include "ui/rows/BusyMotion.h"
+#include "ui/rows/NoticePicture.h"
 #include "ui/style/IconLibrary.h"
 
 #include <QLinearGradient>
@@ -601,13 +602,18 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
         case RowPart::Kind::Picture:
             part.picture.paint(&painter, rect);
             break;
+        case RowPart::Kind::Project:
+            NoticePicture::paintProject(painter, rect, part.text, part.chosenIcon);
+            break;
         case RowPart::Kind::Pill: {
-            QColor outline = part.color;
-            outline.setAlphaF(0.5f); // also over a selected row
-            painter.setPen(outline);
-            painter.setBrush(style.tint(part.color));
-            const QRectF edge = QRectF(rect).adjusted(0.5, 0.5, -0.5, -0.5);
-            painter.drawRoundedRect(edge, edge.height() / 2, edge.height() / 2);
+            if (!part.isPlain) {
+                QColor outline = part.color;
+                outline.setAlphaF(0.5f); // also over a selected row
+                painter.setPen(outline);
+                painter.setBrush(style.tint(part.color));
+                const QRectF edge = QRectF(rect).adjusted(0.5, 0.5, -0.5, -0.5);
+                painter.drawRoundedRect(edge, edge.height() / 2, edge.height() / 2);
+            }
             const int side = pillIconSize(style);
             const QRectF icon(rect.x() + kPillPadding, rect.y() + (rect.height() - side) / 2.0,
                               side, side);

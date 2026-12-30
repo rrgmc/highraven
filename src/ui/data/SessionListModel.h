@@ -56,6 +56,8 @@ struct SessionRow {
     SessionPointer session;
     bool isLatest = false;            // the last active one of its group, unless its place says it
     std::vector<SessionField> fields; // those that show, in the order of kPillLevels
+    // Its project, when the look has that beside the title too, or only there.
+    std::optional<SessionField> projectAtTitle;
     bool showsCategory = true;
 
     // The category of the group that it is in, or is: what a session dropped here gets.

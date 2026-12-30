@@ -70,6 +70,9 @@ private slots:
         QVERIFY(choose("titlePlace", &SessionLook::title, Title::Beside, Title::Below));
         using Pills = SessionLook::Pills;
         QVERIFY(choose("pillsPlace", &SessionLook::pills, Pills::Right, Pills::Left));
+        using ProjectPlace = SessionLook::ProjectPlace;
+        QVERIFY(choose("projectPlace", &SessionLook::projectPlace, ProjectPlace::Pills,
+                       ProjectPlace::Picture, ProjectPlace::AfterTitle));
         using Progress = SessionLook::Progress;
         QVERIFY(choose("progress", &SessionLook::progress, Progress::Line, Progress::Numbers,
                        Progress::Count, Progress::Hidden));
@@ -282,7 +285,7 @@ private slots:
         dialog->resize(1800, 1400); // room for every number
         find<QRadioButton>(isWide ? "previewWide" : "previewNarrow")->click();
         const auto boxes = choices()->findChildren<QComboBox *>();
-        QCOMPARE(boxes.size(), 7);
+        QCOMPARE(boxes.size(), 8);
         for (QComboBox *box : boxes) {
             QStringList seen;
             for (int i = 0; i < box->count(); ++i) {
@@ -531,7 +534,7 @@ private slots:
             }
             return QString();
         };
-        dialog->resize(1040, 740);
+        dialog->resize(1040, 772);
         QCoreApplication::processEvents();
         QCOMPARE(hidden(), QString());
         QVERIFY(preview()->width() >= SessionDelegate::kWideFrom);

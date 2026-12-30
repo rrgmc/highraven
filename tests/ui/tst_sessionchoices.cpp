@@ -13,6 +13,8 @@ using namespace highraven;
 using namespace highraven::testing;
 
 using Field = SessionLook::Field;
+using Title = SessionLook::Title;
+using ProjectPlace = SessionLook::ProjectPlace;
 using ProgressShown = SessionLook::Progress;
 using Branches = SessionLook::Branches;
 using Pulls = SessionLook::Pulls;
@@ -556,6 +558,117 @@ private slots:
                 others.sort();
                 QCOMPARE(pillsOf(parts(width)), others);
             }
+        }
+    }
+
+    // One square at one place in all rows, which makes none of them higher.
+    void projectAsAPicture()
+    {
+        start({{"group", QJsonArray()}});
+        Session without = session(*three);
+        without.project.clear();
+        put(without);
+        const auto picture = [](const std::vector<RowPart> &parts) {
+            const auto part = std::ranges::find(parts, RowPart::Kind::Project, &RowPart::kind);
+            return part == parts.end() ? std::nullopt : std::optional(*part);
+        };
+        for (const Title title : {Title::Beside, Title::Below}) {
+            SessionLook choice = everyPart();
+            choice.title = title;
+            for (const int width : {kWide, kNarrow}) {
+                look(choice);
+                QVERIFY(!picture(parts(width)));
+                const int height = heightAt(width);
+                const QStringList pills = pillsOf(parts(width));
+                SessionLook other = choice;
+                other.projectPlace = ProjectPlace::Picture;
+                look(other);
+                QCOMPARE(heightAt(width), height);
+                const std::vector<RowPart> second = parts(width);
+                const auto its = picture(second);
+                QVERIFY(its);
+                QVERIFY(its->toolTip.startsWith("Project: "));
+                QCOMPARE(its->rect.width(), its->rect.height());
+                QCOMPARE(picture(parts(width, "First"))->rect, its->rect);
+                if (width == kWide)
+                    QCOMPARE(pillsOf(second), pills);
+                // All the rest is after it, also in a row that has none.
+                QVERIFY(!picture(parts(width, "Third")));
+                for (const char *name : {"Second", "Third"}) {
+                    for (const RowPart &part : parts(width, name)) {
+                        if (part.kind != RowPart::Kind::Project)
+                            QVERIFY(part.rect.left() > its->rect.right());
+                    }
+                }
+                other.project = Field::Hidden;
+                look(other);
+                QVERIFY(picture(parts(width)));
+                QVERIFY(!pillsOf(parts(width)).contains("Project"));
+            }
+        }
+        // Where the groups say it, it takes no room.
+        SessionLook choice = everyPart();
+        choice.projectPlace = ProjectPlace::Picture;
+        look(choice);
+        panel->setSettings({{"group", QJsonArray{"project"}}});
+        const int left = partOf(parts(kWide), "Second")->rect.left();
+        look(everyPart());
+        QCOMPARE(partOf(parts(kWide), "Second")->rect.left(), left);
+    }
+
+    void projectAfterTheTitle()
+    {
+        start({{"group", QJsonArray()}});
+        for (const Title title : {Title::Beside, Title::Below}) {
+            for (const int width : {kWide, kNarrow}) {
+                SessionLook choice = everyPart();
+                choice.title = title;
+                look(choice);
+                const int height = heightAt(width);
+                choice.projectPlace = ProjectPlace::AfterTitle;
+                look(choice);
+                QCOMPARE(heightAt(width), height);
+                const std::vector<RowPart> all = parts(width);
+                const RowPart name = *partOf(all, "Second");
+                std::vector<RowPart> projects;
+                std::ranges::copy_if(all, std::back_inserter(projects), [](const RowPart &part) {
+                    return part.toolTip.startsWith("Project: ");
+                });
+                QCOMPARE(projects.size(), size_t(1)); // no pill as well
+                QVERIFY(projects[0].isPlain);
+                QVERIFY(!projects[0].text.isEmpty());
+                QCOMPARE(projects[0].rect.left(), name.rect.right() + 1 + RowLine::kGap);
+                QCOMPARE(projects[0].rect.center().y() / 4, name.rect.center().y() / 4);
+
+                choice.project = Field::Icon;
+                look(choice);
+                QVERIFY(pillsOf(parts(width)).contains("Project*"));
+                choice.project = Field::Hidden;
+                look(choice);
+                QVERIFY(!pillsOf(parts(width)).join(u' ').contains("Project"));
+            }
+        }
+    }
+
+    // A long title leaves it its room, and a long name leaves the title most of it.
+    void projectAfterALongTitle()
+    {
+        start({{"group", QJsonArray()}});
+        Session session = this->session(*two);
+        session.title = QString(200, u'x');
+        session.project = "example/" + QString(80, u'y');
+        put(session);
+        SessionLook choice = everyPart();
+        choice.projectPlace = ProjectPlace::AfterTitle;
+        look(choice);
+        for (const int width : {kWide, kNarrow}) {
+            const std::vector<RowPart> all = parts(width, session.title);
+            const auto name = partOf(all, session.title);
+            const auto project = partOf(all, QString(80, u'y'));
+            QVERIFY(name && project);
+            QVERIFY(project->rect.left() > name->rect.right());
+            QVERIFY(project->rect.right() < width);
+            QVERIFY(project->rect.width() < name->rect.width());
         }
     }
 

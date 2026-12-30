@@ -44,6 +44,13 @@ constexpr auto valuesOf(SessionLook::Pills)
     return std::array{Named{Right, "right"_L1}, Named{Left, "left"_L1}};
 }
 
+constexpr auto valuesOf(SessionLook::ProjectPlace)
+{
+    using enum SessionLook::ProjectPlace;
+    return std::array{Named{Pills, "pills"_L1}, Named{Picture, "picture"_L1},
+                      Named{AfterTitle, "after_title"_L1}};
+}
+
 constexpr auto valuesOf(SessionLook::Progress)
 {
     using enum SessionLook::Progress;
@@ -134,6 +141,7 @@ void forEachChoice(auto &look, Visit visit)
         visit("agent"_L1, look.agent);
         visit("machine"_L1, look.machine);
         visit("pills"_L1, look.pills);
+        visit("project_place"_L1, look.projectPlace);
         visit("progress"_L1, look.progress);
         visit("progress_without_text"_L1, look.progressWithoutText);
         visit("wide_bars"_L1, look.wideBars);

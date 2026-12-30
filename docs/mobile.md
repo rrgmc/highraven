@@ -106,7 +106,7 @@ The desktop's [Account usage](design.md#account-usage): for each account its lim
 
 ### Session layouts
 
-A layout says which parts of a session show in a list, and how, as [on the desktop](design.md#session-layouts). It has [the desktop's choices](design.md#the-choices), but for the title, the place of the pills, the working time and the same height for all sessions. [The built-in ones](#what-the-built-in-layouts-show) are below.
+A layout says which parts of a session show in a list, and how, as [on the desktop](design.md#session-layouts). It has [the desktop's choices](design.md#the-choices), but for the title, the places of the pills and of the project, the working time and the same height for all sessions. [The built-in ones](#what-the-built-in-layouts-show) are below.
 
 - **A view follows the default layout** until it chooses one, and so does a view whose layout is gone. **Default (Full)** names the one that it follows now. Below the choice, the form shows the preview of the layout.
 - **The page Session layouts** is below the collectors, and the form of a view leads there too. It adds, duplicates, renames and deletes layouts, resets the built-in ones, and sets the default. Each says how many views use it, and the ones that follow the default count for the default layout. Deleting asks first, and the views of the deleted one follow the default then. When it was the default itself, Full takes its place.

@@ -45,8 +45,8 @@ constexpr std::chrono::milliseconds kHighlighted = 15s;
 constexpr std::chrono::milliseconds kFade = 2s;
 constexpr std::chrono::milliseconds kFadeStep = 80ms;
 
-// Under the title, so that the titles and what belongs to them are one block.
-int textLeft(const SessionRow &row)
+// Of a session, with the picture of its project where the look has one.
+int rowLeft(const SessionRow &row)
 {
     return kLeft + row.depth * kIndent;
 }
@@ -109,6 +109,7 @@ SessionDelegate::SessionDelegate(const SessionRowModel &model, const SessionCont
     connect(&model, &RowModel::updated, this, [this] {
         m_widest.reset();
         m_stripes.clear();
+        m_hasPictures.reset();
         m_lines.clear();
         m_equalHeight.reset();
         m_progressColumn.reset();
@@ -362,7 +363,7 @@ const SessionDelegate::ProgressColumn &SessionDelegate::progressColumn(int viewW
     for (const SessionRow &row : m_model.rows()) {
         if (!row.session)
             continue;
-        left = std::max(left, textLeft(row));
+        left = std::max(left, linesLeft(row, style));
         if (sessionlines::progressInColumn(row.session->session, look, now))
             rows.push_back(&row);
     }
@@ -482,6 +483,25 @@ int SessionDelegate::heightOf(const QModelIndex &index, int viewWidth, const Row
     if (row->isGroup)
         return style.lineHeight() + 2 * kPadding;
     return sessionHeight(*row, formOf(viewWidth, style), style);
+}
+
+int SessionDelegate::pictureSide(const RowStyle &style) const
+{
+    const SessionLook &look = m_model.look();
+    if (look.projectPlace != SessionLook::ProjectPlace::Picture)
+        return 0;
+    if (!m_hasPictures)
+        m_hasPictures = std::ranges::any_of(
+            m_model.rows(), [](const SessionRow &row) { return row.projectAtTitle.has_value(); });
+    if (!*m_hasPictures)
+        return 0;
+    return style.lineHeight() + (look.isTitleBelow() ? style.smallLineHeight() : 0);
+}
+
+int SessionDelegate::linesLeft(const SessionRow &row, const RowStyle &style) const
+{
+    const int side = pictureSide(style);
+    return rowLeft(row) + (side > 0 ? side + RowLine::kGap : 0);
 }
 
 int SessionDelegate::sessionHeight(const SessionRow &row, const RowForm &form,
@@ -648,9 +668,14 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
     drawing.height = sessionHeight(row, form, style); // the lines start at the top of it
     const std::vector<SessionLine> &lines = linesOf(row, form);
     int top = sessionlines::paddingOf(m_model.rowsLook());
+    const int left = linesLeft(row, style);
+    if (const int side = pictureSide(style); side > 0 && row.projectAtTitle) {
+        RowLine picture(drawing, style, rowLeft(row), rowLeft(row) + side, top, side);
+        FieldPills::addPicture(picture, *row.projectAtTitle, m_context.looks(), side);
+    }
     const auto next = [&](const SessionLine &line) {
         const int height = sessionlines::heightOf(line, style);
-        RowLine place(drawing, style, textLeft(row), width - kRight, top, height);
+        RowLine place(drawing, style, left, width - kRight, top, height);
         top += height;
         return place;
     };
@@ -841,7 +866,9 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
     if (RowPart *text =
             titled.text(title, Look::Bold, std::max(titled.room() / 3, titled.room() - needed)))
         text->toolTip = title;
-    // First of what follows, so that it always has room.
+    if (after.project > 0)
+        FieldPills::addPlain(titled, *row.projectAtTitle, m_context.looks());
+    // Before all that can be left out, so that it always has room.
     if (session.isUnseen()) {
         if (RowPart *badge = titled.solidBadge(texts::newBadge(), rowcolors::news))
             badge->toolTip = texts::unseen(session.unseenSince, now);
@@ -921,6 +948,10 @@ SessionDelegate::AfterTitle SessionDelegate::afterTitle(const RowLine &line, con
         after.tags.push_back(SessionParts::categoryTag(session.category));
 
     after.width = SessionParts::attentionWidth(line, session);
+    if (row.projectAtTitle && look.projectPlace == SessionLook::ProjectPlace::AfterTitle) {
+        after.project = FieldPills::plainWidth(line, *row.projectAtTitle, m_context.looks());
+        after.width += after.project + RowLine::kGap;
+    }
     if (session.isUnseen())
         after.width += line.solidBadgeWidth(texts::newBadge()) + RowLine::kGap;
     if (m_context.noticeOf(session.id))

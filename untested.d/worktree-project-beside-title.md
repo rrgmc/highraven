@@ -1,0 +1,1 @@
+- windows: the picture of a project in a session list is small, at 100% scaling too. Look at `tst_sessionchoices` and `tst_noticepicture`.
