@@ -68,7 +68,7 @@ import Testing
         #expect(Set(rows.map(\.id)).count == 6)
     }
 
-    private func rows(_ numbers: Int...) -> [Feed.Row] { numbers.map { .entry(entry($0), worked: nil) } }
+    private func rows(_ numbers: Int...) -> [Feed.Row] { numbers.map { .entry(Feed.Line(entry: entry($0))) } }
 
     @Test func onlyMoreAtTheEndComesInDuringAScroll() {
         #expect(rows(3, 2, 1).goesOn(from: rows(3, 2)))
@@ -86,24 +86,30 @@ import Testing
         #expect(rows(6).place(of: 9, from: before) == nil)
     }
 
-    @Test func theStateOfALine() {
-        let done = changed(Activity()) { ($0.state, $0.from) = (.finished, .working) }
-        #expect(Texts.feed(done, worked: nil, in: .gmt) == "Finished")
-        #expect(Texts.feed(done, worked: 120, in: .gmt) == "Finished after 2 min")
-        let quiet = changed(done) { ($0.from, $0.detail) = (.background, "quiet") }
-        #expect(Texts.feed(quiet, worked: 120, in: .gmt) == "Finished: its work in the background went quiet")
-        // What asks for me stands alone in its badge.
-        #expect(Texts.feed(changed(done) { $0.state = .needsInput }, worked: 120, in: .gmt) == "Needs you")
-        #expect(Texts.feed(changed(Activity()) { $0.kind = .stuck }, worked: nil, in: .gmt) == "Possibly stuck")
+    @Test func aQuestionAsksForMeUntilItIsAnswered() {
+        let asked = changed(entry(1, .need)) { ($0.state, $0.reason) = (.needsInput, "approval") }
+        let open = Feed.Line(entry: asked)
+        #expect(open.isForMe && Texts.feed(open, in: .gmt) == "Needs approval")
+        let over = Feed.Line(entry: asked, waited: 300)
+        #expect(!over.isForMe && Texts.feed(over, in: .gmt) == "Waited 5 min")
+        #expect(!Feed.Line(entry: entry(1, .steps)).isForMe)
     }
 
     /// The plan itself never leaves its computer. A summary is one line here.
     @Test func whatAnEntrySaysBesides() {
         let notice = changed(Activity()) { ($0.kind, $0.reason) = (.notice, "plan") }
-        #expect(notice.longText == "Plan to approve")
-        #expect(changed(notice) { ($0.reason, $0.question) = ("question", "Which one?") }.longText == "Which one?")
+        #expect(notice.longText(in: .gmt) == "Plan to approve")
+        let asked = changed(notice) { ($0.reason, $0.question) = ("question", "Which one?") }
+        #expect(asked.longText(in: .gmt) == "Which one?")
         let summary = changed(Activity()) { ($0.kind, $0.summary) = (.summary, "It works\n• Tests next") }
-        #expect(summary.longText == "It works • Tests next")
+        #expect(summary.longText(in: .gmt) == "It works • Tests next")
+    }
+
+    /// The feed leaves out a notice of what a session says itself.
+    @Test func theNotificationsHaveEachNotice() {
+        let notices = Feed(entries: [2, 1].map { number in changed(entry(number, .notice)) { $0.detail = "stuck" } })
+        #expect(notices.notices(in: .gmt).count == 3)
+        #expect(notices.rows(in: .gmt).isEmpty)
     }
 
     @Test func whatAsksForMe() {
@@ -135,11 +141,11 @@ import Testing
     }
 
     @Test func theFilterIsSentAsTheDesktopSendsIt() {
-        #expect(FeedQuery().parameters == [:])
+        #expect(FeedQuery().parameters == ["details": "1"])
         #expect(FeedQuery(onlyNotices: true).parameters == ["kind": "notice"])
         // What only a newer version knows is for the view alone: this one could not say that it filters by it.
         let filter = SessionFilter(
             json: json(#"{"mood": {"include": ["calm"]}, "project": {"exclude": ["example/shop"]}}"#))
-        #expect(FeedQuery(filter: filter).parameters == ["filter": #"{"project":{"exclude":["example/shop"]}}"#])
+        #expect(FeedQuery(filter: filter).parameters == ["details": "1", "filter": #"{"project":{"exclude":["example/shop"]}}"#])
     }
 }

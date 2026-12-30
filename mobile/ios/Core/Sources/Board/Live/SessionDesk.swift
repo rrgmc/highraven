@@ -1,3 +1,4 @@
+import Foundation
 import Meaning
 import Observation
 
@@ -131,22 +132,41 @@ public final class SessionDesk {
     /// Asks again, after the timeline got no answer.
     public func tryAgain() { news.set() }
 
-    /// The timeline's next page.
+    /// The timeline's next page, and more of them while they tell nothing, since a button that shows nothing
+    /// seems broken.
     public func loadOlder() {
-        guard let now = open, !now.isLoadingOlder, let before = now.timeline?.more, !before.isEmpty else { return }
+        guard let now = open, !now.isLoadingOlder, let more = now.timeline?.more, !more.isEmpty else { return }
         open?.isLoadingOlder = true
         older = Task { [weak self, board] in
-            let page = await board.history(of: now.target.sessionId, before: before)
-            if Task.isCancelled { return }
-            self?.change(now.target) {
-                // It can have begun anew meanwhile, and this page would not fit.
-                if let page, let timeline = $0.timeline, timeline.more == before {
-                    $0.timeline = timeline.withOlder(page)
-                }
-                $0.timelineFailed = page == nil
-                $0.isLoadingOlder = false
+            var before = more
+            for page in 1...Self.olderPages {
+                let read = await board.history(of: now.target.sessionId, before: before)
+                if Task.isCancelled { return }
+                guard let next = self?.take(read, before: before, of: now.target, isLast: page == Self.olderPages)
+                else { return }
+                before = next
             }
         }
+    }
+
+    /// At once, so that a long log is not read whole.
+    private static let olderPages = 10
+
+    /// Gives what to ask for next, or nil when that is enough.
+    private func take(_ page: SessionHistory?, before: String, of target: SessionTarget, isLast: Bool) -> String? {
+        var next: String?
+        change(target) {
+            // It can have begun anew meanwhile, and this page would not fit.
+            if let page, let timeline = $0.timeline, timeline.more == before {
+                let longer = timeline.withOlder(page)
+                $0.timeline = longer
+                let isSilent = longer.rows(in: .gmt).count == timeline.rows(in: .gmt).count
+                if isSilent && !isLast && !longer.more.isEmpty { next = longer.more }
+            }
+            $0.timelineFailed = page == nil
+            $0.isLoadingOlder = next != nil
+        }
+        return next
     }
 
     private func change(_ target: SessionTarget, _ how: (inout OpenSession) -> Void) {

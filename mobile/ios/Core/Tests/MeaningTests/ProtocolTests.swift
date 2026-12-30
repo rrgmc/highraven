@@ -148,7 +148,7 @@ import Testing
         #expect(Texts.tokens(most) == "\(most / 1_000_000)M")
         let filter = SessionFilter(json: json(#"{"max_age_seconds": \#(most)}"#))
         #expect(filter.matches(session, now: time("2026-12-18T10:30:00Z")))
-        #expect(FeedQuery(filter: filter).parameters == ["filter": #"{"max_age_seconds":\#(most)}"#])
+        #expect(FeedQuery(filter: filter).parameters == ["details": "1", "filter": #"{"max_age_seconds":\#(most)}"#])
         let hour = #"{"counted_seconds": \#(most)}"#
         _ = HoursDay(json: json(#"{"hours": [\#(hour), \#(hour)]}"#)).counted
     }
