@@ -400,10 +400,12 @@ private:
         const auto found = std::ranges::find(drawing.parts, title, &RowPart::text);
         return found == drawing.parts.end() ? RowPart() : *found;
     }
-    // The badge "New", the only solid one.
+    // The badge "New". Only a status that needs me is solid too.
     static RowPart newsIn(const RowDrawing &drawing)
     {
-        const auto found = std::ranges::find(drawing.parts, true, &RowPart::isSolid);
+        const auto found = std::ranges::find_if(drawing.parts, [](const RowPart &part) {
+            return part.isSolid && part.color == rowcolors::news;
+        });
         return found == drawing.parts.end() ? RowPart() : *found;
     }
 

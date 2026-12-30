@@ -155,6 +155,8 @@ QColor colorOf(SessionStatus::Kind kind);
 namespace rowcolors
 {
 inline const QColor attention{0xd9, 0x77, 0x06};   // waits on me
+// The same in a solid badge: darker, so that its white text is easy to read.
+inline const QColor urgent{0xb4, 0x53, 0x09};
 inline const QColor guess{0xd9, 0x77, 0x06, 0x70}; // may wait on me: only for an edge
 inline const QColor bad{0xdc, 0x26, 0x26};
 inline const QColor good{0x16, 0xa3, 0x4a};
@@ -180,6 +182,11 @@ inline qreal headingShade(bool isDark)
 inline qreal stripeShade(bool isDark)
 {
     return isDark ? 0.035 : 0.025;
+}
+// How much of `attention` the background of a session that needs me has.
+inline qreal attentionShade(bool isDark)
+{
+    return isDark ? 0.2 : 0.14;
 }
 } // namespace rowcolors
 
@@ -222,7 +229,7 @@ public:
     RowPart *busyBadge(const QString &text, const QColor &color);
     RowPart *busy(const QColor &color, int size = kDot);
     // Stronger than a badge, to find at a glance.
-    RowPart *solidBadge(const QString &text, const QColor &color);
+    RowPart *solidBadge(const QString &text, const QColor &color, Symbol symbol = Symbol::Circle);
     int solidBadgeWidth(const QString &text) const;
     // Quieter than a badge: it names something, and says nothing of how it goes.
     RowPart *pill(const PillFace &face, int maxWidth = -1);

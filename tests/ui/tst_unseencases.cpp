@@ -79,7 +79,9 @@ private slots:
         QVERIFY(title != drawing.parts.end());
         QCOMPARE(title->look, Look::Bold);
         QCOMPARE(title->toolTip, session.title);
-        const auto badge = std::ranges::find(drawing.parts, true, &RowPart::isSolid);
+        const auto badge = std::ranges::find_if(drawing.parts, [](const RowPart &part) {
+            return part.isSolid && part.color == rowcolors::news;
+        });
         const RowPart news = badge == drawing.parts.end() ? RowPart() : *badge;
         const auto textOrNull = [](const QString &text) {
             return text.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(text);

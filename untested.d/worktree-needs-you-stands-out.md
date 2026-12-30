@@ -1,0 +1,1 @@
+- windows: the solid badge "Needs you" and the count in the headings, with the fonts of Windows. Look at `tst_listcolors`, `tst_sessionrows`, `tst_sessionsymbols` and `tst_unseen`.

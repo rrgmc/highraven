@@ -1482,6 +1482,9 @@ void SessionParts::addStatus(RowLine &line, const Session &session, Time now, Ag
         if (RowPart *part = isAlone ? (fades ? line.busy(color, dotSize(look))
                                              : line.dot(color, symbol, dotSize(look)))
                             : fades ? line.busyBadge(texts::status(session), color)
+                            : session.surelyNeedsMe()
+                                ? line.solidBadge(texts::status(session), rowcolors::urgent,
+                                                  isAlsoInWords ? Symbol::Circle : symbol)
                                     // One before it has the same symbol.
                                     : line.badge(texts::status(session), color,
                                                  isAlsoInWords ? Symbol::Circle : symbol)) {

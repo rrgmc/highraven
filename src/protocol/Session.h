@@ -185,6 +185,11 @@ struct Session {
     {
         return state == SessionState::NeedsInput && stateConfidence == Confidence::Inferred;
     }
+    // It waits for me, which is no guess, and nothing I said of it leaves that out.
+    bool surelyNeedsMe() const
+    {
+        return state == SessionState::NeedsInput && !mayNeedInput() && !isLeftOut();
+    }
     // It stopped for a permission to use a tool. Never of a guess, nor of a plan to approve, which
     // is more like a question.
     bool needsApproval() const

@@ -247,6 +247,7 @@ private:
             group.sessions.push_back(known);
             ++group.header.count;
             group.header.needsInput += countsAsNeedingInput(known->session) ? 1 : 0;
+            group.header.surelyNeedsMe += known->session.surelyNeedsMe() ? 1 : 0;
             group.header.stuck += known->session.stuck && !known->session.isLeftOut() ? 1 : 0;
         }
         std::vector<Group> groups;

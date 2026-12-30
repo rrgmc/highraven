@@ -48,6 +48,7 @@ struct SessionRow {
     QString path; // of the groups down to it; stays the same from one start to the next
     int count = 0;
     int needsInput = 0;
+    int surelyNeedsMe = 0; // of those, without the guesses
     int stuck = 0;
     bool isCollapsed = false;
     bool isPinned = false;
