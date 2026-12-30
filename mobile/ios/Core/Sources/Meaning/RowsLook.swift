@@ -19,7 +19,7 @@ public struct RowsLook: Hashable, Sendable {
     public var highlight = HighlightShown.off
     public var spacing = Spacing.tight
     /// Every other row a little darker.
-    public var stripes = false
+    public var stripes = true
     /// A color at the beginning of what needs me.
     public var edges = true
 

@@ -237,7 +237,7 @@ private struct GroupHeader: View {
                 .foregroundStyle(.secondary)
                 .accessibilityLabel(counted(row.count, "session", "sessions"))
         }
-        .background(Color.primary.opacity(0.08))
+        .background(Color.headingBand)
         .contextMenu {
             Button(row.isPinned ? "Unpin" : "Pin to top", systemImage: row.isPinned ? "pin.slash" : "pin", action: pin)
             Button("Fold all groups", systemImage: "chevron.right") { foldAll(true) }

@@ -27,19 +27,19 @@ import Testing
                 == json(
                     """
                     {"version": 1, "default": "full", "layouts": [],
-                     "rows": {"highlight": "off", "spacing": "tight", "stripes": false, "edges": true}}
+                     "rows": {"highlight": "off", "spacing": "tight", "stripes": true, "edges": true}}
                     """))
     }
 
     @Test func theRowsAreOfNoLayout() {
-        let striped = changed(RowsLook()) { $0.stripes = true }
+        let plain = changed(RowsLook()) { $0.stripes = false }
         var layouts = SessionLayouts()
-        layouts.rows = striped
+        layouts.rows = plain
         #expect(layouts.all == SessionLayouts().all && !layouts.isChanged("full"))
         layouts.add("a", name: "Mine", look: noSummary)
         layouts.remove("a")
         layouts.reset("full")
-        #expect(layouts.rows == striped && SessionLayouts(json: layouts.json).rows == striped)
+        #expect(layouts.rows == plain && SessionLayouts(json: layouts.json).rows == plain)
         // A file from before they were there, or with something else in their place.
         for text in ["{}", #"{"rows": 3}"#, #"{"rows": {}}"#] {
             #expect(SessionLayouts(json: json(text)).rows == RowsLook(), "\(text)")
@@ -153,7 +153,7 @@ import Testing
             one.object("choices") == SessionLook().json.merging(json(#"{"title": "below", "pulls": "mine"}"#)) { $1 })
         #expect(SessionLayouts(json: layouts.json).json == layouts.json)
 
-        #expect(layouts.rows == changed(RowsLook()) { $0.spacing = .wide })
+        #expect(layouts.rows == changed(RowsLook()) { ($0.spacing, $0.stripes) = (.wide, false) })
         layouts.rows.stripes = true
         #expect(
             layouts.json.object("rows")
