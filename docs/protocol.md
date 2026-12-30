@@ -134,6 +134,7 @@ The other agents' events are in [other-agents.md](other-agents.md#events). `tool
 | `last_seen_at` | `session.end` | when the session was last heard of. It is there only when nobody knows when the session ended: some time between the two |
 | `pr_urls` | `tool.end`, `pr.link` | pull or merge request URLs, at most 5 |
 | `tags` | `tool.end`, `pr.link` | the tags that the session pushed ([watcher.md](watcher.md#tags)): `[{"repo", "name"}]`, at most 5. A session keeps the 5 pushed last, each with `linked_at`, when it was pushed |
+| `pushes` | `tool.end`, `pr.link` | the branches that the session pushed ([watcher.md](watcher.md#pushes-to-a-branch)): `[{"repo", "branch", "sha"}]`, at most 5. `sha` is as short as git writes it, and left out when it is not known. A session keeps the 10 pushed last, each with `pushed_at` |
 | `background` | `turn.end` | `true` when the agent says that something it began goes on, and that it will go on itself when that is over: a command, or anything else that has no events of its own. The watcher sends it at every turn's end, with a question or without (M20). Left out otherwise |
 | `offers_archive` | `turn.end` | `true` when the agent says that nothing is left to do, and [offers to archive the session](claude-code.md#questions-at-the-end-of-a-turn) in its own app. A `needs` beside it wins. A session has it until it goes on. Left out otherwise |
 | `running_subagents` | `turn.end` | how many subagents the agent says still run, `0` to `100`, when it says so: Claude Code's `Stop` lists them. Left out by an agent that does not say ([Background](#background)) |
@@ -270,18 +271,22 @@ A finished turn says nothing of what became of its work: it can be merged, stuck
 | `pr_blocked` | an open pull request has a failed check (`checks_failed`), a conflict (`conflict`) or requested changes (`changes_requested`). The conflict of a draft does not count, as nobody merges it yet |
 | `ready_to_merge` | the checks of an open one passed, it can be merged, and no review is missing |
 | `not_landed` | none is open, and a branch that the session works on has a commit that no pull request has: `no_pr`, or `not_pushed` |
+| `tag_passed` | none is open, and every check of the tag that the session pushed last passed. Also after the session ended |
 | `merged` | at least one is merged, none is open, and every linked one is known. Also after the session ended |
+| `pushed` | there is none, and the session pushed to the default branch of a repository that it works in (`pushes`). Also after the session ended |
 
-- **On the wire:** `"work": {"kind", "reason", "pull", "branch", "left"}`. The words in brackets are its `reason`. `pull` is the address of the pull request that it is about, and `branch` the name of the branch. `work` is left out when there is nothing to do or to tell, such as for a draft, a review that is missing or checks that run: the pull request's chip says that. It is worked out for each answer and never stored.
+- **On the wire:** `"work": {"kind", "reason", "pull", "branch", "left", "tag"}`. The words in brackets are its `reason`. `pull` is the address of the pull request that it is about, `branch` the name of the branch, and `tag` that of the tag. `work` is left out when there is nothing to do or to tell, such as for a draft, a review that is missing or checks that run: the pull request's chip says that. It is worked out for each answer and never stored.
 - **`left` is true once the session stopped and left it so.** Until then the session may still see to it: it is often busy mending a conflict or a failed check, and goes on by itself soon after a turn. So nothing notifies and nothing is red before.
   - `pr_blocked` and `ready_to_merge` are left a minute after the stop (`pr_after_work` in the [rules](collector.md#clocks), `0` for none), from the start of the state that ended the work. One that comes up later is left at once.
-  - `not_landed` is left 30 minutes after the stop, whatever `pr_after_work` is, and `merged` at once. Neither is sent before. A session commits as it goes and opens the pull request at the end, so a branch without one is most often work under way. The repository's chip says "not pushed" all the time.
+  - `not_landed` is left 30 minutes after the stop, whatever `pr_after_work` is, and `tag_passed`, `merged` and `pushed` at once. None is sent before. A session commits as it goes and opens the pull request at the end, so a branch without one is most often work under way. The repository's chip says "not pushed" all the time.
   - An ended session has no such delay. One that asks something or failed has not stopped.
 - With several open pull requests, one that is blocked comes before one that is ready.
 - While the session itself [waits on CI](#waiting-on-ci), only `pr_blocked` is told: it has armed the merge already.
 - In a merge queue nothing blocks: only a check that is not required can have failed there.
-- **A branch counts as work** only with a commit of the session's own. The collector notes where its head was when the session was first there (`first_sha` of a repository), so a worktree made for a question is not `not_landed`. Files that are not committed are not known. Nor does a checkout count that is no worktree and was not worked in since the last prompt, or a commit on the default branch.
-- `merged` says that nothing is left open, not that the session is done: some go on to another pull request.
+- **A branch counts as work** only with a commit of the session's own. The collector notes where its head was when the session was first there (`first_sha` of a repository), so a worktree made for a question is not `not_landed`. Files that are not committed are not known. Nor does a checkout count that is no worktree and was not worked in since the last prompt, or a commit on the default branch. Nor does a branch whose commit the forge has only from the session's push to the default branch, as after a merge on its own computer: the session never pushed the branch itself.
+- `tag_passed`, `merged` and `pushed` say how the work landed and that nothing is left open, not that the session is done: some go on to another pull request.
+- **The latest of the three counts,** with two exceptions. A push never takes the place of a merged pull request. Nor does it take that of a tag from the same prompt, since a release is often followed by a push of the next version's number.
+- **While the checks of its last tag run, or when one failed,** `pushed` is not told. Nor is it while those of the pushed commit run, where they are known. A tag without checks is never `tag_passed`.
 
 #### Active now
 
@@ -590,6 +595,7 @@ A session's `forge` holds what [GitHub and GitLab say](collector.md#pull-request
 | `pulls` | open ones first, then the newest: `url`, `number`, `title`, `state` (`open`, `merged`, `closed`), `merged_at` and `merge_seen_at` ([below](#when-it-was-merged)), `draft`, `review` (`approved`, `changes_requested`, `review_required`), `mergeable` (`mergeable`, `conflicting`, `unknown`), `merge_queue` (its place), `unpushed` (`true` when the session has commits for it that the forge does not have, so that all the rest is of an older one), `head_branch`, `head_sha`, `head_since` (the first poll that found it at that commit), `checks`, `status`, `polled_at` |
 | `commit` | the head commit, when its branch has no pull request: `sha`, `default` (it is on the default branch), `checks`, `status`, `polled_at` |
 | `tags` | the tags that the session pushed in this repository: `name`, `url` (its release page on GitHub, the tag's page on GitLab), `sha` (its commit, once looked up), `checks`, `status` (`not_pushed` while the forge does not have it, `no_access`), `polled_at`. A tag of a repository that the session does not work in has an entry of its own, without `dir` |
+| `pushed` | the session's last push to the repository's default branch: `repo`, `branch`, `sha`, `pushed_at` |
 
 `checks` is `{"state", "total", "passed", "failed", "running", "queued", "skipped", "failing": [{"name", "url"}], "eta_seconds"}`. The time left is the one at `polled_at`, and is left out when it is not known.
 

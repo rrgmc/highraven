@@ -46,6 +46,8 @@ AttentionLevel::Notify AttentionLevel::notifyOf(QStringView kind) const
         {"ready_to_merge"_L1, &AttentionLevel::goodNews},
         {"pr_merged"_L1, &AttentionLevel::goodNews},
         {"all_merged"_L1, &AttentionLevel::goodNews},
+        {"tag_passed"_L1, &AttentionLevel::goodNews},
+        {"pushed"_L1, &AttentionLevel::goodNews},
         {"turn_finished"_L1, &AttentionLevel::finished},
     };
     const auto group =

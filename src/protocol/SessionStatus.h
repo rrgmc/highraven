@@ -79,8 +79,9 @@ bool isActiveNow(const Session &session, Time now);
 bool dependsOnMe(const Session &session);
 
 // What the badge beside a finished session says of its work: ReadyToMerge once it left it so, or
-// Merged, with all its pull requests merged and none open. Nothing for any other. It tells these
-// from a session that finished only for now, as the status is "Finished" for all.
+// how it landed: Merged, with all its pull requests merged and none open, TagPassed or Pushed.
+// Nothing for any other. It tells these from a session that finished only for now, as the status is
+// "Finished" for all.
 std::optional<WorkStatus::Kind> workBadge(const Session &session);
 
 // Whether the session works in that one of its repositories: since its last prompt, or else last of

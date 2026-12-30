@@ -222,7 +222,10 @@ void Planner::addLine(const ForgeSession::Line &line,
     if (!isCovered && !line.headSha.isEmpty()) {
         const auto commit = m_tables.commits.constFind({line.repo, line.headSha});
         const bool isKnown = commit != m_tables.commits.constEnd();
-        if (!isKnown ||
+        // What the forge did not have can have come with a push since.
+        const bool isPushed =
+            isKnown && !commit->status.isEmpty() && commit->polledAt <= line.pushedAt;
+        if (!isKnown || isPushed ||
             isDue(commit->polledAt, interval(line.entry, isActive(commit->checks)), m_now)) {
             item.wantsCommit = true;
             since = std::min(since, isKnown ? commit->polledAt : kNoTime);

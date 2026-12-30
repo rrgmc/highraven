@@ -915,7 +915,7 @@ void ProgramTraysTest::pagesOfASecondary()
     QVERIFY(part<QLabel>(dialog.get(), "restart")->isHidden());
 
     // The copied pages are off, and say where they are changed.
-    for (const char *name : {"error", "stuck", "readyToMerge", "notLanded"})
+    for (const char *name : {"error", "stuck", "readyToMerge", "notLanded", "tagPassed", "pushed"})
         QVERIFY2(!part<QCheckBox>(dialog.get(), name)->isEnabled(), name);
     for (const char *name : {"after", "canWaitAfter", "guessAfter", "awayAfter", "stuckLimit",
                              "newBadge", "keepEvents", "keepSessions"})

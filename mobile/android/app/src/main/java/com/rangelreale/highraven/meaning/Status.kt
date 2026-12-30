@@ -53,12 +53,12 @@ val Session.dependsOnMe: Boolean
 
 /**
  * What the badge beside a finished session says of its work: [WorkKind.ReadyToMerge] once it left it so, or
- * [WorkKind.Merged], with all its pull requests merged and none open. Null for any other. It tells these from
- * a session that finished only for now, as the status is "Finished" for all.
+ * how it landed: [WorkKind.Merged], with all its pull requests merged and none open, [WorkKind.TagPassed] or
+ * [WorkKind.Pushed]. Null for any other. It tells these from a session that finished only for now, as the status is "Finished" for all.
  */
 val Session.workBadge: WorkKind?
     get() = work?.takeIf { status.kind == StatusKind.Finished && it.isLeft }?.kind
-        ?.takeIf { it == WorkKind.ReadyToMerge || it == WorkKind.Merged }
+        ?.takeIf { it in setOf(WorkKind.ReadyToMerge, WorkKind.Merged, WorkKind.TagPassed, WorkKind.Pushed) }
 
 /** It still waits, and does not count as one that needs me until it asks something new. */
 val Session.isSetAside: Boolean get() = status.kind == StatusKind.SetAside

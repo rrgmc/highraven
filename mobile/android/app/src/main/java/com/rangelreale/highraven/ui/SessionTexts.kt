@@ -75,7 +75,7 @@ internal fun askText(session: Session, now: Instant): String? {
 internal fun answersOf(session: Session): List<String> =
     session.needs?.options.orEmpty().takeIf { session.state == SessionState.NeedsInput || session.asksMeanwhile }.orEmpty()
 
-/** What is left to do about a pull request or a branch. Null for a merged one. */
+/** What is left to do about a pull request or a branch. Null for one that landed. */
 @Composable
 internal fun troubleText(work: WorkStatus): String? {
     val text = when (work.kind) {
@@ -88,7 +88,7 @@ internal fun troubleText(work: WorkStatus): String? {
         WorkKind.ReadyToMerge -> R.string.trouble_ready
         WorkKind.NotLanded ->
             if (work.reason == WorkReason.NotPushed) R.string.trouble_not_pushed else R.string.trouble_no_pull
-        WorkKind.Merged, WorkKind.Unknown -> return null
+        WorkKind.Merged, WorkKind.TagPassed, WorkKind.Pushed, WorkKind.Unknown -> return null
     }
     return stringResource(text, if (work.kind == WorkKind.NotLanded) work.branch else "#" + work.pull.substringAfterLast('/'))
 }

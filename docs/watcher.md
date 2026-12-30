@@ -328,6 +328,15 @@ A release is set off by pushing a tag, and it holds no pull request. So the tags
 - `[new tag]` lines of the output are read too, so a tag pushed by `--tags`, `--follow-tags` or a name of its own is found, but only one that the remote did not have. A `-q` push has no output, and is found by its command alone.
 - At most 5 per event. The name leaves the machine as a branch's does, and nothing of the output.
 
+### Pushes to a branch
+
+Work can also land with no pull request: a session merges on its own computer and pushes the default branch. So the branches that a session pushes are sent too, each with the short commit that git names. The collector knows which one is the default branch, and [works out the rest](protocol.md#work).
+
+- **Which calls count.** `git push`, by the lines that it writes: `1a2b3c4..5d6e7f8  HEAD -> main`, a forced one, and `[new branch]`. Not what was rejected, and not the same lines of a `git fetch` or a `git pull`, which stand below `From`. A `-q` push writes nothing, so there the branches that the command names count, unless the output tells of a failure.
+- **Which repository.** As for [tags](#tags). When one call pushes to several, each line goes by the address above it.
+- **Not found:** a push inside a script, and a `-q` push that names no branch.
+- At most 5 per event.
+
 ## Tokens
 
 - On `Stop`, read the transcript from where the last read stopped, add each new reply's use once, and take the context size from the last reply. On `SubagentStop`, add the subagent's file: it counts towards the use, not the context.

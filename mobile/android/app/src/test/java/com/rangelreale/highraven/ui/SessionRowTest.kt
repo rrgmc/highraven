@@ -53,6 +53,8 @@ import com.rangelreale.highraven.meaning.SessionSearch
 import com.rangelreale.highraven.meaning.SessionStatus
 import com.rangelreale.highraven.meaning.StatusKind
 import com.rangelreale.highraven.meaning.Texts
+import com.rangelreale.highraven.meaning.WorkKind
+import com.rangelreale.highraven.meaning.WorkStatus
 import com.rangelreale.highraven.meaning.jsonObjectOf
 import com.rangelreale.highraven.meaning.obj
 import com.rangelreale.highraven.meaning.shownProgress
@@ -527,6 +529,15 @@ class SessionRowTest {
         val merged = sample("claude:start")
         has(said(merged, withAccounts(hidesAll)), "Finished", "Merged")
         hasNot(said(merged.copy(work = null), withAccounts(hidesAll)), "Merged")
+    }
+
+    @Test
+    fun oneWhoseTagPassedOrThatPushedSaysSo() {
+        val merged = sample("claude:start")
+        val tagged = merged.copy(work = WorkStatus(WorkKind.TagPassed, isLeft = true, tag = "cli/v1.4.0"))
+        has(said(tagged, withAccounts(hidesAll)), "Finished", "v1.4.0 passed")
+        val pushed = merged.copy(work = WorkStatus(WorkKind.Pushed, branch = "main", isLeft = true))
+        has(said(pushed, withAccounts(hidesAll)), "Finished", "Pushed to main")
     }
 
     @Test

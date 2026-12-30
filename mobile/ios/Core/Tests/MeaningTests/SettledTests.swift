@@ -76,7 +76,7 @@ import Testing
         }
     }
 
-    @Test(arguments: ["pr_merged", "all_merged", "turn_finished", "from_the_future"])
+    @Test(arguments: ["pr_merged", "all_merged", "tag_passed", "pushed", "turn_finished", "from_the_future"])
     func whatOnlyHappenedStays(_ kind: String) {
         #expect(!isSettled(kind, session(.ended)))
         #expect(!isSettled(kind, session(.working)))

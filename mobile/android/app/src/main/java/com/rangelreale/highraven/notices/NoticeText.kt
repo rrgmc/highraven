@@ -32,6 +32,8 @@ object NoticeText {
         "pr_blocked" -> "PR blocked"
         "ready_to_merge" -> "Ready to merge"
         "all_merged" -> "All merged"
+        "tag_passed" -> "Tag passed"
+        "pushed" -> "Pushed"
         "not_landed" -> "Not landed"
         "turn_finished" -> "Turn finished"
         else -> ""

@@ -140,6 +140,13 @@ public:
         event.tags = tags;
         board->apply({event});
     }
+    // The same of a branch.
+    void pushBranch(Script &script, const QString &branch, const QString &sha = {})
+    {
+        Event event = script.tool(board.time());
+        event.pushes = {{kShop, branch, sha}};
+        board->apply({event});
+    }
     // Whether the last poll asked GitHub about this commit or this tag.
     bool asked(const QString &what)
     {

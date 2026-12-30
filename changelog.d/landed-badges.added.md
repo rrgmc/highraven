@@ -1,0 +1,1 @@
+- A finished session now says when its work landed without a pull request: "v1.4.0 passed" once all checks of the tag that it pushed last have passed, and "pushed to main" after a push to the default branch. A passed tag also notifies. You can turn that off, and turn on notifications for pushes, in the settings of the collector's app, under **Tags and pushes**.

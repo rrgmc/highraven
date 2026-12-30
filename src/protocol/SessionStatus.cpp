@@ -135,8 +135,17 @@ std::optional<WorkStatus::Kind> workBadge(const Session &session)
     if (session.status.kind != Kind::Finished || !session.work || !session.work->isLeft)
         return std::nullopt;
     const WorkStatus::Kind work = session.work->kind;
-    if (work == WorkStatus::Kind::ReadyToMerge || work == WorkStatus::Kind::Merged)
+    switch (work) {
+    case WorkStatus::Kind::ReadyToMerge:
+    case WorkStatus::Kind::Merged:
+    case WorkStatus::Kind::TagPassed:
+    case WorkStatus::Kind::Pushed:
         return work;
+    case WorkStatus::Kind::PullBlocked:
+    case WorkStatus::Kind::NotLanded:
+    case WorkStatus::Kind::Unknown:
+        break;
+    }
     return std::nullopt;
 }
 
