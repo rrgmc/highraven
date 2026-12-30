@@ -940,6 +940,120 @@ struct Pictures {
         window.close();
     }
 
+    // A dashboard with few sessions, which the README and the website show first.
+    void calm() const
+    {
+        busymotion::setOn(false); // so that every run draws the same
+        testing::TestServer server(LiveStream::Timing(), QTimeZone::systemTimeZone());
+        const Time now = currentTime();
+        server.board.setTime(now);
+        const QList<Event> events = samples::fewEvents(now);
+        server.board->apply(events);
+        for (const QString &account : samples::kAccounts)
+            server.board->setAccountName(account, account);
+        server.board->tick();
+        for (const Event &event : events) // no badges "New"
+            server.board->handleNoticesOf(event.agent + u':' + event.sessionId);
+        for (const auto &[field, value, icon] :
+             {std::tuple{"project", "example/shop", "lucide:store"},
+              std::tuple{"project", "example/site", "lucide:globe"},
+              std::tuple{"project", "example/notes", "lucide:notebook"}})
+            server.board->setLook({field, value, {icon, PillLook::Shows::Name, {}}});
+        for (const auto &[field, value, icon] : {std::tuple{"machine", "laptop", "lucide:laptop"},
+                                                 std::tuple{"machine", "desktop", "lucide:monitor"},
+                                                 std::tuple{"account", "work", "lucide:briefcase"},
+                                                 std::tuple{"account", "home", "lucide:house"},
+                                                 std::tuple{"agent", "claude", "brand:claude"},
+                                                 std::tuple{"agent", "codex", "brand:codex"}})
+            server.board->setLook({field, value, {icon, PillLook::Shows::Icon, {}}});
+
+        const QTemporaryDir data;
+        testing::RealPanels panels(server.place(), testing::kToken,
+                                   testing::TestServer::identity().fingerprint());
+        MainWindow window(AppPaths(data.path()), panels.registry, &panels.data);
+        panels.data.start();
+        window.start();
+        testing::useLook(panels.data, {.title = SessionLook::Title::Beside,
+                                       .agent = SessionLook::Field::Icon,
+                                       .machine = SessionLook::Field::Icon,
+                                       .pills = SessionLook::Pills::Right,
+                                       .progress = SessionLook::Progress::Numbers,
+                                       .progressWithoutText = true,
+                                       .wideBars = true,
+                                       .branches = SessionLook::Branches::Hidden,
+                                       .pulls = SessionLook::Pulls::Hidden,
+                                       .context = SessionLook::Context::Hidden,
+                                       .summary = false});
+        DashboardStore &store = window.store();
+        const QString main = window.current();
+        store.setDetails(main, "Main", "#eab308");
+        for (const auto &[name, color] :
+             {std::pair{"By Project", "#3b82f6"}, std::pair{"Favorites", "#ec4899"}}) {
+            Dashboard other;
+            other.name = QLatin1String(name);
+            other.color = QLatin1String(color);
+            window.openDashboard(store.add(other));
+        }
+        window.openDashboard(main);
+
+        const auto cell = [](const char *type, const QJsonObject &settings,
+                             const QString &background = {}) {
+            LayoutNode node;
+            node.panel = Panel{.id = newId(),
+                               .type = QLatin1String(type),
+                               .title = {},
+                               .settings = settings,
+                               .hidesHeader = true,
+                               .background = background};
+            return node;
+        };
+        const auto split = [](Qt::Orientation dir, std::vector<LayoutNode> children,
+                              std::vector<double> sizes) {
+            LayoutNode node;
+            node.kind = LayoutNode::Kind::Split;
+            node.dir = dir;
+            node.children = std::move(children);
+            node.sizes = std::move(sizes);
+            return node;
+        };
+        const auto counts = [&cell](const char *group, bool hasIcons) {
+            return cell(
+                "counts",
+                {{"group", QJsonArray{group}}, {"centered", true}, {"group_icons", hasIcons}},
+                framecolor::kOfWindow);
+        };
+        store.setLayout(main,
+                        split(Qt::Vertical,
+                              {split(Qt::Horizontal,
+                                     {counts("project", true), counts("status", false)}, {4, 5}),
+                               split(Qt::Horizontal,
+                                     {cell("sessions", {{"group", QJsonArray{"account"}},
+                                                        {"group_icons", true},
+                                                        {"order", "status"},
+                                                        {"needs_input_first", true}}),
+                                      cell("details", {{"timeline_beside", false}})},
+                                     {3, 2})},
+                              {1, 8}));
+        window.resize(1500, 800);
+        WindowColor painter;
+        painter.add(&window);
+        painter.setColor(QColor(theme == "dark" ? "#2c3b57" : "#d0e2f7"));
+        auto *list = window.findChild<SessionListPanel *>();
+        wait([&] { return panels.data.isLive() && panels.data.hasLooks(); });
+        wait([&] { return panels.data.sessions().size() == 5; });
+        for (const SessionPointer &known : panels.data.sessions().values())
+            panels.data.put(samples::withForge(known->session, now));
+        list->showSession("claude:few-taxes");
+        auto *timeline = window.findChild<RowListView *>("timeline");
+        wait([&] { return timeline && timeline->model()->rowCount() > 0; });
+        // They show for a moment after a change of the size.
+        for (auto *area : window.findChildren<QAbstractScrollArea *>())
+            area->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        take(window, "calm");
+        busymotion::setOn(true);
+        window.close();
+    }
+
     // The usage of the accounts (M13), wide and narrow, and why there is none.
     void usage() const
     {
@@ -2450,21 +2564,27 @@ int main(int argc, char *argv[])
     QApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
     QApplication application(argc, argv);
     const std::vector<std::pair<QString, void (Pictures::*)() const>> parts{
-        {"windows", &Pictures::all},           {"sessions", &Pictures::sessions},
-        {"layouts", &Pictures::layouts},       {"layouts-window", &Pictures::layoutsWindow},
-        {"collectors", &Pictures::collectors}, {"usage", &Pictures::usage},
-        {"computers", &Pictures::computers},   {"counts", &Pictures::counts},
-        {"accounts", &Pictures::accounts},     {"settings", &Pictures::settings},
-        {"attention", &Pictures::attention},   {"window-colors", &Pictures::windowColors}};
+        {"windows", &Pictures::all},
+        {"sessions", &Pictures::sessions},
+        {"calm", &Pictures::calm},
+        {"layouts", &Pictures::layouts},
+        {"layouts-window", &Pictures::layoutsWindow},
+        {"collectors", &Pictures::collectors},
+        {"usage", &Pictures::usage},
+        {"computers", &Pictures::computers},
+        {"counts", &Pictures::counts},
+        {"accounts", &Pictures::accounts},
+        {"settings", &Pictures::settings},
+        {"attention", &Pictures::attention},
+        {"window-colors", &Pictures::windowColors}};
     const QStringList wanted = application.arguments().sliced(1);
     const bool isKnown = std::ranges::all_of(wanted.mid(1), [&parts](const QString &name) {
         return std::ranges::any_of(parts, [&name](const auto &part) { return part.first == name; });
     });
     if (wanted.isEmpty() || !isKnown) {
-        qWarning(
-            "usage: highraven_pictures <folder> [windows] [sessions] [layouts] [layouts-window] "
-            "[collectors] [usage] [computers] [counts] [accounts] [settings] [attention] "
-            "[window-colors]");
+        qWarning("usage: highraven_pictures <folder> [windows] [sessions] [calm] [layouts] "
+                 "[layouts-window] [collectors] [usage] [computers] [counts] [accounts] [settings] "
+                 "[attention] [window-colors]");
         return 2;
     }
     if (!useSystemTls())
