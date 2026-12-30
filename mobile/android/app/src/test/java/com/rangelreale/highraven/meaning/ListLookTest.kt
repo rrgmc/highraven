@@ -44,6 +44,24 @@ class ListLookTest {
         assertEquals("only stripes by last activity", "a=b=", grounds("1324", both, byActivity))
     }
 
+    /** Before the stripes and the last active one. A guess has only those. */
+    @Test
+    fun whatNeedsMeHasAGroundOfItsOwn() {
+        fun one(id: String, more: String = "") = Session.fromJson(
+            checkNotNull(jsonObjectOf("""{"id": "$id", "title": "$id", "last_event_at": "2026-12-01T09:00:00Z", "state": "needs_input"$more}""")),
+        )
+        val sessions = listOf(one("a"), one("b"), one("c"), one("d", """, "state_confidence": "inferred""""))
+        val settings = SessionListSettings(group = listOf(GroupLevel.Project), order = SessionOrder.Title, needsInputFirst = false)
+        val list = sessionListOf(sessions, Categories(), settings, Instant.parse("2026-12-01T12:00:00Z"))
+        val mine = RowGround(needsMe = true)
+        val all = RowsLook(highlight = RowsLook.Highlighted.Stays, stripes = true)
+        assertEquals(mapOf("a" to mine, "b" to mine, "c" to mine, "d" to RowGround(isStriped = true)), list.rows.grounds(all, settings.order))
+        assertEquals(setOf("a", "b", "c"), list.rows.grounds(RowsLook(stripes = false), settings.order).keys)
+        assertEquals(emptyMap<String, RowGround>(), list.rows.grounds(RowsLook(stripes = false, edges = false), settings.order))
+        val group = list.rows.first() as SessionList.GroupRow
+        assertEquals(4 to 3, group.needsInput to group.surelyNeedsMe)
+    }
+
     @Test
     fun theHighlightStaysAndThenFades() {
         val strengths = listOf(-5, 0, 15, 16, 17, 300).map { Highlight.strengthAt(it.seconds) }

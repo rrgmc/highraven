@@ -228,7 +228,12 @@ private struct GroupHeader: View {
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: isLarge ? .leading : .trailing, spacing: 2) {
-                    if row.needsInput > 0 { Badge(counted(row.needsInput, "needs input", "need input"), .attention) }
+                    if row.needsInput > 0 {
+                        // Pale while all of them are guesses.
+                        Badge(
+                            counted(row.needsInput, "needs input", "need input"), .attention,
+                            form: row.surelyNeedsMe > 0 ? .solid : .filled)
+                    }
                     if row.stuck > 0 { Badge("\(row.stuck) possibly stuck", .neutral) }
                 }
             }

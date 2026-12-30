@@ -150,7 +150,8 @@ public struct SessionCounts: Hashable, Sendable {
         // It is no group, so nothing goes by its level.
         SessionList.GroupRow(
             depth: 0, level: .status, value: "", label: Texts.allSessions, color: "", icon: "", path: "", count: count,
-            needsInput: needsInput, stuck: 0, isCollapsed: false, isPinned: false)
+            // Counts have no badge that is solid.
+            needsInput: needsInput, surelyNeedsMe: 0, stuck: 0, isCollapsed: false, isPinned: false)
     }
 }
 

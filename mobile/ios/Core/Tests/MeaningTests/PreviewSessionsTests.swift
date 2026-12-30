@@ -33,6 +33,7 @@ import Testing
         #expect(
             list.rows.grounds(look, order: PreviewSessions.settings.order)
                 == [
+                    "preview:question": RowGround(needsMe: true),
                     "preview:tasks": RowGround(isStriped: true, isLatest: true),
                     "preview:failure": RowGround(isStriped: true),
                 ])

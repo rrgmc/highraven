@@ -38,6 +38,8 @@ data class SessionList(
         val path: String,
         val count: Int,
         val needsInput: Int,
+        /** Of those, without the guesses. */
+        val surelyNeedsMe: Int,
         val stuck: Int,
         val isCollapsed: Boolean,
         val isPinned: Boolean,
@@ -155,6 +157,9 @@ private fun finishedRank(session: Session, place: FinishedPlace): Int = when (se
 /** Not one that I set aside, or whose level leaves it out. */
 internal val Session.countsAsNeedingInput: Boolean get() = state == SessionState.NeedsInput && !isLeftOut
 
+/** It waits for me, which is no guess: this is what stands out. */
+val Session.surelyNeedsMe: Boolean get() = countsAsNeedingInput && !mayNeedInput
+
 /** The part of the list that it is in, whatever the order. */
 private fun partOf(session: Session, settings: SessionListSettings): Int {
     if (settings.heldLast && session.isPutOff) return 12 // after the ended ones
@@ -241,6 +246,7 @@ private fun groupOf(
         path = path,
         count = members.size,
         needsInput = members.count { it.countsAsNeedingInput },
+        surelyNeedsMe = members.count { it.surelyNeedsMe },
         stuck = members.count { it.isStuck && !it.isLeftOut },
         isCollapsed = path in settings.collapsed,
         isPinned = path in settings.pinned,

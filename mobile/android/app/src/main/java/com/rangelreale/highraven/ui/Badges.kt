@@ -32,6 +32,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -50,6 +51,7 @@ import com.rangelreale.highraven.meaning.hasUnfinishedTasks
 import com.rangelreale.highraven.meaning.isLeftOut
 import com.rangelreale.highraven.meaning.isSetAside
 import com.rangelreale.highraven.meaning.shownProgress
+import com.rangelreale.highraven.meaning.surelyNeedsMe
 import com.rangelreale.highraven.meaning.workBadge
 import java.time.Instant
 
@@ -57,6 +59,9 @@ import java.time.Instant
 internal enum class BadgeForm {
     /** What is so. */
     Filled,
+
+    /** What waits for me, to find at a glance: white on [urgentColor], whatever the tone. */
+    Solid,
 
     /** Of a pull request, such as its review. */
     Outlined,
@@ -81,6 +86,7 @@ internal fun Badge(
     val line = shades.mark
     val drawn = when (form) {
         BadgeForm.Filled -> Modifier.background(shades.fill, BadgeShape)
+        BadgeForm.Solid -> Modifier.background(urgentColor, BadgeShape)
         BadgeForm.Outlined, BadgeForm.Broken -> Modifier.drawBehind {
             val width = 1.dp.toPx()
             val dashes = if (form == BadgeForm.Broken) PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())) else null
@@ -94,11 +100,16 @@ internal fun Badge(
         }
     }
     // On the screen's own color the words need no more than the usual ink.
-    val ink = if (form == BadgeForm.Filled) shades.ink else MaterialTheme.colorScheme.onSurface
+    val ink = when (form) {
+        BadgeForm.Filled -> shades.ink
+        BadgeForm.Solid -> Color.White
+        BadgeForm.Outlined, BadgeForm.Broken -> MaterialTheme.colorScheme.onSurface
+    }
     val words = @Composable { itsModifier: Modifier ->
         Text(
             text,
             color = ink,
+            fontWeight = if (form == BadgeForm.Solid) FontWeight.SemiBold else null,
             style = MaterialTheme.typography.labelMedium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -118,7 +129,12 @@ internal fun Badge(
 internal fun StatusBadge(session: Session, look: SessionLook = SessionLook()) {
     val form = if (session.mayNeedInput && !session.isLeftOut) BadgeForm.Broken else BadgeForm.Filled
     when (look.status) {
-        Mark.Label -> Badge(Texts.badge(session), toneOf(session), form = form, isLocked = shapeOf(session) == DotShape.Lock)
+        Mark.Label -> Badge(
+            Texts.badge(session),
+            toneOf(session),
+            form = if (session.surelyNeedsMe) BadgeForm.Solid else form,
+            isLocked = shapeOf(session) == DotShape.Lock,
+        )
         Mark.Symbol -> SymbolAlone(Texts.badge(session), toneOf(session), shapeOf(session), form)
     }
 }
