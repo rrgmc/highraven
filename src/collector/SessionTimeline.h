@@ -272,8 +272,8 @@ private:
         std::optional<Time> until; // when another turn began after one that finished
     };
     QList<News> m_news; // the newest last, without m_finish
-    // Calls `visit(at, shownFrom)` for all that newsSince() can count: when it was, and from when it
-    // is news.
+    // Calls `visit(at, shownFrom)` for all that newsSince() can count: when it was, and from when
+    // it is news.
     template <typename Visit>
     void visitNews(Time seen, std::chrono::milliseconds held, const Visit &visit) const;
     // What was until then, I have seen: I prompted the session, answered it or broke it off.
