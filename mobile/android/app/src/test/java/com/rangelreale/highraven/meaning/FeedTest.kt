@@ -55,7 +55,7 @@ class FeedTest {
         assertEquals(6, rows.map { it.key }.toSet().size)
     }
 
-    private fun rows(vararg numbers: Int): List<Feed.Row> = numbers.map { Feed.Row.Entry(entry(it), null) }
+    private fun rows(vararg numbers: Int): List<Feed.Row> = numbers.map { Feed.Row.Entry(entry(it)) }
 
     @Test
     fun onlyMoreAtTheEndComesInDuringAScroll() {
@@ -80,10 +80,7 @@ class FeedTest {
         val done = Activity(kind = ActivityKind.State, state = SessionState.Finished, from = SessionState.Working)
         assertEquals("Finished", text(done))
         assertEquals("Finished after 2 min", text(done, 120))
-        val quiet = done.copy(from = SessionState.Background, detail = "quiet")
-        assertEquals("Finished: its work in the background went quiet", text(quiet, 120))
-        // What asks for me stands alone in its badge.
-        assertEquals("Needs you", text(done.copy(state = SessionState.NeedsInput), 120))
+        assertEquals("Finished 3 times", Texts.feed(Feed.Row.Entry(done, 120, times = 3), ZoneOffset.UTC))
         assertEquals("Possibly stuck", text(Activity(kind = ActivityKind.Stuck)))
     }
 
@@ -110,16 +107,16 @@ class FeedTest {
 
     @Test
     fun theFilterIsSentAsTheDesktopSendsIt() {
-        assertEquals(emptyMap<String, String>(), FeedQuery().parameters)
+        assertEquals(mapOf("details" to "1"), FeedQuery().parameters)
         assertEquals(mapOf("kind" to "notice"), FeedQuery(onlyNotices = true).parameters)
         // What only a newer version knows is for the view alone: this one could not say that it filters by it.
         val filter = SessionFilter.fromJson(json("""{"mood": {"include": ["calm"]}, "project": {"exclude": ["example/shop"]}}"""))
-        assertEquals(mapOf("filter" to """{"project":{"exclude":["example/shop"]}}"""), FeedQuery(filter).parameters)
+        assertEquals(mapOf("filter" to """{"project":{"exclude":["example/shop"]}}""", "details" to "1"), FeedQuery(filter).parameters)
     }
 
     @Test
     fun aSummaryIsOneLineThere() {
         val entry = Activity(kind = ActivityKind.Summary, summary = "It works\n• Tests next")
-        assertEquals("It works • Tests next", entry.longText)
+        assertEquals("It works • Tests next", longTextOf(entry, ZoneOffset.UTC))
     }
 }

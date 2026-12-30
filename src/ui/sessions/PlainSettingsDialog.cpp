@@ -21,13 +21,14 @@ namespace highraven
 using namespace Qt::StringLiterals;
 
 PlainSettingsDialog::PlainSettingsDialog(const CollectorData &collector,
-                                         const SessionFilter &filter, QWidget *parent,
-                                         const std::optional<PanelLook> &look,
-                                         const FilterAround &around, const QString &hint)
+                                         const SessionFilter &filter, bool usesDashboardFilter,
+                                         QWidget *parent, const std::optional<PanelLook> &look,
+                                         const FilterAround &around, const QString &hint,
+                                         const QString &aboutDashboard)
     : QDialog(parent),
       m_collector(collector),
       m_filter(filter),
-      m_around(new FilterAroundParts(around, hint, this))
+      m_around(new FilterAroundParts(around, usesDashboardFilter, hint, aboutDashboard, this))
 {
     setWindowTitle(tr("Edit panel"));
     m_content = new QWidget(this);
@@ -50,14 +51,6 @@ QCheckBox *PlainSettingsDialog::addSwitch(const QString &text, const QString &na
     box->setChecked(isOn);
     m_form->addRow(box);
     return box;
-}
-
-void PlainSettingsDialog::addDashboardSwitch(bool usesDashboardFilter, const QString &toolTip)
-{
-    m_ignoresDashboard =
-        addSwitch(tr("Ignore the dashboard's filter"), u"ignoresDashboard"_s, !usesDashboardFilter);
-    m_ignoresDashboard->setToolTip(toolTip);
-    m_around->addSwitch(m_ignoresDashboard);
 }
 
 void PlainSettingsDialog::addHint()
@@ -128,11 +121,6 @@ void PlainSettingsDialog::writeTo(SessionFilter &filter) const
 {
     for (const FilterForm *form : m_filters)
         form->writeTo(filter);
-}
-
-bool PlainSettingsDialog::usesDashboardFilter() const
-{
-    return !m_ignoresDashboard || !m_ignoresDashboard->isChecked();
 }
 
 std::optional<PanelLook> PlainSettingsDialog::look() const

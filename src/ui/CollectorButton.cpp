@@ -7,7 +7,6 @@
 #include "ui/data/CollectorData.h"
 #include "ui/data/Texts.h"
 #include "ui/rows/RowDrawing.h"
-#include "ui/sessions/SessionCommands.h"
 #include "ui/style/Icons.h"
 
 #include <QActionGroup>
@@ -150,10 +149,12 @@ void CollectorButton::fillMenu()
         connect(action, &QAction::triggered, this, [this, id = collector.id] { pick(id); });
     }
     menu->addSeparator();
-    QAction *pause = menu->addAction(CollectorCommands::pauseText(m_data.isPaused()), &m_data,
-                                     [this] { m_data.setPaused(!m_data.isPaused()); });
-    pause->setObjectName(u"pause"_s);
-    if (!m_data.isLive() && !m_data.isPaused()) {
+    // No other collector can be chosen while paused. The toolbar and the menu View pause.
+    if (m_data.isPaused()) {
+        QAction *resume = menu->addAction(CollectorCommands::pauseText(true), &m_data,
+                                          [this] { m_data.setPaused(false); });
+        resume->setObjectName(u"resume"_s);
+    } else if (!m_data.isLive()) {
         QAction *retry = menu->addAction(tr("Try Again Now"), &m_data, [this] {
             m_data.choice().lookNow();
             m_data.client().reconnect();
@@ -161,19 +162,6 @@ void CollectorButton::fillMenu()
         retry->setObjectName(u"reconnect"_s);
     }
     CollectorCommands::fill(menu, m_data);
-    menu->addSeparator();
-    QAction *accounts = menu->addAction(tr("Name Accounts..."), &m_data, [this] {
-        SessionCommands::manageAccounts(m_data, window());
-    });
-    accounts->setObjectName(u"nameAccounts"_s);
-    accounts->setMenuRole(QAction::NoRole);
-    if (m_data.hasLooks()) {
-        QAction *pills = menu->addAction(tr("Customize Pills..."), &m_data, [this] {
-            SessionCommands::customizePills(m_data, window());
-        });
-        pills->setObjectName(u"customizePills"_s);
-        pills->setMenuRole(QAction::NoRole);
-    }
 }
 
 // Going to the main collector needs no question. While that is away, the pick is the user's yes.

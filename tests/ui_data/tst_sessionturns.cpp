@@ -70,46 +70,41 @@ private slots:
         QVERIFY(cut[0].from == kNoon + 30min && cut[1].to == kNoon + 90min);
     }
 
-    void firstAndLastRows()
+    void headingsOfTheDays()
     {
-        using Kind = TimelineRow::Kind;
         Told told;
         for (const Time day : {kNoon - 24h, kNoon}) {
             told.prompt(day);
             told.state(day + 1min, State::NeedsInput);
             told.state(day + 2min, State::Finished);
         }
-        const auto kindsOf = [](const std::vector<TimelineRow> &rows) {
-            std::vector<Kind> kinds;
-            for (const TimelineRow &row : rows)
-                kinds.push_back(row.kind);
-            return kinds;
-        };
         // More of the oldest day may come.
-        std::vector<TimelineRow> rows = timelineRows(told.entries(), false, {});
-        QVERIFY(kindsOf(rows) ==
-                (std::vector{Kind::Day, Kind::Turn, Kind::Idle, Kind::Day, Kind::Turn}));
-        QVERIFY(rows[0].isFirst && !rows[3].isFirst);
-        QVERIFY(!rows[0].isPartial && rows[3].isPartial);
-
-        rows = timelineRows(told.entries(), true, {rows[1].key});
-        QCOMPARE(rows[2].kind, Kind::Entry);
-        QVERIFY(rows[2].isFirst && !rows[2].isLast);
-        QCOMPARE(rows[3].kind, Kind::Entry);
-        QVERIFY(!rows[3].isFirst && rows[3].isLast);
+        const std::vector<TimelineRow> rows = timelineRows(told.entries(), false);
+        QCOMPARE(rows.size(), size_t(4));
+        for (const size_t heading : {0, 2}) {
+            QCOMPARE(rows[heading].kind, TimelineRow::Kind::Day);
+            QCOMPARE(rows[heading + 1].kind, TimelineRow::Kind::Entry);
+            QCOMPARE(rows[heading + 1].waitedSeconds, 60);
+        }
+        QVERIFY(rows[0].isFirst && !rows[2].isFirst);
+        QVERIFY(!rows[0].isPartial && rows[2].isPartial);
     }
 
-    void saysWhatItLeavesOut()
+    // Then the entries are not in the order of their times.
+    void clockSetBack()
     {
-        Told told;
-        told.prompt(kNoon);
-        for (int i = 1; i <= TimelineModel::kMostLines; ++i)
-            told.add(kNoon, ActivityKind::Tag).tag = u"v%1"_s.arg(i);
-        told.add(kNoon, ActivityKind::Compact);
-        const TimelineLine last = timelineRows(told.entries(), true, {})[1].lines.back();
-        QCOMPARE(last.kind, TimelineLine::Kind::More);
-        QCOMPARE(last.toolTip.split(u'\n').size(), 2);
-        QVERIFY(last.toolTip.endsWith(u"The context was compacted"_s));
+        QList<Activity> entries;
+        for (const Time time : {kNoon, kNoon - 48h, kNoon - 1h}) {
+            Activity entry;
+            entry.cursor = QString::number(entries.size());
+            entry.kind = ActivityKind::Tag;
+            entry.time = time;
+            entries.append(entry);
+        }
+        QStringList told;
+        for (const TimelineRow &row : timelineRows(entries, true))
+            told.append(row.kind == TimelineRow::Kind::Day ? "day" : row.entry.cursor);
+        QCOMPARE(told, (QStringList{"day", "0", "2", "day", "1"}));
     }
 };
 

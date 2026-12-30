@@ -329,7 +329,7 @@ private struct HourHeading: View {
             .contentShape(.rect)
         }
         .buttonStyle(Tappable())
-        .background(Color.primary.opacity(0.08))
+        .background(Color.headingBand)
         // An hour without a session is followed by the next one at once.
         .overlay(alignment: .bottom) { Divider() }
         .accessibilityAddTraits(.isHeader)

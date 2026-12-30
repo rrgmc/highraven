@@ -7,6 +7,7 @@ import com.rangelreale.highraven.live.Link
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.Timeline
 import java.time.Instant
+import java.time.ZoneOffset
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineDispatcher
@@ -63,6 +64,9 @@ data class OpenSession(
     }
 }
 
+/** At most so many in one go, for a session with days of nothing to tell. */
+private const val OLDER_PAGES = 10
+
 /**
  * The session whose details are open, kept up to date with the board. It goes on when the device is
  * turned and its screen is made anew.
@@ -106,24 +110,35 @@ class SessionDesk(
         following?.news?.trySend(Unit)
     }
 
-    /** The timeline's next page. */
+    /** The timeline's next page, and those after it for as long as they tell nothing: then nothing would change on the page. */
     fun loadOlder() {
         val now = told.value ?: return
-        val before = now.timeline?.more.orEmpty()
-        if (before.isEmpty() || older?.isActive == true) return
+        if (now.timeline?.more.isNullOrEmpty() || older?.isActive == true) return
         older = scope.launch(oneByOne + (job ?: return)) {
             change(now.target) { it.copy(isLoadingOlder = true) }
-            val page = board.history(now.target.sessionId, before)
-            change(now.target) {
-                it.copy(
-                    // It can have begun anew meanwhile, and this page would not fit.
-                    timeline = if (page != null && it.timeline?.more == before) it.timeline.withOlder(page) else it.timeline,
-                    timelineFailed = page == null,
-                    isLoadingOlder = false,
-                )
-            }
+            var pages = 0
+            while (pages++ < OLDER_PAGES && loadPage(now.target)) Unit
+            change(now.target) { it.copy(isLoadingOlder = false) }
         }
     }
+
+    /** Whether another one should follow it. */
+    private suspend fun loadPage(target: SessionTarget): Boolean {
+        val timeline = told.value?.takeIf { it.target == target }?.timeline ?: return false
+        if (timeline.more.isEmpty()) return false
+        val page = board.history(target.sessionId, timeline.more)
+        change(target) {
+            it.copy(
+                // It can have begun anew meanwhile, and this page would not fit.
+                timeline = if (page != null && it.timeline?.more == timeline.more) it.timeline.withOlder(page) else it.timeline,
+                timelineFailed = page == null,
+            )
+        }
+        return page != null && told.value?.timeline?.told == timeline.told
+    }
+
+    /** How many lines it has, in whatever zone. */
+    private val Timeline.told: Int get() = rows(ZoneOffset.UTC).count { it is Timeline.Row.Entry }
 
     private fun change(target: SessionTarget, how: (OpenSession) -> OpenSession) =
         told.update { if (it?.target == target) how(it) else it }

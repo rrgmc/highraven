@@ -16,7 +16,6 @@
 // How the UI writes what the collector says: short, and the same in every panel.
 namespace highraven
 {
-struct SessionTurn;
 }
 
 namespace highraven::texts
@@ -40,6 +39,9 @@ QString notLive(const CollectorData &data, Time now);
 
 // How long ago, or how long.
 QString age(Time then, Time now); // "now", "3 min", "2 h", "5 d"
+// When a notice came: how long ago, and from 6 hours on the time of day, since several in a row
+// would say the same then.
+QString noticeTime(Time then, Time now);
 QString duration(qint64 seconds); // "0 min", "45 min", "1 h 5 min"
 QString silence(qint64 seconds);  // "20 s", "2 min"
 QString timeLeft(int seconds);    // "<1 min", "~3 min", "~1 h 5 min"
@@ -89,6 +91,16 @@ QString attention(const AttentionChoices &choices, const SessionAttention &atten
 enum class ProjectNames { Short, Full };
 QString filter(const SessionFilter &filter, const AttentionChoices &choices,
                ProjectNames projects = ProjectNames::Short);
+// The same, value by value.
+struct FilterPart {
+    QString text;
+    bool isLeftOut = false;
+
+    bool operator==(const FilterPart &) const = default;
+};
+QList<FilterPart> filterParts(const SessionFilter &filter, const AttentionChoices &choices,
+                              ProjectNames projects = ProjectNames::Short);
+QString joined(const QList<FilterPart> &parts);
 QString activeNow();                      // a session in which something happens now, in a filter
 QString maxAge(std::chrono::seconds age); // "last 24 h"
 
@@ -123,21 +135,12 @@ QString activity(const Activity &entry);
 QString notice(const Activity &entry);
 // Of a change of state, what there is to say besides the two states: "waits on CI". Mostly empty.
 QString reason(const Activity &entry);
-// "Worked 35 s", or for one that goes on what it does now: "Working for 3 min".
-QString turn(const SessionTurn &turn, Time now);
-// How long a turn waited for me: "waited 26 s". Empty when it did not. A wait that goes on is not
-// in it: turn() says that one.
-QString waited(const SessionTurn &turn);
+// How long a question waited for me: "waited 26 s".
+QString waited(qint64 seconds);
 // Between what is new in a timeline and what I have seen.
 QString lookedHere();
-// "Idle for 57 min".
-QString idleFor(qint64 seconds);
 // "5 turns, waited for you 3 times".
 QString turnsOfDay(int turns, int waits);
-// "Asked for approval: Bash (3 times)".
-QString times(const QString &text, int count);
-// "and 3 more".
-QString more(int count);
 
 } // namespace highraven::texts
 

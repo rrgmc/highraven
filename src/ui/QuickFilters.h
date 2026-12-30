@@ -10,8 +10,9 @@ namespace highraven
 class CollectorData;
 class QuickFilterButton;
 
-// How a toolbar shows its buttons: raised, with their names where there is room, or as icons alone,
-// as in the title bar of macOS.
+// How a toolbar shows its commands: raised, with their names where there is room, or as icons
+// alone, as in the title bar of macOS. The quick filters have their names in both, where there is
+// room: they are in no menu that would say what an icon is.
 enum class ToolBarLook { Names, IconsOnly };
 ToolBarLook systemToolBarLook();
 
@@ -43,7 +44,6 @@ private:
     void fit();
 
     CollectorData &m_data;
-    const ToolBarLook m_look;
     QList<QuickFilterButton *> m_buttons;
     QuickFilterButton *m_marks = nullptr; // the switches that are on
     QuickFilterButton *m_agents = nullptr;

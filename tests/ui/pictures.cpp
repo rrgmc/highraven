@@ -55,7 +55,6 @@
 #include "ui/dashboard/DashboardsDialog.h"
 #include "ui/dashboard/DetachedWindow.h"
 #include "ui/dashboard/PanelTypeList.h"
-#include "ui/data/TimelineModel.h"
 #include "ui/layout/CellFrame.h"
 #include "ui/layout/DragMime.h"
 #include "ui/layout/LayoutView.h"
@@ -333,7 +332,7 @@ struct Pictures {
         program.commands = {{.text = "&Connect to a Collector...", .run = [] {}},
                             {.text = "&Settings...", .run = [] {}}};
         program.switches = {{.text = "&Pause tracking", .state = [] { return false; }, .set = {}}};
-        program.stopText = "S&top Collector";
+        program.stopText = "Qu&it Collector";
         program.stop = [] {};
         // No place for an icon: only the menu is drawn.
         TrayPlace none;
@@ -352,7 +351,7 @@ struct Pictures {
         program.commands = {{.text = "&Connect to a Collector...", .run = [] {}},
                             {.text = "&Pair a Machine...", .run = [] {}},
                             {.text = "&Settings...", .run = [] {}}};
-        program.stopText = "S&top Collector";
+        program.stopText = "Qu&it Collector";
         Tray app(program, none, Tray::Timing());
         take(app.menu(), "tray-menu-app");
         program.look = [] {
@@ -831,14 +830,6 @@ struct Pictures {
                 rest->setValue(rest->maximum());
                 take(*details, "details-narrow-timeline");
                 details->resize(980, 700);
-                auto *turns = qobject_cast<TimelineModel *>(timeline->model());
-                for (int row = 0; row < turns->rowCount(); ++row) {
-                    if (turns->at(row)->canOpen()) {
-                        turns->setOpen(turns->index(row), true);
-                        break;
-                    }
-                }
-                take(*details, "details-turn-open");
             }
             details->close();
         }
@@ -1166,10 +1157,15 @@ struct Pictures {
 
         const SessionCountsSettings settings;
         const FilterAround around{
-            {{"a", "Mine", "project example/site", true}}, {}, "state working"};
+            {{"a", "Mine", {{"example/site", false}}, true}},
+            {},
+            {{"working", false}, {"example/shop", false}, {"ended", true}, {"laptop", true}}};
         PanelSettingsDialog dialog(panels.data, settings, nullptr, PanelLook{"Counts", {}}, around);
         dialog.show();
         take(dialog, "counts-settings");
+        dialog.findChild<QCheckBox *>("usesDashboardFilter")->click();
+        take(dialog, "counts-settings-without-dashboard");
+        dialog.findChild<QCheckBox *>("usesDashboardFilter")->click();
         dialog.findChild<QComboBox *>("filterFrom")->setCurrentIndex(1);
         take(dialog, "counts-settings-other-filter");
         dialog.findChild<QTabWidget *>()->setCurrentIndex(2);
@@ -1297,7 +1293,7 @@ struct Pictures {
 
     // A list of tasks that is fresh, old, and may be out of date after a compaction, in the details
     // window and in the session list.
-    // The backgrounds of the rows, and the details beside the list and over it.
+    // The backgrounds of the rows, and the panel with the details.
     void colorsAndDetails(MainWindow &window, testing::RealPanels &panels) const
     {
         auto *panel = window.findChild<SessionListPanel *>();
@@ -1310,14 +1306,10 @@ struct Pictures {
         panel->setSettings({{"group", QJsonArray{"project"}},
                             {"order", "title"},
                             {"group_colouring", "one"},
-                            {"group_colour", "#8b5cf6"},
-                            {"details_beside", true}});
+                            {"group_colour", "#8b5cf6"}});
         testing::useLook(panels.data, {});
         panel->showSession("claude:checkout");
-        take(window, "sessions-details-beside");
-        window.resize(900, 700);
-        take(window, "sessions-details-over");
-        window.resize(1700, 950);
+        take(window, "sessions-one-color");
         detailsPanel(window);
         testing::useLook(panels.data, {});
         panel->setSettings(original);
@@ -1325,7 +1317,7 @@ struct Pictures {
         settle();
     }
 
-    // The groups side by side: with room, without, with headings in them, and with the details.
+    // The groups side by side: with room, without, and with headings in them.
     void columns(MainWindow &window, testing::RealPanels &panels) const
     {
         auto *panel = window.findChild<SessionListPanel *>();
@@ -1355,10 +1347,6 @@ struct Pictures {
             column->verticalScrollBar()->setValue(150); // the heading stays
         take(window, "sessions-columns-headings");
         window.resize(1700, 950);
-        panel->setSettings(
-            {{"group", QJsonArray{"status"}}, {"group_view", "columns"}, {"details_beside", true}});
-        panel->showSession("claude:checkout");
-        take(window, "sessions-columns-details");
         panel->setSettings(original);
         testing::useLook(panels.data, {});
         window.resize(size);
@@ -1537,7 +1525,7 @@ struct Pictures {
         const QSize usual = window.size();
         window.resize(1600, usual.height());
         take(window, "sessions-progress-column");
-        // Only the one with a title that leaves the shortest bar no room has it on another line.
+        // Only the one with a title that leaves the shortest bar no room has a ring.
         Session longTitle = second;
         longTitle.title += QStringLiteral(" and also of every other page that has a list of them, "
                                           "with their pictures and prices");
@@ -1607,8 +1595,8 @@ struct Pictures {
         panel->setSettings({{"group", QJsonArray()}});
         testing::useLook(panels.data, inWords);
         take(window, "sessions-work");
-        // Two finished sessions, where no pull request shows: one only has to be merged, and the other
-        // is, as withForge() worked out.
+        // Two finished sessions, where no pull request shows: one only has to be merged, and the
+        // other is, as withForge() worked out.
         const Session finished = panels.data.find("claude:feeds")->session;
         Session ready = finished;
         ready.work->isLeft = true;

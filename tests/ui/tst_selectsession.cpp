@@ -10,7 +10,6 @@
 #include "ui/data/SessionListModel.h"
 #include "ui/layout/LayoutView.h"
 #include "ui/sessions/SessionDetails.h"
-#include "ui/sessions/SessionSide.h"
 
 #include <QJsonArray>
 #include <QTemporaryDir>
@@ -197,14 +196,6 @@ private slots:
         QCOMPARE(details->session(), shop->key());
         QCOMPARE(window->current(), current);
         details->close();
-    }
-
-    // A list that shows the details beside it shows them now.
-    void withTheDetailsBeside()
-    {
-        window->openDashboard(add({cell("a", {{"details_beside", true}})}));
-        live->windows.show(shop->key());
-        QCOMPARE(page()->findChild<SessionSide *>("sessionSide")->session(), shop->key());
     }
 
     // The click can start the program, which does not have the sessions yet.

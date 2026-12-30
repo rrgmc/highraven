@@ -418,7 +418,7 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 | `GET`, `PUT /looks` | [how pills look](#looks): all of them, `{"looks": […]}`, and one of them to change |
 | `POST /usage`, `GET /usage` | [how much of each account's plan is used](#account-usage) |
 | `POST /load`, `GET /load` | [how busy each computer is](#computer-load) |
-| `GET /activity?before=…&limit=…&filter=…&kind=…` | the feed, newest first, in pages of 100 (at most 1000), filtered by the collector. `kind` asks for one kind of entry only, such as `notice` |
+| `GET /activity?before=…&limit=…&filter=…&kind=…&details=1` | the feed, newest first, in pages of 100 (at most 1000), filtered by the collector. `kind` asks for one kind of entry only, such as `notice`. With `details=1` it has [the details](#the-details-of-a-timeline) too |
 | `GET /hours?day=…&filter=…&count=…` | a day's digests with each hour's working times, [counted as the panel asks](#what-an-hour-counts) |
 | `GET /notices?since=…` | the notices of the last hour after that ID that are not [handled](#handling-a-notice), oldest first, and the newest ID: `{"notices", "newest"}` |
 | `POST /notices/handled` | [the user acted on these](#handling-a-notice) |
@@ -457,7 +457,7 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 
 #### The details of a timeline
 
-With `details=1`, a session's history also has entries of these kinds, each after the change of state that came with it:
+With `details=1`, a session's history and the feed also have entries of these kinds, each after the change of state that came with it:
 
 | `kind` | When | Fields |
 |---|---|---|
@@ -467,7 +467,7 @@ With `details=1`, a session's history also has entries of these kinds, each afte
 | `tag` | it pushed a tag | `repo`, `tag` |
 | `compact` | its own context was compacted; a second word of it within 10 minutes is of the same one | |
 
-- **Only for who asks:** the feed never has them, and an app that does not know them would show each as a change of state. `kind=` of `GET /activity` can name one of them.
+- **Only for who asks:** an app that does not know them would show each as a change of state. `kind=` of `GET /activity` can name one of them. A collector older than 1.16.0 has them in a history alone, and its feed ignores `details`.
 - They come from the event log like every other entry, so they reach back as far, also for what happened before the collector knew them. They hold nothing that `GET /sessions` does not give of a session as it is now.
 - **`my_prompt`** is `true` on the entry of a change of state that a prompt of mine made, by the rule of `my_prompt_at` ([fields by type](#fields-by-type)), with the details or without. The UI begins [a turn](design.md#the-timeline) there.
 

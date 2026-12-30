@@ -4,17 +4,13 @@
 #include "ui/panels/DataPanel.h"
 
 #include <QList>
-#include <QTimer>
 
-class QShortcut;
-class QSplitter;
 class QStackedWidget;
 
 namespace highraven
 {
 
 class SessionColumns;
-class SessionSide;
 
 // The sessions in groups, with what can be done to them.
 class SessionListPanel : public DataPanel
@@ -36,12 +32,6 @@ public:
 
     // The session that is selected, or empty for none. While several are, the one from before.
     const QString &selectedSession() const { return m_selectedSession; }
-    // A panel with the details that goes by this list. While one is in sight, the details do not
-    // open beside the list.
-    void addDetailsPanel(const QWidget *panel);
-    void removeDetailsPanel(const QWidget *panel) { m_detailsPanels.removeOne(panel); }
-    // Call it when such a panel comes in sight: the details beside the list close.
-    void giveWaySoon();
 
     // The context menu of a row, or of the empty area.
     void fillMenu(QMenu *menu, const QModelIndex &index);
@@ -64,9 +54,6 @@ protected:
     Message emptyMessage() const override { return noSessions(); }
     bool isEmpty() const override { return m_model->rowCount() == 0; }
     bool isLoaded() const override { return true; }
-    void showEvent(QShowEvent *event) override;
-    void resizeEvent(QResizeEvent *event) override;
-    bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
     void chooseLayout(const QString &id); // empty for the default
@@ -83,19 +70,8 @@ private:
     // These and fillMenu() take rows of the whole list.
     void toggle(const QModelIndex &index);
     void open(const QModelIndex &index);
-    void click(const QModelIndex &index, bool isOnLink);
-    // The details beside the list, or over it where there is no room for both.
-    void showBeside(const QString &session);
-    void placeSide();
-    void giveWay();
-    bool isDetailsPanelInSight() const;
-    bool showsBeside() const
-    {
-        return m_model->settings().detailsBeside && !isDetailsPanelInSight();
-    }
     void takeSelection();
     void tellSelectedByUser();
-    bool isNarrow() const;
     QList<SessionPointer> selected() const;
 
     SessionListModel *m_model = nullptr;
@@ -104,15 +80,8 @@ private:
     RowListView *m_view = nullptr;
     SessionColumns *m_columns = nullptr;
     QStackedWidget *m_lists = nullptr; // these two
-    QSplitter *m_splitter = nullptr;
-    SessionSide *m_side = nullptr;
-    QShortcut *m_closeSide = nullptr;
-    QTimer m_besideSoon; // a click that can still become a double click
-    QString m_clicked;
     QString m_selectedSession;
-    QList<const QWidget *> m_detailsPanels;
     bool m_areRowsChanging = false;
-    bool m_hasClickOpenedSide = false; // the last one
 };
 
 } // namespace highraven

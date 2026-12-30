@@ -65,8 +65,8 @@ AgentsDialog::AgentsDialog(const AppPaths &paths, const QString &home, QWidget *
         this, u"intro"_s,
         tr("The collector sees the sessions of the accounts that have its hooks. Each account of "
            "an "
-           "agent has a config folder of its own. A dashboard names them, with Name Accounts... "
-           "in the menu of its collector.\n\n"
+           "agent has a config folder of its own. High Raven names them, with Accounts... in its "
+           "menu View.\n\n"
            "Installing adds the hooks and all that goes with them, where the agent takes it: "
            "commands for its sessions, such as /highraven-summary, a small plugin that tells more "
            "about a session, and the agent's own setting to keep a list of its tasks."));

@@ -42,11 +42,13 @@ import Testing
     // The rules are in tests/cases/timeline.json. Only what a phone has besides is tested here.
 
     @Test func noTwoRowsHaveTheSameID() {
-        // The clock was set back in between.
-        let prompts = [60, -1441, 10].map { number in changed(entry(number)) { $0.isMyPrompt = true } }
-        let rows = Timeline(entries: prompts + [entry(0, .start)]).rows(in: .gmt)
-        #expect(rows.count { if case .day = $0 { true } else { false } } == 3)
-        #expect(Set(rows.map(\.id)).count == rows.count)
+        // The clock was set back in between, which brings a day twice.
+        let entries = [60, -1441, 10].map { entry($0, .pull) } + [entry(0, .start)]
+        let rows = Timeline(entries: entries).rows(in: .gmt)
+        #expect(rows.count { if case .day = $0 { true } else { false } } == 2)
+        #expect(rows.count == 6 && Set(rows.map(\.id)).count == 6, "and nothing is lost")
+        let times = rows.compactMap { if case .entry(let one) = $0 { one.entry.time } else { nil } }
+        #expect(times == times.sorted(by: >), "newest first")
     }
 
     @Test func aSpellThatGoesOnEndsWithTheDay() throws {

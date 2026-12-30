@@ -8,7 +8,7 @@ import kotlin.time.Duration.Companion.seconds
 
 /** What is behind the rows of a list. */
 class ListLookTest {
-    private val latest = RowsLook(highlight = RowsLook.Highlighted.Stays)
+    private val latest = RowsLook(highlight = RowsLook.Highlighted.Stays, stripes = false)
     private val striped = RowsLook(stripes = true)
 
     /** Each session has the hour in which it was active last, and "|" begins another group. */
@@ -31,7 +31,7 @@ class ListLookTest {
     fun theLastActiveOneAndEachSecondRowStandOut() {
         val both = striped.copy(highlight = RowsLook.Highlighted.Fades)
         val byActivity = SessionOrder.LastActivity
-        assertEquals("plain rows", "", grounds("123|45", RowsLook()))
+        assertEquals("plain rows", "", grounds("123|45", RowsLook(stripes = false)))
         assertEquals("every second one is striped", "b=d=", grounds("1234", striped))
         assertEquals("the stripes start again in each group", "b=e=", grounds("123|45|6", striped))
         assertEquals("the last active one", "b*", grounds("132", latest))

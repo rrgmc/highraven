@@ -112,13 +112,14 @@ extension WindowTests {
             let session: Session
             let parts: BoardParts
             var isLevels = false
+            var isInDetails = false
 
             var body: some View {
                 Form {
                     if isLevels {
                         LevelItems(session: session, parts: parts)
                     } else {
-                        SessionMenuItems(session: session, parts: parts)
+                        SessionMenuItems(session: session, parts: parts, isInDetails: isInDetails)
                     }
                 }
                 .environment(\.menuOffer, MenuOffer(parts.board.state))
@@ -141,6 +142,15 @@ extension WindowTests {
             let text = try await Spoken.text(of: Items(session: starred, parts: parts()))
             for part in ["Attention", "Usual", "Starred", "I like it."] { #expect(text.contains(part), "\(text)") }
             #expect(text.components(separatedBy: ", ").contains("1"), "\(text)")
+        }
+
+        @Test func onlyTheListsHideASession() async throws {
+            let shown = board { $0.isArchived = false }
+            #expect(try await Spoken.text(of: Items(session: shown, parts: parts())).contains("Hide"))
+            let details = try await Spoken.text(of: Items(session: shown, parts: parts(), isInDetails: true))
+            #expect(!details.contains("Hide") && details.contains("Category"), "\(details)")
+            let hidden = board { $0.isArchived = true }
+            #expect(try await Spoken.text(of: Items(session: hidden, parts: parts(), isInDetails: true)).contains("Unhide"))
         }
 
         // MARK: The note

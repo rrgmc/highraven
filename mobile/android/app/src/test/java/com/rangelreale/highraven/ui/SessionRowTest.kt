@@ -741,7 +741,7 @@ class SessionRowTest {
         fun one(id: String, minutesAgo: Long) =
             Session(id = id, title = id, lastEventAt = SampleBoard.now.minusSeconds(60 * minutesAgo))
         val board = SampleBoard.busy.copy(data = SampleBoard.busy.data.copy(sessions = listOf(one("a", 9), one("b", 8), one("c", 5))))
-        var look by mutableStateOf(RowsLook())
+        var look by mutableStateOf(RowsLook(stripes = false))
         val settings = SessionListSettings(group = emptyList(), order = SessionOrder.Title)
         compose.setContent {
             CompositionLocalProvider(LocalClock provides { SampleBoard.now }) {
@@ -774,7 +774,7 @@ class SessionRowTest {
         val clock = { now }
         compose.setContent {
             CompositionLocalProvider(LocalClock provides clock) {
-                HighRavenTheme { SessionsView(board, settings, SessionSearch(), {}, {}, {}, rows = RowsLook(RowsLook.Highlighted.Fades)) }
+                HighRavenTheme { SessionsView(board, settings, SessionSearch(), {}, {}, {}, rows = RowsLook(RowsLook.Highlighted.Fades, stripes = false)) }
             }
         }
         compose.mainClock.autoAdvance = false

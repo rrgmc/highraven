@@ -9,7 +9,6 @@
 #include "ui/panels/SessionListPanel.h"
 #include "ui/rows/RowListView.h"
 #include "ui/sessions/SessionDetails.h"
-#include "ui/sessions/SessionSide.h"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -247,56 +246,6 @@ private slots:
         QCOMPARE(details()->session(), shop->key());
     }
 
-    // With such a panel, the details do not open beside the list too.
-    void inPlaceOfThoseBeside()
-    {
-        const QString id = add({cell("a", {{"details_beside", true}}), cell("d", {}, "details")});
-        click("Shop");
-        QCOMPARE(details()->session(), shop->key());
-        QVERIFY(!side()->isOpen());
-        window->store().setLayout(id, cell("a", {{"details_beside", true}}));
-        click("Site");
-        QTRY_COMPARE(side()->session(), site->key());
-    }
-
-    // A panel in a tab at the back shows nobody the details, so they open beside the list.
-    void besideWhileItIsHidden()
-    {
-        const QString id = add({cell("a", {{"details_beside", true}}),
-                                tabs({cell("x", {}, "activity"), cell("d", {}, "details")})});
-        click("Shop");
-        QVERIFY(side()->isVisible());
-        QCOMPARE(side()->session(), shop->key());
-
-        bringToFront(id, 1);
-        QTRY_VERIFY(!side()->isOpen());
-        QCOMPARE(details()->session(), shop->key());
-        click("Site");
-        QCOMPARE(details()->session(), site->key());
-        QVERIFY(!side()->isOpen());
-
-        bringToFront(id, 0);
-        QVERIFY(!side()->isOpen()); // until the next click
-        click("Shop");
-        QCOMPARE(side()->session(), shop->key());
-    }
-
-    // The two are never in sight together. The list keeps its details while it is at the back.
-    void inTheTabsOfTheList()
-    {
-        const QString id =
-            add({cell("x", {}, "activity"),
-                 tabs({cell("a", {{"details_beside", true}}), cell("d", {}, "details")})});
-        click("Shop");
-        QCOMPARE(side()->session(), shop->key());
-        bringToFront(id, 1);
-        QTRY_COMPARE(details()->session(), shop->key());
-        bringToFront(id, 0);
-        QTRY_VERIFY(side()->isVisible());
-        QVERIFY(staysFalse([this] { return !side()->isOpen(); }, 100ms));
-        QCOMPARE(side()->session(), shop->key());
-    }
-
     // In a tab that nobody sees, it loads nothing until it is shown.
     void inAHiddenTab()
     {
@@ -463,17 +412,6 @@ private slots:
         QCOMPARE(details()->session(), shop->key());
     }
 
-    // The list only selects, as while the panel shows the selection.
-    void aPinnedPanelIsStillInPlaceOfThoseBeside()
-    {
-        add({cell("a", {{"details_beside", true}}), cell("d", {}, "details")});
-        click("Shop");
-        details()->setPinned(true);
-        click("Site");
-        QVERIFY(staysFalse([this] { return side()->isOpen(); }, 100ms));
-        QCOMPARE(details()->session(), shop->key());
-    }
-
     // The copy goes by its own list.
     void inACopyOfTheDashboard()
     {
@@ -552,7 +490,6 @@ private:
     {
         return list(id)->findChild<RowListView *>("sessionList");
     }
-    SessionSide *side() const { return list()->findChild<SessionSide *>("sessionSide"); }
     QToolButton *windowButton() const
     {
         return details()->headerWidget()->findChild<QToolButton *>("detailsWindow");

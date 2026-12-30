@@ -123,6 +123,19 @@ data class SessionListSettings(
     }
 
     companion object {
+        /**
+         * Of a new list, as on the desktop: what is mine to do and what I like go first, and what is over is left
+         * out. The defaults above are others, as a list that was kept without them stays as it was.
+         */
+        fun ofNewView(group: List<GroupLevel> = listOf(GroupLevel.Project), collapsed: List<String> = emptyList()) = SessionListSettings(
+            filter = SessionFilter(status = SessionFilter.Field(exclude = listOf(StatusKind.Ended.wire))),
+            group = group,
+            needsInputFirst = true,
+            favoritesFirst = true,
+            heldLast = true,
+            collapsed = collapsed,
+        )
+
         internal const val LAYOUT = "layout"
         private const val THEN_BY = "then_by"
         private const val FINISHED = "finished"

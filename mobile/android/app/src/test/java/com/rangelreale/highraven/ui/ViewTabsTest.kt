@@ -170,7 +170,7 @@ class ViewTabsTest {
         compose.onNode(hasSetTextAction()).performTextReplacement("Client work")
         inDialog("Add").performClick()
         assertEquals(listOf("By project", "Client work"), names)
-        assertEquals("the desktop's defaults", SessionListSettings().toJson(), settings(1).toJson())
+        assertEquals("the desktop's defaults", SessionListSettings.ofNewView().toJson(), settings(1).toJson())
         compose.onNodeWithText("Filter and groups").assertIsDisplayed()
         compose.onNodeWithText("Client work").assertIsDisplayed()
         back()
@@ -461,10 +461,10 @@ class ViewTabsTest {
         compose.onAllNodes(hasText("Finished") and hasText("Last")).assertCountEquals(0)
         row("Needs input first").assertIsOn().performClick()
         assertEquals(false to SessionOrder.Finish, settings(0).needsInputFirst to settings(0).order)
-        row("Favorites first").performScrollTo().assertIsOff().performClick()
-        assertTrue(settings(0).favoritesFirst)
-        row("Muted and on hold last").performScrollTo().assertIsOff().performClick()
-        assertTrue(settings(0).heldLast)
+        row("Favorites first").performScrollTo().assertIsOn().performClick()
+        assertFalse(settings(0).favoritesFirst)
+        row("Muted and on hold last").performScrollTo().assertIsOn().performClick()
+        assertFalse(settings(0).heldLast)
     }
 
     private val layouts = SessionLayouts().added("mine", "Mine", SessionLook(summary = false))

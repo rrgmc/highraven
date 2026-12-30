@@ -46,7 +46,26 @@ import Testing
         let second = SessionListSettings(json: list.views.views[1].settings)
         #expect(second.filter.status.exclude == ["ended"] && second.group == [.project])
         #expect(second.needsInputFirst && second.order == .lastActivity)
-        #expect(!FileManager.default.fileExists(atPath: file.path))
+        #expect([try settings(list), second].allSatisfy { $0.favoritesFirst && $0.heldLast })
+        // So that a later version with other first views leaves these alone.
+        #expect(loaded().views.json == list.views.json && FileManager.default.fileExists(atPath: file.path))
+    }
+
+    /// Until 1.15 they were written only once one was changed.
+    @Test func theViewsOfAnAppThatWasUsedStayAsTheyWere() throws {
+        let list = ViewList(file: file, first: firstViews)
+        list.load(wasUsed: true)
+        for view in [list, loaded()].flatMap(\.views.views) {
+            let settings = SessionListSettings(json: view.settings)
+            #expect(settings.needsInputFirst && !settings.favoritesFirst && !settings.heldLast)
+            #expect(settings.filter.status.exclude == ["ended"])
+        }
+    }
+
+    @Test func aListThatSaysNothingOfTheNewChoicesHasNone() throws {
+        try write(#"{"version": 1, "views": [{"id": "a", "name": "Mine", "type": "sessions", "settings": {}}]}"#)
+        let mine = try settings(loaded())
+        #expect(!mine.favoritesFirst && !mine.heldLast && mine.filter == SessionFilter())
     }
 
     @Test func keepsWhatOnlyANewerVersionKnows() throws {

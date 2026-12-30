@@ -22,7 +22,8 @@ class UsagePopup;
 // one (CollectorData::search()), so what is typed in one shows in all.
 //
 // Where there is little room, the quick filters go without their names, then the search gets
-// shorter, and then the commands go without theirs.
+// shorter, and then the commands go without theirs. In the title bar of macOS the commands never
+// have names.
 class AppToolBar : public QToolBar
 {
     Q_OBJECT
@@ -35,13 +36,12 @@ public:
     // Another command, after those it has and before the switches.
     void addCommand(QAction *action);
     // Another switch, which acts at once and stays down while it is on. They have a section of
-    // their own, between the commands and the quick filters.
+    // their own, between the commands and the quick filters, which starts with the usage.
     void addSwitch(QAction *action);
     // For the menu too. Their texts there end with dots where a dialog opens; the row leaves the
     // dots out.
     QAction *accountsAction() const { return m_accounts; }
-    QAction *usageAction() const { return m_usageAction; } // null without a panel for it
-    QAction *pillsAction() const { return m_pills; }       // disabled until the looks are loaded
+    QAction *pillsAction() const { return m_pills; } // disabled until the looks are loaded
     QAction *foldBranchesAction() const { return m_foldBranches; }
     QAction *foldSummariesAction() const { return m_foldSummaries; }
     QAction *hideTitleBarsAction() const { return m_hideTitleBars; }
@@ -82,7 +82,7 @@ private:
     QAction *m_foldBranches = nullptr;
     QAction *m_foldSummaries = nullptr;
     QAction *m_hideTitleBars = nullptr;
-    QAction *m_switches = nullptr; // where the commands end, and the switches start
+    QAction *m_switches = nullptr; // where the commands end
     QAction *m_end = nullptr;      // where the switches end
     QAction *m_find = nullptr;
     QTimer *m_typing = nullptr;

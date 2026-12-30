@@ -50,21 +50,22 @@ private struct FeedList: View {
             if !shown.search.isEmpty { Remark("The search does not reach this list. It shows everything.") }
             AtMoment(state: shown.state) { moment in
                 let rows = newest(Key(feed: desk.loaded.feed, zone: moment.zone)) {
-                    desk.loaded.feed?.rows(in: moment.zone) ?? []
+                    let feed = desk.loaded.feed
+                    return (onlyNotices ? feed?.notices(in: moment.zone) : feed?.rows(in: moment.zone)) ?? []
                 }
-                // By the real clock, also of an old list: "Today" is no age.
-                let today = LocalDate(fixedNow ?? .now, in: moment.zone)
+                // By the real clock, also of an old list: what happened does not change any more.
+                let now = Moment(now: fixedNow ?? .now, zone: moment.zone)
                 if rows.isEmpty {
                     NothingInFeed(shown: shown, desk: desk)
                 } else {
-                    list(rows, name: name, zone: moment.zone, today: today)
+                    list(rows, name: name, now)
                 }
             }
         }
         .task { await desk.follow { look.isAtTop(of: name) } }
     }
 
-    private func list(_ newest: [Feed.Row], name: String, zone: TimeZone, today: LocalDate) -> some View {
+    private func list(_ newest: [Feed.Row], name: String, _ now: Moment) -> some View {
         // Nothing moves under a finger, but what is older comes in below, or a long scroll would stop at each
         // page.
         let rows = held.take(newest, isHeld: touch.isOn) { newest.goesOn(from: $0) }
@@ -77,13 +78,13 @@ private struct FeedList: View {
                     .id("h:failed")
             }
             ForEach(rows) { row in
-                line(row, zone, today)
+                line(row, now)
                     .task(id: row.id == mark ? more : nil) { if row.id == mark { desk.loadOlder() } }
             }
             FeedEnd(state: shown.state, desk: desk, name: collector.name).id("h:end")
         }
         .onChange(of: rows) { before, rows in
-            // The list holds on to its first row. When that is gone, as a turn that ended is, the next one takes
+            // The list holds on to its first row. When that is gone, as finished steps that go on are, the next one takes
             // its place.
             guard let top = shown.parts.look.tops[name], let first = before.firstIndex(where: { $0.id == top }),
                 let place = rows.place(of: first, from: before)
@@ -93,24 +94,31 @@ private struct FeedList: View {
     }
 
     @ViewBuilder
-    private func line(_ row: Feed.Row, _ zone: TimeZone, _ today: LocalDate) -> some View {
+    private func line(_ row: Feed.Row, _ now: Moment) -> some View {
         switch row {
         case .day(let day, _):
-            Text(Texts.day(day, today: today))
+            Text(Texts.day(day, today: LocalDate(now.now, in: now.zone)))
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.secondary)
                 .accessibilityAddTraits(.isHeader)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
-                .background(Color.primary.opacity(0.08))
-        case .entry(let entry, let worked):
+                .background(Color.headingBand)
+        case .entry(let one):
+            let entry = one.entry
             VStack(spacing: 0) {
                 OpenButton(
                     target: SessionTarget(entry.sessionId, of: collector.fingerprint),
                     isSelected: entry.sessionId == shown.selected
                 ) {
-                    FeedLine(entry: entry, worked: worked, settings: settings, onlyNotices: onlyNotices, zone: zone)
+                    FeedLine(
+                        line: one,
+                        // As a text, so that a line is drawn again only when its own changes.
+                        time: onlyNotices
+                            ? Texts.noticeTime(entry.time, now: now.now, in: now.zone)
+                            : Texts.clock(entry.time, in: now.zone),
+                        settings: settings, onlyNotices: onlyNotices, zone: now.zone)
                 }
                 Divider()
             }
@@ -140,19 +148,24 @@ struct OpenButton<Content: View>: View {
 
 /// What the desktop's line has, below each other.
 private struct FeedLine: View {
-    let entry: Activity
-    let worked: Int?
+    let line: Feed.Line
+    let time: String
     let settings: FeedSettings
     let onlyNotices: Bool
     let zone: TimeZone
 
     var body: some View {
         let _ = drawn("feed line")
-        let isGuess = entry.isInferred && (onlyNotices || entry.kind == .state)
+        let entry = line.entry
+        let isGuess = entry.isInferred && (onlyNotices || line.isForMe)
         let tone = onlyNotices ? Tone(noticeKind: entry.detail) : Tone(entry)
         Beside(alignment: .firstTextBaseline, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(Texts.clock(entry.time, in: zone)).quiet().monospacedDigit()
+                ZStack(alignment: .leading) {
+                    // The widest of what `Texts.noticeTime` says, so that the titles line up.
+                    if onlyNotices { Text("59 min").quiet().monospacedDigit().hidden() }
+                    Text(time).quiet().monospacedDigit()
+                }
                 Dot(tone.mark, isOutline: isGuess).asLetter()
             }
             VStack(alignment: .leading, spacing: 3) {
@@ -164,7 +177,8 @@ private struct FeedLine: View {
                     let place = entry.place(settings.columns)
                     if !place.isEmpty { Text(place).quiet() }
                 }
-                if !entry.longText.isEmpty { Text(entry.longText).quiet(lines: 3) }
+                let more = entry.longText(in: zone)
+                if !more.isEmpty { Text(more).quiet(lines: 3) }
             }
         }
         .multilineTextAlignment(.leading)
@@ -176,10 +190,8 @@ private struct FeedLine: View {
     /// Only what asks for me is in a badge, so that it stands out.
     @ViewBuilder
     private func state(_ tone: Tone, _ isGuess: Bool) -> some View {
-        let text =
-            onlyNotices
-            ? NoticeText.state(kind: entry.detail, reason: entry.reason) : Texts.feed(entry, worked: worked, in: zone)
-        if onlyNotices ? Notice.isForMe(kind: entry.detail) : entry.isForMe {
+        let text = Texts.feed(line, in: zone)
+        if onlyNotices ? Notice.isForMe(kind: line.entry.detail) : line.isForMe {
             Badge(text, tone, form: isGuess ? .broken : .filled, spoken: isGuess ? "\(text), a guess" : nil)
         } else {
             Text(text).font(.subheadline)

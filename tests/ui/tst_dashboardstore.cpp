@@ -231,6 +231,57 @@ private slots:
         QCOMPARE(panels, 2);
     }
 
+    // A list that showed the details at its right has a panel there now, as wide as they were.
+    void readsTheDetailsBesideAList()
+    {
+        const auto cell = [](const QString &id, const QString &type, const QJsonObject &settings) {
+            LayoutNode node;
+            node.panel = Panel{id, type, {}, settings};
+            return node;
+        };
+        const auto read = [](const LayoutNode &layout) {
+            const std::optional<Dashboard> made = dashboardFromJson(
+                QJsonDocument(dashboardToJson(dashboard("One", layout))).toJson());
+            return made ? made->layout : LayoutNode();
+        };
+        const QJsonObject beside{{"details_beside", true}, {"details_share", 40}, {"kept", 1}};
+        const QJsonObject kept{{"kept", 1}};
+
+        const LayoutNode alone = read(cell("a", "sessions", beside));
+        QCOMPARE(alone.kind, LayoutNode::Kind::Split);
+        QCOMPARE(alone.dir, Qt::Horizontal);
+        QCOMPARE(alone.children.size(), 2);
+        QCOMPARE(alone.children[0].panel->id, "a");
+        QCOMPARE(alone.children[0].panel->settings, kept);
+        const Panel &details = *alone.children[1].panel;
+        QCOMPARE(details.type, "details");
+        QVERIFY(!details.id.isEmpty() && details.id != "a");
+        QCOMPARE(details.settings, (QJsonObject{{"list", "a"}}));
+        QCOMPARE(alone.sizes[1] / (alone.sizes[0] + alone.sizes[1]), 0.4);
+        // Read again, it stays so.
+        QCOMPARE(panelIds(read(alone)), panelIds(alone));
+
+        // Each of two lists gets its own.
+        const LayoutNode both =
+            read(splitOf({cell("a", "sessions", beside), cell("b", "sessions", beside)}));
+        QCOMPARE(panelIds(both).size(), 4);
+
+        // One that goes by the list, or by all, is there already. One of another list is not.
+        for (const auto &[list, panels] : {std::pair{"", 3}, {"a", 3}, {"b", 4}}) {
+            const QJsonObject by = *list ? QJsonObject{{"list", list}} : QJsonObject();
+            const LayoutNode made =
+                read(splitOf({cell("a", "sessions", beside), cell("b", "sessions", {}),
+                              cell("d", "details", by)}));
+            QCOMPARE(panelIds(made).size(), panels);
+            QCOMPARE(layout::findPanel(made, "a")->settings, kept);
+        }
+
+        // Off, only the keys go.
+        const LayoutNode off = read(cell("a", "sessions", {{"details_share", 40}, {"kept", 1}}));
+        QCOMPARE(off.kind, LayoutNode::Kind::Cell);
+        QCOMPARE(off.panel->settings, kept);
+    }
+
     void duplicates()
     {
         QString copy;

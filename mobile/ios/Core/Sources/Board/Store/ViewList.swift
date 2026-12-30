@@ -21,8 +21,14 @@ public final class ViewList {
         views = SavedViews(first)
     }
 
-    /// Once, before anything shows.
-    public func load() {
+    /// Once, before anything shows. `wasUsed` is whether the app was used here before. Until 1.15 the views of the
+    /// first start were written only once one was changed, and those without a file go on as they were.
+    public func load(wasUsed: Bool = false) {
+        if !file.exists {
+            if wasUsed { views = views.asBefore }
+            _ = file.write(views.json)
+            return
+        }
         let found = file.read(version: Self.version) { $0.hasObjects("views") && !$0.objects("views").isEmpty }
         if let found { views = SavedViews(json: found).withOwnIds }
     }
@@ -38,8 +44,7 @@ public final class ViewList {
 
     /// What needs me first, by status, without what is over (docs/mobile.md, "Views").
     public nonisolated static func nowView(_ name: String) -> SavedView {
-        var settings = SessionListSettings()
-        settings.filter.status.exclude = [StatusKind.ended.rawValue]
+        var settings = SessionListSettings.ofNewList
         settings.group = [.status]
         for kind in [StatusKind.finished, .idle] {
             settings.setCollapsed("\(GroupLevel.status.rawValue)=\(kind.rawValue)", true)
@@ -48,13 +53,25 @@ public final class ViewList {
     }
 
     public nonisolated static func byProjectView(_ name: String) -> SavedView {
-        var settings = SessionListSettings()
-        settings.filter.status.exclude = [StatusKind.ended.rawValue]
+        var settings = SessionListSettings.ofNewList
         settings.group = [.project]
         return SavedView(id: "by-project", name: name, type: SavedView.sessions, settings: settings.json)
     }
 
     public nonisolated static func activityView(_ name: String) -> SavedView {
         SavedView(id: "activity", name: name, type: SavedView.activity, settings: FeedSettings().json)
+    }
+}
+
+extension SavedViews {
+    /// The views of a first start as they were until 1.15: without the favorites first, and what is on hold last.
+    fileprivate var asBefore: SavedViews {
+        SavedViews(
+            views.map { view in
+                var view = view
+                view.settings["favorites_first"] = nil
+                view.settings["held_last"] = nil
+                return view
+            })
     }
 }

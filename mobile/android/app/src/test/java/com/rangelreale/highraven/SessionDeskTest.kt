@@ -7,6 +7,7 @@ import com.rangelreale.highraven.live.Link
 import com.rangelreale.highraven.live.SampleBoard
 import com.rangelreale.highraven.live.ShownCollector
 import com.rangelreale.highraven.meaning.Activity
+import com.rangelreale.highraven.meaning.ActivityKind
 import com.rangelreale.highraven.meaning.ActivityPage
 import com.rangelreale.highraven.meaning.Fingerprint
 import com.rangelreale.highraven.meaning.Session
@@ -166,6 +167,25 @@ class SessionDeskTest {
         board.activity.emit(Unit)
         val open = waitFor { it.timeline?.entries?.first()?.cursor == "10" }
         assertEquals((10 downTo 5).map { "$it" }, open.timeline?.entries?.map { it.cursor })
+    }
+
+    /** Else the button would seem to do nothing. */
+    @Test
+    fun loadsOnWhileThePagesTellNothing() = test {
+        fun page(cursor: String, kind: ActivityKind) = SessionHistory(ActivityPage(listOf(Activity(cursor = cursor, kind = kind)), cursor))
+        val pages = mapOf(
+            "" to page("9", ActivityKind.Tag),
+            "9" to page("8", ActivityKind.State),
+            "8" to page("7", ActivityKind.State),
+            "7" to page("6", ActivityKind.Tag),
+            "6" to page("5", ActivityKind.Tag),
+        )
+        board.histories = { _, before -> pages[before] }
+        desk.open(target)
+        waitFor { it.timeline?.more == "9" }
+        desk.loadOlder()
+        val open = waitFor { it.timeline?.more != "9" && !it.isLoadingOlder }
+        assertEquals("6", open.timeline?.more)
     }
 
     @Test

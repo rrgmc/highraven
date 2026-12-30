@@ -1907,7 +1907,7 @@ ActivityPage Board::pageOf(QList<Place> &places, const QString &before, int limi
 }
 
 ActivityPage Board::activity(const QString &before, int limit, const SessionFilter &filter,
-                             std::optional<ActivityKind> kind)
+                             std::optional<ActivityKind> kind, bool hasDetails)
 {
     const Time time = now();
     settle(time);
@@ -1920,8 +1920,9 @@ ActivityPage Board::activity(const QString &before, int limit, const SessionFilt
         const Session session = filterable(member, filter, time);
         const auto add = [&](const auto &entries) {
             for (const SessionTimeline::Entry &entry : entries) {
-                if ((kind ? entry.kind == *kind : !isDetail(entry.kind)) && entry.time >= oldest &&
-                    filter.matches(session, entry.asOf, time))
+                const bool isAsked =
+                    kind ? entry.kind == *kind : hasDetails || !isDetail(entry.kind);
+                if (isAsked && entry.time >= oldest && filter.matches(session, entry.asOf, time))
                     places.append({&entry, &member});
             }
         };

@@ -181,13 +181,22 @@ FilterAround DataPanel::filterAround() const
 {
     FilterAround around;
     around.chosen = filterFrom();
-    around.dashboard = texts::filter(m_dashboardFilter, collector().attention());
+    around.dashboard = texts::filterParts(m_dashboardFilter, collector().attention());
     for (const Other &other : m_others) {
         if (other.panel && !isFollowedBy(other.panel))
-            around.sources.append({other.id, other.name, other.panel->filterText(),
+            around.sources.append({other.id, other.name, other.panel->filterParts(),
                                    other.panel->panelFilter().usesDashboardFilter});
     }
     return around;
+}
+
+QList<texts::FilterPart> DataPanel::filterParts() const
+{
+    const PanelFilter now = panelFilter();
+    QList<texts::FilterPart> parts = texts::filterParts(now.filter, collector().attention());
+    if (now.onlyArchived && knowsHidden())
+        parts.prepend({tr("hidden"), false});
+    return parts;
 }
 
 QString DataPanel::filterText(texts::ProjectNames projects) const

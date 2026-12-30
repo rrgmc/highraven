@@ -10,17 +10,12 @@
 #include "ui/sessions/PanelSettingsDialog.h"
 #include "ui/sessions/SessionCommands.h"
 #include "ui/sessions/SessionLayoutsDialog.h"
-#include "ui/sessions/SessionSide.h"
 #include "ui/sessions/SessionWindows.h"
 
 #include <QActionGroup>
 #include <QGuiApplication>
 #include <QMenu>
-#include <QPointer>
-#include <QShortcut>
-#include <QSplitter>
 #include <QStackedWidget>
-#include <QStyleHints>
 
 #include <algorithm>
 #include <utility>
@@ -29,13 +24,6 @@ namespace highraven
 {
 
 using namespace Qt::StringLiterals;
-
-namespace
-{
-
-constexpr int kBothFit = 720; // the list and the details beside each other
-
-} // namespace
 
 SessionListPanel::SessionListPanel(const PanelServices &services, QWidget *parent)
     : DataPanel(services, parent), m_model(new SessionListModel(services.data, this))
@@ -55,37 +43,9 @@ SessionListPanel::SessionListPanel(const PanelServices &services, QWidget *paren
     m_lists = new QStackedWidget(this);
     m_lists->addWidget(m_view);
     m_lists->addWidget(m_columns);
-    m_side = new SessionSide(services.data, this);
-    m_splitter = new QSplitter(Qt::Horizontal, this);
-    m_splitter->setObjectName(u"detailsSplitter"_s);
-    m_splitter->setChildrenCollapsible(false);
-    m_splitter->addWidget(m_lists);
-    m_splitter->addWidget(m_side);
-    setList(m_splitter);
+    setList(m_lists);
     setFocusProxy(m_view);
 
-    connect(m_splitter, &QSplitter::splitterMoved, this, [this] {
-        const QList<int> sizes = m_splitter->sizes();
-        if (const int both = sizes.at(0) + sizes.at(1); both > 0)
-            m_model->setDetailsShare(std::clamp(100 * sizes.at(1) / both, 10, 90));
-        emit settingsChanged();
-    });
-    connect(m_side, &SessionSide::closed, this, [this] {
-        m_closeSide->setEnabled(false);
-        m_lists->show();
-        m_splitter->setSizes({m_splitter->width(), 0});
-        focusList();
-    });
-    connect(m_side, &SessionSide::windowWanted, this,
-            [this](const QString &session) { this->services().windows.open(session); });
-    m_closeSide = new QShortcut(Qt::Key_Escape, this, m_side, &SessionSide::close,
-                                Qt::WidgetWithChildrenShortcut);
-    m_closeSide->setEnabled(false);
-    m_besideSoon.setSingleShot(true);
-    connect(&m_besideSoon, &QTimer::timeout, this, [this] {
-        if (showsBeside())
-            showBeside(m_clicked);
-    });
     listenTo(m_view);
     connect(m_columns, &SessionColumns::columnMade, this, [this](SessionColumnView *view) {
         view->setSelectionMode(m_view->selectionMode());
@@ -134,16 +94,10 @@ SessionListPanel::SessionListPanel(const PanelServices &services, QWidget *paren
 
 void SessionListPanel::listenTo(RowListView *view)
 {
-    view->viewport()->installEventFilter(this);
-    connect(view, &RowListView::currentMoved, this, [this](const QModelIndex &index) {
-        const SessionRow *row = m_model->at(SessionColumns::inWhole(index));
-        if (row && row->session && m_side->isOpen())
-            m_side->show(row->session->session.id);
-    });
-    connect(view, &QListView::clicked, this, [this, view](const QModelIndex &index) {
+    connect(view, &QListView::clicked, this, [this](const QModelIndex &index) {
         // Not while several are being chosen.
         if (QGuiApplication::keyboardModifiers() == Qt::NoModifier)
-            click(SessionColumns::inWhole(index), view->isOnLink());
+            toggle(SessionColumns::inWhole(index));
         emit selectedSessionPicked();
         tellSelectedByUser();
     });
@@ -227,9 +181,6 @@ void SessionListPanel::setSettings(const QJsonObject &settings)
     m_model->setSettings(SessionListSettings::fromJson(settings));
     placeGroups();
     repaintRows(); // the colors are in no row
-    if (!m_model->settings().detailsBeside)
-        m_side->close();
-    placeSide();
     takeFilter();
 }
 
@@ -321,81 +272,6 @@ void SessionListPanel::toggle(const QModelIndex &index)
     collapse(path, !row->isCollapsed);
 }
 
-void SessionListPanel::click(const QModelIndex &index, bool isOnLink)
-{
-    toggle(index);
-    const SessionRow *row = m_model->at(index);
-    if (!row || !row->session || !showsBeside() || isOnLink)
-        return;
-    // Over the list they would take the second click of a double click.
-    m_clicked = row->session->session.id;
-    if (isNarrow())
-        m_besideSoon.start(QGuiApplication::styleHints()->mouseDoubleClickInterval());
-    else {
-        m_hasClickOpenedSide = !m_side->isOpen();
-        showBeside(m_clicked);
-    }
-}
-
-// The details make the list narrower, and its rows higher. So the second click of a double click
-// can be on another row than the first one, which is the one that was meant.
-bool SessionListPanel::eventFilter(QObject *watched, QEvent *event)
-{
-    if ((event->type() == QEvent::MouseButtonPress ||
-         event->type() == QEvent::MouseButtonDblClick) &&
-        qobject_cast<RowListView *>(watched->parent())) {
-        const bool hasOpened = std::exchange(m_hasClickOpenedSide, false);
-        if (hasOpened && event->type() == QEvent::MouseButtonDblClick && m_side->isOpen()) {
-            m_side->close();
-            services().windows.open(m_clicked);
-            return true;
-        }
-    }
-    return DataPanel::eventFilter(watched, event);
-}
-
-bool SessionListPanel::isNarrow() const
-{
-    return width() < kBothFit;
-}
-
-void SessionListPanel::showBeside(const QString &session)
-{
-    const bool wasOpen = m_side->isOpen();
-    m_side->show(session);
-    m_closeSide->setEnabled(true);
-    placeSide();
-    // With less room for the columns, that of the session can be out of sight.
-    if (!wasOpen && m_columns->isOn())
-        m_columns->reveal(m_view->currentIndex());
-}
-
-void SessionListPanel::placeSide()
-{
-    if (!m_side->isOpen())
-        return;
-    const bool isOver = isNarrow();
-    const bool hadFocus = m_lists->currentWidget()->hasFocus();
-    m_lists->setVisible(!isOver);
-    if (isOver && hadFocus)
-        m_side->setFocus(); // so that Esc still closes them
-    const int share = isOver ? 100 : m_model->settings().detailsShare;
-    const int all = std::max(m_splitter->width() - m_splitter->handleWidth(), 2);
-    m_splitter->setSizes({all - all * share / 100, all * share / 100});
-}
-
-void SessionListPanel::showEvent(QShowEvent *event)
-{
-    DataPanel::showEvent(event);
-    giveWaySoon(); // a panel with the details can have come in sight meanwhile
-}
-
-void SessionListPanel::resizeEvent(QResizeEvent *event)
-{
-    DataPanel::resizeEvent(event);
-    placeSide();
-}
-
 void SessionListPanel::showSession(const QString &session)
 {
     const QString tab = m_model->settings().groupTab;
@@ -414,13 +290,10 @@ void SessionListPanel::showSession(const QString &session)
     focusList();
     emit selectedSessionPicked();
     tellSelectedByUser();
-    if (showsBeside())
-        showBeside(session);
 }
 
 void SessionListPanel::open(const QModelIndex &index)
 {
-    m_besideSoon.stop();
     if (const SessionRow *row = m_model->at(index); row && row->session)
         services().windows.open(row->session->session.id);
 }
@@ -455,35 +328,6 @@ void SessionListPanel::tellSelectedByUser()
 {
     if (!m_selectedSession.isEmpty() && selected().size() == 1)
         emit selectedByUser(m_selectedSession);
-}
-
-void SessionListPanel::addDetailsPanel(const QWidget *panel)
-{
-    m_detailsPanels.append(panel);
-    giveWaySoon();
-}
-
-// Later: when a tab comes to the front, the one before it is still in sight for a moment.
-void SessionListPanel::giveWaySoon()
-{
-    QMetaObject::invokeMethod(this, &SessionListPanel::giveWay, Qt::QueuedConnection);
-}
-
-void SessionListPanel::giveWay()
-{
-    // Out of sight, the list keeps them for when it comes back.
-    if (!m_side->isOpen() || !isVisible() || !isDetailsPanelInSight())
-        return;
-    // Closing them gives the list the focus, which may be on the tab that was just chosen.
-    const QPointer<QWidget> focused = window()->focusWidget();
-    m_side->close();
-    if (focused && !m_side->isAncestorOf(focused))
-        focused->setFocus();
-}
-
-bool SessionListPanel::isDetailsPanelInSight() const
-{
-    return std::ranges::any_of(m_detailsPanels, &QWidget::isVisible);
 }
 
 void SessionListPanel::fillMenu(QMenu *menu, const QModelIndex &index)

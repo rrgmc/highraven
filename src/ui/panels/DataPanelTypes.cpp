@@ -35,8 +35,13 @@ class DataPanelType : public PanelType
 {
 public:
     DataPanelType(const PanelServices &services, const QString &id, const QString &name,
-                  const QString &description, icons::Icon icon)
-        : m_services(services), m_id(id), m_name(name), m_description(description), m_icon(icon)
+                  const QString &description, icons::Icon icon, const QJsonObject &settings = {})
+        : m_services(services),
+          m_id(id),
+          m_name(name),
+          m_description(description),
+          m_icon(icon),
+          m_settings(settings)
     {
     }
 
@@ -44,6 +49,7 @@ public:
     QString name() const override { return m_name; }
     QString description() const override { return m_description; }
     QIcon icon() const override { return icons::icon(m_icon); }
+    QJsonObject defaultSettings() const override { return m_settings; }
     PanelWidget *createWidget(QWidget *parent) const override
     {
         return new Widget(m_services, parent);
@@ -55,6 +61,7 @@ private:
     QString m_name;
     QString m_description;
     icons::Icon m_icon;
+    QJsonObject m_settings; // of a new one
 };
 
 } // namespace
@@ -63,7 +70,7 @@ void addDataPanels(PanelRegistry &registry, const PanelServices &services)
 {
     registry.add(std::make_unique<DataPanelType<SessionListPanel>>(
         services, u"sessions"_s, tr("Sessions"), tr("The sessions of every computer, in groups"),
-        icons::Icon::Sessions));
+        icons::Icon::Sessions, SessionListSettings::ofNewList().toJson()));
     registry.add(std::make_unique<DataPanelType<SessionCountsPanel>>(
         services, u"counts"_s, tr("Session counts"),
         tr("How many sessions each group has, as colored boxes"), icons::Icon::SessionCounts));

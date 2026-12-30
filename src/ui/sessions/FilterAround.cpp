@@ -1,8 +1,8 @@
 #include "ui/sessions/FilterAround.h"
 
 #include "dialogs/Card.h"
+#include "ui/sessions/FilterBand.h"
 
-#include <QCheckBox>
 #include <QComboBox>
 #include <QLabel>
 #include <QVBoxLayout>
@@ -15,8 +15,13 @@ namespace highraven
 
 using namespace Qt::StringLiterals;
 
-FilterAroundParts::FilterAroundParts(FilterAround around, QString hint, QObject *parent)
-    : QObject(parent), m_around(std::move(around)), m_hint(std::move(hint))
+FilterAroundParts::FilterAroundParts(FilterAround around, bool usesDashboard, QString hint,
+                                     QString about, QObject *parent)
+    : QObject(parent),
+      m_around(std::move(around)),
+      m_hint(std::move(hint)),
+      m_about(std::move(about)),
+      m_usesDashboard(usesDashboard)
 {
 }
 
@@ -41,18 +46,31 @@ void FilterAroundParts::addChoice(CardForm *form)
 
 void FilterAroundParts::addTexts(QVBoxLayout *column)
 {
-    const auto add = [column](const QString &name) {
-        auto *label = new QLabel(column->parentWidget());
-        label->setObjectName(name);
-        label->setTextFormat(Qt::PlainText); // it has names from other computers
-        label->setWordWrap(true);
-        label->setForegroundRole(QPalette::PlaceholderText);
-        column->addWidget(label);
-        return label;
+    const auto addBand = [column](const QString &name) {
+        auto *band = new FilterBand(column->parentWidget());
+        band->setObjectName(name);
+        column->addWidget(band);
+        return band;
     };
-    m_hints << add(u"filterHint"_s);
-    if (!m_around.dashboard.isEmpty())
-        m_dashboardTexts << add(u"dashboardFilterText"_s);
+    if (!m_around.dashboard.isEmpty()) {
+        FilterBand *band = addBand(u"dashboardFilterBand"_s);
+        band->setFilter(tr("Dashboard's filter"), m_around.dashboard);
+        band->addSwitch(u"usesDashboardFilter"_s, m_about);
+        connect(band, &FilterBand::toggled, this, [this](bool isOn) {
+            m_usesDashboard = isOn;
+            show();
+        });
+        m_dashboardBands << band;
+    }
+    if (!m_around.sources.isEmpty())
+        m_sourceBands << addBand(u"sourceFilterBand"_s);
+    auto *hint = new QLabel(column->parentWidget());
+    hint->setObjectName(u"filterHint"_s);
+    hint->setTextFormat(Qt::PlainText); // it has names from other computers
+    hint->setWordWrap(true);
+    hint->setForegroundRole(QPalette::PlaceholderText);
+    column->addWidget(hint);
+    m_hints << hint;
     show();
 }
 
@@ -60,13 +78,6 @@ void FilterAroundParts::addOwn(QWidget *part)
 {
     m_own << part;
     show();
-}
-
-void FilterAroundParts::addSwitch(QCheckBox *ignoresDashboard)
-{
-    m_ignoresDashboard = ignoresDashboard;
-    connect(ignoresDashboard, &QCheckBox::toggled, this, &FilterAroundParts::show);
-    addOwn(ignoresDashboard);
 }
 
 const FilterAround::Source *FilterAroundParts::source() const
@@ -88,20 +99,24 @@ void FilterAroundParts::show()
     const FilterAround::Source *from = source();
     const QString hint =
         !from ? m_hint
-        : from->text.isEmpty()
+        : from->filter.isEmpty()
             ? tr("This panel uses the filter of \"%1\", which lets everything in. Its own is kept "
                  "for later.")
                   .arg(from->name)
-            : tr("This panel uses the filter of \"%1\": %2. Its own is kept for later.")
-                  .arg(from->name, from->text);
+            : tr("This panel uses the filter of \"%1\". Its own is kept for later.")
+                  .arg(from->name);
     for (QLabel *label : std::as_const(m_hints))
         label->setText(hint);
-    const bool usesDashboard =
-        from ? from->usesDashboardFilter : !m_ignoresDashboard || !m_ignoresDashboard->isChecked();
-    for (QLabel *label : std::as_const(m_dashboardTexts))
-        label->setText((usesDashboard ? tr("The dashboard's filter counts too: %1")
-                                      : tr("The dashboard's filter is ignored here: %1"))
-                           .arg(m_around.dashboard));
+    // With another panel's filter it is as in that panel.
+    for (FilterBand *band : std::as_const(m_dashboardBands)) {
+        band->setOn(from ? from->usesDashboardFilter : m_usesDashboard);
+        band->setSwitchEnabled(!from);
+    }
+    for (FilterBand *band : std::as_const(m_sourceBands)) {
+        if (from)
+            band->setFilter(tr("Filter of \"%1\"").arg(from->name), from->filter);
+        band->setVisible(from && !from->filter.isEmpty());
+    }
     for (QWidget *part : std::as_const(m_own))
         part->setEnabled(!from);
     emit changed();

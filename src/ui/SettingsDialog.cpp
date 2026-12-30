@@ -12,8 +12,6 @@
 #include "ui/data/SessionLayouts.h"
 #include "ui/data/Texts.h"
 #include "ui/sessions/FilterDialog.h"
-#include "ui/sessions/PillsDialog.h"
-#include "ui/sessions/SessionLayoutsDialog.h"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -203,26 +201,6 @@ void SettingsDialog::addSessionLists(SettingsPage &page)
     m_animatesWork->setToolTip(tr("The dot of a session at work fades slowly, and a light glides "
                                   "along its progress. Without it High Raven uses a little less "
                                   "power. It is also off when the system asks for less motion."));
-
-    // Both have a window of their own, whose changes count at once.
-    auto *more = new QWidget(card);
-    auto *layouts = makeButton(u"sessionLayouts"_s, tr("Session Layouts..."), more);
-    auto *pills = makeButton(u"customizePills"_s, tr("Customize Pills..."), more);
-    pills->setEnabled(m_data->hasLooks()); // the collector has them
-    connect(m_data, &CollectorData::reloaded, pills,
-            [this, pills] { pills->setEnabled(m_data->hasLooks()); });
-    connect(layouts, &QPushButton::clicked, this, [this] {
-        SessionLayouts &all = m_data->layouts();
-        SessionLayoutsDialog::edit(all, m_data->looks(), all.set().standard().id, this);
-    });
-    connect(pills, &QPushButton::clicked, this, [this] { PillsDialog(*m_data, {}, this).exec(); });
-    auto *row = new QHBoxLayout(more);
-    row->setContentsMargins(0, 0, 0, 0);
-    row->addWidget(new QLabel(tr("What a session shows"), more));
-    row->addStretch(1);
-    row->addWidget(layouts);
-    row->addWidget(pills);
-    card->addRow(more);
 }
 
 void SettingsDialog::addDockCount(SettingsCard &card, DockCount DockCounts::*which,

@@ -197,7 +197,7 @@ extension WindowTests {
             let first = try picture(RowsLook())
             #expect(try picture(RowsLook()) == first)
             #expect(try picture(changed { $0.spacing = .medium }) != first)
-            #expect(try picture(changed { $0.stripes = true }) != first)
+            #expect(try picture(changed { $0.stripes = false }) != first)
             #expect(try picture(changed { $0.edges = false }) != first)
             #expect(try picture(changed { $0.highlight = .stays }) != first)
         }

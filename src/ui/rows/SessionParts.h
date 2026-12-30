@@ -163,6 +163,7 @@ public:
     // semibold: they are what I look for. Grayed when that may no longer be true. "~60%"
     // is a guess. A bar with a piece for each step is under a whole one for such a guess, and
     // has no percentage that was counted: the pieces tell it.
+    static constexpr int kRing = 12;
     struct ProgressLook {
         bool isBusy = false;   // a light band glides along the bar
         bool showsStep = true; // else only the bar and the numbers, and the tooltip has the rest
@@ -170,6 +171,7 @@ public:
         // In a column of a list: without the icon, and the numbers have their place also when there
         // is no bar.
         bool isColumn = false;
+        bool isRing = false;  // in the column: a ring of kRing in place of the bar
         QString toolTip = {}; // in place of its own
     };
     // Whether the line has more than a step to say.

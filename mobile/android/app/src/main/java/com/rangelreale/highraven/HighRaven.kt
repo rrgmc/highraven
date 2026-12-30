@@ -109,10 +109,12 @@ class HighRaven : Application() {
         updates = Updates(scope, folder.resolve("updates.json"), version, fetch = ManifestSource(version)::fetch)
         session = SessionDesk(scope, board)
         marks = SessionMarks(scope, board, session::tryAgain)
+        // It is there since the first pairing.
+        val wasUsed = folder.resolve("collectors.json").exists()
         scope.launch {
             withContext(Dispatchers.IO) { lastView.load() }
             layouts.load()
-            views.load()
+            views.load(wasUsed)
         }
         scope.launch {
             withContext(Dispatchers.IO) { pause.load() }

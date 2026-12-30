@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -34,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -42,6 +44,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -53,7 +56,6 @@ import com.rangelreale.highraven.live.FeedDesk
 import com.rangelreale.highraven.live.FeedDesks
 import com.rangelreale.highraven.live.LoadedFeed
 import com.rangelreale.highraven.meaning.Activity
-import com.rangelreale.highraven.meaning.ActivityKind
 import com.rangelreale.highraven.meaning.Feed
 import com.rangelreale.highraven.meaning.FeedQuery
 import com.rangelreale.highraven.meaning.FeedSettings
@@ -63,12 +65,12 @@ import com.rangelreale.highraven.meaning.SessionFilter
 import com.rangelreale.highraven.meaning.Texts
 import com.rangelreale.highraven.meaning.View
 import com.rangelreale.highraven.meaning.goesOnFrom
-import com.rangelreale.highraven.meaning.isForMe
 import com.rangelreale.highraven.meaning.isNoticeForMe
-import com.rangelreale.highraven.meaning.longText
+import com.rangelreale.highraven.meaning.longTextOf
 import com.rangelreale.highraven.meaning.missingFrom
 import com.rangelreale.highraven.meaning.placeIn
 import com.rangelreale.highraven.notices.NoticeText
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.time.Duration.Companion.seconds
@@ -142,7 +144,7 @@ private fun FeedView(desk: FeedDesk, shown: ShownView, settings: FeedSettings, o
     LaunchedEffect(desk) { desk.follow(atTop, wanted = count) }
 
     val feed = loaded.feed
-    val newest = remember(feed, zone) { feed?.rows(zone).orEmpty() }
+    val newest = remember(feed, zone) { (if (onlyNotices) feed?.noticeRows(zone) else feed?.rows(zone)).orEmpty() }
     Column(Modifier.fillMaxSize()) {
         if (!shown.search.isEmpty) {
             SmallText(stringResource(R.string.feed_no_search), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), maxLines = Int.MAX_VALUE)
@@ -181,7 +183,8 @@ private fun FeedList(
     val before = remember { ShownRows(newest) }
     // Nothing moves under a finger, but what is older comes in below, or a long scroll would stop at each page.
     val rows = if (!isHeld || newest.goesOnFrom(before.rows)) newest else before.rows
-    val today = today(zone)
+    val now = realNow()
+    val today = now.atZone(zone).toLocalDate()
     SideEffect {
         if (before.rows === rows) return@SideEffect
         // The list holds on to its first row. When that is gone, as a turn that ended is, the next one takes its place.
@@ -208,7 +211,7 @@ private fun FeedList(
                 )
                 is Feed.Row.Entry -> {
                     // The details need no more than its ID, and an archived session is not on the board.
-                    FeedRow(row, settings, onlyNotices, zone) { shown.onOpen(Session(id = row.entry.sessionId)) }
+                    FeedRow(row, settings, onlyNotices, zone, now) { shown.onOpen(Session(id = row.entry.sessionId)) }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
             }
@@ -219,28 +222,28 @@ private fun FeedList(
 
 private class ShownRows(var rows: List<Feed.Row>)
 
-/** By the real clock, also of an old list: "Today" is no age. */
+/** By the real clock, also of an old list: when something happened does not depend on when it was loaded. */
 @Composable
-private fun today(zone: ZoneId): LocalDate {
+private fun realNow(): Instant {
     val clock = LocalClock.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    var today by remember(clock, zone) { mutableStateOf(clock().atZone(zone).toLocalDate()) }
-    LaunchedEffect(lifecycle, clock, zone) {
+    var now by remember(clock) { mutableStateOf(clock()) }
+    LaunchedEffect(lifecycle, clock) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
-                today = clock().atZone(zone).toLocalDate()
+                now = clock()
                 delay(30.seconds)
             }
         }
     }
-    return today
+    return now
 }
 
 /** What the desktop's line has, below each other. */
 @Composable
-private fun FeedRow(row: Feed.Row.Entry, settings: FeedSettings, onlyNotices: Boolean, zone: ZoneId, onOpen: () -> Unit) {
+private fun FeedRow(row: Feed.Row.Entry, settings: FeedSettings, onlyNotices: Boolean, zone: ZoneId, now: Instant, onOpen: () -> Unit) {
     val entry = row.entry
-    val isGuess = entry.isInferred && (onlyNotices || entry.kind == ActivityKind.State)
+    val isGuess = entry.isInferred && (onlyNotices || row.isForMe)
     val tone = if (onlyNotices) toneOfNotice(entry.detail) else toneOf(entry)
     Row(
         Modifier
@@ -250,7 +253,13 @@ private fun FeedRow(row: Feed.Row.Entry, settings: FeedSettings, onlyNotices: Bo
             .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        SmallText(Texts.clock(entry.time, zone), Modifier.padding(top = 2.dp))
+        if (onlyNotices) {
+            // As wide as the longest one, or the titles would not stand below each other.
+            val width = with(LocalDensity.current) { 44.sp.toDp() }
+            SmallText(Texts.noticeTime(entry.time, now, zone), Modifier.padding(top = 2.dp).widthIn(min = width))
+        } else {
+            SmallText(Texts.clock(entry.time, zone), Modifier.padding(top = 2.dp))
+        }
         Dot(tone.shades.mark, Modifier.padding(top = 5.dp), isOutline = isGuess)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(
@@ -261,7 +270,7 @@ private fun FeedRow(row: Feed.Row.Entry, settings: FeedSettings, onlyNotices: Bo
             )
             BadgeLine {
                 val text = if (onlyNotices) NoticeText.state(entry.detail, entry.reason) else Texts.feed(row, zone)
-                if (if (onlyNotices) isNoticeForMe(entry.detail) else entry.isForMe) {
+                if (if (onlyNotices) isNoticeForMe(entry.detail) else row.isForMe) {
                     Badge(
                         text,
                         tone,
@@ -274,7 +283,7 @@ private fun FeedRow(row: Feed.Row.Entry, settings: FeedSettings, onlyNotices: Bo
                 val place = placeOf(entry, settings.columns)
                 if (place.isNotEmpty()) SmallText(place)
             }
-            val text = entry.longText
+            val text = longTextOf(entry, zone)
             if (text.isNotEmpty()) SmallText(text, maxLines = 3)
         }
     }

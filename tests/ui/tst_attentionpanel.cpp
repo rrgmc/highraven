@@ -194,7 +194,6 @@ private slots:
         QVERIFY(!named(*menu, "attentionNote") && !named(*menu, "switch-starred"));
         QVERIFY(named(*menu, "archive"));
         const SessionDetails *details = live->windows.open(two->key());
-        QVERIFY(details->findChild<QToolButton *>("archiveButton")->isVisible());
         QVERIFY(!details->findChild<QToolButton *>("attentionButton")->isVisible());
         QVERIFY(!details->findChild<QWidget *>("sessionAttention")->isVisible());
 

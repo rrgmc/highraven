@@ -31,6 +31,7 @@ class TextCasesTest(private val case: SharedCase) {
             "tokens" to Text("count") { Texts.tokens(it.long("count")) },
             "percent" to Text("part", "all") { Texts.percent(it.long("part"), it.long("all")) },
             "age" to Text("then", "now") { Texts.age(it.time("then"), it.now()) },
+            "notice_time" to Text("then", "now", "utc_offset") { Texts.noticeTime(it.time("then"), it.now(), it.zone()) },
             "duration" to Text("seconds") { Texts.duration(it.long("seconds")) },
             "silence" to Text("seconds") { Texts.silence(it.long("seconds")) },
             "checks_left" to Text("seconds") { Texts.checksLeft(it.long("seconds")) },

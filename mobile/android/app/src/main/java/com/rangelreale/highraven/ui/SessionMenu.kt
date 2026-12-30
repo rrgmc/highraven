@@ -1,6 +1,7 @@
 package com.rangelreale.highraven.ui
 
 import android.content.res.Resources
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -81,8 +82,8 @@ import kotlinx.coroutines.launch
 /** What a viewer may change of a session, wherever one shows. */
 internal class SessionMenu(
     val open: (Session) -> Unit,
-    /** The same, where it has the levels and the switches. */
-    val openAttention: (Session) -> Unit,
+    /** From the session's own page, where Hide would hide what one looks at. */
+    val openOnPage: (Session) -> Unit,
     /** Null when nothing is on its way. */
     val underWay: (sessionId: String) -> SessionChange?,
     val change: (Session, SessionChange) -> Unit,
@@ -114,7 +115,7 @@ internal fun WithSessionMenu(
     }
     val menu = SessionMenu(
         { open(it, SheetPart.Menu) },
-        { open(it, SheetPart.Attention) },
+        { open(it, SheetPart.PageMenu) },
         { state.of(board.collector?.fingerprint, it) },
         marks::change,
     )
@@ -282,8 +283,8 @@ internal fun whyNoChange(session: Session, board: BoardState, menu: SessionMenu)
 @Composable
 internal fun SessionMenuButton(session: Session) {
     val menu = LocalSessionMenu.current ?: return
-    IconButton({ menu.open(session) }) {
-        Icon(painterResource(R.drawable.ic_more), stringResource(if (session.isArchived) R.string.session_menu_archived else R.string.session_menu))
+    IconButton({ menu.openOnPage(session) }) {
+        Icon(painterResource(R.drawable.ic_more), stringResource(if (session.isArchived) R.string.session_menu_archived else R.string.session_menu_page))
     }
 }
 
@@ -346,7 +347,7 @@ private fun SessionSheet(
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
             Text(
                 when (part) {
-                    SheetPart.Menu -> titleOf(session)
+                    SheetPart.Menu, SheetPart.PageMenu -> titleOf(session)
                     SheetPart.Attention -> stringResource(R.string.attention_title)
                     SheetPart.Categories -> stringResource(R.string.category_title)
                     SheetPart.Pills -> stringResource(R.string.pill_which)
@@ -372,13 +373,13 @@ private fun SessionSheet(
                 SheetPart.Pills -> pills.forEach { owner ->
                     MenuItem(owner.field.titled(owner.name), owner.name.takeIf { owner.field == Field.Project && owner.field.nameOf(it) != it }, board.isLive) { leave { onPill?.invoke(owner) } }
                 }
-                SheetPart.Menu -> {
+                SheetPart.Menu, SheetPart.PageMenu -> {
                     if (session.isSetAside) {
-                        MenuItem(stringResource(R.string.take_back), stringResource(R.string.take_back_text), isEnabled) {
+                        MenuItem(stringResource(R.string.take_back), stringResource(R.string.take_back_text), isEnabled, R.drawable.ic_resume) {
                             change(SessionChange.SetAside(null))
                         }
                     } else if (session.canBeSetAside) {
-                        MenuItem(stringResource(R.string.set_aside), stringResource(R.string.set_aside_text), isEnabled) {
+                        MenuItem(stringResource(R.string.set_aside), stringResource(R.string.set_aside_text), isEnabled, R.drawable.ic_pause) {
                             change(SessionChange.SetAside(session.wait))
                         }
                     }
@@ -386,17 +387,20 @@ private fun SessionSheet(
                     if (choices.levels.isNotEmpty()) {
                         val now = momentOf(board)
                         val level = session.attention?.let { Texts.attention(choices, it, now) } ?: Texts.level(choices, "")
-                        MenuItem(stringResource(R.string.attention_choose), level, isEnabled) { part = SheetPart.Attention }
+                        MenuItem(stringResource(R.string.attention_choose), level, isEnabled, R.drawable.ic_bell, leadsOn = true) { part = SheetPart.Attention }
                     }
                     SwitchItems(session, isEnabled, ::change)
-                    MenuItem(
-                        stringResource(if (session.isArchived) R.string.unarchive else R.string.archive),
-                        if (session.isArchived) null else stringResource(R.string.archive_text),
-                        isEnabled,
-                    ) { change(SessionChange.Archive(!session.isArchived)) }
-                    MenuItem(stringResource(R.string.category_choose), categoryText(session), isEnabled) { part = SheetPart.Categories }
+                    if (session.isArchived || part == SheetPart.Menu) {
+                        MenuItem(
+                            stringResource(if (session.isArchived) R.string.unarchive else R.string.archive),
+                            if (session.isArchived) null else stringResource(R.string.archive_text),
+                            isEnabled,
+                            if (session.isArchived) R.drawable.ic_show else R.drawable.ic_hide,
+                        ) { change(SessionChange.Archive(!session.isArchived)) }
+                    }
+                    MenuItem(stringResource(R.string.category_choose), categoryText(session), isEnabled, R.drawable.ic_category, leadsOn = true) { part = SheetPart.Categories }
                     if (pills.isNotEmpty()) {
-                        MenuItem(stringResource(R.string.pill_choose), stringResource(R.string.pill_choose_text), board.isLive) { part = SheetPart.Pills }
+                        MenuItem(stringResource(R.string.pill_choose), stringResource(R.string.pill_choose_text), board.isLive, R.drawable.ic_pill, leadsOn = true) { part = SheetPart.Pills }
                     }
                 }
             }
@@ -404,7 +408,7 @@ private fun SessionSheet(
     }
 }
 
-private enum class SheetPart { Menu, Attention, Categories, Pills }
+private enum class SheetPart { Menu, PageMenu, Attention, Categories, Pills }
 
 /** Those whose looks can be changed here. */
 private fun pillsOf(session: Session): List<PillOwner> = listOf(
@@ -414,18 +418,32 @@ private fun pillsOf(session: Session): List<PillOwner> = listOf(
     PillOwner(Field.Machine, session.machine),
 ).filter { it.name.isNotEmpty() }
 
+/** One that [leadsOn] to more choices has an arrow at its end, so that it does not look like a heading. */
 @Composable
-internal fun MenuItem(text: String, more: String?, isEnabled: Boolean, onClick: () -> Unit) = Column(
+internal fun MenuItem(
+    text: String,
+    more: String?,
+    isEnabled: Boolean,
+    @DrawableRes icon: Int? = null,
+    leadsOn: Boolean = false,
+    onClick: () -> Unit,
+) = Row(
     Modifier
         .fillMaxWidth()
         .clickable(isEnabled, role = Role.Button, onClick = onClick)
         .alpha(if (isEnabled) 1f else DISABLED)
         .heightIn(min = 56.dp)
         .padding(horizontal = 24.dp, vertical = 8.dp),
-    verticalArrangement = Arrangement.Center,
+    horizontalArrangement = Arrangement.spacedBy(16.dp),
+    verticalAlignment = Alignment.CenterVertically,
 ) {
-    Text(text, style = MaterialTheme.typography.bodyLarge)
-    if (more != null) SmallText(more, maxLines = Int.MAX_VALUE)
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    if (icon != null) Icon(painterResource(icon), null, Modifier.size(24.dp), quiet)
+    Column(Modifier.weight(1f)) {
+        Text(text, style = MaterialTheme.typography.bodyLarge)
+        if (more != null) SmallText(more, maxLines = Int.MAX_VALUE)
+    }
+    if (leadsOn) Icon(painterResource(R.drawable.ic_folded), null, Modifier.size(24.dp), quiet)
 }
 
 /** Material's own for what cannot be used now. */

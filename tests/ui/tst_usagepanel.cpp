@@ -241,12 +241,15 @@ private slots:
             panel->edit();
         };
         QSignalSpy told(panel.get(), &PanelWidget::settingsChanged);
+        SessionFilter ofDashboard;
+        ofDashboard.agent.include = {u"claude"_s};
+        panel->setOuterFilters(ofDashboard.toJson(), {});
         panel->setSettings({{"later"_L1, 1}});
         choose([](QWidget *dialog) {
             auto *order = dialog->findChild<QComboBox *>(u"order"_s);
             order->setCurrentIndex(1);
             dialog->findChild<QCheckBox *>(u"modelLimits"_s)->setChecked(false);
-            dialog->findChild<QCheckBox *>(u"ignoresDashboard"_s)->setChecked(true);
+            dialog->findChild<QCheckBox *>(u"usesDashboardFilter"_s)->setChecked(false);
         });
         QCOMPARE(told.size(), 1);
         QCOMPARE(panel->settings(), (QJsonObject{{"later"_L1, 1},

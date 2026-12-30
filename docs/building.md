@@ -87,6 +87,8 @@ cmake --build --preset windows --target highraven_pictures
 
 To draw only some of them, name the parts after the folder, such as `sessions` or `window-colors`. Run without a folder, it lists them.
 
+On a Mac, run it without `QT_QPA_PLATFORM`, on a screen with twice the pixels, so that they have the look and the size of those that are there.
+
 Then copy these from that folder to `docs/images`:
 
 | Drawn | In `docs/images` |

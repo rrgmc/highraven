@@ -38,7 +38,6 @@
     <string name="since_just_now">just now</string>
     <string name="ago_spoken">%s ago</string>
     <string name="notice_spoken">Sent a notification: %s</string>
-    <string name="for_time">for %s</string>
 
     <!-- What a card, a row or the details say of a session -->
     <string name="no_title">(no title)</string>
@@ -86,6 +85,7 @@
 
     <!-- What can be changed of a session -->
     <string name="session_menu">Hide or set the category…</string>
+    <string name="session_menu_page">Set the category and more…</string>
     <string name="session_menu_archived">Unhide or set the category…</string>
     <string name="archive">Hide</string>
     <string name="archive_text">It leaves the views until something new happens in it. Nothing changes in its agent\'s app.</string>
@@ -558,10 +558,7 @@
     <string name="timeline_empty">Nothing is in the log yet.</string>
     <string name="timeline_cut">The session is older than this: the log begins on %s.</string>
     <string name="timeline_cut_unknown">The session is older than this log.</string>
-    <string name="timeline_guess">a guess</string>
     <string name="timeline_now">now</string>
-    <string name="timeline_open">Show each change with its time</string>
-    <string name="timeline_close">Hide the times</string>
 
     <!-- The paired collectors -->
     <string name="collectors">Collectors</string>

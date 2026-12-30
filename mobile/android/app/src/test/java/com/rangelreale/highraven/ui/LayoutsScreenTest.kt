@@ -281,22 +281,22 @@ class LayoutsScreenTest {
     /** One setting for every view, whatever its layout is, and beside what a newer version wrote. */
     @Test
     fun theRowsOfAllListsAreSetAboveTheLayouts() {
-        val stored = """{"version": 1, "rows": {"highlight": "blinks", "font": 3}, "layouts": []}"""
+        val stored = """{"version": 1, "rows": {"highlight": "blinks", "font": 3, "stripes": false}, "layouts": []}"""
         layouts = SessionLayouts.fromJson(checkNotNull(jsonObjectOf(stored)))
         val before = layouts
         show()
         compose.onNodeWithText("All lists").assertIsDisplayed()
         compose.onNodeWithText("A view sorted by last activity never shows the highlight.", substring = true).assertExists()
         row("Shade every other session").assertIsOff().performClick().assertIsOn()
-        assertEquals("""{"highlight":"blinks","font":3,"spacing":"tight","stripes":true,"edges":true}""", layouts.toJson()["rows"].toString())
+        assertEquals("""{"highlight":"blinks","font":3,"stripes":true,"spacing":"tight","edges":true}""", layouts.toJson()["rows"].toString())
 
         val striped = RowsLook(stripes = true)
         allCount("Space between sessions", listOf("Small", "Medium", "Large").zip(RowsLook.Spacing.entries.map { striped.copy(spacing = it) })) { layouts.rows }
         allCount("Highlight the last active session", listOf("Off", "For 15 seconds", "Always").zip(RowsLook.Highlighted.entries.map { striped.copy(highlight = it) })) { layouts.rows }
         choose("Highlight the last active session", "Always")
-        assertEquals("""{"highlight":"stays","font":3,"spacing":"tight","stripes":true,"edges":true}""", layouts.toJson()["rows"].toString())
+        assertEquals("""{"highlight":"stays","font":3,"stripes":true,"spacing":"tight","edges":true}""", layouts.toJson()["rows"].toString())
         row("Colored bar on sessions that need you").assertIsOn().performClick().assertIsOff()
-        assertEquals("""{"highlight":"stays","font":3,"spacing":"tight","stripes":true,"edges":false}""", layouts.toJson()["rows"].toString())
+        assertEquals("""{"highlight":"stays","font":3,"stripes":true,"spacing":"tight","edges":false}""", layouts.toJson()["rows"].toString())
         assertEquals("no layout changes", before.all, layouts.all)
     }
 

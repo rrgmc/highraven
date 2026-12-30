@@ -13,6 +13,7 @@
 class QCheckBox;
 class QComboBox;
 class QPushButton;
+class QScrollArea;
 class QSpinBox;
 class QTabWidget;
 class QVBoxLayout;
@@ -65,16 +66,19 @@ private:
     void addPages();
     // A tab that scrolls. Gives where its content goes.
     QVBoxLayout *addPage(const QString &name, const QString &title);
+    // One with the choices in a part that scrolls, and a preview that always shows under them.
+    void addViewWithPreview();
     FilterForm *addFilter(QVBoxLayout *column, FilterForm::Part part);
     void addView();
     void addListView(CardForm *form);
-    void addCountsView(CardForm *form);
+    void addCountsView(CardForm *form, QWidget *page);
     // What every kind has of the filter.
     template <typename Settings>
     void takeFilterInto(Settings &settings) const;
     void addColors();
     void addSorting(CardForm *form);
-    void addLayout(CardForm *form);
+    // Its preview goes into `page`.
+    void addLayout(CardForm *form, QWidget *page);
     // The choice of a layout, with this one chosen.
     void showLayouts(const QString &chosen);
     void showPreview(); // of the chosen one
@@ -102,7 +106,8 @@ private:
     FilterForm *m_statusFilter = nullptr;
     FilterForm *m_placeFilter = nullptr;
     FilterAroundParts *const m_around;
-    QCheckBox *m_ignoresDashboard = nullptr;
+    QScrollArea *m_viewChoices = nullptr; // of a tab with a preview
+    QWidget *m_viewFoot = nullptr;        // under them, with the preview
     GroupEditor *m_group = nullptr;
     QComboBox *m_order = nullptr;
     ChoiceBar *m_groupView = nullptr;
@@ -119,7 +124,6 @@ private:
     QComboBox *m_finished = nullptr;
     QComboBox *m_layout = nullptr;
     LayoutPreview *m_preview = nullptr;
-    QCheckBox *m_detailsBeside = nullptr;
     QComboBox *m_groupColoring = nullptr;
     ColorChooser *m_groupColor = nullptr;
     QList<std::pair<GroupLevel, QCheckBox *>> m_columns;
