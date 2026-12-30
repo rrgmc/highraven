@@ -108,7 +108,7 @@ class FeedViewsTest {
     private fun entry(number: Int, change: Activity.() -> Activity = { this }) = Activity(
         cursor = "$number",
         time = Instant.parse("2026-12-01T00:00:00Z").plusSeconds(number * 60L),
-        kind = ActivityKind.Start,
+        kind = ActivityKind.Summary,
         state = SessionState.Idle,
         sessionId = "claude:$number",
         title = "Session $number",
@@ -139,7 +139,7 @@ class FeedViewsTest {
         fun turn(number: Int, state: SessionState, from: SessionState) =
             entry(number) { copy(kind = ActivityKind.State, state = state, from = from, sessionId = "claude:a", title = "Add a cart") }
         entries = listOf(
-            entry(20) { copy(kind = ActivityKind.Notice, detail = "needs_input", reason = "plan", title = "Plan it") },
+            entry(20) { copy(kind = ActivityKind.Notice, detail = "not_landed", reason = "plan", title = "Plan it") },
             turn(12, SessionState.Finished, SessionState.Working),
             turn(10, SessionState.Working, SessionState.Finished),
             entry(-10) { copy(title = "") },
@@ -198,10 +198,10 @@ class FeedViewsTest {
         compose.onNodeWithText("Session 1").assertIsDisplayed()
     }
 
-    /** The line that says a session works goes when its turn ends, and may be the first that shows. */
+    /** The line that says a session finished goes when it finishes again, and may be the first that shows. */
     @Test
     fun thePlaceStaysWhenItsLineGoes() {
-        val works = entry(200) { copy(kind = ActivityKind.State, state = SessionState.Working, sessionId = "claude:a", title = "It works") }
+        val works = entry(200) { copy(kind = ActivityKind.State, state = SessionState.Finished, sessionId = "claude:a", title = "It works") }
         entries = (201..240).reversed().map { entry(it) } + works + (199 downTo 100).map { entry(it) }
         show(view("activity"))
         // Below the top, the day and the forty before it.

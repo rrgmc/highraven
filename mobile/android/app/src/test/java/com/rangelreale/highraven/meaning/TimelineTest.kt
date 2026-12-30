@@ -48,10 +48,11 @@ class TimelineTest {
     /** The rules are in tests/cases/timeline.json. Only what a phone has besides is tested here. */
     @Test
     fun noTwoRowsHaveTheSameKey() {
-        val entries = listOf(60, -1441, 10).map { entry(it).copy(isMyPrompt = true) } + entry(0, ActivityKind.Start)
+        val entries = listOf(60, -1441, 10).map { entry(it, ActivityKind.Tag) } + entry(0, ActivityKind.Start)
         val rows = Timeline(entries).rows(ZoneOffset.UTC)
         // The clock was set back in between.
-        assertEquals(3, rows.count { it is Timeline.Row.Day })
+        assertEquals(2, rows.count { it is Timeline.Row.Day })
+        assertEquals("nothing is lost", 4, rows.count { it is Timeline.Row.Entry })
         assertEquals(rows.size, rows.map { it.key }.toSet().size)
     }
 
