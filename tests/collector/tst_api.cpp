@@ -1933,6 +1933,7 @@ void ApiTest::givesNotices()
     NoticeRules away;
     away.phones = NoticeRules::Phones::Away;
     TestServer server({}, QTimeZone::UTC, {}, 0, TestServer::identity(), away);
+    server.claimTime = ClaimDesk::Time(1000h); // so that no pause here decides about the last one
     server.machines.add(viewer(u"phone"_s, kViewerToken));
     QList<Notice> notices;
     for (int i = 0; i < 3; ++i)
