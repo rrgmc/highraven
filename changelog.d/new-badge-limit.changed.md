@@ -1,0 +1,1 @@
+- The badge **New** goes away by itself after a minute, on the computer and on the phones. Choose another time, or never, in **Collector Settings > Time Limits**.

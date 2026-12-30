@@ -34,6 +34,7 @@ The sessions are kept in memory. A start goes through the log once: 4.3 s for 18
 | Silent tool | 20 s | a tool that began, with nothing since, [counts as waiting for me](protocol.md#guessed-waits). Only where the agent cannot announce an approval. An event can bring a time of its own |
 | CI wait | 2 h | the wait ends, and the session is `finished` |
 | Pull request after work | 1 min | what a session's pull requests wait for counts as [left](protocol.md#work) this long after the session stopped, and notifies from then on. `0` is at once. Not for `not_landed`, which always takes 30 minutes |
+| The badge "New" | 1 min | news that I have not seen [is news no longer](#seen-and-unseen) this long after it became news. `0` keeps it until I look |
 | Stale | 12 h | a session that has not ended, with no event. Stale wins over stuck |
 | Archive ended | 1 h | after a session's end |
 | Archive idle | 7 days | after any session's last event |
@@ -43,8 +44,8 @@ The sessions are kept in memory. A start goes through the log once: 4.3 s for 18
 - `0` turns a rule off.
 - Changed [while it runs](#configuration-and-commands), they count as after a restart: the sessions are made anew from the log, at once.
 - A stuck spell, the end of a CI wait and the end of the minute after work are read from the clock, so nothing is logged for them, and a collector that was off at that moment still gives them their right time. The tick that sees the minute after work end, or the 30 of `not_landed`, sends the session on [the stream](protocol.md#the-live-stream).
-- A tick applies them: every tenth of the stuck limit, between 1 and 30 s, and at least every quarter of the shortest delay of what the forges say, and of the minute after work. For a silent tool, for a wait that is to be told and for a finished turn that becomes [news](#seen-and-unseen) there is a timer of its own, so that all come in time and nothing ticks faster without one.
-- In `config.json` they are `rules`: `stuck`, `background_stuck`, `subagent_quiet`, `silent_tool`, `ci_wait`, `pr_after_work`, `stale`, `archive_ended`, `archive_idle`, `keep_events` and `keep_sessions`, each a text such as `"20s"`, `"2h"` or `"35d"`.
+- A tick applies them: every tenth of the stuck limit, between 1 and 30 s, and at least every quarter of the shortest delay of what the forges say, and of the minute after work. For a silent tool, for a wait that is to be told for a finished turn that becomes [news](#seen-and-unseen) and for news that is over there is a timer of its own, so that all come in time and nothing ticks faster without one.
+- In `config.json` they are `rules`: `stuck`, `background_stuck`, `subagent_quiet`, `silent_tool`, `ci_wait`, `pr_after_work`, `new_badge`, `stale`, `archive_ended`, `archive_idle`, `keep_events` and `keep_sessions`, each a text such as `"20s"`, `"2h"` or `"35d"`.
 - Any event newer than a session's last one brings it back from the archive; a late one does not. Bringing it back by hand restarts its clock, so the next tick does not archive it again.
 - **Archive and stale leave out a session that is [kept on the board](#attention).** It still goes stale when it was at work and went silent. When I end the level myself, the clocks of the archive start again. When the archive was mine, a level does not bring the session back. When it was the clocks', a level that comes [from the other collector](protocol.md#a-level-as-a-mark) does, if it was set before they were due.
 - **A session that ended without a prompt counts as archived** at once, and leaves the feed: an agent opened and closed again, such as a new session in the Claude Desktop app that was left before anything was typed. This is worked out, not stored, so a prompt that comes late brings it back. Its history keeps its start and end, and bringing it back by hand shows it, with the clock of an ended session.
@@ -173,7 +174,7 @@ The switch `favorite` marks a session that I want to find again. A session is a 
 
 ## Seen and unseen
 
-A session is **unseen** from the moment it needs me, fails or finishes a turn, until I look at it. The apps get that as [`unseen_since`](protocol.md#seen-and-unseen), the time of the oldest news that I have not seen. **It says what is new, and never whose move it is:** the status, the state, the counts, the order and the notices do not change with it.
+A session is **unseen** from the moment it needs me, fails or finishes a turn, until I look at it, or for a minute. The apps get that as [`unseen_since`](protocol.md#seen-and-unseen), the time of the oldest news that I have not seen. **It says what is new, and never whose move it is:** the status, the state, the counts, the order and the notices do not change with it.
 
 | What happens | Is it news? |
 |---|---|
@@ -193,13 +194,14 @@ A session is **unseen** from the moment it needs me, fails or finishes a turn, u
 | I [set it aside](#set-aside), or give it On Hold while it waits for me, which does the same | yes, all that there is: I have read the question |
 | I close a notification, set another level or a switch, or archive it | no |
 
+- **Each news lasts for a minute,** the rule `new_badge` of [Clocks](#clocks), also a question that still waits: its status says so by itself. The minute begins when it is news, so for a finished turn after the 15 seconds. It goes by the time of the event, so a restart brings no old news back, and what comes late, as from a laptop that was offline, may never be news. That it is over is no look: `seen_until` stays. *Why:* the badge takes room from the title and the progress bars of a row, and on a session that I need not open it stayed for good.
 - **The apps get the time too,** as the session's [`seen_until`](protocol.md#seen-and-unseen), or that of my last prompt when it is later. With it their timelines say [where I last looked](protocol.md#since-i-last-looked). So opening a session counts its summary and its merged pull requests as seen as well, which can come after all that the session did.
 - **One time is stored** for each session, `seen_until`: how far it had come when I last looked, by the clock of the session's computer, as `known_until` of [a level](protocol.md#a-level-as-a-mark) is. News from after it is unseen. It only moves forward. So a late event, a restart or a clock that is wrong brings no old news back.
 - **What I did in the session itself is worked out** from its events, as `my_prompt_at` is, and stays in its base. So a prompt that comes late counts too.
 - **The news is worked out as well,** with the code that says when a turn has finished. Failed and finished turns from after my last prompt stay in the base when the log's events are deleted, the latest 200 at most.
 - **A look within the 15 seconds** after a turn finished has seen that. The turn is then never news.
 - **Muted and archived sessions show none.** Whether a level hides the news is an effect in [the table](#attention). The news is still there when I end the level by hand, or when the session comes back by itself.
-- **A stale session stays unseen:** nobody has looked for a day.
+- **A stale session stays unseen:** nobody has looked for a day. It shows only with a `new_badge` that is longer, or `0`.
 - **Sessions from before version 21 of the database** count as seen, with all that they had at the first start.
 - **A primary and its secondary have the same:** a look by hand is [a mark](protocol.md#a-look-as-a-mark), and the later `until` counts. What I did in the session itself, and the event `seen`, reach both as events.
 
@@ -530,7 +532,7 @@ So that a machine whose address changes is still found. Watchers and the UI send
 - `listen` is `"*"` for every address, which is the default, `"localhost"` for a collector that only serves its own computer, or one address. It always listens on loopback as well, for the programs beside it. A test copy (`--data`) keeps to loopback unless the file says otherwise. A secondary listens on loopback alone whatever it says, and discovery answers only its own computer, until `"other_computers": true` lets [other computers report to it](one-app.md#a-secondary-for-other-computers): then it listens as `listen` says, as a primary does. While it is off, the machines paired with it stay paired and their tokens are refused (503 `others_off`), and nobody else can pair. On or off, it is never copied from, and gives nobody [a secondary's token](protocol.md#a-secondarys-token).
 - Its key is in `identity.pem`, readable by its owner only. Losing it makes it another collector, and every machine has to be paired again. `pairing.json` is for [the programs beside it](protocol.md#the-collectors-own-machine).
 - `notify` and `ntfy` are described under [Notifications](#notifications).
-- `rules` has the limits of [Clocks](#clocks): `stuck`, `background_stuck`, `subagent_quiet`, `silent_tool`, `ci_wait`, `pr_after_work`, `stale`, `archive_ended`, `archive_idle`, `keep_events`, `keep_sessions`. A wrong value stops the start with a message.
+- `rules` has the limits of [Clocks](#clocks): `stuck`, `background_stuck`, `subagent_quiet`, `silent_tool`, `ci_wait`, `pr_after_work`, `new_badge`, `stale`, `archive_ended`, `archive_idle`, `keep_events`, `keep_sessions`. A wrong value stops the start with a message.
 - A name that this version does not know, at the top or in `rules` or `notify`, is not used, and the log says so at the start, with the one that it looks like. So neither a typo nor going back to an older version stops the collector. In `ntfy` and `forges` it does, since what is wrong there can be a token.
 - `forges` has the [tokens](#tokens-and-forges) for GitHub and GitLab, which the UI can change.
 - `ecapplog` sends the collector's logs to an [ECAppLog](https://github.com/RangelReale/ecapplog) viewer. Off by default (`false`). Accepts `true` (`127.0.0.1:13991`), `"host"` or `"host:port"`, or `{"enabled": true, "address": "127.0.0.1", "port": 13991, "app": "highraven-collector"}`.

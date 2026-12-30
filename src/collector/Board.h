@@ -296,7 +296,8 @@ public:
     std::optional<std::chrono::milliseconds> untilNextGuess() const;
     // The same until the next wait is told. One that is due already is told at the next tick.
     std::optional<std::chrono::milliseconds> untilNextWait() const;
-    // The same until the next finished turn is news (Session::unseenSince).
+    // The same until the next finished turn is news, or some is news no longer
+    // (Session::unseenSince).
     std::optional<std::chrono::milliseconds> untilNextNews() const;
     // Deletes some of what the log keeps no longer, then some of the sessions that are too old
     // (Rules::keepSessions). True while there is more to delete.

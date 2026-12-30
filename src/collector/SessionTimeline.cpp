@@ -855,32 +855,63 @@ void SessionTimeline::noteMyPart(const Event &event, SessionState before, bool w
         m_news.removeFirst();
 }
 
-Time SessionTimeline::newsSince(Time seen, Time now, std::chrono::milliseconds held) const
+template <typename Visit>
+void SessionTimeline::visitNews(Time seen, std::chrono::milliseconds held, const Visit &visit) const
 {
     const Time known = std::max(seen, m_actedAt);
-    Time oldest{};
-    const auto add = [&](Time at) {
-        if (at > known && (!isSet(oldest) || at < oldest))
-            oldest = at;
+    const auto add = [&](Time at, Time shownFrom) {
+        if (at > known)
+            visit(at, shownFrom);
     };
     for (const News &news : m_news) {
-        if (!news.until || *news.until - news.at >= held)
-            add(news.at);
+        if (!news.until)
+            add(news.at, news.at);
+        else if (*news.until - news.at >= held)
+            add(news.at, news.at + held);
     }
     // Also while the session only reports on that turn.
-    if (isSet(m_finish.at) && now - m_finish.at >= held)
-        add(m_finish.at);
-    // The second time is that of another question, after I saw the first.
+    if (isSet(m_finish.at))
+        add(m_finish.at, m_finish.at + held);
+    const auto addWait = [&](Time since, Time askedAt) {
+        add(since, since);
+        if (askedAt > since) // another question, which can be new when the first is not
+            add(askedAt, askedAt);
+    };
     if (m_session.state == SessionState::NeedsInput)
-        add(m_session.stateSince > known ? m_session.stateSince : m_askedAt);
+        addWait(m_session.stateSince, m_askedAt);
     else if (m_held && m_held->state == SessionState::NeedsInput) // it reports, and still asks
-        add(m_held->since > known ? m_held->since : m_held->askedAt);
+        addWait(m_held->since, m_held->askedAt);
+}
+
+Time SessionTimeline::newsSince(Time seen, Time now, std::chrono::milliseconds held,
+                                std::chrono::milliseconds limit) const
+{
+    Time oldest{};
+    visitNews(seen, held, [&](Time at, Time shownFrom) {
+        // What is not held is news at once, also by a clock that is ahead.
+        const bool isHeld = shownFrom > at && now < shownFrom;
+        const bool isOver = limit > 0ms && now - shownFrom >= limit;
+        if (!isHeld && !isOver && (!isSet(oldest) || at < oldest))
+            oldest = at;
+    });
     return oldest;
 }
 
-Time SessionTimeline::nextNews(Time seen, std::chrono::milliseconds held) const
+Time SessionTimeline::nextNews(Time seen, Time now, std::chrono::milliseconds held,
+                               std::chrono::milliseconds limit) const
 {
-    return m_finish.at > std::max(seen, m_actedAt) ? m_finish.at + held : kNoTime;
+    Time next{};
+    const auto add = [&](Time due) {
+        if (due > now && (!isSet(next) || due < next))
+            next = due;
+    };
+    visitNews(seen, held, [&](Time at, Time shownFrom) {
+        if (shownFrom > at)
+            add(shownFrom);
+        if (limit > 0ms)
+            add(shownFrom + limit);
+    });
+    return next;
 }
 
 std::optional<SessionTimeline::Finish> SessionTimeline::finish() const
