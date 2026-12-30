@@ -467,7 +467,7 @@ With `details=1`, a session's history and the feed also have entries of these ki
 | `tag` | it pushed a tag | `repo`, `tag` |
 | `compact` | its own context was compacted; a second word of it within 10 minutes is of the same one | |
 
-- **Only for who asks:** an app that does not know them would show each as a change of state. `kind=` of `GET /activity` can name one of them. A collector older than 1.8.0 has them in a history alone, and its feed ignores `details`.
+- **Only for who asks:** an app that does not know them would show each as a change of state. `kind=` of `GET /activity` can name one of them. A collector older than 1.16.0 has them in a history alone, and its feed ignores `details`.
 - They come from the event log like every other entry, so they reach back as far, also for what happened before the collector knew them. They hold nothing that `GET /sessions` does not give of a session as it is now.
 - **`my_prompt`** is `true` on the entry of a change of state that a prompt of mine made, by the rule of `my_prompt_at` ([fields by type](#fields-by-type)), with the details or without. The UI begins [a turn](design.md#the-timeline) there.
 
