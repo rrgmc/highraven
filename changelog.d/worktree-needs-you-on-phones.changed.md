@@ -1,1 +1,0 @@
-- Android and iOS: a session that needs you stands out as on the desktop, with a solid amber badge, a pale amber row and a solid count in the heading of its group. **Session layouts > Color sessions that need you** turns off the bar and the background.
