@@ -79,7 +79,8 @@ final class AppModel {
         let settings = AppSettings(file: folder.appending(path: "settings.json"))
         settings.load()
         layouts.load()
-        views.load()
+        // Whoever left the app once has this file.
+        views.load(wasUsed: FileManager.default.fileExists(atPath: lastLook.path))
         return BoardParts(
             board: board, views: views, layouts: layouts, settings: settings,
             say: { [weak self] in self?.message = $0 },
