@@ -564,6 +564,11 @@ RowDrawing SessionDelegate::arrange(const QModelIndex &index, int width, int vie
         drawing.fill = colors::mix(without, full, highlight.strength);
         drawing.lasts = highlight.lasts;
     }
+    // Before the others: it is what I look for.
+    if (m_model.rowsLook().edges && row->session->session.surelyNeedsMe()) {
+        drawing.fill = colors::mix(base, rowcolors::attention, rowcolors::attentionShade(isDark));
+        drawing.lasts = 0ms;
+    }
     // The bell goes by itself. Without a collector the time stands still.
     if (const Notice *notice = m_context.noticeOf(row->session->session.id);
         notice && m_context.isLive()) {
@@ -633,15 +638,20 @@ void SessionDelegate::addHeading(RowLine &line, const SessionRow &row, int wides
     int needed = style.width(count, Look::Dim) + RowLine::kGap;
     const QString waiting = row.needsInput > 0 ? texts::needInput(row.needsInput) : QString();
     const QString stuck = row.stuck > 0 ? texts::possiblyStuck(row.stuck) : QString();
-    for (const QString &badge : {waiting, stuck}) {
-        if (!badge.isEmpty())
-            needed += line.badgeWidth(badge) + RowLine::kGap;
+    const bool isSure = row.surelyNeedsMe > 0; // or all of them are guesses
+    if (!waiting.isEmpty()) {
+        needed += (isSure ? line.solidBadgeWidth(waiting) : line.badgeWidth(waiting)) +
+                  RowLine::kGap;
     }
+    if (!stuck.isEmpty())
+        needed += line.badgeWidth(stuck) + RowLine::kGap;
     const int most = std::max(line.room() / 2, line.room() - needed);
     if (RowPart *label = line.text(row.label, Look::Strong, std::min(most, widestName)))
         label->toolTip = row.fullLabel();
     line.text(count, Look::Dim);
-    if (!waiting.isEmpty())
+    if (isSure)
+        line.solidBadge(waiting, rowcolors::urgent);
+    else if (!waiting.isEmpty())
         line.badge(waiting, rowcolors::attention);
     if (!stuck.isEmpty())
         line.badge(stuck, rowcolors::neutral);

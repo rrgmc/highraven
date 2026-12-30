@@ -110,7 +110,7 @@ private slots:
         useLook(live->data(), onOneLine());
         QCOMPARE(order(), QStringList{"Needs approval"});
         QCOMPARE(badge().symbol, Symbol::Lock);
-        QCOMPARE(badge().color, colorOf(Kind::NeedsYou));
+        QCOMPARE(badge().color, rowcolors::urgent);
         QVERIFY(badge().toolTip.startsWith("Needs approval"));
         useLook(live->data(), onOneLine({.status = Status::Symbol}));
         QCOMPARE(order(), QStringList{"lock"});

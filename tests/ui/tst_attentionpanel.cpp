@@ -333,13 +333,13 @@ private slots:
             return found == drawing.parts.end() ? QColor() : found->color;
         };
         QCOMPARE(drawn(asks, 1400).edge, rowcolors::attention);
-        QCOMPARE(badge(asks), rowcolors::attention);
+        QCOMPARE(badge(asks), rowcolors::urgent);
         asks.attention = SessionAttention{.level = "away", .since = live->now(), .dimmed = true};
         QVERIFY(!drawn(asks, 1400).edge.isValid());
         QCOMPARE(badge(asks), rowcolors::neutral);
         asks.attention->counts = true;
         QCOMPARE(drawn(asks, 1400).edge, rowcolors::attention);
-        QCOMPARE(badge(asks), rowcolors::attention);
+        QCOMPARE(badge(asks), rowcolors::urgent);
     }
 
     void groupsAndCounts()

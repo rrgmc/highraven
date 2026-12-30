@@ -297,7 +297,7 @@ int RowLine::solidBadgeWidth(const QString &text) const
     return m_style.width(text, Look::SmallStrong) + 2 * kBadgePadding;
 }
 
-RowPart *RowLine::solidBadge(const QString &text, const QColor &color)
+RowPart *RowLine::solidBadge(const QString &text, const QColor &color, Symbol symbol)
 {
     RowPart part;
     part.kind = RowPart::Kind::Badge;
@@ -305,7 +305,9 @@ RowPart *RowLine::solidBadge(const QString &text, const QColor &color)
     part.look = Look::SmallStrong;
     part.color = color;
     part.isSolid = true;
-    return place(std::move(part), solidBadgeWidth(text),
+    part.symbol = symbol;
+    const int before = symbol == Symbol::Lock ? kDot + kBusyGap : 0;
+    return place(std::move(part), solidBadgeWidth(text) + before,
                  std::min(m_height, m_style.metrics(Look::Small).height() + 2));
 }
 
@@ -577,6 +579,7 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
                 painter.setBrush(part.isSolid ? part.color : style.fill(part.color));
                 painter.drawRoundedRect(rect, 4, 4);
             }
+            const QColor ink = part.isSolid ? QColor(Qt::white) : style.inked(part.color);
             const int padding = kBadgePadding - 1;
             const bool isLocked = part.symbol == Symbol::Lock;
             const int before = part.isBusy || isLocked ? RowLine::kDot + kBusyGap : 0;
@@ -587,11 +590,11 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
                 paintBusy(painter, dot, style.inked(part.color));
             } else if (isLocked) {
                 painter.setPen(Qt::NoPen);
-                painter.setBrush(style.inked(part.color));
+                painter.setBrush(ink);
                 paintSymbol(painter, dot, part.symbol);
             }
-            paintText(painter, part, rect.adjusted(padding + before, 0, -padding, 0), style,
-                      part.isSolid ? QColor(Qt::white) : style.inked(part.color), Qt::AlignHCenter);
+            paintText(painter, part, rect.adjusted(padding + before, 0, -padding, 0), style, ink,
+                      Qt::AlignHCenter);
             break;
         }
         case RowPart::Kind::Icon:

@@ -1,5 +1,6 @@
 // The backgrounds of the rows of the session list, and the dots of what is at work.
 #include "InMemorySessionPanelFixture.h"
+#include "dialogs/Colors.h"
 #include "support/VirtualTime.h"
 #include "ui/SettingsDialog.h"
 #include "ui/rows/BusyMotion.h"
@@ -14,6 +15,7 @@
 #include <QScopeGuard>
 #include <QScreen>
 
+#include <algorithm>
 #include <cstdlib>
 #include <functional>
 #include <optional>
@@ -37,8 +39,8 @@ private slots:
     {
         // "First" asked 5 minutes ago, after all that "Second" did.
         start({{"order", "title"}});
-        useRows(live->data(),
-                {.highlight = Highlight::Stays, .stripes = false}); // they have a fill too
+        // The stripes and what needs me have a fill too.
+        useRows(live->data(), {.highlight = Highlight::Stays, .stripes = false, .edges = false});
         QVERIFY(drawn("First").fill.isValid());
         QVERIFY(!drawn("Second").fill.isValid());
         QVERIFY(!drawn("Third").fill.isValid()); // alone in its group
@@ -53,9 +55,9 @@ private slots:
         QVERIFY(!drawn("First").fill.isValid() && !drawn("Third").fill.isValid());
 
         panel->setSettings({{"order", "title"}});
-        useRows(live->data(), {.highlight = Highlight::Off, .stripes = false});
+        useRows(live->data(), {.highlight = Highlight::Off, .stripes = false, .edges = false});
         QVERIFY(!drawn("Second").fill.isValid());
-        useRows(live->data(), {.highlight = Highlight::Stays, .stripes = false});
+        useRows(live->data(), {.highlight = Highlight::Stays, .stripes = false, .edges = false});
         QVERIFY(drawn("Second").fill.isValid());
         // Where it is the first one anyway.
         panel->setSettings({{"order", toText(SessionOrder::LastActivity)}});
@@ -68,7 +70,7 @@ private slots:
         const auto again = qScopeGuard([] { busymotion::setOn(true); });
         busymotion::setOn(true);
         start({{"order", "title"}});
-        useRows(live->data(), {.stripes = false});
+        useRows(live->data(), {.stripes = false, .edges = false});
         QVERIFY(!drawn("First").fill.isValid()); // the last active one, 5 minutes ago
 
         // What the last painting of the list by itself showed.
@@ -105,10 +107,10 @@ private slots:
     void stripes()
     {
         start({{"order", "title"}, {"group", QJsonArray()}});
-        useRows(live->data(), {.highlight = Highlight::Off, .stripes = false});
+        useRows(live->data(), {.highlight = Highlight::Off, .stripes = false, .edges = false});
         for (const char *title : {"First", "Second", "Third"})
             QVERIFY(!drawn(title).fill.isValid());
-        useRows(live->data(), {.highlight = Highlight::Off});
+        useRows(live->data(), {.highlight = Highlight::Off, .edges = false});
         QVERIFY(!drawn("First").fill.isValid());
         QVERIFY(drawn("Second").fill.isValid());
         QVERIFY(!drawn("Third").fill.isValid());
@@ -116,6 +118,48 @@ private slots:
         panel->setSettings({{"order", "title"}});
         QVERIFY(drawn("Second").fill.isValid());
         QVERIFY(!drawn("Third").fill.isValid());
+    }
+
+    // What needs me is found at a glance: in the row, and in the heading of its group.
+    void whatNeedsMe()
+    {
+        start({{"order", "title"}});
+        useRows(live->data(), {.highlight = Highlight::Stays});
+        const auto badgeIn = [this](const QString &title, const QString &text) {
+            const RowDrawing drawing = drawn(title);
+            const auto found = std::ranges::find(drawing.parts, text, &RowPart::text);
+            return found == drawing.parts.end() ? RowPart() : *found;
+        };
+        const QColor amber = colors::mix(list()->palette().color(QPalette::Base),
+                                         rowcolors::attention, rowcolors::attentionShade(false));
+        // It is the last active one of its group too, whose highlight is not to hide this.
+        QCOMPARE(drawn("First").fill, amber);
+        QVERIFY(drawn("Second").fill != amber);
+        const RowPart status = badgeIn("First", "Needs you");
+        QVERIFY(status.isSolid);
+        QCOMPARE(status.color, rowcolors::urgent);
+        const RowPart count = badgeIn("shop", "1 needs input");
+        QVERIFY(count.isSolid);
+        QCOMPARE(count.color, rowcolors::urgent);
+
+        // The settings can leave out the colors of the row. The badges say it still.
+        useRows(live->data(), {.highlight = Highlight::Off, .stripes = false, .edges = false});
+        QVERIFY(!drawn("First").fill.isValid());
+        QVERIFY(badgeIn("First", "Needs you").isSolid);
+        useRows(live->data(), {.highlight = Highlight::Off, .stripes = false});
+        QCOMPARE(drawn("First").fill, amber);
+
+        // A guess does not stand out as much, nor does a group that has only guesses.
+        Session guess = session(*one);
+        guess.stateConfidence = Confidence::Inferred;
+        live->data().put(guess);
+        QCoreApplication::processEvents();
+        QVERIFY(!drawn("First").fill.isValid());
+        QCOMPARE(drawn("First").edge, rowcolors::guess);
+        QVERIFY(badgeIn("First", "May need you").isGuess);
+        QVERIFY(!badgeIn("First", "May need you").isSolid);
+        QCOMPARE(badgeIn("shop", "1 needs input").color, rowcolors::attention);
+        QVERIFY(!badgeIn("shop", "1 needs input").isSolid);
     }
 
     // The settings of the app have the rows of every list, whatever its layout, and OK applies
@@ -174,7 +218,7 @@ private slots:
         QFETCH(const QColor, base);
         QFETCH(const QColor, text);
         start({{"order", "title"}});
-        useRows(live->data(), {.highlight = Highlight::Off});
+        useRows(live->data(), {.highlight = Highlight::Off, .edges = false});
         QPalette palette = list()->palette();
         palette.setColor(QPalette::Window, base);
         palette.setColor(QPalette::Base, base);
