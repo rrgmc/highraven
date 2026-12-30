@@ -1167,10 +1167,11 @@ private slots:
         emit menu->aboutToShow();
         QVERIFY(actionOf(*menu, "Home (main)")->isChecked());
         QVERIFY(!menu->findChild<QAction *>("reconnect"));
-        QVERIFY(menu->findChild<QAction *>("nameAccounts"));
+        // The toolbar and the menu View have these, and nothing is paused.
         QVERIFY(live->data().hasLooks());
         emit menu->aboutToShow();
-        QVERIFY(menu->findChild<QAction *>("customizePills"));
+        for (const char *name : {"nameAccounts", "customizePills", "pause", "resume"})
+            QVERIFY2(!menu->findChild<QAction *>(name), name);
         // The main one answers, so it asks.
         answerNext(false);
         actionOf(*menu, "The office")->trigger();
@@ -1308,7 +1309,8 @@ private slots:
 
         QMenu *menu = button->menu();
         emit menu->aboutToShow();
-        menu->findChild<QAction *>("pause")->trigger();
+        QVERIFY(!menu->findChild<QAction *>("resume"));
+        pause->trigger();
         QVERIFY(live->data().isPaused());
         QCOMPARE(pause->text(), QStringLiteral("Resume Updates"));
         QVERIFY(button->toolTip().contains("Paused"));
@@ -1320,8 +1322,8 @@ private slots:
         emit menu->aboutToShow();
         QVERIFY(!menu->findChild<QAction *>("reconnect"));
         QVERIFY(!actionOf(*menu, "Home")->isEnabled());
-        QCOMPARE(menu->findChild<QAction *>("pause")->text(), QStringLiteral("Resume Updates"));
-        menu->findChild<QAction *>("pause")->trigger();
+        QCOMPARE(menu->findChild<QAction *>("resume")->text(), QStringLiteral("Resume Updates"));
+        menu->findChild<QAction *>("resume")->trigger();
         QTRY_VERIFY(live->data().isLive());
         QVERIFY(!note->isVisible());
         QCOMPARE(pause->text(), QStringLiteral("Pause Updates"));
@@ -1415,11 +1417,11 @@ private slots:
         }
         QStringList expected{"toolbarPause",
                              "toolbarAccounts",
-                             "toolbarUsage",
                              "toolbarSessionLayouts",
                              "toolbarCustomizePills",
                              "settings",
                              "|",
+                             "toolbarUsage",
                              "toolbarFoldBranches",
                              "toolbarFoldSummaries",
                              "toolbarHideTitleBars",
@@ -1435,13 +1437,14 @@ private slots:
                 view = menu->menu();
         }
         QVERIFY(view);
-        for (const char *name :
-             {"toolbarAccounts", "toolbarUsage", "toolbarCustomizePills", "toolbarFoldBranches",
-              "toolbarFoldSummaries", "toolbarHideTitleBars"}) {
+        for (const char *name : {"toolbarAccounts", "toolbarCustomizePills", "toolbarFoldBranches",
+                                 "toolbarFoldSummaries", "toolbarHideTitleBars"}) {
             auto *action = window.findChild<QAction *>(name);
             QVERIFY2(view->actions().contains(action), name);
             QVERIFY(!action->isIconVisibleInMenu());
         }
+        // It opens a list at its button.
+        QVERIFY(!view->actions().contains(window.findChild<QAction *>("toolbarUsage")));
         auto *accounts = window.findChild<QAction *>("toolbarAccounts");
         QCOMPARE(accounts->text(), QStringLiteral("Accounts..."));
         QCOMPARE(accounts->iconText(), QStringLiteral("Accounts")); // on the button
