@@ -83,7 +83,7 @@ class SettledTest {
 
     @Test
     fun whatOnlyHappenedStays() {
-        for (kind in listOf("turn_finished", "pr_merged", "all_merged", "from_the_future")) {
+        for (kind in listOf("turn_finished", "pr_merged", "all_merged", "tag_passed", "pushed", "from_the_future")) {
             assertFalse(kind, isSettled(kind, session(SessionState.Ended)))
         }
     }

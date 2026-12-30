@@ -197,6 +197,12 @@ void CollectorPages::addNotifications()
             &NoticeRules::notLanded)
         ->setToolTip(tr("Half an hour after the session stopped."));
 
+    SettingsCard *pushes = page->addCard(tr("Tags and pushes"));
+    addKind(pushes, u"tagPassed"_s, tr("All checks of a tag passed"), &NoticeRules::tagPassed)
+        ->setToolTip(tr("Of the last tag that the session pushed, such as a release."));
+    addKind(pushes, u"pushed"_s, tr("Work was pushed to the default branch"), &NoticeRules::pushed)
+        ->setToolTip(tr("Without a pull request, once the session has stopped."));
+
     const NoticeRules standard;
     const auto addTime = [&](SettingsCard *card, const QString &name, const QString &text) {
         auto *field = new DurationField(tr("at once"), card);

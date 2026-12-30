@@ -179,6 +179,30 @@
       "expected": {"status": {"kind": "finished"}, "work": {"kind": "merged", "pull": "https://github.com/example/shop/pull/8", "left": true}, "depends_on_me": false, "work_badge": "merged"}
     },
     {
+      "name": "it finished, and the checks of its tag passed",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "finished",
+          "status": {"kind": "finished"},
+          "work": {"kind": "tag_passed", "left": true, "tag": "v1.2.0"}
+        }
+      },
+      "expected": {"status": {"kind": "finished"}, "work": {"kind": "tag_passed", "left": true, "tag": "v1.2.0"}, "depends_on_me": false, "work_badge": "tag_passed"}
+    },
+    {
+      "name": "it finished, and pushed to the default branch",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "finished",
+          "status": {"kind": "finished"},
+          "work": {"kind": "pushed", "branch": "main", "left": true}
+        }
+      },
+      "expected": {"status": {"kind": "finished"}, "work": {"kind": "pushed", "branch": "main", "left": true}, "depends_on_me": false, "work_badge": "pushed"}
+    },
+    {
       "name": "it ended, and all is merged",
       "input": {
         "session": {

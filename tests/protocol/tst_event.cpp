@@ -45,6 +45,7 @@ private slots:
     void cleansTexts();
     void keepsOnlyPullRequests();
     void keepsOnlyTags();
+    void keepsOnlyPushes();
     void namesTags_data();
     void namesTags();
     void cleansTheWaitOnCi_data();
@@ -118,6 +119,7 @@ void EventTest::keepsEveryField()
         R"({"v":1,"id":"e5","type":"tool.end","agent":"claude","machine":"laptop",
             "session_id":"s1","tool":"Bash","pr_urls":["https://github.com/example/shop/pull/4"],
             "tags":[{"repo":"github.com/example/shop","name":"v1.2.0"}],
+            "pushes":[{"repo":"github.com/example/shop","branch":"main","sha":"99d072e"}],
             "time":"2026-12-18T10:30:00.000Z"})",
         R"({"v":1,"id":"e14","type":"tool.end","agent":"claude","machine":"laptop",
             "session_id":"s1","tool":"CronCreate","resumes":{"of":"progress",
@@ -276,6 +278,29 @@ void EventTest::keepsOnlyPullRequests()
     QCOMPARE(event->prUrls.size(), 5);
     QCOMPARE(event->prUrls.first(), u"https://github.com/example/shop/pull/1"_s);
     QCOMPARE(event->prUrls.last(), u"https://github.com/example/shop/pull/5"_s);
+}
+
+void EventTest::keepsOnlyPushes()
+{
+    const auto push = [](const char *repo, const char *branch, const char *sha) {
+        return QJsonObject{{"repo"_L1, QLatin1StringView(repo)},
+                           {"branch"_L1, QLatin1StringView(branch)},
+                           {"sha"_L1, QLatin1StringView(sha)}};
+    };
+    const QJsonArray pushes{push("github.com/example/shop", "main", "99d072e"),
+                            push("github.com/example/shop", "main", "99d072e"),
+                            push("github.com/example/shop", "a b", "99d072e"),
+                            push("github.com", "main", "99d072e"),
+                            push("github.com/example/shop", "cart", "no hash"),
+                            5};
+    auto event = Event::fromJson(with(minimal(u"tool.end"_s), "pushes"_L1, pushes));
+    QVERIFY(event);
+    QCOMPARE(event->pushes,
+             (QList<BranchPush>{{u"github.com/example/shop"_s, u"main"_s, u"99d072e"_s},
+                                {u"github.com/example/shop"_s, u"cart"_s, {}}}));
+    QCOMPARE(Event::fromJson(event->toJson())->pushes, event->pushes);
+    event = Event::fromJson(with(minimal(u"turn.end"_s), "pushes"_L1, pushes));
+    QVERIFY(event && event->pushes.isEmpty());
 }
 
 void EventTest::keepsOnlyTags()

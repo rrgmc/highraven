@@ -42,6 +42,8 @@ struct NoticePicture {
         case "turn_finished": Sign(color: good, icon: "lucide:check")
         case "pr_merged": Sign(color: merged, icon: "lucide:git-merge")
         case "all_merged": Sign(color: merged, icon: "lucide:check-check")
+        case "tag_passed": Sign(color: good, icon: "lucide:tag")
+        case "pushed": Sign(color: merged, icon: "lucide:arrow-up-to-line")
         case "not_landed": Sign(color: RGB(0xa16207), icon: "lucide:arrow-up")
         default: Sign(color: RGB(0x787880), letter: "i")  // one that this version does not know
         }

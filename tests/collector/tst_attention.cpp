@@ -46,14 +46,16 @@ AttentionTable ownTable()
     return table;
 }
 
-const QStringList kKinds{
-    u"needs_input"_s, u"may_need_input"_s, u"error"_s,          u"stuck"_s,     u"pr_blocked"_s,
-    u"ci_failed"_s,   u"not_landed"_s,     u"ready_to_merge"_s, u"pr_merged"_s, u"all_merged"_s};
+const QStringList kKinds{u"needs_input"_s, u"may_need_input"_s, u"error"_s,
+                         u"stuck"_s,       u"pr_blocked"_s,     u"ci_failed"_s,
+                         u"not_landed"_s,  u"ready_to_merge"_s, u"pr_merged"_s,
+                         u"all_merged"_s,  u"tag_passed"_s,     u"pushed"_s};
 
 NoticeRules allOn()
 {
     NoticeRules rules;
-    rules.error = rules.stuck = rules.ciFailed = rules.prMerged = rules.notLanded = true;
+    rules.error = rules.stuck = rules.ciFailed = rules.prMerged = rules.notLanded = rules.pushed =
+        true;
     return rules;
 }
 
@@ -61,7 +63,7 @@ NoticeRules allOff()
 {
     NoticeRules rules;
     rules.needsInput = rules.mayNeedInput = rules.prBlocked = rules.readyToMerge = rules.allMerged =
-        false;
+        rules.tagPassed = false;
     return rules;
 }
 
@@ -79,6 +81,8 @@ NoticeRules only(const QString &kind)
     rules.readyToMerge = kind == "ready_to_merge"_L1;
     rules.prMerged = kind == "pr_merged"_L1;
     rules.allMerged = kind == "all_merged"_L1;
+    rules.tagPassed = kind == "tag_passed"_L1;
+    rules.pushed = kind == "pushed"_L1;
     return rules;
 }
 
@@ -282,7 +286,8 @@ void AttentionTest::notifies_data()
     QTest::addColumn<bool>("isTold");
     QTest::addColumn<bool>("isFavorite");
     const QStringList questions{u"needs_input"_s, u"may_need_input"_s};
-    const QStringList good{u"ready_to_merge"_s, u"pr_merged"_s, u"all_merged"_s};
+    const QStringList good{u"ready_to_merge"_s, u"pr_merged"_s, u"all_merged"_s, u"tag_passed"_s,
+                           u"pushed"_s};
     const QStringList trouble{u"pr_blocked"_s, u"ci_failed"_s, u"not_landed"_s};
     const QStringList wait{u"error"_s, u"stuck"_s};
     const QHash<QString, QStringList> told{{kPriority, kKinds},
@@ -329,12 +334,20 @@ void AttentionTest::notifies()
     };
 
     Script s(u"s1"_s);
-    const bool hasPull = kind != "not_landed"_L1;
-    shop.commits[kNextSha] = {FakeGitHub::passed(u"test"_s)};
-    rig.work(s, {hasPull ? ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)
-                         : ForgeRig::repo(kShop, u"new"_s, kMainSha)});
+    const bool isTag = kind == "tag_passed"_L1;
+    const bool isOnMain = isTag || kind == "pushed"_L1;
+    const bool hasPull = !isOnMain && kind != "not_landed"_L1;
+    shop.commits[kNextSha] = {isTag ? FakeGitHub::running(u"test"_s, board.time())
+                                    : FakeGitHub::passed(u"test"_s)};
+    rig.work(s, {hasPull    ? ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)
+                 : isOnMain ? ForgeRig::repo(kShop, u"main"_s, kMainSha)
+                            : ForgeRig::repo(kShop, u"new"_s, kMainSha)});
     if (hasPull)
         rig.link(s, {kFixUrl});
+    if (isTag) {
+        shop.tags.insert(u"v1.7.0"_s, kNextSha);
+        rig.push(s, {{kShop, u"v1.7.0"_s}});
+    }
     rig.poll();
     rig.pass(1s);
     // Not for those that happen at work.
@@ -362,10 +375,15 @@ void AttentionTest::notifies()
         rig.work(s, {ForgeRig::repo(kShop, u"new"_s, kNextSha)});
     else if (kind == "ready_to_merge"_L1)
         shop.commits[kFixSha] = {FakeGitHub::passed(u"test"_s)};
+    else if (isTag)
+        shop.commits[kNextSha] = {FakeGitHub::passed(u"test"_s)};
+    else if (kind == "pushed"_L1)
+        rig.pushBranch(s, u"main"_s, kMainSha.first(7));
     else if (kind != "stuck"_L1)
         shop.pulls[12].state = u"MERGED"_s;
-    if (kind == "not_landed"_L1) {
-        // Its last turn was my prompt, so the level is set anew for the work that it did.
+    if (kind == "not_landed"_L1 || kind == "pushed"_L1) {
+        // It worked once more, so the level is set anew after the turn's end, which is no matter
+        // of this test.
         rig.pass(1s);
         board->apply({s.turnEnd(board.time())});
         board->setAttention(s.key(), kNormal, {});
@@ -769,7 +787,7 @@ void AttentionTest::handlesOnlyWhatIsSilenced()
     QSignalSpy handled(&*board, &Board::noticesHandled);
     set(board, s, kOnHold);
     QCOMPARE(kindsIn(board), (QStringList{u"ready_to_merge"_s, u"pr_merged"_s, u"all_merged"_s,
-                                          u"of_a_newer_version"_s}));
+                                          u"tag_passed"_s, u"pushed"_s, u"of_a_newer_version"_s}));
     set(board, s, kMuted);
     QCOMPARE(kindsIn(board), QStringList{u"of_a_newer_version"_s});
     QCOMPARE(handled.count(), 2);

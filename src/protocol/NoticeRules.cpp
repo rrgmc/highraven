@@ -34,6 +34,8 @@ constexpr NamedKind kKinds[] = {
     {"pr_blocked"_L1, &NoticeRules::prBlocked},
     {"ready_to_merge"_L1, &NoticeRules::readyToMerge},
     {"all_merged"_L1, &NoticeRules::allMerged},
+    {"tag_passed"_L1, &NoticeRules::tagPassed},
+    {"pushed"_L1, &NoticeRules::pushed},
     {"not_landed"_L1, &NoticeRules::notLanded},
 };
 
@@ -81,7 +83,7 @@ std::chrono::milliseconds NoticeRules::afterFor(QStringView kind, bool canWait) 
     if (kind == "not_landed"_L1)
         return std::max<std::chrono::milliseconds>(after, kNotLandedAfter);
     if (kind == "turn_finished"_L1 || kind == "pr_blocked"_L1 || kind == "ready_to_merge"_L1 ||
-        kind == "all_merged"_L1)
+        kind == "all_merged"_L1 || kind == "tag_passed"_L1 || kind == "pushed"_L1)
         return std::max<std::chrono::milliseconds>(after, kSettled);
     return canWait ? std::max(after, canWaitAfter) : after;
 }

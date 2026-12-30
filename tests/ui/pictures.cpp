@@ -238,6 +238,7 @@ void drawNoticePictures(const QString &file)
         {"ci_failed", "example/web-shop"},     {"pr_blocked", "example/data-loader"},
         {"ready_to_merge", "example/website"}, {"turn_finished", "example/tools"},
         {"pr_merged", "example/phone-app"},    {"all_merged", "example/notes"},
+        {"tag_passed", "example/shop"},        {"pushed", "example/notes"},
         {"not_landed", "example/music"},       {"main_away", ""},
         {"approval", "example/bird"}, // of needs_input, with its reason
     };
@@ -2004,8 +2005,8 @@ struct Pictures {
         }
 
         // The other places of the project, with an icon for some of them.
-        for (const auto &[project, icon] : {std::pair{"example/shop", "lucide:store"},
-                                            std::pair{"example/site", "lucide:globe"}})
+        for (const auto &[project, icon] :
+             {std::pair{"example/shop", "lucide:store"}, std::pair{"example/site", "lucide:globe"}})
             server.board->setLook(
                 {"project", project, {QLatin1String(icon), PillLook::Shows::Name, {}}});
         wait([&] { return !panels.data.looks().of("project", "example/site").icon.isEmpty(); });

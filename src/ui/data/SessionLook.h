@@ -94,7 +94,7 @@ struct RowsLook {
     Highlight highlight = Highlight::Fades;
     Spacing spacing = Spacing::Tight;
     bool stripes = true; // every other row a little darker
-    bool edges = true;   // a color at the left of what needs me
+    bool edges = true;   // a color at the left of what needs me, and its background
 
     static RowsLook fromJson(const QJsonObject &json);
     QJsonObject toJson(const QJsonObject &stored = {}) const;

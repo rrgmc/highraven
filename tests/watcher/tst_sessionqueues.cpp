@@ -51,7 +51,7 @@ private slots:
     void anOfferToArchiveIsNoQuestion();
     void saysWhatRunsWithoutAQuestion();
     void aWatchWaitsOnCi();
-    void namesPushedTags();
+    void namesWhatIsPushed();
     void theHoldEnds();
     void subagentsToolsHoldNothing();
     void waitsForTheLastReply();
@@ -298,8 +298,8 @@ void SessionQueuesTest::anOfferToArchiveIsNoQuestion()
         take(hook(from, u"UserPromptSubmit"_s, {}, u"s1"_s, kMorning.addSecs(from)));
         take(hook(from + 1, u"PostToolUse"_s,
                   {{"tool_name"_L1, "mcp__ccd_turn__wrap_up"_L1},
-                   {"tool_input"_L1, QJsonObject{{"ask"_L1, "Archive this session?"_L1},
-                                                 {"actions"_L1, actions}}}},
+                   {"tool_input"_L1,
+                    QJsonObject{{"ask"_L1, "Archive this session?"_L1}, {"actions"_L1, actions}}}},
                   u"s1"_s, kMorning.addSecs(from + 1)));
         // The reply ends with the same words.
         take(hook(from + 2, u"Stop"_s,
@@ -307,9 +307,8 @@ void SessionQueuesTest::anOfferToArchiveIsNoQuestion()
                   u"s1"_s, kMorning.addSecs(from + 2)));
     };
     const auto isOver = [&](int count) {
-        return isDone() &&
-               std::ranges::count(m_fixture->sink.events, EventType::TurnEnd, &Event::type) ==
-                   count;
+        return isDone() && std::ranges::count(m_fixture->sink.events, EventType::TurnEnd,
+                                              &Event::type) == count;
     };
     endOf(1, {QJsonObject{{"action"_L1, "archive"_L1}}});
     QTRY_VERIFY(isOver(1));
@@ -395,7 +394,7 @@ void SessionQueuesTest::saysWhatRunsWithoutAQuestion()
     QCOMPARE(last().runningSubagents, 0);
 }
 
-void SessionQueuesTest::namesPushedTags()
+void SessionQueuesTest::namesWhatIsPushed()
 {
     m_fixture->write(u"shop/.git/HEAD"_s, "ref: refs/heads/main\n");
     m_options.askForRemote = [](const QString &folder) {
@@ -415,12 +414,17 @@ void SessionQueuesTest::namesPushedTags()
     bash(2, "git status");
     bash(3, "git status");
     bash(4, "git tag -a v1.7.0 -m v1.7.0 && git push -q origin v1.7.0");
-    QTRY_VERIFY(isDone() && m_handled.size() == 4);
-    QCOMPARE(m_fixture->sink.types(), u"turn.start tool.end"_s); // only the push
-    const Event &pushed = m_fixture->sink.events.last();
+    bash(5, "git push -q origin HEAD:main");
+    QTRY_VERIFY(isDone() && m_handled.size() == 5);
+    QCOMPARE(m_fixture->sink.types(), u"turn.start tool.end tool.end"_s); // only the pushes
+    const Event &pushed = m_fixture->sink.events.at(1);
     QCOMPARE(pushed.type, EventType::ToolEnd);
     QCOMPARE(pushed.tags, (QList<TagLink>{{u"github.com/example/shop"_s, u"v1.7.0"_s}}));
     QCOMPARE(Event::fromJson(pushed.toJson())->tags, pushed.tags);
+    QVERIFY(pushed.pushes.isEmpty());
+    const Event &landed = m_fixture->sink.events.last();
+    QVERIFY(landed.tags.isEmpty());
+    QCOMPARE(landed.pushes, (QList<BranchPush>{{u"github.com/example/shop"_s, u"main"_s, {}}}));
 }
 
 void SessionQueuesTest::aWatchWaitsOnCi()
@@ -816,10 +820,10 @@ void SessionQueuesTest::theirPause_data()
     QTest::addColumn<bool>("goesOn");
     QTest::newRow("progress") << u"/highraven-progress"_s << u" · every 5m"_s << QString() << true;
     QTest::newRow("summary") << u"/highraven-summary"_s << QString() << QString() << true;
-    QTest::newRow("progress, stopped") << u"/highraven-progress"_s << QString() << u" stop"_s
-                                       << false;
-    QTest::newRow("summary, stopped") << u"/highraven-summary"_s << QString() << u" stop"_s
-                                      << false;
+    QTest::newRow("progress, stopped")
+        << u"/highraven-progress"_s << QString() << u" stop"_s << false;
+    QTest::newRow("summary, stopped")
+        << u"/highraven-summary"_s << QString() << u" stop"_s << false;
 }
 
 void SessionQueuesTest::theirPause()

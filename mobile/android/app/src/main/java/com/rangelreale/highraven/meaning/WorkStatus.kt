@@ -16,6 +16,12 @@ enum class WorkKind(override val wire: String) : Named {
 
     /** It stopped, every pull request is merged, and nothing is left open. */
     Merged("merged"),
+
+    /** It stopped, and every check of the tag that it pushed last passed. */
+    TagPassed("tag_passed"),
+
+    /** It stopped, and pushed to the default branch without a pull request. */
+    Pushed("pushed"),
 }
 
 enum class WorkReason(override val wire: String) : Named {
@@ -38,10 +44,12 @@ data class WorkStatus(
     val reason: WorkReason = WorkReason.None,
     /** The address of the pull request that it is about. */
     val pull: String = "",
-    /** For [WorkKind.NotLanded]. */
+    /** For [WorkKind.NotLanded] and [WorkKind.Pushed]. */
     val branch: String = "",
     /** The session stopped a while ago and left it so. Until then it may still see to it. */
     val isLeft: Boolean = false,
+    /** For [WorkKind.TagPassed]. */
+    val tag: String = "",
 ) {
     fun toJson(): JsonObject = buildJsonObject {
         put("kind", JsonPrimitive(kind.wire))
@@ -49,6 +57,7 @@ data class WorkStatus(
         say("pull", pull)
         say("branch", branch)
         say("left", isLeft)
+        say("tag", tag)
     }
 
     companion object {
@@ -58,6 +67,7 @@ data class WorkStatus(
             json.text("pull"),
             json.text("branch"),
             json.flag("left"),
+            json.text("tag"),
         )
     }
 }

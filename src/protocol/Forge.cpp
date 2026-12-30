@@ -202,6 +202,8 @@ QJsonObject RepoStatus::toJson() const
         json.insert("commit"_L1, commit->toJson());
     if (!tags.isEmpty())
         json.insert("tags"_L1, toJsonArray(tags));
+    if (pushed)
+        json.insert("pushed"_L1, pushed->toJson());
     return json;
 }
 
@@ -215,6 +217,7 @@ RepoStatus RepoStatus::fromJson(const QJsonObject &json)
     if (json.value("commit"_L1).isObject())
         status.commit = CommitStatus::fromJson(json.value("commit"_L1).toObject());
     status.tags = fromJsonArray<TagStatus>(json.value("tags"_L1).toArray());
+    status.pushed = BranchPush::fromJson(json.value("pushed"_L1).toObject());
     return status;
 }
 

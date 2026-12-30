@@ -20,8 +20,9 @@ using namespace std::chrono_literals;
 namespace
 {
 
-constexpr qsizetype kMaxPulls = 50; // the most recently linked
-constexpr qsizetype kMaxTags = 5;   // the most recently pushed
+constexpr qsizetype kMaxPulls = 50;  // the most recently linked
+constexpr qsizetype kMaxTags = 5;    // the most recently pushed
+constexpr qsizetype kMaxPushes = 10; // the same of branches
 constexpr qsizetype kMaxPastTurns = 20;
 constexpr qsizetype kMaxPastFinishes = 20;
 // Of an agent that goes on by itself again and again. More than the finishes, as one that I have
@@ -566,6 +567,15 @@ void SessionTimeline::link(const Event &event)
     }
     if (m_session.tags.size() > kMaxTags)
         m_session.tags.resize(kMaxTags);
+    for (auto it = event.pushes.crbegin(); it != event.pushes.crend(); ++it) {
+        const BranchPush &push = *it;
+        m_session.pushes.removeIf([&push](const BranchPush &known) {
+            return known.repo == push.repo && known.branch == push.branch;
+        });
+        m_session.pushes.prepend({push.repo, push.branch, push.sha, event.time});
+    }
+    if (m_session.pushes.size() > kMaxPushes)
+        m_session.pushes.resize(kMaxPushes);
 }
 
 void SessionTimeline::follow(const Event &event, const Rules &rules)

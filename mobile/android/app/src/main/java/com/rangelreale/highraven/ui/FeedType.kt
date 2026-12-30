@@ -299,8 +299,8 @@ private fun placeOf(entry: Activity, columns: List<GroupLevel>) = listOf(
 internal fun toneOfNotice(kind: String): Tone = when (kind) {
     "needs_input", "may_need_input", "stuck" -> Tone.Attention
     "error", "ci_failed", "pr_blocked" -> Tone.Bad
-    "pr_merged", "all_merged" -> Tone.Merged
-    "ready_to_merge" -> Tone.Good
+    "pr_merged", "all_merged", "pushed" -> Tone.Merged
+    "ready_to_merge", "tag_passed" -> Tone.Good
     else -> Tone.Neutral
 }
 

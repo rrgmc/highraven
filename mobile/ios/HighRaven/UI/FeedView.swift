@@ -220,8 +220,8 @@ extension Tone {
             switch noticeKind {
             case "needs_input", "may_need_input", "stuck": .attention
             case "error", "ci_failed", "pr_blocked": .bad
-            case "pr_merged", "all_merged": .merged
-            case "ready_to_merge": .good
+            case "pr_merged", "all_merged", "pushed": .merged
+            case "ready_to_merge", "tag_passed": .good
             default: .neutral
             }
     }
