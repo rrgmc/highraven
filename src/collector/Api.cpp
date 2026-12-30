@@ -557,13 +557,15 @@ HttpResponse Api::route(const HttpRequest &request, const Access &access)
     if (isOfANotice)
         return noticeRoute(request, access);
     if (path == "/activity"_L1) {
-        return byMethod(request, {{"GET", [&] {
-                                       return json(m_board
-                                                       .activity(parameter(request, u"before"_s),
-                                                                 pageSize(request),
-                                                                 filterOf(request), kindOf(request))
-                                                       .toJson());
-                                   }}});
+        return byMethod(request,
+                        {{"GET", [&] {
+                              return json(m_board
+                                              .activity(parameter(request, u"before"_s),
+                                                        pageSize(request), filterOf(request),
+                                                        kindOf(request),
+                                                        parameter(request, u"details"_s) == "1"_L1)
+                                              .toJson());
+                          }}});
     }
     if (path == "/hours"_L1) {
         return byMethod(request,

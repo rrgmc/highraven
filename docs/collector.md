@@ -239,7 +239,7 @@ One feed over all sessions, newest first: a session started, its state changed, 
 - It shows titles, projects, machines, states, summaries, and the question that a notice was about. Never prompts or replies, and of a tool's input only [what an approval is for](watcher.md#what-an-approval-is-for).
 - It reaches as far back as the log, and says so where that cuts a session's start.
 
-A session's timeline is the same entries for that session alone. An app can ask for [its details](protocol.md#the-details-of-a-timeline) too, which the feed never has: what the session asked, the steps it finished, its pull requests and tags, and its compactions.
+A session's timeline is the same entries for that session alone. An app can ask for [the details](protocol.md#the-details-of-a-timeline) too, in both: what the session asked, the steps it finished, its pull requests and tags, and its compactions.
 
 ## Working time
 
