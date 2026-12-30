@@ -1,5 +1,6 @@
 #pragma once
 
+#include "protocol/BranchPush.h"
 #include "protocol/Time.h"
 
 #include <QJsonObject>
@@ -111,6 +112,8 @@ struct RepoStatus {
     QList<PullStatus> pulls; // open ones first, then the newest
     std::optional<CommitStatus> commit;
     QList<TagStatus> tags; // the newest first
+    // The session's last push to the default branch, at the first line of its repository.
+    std::optional<BranchPush> pushed = {};
 
     QJsonObject toJson() const;
     static RepoStatus fromJson(const QJsonObject &json);

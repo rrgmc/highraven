@@ -249,7 +249,7 @@ extension WorkStatus {
     /// "8", of the pull request that it is about.
     var pullNumber: String { pull.split(separator: "/").last.map(String.init) ?? "" }
 
-    /// What is left to do about a pull request or a branch. Nil for a merged one.
+    /// What is left to do about a pull request or a branch. Nil for one that landed.
     var troubleText: String? {
         let pull = "#\(pullNumber)"
         switch (kind, reason) {
@@ -260,7 +260,7 @@ extension WorkStatus {
         case (.readyToMerge, _): return "\(pull) is ready to merge."
         case (.notLanded, .notPushed): return "\(branch) has work that is not pushed."
         case (.notLanded, _): return "\(branch) has work that no pull request has."
-        case (.merged, _), (.unknown, _): return nil
+        case (.merged, _), (.tagPassed, _), (.pushed, _), (.unknown, _): return nil
         }
     }
 }

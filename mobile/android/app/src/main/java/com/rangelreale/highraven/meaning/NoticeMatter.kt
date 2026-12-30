@@ -3,9 +3,9 @@ package com.rangelreale.highraven.meaning
 // What a notice is about, by its kind, and when that is over: for the notifications of this device, and
 // for the bell in a session's row. The desktop has the same in src/protocol/NoticeMatter.h.
 
-/** Whether the notice is about its pull requests, and not about the session's own work. */
+/** Whether the notice is about its pull requests, tags and pushes, and not about the session's own work. */
 fun isAboutPulls(kind: String): Boolean = when (kind) {
-    "ci_failed", "pr_merged", "pr_blocked", "ready_to_merge", "all_merged", "not_landed" -> true
+    "ci_failed", "pr_merged", "pr_blocked", "ready_to_merge", "all_merged", "tag_passed", "pushed", "not_landed" -> true
     else -> false
 }
 

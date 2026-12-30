@@ -108,7 +108,7 @@ I can say [how much a session may disturb me](protocol.md#attention): it has a l
 | of a failed turn (`error`) | always | as set | as set | silent |
 | of a silence (`stuck`) | always | as set | silent | silent |
 | of trouble (`pr_blocked`, `ci_failed`, `not_landed`) | as set | as set | silent | silent |
-| of good news (`ready_to_merge`, `pr_merged`, `all_merged`) | as set | as set | as set | silent |
+| of good news (`ready_to_merge`, `pr_merged`, `all_merged`, `tag_passed`, `pushed`) | as set | as set | as set | silent |
 | of [a finished turn](#a-finished-turn) (`turn_finished`) | always | never | silent | silent |
 | What counts | all | all | only a new question or error | nothing |
 | What it waits for already | counts | counts | is set aside | does not count |
@@ -272,17 +272,17 @@ It comes from the same replay as the feed, so late events correct it, and nothin
 
 **The collector alone decides,** and everything else shows what it is given, so nothing notifies twice for one wait.
 
-- **What notifies:** needs input, and what became of the session's pull requests: `pr_blocked`, `ready_to_merge` and `all_merged`. Errors, possibly stuck, `ci_failed`, `pr_merged` and `not_landed` can be turned on. A session that finishes its turn does so only with the level [Priority](#a-finished-turn), as `turn_finished`, for which there is no setting.
+- **What notifies:** needs input, and what became of the session's work: `pr_blocked`, `ready_to_merge`, `all_merged` and `tag_passed`. Errors, possibly stuck, `ci_failed`, `pr_merged`, `pushed` and `not_landed` can be turned on. *Why `pushed` is off:* a session can push to the default branch many times as it works. A session that finishes its turn does so only with the level [Priority](#a-finished-turn), as `turn_finished`, for which there is no setting.
 - **When:** a wait starts with the event that put the session in its state, by that event's time, and ends with the first newer event that moves it out. It notifies once, when it is older than [its delay](#how-long-a-wait-is-left-alone) and still there, so a prompt answered at once never does. Coming back starts a new wait.
 - **A guess** ([a wait that the agent did not announce](protocol.md#guessed-waits)) is a kind of its own, `may_need_input`, and notifies only once it is older than 3 minutes. It is on as long as needs input is, and can be turned off alone. When the agent then does say that it waits, that is a new wait, and notifies as one.
 - Possibly stuck notifies once per spell.
-- **Those of [the work](protocol.md#work)** (`pr_blocked`, `ready_to_merge`, `all_merged`, `not_landed`) notify when it has been left for [their delay](#how-long-a-wait-is-left-alone), so a session that goes on at once says nothing. While the session is at work, and for the minute after it stopped, nothing is left yet: `pr_blocked` and `ready_to_merge` tell about 75 seconds after the stop, once, and nothing when the session mended it meanwhile, since my acting would cross the session's work (M20). `not_landed` tells 30 minutes after the stop, as work often rests before its pull request. Each is told once per session for what it is about: the pull request, its head commit and the reason, or all the merged ones together. Only a change that was seen counts: within 30 minutes of the session's last event, or of the poll before. A failed check is left to `ci_failed` where that is on.
-- **A merge from before the session's end is no news:** `all_merged` is not told of a session that ended after the last of its merges, and counts as told. Sessions often end with "Archive this session?", which hides that all is merged until I archive it, and I know of the merge then. A merge that comes after the end is told. It goes by the forge's time of the merge, or by the poll that found it when the forge gives none.
+- **Those of [the work](protocol.md#work)** (`pr_blocked`, `ready_to_merge`, `all_merged`, `tag_passed`, `pushed`, `not_landed`) notify when it has been left for [their delay](#how-long-a-wait-is-left-alone), so a session that goes on at once says nothing. While the session is at work, and for the minute after it stopped, nothing is left yet: `pr_blocked` and `ready_to_merge` tell about 75 seconds after the stop, once, and nothing when the session mended it meanwhile, since my acting would cross the session's work (M20). `not_landed` tells 30 minutes after the stop, as work often rests before its pull request. Each is told once per session for what it is about: the pull request, its head commit and the reason, all the merged ones together, or the tag or the pushed branch at its commit. Only a change that was seen counts: within 30 minutes of the session's last event, or of the poll before. A failed check is left to `ci_failed` where that is on.
+- **A merge from before the session's end is no news:** `all_merged` is not told of a session that ended after the last of its merges, and counts as told. Sessions often end with "Archive this session?", which hides that all is merged until I archive it, and I know of the merge then. A merge that comes after the end is told. It goes by the forge's time of the merge, or by the poll that found it when the forge gives none. The same holds for `tag_passed`, by when the collector first saw that all checks had passed, and `pushed` is never told of a session that ended.
 - **Never:** archived and stale sessions, and those known only from a summary.
 - **[Its level](#attention)** can silence a kind for one session, or tell of it although it is off. What was silenced counts as notified.
 - **A restart repeats nothing:** what notified is stored with the session. A kind that is turned on counts what is already waiting as notified. So does bringing a session back from the archive by hand.
 - A notice is also an entry of the activity feed and of the session's history, with its kind and its question. The Notifications panel shows these entries alone, for as long as the log is kept.
-- Set in `config.json`: `"notify": {"needs_input": true, "may_need_input": true, "may_need_input_after": "3m", "error": false, "stuck": false, "ci_failed": false, "pr_merged": false, "pr_blocked": true, "ready_to_merge": true, "all_merged": true, "not_landed": false, "after": "5s", "can_wait_after": "1m", "computers": "in_use", "phones": "always", "away_after": "5m"}`, which shows the defaults.
+- Set in `config.json`: `"notify": {"needs_input": true, "may_need_input": true, "may_need_input_after": "3m", "error": false, "stuck": false, "ci_failed": false, "pr_merged": false, "pr_blocked": true, "ready_to_merge": true, "all_merged": true, "tag_passed": true, "pushed": false, "not_landed": false, "after": "5s", "can_wait_after": "1m", "computers": "in_use", "phones": "always", "away_after": "5m"}`, which shows the defaults.
 - The same question asked again after an answer is a new wait, and notifies again.
 - **Not after a report** (`for_report`): when a turn that was only for a summary or for the progress ends with the question that was open before it, word for word, or with no question at all, the same wait goes on: a report answers nothing. Only a question that a turn ended with is kept so, not an approval. It keeps its start and its ID, so nothing notifies again, and a session that was set aside stays so. *Why:* a session that reports its progress every 15 minutes notified of one question six times in 75 minutes. Another question is a new wait. While the report is written the session has [`still_asks`](protocol.md#from-event-to-state), so the notification stays.
 
@@ -294,7 +294,7 @@ The delay is there for what is over without a notice. So it is short where the s
 |---|---|---|
 | `needs_input` that stops the session: an approval, a plan, a question in the middle of a turn that the agent waits for, or one that it says it stops for. Also `error` and `stuck` | 5 seconds | `after` |
 | `needs_input` of [a question that can wait](protocol.md#questions-that-can-wait) | 1 minute | `can_wait_after`, and never less than `after` |
-| `turn_finished`, `pr_blocked`, `ready_to_merge`, `all_merged` | 15 seconds, as the agent often goes on by itself | none, but never less than `after` |
+| `turn_finished`, `pr_blocked`, `ready_to_merge`, `all_merged`, `tag_passed`, `pushed` | 15 seconds, as the agent often goes on by itself | none, but never less than `after` |
 | `may_need_input` | 3 minutes | `may_need_input_after` |
 | `not_landed` | 30 minutes from the session's stop | none, but never less than `after` |
 
@@ -416,7 +416,7 @@ A tag that a session pushed is a release, or something else that sets off CI wit
 - **Looked up once** when it is pushed: its commit, through an annotated tag too. Again when it is pushed again, as one that was moved. A forge that does not have it yet is asked every minute for its first 15 minutes, then every 5.
 - **Its commit's checks** are then polled as a head commit's are, and every minute for its first 15 minutes even with none, since a run can take a while to start. For **6 hours** after the push, then it is left.
 - The table `tag_commits` keeps what was found, by repository and name, and is pruned as the commits are.
-- **A failing check notifies** (`ci_failed`, below), on the default branch too, since a release that fails is the session's.
+- **A failing check notifies** (`ci_failed`, below), on the default branch too, since a release that fails is the session's. Once all have passed, and the session has stopped, `tag_passed` does.
 - While a check of its tag runs, a repository stays among the session's active ones.
 
 ### Tokens and forges

@@ -36,6 +36,8 @@ struct NoticeRules {
     bool prBlocked = true;
     bool readyToMerge = true;
     bool allMerged = true;
+    bool tagPassed = true;
+    bool pushed = false; // a session can push many times as it works
     bool notLanded = false;
     // While the session is stopped until I act, and for a question that can wait, which never comes
     // sooner than the others.

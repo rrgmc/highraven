@@ -20,6 +20,7 @@ namespace
 {
 
 constexpr qsizetype kMaxTags = 5;
+constexpr qsizetype kMaxBranches = 5;
 
 // What can stand before the command itself: a shell's own words and variables for it.
 bool isPrefix(const QString &word)
@@ -65,15 +66,38 @@ QString tagOfRefspec(const QString &refspec)
     return looksLikeVersion(spec) ? spec : QString();
 }
 
-// What git push wrote: the address it pushed to, and the tags that were new there. More than one
-// push can have written it.
+// The branch's name in a refspec, or nothing for a tag, a deletion, HEAD or anything else.
+QString branchOfRefspec(const QString &refspec)
+{
+    QString spec = refspec.startsWith(u'+') ? refspec.sliced(1) : refspec;
+    if (const qsizetype colon = spec.indexOf(u':'); colon >= 0) {
+        if (colon == 0)
+            return {};
+        spec = spec.sliced(colon + 1);
+    }
+    if (spec.startsWith("refs/heads/"_L1))
+        return spec.sliced(11);
+    return spec.startsWith("refs/"_L1) || spec == u"HEAD" || looksLikeVersion(spec) ? QString()
+                                                                                    : spec;
+}
+
+// What git push wrote: the address it pushed to, the tags that were new there, and the branches.
+// More than one push can have written it.
 struct PushOutput {
     QString repo; // the first one's
     struct Tag {
         QString name;
         QString repo; // empty when its push did not say
     };
+    struct Branch {
+        QString name;
+        QString sha;  // empty for a new branch
+        QString repo; // as for a tag
+    };
     QList<Tag> tags;
+    QList<Branch> branches;
+    bool hasSeveralRepos = false;
+    bool hasFailed = false; // one of the pushes, or a part of it
 };
 
 PushOutput readPushOutput(const QStringList &texts)
@@ -81,17 +105,36 @@ PushOutput readPushOutput(const QStringList &texts)
     static const QRegularExpression to(u"^To\\s+(\\S+)\\s*$"_s);
     static const QRegularExpression newTag(
         u"^\\s*[*+]?\\s*\\[new tag\\]\\s+(\\S+)\\s+->\\s+(\\S+)"_s);
+    // "   1a2b3c4..5d6e7f8  HEAD -> main", " + 1a2b3c4...5d6e7f8 main -> main (forced update)" and
+    // " * [new branch]      cart -> cart".
+    static const QRegularExpression branch(
+        u"^[*+]?\\s*(?:[0-9a-f]{4,64}\\.{2,3}([0-9a-f]{4,64})|\\[new branch\\])\\s+\\S+\\s+->\\s+(\\S+)(?:\\s|$)"_s);
     PushOutput output;
     for (const QString &text : texts) {
         QString repo;
+        bool isFetch = false; // git fetch and git pull write the same lines, below "From"
         for (const QStringView line : QStringView(text).split(u'\n')) {
             const QString plain = line.trimmed().toString();
             if (const auto match = to.match(plain); match.hasMatch()) {
                 repo = repositoryFromRemote(match.captured(1));
+                isFetch = false;
                 if (output.repo.isEmpty())
                     output.repo = repo;
+                else if (output.repo != repo)
+                    output.hasSeveralRepos = true;
+            } else if (plain.startsWith("From "_L1)) {
+                isFetch = true;
+            } else if (plain.startsWith("! ["_L1) || plain.startsWith("error: failed to push"_L1)) {
+                output.hasFailed = true;
             } else if (const auto tag = newTag.match(plain); tag.hasMatch()) {
                 output.tags.append({tag.captured(2), repo});
+            } else if (const auto pushed = branch.match(plain); pushed.hasMatch() && !isFetch) {
+                QString name = pushed.captured(2);
+                if (name.startsWith("refs/heads/"_L1))
+                    name = name.sliced(11);
+                // Where the head of the output was cut off, a fetch still shows by its names.
+                if (!name.startsWith("origin/"_L1))
+                    output.branches.append({name, pushed.captured(1), repo});
             }
         }
     }
@@ -103,6 +146,18 @@ void add(QList<TagPush> &pushes, const TagPush &push)
     if (push.folder.isEmpty() && push.repo.isEmpty())
         return; // nobody knows where it went
     if (isTagName(push.name) && !pushes.contains(push) && pushes.size() < kMaxTags)
+        pushes.append(push);
+}
+
+// Once for each branch, at the newest of its commits.
+void add(QList<PushedBranch> &pushes, const PushedBranch &push)
+{
+    if ((push.folder.isEmpty() && push.repo.isEmpty()) || !isTagName(push.name))
+        return;
+    pushes.removeIf([&push](const PushedBranch &known) {
+        return known.folder == push.folder && known.repo == push.repo && known.name == push.name;
+    });
+    if (pushes.size() < kMaxBranches)
         pushes.append(push);
 }
 
@@ -118,7 +173,7 @@ QString namedFolder(const QString &path, const QString &base, const QString &cwd
 
 // git [-C folder]… push …, from words[at], which is git. `folder` is empty when it is not known.
 void readGitPush(const QStringList &words, qsizetype at, const QString &folder, const QString &cwd,
-                 const QStringList &output, QList<TagPush> &pushes)
+                 const QStringList &output, Pushes &pushes)
 {
     QString where = folder;
     qsizetype i = at + 1;
@@ -134,12 +189,20 @@ void readGitPush(const QStringList &words, qsizetype at, const QString &folder, 
     }
     if (i >= words.size() || words[i] != u"push")
         return;
+    static const QRegularExpression redirect(u"^[0-9]*[<>]+"_s);
     QStringList positional;
     bool deletes = false;
+    bool isQuiet = false;
     for (qsizetype j = i + 1; j < words.size(); ++j) {
         const QString &word = words[j];
-        if (word == u"--delete" || word == u"-d") {
+        // "2>" is what splitCommand() leaves of "2>&1".
+        if (const auto match = redirect.match(word); match.hasMatch()) {
+            if (match.capturedLength() == word.size())
+                ++j; // its file
+        } else if (word == u"--delete" || word == u"-d") {
             deletes = true;
+        } else if (word == u"-q" || word == u"--quiet") {
+            isQuiet = true;
         } else if (takesValue(word)) {
             ++j;
         } else if (!word.startsWith(u'-')) {
@@ -162,23 +225,39 @@ void readGitPush(const QStringList &words, qsizetype at, const QString &folder, 
     if (isOwn && where.isEmpty()) {
         // Only what git itself said of a tag tells its repository.
         for (const PushOutput::Tag &tag : said.tags)
-            add(pushes, {{}, tag.name, tag.repo});
+            add(pushes.tags, {{}, tag.name, tag.repo});
+        for (const PushOutput::Branch &branch : said.branches)
+            add(pushes.branches, {{}, branch.name, branch.repo, branch.sha});
         return;
     }
     if (!isOwn && repo.isEmpty())
         return;
     const auto push = [&](const QString &name) {
-        add(pushes, isOwn ? TagPush{where, name, {}} : TagPush{{}, name, repo});
+        add(pushes.tags, isOwn ? TagPush{where, name, {}} : TagPush{{}, name, repo});
+    };
+    const auto pushBranch = [&](const QString &name, const QString &sha) {
+        add(pushes.branches,
+            isOwn ? PushedBranch{where, name, {}, sha} : PushedBranch{{}, name, repo, sha});
     };
     for (qsizetype j = 1; j < positional.size(); ++j) {
         if (positional[j] == u"tag" && j + 1 < positional.size()) {
             push(positional[++j]);
         } else if (const QString name = tagOfRefspec(positional[j]); !name.isEmpty()) {
             push(name);
+        } else if (const QString branch = branchOfRefspec(positional[j]);
+                   isQuiet && !said.hasFailed && !branch.isEmpty()) {
+            pushBranch(branch, {}); // it writes nothing
         }
     }
     for (const PushOutput::Tag &tag : said.tags)
         push(tag.name);
+    for (const PushOutput::Branch &branch : said.branches) {
+        // Of several pushes in one call, each line says itself where it went.
+        if (said.hasSeveralRepos)
+            add(pushes.branches, {{}, branch.name, branch.repo, branch.sha});
+        else
+            pushBranch(branch.name, branch.sha);
+    }
 }
 
 // gh release create <tag> …, or glab's, from words[at].
@@ -244,9 +323,9 @@ bool looksLikeVersion(const QString &name)
     return version.match(name).hasMatch();
 }
 
-QList<TagPush> tagPushesOf(const ToolCall &call, const QString &cwd)
+Pushes pushesOf(const ToolCall &call, const QString &cwd)
 {
-    QList<TagPush> pushes;
+    Pushes pushes;
     if (call.command.isEmpty())
         return pushes;
     const QStringList output = call.responseTexts();
@@ -267,15 +346,17 @@ QList<TagPush> tagPushesOf(const ToolCall &call, const QString &cwd)
                 break;
             }
             if (name == u"gh" || name == u"glab") {
-                readRelease(words, i, folder, output, pushes);
+                readRelease(words, i, folder, output, pushes.tags);
                 break;
             }
             if (!isPrefix(words[i]))
                 break;
         }
     }
-    if (cwd.isEmpty())
-        pushes.removeIf([](const TagPush &push) { return push.repo.isEmpty(); });
+    if (cwd.isEmpty()) {
+        pushes.tags.removeIf([](const TagPush &push) { return push.repo.isEmpty(); });
+        pushes.branches.removeIf([](const PushedBranch &push) { return push.repo.isEmpty(); });
+    }
     return pushes;
 }
 

@@ -10,6 +10,7 @@ using namespace highraven;
 using namespace Qt::StringLiterals;
 
 Q_DECLARE_METATYPE(QList<TagPush>)
+Q_DECLARE_METATYPE(QList<PushedBranch>)
 
 namespace
 {
@@ -42,6 +43,8 @@ class PushedTagsTest : public QObject
 private slots:
     void findsPushes_data();
     void findsPushes();
+    void findsBranches_data();
+    void findsBranches();
     void knowsVersions_data();
     void knowsVersions();
     void needsAFolder();
@@ -72,6 +75,8 @@ void PushedTagsTest::findsPushes_data()
     row("below a folder", u"git push origin cli/v0.3.1"_s, {here(u"cli/v0.3.1"_s)});
     row("two", u"git push --atomic origin v1.0.0 v1.0.1"_s, {here(u"v1.0.0"_s), here(u"v1.0.1"_s)});
     row("--follow-tags, from the output", u"git push --follow-tags"_s, {here(u"v1.7.0"_s)}, newTag);
+    row("with its errors in the output", u"git push --follow-tags 2>&1 | tail -2"_s,
+        {here(u"v1.7.0"_s)}, newTag);
     row("a branch", u"git push -u origin worktree-release-1.7.0"_s, {});
     row("a branch named like a version, by refs/heads", u"git push origin refs/heads/v2"_s, {});
     row("a deletion", u"git push origin --delete v1.7.0"_s, {});
@@ -136,7 +141,79 @@ void PushedTagsTest::findsPushes()
     // gh writes the address to stdout, git its report to stderr.
     const bool isGit = command.contains("git "_L1);
     const ToolCall call = isGit ? shell(command, {}, output) : shell(command, output);
-    QCOMPARE(tagPushesOf(call, kFolder), pushes);
+    QCOMPARE(pushesOf(call, kFolder).tags, pushes);
+}
+
+void PushedTagsTest::findsBranches_data()
+{
+    QTest::addColumn<QString>("command");
+    QTest::addColumn<QString>("output");
+    QTest::addColumn<QList<PushedBranch>>("pushes");
+    using Branches = QList<PushedBranch>;
+    const auto row = [](const char *name, const QString &command, const QString &output,
+                        const Branches &pushes) {
+        QTest::newRow(name) << command << output << pushes;
+    };
+    const auto here = [](const QString &name, const QString &sha = {}) {
+        return PushedBranch{kFolder, name, {}, sha};
+    };
+    const QString to = u"To github.com:example/shop.git\n"_s;
+    const QString toMain = u"   ac21948..99d072e  HEAD -> main\n"_s;
+
+    row("after a merge on this computer",
+        u"git merge --no-ff cart -m x && git push origin HEAD:main"_s, to + toMain,
+        {here(u"main"_s, u"99d072e"_s)});
+    row("cut from the output", u"git push 2>&1 | tail -1"_s, toMain,
+        {here(u"main"_s, u"99d072e"_s)});
+    row("a new branch", u"git push -u origin cart"_s,
+        to + u" * [new branch]      cart -> cart\nbranch 'cart' set up to track 'origin/cart'.\n"_s,
+        {here(u"cart"_s)});
+    row("forced", u"git push -f"_s, to + u" + ac21948...99d072e cart -> cart (forced update)\n"_s,
+        {here(u"cart"_s, u"99d072e"_s)});
+    row("with a tag", u"git push origin main v1.0.0"_s,
+        to + u"   ac21948..99d072e  main -> main\n * [new tag]         v1.0.0 -> v1.0.0\n"_s,
+        {here(u"main"_s, u"99d072e"_s)});
+    row("twice", u"git push; git commit -m x; git push"_s,
+        to + toMain + to + u"   99d072e..1234567  main -> main\n"_s,
+        {here(u"main"_s, u"1234567"_s)});
+    row("nothing to push", u"git push"_s, u"Everything up-to-date\n"_s, {});
+    row("refused", u"git push origin main || true"_s,
+        to +
+            u" ! [rejected]        main -> main (fetch first)\nerror: failed to push some refs\n"_s,
+        {});
+    row("what a pull before it wrote", u"git pull --ff-only; git push origin cart"_s,
+        u"From github.com:example/shop\n   1111111..2222222  main       -> origin/main\n"_s + to +
+            u"   3333333..4444444  cart -> cart\n"_s,
+        {here(u"cart"_s, u"4444444"_s)});
+    row("the end of a pull", u"git pull | tail -1; git push -q origin HEAD"_s,
+        u"   1111111..2222222  main       -> origin/main\n"_s, {});
+    row("only a fetch", u"git fetch origin main:main"_s,
+        u"From github.com:example/shop\n   1111111..2222222  main -> main\n"_s, {});
+    row("quiet", u"git push -q origin HEAD:main"_s, {}, {here(u"main"_s)});
+    row("quiet, by refs/heads", u"git push --quiet origin +cart:refs/heads/main"_s, {},
+        {here(u"main"_s)});
+    row("quiet, of a tag", u"git push -q origin v1.0.0 refs/tags/nightly"_s, {}, {});
+    row("quiet, of a branch without its name", u"git push -q origin HEAD"_s, {}, {});
+    row("quiet, with its output in a file", u"git push -q origin main > push.log"_s, {},
+        {here(u"main"_s)});
+    row("quiet and refused", u"git push -q origin main || true"_s,
+        u"error: failed to push some refs to 'github.com:example/shop.git'\n"_s, {});
+    row("a deletion", u"git push origin --delete cart"_s, to + u" - [deleted]         cart\n"_s,
+        {});
+    row("two repositories", u"git push; git -C ../other push"_s,
+        to + toMain + u"To github.com:example/other.git\n   3333333..4444444  main -> main\n"_s,
+        {{{}, u"main"_s, kShop, u"99d072e"_s},
+         {{}, u"main"_s, u"github.com/example/other"_s, u"4444444"_s}});
+    row("a folder that is not known", u"cd $R && git push"_s, to + toMain,
+        {{{}, u"main"_s, kShop, u"99d072e"_s}});
+    row("no push", u"cat push.log"_s, to + toMain, {});
+}
+
+void PushedTagsTest::findsBranches()
+{
+    QFETCH(QString, command);
+    QFETCH(QString, output);
+    QTEST(pushesOf(shell(command, {}, output), kFolder).branches, "pushes");
 }
 
 void PushedTagsTest::knowsVersions_data()
@@ -163,10 +240,11 @@ void PushedTagsTest::knowsVersions()
 
 void PushedTagsTest::needsAFolder()
 {
-    QVERIFY(tagPushesOf(shell(u"git push origin v1.0.0"_s), {}).isEmpty());
-    QCOMPARE(tagPushesOf(shell(u"gh release create v1.0.0"_s,
-                               u"https://github.com/example/shop/releases/tag/v1.0.0"_s),
-                         {}),
+    QVERIFY(pushesOf(shell(u"git push origin v1.0.0"_s), {}).tags.isEmpty());
+    QCOMPARE(pushesOf(shell(u"gh release create v1.0.0"_s,
+                            u"https://github.com/example/shop/releases/tag/v1.0.0"_s),
+                      {})
+                 .tags,
              (QList<TagPush>{at(kShop, u"v1.0.0"_s)}));
 }
 
@@ -176,10 +254,12 @@ void PushedTagsTest::staysOnTheServerOfTheSession()
     const QString cwd = u"//server.invalid/share/shop"_s;
     const QString near = resolvedPath(u"//Server.invalid/share/other"_s, cwd);
     QCOMPARE(
-        tagPushesOf(shell(u"cd //Server.invalid/share/other && git push origin v1.0.0"_s), cwd),
+        pushesOf(shell(u"cd //Server.invalid/share/other && git push origin v1.0.0"_s), cwd).tags,
         (QList<TagPush>{here(u"v1.0.0"_s, near)}));
-    QVERIFY(tagPushesOf(shell(u"cd //another.invalid/share && git push origin v1.0.0"_s), cwd)
-                .isEmpty());
+    const Pushes elsewhere =
+        pushesOf(shell(u"cd //another.invalid/share && git push -q origin v1.0.0 main"_s), cwd);
+    QVERIFY(elsewhere.tags.isEmpty());
+    QVERIFY(elsewhere.branches.isEmpty());
 }
 
 QTEST_GUILESS_MAIN(PushedTagsTest)

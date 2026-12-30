@@ -91,7 +91,11 @@ void SessionTest::sessionsGoBothWays()
                   "number":4,"linked_at":"2026-12-18T10:22:00.000Z"}],
         "tags":[{"repo":"github.com/example/shop","name":"v1.2.0",
                  "linked_at":"2026-12-18T10:23:00.000Z"}],
-        "forge":[{"dir":".","repo":"github.com/example/shop","pulls":[
+        "pushes":[{"repo":"github.com/example/shop","branch":"main","sha":"0123abc",
+                   "pushed_at":"2026-12-18T10:22:30.000Z"}],
+        "forge":[{"dir":".","repo":"github.com/example/shop",
+                  "pushed":{"repo":"github.com/example/shop","branch":"main","sha":"0123abc",
+                            "pushed_at":"2026-12-18T10:22:30.000Z"},"pulls":[
                   {"number":5,"state":"open"},
                   {"number":4,"state":"merged","merged_at":"2026-12-18T10:23:30.000Z",
                    "merge_seen_at":"2026-12-18T10:24:00.000Z"},

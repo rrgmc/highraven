@@ -18,7 +18,7 @@ public enum NoticeText {
     /// Those with a heading.
     public static let kinds = [
         "needs_input", "may_need_input", "error", "stuck", "ci_failed", "pr_merged", "pr_blocked", "ready_to_merge",
-        "all_merged", "not_landed", "turn_finished",
+        "all_merged", "tag_passed", "pushed", "not_landed", "turn_finished",
     ]
 
     /// Empty for a kind that this version does not know. `reason` is what the session waits for.
@@ -33,6 +33,8 @@ public enum NoticeText {
         case "pr_blocked": "PR blocked"
         case "ready_to_merge": "Ready to merge"
         case "all_merged": "All merged"
+        case "tag_passed": "Tag passed"
+        case "pushed": "Pushed"
         case "not_landed": "Not landed"
         case "turn_finished": "Turn finished"
         default: ""
@@ -101,9 +103,11 @@ public enum ProjectSign {
     }
 }
 
-/// Whether the notice is about its pull requests, and not about the session's own work.
+/// Whether the notice is about its pull requests, tags and pushes, and not about the session's own work.
 public func isAboutPulls(_ kind: String) -> Bool {
-    ["ci_failed", "pr_merged", "pr_blocked", "ready_to_merge", "all_merged", "not_landed"].contains(kind)
+    [
+        "ci_failed", "pr_merged", "pr_blocked", "ready_to_merge", "all_merged", "tag_passed", "pushed", "not_landed",
+    ].contains(kind)
 }
 
 /// Whether two notices of one session are about the same matter, so that the newer one makes the other old.

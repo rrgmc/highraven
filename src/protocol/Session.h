@@ -141,9 +141,10 @@ struct Session {
     Time progressAt{};
     Time progressResumedAt{}; // the same of its reports
 
-    QList<Repo> repos;     // most recently touched first
-    QList<PullLink> pulls; // most recently linked first
-    QList<TagLink> tags;   // most recently pushed first
+    QList<Repo> repos;        // most recently touched first
+    QList<PullLink> pulls;    // most recently linked first
+    QList<TagLink> tags;      // most recently pushed first
+    QList<BranchPush> pushes; // the same of branches
     std::optional<Tokens> tokens;
     std::optional<ContextCache> cache; // as of its last turn's end
     OpenLinks open;

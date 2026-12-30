@@ -8,6 +8,10 @@ public enum WorkKind: String, Sendable {
     case notLanded = "not_landed"
     /// It stopped, every pull request is merged, and nothing is left open.
     case merged
+    /// It stopped, and every check of the tag that it pushed last passed.
+    case tagPassed = "tag_passed"
+    /// It stopped, and pushed to the default branch without a pull request.
+    case pushed
     case unknown
 }
 
@@ -28,20 +32,23 @@ public struct WorkStatus: Hashable, Sendable {
     public var reason: WorkReason
     /// The address of the pull request that it is about.
     public var pull: String
-    /// For `WorkKind.notLanded`.
+    /// For `WorkKind.notLanded` and `WorkKind.pushed`.
     public var branch: String
     /// The session stopped a while ago and left it so. Until then it may still see to it.
     public var isLeft: Bool
+    /// For `WorkKind.tagPassed`.
+    public var tag: String
 
     public init(
         _ kind: WorkKind = .unknown, _ reason: WorkReason = .notSaid, pull: String = "", branch: String = "",
-        isLeft: Bool = false
+        isLeft: Bool = false, tag: String = ""
     ) {
         self.kind = kind
         self.reason = reason
         self.pull = pull
         self.branch = branch
         self.isLeft = isLeft
+        self.tag = tag
     }
 
     public init(json: JSONObject) {
@@ -50,6 +57,7 @@ public struct WorkStatus: Hashable, Sendable {
         pull = json.text("pull")
         branch = json.text("branch")
         isLeft = json.flag("left")
+        tag = json.text("tag")
     }
 
     public var json: JSONObject {
@@ -58,6 +66,7 @@ public struct WorkStatus: Hashable, Sendable {
         json.say("pull", pull)
         json.say("branch", branch)
         json.say("left", isLeft)
+        json.say("tag", tag)
         return json
     }
 }

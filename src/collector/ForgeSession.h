@@ -18,6 +18,7 @@ struct ForgeSession {
         QString branch;
         QString headSha; // a whole hash in lower case, or empty
         int entry = 0;   // of the ForgeConfig
+        Time pushedAt{}; // when the session last pushed a branch of the repository
     };
     struct Link { // one of Session::pulls, or the one that the session waits on
         ForgeTables::PullKey pull;
@@ -56,7 +57,8 @@ struct ForgeSession {
     QString id;
     QList<Line> lines;
     QList<Link> links;
-    QList<Tag> tags; // the newest first
+    QList<Tag> tags;          // the newest first
+    QList<BranchPush> pushes; // the same, with the repository as ForgeTables has it
     std::optional<Link> namedWait;
     bool isWaiting = false; // on CI
     Time waitSince{};

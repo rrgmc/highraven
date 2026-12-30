@@ -133,7 +133,7 @@ private fun SymbolAlone(spoken: String, tone: Tone, shape: DotShape, form: Badge
     isBroken = form == BadgeForm.Broken,
 )
 
-/** Possibly stuck, failing checks, ready to merge, merged, stale and archived. */
+/** Possibly stuck, failing checks, ready to merge, how it landed, stale and archived. */
 @Composable
 internal fun AttentionBadges(session: Session) {
     if (session.isStuck) Badge(stringResource(R.string.tag_stuck), if (session.isLeftOut) Tone.Neutral else Tone.Attention)
@@ -145,6 +145,8 @@ internal fun AttentionBadges(session: Session) {
     when (session.workBadge) {
         WorkKind.ReadyToMerge -> Badge(stringResource(R.string.tag_ready_to_merge), Tone.Good)
         WorkKind.Merged -> Badge(stringResource(R.string.tag_merged), Tone.Merged)
+        WorkKind.TagPassed -> Badge(stringResource(R.string.tag_passed, Texts.shortRef(session.work?.tag.orEmpty())), Tone.Good)
+        WorkKind.Pushed -> Badge(stringResource(R.string.tag_pushed, Texts.shortRef(session.work?.branch.orEmpty())), Tone.Merged)
         else -> Unit
     }
     if (session.isStale) Badge(stringResource(R.string.tag_stale), Tone.Neutral)

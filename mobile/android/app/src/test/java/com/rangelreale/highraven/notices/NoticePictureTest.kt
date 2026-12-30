@@ -44,7 +44,7 @@ class NoticePictureTest {
     fun showsTheStatus() {
         val kinds = listOf(
             "needs_input", "may_need_input", "stuck", "error", "ci_failed", "pr_blocked", "ready_to_merge", "turn_finished", "pr_merged",
-            "all_merged", "not_landed", "from_the_future",
+            "all_merged", "tag_passed", "pushed", "not_landed", "from_the_future",
         )
         val drawn = kinds.map { pictures.draw(failed.copy(kind = it), PillLooks()) }
         // Only the badge differs, at the lower right, and each has its own.

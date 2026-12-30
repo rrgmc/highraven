@@ -81,16 +81,24 @@ QList<RepoStatus> repoStatuses(const ForgeSession &session, const ForgeTables &t
             if (status.status.isEmpty())
                 status.status = commit->status;
         }
-        for (const ForgeSession::Tag &tag : session.tags) {
-            const bool isHere =
-                tag.tag.first == line.repo &&
-                std::ranges::none_of(session.lines.first(i),
-                                     [&tag](const auto &one) { return one.repo == tag.tag.first; });
-            if (isHere)
-                status.tags.append(tagStatusOf(tag, tables));
+        const bool isFirst = std::ranges::none_of(
+            session.lines.first(i), [&line](const auto &one) { return one.repo == line.repo; });
+        if (isFirst) {
+            for (const ForgeSession::Tag &tag : session.tags) {
+                if (tag.tag.first == line.repo)
+                    status.tags.append(tagStatusOf(tag, tables));
+            }
+            const QString main = tables.repositories.value(line.repo).defaultBranch;
+            const auto push = std::ranges::find_if(session.pushes, [&](const BranchPush &one) {
+                return one.repo == line.repo && one.branch == main;
+            });
+            if (push != session.pushes.end()) {
+                status.pushed = *push;
+                status.pushed->repo = line.name;
+            }
         }
         if (!status.status.isEmpty() || !status.pulls.isEmpty() || status.commit ||
-            !status.tags.isEmpty())
+            !status.tags.isEmpty() || status.pushed)
             all.append(status);
     }
 

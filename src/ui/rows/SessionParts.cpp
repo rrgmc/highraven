@@ -1303,6 +1303,19 @@ std::vector<SessionParts::Tag> SessionParts::tagsOf(const Session &session)
     return tags;
 }
 
+namespace
+{
+
+// A tag or a branch as a badge has it: "v1.2.0" of "cli/v1.2.0", and never long.
+QString shortRef(const QString &name)
+{
+    constexpr qsizetype kMost = 20;
+    const QString last = name.section(u'/', -1);
+    return last.size() <= kMost ? last : last.first(kMost - 1) + u'…';
+}
+
+} // namespace
+
 std::optional<SessionParts::Tag> SessionParts::workTag(const Session &session)
 {
     const auto work = workBadge(session);
@@ -1310,6 +1323,15 @@ std::optional<SessionParts::Tag> SessionParts::workTag(const Session &session)
         return std::nullopt;
     if (*work == WorkStatus::Kind::ReadyToMerge)
         return Tag{tr("ready to merge"), rowcolors::good, troubleText(*session.work), false};
+    if (*work == WorkStatus::Kind::TagPassed)
+        return Tag{tr("%1 passed").arg(shortRef(session.work->tag)), rowcolors::good,
+                   tr("Every check of the tag %1 passed.").arg(session.work->tag), false};
+    if (*work == WorkStatus::Kind::Pushed)
+        return Tag{tr("pushed to %1").arg(shortRef(session.work->branch)), rowcolors::merged,
+                   tr("Its work was pushed to %1, the default branch, and no pull request of it is "
+                      "open.")
+                       .arg(session.work->branch),
+                   false};
     return Tag{tr("merged"), rowcolors::merged,
                tr("Its work is merged, and no pull request of it is open."), false};
 }
@@ -1507,6 +1529,8 @@ QString SessionParts::troubleText(const WorkStatus &work)
                    ? tr("%1 has work that is not pushed.").arg(work.branch)
                    : tr("%1 has work that no pull request has.").arg(work.branch);
     case Kind::Merged:
+    case Kind::TagPassed:
+    case Kind::Pushed:
     case Kind::Unknown:
         break;
     }

@@ -76,7 +76,7 @@ object Texts {
 
     /** What its work waits for: "#8: conflict", "cart: not pushed". Empty when its name says it all. */
     fun reason(work: WorkStatus): String {
-        val what = if (work.pull.isEmpty()) work.branch else pullNumber(work.pull)
+        val what = if (work.pull.isEmpty()) work.tag.ifEmpty { work.branch } else pullNumber(work.pull)
         val why = when (work.reason) {
             WorkReason.None -> ""
             WorkReason.ChecksFailed -> "a check failed"
@@ -86,6 +86,12 @@ object Texts {
             WorkReason.NotPushed -> "not pushed"
         }
         return listOf(what, why).filter { it.isNotEmpty() }.joinToString(": ")
+    }
+
+    /** A tag or a branch as a badge has it: "v1.2.0" of "cli/v1.2.0", and never long. */
+    fun shortRef(name: String): String {
+        val last = name.substringAfterLast('/')
+        return if (last.length <= 20) last else last.take(19) + "…"
     }
 
     /** What goes on in the background: "2 subagents, waits on CI". Empty when nothing does. */

@@ -386,6 +386,15 @@ extension WindowTests {
             #expect(try await !said(session, listLook(hidingAll)).contains("Merged"))
         }
 
+        @Test func oneWhoseTagPassedOrThatPushedSaysSo() async throws {
+            var session = try session("claude:start")
+            session.work = WorkStatus(.tagPassed, isLeft: true, tag: "cli/v1.4.0")
+            let tagged = try await said(session, listLook(hidingAll))
+            #expect(tagged.contains("Finished") && tagged.contains("v1.4.0 passed"), "\(tagged)")
+            session.work = WorkStatus(.pushed, branch: "main", isLeft: true)
+            #expect(try await said(session, listLook(hidingAll)).contains("Pushed to main"))
+        }
+
         @Test func oneThatIsSetAsideSaysSo() async throws {
             var aside = try session("claude:search")
             aside.status = SessionStatus(.setAside)
