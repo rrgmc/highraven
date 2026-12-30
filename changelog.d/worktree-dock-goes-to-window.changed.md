@@ -1,0 +1,1 @@
+- On macOS a click on the Dock icon and Cmd+Tab go to the desktop that the main window is on, as for other apps. The icon in the menu bar, the hotkey and notifications still bring the window to the desktop you are on.
