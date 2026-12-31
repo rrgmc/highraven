@@ -447,13 +447,15 @@ Sharing the code itself was considered. A C++ library without Qt, or one in Kotl
 - **The local network on Android:** the app says why before it asks, since the [system's question](platforms.md#android) speaks of nearby devices only. Before each connection it looks whether it has the permission: without it, connecting fails like a collector that is off.
 - A refused permission is explained, with a button to the system's settings. After a refusal for good neither system shows its question again, so that is the only way. On an iPad the button [did not open the app's own page](platforms.md#ios), so the text names the way there: Settings > Privacy & Security > Local Network.
 - The collector offers TLS 1.2 only [on some systems](platforms.md#tls), so the apps must accept it.
-- Both apps follow the system's light or dark look and text size, and work with TalkBack and VoiceOver. The Android app can have [a text size of its own](#text-size).
+- Both apps follow the system's light or dark look and text size, and work with TalkBack and VoiceOver. Each can have [a text size of its own](#text-size).
 
 ### Text size
 
-Large text leaves room for few sessions, so on Android **Collectors > Text size** sets a size for this app alone, from 80% to 150%. By default it is the system's, which the choice names. A size that was chosen stays the same when the system's changes. `textsize.json` keeps it on the device.
+Large text leaves room for few sessions, so **Collectors > Text size** sets a size for this app alone. By default it is the system's, which the choice names. A size that was chosen stays the same when the system's changes.
 
-It is set in the configuration of the activity (`MainActivity.attachBaseContext`), so a change makes the activity again. A size set in Compose would not reach the menus and dialogs, which have windows of their own. Notifications keep the system's size, as the system draws them.
+- **On Android** the sizes go from 80% to 150%, and `textsize.json` keeps the choice on the device. It is set in the configuration of the activity (`MainActivity.attachBaseContext`), so a change makes the activity again. A size set in Compose would not reach the menus and dialogs, which have windows of their own.
+- **On iOS** they are eight of the system's own sizes, with the percentages of the Control Center, from 80% to 160%. `settings.json` keeps the choice on the device. It is set for the whole scene (`UIWindowScene.traitOverrides`, in `TextSizePicker.swift`), as SwiftUI's `dynamicTypeSize` would not reach the sheets.
+- Notifications keep the system's size, as the system draws them.
 
 ## Steps
 
