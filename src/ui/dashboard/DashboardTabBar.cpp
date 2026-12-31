@@ -3,12 +3,12 @@
 // Copyright (c) 2026 Rangel Reale, MIT license: licenses/mirante-core.txt
 #include "ui/dashboard/DashboardTabBar.h"
 
+#include "dialogs/ColorDot.h"
 #include "dialogs/PlainText.h"
 #include "platform/gui/Desktop.h"
 #include "ui/dashboard/Dashboard.h"
 #include "ui/layout/DragMime.h"
 #include "ui/layout/DropOverlay.h"
-#include "ui/style/Icons.h"
 
 #include <QContextMenuEvent>
 #include <QHoverEvent>

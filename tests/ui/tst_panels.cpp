@@ -8,6 +8,7 @@
 
 #include <QDateTime>
 #include <QLabel>
+#include <QMap>
 #include <QTest>
 #include <QTimeZone>
 
@@ -61,6 +62,7 @@ private slots:
 
     void unknownKeepsItsSettings()
     {
+        QGuiApplication::setApplicationDisplayName("High Raven"); // as the app does
         const PanelRegistry registry;
         const PanelType &type = registry.type("gamma");
         QCOMPARE(&type, &registry.type("gamma"));
@@ -73,7 +75,9 @@ private slots:
         QCOMPARE(widget->settings(), settings);
         auto *text = widget->findChild<QLabel *>("messageText");
         QVERIFY(text);
-        QVERIFY(text->text().contains("gamma"));
+        QVERIFY2(
+            text->text().contains("This version of High Raven has no panel of the type \"gamma\"."),
+            qPrintable(text->text()));
     }
 
     // The IDs are in the saved dashboards, so they never change.
@@ -81,13 +85,21 @@ private slots:
     {
         const testing::RealPanels panels;
         QStringList ids;
+        QMap<QString, int> hues; // of the colors in the headers, which users know them by
         for (const PanelType *type : panels.registry.types()) {
+            hues[type->id()] = type->hue();
             ids << type->id();
             QVERIFY(!type->name().isEmpty());
             QVERIFY(!type->icon().isNull());
         }
         QCOMPARE(ids, (QStringList{"sessions", "counts", "details", "activity", "notifications",
                                    "hours", "usage", "computers"}));
+        QCOMPARE(hues["sessions"], 215);
+        QCOMPARE(hues["activity"], 270);
+        QCOMPARE(hues["notifications"], 35);
+        QCOMPARE(hues["hours"], 185);
+        for (const char *other : {"counts", "details", "usage", "computers"})
+            QCOMPARE(hues[other], int(qHash(QString(other), 0) % 12) * 30);
     }
 
     // Two Hours panels side by side count the same day, each as it says. What each setting counts

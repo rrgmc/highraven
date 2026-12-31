@@ -10,6 +10,8 @@
 namespace highraven
 {
 
+class DashboardRules;
+
 // One dashboard, as its file holds it (docs/design.md, "Storage"). Whether its tab is open, and
 // where its window is, are not part of it: see UiState.
 struct Dashboard {
@@ -33,10 +35,11 @@ QJsonObject dashboardToJson(const Dashboard &dashboard);
 
 // Gives nothing, and says why in `error`, when it is not a dashboard, or when a newer version made
 // it in a way that this one could damage. Panels with no ID, or with that of another panel, get new
-// ones.
-std::optional<Dashboard> dashboardFromJson(const QByteArray &json, QString *error = nullptr);
+// ones. The rules convert what an earlier version wrote.
+std::optional<Dashboard> dashboardFromJson(const QByteArray &json, const DashboardRules &rules,
+                                           QString *error = nullptr);
 
 // The same dashboard with new IDs for it and for every panel, as importing makes it.
-Dashboard withNewIds(Dashboard dashboard);
+Dashboard withNewIds(Dashboard dashboard, const DashboardRules &rules);
 
 } // namespace highraven

@@ -24,9 +24,9 @@ public:
     explicit CellFrame(QWidget *parent = nullptr);
     ~CellFrame() override;
 
-    // The pill of the panel's type. known is false for a type this version does not know. An empty
-    // name hides the pill, as in an empty cell.
-    void setType(const QString &typeId, const QString &name, const QIcon &icon, bool known = true);
+    // The pill of the panel's type, in a color of this hue, from 0 to 359. It is gray without one,
+    // for a type this version does not know. An empty name hides the pill, as in an empty cell.
+    void setType(const QString &name, const QIcon &icon, std::optional<int> hue);
     // The text after the pill, cut when there is no room. The tooltip holds it whole. A name the
     // user gave the panel is named: it stands in the pill, in place of that of the type.
     void setTitle(const QString &text, bool named = false);

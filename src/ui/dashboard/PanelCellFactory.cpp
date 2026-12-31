@@ -1,8 +1,8 @@
 #include "ui/dashboard/PanelCellFactory.h"
 
+#include "ui/dashboard/DashboardDisplay.h"
 #include "ui/dashboard/DashboardStore.h"
 #include "ui/dashboard/PanelTypeList.h"
-#include "ui/data/CollectorData.h"
 #include "ui/layout/CellFrame.h"
 #include "ui/panels/PanelRegistry.h"
 #include "ui/style/Icons.h"
@@ -20,9 +20,13 @@ namespace highraven
 {
 
 PanelCellFactory::PanelCellFactory(DashboardStore &store, const PanelRegistry &registry,
-                                   const CollectorData *data, const QString &dashboard,
+                                   const DashboardDisplay &display, const QString &dashboard,
                                    QObject *parent)
-    : QObject(parent), m_store(store), m_registry(registry), m_data(data), m_dashboard(dashboard)
+    : QObject(parent),
+      m_store(store),
+      m_registry(registry),
+      m_display(display),
+      m_dashboard(dashboard)
 {
 }
 
@@ -35,7 +39,8 @@ QWidget *PanelCellFactory::createCell(const std::optional<Panel> &panel, QWidget
     }
 
     const PanelType &type = m_registry.type(panel->type);
-    frame->setType(type.id(), type.name(), type.icon(), m_registry.contains(panel->type));
+    frame->setType(type.name(), type.icon(),
+                   m_registry.contains(panel->type) ? std::optional(type.hue()) : std::nullopt);
     PanelWidget *widget = type.createWidget(frame);
     widget->setSettings(panel->settings);
     setFilters(widget);
@@ -72,15 +77,13 @@ QWidget *PanelCellFactory::createCell(const std::optional<Panel> &panel, QWidget
         if (id == m_dashboard)
             setFilters(widget);
     });
-    if (m_data) {
-        connect(m_data, &CollectorData::quickFilterChanged, widget,
-                [this, widget] { setFilters(widget); });
-        const auto showAgain = [this, frame, widget] {
-            showHeader(frame, widget->look() && widget->look()->hidesHeader);
-        };
-        connect(m_data, &CollectorData::hidesTitleBarsChanged, widget, showAgain);
-        connect(m_data, &CollectorData::showsHiddenTitleBarsChanged, widget, showAgain);
-    }
+    connect(&m_display, &DashboardDisplay::quickFilterChanged, widget,
+            [this, widget] { setFilters(widget); });
+    const auto showAgain = [this, frame, widget] {
+        showHeader(frame, widget->look() && widget->look()->hidesHeader);
+    };
+    connect(&m_display, &DashboardDisplay::hidesTitleBarsChanged, widget, showAgain);
+    connect(&m_display, &DashboardDisplay::showsHiddenTitleBarsChanged, widget, showAgain);
     connect(widget, &PanelWidget::countsChanged, frame, [frame, widget] {
         frame->setCounts(widget->counts());
         frame->setItemCount(widget->itemCount());
@@ -122,8 +125,7 @@ void PanelCellFactory::tellPanels()
 void PanelCellFactory::setFilters(PanelWidget *widget) const
 {
     const Dashboard *dashboard = m_store.find(m_dashboard);
-    widget->setOuterFilters(dashboard ? dashboard->filter : QJsonObject(),
-                            m_data ? m_data->quickFilter().toJson() : QJsonObject());
+    widget->setOuterFilters(dashboard ? dashboard->filter : QJsonObject(), m_display.quickFilter());
 }
 
 // The header has the title in place of the type, when there is one.
@@ -138,8 +140,8 @@ void PanelCellFactory::showLook(CellFrame *frame, PanelWidget *widget, const Pan
 
 void PanelCellFactory::showHeader(CellFrame *frame, bool isHidden) const
 {
-    frame->setHeaderShownInEditMode(!m_data || m_data->showsHiddenTitleBars());
-    frame->setHeaderHidden(isHidden || (m_data && m_data->hidesTitleBars()));
+    frame->setHeaderShownInEditMode(m_display.showsHiddenTitleBars());
+    frame->setHeaderHidden(isHidden || m_display.hidesTitleBars());
 }
 
 // While editing, the list of panel types. While locked, only a way to start editing.

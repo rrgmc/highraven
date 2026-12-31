@@ -4,6 +4,7 @@
 #include "ui/MainWindow.h"
 #include "ui/dashboard/Dashboard.h"
 #include "ui/dashboard/DashboardStore.h"
+#include "ui/dashboard/SessionDashboardRules.h"
 #include "ui/data/PanelSettings.h"
 #include "ui/panels/ActivityPanel.h"
 #include "ui/panels/SessionCountsPanel.h"
@@ -258,7 +259,7 @@ private slots:
         Dashboard original;
         original.layout = split({cell("a", "sessions", {}), cell("b", "counts", from("a")),
                                  cell("c", "activity", from("gone"))});
-        const Dashboard copy = withNewIds(original);
+        const Dashboard copy = withNewIds(original, sessionDashboardRules());
         const auto at = [&copy](std::size_t place) { return *copy.layout.children[place].panel; };
         QVERIFY(at(0).id != QStringLiteral("a"));
         QCOMPARE(at(1).settings.value("filter_from").toString(), at(0).id);

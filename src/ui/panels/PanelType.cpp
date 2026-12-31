@@ -2,6 +2,8 @@
 
 #include "ui/panels/PanelDialog.h"
 
+#include <QHash>
+
 namespace highraven
 {
 
@@ -18,6 +20,11 @@ void PanelWidget::changeLook(const PanelLook &look)
         return;
     m_look = look;
     emit lookChanged(look);
+}
+
+int PanelType::hue() const
+{
+    return int(qHash(id(), 0) % 12) * 30;
 }
 
 QStringList toldApart(const QStringList &names)

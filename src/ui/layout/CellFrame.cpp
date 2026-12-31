@@ -243,9 +243,9 @@ CellFrame::~CellFrame()
     delete d->body.data();
 }
 
-void CellFrame::setType(const QString &typeId, const QString &name, const QIcon &icon, bool known)
+void CellFrame::setType(const QString &name, const QIcon &icon, std::optional<int> hue)
 {
-    d->type->setFill(known ? HeaderPill::Fill::Type : HeaderPill::Fill::Neutral, typeId);
+    d->type->setFill(hue ? HeaderPill::Fill::Type : HeaderPill::Fill::Neutral, hue.value_or(0));
     d->type->setIcon(icon);
     d->typeName = name;
     showTitle();

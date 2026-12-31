@@ -32,7 +32,7 @@ The order of work for the first version of [the design](design.md). Tick a miles
 | [x] | [M25 Attention and ongoing sessions](#m25-attention-and-ongoing-sessions) | M15, M19, M20; M12 (V3, V4) for the phones |
 | [x] | [M26 Seen and unseen](#m26-seen-and-unseen) | M15, M25; M12 (V3, V4) for the phones |
 | [ ] | [M27 A session list under an icon](#m27-a-session-list-under-an-icon) | M7, M23; only the probe, not decided |
-| [ ] | [M28 The dashboard as a library](#m28-the-dashboard-as-a-library) | M5, M6; not decided |
+| [ ] | [M28 The dashboard as a library](#m28-the-dashboard-as-a-library) | M5, M6 |
 
 No milestone is tested on a Linux desktop ([decision](design.md#decisions)): there, code only has to build. The headless collector is tested on Linux, in a container.
 
@@ -1035,7 +1035,7 @@ Done when a click on the icon shows what needs me while another app is in front,
 
 ## M28 The dashboard as a library
 
-**Not decided:** nothing is built. What follows is how it would be, from a reading of the code on 2026-12-31.
+On 2026-12-31 the user decided to build all four steps. The plan comes from a reading of the code on that day.
 
 The dashboards of High Raven could serve other apps: the layout, its editor, the interface of a panel and the files. Another app would bring its own panels and data. Mirante was meant to be that, with modules that filled places in one app. Here it is the other way round: each app owns its `main`, its data, its settings and its windows, and calls the library.
 
@@ -1048,8 +1048,8 @@ Users see no difference, and saved dashboards stay as they are.
 | Library | Has | May use |
 |---|---|---|
 | `highraven_look` (`src/look`) | the general widgets of `src/dialogs`: `AppStyle`, `Card`, `ColorChooser`, `ColorDot`, `Colors`, `FrameColor`, `PaintedIconEngine`, `PlainText`, `SwitchBox`, `TabList`, `TabWheel`; and `MessageView` and `PopupFrame` of `src/ui/style` | Qt |
-| `highraven_dashboard` (`src/dashboard`) | all of `src/ui/layout`; `PanelType`, `PanelRegistry`, `PanelLook`, `PanelLookForm`, `PanelDialog`, `MessagePanel` and `UnknownPanel`; `Dashboard`, `DashboardStore`, `DashboardPage`, `DashboardTabBar`, `DashboardDialog`, `LayoutEditor`, `PanelCellFactory`, `PanelTypeList` and `EditBar` | Qt, `highraven_look` |
-| `highraven_ui`, as now | the panels of High Raven, `DashboardActions`, `DashboardsDialog`, `DetachedWindow`, `UiState`, `PageTabs`, import and export, the session layouts, the form of a dashboard's filter | all of them |
+| `highraven_dashboard` (`src/dashboard`) | all of `src/ui/layout`; `PanelType`, `PanelRegistry`, `PanelLook`, `PanelLookForm`, `PanelDialog`, `MessagePanel` and `UnknownPanel`; `Dashboard`, `DashboardRules`, `DashboardDisplay`, `DashboardStore`, `DashboardPage`, `DashboardTabBar`, `DashboardDialog`, `LayoutEditor`, `PanelCellFactory`, `PanelTypeList` and `EditBar` | Qt, `highraven_look` |
+| `highraven_ui`, as now | the panels of High Raven, `SessionDashboardRules`, `DashboardActions`, `DashboardsDialog`, `DetachedWindow`, `UiState`, `PageTabs`, import and export, the session layouts, the form of a dashboard's filter | all of them |
 
 The namespace stays `highraven` until the code has a repository of its own.
 
@@ -1057,13 +1057,15 @@ The namespace stays `highraven` until the code has a repository of its own.
 
 | Now | Then |
 |---|---|
-| `Dashboard.cpp` converts the filters and the details of earlier versions, and knows which settings of a panel hold the ID of another | the app gives a `DashboardRules` with two functions: one converts a dashboard that was read, one changes the IDs in a copy |
-| `DashboardPage` and `PanelCellFactory` read the quick filters and the two switches for title bars from `CollectorData` | a `DashboardDisplay` holds them, the filter as JSON that only the panels understand. `DashboardActions` gets `CollectorData` by itself, for its buttons |
+| `Dashboard.cpp` converts the filters and the details of earlier versions, and knows which settings of a panel hold the ID of another | the app gives a `DashboardRules` with two functions: one converts a dashboard that was read, one changes the IDs in a copy. An import takes those of the store |
+| `DashboardPage` and `PanelCellFactory` read the quick filters and the two switches for title bars from `CollectorData` | a `DashboardDisplay` holds them, the filter as JSON that only the panels understand. The switches moved there. The quick filters stay in `CollectorData` for the toolbar, and the main window passes them on. `DashboardActions` gets `CollectorData` by itself, for its buttons |
 | `DashboardStore` calls `ensurePrivateFolder()` | the app gives the function that makes the folder |
 | `hasSession()` and `showSession()` of a panel and a page | `hasItem()` and `showItem()` |
 | "Show Session Count" in the menu of a tab | the app gives the text |
-| `HeaderPill` knows the colors of four panel types | a `PanelType` can name its hue |
-| "A newer version of High Raven made it." | the name that the app shows |
+| `HeaderPill` knows the colors of four panel types | a `PanelType` can name its hue. By itself it has one that comes from its ID, as before |
+| "A newer version of High Raven made it." | the name that the app shows. In a test copy that has its folder too |
+| "This version of High Raven has no panel of the type…" in `UnknownPanel` | the same name |
+| `DashboardTabBar` takes `colorDot()` through `ui/style/Icons.h` | it includes `ColorDot.h` |
 | Five icons (add a panel, menu, maximize, restore, unknown) come from `ui/style/Icons`, which needs `protocol` | they are in `highraven_look`, and `Icons` takes them from there |
 | `AppStyle` and `DashboardTabBar` ask `desktop::macLook()` | it is in `highraven_look`, which `highraven_platform_gui` then links |
 
@@ -1071,7 +1073,7 @@ The namespace stays `highraven` until the code has a repository of its own.
 
 Each step is a pull request with its tests, and changes nothing that a user sees.
 
-1. [ ] **Cut the ties,** with every file in its place: one commit for each line of the table but the last two.
+1. [x] **Cut the ties,** with every file in its place: one commit for each line of the table but the last two.
 2. [ ] **`highraven_look`,** with the last two. Nearly all of it is moved files and changed includes: 98 files include one of these headers.
 3. [ ] **`highraven_dashboard`.** Moved files again: 92 files include one of its headers. The tests that need no more than the library go to `tests/dashboard`. `tests/links` gets two checks, each with a case that must fail: what the library links, and what its files include. The second is needed because all libraries have `src/` as their include folder, so a wrong include compiles.
 4. [ ] **An example,** a small app that links only `highraven_dashboard`, with two panels: a note, and a list with a count. Its test adds a panel, saves, reads the file again and compares. It is not in the packages. `AGENTS.md`, the design and the comments of `PanelType.h` follow.
@@ -1086,7 +1088,6 @@ Steps 2 and 3 touch many files, so they go in while no other work changes the UI
 
 ### To decide
 
-- Whether it is worth doing before there is a second app. Step 1 alone already keeps sessions out of the layout.
 - What the second app is, and what it needs that High Raven does not. The example of step 4 cannot tell that.
 
 Done when the example passes its test, both checks pass, and High Raven opens the dashboards of an earlier version as before.

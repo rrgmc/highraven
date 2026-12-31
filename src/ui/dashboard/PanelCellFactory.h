@@ -11,7 +11,7 @@ namespace highraven
 {
 
 class CellFrame;
-class CollectorData;
+class DashboardDisplay;
 class DashboardStore;
 class PanelRegistry;
 class PanelWidget;
@@ -24,9 +24,8 @@ class PanelCellFactory : public QObject, public CellFactory
     Q_OBJECT
 
 public:
-    // `data` has the quick filters. It can be null, for none.
     PanelCellFactory(DashboardStore &store, const PanelRegistry &registry,
-                     const CollectorData *data, const QString &dashboard,
+                     const DashboardDisplay &display, const QString &dashboard,
                      QObject *parent = nullptr);
 
     QWidget *createCell(const std::optional<Panel> &panel, QWidget *parent) override;
@@ -50,7 +49,7 @@ private:
 
     DashboardStore &m_store;
     const PanelRegistry &m_registry;
-    const CollectorData *m_data;
+    const DashboardDisplay &m_display;
     QString m_dashboard;
     QHash<QString, QPointer<PanelWidget>> m_widgets; // by the ID of the panel
 };

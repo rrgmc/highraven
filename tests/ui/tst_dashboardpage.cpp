@@ -1,10 +1,13 @@
 // One dashboard on screen: its panels live as long as they are shown, whatever is edited.
 #include "FakePanels.h"
+#include "platform/core/PrivateFiles.h"
 #include "support/Wait.h"
+#include "ui/dashboard/DashboardDisplay.h"
 #include "ui/dashboard/DashboardPage.h"
 #include "ui/dashboard/DashboardStore.h"
 #include "ui/dashboard/LayoutEditor.h"
 #include "ui/dashboard/PanelTypeList.h"
+#include "ui/dashboard/SessionDashboardRules.h"
 #include "ui/layout/CellFrame.h"
 #include "ui/layout/LayoutView.h"
 #include "ui/layout/LockState.h"
@@ -37,9 +40,11 @@ private slots:
         folder = std::make_unique<QTemporaryDir>();
         registry = std::make_unique<PanelRegistry>();
         addFakePanels(*registry);
-        store = std::make_unique<DashboardStore>(folder->path());
-        editor = std::make_unique<LayoutEditor>(*store, *registry);
+        store = std::make_unique<DashboardStore>(folder->path(), sessionDashboardRules(),
+                                                 ensurePrivateFolder);
+        editor = std::make_unique<LayoutEditor>(*store, *registry, "Show Count");
         locks = std::make_unique<LockState>();
+        display = std::make_unique<DashboardDisplay>();
     }
 
     void cleanup()
@@ -47,6 +52,7 @@ private slots:
         page.reset();
         editor.reset();
         locks.reset();
+        display.reset();
         store.reset();
     }
 
@@ -119,11 +125,33 @@ private slots:
         QCOMPARE(panel({1})->ofDashboard, filter);
 
         QVERIFY(store->flush());
-        DashboardStore next(folder->path());
+        DashboardStore next(folder->path(), sessionDashboardRules(), ensurePrivateFolder);
         next.load();
         QCOMPARE(next.find(id)->filter, filter);
         next.setFilter(id, {});
         QVERIFY(!dashboardToJson(*next.find(id)).contains("filter"));
+    }
+
+    // Every panel gets the quick filters as they are, also a new one, and saves nothing of them.
+    // The switches for the title bars leave the panels' own settings alone.
+    void whatHoldsForEveryDashboard()
+    {
+        const QJsonObject first{{"later", 1}};
+        display->setQuickFilter(first);
+        show(splitOf({panelCell("a"), panelCell("b")}));
+        QCOMPARE(panel({0})->ofToolbar, first);
+        const QJsonObject second{{"project", QJsonObject{{"include", QJsonArray{"shop"}}}}};
+        display->setQuickFilter(second);
+        QCOMPARE(panel({0})->ofToolbar, second);
+        QCOMPARE(panel({1})->ofToolbar, second);
+        QVERIFY(panel({0})->ofDashboard.isEmpty() && panel({0})->settings().isEmpty());
+
+        QVERIFY(!frame({0})->isHeaderHidden());
+        display->setHidesTitleBars(true);
+        QVERIFY(frame({0})->isHeaderHidden() && frame({1})->isHeaderHidden());
+        QVERIFY(!layout::findPanel(tree(), "a")->hidesHeader);
+        display->setHidesTitleBars(false);
+        QVERIFY(!frame({0})->isHeaderHidden());
     }
 
     // For a dashboard that is closed and opened again, and for the next start.
@@ -132,12 +160,12 @@ private slots:
         show(panelCell("a"));
         panel({})->choose("running");
         page = std::make_unique<DashboardPage>(
-            DashboardServices{*store, *registry, *editor, *locks, nullptr}, id);
+            DashboardServices{*store, *registry, *editor, *locks, *display}, id);
         QCOMPARE(panel({})->settings().value("filter").toString(), QStringLiteral("running"));
 
         page.reset();
         QVERIFY(store->flush());
-        DashboardStore next(folder->path());
+        DashboardStore next(folder->path(), sessionDashboardRules(), ensurePrivateFolder);
         next.load();
         const Panel *loaded = layout::findPanel(*next.layout(id), "a");
         QVERIFY(loaded);
@@ -356,7 +384,7 @@ private:
         dashboard.layout = layout;
         id = store->add(dashboard);
         page = std::make_unique<DashboardPage>(
-            DashboardServices{*store, *registry, *editor, *locks, nullptr}, id);
+            DashboardServices{*store, *registry, *editor, *locks, *display}, id);
         page->resize(900, 600);
         page->show();
         QVERIFY(testing::waitForWindowExposed(page.get()));
@@ -376,6 +404,7 @@ private:
     std::unique_ptr<DashboardStore> store;
     std::unique_ptr<LayoutEditor> editor;
     std::unique_ptr<LockState> locks;
+    std::unique_ptr<DashboardDisplay> display;
     std::unique_ptr<DashboardPage> page;
     QString id;
 };

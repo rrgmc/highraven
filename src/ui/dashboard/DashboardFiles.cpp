@@ -76,7 +76,7 @@ QString read(DashboardStore &store, SessionLayouts *layouts, const QString &file
         *error = tr("It is too large to be a dashboard.");
         return {};
     }
-    std::optional<Dashboard> dashboard = dashboardFromJson(json, error);
+    std::optional<Dashboard> dashboard = dashboardFromJson(json, store.rules(), error);
     if (!dashboard)
         return {};
     if (layouts) {
@@ -84,7 +84,7 @@ QString read(DashboardStore &store, SessionLayouts *layouts, const QString &file
         listlayouts::adopt(*dashboard, set);
         layouts->change(set);
     }
-    return store.add(withNewIds(*dashboard));
+    return store.add(withNewIds(*dashboard, store.rules()));
 }
 
 void exportTo(const DashboardStore &store, const SessionLayouts *layouts, const QString &dashboard,

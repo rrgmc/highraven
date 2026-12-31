@@ -20,9 +20,11 @@
 namespace highraven
 {
 
-DetachedWindow::DetachedWindow(const DashboardServices &services, DashboardPage *page,
-                               QAction *quit, QAction *about)
-    : m_dashboard(page->dashboard()), m_actions(new DashboardActions(services, this)), m_page(page)
+DetachedWindow::DetachedWindow(const DashboardServices &services, CollectorData *data,
+                               DashboardPage *page, QAction *quit, QAction *about)
+    : m_dashboard(page->dashboard()),
+      m_actions(new DashboardActions(services, data, this)),
+      m_page(page)
 {
     setObjectName(QStringLiteral("detachedWindow"));
     resize(1000, 700);
@@ -53,8 +55,8 @@ DetachedWindow::DetachedWindow(const DashboardServices &services, DashboardPage 
             &DetachedWindow::duplicateRequested);
     addMacWindowMenu(this);
 
-    if (services.data) {
-        m_toolBar = new AppToolBar(*services.data, services.registry, this);
+    if (data) {
+        m_toolBar = new AppToolBar(*data, services.registry, services.display, this);
         addToolBar(Qt::TopToolBarArea, m_toolBar);
         addToolBarBreak(Qt::TopToolBarArea);
     }

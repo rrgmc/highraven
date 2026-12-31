@@ -4,6 +4,7 @@
 #include "ui/style/Icons.h"
 
 #include <QCoreApplication>
+#include <QGuiApplication>
 
 namespace highraven
 {
@@ -16,9 +17,9 @@ QString UnknownPanelType::name() const
 QString UnknownPanelType::description() const
 {
     return QCoreApplication::translate("UnknownPanel",
-                                       "This version of High Raven has no panel of the type "
-                                       "\"%1\". Its settings are kept for a version that has.")
-        .arg(m_id);
+                                       "This version of %1 has no panel of the type "
+                                       "\"%2\". Its settings are kept for a version that has.")
+        .arg(QGuiApplication::applicationDisplayName(), m_id);
 }
 
 QIcon UnknownPanelType::icon() const

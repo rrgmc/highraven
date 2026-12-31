@@ -6,7 +6,6 @@
 
 #include <QEvent>
 #include <QFontMetricsF>
-#include <QHash>
 #include <QPainter>
 #include <QStyle>
 
@@ -47,10 +46,10 @@ QIcon HeaderPill::icon() const
     return m_icon;
 }
 
-void HeaderPill::setFill(Fill fill, const QString &typeId)
+void HeaderPill::setFill(Fill fill, int hue)
 {
     m_fill = fill;
-    m_typeId = typeId;
+    m_hue = hue;
     updateGeometry();
     update();
 }
@@ -72,8 +71,7 @@ QColor HeaderPill::fillColor(const QPalette &palette) const
     case Fill::Neutral:
         return mix(window, palette.color(QPalette::WindowText), isDark(palette) ? 0.16 : 0.10);
     case Fill::Type:
-        return mix(window, QColor::fromHsl(typeHue(m_typeId), 140, 128),
-                   isDark(palette) ? 0.38 : 0.24);
+        return mix(window, QColor::fromHsl(m_hue, 140, 128), isDark(palette) ? 0.38 : 0.24);
     }
     return {};
 }
@@ -81,21 +79,6 @@ QColor HeaderPill::fillColor(const QPalette &palette) const
 bool HeaderPill::isBlank() const
 {
     return text().isEmpty() && m_icon.isNull();
-}
-
-int HeaderPill::typeHue(const QString &typeId)
-{
-    // Hues far enough apart that the built-in types are told apart.
-    static const QHash<QString, int> hues = {
-        {QStringLiteral("sessions"), 215},     // blue
-        {QStringLiteral("activity"), 270},     // violet
-        {QStringLiteral("notifications"), 35}, // amber
-        {QStringLiteral("hours"), 185},        // teal
-    };
-    const auto it = hues.constFind(typeId);
-    if (it != hues.constEnd())
-        return *it;
-    return int(qHash(typeId, 0) % 12) * 30;
 }
 
 int HeaderPill::padding() const

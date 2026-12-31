@@ -1,6 +1,7 @@
 #include "FakePanels.h"
 #include "RealPanels.h"
 #include "dialogs/TabList.h"
+#include "platform/core/PrivateFiles.h"
 #include "platform/gui/Desktop.h"
 #include "support/Wait.h"
 #include "ui/Banner.h"
@@ -24,6 +25,8 @@
 #include <QDialog>
 #include <QDir>
 #include <QDragEnterEvent>
+#include <QJsonArray>
+#include <QJsonObject>
 #include <QLabel>
 #include <QListWidget>
 #include <QMenu>
@@ -83,6 +86,7 @@ private slots:
         start();
         QCOMPARE(window->openTabs(), ids);
         QCOMPARE(window->store().dashboards().size(), std::size_t(1));
+        QVERIFY(isPrivate(folder->filePath("ui/dashboards")));
     }
 
     void pagesComeAfterTheDashboards()
@@ -613,6 +617,39 @@ private slots:
             dashboardfiles::read(window->store(), &panels->data.layouts(), large.fileName(), &error)
                 .isEmpty());
         QVERIFY2(error.contains("too large"), qPrintable(error));
+    }
+
+    void aTabOffersTheNumberOfItsSessions()
+    {
+        start();
+        LayoutView *view = page()->view();
+        emit view->tabMenuRequested({1}, 0, QPoint());
+        auto *menu = page()->findChild<QMenu *>("layoutMenu");
+        QVERIFY(menu);
+        QCOMPARE(menu->actions().size(), 1);
+        QCOMPARE(menu->actions().front()->text(), QStringLiteral("Show Session Count"));
+        menu->close();
+    }
+
+    // docs/design.md, "Settings of earlier versions". The window gives its store the rules for it.
+    void opensADashboardOfAnEarlierVersion()
+    {
+        QVERIFY(QDir(folder->path()).mkpath("ui/dashboards"));
+        QFile old(folder->filePath("ui/dashboards/old.json"));
+        QVERIFY(old.open(QIODevice::WriteOnly));
+        old.write("{\"version\":1,\"id\":\"old\",\"name\":\"Old\","
+                  "\"filter\":{\"state\":{\"include\":[\"error\"]}},"
+                  "\"layout\":{\"type\":\"cell\",\"panel\":{\"id\":\"p\",\"type\":\"sessions\","
+                  "\"settings\":{\"details_beside\":true}}}}");
+        old.close();
+        start();
+        QCOMPARE(window->openTabs(), QStringList{"old"});
+        const Dashboard *found = window->store().find("old");
+        QVERIFY(found);
+        QCOMPARE(found->filter,
+                 (QJsonObject{{"status", QJsonObject{{"include", QJsonArray{"failed"}}}}}));
+        QCOMPARE(found->layout.kind, LayoutNode::Kind::Split);
+        QCOMPARE(found->layout.children[1].panel->type, QStringLiteral("details"));
     }
 
     // The way to another dashboard for a panel that is dragged.

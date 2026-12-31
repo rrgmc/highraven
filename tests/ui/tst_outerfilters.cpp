@@ -4,6 +4,7 @@
 #include "support/Wait.h"
 #include "ui/AppToolBar.h"
 #include "ui/MainWindow.h"
+#include "ui/dashboard/DashboardDisplay.h"
 #include "ui/dashboard/DashboardStore.h"
 #include "ui/dashboard/DashboardTabBar.h"
 #include "ui/data/PanelSettings.h"
@@ -45,7 +46,7 @@ public:
         QFont font = m_window->font();
         font.setPointSizeF(QFontInfo(font).pointSizeF() * percent / 100);
         m_window->setFont(font);
-        m_bar = new AppToolBar(live.data(), live.registry, m_window.get(), look);
+        m_bar = new AppToolBar(live.data(), live.registry, m_display, m_window.get(), look);
         m_bar->addCommand(
             new QAction(icons::icon(icons::Icon::Settings), QStringLiteral("Settings..."), m_bar));
         m_window->addToolBar(m_bar);
@@ -90,6 +91,7 @@ public:
     }
 
 private:
+    DashboardDisplay m_display;
     std::unique_ptr<QMainWindow> m_window;
     AppToolBar *m_bar = nullptr;
 };

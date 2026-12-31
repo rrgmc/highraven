@@ -649,7 +649,7 @@ void TestLayoutView::frameBody()
     const auto *type = frame.findChild<HeaderPill *>(QStringLiteral("cellType"));
     QVERIFY(name && type);
     const QIcon icon = icons::icon(icons::Icon::Project);
-    frame.setType(QStringLiteral("hours"), QStringLiteral("Hours"), icon);
+    frame.setType(QStringLiteral("Hours"), icon, 185);
     QCOMPARE(type->text(), QStringLiteral("Hours"));
     QCOMPARE(name->text(), QStringLiteral("Item"));
     const QColor fill = type->fillColor(frame.palette());
@@ -713,7 +713,7 @@ void TestLayoutView::frameHeaderWidget()
 void TestLayoutView::hiddenHeader()
 {
     CellFrame frame;
-    frame.setType(QStringLiteral("hours"), QStringLiteral("Hours"), QIcon());
+    frame.setType(QStringLiteral("Hours"), QIcon(), 185);
     auto *body = new QWidget;
     frame.setBody(body);
     frame.setMaximizeButtonVisible(true);
