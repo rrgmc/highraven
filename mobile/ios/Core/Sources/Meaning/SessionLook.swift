@@ -4,13 +4,29 @@ import Foundation
 /// At first it is as in the built-in layout Full. How the rows themselves look is `RowsLook`.
 ///
 /// The keys and values are those of the desktop (docs/design.md, "The file"). What this version does not
-/// know, or does not offer, shows as in Full and is written back: the place of the title, the place of the
-/// pills, the working time and a line for every branch are only the desktop's.
+/// know, or does not offer, shows as in Full and is written back: the place of the pills, the working time and
+/// a line for every branch are only the desktop's.
 public struct SessionLook: Hashable, Sendable {
     public enum Mark: String, CaseIterable, Sendable {
         case label
         /// Only the colored shape.
         case symbol
+    }
+
+    public enum Title: String, CaseIterable, Sendable {
+        /// On a line of its own, under the status.
+        case below
+        /// In the first line, after the status.
+        case beside
+    }
+
+    public enum ProjectPlace: String, CaseIterable, Sendable {
+        /// With the other pills.
+        case pills
+        /// There, and as a picture before all lines, also when its pill is hidden.
+        case picture
+        /// In place of its pill.
+        case afterTitle = "after_title"
     }
 
     /// A pill of what the session belongs to. `Session.pills` says when it is left out.
@@ -64,10 +80,13 @@ public struct SessionLook: Hashable, Sendable {
 
     /// The desktop can show both, and here that is a label.
     public var status = Mark.label
+    /// Has an effect only with `Mark.symbol`: see `isTitleBeside`.
+    public var title = Title.below
     public var project = Field.name
     public var account = Field.name
     public var agent = Field.hidden
     public var machine = Field.name
+    public var projectPlace = ProjectPlace.pills
     public var progress = Progress.line
     /// The bars of the progress take what their line has left, all of a list as wide as each other.
     public var wideBars = false
@@ -82,10 +101,12 @@ public struct SessionLook: Hashable, Sendable {
     public init(json stored: JSONObject) {
         let json = stored.withOneMark
         status = json.named("status") ?? status
+        title = json.named("title") ?? title
         project = json.named("project") ?? project
         account = json.named("account") ?? account
         agent = json.named("agent") ?? agent
         machine = json.named("machine") ?? machine
+        projectPlace = json.named("project_place") ?? projectPlace
         progress = json.named("progress") ?? progress
         wideBars = json.flagOrNil("wide_bars") ?? wideBars
         summary = json.flagOrNil("summary") ?? summary
@@ -98,8 +119,9 @@ public struct SessionLook: Hashable, Sendable {
     /// Every choice.
     public var json: JSONObject {
         [
-            "status": .text(status.rawValue), "project": .text(project.rawValue),
+            "status": .text(status.rawValue), "title": .text(title.rawValue), "project": .text(project.rawValue),
             "account": .text(account.rawValue), "agent": .text(agent.rawValue), "machine": .text(machine.rawValue),
+            "project_place": .text(projectPlace.rawValue),
             "progress": .text(progress.rawValue), "wide_bars": .bool(wideBars), "summary": .bool(summary),
             "branches": .text(branches.rawValue), "pulls": .text(pulls.rawValue), "context": .text(context.rawValue),
             "last_activity": .bool(lastActivity),
@@ -110,6 +132,9 @@ public struct SessionLook: Hashable, Sendable {
     public func json(over stored: JSONObject) -> JSONObject {
         json.over(stored.withOneMark, readAs: SessionLook(json: stored).json)
     }
+
+    /// Whether the title is in the first line. A label leaves too little room for it there.
+    public var isTitleBeside: Bool { title == .beside && status == .symbol }
 
     /// Without one, there are no bars.
     public var hasProgressLine: Bool { progress == .line || progress == .numbers }

@@ -133,7 +133,7 @@ class NoticePicture(private val assets: AssetManager) {
         }
 
         // As Qt weighs the three.
-        private fun isPale(color: Int) = (Color.red(color) * 11 + Color.green(color) * 16 + Color.blue(color) * 5) / 32 > 170
+        internal fun isPale(color: Int) = (Color.red(color) * 11 + Color.green(color) * 16 + Color.blue(color) * 5) / 32 > 170
 
         private const val ATTENTION = 0xFFD97706.toInt()
         private const val BAD = 0xFFDC2626.toInt()

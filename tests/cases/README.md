@@ -177,6 +177,7 @@ What the desktop does in another way, or not at all ([M24](../../docs/milestones
 |---|---|---|
 | `choices` | `choices`, as in `look.json` | as there: what is not offered on a phone |
 | `rows` | `rows`, as in `rows.json` | as there: how they are at first |
+| `project` | `session`, `choices`, the `group` of the list | the project of its `picture`, empty for a place that stays empty and null for no place; the project `at_title`, as a pill, or null; and the other `pills`, as in `pills.json` |
 | `one_line` | `session`, `choices`, `now`, as in `branches.json`, for one line or for hidden branches | `name`, `branch`, the number of the `pull` or null, and how many `others`; or null for no line |
 | `summary_room` | the `parts` of the line that sums up the pull requests, each with its `width`; the `gap` between them; the `room` for all | those that show, in their order. [The most important ones](../../docs/mobile.md#a-sessions-row) do |
 | `built_in` | `id` of a built-in layout | its `name`, and its `choices` |

@@ -308,20 +308,30 @@ private struct RowsChoices: View {
 struct LayoutChoices: View {
     @Binding var look: SessionLook
 
+    private var canBeBeside: Bool { look.status == .symbol }
+
     var body: some View {
-        Section("First line") {
+        Section {
             Choice("Status", $look.status) { $0.title }
+            // What shows, and not what comes back with the circle.
+            Choice("Title", canBeBeside ? $look.title : .constant(.below), \.title).disabled(!canBeBeside)
+        } header: {
+            Text("Status and title")
+        } footer: {
+            Text("The title can be beside a colored circle. A label would leave it too little room.")
         }
         Section {
             PillChoice("Project", $look.project)
             PillChoice("Account", $look.account)
             PillChoice("Agent", $look.agent)
             PillChoice("Machine", $look.machine)
+            Choice("Project’s place", $look.projectPlace, \.title)
         } header: {
             Text("Pills")
         } footer: {
             Text(
-                "A pill is left out when the list is grouped by it. The account shows only when there are several.")
+                "A pill is left out when the list is grouped by it. The account shows only when there are several. The picture of the project shows also when its pill is hidden."
+            )
         }
         Section {
             Choice("Progress", $look.progress, \.title)

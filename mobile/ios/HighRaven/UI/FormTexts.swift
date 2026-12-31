@@ -101,6 +101,25 @@ extension SessionLook.Mark {
     }
 }
 
+extension SessionLook.Title {
+    var title: String {
+        switch self {
+        case .below: "On its own line"
+        case .beside: "Beside the status"
+        }
+    }
+}
+
+extension SessionLook.ProjectPlace {
+    var title: String {
+        switch self {
+        case .pills: "With the other pills"
+        case .picture: "Also a picture at the left"
+        case .afterTitle: "After the title"
+        }
+    }
+}
+
 extension SessionLook.Field {
     var title: String {
         switch self {

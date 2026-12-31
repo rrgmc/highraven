@@ -113,47 +113,96 @@ struct SessionRow: View {
     let moment: Moment
     /// That it sent a short while ago.
     var notice: Notice?
+    /// How large the picture of the project is, beside one line and beside two: no row is higher for it. It grows
+    /// with the text, but leaves room for it.
+    @ScaledMetric(relativeTo: .subheadline) private var small = 20.0
+    @ScaledMetric(relativeTo: .subheadline) private var large = 36.0
 
     var body: some View {
         let _ = drawn("row")
-        let look = list.look
-        let isFaded = session.isStale || session.state == .ended || session.attention?.isDimmed == true
-        RowLines {
-            Flow {
-                StatusBadge(session: session, look: look)
-                AttentionBadges(session: session)
-                CountBadge(session: session, progress: look.progress, moment: moment)
-                AttentionIcons(session: session, moment: moment)
-            }
-            .layoutValue(key: RowLines.Part.self, value: .badges)
-
-            if look.lastActivity, let then = session.lastEventAt {
-                Text(moment.age(then))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .accessibilityLabel(moment.isJustNow(then) ? "just now" : "\(moment.age(then)) ago")
-                    .layoutValue(key: RowLines.Part.self, value: .age)
-            }
-
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    RowTitle(session: session)
-                        .foregroundStyle(isFaded ? .secondary : .primary)
-                    if let notice { NoticeBell(notice: notice, moment: moment) }
+        Group {
+            if let project = list.picture(of: session) {
+                HStack(alignment: .top, spacing: 10) {
+                    ProjectPicture(
+                        project: project, side: list.look.isTitleBeside ? min(small, 30) : min(large, 54),
+                        // The pill says it too.
+                        isSpoken: !list.pills(of: session).contains { $0.level == .project })
+                    lines
                 }
-                Doing(session: session, list: list, moment: moment)
+            } else {
+                lines
             }
-            .layoutValue(key: RowLines.Part.self, value: .text)
-
-            PlaceLine(session: session, list: list)
-                .layoutValue(key: RowLines.Part.self, value: .place)
-
-            BranchLines(session: session, look: look, moment: moment)
-                .layoutValue(key: RowLines.Part.self, value: .rest)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, list.rows.spacing.padding)
         .overlay(alignment: .leading) { edge?.frame(width: 4) }
+    }
+
+    private var lines: some View {
+        let look = list.look
+        return RowLines {
+            if look.isTitleBeside {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    StatusBadge(session: session, look: look)
+                        // At the middle of the small letters.
+                        .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
+                    title.frame(maxWidth: .infinity, alignment: .leading)
+                    age
+                }
+                .layoutValue(key: RowLines.Part.self, value: .whole)
+                Flow {
+                    marks
+                    PlaceParts(session: session, list: list)
+                }
+                .layoutValue(key: RowLines.Part.self, value: .badges)
+                VStack(alignment: .leading, spacing: 4) { Doing(session: session, list: list, moment: moment) }
+                    .layoutValue(key: RowLines.Part.self, value: .text)
+            } else {
+                Flow {
+                    StatusBadge(session: session, look: look)
+                    marks
+                }
+                .layoutValue(key: RowLines.Part.self, value: .badges)
+                age.layoutValue(key: RowLines.Part.self, value: .age)
+                VStack(alignment: .leading, spacing: 4) {
+                    title
+                    Doing(session: session, list: list, moment: moment)
+                }
+                .layoutValue(key: RowLines.Part.self, value: .text)
+                Flow { PlaceParts(session: session, list: list) }
+                    .layoutValue(key: RowLines.Part.self, value: .place)
+            }
+            BranchLines(session: session, look: look, moment: moment)
+                .layoutValue(key: RowLines.Part.self, value: .rest)
+        }
+    }
+
+    private var title: some View {
+        let isFaded = session.isStale || session.state == .ended || session.attention?.isDimmed == true
+        return HStack(alignment: .firstTextBaseline, spacing: 6) {
+            RowTitle(session: session, project: list.projectAtTitle(of: session))
+                .foregroundStyle(isFaded ? .secondary : .primary)
+            if let notice { NoticeBell(notice: notice, moment: moment) }
+        }
+    }
+
+    @ViewBuilder
+    private var marks: some View {
+        AttentionBadges(session: session)
+        CountBadge(session: session, progress: list.look.progress, moment: moment)
+        AttentionIcons(session: session, moment: moment)
+    }
+
+    @ViewBuilder
+    private var age: some View {
+        if list.look.lastActivity, let then = session.lastEventAt {
+            Text(moment.age(then))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .fixedSize()
+                .accessibilityLabel(moment.isJustNow(then) ? "just now" : "\(moment.age(then)) ago")
+        }
     }
 
     /// A color at the row's beginning, for what the badges say too.
@@ -171,20 +220,25 @@ struct SessionRow: View {
 }
 
 /// Bold, so that it is found at a glance. While the session has news that I have not seen, which `unseen_since`
-/// alone says, the badge "New" is after it (docs/design.md, "A session's line").
+/// alone says, the badge "New" is after it (docs/design.md, "A session's line"). The project stands between them,
+/// where its layout has it there.
 private struct RowTitle: View {
     let session: Session
+    let project: RowPill?
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         let title = Text(session.shownTitle).font(.subheadline.bold()).atMost(2)
-        if session.isUnseen {
+        if session.isUnseen || project != nil {
             BesideTitle(mayGrow: size.isAccessibilitySize) {
-                title
-                NewBadge()
+                title.accessibilityLabel(
+                    session.isUnseen ? "\(session.shownTitle), \(Texts.unseen)" : session.shownTitle)
+                if let project {
+                    FieldPill(.project, project.value, isIcon: project.isIcon, isPlain: true)
+                        .layoutValue(key: BesideTitle.IsLasting.self, value: true)
+                }
+                if session.isUnseen { NewBadge().accessibilityHidden(true) }
             }
-            .accessibilityElement()
-            .accessibilityLabel("\(session.shownTitle), \(Texts.unseen)")
         } else {
             title
         }
@@ -205,37 +259,54 @@ private struct NewBadge: View {
     }
 }
 
-/// A title, and a badge beside its first line. The two are as high as the title alone, or all rows below would
-/// move once the session is seen: a title that has no room beside the badge is cut. With the largest text sizes
-/// that would leave little of it, so there it `mayGrow`.
+/// A title, and after it what is beside its first line: its project, the badge "New", or both. The badge makes no
+/// row higher, or all rows below would move once the session is seen: a title that has no room beside it is cut.
+/// With the largest text sizes that would leave little of it, so there it `mayGrow`.
 private struct BesideTitle: Layout {
+    /// Of what stays when the session is seen: the title may wrap for it.
+    struct IsLasting: LayoutValueKey {
+        static let defaultValue = false
+    }
+
     let mayGrow: Bool
     private static let gap = 6.0
+    /// Of the line of the title, for the project.
+    private static let most = 0.35
 
-    private func sizes(_ width: CGFloat?, _ subviews: Subviews) -> (title: CGSize, badge: CGSize, height: CGFloat) {
-        let badge = subviews[1].sizeThatFits(.unspecified)
-        let alone = subviews[0].sizeThatFits(ProposedViewSize(width: width, height: nil))
-        let title = subviews[0].sizeThatFits(
-            ProposedViewSize(
-                width: width.map { max(0, $0 - badge.width - Self.gap) }, height: mayGrow ? nil : alone.height))
-        return (title, badge, mayGrow ? title.height : alone.height)
+    private func sizes(_ width: CGFloat?, _ subviews: Subviews) -> (title: CGSize, after: [CGSize], whole: CGSize) {
+        let after = subviews.dropFirst().map { view in
+            let wanted = view.sizeThatFits(.unspecified)
+            guard let width, view[IsLasting.self], wanted.width > width * Self.most else { return wanted }
+            return view.sizeThatFits(ProposedViewSize(width: width * Self.most, height: nil))
+        }
+        func room(_ sizes: [CGSize]) -> CGFloat? {
+            width.map { max(0, $0 - sizes.reduce(0) { $0 + $1.width + Self.gap }) }
+        }
+        let lasting = zip(subviews.dropFirst(), after).filter { $0.0[IsLasting.self] }.map(\.1)
+        let alone = subviews[0].sizeThatFits(ProposedViewSize(width: room(lasting), height: nil))
+        let title = subviews[0].sizeThatFits(ProposedViewSize(width: room(after), height: mayGrow ? nil : alone.height))
+        let whole = CGSize(
+            width: after.reduce(title.width) { $0 + $1.width + Self.gap }, height: mayGrow ? title.height : alone.height
+        )
+        return (title, after, whole)
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let (title, badge, height) = sizes(proposal.width, subviews)
-        return CGSize(width: title.width + Self.gap + badge.width, height: height)
+        sizes(proposal.width, subviews).whole
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let (title, badge, _) = sizes(bounds.width, subviews)
+        let (title, after, _) = sizes(bounds.width, subviews)
         let place = ProposedViewSize(title)
         subviews[0].place(at: bounds.origin, proposal: place)
         // On the line of the first letters.
         let line = subviews[0].dimensions(in: place)[.firstTextBaseline]
-        let own = subviews[1].dimensions(in: .unspecified)[.firstTextBaseline]
-        subviews[1].place(
-            at: CGPoint(x: bounds.minX + title.width + Self.gap, y: bounds.minY + line - own),
-            proposal: ProposedViewSize(badge))
+        var x = bounds.minX + title.width
+        for (view, size) in zip(subviews.dropFirst(), after) {
+            let own = view.dimensions(in: ProposedViewSize(size))[.firstTextBaseline]
+            view.place(at: CGPoint(x: x + Self.gap, y: bounds.minY + line - own), proposal: ProposedViewSize(size))
+            x += Self.gap + size.width
+        }
     }
 
     /// The bell stands beside the first line.
@@ -466,20 +537,18 @@ final class WidestNumbers {
 }
 
 /// Where it is, but for what its groups say already, and how full its context is.
-private struct PlaceLine: View {
+private struct PlaceParts: View {
     let session: Session
     let list: ListLook
 
     var body: some View {
-        Flow {
-            ForEach(list.pills(of: session), id: \.level) { pill in
-                if let field = pill.field { FieldPill(field, pill.value, isIcon: pill.isIcon) }
-            }
-            if session.category.id != 0 && !list.group.contains(.category) {
-                CategoryMark(category: session.category)
-            }
-            if let tokens = session.tokens, list.look.shows(tokens) { ContextSize(tokens: tokens) }
+        ForEach(list.pills(of: session), id: \.level) { pill in
+            if let field = pill.field { FieldPill(field, pill.value, isIcon: pill.isIcon) }
         }
+        if session.category.id != 0 && !list.group.contains(.category) {
+            CategoryMark(category: session.category)
+        }
+        if let tokens = session.tokens, list.look.shows(tokens) { ContextSize(tokens: tokens) }
     }
 }
 

@@ -84,9 +84,10 @@ struct SummaryLine: Layout {
 
 /// The lines of a session's row. `place` is at the end of the first one, before the `age`, where all of it
 /// fits there beside the `badges`, and else has a line of its own below the `text`. VoiceOver reads them in the
-/// same order either way.
+/// same order either way. With a `whole` first line, all others are below it, each on its own.
 struct RowLines: Layout {
     enum Part: LayoutValueKey {
+        case whole
         case badges
         case age
         case text
@@ -124,6 +125,27 @@ struct RowLines: Layout {
         func size(_ view: LayoutSubview?, in width: CGFloat?) -> CGSize {
             view?.sizeThatFits(ProposedViewSize(width: width, height: nil)) ?? .zero
         }
+        var parts: [Placed] = []
+        func put(_ part: Part, x: Double, y: Double, _ size: CGSize) {
+            if let view = view(part) { parts.append(Placed(view: view, at: CGPoint(x: x, y: y), size: size)) }
+        }
+        /// One that says nothing has no height, and leaves no gap.
+        func putBelow(_ first: Double, _ lines: [Part]) -> (parts: [Placed], height: Double) {
+            var y = first
+            for part in lines {
+                let size = size(view(part), in: width)
+                let gap = size.height > 0 ? Self.between : 0
+                put(part, x: 0, y: y + gap, size)
+                y += gap + size.height
+            }
+            return (parts, y)
+        }
+        if let whole = view(.whole) {
+            let first = size(whole, in: width)
+            put(.whole, x: 0, y: 0, first)
+            return putBelow(first.height, [.badges, .text, .rest])
+        }
+
         let age = size(view(.age), in: nil)
         let forAge = age.width > 0 ? age.width + Self.gap : 0
         let place = size(view(.place), in: nil)
@@ -132,22 +154,10 @@ struct RowLines: Layout {
         let badges = size(view(.badges), in: max(0, width - forAge - (isBeside ? place.width + Self.gap : 0)))
         let first = max(badges.height, age.height, isBeside ? place.height : 0)
 
-        var parts: [Placed] = []
-        func put(_ part: Part, x: Double, y: Double, _ size: CGSize) {
-            if let view = view(part) { parts.append(Placed(view: view, at: CGPoint(x: x, y: y), size: size)) }
-        }
         func putFirst(_ part: Part, x: Double, _ size: CGSize) { put(part, x: x, y: (first - size.height) / 2, size) }
         putFirst(.badges, x: 0, badges)
         putFirst(.age, x: width - age.width, age)
         if isBeside { putFirst(.place, x: width - forAge - place.width, place) }
-        var y = first
-        // One that says nothing has no height, and leaves no gap.
-        for part in [Part.text, .place, .rest] where part != .place || !isBeside {
-            let size = size(view(part), in: width)
-            let gap = size.height > 0 ? Self.between : 0
-            put(part, x: 0, y: y + gap, size)
-            y += gap + size.height
-        }
-        return (parts, y)
+        return putBelow(first, isBeside ? [.text, .rest] : [.text, .place, .rest])
     }
 }

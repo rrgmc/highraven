@@ -12,7 +12,22 @@ data class ListLook(
     /** Whether the collector has them, which says if a session's account needs its pill. */
     val hasSeveralAccounts: Boolean = false,
 ) {
-    fun pillsOf(session: Session): List<RowPill> = pillsOf(session, look, group, hasSeveralAccounts)
+    private val hasProjectAtTitle: Boolean get() = look.projectPlace == SessionLook.ProjectPlace.AfterTitle
+
+    /** Without the project where that is after the title. */
+    fun pillsOf(session: Session): List<RowPill> =
+        pillsOf(session, look, group, hasSeveralAccounts).filterNot { hasProjectAtTitle && it.level == GroupLevel.Project }
+
+    /** The project right after the title, in place of its pill. */
+    fun projectAtTitle(session: Session): RowPill? =
+        if (hasProjectAtTitle) pillsOf(session, look, group, hasSeveralAccounts).find { it.level == GroupLevel.Project } else null
+
+    /**
+     * The project whose picture is before the lines of the row, also when its pill is hidden. Null where the list
+     * has no pictures. Empty for a session without a project, whose place stays empty, so that all titles start at one place.
+     */
+    fun pictureOf(session: Session): String? =
+        session.project.takeIf { look.projectPlace == SessionLook.ProjectPlace.Picture && GroupLevel.Project !in group }
 }
 
 /** What is behind a row, besides the plain ones. */

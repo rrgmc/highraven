@@ -95,6 +95,8 @@ internal fun FieldPill(
     text: String,
     look: PillLook = LocalPillLooks.current.of(field.wire, text),
     isIcon: Boolean = false,
+    /** Without an outline, as after a title, which so still stands out. */
+    isPlain: Boolean = false,
 ) {
     if (text.isEmpty()) return
     val isDark = isSystemInDarkTheme()
@@ -102,10 +104,11 @@ internal fun FieldPill(
     val spoken = field.spoken(text)
     val label = if (isIcon) "" else look.labelFor(if (field == Field.Project) Texts.project(text) else text)
     val fill = field.color.copy(alpha = if (isDark) 0.16f else 0.08f)
-    val shape = Modifier
+    val shape = if (isPlain) Modifier else Modifier
         .background(fill, CircleShape)
         .border(1.dp, field.color.copy(alpha = 0.5f), CircleShape)
         .padding(horizontal = 8.dp, vertical = 2.dp)
+    val surface = MaterialTheme.colorScheme.surface
     Row(
         if (label.isEmpty()) shape.clearAndSetSemantics { contentDescription = spoken } else shape,
         horizontalArrangement = Arrangement.spacedBy(if (label.isEmpty()) 0.dp else 4.dp),
@@ -120,7 +123,7 @@ internal fun FieldPill(
         if (picture != null) {
             PillPicture(picture, size)
         } else if (chosen != null) {
-            PillIcon(chosen, colorOf(chosen, tint, fill.compositeOver(MaterialTheme.colorScheme.surface)), size)
+            PillIcon(chosen, colorOf(chosen, tint, if (isPlain) surface else fill.compositeOver(surface)), size)
         } else {
             Icon(painterResource(field.iconOf(text)), contentDescription = null, size, tint = tint)
         }
@@ -128,7 +131,7 @@ internal fun FieldPill(
         Text(
             label,
             if (label.isEmpty()) Modifier else Modifier.weight(1f, fill = false).semantics { contentDescription = spoken },
-            color = ink,
+            color = if (isPlain) MaterialTheme.colorScheme.onSurfaceVariant else ink,
             style = MaterialTheme.typography.labelMedium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

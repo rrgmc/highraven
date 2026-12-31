@@ -69,9 +69,11 @@ import com.rangelreale.highraven.meaning.PullsSummary
 import com.rangelreale.highraven.meaning.RepoBrief
 import com.rangelreale.highraven.meaning.RepoLine
 import com.rangelreale.highraven.meaning.RowGround
+import com.rangelreale.highraven.meaning.RowPill
 import com.rangelreale.highraven.meaning.RowsLook
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionAttention
+import com.rangelreale.highraven.meaning.SessionCategory
 import com.rangelreale.highraven.meaning.SessionLook
 import com.rangelreale.highraven.meaning.SessionState
 import com.rangelreale.highraven.meaning.ShownProgress
@@ -120,73 +122,149 @@ internal fun SessionRow(
     val isFaded = session.attention?.dimmed == true || session.isStale || session.state == SessionState.Ended
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val look = list.look
-    RowLines(
-        modifier
-            .fillMaxWidth()
-            .ground(ground, highlight)
-            .then(if (onOpen == null) Modifier.semantics(mergeDescendants = true) {} else Modifier.clicks(sessionClicks(session, onOpen)))
-            .edge(if (list.rows.edges) edgeOf(session) else null)
-            .padding(horizontal = 16.dp, vertical = list.rows.spacing.padding),
-        badges = {
-            BadgeLine {
-                StatusBadge(session, look)
-                AttentionBadges(session)
-                AttentionMarks(session, look, now)
-                CountBadge(session, look.progress, now)
+    val whole = modifier
+        .fillMaxWidth()
+        .ground(ground, highlight)
+        .then(if (onOpen == null) Modifier.semantics(mergeDescendants = true) {} else Modifier.clicks(sessionClicks(session, onOpen)))
+        .edge(if (list.rows.edges) edgeOf(session) else null)
+        .padding(horizontal = 16.dp, vertical = list.rows.spacing.padding)
+    val marks = @Composable {
+        AttentionBadges(session)
+        AttentionMarks(session, look, now)
+        CountBadge(session, look.progress, now)
+    }
+    val age = @Composable { if (look.lastActivity) Age(session.lastEventAt, now) }
+    val title = @Composable { itsModifier: Modifier ->
+        Row(itsModifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Title(
+                session,
+                list.projectAtTitle(session),
+                if (isFaded) quiet else MaterialTheme.colorScheme.onSurface,
+                Modifier.weight(1f, fill = false),
+            )
+            if (notice != null) NoticeBell(notice, now)
+        }
+    }
+    val rest = @Composable {
+        BranchLines(session, look, now)
+        ChangeUnderWay(session)
+    }
+    WithPicture(session, list, whole) { itsModifier ->
+        if (look.isTitleBeside) {
+            Lines(itsModifier) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BesideFirstLine { StatusBadge(session, look) }
+                    title(Modifier.weight(1f))
+                    BesideFirstLine(age)
+                }
+                BadgeLine {
+                    marks()
+                    PlaceParts(session, list)
+                }
+                Doing(session, look, now, forNumbers)
+                rest()
             }
-        },
-        age = { if (look.lastActivity) Age(session.lastEventAt, now) },
-        text = {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Title(session, if (isFaded) quiet else MaterialTheme.colorScheme.onSurface, Modifier.weight(1f, fill = false))
-                if (notice != null) NoticeBell(notice, now)
-            }
-            Doing(session, look, now, forNumbers)
-        },
-        place = { Place(session, list) },
-        rest = {
-            BranchLines(session, look, now)
-            ChangeUnderWay(session)
-        },
-    )
+        } else {
+            RowLines(
+                itsModifier,
+                badges = {
+                    BadgeLine {
+                        StatusBadge(session, look)
+                        marks()
+                    }
+                },
+                age = age,
+                text = {
+                    title(Modifier)
+                    Doing(session, look, now, forNumbers)
+                },
+                place = { Place(session, list) },
+                rest = rest,
+            )
+        }
+    }
+}
+
+/** [lines], after the picture of the project where the list has them. It is as high as the first lines, and none is higher for it. */
+@Composable
+private fun WithPicture(session: Session, list: ListLook, modifier: Modifier, lines: @Composable (Modifier) -> Unit) {
+    val project = list.pictureOf(session) ?: return lines(modifier)
+    val density = LocalDensity.current
+    // It grows with the text, but leaves room for it.
+    val side = (if (list.look.isTitleBeside) 20.dp else 36.dp) * density.fontScale.coerceIn(1f, 1.5f)
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        // The pill says it too.
+        ProjectPicture(project, side, isSpoken = list.pillsOf(session).none { it.level == GroupLevel.Project })
+        lines(Modifier.weight(1f))
+    }
+}
+
+/** At the middle of the first line of the title beside it. */
+@Composable
+private fun BesideFirstLine(content: @Composable () -> Unit) = Box(
+    Modifier.heightIn(min = with(LocalDensity.current) { MaterialTheme.typography.titleSmall.lineHeight.toDp() }),
+    contentAlignment = Alignment.Center,
+) { content() }
+
+/** Below each other. One that says nothing has no height, and leaves no gap. */
+@Composable
+private fun Lines(modifier: Modifier, content: @Composable () -> Unit) = Layout(content, modifier) { lines, constraints ->
+    val shown = lines.map { it.measure(Constraints(maxWidth = constraints.maxWidth)) }.filter { it.height > 0 }
+    val between = 4.dp.roundToPx()
+    layout(constraints.maxWidth, shown.sumOf { it.height } + between * (shown.size - 1).coerceAtLeast(0)) {
+        var y = 0
+        for (line in shown) {
+            line.placeRelative(0, y)
+            y += line.height + between
+        }
+    }
 }
 
 /**
  * Bold, so that it is found at a glance. While the session has news that I have not seen, the badge "New" is
  * after it. The collector alone decides that (docs/design.md, "A session's line"). TalkBack says it with
- * the title.
+ * the title. The [project] stands between them, where its layout has it there.
  */
 @Composable
-private fun Title(session: Session, color: Color, modifier: Modifier) {
+private fun Title(session: Session, project: RowPill?, color: Color, modifier: Modifier) {
     val text = titleOf(session)
     val style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
-    if (!session.isUnseen) return Text(text, modifier, color, style = style, maxLines = TITLE_LINES, overflow = TextOverflow.Ellipsis)
+    val isUnseen = session.isUnseen
+    if (!isUnseen && project == null) return Text(text, modifier, color, style = style, maxLines = TITLE_LINES, overflow = TextOverflow.Ellipsis)
     val measurer = rememberTextMeasurer()
     Layout(
         {
             Text(
                 text,
-                Modifier.semantics { contentDescription = "$text, ${Texts.UNSEEN}" },
+                if (isUnseen) Modifier.semantics { contentDescription = "$text, ${Texts.UNSEEN}" } else Modifier,
                 color,
                 style = style,
                 maxLines = TITLE_LINES,
                 overflow = TextOverflow.Ellipsis,
             )
-            NewBadge()
+            if (project != null) FieldPill(Field.Project, project.value, isIcon = project.isIcon, isPlain = true)
+            if (isUnseen) NewBadge()
         },
         modifier,
-    ) { (titlePart, badgePart), constraints ->
-        val badge = badgePart.measure(Constraints())
-        val beside = badge.width + 6.dp.roundToPx()
-        // The two are as high as the title alone, or all rows below would move once the session is seen.
-        // A title that has no room beside the badge is cut.
-        val alone = measurer.measure(text, style, TextOverflow.Ellipsis, maxLines = TITLE_LINES, constraints = Constraints(maxWidth = constraints.maxWidth))
-        val room = if (constraints.hasBoundedWidth) maxOf(0, constraints.maxWidth - beside) else Constraints.Infinity
-        val title = titlePart.measure(Constraints(maxWidth = room, maxHeight = minOf(alone.size.height, constraints.maxHeight)))
+    ) { parts, constraints ->
+        val gap = 6.dp.roundToPx()
+        fun less(by: Int) = if (constraints.hasBoundedWidth) maxOf(0, constraints.maxWidth - by) else Constraints.Infinity
+        // A long name leaves most of the room to the title.
+        val most = if (constraints.hasBoundedWidth) (constraints.maxWidth * MOST_FOR_PROJECT).roundToInt() else Constraints.Infinity
+        val named = if (project == null) null else parts[1].measure(Constraints(maxWidth = most))
+        val badge = if (isUnseen) parts.last().measure(Constraints()) else null
+        val forProject = named?.let { it.width + gap } ?: 0
+        val beside = forProject + (badge?.let { it.width + gap } ?: 0)
+        // As high as without the badge, or all rows below would move once the session is seen. A title that has no
+        // room beside the badge is cut.
+        val alone = measurer.measure(text, style, TextOverflow.Ellipsis, maxLines = TITLE_LINES, constraints = Constraints(maxWidth = less(forProject)))
+        val title = parts[0].measure(Constraints(maxWidth = less(beside), maxHeight = minOf(alone.size.height, constraints.maxHeight)))
         layout(minOf(title.width + beside, constraints.maxWidth), title.height) {
             title.placeRelative(0, 0)
-            // In the middle of the first line. A little of it can be above and below.
-            badge.placeRelative(title.width + beside - badge.width, ((alone.getLineBottom(0) - badge.height) / 2).roundToInt())
+            // In the middle of the first line. A little of them can be above and below.
+            fun Placeable.placeAt(x: Int) = placeRelative(x, ((alone.getLineBottom(0) - height) / 2).roundToInt())
+            named?.placeAt(title.width + gap)
+            badge?.placeAt(title.width + forProject + gap)
         }
     }
 }
@@ -206,6 +284,9 @@ private fun NewBadge() = Text(
 internal const val NEW_BADGE_TAG = "new"
 
 private const val TITLE_LINES = 2
+
+/** Of the line of the title. */
+private const val MOST_FOR_PROJECT = 0.35f
 
 /** Beside the first line of the title. */
 @Composable
@@ -624,16 +705,20 @@ internal fun progressText(progress: ShownProgress, now: Instant, marked: SpanSty
 /** Where it is, but for what its groups say already, and how full its context is. */
 @Composable
 private fun Place(session: Session, list: ListLook) {
-    val pills = list.pillsOf(session)
-    val category = session.category.takeIf { it.id != 0L && GroupLevel.Category !in list.group }
-    val tokens = session.tokens?.takeIf { it.context > 0 && list.look.shows(it) }
-    if (pills.isEmpty() && category == null && tokens == null) return
-    BadgeLine {
-        for (pill in pills) Field.of(pill.level)?.let { FieldPill(it, pill.value, isIcon = pill.isIcon) }
-        if (category != null) CategoryMark(category.name, category.color)
-        if (tokens != null) ContextSize(tokens)
-    }
+    if (list.pillsOf(session).isEmpty() && list.categoryOf(session) == null && list.look.tokensOf(session) == null) return
+    BadgeLine { PlaceParts(session, list) }
 }
+
+@Composable
+private fun PlaceParts(session: Session, list: ListLook) {
+    for (pill in list.pillsOf(session)) Field.of(pill.level)?.let { FieldPill(it, pill.value, isIcon = pill.isIcon) }
+    list.categoryOf(session)?.let { CategoryMark(it.name, it.color) }
+    list.look.tokensOf(session)?.let { ContextSize(it) }
+}
+
+private fun ListLook.categoryOf(session: Session): SessionCategory? = session.category.takeIf { it.id != 0L && GroupLevel.Category !in group }
+
+private fun SessionLook.tokensOf(session: Session): Tokens? = session.tokens?.takeIf { it.context > 0 && shows(it) }
 
 private fun SessionLook.shows(tokens: Tokens): Boolean = when (context) {
     SessionLook.Context.Pie -> true

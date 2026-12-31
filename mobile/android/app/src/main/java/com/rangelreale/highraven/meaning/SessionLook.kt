@@ -8,16 +8,19 @@ import kotlinx.serialization.json.JsonPrimitive
  * At first it is as in the built-in layout Full. How the rows themselves look is [RowsLook], for all lists.
  *
  * The keys and values are those of the desktop (docs/design.md, "The file"). What this version does
- * not know, or does not offer, shows as in Full and is written back: the place of the title, the place
- * of the pills, the working time and a line for every branch are only the desktop's.
+ * not know, or does not offer, shows as in Full and is written back: the place of the pills, the working
+ * time and a line for every branch are only the desktop's.
  */
 data class SessionLook(
     /** The desktop can show both, and here that is a label. */
     val status: Mark = Mark.Label,
+    /** Has an effect only with [Mark.Symbol]: see [isTitleBeside]. */
+    val title: Title = Title.Below,
     val project: Field = Field.Name,
     val account: Field = Field.Name,
     val agent: Field = Field.Hidden,
     val machine: Field = Field.Name,
+    val projectPlace: ProjectPlace = ProjectPlace.Pills,
     val progress: Progress = Progress.Line,
     /** The bars of the progress take what their line has left, and those of a list are all as wide as each other. */
     val wideBars: Boolean = false,
@@ -27,6 +30,9 @@ data class SessionLook(
     val summary: Boolean = true,
     val lastActivity: Boolean = true,
 ) {
+    /** Whether the title is in the first line. A label leaves too little room for it there. */
+    val isTitleBeside: Boolean get() = title == Title.Beside && status == Mark.Symbol
+
     /** Whether there is a line for the bars. */
     val hasProgressLine: Boolean get() = progress == Progress.Line || progress == Progress.Numbers
 
@@ -35,6 +41,25 @@ data class SessionLook(
 
         /** Only the colored shape. */
         Symbol("symbol"),
+    }
+
+    enum class Title(override val wire: String) : Named {
+        /** On a line of its own, under the status. */
+        Below("below"),
+
+        /** In the first line, after the status. */
+        Beside("beside"),
+    }
+
+    enum class ProjectPlace(override val wire: String) : Named {
+        /** With the other pills. */
+        Pills("pills"),
+
+        /** There, and as a picture before all lines, also when its pill is hidden. */
+        Picture("picture"),
+
+        /** In place of its pill. */
+        AfterTitle("after_title"),
     }
 
     /** A pill of what the session belongs to. When it is left out anyway: see [pillsOf]. */
@@ -118,10 +143,12 @@ data class SessionLook(
     private val written: Map<String, JsonPrimitive>
         get() = mapOf(
             "status" to JsonPrimitive(status.wire),
+            "title" to JsonPrimitive(title.wire),
             "project" to JsonPrimitive(project.wire),
             "account" to JsonPrimitive(account.wire),
             "agent" to JsonPrimitive(agent.wire),
             "machine" to JsonPrimitive(machine.wire),
+            "project_place" to JsonPrimitive(projectPlace.wire),
             "progress" to JsonPrimitive(progress.wire),
             "wide_bars" to JsonPrimitive(wideBars),
             "branches" to JsonPrimitive(branches.wire),
@@ -137,10 +164,12 @@ data class SessionLook(
             val full = SessionLook()
             return SessionLook(
                 status = named<Mark>(json.text("status")) ?: full.status,
+                title = named<Title>(json.text("title")) ?: full.title,
                 project = named<Field>(json.text("project")) ?: full.project,
                 account = named<Field>(json.text("account")) ?: full.account,
                 agent = named<Field>(json.text("agent")) ?: full.agent,
                 machine = named<Field>(json.text("machine")) ?: full.machine,
+                projectPlace = named<ProjectPlace>(json.text("project_place")) ?: full.projectPlace,
                 progress = named<Progress>(json.text("progress")) ?: full.progress,
                 wideBars = json.flagOrNull("wide_bars") ?: full.wideBars,
                 branches = named<Branches>(json.text("branches")) ?: full.branches,

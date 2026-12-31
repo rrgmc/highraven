@@ -37,15 +37,33 @@
       "expected": {"shown": {"status": "label"}, "written": {"status": "label"}}
     },
     {
+      "name": "the title beside the status, and the project as a picture",
+      "input": {"rule": "choices", "choices": {"title": "beside", "project_place": "picture"}},
+      "expected": {
+        "shown": {"title": "beside", "project_place": "picture"},
+        "written": {"title": "beside", "project_place": "picture"}
+      }
+    },
+    {
+      "name": "places of a newer version",
+      "input": {"rule": "choices", "choices": {"title": "above", "project_place": "corner"}},
+      "expected": {
+        "shown": {"title": "below", "project_place": "pills"},
+        "written": {"title": "above", "project_place": "corner"}
+      }
+    },
+    {
       "name": "nothing is said",
       "input": {"rule": "choices", "choices": {}},
       "expected": {
         "shown": {
           "status": "label",
+          "title": "below",
           "project": "name",
           "account": "name",
           "agent": "hidden",
           "machine": "name",
+          "project_place": "pills",
           "progress": "line",
           "wide_bars": false,
           "summary": true,
@@ -56,10 +74,12 @@
         },
         "written": {
           "status": "label",
+          "title": "below",
           "project": "name",
           "account": "name",
           "agent": "hidden",
           "machine": "name",
+          "project_place": "pills",
           "progress": "line",
           "wide_bars": false,
           "summary": true,
@@ -77,6 +97,100 @@
         "shown": {"highlight": "off", "spacing": "tight", "stripes": true, "edges": true},
         "written": {"highlight": "off", "spacing": "tight", "stripes": true, "edges": true}
       }
+    },
+    {
+      "name": "the project with the other pills",
+      "input": {
+        "rule": "project",
+        "choices": {"project": "icon"},
+        "group": [],
+        "session": {"id": "claude:a", "project": "example/shop", "machine": "desk"}
+      },
+      "expected": {"picture": null, "at_title": null, "pills": ["icon:project", "machine"]}
+    },
+    {
+      "name": "the project as a picture",
+      "input": {
+        "rule": "project",
+        "choices": {"project_place": "picture"},
+        "group": [],
+        "session": {"id": "claude:a", "project": "example/shop", "machine": "desk"}
+      },
+      "expected": {"picture": "example/shop", "at_title": null, "pills": ["project", "machine"]}
+    },
+    {
+      "name": "the project as a picture alone",
+      "why": "The picture shows also when the pill is hidden.",
+      "input": {
+        "rule": "project",
+        "choices": {"project_place": "picture", "project": "hidden"},
+        "group": [],
+        "session": {"id": "claude:a", "project": "example/shop", "machine": "desk"}
+      },
+      "expected": {"picture": "example/shop", "at_title": null, "pills": ["machine"]}
+    },
+    {
+      "name": "the picture of no project",
+      "why": "Its place stays empty, so that all titles start at one place.",
+      "input": {
+        "rule": "project",
+        "choices": {"project_place": "picture"},
+        "group": [],
+        "session": {"id": "claude:a", "project": "", "machine": "desk"}
+      },
+      "expected": {"picture": "", "at_title": null, "pills": ["machine"]}
+    },
+    {
+      "name": "the project as a picture in a list by project",
+      "why": "The heading names it.",
+      "input": {
+        "rule": "project",
+        "choices": {"project_place": "picture"},
+        "group": ["project"],
+        "session": {"id": "claude:a", "project": "example/shop", "machine": "desk"}
+      },
+      "expected": {"picture": null, "at_title": null, "pills": ["machine"]}
+    },
+    {
+      "name": "the project after the title",
+      "input": {
+        "rule": "project",
+        "choices": {"project_place": "after_title"},
+        "group": [],
+        "session": {"id": "claude:a", "project": "example/shop", "machine": "desk"}
+      },
+      "expected": {"picture": null, "at_title": "project", "pills": ["machine"]}
+    },
+    {
+      "name": "the icon of the project after the title",
+      "input": {
+        "rule": "project",
+        "choices": {"project_place": "after_title", "project": "icon"},
+        "group": [],
+        "session": {"id": "claude:a", "project": "example/shop", "machine": "desk"}
+      },
+      "expected": {"picture": null, "at_title": "icon:project", "pills": ["machine"]}
+    },
+    {
+      "name": "the hidden project after the title",
+      "why": "Hidden is hidden: only the picture has a place of its own.",
+      "input": {
+        "rule": "project",
+        "choices": {"project_place": "after_title", "project": "hidden"},
+        "group": [],
+        "session": {"id": "claude:a", "project": "example/shop", "machine": "desk"}
+      },
+      "expected": {"picture": null, "at_title": null, "pills": ["machine"]}
+    },
+    {
+      "name": "the project after the title in a list by project",
+      "input": {
+        "rule": "project",
+        "choices": {"project_place": "after_title"},
+        "group": ["project"],
+        "session": {"id": "claude:a", "project": "example/shop", "machine": "desk"}
+      },
+      "expected": {"picture": null, "at_title": null, "pills": ["machine"]}
     },
     {"name": "Full", "input": {"rule": "built_in", "id": "full"}, "expected": {"name": "Full", "choices": {}}},
     {
