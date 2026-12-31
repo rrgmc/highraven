@@ -361,6 +361,103 @@ extension WindowTests {
             #expect(try height(plain) { _ in } > withPill + 12)
         }
 
+        private func plain(_ title: String = "One") -> Session {
+            var plain = Session(id: "claude:1")
+            (plain.title, plain.project, plain.machine, plain.state) = (title, "example/shop", "laptop", .idle)
+            plain.lastEventAt = SampleBoard.now
+            return plain
+        }
+
+        private func hidingAllBeside(_ look: inout SessionLook) {
+            hidingAll(&look)
+            look.title = .beside
+        }
+
+        /// The circle, the title and the age. What else the first line has otherwise is below them, with the pills.
+        @Test func aTitleBesideTheCircleSavesALine() async throws {
+            let one = try height(plain()) {
+                hidingAllBeside(&$0)
+                $0.lastActivity = true
+            }
+            #expect(try one < height(plain(), hidingAll))
+            #expect(one <= 42, "it has an empty line: \(one)")
+            let withPill = try height(plain()) {
+                hidingAllBeside(&$0)
+                $0.machine = .name
+            }
+            #expect(withPill > one + 12)
+            // Next to a label it stays on a line of its own.
+            #expect(try height(plain()) { $0.title = .beside } == height(plain()) { _ in })
+            // What needs a look is there in any case.
+            let asking = try await said("claude:search", hidingAllBeside)
+            for part in ["Needs you", "Add a search field", "Should the search also look"] {
+                #expect(asking.contains(part), "\(asking)")
+            }
+            #expect(try await said("claude:export", hidingAllBeside).contains("5-hour limit, resets at 13:30"))
+            #expect(try await said("claude:map", hidingAllBeside).localizedCaseInsensitiveContains("possibly stuck"))
+        }
+
+        private func count(_ part: String, in text: String) -> Int { text.components(separatedBy: part).count - 1 }
+
+        /// No row is higher for it, and one without a project has the same place. The pill says the project, or else
+        /// the picture.
+        @Test func aProjectCanBeAPictureAtTheLeft() async throws {
+            for change in [{ (_: inout SessionLook) in }, hidingAll, hidingAllBeside] {
+                let without = listLook(change)
+                var with = without
+                with.look.projectPlace = .picture
+                func height(_ list: ListLook, _ size: DynamicTypeSize) throws -> Double {
+                    let content = row(plain(), list).dynamicTypeSize(size)
+                    return try #require(ImageRenderer(content: content).uiImage).size.height
+                }
+                // Pills in large text need another line sooner, as the picture leaves them less width.
+                let sizes: [DynamicTypeSize] =
+                    without.look.machine == .hidden ? [.xSmall, .large, .xxxLarge, .accessibility3] : [.large]
+                for size in sizes {
+                    let heights = (try height(with, size), try height(without, size))
+                    #expect(heights.0 == heights.1, "\(heights), \(size)")
+                }
+                #expect(try picture(plain(), with) != picture(plain(), without))
+                let text = try await said(plain(), with)
+                #expect(count("Project: example/shop", in: text) == 1, "\(text)")
+                // The heading has it.
+                with.group = [.project]
+                #expect(!(try await said(plain(), with).contains("Project:")))
+                var grouped = without
+                grouped.group = [.project]
+                #expect(try picture(plain(), with) == picture(plain(), grouped))
+            }
+        }
+
+        /// Between the title and its badge. The row is no higher once it is seen.
+        @Test func aProjectCanBeAfterTheTitle() async throws {
+            for field in [SessionLook.Field.name, .icon] {
+                for isBeside in [false, true] {
+                    let list = listLook {
+                        ($0.projectPlace, $0.project) = (.afterTitle, field)
+                        if isBeside { ($0.status, $0.title) = (.symbol, .beside) }
+                    }
+                    var unseen = plain()
+                    unseen.unseenSince = SampleBoard.now
+                    let text = try await said(unseen, list)
+                    #expect(text.contains("One, New since you last looked, Project: example/shop"), "\(text)")
+                    #expect(count("Project: example/shop", in: text) == 1, "\(text)")
+                    for length in stride(from: 10, through: 160, by: 6) {
+                        var seen = plain(String(String(repeating: "Move words ", count: 20).prefix(length)))
+                        seen.project = "example/a-long-name-of-a-project"
+                        var news = seen
+                        news.unseenSince = SampleBoard.now
+                        let heights = try [seen, news].map {
+                            try #require(ImageRenderer(content: row($0, list)).uiImage).size.height
+                        }
+                        #expect(heights[0] == heights[1], "\(length) letters")
+                    }
+                }
+            }
+            let hidden = try await said(plain(), listLook { ($0.projectPlace, $0.project) = (.afterTitle, .hidden) })
+            #expect(!hidden.contains("Project:"), "\(hidden)")
+        }
+
         @Test func aRowThatHidesAllStillSaysWhatNeedsALook() async throws {
             let asking = try await said("claude:search", hidingAll)
             #expect(asking.contains("Should the search also look"), "\(asking)")

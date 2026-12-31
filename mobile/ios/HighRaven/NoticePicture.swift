@@ -169,5 +169,5 @@ extension CGRect {
 
 extension RGB {
     /// As Qt weighs the three.
-    fileprivate var isPale: Bool { (red * 11 + green * 16 + blue * 5) / 32 * 255 > 170 }
+    var isPale: Bool { (red * 11 + green * 16 + blue * 5) / 32 * 255 > 170 }
 }

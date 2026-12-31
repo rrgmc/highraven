@@ -23,7 +23,24 @@ public struct ListLook: Hashable, Sendable {
         self.hasSeveralAccounts = hasSeveralAccounts
     }
 
+    /// Without the project where that is after the title.
     public func pills(of session: Session) -> [RowPill] {
+        allPills(of: session).filter { look.projectPlace != .afterTitle || $0.level != .project }
+    }
+
+    /// The project right after the title, in place of its pill.
+    public func projectAtTitle(of session: Session) -> RowPill? {
+        look.projectPlace == .afterTitle ? allPills(of: session).first { $0.level == .project } : nil
+    }
+
+    /// The project whose picture is before the lines of the row, also when its pill is hidden. Nil where the list
+    /// has no pictures. Empty for a session without a project, whose place stays empty, so that all titles start at
+    /// one place.
+    public func picture(of session: Session) -> String? {
+        look.projectPlace == .picture && !group.contains(.project) ? session.project : nil
+    }
+
+    private func allPills(of session: Session) -> [RowPill] {
         session.pills(look, group: group, hasSeveralAccounts: hasSeveralAccounts)
     }
 }

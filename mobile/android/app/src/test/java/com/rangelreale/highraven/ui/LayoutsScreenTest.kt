@@ -206,6 +206,7 @@ class LayoutsScreenTest {
             allCount(row, texts.zip(values.map { before.with(it) })) { mine }
         }
         all("Status", SessionLook.Mark.entries, listOf("Label", "Colored circle")) { copy(status = it) }
+        all("Project's place", SessionLook.ProjectPlace.entries, listOf("With the other pills", "Also a picture at the left", "After the title")) { copy(projectPlace = it) }
         all("Progress", SessionLook.Progress.entries, listOf("On a line of its own", "On its own line, without text", "Only the count", "Hidden")) { copy(progress = it) }
         all("Branches", SessionLook.Branches.entries, listOf("One line", "Up to 1", "Up to 2", "Up to 3", "Up to 5", "Hidden")) { copy(branches = it) }
         all("Pull requests", SessionLook.Pulls.entries, listOf("With their checks", "With checks unless all passed", "Only with a problem", "Summary in one line", "Hidden")) { copy(pulls = it) }
@@ -236,6 +237,23 @@ class LayoutsScreenTest {
         assertEquals(true, mine.wideBars)
     }
 
+    /** A label would leave the title too little room. Its place comes back with the circle. */
+    @Test
+    fun onlyACircleHasTheTitleBesideIt() {
+        layouts = layouts.withLook("mine", SessionLook(status = SessionLook.Mark.Symbol))
+        show()
+        open("Mine")
+        val disabled = SemanticsMatcher.keyIsDefined(SemanticsProperties.Disabled)
+        val looks = SessionLook.Title.entries.map { mine.copy(title = it) }
+        allCount("Title", listOf("On its own line", "Beside the status").zip(looks)) { mine }
+        choose("Title", "Beside the status")
+        choose("Status", "Label")
+        row("Title").assert(disabled and hasText("On its own line"))
+        choose("Status", "Colored circle")
+        row("Title").assert(!disabled and hasText("Beside the status"))
+        assertEquals(looks.last(), mine)
+    }
+
     /** The others wait for nothing, also where nothing shows. */
     @Test
     fun onlyTheWidthOfTheBarsNeedsThem() {
@@ -243,6 +261,7 @@ class LayoutsScreenTest {
         layouts = layouts.withLook(
             "mine",
             SessionLook(
+                status = SessionLook.Mark.Symbol, // the place of the title needs it
                 project = hidden, account = hidden, agent = hidden, machine = hidden,
                 progress = SessionLook.Progress.Hidden, branches = SessionLook.Branches.Hidden, pulls = SessionLook.Pulls.Hidden,
                 context = SessionLook.Context.Hidden, summary = false, lastActivity = false,
@@ -274,7 +293,8 @@ class LayoutsScreenTest {
             listOf("\"all\"", "\"below_with_state\"", "\"left\"", "false", "false"),
             listOf("branches", "title", "pills", "working_time", "summary").map { choices[it].toString() },
         )
-        compose.onAllNodesWithText("Title").assertCountEquals(0)
+        // Shown as in Full, too.
+        row("Title").assert(hasText("On its own line"))
         compose.onAllNodesWithText("Working time", substring = true, ignoreCase = true).assertCountEquals(0)
     }
 

@@ -746,11 +746,20 @@
     <string name="layout_built_in_text">This layout is built in, so it keeps its name. After a change you can reset it to how it came.</string>
     <string name="layout_preview">Preview, with invented sessions</string>
     <string name="layout_always">The title, a question and the reason of a failure always show. The details of a session have everything.</string>
-    <string name="layout_first_line">First line</string>
+    <string name="layout_first_line">Status and title</string>
+    <string name="layout_title_place">Title</string>
+    <string name="layout_title_below">On its own line</string>
+    <string name="layout_title_beside">Beside the status</string>
+    <string name="layout_title_hint">The title can be beside a colored circle. A label would leave it too little room.</string>
     <string name="layout_label">Label</string>
     <string name="layout_circle">Colored circle</string>
     <string name="layout_hidden">Hidden</string>
     <string name="layout_pills">Pills</string>
+    <string name="layout_project_place">Project\'s place</string>
+    <string name="layout_place_pills">With the other pills</string>
+    <string name="layout_place_picture">Also a picture at the left</string>
+    <string name="layout_place_after_title">After the title</string>
+    <string name="layout_place_picture_hint">The picture shows also when the pill is hidden.</string>
     <string name="layout_pills_hint">A pill is left out when the list is grouped by it. The account shows only when there are several.</string>
     <!-- A pill and one of its choices, for TalkBack: "Project, Icon" -->
     <string name="layout_pill_spoken">%1$s, %2$s</string>

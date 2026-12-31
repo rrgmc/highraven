@@ -105,8 +105,8 @@ private fun Choices(layout: SessionLayout, onLook: ((SessionLook) -> SessionLook
     val look = layout.look
 
     @Composable
-    fun <Value> Choice(title: Int, values: List<Pair<Value, Int>>, chosen: Value, with: SessionLook.(Value) -> SessionLook) =
-        ChoiceOf(title, values, chosen) { value -> onLook { it.with(value) } }
+    fun <Value> Choice(title: Int, values: List<Pair<Value, Int>>, chosen: Value, isEnabled: Boolean = true, with: SessionLook.(Value) -> SessionLook) =
+        ChoiceOf(title, values, chosen, isEnabled) { value -> onLook { it.with(value) } }
 
     @Composable
     fun Pill(title: Int, chosen: SessionLook.Field, with: SessionLook.(SessionLook.Field) -> SessionLook) =
@@ -130,12 +130,19 @@ private fun Choices(layout: SessionLayout, onLook: ((SessionLook) -> SessionLook
     }
     Section(R.string.layout_first_line) {
         Choice(R.string.field_status, MARKS, look.status) { copy(status = it) }
+        val canBeBeside = look.status == SessionLook.Mark.Symbol
+        // What shows, and not what comes back with the circle.
+        val place = if (canBeBeside) look.title else SessionLook.Title.Below
+        Choice(R.string.layout_title_place, TITLES, place, canBeBeside) { copy(title = it) }
+        if (!canBeBeside) SmallText(stringResource(R.string.layout_title_hint), maxLines = Int.MAX_VALUE)
     }
     Section(R.string.layout_pills) {
         Pill(R.string.field_project, look.project) { copy(project = it) }
         Pill(R.string.field_account, look.account) { copy(account = it) }
         Pill(R.string.field_agent, look.agent) { copy(agent = it) }
         Pill(R.string.field_machine, look.machine) { copy(machine = it) }
+        Choice(R.string.layout_project_place, PLACES, look.projectPlace) { copy(projectPlace = it) }
+        if (look.projectPlace == SessionLook.ProjectPlace.Picture) SmallText(stringResource(R.string.layout_place_picture_hint), maxLines = Int.MAX_VALUE)
         SmallText(stringResource(R.string.layout_pills_hint), maxLines = Int.MAX_VALUE)
     }
     Section(R.string.layout_work) {
@@ -154,6 +161,17 @@ private fun Choices(layout: SessionLayout, onLook: ((SessionLook) -> SessionLook
 private val MARKS = listOf(
     SessionLook.Mark.Label to R.string.layout_label,
     SessionLook.Mark.Symbol to R.string.layout_circle,
+)
+
+private val TITLES = listOf(
+    SessionLook.Title.Below to R.string.layout_title_below,
+    SessionLook.Title.Beside to R.string.layout_title_beside,
+)
+
+private val PLACES = listOf(
+    SessionLook.ProjectPlace.Pills to R.string.layout_place_pills,
+    SessionLook.ProjectPlace.Picture to R.string.layout_place_picture,
+    SessionLook.ProjectPlace.AfterTitle to R.string.layout_place_after_title,
 )
 
 private val FIELDS = listOf(
@@ -185,11 +203,18 @@ private val CONTEXTS = listOf(
 
 /** One of a few values, each with its text, in a menu. */
 @Composable
-internal fun <Value> ChoiceOf(title: Int, values: List<Pair<Value, Int>>, chosen: Value, onChoose: (Value) -> Unit) = ChoiceRow(
+internal fun <Value> ChoiceOf(
+    title: Int,
+    values: List<Pair<Value, Int>>,
+    chosen: Value,
+    isEnabled: Boolean = true,
+    onChoose: (Value) -> Unit,
+) = ChoiceRow(
     stringResource(title),
     values.map { it.first },
     chosen,
     { value -> stringResource(values.first { it.first == value }.second) },
+    isEnabled = isEnabled,
     onChoose = onChoose,
 )
 
@@ -200,7 +225,7 @@ internal fun <Value> ChoiceOf(title: Int, values: List<Pair<Value, Int>>, chosen
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PillChoice(title: Int, chosen: SessionLook.Field, onChoose: (SessionLook.Field) -> Unit) {
-    if (LocalDensity.current.fontScale > LARGEST_USUAL) return ChoiceOf(title, FIELDS, chosen, onChoose)
+    if (LocalDensity.current.fontScale > LARGEST_USUAL) return ChoiceOf(title, FIELDS, chosen, onChoose = onChoose)
     val name = stringResource(title)
     FlowRow(
         Modifier.fillMaxWidth().padding(vertical = 4.dp),

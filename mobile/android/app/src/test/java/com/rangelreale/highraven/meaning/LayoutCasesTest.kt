@@ -20,9 +20,22 @@ class LayoutCasesTest(private val case: SharedCase) {
     fun isAsOnEveryPhone() = when (input.text("rule")) {
         "choices" -> case.expectChoices()
         "rows" -> case.expectRows()
+        "project" -> placesTheProject()
         "one_line" -> showsOneLine()
         "summary_room" -> leavesOutWhatHasNoRoom()
         else -> isBuiltIn()
+    }
+
+    private fun placesTheProject() {
+        val session = Session.fromJson(input.obj("session"))
+        val group = input.texts("group").map { checkNotNull(named<GroupLevel>(it)) }
+        val list = ListLook(SessionLook.fromJson(input.obj("choices")), group = group)
+        fun text(pill: RowPill) = (if (pill.isIcon) "icon:" else "") + pill.level.wire
+        case.expect(buildJsonObject {
+            put("picture", JsonPrimitive(list.pictureOf(session)))
+            put("at_title", JsonPrimitive(list.projectAtTitle(session)?.let(::text)))
+            put("pills", jsonTexts(list.pillsOf(session).map(::text)))
+        })
     }
 
     private fun showsOneLine() {
@@ -71,6 +84,7 @@ class LayoutCasesTest(private val case: SharedCase) {
             mapOf(
                 "choices" to setOf("choices"),
                 "rows" to setOf("rows"),
+                "project" to setOf("choices", "group", "session"),
                 "one_line" to setOf("now", "choices", "session"),
                 "summary_room" to setOf("room", "gap", "parts"),
                 "built_in" to setOf("id"),
