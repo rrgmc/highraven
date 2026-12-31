@@ -77,8 +77,12 @@ internal val LocalAttention = compositionLocalOf { AttentionChoices() }
  * the text. It says nothing by itself.
  */
 @Composable
-internal fun ChoiceIcon(choice: AttentionChoice?, tint: Color, modifier: Modifier = Modifier, size: TextUnit = 14.sp) {
-    val id = choice?.icon.orEmpty()
+internal fun ChoiceIcon(choice: AttentionChoice?, tint: Color, modifier: Modifier = Modifier, size: TextUnit = 14.sp) =
+    ChoiceIcon(choice?.icon.orEmpty(), tint, modifier, size)
+
+/** The same by the [id] of the icon. */
+@Composable
+internal fun ChoiceIcon(id: String, tint: Color, modifier: Modifier = Modifier, size: TextUnit = 14.sp) {
     val icon = iconLibrary(id.isNotEmpty())?.find(id)
     val sized = modifier.size(with(LocalDensity.current) { size.toDp() })
     if (icon == null) Icon(painterResource(R.drawable.ic_flag), contentDescription = null, sized, tint = tint) else PillIcon(icon, tint, sized)

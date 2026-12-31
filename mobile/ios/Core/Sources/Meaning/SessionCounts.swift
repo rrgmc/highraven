@@ -20,6 +20,8 @@ public struct SessionCountsSettings: ViewSettings {
     public var look = CountsLook.boxes
     /// The text in the boxes. The numbers of a table always are.
     public var centered = false
+    /// Whether a group has the icon that was chosen for its pill or its level, or an agent its logo.
+    public var groupIcons = false
     /// These two as in `SessionListSettings`.
     public var archived = false
     public var onlyArchived = false
@@ -33,6 +35,7 @@ public struct SessionCountsSettings: ViewSettings {
         if case .list = json["group"] { group = GroupLevel.levels(json.texts("group")) }
         look = json.named("view") ?? look
         centered = json.flag("centered")
+        groupIcons = json.flag("group_icons")
         archived = json.flag("archived")
         onlyArchived = archived && json.flag("archived_only")
         stored = json
@@ -41,7 +44,7 @@ public struct SessionCountsSettings: ViewSettings {
     /// Those of a list of the sessions that count.
     public var asList: SessionListSettings {
         var list = SessionListSettings()
-        (list.filter, list.group) = (filter, group)
+        (list.filter, list.group, list.groupIcons) = (filter, group, groupIcons)
         (list.archived, list.onlyArchived) = (archived, onlyArchived)
         return list
     }
@@ -64,6 +67,7 @@ public struct SessionCountsSettings: ViewSettings {
         if group != before.group || json["group"] == nil { json["group"] = .texts(group.map(\.rawValue)) }
         if look != before.look { json["view"] = look == .boxes ? nil : .text(look.rawValue) }
         json["centered"] = centered ? .bool(true) : nil
+        json["group_icons"] = groupIcons ? .bool(true) : nil
         json["archived"] = archived ? .bool(true) : nil
         json["archived_only"] = archived && onlyArchived ? .bool(true) : nil
         return json

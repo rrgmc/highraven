@@ -46,7 +46,7 @@ import Testing
             + FinishedPlace.allCases.map { place in { $0.finished = place } } + [
                 { $0.filter.maxAge = .seconds(4 * 3600) }, { $0.filter = SessionFilter() }, { $0.group = [] },
                 { $0.needsInputFirst.toggle() }, { $0.favoritesFirst.toggle() }, { $0.reversed.toggle() }, { $0.archived.toggle() },
-                { $0.thenReversed.toggle() }, { $0.heldLast.toggle() },
+                { $0.thenReversed.toggle() }, { $0.heldLast.toggle() }, { $0.groupIcons.toggle() },
                 { $0.archivedChoice = .only }, { $0.layout = "calm" },
             ]
         for stored in [
@@ -63,12 +63,23 @@ import Testing
                 #expect(read.json == wanted.json, "\(number)")
                 #expect((read.filter, read.group, read.order) == (wanted.filter, wanted.group, wanted.order))
                 #expect((read.thenBy, read.thenReversed, read.finished) == (wanted.thenBy, wanted.thenReversed, wanted.finished))
-                #expect(read.heldLast == wanted.heldLast)
+                #expect(read.heldLast == wanted.heldLast && read.groupIcons == wanted.groupIcons)
                 #expect(read.layout == wanted.layout && read.archivedChoice == wanted.archivedChoice)
                 for key in ["title_below", "dashboard_filter", "size"] { #expect(settings[key] == stored[key]) }
                 #expect(settings.object("filter")["mood"] == stored.object("filter")["mood"])
             }
         }
+    }
+
+    /// As the desktop writes it, in a list and in the counts.
+    @Test func theIconsOfTheGroupsAreAKeyOnlyWhenTheyShow() {
+        let list = changed(SessionListSettings()) { $0.groupIcons = true }.json
+        #expect(list["group_icons"] == .bool(true))
+        #expect(changed(SessionListSettings(json: list)) { $0.groupIcons = false }.json["group_icons"] == nil)
+        let counts = changed(SessionCountsSettings()) { $0.groupIcons = true }.json
+        #expect(counts["group_icons"] == .bool(true))
+        #expect(SessionCountsSettings(json: counts).asList.groupIcons, "the list of a box too")
+        #expect(changed(SessionCountsSettings(json: counts)) { $0.groupIcons = false }.json["group_icons"] == nil)
     }
 
     /// As the desktop writes it.

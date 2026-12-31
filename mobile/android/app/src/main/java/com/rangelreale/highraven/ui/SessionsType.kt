@@ -107,6 +107,9 @@ private fun SessionsForm(
     val view = FormTab(R.string.form_view) {
         Column {
             GroupLevels(settings.group, state.data.attention.levels.isNotEmpty()) { depth, level -> onChange { it.copy(group = withLevel(it.group, depth, level)) } }
+            SwitchRow(stringResource(R.string.form_group_icons), settings.groupIcons, stringResource(R.string.form_group_icons_hint)) { isOn ->
+                onChange { it.copy(groupIcons = isOn) }
+            }
             ChoiceRow(stringResource(R.string.form_order), SessionOrder.entries, settings.order, { stringResource(nameOf(it)) }) { order ->
                 onChange { it.copy(order = order) }
             }
