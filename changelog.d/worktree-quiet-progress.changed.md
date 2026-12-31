@@ -1,1 +1,0 @@
-- In Claude Code, the reports of `/highraven-progress every 10 minutes` and `/highraven-summary every 10 minutes` no longer show in the chat. They also come while Claude works, and none comes while nothing happens. For this, choose **Update Hooks** in the collector's settings, and start a new session.
