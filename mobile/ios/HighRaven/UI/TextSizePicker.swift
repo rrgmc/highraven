@@ -10,7 +10,7 @@ struct TextSizePicker: View {
     @State private var system = UIApplication.shared.preferredContentSizeCategory
 
     var body: some View {
-        Picker("Text size", selection: Binding(get: { size }, set: set)) {
+        Picker("Text size", selection: Binding(get: { size }, set: { set($0) })) {
             Text(system.systemWords).tag(TextSize?.none)
             ForEach(TextSize.allCases, id: \.self) { Text($0.words).tag(TextSize?.some($0)) }
         }
