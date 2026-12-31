@@ -40,7 +40,7 @@ struct Header {
 
     Header()
     {
-        type->setFill(HeaderPill::Fill::Type, QStringLiteral("sessions"));
+        type->setFill(HeaderPill::Fill::Type, 215);
         type->setIcon(someIcon());
         type->setText(QStringLiteral("MR"));
         name->setText(QStringLiteral("Sessions of one project"));
@@ -109,8 +109,11 @@ void TestHeaderPill::colorOfAType()
 {
     HeaderPill pill;
     QVERIFY(!pill.fillColor(pill.palette()).isValid());
-    pill.setFill(HeaderPill::Fill::Type, QStringLiteral("hours"));
-    QVERIFY(pill.fillColor(pill.palette()) != pill.palette().color(QPalette::Window));
+    pill.setFill(HeaderPill::Fill::Type, 185);
+    const QColor teal = pill.fillColor(pill.palette());
+    QVERIFY(teal != pill.palette().color(QPalette::Window));
+    pill.setFill(HeaderPill::Fill::Type, 35);
+    QVERIFY(pill.fillColor(pill.palette()) != teal);
 }
 
 // The width is never less than the text's fractional width, so a pill at its

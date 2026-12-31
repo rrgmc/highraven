@@ -39,7 +39,8 @@ QWidget *PanelCellFactory::createCell(const std::optional<Panel> &panel, QWidget
     }
 
     const PanelType &type = m_registry.type(panel->type);
-    frame->setType(type.id(), type.name(), type.icon(), m_registry.contains(panel->type));
+    frame->setType(type.name(), type.icon(),
+                   m_registry.contains(panel->type) ? std::optional(type.hue()) : std::nullopt);
     PanelWidget *widget = type.createWidget(frame);
     widget->setSettings(panel->settings);
     setFilters(widget);

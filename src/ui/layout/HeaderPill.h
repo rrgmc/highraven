@@ -22,7 +22,7 @@ public:
     enum class Fill {
         None,    // plain text, such as the panel's title
         Neutral, // gray, for counts and for unknown panel types
-        Type,    // a calm color chosen by panel type
+        Type,    // a calm color of the panel type's hue
     };
 
     explicit HeaderPill(QWidget *parent = nullptr);
@@ -30,7 +30,8 @@ public:
     void setIcon(const QIcon &icon);
     QIcon icon() const;
 
-    void setFill(Fill fill, const QString &typeId = QString());
+    // The hue, from 0 to 359, is for Fill::Type.
+    void setFill(Fill fill, int hue = 0);
     Fill fill() const;
 
     // The background of the pill in palette, or an invalid color for Fill::None.
@@ -43,10 +44,6 @@ public:
     // The icon alone if there is one, otherwise an ellipsis.
     QSize minimumSizeHint() const override;
 
-    // The hue, from 0 to 359, of a panel type's pills. Built-in types have
-    // fixed hues; any other type gets one from its id.
-    static int typeHue(const QString &typeId);
-
 protected:
     void paintEvent(QPaintEvent *event) override;
 
@@ -57,7 +54,7 @@ private:
 
     QIcon m_icon;
     Fill m_fill = Fill::None;
-    QString m_typeId;
+    int m_hue = 0;
 };
 
 // Places header parts in a row, left-aligned, at their preferred widths.

@@ -1250,7 +1250,7 @@ struct Pictures {
             auto *frame = new CellFrame(&cells);
             PanelWidget *counts = type.createWidget(frame);
             counts->setSettings({{"group", QJsonArray{"project"}}, {"centered", true}});
-            frame->setType(type.id(), type.name(), type.icon());
+            frame->setType(type.name(), type.icon(), type.hue());
             frame->setTitle(QString::fromLatin1(name), true);
             frame->setBody(counts);
             frame->setHeaderWidget(counts->headerWidget());

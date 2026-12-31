@@ -139,6 +139,9 @@ public:
     // One line for the list of panel types.
     virtual QString description() const = 0;
     virtual QIcon icon() const = 0;
+    // Of the color in the header of its cells, from 0 to 359. By itself one of twelve, by the ID.
+    // A type names its own to be told apart from the others.
+    virtual int hue() const;
 
     // The settings of a new panel.
     virtual QJsonObject defaultSettings() const { return {}; }
