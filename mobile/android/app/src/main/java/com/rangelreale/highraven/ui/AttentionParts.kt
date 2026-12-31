@@ -88,7 +88,10 @@ internal fun ChoiceIcon(id: String, tint: Color, modifier: Modifier = Modifier, 
     if (icon == null) Icon(painterResource(R.drawable.ic_flag), contentDescription = null, sized, tint = tint) else PillIcon(icon, tint, sized)
 }
 
-/** In a row: the icon of the level, but for the default one, and those of the switches that are on. TalkBack has their names. */
+/** It has [AttentionMarks]. */
+internal val Session.hasMarks: Boolean get() = attention != null || switches.isNotEmpty()
+
+/** In a row, after its title: the icon of the level, but for the default one, and those of the switches that are on. TalkBack has their names. */
 @Composable
 internal fun AttentionMarks(session: Session, look: SessionLook, now: Instant) {
     val choices = LocalAttention.current
@@ -108,7 +111,7 @@ internal fun AttentionMarks(session: Session, look: SessionLook, now: Instant) {
 @Composable
 internal fun AttentionOnPage(session: Session, now: Instant) {
     val choices = LocalAttention.current
-    if (session.attention == null && session.switches.isEmpty()) return
+    if (!session.hasMarks) return
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         session.attention?.let { InWords(choices.levelOf(it), Texts.attention(choices, it, now)) }
         for (id in session.switches) InWords(choices.switchOf(id), Texts.switchName(choices, id))
