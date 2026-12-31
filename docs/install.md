@@ -309,8 +309,8 @@ Claude Code has to be version 2.1.332 or newer. An older one does not know the h
 
 In Claude Code, the other two can go on by themselves, in the session where you type them and while it is open:
 
-- `/highraven-progress every 10 minutes` sends the progress now and then every 10 minutes. Each one is a short turn of that session, so it uses a little of your plan.
-- Both end by themselves when the work is done, after a last report. Type the command again for new work. With `forever` after the interval, as in `/highraven-progress every 10 minutes forever`, it goes on until you stop it. With a duration, as in `every 10 minutes for 2 hours`, it ends after that time, or before it when the work is done.
+- `/highraven-progress every 10 minutes` sends the progress now and then every 10 minutes. The reports do not show in the chat, and they also come while Claude works. Each one reads the conversation again, so it uses a little of your plan. None comes while nothing happens.
+- Both end by themselves when the work is done, after a last report. Type the command again for new work. In Claude Code the progress first pauses, goes on with your next prompt, and ends when the work is done then too. With `forever` after the interval, as in `/highraven-progress every 10 minutes forever`, it goes on until you stop it. With a duration, as in `every 10 minutes for 2 hours`, it ends after that time, or before it when the work is done.
 - The same with another interval replaces the first one, and `/highraven-progress stop` ends it.
 - The progress is what the session has at hand: a percentage, a count such as 13 of 20, a rough time left, the goal, the next step and a checklist, or only some of these.
 - While the session waits for something that nobody knows the end of, such as a review, the time left is only of the work that follows. It stands still, and says what it waits for: "∞ + 45 min after !123 merges". When the session can only wait, its reports at an interval pause until it has work to do again.
@@ -334,7 +334,7 @@ On a computer without a display, or in a script, the command `install` does the 
 "/Applications/High Raven Collector.app/Contents/MacOS/highraven-collector" install --dir ~/.claude
 ```
 
-**The plugin for Claude Code** tells what its hooks do not say: that a session works again after you approved something, what each subagent was started for, and when the prompt cache goes cold. It is in the folder `skills/highraven` of the config folder. It runs inside each new session of Claude Code, version 2.1.333 or newer. In Claude's desktop app it also adds **Open in High Raven** to the menu of a right click in the conversation, which opens the window with that session selected. It sends your collector whether the session works, waits or is idle, the time and size of the cache, and the few words that Claude wrote as each subagent's task.
+**The plugin for Claude Code** tells what its hooks do not say: that a session works again after you approved something, what each subagent was started for, and when the prompt cache goes cold. It also sends the reports of `/highraven-progress every 10 minutes`, so that they do not show in the chat. It is in the folder `skills/highraven` of the config folder. It runs inside each new session of Claude Code, version 2.1.333 or newer. In Claude's desktop app it also adds **Open in High Raven** to the menu of a right click in the conversation, which opens the window with that session selected. It sends your collector whether the session works, waits or is idle, the time and size of the cache, and the few words that Claude wrote as each subagent's task.
 
 **Codex** is in the same window, or `install --agent codex` without `--dir`. It skips new hooks until you trust them once: type `/hooks` in Codex, or open **Settings > Hooks** in its app. `status --agent codex` says whether that is still to do. After an update that changes the hooks, trust them again.
 

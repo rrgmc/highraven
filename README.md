@@ -139,7 +139,7 @@ To save a little more, turn off **Animate sessions at work** in **File > Setting
 
 **Following your sessions costs next to nothing.** The hooks add no tokens. Only the short descriptions of High Raven's three commands do, about 200 in the context of each session. That is all that most sessions ever get: **about 0.06% more tokens**.
 
-**The commands cost more, and only in the sessions where you use them.** Each report of `/highraven-progress` or `/highraven-summary` is a turn of that session, so it reads the whole conversation again, nearly all of it from the cache.
+**The commands cost more, and only in the sessions where you use them.** Each report of `/highraven-progress` or `/highraven-summary` reads the whole conversation again, nearly all of it from the cache.
 
 Measured in Claude Code on one Mac, in December 2026:
 
