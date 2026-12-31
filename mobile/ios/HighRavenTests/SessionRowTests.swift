@@ -406,10 +406,17 @@ extension WindowTests {
                 let without = listLook(change)
                 var with = without
                 with.look.projectPlace = .picture
-                func height(_ list: ListLook) throws -> Double {
-                    try #require(ImageRenderer(content: row(plain(), list)).uiImage).size.height
+                func height(_ list: ListLook, _ size: DynamicTypeSize) throws -> Double {
+                    let content = row(plain(), list).dynamicTypeSize(size)
+                    return try #require(ImageRenderer(content: content).uiImage).size.height
                 }
-                #expect(try height(with) == height(without))
+                // Pills in large text need another line sooner, as the picture leaves them less width.
+                let sizes: [DynamicTypeSize] =
+                    without.look.machine == .hidden ? [.xSmall, .large, .xxxLarge, .accessibility3] : [.large]
+                for size in sizes {
+                    let heights = (try height(with, size), try height(without, size))
+                    #expect(heights.0 == heights.1, "\(heights), \(size)")
+                }
                 #expect(try picture(plain(), with) != picture(plain(), without))
                 let text = try await said(plain(), with)
                 #expect(count("Project: example/shop", in: text) == 1, "\(text)")

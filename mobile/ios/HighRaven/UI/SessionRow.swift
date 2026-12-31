@@ -115,7 +115,7 @@ struct SessionRow: View {
     var notice: Notice?
     /// How large the picture of the project is, beside one line and beside two: no row is higher for it. It grows
     /// with the text, but leaves room for it.
-    @ScaledMetric(relativeTo: .subheadline) private var small = 20.0
+    @ScaledMetric(relativeTo: .subheadline) private var small = 18.0
     @ScaledMetric(relativeTo: .subheadline) private var large = 36.0
 
     var body: some View {
@@ -126,7 +126,10 @@ struct SessionRow: View {
                     ProjectPicture(
                         project: project, side: list.look.isTitleBeside ? min(small, 30) : min(large, 54),
                         // The pill says it too.
-                        isSpoken: !list.pills(of: session).contains { $0.level == .project })
+                        isSpoken: !list.pills(of: session).contains { $0.level == .project }
+                    )
+                    // Text of some sizes is a little lower than the picture, which must not make the row higher.
+                    .frame(height: 0, alignment: .top)
                     lines
                 }
             } else {
