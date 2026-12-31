@@ -5,9 +5,9 @@
 
 #include "look/Colors.h"
 #include "look/FrameColor.h"
+#include "look/LineIcons.h"
 #include "look/PlainText.h"
 #include "ui/layout/HeaderPill.h"
-#include "ui/style/Icons.h"
 
 #include <QApplication>
 #include <QHBoxLayout>
@@ -198,7 +198,7 @@ CellFrame::CellFrame(QWidget *parent) : QFrame(parent), d(std::make_unique<Priva
     d->headerLayout->addWidget(d->row, 1);
 
     d->menuButton = headerButton(QStringLiteral("cellMenuButton"), d->header);
-    d->menuButton->setIcon(icons::icon(icons::Icon::More));
+    d->menuButton->setIcon(icons::icon(icons::LineIcon::Menu));
     d->menuButton->setToolTip(tr("Panel menu"));
     d->menuButton->setAccessibleName(d->menuButton->toolTip());
     connect(d->menuButton, &QToolButton::clicked, this, [this] {
@@ -562,7 +562,7 @@ void CellFrame::setMaximized(bool maximized)
     const QString key =
         QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_M).toString(QKeySequence::NativeText);
     d->maximizeButton->setIcon(
-        icons::icon(maximized ? icons::Icon::Restore : icons::Icon::Maximize));
+        icons::icon(maximized ? icons::LineIcon::Restore : icons::LineIcon::Maximize));
     d->maximizeButton->setToolTip(maximized ? tr("Restore (%1)").arg(key)
                                             : tr("Maximize (%1)").arg(key));
     d->maximizeButton->setAccessibleName(maximized ? tr("Restore") : tr("Maximize"));

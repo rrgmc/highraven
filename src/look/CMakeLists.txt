@@ -8,6 +8,7 @@ highraven_add_library(highraven_look
     ColorDot.cpp ColorDot.h
     Colors.h
     FrameColor.cpp FrameColor.h
+    LineIcons.cpp LineIcons.h
     MacLook.h
     MessageView.cpp MessageView.h
     PaintedIconEngine.h

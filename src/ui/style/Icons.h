@@ -8,8 +8,7 @@
 
 class QPainter;
 
-// Line icons drawn in code, in the text color of the palette at the time they are painted, so they
-// follow a change between light and dark.
+// The line icons of High Raven, drawn as those of look/LineIcons.h, some of which are among them.
 namespace highraven::icons
 {
 
