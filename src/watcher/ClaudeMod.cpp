@@ -162,7 +162,7 @@ async function facts($: EngineInterface, now: number): Promise<string> {
 }
 
 )"
-            R"(const QUESTION = `This is a question of the High Raven dashboard, beside the conversation. It does not show in the chat, and your answer changes nothing there. No tools work here. If a call at the end of the conversation has no result, or looks refused, it is still running.
+            R"(const QUESTION = `This is a question of the High Raven dashboard, beside the conversation. It does not show in the chat, and your answer changes nothing there. No tools work here. The last calls of the conversation can have the result "A model fork cannot use tools". That is not true of them: it only stands where the result will be. Those calls were not refused and did not fail. They are running right now, as part of the work.
 
 Say how far this session's work is, in one line of this form and nothing else:
 
@@ -199,13 +199,13 @@ async function ask($: EngineInterface) {
       effort = undefined
     const lines = reply.text.split('\n').map(line => line.trim()).filter(line => line !== '')
     const isWaiting = lines.includes('WAITING')
-    const line = lines.find(one => one !== 'WAITING') ?? ''
+    const line = lines.find(one => /^\W*\d/.test(one)) ?? '' // none when there is no work yet
     const goesOn = isBusy || hasWorked || (jobs.size > 0 && !isWaiting)
     // Said once, it can be wrong, and then the reports would be over in the middle of the work.
     const saysDone = /^100\s*%/.test(line) && !goesOn
     const isDone = saysDone && wasDone && !reports.isForever
     wasDone = saysDone
-    report = { line, at: now }
+    if (line !== '') report = { line, at: now }
     isPaused = !goesOn
     tell($, '%PROGRESS%', {
       text: line,
