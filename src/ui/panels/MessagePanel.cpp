@@ -1,6 +1,6 @@
 #include "ui/panels/MessagePanel.h"
 
-#include "ui/style/MessageView.h"
+#include "look/MessageView.h"
 
 #include <QVBoxLayout>
 

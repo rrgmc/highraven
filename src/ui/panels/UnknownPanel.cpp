@@ -1,7 +1,7 @@
 #include "ui/panels/UnknownPanel.h"
 
+#include "look/LineIcons.h"
 #include "ui/panels/MessagePanel.h"
-#include "ui/style/Icons.h"
 
 #include <QCoreApplication>
 #include <QGuiApplication>
@@ -24,7 +24,7 @@ QString UnknownPanelType::description() const
 
 QIcon UnknownPanelType::icon() const
 {
-    return icons::icon(icons::Icon::Unknown);
+    return icons::icon(icons::LineIcon::Unknown);
 }
 
 PanelWidget *UnknownPanelType::createWidget(QWidget *parent) const

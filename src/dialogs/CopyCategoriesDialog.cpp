@@ -1,7 +1,7 @@
 #include "dialogs/CopyCategoriesDialog.h"
 
-#include "dialogs/ColorDot.h"
 #include "dialogs/DialogParts.h"
+#include "look/ColorDot.h"
 
 #include <QComboBox>
 #include <QDialogButtonBox>

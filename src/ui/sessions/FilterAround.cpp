@@ -1,6 +1,6 @@
 #include "ui/sessions/FilterAround.h"
 
-#include "dialogs/Card.h"
+#include "look/Card.h"
 #include "ui/sessions/FilterBand.h"
 
 #include <QComboBox>

@@ -1,4 +1,4 @@
-#include "dialogs/TabList.h"
+#include "look/TabList.h"
 
 #include "support/Wait.h"
 

@@ -1,6 +1,6 @@
-#include "dialogs/Card.h"
+#include "look/Card.h"
 
-#include "dialogs/Colors.h"
+#include "look/Colors.h"
 
 #include <QLabel>
 #include <QPainter>

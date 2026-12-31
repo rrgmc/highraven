@@ -2,7 +2,7 @@
 // and adapted. Copyright (c) 2026 Rangel Reale, MIT license: licenses/mirante-core.txt
 #include "ui/layout/LayoutTree.h"
 
-#include "dialogs/FrameColor.h"
+#include "look/FrameColor.h"
 
 #include <QColor>
 #include <QJsonArray>

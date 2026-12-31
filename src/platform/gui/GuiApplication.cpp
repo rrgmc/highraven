@@ -1,7 +1,7 @@
 #include "platform/gui/GuiApplication.h"
 
+#include "look/MacLook.h"
 #include "platform/gui/AppPicture.h"
-#include "platform/gui/Desktop.h"
 
 #include <highraven/Version.h>
 

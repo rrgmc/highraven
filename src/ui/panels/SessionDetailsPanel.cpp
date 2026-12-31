@@ -1,6 +1,7 @@
 #include "ui/panels/SessionDetailsPanel.h"
 
-#include "dialogs/SwitchBox.h"
+#include "look/MessageView.h"
+#include "look/SwitchBox.h"
 #include "ui/data/PanelSettings.h"
 #include "ui/panels/PanelDialog.h"
 #include "ui/panels/PanelLookForm.h"
@@ -8,7 +9,6 @@
 #include "ui/sessions/SessionView.h"
 #include "ui/sessions/SessionWindows.h"
 #include "ui/style/Icons.h"
-#include "ui/style/MessageView.h"
 
 #include <QAction>
 #include <QComboBox>

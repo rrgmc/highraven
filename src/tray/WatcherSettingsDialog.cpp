@@ -1,8 +1,8 @@
 #include "tray/WatcherSettingsDialog.h"
 
 #include "dialogs/DialogParts.h"
-#include "dialogs/PlainText.h"
 #include "dialogs/SettingsPage.h"
+#include "look/PlainText.h"
 #include "secure/LocalPairing.h"
 #include "secure/ShownName.h"
 #include "tray/AgentsDialog.h"

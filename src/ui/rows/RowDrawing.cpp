@@ -1,6 +1,6 @@
 #include "ui/rows/RowDrawing.h"
 
-#include "dialogs/Colors.h"
+#include "look/Colors.h"
 #include "ui/rows/BusyMotion.h"
 #include "ui/rows/NoticePicture.h"
 #include "ui/style/IconLibrary.h"

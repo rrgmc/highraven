@@ -2,7 +2,7 @@
 // (https://github.com/rrgmc/mirante-core), and adapted.
 // Copyright (c) 2026 Rangel Reale, MIT license: licenses/mirante-core.txt
 #include "FakePanels.h"
-#include "dialogs/ColorChooser.h"
+#include "look/ColorChooser.h"
 #include "platform/core/PrivateFiles.h"
 #include "support/Wait.h"
 #include "ui/dashboard/DashboardStore.h"

@@ -1,6 +1,6 @@
-#include "dialogs/ColorDot.h"
+#include "look/ColorDot.h"
 
-#include "dialogs/PaintedIconEngine.h"
+#include "look/PaintedIconEngine.h"
 
 #include <QGuiApplication>
 #include <QPalette>

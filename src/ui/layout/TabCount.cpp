@@ -1,6 +1,6 @@
 #include "ui/layout/TabCount.h"
 
-#include "dialogs/FrameColor.h"
+#include "look/FrameColor.h"
 
 #include <QPainter>
 #include <QTabBar>

@@ -1,8 +1,8 @@
 #include "ui/panels/PanelLookForm.h"
 
-#include "dialogs/ColorChooser.h"
-#include "dialogs/FrameColor.h"
-#include "dialogs/SwitchBox.h"
+#include "look/ColorChooser.h"
+#include "look/FrameColor.h"
+#include "look/SwitchBox.h"
 
 #include <QLineEdit>
 

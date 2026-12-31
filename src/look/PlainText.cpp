@@ -1,4 +1,4 @@
-#include "dialogs/PlainText.h"
+#include "look/PlainText.h"
 
 #include <QTextDocument> // Qt::mightBeRichText()
 

@@ -54,8 +54,9 @@ A change to one system's own code needs that system: `*_mac.*`, `*_posix.*`, `sc
 ## Layout
 
 - `src/<library>` with its tests in `tests/<library>`, each with its own `CMakeLists.txt`; `apps/<program>` holds only a `main`. The functions that make them are in `cmake/HighRavenTargets.cmake`.
-- `hook` has no Qt. `protocol`, `platform/core`, `watcher` and `collector` never see Qt Gui; `platform/gui`, `tray` and `ui` do. `tests/links` checks it in the built programs.
+- `hook` has no Qt. `protocol`, `platform/core`, `watcher` and `collector` never see Qt Gui; `look`, `platform/gui`, `tray` and `ui` do. `tests/links` checks it in the built programs.
 - Code for one system is in `<Thing>_windows.cpp`, `_posix.cpp`, `_mac.mm` or `_linux.cpp`, behind one header.
+- `src/look` has the style of the apps, the general widgets and the icons of a dashboard. It links only Qt and includes nothing else of High Raven.
 - The UI is in `src/ui`: `layout` (copied from Mirante), `panels` (the interface of every panel, in `PanelType.h`), `dashboard` and `style`. To look at it without showing a window, build the target `highraven_pictures` and run it with a folder. Panel widget tests in `tests/ui` use `InMemoryPanels` / `InMemorySessionPanelFixture` (synchronous in-memory `Board`, zero TLS/SSE); reserve `LivePanels` / `TestServer` for end-to-end integration tests such as `tst_panels` and `tst_settlednotices`.
 - The app icons are drawn in `src/platform/gui/AppPicture.cpp`. After changing them, build the target `highraven_icons` and commit what it writes to `resources/`.
 - `site/` is the website, one page that `pages.yml` publishes from `master` with the pictures of `docs/images`. It repeats what the README says of systems, agents and first steps: change both.

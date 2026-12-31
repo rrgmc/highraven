@@ -1,4 +1,5 @@
 // Names that look like HTML, in the widgets that would take them for it.
+#include "look/MessageView.h"
 #include "platform/core/PrivateFiles.h"
 #include "support/ShownText.h"
 #include "support/Wait.h"
@@ -8,7 +9,6 @@
 #include "ui/dashboard/DashboardsDialog.h"
 #include "ui/dashboard/SessionDashboardRules.h"
 #include "ui/rows/PartsWidget.h"
-#include "ui/style/MessageView.h"
 
 #include <QHelpEvent>
 #include <QLabel>

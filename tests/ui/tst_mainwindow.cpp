@@ -1,6 +1,6 @@
 #include "FakePanels.h"
 #include "RealPanels.h"
-#include "dialogs/TabList.h"
+#include "look/TabList.h"
 #include "platform/core/PrivateFiles.h"
 #include "platform/gui/Desktop.h"
 #include "support/Wait.h"

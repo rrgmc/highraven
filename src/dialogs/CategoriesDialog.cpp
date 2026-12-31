@@ -1,9 +1,9 @@
 #include "dialogs/CategoriesDialog.h"
 
 #include "dialogs/CategoryDialog.h"
-#include "dialogs/ColorDot.h"
 #include "dialogs/CopyCategoriesDialog.h"
 #include "dialogs/DialogParts.h"
+#include "look/ColorDot.h"
 
 #include <QDialogButtonBox>
 #include <QHBoxLayout>

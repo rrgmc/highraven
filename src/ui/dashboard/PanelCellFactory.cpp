@@ -1,12 +1,12 @@
 #include "ui/dashboard/PanelCellFactory.h"
 
+#include "look/LineIcons.h"
+#include "look/MessageView.h"
 #include "ui/dashboard/DashboardDisplay.h"
 #include "ui/dashboard/DashboardStore.h"
 #include "ui/dashboard/PanelTypeList.h"
 #include "ui/layout/CellFrame.h"
 #include "ui/panels/PanelRegistry.h"
-#include "ui/style/Icons.h"
-#include "ui/style/MessageView.h"
 
 #include <QLabel>
 #include <QPushButton>
@@ -150,7 +150,7 @@ void PanelCellFactory::fillEmptyCell(CellFrame *frame)
     frame->setTitle(tr("Empty"));
 
     auto *body = new QStackedWidget;
-    auto *locked = new MessageView(icons::icon(icons::Icon::AddPanel), tr("Nothing here yet"),
+    auto *locked = new MessageView(icons::icon(icons::LineIcon::AddPanel), tr("Nothing here yet"),
                                    tr("Edit the layout to add a panel."));
     auto *edit = new QPushButton(tr("Edit Layout"));
     edit->setObjectName(QStringLiteral("editLayoutButton"));

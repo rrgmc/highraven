@@ -1,9 +1,9 @@
 #include "ui/sessions/FilterBand.h"
 
-#include "dialogs/Card.h"
-#include "dialogs/Colors.h"
-#include "dialogs/PlainText.h"
-#include "dialogs/SwitchBox.h"
+#include "look/Card.h"
+#include "look/Colors.h"
+#include "look/PlainText.h"
+#include "look/SwitchBox.h"
 #include "ui/rows/RowDrawing.h"
 #include "ui/style/Icons.h"
 

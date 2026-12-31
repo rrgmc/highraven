@@ -1,4 +1,4 @@
-#include "dialogs/AppStyle.h"
+#include "look/AppStyle.h"
 #include "notices/Notices.h"
 #include "platform/channel/AutostartCommand.h"
 #include "platform/channel/SessionLink.h"

@@ -1,6 +1,8 @@
 #include "ui/MainWindow.h"
 
-#include "dialogs/TabList.h"
+#include "look/MacLook.h"
+#include "look/MessageView.h"
+#include "look/TabList.h"
 #include "platform/core/Autostart.h"
 #include "platform/core/PrivateFiles.h"
 #include "platform/gui/Desktop.h"
@@ -41,7 +43,6 @@
 #include "ui/sessions/SessionLayoutsDialog.h"
 #include "ui/sessions/TerminalShower.h"
 #include "ui/style/Icons.h"
-#include "ui/style/MessageView.h"
 
 #include <highraven/Version.h>
 

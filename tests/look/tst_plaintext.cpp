@@ -1,5 +1,5 @@
 // Text from other computers in the places where Qt looks for HTML.
-#include "dialogs/PlainText.h"
+#include "look/PlainText.h"
 #include "support/ShownText.h"
 
 #include <QLabel>

@@ -1,7 +1,7 @@
 #include "ui/sessions/SessionLayoutDialog.h"
 
-#include "dialogs/Card.h"
-#include "dialogs/SwitchBox.h"
+#include "look/Card.h"
+#include "look/SwitchBox.h"
 #include "ui/data/SessionLayouts.h"
 #include "ui/rows/SessionLines.h"
 #include "ui/sessions/LayoutPreview.h"

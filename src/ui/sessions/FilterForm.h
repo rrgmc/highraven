@@ -1,6 +1,6 @@
 #pragma once
 
-#include "dialogs/Card.h"
+#include "look/Card.h"
 #include "protocol/Attention.h"
 #include "protocol/SessionFilter.h"
 #include "ui/rows/RowDrawing.h"

@@ -1,7 +1,7 @@
 #include "dialogs/ConnectDialog.h"
 
 #include "dialogs/DialogParts.h"
-#include "dialogs/PlainText.h"
+#include "look/PlainText.h"
 #include "paired/SecondaryRequest.h"
 
 #include <QCheckBox>
