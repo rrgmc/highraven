@@ -1,2 +1,0 @@
-- Android and iOS: a session layout can show the project beside the title, with **Project's place** under **Pills**: as a picture at the left of each session, or by name right after the title.
-- Android and iOS: a session layout with a colored circle for the status can have the title beside it, with **Title** under **Status and title**, so that more sessions fit on the screen.
