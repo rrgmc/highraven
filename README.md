@@ -6,6 +6,8 @@ See every AI coding session on all your computers in one window: which ones are 
 
 If you run several sessions of Claude Code, OpenAI Codex or Google Antigravity at once, on one computer or on many, High Raven tells you where you are needed, so you do not have to go from terminal to terminal to find out.
 
+High Raven is not an agent orchestrator. It does not start your agents, give them work or make decisions for them. You keep using them as you do now, and High Raven shows how far each one is and which one needs you.
+
 It is also made against notification fatigue. It does not repeat the notifications of your agents, but [decides by rules of its own](#notifications-that-matter): fewer notifications that do not matter, and new ones for events that do, such as a pull request that is ready to merge.
 
 The [website](https://rrgmc.github.io/highraven/) gives a short tour.
