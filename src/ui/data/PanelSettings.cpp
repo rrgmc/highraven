@@ -487,4 +487,33 @@ QJsonObject UsageSettings::toJson() const
     return json;
 }
 
+SessionFilter ComputersSettings::ofComputers(const SessionFilter &filter)
+{
+    SessionFilter own;
+    own.machine = filter.machine;
+    return own;
+}
+
+ComputersSettings ComputersSettings::fromJson(const QJsonObject &json)
+{
+    ComputersSettings settings;
+    settings.stored = json;
+    settings.filter = ofComputers(SessionFilter::fromJson(json.value("filter"_L1).toObject()));
+    settings.usesDashboardFilter = json.value("dashboard_filter"_L1).toBool(true);
+    settings.filterFrom = json.value(kFilterFromKey).toString();
+    if (json.value("view"_L1) == "bars"_L1)
+        settings.view = ComputersView::Bars;
+    return settings;
+}
+
+QJsonObject ComputersSettings::toJson() const
+{
+    QJsonObject json = stored;
+    putFilter(json, filter, usesDashboardFilter);
+    putUnless(json, kFilterFromKey, filterFrom, QString());
+    putUnless(json, "view"_L1, view == ComputersView::Bars ? "bars"_L1 : "history"_L1,
+              "history"_L1);
+    return json;
+}
+
 } // namespace highraven

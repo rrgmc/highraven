@@ -1,0 +1,2 @@
+- linux: `tst_computerspanel`, `tst_machineload`, `tst_machineloads` and `tst_collectordata` ran only on macOS (the charts and history of the Computers panel).
+- windows: the same tests, and the pictures `computers*` of `highraven_pictures`: the charts were drawn only on macOS.

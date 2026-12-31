@@ -602,12 +602,14 @@ desktop        CPU ░░░░░░░░░░░░   4%   Memory ███�
 laptop         CPU █████████░░░  81%   Memory ███████████░  96%   now
 ```
 
-- **The colors are those of [the account usage](#account-usage):** blue, amber from 80%, red from 95%, and a bold percentage from 80%.
+- **Each share is a chart of the last hour,** two lines high, from 0% to 100% with now at the right edge. Where the computer told nothing for over two minutes, the chart has a gap. The setting **Show as** has **History**, the default, and **Bars**, as drawn above, which shows only the newest reading in one line (`"view": "bars"`).
+- **The history** comes from the [collector](collector.md#computer-load) when the UI connects, and then grows with each reading.
+- **The colors are those of [the account usage](#account-usage):** blue, amber from 80%, red from 95%, and a bold percentage from 80%. A chart has the color of its newest reading.
 - **A computer that stopped sending** is dimmed after two minutes, with the age of its last reading. It may be off or asleep, or its watcher does not run or [no longer sends this](watcher.md#computer-load). It stays until the machine is removed or the collector restarts.
 - **What is not known** is "unknown", without a bar, or "?" where the word has no room.
 - **The order** is always that of the names, so that a computer keeps its place while its numbers change.
-- **A narrow panel** has the bars below the name, then shorter ones, then "RAM" in place of "Memory" and none.
-- **Its settings** are a filter by machine, and whether the dashboard's filter counts. Of that one and of the quick filters, only the machine counts.
+- **A narrow panel** has the charts below the name, and bars in their place where charts would be too small to read. It has the bars below the name, then shorter ones, then "RAM" in place of "Memory" and none.
+- **Its settings** are **Show as**, a filter by machine, and whether the dashboard's filter counts. Of that one and of the quick filters, only the machine counts.
 - **A computer that never sent anything** is not in the list. With none, the panel says why.
 
 ### Session counts

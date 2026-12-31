@@ -242,4 +242,21 @@ struct UsageSettings {
     QJsonObject toJson() const;
 };
 
+// How a panel with the computers shows how busy each one is: over the last hour, or only now.
+enum class ComputersView { History, Bars };
+
+// The settings of a panel with the computers.
+struct ComputersSettings {
+    SessionFilter filter;                        // of the machine alone
+    bool usesDashboardFilter = true;             // as in FilterSettings
+    QString filterFrom;                          // this too
+    ComputersView view = ComputersView::History; // written only for the other: {"view": "bars"}
+    QJsonObject stored;
+
+    // What counts here of a filter over sessions.
+    static SessionFilter ofComputers(const SessionFilter &filter);
+    static ComputersSettings fromJson(const QJsonObject &json);
+    QJsonObject toJson() const;
+};
+
 } // namespace highraven

@@ -6,6 +6,7 @@
 namespace highraven
 {
 
+class ComputersDelegate;
 class ComputersModel;
 class RowListView;
 
@@ -27,7 +28,11 @@ protected:
         return {m_settings.filter, m_settings.usesDashboardFilter};
     }
     QString filterFrom() const override { return m_settings.filterFrom; }
-    SessionFilter partOf(const SessionFilter &filter) const override; // the machine alone
+    // Only the machine counts.
+    SessionFilter partOf(const SessionFilter &filter) const override
+    {
+        return ComputersSettings::ofComputers(filter);
+    }
     void applyFilter() override;
     void setActive(bool active) override;
     Message emptyMessage() const override;
@@ -35,8 +40,9 @@ protected:
     bool isLoaded() const override;
 
 private:
-    FilterSettings m_settings;
+    ComputersSettings m_settings;
     ComputersModel *m_model = nullptr;
+    ComputersDelegate *m_delegate = nullptr;
     RowListView *m_view = nullptr;
 };
 
