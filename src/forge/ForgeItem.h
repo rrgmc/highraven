@@ -24,6 +24,8 @@ struct ForgeItem {
     bool wantsDefaultBranch = false;
     bool wantsPull = false;   // the newest open or merged one of `branch`
     bool wantsCommit = false; // the checks of `headSha`
+    // Also the steps of the checks of `number` or of `headSha`. They cost more of the quota.
+    bool wantsSteps = false;
     QString branch;
     QString headSha; // in lower case
 };
@@ -37,6 +39,11 @@ struct ForgeCheck {
     State state = State::Queued;
     Time startedAt{};   // not set when the forge does not say
     Time completedAt{}; // likewise, and for a run that says nothing about how long it takes
+    // Only on GitHub, and only when they were asked for: 0 for not known.
+    int steps = 0;
+    int stepsDone = 0;
+    QString step = {};  // the one that goes on
+    QString stage = {}; // only on GitLab, which gives the jobs in the order of these
 };
 
 struct ForgePull {

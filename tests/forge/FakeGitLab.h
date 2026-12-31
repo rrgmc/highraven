@@ -18,6 +18,7 @@ public:
         Time startedAt{};
         Time finishedAt{};
         QString url;
+        QString stage = QStringLiteral("test");
     };
     struct Pipeline {
         int id = 0;

@@ -94,9 +94,6 @@ fun Session.pullsSummary(now: Instant): PullsSummary? {
 val Checks.percentDone: Int
     get() = ((passed.toLong() + failed) * 100 / counted.coerceAtLeast(1)).toInt()
 
-/** Without the skipped ones. */
-private val Checks.counted: Long get() = passed.toLong() + failed + running + queued
-
 private fun List<Checks>.together(): Checks? = Checks(
     passed = sumOf { it.passed },
     failed = sumOf { it.failed },

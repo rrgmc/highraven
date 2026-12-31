@@ -566,7 +566,7 @@ A session has the last one as `progress`, with `progress_at`:
   | Part | From |
   |---|---|
   | the count, and the piece for each step | the list, which is exact. Another count in the report is only in the tooltip |
-  | the time left | the report, or else the checks of a pull request. The [gray bar](design.md#the-choices) of a session that stopped before its list was done has the latter too, and so has the column for one with neither, where there is room |
+  | the time left | the report, or else the checks of a pull request. The [gray bar](design.md#the-choices) of a session that stopped before its list was done has the latter too |
   | the percentage | the report, as it knows how long a step is. One of 100% is not true while a step goes on, so then it is counted |
   | what it works on | whichever changed last |
 
@@ -575,6 +575,15 @@ A session has the last one as `progress`, with `progress_at`:
 - **A bar has a piece for each step of the list,** when there are 12 at most. More would be too thin.
 - **A whole bar with the percentage** shows for a longer list, and for a report without a list. A report with only a count has the percentage of that.
 - **Both bars** show when the percentage is the agent's own figure (`guess`) and there is a list: the whole bar, with the pieces under it. The two can be far apart, as 70% with no step done. A percentage that was counted has only the pieces, which tell it, unless the list may be out of date.
+- **With neither,** a session that follows its checks has a bar of them, one piece for each job:
+  - **Which checks:** those that go on, of its open pull requests, of the tags that it pushed, and of a branch without a pull request. Not those of the default branch, which are everybody's. Those of one commit count once. A bar that nobody polled for 20 minutes goes away, as nobody knows then whether the jobs still run.
+  - **When:** the session has no list, its list is all done, or it works with no step of the list in progress. One that stopped before its list was done keeps its gray bar. An ended session has none.
+  - **How full a piece is:** a job that runs is as far as the time that it took the last time, or else as its steps, where the forge tells them. *Why not a piece for each step:* one step can take most of the time of a job, so that the bar would stand still.
+  - **The order** is passed, failed, running, queued. Skipped jobs have no piece.
+  - **More than 12 jobs** have a piece for each stage, which only GitLab has. A stage is as far as its jobs are done. Without stages, or with an older collector, it is one whole bar.
+  - **The numbers** are the jobs that are done of all ("4/7") and the least time left. The count of all can grow, as GitHub makes a job that waits for others only once they are done.
+
+  `Session::checksProgress()` is the rule.
 
 #### When the next report comes
 
@@ -598,7 +607,9 @@ A session's `forge` holds what [GitHub and GitLab say](collector.md#pull-request
 | `tags` | the tags that the session pushed in this repository: `name`, `url` (its release page on GitHub, the tag's page on GitLab), `sha` (its commit, once looked up), `checks`, `status` (`not_pushed` while the forge does not have it, `no_access`), `polled_at`. A tag of a repository that the session does not work in has an entry of its own, without `dir` |
 | `pushed` | the session's last push to the repository's default branch: `repo`, `branch`, `sha`, `pushed_at` |
 
-`checks` is `{"state", "total", "passed", "failed", "running", "queued", "skipped", "failing": [{"name", "url"}], "eta_seconds", "overdue"}`. The time left is the one at `polled_at`, and is left out when it is not known. `overdue` is `true` in its place when all checks that run [take longer than the last time](collector.md#what-is-polled). An app that does not know it shows no time left.
+`checks` is `{"state", "total", "passed", "failed", "running", "queued", "skipped", "failing": [{"name", "url"}], "eta_seconds", "overdue", "jobs", "stages"}`. The time left is the one at `polled_at`, and is left out when it is not known. `overdue` is `true` in its place when all checks that run [take longer than the last time](collector.md#what-is-polled). An app that does not know it shows no time left.
+
+`jobs` is there while some of them go on, for 12 at most, without the skipped ones: `[{"name", "state", "started_at", "took_seconds", "steps_done", "steps", "step"}]`. All after `state` (`passed`, `failed`, `running`, `queued`) is only of one that runs, and only what is known: `took_seconds` is how long it took the last time, and `step` the step that goes on. With more jobs, `stages` has the same for each stage of GitLab, and its steps are its jobs.
 
 #### When it was merged
 

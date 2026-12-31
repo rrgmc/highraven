@@ -412,7 +412,10 @@ private slots:
         checksOf(1).running = 1;
         checksOf(1).etaSeconds = 500;
         put(session);
-        look({.branches = Branches::Hidden, .pulls = Pulls::Summary});
+        // Without the progress, where checks that go on have a line too.
+        look({.progress = SessionLook::Progress::Hidden,
+              .branches = Branches::Hidden,
+              .pulls = Pulls::Summary});
         QCOMPARE(heightAt(kWide), heightOf(2)); // the status, and all of them
         const std::vector<RowPart> all = parts(kWide);
         for (const char *text : {"4 open", "2 in conflict", "1 failing", "1 with changes requested",
@@ -432,7 +435,7 @@ private slots:
         QVERIFY(partOf(all, "~9 min")); // of the one that takes longest
 
         // With the branches, each keeps its line, without its pull request.
-        look({.pulls = Pulls::Summary});
+        look({.progress = SessionLook::Progress::Hidden, .pulls = Pulls::Summary});
         QCOMPARE(heightAt(kWide), heightOf(9));
         // An icon of its own tells it from them.
         const std::vector<RowPart> withBranches = parts(kWide);
@@ -474,7 +477,10 @@ private slots:
     void aSummaryOfOneOrNone()
     {
         start({{"group", QJsonArray()}});
-        look({.branches = Branches::Hidden, .pulls = Pulls::Summary});
+        // Without the progress, where checks that go on have a line too.
+        look({.progress = SessionLook::Progress::Hidden,
+              .branches = Branches::Hidden,
+              .pulls = Pulls::Summary});
         put(withRepositories({{.mergeable = "conflicting"}}));
         QCOMPARE(heightAt(kWide), heightOf(2));
         const std::vector<RowPart> all = parts(kWide);

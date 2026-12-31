@@ -268,6 +268,70 @@ extension WindowTests {
             #expect(try picture(look).pngData() != picture(blue).pngData())
         }
 
+        /// A session with neither a list nor a report.
+        private func followingChecks(_ shares: [Int]) -> ShownProgress {
+            var shown = ShownProgress(secondsLeft: nil)
+            (shown.source, shown.percent, shown.done, shown.total) = (.checks, 50, 2, 4)
+            (shown.steps, shown.shares) = ([.completed, .failed, .inProgress, .pending], shares)
+            return shown
+        }
+
+        /// One job that runs is orange, and fuller the further it is.
+        @Test func aJobOfTheChecksIsFilled() throws {
+            func picture(_ progress: ShownProgress) throws -> UIImage {
+                try #require(ImageRenderer(content: ProgressBars(progress: progress, look: .row).frame(width: 300)).uiImage)
+            }
+            var tasks = followingChecks([])
+            tasks.source = .tasks
+            let pictures = try [
+                picture(followingChecks([100, 100, 0, 0])), picture(followingChecks([100, 100, 50, 0])),
+                picture(followingChecks([100, 100, 100, 0])), picture(tasks),
+            ]
+            #expect(Set(pictures.compactMap { $0.pngData() }).count == 4)
+            #expect(pictures.allSatisfy { $0.size == pictures[0].size })
+        }
+
+        @Test func aSessionThatFollowsItsChecksHasTheirJobs() async throws {
+            var session = try session("claude:tests")
+            (session.state, session.tasks, session.progress) = (.finished, [], nil)
+            var job = Checks.Job()
+            (job.name, job.state, job.steps, job.stepsDone) = ("test", "running", 4, 2)
+            var checks = Checks()
+            (checks.state, checks.total, checks.running, checks.jobs) = ("running", 1, 1, [job])
+            var tag = TagStatus()
+            (tag.name, tag.checks, tag.polledAt) = ("v1.0.0", checks, moment.now)
+            var repo = RepoStatus()
+            (repo.repo, repo.tags) = ("github.com/owner/project", [tag])
+            session.forge = [repo]
+            #expect(session.shownProgress(now: moment.now)?.shares == [50])
+            for progress in [SessionLook.Progress.line, .numbers, .count] {
+                let said = try await said(session, listLook { $0.progress = progress })
+                #expect(said.contains("CI: 0 of 1 jobs done"), "\(said)")
+            }
+        }
+
+        /// As on the desktop, only where the bar and the numbers are without a text. Else it has a badge.
+        @Test func aSessionThatStoppedBeforeItsListWasDoneHasAGrayBar() async throws {
+            var stopped = try session("claude:colors")
+            var checks = Checks()
+            (checks.running, checks.etaSeconds) = (1, 1700)
+            var pull = PullStatus()
+            (pull.state, pull.checks, pull.polledAt) = ("open", checks, moment.now)
+            var repo = RepoStatus()
+            repo.pulls = [pull]
+            stopped.forge = [repo]
+            let numbers = try await said(stopped, listLook { $0.progress = .numbers })
+            #expect(numbers.contains("Tasks: 1 of 2 done, at least 28 min left"), "\(numbers)")
+            #expect(numbers.components(separatedBy: "1 of 2").count == 2, "the count shows once: \(numbers)")
+            let line = try await said(stopped, listLook { $0.progress = .line })
+            #expect(line.contains("Tasks: 1 of 2 done") && !line.contains("at least 28 min left, "), "\(line)")
+            // What it asks has the place of the line, so the badge stays.
+            stopped.state = .needsInput
+            stopped.needs = Needs(json: ["message": .text("Which one?")])
+            let asks = try await said(stopped, listLook { $0.progress = .numbers })
+            #expect(asks.contains("Which one?") && asks.contains("Tasks: 1 of 2 done"), "\(asks)")
+        }
+
         @Test func theSummaryTheContextAndTheAgeCanGo() async throws {
             let full = try await said("claude:keys") { _ in }
             for part in ["Seven apps use", "118k", "48 min ago"] { #expect(full.contains(part), "\(full)") }

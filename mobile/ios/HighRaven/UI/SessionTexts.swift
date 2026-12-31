@@ -24,6 +24,14 @@ extension Session {
         return category.source == .project ? "\(category.name) (the project’s default)" : category.name
     }
 
+    var hasQuestion: Bool {
+        guard state == .needsInput || asksMeanwhile, let needs else { return false }
+        return !needs.message.isEmpty || needs.isPlan
+    }
+
+    /// Why it failed and what it asks have the place of the line of its progress.
+    func hasRoomForProgress(_ moment: Moment) -> Bool { !hasQuestion && failureText(moment) == nil }
+
     /// Why its last turn failed: "5-hour limit, resets at 07:00". Nil when it did not, or when that is not
     /// known.
     func failureText(_ moment: Moment) -> String? {
@@ -146,9 +154,10 @@ extension ShownProgress {
     /// they are old.
     func markedText(_ moment: Moment, hasStep: Bool = true) -> AttributedString {
         var text = AttributedString(hasStep ? text(moment) : numbers)
-        if isShareOld { return text }
+        if isLeftOld { return text }
         // Only the count is between them, so the first place is theirs.
-        for part in [toldPercent.map { percentText($0, isGuess: isGuess) }, leftText].compactMap({ $0 }) {
+        let share = isShareOld ? nil : toldPercent.map { percentText($0, isGuess: isGuess) }
+        for part in [share, leftText].compactMap({ $0 }) {
             guard let place = text.range(of: part) else { continue }
             text[place].font = .subheadline.weight(.semibold)
             text[place].foregroundColor = .primary
@@ -171,6 +180,8 @@ extension ShownProgress {
 
     /// The same for VoiceOver, which would read "2/4" as a fraction, and does not see that the bar is gray.
     func spoken(_ moment: Moment, hasStep: Bool = true) -> String {
+        if isOfChecks { return "CI: " + joined("\(done) of \(total) jobs done", spokenLeft, by: ", ") }
+        if isStopped { return "Tasks: " + joined("\(done) of \(total) done", spokenLeft, by: ", ") }
         if !hasStep {
             let old = isOld ? source == .report ? "before your last prompt" : "maybe out of date" : nil
             return "Progress: "

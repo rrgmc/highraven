@@ -1,0 +1,2 @@
+- windows: nothing of this was compiled with MSVC. Look at `tst_sessionrows`, `tst_protocolcases` and `tst_checksummary`.
+- linux: look at `tst_sessionrows` and `tst_forgepoller`.

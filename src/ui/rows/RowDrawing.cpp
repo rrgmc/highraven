@@ -512,9 +512,9 @@ void paintChart(QPainter &painter, const QRectF &rect, const RowPart &part, cons
 }
 
 // Every part of a bar shows, even one check of hundreds.
-void paintSegments(QPainter &painter, const QRectF &rect,
-                   const std::vector<std::pair<QColor, int>> &segments)
+void paintSegments(QPainter &painter, const QRectF &rect, const RowPart &part)
 {
+    const std::vector<std::pair<QColor, int>> &segments = part.segments;
     constexpr qreal gap = 1;
     constexpr qreal least = 2;
     qreal total = 0;
@@ -526,9 +526,12 @@ void paintSegments(QPainter &painter, const QRectF &rect,
         rect.width() - gap * qreal(segments.size() - 1) - least * qreal(segments.size());
     qreal x = rect.x();
     painter.setPen(Qt::NoPen);
-    for (const auto &[color, size] : segments) {
+    for (size_t i = 0; i < segments.size(); ++i) {
+        const auto &[color, size] = segments[i];
         const qreal width = least + std::max<qreal>(0, room) * size / total;
         painter.fillRect(QRectF(x, rect.y(), width, rect.height()), color);
+        if (i < part.fills.size() && part.fills[i] > 0)
+            painter.fillRect(QRectF(x, rect.y(), width * part.fills[i], rect.height()), part.fill);
         x += width + gap;
     }
 }
@@ -732,7 +735,7 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
             shape.addRoundedRect(steps, round, round);
             painter.save();
             painter.setClipPath(shape);
-            paintSegments(painter, steps, part.segments);
+            paintSegments(painter, steps, part);
             if (part.isBusy)
                 paintSweep(painter, rect, style);
             painter.restore();
@@ -781,7 +784,7 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
             paintChart(painter, rect, part, style);
             break;
         case RowPart::Kind::Segments:
-            paintSegments(painter, rect, part.segments);
+            paintSegments(painter, rect, part);
             if (part.isBusy) {
                 painter.save();
                 painter.setClipRect(rect, Qt::IntersectClip);

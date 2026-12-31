@@ -20,6 +20,7 @@ private slots:
     void pollsActiveOnesOften();
     void pollsAQueuedOneOften();
     void waitsForTheFirstChecks();
+    void asksForTheStepsWhileChecksGoOn();
     void pollsAtTheNextTickAfterAStop();
     void looksUpANewHeadCommitAtOnce();
     void looksUpABranchWithoutAPull();
@@ -220,6 +221,35 @@ void ForgePollerTest::looksUpABranchWithoutAPull()
     QCOMPARE(m_rig->itemsAfter(3min), 1);
     QCOMPARE(m_rig->forge(s).first().pulls.size(), 1);
     QVERIFY(!m_rig->forge(s).first().commit); // the pull request has its checks
+}
+
+// They cost more of the quota, so only then.
+void ForgePollerTest::asksForTheStepsWhileChecksGoOn()
+{
+    Script s(u"s1"_s);
+    FakeGitHub::Check &test = m_rig->shop().commits[kFixSha].first();
+    test.steps = {{u"Set up job"_s, u"COMPLETED"_s}, {u"Build"_s, u"IN_PROGRESS"_s}};
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    m_rig->poll();
+    const auto jobs = [&] { return m_rig->forge(s).first().pulls.first().checks->jobs; };
+    QCOMPARE(jobs().size(), 1);
+    QCOMPARE(jobs().first().steps, 0); // nobody knew yet that it runs
+    m_rig->itemsAfter(1min);
+    QCOMPARE(jobs().first().steps, 2);
+    QCOMPARE(jobs().first().stepsDone, 1);
+    QCOMPARE(jobs().first().step, u"Build"_s);
+    m_rig->reopen(); // it is stored
+    QCOMPARE(jobs().first().step, u"Build"_s);
+
+    m_rig->shop().commits[kFixSha] = {FakeGitHub::passed(u"test"_s)};
+    m_rig->itemsAfter(1min);
+    QVERIFY(jobs().isEmpty());
+    m_rig->pass(5min);
+    m_rig->github.takeCalls();
+    m_rig->poll();
+    const QList<FakeGitHub::Call> calls = m_rig->github.takeCalls();
+    QCOMPARE(calls.size(), 1);
+    QVERIFY(!calls.first().query.contains("steps("_L1));
 }
 
 void ForgePollerTest::findsThePullAfterTheLastOne()

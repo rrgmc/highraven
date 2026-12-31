@@ -367,6 +367,7 @@ void GitLabClientTest::readsEveryPageOfJobs()
     QVERIFY(result.pull);
     QCOMPARE(result.pull->checks.size(), 10);
     QCOMPARE(result.pull->checks.first().name, u"job 0"_s);
+    QCOMPARE(result.pull->checks.first().stage, u"test"_s);
     QCOMPARE(m_forge->takeRequests().size(), 4);
 
     m_forge->pageSize = 1; // ten pages: too many

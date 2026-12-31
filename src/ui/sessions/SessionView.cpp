@@ -1085,6 +1085,8 @@ void SessionView::showTasks()
     std::optional<ShownProgress> shown;
     if (!session.hasReportToShow(asOf)) {
         shown = session.shownProgress(asOf);
+        if (shown && shown->isOfChecks())
+            shown.reset(); // they are with the repositories, and the list is all done
         if (!shown)
             shown = SessionParts::unfinishedProgress(session, asOf);
     }

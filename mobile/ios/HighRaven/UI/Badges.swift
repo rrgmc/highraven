@@ -121,11 +121,17 @@ struct AttentionBadges: View {
 /// one at work, or "~60%".
 struct CountBadge: View {
     let session: Session
-    let progress: SessionLook.Progress
+    let look: SessionLook
     let moment: Moment
 
+    private var progress: SessionLook.Progress { look.progress }
+    /// Its line then has a bar with the same count.
+    private var isOnItsLine: Bool {
+        session.hasRoomForProgress(moment) && look.progressLine(of: session, now: moment.now)?.isStopped == true
+    }
+
     var body: some View {
-        if progress == .hidden {
+        if progress == .hidden || isOnItsLine {
             EmptyView()
         } else if session.hasUnfinishedTasks(now: moment.now) {
             let (done, all) = (session.tasks.completed, session.tasks.count)
@@ -252,26 +258,39 @@ extension Meter {
 }
 
 /// A piece for each step of a session: `done` for done, pale blue for the one that goes on, red for failed, and
-/// gray for to do, or for all of what may not be so any more.
+/// gray for to do, or for all of what may not be so any more. With `shares`, of the jobs of checks, one that goes on
+/// is orange, as in their own bar, and filled so many percent.
 struct StepsBar: View {
     let steps: [TaskStatus]
     let isOld: Bool
     let done: Tone
     let height: Double
+    var shares: [Int] = []
 
     var body: some View {
         HStack(spacing: 1.5) {
-            ForEach(steps.indices, id: \.self) { color(steps[$0]) }
+            ForEach(steps.indices, id: \.self) { index in
+                if steps[index] == .inProgress, shares.indices.contains(index) {
+                    GeometryReader { place in
+                        color(.inProgress)
+                        busy.frame(width: place.size.width * Double(shares[index]) / 100)
+                    }
+                } else {
+                    color(steps[index])
+                }
+            }
         }
         .frame(height: height)
         .clipShape(Capsule())
         .accessibilityHidden(true)
     }
 
+    private var busy: Color { (isOld ? Tone.neutral : shares.isEmpty ? .busy : .attention).mark }
+
     private func color(_ step: TaskStatus) -> Color {
         switch step {
         case .completed: (isOld ? .neutral : done).mark
-        case .inProgress: (isOld ? Tone.neutral : .busy).mark.opacity(0.45)
+        case .inProgress: busy.opacity(0.45)
         case .failed: isOld ? Tone.neutral.mark : Tone.bad.mark
         case .pending: Color(.tertiarySystemFill)
         }
@@ -308,7 +327,7 @@ struct ProgressBars: View {
             if !progress.steps.isEmpty {
                 StepsBar(
                     steps: progress.steps, isOld: progress.isOld, done: look.done,
-                    height: hasWhole ? look.stepsUnder : look.height)
+                    height: hasWhole ? look.stepsUnder : look.height, shares: progress.shares)
             }
         }
     }

@@ -35,6 +35,19 @@ class TasksBarTest {
         assertTrue(stopped.isOld)
     }
 
+    /** The checks go on whatever the session does, so their time is not old. */
+    @Test
+    fun aStoppedOneHasTheTimeOfItsChecks() {
+        val forge = """, "forge": [{"repo": "github.com/example/shop", "pulls": [{"url": "https://github.com/example/shop/pull/4",
+            "number": 4, "state": "open", "checks": {"state": "running", "total": 1, "running": 1, "eta_seconds": 1700},
+            "polled_at": "2026-12-18T12:00:00Z"}]}]"""
+        val stopped = checkNotNull(bar("idle", listOf("completed", "pending"), forge))
+        assertTrue(stopped.isStopped && stopped.isOld && !stopped.isLeftOld)
+        assertEquals(1700L, stopped.secondsLeft)
+        assertTrue(stopped.isLeftAtLeast)
+        assertNull(checkNotNull(bar("idle", listOf("completed", "pending"))).secondsLeft)
+    }
+
     @Test
     fun aLongListHasAWholeBar() {
         val long = checkNotNull(bar("working", listOf("completed", "in_progress") + List(18) { "pending" }))
