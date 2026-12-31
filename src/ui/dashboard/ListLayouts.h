@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ui/dashboard/Dashboard.h"
+#include "dashboard/Dashboard.h"
 #include "ui/data/SessionLayouts.h"
 
 #include <QStringList>

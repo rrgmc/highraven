@@ -1,3 +1,4 @@
+#include "dashboard/panels/PanelRegistry.h"
 #include "look/AppStyle.h"
 #include "notices/Notices.h"
 #include "platform/channel/AutostartCommand.h"
@@ -23,7 +24,6 @@
 #include "ui/data/CollectorData.h"
 #include "ui/data/PairedChoice.h"
 #include "ui/panels/DataPanelTypes.h"
-#include "ui/panels/PanelRegistry.h"
 #include "ui/rows/NoticePicture.h"
 #include "ui/sessions/NextSession.h"
 #include "ui/sessions/SessionCommands.h"

@@ -1131,7 +1131,7 @@ What an earlier version saved is read as what it meant then. It is converted as 
 
 ### What is copied from Mirante
 
-The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under the MIT license. Each copied file starts with a comment naming its source.
+The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under the MIT license. Each copied file starts with a comment naming its source. The layout, its editor and the tab row are here in `src/dashboard`.
 
 | Mirante | Here |
 |---|---|

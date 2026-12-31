@@ -1,7 +1,7 @@
 // Copied from tests/layout/tst_presets.cpp of mirante-core (https://github.com/rrgmc/mirante-core),
 // and adapted. Copyright (c) 2026 Rangel Reale, MIT license: licenses/mirante-core.txt Tests the
 // layout presets: their names, their shapes, and how items fill them.
-#include "ui/layout/Presets.h"
+#include "dashboard/layout/Presets.h"
 
 #include <QTest>
 

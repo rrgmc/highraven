@@ -186,7 +186,7 @@ Done when a laptop with its own collector is taken off the network, keeps a live
 
 **As built** (checked on Windows 11, on macOS 27.3 and in a Debian 13 container):
 
-- A new panel kind is a `PanelType` and a `PanelWidget` (`src/ui/panels/PanelType.h` describes both), added to the `PanelRegistry` in `apps/highraven/main.cpp`. The Sessions, Activity and Hours panels are placeholders under the IDs they will have, so M6 replaces them without touching a dashboard's file.
+- A new panel kind is a `PanelType` and a `PanelWidget` (`src/dashboard/panels/PanelType.h` describes both), added to the `PanelRegistry` in `apps/highraven/main.cpp`. The Sessions, Activity and Hours panels are placeholders under the IDs they will have, so M6 replaces them without touching a dashboard's file.
 - Dashboards are changed only through `DashboardStore`, which saves them and keeps the undo steps; the windows follow its signals. A panel's widget lives as long as it is shown: a filter, an edit of the layout, maximizing and detaching never make it again.
 - [The channel to the running UI](design.md#one-ui) is in `src/platform/channel`, with no Gui, so the watcher can use it for a clicked notification (M7).
 - Closing the main window ends the program, with its detached windows, which come back at the next start.

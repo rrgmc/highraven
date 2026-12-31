@@ -1,10 +1,10 @@
 #include "ui/AppToolBar.h"
 
+#include "dashboard/DashboardDisplay.h"
 #include "look/AppStyle.h"
 #include "look/FrameColor.h"
 #include "ui/CollectorCommands.h"
 #include "ui/UsagePopup.h"
-#include "ui/dashboard/DashboardDisplay.h"
 #include "ui/data/CollectorData.h"
 #include "ui/sessions/SessionCommands.h"
 #include "ui/sessions/SessionLayoutsDialog.h"

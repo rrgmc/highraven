@@ -1,8 +1,8 @@
 // The dashboards and their files: reading, writing, order, undo, and what a file may hold.
 #include "FakePanels.h"
+#include "dashboard/DashboardStore.h"
 #include "platform/core/PrivateFiles.h"
 #include "support/Wait.h"
-#include "ui/dashboard/DashboardStore.h"
 #include "ui/dashboard/SessionDashboardRules.h"
 #include "ui/dashboard/UiState.h"
 

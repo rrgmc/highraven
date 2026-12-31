@@ -2,7 +2,7 @@
 // and adapted. Copyright (c) 2026 Rangel Reale, MIT license: licenses/mirante-core.txt Tests
 // layout::normalize(): each rule, combinations, size scaling, validity fixes, idempotence and path
 // tracking.
-#include "ui/layout/LayoutTree.h"
+#include "dashboard/layout/LayoutTree.h"
 
 #include <QTest>
 

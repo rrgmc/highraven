@@ -2,15 +2,15 @@
 // (https://github.com/rrgmc/mirante-core), and adapted.
 // Copyright (c) 2026 Rangel Reale, MIT license: licenses/mirante-core.txt
 #include "FakePanels.h"
+#include "dashboard/DashboardStore.h"
+#include "dashboard/LayoutEditor.h"
+#include "dashboard/layout/CellFactory.h"
+#include "dashboard/layout/LayoutView.h"
+#include "dashboard/panels/PanelDialog.h"
 #include "look/ColorChooser.h"
 #include "platform/core/PrivateFiles.h"
 #include "support/Wait.h"
-#include "ui/dashboard/DashboardStore.h"
-#include "ui/dashboard/LayoutEditor.h"
 #include "ui/dashboard/SessionDashboardRules.h"
-#include "ui/layout/CellFactory.h"
-#include "ui/layout/LayoutView.h"
-#include "ui/panels/PanelDialog.h"
 
 #include <QCheckBox>
 #include <QJsonDocument>

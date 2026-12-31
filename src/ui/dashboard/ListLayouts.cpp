@@ -1,6 +1,6 @@
 #include "ui/dashboard/ListLayouts.h"
 
-#include "ui/dashboard/DashboardStore.h"
+#include "dashboard/DashboardStore.h"
 #include "ui/data/PanelSettings.h"
 
 #include <QHash>

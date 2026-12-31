@@ -113,8 +113,8 @@ bool isFormTabs(const QWidget *widget)
     return widget && widget->property(formTabsProperty).isValid();
 }
 
-// A tab of a track with a pill after its name (ui/layout/TabCount.h). The macOS style leaves a wide
-// gap before such a name, and nearly none after it.
+// A tab of a track with a pill after its name (dashboard/layout/TabCount.h). The macOS style leaves
+// a wide gap before such a name, and nearly none after it.
 constexpr int pillTabMargin = 12;
 constexpr int pillTabGap = 6;
 constexpr int pillTabEnd = 8;

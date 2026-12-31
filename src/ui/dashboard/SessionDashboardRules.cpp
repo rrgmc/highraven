@@ -1,7 +1,7 @@
 #include "ui/dashboard/SessionDashboardRules.h"
 
-#include "ui/dashboard/Dashboard.h"
-#include "ui/dashboard/DashboardRules.h"
+#include "dashboard/Dashboard.h"
+#include "dashboard/DashboardRules.h"
 #include "ui/data/PanelSettings.h"
 
 namespace highraven

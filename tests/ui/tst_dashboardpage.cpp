@@ -1,16 +1,16 @@
 // One dashboard on screen: its panels live as long as they are shown, whatever is edited.
 #include "FakePanels.h"
+#include "dashboard/DashboardDisplay.h"
+#include "dashboard/DashboardPage.h"
+#include "dashboard/DashboardStore.h"
+#include "dashboard/LayoutEditor.h"
+#include "dashboard/PanelTypeList.h"
+#include "dashboard/layout/CellFrame.h"
+#include "dashboard/layout/LayoutView.h"
+#include "dashboard/layout/LockState.h"
 #include "platform/core/PrivateFiles.h"
 #include "support/Wait.h"
-#include "ui/dashboard/DashboardDisplay.h"
-#include "ui/dashboard/DashboardPage.h"
-#include "ui/dashboard/DashboardStore.h"
-#include "ui/dashboard/LayoutEditor.h"
-#include "ui/dashboard/PanelTypeList.h"
 #include "ui/dashboard/SessionDashboardRules.h"
-#include "ui/layout/CellFrame.h"
-#include "ui/layout/LayoutView.h"
-#include "ui/layout/LockState.h"
 
 #include <QApplication>
 #include <QColor>

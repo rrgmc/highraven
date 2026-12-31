@@ -2,7 +2,7 @@
 // adapted. Copyright (c) 2026 Rangel Reale, MIT license: licenses/mirante-core.txt
 #pragma once
 
-#include "ui/dashboard/DashboardPage.h"
+#include "dashboard/DashboardPage.h"
 
 #include <QMainWindow>
 

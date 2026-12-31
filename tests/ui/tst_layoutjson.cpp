@@ -1,7 +1,7 @@
 // Copied from tests/core/tst_layout_json.cpp of mirante-core
 // (https://github.com/rrgmc/mirante-core), and adapted. Copyright (c) 2026 Rangel Reale, MIT
 // license: licenses/mirante-core.txt JSON conversion of layout trees and panels.
-#include "ui/layout/LayoutTree.h"
+#include "dashboard/layout/LayoutTree.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>

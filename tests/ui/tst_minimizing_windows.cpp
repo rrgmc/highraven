@@ -1,11 +1,11 @@
 #include "../platform_gui/FakeHotkey.h"
 #include "../tray/FakeTrayPlace.h"
 #include "FakePanels.h"
+#include "dashboard/panels/PanelRegistry.h"
 #include "platform/core/Autostart.h"
 #include "support/Wait.h"
 #include "ui/MainWindow.h"
 #include "ui/UiSettings.h"
-#include "ui/panels/PanelRegistry.h"
 
 #include <QDialog>
 #include <QTemporaryDir>

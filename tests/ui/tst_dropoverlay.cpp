@@ -2,11 +2,11 @@
 // (https://github.com/rrgmc/mirante-core), and adapted: the drag data, and the zones under a drag.
 // Copyright (c) 2026 Rangel Reale, MIT license: licenses/mirante-core.txt
 #include "FakePanels.h"
+#include "dashboard/layout/CellFactory.h"
+#include "dashboard/layout/DropOverlay.h"
+#include "dashboard/layout/DropOverlayTarget.h"
+#include "dashboard/layout/LayoutView.h"
 #include "support/Wait.h"
-#include "ui/layout/CellFactory.h"
-#include "ui/layout/DropOverlay.h"
-#include "ui/layout/DropOverlayTarget.h"
-#include "ui/layout/LayoutView.h"
 
 #include <QDragEnterEvent>
 #include <QMimeData>

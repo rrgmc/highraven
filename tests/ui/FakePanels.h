@@ -1,9 +1,9 @@
 #pragma once
 
-#include "ui/dashboard/Dashboard.h"
-#include "ui/dashboard/DashboardRules.h"
-#include "ui/layout/LayoutTree.h"
-#include "ui/panels/PanelRegistry.h"
+#include "dashboard/Dashboard.h"
+#include "dashboard/DashboardRules.h"
+#include "dashboard/layout/LayoutTree.h"
+#include "dashboard/panels/PanelRegistry.h"
 
 namespace highraven
 {

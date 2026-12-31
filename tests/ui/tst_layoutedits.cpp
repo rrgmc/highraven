@@ -2,7 +2,7 @@
 // (https://github.com/rrgmc/mirante-core), and adapted. Copyright (c) 2026 Rangel Reale, MIT
 // license: licenses/mirante-core.txt Tests the layout tree edit operations and sameShape, on raw
 // (not normalized) output.
-#include "ui/layout/LayoutTree.h"
+#include "dashboard/layout/LayoutTree.h"
 
 #include <QTest>
 

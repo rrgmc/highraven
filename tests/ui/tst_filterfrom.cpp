@@ -1,9 +1,9 @@
 // A panel that uses the filter of another panel of its dashboard.
 #include "InMemoryPanels.h"
+#include "dashboard/Dashboard.h"
+#include "dashboard/DashboardStore.h"
 #include "platform/core/AppPaths.h"
 #include "ui/MainWindow.h"
-#include "ui/dashboard/Dashboard.h"
-#include "ui/dashboard/DashboardStore.h"
 #include "ui/dashboard/SessionDashboardRules.h"
 #include "ui/data/PanelSettings.h"
 #include "ui/panels/ActivityPanel.h"

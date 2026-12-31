@@ -2,9 +2,9 @@
 
 #include "../support/FakeChoice.h"
 #include "PanelTestHelpers.h"
+#include "dashboard/panels/PanelRegistry.h"
 #include "ui/data/CollectorData.h"
 #include "ui/panels/DataPanelTypes.h"
-#include "ui/panels/PanelRegistry.h"
 #include "ui/sessions/SessionWindows.h"
 
 namespace highraven::testing

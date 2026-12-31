@@ -2,6 +2,7 @@
 
 #include "../collector/TestBoard.h"
 #include "PanelTestHelpers.h"
+#include "dashboard/panels/PanelRegistry.h"
 #include "look/AppStyle.h"
 #include "protocol/Json.h"
 #include "support/Wait.h"
@@ -9,7 +10,6 @@
 #include "ui/data/CollectorData.h"
 #include "ui/data/RowModel.h"
 #include "ui/panels/DataPanelTypes.h"
-#include "ui/panels/PanelRegistry.h"
 #include "ui/rows/RowListView.h"
 #include "ui/sessions/SessionWindows.h"
 

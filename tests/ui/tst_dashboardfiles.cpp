@@ -1,9 +1,9 @@
 // The import of a dashboard. What it does with the layouts of the session lists is in
 // tst_listlayouts.
 #include "FakePanels.h"
+#include "dashboard/DashboardStore.h"
 #include "platform/core/PrivateFiles.h"
 #include "ui/dashboard/DashboardFiles.h"
-#include "ui/dashboard/DashboardStore.h"
 
 #include <QFile>
 #include <QTemporaryDir>
