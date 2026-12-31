@@ -205,7 +205,7 @@ struct MainWindow::Private {
           store(p.dataFolder(App::Ui) + QStringLiteral("/dashboards"), sessionDashboardRules(),
                 ensurePrivateFolder),
           state(p.dataFolder(App::Ui) + QStringLiteral("/state.json")),
-          editor(store, r),
+          editor(store, r, MainWindow::tr("Show Session Count")),
           services{store, r, editor, locks, display},
           data(collector)
     {

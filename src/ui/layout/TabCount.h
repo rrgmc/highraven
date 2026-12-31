@@ -7,7 +7,7 @@ class QTabBar;
 namespace highraven
 {
 
-// The pill with a number at the end of a tab: how many sessions the list in it has. The mouse goes
+// The pill with a number at the end of a tab: how many items the list in it has. The mouse goes
 // through it, to the tab.
 class TabCount : public QWidget
 {

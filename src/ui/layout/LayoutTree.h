@@ -47,7 +47,7 @@ struct LayoutNode {
 
     // Tabs
     std::vector<QString> titles; // one per child
-    // One per child: whether the tab shows how many sessions the list in it has.
+    // One per child: whether the tab shows how many items the list in it has.
     std::vector<bool> counted;
     int current = 0;
     bool collapseSingle = false;

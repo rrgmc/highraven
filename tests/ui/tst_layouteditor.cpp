@@ -111,7 +111,7 @@ private slots:
         dashboard.name = "Other";
         dashboard.layout = panelCell("z");
         other = store->add(dashboard);
-        editor = std::make_unique<LayoutEditor>(*store, *registry);
+        editor = std::make_unique<LayoutEditor>(*store, *registry, "Show Count");
     }
 
     void cleanup()
@@ -411,26 +411,25 @@ private slots:
         // Locked: what leaves the layout alone.
         const auto count = [&] {
             for (const QAction *action : openMenu(view)->actions()) {
-                if (action->text() == "Show Session Count")
+                if (action->text() == "Show Count")
                     return action->isChecked();
             }
             return false;
         };
         emit view.tabMenuRequested({1}, 0, QPoint());
-        QCOMPARE(texts(openMenu(view)), QStringList{"Show Session Count"});
+        QCOMPARE(texts(openMenu(view)), QStringList{"Show Count"});
         QVERIFY(!count());
-        choose(view, "Show Session Count");
+        choose(view, "Show Count");
         QTRY_VERIFY(layout::isTabCounted(node({1}), 0));
         emit view.tabMenuRequested({1}, 0, QPoint());
         QVERIFY(count());
-        choose(view, "Show Session Count");
+        choose(view, "Show Count");
         QTRY_VERIFY(!layout::isTabCounted(node({1}), 0));
 
         view.setEditMode(true);
         emit view.tabMenuRequested({1}, 0, QPoint());
-        QCOMPARE(texts(openMenu(view)),
-                 (QStringList{"Add Tab", "Rename Tab...", "Show Session Count", "Move Left",
-                              "Move Right", "Delete Tab..."}));
+        QCOMPARE(texts(openMenu(view)), (QStringList{"Add Tab", "Rename Tab...", "Show Count",
+                                                     "Move Left", "Move Right", "Delete Tab..."}));
         choose(view, "Move Right");
         QTRY_COMPARE(node({1}).titles, (std::vector<QString>{"Both", "Second"}));
     }

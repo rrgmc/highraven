@@ -619,6 +619,18 @@ private slots:
         QVERIFY2(error.contains("too large"), qPrintable(error));
     }
 
+    void aTabOffersTheNumberOfItsSessions()
+    {
+        start();
+        LayoutView *view = page()->view();
+        emit view->tabMenuRequested({1}, 0, QPoint());
+        auto *menu = page()->findChild<QMenu *>("layoutMenu");
+        QVERIFY(menu);
+        QCOMPARE(menu->actions().size(), 1);
+        QCOMPARE(menu->actions().front()->text(), QStringLiteral("Show Session Count"));
+        menu->close();
+    }
+
     // docs/design.md, "Settings of earlier versions". The window gives its store the rules for it.
     void opensADashboardOfAnEarlierVersion()
     {

@@ -128,6 +128,7 @@ struct LayoutEditor::Private {
     LayoutEditor *q = nullptr;
     DashboardStore &store;
     const PanelRegistry &registry;
+    QString countText;
     std::map<LayoutView *, Attached> views;
     std::function<bool(QWidget *, const QString &)> confirm = askToRemove;
 
@@ -136,7 +137,10 @@ struct LayoutEditor::Private {
     int dragging = 0;
     std::optional<std::function<void()>> pendingDrop;
 
-    Private(DashboardStore &s, const PanelRegistry &r) : store(s), registry(r) {}
+    Private(DashboardStore &s, const PanelRegistry &r, const QString &text)
+        : store(s), registry(r), countText(text)
+    {
+    }
 
     QString titleFor(const LayoutNode &node) const;
     LayoutNode nameUntitledTabs(const LayoutNode &tree, const NodePath &path) const;
@@ -402,10 +406,9 @@ void LayoutEditor::Private::showTabMenu(LayoutView *view, const NodePath &tabsPa
     // What does not edit the layout is offered on a locked dashboard too.
     const auto addCount = [&] {
         const bool isCounted = layout::isTabCounted(*tabs, index);
-        QAction *count = menu.add(LayoutEditor::tr("Show Session Count"),
-                                  [this, dashboard, tabsPath, index, isCounted] {
-                                      q->setTabCounted(dashboard, tabsPath, index, !isCounted);
-                                  });
+        QAction *count = menu.add(countText, [this, dashboard, tabsPath, index, isCounted] {
+            q->setTabCounted(dashboard, tabsPath, index, !isCounted);
+        });
         count->setCheckable(true);
         count->setChecked(isCounted);
     };
@@ -502,8 +505,9 @@ void LayoutEditor::Private::onDropped(LayoutView *view, const DropTarget &target
         QTimer::singleShot(0, q, apply);
 }
 
-LayoutEditor::LayoutEditor(DashboardStore &store, const PanelRegistry &registry, QObject *parent)
-    : QObject(parent), d(std::make_unique<Private>(store, registry))
+LayoutEditor::LayoutEditor(DashboardStore &store, const PanelRegistry &registry,
+                           const QString &countText, QObject *parent)
+    : QObject(parent), d(std::make_unique<Private>(store, registry, countText))
 {
     d->q = this;
 }

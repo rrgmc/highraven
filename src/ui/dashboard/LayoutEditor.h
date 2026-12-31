@@ -26,7 +26,10 @@ class LayoutEditor : public QObject
     Q_OBJECT
 
 public:
-    LayoutEditor(DashboardStore &store, const PanelRegistry &registry, QObject *parent = nullptr);
+    // `countText` is the command in the menu of a tab that shows its number, such as "Show Session
+    // Count": only the app knows what its lists hold.
+    LayoutEditor(DashboardStore &store, const PanelRegistry &registry, const QString &countText,
+                 QObject *parent = nullptr);
     ~LayoutEditor() override;
 
     // What the menu of a cell asks of the page around the view.
@@ -61,7 +64,7 @@ public:
                     TabCommand command);
     void renameTab(const QString &dashboard, const NodePath &tabsPath, int index,
                    const QString &title);
-    // Whether the tab shows how many sessions the first session list in it has.
+    // Whether the tab shows how many items the first list in it that counts them has.
     void setTabCounted(const QString &dashboard, const NodePath &tabsPath, int index,
                        bool isCounted);
 

@@ -42,7 +42,7 @@ private slots:
         addFakePanels(*registry);
         store = std::make_unique<DashboardStore>(folder->path(), sessionDashboardRules(),
                                                  ensurePrivateFolder);
-        editor = std::make_unique<LayoutEditor>(*store, *registry);
+        editor = std::make_unique<LayoutEditor>(*store, *registry, "Show Count");
         locks = std::make_unique<LockState>();
         display = std::make_unique<DashboardDisplay>();
     }
