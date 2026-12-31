@@ -171,7 +171,7 @@ private slots:
         QCOMPARE(live->data().machineLoads().first().history.size(), 2);
     }
 
-    // The charts are higher than the bars, and a very narrow panel has none.
+    // The rows are as high with both, and a very narrow panel has no charts.
     void historyOrBars()
     {
         show({computer(u"laptop"_s, 7, 61)});
@@ -188,14 +188,8 @@ private slots:
         panel->setSettings({{"view"_L1, "bars"_L1}});
         QCOMPARE(partsOf(0, RowPart::Kind::Chart).size(), size_t(0));
         QCOMPARE(partsOf(0, RowPart::Kind::Meter).size(), size_t(2));
-        QVERIFY(view()->visualRect(model().index(0)).height() < withCharts);
+        QVERIFY(view()->visualRect(model().index(0)).height() == withCharts);
         QCOMPARE(panel->settings().value("view"_L1).toString(), u"bars"_s);
-        // Small ones have a chart in a row as low as that of the bars.
-        const int withBars = view()->visualRect(model().index(0)).height();
-        panel->setSettings({{"view"_L1, "small_history"_L1}});
-        QCOMPARE(view()->visualRect(model().index(0)).height(), withBars);
-        QCOMPARE(partsOf(0, RowPart::Kind::Chart).size(), size_t(2));
-        QCOMPARE(panel->settings().value("view"_L1).toString(), u"small_history"_s);
         // The default is not written.
         panel->setSettings({{"view"_L1, "history"_L1}});
         QCOMPARE(view()->visualRect(model().index(0)).height(), withCharts);

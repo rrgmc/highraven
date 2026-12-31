@@ -17,7 +17,6 @@ class ComputersDelegate : public RowDelegate
 public:
     explicit ComputersDelegate(const ComputersModel &model, QObject *parent = nullptr);
 
-    ComputersView view() const { return m_view; }
     void setView(ComputersView view) { m_view = view; }
 
     RowDrawing arrange(const QModelIndex &index, int width, int viewWidth,
@@ -26,7 +25,6 @@ public:
 
 private:
     bool hasCharts(int viewWidth, const RowStyle &style) const;
-    int linesOfShares(int viewWidth, const RowStyle &style) const;
 
     const ComputersModel &m_model;
     ComputersView m_view = ComputersView::History;

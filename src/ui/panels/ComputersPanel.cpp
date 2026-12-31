@@ -30,11 +30,8 @@ ComputersPanel::ComputersPanel(const PanelServices &services, QWidget *parent)
 void ComputersPanel::setSettings(const QJsonObject &settings)
 {
     m_settings = ComputersSettings::fromJson(settings);
-    if (m_delegate->view() != m_settings.view) {
-        m_delegate->setView(m_settings.view);
-        m_view->placeAgain(); // the rows have another height
-        m_view->viewport()->update();
-    }
+    m_delegate->setView(m_settings.view);
+    m_view->viewport()->update();
     takeFilter();
 }
 

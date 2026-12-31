@@ -21,7 +21,6 @@ constexpr int kPadding = 4;
 constexpr int kLeft = 10;
 constexpr int kIndent = 8;
 constexpr int kColumnGap = 2 * RowLine::kGap;
-constexpr int kChartLines = 2; // how high a chart is that is not small
 constexpr int kMostChartWidth = 480;
 
 // By the height of the text, as heightOf() measures none.
@@ -70,8 +69,9 @@ QString toolTipOf(const ComputerRow &row, bool hasCharts)
 // Both shares, between these edges, with charts of the hour that ends at `chartsEnd`, or else with
 // bars. Every row has the same columns, as nothing here depends on it.
 void arrangeShares(RowDrawing &drawing, const MachineLoad &load, int left, int right, int top,
-                   int height, const std::optional<Time> &chartsEnd, const RowStyle &style)
+                   const std::optional<Time> &chartsEnd, const RowStyle &style)
 {
+    const int height = style.lineHeight();
     const int number = sharemeter::numberWidth(style);
     const QString cpu = texts::cpu();
     QString memory = texts::memory();
@@ -127,18 +127,13 @@ ComputersDelegate::ComputersDelegate(const ComputersModel &model, QObject *paren
 // Else they would be too small to read. By the height of the text too.
 bool ComputersDelegate::hasCharts(int viewWidth, const RowStyle &style) const
 {
-    return m_view != ComputersView::Bars && viewWidth >= 20 * style.lineHeight();
-}
-
-int ComputersDelegate::linesOfShares(int viewWidth, const RowStyle &style) const
-{
-    return m_view == ComputersView::History && hasCharts(viewWidth, style) ? kChartLines : 1;
+    return m_view == ComputersView::History && viewWidth >= 20 * style.lineHeight();
 }
 
 int ComputersDelegate::heightOf(const QModelIndex &index, int viewWidth,
                                 const RowStyle &style) const
 {
-    const int lines = linesOfShares(viewWidth, style) + (isWide(viewWidth, style) ? 0 : 1);
+    const int lines = isWide(viewWidth, style) ? 1 : 2;
     return m_model.at(index) ? 2 * kPadding + lines * style.lineHeight() : 0;
 }
 
@@ -153,8 +148,7 @@ RowDrawing ComputersDelegate::arrange(const QModelIndex &index, int width, int v
     drawing.isFaded = row->isOld;
     const int right = width - kLeft;
     const bool charts = hasCharts(viewWidth, style);
-    const int shares = linesOfShares(viewWidth, style) * style.lineHeight();
-    const int height = isWide(viewWidth, style) ? shares : style.lineHeight();
+    const int height = style.lineHeight();
     // By all the rows, so that every one has the same columns.
     const Time now = currentTime();
     Time end = now; // the clock of the collector can be ahead of this one
@@ -173,11 +167,11 @@ RowDrawing ComputersDelegate::arrange(const QModelIndex &index, int width, int v
         nameWidth = std::min(nameWidth, (right - kLeft) / 3);
         line.text(row->load.machine, Look::Plain, nameWidth);
         arrangeShares(drawing, row->load, kLeft + nameWidth + kColumnGap,
-                      right - ageWidth - kColumnGap, kPadding, shares, chartsEnd, style);
+                      right - ageWidth - kColumnGap, kPadding, chartsEnd, style);
     } else {
         line.text(row->load.machine, Look::Plain);
-        arrangeShares(drawing, row->load, kLeft + kIndent, right, kPadding + height, shares,
-                      chartsEnd, style);
+        arrangeShares(drawing, row->load, kLeft + kIndent, right, kPadding + height, chartsEnd,
+                      style);
     }
     const QString toolTip = toolTipOf(*row, charts);
     for (RowPart &part : drawing.parts)

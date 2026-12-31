@@ -490,8 +490,6 @@ QJsonObject UsageSettings::toJson() const
 QString toText(ComputersView view)
 {
     switch (view) {
-    case ComputersView::SmallHistory:
-        return u"small_history"_s;
     case ComputersView::Bars:
         return u"bars"_s;
     case ComputersView::History:
@@ -503,8 +501,6 @@ QString toText(ComputersView view)
 QString nameOf(ComputersView view)
 {
     switch (view) {
-    case ComputersView::SmallHistory:
-        return tr("Small history");
     case ComputersView::Bars:
         return tr("Bars");
     case ComputersView::History:
