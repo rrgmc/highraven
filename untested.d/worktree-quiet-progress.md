@@ -1,0 +1,1 @@
+- windows: no session has run the mod's timer there, for either of the two reports.

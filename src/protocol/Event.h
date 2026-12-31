@@ -238,8 +238,8 @@ struct Event {
     int everySeconds = 0;             // Summary: how often one comes, or 0
     Time until{};                     // and when that ends by itself
     std::optional<Progress> progress; // ProgressReport
-    // ToolEnd: with it, reports at an interval go on after a pause.
-    std::optional<ResumedReports> resumes;
+    // ToolEnd, TurnStart: with it, these reports at an interval go on after a pause.
+    QList<ResumedReports> resumes;
     // TurnStart: it only asks for one of our reports, and is no prompt about the work.
     bool forReport = false;
     // TurnStart: the agent's own prompt, not mine, such as the one with which it goes on after work

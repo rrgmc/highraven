@@ -417,8 +417,8 @@ void SessionTimeline::act(const Event &event, const Rules &rules)
         m_session.tasks = *event.tasks;
         m_session.tasksAt = event.time;
     }
-    if (event.resumes)
-        resume(*event.resumes, event.time);
+    for (const ResumedReports &reports : event.resumes)
+        resume(reports, event.time);
     if (isCompaction(event))
         m_session.compactedAt = event.time;
     // A turn moves the time all along, and its end says it anew.

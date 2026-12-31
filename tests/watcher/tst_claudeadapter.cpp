@@ -42,6 +42,8 @@ private slots:
     void commands();
     void theModsState();
     void theModsDetails();
+    void theModsProgress();
+    void theModsSummary();
     void theEffort();
 };
 
@@ -716,6 +718,62 @@ void ClaudeAdapterTest::theModsDetails()
              qPrintable(read->event.subagentTask));
     QVERIFY(!read->event.subagentTask.contains("abcdefgh"_L1));
     QVERIFY(!details({{"agent_id"_L1, "a2"_L1}}));
+}
+
+void ClaudeAdapterTest::theModsProgress()
+{
+    const auto progress = [](const QJsonObject &input) {
+        return readAgentEvent(hook(1, kModProgress, input));
+    };
+    const qint64 until = 1798284772439;
+    QJsonObject input{{"text"_L1, u"65% · 13/20 · 45m left · Accounts page"_s},
+                      {"every_seconds"_L1, 600},
+                      {"until"_L1, until}};
+    auto read = progress(input);
+    QVERIFY(read && read->ownReports);
+    QCOMPARE(read->event.type, EventType::ProgressReport);
+    QCOMPARE(read->event.sessionKey(), u"claude:s1"_s);
+    QCOMPARE(read->event.progress->percent, 65);
+    QCOMPARE(read->event.progress->etaSeconds, 45 * 60);
+    QCOMPARE(read->event.progress->now, u"Accounts page"_s);
+    QCOMPARE(read->event.progress->everySeconds, 600);
+    QCOMPARE(read->event.progress->until.time_since_epoch().count(), until);
+
+    // None comes before the session works again, so none is announced.
+    input.insert("paused"_L1, true);
+    read = progress(input);
+    QCOMPARE(read->event.progress->everySeconds, 0);
+    QVERIFY(!isSet(read->event.progress->until));
+    QVERIFY(read->ownReports->isPaused);
+    QCOMPARE(read->ownReports->everySeconds, 600);
+
+    // The end has no report. Neither has an answer without a number.
+    read = progress({{"ended"_L1, true}});
+    QVERIFY(read && read->ownReports->ends);
+    QVERIFY(!read->event.progress);
+    QVERIFY(!progress({{"text"_L1, "I cannot say"_L1}, {"every_seconds"_L1, 600}})->event.progress);
+}
+
+void ClaudeAdapterTest::theModsSummary()
+{
+    QJsonObject input{{"text"_L1, u"Moving the shop: 4 of 9 pages are done.\n- Now: tests"_s},
+                      {"every_seconds"_L1, 600}};
+    auto read = readAgentEvent(hook(1, kModSummary, input));
+    QVERIFY(read && read->ownReports);
+    QCOMPARE(read->ownReports->of, Report::Summary);
+    QCOMPARE(read->event.type, EventType::Summary);
+    QCOMPARE(read->event.summarySource, SummarySource::Manual);
+    QVERIFY(read->event.summary.startsWith("Moving the shop: 4 of 9 pages are done.\n"_L1));
+    QCOMPARE(read->event.everySeconds, 600);
+
+    input.insert("paused"_L1, true);
+    read = readAgentEvent(hook(2, kModSummary, input));
+    QCOMPARE(read->event.everySeconds, 0);
+    QCOMPARE(read->ownReports->everySeconds, 600);
+
+    read = readAgentEvent(hook(3, kModSummary, {{"ended"_L1, true}}));
+    QVERIFY(read && read->ownReports->ends);
+    QVERIFY(read->event.summary.isEmpty());
 }
 
 // Beside the model in the hooks of tools and at the end of a turn.

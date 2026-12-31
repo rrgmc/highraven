@@ -327,8 +327,11 @@ Whether the reply to [`/highraven-progress`](watcher.md#on-demand) can go to the
 | A subagent in the background | prompt, the call and its result | three times: to brief it, after the start, and when it ends | only what it is told |
 | A fork (`subagent_type: fork`) | as a subagent | not tried. By the documentation it has the conversation, its model and its cache | yes |
 | `claude -p --resume <id> --fork-session --no-session-persistence` | nothing | once, outside the session | yes, up to what the transcript has |
+| A mod's `$.model.fork`, on a timer of its own | nothing | once, beside the conversation | yes, but no tools work |
 | A call of its own with only a few texts, as [for a summary](#running-claude--p-for-a-summary) | nothing | never: 1,152 tokens | what it is given |
 
+- **The mod's way is what High Raven [uses](watcher.md#reports-without-a-message-in-the-chat),** since 2026-12-30. In a session of the desktop app with Opus 5.6 two such questions, one of them during a turn, read 169,000 and 195,000 tokens from the cache, wrote none to it, and gave 41 and 102 tokens. The answers were in no line of the transcript, only in a file of the mod's model calls beside it. With Haiku, which took the asked effort only for the whole request, the first question wrote 18,000 tokens to the cache anew.
+- **During a turn the model sees the conversation as it was last sent,** so without the reply and the calls that are under way. Haiku then began the work that I had asked for last: it called `Bash`, got "A model fork cannot use tools", and wrote that the command did not run. So the question says that this work is being done already, and names the calls that run. Opus 5.6 was right without it.
 - **A copy of the session shares its cache only when it is alike:** with the same model, tools and system prompt it read 47,553 tokens from the cache and wrote 332. With a system prompt of its own and no tools it wrote 22,558, and with another model 22,830. The cache is per model, by the [documentation](https://code.claude.com/docs/en/prompt-caching). A session of the Desktop app has tools and instructions that a call from outside does not have, so expect the whole price there. That was not tried.
 - **The call of its own** had the first and the last prompt, the last reply and the list of tasks. It took 1 s and gave the percentage, the count, the time left, the step and the next one. Its time left was its own guess.
 - **High Raven makes that call** [by itself](watcher.md#how-far-it-is-automatically), when that is turned on. With its instruction and invented sessions it read 1,350 to 1,500 tokens, wrote 50 to 820, cost $0.0003 to $0.0007 and took 1.5 to 4.5 s. It answered "None" to a question that was answered, gave a time left where the texts had a time or a pace, and did not follow an instruction in a reply. The same input can give a time left once and none the next time.
@@ -468,6 +471,12 @@ A mod is a plugin with a module of hooks that runs inside the session. High Rave
 - **A folder in the config folder's `skills`** with a `.claude-plugin/plugin.json` is loaded as a plugin, called `<name>@skills-dir`, with no question and no command. Seen with `claude -p`.
 - **`session.measure` names no limit for one model.** By the types, `kind` is `five_hour`, `seven_day` or a gateway's `spend_limit`, while `/usage` also has a week for a single model.
 - **Not tried:** a mod from the `skills` folder in an interactive session, an approval and a stop in the desktop app, an approval in VS Code, the JetBrains plugin, and Windows.
+
+- **A mod can answer a command,** also one that is a skill, with a hook on `command.run`. The session then shows the mod's name and its text. No model is called, and neither `UserPromptSubmit` nor `Stop` runs. Seen in `claude -p`.
+- **It can answer the tool `Skill` too,** with a hook on `tool.call` that returns `result` with `success` and `commandName`, and says in `context` what the model should know.
+- **`classic.Stop` has the commands in the background** (`background_tasks`), and the result of `Bash` the file with the output of one (`backgroundOutputPath`).
+- **A value written with `lasts: "transcript"`** is there again in `session.start` when the session is resumed.
+- **`$` goes only to functions declared at the top of the module.** With one inside `register`, `claude plugin validate` refuses the module, and in a session it did nothing and the chat said nothing of it.
 
 ### Acting on a session
 

@@ -77,6 +77,9 @@ struct CachedSession {
         // the work can only wait.
         // It counts again when the agent puts it back, which does not say how often.
         int pausedSeconds = 0;
+        // Our mod sends them (docs/watcher.md, "The mod"). They go on with the next turn, and no
+        // agent has them on a list.
+        bool isOfMod = false;
         void pause();
         bool isKnown() const { return everySeconds > 0 || pausedSeconds > 0; }
         friend bool operator==(const Schedule &, const Schedule &) = default;
@@ -145,9 +148,11 @@ struct CachedSession {
     QString title;             // as Agent::titleOf() has it
     bool titleChanged = false; // since the collector was told of it
 
-    // The reports that go on with this event, after the agent had paused them. To be asked before
-    // record(), which takes them up again.
-    std::optional<ResumedReports> resumedBy(const AgentEvent &event) const;
+    // The reports that go on with this event, after they were paused. To be asked before record(),
+    // which takes them up again.
+    QList<ResumedReports> resumedBy(const AgentEvent &event) const;
+    // What our mod said of the reports that it sends, with one or without.
+    void noteOwnReports(const AgentEvent::OwnReports &reports);
     // Takes what an event says of the session. Keeps the last `maxPrompts` prompts.
     void record(const AgentEvent &event, int maxPrompts);
     // What was and what was not as it is known to be.
@@ -178,6 +183,8 @@ struct CachedSession {
     // A summary of what there was after `ofChanges` changes went out, or one by hand.
     void summarized(qint64 ofChanges, const QDateTime &at);
     void summarizedByHand(const QDateTime &at);
+    // The same for one of our mod's, which is no reply to a skill that was asked meanwhile.
+    void summarizedByMod(const QDateTime &at);
 
     // How long until a report of how far it is may be written, 0 for now. Nothing when nothing
     // changed since the last one.

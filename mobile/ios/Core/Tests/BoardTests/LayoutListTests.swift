@@ -40,14 +40,14 @@ import Testing
         try write(
             """
             {"version": 1, "default": "x", "later": 1, "rows": {"spacing": "none", "font": "large"}, "layouts": [
-              {"id": "x", "name": "Mine", "icon": "star", "choices": {"pulls": "mine", "glow": 2, "title": "beside"}}]}
+              {"id": "x", "name": "Mine", "icon": "star", "choices": {"pulls": "mine", "glow": 2, "pills": "right"}}]}
             """)
         let list = loaded()
         #expect(list.layouts.standard.look == SessionLook())
         #expect(list.change { $0.setLook("x", changed(SessionLook()) { $0.summary = false }) })
         let text = try written(file)
         for kept in [
-            #""later":1"#, #""icon":"star""#, #""pulls":"mine""#, #""glow":2"#, #""title":"beside""#,
+            #""later":1"#, #""icon":"star""#, #""pulls":"mine""#, #""glow":2"#, #""pills":"right""#,
             #""summary":false"#, #""spacing":"none""#, #""font":"large""#,
         ] {
             #expect(text.contains(kept), "\(kept)")

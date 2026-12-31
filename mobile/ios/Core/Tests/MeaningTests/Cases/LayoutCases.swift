@@ -126,6 +126,7 @@ import Testing
             file, by: "rule",
             keys: [
                 "choices": ["choices"], "rows": ["rows"],
+                "project": ["choices", "group", "session"],
                 "one_line": ["now", "choices", "session"],
                 "summary_room": ["room", "gap", "parts"], "built_in": ["id"],
             ])
@@ -136,10 +137,25 @@ import Testing
         switch one.input.text("rule") {
         case "choices": one.expectChoices()
         case "rows": one.expectRows()
+        case "project": placesTheProject(one)
         case "one_line": try showsOneLine(one)
         case "summary_room": try leavesOutWhatHasNoRoom(one)
         default: try isBuiltIn(one)
         }
+    }
+
+    private func placesTheProject(_ one: SharedCase) {
+        let session = Session(json: one.input.object("session"))
+        let list = ListLook(
+            SessionLook(json: one.input.object("choices")),
+            group: one.input.texts("group").compactMap(GroupLevel.init(rawValue:)))
+        func text(_ pill: RowPill) -> String { (pill.isIcon ? "icon:" : "") + pill.level.rawValue }
+        one.expect(
+            .object([
+                "picture": list.picture(of: session).map { .text($0) } ?? .null,
+                "at_title": list.projectAtTitle(of: session).map { .text(text($0)) } ?? .null,
+                "pills": .texts(list.pills(of: session).map(text)),
+            ]))
     }
 
     private func showsOneLine(_ one: SharedCase) throws {

@@ -138,6 +138,15 @@ struct IconPicture: View {
         _side = ScaledMetric(wrappedValue: size, relativeTo: .caption)
     }
 
+    var body: some View { FixedIcon(icon: icon, color: color, side: side) }
+}
+
+/// The same with a side that does not grow by itself.
+struct FixedIcon: View {
+    let icon: DrawnIcon
+    let color: Color
+    let side: Double
+
     var body: some View {
         let scale = side / icon.box
         let pen = StrokeStyle(lineWidth: icon.pen * scale, lineCap: .round, lineJoin: .round)

@@ -74,6 +74,16 @@ struct AgentEvent {
     // ToolEnd: the agent scheduled a prompt that asks for this report, as when it goes on with a
     // schedule that it had paused.
     Report schedules = Report::None;
+    // ProgressReport, Summary: our mod had the agent asked for it beside the conversation, and does
+    // so at an interval. With `ends` that is over, and the event may have no report.
+    struct OwnReports {
+        Report of = Report::Progress;
+        int everySeconds = 0;
+        Time until{};          // or not set, for no end that was named
+        bool isPaused = false; // none comes until the session works again
+        bool ends = false;
+    };
+    std::optional<OwnReports> ownReports;
     // TurnStart: the prompt runs one of our own skills, also only to end its schedule.
     bool isForReport = false;
     QString reply;                // TurnEnd: the whole last reply

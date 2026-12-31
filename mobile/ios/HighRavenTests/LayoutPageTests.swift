@@ -39,7 +39,8 @@ extension WindowTests {
             for part in [
                 "Mine", "No view uses this layout.", "Preview", "Fix the login button on phones",
                 "Dark theme for the blog",
-                "First line", "Status", "Pills", "Project: Name", "Account: Icon",
+                "Status and title", "Title, On its own line", "Pills", "Project’s place, With the other pills",
+                "Project: Name", "Account: Icon",
                 "Agent: Hidden", "Machine: Name",
                 "A pill is left out when the list is grouped by it.", "Work", "Progress, On a line of its own",
                 "Wide progress bars",
@@ -142,6 +143,22 @@ extension WindowTests {
             #expect(
                 SessionLook.BranchesShown.allCases.map(\.title)
                     == ["One line", "Up to 1", "Up to 2", "Up to 3", "Up to 5", "Hidden"])
+            #expect(SessionLook.Title.allCases.map(\.title) == ["On its own line", "Beside the status"])
+            #expect(
+                SessionLook.ProjectPlace.allCases.map(\.title)
+                    == ["With the other pills", "Also a picture at the left", "After the title"])
+        }
+
+        /// A label would leave the title too little room. Its place comes back with the circle.
+        @Test func onlyACircleHasTheTitleBesideIt() async throws {
+            var look = SessionLook()
+            (look.status, look.title) = (.symbol, .beside)
+            desk.setLook(mine, look)
+            #expect(try await page(mine).contains("Title, Beside the status"))
+            look.status = .label
+            desk.setLook(mine, look)
+            #expect(try await page(mine).contains("Title, On its own line"))
+            #expect(desk.layouts[mine]?.look.title == .beside)
         }
 
         @Test func thePageOfAllHasTheRowsOfAllLists() async throws {
@@ -150,7 +167,8 @@ extension WindowTests {
             }
             let first = try await text()
             for part in [
-                "All lists", "Highlight the last active session, Off, Space between sessions, Small, "
+                "All lists",
+                "Highlight the last active session, Off, Space between sessions, Small, "
                     + "Shade every other session",
                 "Color sessions that need you",
                 "A view sorted by last activity never shows the highlight.",

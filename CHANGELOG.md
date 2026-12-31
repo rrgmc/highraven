@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.18.0] - 2026-12-31
+
+### Added
+
+- Android and iOS: a session layout can show the project beside the title, with **Project's place** under **Pills**: as a picture at the left of each session, or by name right after the title.
+- Android and iOS: a session layout with a colored circle for the status can have the title beside it, with **Title** under **Status and title**, so that more sessions fit on the screen.
+
+### Changed
+
+- In Claude Code, the reports of `/highraven-progress every 10 minutes` and `/highraven-summary every 10 minutes` no longer show in the chat. They also come while Claude works, and none comes while nothing happens. For this, choose **Update Hooks** in the collector's settings, and start a new session.
+
 ## [1.17.0] - 2026-12-30
 
 ### Added

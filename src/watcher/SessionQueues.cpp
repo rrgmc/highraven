@@ -125,6 +125,8 @@ std::optional<Event> reportFrom(const Event &end, const CachedSession &session,
         event.progress = progressIn(reply);
         if (!event.progress)
             return std::nullopt;
+        if (session.progressSchedule.isOfMod) // of which the skill knows nothing
+            event.progress->everySeconds = session.progressSchedule.everySeconds;
         if (event.progress->everySeconds > 0)
             event.progress->until = session.progressSchedule.until;
         return event;
@@ -509,7 +511,8 @@ bool SessionQueues::isSuperfluous(const Queue &queue)
            std::any_of(queue.waiting.cbegin() + 1, queue.waiting.cend(),
                        [&first](const Waiting &waiting) {
                            return waiting.read.event.subagentId == first.subagentId &&
-                                  waiting.read.event.type != EventType::Details;
+                                  waiting.read.event.type != EventType::Details &&
+                                  !waiting.read.ownReports;
                        });
 }
 
@@ -622,12 +625,20 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
         end(work, true);
         return;
     }
-    const bool isCommand =
-        event.type == EventType::Summary || event.type == EventType::PullRequestLink;
-    const bool isDetails = event.type == EventType::Details;
+    const bool isCommand = !read.ownReports && (event.type == EventType::Summary ||
+                                                event.type == EventType::PullRequestLink);
+    const bool isDetails = event.type == EventType::Details || read.ownReports;
     if (isDetails && !m_cache.contains(work->key)) {
         end(work, true); // without a hook of the session nothing is known of it
         return;
+    }
+    if (read.ownReports) {
+        m_cache.find(work->key)->noteOwnReports(*read.ownReports);
+        m_cache.save(work->key);
+        if (!event.progress && event.summary.isEmpty()) {
+            end(work, true);
+            return;
+        }
     }
     addAccount(read, !isCommand && !isDetails && work->brokenOffAfter.isEmpty() &&
                          work->approvedAfter.isEmpty());
@@ -1336,6 +1347,13 @@ void SessionQueues::finish(const WorkPointer &work)
     Event &event = work->read.event;
     CachedSession *session = m_cache.find(work->key);
     bool safe = send(event, session);
+    if (read.ownReports && session) {
+        if (event.progress)
+            session->progressedByHand(*event.progress, QDateTime::currentDateTimeUtc());
+        else
+            session->summarizedByMod(QDateTime::currentDateTimeUtc());
+        m_cache.save(work->key);
+    }
     if (event.type == EventType::TurnEnd && session) {
         // A turn without a prompt can end while that of the skill is still to end.
         const bool ofReport = session->isOfReport(event);
@@ -1348,14 +1366,16 @@ void SessionQueues::finish(const WorkPointer &work)
                     // waits for me or the work can only wait, and says so by leaving it out.
                     if (const int every = report->progress->everySeconds; every > 0)
                         session->progressSchedule.everySeconds = every;
-                    else
+                    else if (!session->progressSchedule.isOfMod)
                         session->progressSchedule.pause();
                 }
             }
             // Also after a reply without any number, as when there is no work yet.
             if (session->reportAsked == Report::Progress)
                 session->milestonesReadTo =
-                    session->progressSchedule.isKnown() ? session->tokens.readTo() : -1;
+                    session->progressSchedule.isKnown() && !session->progressSchedule.isOfMod
+                        ? session->tokens.readTo()
+                        : -1;
             if (session->reportAsked == Report::Summary)
                 session->summarizedByHand(QDateTime::currentDateTimeUtc());
             session->reportAsked = Report::None;

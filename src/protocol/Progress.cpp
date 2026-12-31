@@ -3,6 +3,8 @@
 #include "protocol/Json.h"
 #include "protocol/Text.h"
 
+#include <QJsonArray>
+
 #include <algorithm>
 
 namespace highraven
@@ -118,6 +120,31 @@ std::optional<ResumedReports> ResumedReports::fromJson(const QJsonObject &json)
     if (resumed.everySeconds == 0 || (!resumed.areSummaries && of != "progress"_L1))
         return std::nullopt;
     return resumed;
+}
+
+QJsonValue ResumedReports::listToJson(const QList<ResumedReports> &list)
+{
+    if (list.size() == 1)
+        return list.first().toJson();
+    QJsonArray array;
+    for (const ResumedReports &one : list)
+        array.append(one.toJson());
+    return array;
+}
+
+QList<ResumedReports> ResumedReports::listFromJson(const QJsonValue &json)
+{
+    const QJsonArray array = json.isArray() ? json.toArray() : QJsonArray{json};
+    QList<ResumedReports> list;
+    for (const QJsonValue &value : array) {
+        const auto one = fromJson(value.toObject());
+        const auto isSameKind = [&one](const ResumedReports &other) {
+            return other.areSummaries == one->areSummaries;
+        };
+        if (one && std::ranges::none_of(list, isSameKind))
+            list.append(*one);
+    }
+    return list;
 }
 
 int percentOf(qint64 done, qint64 total)

@@ -511,6 +511,70 @@ class SessionRowTest {
         assertEquals(full, height(plain, SessionLook(lastActivity = false)))
     }
 
+    private val besideTitle = hidesAll.copy(title = SessionLook.Title.Beside)
+
+    private fun bounds(description: String) =
+        compose.onNode(hasContentDescription(description), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+
+    /** The circle, the title and the age. What else the first line has otherwise is below them, with the pills. */
+    @Test
+    fun aTitleBesideTheCircleSavesALine() {
+        val plain = Session(id = "claude:1", title = "One", machine = "laptop", lastEventAt = SampleBoard.now)
+        val one = height(plain, besideTitle.copy(lastActivity = true))
+        assertTrue("$one", one < height(plain, hidesAll))
+        assertEquals("it has no empty line", 20f + 2 * 10f, one)
+        assertTrue(height(plain, besideTitle.copy(machine = Field.Name)) > one)
+        // Next to a label it stays on a line of its own.
+        val label = SessionLook(title = SessionLook.Title.Beside)
+        assertEquals(height(plain, SessionLook()), height(plain, label))
+        // What needs a look is there in any case.
+        has(said("claude:search", besideTitle), "Needs you", "Add a search field", "Should the search also look")
+        has(said("claude:export", besideTitle), "5-hour limit, resets")
+        assertTrue(said("claude:map", besideTitle).contains("possibly stuck", ignoreCase = true))
+        has(said("claude:tests", besideTitle.copy(progress = SessionLook.Progress.Count)), "1 of 3 done")
+    }
+
+    /** All titles start at one place, and no row is higher for the picture. The pill says the project, or else the picture. */
+    @Test
+    fun aProjectCanBeAPictureAtTheLeft() {
+        val plain = Session(id = "claude:1", title = "One", project = "example/shop", machine = "laptop", lastEventAt = SampleBoard.now)
+        val picture = SessionLook.ProjectPlace.Picture
+        fun left(of: Session, look: SessionLook): Float = show(of, withAccounts(look)).let { title(of).fetchSemanticsNode().boundsInRoot.left }
+        for (look in listOf(SessionLook(), hidesAll, besideTitle)) {
+            val with = look.copy(projectPlace = picture)
+            assertTrue(left(plain, with) >= left(plain, look) + 30)
+            assertEquals(left(plain, with), left(plain.copy(project = ""), with))
+            assertEquals(height(plain, look), height(plain, with))
+            val text = said(plain, withAccounts(with))
+            assertEquals(text, 1, text.split("Project: example/shop").size - 1)
+            // The heading has it.
+            val grouped = withAccounts(with).copy(group = listOf(GroupLevel.Project))
+            hasNot(said(plain, grouped), "Project:")
+            assertEquals(left(plain, look), show(plain, grouped).let { title(plain).fetchSemanticsNode().boundsInRoot.left })
+        }
+    }
+
+    /** Between the title and its badge. A long name leaves most of the line to the title. */
+    @Test
+    fun aProjectCanBeAfterTheTitle() {
+        val plain = Session(id = "claude:1", title = "One", project = "example/shop", unseenSince = SampleBoard.now)
+        val long = plain.copy(title = "Move the words ".repeat(12), project = "example/" + "a-very-long-name-".repeat(5))
+        for (field in listOf(Field.Name, Field.Icon)) for (look in listOf(SessionLook(), besideTitle)) {
+            val at = look.copy(projectPlace = SessionLook.ProjectPlace.AfterTitle, project = field)
+            val text = said(plain, withAccounts(at))
+            assertEquals(text, 1, text.split("Project: example/shop").size - 1)
+            assertEquals("the name shows", field == Field.Name, compose.onAllNodes(hasText("shop"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+            val badge = compose.onNodeWithTag(NEW_BADGE_TAG, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            val drawn = title(plain).fetchSemanticsNode().boundsInRoot
+            assertTrue(drawn.right < bounds("Project: example/shop").left && bounds("Project: example/shop").right < badge.left)
+            // It is no higher once it is seen.
+            assertEquals(height(long.copy(unseenSince = null), at), height(long, at))
+            val width = title(long).fetchSemanticsNode().boundsInRoot.width
+            assertTrue("$width", width > 411 * 0.4)
+        }
+        hasNot(said(plain, withAccounts(SessionLook(projectPlace = SessionLook.ProjectPlace.AfterTitle, project = Field.Hidden))), "Project:")
+    }
+
     @Test
     fun aRowThatHidesAllStillSaysWhatNeedsALook() {
         val asking = said("claude:search", hidesAll)
