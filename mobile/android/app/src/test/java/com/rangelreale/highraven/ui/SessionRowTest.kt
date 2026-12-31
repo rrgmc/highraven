@@ -691,6 +691,35 @@ class SessionRowTest {
         assertTrue(isAmber())
     }
 
+    /** The star of a favorite once had a line to itself. */
+    @Test
+    fun theIconsOfTheLevelAndTheSwitchesAreAfterTheTitle() {
+        attention = sampleAttention
+        val plain = Session(id = "claude:1", title = "One", project = "example/shop", unseenSince = SampleBoard.now)
+        val marked = plain.copy(attention = SessionAttention("held"), switches = listOf("favorite"))
+        fun drawn(description: String) =
+            compose.onNode(hasContentDescription(description, substring = true), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        for (look in listOf(SessionLook(), hidesAll, besideTitle)) {
+            val at = look.copy(projectPlace = SessionLook.ProjectPlace.AfterTitle, project = Field.Icon)
+            assertEquals("they take no line", height(plain, at), height(marked, at))
+            val places = listOf(
+                title(marked).fetchSemanticsNode().boundsInRoot,
+                drawn("Project: example/shop"),
+                drawn("Attention: On Hold"),
+                drawn("Marked as Favorite"),
+                compose.onNodeWithTag(NEW_BADGE_TAG, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot,
+            )
+            for ((one, next) in places.zipWithNext()) assertTrue("$places", one.right < next.left)
+            for (one in places) assertEquals("$places", places.first().center.y, one.center.y, 1.5f)
+            // A long title leaves room for them, and is no higher once the session is seen.
+            for (length in 10..160 step 6) {
+                val long = marked.copy(title = "Move words ".repeat(20).take(length).trim())
+                assertEquals("$length letters", height(long.copy(unseenSince = null), at), height(long, at))
+                assertTrue("$length letters", drawn("Marked as Favorite").let { it.width > 0 && it.right <= 411 })
+            }
+        }
+    }
+
     private fun held(id: String, counts: Boolean, dimmed: Boolean, note: String = "") =
         sample(id).copy(attention = SessionAttention("held", note, SampleBoard.now.minusSeconds(7200), counts, dimmed))
 

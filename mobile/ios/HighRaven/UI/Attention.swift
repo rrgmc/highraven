@@ -26,7 +26,7 @@ struct ChoiceIcon: View {
     }
 }
 
-/// In a row, beside its badges: the level, unless it is the default one, and what is turned on. VoiceOver says
+/// In a row, after its title: the level, unless it is the default one, and what is turned on. VoiceOver says
 /// them in words, with the note.
 struct AttentionIcons: View {
     let session: Session
@@ -46,8 +46,8 @@ struct AttentionIcons: View {
 
     private func icon(_ choice: AttentionChoice?, _ spoken: String) -> some View {
         ChoiceIcon(choice?.icon ?? "")
-            // As high as a badge, so that both are in the middle of the line.
-            .padding(.vertical, 2)
+            // At the middle of the letters of the title.
+            .alignmentGuide(.firstTextBaseline) { $0[.bottom] - $0.height * 0.14 }
             .accessibilityElement()
             .accessibilityLabel(spoken)
     }
