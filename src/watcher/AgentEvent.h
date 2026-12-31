@@ -74,8 +74,8 @@ struct AgentEvent {
     // ToolEnd: the agent scheduled a prompt that asks for this report, as when it goes on with a
     // schedule that it had paused.
     Report schedules = Report::None;
-    // ProgressReport, Summary: our mod had the agent asked for it beside the conversation, and does so at an
-    // interval. With `ends` that is over, and the event may have no report.
+    // ProgressReport, Summary: our mod had the agent asked for it beside the conversation, and does
+    // so at an interval. With `ends` that is over, and the event may have no report.
     struct OwnReports {
         Report of = Report::Progress;
         int everySeconds = 0;
