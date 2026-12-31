@@ -34,7 +34,7 @@ public:
     int indexOfPage(const QString &id) const;
     QStringList pages() const;
 
-    // Whether their menu offers the filter of a dashboard: only with a collector's sessions.
+    // Whether their menu offers the filter of a dashboard. Off at first.
     void setFilterable(bool isFilterable) { m_isFilterable = isFilterable; }
 
     QSize minimumSizeHint() const override;
