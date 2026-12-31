@@ -1,6 +1,6 @@
 #pragma once
 
-#include "dialogs/ColorDot.h"
+#include "look/ColorDot.h"
 
 #include <QColor>
 #include <QIcon>

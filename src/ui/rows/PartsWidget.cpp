@@ -1,6 +1,6 @@
 #include "ui/rows/PartsWidget.h"
 
-#include "dialogs/PlainText.h"
+#include "look/PlainText.h"
 
 #include <QDesktopServices>
 #include <QHelpEvent>

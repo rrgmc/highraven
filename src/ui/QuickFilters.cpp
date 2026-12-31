@@ -1,14 +1,14 @@
 #include "ui/QuickFilters.h"
 
-#include "dialogs/AppStyle.h"
-#include "dialogs/PlainText.h"
+#include "look/AppStyle.h"
 #include "look/MacLook.h"
+#include "look/PlainText.h"
+#include "look/PopupFrame.h"
 #include "ui/data/CollectorData.h"
 #include "ui/data/PanelSettings.h"
 #include "ui/data/Texts.h"
 #include "ui/sessions/FilterForm.h"
 #include "ui/style/Icons.h"
-#include "ui/style/PopupFrame.h"
 
 #include <QHBoxLayout>
 #include <QHideEvent>

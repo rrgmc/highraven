@@ -1,9 +1,9 @@
 // Copied from src/ui/ColourChooser.cpp of mirante-core (https://github.com/rrgmc/mirante-core), and
 // adapted.
 // Copyright (c) 2026 Rangel Reale, MIT license: licenses/mirante-core.txt
-#include "dialogs/ColorChooser.h"
+#include "look/ColorChooser.h"
 
-#include "dialogs/ColorDot.h"
+#include "look/ColorDot.h"
 
 #include <QButtonGroup>
 #include <QColorDialog>

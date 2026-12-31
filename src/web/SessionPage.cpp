@@ -1,8 +1,8 @@
 #include "web/SessionPage.h"
 
+#include "look/MessageView.h"
 #include "ui/sessions/SessionCommands.h"
 #include "ui/style/Icons.h"
-#include "ui/style/MessageView.h"
 #include "web/WebPage.h"
 
 #include <QAction>

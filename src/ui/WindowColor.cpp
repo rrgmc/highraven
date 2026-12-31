@@ -1,6 +1,6 @@
 #include "ui/WindowColor.h"
 
-#include "dialogs/FrameColor.h"
+#include "look/FrameColor.h"
 #include "platform/gui/Desktop.h"
 #include "ui/AppToolBar.h"
 #include "ui/dashboard/DashboardPage.h"

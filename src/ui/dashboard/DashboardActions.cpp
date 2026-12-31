@@ -1,6 +1,6 @@
 #include "ui/dashboard/DashboardActions.h"
 
-#include "dialogs/PlainText.h"
+#include "look/PlainText.h"
 #include "ui/CollectorButton.h"
 #include "ui/NotificationsButton.h"
 #include "ui/dashboard/DashboardDialog.h"

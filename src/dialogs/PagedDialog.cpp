@@ -1,9 +1,9 @@
 #include "dialogs/PagedDialog.h"
 
-#include "dialogs/Card.h"
-#include "dialogs/Colors.h"
 #include "dialogs/DialogParts.h"
 #include "dialogs/SettingsPage.h"
+#include "look/Card.h"
+#include "look/Colors.h"
 
 #include <QDialogButtonBox>
 #include <QHBoxLayout>

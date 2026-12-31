@@ -1,4 +1,4 @@
-#include "dialogs/TabWheel.h"
+#include "look/TabWheel.h"
 
 #include <QPointingDevice>
 #include <QStyle>

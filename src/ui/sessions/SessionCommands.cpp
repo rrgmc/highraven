@@ -1,6 +1,6 @@
 #include "ui/sessions/SessionCommands.h"
 
-#include "dialogs/PlainText.h"
+#include "look/PlainText.h"
 #include "platform/gui/Desktop.h"
 #include "protocol/NoticeText.h"
 #include "protocol/PullRequestUrl.h"

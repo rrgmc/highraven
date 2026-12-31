@@ -1,6 +1,6 @@
-#include "ui/style/PopupFrame.h"
+#include "look/PopupFrame.h"
 
-#include "dialogs/Colors.h"
+#include "look/Colors.h"
 
 #include <QPainter>
 #include <QScreen>

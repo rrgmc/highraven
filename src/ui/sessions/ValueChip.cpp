@@ -1,8 +1,8 @@
 #include "ui/sessions/ValueChip.h"
 
-#include "dialogs/Card.h"
-#include "dialogs/Colors.h"
-#include "dialogs/PlainText.h"
+#include "look/Card.h"
+#include "look/Colors.h"
+#include "look/PlainText.h"
 #include "ui/rows/RowDrawing.h"
 
 #include <QPainter>

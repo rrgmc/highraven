@@ -1,6 +1,6 @@
 #include "ui/style/NoteBar.h"
 
-#include "dialogs/Colors.h"
+#include "look/Colors.h"
 
 #include <QPainter>
 

@@ -3,9 +3,9 @@
 // Copyright (c) 2026 Rangel Reale, MIT license: licenses/mirante-core.txt
 #include "ui/layout/CellFrame.h"
 
-#include "dialogs/Colors.h"
-#include "dialogs/FrameColor.h"
-#include "dialogs/PlainText.h"
+#include "look/Colors.h"
+#include "look/FrameColor.h"
+#include "look/PlainText.h"
 #include "ui/layout/HeaderPill.h"
 #include "ui/style/Icons.h"
 

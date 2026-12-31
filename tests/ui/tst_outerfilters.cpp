@@ -1,5 +1,6 @@
 // The filters around the panels: the dashboard's, and the quick filters of the toolbar.
 #include "InMemoryPanels.h"
+#include "look/MessageView.h"
 #include "platform/core/AppPaths.h"
 #include "support/Wait.h"
 #include "ui/AppToolBar.h"
@@ -13,7 +14,6 @@
 #include "ui/sessions/PanelSettingsDialog.h"
 #include "ui/sessions/ValueChip.h"
 #include "ui/style/Icons.h"
-#include "ui/style/MessageView.h"
 
 #include <QAccessible>
 #include <QCheckBox>

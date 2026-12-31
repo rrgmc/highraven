@@ -1,8 +1,8 @@
 // Copied from src/ui/FrameColour.cpp and IconTint.cpp of Mirante Pages, the author's own, and
 // adapted. Copyright (c) 2026 rrgmc, MIT license: licenses/mirante-pages.txt
-#include "dialogs/FrameColor.h"
+#include "look/FrameColor.h"
 
-#include "dialogs/ColorDot.h"
+#include "look/ColorDot.h"
 
 #include <QApplication>
 #include <QImage>

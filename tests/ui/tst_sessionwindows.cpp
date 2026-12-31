@@ -2,6 +2,7 @@
 #include "../collector/FakeForges.h"
 #include "InMemoryPanels.h"
 #include "UrlSink.h"
+#include "look/MessageView.h"
 #include "platform/gui/Desktop.h"
 #include "samples/SampleSessions.h"
 #include "ui/AppToolBar.h"
@@ -21,7 +22,6 @@
 #include "ui/rows/RowDelegate.h"
 #include "ui/rows/TimelineDelegate.h"
 #include "ui/sessions/SessionDetails.h"
-#include "ui/style/MessageView.h"
 
 #include <QCalendarWidget>
 #include <QHash>

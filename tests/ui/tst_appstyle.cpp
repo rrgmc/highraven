@@ -1,4 +1,4 @@
-#include "dialogs/AppStyle.h"
+#include "look/AppStyle.h"
 #include "support/Wait.h"
 #include "ui/dashboard/Dashboard.h"
 #include "ui/dashboard/DashboardTabBar.h"

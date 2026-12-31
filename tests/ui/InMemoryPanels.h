@@ -2,7 +2,7 @@
 
 #include "../collector/TestBoard.h"
 #include "PanelTestHelpers.h"
-#include "dialogs/AppStyle.h"
+#include "look/AppStyle.h"
 #include "protocol/Json.h"
 #include "support/Wait.h"
 #include "ui/data/CollectorChoice.h"

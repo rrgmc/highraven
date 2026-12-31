@@ -1,6 +1,6 @@
 #include "ui/sessions/ComputersSettingsDialog.h"
 
-#include "dialogs/Card.h"
+#include "look/Card.h"
 
 #include <QComboBox>
 

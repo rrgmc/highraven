@@ -1,5 +1,5 @@
 // After TabStrip::wheelEvent of mirantepages and TabWidget::scrollTabBar of ecapplog, both mine.
-#include "dialogs/TabWheel.h"
+#include "look/TabWheel.h"
 
 #include <QTabBar>
 #include <QToolButton>

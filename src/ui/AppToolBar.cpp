@@ -1,7 +1,7 @@
 #include "ui/AppToolBar.h"
 
-#include "dialogs/AppStyle.h"
-#include "dialogs/FrameColor.h"
+#include "look/AppStyle.h"
+#include "look/FrameColor.h"
 #include "ui/CollectorCommands.h"
 #include "ui/UsagePopup.h"
 #include "ui/dashboard/DashboardDisplay.h"

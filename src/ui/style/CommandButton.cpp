@@ -1,7 +1,7 @@
 #include "ui/style/CommandButton.h"
 
-#include "dialogs/Card.h"
-#include "dialogs/Colors.h"
+#include "look/Card.h"
+#include "look/Colors.h"
 
 #include <QMouseEvent>
 #include <QPainter>

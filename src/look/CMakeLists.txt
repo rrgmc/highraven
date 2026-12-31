@@ -2,7 +2,20 @@
 # High Raven and links only Qt, so that the dashboards do not come to depend on sessions
 # (docs/milestones.md, "M28 The dashboard as a library").
 highraven_add_library(highraven_look
-    MacLook.h)
+    AppStyle.cpp AppStyle.h
+    Card.cpp Card.h
+    ColorChooser.cpp ColorChooser.h
+    ColorDot.cpp ColorDot.h
+    Colors.h
+    FrameColor.cpp FrameColor.h
+    MacLook.h
+    MessageView.cpp MessageView.h
+    PaintedIconEngine.h
+    PlainText.cpp PlainText.h
+    PopupFrame.cpp PopupFrame.h
+    SwitchBox.cpp SwitchBox.h
+    TabList.cpp TabList.h
+    TabWheel.cpp TabWheel.h)
 target_link_libraries(highraven_look PUBLIC Qt6::Widgets)
 
 if(APPLE)

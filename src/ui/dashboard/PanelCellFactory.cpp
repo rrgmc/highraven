@@ -1,12 +1,12 @@
 #include "ui/dashboard/PanelCellFactory.h"
 
+#include "look/MessageView.h"
 #include "ui/dashboard/DashboardDisplay.h"
 #include "ui/dashboard/DashboardStore.h"
 #include "ui/dashboard/PanelTypeList.h"
 #include "ui/layout/CellFrame.h"
 #include "ui/panels/PanelRegistry.h"
 #include "ui/style/Icons.h"
-#include "ui/style/MessageView.h"
 
 #include <QLabel>
 #include <QPushButton>

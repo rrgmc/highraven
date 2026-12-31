@@ -1,12 +1,12 @@
 #include "ui/panels/DataPanel.h"
 
-#include "dialogs/PlainText.h"
+#include "look/MessageView.h"
+#include "look/PlainText.h"
 #include "ui/CollectorCommands.h"
 #include "ui/data/Texts.h"
 #include "ui/sessions/FilterAround.h"
 #include "ui/sessions/PanelSettingsDialog.h"
 #include "ui/style/Icons.h"
-#include "ui/style/MessageView.h"
 #include "ui/style/NoteBar.h"
 
 #include <QPushButton>

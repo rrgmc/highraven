@@ -1,6 +1,6 @@
 #include "ui/style/Icons.h"
 
-#include "dialogs/PaintedIconEngine.h"
+#include "look/PaintedIconEngine.h"
 #include "ui/style/IconLibrary.h"
 
 #include <QGuiApplication>

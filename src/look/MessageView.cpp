@@ -1,6 +1,6 @@
-#include "ui/style/MessageView.h"
+#include "look/MessageView.h"
 
-#include "dialogs/FrameColor.h"
+#include "look/FrameColor.h"
 
 #include <QLabel>
 #include <QPainter>

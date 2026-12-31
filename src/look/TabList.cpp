@@ -1,5 +1,5 @@
 // The idea is that of TabWidget::enableTabList of ecapplog, mine too.
-#include "dialogs/TabList.h"
+#include "look/TabList.h"
 
 #include <QEvent>
 #include <QMenu>

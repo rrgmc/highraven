@@ -1,7 +1,7 @@
 #include "ui/rows/SessionColumns.h"
 
-#include "dialogs/Colors.h"
-#include "dialogs/TabList.h"
+#include "look/Colors.h"
+#include "look/TabList.h"
 #include "ui/data/SessionColumnModel.h"
 #include "ui/data/SessionContext.h"
 #include "ui/rows/GroupTabBar.h"
