@@ -1,0 +1,1 @@
+- windows: the confirmation of a list of tasks was built and tested only on macOS. Look at `tst_tasklist`, `tst_sessioncache`, `tst_sessionqueues`, `tst_sessiontimeline`, `tst_protocolcases` and `tst_sessionrows`.

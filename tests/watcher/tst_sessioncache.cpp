@@ -309,6 +309,13 @@ void SessionCacheTest::leavesRestsOutOfThePace()
     record(plan(next), 670min);
     QCOMPARE(session.tasksRest, (TasksRest{.done = 10 * 3600}));
     QCOMPARE(session.tasksLeft(Time(672min)), std::chrono::milliseconds(18min));
+    // The same list again confirms it, and says nothing of the pace or for a report.
+    session.tasksChanged = session.progressChanged = false;
+    record(plan({{"start"_L1, 2}}), 672min);
+    QVERIFY(session.tasksChanged && !session.progressChanged);
+    QCOMPARE(session.tasksAt, Time(670min));
+    QCOMPARE(session.tasksConfirmedAt, Time(672min));
+    QCOMPARE(session.tasksLeft(Time(672min)), std::chrono::milliseconds(18min));
     // While it rests, what is left stays as it is.
     record(stop(u"more of it"_s), 673min);
     QCOMPARE(session.tasksLeft(Time(900min)), std::chrono::milliseconds(17min));
@@ -350,6 +357,7 @@ void SessionCacheTest::survivesARestart()
         session.progressChanged = true;
         session.tasksSince = Time(1s);
         session.tasksAt = Time(2s);
+        session.tasksConfirmedAt = Time(7s);
         session.tasksRest = {.done = 4, .step = 5, .since = Time(6s)};
         session.compactedAt = Time(3s);
         session.reportAsked = Report::Progress;

@@ -94,6 +94,25 @@ private slots:
         QVERIFY(list.isEmpty());
     }
 
+    void isConfirmed()
+    {
+        TaskList list;
+        QVERIFY(!list.isConfirmedBy(whole({}))); // there is none
+        QVERIFY(!list.isConfirmedBy(numbered({}, 1)));
+        list.apply(whole(u"xo.."_s), kStart);
+        QVERIFY(list.isConfirmedBy(whole(u"xo.."_s)));
+        QVERIFY(list.isConfirmedBy(numbered({}, 2)));
+        QVERIFY(list.isConfirmedBy(numbered({1}, 0)));
+        QVERIFY(!list.isConfirmedBy(numbered({}, 0))); // says nothing
+        QVERIFY(!list.isConfirmedBy(numbered({}, 5))); // of another list
+        QVERIFY(!list.isConfirmedBy(numbered({1, 9}, 2)));
+        QVERIFY(!list.isConfirmedBy(end()));
+        list.apply(end(), kStart);
+        QVERIFY(!list.isConfirmedBy(end()));
+        list.apply(whole(u"xx!"_s), kStart);
+        QVERIFY(!list.isConfirmedBy(whole(u"xx!"_s))); // it is over
+    }
+
     // What the app ticks off at the end is not forgotten: the agent can go on with the list.
     void closesAndGoesOn()
     {
