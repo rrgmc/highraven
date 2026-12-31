@@ -4,6 +4,7 @@
 #include "ui/CollectorButton.h"
 #include "ui/NotificationsButton.h"
 #include "ui/dashboard/DashboardDialog.h"
+#include "ui/dashboard/DashboardDisplay.h"
 #include "ui/dashboard/DashboardFiles.h"
 #include "ui/dashboard/DashboardFilterDialog.h"
 #include "ui/dashboard/DashboardStore.h"
@@ -42,8 +43,13 @@ QToolButton *toolButton(QAction *action, const QString &name, QWidget *parent)
 
 } // namespace
 
-DashboardActions::DashboardActions(const DashboardServices &services, QWidget *window)
-    : QObject(window), m_services(services), m_window(window), m_layouts(new QMenu(window))
+DashboardActions::DashboardActions(const DashboardServices &services, CollectorData *data,
+                                   QWidget *window)
+    : QObject(window),
+      m_services(services),
+      m_data(data),
+      m_window(window),
+      m_layouts(new QMenu(window))
 {
     m_edit = add(tr("Edit Layout"), QKeySequence(Qt::Key_F2), &DashboardActions::toggleEditing);
     m_edit->setCheckable(true);
@@ -60,7 +66,7 @@ DashboardActions::DashboardActions(const DashboardServices &services, QWidget *w
     m_titleBars->setToolTip(
         tr("Show hidden title bars while editing. Without them, rest the mouse at the top edge of "
            "a panel to drag it."));
-    m_titleBars->setVisible(services.data);
+    m_titleBars->setVisible(data);
     m_undo = add(tr("Undo Layout Change"), QKeySequence::Undo, &DashboardActions::undo);
     m_undo->setIcon(icons::icon(icons::Icon::Undo));
     m_redo = add(tr("Redo Layout Change"), QKeySequence::Redo, &DashboardActions::redo);
@@ -69,7 +75,7 @@ DashboardActions::DashboardActions(const DashboardServices &services, QWidget *w
                      &DashboardActions::toggleMaximized);
     m_filter = add(tr("Dashboard Filter..."), {}, &DashboardActions::editFilter);
     m_filter->setObjectName(QStringLiteral("dashboardFilter"));
-    m_filter->setVisible(services.data);
+    m_filter->setVisible(data);
     m_details = add(tr("Edit Dashboard..."), {}, &DashboardActions::editDetails);
     m_duplicate = add(tr("Duplicate Dashboard"), {}, &DashboardActions::requestDuplicate);
     m_duplicate->setObjectName(QStringLiteral("duplicateDashboard"));
@@ -96,13 +102,12 @@ DashboardActions::DashboardActions(const DashboardServices &services, QWidget *w
     connect(&services.store, &DashboardStore::layoutChanged, this, changed);
     connect(&services.store, &DashboardStore::filterChanged, this, changed);
     connect(&services.locks, &LockState::changed, this, changed);
-    if (services.data) {
-        connect(services.data, &CollectorData::attentionChanged, this, &DashboardActions::update);
-        connect(services.data, &CollectorData::hidesTitleBarsChanged, this,
-                &DashboardActions::update);
-        connect(services.data, &CollectorData::showsHiddenTitleBarsChanged, this,
-                &DashboardActions::update);
-    }
+    connect(&services.display, &DashboardDisplay::hidesTitleBarsChanged, this,
+            &DashboardActions::update);
+    connect(&services.display, &DashboardDisplay::showsHiddenTitleBarsChanged, this,
+            &DashboardActions::update);
+    if (data)
+        connect(data, &CollectorData::attentionChanged, this, &DashboardActions::update);
     update();
 }
 
@@ -152,12 +157,12 @@ QWidget *DashboardActions::makeButtons(QWidget *parent)
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(2);
 
-    if (m_services.data) {
-        layout->addWidget(new CollectorButton(*m_services.data, row));
+    if (m_data) {
+        layout->addWidget(new CollectorButton(*m_data, row));
         if (NotificationsButton::isPossible(m_services.registry))
             layout->addWidget(new NotificationsButton(m_services.registry, row));
     }
-    if (m_services.data)
+    if (m_data)
         layout->addWidget(toolButton(m_filter, QStringLiteral("dashboardFilterButton"), row));
     layout->addWidget(toolButton(m_edit, QStringLiteral("editButton"), row));
     return row;
@@ -179,7 +184,7 @@ QWidget *DashboardActions::makeEditBar(QWidget *parent)
     layouts->setPopupMode(QToolButton::InstantPopup);
     layouts->setMenu(m_layouts);
     row->addWidget(layouts);
-    if (m_services.data)
+    if (m_data)
         row->addWidget(toolButton(m_titleBars, QStringLiteral("hiddenTitleBarsButton"), m_editBar));
     row->addWidget(toolButton(m_undo, QStringLiteral("undoButton"), m_editBar));
     row->addWidget(toolButton(m_redo, QStringLiteral("redoButton"), m_editBar));
@@ -203,7 +208,7 @@ void DashboardActions::update()
     m_layouts->setEnabled(unlocked);
     m_layouts->menuAction()->setEnabled(unlocked);
     m_titleBars->setEnabled(unlocked && hasHiddenTitleBars());
-    m_titleBars->setChecked(m_services.data && m_services.data->showsHiddenTitleBars());
+    m_titleBars->setChecked(m_services.display.showsHiddenTitleBars());
     m_undo->setEnabled(unlocked && m_services.store.canUndo(dashboard));
     m_redo->setEnabled(unlocked && m_services.store.canRedo(dashboard));
     m_maximize->setEnabled(m_page);
@@ -214,13 +219,12 @@ void DashboardActions::update()
     m_filter->setEnabled(m_page);
     m_filter->setIcon(icons::icon(filter.isEmpty() ? icons::Icon::Filter : icons::Icon::FilterOn));
     m_filter->setToolTip(
-        filter.isEmpty() ? tr("Dashboard Filter")
-                         : dialogs::plainToolTip(
-                               tr("Dashboard Filter: %1")
-                                   .arg(texts::filter(filter,
-                                                      m_services.data ? m_services.data->attention()
-                                                                      : AttentionChoices(),
-                                                      texts::ProjectNames::Full))));
+        filter.isEmpty()
+            ? tr("Dashboard Filter")
+            : dialogs::plainToolTip(
+                  tr("Dashboard Filter: %1")
+                      .arg(texts::filter(filter, m_data ? m_data->attention() : AttentionChoices(),
+                                         texts::ProjectNames::Full))));
     m_details->setEnabled(m_page);
     m_duplicate->setEnabled(m_page);
     m_export->setEnabled(m_page);
@@ -233,7 +237,7 @@ bool DashboardActions::hasHiddenTitleBars() const
     const LayoutNode *tree = m_page ? m_services.store.layout(m_page->dashboard()) : nullptr;
     if (!tree)
         return false;
-    const bool hidesAll = m_services.data && m_services.data->hidesTitleBars();
+    const bool hidesAll = m_services.display.hidesTitleBars();
     bool isFound = false;
     layout::forEachPanel(
         *tree, [&](const Panel &panel) { isFound = isFound || hidesAll || panel.hidesHeader; });
@@ -284,8 +288,7 @@ void DashboardActions::toggleMaximized()
 
 void DashboardActions::toggleHiddenTitleBars()
 {
-    if (m_services.data)
-        m_services.data->setShowsHiddenTitleBars(!m_services.data->showsHiddenTitleBars());
+    m_services.display.setShowsHiddenTitleBars(!m_services.display.showsHiddenTitleBars());
 }
 
 void DashboardActions::editDetails()
@@ -302,16 +305,14 @@ void DashboardActions::requestDuplicate()
 
 void DashboardActions::editFilter()
 {
-    if (m_page && m_services.data)
-        DashboardFilterDialog::edit(m_services.store, m_page->dashboard(), *m_services.data,
-                                    m_window);
+    if (m_page && m_data)
+        DashboardFilterDialog::edit(m_services.store, m_page->dashboard(), *m_data, m_window);
 }
 
 void DashboardActions::exportToFile()
 {
     if (m_page)
-        dashboardfiles::exportTo(m_services.store,
-                                 m_services.data ? &m_services.data->layouts() : nullptr,
+        dashboardfiles::exportTo(m_services.store, m_data ? &m_data->layouts() : nullptr,
                                  m_page->dashboard(), m_window);
 }
 

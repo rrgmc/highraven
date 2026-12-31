@@ -9,6 +9,7 @@
 #include "ui/CollectorButton.h"
 #include "ui/MainWindow.h"
 #include "ui/NotificationsButton.h"
+#include "ui/dashboard/DashboardDisplay.h"
 #include "ui/data/ActivityModel.h"
 #include "ui/data/HoursModel.h"
 #include "ui/data/Texts.h"
@@ -1453,7 +1454,7 @@ private slots:
         window.locks().setUnlocked(window.current(), true);
         QVERIFY(show->isVisible() && !show->isEnabled()); // none is hidden
         hide->trigger();
-        QVERIFY(live->data().hidesTitleBars() && hide->isChecked());
+        QVERIFY(window.display().hidesTitleBars() && hide->isChecked());
         QCOMPARE(barsInPlace(), 0);
 
         // While the layout is edited they are back, unless that is turned off.
@@ -1467,16 +1468,16 @@ private slots:
         QVERIFY(inSight > 0);
         QVERIFY(show->isEnabled());
         show->click();
-        QVERIFY(!live->data().showsHiddenTitleBars() && !show->isChecked());
+        QVERIFY(!window.display().showsHiddenTitleBars() && !show->isChecked());
         QCOMPARE(barsInSight(), 0);
         show->click();
-        QVERIFY(live->data().showsHiddenTitleBars() && show->isChecked());
+        QVERIFY(window.display().showsHiddenTitleBars() && show->isChecked());
         QCOMPARE(barsInSight(), inSight);
         window.locks().setUnlocked(window.current(), false);
         QVERIFY(!show->isEnabled());
         QCOMPARE(barsInSight(), 0);
         hide->trigger();
-        QVERIFY(!live->data().hidesTitleBars() && !hide->isChecked());
+        QVERIFY(!window.display().hidesTitleBars() && !hide->isChecked());
         QCOMPARE(barsInPlace(), all);
         auto *sessions = window.findChild<SessionListPanel *>();
         auto *list = window.findChild<RowListView *>("sessionList");

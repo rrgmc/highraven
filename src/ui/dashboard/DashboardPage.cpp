@@ -1,9 +1,9 @@
 #include "ui/dashboard/DashboardPage.h"
 
+#include "ui/dashboard/DashboardDisplay.h"
 #include "ui/dashboard/DashboardStore.h"
 #include "ui/dashboard/LayoutEditor.h"
 #include "ui/dashboard/PanelCellFactory.h"
-#include "ui/data/CollectorData.h"
 #include "ui/layout/CellFrame.h"
 #include "ui/layout/LayoutView.h"
 #include "ui/layout/LockState.h"
@@ -39,8 +39,8 @@ DashboardPage::DashboardPage(const DashboardServices &services, const QString &d
     : QWidget(parent),
       m_services(services),
       m_dashboard(dashboard),
-      m_factory(std::make_unique<PanelCellFactory>(services.store, services.registry, services.data,
-                                                   dashboard)),
+      m_factory(std::make_unique<PanelCellFactory>(services.store, services.registry,
+                                                   services.display, dashboard)),
       m_view(new LayoutView(m_factory.get(), this))
 {
     auto *layout = new QVBoxLayout(this);
@@ -54,9 +54,7 @@ DashboardPage::DashboardPage(const DashboardServices &services, const QString &d
     services.editor.attach(m_view, dashboard,
                            {[this](QWidget *cell) { toggleMaximized(cell); },
                             [this](QWidget *cell) { return isCellMaximized(cell); },
-                            [this] {
-                                return m_services.data && m_services.data->hidesTitleBars();
-                            }});
+                            [this] { return m_services.display.hidesTitleBars(); }});
 
     connect(&services.store, &DashboardStore::layoutChanged, this, [this](const QString &id) {
         const LayoutNode *tree = id == m_dashboard ? m_services.store.layout(id) : nullptr;

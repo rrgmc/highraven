@@ -20,6 +20,7 @@
 #include "ui/WindowMenu.h"
 #include "ui/dashboard/DashboardActions.h"
 #include "ui/dashboard/DashboardDialog.h"
+#include "ui/dashboard/DashboardDisplay.h"
 #include "ui/dashboard/DashboardFiles.h"
 #include "ui/dashboard/DashboardFilterDialog.h"
 #include "ui/dashboard/DashboardStore.h"
@@ -151,7 +152,9 @@ struct MainWindow::Private {
     LockState locks;
     QString shown; // the current dashboard, as showCurrent() last saw it
     LayoutEditor editor;
+    DashboardDisplay display;
     DashboardServices services;
+    CollectorData *data = nullptr; // null without a collector
 
     std::map<QString, DashboardPage *> pages; // those of the tabs that were shown so far
     std::map<QString, Detached> windows;
@@ -194,21 +197,29 @@ struct MainWindow::Private {
     QAction *quitAction = nullptr;
     QAction *aboutAction = nullptr;
 
-    Private(MainWindow *window, const AppPaths &p, const PanelRegistry &r, CollectorData *data)
+    Private(MainWindow *window, const AppPaths &p, const PanelRegistry &r, CollectorData *collector)
         : q(window),
           paths(p),
           registry(r),
           store(p.dataFolder(App::Ui) + QStringLiteral("/dashboards"), sessionDashboardRules()),
           state(p.dataFolder(App::Ui) + QStringLiteral("/state.json")),
           editor(store, r),
-          services{store, r, editor, locks, data}
+          services{store, r, editor, locks, display},
+          data(collector)
     {
+        if (!data)
+            return;
+        const auto showQuickFilter = [this] {
+            display.setQuickFilter(data->quickFilter().toJson());
+        };
+        showQuickFilter();
+        connect(data, &CollectorData::quickFilterChanged, &display, showQuickFilter);
     }
 
     void load();
     void loadLayouts();
     // Null without a collector's data.
-    SessionLayouts *layouts() const { return services.data ? &services.data->layouts() : nullptr; }
+    SessionLayouts *layouts() const { return data ? &data->layouts() : nullptr; }
     void buildWindow();
     void buildMenus();
     WindowKeeper *keep(QWidget *window, const QString &name);
@@ -278,27 +289,27 @@ void MainWindow::Private::load()
     settings = UiSettings::load(settingsFile());
     busymotion::setWanted(settings.animatesWork);
     windowColor->setColor(settings.windowColor);
-    if (services.data) {
-        services.data->setGroupColors(settings.groupColors);
-        connect(services.data, &CollectorData::groupColorsChanged, q, [this] { saveSoon.start(); });
-        services.data->setFoldsBranches(state.foldsBranches);
-        connect(services.data, &CollectorData::foldsBranchesChanged, q, [this] {
-            state.foldsBranches = services.data->foldsBranches();
+    if (data) {
+        data->setGroupColors(settings.groupColors);
+        connect(data, &CollectorData::groupColorsChanged, q, [this] { saveSoon.start(); });
+        data->setFoldsBranches(state.foldsBranches);
+        connect(data, &CollectorData::foldsBranchesChanged, q, [this] {
+            state.foldsBranches = data->foldsBranches();
             saveSoon.start();
         });
-        services.data->setFoldsSummaries(state.foldsSummaries);
-        connect(services.data, &CollectorData::foldsSummariesChanged, q, [this] {
-            state.foldsSummaries = services.data->foldsSummaries();
+        data->setFoldsSummaries(state.foldsSummaries);
+        connect(data, &CollectorData::foldsSummariesChanged, q, [this] {
+            state.foldsSummaries = data->foldsSummaries();
             saveSoon.start();
         });
-        services.data->setHidesTitleBars(state.hidesTitleBars);
-        connect(services.data, &CollectorData::hidesTitleBarsChanged, q, [this] {
-            state.hidesTitleBars = services.data->hidesTitleBars();
+        display.setHidesTitleBars(state.hidesTitleBars);
+        connect(&display, &DashboardDisplay::hidesTitleBarsChanged, q, [this] {
+            state.hidesTitleBars = display.hidesTitleBars();
             saveSoon.start();
         });
-        services.data->setShowsHiddenTitleBars(state.showsHiddenTitleBars);
-        connect(services.data, &CollectorData::showsHiddenTitleBarsChanged, q, [this] {
-            state.showsHiddenTitleBars = services.data->showsHiddenTitleBars();
+        display.setShowsHiddenTitleBars(state.showsHiddenTitleBars);
+        connect(&display, &DashboardDisplay::showsHiddenTitleBarsChanged, q, [this] {
+            state.showsHiddenTitleBars = display.showsHiddenTitleBars();
             saveSoon.start();
         });
     }
@@ -313,11 +324,11 @@ void MainWindow::Private::load()
 
 void MainWindow::Private::buildWindow()
 {
-    actions = new DashboardActions(services, q);
+    actions = new DashboardActions(services, data, q);
     connect(actions, &DashboardActions::duplicateRequested, q, &MainWindow::duplicateDashboard);
 
-    if (services.data) {
-        appBar = new AppToolBar(*services.data, services.registry, q);
+    if (data) {
+        appBar = new AppToolBar(*data, registry, display, q);
         q->addToolBar(Qt::TopToolBarArea, appBar);
         q->addToolBarBreak(Qt::TopToolBarArea);
         connect(appBar, &AppToolBar::showRequested, q, [this] { showToolbar(true); });
@@ -358,10 +369,10 @@ void MainWindow::Private::buildWindow()
     column->setSpacing(0);
     banner = new Banner(central);
     column->addWidget(banner);
-    if (services.data) {
-        column->addWidget(new OfferBanner(services.data->choice(), central));
-        column->addWidget(new ForgeBanner(*services.data, central));
-        column->addWidget(new HiddenBanner(*services.data, central));
+    if (data) {
+        column->addWidget(new OfferBanner(data->choice(), central));
+        column->addWidget(new ForgeBanner(*data, central));
+        column->addWidget(new HiddenBanner(*data, central));
     }
     column->addWidget(actions->makeEditBar(central));
     stack = new QStackedWidget(central);
@@ -406,9 +417,9 @@ void MainWindow::Private::buildWindow()
             [this](int index) { q->duplicateDashboard(tabs->dashboardAt(index)); });
     connect(tabs, &DashboardTabBar::detailsRequested, q,
             [this](int index) { DashboardDialog::edit(store, tabs->dashboardAt(index), q); });
-    tabs->setFilterable(services.data);
+    tabs->setFilterable(data);
     connect(tabs, &DashboardTabBar::filterRequested, q, [this](int index) {
-        DashboardFilterDialog::edit(store, tabs->dashboardAt(index), *services.data, q);
+        DashboardFilterDialog::edit(store, tabs->dashboardAt(index), *data, q);
     });
     connect(tabs, &DashboardTabBar::exportRequested, q, [this](int index) {
         dashboardfiles::exportTo(store, layouts(), tabs->dashboardAt(index), q);
@@ -484,7 +495,7 @@ void MainWindow::Private::buildMenus()
     dashboard->addAction(all);
 
     QMenu *view = q->menuBar()->addMenu(MainWindow::tr("&View"));
-    if (CollectorData *known = services.data) {
+    if (CollectorData *known = data) {
         QAction *pause = action(CollectorCommands::pauseText(known->isPaused()), {},
                                 [known] { known->setPaused(!known->isPaused()); });
         pause->setObjectName(QStringLiteral("pauseUpdates"));
@@ -732,8 +743,8 @@ void MainWindow::Private::saveState()
     QString error;
     if (!state.save(&error))
         banner->say(MainWindow::tr("The state of the windows could not be saved: %1").arg(error));
-    if (services.data && settings.groupColors != services.data->groupColors()) {
-        settings.groupColors = services.data->groupColors();
+    if (data && settings.groupColors != data->groupColors()) {
+        settings.groupColors = data->groupColors();
         saveSettings();
     }
 }
@@ -879,13 +890,13 @@ void MainWindow::useTray(TrayPlace place, std::unique_ptr<GlobalHotkey> key,
         showMinimized();
     });
     d->settings = UiSettings::load(d->settingsFile());
-    if (d->services.data) {
-        d->services.data->setLinkTemplates(d->settings.linkTemplates);
-        d->services.data->setMiddleClickCustom(d->settings.middleClickCustom);
+    if (d->data) {
+        d->data->setLinkTemplates(d->settings.linkTemplates);
+        d->data->setMiddleClickCustom(d->settings.middleClickCustom);
     }
     d->pageTabs->setLimits(d->settings.pages);
-    if (d->services.data && desktop::macLook()) {
-        d->dock = new DockCounter(*d->services.data, this);
+    if (d->data && desktop::macLook()) {
+        d->dock = new DockCounter(*d->data, this);
         connect(d->dock, &DockCounter::changed, this, &desktop::setDockCounts);
         d->dock->setCounts(d->settings.dock);
     }
@@ -996,6 +1007,11 @@ LockState &MainWindow::locks() const
     return d->locks;
 }
 
+DashboardDisplay &MainWindow::display() const
+{
+    return d->display;
+}
+
 QList<QAction *> MainWindow::appActions() const
 {
     return {d->quitAction, d->aboutAction};
@@ -1088,7 +1104,7 @@ void MainWindow::detach(const QString &id)
     } else {
         page = new DashboardPage(d->services, id);
     }
-    auto *window = new DetachedWindow(d->services, page, d->quitAction, d->aboutAction);
+    auto *window = new DetachedWindow(d->services, d->data, page, d->quitAction, d->aboutAction);
     window->setWindowTitle(d->detachedTitle(*dashboard));
     if (AppToolBar *bar = window->toolBar()) {
         bar->setVisible(d->state.toolbar);
@@ -1151,8 +1167,7 @@ void MainWindow::showDashboards()
 void MainWindow::showSessionLayouts()
 {
     if (SessionLayouts *layouts = d->layouts())
-        SessionLayoutsDialog::edit(*layouts, d->services.data->looks(),
-                                   layouts->set().standard().id, this);
+        SessionLayoutsDialog::edit(*layouts, d->data->looks(), layouts->set().standard().id, this);
 }
 
 void MainWindow::showSettings()
@@ -1167,7 +1182,7 @@ void MainWindow::showSettings()
         {.startAtSignIn = wasAtSignIn,
          .hasTray = d->tray->isPossible(),
          .notices = d->notices,
-         .data = d->services.data,
+         .data = d->data,
          .hasDock = d->dock != nullptr,
          .openNoticeRules =
              [this] {
@@ -1189,11 +1204,11 @@ void MainWindow::showSettings()
             d->pageTabs->setLimits(settings.pages);
             busymotion::setWanted(settings.animatesWork);
             d->windowColor->setColor(settings.windowColor);
-            if (d->services.data) // the lists set them
-                d->settings.groupColors = d->services.data->groupColors();
-            if (d->services.data) {
-                d->services.data->setLinkTemplates(settings.linkTemplates);
-                d->services.data->setMiddleClickCustom(settings.middleClickCustom);
+            if (d->data) // the lists set them
+                d->settings.groupColors = d->data->groupColors();
+            if (d->data) {
+                d->data->setLinkTemplates(settings.linkTemplates);
+                d->data->setMiddleClickCustom(settings.middleClickCustom);
             }
             if (d->dock)
                 d->dock->setCounts(settings.dock);

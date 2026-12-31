@@ -29,6 +29,7 @@ highraven_add_library(highraven_ui
     dashboard/Dashboard.cpp dashboard/Dashboard.h
     dashboard/DashboardActions.cpp dashboard/DashboardActions.h
     dashboard/DashboardDialog.cpp dashboard/DashboardDialog.h
+    dashboard/DashboardDisplay.cpp dashboard/DashboardDisplay.h
     dashboard/DashboardFiles.cpp dashboard/DashboardFiles.h
     dashboard/DashboardFilterDialog.cpp dashboard/DashboardFilterDialog.h
     dashboard/DashboardRules.h

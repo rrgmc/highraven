@@ -49,6 +49,7 @@
 #include "ui/UpdateNotifier.h"
 #include "ui/WindowColor.h"
 #include "ui/dashboard/DashboardDialog.h"
+#include "ui/dashboard/DashboardDisplay.h"
 #include "ui/dashboard/DashboardFilterDialog.h"
 #include "ui/dashboard/DashboardPage.h"
 #include "ui/dashboard/DashboardStore.h"
@@ -473,12 +474,12 @@ struct Pictures {
             take(*popup, "add-panel");
             popup->close();
         }
-        panels.data.setHidesTitleBars(true);
+        window.display().setHidesTitleBars(true);
         take(window, "editing-title-bars");
-        panels.data.setShowsHiddenTitleBars(false);
+        window.display().setShowsHiddenTitleBars(false);
         take(window, "editing-title-bars-hidden");
-        panels.data.setShowsHiddenTitleBars(true);
-        panels.data.setHidesTitleBars(false);
+        window.display().setShowsHiddenTitleBars(true);
+        window.display().setHidesTitleBars(false);
         window.locks().setUnlocked(first, false);
 
         page(window)->toggleMaximized(page(window)->view()->cellAt({0}));

@@ -4,6 +4,7 @@
 #include "dialogs/FrameColor.h"
 #include "ui/CollectorCommands.h"
 #include "ui/UsagePopup.h"
+#include "ui/dashboard/DashboardDisplay.h"
 #include "ui/data/CollectorData.h"
 #include "ui/sessions/SessionCommands.h"
 #include "ui/sessions/SessionLayoutsDialog.h"
@@ -58,11 +59,12 @@ int commandWidth(const QToolButton &button, bool hasName)
 
 } // namespace
 
-AppToolBar::AppToolBar(CollectorData &data, const PanelRegistry &registry, QMainWindow *window,
-                       ToolBarLook look)
+AppToolBar::AppToolBar(CollectorData &data, const PanelRegistry &registry,
+                       DashboardDisplay &display, QMainWindow *window, ToolBarLook look)
     : QToolBar(tr("Toolbar"), window),
       m_data(data),
       m_registry(registry),
+      m_display(display),
       m_look(look),
       m_typing(new QTimer(this))
 {
@@ -140,11 +142,13 @@ AppToolBar::AppToolBar(CollectorData &data, const PanelRegistry &registry, QMain
     m_hideTitleBars =
         command(tr("Hide Title Bars"), u"toolbarHideTitleBars"_s, icons::Icon::TitleBar);
     m_hideTitleBars->setCheckable(true);
-    const auto showHideTitleBars = [this] { m_hideTitleBars->setChecked(m_data.hidesTitleBars()); };
+    const auto showHideTitleBars = [this] {
+        m_hideTitleBars->setChecked(m_display.hidesTitleBars());
+    };
     showHideTitleBars();
     connect(m_hideTitleBars, &QAction::triggered, this,
-            [this](bool on) { m_data.setHidesTitleBars(on); });
-    connect(&data, &CollectorData::hidesTitleBarsChanged, m_hideTitleBars, showHideTitleBars);
+            [this](bool on) { m_display.setHidesTitleBars(on); });
+    connect(&display, &DashboardDisplay::hidesTitleBarsChanged, m_hideTitleBars, showHideTitleBars);
 
     m_end = addSeparator();
     m_filters = new QuickFilters(data, look, this);
