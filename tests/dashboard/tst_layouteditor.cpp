@@ -8,9 +8,7 @@
 #include "dashboard/layout/LayoutView.h"
 #include "dashboard/panels/PanelDialog.h"
 #include "look/ColorChooser.h"
-#include "platform/core/PrivateFiles.h"
 #include "support/Wait.h"
-#include "ui/dashboard/SessionDashboardRules.h"
 
 #include <QCheckBox>
 #include <QJsonDocument>
@@ -102,8 +100,7 @@ private slots:
         folder = std::make_unique<QTemporaryDir>();
         registry = std::make_unique<PanelRegistry>();
         addFakePanels(*registry);
-        store = std::make_unique<DashboardStore>(folder->path(), sessionDashboardRules(),
-                                                 ensurePrivateFolder);
+        store = std::make_unique<DashboardStore>(folder->path(), fakeRules(), makeFakeFolder);
         Dashboard dashboard;
         dashboard.name = "Work";
         dashboard.layout = sample();

@@ -1,8 +1,8 @@
 #include "dashboard/Dashboard.h"
 #include "dashboard/DashboardTabBar.h"
 #include "look/AppStyle.h"
+#include "look/LineIcons.h"
 #include "support/Wait.h"
-#include "ui/style/Icons.h"
 
 #include <QCommonStyle>
 #include <QImage>
@@ -252,7 +252,7 @@ private slots:
         bar.setStyle(&style);
         bar.setIconSize(QSize(16, 16));
         auto *action =
-            bar.addAction(icons::icon(icons::Icon::Branch), QStringLiteral("Fold && Branches"));
+            bar.addAction(icons::icon(icons::LineIcon::Menu), QStringLiteral("Fold && Branches"));
         auto *button = qobject_cast<QToolButton *>(bar.widgetForAction(action));
         AppStyle::setRaised(button);
         button->setStyle(&style);

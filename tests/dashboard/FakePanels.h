@@ -5,6 +5,8 @@
 #include "dashboard/layout/LayoutTree.h"
 #include "dashboard/panels/PanelRegistry.h"
 
+#include <QDir>
+
 namespace highraven
 {
 
@@ -98,6 +100,18 @@ private:
             json.insert(QLatin1StringView("is"), old);
     }
 };
+
+inline const DashboardRules &fakeRules()
+{
+    static const FakeRules rules;
+    return rules;
+}
+
+// Makes the folder of a store, as an app does.
+inline bool makeFakeFolder(const QString &folder, QString *)
+{
+    return QDir().mkpath(folder);
+}
 
 inline LayoutNode panelCell(const QString &id, const QString &type = QStringLiteral("alpha"))
 {

@@ -1,7 +1,7 @@
+#include "../dashboard/FakePanels.h"
 #include "../notices/FakeNotifier.h"
 #include "../platform_gui/FakeHotkey.h"
 #include "../tray/FakeTrayPlace.h"
-#include "FakePanels.h"
 #include "RealPanels.h"
 #include "dashboard/DashboardStore.h"
 #include "dashboard/panels/PanelRegistry.h"

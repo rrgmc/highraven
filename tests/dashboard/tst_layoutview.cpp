@@ -7,9 +7,9 @@
 #include "dashboard/layout/HeaderPill.h"
 #include "dashboard/layout/LayoutView.h"
 #include "dashboard/layout/TabCount.h"
+#include "look/LineIcons.h"
 #include "support/VirtualTime.h"
 #include "support/Wait.h"
-#include "ui/style/Icons.h"
 
 #include <QApplication>
 #include <QCursor>
@@ -648,7 +648,7 @@ void TestLayoutView::frameBody()
     const auto *name = frame.findChild<HeaderPill *>(QStringLiteral("cellTitle"));
     const auto *type = frame.findChild<HeaderPill *>(QStringLiteral("cellType"));
     QVERIFY(name && type);
-    const QIcon icon = icons::icon(icons::Icon::Project);
+    const QIcon icon = icons::icon(icons::LineIcon::Menu);
     frame.setType(QStringLiteral("Hours"), icon, 185);
     QCOMPARE(type->text(), QStringLiteral("Hours"));
     QCOMPARE(name->text(), QStringLiteral("Item"));

@@ -1,6 +1,6 @@
 // The import of a dashboard. What it does with the layouts of the session lists is in
 // tst_listlayouts.
-#include "FakePanels.h"
+#include "../dashboard/FakePanels.h"
 #include "dashboard/DashboardStore.h"
 #include "platform/core/PrivateFiles.h"
 #include "ui/dashboard/DashboardFiles.h"
@@ -29,8 +29,7 @@ private slots:
                    "{\"type\":\"cell\",\"panel\":{\"id\":\"b\",\"type\":\"alpha\","
                    "\"settings\":{\"follows\":\"a\"}}}]}}");
         file.close();
-        const FakeRules rules;
-        DashboardStore store(folder.filePath("dashboards"), rules, ensurePrivateFolder);
+        DashboardStore store(folder.filePath("dashboards"), fakeRules(), ensurePrivateFolder);
         QString error;
         const QString id = dashboardfiles::read(store, nullptr, file.fileName(), &error);
         QVERIFY2(!id.isEmpty(), qPrintable(error));

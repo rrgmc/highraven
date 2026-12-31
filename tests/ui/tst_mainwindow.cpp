@@ -1,4 +1,4 @@
-#include "FakePanels.h"
+#include "../dashboard/FakePanels.h"
 #include "RealPanels.h"
 #include "dashboard/DashboardPage.h"
 #include "dashboard/DashboardStore.h"

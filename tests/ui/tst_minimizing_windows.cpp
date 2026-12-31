@@ -1,6 +1,6 @@
+#include "../dashboard/FakePanels.h"
 #include "../platform_gui/FakeHotkey.h"
 #include "../tray/FakeTrayPlace.h"
-#include "FakePanels.h"
 #include "dashboard/panels/PanelRegistry.h"
 #include "platform/core/Autostart.h"
 #include "support/Wait.h"

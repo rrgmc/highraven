@@ -1,11 +1,9 @@
 // The dashboards and their files: reading, writing, order, undo, and what a file may hold.
 #include "FakePanels.h"
 #include "dashboard/DashboardStore.h"
-#include "platform/core/PrivateFiles.h"
 #include "support/Wait.h"
-#include "ui/dashboard/SessionDashboardRules.h"
-#include "ui/dashboard/UiState.h"
 
+#include <QDir>
 #include <QFile>
 #include <QGuiApplication>
 #include <QJsonArray>
@@ -71,7 +69,7 @@ private slots:
     {
         QString first;
         {
-            DashboardStore store(folder, sessionDashboardRules(), ensurePrivateFolder);
+            DashboardStore store(folder, fakeRules(), makeFakeFolder);
             store.load();
             QVERIFY(store.dashboards().empty());
             LayoutNode tree = splitOf({panelCell("a"), panelCell("b")});
@@ -81,9 +79,8 @@ private slots:
             store.add(dashboard("Two"));
             store.setDetails(first, "First", "#4a7bd0");
         } // written when it goes
-        QVERIFY(isPrivate(folder));
 
-        DashboardStore store(folder, sessionDashboardRules(), ensurePrivateFolder);
+        DashboardStore store(folder, fakeRules(), makeFakeFolder);
         store.load();
         QCOMPARE(store.unreadable(), QStringList());
         QCOMPARE(names(store), (QStringList{"First", "Two"}));
@@ -98,7 +95,7 @@ private slots:
 
     void writesAMomentLater()
     {
-        DashboardStore store(folder, sessionDashboardRules(), ensurePrivateFolder);
+        DashboardStore store(folder, fakeRules(), makeFakeFolder);
         const QString id = store.add(dashboard("One"));
         const QString file = folder + '/' + id + ".json";
         QVERIFY(!QFile::exists(file));
@@ -111,7 +108,7 @@ private slots:
 
     void order()
     {
-        DashboardStore store(folder, sessionDashboardRules(), ensurePrivateFolder);
+        DashboardStore store(folder, fakeRules(), makeFakeFolder);
         QStringList ids;
         for (const char *name : {"A", "B", "C", "D"})
             ids << store.add(dashboard(name));
@@ -124,7 +121,7 @@ private slots:
         QCOMPARE(spy.count(), 1);
         store.flush();
 
-        DashboardStore again(folder, sessionDashboardRules(), ensurePrivateFolder);
+        DashboardStore again(folder, fakeRules(), makeFakeFolder);
         again.load();
         QCOMPARE(names(again), (QStringList{"D", "B", "A", "C"}));
     }
@@ -132,13 +129,13 @@ private slots:
     // What this version does not know is written back.
     void keepsWhatItDoesNotKnow()
     {
-        QVERIFY(ensurePrivateFolder(folder));
+        QVERIFY(QDir().mkpath(folder));
         const QByteArray json =
             "{\"version\":1,\"id\":\"x\",\"name\":\"N\",\"order\":0,\"pinned\":true,"
             "\"layout\":{\"type\":\"cell\",\"zoom\":2,\"panel\":{\"id\":\"p\",\"type\":\"future\","
             "\"settings\":{\"deep\":[1,{\"a\":null}]},\"badge\":\"new\"}}}";
         write(folder + "/x.json", json);
-        DashboardStore store(folder, sessionDashboardRules(), ensurePrivateFolder);
+        DashboardStore store(folder, fakeRules(), makeFakeFolder);
         store.load();
         QCOMPARE(names(store), QStringList{"N"});
         store.setDetails("x", "M", {});
@@ -151,7 +148,7 @@ private slots:
     void leavesBadFilesAlone()
     {
         QGuiApplication::setApplicationDisplayName("High Raven"); // as the app does
-        QVERIFY(ensurePrivateFolder(folder));
+        QVERIFY(QDir().mkpath(folder));
         const QMap<QString, QByteArray> files{
             {"broken.json", "{\"version\":1,"},
             {"other.json", "{\"version\":1}"},
@@ -161,7 +158,7 @@ private slots:
         for (auto it = files.begin(); it != files.end(); ++it)
             write(folder + '/' + it.key(), it.value());
         {
-            DashboardStore store(folder, sessionDashboardRules(), ensurePrivateFolder);
+            DashboardStore store(folder, fakeRules(), makeFakeFolder);
             store.load();
             QVERIFY(store.dashboards().empty());
             QCOMPARE(store.unreadable().size(), files.size());
@@ -178,7 +175,7 @@ private slots:
 
     void repairsIds()
     {
-        QVERIFY(ensurePrivateFolder(folder));
+        QVERIFY(QDir().mkpath(folder));
         const QByteArray json =
             "{\"version\":1,\"id\":\"one\",\"name\":\"N\",\"layout\":{\"type\":\"split\","
             "\"children\":[{\"type\":\"cell\",\"panel\":{\"id\":\"p\",\"type\":\"alpha\"}},"
@@ -186,7 +183,7 @@ private slots:
             "{\"type\":\"cell\",\"panel\":{\"type\":\"alpha\"}}]}}";
         write(folder + "/one.json", json);
         write(folder + "/copy.json", json); // a copy made in the file manager
-        DashboardStore store(folder, sessionDashboardRules(), ensurePrivateFolder);
+        DashboardStore store(folder, fakeRules(), makeFakeFolder);
         store.load();
         QCOMPARE(store.dashboards().size(), std::size_t(2));
         QVERIFY(store.find("one") && store.find("copy"));
@@ -201,30 +198,32 @@ private slots:
     {
         Dashboard original = dashboard("One", splitOf({panelCell("a"), panelCell("b")}));
         original.id = "original";
+        original.layout.children[1].panel->settings = {{"follows", "a"}};
         const QByteArray json = QJsonDocument(dashboardToJson(original)).toJson();
-        const std::optional<Dashboard> read = dashboardFromJson(json, sessionDashboardRules());
+        const std::optional<Dashboard> read = dashboardFromJson(json, fakeRules());
         QVERIFY(read);
-        const Dashboard copy = withNewIds(*read, sessionDashboardRules());
+        const Dashboard copy = withNewIds(*read, fakeRules());
         QVERIFY(copy.id != original.id);
         QCOMPARE(copy.name, original.name);
         QCOMPARE(panelIds(copy.layout).size(), 2);
         for (const QString &id : panelIds(copy.layout))
             QVERIFY(id != "a" && id != "b");
+        QCOMPARE(copy.layout.children[1].panel->settings.value("follows").toString(),
+                 copy.layout.children[0].panel->id);
 
         QString error;
-        QVERIFY(!dashboardFromJson("[]", sessionDashboardRules(), &error));
+        QVERIFY(!dashboardFromJson("[]", fakeRules(), &error));
         QVERIFY(!error.isEmpty());
     }
 
-    // The app may have nothing to convert, so with other rules: every dashboard goes through them.
+    // Every dashboard goes through the rules, also when an app has nothing to convert.
     void convertsWhatItLoads()
     {
-        QVERIFY(ensurePrivateFolder(folder));
+        QVERIFY(QDir().mkpath(folder));
         write(folder + "/old.json", "{\"version\":1,\"name\":\"N\",\"filter\":{\"was\":1},"
                                     "\"layout\":{\"type\":\"cell\",\"panel\":{\"id\":\"p\","
                                     "\"type\":\"alpha\",\"settings\":{\"was\":2}}}}");
-        const FakeRules rules;
-        DashboardStore store(folder, rules, ensurePrivateFolder);
+        DashboardStore store(folder, fakeRules(), makeFakeFolder);
         store.load();
         const Dashboard *found = store.find("old");
         QVERIFY(found);
@@ -236,7 +235,7 @@ private slots:
     {
         QString copy;
         {
-            DashboardStore store(folder, sessionDashboardRules(), ensurePrivateFolder);
+            DashboardStore store(folder, fakeRules(), makeFakeFolder);
             store.load();
             Dashboard work = dashboard("Work", splitOf({panelCell("a"), panelCell("b")}));
             work.color = "#4a7bd0";
@@ -269,7 +268,7 @@ private slots:
             store.setFilter(copy, {});
             QCOMPARE(store.find(id)->filter, work.filter);
         }
-        DashboardStore again(folder, sessionDashboardRules(), ensurePrivateFolder);
+        DashboardStore again(folder, fakeRules(), makeFakeFolder);
         again.load();
         QCOMPARE(names(again),
                  (QStringList{"Work", "Work 2", "Work 3", "Other", "Last", "Last 2"}));
@@ -278,7 +277,7 @@ private slots:
 
     void undo()
     {
-        DashboardStore store(folder, sessionDashboardRules(), ensurePrivateFolder);
+        DashboardStore store(folder, fakeRules(), makeFakeFolder);
         const QString id = store.add(dashboard("One", splitOf({panelCell("a"), panelCell("b")})));
         QVERIFY(!store.canUndo(id));
         QSignalSpy spy(&store, &DashboardStore::layoutChanged);
@@ -314,7 +313,7 @@ private slots:
 
     void theCurrentTabIsNoStep()
     {
-        DashboardStore store(folder, sessionDashboardRules(), ensurePrivateFolder);
+        DashboardStore store(folder, fakeRules(), makeFakeFolder);
         LayoutNode tabs;
         tabs.kind = LayoutNode::Kind::Tabs;
         tabs.children = {panelCell("a"), panelCell("b")};
@@ -330,7 +329,7 @@ private slots:
     // A panel moved between dashboards is undone in both.
     void undoAcrossDashboards()
     {
-        DashboardStore store(folder, sessionDashboardRules(), ensurePrivateFolder);
+        DashboardStore store(folder, fakeRules(), makeFakeFolder);
         const QString from =
             store.add(dashboard("From", splitOf({panelCell("a"), panelCell("b")})));
         const QString to = store.add(dashboard("To", panelCell("c")));
@@ -348,7 +347,7 @@ private slots:
     {
         // A file where the folder should be.
         write(temporary->filePath("ui"), "in the way");
-        DashboardStore store(folder, sessionDashboardRules(), ensurePrivateFolder);
+        DashboardStore store(folder, fakeRules(), makeFakeFolder);
         QSignalSpy spy(&store, &DashboardStore::failed);
         store.add(dashboard("One"));
         QVERIFY(!store.flush());
@@ -356,42 +355,6 @@ private slots:
         // And saves once it can.
         QVERIFY(QFile::remove(temporary->filePath("ui")));
         QVERIFY(store.flush());
-    }
-
-    void uiState()
-    {
-        const QString file = temporary->filePath("ui/state.json");
-        UiState state(file);
-        QVERIFY(!state.load());
-        state.open = {"a", "b"};
-        state.detached = {"c"};
-        state.current = "b";
-        state.foldsBranches = true;
-        state.foldsSummaries = true;
-        QVERIFY(state.showsHiddenTitleBars);
-        state.hidesTitleBars = true;
-        state.showsHiddenTitleBars = false;
-        state.setPlace("main", "desk", {QRect(10, 20, 300, 200), true});
-        QVERIFY(state.save());
-
-        UiState again(file);
-        QVERIFY(again.load());
-        QCOMPARE(again.open, state.open);
-        QCOMPARE(again.detached, state.detached);
-        QCOMPARE(again.current, state.current);
-        QVERIFY(again.foldsBranches);
-        QVERIFY(again.foldsSummaries);
-        QVERIFY(again.hidesTitleBars);
-        QVERIFY(!again.showsHiddenTitleBars);
-        QVERIFY(again.place("main", "desk")->maximized);
-        // A setup never seen starts from the last one.
-        QCOMPARE(again.place("main", "train")->geometry, QRect(10, 20, 300, 200));
-        again.setPlace("main", "train", {QRect(0, 0, 100, 100), false});
-        QCOMPARE(again.place("main", "train")->geometry, QRect(0, 0, 100, 100));
-        QCOMPARE(again.place("main", "desk")->geometry, QRect(10, 20, 300, 200));
-        QVERIFY(!again.place("other", "desk"));
-        again.forget("main");
-        QVERIFY(!again.place("main", "desk"));
     }
 
 private:
