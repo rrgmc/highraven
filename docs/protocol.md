@@ -496,14 +496,15 @@ An agent can stop keeping its list of tasks, most often after its context was co
 
 | Field | What |
 |---|---|
-| `tasks_at` | when the agent last changed the list: the time of the event that last carried `tasks`. There while the list is not empty |
+| `tasks_at` | when the agent last changed the list: the time of the event that last carried `tasks` with another list than before. There while the list is not empty |
+| `tasks_confirmed_at` | when the agent last sent the list again as it was: the time of the last event since `tasks_at` that carried the same `tasks`. Left out when it did not, and for a list that is over |
 | `compacted_at` | when the context of the session's own agent was last compacted: the time of its last `context.compact`, or `session.start` with source `compact`. A subagent's does not count, since a subagent does not keep the list |
 
-- **A list may be out of date** when it still has a step that is pending or in progress, and `compacted_at` is not before `tasks_at`: no change came after the compaction. The next list that the agent sends takes the mark away. A list whose steps are all done or failed says nothing that goes on, and is never marked.
+- **A list may be out of date** when it still has a step that is pending or in progress, and `compacted_at` is before neither `tasks_at` nor `tasks_confirmed_at`: the agent did not send it after the compaction. The next list that the agent sends takes the mark away, also the same one. A list whose steps are all done or failed says nothing that goes on, and is never marked.
 - **No limit of time** makes a list out of date, since a step can wait an hour on CI. Only its age is shown.
 - **An agent that does not tell of a compaction** (Antigravity, [the table](other-agents.md#events)) has no `compacted_at`, so its list has only its age.
 - **A session that ended** keeps the mark, since its list stays as it was left, and is no truer for the end.
-- **The watcher sends a list only when it changed,** so a list that the agent sends again unchanged after a compaction leaves the mark. The next step that it ticks off takes it away.
+- **The same list again confirms it:** a step can go on for hours, and the agent then says now and then that it is still at it. The watcher sends the list for a call that changes nothing, such as `{"start": 2}` for the step in progress. It does not for a call that names a step which the list has not, since that agent follows another list, nor for a list that is over. A confirmation moves neither `tasks_at` nor the pace, and starts no automatic report. A watcher older than 1.20.0 sends a list only when it changed. A collector older than that takes the same list for a changed one.
 - **Both come from events that the collector has already,** in its log and in a session's base, so nothing more leaves a machine and nothing more is stored. A session whose list came before the collector kept `tasks_at` has none, and shows no age.
 
 `Session::tasksMayBeOutOfDate()` in `src/protocol` is the rule, for every app.

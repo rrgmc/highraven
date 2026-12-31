@@ -402,6 +402,8 @@ public struct Session: Hashable, Sendable, Identifiable {
     public var tasks: [SessionTask] = []
     /// When the agent last changed it.
     public var tasksAt: Instant?
+    /// When it last sent the same one again, since then.
+    public var tasksConfirmedAt: Instant?
     /// When this list began.
     public var tasksSince: Instant?
     /// What the pace of its steps leaves out.
@@ -484,6 +486,7 @@ public struct Session: Hashable, Sendable, Identifiable {
         open = OpenLinks(json: json.object("open"))
         tasks = SessionTask.list(from: json.objects("tasks"))
         tasksAt = tasks.isEmpty ? nil : json.time("tasks_at")
+        tasksConfirmedAt = tasks.isEmpty ? nil : json.time("tasks_confirmed_at")
         tasksSince = tasks.isEmpty ? nil : json.time("tasks_since")
         tasksRest = tasks.isEmpty ? TasksRest() : TasksRest(json: json)
         compactedAt = json.time("compacted_at")
@@ -560,6 +563,7 @@ public struct Session: Hashable, Sendable, Identifiable {
         json["open"] = open.json.nonEmpty
         json.say("tasks", tasks.map(\.json))
         json.say("tasks_at", tasksAt)
+        json.say("tasks_confirmed_at", tasksConfirmedAt)
         json.say("tasks_since", tasksSince)
         json.say("tasks_rest_seconds", tasksRest.done)
         json.say("step_rest_seconds", tasksRest.step)
@@ -603,7 +607,7 @@ public struct Session: Hashable, Sendable, Identifiable {
     /// The agent may have lost its list of tasks with its context (docs/protocol.md, "How old a list of
     /// tasks is").
     public var tasksMayBeOutOfDate: Bool {
-        compactedAt.map { !tasks.areOver && $0 >= tasksAt.orOldest } ?? false
+        compactedAt.map { !tasks.areOver && $0 >= tasksAt.orOldest && $0 >= tasksConfirmedAt.orOldest } ?? false
     }
 
     /// How long its list of tasks may still take, at the pace of the steps that it finished

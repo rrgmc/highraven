@@ -188,12 +188,16 @@ void CachedSession::record(const AgentEvent &read, int maxPrompts)
                 if (isNew)
                     tasksSince = now.isEmpty() ? kNoTime : event.time;
                 tasksAt = event.time;
+                tasksConfirmedAt = kNoTime;
                 if (isNew)
                     tasksRest = {};
                 else if (onlyTasks().stepsDoneAt() != doneBefore)
                     tasksRest = {.done = tasksRest.done + tasksRest.step};
                 tasksChanged = true;
                 progressChanged = true;
+            } else if (tasks.isConfirmedBy(*read.call->tasks)) {
+                tasksConfirmedAt = event.time;
+                tasksChanged = true; // the same list tells the collector so
             }
         }
         return;
@@ -562,6 +566,7 @@ Session CachedSession::onlyTasks() const
     session.tasks = tasks.tasks();
     session.tasksSince = tasksSince;
     session.tasksAt = tasksAt;
+    session.tasksConfirmedAt = tasksConfirmedAt;
     session.tasksRest = tasksRest;
     session.compactedAt = compactedAt;
     return session;
@@ -685,6 +690,7 @@ QJsonObject CachedSession::toJson() const
     put(json, "tasks_lost"_L1, tasksLost);
     put(json, "tasks_since"_L1, tasksSince);
     put(json, "tasks_at"_L1, tasksAt);
+    put(json, "tasks_confirmed_at"_L1, tasksConfirmedAt);
     if (tasksRest.done > 0)
         json.insert("tasks_rest_seconds"_L1, tasksRest.done);
     if (tasksRest.step > 0)
@@ -796,6 +802,7 @@ CachedSession CachedSession::fromJson(const QJsonObject &json)
     session.tasksLost = json.value("tasks_lost"_L1).toBool();
     session.tasksSince = momentAt(json, "tasks_since"_L1);
     session.tasksAt = momentAt(json, "tasks_at"_L1);
+    session.tasksConfirmedAt = momentAt(json, "tasks_confirmed_at"_L1);
     session.tasksRest = {json.value("tasks_rest_seconds"_L1).toInteger(),
                          json.value("step_rest_seconds"_L1).toInteger(),
                          momentAt(json, "rest_since"_L1)};

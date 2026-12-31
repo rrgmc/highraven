@@ -364,14 +364,25 @@ private fun Tasks(session: Session, now: Instant) {
         session.tasks.forEach { TaskLine(it, isWorking = session.state == SessionState.Working, session.tasksMayBeOutOfDate, now) }
         val notes = listOfNotNull(
             if (session.tasksMayBeOutOfDate) stringResource(R.string.tasks_out_of_date, momentText(session.compactedAt, now)) else null,
-            session.tasksAt?.let {
-                if (isJustNow(it, now)) stringResource(R.string.tasks_updated_now) else stringResource(R.string.tasks_updated, Texts.age(it, now))
-            },
+            session.tasksAt?.let { tasksAgeText(it, session.tasksConfirmedAt, now) },
             session.timeLeft(now)?.let {
                 if (it.seconds < 60) stringResource(R.string.tasks_soon) else stringResource(R.string.tasks_left, Texts.duration(it.seconds))
             },
         )
         if (notes.isNotEmpty()) SmallText(notes.joinToString(" "), maxLines = Int.MAX_VALUE)
+    }
+}
+
+/** When the agent last changed its list, and last sent it again as it was. */
+@Composable
+private fun tasksAgeText(updatedAt: Instant, confirmedAt: Instant?, now: Instant): String {
+    val updated = Texts.age(updatedAt, now)
+    val confirmed = Texts.age(confirmedAt, now)
+    return when {
+        isJustNow(updatedAt, now) -> stringResource(R.string.tasks_updated_now)
+        confirmedAt == null || confirmed == updated -> stringResource(R.string.tasks_updated, updated)
+        isJustNow(confirmedAt, now) -> stringResource(R.string.tasks_confirmed_now, updated)
+        else -> stringResource(R.string.tasks_confirmed, updated, confirmed)
     }
 }
 

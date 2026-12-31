@@ -1113,9 +1113,12 @@ void SessionView::showTasks()
         notes << left + u'.';
     m_tasksNote->setText(notes.join(u' '));
     m_tasksNote->setVisible(!notes.isEmpty());
-    m_tasksNote->setToolTip(isSet(session.tasksAt)
-                                ? tr("Last changed at %1").arg(texts::fullMoment(session.tasksAt))
-                                : QString());
+    QStringList moments;
+    if (isSet(session.tasksAt))
+        moments << tr("Last changed at %1").arg(texts::fullMoment(session.tasksAt));
+    if (isSet(session.tasksConfirmedAt))
+        moments << tr("Last confirmed at %1").arg(texts::fullMoment(session.tasksConfirmedAt));
+    m_tasksNote->setToolTip(moments.join(u'\n'));
 }
 
 void SessionView::showSubagents()

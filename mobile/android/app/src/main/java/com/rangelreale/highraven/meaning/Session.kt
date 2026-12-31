@@ -373,6 +373,8 @@ data class Session(
     val tasks: List<Task> = emptyList(),
     /** When the agent last changed it. */
     val tasksAt: Instant? = null,
+    /** When it last sent the same one again, since then. */
+    val tasksConfirmedAt: Instant? = null,
     /** When this list began. */
     val tasksSince: Instant? = null,
     /** What the pace of its steps leaves out. */
@@ -450,7 +452,8 @@ data class Session(
      * of tasks is").
      */
     val tasksMayBeOutOfDate: Boolean
-        get() = compactedAt != null && !tasks.areOver && compactedAt >= tasksAt.orOldest()
+        get() = compactedAt != null && !tasks.areOver && compactedAt >= tasksAt.orOldest() &&
+            compactedAt >= tasksConfirmedAt.orOldest()
 
     /**
      * How long its list of tasks may still take, at the pace of the steps that it finished
@@ -544,6 +547,7 @@ data class Session(
         if (!open.isEmpty) put("open", open.toJson())
         say("tasks", tasks.map { it.toJson() })
         say("tasks_at", tasksAt)
+        say("tasks_confirmed_at", tasksConfirmedAt)
         say("tasks_since", tasksSince)
         say("tasks_rest_seconds", tasksRest.done)
         say("step_rest_seconds", tasksRest.step)
@@ -619,6 +623,7 @@ data class Session(
                 open = OpenLinks.fromJson(json.obj("open")),
                 tasks = tasks,
                 tasksAt = if (tasks.isEmpty()) null else json.time("tasks_at"),
+                tasksConfirmedAt = if (tasks.isEmpty()) null else json.time("tasks_confirmed_at"),
                 tasksSince = if (tasks.isEmpty()) null else json.time("tasks_since"),
                 tasksRest = if (tasks.isEmpty()) TasksRest() else TasksRest.fromJson(json),
                 compactedAt = json.time("compacted_at"),

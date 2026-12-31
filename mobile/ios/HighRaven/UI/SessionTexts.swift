@@ -70,6 +70,17 @@ extension Session {
         "Tasks: \(tasks.completed) of \(tasks.count) done" + (tasksMayBeOutOfDate ? ", out of date?" : "")
     }
 
+    /// When the agent last changed its list, and last sent it again as it was.
+    func tasksAgeText(_ moment: Moment) -> String? {
+        guard let tasksAt else { return nil }
+        if moment.isJustNow(tasksAt) { return "Updated just now." }
+        let updated = moment.age(tasksAt)
+        guard let tasksConfirmedAt else { return "Updated \(updated) ago." }
+        if moment.isJustNow(tasksConfirmedAt) { return "Updated \(updated) ago, confirmed just now." }
+        let confirmed = moment.age(tasksConfirmedAt)
+        return confirmed == updated ? "Updated \(updated) ago." : "Updated \(updated) ago, confirmed \(confirmed) ago."
+    }
+
     /// How old its report is, and how far it can be trusted.
     func reportText(_ moment: Moment) -> String {
         joined(

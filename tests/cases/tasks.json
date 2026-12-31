@@ -415,6 +415,48 @@
       "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": true, "left_ms": null}
     },
     {
+      "name": "a list confirmed after a compaction",
+      "why": "The agent sent the same list again, so it still knows it. The pace is that of its last change.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "claude:s1",
+          "state": "working",
+          "tasks": [
+            {"text": "Look", "status": "completed"},
+            {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:55:00.000Z"},
+            {"text": "Test", "status": "pending"}
+          ],
+          "tasks_at": "2026-12-18T11:55:00.000Z",
+          "tasks_confirmed_at": "2026-12-18T11:58:00.000Z",
+          "tasks_since": "2026-12-18T11:45:00.000Z",
+          "compacted_at": "2026-12-18T11:56:00.000Z"
+        }
+      },
+      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left_ms": 900000}
+    },
+    {
+      "name": "a compaction after a list was confirmed",
+      "why": "What it knew before says nothing of now.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "claude:s1",
+          "state": "working",
+          "tasks": [
+            {"text": "Look", "status": "completed"},
+            {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:55:00.000Z"},
+            {"text": "Test", "status": "pending"}
+          ],
+          "tasks_at": "2026-12-18T11:55:00.000Z",
+          "tasks_confirmed_at": "2026-12-18T11:56:00.000Z",
+          "tasks_since": "2026-12-18T11:45:00.000Z",
+          "compacted_at": "2026-12-18T11:58:00.000Z"
+        }
+      },
+      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": true, "left_ms": null}
+    },
+    {
       "name": "the first of two in progress is the current one",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",

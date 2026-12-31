@@ -182,7 +182,7 @@ The Desktop app shows a list of steps under the last reply, which the session ke
 
 - While a turn runs, it shows an unfinished list, also one of an earlier turn.
 - Between turns, it shows the list only when `update_plan` was called since the latest prompt, and only while subagents or linked sessions named in the list still work, or when the turn was cut short. With neither, the list goes at the end of each turn.
-- Any call that succeeds counts, also one that changes nothing, such as `{"start": 2}` for the step that is already in progress. So [the skills](watcher.md#on-demand) use that one: `/highraven-progress` is a prompt too, and its report had hidden the list of a session whose subagents worked.
+- Any call that succeeds counts, also one that changes nothing, such as `{"start": 2}` for the step that is already in progress. An agent also makes such calls by itself during a long step (seen on 2026-12-31: three in the first 75 minutes of one), which [confirm the list](protocol.md#how-old-a-list-of-tasks-is). So [the skills](watcher.md#on-demand) use that one: `/highraven-progress` is a prompt too, and its report had hidden the list of a session whose subagents worked.
 - Tried on 2026-12-30 with 2.1.358, `claude -p` and a stand-in for the tool: with a subagent running, Haiku, Sonnet and Opus each sent that one call before the report. Without a subagent, Sonnet sent none. Not tried in the desktop app.
 - Not known: whether a prompt that nobody typed, such as `<task-notification>`, hides the list in the same way.
 
