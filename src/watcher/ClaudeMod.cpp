@@ -162,7 +162,7 @@ async function facts($: EngineInterface, now: number): Promise<string> {
 }
 
 )"
-            R"(const QUESTION = `This is a question of the High Raven dashboard, beside the conversation. It does not show in the chat, and your answer changes nothing there. No tools work here. The last calls of the conversation can have the result "A model fork cannot use tools". That is not true of them: it only stands where the result will be. Those calls were not refused and did not fail. They are running right now, as part of the work.
+            R"(const QUESTION = `This is a question of the High Raven dashboard, beside the conversation. It does not show in the chat, and your answer changes nothing there. The work goes on meanwhile without this: what the user asked for last is being done right now, by you in the conversation itself, also when it does not look begun here. So do none of it here. Call no tool: each call fails, and says nothing of the work.
 
 Say how far this session's work is, in one line of this form and nothing else:
 
@@ -177,7 +177,9 @@ Do not think it over for long: roughly right is good enough. Leave out a part th
 
 Plain text only: no secrets, no file contents, no local folder paths.
 
-When all that is left waits for something whose end nobody can know, and nothing that runs moves the work on, add one more line with only the word WAITING. A server that was left running, or a command that only watches for that thing, moves nothing on.`
+When all that is left waits for something whose end nobody can know, and nothing that runs moves the work on, add one more line with only the word WAITING. A server that was left running, or a command that only watches for that thing, moves nothing on.
+
+Answer now, with the line alone.`
 
 async function ask($: EngineInterface) {
   const now = Date.now()
