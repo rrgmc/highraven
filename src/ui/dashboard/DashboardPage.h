@@ -46,10 +46,10 @@ public:
     // empty one, or else beside the largest one.
     void addPanel(const QString &type);
 
-    // Whether a panel has a row for the session, also one in a tab that is not in front.
-    bool hasSession(const QString &session) const { return cellWith(session); }
+    // Whether a panel has a row for the item, also one in a tab that is not in front.
+    bool hasItem(const QString &item) const { return cellWith(item); }
     // Brings that panel to the front, one in sight before the others, and goes to the row.
-    void showSession(const QString &session);
+    void showItem(const QString &item);
 
     // Shows a cell over the whole dashboard, or puts it back. With null, the focused cell, or the
     // only one.
@@ -72,7 +72,7 @@ private:
     void showFocus();
     void restore();
     QWidget *cellToMaximize() const;
-    CellFrame *cellWith(const QString &session) const;
+    CellFrame *cellWith(const QString &item) const;
 
     DashboardServices m_services;
     QString m_dashboard;

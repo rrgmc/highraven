@@ -1069,21 +1069,21 @@ bool MainWindow::selectSession(const QString &session)
 {
     const auto selectInWindow = [&](DetachedWindow *window) {
         DashboardPage *page = window->page();
-        if (!page || !page->hasSession(session))
+        if (!page || !page->hasItem(session))
             return false;
         if (!window->isVisible())
             showInFront(); // it hid with this one, and comes back with it
         desktop::showInFront(window);
-        page->showSession(session);
+        page->showItem(session);
         return true;
     };
     // A click in a dashboard with a window of its own stays there when it can.
     auto *active = qobject_cast<DetachedWindow *>(QApplication::activeWindow());
     if (active && selectInWindow(active))
         return true;
-    if (const QString id = current(); !id.isEmpty() && d->pageOf(id)->hasSession(session)) {
+    if (const QString id = current(); !id.isEmpty() && d->pageOf(id)->hasItem(session)) {
         showInFront();
-        d->pageOf(id)->showSession(session);
+        d->pageOf(id)->showItem(session);
         return true;
     }
     return std::ranges::any_of(

@@ -170,7 +170,7 @@ void DashboardPage::addPanel(const QString &type)
         m_services.editor.drop(m_dashboard, {*path, zone}, {type, std::nullopt});
 }
 
-CellFrame *DashboardPage::cellWith(const QString &session) const
+CellFrame *DashboardPage::cellWith(const QString &item) const
 {
     std::vector<QWidget *> cells = m_view->visibleCells();
     if (m_maximized)
@@ -180,22 +180,22 @@ CellFrame *DashboardPage::cellWith(const QString &session) const
     for (QWidget *cell : cells) {
         auto *frame = qobject_cast<CellFrame *>(cell);
         const auto *panel = frame ? qobject_cast<PanelWidget *>(frame->body()) : nullptr;
-        if (panel && panel->hasSession(session))
+        if (panel && panel->hasItem(item))
             return frame;
     }
     return nullptr;
 }
 
-void DashboardPage::showSession(const QString &session)
+void DashboardPage::showItem(const QString &item)
 {
-    CellFrame *cell = cellWith(session);
+    CellFrame *cell = cellWith(item);
     if (!cell)
         return;
     if (cell != m_maximized)
         restore();
     if (const auto path = m_view->pathOf(cell))
         m_view->bringToFront(*path);
-    qobject_cast<PanelWidget *>(cell->body())->showSession(session);
+    qobject_cast<PanelWidget *>(cell->body())->showItem(item);
 }
 
 QWidget *DashboardPage::cellToMaximize() const

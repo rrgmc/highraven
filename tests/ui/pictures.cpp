@@ -1046,7 +1046,7 @@ struct Pictures {
         wait([&] { return panels.data.sessions().size() == 5; });
         for (const SessionPointer &known : panels.data.sessions().values())
             panels.data.put(samples::withForge(known->session, now));
-        list->showSession("claude:few-taxes");
+        list->showItem("claude:few-taxes");
         auto *timeline = window.findChild<RowListView *>("timeline");
         wait([&] { return timeline && timeline->model()->rowCount() > 0; });
         // They show for a moment after a change of the size.
@@ -1446,7 +1446,7 @@ struct Pictures {
                             {"group_colouring", "one"},
                             {"group_colour", "#8b5cf6"}});
         testing::useLook(panels.data, {});
-        panel->showSession("claude:checkout");
+        panel->showItem("claude:checkout");
         take(window, "sessions-one-color");
         detailsPanel(window);
         testing::useLook(panels.data, {});
@@ -1468,7 +1468,7 @@ struct Pictures {
                             {"group_icons", true},
                             {"order", "title"},
                             {"pinned", QJsonArray{"project=example%2Fsite"}}});
-        panel->showSession("claude:checkout");
+        panel->showItem("claude:checkout");
         take(window, "sessions-columns");
         testing::useLook(panels.data, {});
         panel->setSettings({{"group", QJsonArray{"status"}},
@@ -1504,7 +1504,7 @@ struct Pictures {
                             {"group_icons", true},
                             {"order", "title"},
                             {"pinned", QJsonArray{"project=example%2Fsite"}}});
-        panel->showSession("claude:checkout");
+        panel->showItem("claude:checkout");
         take(window, "sessions-tabs");
         panel->setSettings({{"group", QJsonArray{"category", "project"}},
                             {"group_view", "tabs"},

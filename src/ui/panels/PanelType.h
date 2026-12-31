@@ -83,8 +83,8 @@ public:
     // A few words for the header, such as "3 running". Empty for none.
     virtual QString counts() const { return {}; }
 
-    // How many sessions its list has, for the tab that the panel is in. None for a panel that is no
-    // session list. countsChanged() tells of a change of it too.
+    // How many items its list has, for the tab that the panel is in. None for a panel whose items
+    // no tab counts. countsChanged() tells of a change of it too.
     virtual std::optional<int> itemCount() const { return std::nullopt; }
     // Whether a tab shows it. Then it is kept up to date while the panel is hidden too.
     virtual void setItemCountWanted(bool /*isWanted*/) {}
@@ -97,11 +97,12 @@ public:
     void setLook(const PanelLook &look) { m_look = look; }
     const std::optional<PanelLook> &look() const { return m_look; }
 
-    // Whether the panel has a row for the session, also one in a closed group or while the panel is
-    // hidden. For a click on a notification, which goes to that row.
-    virtual bool hasSession(const QString & /*session*/) const { return false; }
+    // Whether the panel has a row for the item with this ID, such as a session, also one in a
+    // closed group or while the panel is hidden. For a click on a notification, which goes to that
+    // row.
+    virtual bool hasItem(const QString & /*item*/) const { return false; }
     // Goes to that row, once the panel is in sight.
-    virtual void showSession(const QString & /*session*/) {}
+    virtual void showItem(const QString & /*item*/) {}
 
     // Opens the dialog with all that can be set: "Edit Panel..." in the cell's menu. Offered while
     // the dashboard is locked too: the lock protects only the layout. A panel with settings puts

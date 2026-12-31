@@ -180,7 +180,7 @@ private slots:
         add({cell("a"), cell("b"), cell("d", {}, "details")});
         click("Shop", {}, "a");
         click("Site", {}, "b");
-        list("a")->showSession(shop->key());
+        list("a")->showItem(shop->key());
         QCOMPARE(details()->session(), shop->key());
     }
 
