@@ -9,6 +9,7 @@
 #include <QFontMetrics>
 #include <QIcon>
 #include <QPalette>
+#include <QPointF>
 #include <QRect>
 #include <QString>
 #include <QUrl>
@@ -97,6 +98,7 @@ struct RowPart {
         Rail,     // the line that joins the dots of a timeline
         Arrow,    // of a group: `share` is 1 when it is open, and -1 points up
         Meter,    // filled up to `share`
+        Chart,    // the lines of `runs`, filled below, on a pale ground
         Done,     // a tick in a circle of the color
         Failed,   // a cross in one
         Segments, // a bar made of `segments`, by their sizes
@@ -131,6 +133,9 @@ struct RowPart {
     int stepsHeight = 0; // of steps under a meter; 0 for steps alone
     int stepsGap = 0;    // between the two
     std::vector<std::pair<QColor, int>> segments;
+    // Of a chart: each a line without a gap. x goes from 0 at the left to 1, and y from 0 at the
+    // bottom to 1.
+    std::vector<std::vector<QPointF>> runs;
     QString toolTip;
     QUrl link;
 };
@@ -154,7 +159,7 @@ QColor colorOf(SessionState state);
 QColor colorOf(SessionStatus::Kind kind);
 namespace rowcolors
 {
-inline const QColor attention{0xd9, 0x77, 0x06};   // waits on me
+inline const QColor attention{0xd9, 0x77, 0x06}; // waits on me
 // The same in a solid badge: darker, so that its white text is easy to read.
 inline const QColor urgent{0xb4, 0x53, 0x09};
 inline const QColor guess{0xd9, 0x77, 0x06, 0x70}; // may wait on me: only for an edge

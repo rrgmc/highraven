@@ -4,6 +4,8 @@
 #include "protocol/Json.h"
 #include "ui/data/CollectorChoice.h"
 
+#include <QHash>
+
 #include <algorithm>
 #include <memory>
 #include <utility>
@@ -93,8 +95,11 @@ CollectorData::CollectorData(CollectorChoice &choice, std::unique_ptr<CollectorC
             });
     connect(m_client.get(), &CollectorClient::machineLoadsChanged, this,
             [this](const QList<MachineLoad> &loads) {
+                const bool wasLoading = m_loadsReply;
                 CollectorClient::cancel(std::exchange(m_loadsReply, nullptr)); // this is newer
-                setMachineLoads(PartState::Loaded, loads);
+                setMachineLoads(PartState::Loaded, withHistory(loads));
+                if (wasLoading)
+                    loadMachineLoads(); // only that answer has the history
             });
     connect(m_client.get(), &CollectorClient::settingsChanged, this, &CollectorData::loadRole);
     connect(m_client.get(), &CollectorClient::noticeSent, this, [this](const Notice &notice) {
@@ -380,8 +385,8 @@ void CollectorData::loadMachineLoads()
     m_loadsReply = m_client->get(u"/load"_s, {}, this, [this](const auto &answer) {
         m_loadsReply = nullptr;
         if (answer.ok()) {
-            setMachineLoads(PartState::Loaded,
-                            fromJsonArray<MachineLoad>(answer.json.value("load"_L1).toArray()));
+            setMachineLoads(PartState::Loaded, withHistory(fromJsonArray<MachineLoad>(
+                                                   answer.json.value("load"_L1).toArray())));
         } else {
             qWarning("cannot load how busy the computers are: %s", qPrintable(answer.error));
             // What was there says how old it is.
@@ -389,6 +394,21 @@ void CollectorData::loadMachineLoads()
                             m_machineLoads);
         }
     });
+}
+
+QList<MachineLoad> CollectorData::withHistory(QList<MachineLoad> loads) const
+{
+    QHash<QString, int> before; // two computers can have one name, and then their order tells
+    for (MachineLoad &load : loads) {
+        int toSkip = before[load.machine]++;
+        if (!load.history.isEmpty())
+            continue;
+        const auto known = std::ranges::find_if(m_machineLoads, [&](const MachineLoad &one) {
+            return one.machine == load.machine && toSkip-- == 0;
+        });
+        load.addToHistory(known == m_machineLoads.end() ? QList<LoadReading>() : known->history);
+    }
+    return loads;
 }
 
 void CollectorData::setMachineLoads(PartState state, const QList<MachineLoad> &loads)
@@ -439,8 +459,8 @@ void CollectorData::lookAtNotices()
     bool isAnyOver = false;
     for (const QString &id : m_notices.sessions()) {
         const SessionPointer known = find(id);
-        isAnyOver = m_notices.look(id, known ? &known->session : nullptr, m_upToNotice) ||
-                    isAnyOver;
+        isAnyOver =
+            m_notices.look(id, known ? &known->session : nullptr, m_upToNotice) || isAnyOver;
     }
     if (isAnyOver)
         emit noticesChanged();

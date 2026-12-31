@@ -487,4 +487,54 @@ QJsonObject UsageSettings::toJson() const
     return json;
 }
 
+QString toText(ComputersView view)
+{
+    switch (view) {
+    case ComputersView::Bars:
+        return u"bars"_s;
+    case ComputersView::History:
+        break;
+    }
+    return u"history"_s;
+}
+
+QString nameOf(ComputersView view)
+{
+    switch (view) {
+    case ComputersView::Bars:
+        return tr("Bars");
+    case ComputersView::History:
+        break;
+    }
+    return tr("History");
+}
+
+SessionFilter ComputersSettings::ofComputers(const SessionFilter &filter)
+{
+    SessionFilter own;
+    own.machine = filter.machine;
+    return own;
+}
+
+ComputersSettings ComputersSettings::fromJson(const QJsonObject &json)
+{
+    ComputersSettings settings;
+    settings.stored = json;
+    settings.filter = ofComputers(SessionFilter::fromJson(json.value("filter"_L1).toObject()));
+    settings.usesDashboardFilter = json.value("dashboard_filter"_L1).toBool(true);
+    settings.filterFrom = json.value(kFilterFromKey).toString();
+    settings.view =
+        fromText(kComputersViews, json.value("view"_L1).toString()).value_or(settings.view);
+    return settings;
+}
+
+QJsonObject ComputersSettings::toJson() const
+{
+    QJsonObject json = stored;
+    putFilter(json, filter, usesDashboardFilter);
+    putUnless(json, kFilterFromKey, filterFrom, QString());
+    putUnless(json, "view"_L1, toText(view), toText(ComputersView::History));
+    return json;
+}
+
 } // namespace highraven

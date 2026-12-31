@@ -1,5 +1,6 @@
 #include "FakeForges.h"
 #include "TestServer.h"
+#include "protocol/Json.h"
 #include "support/Wait.h"
 
 #include "collector/SocketOptions.h"
@@ -588,7 +589,9 @@ void LiveStreamTest::tellsAViewerWhatItMayRead()
     const QList<Reader::Message> uiMessages = ui.messages();
     for (const Reader::Message &message : uiMessages) {
         if (message.event == "load")
-            QCOMPARE(message.data, server.get(u"/load"_s).json);
+            // The history is only for who asks.
+            QCOMPARE(message.data["load"_L1].toArray(),
+                     toJsonArray(server.board->loads().current()));
     }
 }
 

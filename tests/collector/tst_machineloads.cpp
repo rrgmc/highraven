@@ -36,6 +36,21 @@ private slots:
         QVERIFY(board->loads().current().isEmpty());
     }
 
+    void keepsTheLastHour()
+    {
+        TestBoard board;
+        const Time start = board.time();
+        for (int minute = 0; minute <= 90; ++minute) {
+            board.setTime(start + minute * 1min);
+            board->loads().take({.cpu = minute}, 1, u"laptop"_s);
+        }
+        const QList<LoadReading> history = board->loads().withHistory().first().history;
+        QCOMPARE(history.size(), 61);
+        QCOMPARE(history.first(), (LoadReading{.takenAt = start + 30min, .cpu = 30}));
+        QCOMPARE(history.last(), (LoadReading{.takenAt = start + 90min, .cpu = 90}));
+        QVERIFY(board->loads().current().first().history.isEmpty());
+    }
+
     // It counts from when it came in, whatever the clock of the computer says.
     void countsFromWhenItCame()
     {
@@ -85,6 +100,14 @@ private slots:
         board->loads().take({.cpu = 30}, 2, u"laptop"_s);
         QCOMPARE(board->loads().current().size(), 1);
         QCOMPARE(board->loads().current().first().cpu, std::optional(30));
+        // One that was not heard before takes over the history.
+        board.setTime(board.time() + MachineLoad::kOld + 1s);
+        board->loads().take({.cpu = 40}, 3, u"laptop"_s);
+        QCOMPARE(board->loads().current().size(), 1);
+        const QList<LoadReading> history = board->loads().withHistory().first().history;
+        QCOMPARE(history.size(), 3);
+        QCOMPARE(history.first().cpu, std::optional(20));
+        QCOMPARE(history.last().cpu, std::optional(40));
     }
 };
 
