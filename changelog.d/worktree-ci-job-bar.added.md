@@ -1,1 +1,0 @@
-- A session with no list of tasks and no progress report shows how far its CI is: a bar with a piece for each job, which fills up while the job runs, and how many jobs are done. It is in the desktop app and in the Android and iOS apps, for GitHub and GitLab, and also for the checks of a tag. With more than 12 jobs, GitLab has a piece for each stage and GitHub one whole bar.

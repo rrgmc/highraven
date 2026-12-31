@@ -1,1 +1,0 @@
-- The time left of a session no longer goes away just before it ends. It says "<1 min" in the last minute, and "overdue" when the checks of a pull request or the work that the session reported take longer than expected, on the computer and on the phones. For the checks, the collector has to be updated too.
