@@ -136,6 +136,7 @@ struct CachedSession {
     // As Session has them, for the pace of its steps.
     Time tasksSince{};
     Time tasksAt{};
+    Time tasksConfirmedAt{};
     TasksRest tasksRest;
     Time compactedAt{};
     QStringList unreadable; // what cannot be read of it, as Event::unreadable

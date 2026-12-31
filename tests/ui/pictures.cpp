@@ -1586,6 +1586,9 @@ struct Pictures {
         session.tasksAt = now - std::chrono::hours(3);
         session.tasks[4].startedAt = session.tasksAt;
         show(session, "old");
+        session.tasksConfirmedAt = now - std::chrono::minutes(20);
+        show(session, "confirmed");
+        session.tasksConfirmedAt = kNoTime;
         session.compactedAt = now - std::chrono::minutes(140);
         show(session, "out-of-date");
         take(window, "sessions-tasks-out-of-date");

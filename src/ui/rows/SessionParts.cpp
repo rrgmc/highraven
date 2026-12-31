@@ -1767,7 +1767,14 @@ QString SessionParts::tasksAge(const Session &session, Time now)
     // Within a minute, or a little in the future by another computer's clock.
     if (now - session.tasksAt < std::chrono::minutes(1))
         return tr("Updated just now");
-    return tr("Updated %1 ago").arg(texts::age(session.tasksAt, now));
+    const QString updated = texts::age(session.tasksAt, now);
+    if (!isSet(session.tasksConfirmedAt))
+        return tr("Updated %1 ago").arg(updated);
+    if (now - session.tasksConfirmedAt < std::chrono::minutes(1))
+        return tr("Updated %1 ago, confirmed just now").arg(updated);
+    const QString confirmed = texts::age(session.tasksConfirmedAt, now);
+    return confirmed == updated ? tr("Updated %1 ago").arg(updated)
+                                : tr("Updated %1 ago, confirmed %2 ago").arg(updated, confirmed);
 }
 
 QString SessionParts::tasksLeft(const Session &session, Time now)

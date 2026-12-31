@@ -1312,6 +1312,16 @@ private slots:
         session.tasksAt = live->now() - std::chrono::hours(3);
         texts();
         QVERIFY2(toolTipOf("1/3").endsWith("\n\nUpdated 3 h ago."), qPrintable(toolTipOf("1/3")));
+        // The agent sent it again since, as it was. That is no news when both ages read the same.
+        for (const auto &[ago, words] :
+             {std::pair(std::chrono::minutes(200), "\n\nUpdated 3 h ago."),
+              std::pair(std::chrono::minutes(20), "\n\nUpdated 3 h ago, confirmed 20 min ago."),
+              std::pair(std::chrono::minutes(0), "\n\nUpdated 3 h ago, confirmed just now.")}) {
+            session.tasksConfirmedAt = live->now() - ago;
+            texts();
+            QVERIFY2(toolTipOf("1/3").endsWith(words), qPrintable(toolTipOf("1/3")));
+        }
+        session.tasksConfirmedAt = kNoTime;
 
         // The agent may have lost its list with its context.
         session.compactedAt = live->now() - std::chrono::hours(2);

@@ -439,6 +439,8 @@
     <string name="task_pending">To do: %s</string>
     <string name="tasks_out_of_date">Out of date? It was not updated after the context was compacted at %s.</string>
     <string name="tasks_updated">Updated %s ago.</string>
+    <string name="tasks_confirmed">Updated %1$s ago, confirmed %2$s ago.</string>
+    <string name="tasks_confirmed_now">Updated %s ago, confirmed just now.</string>
     <string name="tasks_updated_now">Updated just now.</string>
     <string name="tasks_soon">Its steps may end any moment.</string>
     <string name="tasks_left">Its steps may end in about %s, at the pace so far.</string>

@@ -37,8 +37,11 @@ TaskChange wholeList(const QJsonValue &steps, const TaskFormat &format, FormatCh
 class TaskList
 {
 public:
-    // Both say whether the list is another one now.
+    // This and beginTurn() say whether the list is another one now.
     bool apply(const TaskChange &change, Time at);
+    // The change left the list as it is, and yet speaks of it: the agent still keeps it. Not when
+    // it names a step that the list has not, or when the list is over.
+    bool isConfirmedBy(const TaskChange &change) const;
     // I asked for something new, so a list that is done is over. One closed while waiting for my
     // answer is kept for this turn, in which the agent may go on with it.
     bool beginTurn();

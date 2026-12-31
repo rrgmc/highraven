@@ -102,6 +102,18 @@ bool TaskList::apply(const TaskChange &change, Time at)
     return tasks() != before;
 }
 
+bool TaskList::isConfirmedBy(const TaskChange &change) const
+{
+    if (change.closes || m_isClosed || isOver(m_tasks))
+        return false;
+    QList<int> named = change.completed;
+    if (change.started != 0)
+        named.append(change.started);
+    return (change.all || !named.isEmpty()) && std::ranges::all_of(named, [this](int number) {
+               return number >= 1 && number <= m_tasks.size();
+           });
+}
+
 bool TaskList::beginTurn()
 {
     if (std::exchange(m_outlivesTurn, false))
