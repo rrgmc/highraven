@@ -274,8 +274,7 @@
             case .layoutDelete: layouts(leaving: Self.ownLayout)
             case .collectors:
                 sheet {
-                    CollectorsPage(
-                        collectors: Self.several, permission: .allowed, updates: Self.newer.versionWords)
+                    SampleCollectors(collectors: Self.several, updates: Self.newer.versionWords)
                 }
             case .noticeQuestion: sheet { NoticeQuestionPage(ask: {}, later: {}) }
             case .notices: sheet { NoticesPage(permission: .allowed) {} }
@@ -555,6 +554,20 @@
                 content().toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") {} } }
             }
             return shell(SampleBoard.connected).sheet(isPresented: .constant(true)) { page }
+        }
+    }
+
+    /// With a text size that can be changed.
+    private struct SampleCollectors: View {
+        let collectors: Collectors
+        let updates: String
+        @State private var size: TextSize?
+
+        var body: some View {
+            CollectorsPage(
+                collectors: collectors, permission: .allowed, textSize: size, setTextSize: { size = $0 }, updates: updates
+            )
+            .textSize(size)
         }
     }
 
