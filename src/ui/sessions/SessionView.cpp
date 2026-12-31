@@ -1028,7 +1028,8 @@ void SessionView::showProgress()
         label->setForegroundRole(isOld ? QPalette::PlaceholderText : QPalette::WindowText);
     };
     showNumber(m_progressPercent, percent);
-    showNumber(m_progressLeft, left.isEmpty() ? QString() : tr("%1 left").arg(left));
+    showNumber(m_progressLeft,
+               left.isEmpty() || shown.isOverdue() ? left : tr("%1 left").arg(left));
     const bool hasBar = shown.percent || !shown.steps.isEmpty();
     m_progressBar->setVisible(hasBar);
     if (hasBar) {

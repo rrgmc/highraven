@@ -22,6 +22,8 @@ data class Checks(
     val failing: List<Failing> = emptyList(),
     /** From when they were polled. Null when it is not known. */
     val etaSeconds: Int? = null,
+    /** All that run took longer than the last time when they were polled. */
+    val isOverdue: Boolean = false,
 ) {
     data class Failing(val name: String, val url: String)
 
@@ -43,6 +45,7 @@ data class Checks(
             },
         )
         if (etaSeconds != null) put("eta_seconds", JsonPrimitive(etaSeconds))
+        say("overdue", isOverdue)
     }
 
     companion object {
@@ -56,6 +59,7 @@ data class Checks(
             skipped = json.count("skipped"),
             failing = json.objects("failing").map { Failing(it.text("name"), it.text("url")) },
             etaSeconds = if (json.longOrNull("eta_seconds") != null) json.int("eta_seconds") else null,
+            isOverdue = json.flag("overdue"),
         )
     }
 }

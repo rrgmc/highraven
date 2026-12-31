@@ -158,9 +158,16 @@ extension Session {
 }
 
 extension Checks {
-    /// The seconds until the checks end, as far as they were known at `polledAt`. Nil when they do not tell.
+    /// While checks run, a poll comes every minute (docs/collector.md, "What is polled").
+    private static let nextPollWithin = 120
+
+    /// The seconds until the checks end, as far as they were known at `polledAt`. 0 when they are overdue, which
+    /// only a poll can tell: until the next one they are in their last second. Nil when they do not tell, or when
+    /// no poll came since they should have ended.
     public func secondsLeft(polledAt: Instant?, now: Instant) -> Int? {
+        if running > 0, isOverdue { return 0 }
         guard running > 0, let etaSeconds else { return nil }
-        return etaSeconds - (polledAt?.seconds(to: now) ?? 0)
+        let left = etaSeconds - (polledAt?.seconds(to: now) ?? 0)
+        return left > -Self.nextPollWithin ? max(1, left) : nil
     }
 }

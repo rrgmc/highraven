@@ -351,13 +351,16 @@ public enum Texts {
         seconds < 2 * minute ? "\(seconds) s" : duration(seconds: seconds)
     }
 
-    /// Until the checks, or the work that a session reported, end: "<1 min", "~3 min", "~1 h 5 min".
+    /// Until the checks, or the work that a session reported, end: "<1 min", "~3 min", "~1 h 5 min", or "overdue"
+    /// from 0 down.
     public static func checksLeft(seconds: Int) -> String {
-        seconds < minute ? "<1 min" : "~" + duration(seconds: seconds + minute - 1)
+        seconds <= 0 ? "overdue" : seconds < minute ? "<1 min" : "~" + duration(seconds: seconds + minute - 1)
     }
 
     /// The least that it takes, as more may follow: ">3 min".
-    public static func leastLeft(seconds: Int) -> String { ">" + duration(seconds: seconds) }
+    public static func leastLeft(seconds: Int) -> String {
+        seconds < minute ? checksLeft(seconds: seconds) : ">" + duration(seconds: seconds)
+    }
 
     /// Of the work that follows a wait whose end nobody knows: "∞ + 3 min".
     public static func waitLeft(seconds: Int) -> String {

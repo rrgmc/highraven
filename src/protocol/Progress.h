@@ -109,6 +109,8 @@ struct ShownProgress {
     QString leftAfter = {};                        // Progress::after, when `left` is of the report
     QList<Task::Status> steps = {}; // one for each step of the list, when they are few enough
 
+    // The time that it should have taken is over, and it still goes on.
+    bool isOverdue() const { return left == std::chrono::seconds(0); }
     bool hasReport() const { return source != Source::Tasks; }
     bool hasTasks() const { return source != Source::Report; }
     // The report's percentage and time left are as old as the report, also beside an old list.

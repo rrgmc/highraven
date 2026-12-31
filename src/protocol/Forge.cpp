@@ -15,6 +15,8 @@ namespace
 
 // How long the checks of a new commit can take to show.
 constexpr auto kChecksStart = std::chrono::minutes(2);
+// While checks run, a poll comes every minute (docs/collector.md, "What is polled").
+constexpr auto kNextPollWithin = std::chrono::minutes(2);
 
 void putChecks(QJsonObject &json, const std::optional<Checks> &checks)
 {
@@ -67,6 +69,7 @@ QJsonObject Checks::toJson() const
         json.insert("failing"_L1, toJsonArray(failing));
     if (etaSeconds)
         json.insert("eta_seconds"_L1, *etaSeconds);
+    put(json, "overdue"_L1, isOverdue);
     return json;
 }
 
@@ -83,17 +86,23 @@ Checks Checks::fromJson(const QJsonObject &json)
     checks.failing = fromJsonArray<Failing>(json.value("failing"_L1).toArray());
     if (const QJsonValue eta = json.value("eta_seconds"_L1); eta.isDouble())
         checks.etaSeconds = eta.toInt();
+    checks.isOverdue = json.value("overdue"_L1).toBool();
     return checks;
 }
 
 std::optional<std::chrono::seconds> Checks::left(Time polledAt, Time now) const
 {
+    using std::chrono::seconds;
+    if (running > 0 && isOverdue)
+        return seconds(0);
     if (running == 0 || !etaSeconds)
         return std::nullopt;
-    const auto since = isSet(polledAt)
-                           ? std::chrono::duration_cast<std::chrono::seconds>(now - polledAt)
-                           : std::chrono::seconds(0);
-    return std::chrono::seconds(*etaSeconds) - since;
+    const auto since =
+        isSet(polledAt) ? std::chrono::duration_cast<seconds>(now - polledAt) : seconds(0);
+    const seconds rest = seconds(*etaSeconds) - since; // `left` would hide this function
+    if (rest <= -kNextPollWithin)
+        return std::nullopt;
+    return std::max(seconds(1), rest);
 }
 
 bool PullStatus::isOpen() const

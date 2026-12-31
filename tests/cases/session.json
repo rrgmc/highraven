@@ -833,7 +833,7 @@
                   "state": "open",
                   "checks": {"state": "running", "running": 1, "eta_seconds": 0}
                 },
-                {"url": "https://github.com/example/shop/pull/5", "number": 5, "state": "open", "checks": {"state": "running", "running": 1}}
+                {"url": "https://github.com/example/shop/pull/5", "number": 5, "state": "open", "checks": {"state": "running", "running": 1, "overdue": true}}
               ]
             }
           ]
@@ -850,7 +850,7 @@
                 "state": "open",
                 "checks": {"state": "running", "running": 1, "eta_seconds": 0}
               },
-              {"url": "https://github.com/example/shop/pull/5", "number": 5, "state": "open", "checks": {"state": "running", "running": 1}}
+              {"url": "https://github.com/example/shop/pull/5", "number": 5, "state": "open", "checks": {"state": "running", "running": 1, "overdue": true}}
             ]
           }
         ]

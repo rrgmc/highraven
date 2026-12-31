@@ -668,6 +668,11 @@ internal fun ProgressBar(percent: Int, isOld: Boolean, look: BarsLook, modifier:
 internal fun percentText(percent: Int, isGuess: Boolean): String =
     stringResource(if (isGuess) R.string.percent_guess else R.string.percent, percent)
 
+/** "~30 min left" of these [seconds] in [text], and only "overdue" when none are left. */
+@Composable
+internal fun leftOf(seconds: Long, text: String = Texts.checksLeft(seconds)): String =
+    if (seconds <= 0) text else stringResource(R.string.checks_left, text)
+
 /** "~30 min left", ">30 min left" when more may follow, or "∞ + 30 min left" after a wait without a known end. */
 @Composable
 internal fun leftText(progress: ShownProgress): String? = progress.secondsLeft?.let {
@@ -676,7 +681,7 @@ internal fun leftText(progress: ShownProgress): String? = progress.secondsLeft?.
         progress.isLeftAtLeast -> Texts.leastLeft(it)
         else -> Texts.checksLeft(it)
     }
-    stringResource(R.string.checks_left, left)
+    leftOf(it, left)
 }
 
 /** The same with what the work waits for: "∞ + 30 min left after !123 merges". */
@@ -902,7 +907,7 @@ private fun PullsSummaryLine(summary: PullsSummary) {
     val spoken = listOfNotNull(
         checks?.let { stringResource(R.string.checks_done_spoken, it.percentDone) },
         checks?.failed?.takeIf { it > 0 }?.let { stringResource(R.string.checks_failed, it) },
-        left?.let { stringResource(R.string.checks_left, it) },
+        summary.secondsLeft?.let { leftOf(it) },
     ) + (live + waits + tags + over).map { it.first }
     IconLine(R.drawable.ic_pulls, MaterialTheme.colorScheme.onSurfaceVariant, badgeHeight()) {
         SummaryParts(Modifier.weight(1f).heightIn(min = badgeHeight()).clearAndSetSemantics { contentDescription = spoken.joinToString(", ") }) {
@@ -1004,7 +1009,7 @@ internal fun ChecksBrief(checks: Checks, polledAt: Instant?, now: Instant) {
         checks.failed.takeIf { it > 0 }?.let { stringResource(R.string.checks_failed, it) },
         checks.running.takeIf { it > 0 }?.let { stringResource(R.string.checks_running, it) },
         checks.queued.takeIf { it > 0 }?.let { stringResource(R.string.checks_queued, it) },
-        checks.secondsLeft(polledAt, now)?.let { stringResource(R.string.checks_left, Texts.checksLeft(it)) },
+        checks.secondsLeft(polledAt, now)?.let { leftOf(it) },
     ).ifEmpty { listOfNotNull(checks.passed.takeIf { it > 0 }?.let { stringResource(R.string.checks_passed, it) }) }
     if (text.isEmpty()) return
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
