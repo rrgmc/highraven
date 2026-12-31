@@ -8,6 +8,7 @@
 #include "ui/dashboard/UiState.h"
 
 #include <QFile>
+#include <QGuiApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QSignalSpy>
@@ -150,6 +151,7 @@ private slots:
 
     void leavesBadFilesAlone()
     {
+        QGuiApplication::setApplicationDisplayName("High Raven"); // as the app does
         QVERIFY(ensurePrivateFolder(folder));
         const QMap<QString, QByteArray> files{
             {"broken.json", "{\"version\":1,"},
@@ -164,6 +166,9 @@ private slots:
             store.load();
             QVERIFY(store.dashboards().empty());
             QCOMPARE(store.unreadable().size(), files.size());
+            QVERIFY2(
+                store.unreadable().contains("newer.json: A newer version of High Raven made it."),
+                qPrintable(store.unreadable().join('\n')));
             Dashboard taken = dashboard("New");
             taken.id = "broken"; // must not land on the file
             QVERIFY(store.add(taken) != "broken");

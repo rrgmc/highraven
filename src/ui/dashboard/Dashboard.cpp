@@ -4,6 +4,7 @@
 
 #include <QColor>
 #include <QCoreApplication>
+#include <QGuiApplication>
 #include <QHash>
 #include <QJsonDocument>
 #include <QRandomGenerator>
@@ -75,7 +76,8 @@ std::optional<Dashboard> dashboardFromJson(const QByteArray &json, const Dashboa
     if (!object.value(LayoutKey).isObject())
         return fail(tr("It is not a dashboard."));
     if (object.value(VersionKey).toInt(version) > version)
-        return fail(tr("A newer version of High Raven made it."));
+        return fail(
+            tr("A newer version of %1 made it.").arg(QGuiApplication::applicationDisplayName()));
 
     Dashboard dashboard;
     dashboard.id = object.value(IdKey).toString();
