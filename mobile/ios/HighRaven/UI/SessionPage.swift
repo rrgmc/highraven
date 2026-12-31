@@ -328,7 +328,7 @@ private struct Tasks: View {
                     task: session.tasks[$0], isWorking: session.state == .working,
                     mayBeOver: session.tasksMayBeOutOfDate, moment: moment)
             }
-            let notes = joined(outOfDate, updated, left, by: " ")
+            let notes = joined(outOfDate, session.tasksAgeText(moment), left, by: " ")
             if !notes.isEmpty { Text(notes).quiet(lines: nil) }
         }
     }
@@ -337,10 +337,6 @@ private struct Tasks: View {
         session.tasksMayBeOutOfDate
             ? "Out of date? It was not updated after the context was compacted at \(moment.text(session.compactedAt))."
             : nil
-    }
-
-    private var updated: String? {
-        session.tasksAt.map { moment.isJustNow($0) ? "Updated just now." : "Updated \(moment.age($0)) ago." }
     }
 
     private var left: String? {

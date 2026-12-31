@@ -227,7 +227,8 @@ public:
     static QString goingChecksToolTip(const Session &session, const ShownProgress &shown, Time now);
     // In place of the line of its progress: "4/6" or "~60%". None when it has no number.
     static std::optional<Tag> progressTag(const Session &session, Time now);
-    // "Updated 3 h ago": when the agent last changed its list. Empty when that is not known.
+    // "Updated 3 h ago, confirmed 20 min ago": when the agent last changed its list, and last sent
+    // it again as it was. Empty when the first is not known.
     static QString tasksAge(const Session &session, Time now);
     // "Its steps may end in about 20 min": Session::timeLeft(). Empty when it cannot tell.
     static QString tasksLeft(const Session &session, Time now);

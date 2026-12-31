@@ -1,0 +1,1 @@
+- Under a session's list of tasks, "Updated 2 h ago, confirmed 20 min ago" says when the agent last sent the same list again. So a long step no longer looks like a list that nobody keeps. The desktop and phone apps show it.
