@@ -1,15 +1,10 @@
-# The layout, copied with its tests.
-foreach(test tst_headerpill tst_layoutedits tst_layoutjson tst_normalize tst_presets)
-    highraven_add_test(${test} SOURCES ${test}.cpp LIBRARIES highraven_ui)
-endforeach()
+highraven_add_test(tst_dashboardfiles
+    SOURCES tst_dashboardfiles.cpp ../dashboard/FakePanels.h
+    LIBRARIES highraven_ui)
 
-highraven_add_test(tst_layoutview
-    SOURCES tst_layoutview.cpp
-    LIBRARIES highraven_ui highraven_gui_virtual_time)
+highraven_add_test(tst_listlayouts SOURCES tst_listlayouts.cpp LIBRARIES highraven_ui)
 
-foreach(test tst_dashboardpage tst_dashboardstore tst_dropoverlay tst_layouteditor tst_listlayouts)
-    highraven_add_test(${test} SOURCES ${test}.cpp FakePanels.h LIBRARIES highraven_ui)
-endforeach()
+highraven_add_test(tst_uistate SOURCES tst_uistate.cpp LIBRARIES highraven_ui)
 
 # The window of the session layouts, whose preview has no collector.
 highraven_add_test(tst_sessionlayoutsdialog
@@ -26,9 +21,9 @@ highraven_add_test(tst_unseencases
     SOURCES tst_unseencases.cpp
     LIBRARIES highraven_ui highraven_shared_cases)
 
-# The registry, and the real panels of the hours over the real collector library.
+# The real panels, those of the hours over the real collector library.
 highraven_add_test(tst_panels
-    SOURCES tst_panels.cpp FakePanels.h LivePanels.h PanelTestHelpers.h RealPanels.h UrlSink.h
+    SOURCES tst_panels.cpp LivePanels.h PanelTestHelpers.h RealPanels.h UrlSink.h
     LIBRARIES highraven_ui highraven_collector_core highraven_secure_test_support
         highraven_test_samples)
 
@@ -39,8 +34,6 @@ highraven_add_test(tst_linktemplates SOURCES tst_linktemplates.cpp LIBRARIES hig
 highraven_add_test(tst_openplan SOURCES tst_openplan.cpp LIBRARIES highraven_ui)
 
 highraven_add_test(tst_repositorypages SOURCES tst_repositorypages.cpp LIBRARIES highraven_ui)
-
-highraven_add_test(tst_appstyle SOURCES tst_appstyle.cpp LIBRARIES highraven_ui)
 
 highraven_add_test(tst_commandbutton SOURCES tst_commandbutton.cpp LIBRARIES highraven_ui)
 
@@ -65,7 +58,8 @@ highraven_add_test(tst_noticecases
     LIBRARIES highraven_ui highraven_shared_cases)
 
 highraven_add_test(tst_hiding
-    SOURCES tst_hiding.cpp FakePanels.h RealPanels.h ../platform_gui/FakeHotkey.h ../tray/FakeTrayPlace.h
+    SOURCES tst_hiding.cpp RealPanels.h ../dashboard/FakePanels.h ../platform_gui/FakeHotkey.h
+        ../tray/FakeTrayPlace.h
     LIBRARIES highraven_ui)
 
 highraven_add_test(tst_windowcolor
@@ -74,7 +68,7 @@ highraven_add_test(tst_windowcolor
 
 if(WIN32)
     highraven_add_test(tst_minimizing
-        SOURCES tst_minimizing_windows.cpp FakePanels.h ../platform_gui/FakeHotkey.h
+        SOURCES tst_minimizing_windows.cpp ../dashboard/FakePanels.h ../platform_gui/FakeHotkey.h
             ../tray/FakeTrayPlace.h
         LIBRARIES highraven_ui)
 endif()
@@ -84,7 +78,7 @@ highraven_add_test(tst_collectormenu
     LIBRARIES highraven_ui)
 
 highraven_add_test(tst_mainwindow
-    SOURCES tst_mainwindow.cpp FakePanels.h
+    SOURCES tst_mainwindow.cpp ../dashboard/FakePanels.h
     LIBRARIES highraven_ui)
 
 # The real panels, over the in-memory synchronous Board backend (no loopback HTTPS/TLS server).

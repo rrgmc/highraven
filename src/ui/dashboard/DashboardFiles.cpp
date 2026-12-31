@@ -1,6 +1,6 @@
 #include "ui/dashboard/DashboardFiles.h"
 
-#include "ui/dashboard/DashboardStore.h"
+#include "dashboard/DashboardStore.h"
 #include "ui/dashboard/ListLayouts.h"
 
 #include <QCoreApplication>

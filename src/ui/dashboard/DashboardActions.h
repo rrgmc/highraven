@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ui/dashboard/DashboardPage.h"
+#include "dashboard/DashboardPage.h"
 
 #include <QObject>
 #include <QPointer>

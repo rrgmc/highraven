@@ -1,9 +1,9 @@
 // What a list shows of each session, and where: the state and the status as labels or as symbols
 // alone, the title beside them or below, the context and the times: what its layout says.
 #include "InMemorySessionPanelFixture.h"
+#include "dashboard/DashboardStore.h"
 #include "platform/core/AppPaths.h"
 #include "ui/MainWindow.h"
-#include "ui/dashboard/DashboardStore.h"
 #include "ui/data/Texts.h"
 #include "ui/rows/RowDelegate.h"
 #include "ui/rows/SessionParts.h"

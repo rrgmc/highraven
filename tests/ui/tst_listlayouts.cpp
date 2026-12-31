@@ -1,8 +1,8 @@
 // The layouts of the session lists in dashboards that are exported and imported.
+#include "dashboard/DashboardStore.h"
 #include "platform/core/PrivateFiles.h"
 #include "support/Wait.h"
 #include "ui/dashboard/DashboardFiles.h"
-#include "ui/dashboard/DashboardStore.h"
 #include "ui/dashboard/ListLayouts.h"
 #include "ui/dashboard/SessionDashboardRules.h"
 

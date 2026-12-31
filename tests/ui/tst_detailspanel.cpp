@@ -1,10 +1,10 @@
 // The panel with the details of the session that is selected in the session lists of its dashboard.
 #include "InMemoryPanels.h"
+#include "dashboard/DashboardPage.h"
+#include "dashboard/DashboardStore.h"
+#include "dashboard/panels/PanelDialog.h"
 #include "samples/SampleSessions.h"
 #include "ui/MainWindow.h"
-#include "ui/dashboard/DashboardPage.h"
-#include "ui/dashboard/DashboardStore.h"
-#include "ui/panels/PanelDialog.h"
 #include "ui/panels/SessionDetailsPanel.h"
 #include "ui/panels/SessionListPanel.h"
 #include "ui/rows/RowListView.h"

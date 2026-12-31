@@ -1,8 +1,8 @@
 #include "ui/sessions/PlainSettingsDialog.h"
 
+#include "dashboard/panels/PanelLookForm.h"
 #include "look/Card.h"
 #include "look/SwitchBox.h"
-#include "ui/panels/PanelLookForm.h"
 #include "ui/sessions/FilterForm.h"
 #include "ui/sessions/ValueChip.h"
 

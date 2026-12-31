@@ -44,20 +44,6 @@ bool saysSomething(const QJsonObject &status)
     return !std::ranges::all_of(values, isGone);
 }
 
-void renameLevel(QJsonObject &settings, QLatin1StringView key)
-{
-    const QJsonArray levels = settings.value(key).toArray();
-    if (!levels.contains("state"_L1))
-        return;
-    QJsonArray renamed;
-    for (const QJsonValue &level : levels) {
-        const QJsonValue now = level == "state"_L1 ? QJsonValue("status"_L1) : level;
-        if (!renamed.contains(now))
-            renamed.append(now);
-    }
-    settings.insert(key, renamed);
-}
-
 // Whether something was at the left of the first line of a layout whose status was before a title
 // on the next one: the label of a circle and a label, or the pills.
 bool startsTheFirstLine(const QJsonObject &choices)
@@ -91,18 +77,6 @@ QJsonObject withOneStatus(QJsonObject filter)
     if (!status.isEmpty())
         filter.insert("status"_L1, status);
     return filter;
-}
-
-QJsonObject panelWithOneStatus(QJsonObject settings)
-{
-    if (const QJsonValue filter = settings.value("filter"_L1); filter.isObject()) {
-        const QJsonObject converted = withOneStatus(filter.toObject());
-        if (converted != filter.toObject())
-            settings.insert("filter"_L1, converted);
-    }
-    renameLevel(settings, "group"_L1);
-    renameLevel(settings, "columns"_L1);
-    return settings;
 }
 
 QJsonObject layoutWithOneStatus(QJsonObject choices)

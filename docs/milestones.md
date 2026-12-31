@@ -186,7 +186,7 @@ Done when a laptop with its own collector is taken off the network, keeps a live
 
 **As built** (checked on Windows 11, on macOS 27.3 and in a Debian 13 container):
 
-- A new panel kind is a `PanelType` and a `PanelWidget` (`src/ui/panels/PanelType.h` describes both), added to the `PanelRegistry` in `apps/highraven/main.cpp`. The Sessions, Activity and Hours panels are placeholders under the IDs they will have, so M6 replaces them without touching a dashboard's file.
+- A new panel kind is a `PanelType` and a `PanelWidget` (`src/dashboard/panels/PanelType.h` describes both), added to the `PanelRegistry` in `apps/highraven/main.cpp`. The Sessions, Activity and Hours panels are placeholders under the IDs they will have, so M6 replaces them without touching a dashboard's file.
 - Dashboards are changed only through `DashboardStore`, which saves them and keeps the undo steps; the windows follow its signals. A panel's widget lives as long as it is shown: a filter, an edit of the layout, maximizing and detaching never make it again.
 - [The channel to the running UI](design.md#one-ui) is in `src/platform/channel`, with no Gui, so the watcher can use it for a clicked notification (M7).
 - Closing the main window ends the program, with its detached windows, which come back at the next start.
@@ -1041,7 +1041,7 @@ The dashboards of High Raven could serve other apps: the layout, its editor, the
 
 This milestone only separates the code inside this repository. A repository of its own waits until a second app needs it, as High Raven is the only one that has dashboards now, and this code still changes often. The separation is useful without that too: the layout can then not come to depend on sessions.
 
-Users see no difference, and saved dashboards stay as they are.
+Users see no difference, but for dashboards of version 1.15 or earlier: they are no longer converted (below, "What needs care").
 
 ### The libraries
 
@@ -1057,7 +1057,7 @@ The namespace stays `highraven` until the code has a repository of its own.
 
 | Now | Then |
 |---|---|
-| `Dashboard.cpp` converts the filters and the details of earlier versions, and knows which settings of a panel hold the ID of another | the app gives a `DashboardRules` with two functions: one converts a dashboard that was read, one changes the IDs in a copy. An import takes those of the store |
+| `Dashboard.cpp` converts the filters and the details of earlier versions, and knows which settings of a panel hold the ID of another | the app gives a `DashboardRules` with two functions: one converts a dashboard that was read, one changes the IDs in a copy. An import takes those of the store. That of High Raven converts nothing at present (below, "What needs care") |
 | `DashboardPage` and `PanelCellFactory` read the quick filters and the two switches for title bars from `CollectorData` | a `DashboardDisplay` holds them, the filter as JSON that only the panels understand. The switches moved there. The quick filters stay in `CollectorData` for the toolbar, and the main window passes them on. `DashboardActions` gets `CollectorData` by itself, for its buttons |
 | `DashboardStore` calls `ensurePrivateFolder()` | the app gives the function that makes the folder |
 | `hasSession()` and `showSession()` of a panel and a page | `hasItem()` and `showItem()` |
@@ -1071,23 +1071,24 @@ The namespace stays `highraven` until the code has a repository of its own.
 
 ### Steps
 
-Each step is a pull request with its tests, and changes nothing that a user sees.
+Each step is a pull request with its tests, and changes nothing that a user sees, but for the old conversions in step 3.
 
 1. [x] **Cut the ties,** with every file in its place: one commit for each line of the table but the last two.
-2. [x] **`highraven_look`,** with the last two. Nearly all of it is moved files and changed includes: 101 files include one of these headers. The tests of `PlainText`, `TabList` and `TabWheel` went to `tests/look`. `tst_appstyle` stays in `tests/ui`, as it needs the tabs of the dashboards.
-3. [ ] **`highraven_dashboard`.** Moved files again: 92 files include one of its headers. The tests that need no more than the library go to `tests/dashboard`. `tests/links` gets two checks, each with a case that must fail: what the library links, and what its files include. The second is needed because all libraries have `src/` as their include folder, so a wrong include compiles.
+2. [x] **`highraven_look`,** with the last two. Nearly all of it is moved files and changed includes: 101 files include one of these headers. The tests of `PlainText`, `TabList` and `TabWheel` went to `tests/look`. `tst_appstyle` stayed in `tests/ui` until step 3, as it needs the tabs of the dashboards.
+3. [x] **`highraven_dashboard`.** Moved files again: 98 files include one of its headers. It keeps the folders `layout` and `panels` of `src/ui`, with the rest beside them. The tests that need no more than the library went to `tests/dashboard`, also `tst_appstyle`. They have rules and a folder of their own. `tests/links` has two checks, each with a case that must fail: what the two libraries link (`links_*`), and what their files include (`includes_*`). The second is needed because all libraries have `src/` as their include folder, so a wrong include compiles. Before the move, this step removed the old conversions (below).
 4. [ ] **An example,** a small app that links only `highraven_dashboard`, with two panels: a note, and a list with a count. Its test adds a panel, saves, reads the file again and compares. It is not in the packages. `AGENTS.md`, the design and the comments of `PanelType.h` follow.
 
 Steps 2 and 3 touch many files, so they go in while no other work changes the UI.
 
 ### What needs care
 
-- **Saved dashboards.** A store without the rules would read an old filter and not convert it, and nobody would notice. So `DashboardStore` and import cannot be used without them, the app makes them in one place, and the tests with files of earlier versions stay.
-- **The folder stays private.** The function that makes it has no default, and the test that looks at the folder stays.
+- **Saved dashboards.** A store without the rules would read an old dashboard and not convert it, and nobody would notice. So `DashboardStore` and import cannot be used without them, and the app makes them in one place. Tests with rules of their own see that both convert.
+- **The old conversions are gone.** They were for dashboards of version 1.15 and earlier. On 2026-12-31 the user decided that this milestone need not care for them: only they use High Raven, and their dashboards have no old form. An old dashboard still opens, and its old keys do nothing ([the design](design.md#settings-of-earlier-versions)). The rule on migrations in `AGENTS.md` holds for later changes, which convert in `SessionDashboardRules`.
+- **The folder stays private.** The function that makes it has no default, and `tst_mainwindow` looks at the folder that the app makes.
 - **The quick filters** reach the panels through one more object. `tst_outerfilters` covers what they then show.
 
 ### To decide
 
 - What the second app is, and what it needs that High Raven does not. The example of step 4 cannot tell that.
 
-Done when the example passes its test, both checks pass, and High Raven opens the dashboards of an earlier version as before.
+Done when the example passes its test, both checks pass, and High Raven opens the dashboards of version 1.19.0 as before. Dashboards of versions before that were part of this line until the user's decision of 2026-12-31.

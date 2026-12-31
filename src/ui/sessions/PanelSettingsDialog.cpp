@@ -1,5 +1,6 @@
 #include "ui/sessions/PanelSettingsDialog.h"
 
+#include "dashboard/panels/PanelLookForm.h"
 #include "dialogs/ChoiceBar.h"
 #include "look/AppStyle.h"
 #include "look/Card.h"
@@ -7,7 +8,6 @@
 #include "look/SwitchBox.h"
 #include "look/TabList.h"
 #include "ui/data/CollectorData.h"
-#include "ui/panels/PanelLookForm.h"
 #include "ui/sessions/CountsPreview.h"
 #include "ui/sessions/GroupEditor.h"
 #include "ui/sessions/LayoutPreview.h"

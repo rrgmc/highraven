@@ -1,6 +1,4 @@
-// The registry of panel types, the panels that stand in for missing ones, and what an Hours panel
-// counts.
-#include "FakePanels.h"
+// The panels of High Raven, what an Hours panel counts, and the icons.
 #include "LivePanels.h"
 #include "RealPanels.h"
 #include "ui/data/HoursModel.h"
@@ -44,42 +42,6 @@ class PanelsTest : public QObject
     Q_OBJECT
 
 private slots:
-    void registry()
-    {
-        PanelRegistry registry;
-        addFakePanels(registry);
-        QCOMPARE(registry.types().size(), std::size_t(2));
-        QCOMPARE(registry.types()[0]->id(), QStringLiteral("alpha"));
-        QVERIFY(registry.contains("beta"));
-        QVERIFY(!registry.contains("gamma"));
-        QCOMPARE(registry.type("beta").name(), QStringLiteral("Beta"));
-
-        // A second one with the same ID takes the place of the first.
-        registry.add(std::make_unique<FakePanelType>(QStringLiteral("alpha")));
-        QCOMPARE(registry.types().size(), std::size_t(2));
-        QCOMPARE(registry.types()[0]->id(), QStringLiteral("alpha"));
-    }
-
-    void unknownKeepsItsSettings()
-    {
-        QGuiApplication::setApplicationDisplayName("High Raven"); // as the app does
-        const PanelRegistry registry;
-        const PanelType &type = registry.type("gamma");
-        QCOMPARE(&type, &registry.type("gamma"));
-        QCOMPARE(type.id(), QStringLiteral("gamma"));
-        QVERIFY(registry.types().empty()); // not offered
-
-        const std::unique_ptr<PanelWidget> widget(type.createWidget(nullptr));
-        const QJsonObject settings{{"anything", QJsonObject{{"at", "all"}}}};
-        widget->setSettings(settings);
-        QCOMPARE(widget->settings(), settings);
-        auto *text = widget->findChild<QLabel *>("messageText");
-        QVERIFY(text);
-        QVERIFY2(
-            text->text().contains("This version of High Raven has no panel of the type \"gamma\"."),
-            qPrintable(text->text()));
-    }
-
     // The IDs are in the saved dashboards, so they never change.
     void realPanels()
     {

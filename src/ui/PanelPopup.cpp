@@ -1,6 +1,6 @@
 #include "ui/PanelPopup.h"
 
-#include "ui/panels/PanelType.h"
+#include "dashboard/panels/PanelType.h"
 
 #include <QAbstractButton>
 #include <QLabel>

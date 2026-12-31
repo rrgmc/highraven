@@ -1,5 +1,12 @@
-#include "FakePanels.h"
+#include "../dashboard/FakePanels.h"
 #include "RealPanels.h"
+#include "dashboard/DashboardPage.h"
+#include "dashboard/DashboardStore.h"
+#include "dashboard/DashboardTabBar.h"
+#include "dashboard/layout/CellFrame.h"
+#include "dashboard/layout/DragMime.h"
+#include "dashboard/layout/LayoutView.h"
+#include "dashboard/layout/LockState.h"
 #include "look/TabList.h"
 #include "platform/core/PrivateFiles.h"
 #include "platform/gui/Desktop.h"
@@ -8,16 +15,9 @@
 #include "ui/MainWindow.h"
 #include "ui/UiSettings.h"
 #include "ui/dashboard/DashboardFiles.h"
-#include "ui/dashboard/DashboardPage.h"
-#include "ui/dashboard/DashboardStore.h"
-#include "ui/dashboard/DashboardTabBar.h"
 #include "ui/dashboard/DashboardsDialog.h"
 #include "ui/dashboard/DetachedWindow.h"
 #include "ui/dashboard/PageTabs.h"
-#include "ui/layout/CellFrame.h"
-#include "ui/layout/DragMime.h"
-#include "ui/layout/LayoutView.h"
-#include "ui/layout/LockState.h"
 
 #include <QAction>
 #include <QCheckBox>
@@ -631,7 +631,7 @@ private slots:
         menu->close();
     }
 
-    // docs/design.md, "Settings of earlier versions". The window gives its store the rules for it.
+    // Its old keys do nothing, and stay (docs/design.md, "Settings of earlier versions").
     void opensADashboardOfAnEarlierVersion()
     {
         QVERIFY(QDir(folder->path()).mkpath("ui/dashboards"));
@@ -647,9 +647,9 @@ private slots:
         const Dashboard *found = window->store().find("old");
         QVERIFY(found);
         QCOMPARE(found->filter,
-                 (QJsonObject{{"status", QJsonObject{{"include", QJsonArray{"failed"}}}}}));
-        QCOMPARE(found->layout.kind, LayoutNode::Kind::Split);
-        QCOMPARE(found->layout.children[1].panel->type, QStringLiteral("details"));
+                 (QJsonObject{{"state", QJsonObject{{"include", QJsonArray{"error"}}}}}));
+        QCOMPARE(found->layout.kind, LayoutNode::Kind::Cell);
+        QCOMPARE(found->layout.panel->settings, (QJsonObject{{"details_beside", true}}));
     }
 
     // The way to another dashboard for a panel that is dragged.

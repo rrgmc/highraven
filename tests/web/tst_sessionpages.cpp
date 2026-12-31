@@ -2,10 +2,10 @@
 // web server in this process.
 #include "../ui/RealPanels.h"
 #include "../ui/UrlSink.h"
+#include "dashboard/DashboardTabBar.h"
 #include "platform/core/PrivateFiles.h"
 #include "support/Wait.h"
 #include "ui/MainWindow.h"
-#include "ui/dashboard/DashboardTabBar.h"
 #include "ui/dashboard/PageTabs.h"
 #include "web/PageDialog.h"
 #include "web/SessionPage.h"

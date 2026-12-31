@@ -1,11 +1,11 @@
 #include "ui/panels/DataPanelTypes.h"
 
+#include "dashboard/panels/PanelRegistry.h"
 #include "ui/data/PanelSettings.h"
 #include "ui/panels/ActivityPanel.h"
 #include "ui/panels/ComputersPanel.h"
 #include "ui/panels/HoursPanel.h"
 #include "ui/panels/NotificationsPanel.h"
-#include "ui/panels/PanelRegistry.h"
 #include "ui/panels/SessionCountsPanel.h"
 #include "ui/panels/SessionDetailsPanel.h"
 #include "ui/panels/SessionListPanel.h"
