@@ -29,6 +29,8 @@ data class SessionCountsSettings(
     val view: CountsView = CountsView.Boxes,
     /** The text in the boxes. The numbers of a table always are. */
     val centered: Boolean = false,
+    /** Whether a group has the icon that was chosen for its pill or its level, or an agent its logo. */
+    val groupIcons: Boolean = false,
     /** These two as in [SessionListSettings]. */
     val archived: Boolean = false,
     val onlyArchived: Boolean = false,
@@ -37,7 +39,7 @@ data class SessionCountsSettings(
 ) {
     /** Those of a list of the sessions that count. */
     val asList: SessionListSettings
-        get() = SessionListSettings(filter = filter, group = group, archived = archived, onlyArchived = onlyArchived)
+        get() = SessionListSettings(filter = filter, group = group, groupIcons = groupIcons, archived = archived, onlyArchived = onlyArchived)
 
     /** With what the form of a filter changed in [asList]. */
     fun withList(list: SessionListSettings) =
@@ -55,11 +57,12 @@ data class SessionCountsSettings(
                 view != CountsView.Boxes -> put("view", JsonPrimitive(view.wire))
             }
             say("centered", centered)
+            say("group_icons", groupIcons)
             say("archived", archived)
             say("archived_only", archived && onlyArchived)
         }
         // Those that are left out when they say nothing.
-        return JsonObject(stored - setOf("filter", "view", "centered", "archived", "archived_only") + written)
+        return JsonObject(stored - setOf("filter", "view", "centered", "group_icons", "archived", "archived_only") + written)
     }
 
     companion object {
@@ -75,6 +78,7 @@ data class SessionCountsSettings(
                 },
                 view = named<CountsView>(json.text("view")) ?: default.view,
                 centered = json.flagOrNull("centered") == true,
+                groupIcons = json.flagOrNull("group_icons") == true,
                 archived = isArchived,
                 onlyArchived = isArchived && json.flagOrNull("archived_only") == true,
                 stored = json,
@@ -145,6 +149,7 @@ private fun allOf(counts: SessionCounts) = SessionList.GroupRow(
     value = "",
     label = Texts.ALL_SESSIONS,
     color = "",
+    icon = "",
     path = "",
     count = counts.count,
     needsInput = counts.needsInput,

@@ -65,6 +65,8 @@ public struct SessionListSettings: ViewSettings {
     public var thenReversed = false
     /// Only counts with the order by status.
     public var finished = FinishedPlace.byStatus
+    /// Whether the heading of a project, a machine, an account or an agent has the icon of its pill.
+    public var groupIcons = false
     /// The ID of the `SessionLayout` that says how a session looks; empty to follow the default.
     public var layout = ""
     public var archived = false
@@ -100,6 +102,7 @@ public struct SessionListSettings: ViewSettings {
         needsInputFirst = json.flagOrNil("needs_input_first") ?? (known == nil)
         favoritesFirst = json.flagOrNil("favorites_first") ?? favoritesFirst
         heldLast = json.flagOrNil("held_last") ?? heldLast
+        groupIcons = json.flagOrNil("group_icons") ?? groupIcons
         // The old order had no other way, whatever was kept beside it.
         if !Self.hasOldOrder(json) { reversed = json.flagOrNil("reversed") ?? reversed }
         if let second: SessionOrder = json.named("then_by"), second.canReverse { thenBy = second }
@@ -144,6 +147,7 @@ public struct SessionListSettings: ViewSettings {
         json["needs_input_first"] = .bool(needsInputFirst)
         json["favorites_first"] = favoritesFirst ? .bool(true) : nil
         json["held_last"] = heldLast ? .bool(true) : nil
+        json["group_icons"] = groupIcons ? .bool(true) : nil
         json["reversed"] = reversed ? .bool(true) : nil
         if thenBy != before.thenBy { json["then_by"] = .text(thenBy.rawValue) }
         json["then_reversed"] = thenReversed ? .bool(true) : nil

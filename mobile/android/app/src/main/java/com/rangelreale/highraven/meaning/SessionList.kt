@@ -34,6 +34,8 @@ data class SessionList(
         val label: String,
         /** Of a category; empty otherwise. */
         val color: String,
+        /** Of a level that the collector knows ([AttentionChoice.icon]); empty otherwise. */
+        val icon: String,
         /** Of the groups down to it: its name in the settings' `collapsed` and `pinned`. */
         val path: String,
         val count: Int,
@@ -237,12 +239,14 @@ private fun groupOf(
     looks: PillLooks,
 ): SessionList.GroupRow {
     val path = pathOf(outer, level, value)
+    val isOfLevel = level == GroupLevel.Attention || level == GroupLevel.Status && members.first().run { isApart && !isArchived }
     return SessionList.GroupRow(
         depth = depth,
         level = level,
         value = value,
         label = labelOf(level, value, members.first(), attention, looks),
         color = if (level == GroupLevel.Category) members.first().category.color else "",
+        icon = if (isOfLevel) attention.levelOf(members.first().attention)?.icon.orEmpty() else "",
         path = path,
         count = members.size,
         needsInput = members.count { it.countsAsNeedingInput },

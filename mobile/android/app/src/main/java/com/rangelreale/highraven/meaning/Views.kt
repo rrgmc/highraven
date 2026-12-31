@@ -76,6 +76,8 @@ data class SessionListSettings(
     val thenReversed: Boolean = false,
     /** Only counts with the order by status. */
     val finished: FinishedPlace = FinishedPlace.ByStatus,
+    /** Whether the heading of a project, a machine, an account or an agent has the icon of its pill. */
+    val groupIcons: Boolean = false,
     /** The ID of its [SessionLayout]; empty to follow the default. */
     val layout: String = "",
     val archived: Boolean = false,
@@ -107,6 +109,7 @@ data class SessionListSettings(
             put("needs_input_first", JsonPrimitive(needsInputFirst))
             say("favorites_first", favoritesFirst)
             say("held_last", heldLast)
+            say("group_icons", groupIcons)
             put("order", stored["order"]?.takeIf { order == before.order && !hasOldOrder(stored) } ?: JsonPrimitive(order.wire))
             say("reversed", reversed)
             if (thenBy == before.thenBy) stored[THEN_BY]?.let { put(THEN_BY, it) } else put(THEN_BY, JsonPrimitive(thenBy.wire))
@@ -119,7 +122,7 @@ data class SessionListSettings(
             say("pinned", jsonTexts(pinned))
         }
         // Those that are left out when they say nothing.
-        return JsonObject(stored - setOf("filter", "favorites_first", "held_last", "reversed", "then_reversed", "archived_only", "collapsed", "pinned", LAYOUT) + written)
+        return JsonObject(stored - setOf("filter", "favorites_first", "held_last", "group_icons", "reversed", "then_reversed", "archived_only", "collapsed", "pinned", LAYOUT) + written)
     }
 
     companion object {
@@ -153,6 +156,7 @@ data class SessionListSettings(
                 needsInputFirst = json.flagOrNull("needs_input_first") ?: (order == null),
                 favoritesFirst = json.flagOrNull("favorites_first") ?: default.favoritesFirst,
                 heldLast = json.flagOrNull("held_last") ?: default.heldLast,
+                groupIcons = json.flagOrNull("group_icons") ?: default.groupIcons,
                 order = order ?: default.order,
                 // The old order had no other way, whatever was kept beside it.
                 reversed = !hasOldOrder(json) && json.flagOrNull("reversed") ?: default.reversed,

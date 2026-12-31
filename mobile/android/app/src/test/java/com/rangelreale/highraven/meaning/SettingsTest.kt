@@ -1,5 +1,7 @@
 package com.rangelreale.highraven.meaning
 
+import com.rangelreale.highraven.sampleAttention
+import java.time.Instant
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
@@ -55,6 +57,32 @@ class SettingsTest {
         val on = SessionListSettings(heldLast = true).toJson()
         assertTrue(SessionListSettings.fromJson(on).heldLast)
         assertFalse("held_last" in SessionListSettings.fromJson(on).copy(heldLast = false).toJson())
+    }
+
+    /** As the desktop writes it, in a list and in the counts. */
+    @Test
+    fun theIconsOfTheGroupsAreAKeyOnlyWhenTheyShow() {
+        val list = SessionListSettings(groupIcons = true).toJson()
+        assertEquals(JsonPrimitive(true), list["group_icons"])
+        assertTrue(SessionListSettings.fromJson(list).groupIcons)
+        assertFalse("group_icons" in SessionListSettings.fromJson(list).copy(groupIcons = false).toJson())
+        val counts = SessionCountsSettings(groupIcons = true).toJson()
+        assertEquals(JsonPrimitive(true), counts["group_icons"])
+        assertTrue("the list of a box too", SessionCountsSettings.fromJson(counts).asList.groupIcons)
+        assertFalse("group_icons" in SessionCountsSettings.fromJson(counts).copy(groupIcons = false).toJson())
+    }
+
+    @Test
+    fun aGroupByLevelHasTheIconOfTheLevel() {
+        val sessions = listOf("quiet", "later", null).mapIndexed { at, level ->
+            Session(id = "$at", project = "example/shop", attention = level?.let { SessionAttention(it, counts = false, dimmed = true) })
+        }
+        fun icons(level: GroupLevel) =
+            sessionListOf(sessions, Categories(), SessionListSettings(group = listOf(level)), Instant.EPOCH, attention = sampleAttention)
+                .rows.filterIsInstance<SessionList.GroupRow>().associate { it.label to it.icon }
+        assertEquals(mapOf("Normal" to "lucide:bell", "Muted" to "lucide:bell-off", "Later" to ""), icons(GroupLevel.Attention))
+        assertEquals("lucide:bell-off", icons(GroupLevel.Status)["Muted"])
+        assertEquals(mapOf("shop" to ""), icons(GroupLevel.Project))
     }
 
     /** As the desktop writes it. */

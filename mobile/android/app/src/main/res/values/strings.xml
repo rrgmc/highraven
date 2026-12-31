@@ -218,6 +218,7 @@
     <string name="counts_lines">Compact lines</string>
     <string name="counts_cards">Cards</string>
     <string name="counts_table">Table</string>
+    <string name="form_counts_icons_hint">The icons that you chose for the pills, and the logos of the agents.</string>
     <string name="form_centered">Center the text in the boxes</string>
 
     <!-- The views of the activity and of the notifications -->
@@ -257,6 +258,8 @@
     <string name="form_group">Group by</string>
     <string name="form_group_level">Level %d of the groups</string>
     <string name="form_group_then">then %s</string>
+    <string name="form_group_icons">Show the icons of the groups</string>
+    <string name="form_group_icons_hint">A project, a machine, an account or an agent has the icon of its pill.</string>
     <string name="form_no_groups">No groups</string>
     <string name="form_no_subgroups">No subgroups</string>
     <string name="form_order">Sort by</string>

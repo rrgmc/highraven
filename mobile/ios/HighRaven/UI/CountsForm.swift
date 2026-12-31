@@ -13,7 +13,9 @@ struct CountsForm: View {
         FilterForm(
             state: state, filter: $settings.filter, archived: $settings.archivedChoice, ownTitle: "View", chosen: start
         ) {
-            GroupLevels(group: $settings.group)
+            GroupLevels(
+                group: $settings.group, hasIcons: $settings.groupIcons,
+                about: "The icons that you chose for the pills, and the logos of the agents.")
             Section {
                 Picker("Show as", selection: $settings.look) {
                     ForEach(CountsLook.allCases, id: \.self) { Text($0.title) }
