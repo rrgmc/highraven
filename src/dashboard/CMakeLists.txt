@@ -1,6 +1,6 @@
 # The dashboards, for any app that brings its own panels: the layout and its editor, the interface of
 # a panel, and the files. It knows nothing of sessions, and links only Qt and what is in src/look
-# (docs/milestones.md, "M28 The dashboard as a library").
+# (docs/milestones.md, "M28 The dashboard as a library"). tests/links checks both.
 highraven_add_library(highraven_dashboard
     Dashboard.cpp Dashboard.h
     DashboardDialog.cpp DashboardDialog.h
