@@ -2,7 +2,6 @@
 #include "FakePanels.h"
 #include "platform/core/PrivateFiles.h"
 #include "support/Wait.h"
-#include "ui/dashboard/DashboardFiles.h"
 #include "ui/dashboard/DashboardStore.h"
 #include "ui/dashboard/SessionDashboardRules.h"
 #include "ui/dashboard/UiState.h"
@@ -217,101 +216,20 @@ private slots:
         QVERIFY(!error.isEmpty());
     }
 
-    // docs/design.md, "Settings of earlier versions"
-    void readsTheFiltersOfAnEarlierVersion()
-    {
-        const QJsonObject old{{"state", QJsonObject{{"exclude", QJsonArray{"ended"}}}}};
-        const QJsonObject now{{"status", QJsonObject{{"exclude", QJsonArray{"ended"}}}}};
-        Dashboard original = dashboard("One", splitOf({panelCell("a"), panelCell("b")}));
-        original.filter = old;
-        layout::forEachPanel(original.layout,
-                             [&old](Panel &panel) { panel.settings.insert("filter", old); });
-        std::optional<Dashboard> read = dashboardFromJson(
-            QJsonDocument(dashboardToJson(original)).toJson(), sessionDashboardRules());
-        QVERIFY(read);
-        QCOMPARE(read->filter, now);
-        int panels = 0;
-        layout::forEachPanel(read->layout, [&](Panel &panel) {
-            ++panels;
-            QCOMPARE(panel.settings.value("filter").toObject(), now);
-        });
-        QCOMPARE(panels, 2);
-    }
-
-    // The store and an import go by the rules too, so that no old filter stays as it was.
-    void convertsWhatItLoadsAndImports()
+    // The app may have nothing to convert, so with other rules: every dashboard goes through them.
+    void convertsWhatItLoads()
     {
         QVERIFY(ensurePrivateFolder(folder));
-        const QByteArray json =
-            "{\"version\":1,\"id\":\"old\",\"name\":\"N\","
-            "\"filter\":{\"state\":{\"include\":[\"error\"]}},"
-            "\"layout\":{\"type\":\"cell\",\"panel\":{\"id\":\"p\",\"type\":\"sessions\","
-            "\"settings\":{\"filter\":{\"state\":{\"include\":[\"error\"]}}}}}}";
-        write(folder + "/old.json", json);
-        const QJsonObject now{{"status", QJsonObject{{"include", QJsonArray{"failed"}}}}};
-        DashboardStore store(folder, sessionDashboardRules(), ensurePrivateFolder);
+        write(folder + "/old.json", "{\"version\":1,\"name\":\"N\",\"filter\":{\"was\":1},"
+                                    "\"layout\":{\"type\":\"cell\",\"panel\":{\"id\":\"p\","
+                                    "\"type\":\"alpha\",\"settings\":{\"was\":2}}}}");
+        const FakeRules rules;
+        DashboardStore store(folder, rules, ensurePrivateFolder);
         store.load();
-        QString error;
-        const QString imported = dashboardfiles::read(store, nullptr, folder + "/old.json", &error);
-        QVERIFY2(!imported.isEmpty(), qPrintable(error));
-        for (const QString &id : {QStringLiteral("old"), imported}) {
-            const Dashboard *found = store.find(id);
-            QVERIFY(found);
-            QCOMPARE(found->filter, now);
-            QCOMPARE(found->layout.panel->settings.value("filter").toObject(), now);
-        }
-    }
-
-    // A list that showed the details at its right has a panel there now, as wide as they were.
-    void readsTheDetailsBesideAList()
-    {
-        const auto cell = [](const QString &id, const QString &type, const QJsonObject &settings) {
-            LayoutNode node;
-            node.panel = Panel{id, type, {}, settings};
-            return node;
-        };
-        const auto read = [](const LayoutNode &layout) {
-            const std::optional<Dashboard> made =
-                dashboardFromJson(QJsonDocument(dashboardToJson(dashboard("One", layout))).toJson(),
-                                  sessionDashboardRules());
-            return made ? made->layout : LayoutNode();
-        };
-        const QJsonObject beside{{"details_beside", true}, {"details_share", 40}, {"kept", 1}};
-        const QJsonObject kept{{"kept", 1}};
-
-        const LayoutNode alone = read(cell("a", "sessions", beside));
-        QCOMPARE(alone.kind, LayoutNode::Kind::Split);
-        QCOMPARE(alone.dir, Qt::Horizontal);
-        QCOMPARE(alone.children.size(), 2);
-        QCOMPARE(alone.children[0].panel->id, "a");
-        QCOMPARE(alone.children[0].panel->settings, kept);
-        const Panel &details = *alone.children[1].panel;
-        QCOMPARE(details.type, "details");
-        QVERIFY(!details.id.isEmpty() && details.id != "a");
-        QCOMPARE(details.settings, (QJsonObject{{"list", "a"}}));
-        QCOMPARE(alone.sizes[1] / (alone.sizes[0] + alone.sizes[1]), 0.4);
-        // Read again, it stays so.
-        QCOMPARE(panelIds(read(alone)), panelIds(alone));
-
-        // Each of two lists gets its own.
-        const LayoutNode both =
-            read(splitOf({cell("a", "sessions", beside), cell("b", "sessions", beside)}));
-        QCOMPARE(panelIds(both).size(), 4);
-
-        // One that goes by the list, or by all, is there already. One of another list is not.
-        for (const auto &[list, panels] : {std::pair{"", 3}, {"a", 3}, {"b", 4}}) {
-            const QJsonObject by = *list ? QJsonObject{{"list", list}} : QJsonObject();
-            const LayoutNode made =
-                read(splitOf({cell("a", "sessions", beside), cell("b", "sessions", {}),
-                              cell("d", "details", by)}));
-            QCOMPARE(panelIds(made).size(), panels);
-            QCOMPARE(layout::findPanel(made, "a")->settings, kept);
-        }
-
-        // Off, only the keys go.
-        const LayoutNode off = read(cell("a", "sessions", {{"details_share", 40}, {"kept", 1}}));
-        QCOMPARE(off.kind, LayoutNode::Kind::Cell);
-        QCOMPARE(off.panel->settings, kept);
+        const Dashboard *found = store.find("old");
+        QVERIFY(found);
+        QCOMPARE(found->filter, (QJsonObject{{"is", 1}}));
+        QCOMPARE(found->layout.panel->settings, (QJsonObject{{"is", 2}}));
     }
 
     void duplicates()

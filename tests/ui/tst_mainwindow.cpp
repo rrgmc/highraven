@@ -631,7 +631,7 @@ private slots:
         menu->close();
     }
 
-    // docs/design.md, "Settings of earlier versions". The window gives its store the rules for it.
+    // Its old keys do nothing, and stay (docs/design.md, "Settings of earlier versions").
     void opensADashboardOfAnEarlierVersion()
     {
         QVERIFY(QDir(folder->path()).mkpath("ui/dashboards"));
@@ -647,9 +647,9 @@ private slots:
         const Dashboard *found = window->store().find("old");
         QVERIFY(found);
         QCOMPARE(found->filter,
-                 (QJsonObject{{"status", QJsonObject{{"include", QJsonArray{"failed"}}}}}));
-        QCOMPARE(found->layout.kind, LayoutNode::Kind::Split);
-        QCOMPARE(found->layout.children[1].panel->type, QStringLiteral("details"));
+                 (QJsonObject{{"state", QJsonObject{{"include", QJsonArray{"error"}}}}}));
+        QCOMPARE(found->layout.kind, LayoutNode::Kind::Cell);
+        QCOMPARE(found->layout.panel->settings, (QJsonObject{{"details_beside", true}}));
     }
 
     // The way to another dashboard for a panel that is dragged.

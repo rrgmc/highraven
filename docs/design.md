@@ -1099,9 +1099,11 @@ Each dashboard is a JSON file in the app's own folder, `ui/dashboards/<id>.json`
 
 ### Settings of earlier versions
 
-A file that an earlier version saved is read as what it meant then. It is converted as it is read, and written in the new form with the next change. This holds for the dashboards, also imported ones, for the numbers on the Dock icon, for the session layouts, and for the views and layouts of the phone apps.
+What an earlier version saved is read as what it meant then. It is converted as it is read, and written in the new form with the next change. This holds for the numbers on the Dock icon, for the session layouts, and for the views and layouts of the phone apps.
 
-**One status, after version 1.14.** Until then a filter had the agent's `state` beside the `status`, and a list could be grouped by either (`OldSettings` in each app, with the cases of `tests/cases/old_settings.json`).
+**Dashboards of version 1.15 or earlier are no longer converted,** also imported ones, since the version after 1.19.0. The user decided this on 2026-12-31, as nobody has old ones. The place for conversions stays: `SessionDashboardRules::convert()`, through which every dashboard goes that is loaded or imported, has nothing to do at present. A later change that saved dashboards do not fit converts them there, as the rule on migrations in `AGENTS.md` says. A dashboard with old keys opens, and the keys stay in its file, but they do nothing. So a filter or a group by the `state` (up to version 1.14) no longer applies, and a filter with nothing else lets every session in. The details beside a list (up to version 1.15) do not show. Versions 1.16 to 1.19 convert both, and save the new form with the next change of that dashboard.
+
+**One status, after version 1.14.** Until then a filter had the agent's `state` beside the `status`, and a list could be grouped by either (`OldSettings` in each app, with the cases of `tests/cases/old_settings.json`). The desktop converts only the filters of the numbers on the Dock icon and the session layouts.
 
 | `state` | `status` |
 |---|---|
@@ -1114,10 +1116,8 @@ A file that an earlier version saved is read as what it meant then. It is conver
 - **A status beside the state stays,** and the state goes. It may have been chosen with a version that no longer read the state.
 - **A status that is gone,** such as `pr_blocked`, has no new one. Where the status names only such ones, the state takes its place. Without a state it stays as it is, and the filter lets nothing in, rather than everything.
 - **The left number on the Dock icon** gets its new standard filter when it had the old one.
-- **Groups by the state** are by the status.
+- **Groups by the state** of a view are by the status, on the phones.
 - **A session layout** chose a symbol or a label for each of the two. On the desktop, two alike become that one, and two that differ become `symbol_and_label`. The phones do not offer that, so there it is a label unless both were symbols. The title could be on a line of its own with the state before it (`below_with_state`). It is now on a line of its own. Where the status is only a label or only a circle, and no pills are at the left, it is beside the status, as the line above it would be empty at the left.
-
-**The details beside a list, after version 1.15.** A session list could show the details at its right, inside of its panel (`details_beside`), with a share of its width (`details_share`). A dashboard with such a list now has a panel **Session details** at the right of it, as wide as they were, which goes by that list. It gets none where a panel of the dashboard shows what is selected in the list already.
 
 **The text of the progress, after version 1.14.** `numbers` had no text until `progress_without_text` came. A layout on the desktop with the first and without the second reads as without text, so it looks as before.
 

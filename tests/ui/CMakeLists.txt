@@ -7,7 +7,8 @@ highraven_add_test(tst_layoutview
     SOURCES tst_layoutview.cpp
     LIBRARIES highraven_ui highraven_gui_virtual_time)
 
-foreach(test tst_dashboardpage tst_dashboardstore tst_dropoverlay tst_layouteditor tst_listlayouts)
+foreach(test tst_dashboardfiles tst_dashboardpage tst_dashboardstore tst_dropoverlay tst_layouteditor
+        tst_listlayouts)
     highraven_add_test(${test} SOURCES ${test}.cpp FakePanels.h LIBRARIES highraven_ui)
 endforeach()
 

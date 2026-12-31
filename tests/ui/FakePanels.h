@@ -1,5 +1,7 @@
 #pragma once
 
+#include "ui/dashboard/Dashboard.h"
+#include "ui/dashboard/DashboardRules.h"
 #include "ui/layout/LayoutTree.h"
 #include "ui/panels/PanelRegistry.h"
 
@@ -70,6 +72,32 @@ inline void addFakePanels(PanelRegistry &registry)
     registry.add(std::make_unique<FakePanelType>(QStringLiteral("alpha")));
     registry.add(std::make_unique<FakePanelType>(QStringLiteral("beta")));
 }
+
+// Rules that do something. An earlier version had "was" for "is", in the filter of a dashboard and
+// in the settings of a panel. The setting "follows" has the ID of another panel.
+class FakeRules : public DashboardRules
+{
+public:
+    void convert(Dashboard &dashboard) const override
+    {
+        rename(dashboard.filter);
+        layout::forEachPanel(dashboard.layout, [](Panel &panel) { rename(panel.settings); });
+    }
+    void changeIds(Panel &panel, const QHash<QString, QString> &given) const override
+    {
+        const QString key = QStringLiteral("follows");
+        const auto id = given.constFind(panel.settings.value(key).toString());
+        if (id != given.cend())
+            panel.settings.insert(key, *id);
+    }
+
+private:
+    static void rename(QJsonObject &json)
+    {
+        if (const QJsonValue old = json.take(QLatin1StringView("was")); !old.isUndefined())
+            json.insert(QLatin1StringView("is"), old);
+    }
+};
 
 inline LayoutNode panelCell(const QString &id, const QString &type = QStringLiteral("alpha"))
 {

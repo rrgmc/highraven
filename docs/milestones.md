@@ -1041,7 +1041,7 @@ The dashboards of High Raven could serve other apps: the layout, its editor, the
 
 This milestone only separates the code inside this repository. A repository of its own waits until a second app needs it, as High Raven is the only one that has dashboards now, and this code still changes often. The separation is useful without that too: the layout can then not come to depend on sessions.
 
-Users see no difference, and saved dashboards stay as they are.
+Users see no difference, but for dashboards of version 1.15 or earlier: they are no longer converted (below, "What needs care").
 
 ### The libraries
 
@@ -1057,7 +1057,7 @@ The namespace stays `highraven` until the code has a repository of its own.
 
 | Now | Then |
 |---|---|
-| `Dashboard.cpp` converts the filters and the details of earlier versions, and knows which settings of a panel hold the ID of another | the app gives a `DashboardRules` with two functions: one converts a dashboard that was read, one changes the IDs in a copy. An import takes those of the store |
+| `Dashboard.cpp` converts the filters and the details of earlier versions, and knows which settings of a panel hold the ID of another | the app gives a `DashboardRules` with two functions: one converts a dashboard that was read, one changes the IDs in a copy. An import takes those of the store. That of High Raven converts nothing at present (below, "What needs care") |
 | `DashboardPage` and `PanelCellFactory` read the quick filters and the two switches for title bars from `CollectorData` | a `DashboardDisplay` holds them, the filter as JSON that only the panels understand. The switches moved there. The quick filters stay in `CollectorData` for the toolbar, and the main window passes them on. `DashboardActions` gets `CollectorData` by itself, for its buttons |
 | `DashboardStore` calls `ensurePrivateFolder()` | the app gives the function that makes the folder |
 | `hasSession()` and `showSession()` of a panel and a page | `hasItem()` and `showItem()` |
@@ -1082,7 +1082,8 @@ Steps 2 and 3 touch many files, so they go in while no other work changes the UI
 
 ### What needs care
 
-- **Saved dashboards.** A store without the rules would read an old filter and not convert it, and nobody would notice. So `DashboardStore` and import cannot be used without them, the app makes them in one place, and the tests with files of earlier versions stay.
+- **Saved dashboards.** A store without the rules would read an old dashboard and not convert it, and nobody would notice. So `DashboardStore` and import cannot be used without them, and the app makes them in one place. Tests with rules of their own see that both convert.
+- **The old conversions are gone.** They were for dashboards of version 1.15 and earlier. On 2026-12-31 the user decided that this milestone need not care for them: only they use High Raven, and their dashboards have no old form. An old dashboard still opens, and its old keys do nothing ([the design](design.md#settings-of-earlier-versions)). The rule on migrations in `AGENTS.md` holds for later changes, which convert in `SessionDashboardRules`.
 - **The folder stays private.** The function that makes it has no default, and the test that looks at the folder stays.
 - **The quick filters** reach the panels through one more object. `tst_outerfilters` covers what they then show.
 
@@ -1090,4 +1091,4 @@ Steps 2 and 3 touch many files, so they go in while no other work changes the UI
 
 - What the second app is, and what it needs that High Raven does not. The example of step 4 cannot tell that.
 
-Done when the example passes its test, both checks pass, and High Raven opens the dashboards of an earlier version as before.
+Done when the example passes its test, both checks pass, and High Raven opens the dashboards of version 1.19.0 as before. Dashboards of versions before that were part of this line until the user's decision of 2026-12-31.
