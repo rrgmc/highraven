@@ -15,6 +15,54 @@ public struct Checks: Hashable, Sendable {
         }
     }
 
+    /// One of them, or a stage of many. What is below `state` is only of one that runs.
+    public struct Job: Hashable, Sendable {
+        public var name = ""
+        /// "passed", "failed", "running" or "queued"
+        public var state = ""
+        public var startedAt: Instant?
+        /// The last time that it passed: 0 when it is not known.
+        public var tookSeconds = 0
+        /// Of a forge that tells its steps. Those of a stage are its jobs.
+        public var stepsDone = 0
+        public var steps = 0
+        /// The one that goes on.
+        public var step = ""
+
+        public init() {}
+
+        public init(json: JSONObject) {
+            name = json.text("name")
+            state = json.text("state")
+            startedAt = json.time("started_at")
+            tookSeconds = json.count("took_seconds")
+            stepsDone = json.count("steps_done")
+            steps = json.count("steps")
+            step = json.text("step")
+        }
+
+        public var json: JSONObject {
+            var json: JSONObject = [:]
+            json.say("name", name)
+            json.say("state", state)
+            json.say("started_at", startedAt)
+            json.say("took_seconds", tookSeconds)
+            json.say("steps_done", stepsDone)
+            json.say("steps", steps)
+            json.say("step", step)
+            return json
+        }
+
+        /// How much of it is done, in percent: by the time that it took, or else by its steps.
+        public func share(now: Instant) -> Int {
+            func percent(_ done: Int, of total: Int) -> Int { total > 0 ? min(max(done, 0), total) * 100 / total : 0 }
+            if state == "passed" || state == "failed" { return 100 }
+            guard state == "running" else { return 0 }
+            if tookSeconds > 0, let startedAt { return percent(startedAt.seconds(to: now), of: tookSeconds) }
+            return percent(stepsDone, of: steps)
+        }
+    }
+
     /// "passed", "failed", "running" or "queued"
     public var state = ""
     public var total = 0
@@ -29,6 +77,10 @@ public struct Checks: Hashable, Sendable {
     public var etaSeconds: Int?
     /// All that run took longer than the last time when they were polled.
     public var isOverdue = false
+    /// Without the skipped ones, while some go on. None when they are too many for a bar.
+    public var jobs: [Job] = []
+    /// In place of `jobs` when they are too many: those of GitLab.
+    public var stages: [Job] = []
 
     public init() {}
 
@@ -43,10 +95,16 @@ public struct Checks: Hashable, Sendable {
         failing = json.objects("failing").map { Failing(name: $0.text("name"), url: $0.text("url")) }
         etaSeconds = json.integerOrNil("eta_seconds") == nil ? nil : json.int("eta_seconds")
         isOverdue = json.flag("overdue")
+        jobs = json.objects("jobs").map(Job.init(json:))
+        stages = json.objects("stages").map(Job.init(json:))
     }
 
     /// They go on, or have yet to start.
     public var isRunning: Bool { running + queued > 0 }
+    /// Skipped ones have no part.
+    var counted: Int { passed + failed + running + queued }
+    /// What a bar of them is made of. Empty when nobody said, as an older collector does not.
+    var pieces: [Job] { jobs.isEmpty ? stages : jobs }
 
     public var json: JSONObject {
         var json: JSONObject = [:]
@@ -67,6 +125,8 @@ public struct Checks: Hashable, Sendable {
             })
         if let etaSeconds { json["eta_seconds"] = .integer(etaSeconds) }
         json.say("overdue", isOverdue)
+        json.say("jobs", jobs.map(\.json))
+        json.say("stages", stages.map(\.json))
         return json
     }
 }

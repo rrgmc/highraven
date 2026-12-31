@@ -62,6 +62,13 @@ import Testing
         #expect(working?.steps == [.completed, .inProgress, .pending] && working?.isOld == false)
         let stopped = bar("idle", ["completed", "in_progress", "pending"])
         #expect(stopped?.steps == [.completed, .inProgress, .pending] && stopped?.isOld == true)
+        #expect(stopped?.isStopped == true && stopped?.secondsLeft == nil)
+        // The checks go on whatever the session does, so their time is not old.
+        let checked = bar(
+            "idle", ["completed", "pending"],
+            #", "forge": [{"pulls": [{"state": "open", "checks": {"running": 1, "eta_seconds": 1700}, "polled_at": "2026-12-18T12:00:00Z"}]}]"#
+        )
+        #expect(checked?.secondsLeft == 1700 && checked?.isLeftAtLeast == true && checked?.isLeftOld == false)
         let long = bar("working", ["completed", "in_progress"] + Array(repeating: "pending", count: 18))
         #expect(long?.steps == [] && long?.percent == 5)
 

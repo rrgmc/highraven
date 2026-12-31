@@ -141,9 +141,12 @@ public struct SessionLook: Hashable, Sendable {
 
     /// What the line of progress of a session says. Nil when it has none.
     public func progressLine(of session: Session, now: Instant) -> ShownProgress? {
-        guard hasProgressLine, let shown = session.shownProgress(now: now) else { return nil }
-        // Without its step, one that has no number would say nothing of how far it is.
-        return progress == .line || shown.hasNumbers ? shown : nil
+        guard hasProgressLine else { return nil }
+        let shown = session.shownProgress(now: now)
+        if progress == .line { return shown }
+        // Without its step, one that has no number would say nothing of how far it is. One that stopped before its
+        // list was done has a gray bar, as in the desktop's first line.
+        return shown?.hasNumbers == true ? shown : session.stoppedProgress(now: now)
     }
 
     /// Whether a session's summary shows below this line of progress. The step of its list says more than what it

@@ -139,9 +139,6 @@ extension Checks {
     /// Of those that are done, passed or failed, so that it is 100 only when all are.
     public var percentDone: Int { (passed + failed) * 100 / max(1, counted) }
 
-    /// Without the skipped ones.
-    private var counted: Int { passed + failed + running + queued }
-
     fileprivate init?(together all: [Checks]) {
         self.init()
         for one in all {

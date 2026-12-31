@@ -71,21 +71,22 @@ import Testing
         guard let shown = Session(json: one.input.object("session")).shownProgress(now: now) else {
             return one.expect(.null)
         }
-        one.expect(
-            .object([
-                "source": .text(shown.source.rawValue),
-                "percent": shown.percent.map(JSON.integer) ?? .null,
-                "guess": .bool(shown.isGuess),
-                "done": .integer(shown.done),
-                "total": .integer(shown.total),
-                "step": .text(shown.step),
-                "step_from": .text(shown.isStepReported ? "report" : "tasks"),
-                "old": .bool(shown.isOld),
-                "left_s": shown.secondsLeft.map(JSON.integer) ?? .null,
-                "at_least": .bool(shown.isLeftAtLeast),
-                "left_after": .text(shown.leftAfter),
-                "steps": shown.steps.isEmpty ? .null : .list(shown.steps.map { .text($0.rawValue) }),
-            ]))
+        var json: JSONObject = [
+            "source": .text(shown.source.rawValue),
+            "percent": shown.percent.map(JSON.integer) ?? .null,
+            "guess": .bool(shown.isGuess),
+            "done": .integer(shown.done),
+            "total": .integer(shown.total),
+            "step": .text(shown.step),
+            "step_from": .text(shown.isStepReported ? "report" : "tasks"),
+            "old": .bool(shown.isOld),
+            "left_s": shown.secondsLeft.map(JSON.integer) ?? .null,
+            "at_least": .bool(shown.isLeftAtLeast),
+            "left_after": .text(shown.leftAfter),
+            "steps": shown.steps.isEmpty ? .null : .list(shown.steps.map { .text($0.rawValue) }),
+        ]
+        if !shown.shares.isEmpty { json["shares"] = .list(shown.shares.map(JSON.integer)) }
+        one.expect(.object(json))
     }
 }
 
