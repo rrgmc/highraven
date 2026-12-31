@@ -169,6 +169,15 @@ Tried on 2026-12-29 with 2.1.358 and `claude -p`, for a wait without a known end
 - **When the work ends,** the harness wakes the session with a prompt of its own, which begins with `<task-notification>` ([prompts that nobody typed](#prompts-that-nobody-typed)): seen in a session of the Desktop app in 12/2026, for commands and subagents run in the background, not with the probe, which was not run. The watcher takes such a prompt for the agent's own (no title, its CI waits go on).
 - **Not checked: M20 step 1,** with [`probes/m20`](../probes/m20/README.md), in the Desktop app and in a terminal: not checked, won't do as a check (2026-12-21): the user tests in daily use instead. Whether `Stop` lists running subagents as `subagent`, and whether their `id` is the `agent_id` of their hooks; whether both `SubagentStart` come before that `Stop`; what wakes the session when a subagent or a monitor ends, how long after, and with what tag; whether a subagent in a worktree of its own reports under its parent's `session_id`; and what a turn broken off while a subagent runs sends. So the watcher follows the documentation: `kStopCountsSubagents` and `kOwnPromptTags` in `src/watcher/ClaudeAdapter.cpp` say what to change.
 
+### Teammates in panes of tmux
+
+**A known gap, not fixed:** when a teammate of an [agent team](https://code.claude.com/docs/en/agent-teams) runs in a tmux pane of its own and asks for an approval, High Raven probably does not show "Needs input". Not seen here: what Claude Code does is from [the notes of OpenBar](https://github.com/wrr-studio/OpenBar/blob/main/docs/claude-sessions-spike.md), which tried it with 2.1.318 on macOS, and the rest is from reading our code.
+
+- **No hook gets a `PermissionRequest`.** The dialog opens in the terminal of the session that leads the team, and only there can it be answered. That session's hooks get one `Notification`, with the `notification_type` `worker_permission_prompt` and a `message` such as "researcher needs permission for Bash".
+- **The watcher drops it:** `notificationType()` in `src/watcher/ClaudeAdapter.cpp` does not know the type. That the session is `waiting` in [the list](#the-list-of-this-computers-sessions) does not help, as the watcher only asks it when an approval is open already.
+- **A teammate in the same process as its lead is not affected.** Its approval is a `PermissionRequest` of the lead's session, with the teammate's `agent_id`.
+- **To check before a fix:** that the notification still comes and is worded so, how the wait ends once I answered, and whether the teammate, which has a session ID and hooks of its own, is a session of its own on the board.
+
 ## The list of tasks
 
 The Desktop app shows a list of steps under the last reply, which the session keeps with the tool `mcp__ccd_turn__update_plan`. Its `PostToolUse` carries what changed. Measured on 2026-12-19, in the transcripts of 14 days: 875 of 1,246 sessions used it, about 20 times each, with at most 13 steps of at most 93 characters. Subagents never did, and the command line's `TodoWrite` and `TaskCreate` were not seen at all.
