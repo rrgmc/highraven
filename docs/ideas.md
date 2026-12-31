@@ -114,6 +114,20 @@ Coral has [notes, tags and a search](https://github.com/subgentic/coral/blob/mai
 - **To decide:** whether a note is a [mark](protocol.md#marks), which a secondary trades with its primary, as the archive and the category are.
 - **To keep in mind:** the collector can search only what it has. Prompts, replies and transcripts stay on their machine, so Coral's search in the text of the conversations is not possible here.
 
+## Muting a whole project
+
+A level for all sessions of a project, also those that start later: "Mute this project". It would suit a folder of experiments, whose sessions never need me at once.
+
+Seen in [OpenBar](https://github.com/wrr-studio/OpenBar), which [mutes or hides a folder](https://github.com/wrr-studio/OpenBar/blob/main/docs/session-quiet.md) with its subfolders and worktrees, until I take the rule back.
+
+- **What is there already:** the [levels](collector.md#attention) of a session, and a [default category](collector.md#categories) for each project. A default level could work as that category does: the session's own level wins. Nothing new would leave the machine.
+- **The project is the same** in every worktree and on every computer, as its name comes from [the git remote](watcher.md#project). So one rule covers them all, and no folder has to be compared.
+- **To decide:** when it ends. On Hold and Muted end at my next prompt, which is wrong for a rule that is meant to last.
+- **To decide:** which levels a project can have. Muted and On Hold are the useful ones.
+- **To decide:** how one session of a muted project gets back to Normal. Normal is now the absence of a level, so it would have to be a choice of its own.
+- **To keep in mind:** a rule from months ago is easily forgotten, and then a question goes unseen. The session's details should say where its level comes from, and the settings should list all such rules.
+- **To keep in mind:** a secondary copies its primary's settings, so the rule has to go with the projects' defaults.
+
 ## Local checks that passed, and changes since
 
 A session could say that its tests passed, and take it back once the code changed: "Tests passed", then "Changed since the tests". It would help most where a pull request runs no CI, as in our own branch `next`.
@@ -128,6 +142,19 @@ Seen in ActraDeck too. It knows test, lint, type check, build and format command
 - **To keep in mind:** it is easy to say "passed" wrongly: `pytest | tee log`, `npm test || true` and a command in the background all end well after a failure. When in doubt it has to say nothing.
 - **To keep in mind:** it says what ran, and not that the work is right.
 
+## Finished, with something open
+
+A session whose turn ended reads the same whether all of its work is done or not. It could say "Finished, 2 open" when steps of its list are not done, or when the last run of a check failed.
+
+Seen in [OpenBar](https://github.com/wrr-studio/OpenBar), whose [handoff](https://github.com/wrr-studio/OpenBar/blob/main/docs/session-handoff.md) counts both. With its previews turned on, it also counts what the reply lists under a heading such as "Next steps".
+
+- **What is there already:** an unfinished list shows as "4/6" beside the title, also after the turn. The new part is the failed check, and one count for both.
+- **The checks** are those of [the idea above](#local-checks-that-passed-and-changes-since), with the same questions of which commands count and what leaves the machine. This one needs only the failed ones: a check that ran again and passed is no longer open.
+- **It is safer than "passed":** a command that ended with an error did fail in most cases. A few use an error for something else, such as a formatter that found files to change.
+- **To decide:** whether a list that [may be out of date](protocol.md#how-old-a-list-of-tasks-is) counts. Its open steps can be done long since.
+- **To decide:** whether it is only shown, or can also be found with a filter. It should not notify: the agent often leaves a step open on purpose.
+- **Not from the reply's text:** "Next steps" is often a list of offers, and a guess from words would count them as work.
+
 ## Two sessions in one checkout
 
 Two sessions that change the same checkout can overwrite each other's work, and nothing on the board says so. Each could name the other: "Also changed by: Fix the login page".
@@ -141,3 +168,32 @@ Seen in [agent-supervisor](https://github.com/mkh01/agent-supervisor), a local w
 - **To decide:** how recent a change has to be. Two hours is a good start.
 - **To keep in mind:** sessions that each have a worktree are the usual case here, and must never show it.
 - **Why it waits:** it is rare, and much of it would be missed. On one Mac, the transcripts of Claude Code from 12 to 26 December 2026 had 13 pairs of sessions that changed the same worktree within 2 hours. In 9 of them one session followed the other, and in 4 they took turns. The main checkouts had 307 such pairs, all of them from pushes and merges. From 18 December on there were about 50 edits with the agent's own tool, beside some 2,700 git commands that change something.
+
+## What a session left running
+
+A session can leave a development server or a test watcher behind, which keeps its port and its memory after the session is forgotten. The details could list them: "vite, port 5173, for 3 h".
+
+Seen in [OpenBar](https://github.com/wrr-studio/OpenBar), which [lists such commands](https://github.com/wrr-studio/OpenBar/blob/main/docs/session-running.md) with their ports, also after the agent has exited. It can stop them too. High Raven only watches, so it would only tell.
+
+- **What is there already:** Claude Code names its [work in the background](claude-code.md#work-in-the-background) at every turn's end, with the command line. The watcher knows [the process of a session](watcher.md#when-the-process-ends), and looks at no process below it.
+- **A first version** could look below the agent's process, as OpenBar does: each command of an agent runs in a shell of its own. Then Codex is covered too, which does not say what it left running.
+- **To check:** what it costs to list processes and their ports every few seconds, on each system. Only while the details are open, or once at a turn's end, may be enough.
+- **To check:** which processes are the agent's own helpers, such as MCP servers. OpenBar tells them by when and how they started.
+- **To keep in mind:** a server started with `nohup` or `disown` leaves the tree of its agent. OpenBar then guesses by the folder and the time, and marks it as a guess.
+- **To keep in mind:** the terminals of Codex can share one process, so what runs below it can belong to several sessions.
+- **To decide:** the program's name, the port and the time would leave the machine, so the list in [Security and privacy](design.md#security-and-privacy) would change. The command line would stay.
+- **To decide:** whether an ended session stays on the board while something of it runs.
+
+## A check against the real agents
+
+Our tests use [stand-ins for the agents](../tests/watcher/CMakeLists.txt), which do what an agent did when they were written. So they do not notice when a new version of Claude Code or Codex renames a hook or changes a field. A check could run the real, newest programs with our hooks and see that the events still come.
+
+Seen in [OpenBar](https://github.com/wrr-studio/OpenBar), whose [nightly check](https://github.com/wrr-studio/OpenBar/blob/main/docs/agent-compat.md) installs the newest release of each agent in an empty home folder and adds its hooks. Claude Code and Codex then run one turn against a small server that stands in for the model. It needs no account and no key, and uses no tokens. A failure opens an issue with the version and the step.
+
+- **What is there already:** the watcher [tells when a format changed](watcher.md#when-a-format-changes), but only on a computer where it happened, and not when an event never comes. Every app has [a test mode](design.md#files-and-the-test-mode) with a folder of its own.
+- **A first version** could be a task that I start by hand, such as `task agent-check`. One turn has a prompt, a tool call, an approval and an end, and the board has to show each.
+- **To decide:** whether it also runs each night in CI. [Our rules](../AGENTS.md#build-and-test) allow no such run now. OpenBar's takes 5 to 15 minutes on standard Linux runners, for about 30 agents.
+- **To check:** whether Claude Code and Codex still take another address for the model without a sign-in. OpenBar sets `ANTHROPIC_BASE_URL` for one, and a provider in `config.toml` for the other.
+- **To keep in mind:** Codex runs a hook only once it is [trusted](codex.md), so the check has to trust ours in its own home folder.
+- **To keep in mind:** it must never touch the real config folders, and each version comes from the internet. On a computer that is in use it needs a home folder of its own.
+- **What it would not find:** changes in the desktop apps, in Antigravity, which needs a sign-in, and in the text of [the plan's limits](claude-code.md#the-plans-limits), which needs an account with a plan.
