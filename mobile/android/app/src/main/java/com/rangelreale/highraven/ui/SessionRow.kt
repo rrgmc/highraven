@@ -94,6 +94,7 @@ import com.rangelreale.highraven.meaning.repoBrief
 import com.rangelreale.highraven.meaning.secondsLeft
 import com.rangelreale.highraven.meaning.shownProgress
 import com.rangelreale.highraven.meaning.simplified
+import com.rangelreale.highraven.meaning.stoppedProgress
 import com.rangelreale.highraven.notices.NoticeText
 import java.time.Instant
 import kotlin.math.roundToInt
@@ -131,7 +132,7 @@ internal fun SessionRow(
     val marks = @Composable {
         AttentionBadges(session)
         AttentionMarks(session, look, now)
-        CountBadge(session, look.progress, now)
+        CountBadge(session, look, now)
     }
     val age = @Composable { if (look.lastActivity) Age(session.lastEventAt, now) }
     val title = @Composable { itsModifier: Modifier ->
@@ -425,7 +426,7 @@ private fun AgentsLine(session: Session, look: SessionLook, now: Instant, forNum
     val question = session.needs?.takeIf { it.message.isNotEmpty() || it.isPlan }?.let { askText(session, now) }.orEmpty()
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val progress = session.lineOfProgress(look, now)
-    val asks = question.isNotEmpty() && (session.state == SessionState.NeedsInput || session.asksMeanwhile)
+    val asks = session.hasQuestion
     val waits = asks && session.state == SessionState.NeedsInput && !session.isLeftOut
     val (icon, text) = when {
         asks -> R.drawable.ic_question to question
@@ -482,9 +483,21 @@ private fun NoteLine(attention: SessionAttention, now: Instant) {
     }
 }
 
-/** What the line of its progress shows. Without its text, a report of only a text has none. */
-private fun Session.lineOfProgress(look: SessionLook, now: Instant): ShownProgress? =
-    if (look.hasProgressLine) shownProgress(now)?.takeIf { look.progress == SessionLook.Progress.Line || it.hasNumbers } else null
+private val Session.hasQuestion: Boolean
+    get() = (state == SessionState.NeedsInput || asksMeanwhile) && needs?.let { it.message.isNotEmpty() || it.isPlan } == true
+
+/** Why it failed and what it asks have the place of that line. */
+internal fun Session.hasRoomForProgress(now: Instant): Boolean = !hasQuestion && failureText(this, now).isEmpty()
+
+/**
+ * What the line of its progress shows. Without its text, a report of only a text has none, and one that stopped
+ * before its list was done has a gray bar, as in the desktop's first line.
+ */
+internal fun Session.lineOfProgress(look: SessionLook, now: Instant): ShownProgress? = when (look.progress) {
+    SessionLook.Progress.Line -> shownProgress(now)
+    SessionLook.Progress.Numbers -> shownProgress(now)?.takeIf { it.hasNumbers } ?: stoppedProgress(now)
+    else -> null
+}
 
 /**
  * [ProgressBars], with "50%" beside them unless the steps say it, and [progressText] or only its numbers. The
@@ -503,6 +516,12 @@ private fun ProgressLine(progress: ShownProgress, look: SessionLook, now: Instan
     val count = countAndLeft(progress)
     val numbers = numbersOf(progress)
     val text = if (look.progress == SessionLook.Progress.Numbers) count else progressText(progress, now, marked)
+    // "2/4" alone does not say of what.
+    val what = when {
+        progress.isOfChecks -> stringResource(R.string.checks_progress, progress.done, progress.total)
+        progress.isStopped -> stringResource(R.string.tasks_title, progress.done, progress.total)
+        else -> null
+    }?.let { listOfNotNull(it, leftText(progress)).joinToString(", ") }
 
     @Composable
     fun Share() {
@@ -511,7 +530,8 @@ private fun ProgressLine(progress: ShownProgress, look: SessionLook, now: Instan
 
     @Composable
     fun Words(maxLines: Int, modifier: Modifier = Modifier) {
-        if (text.isNotEmpty()) Text(text, modifier, color = quiet, style = style, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+        val said = if (what == null) modifier else modifier.semantics { contentDescription = what }
+        if (text.isNotEmpty()) Text(text, said, color = quiet, style = style, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
     }
 
     @Composable
@@ -599,7 +619,7 @@ private fun countAndLeft(progress: ShownProgress): AnnotatedString {
     val count = if (progress.total > 0) "${progress.done}/${progress.total}" else ""
     val left = leftText(progress).orEmpty()
     val text = listOf(count, left).filter { it.isNotEmpty() }.joinToString(" · ")
-    val isMarked = left.isNotEmpty() && !progress.isShareOld
+    val isMarked = left.isNotEmpty() && !progress.isLeftOld
     return AnnotatedString(text, if (isMarked) listOf(AnnotatedString.Range(marked, text.length - left.length, text.length)) else emptyList())
 }
 
@@ -650,7 +670,8 @@ internal fun ProgressBars(progress: ShownProgress, look: BarsLook, modifier: Mod
         val hasWhole = progress.steps.isEmpty() || progress.hasOwnShare
         if (hasWhole && progress.percent != null) ProgressBar(progress.percent, progress.isShareOld, look, Modifier.fillMaxWidth())
         if (progress.steps.isNotEmpty()) {
-            StepsBar(progress.steps, progress.isOld, look.done, if (hasWhole) look.stepsUnder else look.height, Modifier.fillMaxWidth())
+            val height = if (hasWhole) look.stepsUnder else look.height
+            StepsBar(progress.steps, progress.isOld, look.done, height, Modifier.fillMaxWidth(), progress.shares)
         }
     }
 

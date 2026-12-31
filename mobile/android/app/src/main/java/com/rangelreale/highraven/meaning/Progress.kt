@@ -101,7 +101,8 @@ const val MOST_DRAWN_STEPS = 12
 
 /**
  * What a session's line of progress shows: its agent's own list of tasks while it works, what it
- * reported, or both together (docs/protocol.md, "Progress").
+ * reported, or both together (docs/protocol.md, "Progress"). With neither, the jobs of its checks that
+ * go on: each is a step, or each stage of many.
  */
 data class ShownProgress(
     val source: Source,
@@ -127,19 +128,25 @@ data class ShownProgress(
     val leftAfter: String = "",
     /** One for each step of the list, when they are few enough. */
     val steps: List<TaskStatus> = emptyList(),
+    /** Of checks: how much of each step is done, in percent. */
+    val shares: List<Int> = emptyList(),
+    /** Where it stopped before its list was done. Its bar is gray, but the time of its checks is not old. */
+    val isStopped: Boolean = false,
 ) {
-    enum class Source { Tasks, Report, Both }
+    enum class Source { Tasks, Report, Both, Checks }
 
     /** Whether it says more than a text. The time left is one too, though it has no bar. */
     val hasNumbers: Boolean get() = total > 0 || percent != null || secondsLeft != null
 
     val hasBar: Boolean get() = steps.isNotEmpty() || percent != null
 
-    val hasReport: Boolean get() = source != Source.Tasks
-    val hasTasks: Boolean get() = source != Source.Report
+    val hasReport: Boolean get() = source == Source.Report || source == Source.Both
+    val hasTasks: Boolean get() = source == Source.Tasks || source == Source.Both
+    val isOfChecks: Boolean get() = source == Source.Checks
 
     /** The report's percentage and time left are as old as the report, also beside an old list. */
     val isShareOld: Boolean get() = isOld && source != Source.Both
+    val isLeftOld: Boolean get() = isShareOld && !isStopped
 
     /**
      * Its own figure says more than its steps do, so it has a bar over theirs. One that was counted
@@ -223,9 +230,68 @@ fun Session.isActiveNow(now: Instant): Boolean = when {
 fun Session.checksLeft(now: Instant): Long? =
     forge.flatMap { it.pulls }.filter { it.isOpen }.mapNotNull { it.checks?.secondsLeft(it.polledAt, now) }.maxOrNull()
 
-/** Null when neither its list of tasks nor a report says anything of now. */
+/** After longer than this without a poll nobody knows whether checks still go on. */
+private val CHECKS_KNOWN_FOR = Duration.ofMinutes(20)
+
+/**
+ * The checks that go on of its open pull requests, of its tags and of a branch without a pull request, with when
+ * they were polled. Not those of the default branch, which are not its own. Those of one commit count once.
+ */
+private fun Session.goingChecks(now: Instant): List<Pair<Checks, Instant?>> {
+    val commits = mutableSetOf<String>()
+    fun going(checks: Checks?, sha: String, polledAt: Instant?): Pair<Checks, Instant?>? {
+        if (checks == null || !checks.isRunning) return null
+        if (polledAt != null && Duration.between(polledAt, now) >= CHECKS_KNOWN_FOR) return null
+        return if (sha.isEmpty() || commits.add(sha)) checks to polledAt else null
+    }
+    return forge.flatMap { repo ->
+        repo.pulls.filter { it.isOpen }.mapNotNull { going(it.checks, it.headSha, it.polledAt) } +
+            repo.tags.mapNotNull { going(it.checks, it.sha, it.polledAt) } +
+            listOfNotNull(repo.commit?.takeUnless { it.isOnDefaultBranch }?.let { going(it.checks, it.sha, it.polledAt) })
+    }
+}
+
+/** How far those checks are. Null for one that stopped before its list was done, as that says more. */
+private fun Session.checksProgress(now: Instant): ShownProgress? {
+    if (state == SessionState.Ended) return null
+    // One at work gets here with no step of its list going on.
+    if (state != SessionState.Working && tasks.completed < tasks.size) return null
+    val going = goingChecks(now).ifEmpty { return null }
+    val done = going.sumOf { (checks, _) -> checks.passed.toLong() + checks.failed }
+    val total = going.sumOf { (checks, _) -> checks.counted }
+    val left = going.mapNotNull { (checks, polledAt) -> checks.secondsLeft(polledAt, now) }.maxOrNull()
+    val areAllKnown = going.none { (checks, _) -> checks.pieces.isEmpty() }
+    // Those of several commits in one order: done, running, queued.
+    val pieces = going.flatMap { (checks, _) -> checks.pieces }
+        .takeIf { areAllKnown && it.size <= MOST_DRAWN_STEPS }.orEmpty()
+        .map { statusOf(it) to it.share(now) }
+        .sortedBy { (status, _) -> CHECKS_ORDER.indexOf(status) }
+    return ShownProgress(
+        source = ShownProgress.Source.Checks,
+        percent = (done * 100 / total).toInt(),
+        done = done.toInt(),
+        total = total.toInt(),
+        secondsLeft = left,
+        // Other jobs may follow those that run.
+        isLeftAtLeast = left != null,
+        steps = pieces.map { it.first },
+        shares = pieces.map { it.second },
+    )
+}
+
+private val CHECKS_ORDER = listOf(TaskStatus.Completed, TaskStatus.Failed, TaskStatus.InProgress, TaskStatus.Pending)
+
+private fun statusOf(job: Checks.Job): TaskStatus = when (job.state) {
+    "passed" -> TaskStatus.Completed
+    "failed" -> TaskStatus.Failed
+    "running" -> TaskStatus.InProgress
+    else -> TaskStatus.Pending
+}
+
+/** Null when neither its list of tasks nor a report says anything of now, and no checks go on. */
 fun Session.shownProgress(now: Instant): ShownProgress? {
-    val shown = listOrReport(now)?.let { if (it.secondsLeft == null) it else it.copy(leftAfter = progress?.after.orEmpty()) } ?: return null
+    val shown = listOrReport(now)?.let { if (it.secondsLeft == null) it else it.copy(leftAfter = progress?.after.orEmpty()) }
+        ?: return checksProgress(now)
     // They also say more than that its own time is over.
     val hasOwn = (shown.secondsLeft ?: 0) > 0
     if (hasOwn || shown.isShareOld || shown.percent == 100 || state == SessionState.Ended) return shown
@@ -234,14 +300,21 @@ fun Session.shownProgress(now: Instant): ShownProgress? {
     return shown.copy(secondsLeft = left, isLeftAtLeast = true)
 }
 
+/** Where it stopped in its list, with the time left of its checks, which go on whatever it does. */
+fun Session.stoppedProgress(now: Instant): ShownProgress? {
+    if (!hasUnfinishedTasks(now)) return null
+    val left = checksLeft(now)
+    return shownTasks(null).copy(isOld = true, isStopped = true, secondsLeft = left, isLeftAtLeast = left != null)
+}
+
 /**
  * The bar over its list of tasks in its details: that of the lists while it works, and a gray one when it stopped
  * before the list was done. Null while a report shows, which has a bar of its own.
  */
 fun Session.tasksBar(now: Instant): ShownProgress? = when {
     reportToShow(now) != null -> null
-    hasUnfinishedTasks(now) -> shownTasks(null).copy(isOld = true)
-    else -> shownProgress(now)
+    // The checks are with the repositories, and the list is all done.
+    else -> stoppedProgress(now) ?: shownProgress(now)?.takeUnless { it.isOfChecks }
 }
 
 private fun Session.listOrReport(now: Instant): ShownProgress? {

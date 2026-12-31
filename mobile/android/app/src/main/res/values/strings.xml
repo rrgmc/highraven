@@ -511,6 +511,7 @@
     <string name="checks_running" tools:ignore="PluralsCandidate">%d running</string>
     <string name="checks_queued" tools:ignore="PluralsCandidate">%d queued</string>
     <string name="checks_skipped" tools:ignore="PluralsCandidate">%d skipped</string>
+    <string name="checks_progress" tools:ignore="PluralsCandidate">CI: %1$d of %2$d jobs done</string>
     <string name="checks_left">%s left</string>
     <string name="left_after">%1$s after %2$s</string>
     <string name="left_starts">The time left starts after %s.</string>
