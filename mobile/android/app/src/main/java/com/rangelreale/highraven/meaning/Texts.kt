@@ -344,12 +344,15 @@ object Texts {
     /** The same, with short ones in seconds: "20 s". */
     fun silence(seconds: Long): String = if (seconds < 2 * MINUTE) "$seconds s" else duration(seconds)
 
-    /** Until the checks, or the work that a session reported, end: "<1 min", "~3 min", "~1 h 5 min". */
-    fun checksLeft(seconds: Long): String =
-        if (seconds < MINUTE) "<1 min" else "~${duration(seconds + MINUTE - 1)}"
+    /** Until the checks, or the work that a session reported, end: "<1 min", "~3 min", "~1 h 5 min", or "overdue" from 0 down. */
+    fun checksLeft(seconds: Long): String = when {
+        seconds <= 0 -> "overdue"
+        seconds < MINUTE -> "<1 min"
+        else -> "~${duration(seconds + MINUTE - 1)}"
+    }
 
     /** The least that it takes, as more may follow: ">3 min". */
-    fun leastLeft(seconds: Long): String = ">${duration(seconds)}"
+    fun leastLeft(seconds: Long): String = if (seconds < MINUTE) checksLeft(seconds) else ">${duration(seconds)}"
 
     /** Of the work that follows a wait whose end nobody knows: "∞ + 3 min". */
     fun waitLeft(seconds: Long): String = "∞ + ${checksLeft(seconds).removePrefix("~")}"

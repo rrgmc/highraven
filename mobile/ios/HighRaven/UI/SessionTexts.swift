@@ -199,7 +199,7 @@ extension ShownProgress {
                 !leftAfter.isEmpty
                 ? Texts.waitLeft(seconds: $0)
                 : isLeftAtLeast ? Texts.leastLeft(seconds: $0) : Texts.checksLeft(seconds: $0)
-            return "\(left) left"
+            return leftOf(seconds: $0, left)
         }
     }
 
@@ -211,8 +211,9 @@ extension ShownProgress {
 
     var spokenLeft: String? {
         guard let secondsLeft else { return nil }
-        if isLeftAtLeast { return "at least \(Texts.duration(seconds: secondsLeft)) left" }
+        if isLeftAtLeast, secondsLeft >= 60 { return "at least \(Texts.duration(seconds: secondsLeft)) left" }
         let text = Texts.checksLeft(seconds: secondsLeft)
+        if secondsLeft <= 0 { return text }
         return text.hasPrefix("~") ? "about \(text.dropFirst()) left" : "less than a minute left"
     }
 }
@@ -238,6 +239,12 @@ extension SessionProgress {
     var lines: [String] {
         [("Goal", goal), ("Now", now), ("Next", next)].filter { !$0.1.isEmpty }.map { "\($0.0): \($0.1)" }
     }
+}
+
+/// "~30 min left" of these seconds in `text`, and only "overdue" when none are left.
+private func leftOf(seconds: Int, _ text: String? = nil) -> String {
+    let text = text ?? Texts.checksLeft(seconds: seconds)
+    return seconds <= 0 ? text : "\(text) left"
 }
 
 /// "~60%" is a guess.
@@ -322,7 +329,7 @@ extension PullsSummary {
             parts.append("\(checks.percentDone)% of the checks are done")
             if checks.failed > 0 { parts.append("\(checks.failed) failed") }
         }
-        if let secondsLeft { parts.append("\(Texts.checksLeft(seconds: secondsLeft)) left") }
+        if let secondsLeft { parts.append(leftOf(seconds: secondsLeft)) }
         parts += live.map(\.groupText) + waits.map(\.text) + tags.map(\.name) + over.map(\.groupText)
         return parts.joined(separator: ", ")
     }
@@ -339,7 +346,7 @@ extension Checks {
     }
 
     func leftText(polledAt: Instant?, now: Instant) -> String? {
-        secondsLeft(polledAt: polledAt, now: now).map { "\(Texts.checksLeft(seconds: $0)) left" }
+        secondsLeft(polledAt: polledAt, now: now).map { leftOf(seconds: $0) }
     }
 
     private var wrongOrGoingOn: [(Int, String)] { [(failed, "failed"), (running, "running"), (queued, "queued")] }

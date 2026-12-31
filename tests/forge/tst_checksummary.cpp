@@ -33,6 +33,7 @@ class CheckSummaryTest : public QObject
 private slots:
     void countsThem();
     void knowsTheTimeLeftOnlyWhenAllDo();
+    void saysWhenTheyAreOverdue();
     void saysOneStateForAll_data();
     void saysOneStateForAll();
     void listsTenFailingOnes();
@@ -57,11 +58,30 @@ void CheckSummaryTest::knowsTheTimeLeftOnlyWhenAllDo()
 {
     QVERIFY(!summaryOf(kChecks, {{u"build"_s, 120}}, kNow)->etaSeconds);
     const QList<ForgeCheck> one{kChecks.at(2)};
-    QVERIFY(!summaryOf(one, {{u"test (linux)"_s, 60}}, kNow)->etaSeconds); // overdue
     QCOMPARE(summaryOf(one, {{u"test (linux)"_s, 60}}, kNow - 10min)->etaSeconds, 60);
     ForgeCheck noStart = kChecks.at(2);
     noStart.startedAt = kNoTime;
-    QVERIFY(!summaryOf({noStart}, {{u"test (linux)"_s, 60}}, kNow)->etaSeconds);
+    const auto unknown = summaryOf({noStart}, {{u"test (linux)"_s, 60}}, kNow);
+    QVERIFY(!unknown->etaSeconds && !unknown->isOverdue);
+}
+
+void CheckSummaryTest::saysWhenTheyAreOverdue()
+{
+    // "test (linux)" has run for 2 minutes, and "build" for one.
+    const QList<ForgeCheck> one{kChecks.at(2)};
+    const auto late = summaryOf(one, {{u"test (linux)"_s, 60}}, kNow);
+    QVERIFY(late->isOverdue && !late->etaSeconds);
+    // Not for a little more than the last time.
+    const auto almost = summaryOf(one, {{u"test (linux)"_s, 61}}, kNow);
+    QVERIFY(!almost->isOverdue);
+    QCOMPARE(almost->etaSeconds, 1);
+    // While another one has time left, that is how long they take.
+    const auto other = summaryOf(kChecks, {{u"test (linux)"_s, 60}, {u"build"_s, 120}}, kNow);
+    QVERIFY(!other->isOverdue);
+    QCOMPARE(other->etaSeconds, 60);
+    // Nobody knows how long one takes that never passed.
+    const auto unknown = summaryOf(kChecks, {{u"test (linux)"_s, 60}}, kNow);
+    QVERIFY(!unknown->isOverdue && !unknown->etaSeconds);
 }
 
 void CheckSummaryTest::saysOneStateForAll_data()

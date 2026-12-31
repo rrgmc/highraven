@@ -229,6 +229,8 @@ QString silence(qint64 seconds)
 
 QString timeLeft(int seconds)
 {
+    if (seconds <= 0)
+        return tr("overdue");
     if (seconds < kMinute)
         return tr("<1 min");
     return u'~' + duration(seconds + kMinute - 1);
@@ -236,7 +238,7 @@ QString timeLeft(int seconds)
 
 QString leastLeft(int seconds)
 {
-    return u'>' + duration(seconds);
+    return seconds < kMinute ? timeLeft(seconds) : u'>' + duration(seconds);
 }
 
 QString waitLeft(int seconds)

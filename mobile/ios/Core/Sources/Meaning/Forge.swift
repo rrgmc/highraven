@@ -27,6 +27,8 @@ public struct Checks: Hashable, Sendable {
     public var failing: [Failing] = []
     /// From when they were polled. Nil when it is not known.
     public var etaSeconds: Int?
+    /// All that run took longer than the last time when they were polled.
+    public var isOverdue = false
 
     public init() {}
 
@@ -40,6 +42,7 @@ public struct Checks: Hashable, Sendable {
         skipped = json.count("skipped")
         failing = json.objects("failing").map { Failing(name: $0.text("name"), url: $0.text("url")) }
         etaSeconds = json.integerOrNil("eta_seconds") == nil ? nil : json.int("eta_seconds")
+        isOverdue = json.flag("overdue")
     }
 
     /// They go on, or have yet to start.
@@ -63,6 +66,7 @@ public struct Checks: Hashable, Sendable {
                 return json
             })
         if let etaSeconds { json["eta_seconds"] = .integer(etaSeconds) }
+        json.say("overdue", isOverdue)
         return json
     }
 }

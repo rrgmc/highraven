@@ -1,0 +1,1 @@
+- windows: the time left "<1 min" and "overdue" was built and tested only on macOS. Look at `tst_checksummary`, `tst_protocolcases`, `tst_viewcases` and `tst_sessionrows`.
