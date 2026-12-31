@@ -602,7 +602,7 @@ desktop        CPU ░░░░░░░░░░░░   4%   Memory ███�
 laptop         CPU █████████░░░  81%   Memory ███████████░  96%   now
 ```
 
-- **Each share is a chart of the last hour,** two lines high, from 0% to 100% with now at the right edge. Where the computer told nothing for over two minutes, the chart has a gap. The setting **Show as** has **History**, the default, and **Bars**, as drawn above, which shows only the newest reading in one line (`"view": "bars"`).
+- **Each share is a chart of the last hour,** two lines high, from 0% to 100% with now at the right edge. Where the computer told nothing for over two minutes, the chart has a gap. The setting **Show as** has **History**, the default, **Small history** with charts one line high (`"view": "small_history"`), and **Bars**, as drawn above, which shows only the newest reading, also in one line (`"view": "bars"`).
 - **The history** comes from the [collector](collector.md#computer-load) when the UI connects, and then grows with each reading.
 - **The colors are those of [the account usage](#account-usage):** blue, amber from 80%, red from 95%, and a bold percentage from 80%. A chart has the color of its newest reading.
 - **A computer that stopped sending** is dimmed after two minutes, with the age of its last reading. It may be off or asleep, or its watcher does not run or [no longer sends this](watcher.md#computer-load). It stays until the machine is removed or the collector restarts.

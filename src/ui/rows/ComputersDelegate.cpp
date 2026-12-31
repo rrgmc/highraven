@@ -21,7 +21,7 @@ constexpr int kPadding = 4;
 constexpr int kLeft = 10;
 constexpr int kIndent = 8;
 constexpr int kColumnGap = 2 * RowLine::kGap;
-constexpr int kChartLines = 2; // how high a chart is
+constexpr int kChartLines = 2; // how high a chart is that is not small
 constexpr int kMostChartWidth = 480;
 
 // By the height of the text, as heightOf() measures none.
@@ -127,14 +127,18 @@ ComputersDelegate::ComputersDelegate(const ComputersModel &model, QObject *paren
 // Else they would be too small to read. By the height of the text too.
 bool ComputersDelegate::hasCharts(int viewWidth, const RowStyle &style) const
 {
-    return m_view == ComputersView::History && viewWidth >= 20 * style.lineHeight();
+    return m_view != ComputersView::Bars && viewWidth >= 20 * style.lineHeight();
+}
+
+int ComputersDelegate::linesOfShares(int viewWidth, const RowStyle &style) const
+{
+    return m_view == ComputersView::History && hasCharts(viewWidth, style) ? kChartLines : 1;
 }
 
 int ComputersDelegate::heightOf(const QModelIndex &index, int viewWidth,
                                 const RowStyle &style) const
 {
-    const int lines =
-        (hasCharts(viewWidth, style) ? kChartLines : 1) + (isWide(viewWidth, style) ? 0 : 1);
+    const int lines = linesOfShares(viewWidth, style) + (isWide(viewWidth, style) ? 0 : 1);
     return m_model.at(index) ? 2 * kPadding + lines * style.lineHeight() : 0;
 }
 
@@ -149,7 +153,7 @@ RowDrawing ComputersDelegate::arrange(const QModelIndex &index, int width, int v
     drawing.isFaded = row->isOld;
     const int right = width - kLeft;
     const bool charts = hasCharts(viewWidth, style);
-    const int shares = (charts ? kChartLines : 1) * style.lineHeight();
+    const int shares = linesOfShares(viewWidth, style) * style.lineHeight();
     const int height = isWide(viewWidth, style) ? shares : style.lineHeight();
     // By all the rows, so that every one has the same columns.
     const Time now = currentTime();

@@ -1174,6 +1174,9 @@ struct Pictures {
             panel->show();
             take(*panel, name);
         }
+        panel->setSettings({{"view", "small_history"}});
+        panel->resize(760, 260);
+        take(*panel, "computers-small");
         panel->setSettings({{"view", "bars"}});
         panel->resize(760, 260);
         take(*panel, "computers-bars");

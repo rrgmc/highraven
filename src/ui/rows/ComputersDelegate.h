@@ -26,6 +26,7 @@ public:
 
 private:
     bool hasCharts(int viewWidth, const RowStyle &style) const;
+    int linesOfShares(int viewWidth, const RowStyle &style) const;
 
     const ComputersModel &m_model;
     ComputersView m_view = ComputersView::History;

@@ -23,11 +23,13 @@ ComputersSettingsDialog::ComputersSettingsDialog(const CollectorData &collector,
     m_view = new QComboBox(form());
     m_view->setObjectName(u"view"_s);
     m_view->setAttribute(Qt::WA_LayoutUsesWidgetRect);
-    m_view->addItem(tr("History"), int(ComputersView::History));
-    m_view->addItem(tr("Bars"), int(ComputersView::Bars));
+    for (const ComputersView view : kComputersViews)
+        m_view->addItem(nameOf(view), int(view));
     m_view->setCurrentIndex(m_view->findData(int(settings.view)));
     m_view->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-    m_view->setToolTip(tr("A chart of the last hour, or a bar with only the newest reading."));
+    m_view->setToolTip(
+        tr("A chart of the last hour, two lines or one line high, or a bar with only "
+           "the newest reading."));
     form()->addRow(tr("Show as"), m_view);
     addHint();
     addFilter(tr("Machine"), &SessionFilter::machine);

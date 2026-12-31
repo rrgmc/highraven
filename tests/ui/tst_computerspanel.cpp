@@ -190,6 +190,12 @@ private slots:
         QCOMPARE(partsOf(0, RowPart::Kind::Meter).size(), size_t(2));
         QVERIFY(view()->visualRect(model().index(0)).height() < withCharts);
         QCOMPARE(panel->settings().value("view"_L1).toString(), u"bars"_s);
+        // Small ones have a chart in a row as low as that of the bars.
+        const int withBars = view()->visualRect(model().index(0)).height();
+        panel->setSettings({{"view"_L1, "small_history"_L1}});
+        QCOMPARE(view()->visualRect(model().index(0)).height(), withBars);
+        QCOMPARE(partsOf(0, RowPart::Kind::Chart).size(), size_t(2));
+        QCOMPARE(panel->settings().value("view"_L1).toString(), u"small_history"_s);
         // The default is not written.
         panel->setSettings({{"view"_L1, "history"_L1}});
         QCOMPARE(view()->visualRect(model().index(0)).height(), withCharts);

@@ -487,6 +487,32 @@ QJsonObject UsageSettings::toJson() const
     return json;
 }
 
+QString toText(ComputersView view)
+{
+    switch (view) {
+    case ComputersView::SmallHistory:
+        return u"small_history"_s;
+    case ComputersView::Bars:
+        return u"bars"_s;
+    case ComputersView::History:
+        break;
+    }
+    return u"history"_s;
+}
+
+QString nameOf(ComputersView view)
+{
+    switch (view) {
+    case ComputersView::SmallHistory:
+        return tr("Small history");
+    case ComputersView::Bars:
+        return tr("Bars");
+    case ComputersView::History:
+        break;
+    }
+    return tr("History");
+}
+
 SessionFilter ComputersSettings::ofComputers(const SessionFilter &filter)
 {
     SessionFilter own;
@@ -501,8 +527,8 @@ ComputersSettings ComputersSettings::fromJson(const QJsonObject &json)
     settings.filter = ofComputers(SessionFilter::fromJson(json.value("filter"_L1).toObject()));
     settings.usesDashboardFilter = json.value("dashboard_filter"_L1).toBool(true);
     settings.filterFrom = json.value(kFilterFromKey).toString();
-    if (json.value("view"_L1) == "bars"_L1)
-        settings.view = ComputersView::Bars;
+    settings.view =
+        fromText(kComputersViews, json.value("view"_L1).toString()).value_or(settings.view);
     return settings;
 }
 
@@ -511,8 +537,7 @@ QJsonObject ComputersSettings::toJson() const
     QJsonObject json = stored;
     putFilter(json, filter, usesDashboardFilter);
     putUnless(json, kFilterFromKey, filterFrom, QString());
-    putUnless(json, "view"_L1, view == ComputersView::Bars ? "bars"_L1 : "history"_L1,
-              "history"_L1);
+    putUnless(json, "view"_L1, toText(view), toText(ComputersView::History));
     return json;
 }
 
