@@ -509,7 +509,8 @@ bool SessionQueues::isSuperfluous(const Queue &queue)
            std::any_of(queue.waiting.cbegin() + 1, queue.waiting.cend(),
                        [&first](const Waiting &waiting) {
                            return waiting.read.event.subagentId == first.subagentId &&
-                                  waiting.read.event.type != EventType::Details;
+                                  waiting.read.event.type != EventType::Details &&
+                                  !waiting.read.ownReports;
                        });
 }
 
@@ -624,10 +625,18 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
     }
     const bool isCommand =
         event.type == EventType::Summary || event.type == EventType::PullRequestLink;
-    const bool isDetails = event.type == EventType::Details;
+    const bool isDetails = event.type == EventType::Details || read.ownReports;
     if (isDetails && !m_cache.contains(work->key)) {
         end(work, true); // without a hook of the session nothing is known of it
         return;
+    }
+    if (read.ownReports) {
+        m_cache.find(work->key)->noteOwnReports(*read.ownReports);
+        m_cache.save(work->key);
+        if (!event.progress) {
+            end(work, true);
+            return;
+        }
     }
     addAccount(read, !isCommand && !isDetails && work->brokenOffAfter.isEmpty() &&
                          work->approvedAfter.isEmpty());
@@ -1336,6 +1345,10 @@ void SessionQueues::finish(const WorkPointer &work)
     Event &event = work->read.event;
     CachedSession *session = m_cache.find(work->key);
     bool safe = send(event, session);
+    if (read.ownReports && session) {
+        session->progressedByHand(*event.progress, QDateTime::currentDateTimeUtc());
+        m_cache.save(work->key);
+    }
     if (event.type == EventType::TurnEnd && session) {
         // A turn without a prompt can end while that of the skill is still to end.
         const bool ofReport = session->isOfReport(event);

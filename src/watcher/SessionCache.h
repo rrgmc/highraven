@@ -77,6 +77,9 @@ struct CachedSession {
         // the work can only wait.
         // It counts again when the agent puts it back, which does not say how often.
         int pausedSeconds = 0;
+        // Our mod sends them (docs/watcher.md, "The mod"). They go on with the next turn, and no
+        // agent has them on a list.
+        bool isOfMod = false;
         void pause();
         bool isKnown() const { return everySeconds > 0 || pausedSeconds > 0; }
         friend bool operator==(const Schedule &, const Schedule &) = default;
@@ -148,6 +151,8 @@ struct CachedSession {
     // The reports that go on with this event, after the agent had paused them. To be asked before
     // record(), which takes them up again.
     std::optional<ResumedReports> resumedBy(const AgentEvent &event) const;
+    // What our mod said of the reports that it sends, with one or without.
+    void noteOwnReports(const AgentEvent::OwnReports &reports);
     // Takes what an event says of the session. Keeps the last `maxPrompts` prompts.
     void record(const AgentEvent &event, int maxPrompts);
     // What was and what was not as it is known to be.

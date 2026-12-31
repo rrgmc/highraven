@@ -438,6 +438,15 @@ void CachedSession::summarizedByHand(const QDateTime &at)
 
 std::optional<ResumedReports> CachedSession::resumedBy(const AgentEvent &read) const
 {
+    if (progressSchedule.isOfMod && progressSchedule.pausedSeconds > 0 &&
+        read.event.type == EventType::TurnStart && !read.isForReport) {
+        const Time until = progressSchedule.until;
+        if (isSet(until) && until <= read.event.time)
+            return std::nullopt;
+        return ResumedReports{.areSummaries = false,
+                              .everySeconds = progressSchedule.pausedSeconds,
+                              .until = until};
+    }
     if (read.schedules == Report::None || !read.event.subagentId.isEmpty())
         return std::nullopt;
     const bool areSummaries = read.schedules == Report::Summary;
@@ -449,11 +458,26 @@ std::optional<ResumedReports> CachedSession::resumedBy(const AgentEvent &read) c
                           .until = schedule.until};
 }
 
+void CachedSession::noteOwnReports(const AgentEvent::OwnReports &reports)
+{
+    progressSchedule = {};
+    milestonesReadTo = -1; // it needs none: its reports come during a turn too
+    if (reports.ends || reports.everySeconds == 0)
+        return;
+    progressSchedule.everySeconds = reports.everySeconds;
+    progressSchedule.until = reports.until;
+    progressSchedule.isOfMod = true;
+    if (reports.isPaused)
+        progressSchedule.pause();
+}
+
 void CachedSession::noteSchedule(const AgentEvent &read)
 {
     const bool begins = read.event.type == EventType::TurnStart;
     if (begins)
         setsSchedule = false;
+    if (begins && !read.schedule && progressSchedule.isOfMod && resumedBy(read))
+        progressSchedule.everySeconds = std::exchange(progressSchedule.pausedSeconds, 0);
     if (read.schedule) {
         const std::chrono::seconds lasts(read.schedule->lastsSeconds);
         Schedule &schedule =
@@ -590,6 +614,8 @@ QJsonObject CachedSession::toJson() const
         QJsonObject its{{"every_seconds"_L1, schedule.everySeconds}};
         if (schedule.pausedSeconds > 0)
             its.insert("paused_seconds"_L1, schedule.pausedSeconds);
+        if (schedule.isOfMod)
+            its.insert("of_mod"_L1, true);
         put(its, "until"_L1, schedule.until);
         json.insert(key, its);
     };
@@ -709,7 +735,8 @@ CachedSession CachedSession::fromJson(const QJsonObject &json)
         const QJsonObject its = json.value(key).toObject();
         return Schedule{.everySeconds = its.value("every_seconds"_L1).toInt(),
                         .until = momentAt(its, "until"_L1),
-                        .pausedSeconds = its.value("paused_seconds"_L1).toInt()};
+                        .pausedSeconds = its.value("paused_seconds"_L1).toInt(),
+                        .isOfMod = its.value("of_mod"_L1).toBool()};
     };
     session.summarySchedule = scheduleAt("summary_schedule"_L1);
     session.progressSchedule = scheduleAt("progress_schedule"_L1);

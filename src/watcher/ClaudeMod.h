@@ -10,14 +10,16 @@ namespace highraven
 {
 
 // Our mod for Claude Code (docs/watcher.md, "The mod"): a plugin whose module runs inside each
-// session and tells, through the hook's program, whether the session works or waits. In the desktop
-// app it also adds a row to a menu, which opens the session in High Raven. Claude Code
+// session and tells, through the hook's program, whether the session works or waits. It also asks
+// the session at an interval how far it is, which shows nowhere in the chat. In the desktop app it
+// adds a row to a menu, which opens the session in High Raven. Claude Code
 // loads it by itself from a folder in the config folder's skills. The user chooses whether it is
 // there; without it everything works, and only takes longer to be seen.
 
 // The event that it hands over, which no hook of Claude Code's has.
 inline const QString kModState = QStringLiteral("HighRavenState");
 inline const QString kModDetails = QStringLiteral("HighRavenDetails");
+inline const QString kModProgress = QStringLiteral("HighRavenProgress");
 
 struct ClaudeModFile {
     QString path;

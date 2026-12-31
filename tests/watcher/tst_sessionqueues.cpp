@@ -60,6 +60,7 @@ private slots:
     void countsSubagents();
     void theEffortIsTheSessionsOwn();
     void theModsDetails();
+    void theModsReports();
     void findsWhereToOpenIt();
     void saysWhetherItIsInATerminal();
     void heartbeatsStayHere();
@@ -702,6 +703,53 @@ void SessionQueuesTest::theModsDetails()
     QVERIFY(m_fixture->sink.events[3].cache);
     QVERIFY(!m_fixture->sink.events[3].capabilities);
     QCOMPARE(m_handled.size(), 5);
+}
+
+void SessionQueuesTest::theModsReports()
+{
+    const auto report = [](bool isPaused) {
+        return QJsonObject{{"text"_L1, u"40% · 20m left · Tests"_s},
+                           {"every_seconds"_L1, 600},
+                           {"paused"_L1, isPaused}};
+    };
+    take(hook(1, kModProgress, report(false))); // of a session that no hook told of
+    QTRY_VERIFY(isDone());
+    QVERIFY(m_fixture->sink.events.isEmpty());
+    QVERIFY(!m_fixture->cache.find(u"claude:s1"_s));
+
+    // One comes while the turn goes on, and one that says that no other does for now.
+    take(hook(2, u"UserPromptSubmit"_s, {{"prompt"_L1, "Fix it"_L1}}));
+    take(hook(3, kModProgress, report(false)));
+    take(hook(4, u"Stop"_s));
+    take(hook(5, kModProgress, report(true)));
+    QTRY_VERIFY(isDone());
+    const auto &events = m_fixture->sink.events;
+    QCOMPARE(m_fixture->sink.types(), u"turn.start progress turn.end progress"_s);
+    QCOMPARE(events[1].progress->everySeconds, 600);
+    QCOMPARE(events[1].machine, u"laptop"_s);
+    QVERIFY(!events[2].resumes);
+    QCOMPARE(events[3].progress->everySeconds, 0);
+    const CachedSession *session = m_fixture->cache.find(u"claude:s1"_s);
+    QVERIFY(session->progressByHand.isValid()); // which holds back the automatic ones
+    QCOMPARE(session->progressSchedule.pausedSeconds, 600);
+
+    // They go on with the next turn, and once only.
+    take(hook(6, u"UserPromptSubmit"_s, {{"prompt"_L1, "Go on"_L1}}));
+    take(hook(7, u"Stop"_s));
+    take(hook(8, u"UserPromptSubmit"_s, {{"prompt"_L1, "And on"_L1}}));
+    QTRY_VERIFY(isDone());
+    const ResumedReports expected{.areSummaries = false, .everySeconds = 600};
+    QVERIFY(events[4].resumes && *events[4].resumes == expected);
+    QVERIFY(!events[6].resumes);
+
+    // After the end nothing goes on.
+    take(hook(9, kModProgress, report(true)));
+    take(hook(10, kModProgress, {{"ended"_L1, true}}));
+    take(hook(11, u"UserPromptSubmit"_s, {{"prompt"_L1, "More"_L1}}));
+    QTRY_VERIFY(isDone());
+    QCOMPARE(events.size(), 9);
+    QVERIFY(!events[8].resumes);
+    QVERIFY(!m_fixture->cache.find(u"claude:s1"_s)->progressSchedule.isKnown());
 }
 
 void SessionQueuesTest::heartbeatsStayHere()

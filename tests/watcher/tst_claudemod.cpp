@@ -7,6 +7,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QRegularExpression>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -59,8 +60,10 @@ void ClaudeModTest::comesAndGoes()
     QVERIFY(!installClaudeMod(m_folder->path(), m_setup).changed);
     for (const ClaudeModFile &file : claudeModFiles(m_folder->path(), m_setup)) {
         QCOMPARE(read(file.path), file.text);
-        QVERIFY(!file.text.contains('%'));
-        if (file.path.endsWith(".ts"_L1)) {
+        static const QRegularExpression mark(u"%[A-Z]+%"_s);
+        QVERIFY(!QString::fromUtf8(file.text).contains(mark));
+        if (file.path.endsWith("register.ts"_L1)) {
+            QVERIFY(file.text.contains(kModProgress.toUtf8()));
             QVERIFY(file.text.contains(kModState.toUtf8()));
             QVERIFY(file.text.contains(kModDetails.toUtf8()));
         }
