@@ -1,1 +1,0 @@
-- On Android and iOS, a session that stopped before its list was done has a gray bar with its count and the time left of its checks, as on the desktop, in layouts that show the progress without text.

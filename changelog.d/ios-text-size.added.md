@@ -1,1 +1,0 @@
-- iPhone and iPad app: **Collectors > Text size** sets a text size for High Raven alone, so that more fits on the screen when the system's text is large. By default the app follows the system's size, as before.
