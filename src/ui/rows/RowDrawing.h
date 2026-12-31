@@ -131,6 +131,9 @@ struct RowPart {
     int stepsHeight = 0; // of steps under a meter; 0 for steps alone
     int stepsGap = 0;    // between the two
     std::vector<std::pair<QColor, int>> segments;
+    // Of steps: how much of each is filled with `fill` from its left, from 0 to 1. Empty for none.
+    std::vector<qreal> fills;
+    QColor fill;
     QString toolTip;
     QUrl link;
 };

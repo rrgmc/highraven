@@ -84,8 +84,8 @@ public:
     // `9 merged`. The checks of tags and commits that run or failed are in the bar too.
     static void addPullsSummary(RowLine &line, const Session &session, Time now);
     static bool hasPullsSummary(const Session &session, Time now);
-    // The bars of checks that run move. Not while the collector does not answer: nobody knows then
-    // whether they still run.
+    // The bars of checks that run move, also where they are the progress of a session. Not while
+    // the collector does not answer: nobody knows then whether they still run.
     static void stopChecks(RowDrawing &drawing);
 
     // What stands beside a title.
@@ -205,7 +205,7 @@ public:
     };
     // Of the kind Steps. `done` is done, pale blue what goes on, red what failed, gray the rest.
     // All are gray in a list that may be out of date. With a share of its own they are under a bar
-    // of it.
+    // of it. Of checks, a job that runs is orange, as in their own bar, and filled as far as it is.
     static RowPart stepsBar(const ShownProgress &shown, bool isBusy, const StepsBarLook &look);
     // "~60%".
     static QString percent(int percent, bool isGuess);
@@ -221,9 +221,10 @@ public:
     // The same as a bar and a count, in gray, as nothing goes on. The checks of its pull requests
     // do, so it has the least time left by them.
     static std::optional<ShownProgress> unfinishedProgress(const Session &session, Time now);
-    // Only the least time left by those checks, for one that says nothing of how far it is.
-    static std::optional<ShownProgress> checksProgress(const Session &session, Time now);
     static QString checksLeftToolTip(std::chrono::seconds left);
+    // "CI: 4 of 7 jobs done", with a line for each job: how far the ones that run are, and at which
+    // step.
+    static QString goingChecksToolTip(const Session &session, const ShownProgress &shown, Time now);
     // In place of the line of its progress: "4/6" or "~60%". None when it has no number.
     static std::optional<Tag> progressTag(const Session &session, Time now);
     // "Updated 3 h ago": when the agent last changed its list. Empty when that is not known.

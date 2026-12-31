@@ -289,35 +289,6 @@ SessionDelegate::HeadColumns SessionDelegate::headColumns(const RowLine &line, b
     return columns;
 }
 
-void SessionDelegate::addChecksLeft(RowLine &line, const SessionRow &row,
-                                    const HeadColumns &columns, const RowStyle &style) const
-{
-    const SessionLook &look = m_model.look();
-    const Session &session = row.session->session;
-    const Time now = m_context.asOf();
-    if (sessionlines::progressInColumn(session, look, now))
-        return;
-    const auto left = SessionParts::checksProgress(session, now);
-    if (!left)
-        return;
-    // With the other numbers when it is no wider, and else to the same end.
-    const int width =
-        std::max(SessionParts::progressNumbersWidth(style, *left), columns.progressNumbers);
-    int needed = 0;
-    if (!look.isTitleBelow())
-        needed = headWidth(line, row, style);
-    else if (look.pills == SessionLook::Pills::Left)
-        needed = std::max(columns.pillsStart, statusWidth(line, session)) +
-                 FieldPills::width(columns.pills);
-    else
-        needed = statusWidth(line, session);
-    if (line.room() < needed + RowLine::kGap + width)
-        return;
-    RowLine place = line.takeEnd(width);
-    SessionParts::addProgressNumbers(place, *left, false,
-                                     SessionParts::checksLeftToolTip(*left->left));
-}
-
 int SessionDelegate::statusWidth(const RowLine &line, const Session &session) const
 {
     constexpr int kAnyWidth = 100000;
@@ -821,8 +792,6 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
                                        .isColumn = true,
                                        .isRing = isRing,
                                        .toolTip = unfinished ? unfinished->toolTip : QString()});
-        } else if (sessionlines::formOf(look, viewWidth).hasProgressColumn) {
-            addChecksLeft(line, row, shared, style);
         }
     } else if (!hasDetails) {
         columns.fitInto(line.room() / 2, isHigh);

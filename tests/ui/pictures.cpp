@@ -1619,7 +1619,7 @@ struct Pictures {
                                        .branches = SessionLook::Branches::Hidden,
                                        .context = SessionLook::Context::Hidden,
                                        .summary = false});
-        // One with neither a list nor a report has the time of its checks alone.
+        // One with neither a list nor a report has a piece for each job of its checks.
         const Session quiet = panels.data.find("claude:notes")->session;
         Session onlyChecks = quiet;
         PullStatus pull;
@@ -1628,10 +1628,23 @@ struct Pictures {
         pull.state = "open";
         Checks &checks = pull.checks.emplace();
         checks.state = "running";
-        checks.total = 9;
-        checks.passed = 4;
-        checks.running = 5;
+        checks.total = 7;
+        checks.passed = 3;
+        checks.failed = 1;
+        checks.running = 2;
+        checks.queued = 1;
         checks.etaSeconds = 36 * 60 + 30;
+        checks.jobs = {
+            {.name = "changes", .state = "passed"},
+            {.name = "format", .state = "passed"},
+            {.name = "docs", .state = "passed"},
+            {.name = "lint", .state = "failed"},
+            {.name = "windows",
+             .state = "running",
+             .startedAt = now - std::chrono::minutes(30),
+             .tookSeconds = 40 * 60},
+            {.name = "linux", .state = "running", .stepsDone = 6, .steps = 20, .step = "Build"},
+            {.name = "package", .state = "queued"}};
         pull.polledAt = now;
         RepoStatus &repo = onlyChecks.forge.emplaceBack();
         repo.repo = "github.com/example/tools";
