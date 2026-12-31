@@ -133,13 +133,14 @@ private struct CountsBoard: View {
                 .onGeometryChange(for: Double.self, of: { $0.size.width }) { width = $0 }
             }
         }
+        .task(id: settings.groupIcons) { if settings.groupIcons { await PillIcons.shared.read() } }
     }
 
     private static let margin = 16.0
 
     @ViewBuilder
     private func parts(of counts: SessionCounts) -> some View {
-        let boxes = CountBoxes(counts: counts, settings: settings, open: open)
+        let boxes = CountBoxes(counts: counts, settings: settings, looks: shown.state.data.looks ?? PillLooks(), open: open)
         ForEach(rows(of: counts), id: \.id) { row in
             Group {
                 switch row.kind {
@@ -191,12 +192,25 @@ private struct CountsBoard: View {
 private struct CountBoxes {
     let counts: SessionCounts
     let settings: SessionCountsSettings
+    let looks: PillLooks
     let open: (OpenGroup) -> Void
+
+    /// What stands before a name, where the settings ask for it and the group has one.
+    func mark(of row: SessionList.GroupRow) -> GroupMark? {
+        if !settings.groupIcons { return nil }
+        let field = row.value.isEmpty ? nil : PillField(row.level)
+        let id = row.icon.isEmpty ? field.map { looks.look(of: $0.rawValue, row.value).icon } ?? "" : row.icon
+        if let picture = PillIcons.shared.picture(looks.image(of: id)) { return .picture(picture) }
+        if let chosen = PillIcons.shared.icon(id) { return .chosen(chosen) }
+        guard let field, field.hasLogo(row.value) else { return nil }
+        return .logo(field.icon(of: row.value))
+    }
 
     func name(_ row: SessionList.GroupRow, lines: Int = 2) -> some View {
         button(row) {
             HStack(spacing: 8) {
                 Dot(Tint(row).mark)
+                if let mark = mark(of: row) { MarkPicture(mark: mark, row: row, size: 16) }
                 Text(row.label).font(.headline).atMost(lines).multilineTextAlignment(.leading)
                 Text("\(row.count)").font(.headline).foregroundStyle(.secondary)
             }
@@ -242,7 +256,7 @@ private struct CountBoxes {
         box(row, alignment: side) {
             VStack(alignment: settings.centered ? .center : .leading, spacing: 0) {
                 Text("\(row.count)").font(.title2.weight(.semibold)).fixedSize()
-                BoxName(text: row.label)
+                boxName(row)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
@@ -253,10 +267,17 @@ private struct CountBoxes {
         box(row, alignment: side) {
             HStack(spacing: 6) {
                 Text("\(row.count)").font(.subheadline.bold()).fixedSize()
-                BoxName(text: row.label)
+                boxName(row)
             }
             .padding(.horizontal, 10)
             .frame(minHeight: 40)
+        }
+    }
+
+    private func boxName(_ row: SessionList.GroupRow) -> some View {
+        HStack(spacing: 4) {
+            if let mark = mark(of: row) { MarkPicture(mark: mark, row: row, size: 12, tint: Tint(row)) }
+            BoxName(text: row.label)
         }
     }
 
@@ -289,6 +310,43 @@ private struct CountBoxes {
         .accessibilityLabel(row.spoken(group.fullName))
         .accessibilityHint("Shows its sessions")
         .accessibilityAction { open(group) }
+    }
+}
+
+private enum GroupMark {
+    /// An image from a file.
+    case picture(UIImage)
+    case chosen(PillIcons.Chosen)
+    /// The app's own drawing for an agent.
+    case logo(DrawnIcon)
+}
+
+/// The icon of a group. In a box, which has a `tint`, it has the color of the text.
+private struct MarkPicture: View {
+    let mark: GroupMark
+    let row: SessionList.GroupRow
+    let size: Double
+    var tint: Tint?
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        switch mark {
+        case .picture(let image): ImagePicture(image, size: size)
+        case .chosen(let chosen): IconPicture(chosen.drawn, chosen.icon.ownColor(on: ground).map(Color.init) ?? ink, size: size)
+        case .logo(let drawn): IconPicture(drawn, ink, size: size)
+        }
+    }
+
+    private var isDark: Bool { scheme == .dark }
+
+    private var ink: Color {
+        tint?.ink ?? PillField(row.level).map { Color($0.tint(isDark: isDark)) } ?? .secondary
+    }
+
+    private var ground: RGB {
+        let screen = RGB.screen(isDark: isDark)
+        guard let own = tint?.own else { return screen }
+        return screen.mixed(with: own, by: Tint.share(isDark: isDark))
     }
 }
 
@@ -343,12 +401,15 @@ private struct CountsTable: View {
     let width: Double
     // The names and the numbers are apart, so all lines have one height.
     @ScaledMetric(relativeTo: .headline) private var line = 40.0
-    @ScaledMetric(relativeTo: .caption2) private var heading = 30.0
+    @ScaledMetric(relativeTo: .caption2) private var forTwoLines = 30.0
+    @ScaledMetric(relativeTo: .caption) private var forIcon = 14.0
 
     var body: some View {
         let columns = boxes.counts.columns
         let forNames = min(width * 0.4, 220)
         let room = max(0, width - forNames - Self.gap)
+        let marks = columns.map(boxes.mark)
+        let heading = forTwoLines + (marks.contains { $0 != nil } ? forIcon : 0)
         let each = max(56, (room + Self.gap) / Double(max(1, columns.count)) - Self.gap)
         HStack(alignment: .top, spacing: Self.gap) {
             VStack(spacing: Self.gap) {
@@ -361,13 +422,17 @@ private struct CountsTable: View {
             ScrollView(.horizontal) {
                 VStack(spacing: Self.gap) {
                     HStack(spacing: Self.gap) {
-                        ForEach(columns, id: \.path) { column in
-                            Text(column.label)
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(2)
-                                .multilineTextAlignment(.center)
-                                .frame(width: each, height: heading, alignment: .bottom)
+                        ForEach(Array(zip(columns, marks)), id: \.0.path) { column, mark in
+                            // Beside the name it would take a good part of a narrow column.
+                            VStack(spacing: 2) {
+                                if let mark { MarkPicture(mark: mark, row: column, size: 12) }
+                                Text(column.label)
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(2)
+                                    .multilineTextAlignment(.center)
+                            }
+                            .frame(width: each, height: heading, alignment: .bottom)
                         }
                     }
                     // Each number says its column.
@@ -447,6 +512,8 @@ private struct EvenBoxes: Layout {
 /// ones that they have everywhere. Another group has one by its name, as a project has in the picture of a
 /// notification: always the same, on every device.
 private struct Tint {
+    /// Of a group whose color is no tone of the app.
+    let own: RGB?
     let mark: Color
     let fill: Color
     let ink: Color
@@ -459,11 +526,13 @@ private struct Tint {
                 row.value.isEmpty ? nil : RGB(text: ProjectSign.color(of: row.value))
             case .status, .attention: nil
             }
+        self.own = own
         if let own {
             let (white, black) = (RGB(0xFFFFFF), RGB(0))
             // These are dark enough for white letters, so a dark screen needs them lighter.
             mark = Color(light: Color(own), dark: Color(own.mixed(with: white, by: 0.35)))
-            fill = Color(light: Color(own).opacity(0.14), dark: Color(own).opacity(0.4))
+            fill = Color(
+                light: Color(own).opacity(Self.share(isDark: false)), dark: Color(own).opacity(Self.share(isDark: true)))
             ink = Color(
                 light: Color(own.mixed(with: black, by: 0.35)), dark: Color(own.mixed(with: white, by: 0.7)))
             return
@@ -477,4 +546,7 @@ private struct Tint {
             }
         (mark, fill, ink) = (tone.mark, tone.fill, tone.ink)
     }
+
+    /// How much of a box is its own color.
+    static func share(isDark: Bool) -> Double { isDark ? 0.4 : 0.14 }
 }
