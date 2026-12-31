@@ -1,0 +1,1 @@
+- On Android, the heading of a group by attention has the icon of its level, as on iOS and the desktop.

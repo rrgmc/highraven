@@ -1,0 +1,1 @@
+- On Android and iOS, the lists of sessions and the **Session counts** can show the icons of their groups: **Show the icons of the groups**, under **View** in the settings of a view.

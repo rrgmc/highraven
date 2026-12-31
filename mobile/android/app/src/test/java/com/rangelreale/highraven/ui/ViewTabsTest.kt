@@ -467,6 +467,33 @@ class ViewTabsTest {
         assertFalse(settings(0).heldLast)
     }
 
+    private fun leftOf(name: String) =
+        compose.onNodeWithText(name, useUnmergedTree = true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot.left
+
+    @Test
+    fun aHeadingHasTheIconOfItsPillWhenTheViewShowsThem() {
+        views = Views(listOf(flat("a", "All", SessionListSettings(group = listOf(GroupLevel.Project)))))
+        show()
+        val before = leftOf("shop")
+        openForm()
+        formTab("View").performClick()
+        row("Show the icons of the groups").performScrollTo().assertIsOff().performClick()
+        assertTrue(settings(0).groupIcons)
+        back()
+        assertTrue("$before", leftOf("shop") >= before + 16)
+    }
+
+    @Test
+    fun aLevelOfAttentionAlwaysHasItsIcon() {
+        views = Views(listOf(flat("a", "All", SessionListSettings(group = listOf(GroupLevel.Attention)))))
+        board = board.copy(data = board.data.copy(attention = sampleAttention))
+        show()
+        val withIcon = leftOf("Normal")
+        val levels = sampleAttention.levels.map { it.copy(icon = "") }
+        compose.runOnIdle { board = board.copy(data = board.data.copy(attention = sampleAttention.copy(levels = levels))) }
+        assertTrue("$withIcon", withIcon >= leftOf("Normal") + 16)
+    }
+
     private val layouts = SessionLayouts().added("mine", "Mine", SessionLook(summary = false))
 
     @Test

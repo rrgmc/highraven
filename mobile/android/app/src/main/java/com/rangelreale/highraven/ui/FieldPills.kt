@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rangelreale.highraven.R
@@ -60,6 +61,13 @@ internal enum class Field(
         "grok" -> R.drawable.ic_agent_grok
         else -> icon
     }
+
+    /** Whether [iconOf] is a drawing of that agent's own, and not the one of all others. */
+    fun hasLogo(name: String): Boolean = iconOf(name) != icon
+
+    /** For what is drawn in its color. */
+    val tint: Color
+        @Composable get() = lerp(color, MaterialTheme.colorScheme.onSurface, if (isSystemInDarkTheme()) 0.45f else 0.25f)
 
     /** "shop", or "Claude" */
     fun nameOf(name: String): String = when (this) {
@@ -114,19 +122,7 @@ internal fun FieldPill(
         horizontalArrangement = Arrangement.spacedBy(if (label.isEmpty()) 0.dp else 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // It grows with the text.
-        val size = Modifier.size(with(LocalDensity.current) { 12.sp.toDp() })
-        val tint = lerp(field.color, ink, if (isDark) 0.45f else 0.25f)
-        // Until the set is read, and for one that is not known here, the field's own.
-        val picture = LocalPillLooks.current.imageOf(look.icon)?.let(::pictureOf)
-        val chosen = iconLibrary(look.icon.isNotEmpty() && picture == null)?.find(look.icon)
-        if (picture != null) {
-            PillPicture(picture, size)
-        } else if (chosen != null) {
-            PillIcon(chosen, colorOf(chosen, tint, if (isPlain) surface else fill.compositeOver(surface)), size)
-        } else {
-            Icon(painterResource(field.iconOf(text)), contentDescription = null, size, tint = tint)
-        }
+        FieldIcon(field, text, look, 12.sp, if (isPlain) surface else fill.compositeOver(surface))
         // Without a name it is as high as the others.
         Text(
             label,
@@ -136,5 +132,21 @@ internal fun FieldPill(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+/** The icon of a pill alone, to show on the [ground]. It grows with the text, and says nothing by itself. */
+@Composable
+internal fun FieldIcon(field: Field, text: String, look: PillLook, size: TextUnit, ground: Color) {
+    val place = Modifier.size(with(LocalDensity.current) { size.toDp() })
+    // Until the set is read, and for one that is not known here, the field's own.
+    val picture = LocalPillLooks.current.imageOf(look.icon)?.let(::pictureOf)
+    val chosen = iconLibrary(look.icon.isNotEmpty() && picture == null)?.find(look.icon)
+    if (picture != null) {
+        PillPicture(picture, place)
+    } else if (chosen != null) {
+        PillIcon(chosen, colorOf(chosen, field.tint, ground), place)
+    } else {
+        Icon(painterResource(field.iconOf(text)), contentDescription = null, place, tint = field.tint)
     }
 }
