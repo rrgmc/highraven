@@ -142,8 +142,9 @@ Session asking(Time now)
     session.tokens = tokens(148000);
     session.times = {.worked = 65 * 60, .waiting = 4 * 60};
     addSummary(session, tr("The button is in its own row now, and all tests pass."), now - 5min);
-    addBranch(session, u"shop"_s, u"fix-login"_s, 123, checks(14, 0, 3), now).review =
-        u"approved"_s;
+    // None of its checks run: their jobs would show as its progress, whose numbers take the room of
+    // the column from the others.
+    addBranch(session, u"shop"_s, u"fix-login"_s, 123, checks(17), now).review = u"approved"_s;
     return session;
 }
 
