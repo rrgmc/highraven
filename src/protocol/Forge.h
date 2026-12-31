@@ -25,6 +25,28 @@ struct Checks {
         static Failing fromJson(const QJsonObject &json);
         bool operator==(const Failing &) const = default;
     };
+    // One of them that counts, or a stage of many, while they go on. What is below `state` is only
+    // of one that runs.
+    struct Job {
+        QString name;
+        QString state;     // as that of all
+        Time startedAt{};  // not set when it is not known
+        int tookSeconds{}; // the last time that it passed; 0 when it is not known
+        // Of a forge that tells its steps: how many are done, and the one that goes on. Those of a
+        // stage are its jobs.
+        int stepsDone{};
+        int steps{};
+        QString step = {};
+
+        bool isDone() const; // passed or failed
+        // How much of it is done, in percent: by the time that it took, or else by its steps. 0 for
+        // one that runs when neither is known.
+        int share(Time now) const;
+
+        QJsonObject toJson() const;
+        static Job fromJson(const QJsonObject &json);
+        bool operator==(const Job &) const = default;
+    };
 
     QString state; // "passed", "failed", "running" or "queued"
     int total = 0;
@@ -33,9 +55,20 @@ struct Checks {
     int running = 0;
     int queued = 0;
     int skipped = 0;
-    QList<Failing> failing;        // can be fewer than `failed`
+    QList<Failing> failing; // can be fewer than `failed`
+    // Without the skipped ones, in the order of a bar: done, running, queued. Empty once none goes
+    // on, and for more than kMostDrawnSteps.
+    QList<Job> jobs;
+    // In place of `jobs` when they are too many: those of GitLab, in the order of the pipeline.
+    QList<Job> stages;
     std::optional<int> etaSeconds; // when they were polled; only when it is known
     bool isOverdue = false;        // all that run took longer than usual when they were polled
+
+    int done() const { return passed + failed; }
+    int counted() const { return done() + running + queued; } // the skipped ones have no part
+    bool goOn() const { return running + queued > 0; }
+    // What a bar of them is made of. Empty when nobody said, as an older collector does not.
+    const QList<Job> &pieces() const { return jobs.isEmpty() ? stages : jobs; }
 
     // How long the ones that run still take, by what was known at `polledAt`. 0 when they are
     // overdue, which only a poll can tell: until the next one they are in their last second.

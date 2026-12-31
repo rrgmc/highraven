@@ -461,6 +461,8 @@ What was known before stays on the screen meanwhile. Token trouble is in [`GET /
 
 One GraphQL query per token per tick, with up to 20 items as aliases and the values as variables: per pull request `state`, `mergedAt`, `isDraft`, `title`, `headRefName`, `headRefOid`, `reviewDecision`, `mergeable`, `mergeQueueEntry { position }` and the head commit's `statusCheckRollup` with its `contexts`. Of more than 100 checks it reads the first 100, and counts and judges the rest by the `state` and `totalCount` that GitHub gives for all. A `NOT_FOUND` or `FORBIDDEN` on an alias is "no access" for that item alone. Enterprise servers answer at `https://<host>/api/graphql`.
 
+**The steps of a job** (`CheckRun.steps`) are asked for only while the checks go on, from the second poll on, and not in the lookup by branch nor while the quota is low. *Why:* a query for 20 pull requests cost 1 point of the 5,000 per hour without them, and 20 with them. A job lists its steps once it starts, and one or two more can follow at its end.
+
 **Only the newest run of a workflow counts.** GitHub lists the checks of every run on a commit, also of a failed one that a newer run replaced, such as after a label was added. Runs replace each other when their workflow, event, and branch or tag are the same (`checkSuite { branch workflowRun { runNumber event workflow } }`), so a tag's run and a branch's at one commit both count. A check without a run always counts: another app's, or one that the token may not read. Of more than 100 checks, the replaced ones past the first 100 still count.
 
 ### GitLab
@@ -470,6 +472,7 @@ REST, at most 5 items and 40 requests per call, with the project's path as one e
 - `merge_requests/:iid`, then its pipeline's jobs. A fork's pipeline is under its own project.
 - `merge_requests?source_branch=…` for the lookup by branch, `pipelines?sha=…` for a commit without one. A 404 from `repository/commits/:sha` is "not pushed".
 - When it was merged is its `merged_at`.
+- A job has no steps there, but a `stage`, which stands for its jobs where they are [too many for a bar](protocol.md#progress).
 - Review and mergeability come from `detailed_merge_status` and `has_conflicts`.
 - A failed job with `allow_failure` counts as passed. Manual jobs count as skipped.
 - A `created` job counts as skipped when its pipeline is `manual`: nothing runs there, and it waits for a manual job that nobody started. In any other pipeline it counts as queued.
@@ -482,8 +485,11 @@ Both forges give the same summary:
 
 ```json
 {"state": "running", "total": 12, "passed": 7, "failed": 1, "running": 3, "queued": 1, "skipped": 0,
- "failing": [{"name": "test (windows)", "url": "…"}], "eta_seconds": 180}
+ "failing": [{"name": "test (windows)", "url": "…"}], "eta_seconds": 180,
+ "jobs": [{"name": "build", "state": "running", "started_at": "…", "took_seconds": 600, "steps_done": 4, "steps": 9, "step": "Test"}]}
 ```
+
+`jobs`, or `stages` in its place, is for [the bar of a session that follows them](protocol.md#pull-requests-in-a-session).
 
 ### Notices
 

@@ -2,7 +2,11 @@
 
 #include "protocol/Json.h"
 
+#include <QSet>
+
 #include <algorithm>
+#include <array>
+#include <utility>
 
 namespace highraven
 {
@@ -14,6 +18,9 @@ namespace
 
 // Longer than any rest, and short enough to reckon with in milliseconds.
 constexpr qint64 kMaxRest = 1'000'000'000;
+// Checks that go on are polled every minute, or every 5 or 15 (docs/collector.md, "What is
+// polled"). After longer than this nobody knows whether they still do.
+constexpr auto kChecksKnownFor = std::chrono::minutes(20);
 
 qint64 restAt(const QJsonObject &json, QLatin1StringView key)
 {
@@ -145,6 +152,75 @@ std::optional<std::chrono::seconds> Session::checksLeft(Time now) const
     return longest;
 }
 
+QList<Session::GoingChecks> Session::goingChecks(Time now) const
+{
+    QList<GoingChecks> going;
+    QSet<QString> commits;
+    const auto add = [&](const std::optional<Checks> &checks, const QString &sha, Time polledAt) {
+        if (!checks || !checks->goOn() || (isSet(polledAt) && now - polledAt >= kChecksKnownFor))
+            return;
+        if (!sha.isEmpty()) {
+            if (commits.contains(sha))
+                return;
+            commits.insert(sha);
+        }
+        going.append({&*checks, polledAt});
+    };
+    for (const RepoStatus &repo : forge) {
+        for (const PullStatus &pull : repo.pulls) {
+            if (pull.isOpen())
+                add(pull.checks, pull.headSha, pull.polledAt);
+        }
+        for (const TagStatus &tag : repo.tags)
+            add(tag.checks, tag.sha, tag.polledAt);
+        if (repo.commit && !repo.commit->isOnDefaultBranch)
+            add(repo.commit->checks, repo.commit->sha, repo.commit->polledAt);
+    }
+    return going;
+}
+
+std::optional<ShownProgress> Session::checksProgress(Time now) const
+{
+    if (state == SessionState::Ended)
+        return std::nullopt;
+    // Where it stopped in its list says more. One at work gets here with no step of it going on.
+    if (state != SessionState::Working && completedTasks(tasks) < tasks.size())
+        return std::nullopt;
+    const QList<GoingChecks> going = goingChecks(now);
+    if (going.isEmpty())
+        return std::nullopt;
+    ShownProgress shown{.source = ShownProgress::Source::Checks};
+    QList<Checks::Job> pieces;
+    bool areAllKnown = true;
+    for (const auto &[checks, polledAt] : going) {
+        shown.done += checks->done();
+        shown.total += checks->counted();
+        shown.left = std::max(shown.left, checks->left(polledAt, now));
+        pieces += checks->pieces();
+        areAllKnown = areAllKnown && !checks->pieces().isEmpty();
+    }
+    shown.percent = percentOf(shown.done, shown.total);
+    shown.isLeftAtLeast = shown.left.has_value(); // other jobs may follow those that run
+    if (!areAllKnown || pieces.size() > kMostDrawnSteps)
+        return shown;
+    // Those of several commits in one order: done, running, queued.
+    const auto rank = [](const Checks::Job &job) {
+        return job.state == "passed"_L1    ? 0
+               : job.state == "failed"_L1  ? 1
+               : job.state == "running"_L1 ? 2
+                                           : 3;
+    };
+    std::ranges::stable_sort(pieces, {}, rank);
+    for (const Checks::Job &job : std::as_const(pieces)) {
+        using Status = Task::Status;
+        constexpr std::array statuses{Status::Completed, Status::Failed, Status::InProgress,
+                                      Status::Pending};
+        shown.steps.append(statuses.at(size_t(rank(job))));
+        shown.shares.append(job.share(now));
+    }
+    return shown;
+}
+
 ShownProgress Session::tasksProgress() const
 {
     ShownProgress shown;
@@ -165,7 +241,7 @@ std::optional<ShownProgress> Session::shownProgress(Time now) const
     const Task *step = state == SessionState::Working ? currentTask(tasks) : nullptr;
     const bool hasReport = hasReportToShow(now);
     if (!hasReport && !step)
-        return std::nullopt;
+        return checksProgress(now);
 
     // Work goes on after the checks as a rule, so theirs is the least that it takes.
     const auto withLeft = [this, now](ShownProgress shown) {

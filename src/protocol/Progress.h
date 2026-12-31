@@ -91,8 +91,9 @@ inline constexpr int kMostDrawnSteps = 12;
 
 // What a session's line of progress shows: its agent's own list of tasks while it works, what it
 // reported, or both together. The list knows its steps, and the report the share and the time left.
+// With neither, the jobs of its checks that go on: each is a step, or each stage of many.
 struct ShownProgress {
-    enum class Source { Tasks, Report, Both };
+    enum class Source { Tasks, Report, Both, Checks };
 
     Source source = Source::Tasks;
     std::optional<int> percent = {};
@@ -108,11 +109,13 @@ struct ShownProgress {
     bool isLeftAtLeast = false;                    // of the checks: more work may follow them
     QString leftAfter = {};                        // Progress::after, when `left` is of the report
     QList<Task::Status> steps = {}; // one for each step of the list, when they are few enough
+    QList<int> shares = {};         // of checks: how much of each step is done, in percent
 
     // The time that it should have taken is over, and it still goes on.
     bool isOverdue() const { return left == std::chrono::seconds(0); }
-    bool hasReport() const { return source != Source::Tasks; }
-    bool hasTasks() const { return source != Source::Report; }
+    bool hasReport() const { return source == Source::Report || source == Source::Both; }
+    bool hasTasks() const { return source == Source::Tasks || source == Source::Both; }
+    bool isOfChecks() const { return source == Source::Checks; }
     // The report's percentage and time left are as old as the report, also beside an old list.
     bool isShareOld() const { return isOld && source != Source::Both; }
     bool isStepOld() const { return isOld && !(source == Source::Both && isStepReported); }

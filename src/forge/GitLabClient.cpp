@@ -64,6 +64,7 @@ ForgeCheck checkOf(const QJsonObject &job, const QString &pipelineStatus)
     const QString status = job.value("status"_L1).toString();
     ForgeCheck check;
     check.name = cleanText(job.value("name"_L1).toString());
+    check.stage = cleanText(job.value("stage"_L1).toString());
     check.url = cleanUrl(job.value("web_url"_L1).toString());
     check.state = jobState(status, job.value("allow_failure"_L1).toBool(), pipelineStatus);
     check.startedAt = timeFromText(job.value("started_at"_L1).toString());

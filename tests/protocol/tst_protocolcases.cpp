@@ -125,11 +125,20 @@ private slots:
             for (const Task::Status step : shown->steps)
                 steps.append(toText(step));
         }
+        QJsonValue shares(QJsonValue::Undefined); // which leaves out the key
+        if (shown && !shown->shares.isEmpty()) {
+            QJsonArray each;
+            for (const int share : shown->shares)
+                each.append(share);
+            shares = each;
+        }
         COMPARE_WITH_CASE(
             shown ? QJsonValue(QJsonObject{
                         {"source"_L1, shown->source == Source::Both     ? u"both"_s
                                       : shown->source == Source::Report ? u"report"_s
+                                      : shown->source == Source::Checks ? u"checks"_s
                                                                         : u"tasks"_s},
+                        {"shares"_L1, shares},
                         {"percent"_L1, shown->percent ? QJsonValue(*shown->percent) : QJsonValue()},
                         {"guess"_L1, shown->isGuess},
                         {"done"_L1, shown->done},

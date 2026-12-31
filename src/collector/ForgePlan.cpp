@@ -72,11 +72,20 @@ private:
     void addPull(const ForgeTables::PullKey &key, const QString &name, int entry, Time waitSince,
                  Time stoppedAt, bool mayBePushed = false);
     // `since` is when it was last asked about.
-    void askPull(const ForgeTables::PullKey &key, const QString &name, int entry, Time since);
+    void askPull(const ForgeTables::PullKey &key, const QString &name, int entry, Time since,
+                 bool wantsSteps = false);
     std::chrono::milliseconds interval(int entry, bool isActive) const
     {
         return isActive && !m_low.contains(entry) ? std::chrono::milliseconds(kActive)
                                                   : std::chrono::milliseconds(kQuiet);
+    }
+
+    // The steps of its checks, while they go on and there is enough of the quota.
+    bool wantsStepsOf(const QString &repo, const QString &sha, int entry) const
+    {
+        const auto commit = m_tables.commits.constFind({repo, sha});
+        return commit != m_tables.commits.constEnd() && isActive(commit->checks) &&
+               !m_low.contains(entry);
     }
 
     const ForgeTables &m_tables;
@@ -163,6 +172,7 @@ void Planner::addCommit(const QString &repo, const QString &name, const QString 
     place.work.item.path = pathOf(name);
     place.work.item.wantsCommit = true;
     place.work.item.headSha = sha;
+    place.work.item.wantsSteps = wantsStepsOf(repo, sha, entry);
     m_places.try_emplace(place.work.key, place);
 }
 
@@ -170,9 +180,11 @@ void Planner::addPull(const ForgeTables::PullKey &key, const QString &name, int 
                       Time waitSince, Time stoppedAt, bool mayBePushed)
 {
     Time since{};
+    bool wantsSteps = false;
     if (const auto pull = m_tables.pulls.constFind(key); pull != m_tables.pulls.constEnd()) {
         const PullStatus &status = pull->status;
         since = status.polledAt;
+        wantsSteps = status.isOpen() && (isActive(status.checks) || status.mayGetChecks());
         // One that was merged or closed is left alone, unless a session waits on it since: it can
         // have been opened again.
         const bool isWaitedFor = isSet(waitSince) && status.isOpen();
@@ -185,10 +197,11 @@ void Planner::addPull(const ForgeTables::PullKey &key, const QString &name, int 
                              m_now))
             return;
     }
-    askPull(key, name, entry, since);
+    askPull(key, name, entry, since, wantsSteps && !m_low.contains(entry));
 }
 
-void Planner::askPull(const ForgeTables::PullKey &key, const QString &name, int entry, Time since)
+void Planner::askPull(const ForgeTables::PullKey &key, const QString &name, int entry, Time since,
+                      bool wantsSteps)
 {
     const QString id = u"%1#%2"_s.arg(key.first).arg(key.second);
     Place place;
@@ -196,6 +209,7 @@ void Planner::askPull(const ForgeTables::PullKey &key, const QString &name, int 
     place.work = {id, key.first, {}, since};
     place.work.item.path = pathOf(name);
     place.work.item.number = key.second;
+    place.work.item.wantsSteps = wantsSteps;
     m_places.try_emplace(id, place);
 }
 
@@ -228,6 +242,7 @@ void Planner::addLine(const ForgeSession::Line &line,
         if (!isKnown || isPushed ||
             isDue(commit->polledAt, interval(line.entry, isActive(commit->checks)), m_now)) {
             item.wantsCommit = true;
+            item.wantsSteps = wantsStepsOf(line.repo, line.headSha, line.entry);
             since = std::min(since, isKnown ? commit->polledAt : kNoTime);
         }
     } else if (own && isElsewhere(pull, line)) {
@@ -262,6 +277,7 @@ void Planner::addLine(const ForgeSession::Line &line,
         ForgeItem &other = known->second.work.item;
         other.wantsPull = other.wantsPull || item.wantsPull;
         other.wantsCommit = other.wantsCommit || item.wantsCommit;
+        other.wantsSteps = other.wantsSteps || item.wantsSteps;
         known->second.work.since = std::min(known->second.work.since, since);
     }
 }

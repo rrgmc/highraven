@@ -39,6 +39,7 @@ public:
         int runNumber = 0;
         QString event = QStringLiteral("pull_request");
         QString ref{}; // "refs/tags/v1.0.0", or empty for a branch that is gone
+        QList<QPair<QString, QString>> steps{}; // the name and status of each
     };
     struct Pull {
         QString title;
@@ -92,8 +93,8 @@ public:
 private:
     FakeReply answer(const FakeRequest &request);
     QJsonObject data(Call &call, QJsonArray &errors);
-    QJsonObject pullJson(const QString &path, int number) const;
-    QJsonValue rollup(const QList<Check> &checks) const;
+    QJsonObject pullJson(const QString &path, int number, bool withSteps = false) const;
+    QJsonValue rollup(const QList<Check> &checks, bool withSteps = false) const;
 
     QList<Call> m_calls;
 };

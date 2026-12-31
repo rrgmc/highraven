@@ -1,5 +1,5 @@
 {
-  "about": "What the line of progress of a session shows: its agent's own list of tasks, what it reported, or both together, or null for nothing. A report says the time left in `eta_seconds`, what the work waits for in `after`, which holds that time, and how often it comes in `every_seconds`. Without it, the checks of an open pull request say how long the work takes `at_least`. A time of 0 is overdue. `steps` are those that a bar draws one by one.",
+  "about": "What the line of progress of a session shows: its agent's own list of tasks, what it reported, or both together, or null for nothing. A report says the time left in `eta_seconds`, what the work waits for in `after`, which holds that time, and how often it comes in `every_seconds`. Without it, the checks of an open pull request say how long the work takes `at_least`. A time of 0 is overdue. `steps` are those that a bar draws one by one. With neither a list nor a report, the `source` is `checks`: the steps are the jobs that go on, and `shares` says how much of each is done, in percent. It is there only for them.",
   "cases": [
     {
       "name": "neither a list nor a report",
@@ -466,6 +466,117 @@
       "why": "All of it is done.",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "background", "my_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"done": 4, "total": 4, "eta_seconds": 600}, "progress_at": "2026-12-18T11:40:00.000Z"}},
       "expected": {"source": "report", "percent": 100, "guess": false, "done": 4, "total": 4, "step": "", "step_from": "report", "old": false, "left_s": null, "at_least": false, "left_after": "", "steps": null}
+    },
+    {
+      "name": "the jobs of the checks, without a list or a report",
+      "why": "One that runs is as far as its time says, or as its steps do when nobody knows how long it takes. Skipped ones have no part.",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "forge": [{"repo": "github.com/owner/project", "pulls": [{"url": "https://github.com/owner/project/pull/7", "number": 7, "state": "open", "checks": {"state": "running", "total": 6, "passed": 1, "failed": 1, "running": 2, "queued": 1, "skipped": 1, "jobs": [{"name": "lint", "state": "passed"}, {"name": "docs", "state": "failed"}, {"name": "windows", "state": "running", "started_at": "2026-12-18T11:50:00.000Z", "took_seconds": 1200, "steps_done": 2, "steps": 20, "step": "Build"}, {"name": "linux", "state": "running", "started_at": "2026-12-18T11:55:00.000Z", "steps_done": 11, "steps": 20, "step": "Test"}, {"name": "package", "state": "queued"}], "eta_seconds": 660}, "polled_at": "2026-12-18T11:59:00.000Z"}]}]}},
+      "expected": {"source": "checks", "percent": 40, "guess": false, "done": 2, "total": 5, "step": "", "step_from": "tasks", "old": false, "left_s": 600, "at_least": true, "left_after": "", "steps": ["completed", "failed", "in_progress", "in_progress", "pending"], "shares": [100, 100, 50, 55, 0]}
+    },
+    {
+      "name": "the jobs of a tag, once the list is all done",
+      "why": "Nobody knows how far the one that runs is.",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "tasks": [{"text": "Look", "status": "completed"}, {"text": "Tag", "status": "completed"}], "tasks_at": "2026-12-18T11:30:00.000Z", "forge": [{"repo": "github.com/owner/project", "tags": [{"name": "v1.0.0", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "checks": {"state": "running", "total": 2, "passed": 1, "running": 1, "jobs": [{"name": "lint", "state": "passed"}, {"name": "test", "state": "running"}]}, "polled_at": "2026-12-18T11:59:00.000Z"}]}]}},
+      "expected": {"source": "checks", "percent": 50, "guess": false, "done": 1, "total": 2, "step": "", "step_from": "tasks", "old": false, "left_s": null, "at_least": false, "left_after": "", "steps": ["completed", "in_progress"], "shares": [100, 0]}
+    },
+    {
+      "name": "no jobs for a session that stopped before its list was done",
+      "why": "How far its list came says more.",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "tasks": [{"text": "Look", "status": "completed"}, {"text": "Tag", "status": "pending"}], "tasks_at": "2026-12-18T11:30:00.000Z", "forge": [{"repo": "github.com/owner/project", "pulls": [{"url": "https://github.com/owner/project/pull/7", "number": 7, "state": "open", "checks": {"state": "running", "total": 2, "passed": 1, "running": 1, "jobs": [{"name": "lint", "state": "passed"}, {"name": "test", "state": "running"}]}, "polled_at": "2026-12-18T11:59:00.000Z"}]}]}},
+      "expected": null
+    },
+    {
+      "name": "a report goes before the jobs",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "progress": {"percent": 50}, "progress_at": "2026-12-18T11:40:00.000Z", "forge": [{"repo": "github.com/owner/project", "pulls": [{"url": "https://github.com/owner/project/pull/7", "number": 7, "state": "open", "checks": {"state": "running", "total": 2, "passed": 1, "running": 1, "jobs": [{"name": "lint", "state": "passed"}, {"name": "test", "state": "running"}]}, "polled_at": "2026-12-18T11:59:00.000Z"}]}]}},
+      "expected": {"source": "report", "percent": 50, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": null, "at_least": false, "left_after": "", "steps": null}
+    },
+    {
+      "name": "a job that takes longer than the last time",
+      "why": "It is full, and still goes on.",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "background", "forge": [{"repo": "github.com/owner/project", "pulls": [{"url": "https://github.com/owner/project/pull/7", "number": 7, "state": "open", "checks": {"state": "running", "total": 2, "passed": 1, "running": 1, "jobs": [{"name": "lint", "state": "passed"}, {"name": "test", "state": "running", "started_at": "2026-12-18T11:30:00.000Z", "took_seconds": 600}], "overdue": true}, "polled_at": "2026-12-18T11:59:00.000Z"}]}]}},
+      "expected": {"source": "checks", "percent": 50, "guess": false, "done": 1, "total": 2, "step": "", "step_from": "tasks", "old": false, "left_s": 0, "at_least": true, "left_after": "", "steps": ["completed", "in_progress"], "shares": [100, 100]}
+    },
+    {
+      "name": "a job that began later than now",
+      "why": "The clocks of two computers differ.",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "forge": [{"repo": "github.com/owner/project", "pulls": [{"url": "https://github.com/owner/project/pull/7", "number": 7, "state": "open", "checks": {"state": "running", "total": 2, "passed": 1, "running": 1, "jobs": [{"name": "lint", "state": "passed"}, {"name": "test", "state": "running", "started_at": "2026-12-18T12:01:00.000Z", "took_seconds": 600}]}, "polled_at": "2026-12-18T11:59:00.000Z"}]}]}},
+      "expected": {"source": "checks", "percent": 50, "guess": false, "done": 1, "total": 2, "step": "", "step_from": "tasks", "old": false, "left_s": null, "at_least": false, "left_after": "", "steps": ["completed", "in_progress"], "shares": [100, 0]}
+    },
+    {
+      "name": "too many jobs for a piece each",
+      "why": "An older collector does not name the jobs either.",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "forge": [{"repo": "github.com/owner/project", "pulls": [{"url": "https://github.com/owner/project/pull/7", "number": 7, "state": "open", "checks": {"state": "running", "total": 20, "passed": 14, "running": 3, "queued": 3}, "polled_at": "2026-12-18T11:59:00.000Z"}]}]}},
+      "expected": {"source": "checks", "percent": 70, "guess": false, "done": 14, "total": 20, "step": "", "step_from": "tasks", "old": false, "left_s": null, "at_least": false, "left_after": "", "steps": null}
+    },
+    {
+      "name": "the stages of many jobs",
+      "why": "One that goes on is as far as its jobs are done. The count is of the jobs.",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "forge": [{"repo": "github.com/owner/project", "pulls": [{"url": "https://github.com/owner/project/pull/7", "number": 7, "state": "open", "checks": {"state": "running", "total": 20, "passed": 10, "failed": 1, "running": 3, "queued": 6, "stages": [{"name": "build", "state": "passed"}, {"name": "test", "state": "running", "steps_done": 6, "steps": 9}, {"name": "deploy", "state": "queued"}]}, "polled_at": "2026-12-18T11:59:00.000Z"}]}]}},
+      "expected": {"source": "checks", "percent": 55, "guess": false, "done": 11, "total": 20, "step": "", "step_from": "tasks", "old": false, "left_s": null, "at_least": false, "left_after": "", "steps": ["completed", "in_progress", "pending"], "shares": [100, 66, 0]}
+    },
+    {
+      "name": "the jobs of two pull requests",
+      "why": "In one order, whatever they are of.",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "forge": [{"repo": "github.com/owner/project", "pulls": [{"url": "https://github.com/owner/project/pull/7", "number": 7, "state": "open", "checks": {"state": "running", "total": 2, "passed": 1, "running": 1, "jobs": [{"name": "lint", "state": "passed"}, {"name": "test", "state": "running"}]}, "polled_at": "2026-12-18T11:59:00.000Z"}, {"url": "https://github.com/owner/project/pull/8", "number": 8, "state": "open", "checks": {"state": "running", "total": 6, "passed": 1, "failed": 1, "running": 2, "queued": 1, "skipped": 1, "jobs": [{"name": "lint", "state": "passed"}, {"name": "docs", "state": "failed"}, {"name": "windows", "state": "running", "started_at": "2026-12-18T11:50:00.000Z", "took_seconds": 1200, "steps_done": 2, "steps": 20, "step": "Build"}, {"name": "linux", "state": "running", "started_at": "2026-12-18T11:55:00.000Z", "steps_done": 11, "steps": 20, "step": "Test"}, {"name": "package", "state": "queued"}], "eta_seconds": 660}, "polled_at": "2026-12-18T11:59:00.000Z"}]}]}},
+      "expected": {"source": "checks", "percent": 42, "guess": false, "done": 3, "total": 7, "step": "", "step_from": "tasks", "old": false, "left_s": 600, "at_least": true, "left_after": "", "steps": ["completed", "completed", "failed", "in_progress", "in_progress", "in_progress", "pending"], "shares": [100, 100, 100, 0, 50, 55, 0]}
+    },
+    {
+      "name": "too many jobs of two pull requests",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "forge": [{"repo": "github.com/owner/project", "pulls": [{"url": "https://github.com/owner/project/pull/7", "number": 7, "state": "open", "checks": {"state": "running", "total": 7, "passed": 6, "running": 1, "jobs": [{"name": "job 1", "state": "passed"}, {"name": "job 2", "state": "passed"}, {"name": "job 3", "state": "passed"}, {"name": "job 4", "state": "passed"}, {"name": "job 5", "state": "passed"}, {"name": "job 6", "state": "passed"}, {"name": "test", "state": "running"}]}, "polled_at": "2026-12-18T11:59:00.000Z"}, {"url": "https://github.com/owner/project/pull/8", "number": 8, "state": "open", "checks": {"state": "running", "total": 7, "passed": 6, "running": 1, "jobs": [{"name": "job 1", "state": "passed"}, {"name": "job 2", "state": "passed"}, {"name": "job 3", "state": "passed"}, {"name": "job 4", "state": "passed"}, {"name": "job 5", "state": "passed"}, {"name": "job 6", "state": "passed"}, {"name": "test", "state": "running"}]}, "polled_at": "2026-12-18T11:59:00.000Z"}]}]}},
+      "expected": {"source": "checks", "percent": 85, "guess": false, "done": 12, "total": 14, "step": "", "step_from": "tasks", "old": false, "left_s": null, "at_least": false, "left_after": "", "steps": null}
+    },
+    {
+      "name": "the jobs of one commit count once",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "forge": [{"repo": "github.com/owner/project", "pulls": [{"url": "https://github.com/owner/project/pull/7", "number": 7, "state": "open", "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "checks": {"state": "running", "total": 2, "passed": 1, "running": 1, "jobs": [{"name": "lint", "state": "passed"}, {"name": "test", "state": "running"}]}, "polled_at": "2026-12-18T11:59:00.000Z"}], "tags": [{"name": "v1.0.0", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "checks": {"state": "running", "total": 2, "passed": 1, "running": 1, "jobs": [{"name": "lint", "state": "passed"}, {"name": "test", "state": "running"}]}, "polled_at": "2026-12-18T11:59:00.000Z"}], "commit": {"sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "checks": {"state": "running", "total": 2, "passed": 1, "running": 1, "jobs": [{"name": "lint", "state": "passed"}, {"name": "test", "state": "running"}]}, "polled_at": "2026-12-18T11:59:00.000Z"}}]}},
+      "expected": {"source": "checks", "percent": 50, "guess": false, "done": 1, "total": 2, "step": "", "step_from": "tasks", "old": false, "left_s": null, "at_least": false, "left_after": "", "steps": ["completed", "in_progress"], "shares": [100, 0]}
+    },
+    {
+      "name": "the jobs of a branch without a pull request",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "forge": [{"repo": "github.com/owner/project", "commit": {"sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "checks": {"state": "running", "total": 2, "passed": 1, "running": 1, "jobs": [{"name": "lint", "state": "passed"}, {"name": "test", "state": "running"}]}, "polled_at": "2026-12-18T11:59:00.000Z"}}]}},
+      "expected": {"source": "checks", "percent": 50, "guess": false, "done": 1, "total": 2, "step": "", "step_from": "tasks", "old": false, "left_s": null, "at_least": false, "left_after": "", "steps": ["completed", "in_progress"], "shares": [100, 0]}
+    },
+    {
+      "name": "no jobs of the default branch",
+      "why": "They are the branch's, and not the session's.",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "forge": [{"repo": "github.com/owner/project", "commit": {"sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "default": true, "checks": {"state": "running", "total": 2, "passed": 1, "running": 1, "jobs": [{"name": "lint", "state": "passed"}, {"name": "test", "state": "running"}]}, "polled_at": "2026-12-18T11:59:00.000Z"}}]}},
+      "expected": null
+    },
+    {
+      "name": "no jobs of a merged pull request",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "forge": [{"repo": "github.com/owner/project", "pulls": [{"url": "https://github.com/owner/project/pull/7", "number": 7, "state": "merged", "checks": {"state": "running", "total": 2, "passed": 1, "running": 1, "jobs": [{"name": "lint", "state": "passed"}, {"name": "test", "state": "running"}]}, "polled_at": "2026-12-18T11:59:00.000Z"}]}]}},
+      "expected": null
+    },
+    {
+      "name": "no jobs once all are done",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "forge": [{"repo": "github.com/owner/project", "pulls": [{"url": "https://github.com/owner/project/pull/7", "number": 7, "state": "open", "checks": {"state": "passed", "total": 2, "passed": 2}, "polled_at": "2026-12-18T11:59:00.000Z"}]}]}},
+      "expected": null
+    },
+    {
+      "name": "jobs that only wait",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "forge": [{"repo": "github.com/owner/project", "pulls": [{"url": "https://github.com/owner/project/pull/7", "number": 7, "state": "open", "checks": {"state": "queued", "total": 2, "passed": 1, "queued": 1, "jobs": [{"name": "lint", "state": "passed"}, {"name": "test", "state": "queued"}]}, "polled_at": "2026-12-18T11:59:00.000Z"}]}]}},
+      "expected": {"source": "checks", "percent": 50, "guess": false, "done": 1, "total": 2, "step": "", "step_from": "tasks", "old": false, "left_s": null, "at_least": false, "left_after": "", "steps": ["completed", "pending"], "shares": [100, 0]}
+    },
+    {
+      "name": "no jobs once the session ended",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "ended", "forge": [{"repo": "github.com/owner/project", "pulls": [{"url": "https://github.com/owner/project/pull/7", "number": 7, "state": "open", "checks": {"state": "running", "total": 2, "passed": 1, "running": 1, "jobs": [{"name": "lint", "state": "passed"}, {"name": "test", "state": "running"}]}, "polled_at": "2026-12-18T11:59:00.000Z"}]}]}},
+      "expected": null
+    },
+    {
+      "name": "jobs that were polled 19 minutes ago",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "forge": [{"repo": "github.com/owner/project", "pulls": [{"url": "https://github.com/owner/project/pull/7", "number": 7, "state": "open", "checks": {"state": "running", "total": 2, "passed": 1, "running": 1, "jobs": [{"name": "lint", "state": "passed"}, {"name": "test", "state": "running"}]}, "polled_at": "2026-12-18T11:41:00.000Z"}]}]}},
+      "expected": {"source": "checks", "percent": 50, "guess": false, "done": 1, "total": 2, "step": "", "step_from": "tasks", "old": false, "left_s": null, "at_least": false, "left_after": "", "steps": ["completed", "in_progress"], "shares": [100, 0]}
+    },
+    {
+      "name": "no jobs that were polled 20 minutes ago",
+      "why": "Nobody knows whether they still run.",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "forge": [{"repo": "github.com/owner/project", "pulls": [{"url": "https://github.com/owner/project/pull/7", "number": 7, "state": "open", "checks": {"state": "running", "total": 2, "passed": 1, "running": 1, "jobs": [{"name": "lint", "state": "passed"}, {"name": "test", "state": "running"}]}, "polled_at": "2026-12-18T11:40:00.000Z"}]}]}},
+      "expected": null
+    },
+    {
+      "name": "the jobs of one at work with no step going on",
+      "why": "Its list does not show then.",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "tasks": [{"text": "Look", "status": "completed"}, {"text": "Tag", "status": "pending"}], "tasks_at": "2026-12-18T11:30:00.000Z", "forge": [{"repo": "github.com/owner/project", "pulls": [{"url": "https://github.com/owner/project/pull/7", "number": 7, "state": "open", "checks": {"state": "running", "total": 2, "passed": 1, "running": 1, "jobs": [{"name": "lint", "state": "passed"}, {"name": "test", "state": "running"}]}, "polled_at": "2026-12-18T11:59:00.000Z"}]}]}},
+      "expected": {"source": "checks", "percent": 50, "guess": false, "done": 1, "total": 2, "step": "", "step_from": "tasks", "old": false, "left_s": null, "at_least": false, "left_after": "", "steps": ["completed", "in_progress"], "shares": [100, 0]}
     }
   ]
 }

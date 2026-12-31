@@ -17,17 +17,22 @@ namespace
 using Outcome = ForgeAnswer::Outcome;
 using State = ForgeCheck::State;
 
+// %1 is "Steps" for those with the steps of each check, or nothing.
 constexpr auto kPullFragment =
-    "fragment Pull on PullRequest { number url title state mergedAt isDraft headRefName "
+    " fragment Pull%1 on PullRequest { number url title state mergedAt isDraft headRefName "
     "headRefOid isCrossRepository reviewDecision mergeable mergeQueueEntry { position } "
-    "commits(last: 1) { nodes { commit { statusCheckRollup { ...Rollup } } } } }"_L1;
+    "commits(last: 1) { nodes { commit { statusCheckRollup { ...Rollup%1 } } } } }"_L1;
 
 constexpr auto kRollupFragment =
-    "fragment Rollup on StatusCheckRollup { state contexts(first: 100) { totalCount nodes { "
+    " fragment Rollup%1 on StatusCheckRollup { state contexts(first: 100) { totalCount nodes { "
     "__typename "
-    "... on CheckRun { name status conclusion startedAt completedAt detailsUrl checkSuite { "
+    "... on CheckRun { name status conclusion startedAt completedAt detailsUrl%2 checkSuite { "
     "branch { prefix name } workflowRun { runNumber event workflow { id } } } } "
     "... on StatusContext { context state targetUrl createdAt } } } }"_L1;
+
+// Each item with them costs a point of the quota more. A job with more steps than these counts
+// those that are done only among these.
+constexpr auto kSteps = " steps(first: 100) { totalCount nodes { name status } }"_L1;
 
 QString aliasOf(qsizetype index)
 {
@@ -59,10 +64,13 @@ public:
     QByteArray toJson() const
     {
         QString text = u"query(%1) {%2 }"_s.arg(m_parameters.join(u", "_s), m_body);
-        if (m_usesPull)
-            text += u' ' + kPullFragment;
-        if (m_usesRollup)
-            text += u' ' + kRollupFragment;
+        for (const auto &[suffix, uses] :
+             {std::pair(QString(), m_plain), std::pair(u"Steps"_s, m_steps)}) {
+            if (uses.pull)
+                text += kPullFragment.arg(suffix);
+            if (uses.rollup)
+                text += kRollupFragment.arg(suffix, suffix.isEmpty() ? QString() : QString(kSteps));
+        }
         return QJsonDocument(QJsonObject{{"query"_L1, text}, {"variables"_L1, m_values}})
             .toJson(QJsonDocument::Compact);
     }
@@ -83,19 +91,21 @@ private:
         const QString owner = variable("o"_L1, "String"_L1, repository->first);
         const QString name = variable("n"_L1, "String"_L1, repository->second);
         m_body += u" %1: repository(owner: %2, name: %3) { id"_s.arg(aliasOf(index), owner, name);
+        const QString suffix = item.wantsSteps ? u"Steps"_s : QString();
+        Uses &own = item.wantsSteps ? m_steps : m_plain;
         if (item.number > 0) {
-            m_body += u" pullRequest(number: %1) { ...Pull }"_s.arg(
-                variable("p"_L1, "Int"_L1, item.number));
-            m_usesPull = m_usesRollup = true;
+            m_body += u" pullRequest(number: %1) { ...Pull%2 }"_s.arg(
+                variable("p"_L1, "Int"_L1, item.number), suffix);
+            own.pull = own.rollup = true;
         }
         if (item.wantsDefaultBranch)
             m_body += " defaultBranchRef { name }"_L1;
         if (item.wantsPull) {
-            // Several, since the forks' branches of the same name come too.
+            // Several, since the forks' branches of the same name come too. So without their steps.
             m_body += u" pullRequests(headRefName: %1, states: [OPEN, MERGED], first: 5, "
                       "orderBy: {field: UPDATED_AT, direction: DESC}) { nodes { ...Pull } }"_s.arg(
                           variable("b"_L1, "String"_L1, item.branch));
-            m_usesPull = m_usesRollup = true;
+            m_plain.pull = m_plain.rollup = true;
         }
         if (!item.tag.isEmpty()) {
             // An annotated tag is an object of its own, which names the commit.
@@ -103,13 +113,13 @@ private:
                       "... on Commit { statusCheckRollup { ...Rollup } } "
                       "... on Tag { target { oid ... on Commit { statusCheckRollup { ...Rollup } } "
                       "} } } }"_s.arg(variable("t"_L1, "String"_L1, "refs/tags/"_L1 + item.tag));
-            m_usesRollup = true;
+            m_plain.rollup = true;
         }
         if (item.wantsCommit) {
             m_body +=
-                u" object(oid: %1) { ... on Commit { statusCheckRollup { ...Rollup } } }"_s.arg(
-                    variable("s"_L1, "GitObjectID"_L1, item.headSha));
-            m_usesRollup = true;
+                u" object(oid: %1) { ... on Commit { statusCheckRollup { ...Rollup%2 } } }"_s.arg(
+                    variable("s"_L1, "GitObjectID"_L1, item.headSha), suffix);
+            own.rollup = true;
         }
         m_body += " }"_L1;
     }
@@ -117,8 +127,13 @@ private:
     QStringList m_parameters;
     QJsonObject m_values;
     QString m_body;
-    bool m_usesPull = false;
-    bool m_usesRollup = false;
+    // Which fragments it names: GitHub refuses one that is not used.
+    struct Uses {
+        bool pull = false;
+        bool rollup = false;
+    };
+    Uses m_plain;
+    Uses m_steps;
 };
 
 State runState(const QString &status, const QString &conclusion)
@@ -165,6 +180,21 @@ WorkflowRun workflowRunOf(const QJsonObject &check)
             number};
 }
 
+// How far a job is. GitHub names its steps once it starts, and can add some to clean up at its end.
+void readSteps(ForgeCheck &check, const QJsonObject &steps)
+{
+    check.steps = std::clamp(steps.value("totalCount"_L1).toInt(), 0, 10'000);
+    const QJsonArray nodes = steps.value("nodes"_L1).toArray();
+    for (const auto &node : nodes) {
+        const QString status = node["status"_L1].toString();
+        if (status == "COMPLETED"_L1)
+            ++check.stepsDone;
+        else if (status == "IN_PROGRESS"_L1 && check.step.isEmpty())
+            check.step = cleanText(node["name"_L1].toString());
+    }
+    check.stepsDone = std::min(check.stepsDone, check.steps);
+}
+
 // GitHub lists the checks of every run on the commit, also of those that a newer run replaced.
 // Only those of the newest are given.
 QList<ForgeCheck> checksOf(const QJsonObject &rollup)
@@ -189,6 +219,7 @@ QList<ForgeCheck> checksOf(const QJsonObject &rollup)
             check.state = runState(text("status"_L1), text("conclusion"_L1));
             check.startedAt = timeFromText(text("startedAt"_L1));
             check.completedAt = timeFromText(text("completedAt"_L1));
+            readSteps(check, json.value("steps"_L1).toObject());
         } else if (text("__typename"_L1) == "StatusContext"_L1) {
             check.name = cleanText(text("context"_L1));
             check.url = cleanUrl(text("targetUrl"_L1));

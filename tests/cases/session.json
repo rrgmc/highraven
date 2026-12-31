@@ -819,6 +819,11 @@
       "expected": {"tokens": {"cache_read": 5000000000}, "worked_seconds": 3000000000}
     },
     {
+      "name": "the jobs of checks that go on, and stages in place of many",
+      "input": {"session": {"id": "claude:s1", "forge": [{"repo": "github.com/example/shop", "pulls": [{"url": "https://github.com/example/shop/pull/4", "number": 4, "state": "open", "checks": {"state": "running", "passed": 1, "running": 1, "jobs": [{"name": "lint", "state": "passed"}, {"name": "test", "state": "running", "started_at": "2026-12-18T11:50:00.000Z", "took_seconds": 1200, "steps_done": 2, "steps": 20, "step": "Build"}]}}, {"url": "https://github.com/example/shop/pull/5", "number": 5, "state": "open", "checks": {"state": "running", "running": 20, "stages": [{"name": "test", "state": "running", "steps_done": -3, "steps": 20}]}}]}]}},
+      "expected": {"forge": [{"repo": "github.com/example/shop", "pulls": [{"url": "https://github.com/example/shop/pull/4", "number": 4, "state": "open", "checks": {"state": "running", "passed": 1, "running": 1, "jobs": [{"name": "lint", "state": "passed"}, {"name": "test", "state": "running", "started_at": "2026-12-18T11:50:00.000Z", "took_seconds": 1200, "steps_done": 2, "steps": 20, "step": "Build"}]}}, {"url": "https://github.com/example/shop/pull/5", "number": 5, "state": "open", "checks": {"state": "running", "running": 20, "stages": [{"name": "test", "state": "running", "steps": 20}]}}]}]}
+    },
+    {
       "name": "checks that end now are not those of an unknown end",
       "input": {
         "session": {
