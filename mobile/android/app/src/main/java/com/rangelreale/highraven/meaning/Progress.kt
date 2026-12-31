@@ -119,7 +119,7 @@ data class ShownProgress(
     val isOld: Boolean = false,
     /** When the step of the list began, or the report was made. */
     val since: Instant? = null,
-    /** [reportedLeft], or else [checksLeft]. */
+    /** [reportedLeft], or else [checksLeft]. 0 is overdue. */
     val secondsLeft: Long? = null,
     /** Of the checks: more work may follow them. */
     val isLeftAtLeast: Boolean = false,
@@ -180,23 +180,23 @@ fun Session.hasUnfinishedTasks(now: Instant): Boolean =
         (progressAt.orOldest() < tasksAt.orOldest() || reportToShow(now) == null)
 
 /**
- * How many seconds it may still need, by what it reported (docs/protocol.md, "Progress"). Null when
- * it did not say, when that time is over, or when the report says nothing of now.
+ * How many seconds it may still need, by what it reported (docs/protocol.md, "Progress"). 0 when
+ * that time is over and it still works. Null when it did not say, or when the report says nothing of now.
  */
 fun Session.reportedLeft(now: Instant): Long? {
     val eta = progress?.etaSeconds ?: 0
     val from = progressCountsFrom
     if (eta == 0 || progress?.percent == 100 || from == null) return null
-    val until = when (state) {
-        SessionState.Ended -> return null
-        // While nothing goes on, the work that is left stays as much as it was.
-        SessionState.Finished, SessionState.Idle, SessionState.NeedsInput, SessionState.Error -> minOf(stateSince ?: now, now)
-        else -> now
-    }
+    if (state == SessionState.Ended) return null
+    // While nothing goes on, the work that is left stays as much as it was.
+    val isStopped = state in setOf(SessionState.Finished, SessionState.Idle, SessionState.NeedsInput, SessionState.Error)
+    val until = if (isStopped) minOf(stateSince ?: now, now) else now
     if (isProgressOutdated(now)) return null
     // The work has not begun, and nobody knows when it will.
     if (progress?.after.orEmpty().isNotEmpty()) return eta.toLong()
-    return (eta - Duration.between(from, until).seconds.coerceAtLeast(0)).takeIf { it > 0 }
+    val left = eta - Duration.between(from, until).seconds.coerceAtLeast(0)
+    // Overdue is only what goes on, and is not all done by its count either.
+    return if (left > 0) left else if (isStopped || progress?.share == 100) null else 0
 }
 
 /** How long a session that only has a task of its own counts as active after its last event. */
@@ -213,20 +213,22 @@ fun Session.isActiveNow(now: Instant): Boolean = when {
     Duration.between(lastEventAt.orOldest(), now) <= ACTIVE_WITHIN -> true
     // It said not long ago how far it is, and that the rest waits for nothing.
     else -> progress != null && progress.percent != 100 && progress.after.isEmpty() && !isProgressOutdated(now) &&
-        (progressSchedule(now) != null || reportedLeft(now) != null)
+        (progressSchedule(now) != null || (reportedLeft(now) ?: 0) > 0)
 }
 
 /**
- * How many seconds the checks of its open pull requests still run, the longest of them. Null for
- * less than a minute.
+ * How many seconds the checks of its open pull requests still run, the longest of them. 0 when
+ * they are overdue.
  */
 fun Session.checksLeft(now: Instant): Long? =
-    forge.flatMap { it.pulls }.filter { it.isOpen }.mapNotNull { it.checks?.secondsLeft(it.polledAt, now) }.maxOrNull()?.takeIf { it >= 60 }
+    forge.flatMap { it.pulls }.filter { it.isOpen }.mapNotNull { it.checks?.secondsLeft(it.polledAt, now) }.maxOrNull()
 
 /** Null when neither its list of tasks nor a report says anything of now. */
 fun Session.shownProgress(now: Instant): ShownProgress? {
     val shown = listOrReport(now)?.let { if (it.secondsLeft == null) it else it.copy(leftAfter = progress?.after.orEmpty()) } ?: return null
-    if (shown.secondsLeft != null || shown.isShareOld || shown.percent == 100 || state == SessionState.Ended) return shown
+    // They also say more than that its own time is over.
+    val hasOwn = (shown.secondsLeft ?: 0) > 0
+    if (hasOwn || shown.isShareOld || shown.percent == 100 || state == SessionState.Ended) return shown
     // Work goes on after the checks as a rule, so theirs is the least that it takes.
     val left = checksLeft(now) ?: return shown
     return shown.copy(secondsLeft = left, isLeftAtLeast = true)

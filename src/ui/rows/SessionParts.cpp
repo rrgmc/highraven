@@ -511,7 +511,9 @@ struct CombinedChecks {
         checks->skipped += more->skipped;
         checks->failing += more->failing;
         checks->etaSeconds.reset();
-        if (const auto longest = std::max(left, leftBefore)) {
+        const auto longest = std::max(left, leftBefore);
+        checks->isOverdue = longest == std::chrono::seconds(0);
+        if (longest && !checks->isOverdue) {
             const auto since =
                 isSet(polledAt) ? std::chrono::duration_cast<std::chrono::seconds>(now - polledAt)
                                 : std::chrono::seconds(0);
@@ -1485,9 +1487,9 @@ void SessionParts::addStatus(RowLine &line, const Session &session, Time now, Ag
                             : session.surelyNeedsMe()
                                 ? line.solidBadge(texts::status(session), rowcolors::urgent,
                                                   isAlsoInWords ? Symbol::Circle : symbol)
-                                    // One before it has the same symbol.
-                                    : line.badge(texts::status(session), color,
-                                                 isAlsoInWords ? Symbol::Circle : symbol)) {
+                                // One before it has the same symbol.
+                                : line.badge(texts::status(session), color,
+                                             isAlsoInWords ? Symbol::Circle : symbol)) {
             part->isGuess = session.mayNeedInput() && !session.isLeftOut();
             part->isOutline = isAlone && part->isGuess; // broken, as a badge's is
             part->toolTip = toolTip;
@@ -1702,7 +1704,9 @@ QString reportToolTip(const Session &session, Time now)
                      .arg(SessionParts::percent(*progress.percent, progress.isGuess));
     if (const auto left = session.reportedLeft(now)) {
         const ShownProgress shown{.left = left, .leftAfter = progress.after};
-        lines << SessionParts::tr("Time left: %1").arg(SessionParts::timeLeft(shown));
+        lines << (shown.isOverdue()
+                      ? SessionParts::tr("Overdue: the time that it said is over.")
+                      : SessionParts::tr("Time left: %1").arg(SessionParts::timeLeft(shown)));
         if (!shown.leftAfter.isEmpty())
             lines << SessionParts::leftStarts(shown.leftAfter);
     }
@@ -1717,7 +1721,8 @@ QString said(const std::optional<ReportSchedule> &schedule, Time now, const QStr
     QStringList said;
     if (schedule && schedule->due) {
         const auto left = std::chrono::duration_cast<std::chrono::seconds>(*schedule->due - now);
-        said << (now >= *schedule->due ? isDue : comes.arg(texts::timeLeft(int(left.count()))));
+        said << (left <= std::chrono::seconds(0) ? isDue
+                                                 : comes.arg(texts::timeLeft(int(left.count()))));
     }
     if (schedule && schedule->ends)
         said << ends.arg(texts::moment(*schedule->ends, now));
@@ -2033,6 +2038,10 @@ std::optional<ShownProgress> SessionParts::checksProgress(const Session &session
 
 QString SessionParts::checksLeftToolTip(std::chrono::seconds left)
 {
+    if (left <= std::chrono::seconds(0))
+        return tr("Overdue: the checks of a pull request take longer than the last time.");
+    if (left < std::chrono::minutes(1))
+        return tr("Less than a minute left for the checks of a pull request that run now.");
     return tr("At least %1 left: the checks of a pull request still run.")
         .arg(texts::duration(left.count()));
 }

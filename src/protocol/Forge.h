@@ -35,9 +35,11 @@ struct Checks {
     int skipped = 0;
     QList<Failing> failing;        // can be fewer than `failed`
     std::optional<int> etaSeconds; // when they were polled; only when it is known
+    bool isOverdue = false;        // all that run took longer than usual when they were polled
 
-    // How long the ones that run still take, by what was known at `polledAt`. Nothing when that is
-    // not known, and below zero when they take longer.
+    // How long the ones that run still take, by what was known at `polledAt`. 0 when they are
+    // overdue, which only a poll can tell: until the next one they are in their last second.
+    // Nothing when it is not known, or when no poll came since they should have ended.
     std::optional<std::chrono::seconds> left(Time polledAt, Time now) const;
 
     QJsonObject toJson() const;

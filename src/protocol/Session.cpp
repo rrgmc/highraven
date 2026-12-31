@@ -125,7 +125,12 @@ std::optional<std::chrono::seconds> Session::reportedLeft(Time now) const
     const auto left =
         std::chrono::seconds(progress->etaSeconds) -
         std::chrono::duration_cast<std::chrono::seconds>(std::max(until, from) - from);
-    return left > std::chrono::seconds(0) ? std::optional(left) : std::nullopt;
+    if (left > std::chrono::seconds(0))
+        return left;
+    // Overdue is only what goes on, and is not all done by its count either.
+    const bool isAllDone =
+        !progress->percent && progress->total > 0 && progress->done == progress->total;
+    return isStopped || isAllDone ? std::nullopt : std::optional(std::chrono::seconds(0));
 }
 
 std::optional<std::chrono::seconds> Session::checksLeft(Time now) const
@@ -137,7 +142,7 @@ std::optional<std::chrono::seconds> Session::checksLeft(Time now) const
                 longest = std::max(longest, pull.checks->left(pull.polledAt, now));
         }
     }
-    return longest >= std::chrono::minutes(1) ? longest : std::nullopt;
+    return longest;
 }
 
 ShownProgress Session::tasksProgress() const
@@ -168,10 +173,14 @@ std::optional<ShownProgress> Session::shownProgress(Time now) const
             shown.left = reportedLeft(now);
         if (shown.left)
             shown.leftAfter = progress->after;
-        if (!shown.left && !shown.isShareOld() && shown.percent != 100 &&
+        // They also say more than that its own time is over.
+        const bool hasOwn = shown.left && !shown.isOverdue();
+        if (!hasOwn && !shown.isShareOld() && shown.percent != 100 &&
             state != SessionState::Ended) {
-            shown.left = checksLeft(now);
-            shown.isLeftAtLeast = shown.left.has_value();
+            if (const auto checks = checksLeft(now)) {
+                shown.left = checks;
+                shown.isLeftAtLeast = true;
+            }
         }
         return shown;
     };

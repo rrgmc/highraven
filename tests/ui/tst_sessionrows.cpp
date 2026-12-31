@@ -1596,8 +1596,24 @@ private slots:
         QVERIFY2(least->toolTip.endsWith(
                      "At least 28 min left: the checks of a pull request still run."),
                  qPrintable(least->toolTip));
+        // It stays in the last minute, and says when they take longer than the last time.
+        Checks &shownChecks = *session.forge.first().pulls.first().checks;
+        shownChecks.etaSeconds = 2 * 60 + 30;
+        // The pill of the pull request has the same words with another tooltip.
+        const auto says = [&](const QString &text, const QString &why) {
+            return std::ranges::any_of(parts(), [&](const RowPart &part) {
+                return part.text == text && part.toolTip.endsWith(why);
+            });
+        };
+        QVERIFY(says("<1 min",
+                     "Less than a minute left for the checks of a pull request that run now."));
+        shownChecks.etaSeconds.reset();
+        shownChecks.isOverdue = true;
+        const QString late =
+            "Overdue: the checks of a pull request take longer than the last time.";
+        QVERIFY(says("overdue", late));
         useLook(live->data(), {.progress = SessionLook::Progress::Hidden});
-        QVERIFY(!find("50%") && !find("~65%") && !find(">28 min"));
+        QVERIFY(!find("50%") && !find("~65%") && !says("overdue", late));
     }
 
     // The line of the progress without its text, and bars that use the whole line, each alone or

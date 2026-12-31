@@ -118,7 +118,7 @@ bool isActiveNow(const Session &session, Time now)
     const std::optional<Progress> &report = session.progress;
     return report && report->percent != 100 && report->after.isEmpty() &&
            !session.isProgressOutdated(now) &&
-           (session.progressSchedule(now) || session.reportedLeft(now));
+           (session.progressSchedule(now) || session.reportedLeft(now) > std::chrono::seconds(0));
 }
 
 bool dependsOnMe(const Session &session)
