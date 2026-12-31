@@ -705,11 +705,13 @@ The watchers send how busy their computers are, and the [Computers panel](design
 **`GET /load`** is `{"load": […]}`, the [newest of each computer](collector.md#computer-load) in the order of their names:
 
 ```jsonc
-{ "machine": "laptop", "cpu": 12, "memory": 61, "taken_at": "2026-12-27T10:30:00.000Z" }
+{ "machine": "laptop", "cpu": 12, "memory": 61, "taken_at": "2026-12-27T10:30:00.000Z",
+  "history": [ { "cpu": 9, "memory": 60, "taken_at": "2026-12-27T10:29:30.000Z" }, … ] }
 ```
 
+- **`history`** has the readings of the last hour, the oldest first and the newest one at the end. A collector from before it leaves it out.
 - **The UI's and the owner's token may read it.** [A viewer's](#a-viewers-token) may not, as no app for phones shows it.
-- **The stream** says `load` with the same data at each reading that comes, to the same ones. A viewer never gets it, so that it wakes no phone.
+- **The stream** says `load` with the same data at each reading that comes, to the same ones, but without `history`. Who follows it adds each reading to the history by itself. A viewer never gets it, so that it wakes no phone.
 - **One older than two minutes** is old (`src/protocol/MachineLoad.h`): four readings are missing then.
 
 ### Settings

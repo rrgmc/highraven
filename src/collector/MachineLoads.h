@@ -11,8 +11,9 @@
 namespace highraven
 {
 
-// How busy each computer is (docs/collector.md, "Computer load"): the newest reading of each, in
-// memory alone. After a restart each computer tells again within a minute.
+// How busy each computer is (docs/collector.md, "Computer load"): the newest reading of each and
+// those of the hour before it, in memory alone. After a restart each computer tells again within a
+// minute, and the hour begins anew.
 class MachineLoads : public QObject
 {
     Q_OBJECT
@@ -24,8 +25,10 @@ public:
 
     // From the machine with that ID, and the name that it is paired under.
     void take(MachineLoad load, qint64 machine, const QString &machineName);
-    // By name.
+    // By name, without their history.
     QList<MachineLoad> current() const;
+    // The same with it.
+    QList<MachineLoad> withHistory() const;
     // The machine was removed.
     void forget(qint64 machine);
 

@@ -225,10 +225,11 @@ The collector keeps [the readings](protocol.md#account-usage) that the watchers 
 
 ## Computer load
 
-The collector keeps [how busy each computer is](protocol.md#computer-load): the newest reading of each, in memory alone. There is no history, and no notice comes of it.
+The collector keeps [how busy each computer is](protocol.md#computer-load): the newest reading of each, and its readings of the last hour for the charts. They are in memory alone, and no notice comes of them.
 
 - **A computer that stops sending stays,** with the time of its last reading, so the panel can say how old it is. It goes when the machine is removed, or when the collector restarts.
-- **A computer that was paired again** has another ID and the same name. Its new reading takes the place of the old one once that is out of date, so two computers with one name both stay.
+- **The history** is of the hour before the newest reading, with at most 240 readings: a watcher sends 120 in that time. A restart empties it, and it fills again.
+- **A computer that was paired again** has another ID and the same name. Its new reading takes the place of the old one once that is out of date, so two computers with one name both stay. A new ID without a history takes over that of the old one.
 - **A secondary** gets the readings of its own computer, and of [others that report to it](one-app.md#a-secondary-for-other-computers), from their watchers. Nothing is copied from the primary.
 
 ## Activity

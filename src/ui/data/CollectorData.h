@@ -238,6 +238,8 @@ private:
     void loadAccounts();
     void loadUsage();
     void loadMachineLoads();
+    // Those that come without a history get the one that is known here, with the reading added.
+    QList<MachineLoad> withHistory(QList<MachineLoad> loads) const;
     void loadAttention();
     void loadNotices();
     // Which of them are over, by the sessions as they are now.

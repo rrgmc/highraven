@@ -1,5 +1,6 @@
 #include "protocol/MachineLoad.h"
 
+#include <QJsonArray>
 #include <QTest>
 
 using namespace highraven;
@@ -22,6 +23,43 @@ private slots:
         QCOMPARE(load.cpu, std::optional(0)); // nothing to do is not unknown
         QCOMPARE(load.memory, std::optional(61));
         QCOMPARE(load.toJson(), json);
+    }
+
+    void theHistoryGoesThroughJson()
+    {
+        const Time now = timeFromText(u"2026-12-27T10:30:00.000Z");
+        MachineLoad load{.cpu = 0, .machine = u"laptop"_s, .takenAt = now};
+        load.addToHistory({{.takenAt = now - 30s, .memory = 61}});
+        const QJsonObject json = load.toJson();
+        QCOMPARE(json.value("history"_L1).toArray(),
+                 (QJsonArray{
+                     QJsonObject{{"memory"_L1, 61}, {"taken_at"_L1, "2026-12-27T10:29:30.000Z"_L1}},
+                     QJsonObject{{"cpu"_L1, 0}, {"taken_at"_L1, "2026-12-27T10:30:00.000Z"_L1}}}));
+        QCOMPARE(MachineLoad::fromJson(json), load);
+    }
+
+    void theHistoryIsOfAnHour()
+    {
+        const Time now = timeFromText(u"2026-12-27T10:30:00.000Z");
+        MachineLoad load{.cpu = 9, .takenAt = now};
+        const LoadReading newest{.takenAt = now, .cpu = 9};
+        const LoadReading first{.takenAt = now - MachineLoad::kHistory, .cpu = 1};
+        load.addToHistory({{.takenAt = now - MachineLoad::kHistory - 1ms, .cpu = 2}, first});
+        QCOMPARE(load.history, (QList{first, newest}));
+        // The same one told again is there once.
+        load.addToHistory(load.history);
+        QCOMPARE(load.history, (QList{first, newest}));
+        // The clock was set back.
+        load.addToHistory({first, {.takenAt = now + 1min, .cpu = 3}});
+        QCOMPARE(load.history, (QList{first, newest}));
+        // However fast they come, there is a limit.
+        QList<LoadReading> many;
+        for (int i = 1000; i > 0; --i)
+            many.append({.takenAt = now - i * 1s, .cpu = 5});
+        load.addToHistory(many);
+        QCOMPARE(load.history.size(), MachineLoad::kMostInHistory);
+        QCOMPARE(load.history.last(), newest);
+        QCOMPARE(load.history.at(load.history.size() - 2), many.last());
     }
 
     // Only the percentages count of what is sent: whose they are and when is the collector's to

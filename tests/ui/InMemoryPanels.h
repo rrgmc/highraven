@@ -549,7 +549,7 @@ private:
         if (path == "/usage"_L1 && method == "GET")
             return ok({{"usage"_L1, toJsonArray(board.usage().current())}});
         if (path == "/load"_L1 && method == "GET")
-            return ok({{"load"_L1, toJsonArray(board.loads().current())}});
+            return ok({{"load"_L1, toJsonArray(board.loads().withHistory())}});
         if (path == "/attention"_L1 && method == "GET")
             return ok(board.attentionTable().choices().toJson());
         if (path == "/forges"_L1 && method == "GET")

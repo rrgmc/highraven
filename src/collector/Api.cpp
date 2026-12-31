@@ -1040,7 +1040,7 @@ HttpResponse Api::loadRoute(const HttpRequest &request, const Access &access)
 {
     return byMethod(
         request,
-        {{"GET", [&] { return json({{"load"_L1, toJsonArray(m_board.loads().current())}}); }},
+        {{"GET", [&] { return json({{"load"_L1, toJsonArray(m_board.loads().withHistory())}}); }},
          {"POST", [&] {
               QString error;
               const auto load = MachineLoad::checked(bodyOf(request), error);

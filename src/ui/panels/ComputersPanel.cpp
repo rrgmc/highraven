@@ -12,9 +12,11 @@ namespace highraven
 using namespace Qt::StringLiterals;
 
 ComputersPanel::ComputersPanel(const PanelServices &services, QWidget *parent)
-    : DataPanel(services, parent), m_model(new ComputersModel(services.data, this))
+    : DataPanel(services, parent),
+      m_model(new ComputersModel(services.data, this)),
+      m_delegate(new ComputersDelegate(*m_model, this))
 {
-    m_view = new RowListView(m_model, new ComputersDelegate(*m_model, this), this);
+    m_view = new RowListView(m_model, m_delegate, this);
     m_view->setObjectName(u"computersList"_s);
     m_view->setAccessibleName(tr("Computers"));
     setList(m_view);
@@ -27,16 +29,10 @@ ComputersPanel::ComputersPanel(const PanelServices &services, QWidget *parent)
 
 void ComputersPanel::setSettings(const QJsonObject &settings)
 {
-    m_settings = FilterSettings::fromJson(settings);
-    m_settings.filter = partOf(m_settings.filter);
+    m_settings = ComputersSettings::fromJson(settings);
+    m_delegate->setView(m_settings.view);
+    m_view->viewport()->update();
     takeFilter();
-}
-
-SessionFilter ComputersPanel::partOf(const SessionFilter &filter) const
-{
-    SessionFilter own;
-    own.machine = filter.machine;
-    return own;
 }
 
 void ComputersPanel::edit()

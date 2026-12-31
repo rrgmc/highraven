@@ -9,6 +9,7 @@
 
 #include <QAccessible>
 #include <QCheckBox>
+#include <QComboBox>
 #include <QDialogButtonBox>
 #include <QJsonArray>
 #include <QLabel>
@@ -76,6 +77,7 @@ private slots:
     // The color says nothing alone, as in the usage of the accounts.
     void oneThatIsNearlyFull()
     {
+        panel->setSettings({{"view"_L1, "bars"_L1}});
         show({computer(u"a"_s, 79, 80), computer(u"b"_s, 95, 0)});
         const auto check = [this](int row, int at, int share, const QColor &color, Look look) {
             const std::vector<RowPart> bars = partsOf(row, RowPart::Kind::Meter);
@@ -112,6 +114,7 @@ private slots:
     // Nothing that is not known looks like a number.
     void whatIsNotKnown()
     {
+        panel->setSettings({{"view"_L1, "bars"_L1}});
         MachineLoad half = computer(u"laptop"_s, 0, 61);
         half.cpu.reset();
         show({half});
@@ -121,6 +124,76 @@ private slots:
         // Where the word has no room, it is not cut.
         const std::vector<RowPart> narrow = drawingOf(0, 200).parts;
         QVERIFY(std::ranges::find(narrow, u"?"_s, &RowPart::text) != narrow.end());
+    }
+
+    // Each share over the last hour, up to now at the right edge.
+    void theHistory()
+    {
+        const Time now = currentTime();
+        MachineLoad load = computer(u"laptop"_s, 96, 50);
+        load.addToHistory({{.takenAt = now - 1h, .cpu = 0, .memory = 10},
+                           {.takenAt = now - 59min, .cpu = 20, .memory = 20},
+                           // It told nothing for a while, and then not of the processor.
+                           {.takenAt = now - 30min, .cpu = 40, .memory = 30},
+                           {.takenAt = now - 29min, .memory = 40},
+                           {.takenAt = now - 28min, .cpu = 60, .memory = 50}});
+        show({load});
+        const std::vector<RowPart> charts = partsOf(0, RowPart::Kind::Chart);
+        QCOMPARE(charts.size(), size_t(2));
+        QCOMPARE(partsOf(0, RowPart::Kind::Meter).size(), size_t(0));
+        QCOMPARE(charts[0].color, rowcolors::bad);
+        QCOMPARE(charts[1].color, rowcolors::busy);
+        const auto sizes = [](const RowPart &chart) {
+            QList<qsizetype> all;
+            for (const std::vector<QPointF> &run : chart.runs)
+                all << qsizetype(run.size());
+            return all;
+        };
+        QCOMPARE(sizes(charts[0]), (QList<qsizetype>{2, 1, 1, 1}));
+        QCOMPARE(sizes(charts[1]), (QList<qsizetype>{2, 3, 1}));
+        QCOMPARE(charts[0].runs.front().front(), QPointF(0, 0));
+        QCOMPARE(charts[0].runs.back().back(), QPointF(1, 0.96));
+        QVERIFY(drawingOf(0).parts.front().toolTip.contains("last hour"_L1));
+        // With time it goes to the left, and out.
+        VirtualTime::get().advance(30min);
+        QCOMPARE(partsOf(0, RowPart::Kind::Chart)[0].runs.front().front(), QPointF(0, 0.4));
+        VirtualTime::get().advance(31min);
+        QCOMPARE(sizes(partsOf(0, RowPart::Kind::Chart)[0]), QList<qsizetype>());
+    }
+
+    // As readings come in, over the connection.
+    void theHistoryGrows()
+    {
+        live->board().loads().take({.cpu = 7, .memory = 61}, 1, u"laptop"_s);
+        VirtualTime::get().advance(30s);
+        live->setTime(currentTime());
+        live->board().loads().take({.cpu = 8, .memory = 61}, 1, u"laptop"_s);
+        QCOMPARE(live->data().machineLoads().first().history.size(), 2);
+    }
+
+    // The rows are as high with both, and a very narrow panel has no charts.
+    void historyOrBars()
+    {
+        show({computer(u"laptop"_s, 7, 61)});
+        const int withCharts = view()->visualRect(model().index(0)).height();
+        QCOMPARE(partsOf(0, RowPart::Kind::Chart).size(), size_t(2));
+        for (const int width : {1600, 900, 600, 500, 420, 340, 300, 240, 200}) {
+            const RowDrawing drawing = drawingOf(0, width);
+            for (const RowPart &part : drawing.parts) {
+                QVERIFY(part.rect.top() >= 0 && part.rect.bottom() < drawing.height);
+                QVERIFY(part.rect.left() >= 0 && part.rect.right() < width);
+            }
+        }
+        QCOMPARE(partsOf(0, RowPart::Kind::Chart, 200).size(), size_t(0));
+        panel->setSettings({{"view"_L1, "bars"_L1}});
+        QCOMPARE(partsOf(0, RowPart::Kind::Chart).size(), size_t(0));
+        QCOMPARE(partsOf(0, RowPart::Kind::Meter).size(), size_t(2));
+        QVERIFY(view()->visualRect(model().index(0)).height() == withCharts);
+        QCOMPARE(panel->settings().value("view"_L1).toString(), u"bars"_s);
+        // The default is not written.
+        panel->setSettings({{"view"_L1, "history"_L1}});
+        QCOMPARE(view()->visualRect(model().index(0)).height(), withCharts);
+        QVERIFY(!panel->settings().contains("view"_L1));
     }
 
     // Two computers with one name are two lines.
@@ -135,6 +208,7 @@ private slots:
     // the panel, and the numbers and the age are always there.
     void narrow()
     {
+        panel->setSettings({{"view"_L1, "bars"_L1}});
         show({computer(u"a computer with quite a long name"_s, 100, 100),
               computer(u"laptop"_s, 7, 61)});
         int height = 0;
@@ -214,6 +288,9 @@ private slots:
             QCOMPARE(chips.size(), 2);
             chips.last()->setChoice(ValueChip::Choice::Only);
             dialog->findChild<QCheckBox *>(u"usesDashboardFilter"_s)->setChecked(false);
+            auto *view = dialog->findChild<QComboBox *>(u"view"_s);
+            QCOMPARE(view->currentText(), u"History"_s);
+            view->setCurrentIndex(view->findText(u"Bars"_s));
             dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->click();
         });
         panel->edit();
@@ -221,6 +298,7 @@ private slots:
         QCOMPARE(names(), QStringList{u"laptop"_s});
         QCOMPARE(panel->settings(),
                  (QJsonObject{{"later"_L1, 1},
+                              {"view"_L1, "bars"_L1},
                               {"filter"_L1,
                                QJsonObject{{"machine"_L1,
                                             QJsonObject{{"include"_L1, QJsonArray{"laptop"_L1}}}}}},
