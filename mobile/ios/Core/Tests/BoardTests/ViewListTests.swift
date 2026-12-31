@@ -164,6 +164,20 @@ import Testing
         #expect(loaded().board == BoardChoice())
     }
 
+    @Test func theTextSizeFollowsTheSystemUntilOneIsChosen() throws {
+        #expect(loaded().textSize == nil)
+        for size in TextSize.allCases {
+            #expect(loaded().change(textSize: size))
+            #expect(loaded().textSize == size)
+        }
+        loaded().change(board: onBoard)
+        #expect(loaded().textSize == .percent160, "another choice leaves it")
+        loaded().change(textSize: nil)
+        #expect(loaded().textSize == nil && loaded().board == onBoard)
+        try write(#"{"text_percent": 5}"#)
+        #expect(loaded().textSize == nil, "a size that is not known")
+    }
+
     @Test func aChangeThatCannotBeWrittenLastsUntilTheEnd() throws {
         try write("no folder")
         let settings = loaded(file.appending(path: "settings.json"))

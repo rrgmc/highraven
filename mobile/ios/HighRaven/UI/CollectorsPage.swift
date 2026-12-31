@@ -10,6 +10,9 @@ struct CollectorsPage: View {
     /// What the system says of the notifications. Nil until it has.
     var permission: NoticePermission?
     var notices: () -> Void = {}
+    /// Nil is the system's.
+    var textSize: TextSize?
+    var setTextSize: (TextSize?) -> Void = { _ in }
     /// What the line of the updates says.
     var updates = ""
     var openUpdates: () -> Void = {}
@@ -31,6 +34,7 @@ struct CollectorsPage: View {
             Section {
                 MoreLine("Notifications", about: permission?.words ?? "", action: notices)
                 MoreLine("Session layouts", about: "How the sessions look in your views", action: layouts)
+                TextSizePicker(size: textSize, set: setTextSize)
             }
             Section {
                 MoreLine("Updates", about: updates, action: openUpdates)

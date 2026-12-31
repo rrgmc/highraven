@@ -13,6 +13,9 @@ public final class AppSettings {
     /// user ends a pause.
     public private(set) var pausedSince: Instant?
 
+    /// Nil follows the system.
+    public private(set) var textSize: TextSize?
+
     @ObservationIgnored private let file: URL
     /// As it was read. What only a newer version knows of it is written back.
     @ObservationIgnored private var stored: JSONObject = [:]
@@ -26,6 +29,7 @@ public final class AppSettings {
         if case .text(let text) = StoredText(file) { stored = jsonObject(of: text) ?? [:] }
         board = BoardChoice(json: stored.object("board"))
         pausedSince = stored.time("paused_since")
+        textSize = TextSize(rawValue: stored.integer("text_percent"))
     }
 
     /// False when it could not be written: it stays for as long as the app runs.
@@ -43,6 +47,14 @@ public final class AppSettings {
     public func change(pausedSince since: Instant?) -> Bool {
         pausedSince = since
         stored["paused_since"] = since.map { .text($0.text) }
+        return write()
+    }
+
+    /// The same.
+    @discardableResult
+    public func change(textSize size: TextSize?) -> Bool {
+        textSize = size
+        stored["text_percent"] = size.map { .integer($0.rawValue) }
         return write()
     }
 

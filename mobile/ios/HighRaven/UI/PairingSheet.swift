@@ -78,6 +78,7 @@ struct PairingSheet: View {
             collectors: model.collectors.state, show: { model.collectors.show($0.fingerprint) }, remove: model.remove,
             pair: { path = [.pair] }, layouts: { path = [.layouts] },
             permission: model.notices.permission, notices: { path = [.notices] },
+            textSize: model.parts.settings.textSize, setTextSize: model.setTextSize,
             updates: updates.release?.words ?? updates.versionWords, openUpdates: { path = [.updates] },
             licenses: { path = [.licenses] })
     }
