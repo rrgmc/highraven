@@ -90,10 +90,6 @@ void whenReopened(std::function<void()> show);
 // it with the window, so call it again after a Show event and after QEvent::WinIdChange.
 void setTitleBarColor(QWidget *window, const QColor &color, const QColor &text);
 
-// Whether windows follow the macOS conventions: one toolbar with the title bar, and one menu bar
-// for the app.
-bool macLook();
-
 // What the Window menu of macOS asks for: the green button of a window, and all of the app's
 // windows above those of the others. Elsewhere they do nothing.
 void zoom(QWidget *window);

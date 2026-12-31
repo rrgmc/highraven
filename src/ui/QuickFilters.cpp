@@ -2,7 +2,7 @@
 
 #include "dialogs/AppStyle.h"
 #include "dialogs/PlainText.h"
-#include "platform/gui/Desktop.h"
+#include "look/MacLook.h"
 #include "ui/data/CollectorData.h"
 #include "ui/data/PanelSettings.h"
 #include "ui/data/Texts.h"

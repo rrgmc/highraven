@@ -1,5 +1,6 @@
 #include "platform/gui/GuiApplication.h"
 
+#include "look/MacLook.h"
 #include "platform/gui/Desktop.h"
 
 #include <QApplication>

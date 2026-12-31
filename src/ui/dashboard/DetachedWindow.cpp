@@ -3,7 +3,7 @@
 // Copyright (c) 2026 Rangel Reale, MIT license: licenses/mirante-core.txt
 #include "ui/dashboard/DetachedWindow.h"
 
-#include "platform/gui/Desktop.h"
+#include "look/MacLook.h"
 #include "ui/AppToolBar.h"
 #include "ui/WindowMenu.h"
 #include "ui/dashboard/DashboardActions.h"

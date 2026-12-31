@@ -30,4 +30,5 @@ highraven_add_library(highraven_dialogs
     TabList.cpp TabList.h
     TabWheel.cpp TabWheel.h)
 target_link_libraries(highraven_dialogs PUBLIC
-    highraven_paired highraven_platform_gui highraven_protocol highraven_qrcode highraven_secure Qt6::Widgets)
+    highraven_look highraven_paired highraven_platform_gui highraven_protocol highraven_qrcode
+    highraven_secure Qt6::Widgets)

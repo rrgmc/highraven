@@ -5,7 +5,7 @@
 #include "dialogs/ColorDot.h"
 #include "dialogs/FrameColor.h"
 #include "dialogs/TabWheel.h"
-#include "platform/gui/Desktop.h"
+#include "look/MacLook.h"
 
 #include <QAbstractButton>
 #include <QApplication>

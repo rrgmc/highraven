@@ -1,6 +1,7 @@
 #include "ui/MainWindow.h"
 
 #include "dialogs/TabList.h"
+#include "look/MacLook.h"
 #include "platform/core/Autostart.h"
 #include "platform/core/PrivateFiles.h"
 #include "platform/gui/Desktop.h"

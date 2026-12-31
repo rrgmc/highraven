@@ -5,7 +5,7 @@
 
 #include "dialogs/ColorDot.h"
 #include "dialogs/PlainText.h"
-#include "platform/gui/Desktop.h"
+#include "look/MacLook.h"
 #include "ui/dashboard/Dashboard.h"
 #include "ui/layout/DragMime.h"
 #include "ui/layout/DropOverlay.h"

@@ -487,11 +487,6 @@ void setTitleBarColor(QWidget *window, const QColor &color, const QColor &text)
                  : nil;
 }
 
-bool macLook()
-{
-    return true;
-}
-
 bool tellsBeforeMinimizing()
 {
     return false;
