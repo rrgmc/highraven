@@ -1,0 +1,1 @@
+- windows: `ClaudeMod.cpp` has longer texts in its source, which MSVC never compiled. No session has run the mod's timer there.

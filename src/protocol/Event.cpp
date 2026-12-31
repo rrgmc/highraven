@@ -363,8 +363,8 @@ QJsonObject Event::toJson() const
     put(json, "summary_source"_L1, toText(summarySource));
     if (progress)
         json.insert("progress"_L1, progress->toJson());
-    if (resumes)
-        json.insert("resumes"_L1, resumes->toJson());
+    if (!resumes.isEmpty())
+        json.insert("resumes"_L1, ResumedReports::listToJson(resumes));
     put(json, "for_report"_L1, forReport);
     put(json, "own"_L1, isOwnPrompt);
     return json;
@@ -486,8 +486,8 @@ std::optional<Event> Event::fromJson(const QJsonObject &json, QString *error)
                 event.unreadable->append(clean);
         }
     }
-    if (is(EventType::ToolEnd))
-        event.resumes = ResumedReports::fromJson(json.value("resumes"_L1).toObject());
+    if (is(EventType::ToolEnd, EventType::TurnStart))
+        event.resumes = ResumedReports::listFromJson(json.value("resumes"_L1));
     if (is(EventType::ToolEnd, EventType::PullRequestLink)) {
         const QStringList urls = textsAt(json, "pr_urls"_L1);
         for (const QString &url : urls) {

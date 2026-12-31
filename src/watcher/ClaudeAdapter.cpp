@@ -10,6 +10,7 @@
 #include "watcher/ClaudeUsage.h"
 #include "watcher/HandOver.h"
 #include "watcher/OutsideFiles.h"
+#include "watcher/ProgressText.h"
 #include "watcher/Skill.h"
 #include "watcher/Text.h"
 
@@ -341,6 +342,45 @@ std::optional<AgentEvent> readModDetails(const HandOver &handOver)
     return read;
 }
 
+// How far the session is, or where it stands, which our mod asked its model beside the
+// conversation.
+std::optional<AgentEvent> readModReport(const HandOver &handOver, Report of)
+{
+    const QJsonObject &input = handOver.input;
+    AgentEvent read;
+    Event &event = read.event;
+    const bool isSummary = of == Report::Summary;
+    event.type = isSummary ? EventType::Summary : EventType::ProgressReport;
+    event.id = eventId(handOver, isSummary ? "summary" : "progress");
+    event.nativeEvent = isSummary ? kModSummary : kModProgress;
+    event.agent = handOver.agent;
+    event.sessionId = input.value("session_id"_L1).toString();
+    event.time = Time(std::chrono::milliseconds(handOver.at.toMSecsSinceEpoch()));
+    if (event.sessionId.isEmpty())
+        return std::nullopt;
+    const AgentEvent::OwnReports reports{
+        .of = of,
+        .everySeconds = reportSeconds(input, "every_seconds"_L1),
+        .until = Time(std::chrono::milliseconds(input.value("until"_L1).toInteger())),
+        .isPaused = input.value("paused"_L1).toBool(),
+        .ends = input.value("ended"_L1).toBool()};
+    const bool goesOn = !reports.isPaused && !reports.ends && reports.everySeconds > 0;
+    const int every = goesOn ? reports.everySeconds : 0;
+    const Time until = goesOn ? reports.until : kNoTime;
+    const QString text = input.value("text"_L1).toString();
+    if (isSummary) {
+        event.summary = summaryToSend(text);
+        event.summarySource = SummarySource::Manual;
+        event.everySeconds = every;
+        event.until = until;
+    } else if ((event.progress = progressIn(text))) {
+        event.progress->everySeconds = every;
+        event.progress->until = until;
+    }
+    read.ownReports = reports;
+    return read;
+}
+
 } // namespace
 
 const Agent &claudeAgent()
@@ -392,6 +432,10 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
     }
     if (hook == kModDetails)
         return readModDetails(handOver);
+    if (hook == kModProgress)
+        return readModReport(handOver, Report::Progress);
+    if (hook == kModSummary)
+        return readModReport(handOver, Report::Summary);
     Needs needs;
     if (hook == "Notification"_L1) {
         const QString type = input.value("notification_type"_L1).toString();

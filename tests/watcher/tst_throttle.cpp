@@ -145,7 +145,7 @@ void ThrottleTest::reportsThatGoOn()
     Throttle throttle(30s);
     QVERIFY(throttle.passes(made(EventType::TurnStart, kStart)));
     Event resumed = tool(kStart + 1s); // right after my answer
-    resumed.resumes = ResumedReports{.areSummaries = false, .everySeconds = 600};
+    resumed.resumes = {{.areSummaries = false, .everySeconds = 600}};
     QVERIFY(throttle.passes(resumed));
     QVERIFY(!throttle.passes(tool(kStart + 2s)));
 }

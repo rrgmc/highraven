@@ -781,7 +781,7 @@ void SessionTimelineTest::reportsGoOnAfterAPause()
     Script s(u"s1"_s);
     const auto resumed = [&s](Time at, bool areSummaries) {
         Event event = s.tool(at);
-        event.resumes = ResumedReports{.areSummaries = areSummaries, .everySeconds = 600};
+        event.resumes = {{.areSummaries = areSummaries, .everySeconds = 600}};
         return event;
     };
     SessionTimeline timeline =
