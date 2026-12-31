@@ -801,6 +801,10 @@
     <string name="agent_notices_restricted">Android may refuse it, as this app does not come from a store. Then open the app’s settings, and choose “Allow restricted settings” in the menu at the top.</string>
     <string name="agent_notices_app">The app’s settings…</string>
 
+    <!-- The text size -->
+    <string name="text_size">Text size</string>
+    <string name="text_size_system">Same as the system (%d%%)</string>
+
     <!-- Newer versions of the app -->
     <string name="updates">Updates</string>
     <string name="updates_have">You have version %s.</string>

@@ -58,6 +58,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -365,6 +366,7 @@ internal fun <Value> ChoiceRow(
     modifier: Modifier = Modifier,
     /** Off where the choice would change nothing. */
     isEnabled: Boolean = true,
+    titleStyle: TextStyle = MaterialTheme.typography.bodyLarge,
     onChoose: (Value) -> Unit,
 ) {
     var isOpen by remember { mutableStateOf(false) }
@@ -380,7 +382,7 @@ internal fun <Value> ChoiceRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.bodyLarge)
+                Text(title, style = titleStyle)
                 Text(textOf(chosen), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
             }
             Icon(painterResource(R.drawable.ic_unfolded), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
