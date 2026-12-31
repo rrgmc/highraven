@@ -64,6 +64,7 @@ void ClaudeModTest::comesAndGoes()
         QVERIFY(!QString::fromUtf8(file.text).contains(mark));
         if (file.path.endsWith("register.ts"_L1)) {
             QVERIFY(file.text.contains(kModProgress.toUtf8()));
+            QVERIFY(file.text.contains(kModSummary.toUtf8()));
             QVERIFY(file.text.contains(kModState.toUtf8()));
             QVERIFY(file.text.contains(kModDetails.toUtf8()));
         }

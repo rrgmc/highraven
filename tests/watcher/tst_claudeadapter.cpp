@@ -43,6 +43,7 @@ private slots:
     void theModsState();
     void theModsDetails();
     void theModsProgress();
+    void theModsSummary();
     void theEffort();
 };
 
@@ -751,6 +752,28 @@ void ClaudeAdapterTest::theModsProgress()
     QVERIFY(read && read->ownReports->ends);
     QVERIFY(!read->event.progress);
     QVERIFY(!progress({{"text"_L1, "I cannot say"_L1}, {"every_seconds"_L1, 600}})->event.progress);
+}
+
+void ClaudeAdapterTest::theModsSummary()
+{
+    QJsonObject input{{"text"_L1, u"Moving the shop: 4 of 9 pages are done.\n- Now: tests"_s},
+                      {"every_seconds"_L1, 600}};
+    auto read = readAgentEvent(hook(1, kModSummary, input));
+    QVERIFY(read && read->ownReports);
+    QCOMPARE(read->ownReports->of, Report::Summary);
+    QCOMPARE(read->event.type, EventType::Summary);
+    QCOMPARE(read->event.summarySource, SummarySource::Manual);
+    QVERIFY(read->event.summary.startsWith("Moving the shop: 4 of 9 pages are done.\n"_L1));
+    QCOMPARE(read->event.everySeconds, 600);
+
+    input.insert("paused"_L1, true);
+    read = readAgentEvent(hook(2, kModSummary, input));
+    QCOMPARE(read->event.everySeconds, 0);
+    QCOMPARE(read->ownReports->everySeconds, 600);
+
+    read = readAgentEvent(hook(3, kModSummary, {{"ended"_L1, true}}));
+    QVERIFY(read && read->ownReports->ends);
+    QVERIFY(read->event.summary.isEmpty());
 }
 
 // Beside the model in the hooks of tools and at the end of a turn.

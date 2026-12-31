@@ -22,11 +22,11 @@ constexpr QByteArrayView
     kModule(R"(// %MARK%. Running that again replaces this file, and edits here are lost then.
 //
 // Tells High Raven whether this session works, waits or is idle, when its prompt cache goes cold,
-// what each subagent was started for, and, once the user typed "/highraven-progress every ...", how
-// far the work is. For that it asks the session's model beside the conversation, so nothing shows in
-// the chat. It hands over no other text than the few words of a subagent's task and that one line,
-// and sends nothing into the session. All that it adds is the row "Open in High Raven", in the menu
-// of a right click in the desktop app.
+// what each subagent was started for, and, once the user typed "/highraven-progress every ..." or
+// "/highraven-summary every ...", how far the work is or where it stands. For that it asks the
+// session's model beside the conversation, so nothing shows in the chat. It hands over no other text
+// than the few words of a subagent's task and those reports, and sends nothing into the session. All
+// that it adds is the row "Open in High Raven", in the menu of a right click in the desktop app.
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { Reports } from '../types'
@@ -54,21 +54,36 @@ async function open($: EngineInterface) {
 }
 
 )"
-            R"(// The reports of the progress. The schedule is kept with the conversation, so it goes on when the
+            R"(// The reports at an interval. Their schedules are kept with the conversation, so they go on when the
 // session is opened again.
-const SKILL = 'highraven-progress'
 const kept = { plugin: 'highraven', key: 'reports' } as const
 
 type Job = { what: string; since: number; output?: string }
 
-let reports: Reports | null = null
-let timer: { cancel: () => void } | undefined
-let isAsking = false
+// The reports of one skill.
+type Timed = {
+  skill: string
+  event: string
+  what: string // as the user reads it
+  question: string
+  reports: Reports | null
+  timer?: { cancel: () => void }
+  isAsking: boolean
+  hasWorked: boolean // the session, since the last report
+  isPaused: boolean
+  wasDone: boolean // the last report said so
+  last: { text: string; at: number }
+}
+
+function timed(skill: string, event: string, what: string, question: string): Timed {
+  return {
+    skill, event, what, question,
+    reports: null, isAsking: false, hasWorked: false, isPaused: false, wasDone: false,
+    last: { text: '', at: 0 },
+  }
+}
+
 let isBusy = false // a turn or a subagent runs
-let hasWorked = false // since the last report
-let isPaused = false
-let wasDone = false // the last report said so
-let report = { line: '', at: 0 }
 let effort: 'low' | undefined = 'low'
 const calls = new Map<string, Job>() // of the session itself, that run now
 const jobs = new Map<string, Job>() // its commands in the background
@@ -101,33 +116,40 @@ function reportsIn(args: string, now: number): Reports | undefined {
   }
 }
 
-function startTimer($: EngineInterface) {
-  timer?.cancel()
-  timer = reports ? $.clock.every(reports.every * 1000, () => ask($)) : undefined
+function startTimer($: EngineInterface, one: Timed) {
+  one.timer?.cancel()
+  one.timer = one.reports ? $.clock.every(one.reports.every * 1000, () => ask($, one)) : undefined
 }
 
-async function keep($: EngineInterface, next: Reports | null) {
-  reports = next
-  isPaused = false
-  wasDone = false
-  startTimer($)
-  await $.state.set(kept, next, { lasts: 'transcript' })
+async function keep($: EngineInterface, one: Timed, next: Reports | null) {
+  one.reports = next
+  one.isPaused = false
+  one.wasDone = false
+  startTimer($, one)
+  await $.state.set(kept, { progress: progress.reports, summary: summary.reports }, { lasts: 'transcript' })
 }
 
-async function begin($: EngineInterface, next: Reports): Promise<string> {
-  await keep($, next)
-  hasWorked = true
-  $.clock.after(1000, () => ask($))
+async function begin($: EngineInterface, one: Timed, next: Reports): Promise<string> {
+  await keep($, one, next)
+  one.hasWorked = true
+  $.clock.after(1000, () => ask($, one))
   const end = next.until > 0
     ? `, until ${new Date(next.until).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}`
     : ''
-  return `High Raven gets this session's progress every ${next.words}${end}. Nothing of it shows here.`
+  return `High Raven gets this session's ${one.what} every ${next.words}${end}. Nothing of it shows here.`
 }
 
-async function stop($: EngineInterface): Promise<string> {
-  await keep($, null)
-  tell($, '%PROGRESS%', { ended: true })
-  return 'High Raven gets no more reports of the progress at an interval.'
+async function stop($: EngineInterface, one: Timed): Promise<string> {
+  await keep($, one, null)
+  tell($, one.event, { ended: true })
+  return `High Raven gets no more reports of the ${one.what} at an interval.`
+}
+
+// What the user reads of an interval or a stop. Undefined for what is left to the skill itself.
+async function answer($: EngineInterface, one: Timed, args: string): Promise<string | undefined> {
+  const wanted = reportsIn(args, Date.now())
+  if (wanted) return begin($, one, wanted)
+  return one.reports && /^stop$/i.test(args.trim()) ? stop($, one) : undefined
 }
 
 function minutesSince(time: number, now: number): string {
@@ -147,10 +169,10 @@ async function endOf($: EngineInterface, path: string): Promise<string> {
 }
 
 // What the model cannot look up, as it has no tools here.
-async function facts($: EngineInterface, now: number): Promise<string> {
+async function facts($: EngineInterface, one: Timed, now: number): Promise<string> {
   const lines = [`It is ${new Date(now).toISOString()} now.`]
-  if (report.at > 0)
-    lines.push(`Your last report was ${minutesSince(report.at, now)} ago: ${report.line}`)
+  if (one.last.at > 0)
+    lines.push(`Your last report was ${minutesSince(one.last.at, now)} ago: ${one.last.text}`)
   for (const call of calls.values())
     lines.push(`Runs now, for ${minutesSince(call.since, now)}: ${call.what}`)
   for (const job of jobs.values()) {
@@ -162,7 +184,11 @@ async function facts($: EngineInterface, now: number): Promise<string> {
 }
 
 )"
-            R"(const QUESTION = `This is a question of the High Raven dashboard, beside the conversation. It does not show in the chat, and your answer changes nothing there. The work goes on meanwhile without this: what the user asked for last is being done right now, by you in the conversation itself, also when it does not look begun here. So do none of it here. Call no tool: each call fails, and says nothing of the work.
+            R"(const ASIDE = `This is a question of the High Raven dashboard, beside the conversation. It does not show in the chat, and your answer changes nothing there. The work goes on meanwhile without this: what the user asked for last is being done right now, by you in the conversation itself, also when it does not look begun here. So do none of it here. Call no tool: each call fails, and says nothing of the work.`
+
+const WAITING = `When all that is left waits for something whose end nobody can know, and nothing that runs moves the work on, add one more line with only the word WAITING. A server that was left running, or a command that only watches for that thing, moves nothing on.`
+
+const PROGRESS = `${ASIDE}
 
 Say how far this session's work is, in one line of this form and nothing else:
 
@@ -177,59 +203,87 @@ Do not think it over for long: roughly right is good enough. Leave out a part th
 
 Plain text only: no secrets, no file contents, no local folder paths.
 
-When all that is left waits for something whose end nobody can know, and nothing that runs moves the work on, add one more line with only the word WAITING. A server that was left running, or a command that only watches for that thing, moves nothing on.
+${WAITING}
 
 Answer now, with the line alone.`
 
-async function ask($: EngineInterface) {
+const STATUS = `${ASIDE}
+
+Say where this session stands, in a short status and nothing else. It is read at a glance, so never write it as one long paragraph:
+
+- The first line is one short sentence: what is being worked on and where it stands. Lists show little more than this line.
+- When there is more to say, put each thing in a line of its own below it, which starts with a hyphen: a part that stands differently, what comes next, or what the session is waiting for. At most 6 such lines, a few words each, and 500 characters in all. When the first line says it all, write only that.
+
+For example:
+
+Moving the shop to the new checkout: 4 of 9 pages are done.
+- Now: the address page, whose tests run
+- Waiting for: the texts of the payment page
+
+Plain text only: no other markdown, no secrets, no file contents, no local folder paths. Name the project or the file instead.
+
+When nothing is left of the work that the user asked for, nothing runs, and no question of yours that the work needs is open, add one more line with only the word DONE. ${WAITING}
+
+Answer now, with the status alone.`
+
+const progress = timed('highraven-progress', '%PROGRESS%', 'progress', PROGRESS)
+const summary = timed('highraven-summary', '%SUMMARY%', 'status', STATUS)
+
+async function ask($: EngineInterface, one: Timed) {
   const now = Date.now()
-  if (!reports || isAsking) return
-  if (reports.until > 0 && now >= reports.until) return keep($, null)
-  if (isPaused || !(isBusy || hasWorked || jobs.size > 0)) return
-  isAsking = true
-  hasWorked = false
+  if (!one.reports || one.isAsking) return
+  if (one.reports.until > 0 && now >= one.reports.until) return keep($, one, null)
+  if (one.isPaused || !(isBusy || one.hasWorked || jobs.size > 0)) return
+  one.isAsking = true
+  one.hasWorked = false
   try {
-    const prompt = `${QUESTION}\n\n${await facts($, now)}`
+    const prompt = `${one.question}\n\n${await facts($, one, now)}`
     const reply = await $.model.fork(effort ? { prompt, effort } : { prompt })
+    const reports = one.reports
     if (!reports) return // ended meanwhile
     if (!reply.isAnswered) {
-      hasWorked = true // so the next one tries again
+      one.hasWorked = true // so the next one tries again
       return
     }
     // A model that takes no effort for a single message read the whole conversation anew for it.
     if (reply.usage.cache_creation_input_tokens > reply.usage.cache_read_input_tokens)
       effort = undefined
-    const lines = reply.text.split('\n').map(line => line.trim()).filter(line => line !== '')
-    const isWaiting = lines.includes('WAITING')
-    const line = lines.find(one => /^\W*\d/.test(one)) ?? '' // none when there is no work yet
-    const goesOn = isBusy || hasWorked || (jobs.size > 0 && !isWaiting)
+    const lines = reply.text.split('\n').map(line => line.trim())
+      .filter(line => line !== '' && !line.startsWith('```'))
+    const said = lines.filter(line => line !== 'WAITING' && line !== 'DONE')
+    const text = one === summary
+      ? said.join('\n')
+      : said.find(line => /^\W*\d/.test(line)) ?? '' // none when there is no work yet
+    const goesOn = isBusy || one.hasWorked || (jobs.size > 0 && !lines.includes('WAITING'))
     // Said once, it can be wrong, and then the reports would be over in the middle of the work.
-    const saysDone = /^100\s*%/.test(line) && !goesOn
-    const isDone = saysDone && wasDone && !reports.isForever
-    wasDone = saysDone
-    if (line !== '') report = { line, at: now }
-    isPaused = !goesOn
-    tell($, '%PROGRESS%', {
-      text: line,
+    const saysDone = !goesOn && (one === summary ? lines.includes('DONE') : /^100\s*%/.test(text))
+    const isDone = saysDone && one.wasDone && !reports.isForever
+    one.wasDone = saysDone
+    if (text !== '') one.last = { text, at: now }
+    one.isPaused = !goesOn
+    tell($, one.event, {
+      text,
       every_seconds: reports.every,
       until: reports.until,
-      paused: isPaused,
+      paused: one.isPaused,
       ended: isDone,
     })
-    if (isDone) await keep($, null)
+    if (isDone) await keep($, one, null)
   } catch {
-    hasWorked = true
+    one.hasWorked = true
   } finally {
-    isAsking = false
+    one.isAsking = false
   }
 }
 
 // The session works again, so the reports go on, the first one after an interval.
 function wake($: EngineInterface) {
-  hasWorked = true
-  if (isPaused) {
-    isPaused = false
-    startTimer($)
+  for (const one of [progress, summary]) {
+    one.hasWorked = true
+    if (one.isPaused) {
+      one.isPaused = false
+      startTimer($, one)
+    }
   }
 }
 
@@ -237,8 +291,11 @@ function wake($: EngineInterface) {
             R"(export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const started = await next(e)
-    reports = (await $.state.get(kept)).value ?? null
-    startTimer($)
+    const { value } = await $.state.get(kept)
+    progress.reports = value?.progress ?? null
+    summary.reports = value?.summary ?? null
+    startTimer($, progress)
+    startTimer($, summary)
     return started
   })
   on('session.state', ($, e, next) => {
@@ -248,27 +305,24 @@ function wake($: EngineInterface) {
     return next(e)
   })
   on('command.run', { command: 'highraven-progress' }, async ($, e, next) => {
-    const wanted = reportsIn(e.args, Date.now())
-    if (wanted) return { text: await begin($, wanted), isTextDisplayOnly: true }
-    if (reports && /^stop$/i.test(e.args.trim()))
-      return { text: await stop($), isTextDisplayOnly: true }
-    return next(e)
+    const text = await answer($, progress, e.args)
+    return text ? { text, isTextDisplayOnly: true } : next(e)
+  })
+  on('command.run', { command: 'highraven-summary' }, async ($, e, next) => {
+    const text = await answer($, summary, e.args)
+    return text ? { text, isTextDisplayOnly: true } : next(e)
   })
   on('tool.call', async ($, e, next) => {
     if (e.agentId !== undefined) return next(e)
     wake($)
     // The model took the skill by itself, as the user asked in other words.
-    if (e.tool === 'Skill' && e.skill === SKILL) {
-      const wanted = reportsIn(e.args ?? '', Date.now())
-      const isStop = reports && /^stop$/i.test((e.args ?? '').trim())
-      if (wanted || isStop) {
-        const text = wanted ? await begin($, wanted) : await stop($)
-        return {
-          result: { success: true, commandName: SKILL },
-          context: [`Done, with nothing left to do for it. Tell the user in one sentence: ${text}`],
-        }
+    const one = e.tool === 'Skill' && [progress, summary].find(its => its.skill === e.skill)
+    const text = one && (await answer($, one, e.args ?? ''))
+    if (one && text)
+      return {
+        result: { success: true, commandName: one.skill },
+        context: [`High Raven's plugin has done this, so nothing is left to do for it. Tell the user in one sentence: ${text}`],
       }
-    }
     const input = e as { description?: unknown; command?: unknown }
     const what = `${e.tool} ${String(input.description ?? input.command ?? '').slice(0, 200)}`.trim()
     const job: Job = { what, since: Date.now() }
@@ -320,7 +374,7 @@ export type Reports = {
 
 declare module 'claude-code' {
   interface PluginState {
-    highraven: { reports: Reports | null }
+    highraven: { reports: { progress: Reports | null; summary: Reports | null } }
   }
 }
 )");
@@ -328,7 +382,7 @@ declare module 'claude-code' {
 constexpr QByteArrayView kManifest(R"({
   "name": "highraven",
   "version": "1.1.0",
-  "description": "Tells High Raven when an approval was given, when the prompt cache goes cold, what subagents do, and how far the work is when asked to, and opens a session there. %MARK%.",
+  "description": "Tells High Raven when an approval was given, when the prompt cache goes cold, what subagents do, and how far the work is and where it stands when asked to, and opens a session there. %MARK%.",
   "types": "./types/index.d.ts"
 }
 )");
@@ -377,6 +431,7 @@ QList<ClaudeModFile> claudeModFiles(const QString &configFolder, const AgentHook
         result.replace("%STATE%", kModState.toUtf8());
         result.replace("%DETAILS%", kModDetails.toUtf8());
         result.replace("%PROGRESS%", kModProgress.toUtf8());
+        result.replace("%SUMMARY%", kModSummary.toUtf8());
         result.replace("%COMMANDS%", commands); // last: a path can hold anything
         return result;
     };

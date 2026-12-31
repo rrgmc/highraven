@@ -4,6 +4,8 @@
 #include "protocol/Time.h"
 
 #include <QJsonObject>
+#include <QJsonValue>
+#include <QList>
 #include <QString>
 
 #include <chrono>
@@ -69,6 +71,9 @@ struct ResumedReports {
     QJsonObject toJson() const;
     // Nothing without an interval, or for reports that are not known.
     static std::optional<ResumedReports> fromJson(const QJsonObject &json);
+    // Those of one event: an object for one, as before there could be two, else an array.
+    static QJsonValue listToJson(const QList<ResumedReports> &list);
+    static QList<ResumedReports> listFromJson(const QJsonValue &json);
     bool operator==(const ResumedReports &) const = default;
 };
 

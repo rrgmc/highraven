@@ -431,44 +431,54 @@ void CachedSession::summarized(qint64 ofChanges, const QDateTime &at)
 
 void CachedSession::summarizedByHand(const QDateTime &at)
 {
-    summaryByHand = at;
+    summarizedByMod(at);
     reportAsked = Report::None;
+}
+
+void CachedSession::summarizedByMod(const QDateTime &at)
+{
+    summaryByHand = at;
     changed = false;
 }
 
-std::optional<ResumedReports> CachedSession::resumedBy(const AgentEvent &read) const
+QList<ResumedReports> CachedSession::resumedBy(const AgentEvent &read) const
 {
-    if (progressSchedule.isOfMod && progressSchedule.pausedSeconds > 0 &&
-        read.event.type == EventType::TurnStart && !read.isForReport) {
-        const Time until = progressSchedule.until;
-        if (isSet(until) && until <= read.event.time)
-            return std::nullopt;
-        return ResumedReports{.areSummaries = false,
-                              .everySeconds = progressSchedule.pausedSeconds,
-                              .until = until};
+    if (read.event.type == EventType::TurnStart && !read.isForReport) {
+        QList<ResumedReports> resumed;
+        for (const Schedule *schedule : {&progressSchedule, &summarySchedule}) {
+            const bool isOver = isSet(schedule->until) && schedule->until <= read.event.time;
+            if (schedule->isOfMod && schedule->pausedSeconds > 0 && !isOver)
+                resumed.append({.areSummaries = schedule == &summarySchedule,
+                                .everySeconds = schedule->pausedSeconds,
+                                .until = schedule->until});
+        }
+        return resumed;
     }
     if (read.schedules == Report::None || !read.event.subagentId.isEmpty())
-        return std::nullopt;
+        return {};
     const bool areSummaries = read.schedules == Report::Summary;
     const Schedule &schedule = areSummaries ? summarySchedule : progressSchedule;
     if (schedule.everySeconds > 0 || schedule.pausedSeconds == 0)
-        return std::nullopt;
-    return ResumedReports{.areSummaries = areSummaries,
-                          .everySeconds = schedule.pausedSeconds,
-                          .until = schedule.until};
+        return {};
+    return {{.areSummaries = areSummaries,
+             .everySeconds = schedule.pausedSeconds,
+             .until = schedule.until}};
 }
 
 void CachedSession::noteOwnReports(const AgentEvent::OwnReports &reports)
 {
-    progressSchedule = {};
-    milestonesReadTo = -1; // it needs none: its reports come during a turn too
+    const bool areSummaries = reports.of == Report::Summary;
+    Schedule &schedule = areSummaries ? summarySchedule : progressSchedule;
+    schedule = {};
+    if (!areSummaries)
+        milestonesReadTo = -1; // it needs none: its reports come during a turn too
     if (reports.ends || reports.everySeconds == 0)
         return;
-    progressSchedule.everySeconds = reports.everySeconds;
-    progressSchedule.until = reports.until;
-    progressSchedule.isOfMod = true;
+    schedule.everySeconds = reports.everySeconds;
+    schedule.until = reports.until;
+    schedule.isOfMod = true;
     if (reports.isPaused)
-        progressSchedule.pause();
+        schedule.pause();
 }
 
 void CachedSession::noteSchedule(const AgentEvent &read)
@@ -476,8 +486,13 @@ void CachedSession::noteSchedule(const AgentEvent &read)
     const bool begins = read.event.type == EventType::TurnStart;
     if (begins)
         setsSchedule = false;
-    if (begins && !read.schedule && progressSchedule.isOfMod && resumedBy(read))
-        progressSchedule.everySeconds = std::exchange(progressSchedule.pausedSeconds, 0);
+    if (begins) {
+        const QList<ResumedReports> resumed = resumedBy(read);
+        for (const ResumedReports &one : resumed) {
+            Schedule &schedule = one.areSummaries ? summarySchedule : progressSchedule;
+            schedule.everySeconds = std::exchange(schedule.pausedSeconds, 0);
+        }
+    }
     if (read.schedule) {
         const std::chrono::seconds lasts(read.schedule->lastsSeconds);
         Schedule &schedule =
@@ -492,7 +507,7 @@ void CachedSession::noteSchedule(const AgentEvent &read)
         // progress says so in its reply.
         summarySchedule.pause();
     } else if (read.schedules != Report::None) {
-        if (!resumedBy(read))
+        if (resumedBy(read).isEmpty())
             return; // it is the one that the prompt has just set up
         Schedule &schedule = read.schedules == Report::Summary ? summarySchedule : progressSchedule;
         schedule.everySeconds = std::exchange(schedule.pausedSeconds, 0);

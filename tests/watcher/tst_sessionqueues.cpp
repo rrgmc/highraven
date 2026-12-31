@@ -61,6 +61,7 @@ private slots:
     void theEffortIsTheSessionsOwn();
     void theModsDetails();
     void theModsReports();
+    void theModsSummaries();
     void findsWhereToOpenIt();
     void saysWhetherItIsInATerminal();
     void heartbeatsStayHere();
@@ -727,7 +728,7 @@ void SessionQueuesTest::theModsReports()
     QCOMPARE(m_fixture->sink.types(), u"turn.start progress turn.end progress"_s);
     QCOMPARE(events[1].progress->everySeconds, 600);
     QCOMPARE(events[1].machine, u"laptop"_s);
-    QVERIFY(!events[2].resumes);
+    QVERIFY(events[2].resumes.isEmpty());
     QCOMPARE(events[3].progress->everySeconds, 0);
     const CachedSession *session = m_fixture->cache.find(u"claude:s1"_s);
     QVERIFY(session->progressByHand.isValid()); // which holds back the automatic ones
@@ -739,8 +740,8 @@ void SessionQueuesTest::theModsReports()
     take(hook(8, u"UserPromptSubmit"_s, {{"prompt"_L1, "And on"_L1}}));
     QTRY_VERIFY(isDone());
     const ResumedReports expected{.areSummaries = false, .everySeconds = 600};
-    QVERIFY(events[4].resumes && *events[4].resumes == expected);
-    QVERIFY(!events[6].resumes);
+    QCOMPARE(events[4].resumes, QList{expected});
+    QVERIFY(events[6].resumes.isEmpty());
 
     // After the end nothing goes on.
     take(hook(9, kModProgress, report(true)));
@@ -748,8 +749,64 @@ void SessionQueuesTest::theModsReports()
     take(hook(11, u"UserPromptSubmit"_s, {{"prompt"_L1, "More"_L1}}));
     QTRY_VERIFY(isDone());
     QCOMPARE(events.size(), 9);
-    QVERIFY(!events[8].resumes);
+    QVERIFY(events[8].resumes.isEmpty());
     QVERIFY(!m_fixture->cache.find(u"claude:s1"_s)->progressSchedule.isKnown());
+}
+
+void SessionQueuesTest::theModsSummaries()
+{
+    const QJsonObject summary{{"text"_L1, u"The cart works.\n- Now: tests"_s},
+                              {"every_seconds"_L1, 1800},
+                              {"paused"_L1, true}};
+    const QJsonObject progress{
+        {"text"_L1, u"40% · 20m left"_s}, {"every_seconds"_L1, 600}, {"paused"_L1, true}};
+    take(hook(1, kModSummary, summary)); // of a session that no hook told of
+    QTRY_VERIFY(isDone());
+    QVERIFY(m_fixture->sink.events.isEmpty());
+
+    take(hook(2, u"UserPromptSubmit"_s, {{"prompt"_L1, "Fix it"_L1}}));
+    take(hook(3, u"Stop"_s));
+    take(hook(4, kModSummary, summary));
+    take(hook(5, kModProgress, progress));
+    QTRY_VERIFY(isDone());
+    const auto &events = m_fixture->sink.events;
+    QCOMPARE(m_fixture->sink.types(), u"turn.start turn.end summary progress"_s);
+    QCOMPARE(events[2].summarySource, SummarySource::Manual);
+    QCOMPARE(events[2].everySeconds, 0);
+    QCOMPARE(events[2].machine, u"laptop"_s);
+    const CachedSession *session = m_fixture->cache.find(u"claude:s1"_s);
+    QVERIFY(session->summaryByHand.isValid());
+    QCOMPARE(session->summarySchedule.pausedSeconds, 1800);
+
+    // Both go on with the same prompt, but not with one that only asks for a report.
+    take(hook(6, u"UserPromptSubmit"_s, {{"prompt"_L1, "/highraven-progress"_L1}}));
+    take(hook(7, kModSummary, summary)); // which is not the reply
+    take(hook(8, u"Stop"_s, {{"last_assistant_message"_L1, u"60% · 9m left"_s}}));
+    take(hook(9, u"UserPromptSubmit"_s, {{"prompt"_L1, "Go on"_L1}}));
+    QTRY_VERIFY(isDone());
+    QCOMPARE(m_fixture->sink.types(), u"turn.start turn.end summary progress turn.start summary "
+                                      "turn.end progress turn.start"_s);
+    QVERIFY(events[4].resumes.isEmpty());
+    QCOMPARE(events[7].progress->percent, 60);
+    QCOMPARE(events[8].resumes,
+             (QList<ResumedReports>{{.areSummaries = false, .everySeconds = 600},
+                                    {.areSummaries = true, .everySeconds = 1800}}));
+    session = m_fixture->cache.find(u"claude:s1"_s);
+    QCOMPARE(session->summarySchedule.everySeconds, 1800);
+    QCOMPARE(session->progressSchedule.everySeconds, 600);
+
+    // One asked for in between leaves the interval as it is.
+    take(hook(10, u"Stop"_s));
+    take(hook(11, u"UserPromptSubmit"_s, {{"prompt"_L1, "/highraven-progress"_L1}}));
+    take(hook(12, u"Stop"_s, {{"last_assistant_message"_L1, u"70% · 5m left"_s}}));
+    QTRY_VERIFY(isDone());
+    QCOMPARE(events.last().progress->everySeconds, 600);
+
+    take(hook(13, kModSummary, {{"ended"_L1, true}}));
+    QTRY_VERIFY(isDone());
+    session = m_fixture->cache.find(u"claude:s1"_s);
+    QVERIFY(!session->summarySchedule.isKnown());
+    QVERIFY(session->progressSchedule.isKnown());
 }
 
 void SessionQueuesTest::heartbeatsStayHere()
@@ -901,7 +958,7 @@ void SessionQueuesTest::theirPause()
     stop(u"60%"_s + every);
     const CachedSession::Schedule first = schedule();
     for (const Event &event : std::as_const(m_fixture->sink.events))
-        QVERIFY(!event.resumes); // the prompt set it up, and the report says so
+        QVERIFY(event.resumes.isEmpty()); // the prompt set it up, and the report says so
     QCOMPARE(schedule().everySeconds, skill.endsWith("summary"_L1) || !every.isEmpty() ? 300 : 0);
     QVERIFY(isSet(first.until));
 
@@ -922,13 +979,13 @@ void SessionQueuesTest::theirPause()
     QTRY_VERIFY(isDone());
     QCOMPARE(schedule().everySeconds, goesOn ? 300 : 0);
     // The collector learns it at once: the next report can be a long turn away.
-    const std::optional<ResumedReports> resumes = m_fixture->sink.events.last().resumes;
-    QCOMPARE(resumes.has_value(), goesOn);
+    const QList<ResumedReports> resumes = m_fixture->sink.events.last().resumes;
+    QCOMPARE(resumes.size(), goesOn ? 1 : 0);
     if (goesOn) {
         QCOMPARE(schedule(), first); // also when it ends
-        QCOMPARE(*resumes, (ResumedReports{.areSummaries = skill.endsWith("summary"_L1),
-                                           .everySeconds = 300,
-                                           .until = first.until}));
+        QCOMPARE(resumes.first(), (ResumedReports{.areSummaries = skill.endsWith("summary"_L1),
+                                                  .everySeconds = 300,
+                                                  .until = first.until}));
     }
 }
 
