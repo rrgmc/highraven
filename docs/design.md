@@ -244,7 +244,7 @@ Both may decide that the same session needs me.
 
 - The window is a **row of tabs**, one per dashboard, right over the current dashboard and under the [toolbar](#the-toolbar). There is no tree on the left.
 - The tab row works as Mirante's does: `+` makes an empty dashboard with editing on; tabs are dragged to reorder; a dashboard can have a color, shown as a dot on its tab. Closing a tab asks first, since its button is easily hit by accident. The question has a box **Do not ask again**, and **File > Settings…** turns it on again. Closing a tab does not delete the dashboard: the dashboard list at the end of the row opens it again, and is the only place that deletes one.
-- **Tabs that do not all fit** have arrows, and beside them a button that lists all of them, with the current one ticked. The mouse wheel and a touchpad scroll them, a tab for each notch, and never change the current one: left to itself Qt changes it, or on macOS does nothing. The tabs inside a dashboard and those of the settings windows do the same (`TabWheel` and `TabList` in `src/dialogs`).
+- **Tabs that do not all fit** have arrows, and beside them a button that lists all of them, with the current one ticked. The mouse wheel and a touchpad scroll them, a tab for each notch, and never change the current one: left to itself Qt changes it, or on macOS does nothing. The tabs inside a dashboard and those of the settings windows do the same (`TabWheel` and `TabList` in `src/look`).
 - "Detach into Window" moves a dashboard to a window of its own, and closing that window puts it back. Closing the main window ends the program, unless it [hides to the tray](#hiding-to-the-tray); the dashboards that were detached then are detached again at the next start.
 - **The bell,** at the end of the row beside the collector's button, opens the last notifications in a list under it: the [Notifications panel](#panel-types) with no filter, for a look without giving it a place. One click on a line goes to the session, [as a click on a notification does](#a-click-on-a-notification), and closes the list. It asks the collector for nothing while it is closed.
 - The first start makes one dashboard: sessions on the left, and [Session details](#the-details-in-a-panel), Activity and Hours as tabs on the right, with the details in front. Notifications are a click away under the bell, so it gives them no panel. "New Standard Dashboard", in the Dashboard menu and in the menu of the tab row, makes another one like it, locked as that one is.
@@ -275,7 +275,7 @@ Over the tabs, every window has a row for the whole program: **Pause Updates** (
 - **It paints** the title bar, the menu bar on Windows and Linux, the toolbar, the row of the dashboards' tabs, and the gaps between the panels with the tabs of their groups. The panels and the dialogs keep the system's colors, except a panel whose [background](#panel-settings) is **Window**.
 - **The title bar** takes it on macOS and Windows 11. On Windows 10 and Linux it stays as the system draws it.
 - **What is on the color** is black or white, whichever has more contrast. An icon with a color of its own keeps it while it can be told apart. The search field has a shade of the color.
-- **`WindowColor`** paints the windows, and `framecolor` in `src/dialogs` has the rules. A widget that is marked there, and what is in it, is drawn for the color by `AppStyle`.
+- **`WindowColor`** paints the windows, and `framecolor` in `src/look` has the rules. A widget that is marked there, and what is in it, is drawn for the color by `AppStyle`.
 
 ### Quick filters
 
@@ -503,7 +503,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - **A new session list leaves out ended sessions,** also that of the first dashboard. This is a choice of its filter, so its Status tab is marked, and **Clear Filter** brings them back (`SessionListSettings::ofNewList`).
 - **"Hidden" is among the statuses** of a session list, and left out at first. One click shows [hidden sessions](#hiding-a-session) with the others, the next only them and those with the other statuses that are asked for. The collector has no such status: a hidden session keeps the one it has, and the settings have it apart from the filter (`archived`, `archived_only`).
 - **Ended sessions have no switch:** "Ended" among the statuses, left out, hides them. A panel saved with the old switch off is read as one with that filter.
-- **The tabs are made of cards** (`src/dialogs/Card.h`), as the details window is.
+- **The tabs are made of cards** (`src/look/Card.h`), as the details window is.
 
 ### Panel types
 
@@ -655,7 +655,7 @@ This is the line with the [layout](#session-layouts) Full, which has every part.
 - **The pills are at the left,** after the status, and start at one place in all rows ([the choices](#the-choices)).
 - **In a layout with the pills at the right,** they are in columns before the numbers, one for each field that a session of the list has, as wide as its widest pill, so that a machine or an account is found by looking down the list. A field that a session has nothing for leaves its place empty. The status and the title keep room for about 40 letters before them. What says how the session is doing (the badges, the category, the pull requests) stays beside the title.
 - **I can give a pill another icon, and a short text or none** ([pills.md](pills.md)), with **Customize Pills…** in the toolbar, the **View** menu, and the menu of a session or of a group. It counts on every computer.
-- **The agent's pill** has its name, since an icon alone did not tell one agent from another, and its version in the tooltip. The icon is a small drawing of our own, never its maker's logo. An agent that we have no drawing for gets a robot. The icons are in `src/ui/style/Icons.cpp`.
+- **The agent's pill** has its name, since an icon alone did not tell one agent from another, and its version in the tooltip. The icon is a small drawing of our own, never its maker's logo. An agent that we have no drawing for gets a robot. The icons are in `src/ui/style/Icons.cpp`, and those that a dashboard needs in `src/look/LineIcons.cpp`.
 - **A guessed wait** ([protocol.md](protocol.md#guessed-waits)) reads "May need you", in a broken outline instead of a solid badge, with a paler edge and no amber background. Filters, groups, counts and the order treat it as one that needs input, except that "needs input first" puts it after the certain ones. The state's tooltip says what the guess is made from.
 - **What an agent cannot report** is a dash in its column, with the reason in the tooltip, such as "No context window from Antigravity". An empty place means that there is no number yet.
 - **Each line under the title starts with an icon** that says what it is about: a "?" in a circle for a question, a list with a tick for the step, a paragraph for the summary, a branch for a repository, and two lines that join into an arrow for [the summary of the pull requests](#the-choices). They are faint, but for the question's, and stand in one column. The line of a narrow panel with the pills and the numbers has none of its own.
@@ -1140,7 +1140,7 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 | `src/layout/LayoutEditor.*`, `DragMime.*` | adapted: they edit through Mirante's model and item types |
 | `src/layout/CellFrame.*`, `HeaderPill.*` | adapted: the header shows the panel type, or the panel's name in its place with the same icon and color, counts and the menu, and the panel's color tints the header and the border |
 | `src/layout/CellFactory.h` | copied; the app's factory makes panels from the registry |
-| `src/ui/AppStyle.*` (here in `src/dialogs`, as the collector app has it too), `RootTabBar.*`, `RootDashboardsDialog.*`, `DetachedWindow.*`, `ColourChooser.*` | adapted, for the same look and the same tab row |
+| `src/ui/AppStyle.*` (here in `src/look`, as the collector app has it too), `RootTabBar.*`, `RootDashboardsDialog.*`, `DetachedWindow.*`, `ColourChooser.*` | adapted, for the same look and the same tab row |
 | their tests in `tests/core/` and `tests/layout/` | copied with them, and passing before the first panel is written |
 | `TaskCell`, task dashboards, the preview slot, workspace sync, modules | left out |
 | web views | left out; [the pages of sessions](#the-page-in-a-tab) follow Mirante Pages |
