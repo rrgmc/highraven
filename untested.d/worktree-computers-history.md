@@ -1,0 +1,1 @@
+- windows: the pictures `computers*` of `highraven_pictures`: the charts of the Computers panel were drawn only on macOS.

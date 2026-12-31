@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -40,6 +41,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.rangelreale.highraven.R
 import com.rangelreale.highraven.live.BoardState
 import com.rangelreale.highraven.live.SampleBoard
@@ -99,6 +101,7 @@ internal fun SessionsView(
                 when (row) {
                     is SessionList.GroupRow -> GroupHeader(
                         row,
+                        settings.groupIcons,
                         onFold = { onChange { it.withCollapsed(row.path, !row.isCollapsed) } },
                         onPin = { onChange { it.withPinned(row.path, !row.isPinned) } },
                         onFoldAll = ::foldAll,
@@ -133,9 +136,9 @@ private fun keyOf(row: SessionList.Row) = when (row) {
 
 /** A long press has what the desktop has in a group's menu. */
 @Composable
-private fun GroupHeader(row: SessionList.GroupRow, onFold: () -> Unit, onPin: () -> Unit, onFoldAll: (Boolean) -> Unit) = Box {
+private fun GroupHeader(row: SessionList.GroupRow, hasIcon: Boolean, onFold: () -> Unit, onPin: () -> Unit, onFoldAll: (Boolean) -> Unit) = Box {
     var isOpen by remember { mutableStateOf(false) }
-    FoldRow(!row.isCollapsed, onFold, Modifier.headingBand(), onMore = { isOpen = true }) { GroupTitle(row) }
+    FoldRow(!row.isCollapsed, onFold, Modifier.headingBand(), onMore = { isOpen = true }) { GroupTitle(row, hasIcon) }
     DropdownMenu(isOpen, { isOpen = false }) {
         @Composable
         fun Item(text: Int, act: () -> Unit) = DropdownMenuItem(
@@ -152,9 +155,16 @@ private fun GroupHeader(row: SessionList.GroupRow, onFold: () -> Unit, onPin: ()
 }
 
 @Composable
-private fun RowScope.GroupTitle(row: SessionList.GroupRow) {
+private fun RowScope.GroupTitle(row: SessionList.GroupRow, hasIcon: Boolean) {
     val count = pluralStringResource(R.plurals.sessions, row.count, row.count)
     colorFrom(row.color)?.let { Dot(it) }
+    // A level of attention always has its icon, and what has a pill only that of the settings.
+    if (row.icon.isNotEmpty()) ChoiceIcon(row.icon, MaterialTheme.colorScheme.onSurfaceVariant, size = 16.sp)
+    val field = Field.of(row.level)
+    if (hasIcon && field != null && row.value.isNotEmpty()) {
+        val ground = headingBandColor().compositeOver(MaterialTheme.colorScheme.surface)
+        FieldIcon(field, row.value, LocalPillLooks.current.of(field.wire, row.value), 16.sp, ground)
+    }
     if (row.isPinned) {
         Icon(
             painterResource(R.drawable.ic_pin),

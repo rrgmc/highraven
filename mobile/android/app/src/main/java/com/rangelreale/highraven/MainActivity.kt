@@ -2,6 +2,7 @@ package com.rangelreale.highraven
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -9,10 +10,12 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.lifecycleScope
 import com.rangelreale.highraven.meaning.Fingerprint
 import com.rangelreale.highraven.meaning.sessionOfLink
 import com.rangelreale.highraven.ui.App
 import com.rangelreale.highraven.ui.HighRavenTheme
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     /** The text of the link that opened the app, until it was looked at. */
@@ -24,9 +27,24 @@ class MainActivity : ComponentActivity() {
     /** Whether the page about notifications was asked for, until it is open. */
     private var isNoticesAsked by mutableStateOf(false)
 
+    /** The text size that this activity was made with, in percent. Null is the system's. */
+    private var textSize: Int? = null
+
+    /**
+     * The text size is set for the whole activity and not in Compose, whose menus and dialogs have
+     * windows of their own and would show in the system's size.
+     */
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(newBase)
+        // The activity's own application is not set yet.
+        textSize = (newBase.applicationContext as HighRaven).textSize.percent.value
+        textSize?.let { percent -> applyOverrideConfiguration(Configuration().apply { fontScale = percent / 100f }) }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        lifecycleScope.launch { (application as HighRaven).textSize.percent.collect { if (it != textSize) recreate() } }
         // Not again when the device was turned, or when the app is opened from the list of recent ones.
         val isOldNews = savedInstanceState != null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         if (!isOldNews) take(intent)

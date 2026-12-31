@@ -225,10 +225,11 @@ The collector keeps [the readings](protocol.md#account-usage) that the watchers 
 
 ## Computer load
 
-The collector keeps [how busy each computer is](protocol.md#computer-load): the newest reading of each, in memory alone. There is no history, and no notice comes of it.
+The collector keeps [how busy each computer is](protocol.md#computer-load): the newest reading of each, and its readings of the last hour for the charts. They are in memory alone, and no notice comes of them.
 
 - **A computer that stops sending stays,** with the time of its last reading, so the panel can say how old it is. It goes when the machine is removed, or when the collector restarts.
-- **A computer that was paired again** has another ID and the same name. Its new reading takes the place of the old one once that is out of date, so two computers with one name both stay.
+- **The history** is of the hour before the newest reading, with at most 240 readings: a watcher sends 120 in that time. A restart empties it, and it fills again.
+- **A computer that was paired again** has another ID and the same name. Its new reading takes the place of the old one once that is out of date, so two computers with one name both stay. A new ID without a history takes over that of the old one.
 - **A secondary** gets the readings of its own computer, and of [others that report to it](one-app.md#a-secondary-for-other-computers), from their watchers. Nothing is copied from the primary.
 
 ## Activity
@@ -407,7 +408,7 @@ Each session's repositories show their pull request and its checks. Sessions rep
 - **A [secondary](one-app.md#when-it-works-and-when-it-is-quiet) asks only while somebody follows it** ([`PUT /following`](protocol.md#following)), or every token would be used twice at home. Quiet, it asks nothing, not even whether a token works, and shows what it knew. When the first one follows, it asks at once. A primary always asks.
 - The poller ticks every 15 s on its own, off the main tick, with at most one query per token. Each query runs on a thread of its own, for at most 60 s, and stopping the collector drops it.
 - With more to ask than fits in one query, the longest waiting comes first. What was asked in vain goes to the back.
-- **Time left:** how long each check took when it last passed, less how long it has run, and the longest of those. Shown only when every running check has one. A check that runs longer than it last took has none, since nobody knows when it ends. Before, it counted as 0 s, and a job of 13 minutes at most said "<1 min" from then on, also after 22 minutes.
+- **Time left:** how long each check took when it last passed, less how long it has run, and the longest of those. Shown only when every running check has one. A check that runs longer than it last took has 1 s for one more minute, since none takes exactly as long as the last time, and 0 s from then on. While others have time left, theirs counts. Once all that run are at 0 s, the checks are `overdue`, so that a job that hangs does not look like one that is about to end.
 
 ### Tags
 
@@ -461,6 +462,8 @@ What was known before stays on the screen meanwhile. Token trouble is in [`GET /
 
 One GraphQL query per token per tick, with up to 20 items as aliases and the values as variables: per pull request `state`, `mergedAt`, `isDraft`, `title`, `headRefName`, `headRefOid`, `reviewDecision`, `mergeable`, `mergeQueueEntry { position }` and the head commit's `statusCheckRollup` with its `contexts`. Of more than 100 checks it reads the first 100, and counts and judges the rest by the `state` and `totalCount` that GitHub gives for all. A `NOT_FOUND` or `FORBIDDEN` on an alias is "no access" for that item alone. Enterprise servers answer at `https://<host>/api/graphql`.
 
+**The steps of a job** (`CheckRun.steps`) are asked for only while the checks go on, from the second poll on, and not in the lookup by branch nor while the quota is low. *Why:* a query for 20 pull requests cost 1 point of the 5,000 per hour without them, and 20 with them. A job lists its steps once it starts, and one or two more can follow at its end.
+
 **Only the newest run of a workflow counts.** GitHub lists the checks of every run on a commit, also of a failed one that a newer run replaced, such as after a label was added. Runs replace each other when their workflow, event, and branch or tag are the same (`checkSuite { branch workflowRun { runNumber event workflow } }`), so a tag's run and a branch's at one commit both count. A check without a run always counts: another app's, or one that the token may not read. Of more than 100 checks, the replaced ones past the first 100 still count.
 
 ### GitLab
@@ -470,6 +473,7 @@ REST, at most 5 items and 40 requests per call, with the project's path as one e
 - `merge_requests/:iid`, then its pipeline's jobs. A fork's pipeline is under its own project.
 - `merge_requests?source_branch=…` for the lookup by branch, `pipelines?sha=…` for a commit without one. A 404 from `repository/commits/:sha` is "not pushed".
 - When it was merged is its `merged_at`.
+- A job has no steps there, but a `stage`, which stands for its jobs where they are [too many for a bar](protocol.md#progress).
 - Review and mergeability come from `detailed_merge_status` and `has_conflicts`.
 - A failed job with `allow_failure` counts as passed. Manual jobs count as skipped.
 - A `created` job counts as skipped when its pipeline is `manual`: nothing runs there, and it waits for a manual job that nobody started. In any other pipeline it counts as queued.
@@ -482,8 +486,11 @@ Both forges give the same summary:
 
 ```json
 {"state": "running", "total": 12, "passed": 7, "failed": 1, "running": 3, "queued": 1, "skipped": 0,
- "failing": [{"name": "test (windows)", "url": "…"}], "eta_seconds": 180}
+ "failing": [{"name": "test (windows)", "url": "…"}], "eta_seconds": 180,
+ "jobs": [{"name": "build", "state": "running", "started_at": "…", "took_seconds": 600, "steps_done": 4, "steps": 9, "step": "Test"}]}
 ```
+
+`jobs`, or `stages` in its place, is for [the bar of a session that follows them](protocol.md#pull-requests-in-a-session).
 
 ### Notices
 

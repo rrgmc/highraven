@@ -139,6 +139,7 @@ FakeReply FakeGitLab::project(const QString &path, const QStringList &rest, cons
                 all.prepend(QJsonObject{{"id"_L1, ++id},
                                         {"name"_L1, job.name},
                                         {"status"_L1, job.status},
+                                        {"stage"_L1, job.stage},
                                         {"allow_failure"_L1, job.mayFail},
                                         {"web_url"_L1, job.url},
                                         {"started_at"_L1, timeOrNull(job.startedAt)},

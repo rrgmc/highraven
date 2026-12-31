@@ -42,8 +42,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -60,9 +62,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.rangelreale.highraven.R
 import com.rangelreale.highraven.live.Board
 import com.rangelreale.highraven.live.BoardState
@@ -222,6 +226,7 @@ private class Boxes(
         Alignment.CenterVertically,
     ) {
         Dot(tintOf(row).mark)
+        Mark(row, 16.sp)
         Text(row.label, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text("${row.count}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleMedium)
     }
@@ -264,7 +269,7 @@ private class Boxes(
             horizontalAlignment = side,
         ) {
             Text("${row.count}", color = tint.ink, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            BoxLabel(row.label, tint.ink)
+            BoxLabel(row, tint)
         }
     }
 
@@ -277,13 +282,42 @@ private class Boxes(
             Alignment.CenterVertically,
         ) {
             Text("${row.count}", color = tint.ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1)
-            BoxLabel(row.label, tint.ink)
+            BoxLabel(row, tint)
         }
     }
 
     @Composable
-    private fun BoxLabel(text: String, ink: Color) =
-        Text(text, color = ink, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    private fun BoxLabel(row: SessionList.GroupRow, tint: Tint) = Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Mark(row, 12.sp, tint)
+        Text(
+            row.label,
+            Modifier.weight(1f, fill = false),
+            color = tint.ink,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+
+    /** The icon of a group, where the settings ask for them and it has one. In a box it has the color of its text. */
+    @Composable
+    private fun Mark(row: SessionList.GroupRow, size: TextUnit, inBox: Tint? = null) {
+        if (!settings.groupIcons) return
+        val field = Field.of(row.level)?.takeIf { row.value.isNotEmpty() }
+        val id = row.icon.ifEmpty { field?.let { LocalPillLooks.current.of(it.wire, row.value).icon }.orEmpty() }
+        val ink = inBox?.ink ?: field?.tint ?: MaterialTheme.colorScheme.onSurfaceVariant
+        val place = Modifier.size(with(LocalDensity.current) { size.toDp() })
+        val picture = LocalPillLooks.current.imageOf(id)?.let(::pictureOf)
+        val chosen = iconLibrary(id.isNotEmpty() && picture == null)?.find(id)
+        val surface = MaterialTheme.colorScheme.surface
+        if (picture != null) {
+            PillPicture(picture, place)
+        } else if (chosen != null) {
+            PillIcon(chosen, colorOf(chosen, ink, inBox?.fill?.compositeOver(surface) ?: surface), place)
+        } else if (field?.hasLogo(row.value) == true) {
+            Icon(painterResource(field.iconOf(row.value)), contentDescription = null, place, tint = ink)
+        }
+    }
 
     /** A line for each group, and a column for each innermost one. More columns than fit are scrolled to. */
     @Composable
@@ -294,19 +328,22 @@ private class Boxes(
         // One scroll for all lines, and the names stay.
         val scroll = rememberScrollState()
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            TableLine(forNames, scroll, name = {}) {
+            TableLine(forNames, scroll, Alignment.Bottom, name = {}) {
                 for (column in columns) {
-                    Text(
-                        column.label,
-                        // Each number says its column.
-                        Modifier.width(each).clearAndSetSemantics {},
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        // A long word is divided where it may be, not at the edge.
-                        style = MaterialTheme.typography.labelSmall.copy(hyphens = Hyphens.Auto, lineBreak = LineBreak.Paragraph),
-                        textAlign = TextAlign.Center,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    // Each number says its column.
+                    Column(Modifier.width(each).clearAndSetSemantics {}, Arrangement.spacedBy(2.dp), Alignment.CenterHorizontally) {
+                        // Beside the name it would take half of a narrow column.
+                        Mark(column, 12.sp)
+                        Text(
+                            column.label,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            // A long word is divided where it may be, not at the edge.
+                            style = MaterialTheme.typography.labelSmall.copy(hyphens = Hyphens.Auto, lineBreak = LineBreak.Paragraph),
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
             for (group in groups) {
@@ -328,11 +365,17 @@ private class Boxes(
     }
 
     @Composable
-    private fun TableLine(forNames: Dp, scroll: ScrollState, name: @Composable () -> Unit, cells: @Composable () -> Unit) =
+    private fun TableLine(
+        forNames: Dp,
+        scroll: ScrollState,
+        side: Alignment.Vertical = Alignment.CenterVertically,
+        name: @Composable () -> Unit,
+        cells: @Composable () -> Unit,
+    ) =
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(forNames)) { name() }
             Spacer(Modifier.width(CELL_GAP))
-            Row(Modifier.horizontalScroll(scroll), Arrangement.spacedBy(CELL_GAP), Alignment.CenterVertically) { cells() }
+            Row(Modifier.horizontalScroll(scroll), Arrangement.spacedBy(CELL_GAP), side) { cells() }
         }
 
     @Composable
@@ -438,6 +481,9 @@ private fun CountsForm(state: BoardState, settings: SessionCountsSettings, onCha
         val view = FormTab(R.string.form_view) {
             Column {
                 GroupLevels(settings.group, state.data.attention.levels.isNotEmpty()) { depth, level -> onChange { it.copy(group = withLevel(it.group, depth, level)) } }
+                SwitchRow(stringResource(R.string.form_group_icons), settings.groupIcons, stringResource(R.string.form_counts_icons_hint)) { isOn ->
+                    onChange { it.copy(groupIcons = isOn) }
+                }
                 ChoiceRow(stringResource(R.string.form_show_as), CountsView.entries, settings.view, { stringResource(nameOf(it)) }) { view ->
                     onChange { it.copy(view = view) }
                 }

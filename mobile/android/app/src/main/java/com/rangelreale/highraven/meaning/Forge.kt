@@ -1,5 +1,6 @@
 package com.rangelreale.highraven.meaning
 
+import java.time.Duration
 import java.time.Instant
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -22,8 +23,68 @@ data class Checks(
     val failing: List<Failing> = emptyList(),
     /** From when they were polled. Null when it is not known. */
     val etaSeconds: Int? = null,
+    /** All that run took longer than the last time when they were polled. */
+    val isOverdue: Boolean = false,
+    /** Without the skipped ones, while some go on. None when they are too many for a bar. */
+    val jobs: List<Job> = emptyList(),
+    /** In place of [jobs] when they are too many: those of GitLab. */
+    val stages: List<Job> = emptyList(),
 ) {
     data class Failing(val name: String, val url: String)
+
+    /** One of them, or a stage of many. What is below [state] is only of one that runs. */
+    data class Job(
+        val name: String = "",
+        /** "passed", "failed", "running" or "queued" */
+        val state: String = "",
+        val startedAt: Instant? = null,
+        /** The last time that it passed: 0 when it is not known. */
+        val tookSeconds: Int = 0,
+        /** Of a forge that tells its steps. Those of a stage are its jobs. */
+        val stepsDone: Int = 0,
+        val steps: Int = 0,
+        /** The one that goes on. */
+        val step: String = "",
+    ) {
+        /** How much of it is done, in percent: by the time that it took, or else by its steps. */
+        fun share(now: Instant): Int = when {
+            state == "passed" || state == "failed" -> 100
+            state != "running" -> 0
+            tookSeconds > 0 && startedAt != null -> percentOf(Duration.between(startedAt, now).seconds, tookSeconds)
+            else -> percentOf(stepsDone.toLong(), steps)
+        }
+
+        fun toJson(): JsonObject = buildJsonObject {
+            say("name", name)
+            say("state", state)
+            say("started_at", startedAt)
+            say("took_seconds", tookSeconds)
+            say("steps_done", stepsDone)
+            say("steps", steps)
+            say("step", step)
+        }
+
+        companion object {
+            private fun percentOf(done: Long, total: Int): Int =
+                if (total <= 0) 0 else (done.coerceIn(0, total.toLong()) * 100 / total).toInt()
+
+            fun fromJson(json: JsonObject) = Job(
+                json.text("name"),
+                json.text("state"),
+                json.time("started_at"),
+                json.count("took_seconds"),
+                json.count("steps_done"),
+                json.count("steps"),
+                json.text("step"),
+            )
+        }
+    }
+
+    /** Skipped ones have no part. */
+    val counted: Long get() = passed.toLong() + failed + running + queued
+
+    /** What a bar of them is made of. Empty when nobody said, as an older collector does not. */
+    val pieces: List<Job> get() = jobs.ifEmpty { stages }
 
     fun toJson(): JsonObject = buildJsonObject {
         say("state", state)
@@ -43,6 +104,9 @@ data class Checks(
             },
         )
         if (etaSeconds != null) put("eta_seconds", JsonPrimitive(etaSeconds))
+        say("overdue", isOverdue)
+        say("jobs", jobs.map { it.toJson() })
+        say("stages", stages.map { it.toJson() })
     }
 
     companion object {
@@ -56,6 +120,9 @@ data class Checks(
             skipped = json.count("skipped"),
             failing = json.objects("failing").map { Failing(it.text("name"), it.text("url")) },
             etaSeconds = if (json.longOrNull("eta_seconds") != null) json.int("eta_seconds") else null,
+            isOverdue = json.flag("overdue"),
+            jobs = json.objects("jobs").map(Job::fromJson),
+            stages = json.objects("stages").map(Job::fromJson),
         )
     }
 }

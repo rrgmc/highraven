@@ -199,6 +199,14 @@ import Testing
         let least = ShownProgress(secondsLeft: 1680, isLeftAtLeast: true)
         #expect(progress.numbers(left: least).map(\.text) == ["~65%", ">28 min left"])
         #expect(progress.numbers(left: least).map(\.spoken) == ["about 65%", "at least 28 min left"])
+        // It stays until they end: in the last minute, and once they take longer than the last time.
+        let last = ShownProgress(secondsLeft: 30, isLeftAtLeast: true)
+        #expect(progress.numbers(left: last).map(\.text) == ["~65%", "<1 min left"])
+        #expect(progress.numbers(left: last).map(\.spoken) == ["about 65%", "less than a minute left"])
+        for late in [left(0), ShownProgress(secondsLeft: 0, isLeftAtLeast: true)] {
+            #expect(progress.numbers(left: late).map(\.text) == ["~65%", "overdue"])
+            #expect(progress.numbers(left: late).map(\.spoken) == ["about 65%", "overdue"])
+        }
         // It is only of the work that follows a wait.
         var waiting = session
         waiting.progress?.etaSeconds = 1800
@@ -264,6 +272,9 @@ import Testing
         #expect(
             checks.brief(polledAt: SampleBoard.now.adding(seconds: -120), now: SampleBoard.now)
                 == "1 failed, 2 running, ~2 min left")
+        checks.etaSeconds = nil
+        checks.isOverdue = true
+        #expect(checks.brief(polledAt: SampleBoard.now, now: SampleBoard.now) == "1 failed, 2 running, overdue")
     }
 
     @Test func saysSinceWhen() {

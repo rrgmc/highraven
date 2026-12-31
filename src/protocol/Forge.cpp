@@ -1,6 +1,7 @@
 #include "protocol/Forge.h"
 
 #include "protocol/Json.h"
+#include "protocol/Progress.h"
 
 #include <algorithm>
 #include <chrono>
@@ -15,6 +16,8 @@ namespace
 
 // How long the checks of a new commit can take to show.
 constexpr auto kChecksStart = std::chrono::minutes(2);
+// While checks run, a poll comes every minute (docs/collector.md, "What is polled").
+constexpr auto kNextPollWithin = std::chrono::minutes(2);
 
 void putChecks(QJsonObject &json, const std::optional<Checks> &checks)
 {
@@ -53,6 +56,48 @@ Checks::Failing Checks::Failing::fromJson(const QJsonObject &json)
     return {json.value("name"_L1).toString(), json.value("url"_L1).toString()};
 }
 
+bool Checks::Job::isDone() const
+{
+    return state == "passed"_L1 || state == "failed"_L1;
+}
+
+int Checks::Job::share(Time now) const
+{
+    if (isDone())
+        return 100;
+    if (state != "running"_L1)
+        return 0;
+    if (tookSeconds > 0 && isSet(startedAt)) {
+        const auto ran = std::chrono::duration_cast<std::chrono::seconds>(now - startedAt);
+        return percentOf(ran.count(), tookSeconds);
+    }
+    return percentOf(stepsDone, steps);
+}
+
+QJsonObject Checks::Job::toJson() const
+{
+    QJsonObject json;
+    put(json, "name"_L1, name);
+    put(json, "state"_L1, state);
+    put(json, "started_at"_L1, startedAt);
+    put(json, "took_seconds"_L1, qint64(tookSeconds));
+    put(json, "steps_done"_L1, qint64(stepsDone));
+    put(json, "steps"_L1, qint64(steps));
+    put(json, "step"_L1, step);
+    return json;
+}
+
+Checks::Job Checks::Job::fromJson(const QJsonObject &json)
+{
+    return {.name = json.value("name"_L1).toString(),
+            .state = json.value("state"_L1).toString(),
+            .startedAt = timeAt(json, "started_at"_L1),
+            .tookSeconds = countAt(json, "took_seconds"_L1),
+            .stepsDone = countAt(json, "steps_done"_L1),
+            .steps = countAt(json, "steps"_L1),
+            .step = json.value("step"_L1).toString()};
+}
+
 QJsonObject Checks::toJson() const
 {
     QJsonObject json;
@@ -65,8 +110,13 @@ QJsonObject Checks::toJson() const
     put(json, "skipped"_L1, qint64(skipped));
     if (!failing.isEmpty())
         json.insert("failing"_L1, toJsonArray(failing));
+    if (!jobs.isEmpty())
+        json.insert("jobs"_L1, toJsonArray(jobs));
+    if (!stages.isEmpty())
+        json.insert("stages"_L1, toJsonArray(stages));
     if (etaSeconds)
         json.insert("eta_seconds"_L1, *etaSeconds);
+    put(json, "overdue"_L1, isOverdue);
     return json;
 }
 
@@ -81,19 +131,27 @@ Checks Checks::fromJson(const QJsonObject &json)
     checks.queued = countAt(json, "queued"_L1);
     checks.skipped = countAt(json, "skipped"_L1);
     checks.failing = fromJsonArray<Failing>(json.value("failing"_L1).toArray());
+    checks.jobs = fromJsonArray<Job>(json.value("jobs"_L1).toArray());
+    checks.stages = fromJsonArray<Job>(json.value("stages"_L1).toArray());
     if (const QJsonValue eta = json.value("eta_seconds"_L1); eta.isDouble())
         checks.etaSeconds = eta.toInt();
+    checks.isOverdue = json.value("overdue"_L1).toBool();
     return checks;
 }
 
 std::optional<std::chrono::seconds> Checks::left(Time polledAt, Time now) const
 {
+    using std::chrono::seconds;
+    if (running > 0 && isOverdue)
+        return seconds(0);
     if (running == 0 || !etaSeconds)
         return std::nullopt;
-    const auto since = isSet(polledAt)
-                           ? std::chrono::duration_cast<std::chrono::seconds>(now - polledAt)
-                           : std::chrono::seconds(0);
-    return std::chrono::seconds(*etaSeconds) - since;
+    const auto since =
+        isSet(polledAt) ? std::chrono::duration_cast<seconds>(now - polledAt) : seconds(0);
+    const seconds rest = seconds(*etaSeconds) - since; // `left` would hide this function
+    if (rest <= -kNextPollWithin)
+        return std::nullopt;
+    return std::max(seconds(1), rest);
 }
 
 bool PullStatus::isOpen() const

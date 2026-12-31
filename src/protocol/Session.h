@@ -246,15 +246,27 @@ struct Session {
     // When its next progress report or summary comes, when they do at an interval.
     std::optional<ReportSchedule> progressSchedule(Time now) const;
     std::optional<ReportSchedule> summarySchedule(Time now) const;
-    // How long it may still need, by what it reported (docs/protocol.md, "Progress"). Nothing when
-    // it did not say, when that time is over, or when the report says nothing of now.
+    // How long it may still need, by what it reported (docs/protocol.md, "Progress"). 0 when that
+    // time is over and it still works. Nothing when it did not say, or when the report says nothing
+    // of now.
     std::optional<std::chrono::seconds> reportedLeft(Time now) const;
-    // How long the checks of its open pull requests still run, the longest of them. Nothing for
-    // less than a minute.
+    // How long the checks of its open pull requests still run, the longest of them. 0 when they
+    // are overdue. Beside its list or its report.
     std::optional<std::chrono::seconds> checksLeft(Time now) const;
+    // The checks that go on of its open pull requests, of its tags and of a branch without a pull
+    // request, but not those of the default branch, which are not its own. Those of one commit
+    // count once. None whose last poll is so old that nobody knows whether they still run.
+    struct GoingChecks {
+        const Checks *checks = nullptr;
+        Time polledAt{};
+    };
+    QList<GoingChecks> goingChecks(Time now) const;
     // What its line of progress shows (docs/protocol.md, "Progress"). Nothing when neither its list
-    // of tasks nor a report says anything of now.
+    // of tasks nor a report says anything of now, and no checks go on.
     std::optional<ShownProgress> shownProgress(Time now) const;
+    // Only how far those checks are. Nothing for one that stopped before its list was done, as that
+    // says more.
+    std::optional<ShownProgress> checksProgress(Time now) const;
     // Only how far its list of tasks is, whatever the session does.
     ShownProgress tasksProgress() const;
 

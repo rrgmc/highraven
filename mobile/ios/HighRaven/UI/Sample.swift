@@ -13,6 +13,7 @@
         case board, boardOld, boardRemoved, boardNothing, boardOpen, boardSettings, boardMore, boardStill, boardLive
         case manyViews, form, formPlace, formView, viewLayout, addView, renameView, deleteView, nothingInView
         case counts, countsLines, countsCards, countsTable, countsWide, countsOpen, countsForm
+        case groupIcons, countsIcons, countsTableIcons
         case activity, activityEmpty, activityOffline, notifications, activityForm
         case hours, hoursUnfolded, hoursYesterday, hoursOffline, hoursForm
         case usage, usageNone, usageForm
@@ -161,6 +162,17 @@
             case .countsCards: counts(.cards)
             case .countsTable: counts(.table)
             case .countsWide: counts(.table, by: [.machine, .project, .status])
+            case .groupIcons:
+                shell(SampleBoard.busy) { parts in
+                    parts.viewDesk.change { views in
+                        views.change("by-project") { (one: inout SessionListSettings) in
+                            (one.group, one.groupIcons) = ([.machine, .project, .agent], true)
+                        }
+                    }
+                    parts.look.view = "by-project"
+                }
+            case .countsIcons: counts(.boxes, by: [.account, .project], hasIcons: true)
+            case .countsTableIcons: counts(.table, by: [.project, .machine], hasIcons: true)
             case .countsOpen:
                 view(.counts) {
                     let place = GroupPlace(levels: SessionCountsSettings().group, path: "project=example%2Fshop")
@@ -262,8 +274,7 @@
             case .layoutDelete: layouts(leaving: Self.ownLayout)
             case .collectors:
                 sheet {
-                    CollectorsPage(
-                        collectors: Self.several, permission: .allowed, updates: Self.newer.versionWords)
+                    SampleCollectors(collectors: Self.several, updates: Self.newer.versionWords)
                 }
             case .noticeQuestion: sheet { NoticeQuestionPage(ask: {}, later: {}) }
             case .notices: sheet { NoticesPage(permission: .allowed) {} }
@@ -399,12 +410,12 @@
 
         @MainActor
         private func counts(
-            _ look: CountsLook, by group: [GroupLevel] = SessionCountsSettings().group
+            _ look: CountsLook, by group: [GroupLevel] = SessionCountsSettings().group, hasIcons: Bool = false
         ) -> some View {
             view(.counts) {
                 $0.viewDesk.change { views in
                     views.change(ViewType.counts.rawValue) { (one: inout SessionCountsSettings) in
-                        (one.look, one.group) = (look, group)
+                        (one.look, one.group, one.groupIcons) = (look, group, hasIcons)
                     }
                 }
             }
@@ -543,6 +554,20 @@
                 content().toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") {} } }
             }
             return shell(SampleBoard.connected).sheet(isPresented: .constant(true)) { page }
+        }
+    }
+
+    /// With a text size that can be changed.
+    private struct SampleCollectors: View {
+        let collectors: Collectors
+        let updates: String
+        @State private var size: TextSize?
+
+        var body: some View {
+            CollectorsPage(
+                collectors: collectors, permission: .allowed, textSize: size, setTextSize: { size = $0 }, updates: updates
+            )
+            .textSize(size)
         }
     }
 

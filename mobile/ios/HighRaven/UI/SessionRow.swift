@@ -192,7 +192,7 @@ struct SessionRow: View {
     @ViewBuilder
     private var marks: some View {
         AttentionBadges(session: session)
-        CountBadge(session: session, progress: list.look.progress, moment: moment)
+        CountBadge(session: session, look: list.look, moment: moment)
         AttentionIcons(session: session, moment: moment)
     }
 
@@ -413,10 +413,7 @@ private struct Doing: View {
     }
 
     private var question: String? {
-        guard session.state == .needsInput || session.asksMeanwhile, let needs = session.needs,
-            !needs.message.isEmpty || needs.isPlan
-        else { return nil }
-        return session.askText(moment)
+        session.hasQuestion ? session.askText(moment) : nil
     }
 }
 

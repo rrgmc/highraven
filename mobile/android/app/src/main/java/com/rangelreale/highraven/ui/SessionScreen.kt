@@ -293,7 +293,7 @@ private fun guessText(session: Session, now: Instant): String {
 @Composable
 private fun scheduleText(schedule: ReportSchedule, isDue: Int, comes: Int, ends: Int, now: Instant): String = listOfNotNull(
     schedule.due?.let {
-        if (now >= it) stringResource(isDue) else stringResource(comes, Texts.checksLeft(Duration.between(now, it).seconds))
+        if (now >= it) stringResource(isDue) else stringResource(comes, Texts.checksLeft(Duration.between(now, it).seconds.coerceAtLeast(1)))
     },
     schedule.ends?.let { stringResource(ends, momentText(it, now)) },
 ).joinToString(" ")
@@ -575,7 +575,7 @@ private fun ChecksInFull(checks: Checks, polledAt: Instant?, now: Instant) {
         R.string.checks_skipped to checks.skipped,
     ).filter { it.second > 0 }.map { (text, count) -> stringResource(text, count) }
     if (counts.isEmpty()) return
-    val left = checks.secondsLeft(polledAt, now)?.let { stringResource(R.string.checks_left, Texts.checksLeft(it)) }
+    val left = checks.secondsLeft(polledAt, now)?.let { leftOf(it) }
     ChecksBar(checks, Modifier.fillMaxWidth())
     SmallText((counts + listOfNotNull(left)).joinToString(", "), maxLines = 3)
     checks.failing.forEach { failing ->

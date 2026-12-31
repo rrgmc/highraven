@@ -1596,8 +1596,24 @@ private slots:
         QVERIFY2(least->toolTip.endsWith(
                      "At least 28 min left: the checks of a pull request still run."),
                  qPrintable(least->toolTip));
+        // It stays in the last minute, and says when they take longer than the last time.
+        Checks &shownChecks = *session.forge.first().pulls.first().checks;
+        shownChecks.etaSeconds = 2 * 60 + 30;
+        // The pill of the pull request has the same words with another tooltip.
+        const auto says = [&](const QString &text, const QString &why) {
+            return std::ranges::any_of(parts(), [&](const RowPart &part) {
+                return part.text == text && part.toolTip.endsWith(why);
+            });
+        };
+        QVERIFY(says("<1 min",
+                     "Less than a minute left for the checks of a pull request that run now."));
+        shownChecks.etaSeconds.reset();
+        shownChecks.isOverdue = true;
+        const QString late =
+            "Overdue: the checks of a pull request take longer than the last time.";
+        QVERIFY(says("overdue", late));
         useLook(live->data(), {.progress = SessionLook::Progress::Hidden});
-        QVERIFY(!find("50%") && !find("~65%") && !find(">28 min"));
+        QVERIFY(!find("50%") && !find("~65%") && !says("overdue", late));
     }
 
     // The line of the progress without its text, and bars that use the whole line, each alone or
@@ -1964,12 +1980,13 @@ private slots:
                  qPrintable(beside->toolTip));
         QCOMPARE(text("0/2")->look, Look::SmallFaint);
 
-        // Without a list there is only the time.
+        // Without a list the checks themselves are what goes on.
         const QList<Task> tasks = std::exchange(session.tasks, {});
         const auto alone = text(">28 min");
         QVERIFY(alone);
         QCOMPARE(alone->look, Look::SmallStrong);
-        QCOMPARE(alone->toolTip, why);
+        QVERIFY2(alone->toolTip.startsWith("CI: 0 of 1 jobs done"), qPrintable(alone->toolTip));
+        QCOMPARE(text("0/1")->look, Look::SmallDim);
         session.state = SessionState::Ended;
         QVERIFY(!text(">28 min"));
         session.state = SessionState::Background;
@@ -1992,97 +2009,95 @@ private slots:
         QVERIFY(text("0/2") && !text(">28 min"));
     }
 
-    // That time alone shows only where nothing else gives way to it: not a title, nor a bar.
-    void checksLeftWhereItFits()
+    // A session with neither a list nor a report has the jobs of its checks there, one piece each.
+    void barOfJobsInTheColumn()
     {
-        using Status = Task::Status;
         start();
         Session session = live->data().find(two->key())->session;
-        session.state = SessionState::Background;
-        session.background = true;
-        PullStatus pull;
-        pull.url = "https://github.com/owner/project/pull/7";
-        pull.number = 7;
-        pull.state = "open";
-        Checks &checks = pull.checks.emplace();
+        session.state = SessionState::Finished;
+        session.tasks.clear();
+        session.progress.reset();
+        TagStatus tag;
+        tag.name = "v1.0.0";
+        tag.sha = QString(40, u'a');
+        tag.polledAt = live->now();
+        Checks &checks = tag.checks.emplace();
         checks.state = "running";
-        checks.total = checks.running = 1;
-        pull.polledAt = live->now();
+        checks.total = 5;
+        checks.passed = checks.failed = checks.queued = 1;
+        checks.running = 2;
+        // Far from the next percent, as the window's clock goes on.
+        const Time began = live->now() - std::chrono::minutes(505);
+        checks.jobs = {{.name = "lint", .state = "passed"},
+                       {.name = "docs", .state = "failed"},
+                       {.name = "windows",
+                        .state = "running",
+                        .startedAt = began,
+                        .tookSeconds = 1000 * 60,
+                        .stepsDone = 2,
+                        .steps = 20,
+                        .step = "Build"},
+                       {.name = "linux", .state = "running", .stepsDone = 5, .steps = 20},
+                       {.name = "package", .state = "queued"}};
         RepoStatus &repo = session.forge.emplaceBack();
         repo.repo = "github.com/owner/project";
-        repo.pulls = {pull};
-        Session other = live->data().find(one->key())->session;
-        other.state = SessionState::Working;
-        other.needs.reset();
+        repo.tags = {tag};
         const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
         const RowStyle &style = delegate->styleOf(*list());
-        int width = 0;
-        const QString time = ">2 h 5 min";
-        // Every part but the time, with its place.
-        const auto drawn = [&](bool isKnown, std::optional<QRect> &timeAt) {
-            session.forge.first().pulls.first().checks->etaSeconds =
-                isKnown ? std::optional(125 * 60 + 30) : std::nullopt;
+        const auto arranged = [&](int width) {
             live->data().put(session);
-            live->data().put(other);
             QCoreApplication::processEvents();
-            QStringList parts;
-            for (const QString &title : {session.title, other.title}) {
-                for (const RowPart &part :
-                     delegate->arrange(indexOf(list(), title), width, width, style).parts) {
-                    if (part.text == time)
-                        timeAt = part.rect;
-                    else
-                        parts << QString("%1 %2 %3 %4 %5")
-                                     .arg(part.text)
-                                     .arg(part.rect.x())
-                                     .arg(part.rect.y())
-                                     .arg(part.rect.width())
-                                     .arg(part.rect.height());
-                }
-            }
-            return parts;
+            return delegate->arrange(indexOf(list(), "Second"), width, width, style);
         };
-        for (const bool hasBar : {true, false}) {
-            other.tasks.clear();
-            if (hasBar)
-                other.tasks = {{"Look", Status::Completed, {}}, {"Build", Status::InProgress, {}}};
-            other.tasksAt = live->now();
-            for (const auto pills : {SessionLook::Pills::Right, SessionLook::Pills::Left}) {
-                for (const auto title : {SessionLook::Title::Beside, SessionLook::Title::Below}) {
-                    useLook(live->data(), {.title = title,
-                                           .pills = pills,
-                                           .progress = SessionLook::Progress::Numbers,
-                                           .progressWithoutText = true,
-                                           .branches = SessionLook::Branches::Hidden,
-                                           .pulls = SessionLook::Pulls::Hidden,
-                                           .summary = false});
-                    int shown = 0;
-                    int hidden = 0;
-                    for (width = 1400; width >= 600; width -= 90) {
-                        for (const int letters : {1, 20, 60, 120}) {
-                            session.title = QString(letters, u'x');
-                            std::optional<QRect> timeAt;
-                            const QStringList before = drawn(false, timeAt);
-                            QVERIFY(!timeAt);
-                            QCOMPARE(drawn(true, timeAt), before);
-                            ++(timeAt ? shown : hidden);
-                            // It is on the first line, and over nothing.
-                            if (!timeAt)
-                                continue;
-                            QVERIFY(timeAt->bottom() < 2 * style.lineHeight());
-                            for (const RowPart &part :
-                                 delegate
-                                     ->arrange(indexOf(list(), session.title), width, width, style)
-                                     .parts)
-                                QVERIFY(part.text == time || !part.rect.intersects(*timeAt));
-                        }
-                    }
-                    QVERIFY(shown > 0);
-                    if (title == SessionLook::Title::Beside)
-                        QVERIFY(hidden > 0);
-                }
-            }
+        const auto barIn = [](const RowDrawing &drawing, RowPart::Kind kind) {
+            const auto bar = std::ranges::find(drawing.parts, kind, &RowPart::kind);
+            return bar == drawing.parts.end() ? std::nullopt : std::optional(*bar);
+        };
+        const auto hasText = [](const RowDrawing &drawing, const QString &text) {
+            return std::ranges::find(drawing.parts, text, &RowPart::text) != drawing.parts.end();
+        };
+        for (const bool withoutText : {true, false}) {
+            useLook(live->data(), {.progress = withoutText ? SessionLook::Progress::Numbers
+                                                           : SessionLook::Progress::Line,
+                                   .progressWithoutText = withoutText,
+                                   .branches = SessionLook::Branches::Hidden,
+                                   .pulls = SessionLook::Pulls::Hidden,
+                                   .summary = false});
+            const RowDrawing drawing = arranged(1200);
+            const auto bar = barIn(drawing, RowPart::Kind::Steps);
+            QVERIFY(bar);
+            QCOMPARE(bar->segments.size(), size_t(5));
+            QCOMPARE(bar->segments[0].first, rowcolors::busy);
+            QCOMPARE(bar->segments[1].first, rowcolors::bad);
+            QCOMPARE(bar->segments[2].first.rgb(), rowcolors::attention.rgb());
+            QVERIFY(bar->segments[2].first.alphaF() < 1);
+            QCOMPARE(bar->fill, rowcolors::attention);
+            QCOMPARE(bar->fills, (std::vector<qreal>{0, 0, 0.5, 0.25, 0}));
+            // It moves though the session rests, as the checks go on.
+            QVERIFY(bar->isBusy);
+            QVERIFY(hasText(drawing, "2/5"));
+            QVERIFY2(bar->toolTip.contains("Build, step 3 of 20") &&
+                         bar->toolTip.contains("linux: step 6 of 20"),
+                     qPrintable(bar->toolTip));
         }
+
+        // Many are one bar, or have a piece for each stage.
+        Checks &many = *session.forge.first().tags.first().checks;
+        many.jobs.clear();
+        many.passed = 10;
+        many.total = 14;
+        QVERIFY(!barIn(arranged(1200), RowPart::Kind::Steps));
+        QCOMPARE(barIn(arranged(1200), RowPart::Kind::Meter)->share, 0.78);
+        many.stages = {{.name = "build", .state = "passed"},
+                       {.name = "test", .state = "running", .stepsDone = 2, .steps = 4}};
+        const auto stages = barIn(arranged(1200), RowPart::Kind::Steps);
+        QVERIFY(stages);
+        QCOMPARE(stages->fills, (std::vector<qreal>{0, 0.5}));
+        QVERIFY2(stages->toolTip.contains("test: 2 of 4 jobs done"), qPrintable(stages->toolTip));
+
+        // Once all are done there is none.
+        many.running = many.queued = 0;
+        QVERIFY(!barIn(arranged(1200), RowPart::Kind::Steps));
     }
 
     // The bars of that column get shorter before a title is cut, and then only the row with the

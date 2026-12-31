@@ -117,6 +117,7 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <cmath>
 #include <functional>
 #include <memory>
 #include <source_location>
@@ -1134,8 +1135,26 @@ struct Pictures {
         const Time now = currentTime();
         const auto load = [now](const char *name, std::optional<int> cpu, std::optional<int> memory,
                                 std::chrono::seconds age) {
-            return MachineLoad{
+            MachineLoad load{
                 .cpu = cpu, .memory = memory, .machine = QLatin1String(name), .takenAt = now - age};
+            // An hour that ends at the newest reading, with a pause in it.
+            QList<LoadReading> before;
+            const auto wave = [](int newest, int i, int length) {
+                const double swing = std::sin(i * 6.28 / length) + 0.4 * std::sin(i * 1.7);
+                return std::clamp(newest + int(18 * swing) - i / 4, 0, 100);
+            };
+            for (int i = 119; i > 0; --i) {
+                if (i > 70 && i < 82)
+                    continue;
+                LoadReading reading{.takenAt = load.takenAt - i * std::chrono::seconds(30)};
+                if (cpu)
+                    reading.cpu = wave(*cpu, i, 23);
+                if (memory)
+                    reading.memory = wave(*memory, i, 90);
+                before.append(reading);
+            }
+            load.addToHistory(before);
+            return load;
         };
         using namespace std::chrono_literals;
         panels.data.setMachineLoads(CollectorData::PartState::Loaded,
@@ -1155,6 +1174,9 @@ struct Pictures {
             panel->show();
             take(*panel, name);
         }
+        panel->setSettings({{"view", "bars"}});
+        panel->resize(760, 260);
+        take(*panel, "computers-bars");
         panel->hide();
 
         ComputersSettingsDialog dialog(panels.data, {}, nullptr, PanelLook{"Computers", {}});
@@ -1619,7 +1641,7 @@ struct Pictures {
                                        .branches = SessionLook::Branches::Hidden,
                                        .context = SessionLook::Context::Hidden,
                                        .summary = false});
-        // One with neither a list nor a report has the time of its checks alone.
+        // One with neither a list nor a report has a piece for each job of its checks.
         const Session quiet = panels.data.find("claude:notes")->session;
         Session onlyChecks = quiet;
         PullStatus pull;
@@ -1628,10 +1650,23 @@ struct Pictures {
         pull.state = "open";
         Checks &checks = pull.checks.emplace();
         checks.state = "running";
-        checks.total = 9;
-        checks.passed = 4;
-        checks.running = 5;
+        checks.total = 7;
+        checks.passed = 3;
+        checks.failed = 1;
+        checks.running = 2;
+        checks.queued = 1;
         checks.etaSeconds = 36 * 60 + 30;
+        checks.jobs = {
+            {.name = "changes", .state = "passed"},
+            {.name = "format", .state = "passed"},
+            {.name = "docs", .state = "passed"},
+            {.name = "lint", .state = "failed"},
+            {.name = "windows",
+             .state = "running",
+             .startedAt = now - std::chrono::minutes(30),
+             .tookSeconds = 40 * 60},
+            {.name = "linux", .state = "running", .stepsDone = 6, .steps = 20, .step = "Build"},
+            {.name = "package", .state = "queued"}};
         pull.polledAt = now;
         RepoStatus &repo = onlyChecks.forge.emplaceBack();
         repo.repo = "github.com/example/tools";

@@ -1028,7 +1028,8 @@ void SessionView::showProgress()
         label->setForegroundRole(isOld ? QPalette::PlaceholderText : QPalette::WindowText);
     };
     showNumber(m_progressPercent, percent);
-    showNumber(m_progressLeft, left.isEmpty() ? QString() : tr("%1 left").arg(left));
+    showNumber(m_progressLeft,
+               left.isEmpty() || shown.isOverdue() ? left : tr("%1 left").arg(left));
     const bool hasBar = shown.percent || !shown.steps.isEmpty();
     m_progressBar->setVisible(hasBar);
     if (hasBar) {
@@ -1084,6 +1085,8 @@ void SessionView::showTasks()
     std::optional<ShownProgress> shown;
     if (!session.hasReportToShow(asOf)) {
         shown = session.shownProgress(asOf);
+        if (shown && shown->isOfChecks())
+            shown.reset(); // they are with the repositories, and the list is all done
         if (!shown)
             shown = SessionParts::unfinishedProgress(session, asOf);
     }

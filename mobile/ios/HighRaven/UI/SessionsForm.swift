@@ -14,7 +14,9 @@ struct SessionsForm: View {
         FilterForm(
             state: state, filter: $settings.filter, archived: $settings.archivedChoice, ownTitle: "View", chosen: start
         ) {
-            GroupLevels(group: $settings.group)
+            GroupLevels(
+                group: $settings.group, hasIcons: $settings.groupIcons,
+                about: "A project, a machine, an account or an agent has the icon of its pill.")
             order
             layout
         }
@@ -70,6 +72,9 @@ struct SessionsForm: View {
 /// A row for each level, and one more for the next.
 struct GroupLevels: View {
     @Binding var group: [GroupLevel]
+    @Binding var hasIcons: Bool
+    /// Which icons they are.
+    let about: String
 
     var body: some View {
         Section {
@@ -80,6 +85,9 @@ struct GroupLevels: View {
                     }
                 }
             }
+            Toggle("Show the icons of the groups", isOn: $hasIcons)
+        } footer: {
+            Text(about)
         }
     }
 

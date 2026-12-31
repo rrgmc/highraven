@@ -53,8 +53,12 @@ import com.rangelreale.highraven.meaning.SessionLook.Field
 import com.rangelreale.highraven.meaning.SessionLook.Mark
 import com.rangelreale.highraven.meaning.SessionOrder
 import com.rangelreale.highraven.meaning.SessionSearch
+import com.rangelreale.highraven.meaning.SessionState
 import com.rangelreale.highraven.meaning.SessionStatus
+import com.rangelreale.highraven.meaning.ShownProgress
 import com.rangelreale.highraven.meaning.StatusKind
+import com.rangelreale.highraven.meaning.TagStatus
+import com.rangelreale.highraven.meaning.TaskStatus
 import com.rangelreale.highraven.meaning.Texts
 import com.rangelreale.highraven.meaning.WorkKind
 import com.rangelreale.highraven.meaning.WorkStatus
@@ -253,6 +257,12 @@ class SessionRowTest {
         val pull = PullStatus(state = "open", checks = Checks(running = 1, etaSeconds = 1700))
         val untimed = links.copy(progress = links.progress?.copy(etaSeconds = 0), forge = listOf(RepoStatus(pulls = listOf(pull))))
         has(said(untimed, withAccounts(SessionLook())), "13/20 · >28 min left · The pages about maps · 10 min")
+        // It stays until they end: in the last minute, and once they take longer than the last time.
+        fun with(checks: Checks) = untimed.copy(forge = listOf(RepoStatus(pulls = listOf(pull.copy(checks = checks)))))
+        has(said(with(Checks(running = 1, etaSeconds = 30)), withAccounts(SessionLook())), "13/20 · <1 min left · The pages")
+        val late = said(with(Checks(running = 1, isOverdue = true)), withAccounts(SessionLook()))
+        has(late, "13/20 · overdue · The pages about maps · 10 min")
+        hasNot(late, "overdue left")
         for (id in listOf("claude:tests", "claude:colors", "claude:links")) {
             hasNot(said(id, SessionLook(progress = SessionLook.Progress.Hidden)), " done")
         }
@@ -423,6 +433,67 @@ class SessionRowTest {
         assertEquals(tones[Tone.Busy], page.first())
         assertEquals(tones[Tone.Good], page.last())
         assertTrue(page.count { it != tones[Tone.Busy] && it != tones[Tone.Good] } >= 4)
+    }
+
+    /** One job that runs is orange, and full up to where it is. */
+    @Test
+    fun aJobOfTheChecksIsFilled() {
+        val shown = ShownProgress(
+            source = ShownProgress.Source.Checks,
+            percent = 50,
+            done = 1,
+            total = 2,
+            steps = listOf(TaskStatus.Completed, TaskStatus.InProgress),
+            shares = listOf(100, 50),
+        )
+        val tones = mutableMapOf<Tone, Int>()
+        compose.setContent {
+            HighRavenTheme {
+                for (tone in listOf(Tone.Busy, Tone.Attention)) tones[tone] = tone.shades.mark.toArgb()
+                ProgressBars(shown, BarsLook.Row, Modifier.width(300.dp).testTag("bars"))
+            }
+        }
+        val drawn = compose.onNodeWithTag("bars").captureToImage().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
+        fun at(share: Float) = drawn.getPixel((drawn.width * share).toInt(), drawn.height / 2)
+        assertEquals(tones[Tone.Busy], at(0.25f))
+        assertEquals(tones[Tone.Attention], at(0.6f))
+        assertFalse(at(0.9f) in tones.values)
+    }
+
+    @Test
+    fun aSessionThatFollowsItsChecksHasTheirJobs() {
+        val job = Checks.Job(name = "test", state = "running", steps = 4, stepsDone = 2)
+        val checks = Checks(state = "running", total = 1, running = 1, jobs = listOf(job))
+        val tag = TagStatus(name = "v1.0.0", checks = checks, polledAt = SampleBoard.now)
+        val session = sample("claude:tests").copy(
+            state = SessionState.Finished,
+            tasks = emptyList(),
+            progress = null,
+            forge = listOf(RepoStatus(repo = "github.com/owner/project", tags = listOf(tag))),
+        )
+        assertEquals(listOf(50), session.shownProgress(SampleBoard.now)?.shares)
+        for (progress in listOf(SessionLook.Progress.Line, SessionLook.Progress.Numbers, SessionLook.Progress.Count)) {
+            has(said(session, ListLook(SessionLook(progress = progress))), "CI: 0 of 1 jobs done")
+        }
+    }
+
+    /** As on the desktop, only where the bar and the numbers are without a text. Else it has a badge. */
+    @Test
+    fun aSessionThatStoppedBeforeItsListWasDoneHasAGrayBar() {
+        val numbers = ListLook(SessionLook(progress = SessionLook.Progress.Numbers))
+        val pull = PullStatus(state = "open", checks = Checks(running = 1, etaSeconds = 1700))
+        val stopped = sample("claude:colors").copy(forge = listOf(RepoStatus(pulls = listOf(pull))))
+        fun bars() = compose.onAllNodesWithTag(BAR_TAG, useUnmergedTree = true).fetchSemanticsNodes().size
+        val text = said(stopped, numbers)
+        has(text, "Tasks: 1 of 2 done, >28 min left")
+        assertEquals("the count shows once", 2, text.split("1 of 2").size)
+        assertEquals(1, bars())
+        has(said(stopped, ListLook(SessionLook(progress = SessionLook.Progress.Line))), "Tasks: 1 of 2 done")
+        assertEquals(0, bars())
+        // What it asks has the place of the line, so the badge stays.
+        val asks = stopped.copy(state = SessionState.NeedsInput, needs = Needs(message = "Which one?"))
+        has(said(asks, numbers), "Which one?", "Tasks: 1 of 2 done")
+        assertEquals(0, bars())
     }
 
     @Test

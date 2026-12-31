@@ -44,8 +44,8 @@ QString age(Time then, Time now); // "now", "3 min", "2 h", "5 d"
 QString noticeTime(Time then, Time now);
 QString duration(qint64 seconds); // "0 min", "45 min", "1 h 5 min"
 QString silence(qint64 seconds);  // "20 s", "2 min"
-QString timeLeft(int seconds);    // "<1 min", "~3 min", "~1 h 5 min"
-QString leastLeft(int seconds);   // ">3 min", ">1 h 5 min": more may follow
+QString timeLeft(int seconds);    // "overdue" from 0 down, "<1 min", "~3 min", "~1 h 5 min"
+QString leastLeft(int seconds);   // the same with ">3 min", ">1 h 5 min": more may follow
 QString waitLeft(int seconds);    // "∞ + 3 min": it begins after a wait without a known end
 
 // On this computer's clock.

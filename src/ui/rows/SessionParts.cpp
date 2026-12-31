@@ -438,6 +438,14 @@ bool showsChecks(const std::optional<Checks> &checks, bool showsPassed)
     return checks && (showsPassed || isRunning(checks) || hasFailed(checks));
 }
 
+// Those that only wait in a queue do not move a bar.
+bool areRunning(const QList<Session::GoingChecks> &going, Time now)
+{
+    return std::ranges::any_of(going, [now](const Session::GoingChecks &one) {
+        return one.checks->running > 0 && now - one.polledAt < kChecksGoOn;
+    });
+}
+
 // Skipped checks have no part in it.
 bool hasBar(const std::optional<Checks> &checks, bool showsPassed)
 {
@@ -511,7 +519,9 @@ struct CombinedChecks {
         checks->skipped += more->skipped;
         checks->failing += more->failing;
         checks->etaSeconds.reset();
-        if (const auto longest = std::max(left, leftBefore)) {
+        const auto longest = std::max(left, leftBefore);
+        checks->isOverdue = longest == std::chrono::seconds(0);
+        if (longest && !checks->isOverdue) {
             const auto since =
                 isSet(polledAt) ? std::chrono::duration_cast<std::chrono::seconds>(now - polledAt)
                                 : std::chrono::seconds(0);
@@ -1192,7 +1202,8 @@ void SessionParts::addReposInFull(RowDrawing &drawing, const RowStyle &style, in
 void SessionParts::stopChecks(RowDrawing &drawing)
 {
     for (RowPart &part : drawing.parts) {
-        if (part.kind == RowPart::Kind::Segments)
+        using Kind = RowPart::Kind;
+        if (part.kind == Kind::Segments || part.kind == Kind::Steps || part.kind == Kind::Meter)
             part.isBusy = false;
     }
 }
@@ -1485,9 +1496,9 @@ void SessionParts::addStatus(RowLine &line, const Session &session, Time now, Ag
                             : session.surelyNeedsMe()
                                 ? line.solidBadge(texts::status(session), rowcolors::urgent,
                                                   isAlsoInWords ? Symbol::Circle : symbol)
-                                    // One before it has the same symbol.
-                                    : line.badge(texts::status(session), color,
-                                                 isAlsoInWords ? Symbol::Circle : symbol)) {
+                                // One before it has the same symbol.
+                                : line.badge(texts::status(session), color,
+                                             isAlsoInWords ? Symbol::Circle : symbol)) {
             part->isGuess = session.mayNeedInput() && !session.isLeftOut();
             part->isOutline = isAlone && part->isGuess; // broken, as a badge's is
             part->toolTip = toolTip;
@@ -1702,7 +1713,9 @@ QString reportToolTip(const Session &session, Time now)
                      .arg(SessionParts::percent(*progress.percent, progress.isGuess));
     if (const auto left = session.reportedLeft(now)) {
         const ShownProgress shown{.left = left, .leftAfter = progress.after};
-        lines << SessionParts::tr("Time left: %1").arg(SessionParts::timeLeft(shown));
+        lines << (shown.isOverdue()
+                      ? SessionParts::tr("Overdue: the time that it said is over.")
+                      : SessionParts::tr("Time left: %1").arg(SessionParts::timeLeft(shown)));
         if (!shown.leftAfter.isEmpty())
             lines << SessionParts::leftStarts(shown.leftAfter);
     }
@@ -1717,7 +1730,8 @@ QString said(const std::optional<ReportSchedule> &schedule, Time now, const QStr
     QStringList said;
     if (schedule && schedule->due) {
         const auto left = std::chrono::duration_cast<std::chrono::seconds>(*schedule->due - now);
-        said << (now >= *schedule->due ? isDue : comes.arg(texts::timeLeft(int(left.count()))));
+        said << (left <= std::chrono::seconds(0) ? isDue
+                                                 : comes.arg(texts::timeLeft(int(left.count()))));
     }
     if (schedule && schedule->ends)
         said << ends.arg(texts::moment(*schedule->ends, now));
@@ -1727,6 +1741,8 @@ QString said(const std::optional<ReportSchedule> &schedule, Time now, const QStr
 // Of all that its line of progress is made from.
 QString progressToolTip(const Session &session, const ShownProgress &shown, Time now)
 {
+    if (shown.isOfChecks())
+        return SessionParts::goingChecksToolTip(session, shown, now);
     QStringList parts;
     if (shown.hasTasks())
         parts << tasksToolTip(session, now);
@@ -1790,7 +1806,9 @@ RowPart SessionParts::stepsBar(const ShownProgress &shown, bool isBusy, const St
         return color;
     };
     const QColor &done = shown.isOld ? rowcolors::neutral : look.done;
-    const QColor &current = shown.isOld ? rowcolors::neutral : rowcolors::busy;
+    const QColor &current = shown.isOld          ? rowcolors::neutral
+                            : shown.isOfChecks() ? rowcolors::attention
+                                                 : rowcolors::busy;
     RowPart bar;
     bar.kind = RowPart::Kind::Steps;
     bar.isBusy = isBusy && !(shown.hasOwnShare() ? shown.isShareOld() : shown.isOld);
@@ -1801,6 +1819,11 @@ RowPart SessionParts::stepsBar(const ShownProgress &shown, bool isBusy, const St
                                  ? rowcolors::bad
                                  : pale(rowcolors::neutral, 0.3F);
         bar.segments.emplace_back(color, 1);
+    }
+    bar.fill = current;
+    for (qsizetype i = 0; i < shown.shares.size(); ++i) {
+        const bool goesOn = shown.steps.at(i) == Task::Status::InProgress;
+        bar.fills.push_back(goesOn ? shown.shares.at(i) / 100.0 : 0);
     }
     if (shown.hasOwnShare()) {
         bar.stepsHeight = look.heightUnder;
@@ -1945,14 +1968,20 @@ void SessionParts::addProgress(RowLine &line, const Session &session, const Show
             icon->toolTip = toolTip;
     }
     const int barWidth = std::max(kBarWidth, look.barWidth);
+    const bool isBusy =
+        shown.isOfChecks() ? areRunning(session.goingChecks(now), now) : look.isBusy;
     if (look.isRing) {
         // The share that the bar shows at once, and the steps are in the tooltip.
         const bool isCounted = !shown.steps.isEmpty() && !shown.hasOwnShare();
         if (!isCounted && !shown.percent) {
             line.skip(kRing + RowLine::kGap);
         } else if (RowPart *ring = line.shape(RowPart::Kind::Ring, kRing, kRing)) {
-            const qreal share =
-                isCounted ? shown.done / qreal(std::max(shown.total, 1)) : *shown.percent / 100.0;
+            const qreal share = !isCounted ? *shown.percent / 100.0
+                                // Of checks also what is done of the pieces that go on.
+                                : !shown.shares.isEmpty()
+                                    ? std::accumulate(shown.shares.begin(), shown.shares.end(), 0) /
+                                          (100.0 * qreal(shown.shares.size()))
+                                    : shown.done / qreal(std::max(shown.total, 1));
             ring->share = std::clamp(share, 0.0, 1.0);
             ring->color =
                 progressColor(int(ring->share * 100), isCounted ? shown.isOld : shown.isShareOld());
@@ -1963,7 +1992,7 @@ void SessionParts::addProgress(RowLine &line, const Session &session, const Show
         if (RowPart *bar = line.shape(RowPart::Kind::Steps, barWidth, height)) {
             const QRect place = bar->rect;
             *bar = stepsBar(
-                shown, look.isBusy,
+                shown, isBusy,
                 {.done = rowcolors::busy, .heightUnder = kStepsUnderHeight, .gap = kBarsGap});
             bar->rect = place;
             bar->toolTip = toolTip;
@@ -1971,7 +2000,7 @@ void SessionParts::addProgress(RowLine &line, const Session &session, const Show
     } else if (shown.percent) {
         if (RowPart *bar = line.shape(RowPart::Kind::Meter, barWidth, kBarHeight)) {
             bar->share = *shown.percent / 100.0;
-            bar->isBusy = look.isBusy && !shown.isShareOld();
+            bar->isBusy = isBusy && !shown.isShareOld();
             bar->color = progressColor(*shown.percent, shown.isShareOld());
             bar->toolTip = toolTip;
         }
@@ -1979,7 +2008,7 @@ void SessionParts::addProgress(RowLine &line, const Session &session, const Show
         line.skip(barWidth + RowLine::kGap);
     }
     addProgressNumbers(line, shown, look.showsStep, toolTip);
-    if (look.showsStep)
+    if (look.showsStep && !shown.isOfChecks())
         addStepText(line, session, shown, now, toolTip);
 }
 
@@ -2023,18 +2052,57 @@ std::optional<ShownProgress> SessionParts::unfinishedProgress(const Session &ses
     return shown;
 }
 
-std::optional<ShownProgress> SessionParts::checksProgress(const Session &session, Time now)
-{
-    const auto left = session.checksLeft(now);
-    if (!left || session.state == SessionState::Ended)
-        return std::nullopt;
-    return ShownProgress{.left = left, .isLeftAtLeast = true};
-}
-
 QString SessionParts::checksLeftToolTip(std::chrono::seconds left)
 {
+    if (left <= std::chrono::seconds(0))
+        return tr("Overdue: the checks of a pull request take longer than the last time.");
+    if (left < std::chrono::minutes(1))
+        return tr("Less than a minute left for the checks of a pull request that run now.");
     return tr("At least %1 left: the checks of a pull request still run.")
         .arg(texts::duration(left.count()));
+}
+
+QString SessionParts::goingChecksToolTip(const Session &session, const ShownProgress &shown,
+                                         Time now)
+{
+    QStringList lines{tr("CI: %1 of %2 jobs done").arg(shown.done).arg(shown.total)};
+    Time polledAt{};
+    const QList<Session::GoingChecks> going = session.goingChecks(now);
+    for (const auto &[checks, polled] : going) {
+        polledAt = isSet(polledAt) ? std::min(polledAt, polled) : polled;
+        const bool areStages = checks->jobs.isEmpty();
+        for (const Checks::Job &job : checks->pieces()) {
+            const bool isRunning = job.state == "running"_L1;
+            const QChar mark = job.state == "passed"_L1   ? QChar(0x2713)
+                               : job.state == "failed"_L1 ? QChar(0x2717)
+                               : isRunning                ? QChar(0x25B8)
+                                                          : QChar(0x2013);
+            QStringList said;
+            if (isRunning && areStages) {
+                said << tr("%1 of %2 jobs done").arg(job.stepsDone).arg(job.steps);
+            } else if (isRunning && job.steps > 0) {
+                // The one that goes on is the next after those that are done.
+                const QString step =
+                    tr("step %1 of %2").arg(std::min(job.stepsDone + 1, job.steps)).arg(job.steps);
+                said << (job.step.isEmpty() ? step : job.step + ", "_L1 + step);
+            }
+            if (isRunning && isSet(job.startedAt))
+                said << tr("for %1").arg(texts::age(job.startedAt, now));
+            QString line = mark + u' ' + job.name;
+            if (!said.isEmpty())
+                line += ": "_L1 + said.join(" · "_L1);
+            lines << line;
+        }
+    }
+    if (shown.left)
+        lines << QString()
+              << (*shown.left <= std::chrono::seconds(0)
+                      ? tr("Overdue: the jobs take longer than the last time.")
+                      : tr("Time left for the jobs that run now: %1")
+                            .arg(texts::timeLeft(int(shown.left->count()))));
+    if (isSet(polledAt))
+        lines << tr("Seen at %1").arg(texts::moment(polledAt, now));
+    return lines.join(u'\n');
 }
 
 std::optional<SessionParts::Tag> SessionParts::progressTag(const Session &session, Time now)

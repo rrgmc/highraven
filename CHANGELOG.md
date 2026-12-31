@@ -4,6 +4,25 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.19.0] - 2026-12-31
+
+### Added
+
+- Android app: **Collectors > Text size** sets a text size for High Raven alone, so that more fits on the screen when the system's text is large. By default the app follows the system's size, as before.
+- iPhone and iPad app: **Collectors > Text size** sets a text size for High Raven alone, so that more fits on the screen when the system's text is large. By default the app follows the system's size, as before.
+- On Android and iOS, the lists of sessions and the **Session counts** can show the icons of their groups: **Show the icons of the groups**, under **View** in the settings of a view.
+- A session with no list of tasks and no progress report shows how far its CI is: a bar with a piece for each job, which fills up while the job runs, and how many jobs are done. It is in the desktop app and in the Android and iOS apps, for GitHub and GitLab, and also for the checks of a tag. With more than 12 jobs, GitLab has a piece for each stage and GitHub one whole bar.
+
+### Changed
+
+- On Android and iOS, a session that stopped before its list was done has a gray bar with its count and the time left of its checks, as on the desktop, in layouts that show the progress without text.
+- The Computers panel shows the CPU and memory use of each computer as charts of the last hour. **Show as > Bars** in the panel's settings brings back the bars with only the newest reading. The collector must be updated too for the charts to be filled right after the window connects.
+
+### Fixed
+
+- The time left of a session no longer goes away just before it ends. It says "<1 min" in the last minute, and "overdue" when the checks of a pull request or the work that the session reported take longer than expected, on the computer and on the phones. For the checks, the collector has to be updated too.
+- On Android, the heading of a group by attention has the icon of its level, as on iOS and the desktop.
+
 ## [1.18.0] - 2026-12-31
 
 ### Added

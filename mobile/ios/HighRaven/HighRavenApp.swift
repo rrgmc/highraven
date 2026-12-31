@@ -38,6 +38,7 @@ private struct Root: View {
                 state: model.updates.state, isHere: model.showsOnlyTheBoard, open: model.openPage(of:),
                 dismiss: model.updates.dismiss)
         )
+        .textSize(model.parts.settings.textSize)
         .onOpenURL(perform: model.open)
         .onChange(of: phase, initial: true) { model.phaseChanged(to: phase) }
         .task { await model.followTheNetwork() }

@@ -711,10 +711,15 @@ void ApiTest::keepsTheLoadOfComputers()
     // The machine is that of the token, whatever the request says.
     QCOMPARE(post(laptop, {{"cpu"_L1, 0}, {"memory"_L1, 61}, {"machine"_L1, "attic"_L1}}), 204);
     QCOMPARE(load().size(), 1);
-    QCOMPARE(load().first().toObject(), (QJsonObject{{"machine"_L1, "laptop"_L1},
-                                                     {"cpu"_L1, 0},
-                                                     {"memory"_L1, 61},
-                                                     {"taken_at"_L1, timeToText(kNoon)}}));
+    QCOMPARE(
+        load().first().toObject(),
+        (QJsonObject{{"machine"_L1, "laptop"_L1},
+                     {"cpu"_L1, 0},
+                     {"memory"_L1, 61},
+                     {"taken_at"_L1, timeToText(kNoon)},
+                     {"history"_L1, QJsonArray{QJsonObject{{"cpu"_L1, 0},
+                                                           {"memory"_L1, 61},
+                                                           {"taken_at"_L1, timeToText(kNoon)}}}}}));
 
     server.machines.add(desktop());
     QCOMPARE(post(kDesktopToken, {{"memory"_L1, 7}}), 204);

@@ -157,8 +157,11 @@ internal fun colorFrom(text: String): Color? =
 
 /** Behind the heading of a group, a day or an hour, as on the desktop: a little of the text's own color. */
 @Composable
-internal fun Modifier.headingBand(): Modifier =
-    background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (isSystemInDarkTheme()) HEADING_BAND_DARK else HEADING_BAND))
+internal fun Modifier.headingBand(): Modifier = background(headingBandColor())
+
+@Composable
+internal fun headingBandColor(): Color =
+    MaterialTheme.colorScheme.onSurface.copy(alpha = if (isSystemInDarkTheme()) HEADING_BAND_DARK else HEADING_BAND)
 
 // The desktop has 4.5 %, which is hard to see on a phone's screen, and hard to tell from the shade of
 // every other session.

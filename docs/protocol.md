@@ -549,13 +549,14 @@ A session has the last one as `progress`, with `progress_at`:
 - **It is out of date** when I asked the session something after it (`my_prompt_at`), other than a report (`for_report`). A prompt of the agent's own, such as the one after work in the background, goes on with the same work.
 - **At an interval** a newer report is about to come, so it is out of date only once one was left out: two intervals after it. A scheduled prompt can come late by half the interval, and later while a turn goes on. The UI says [when the next one is due](#when-the-next-report-comes).
 - **It is dropped** once I asked something else and it is old: three intervals after it, or an hour after it when it names no interval. One of 100% is dropped as soon as I asked, also at an interval, as it says nothing of that. No app shows a dropped report, in the line of the session or in its details. While I asked nothing else, a report stays, however old it is. The collector keeps sending it, as this is a rule of the apps.
-- **The time left** is `eta_seconds`, less the time since the report. It goes down while the session works, or while work goes on in the background. While the session is stopped (`finished`, `idle`, `needs_input` or `error`), it stands still at what it was at `state_since`, since the work that is left stays as much. The UI writes "~45 min", as for the checks of a pull request.
+- **The time left** is `eta_seconds`, less the time since the report. It goes down while the session works, or while work goes on in the background. While the session is stopped (`finished`, `idle`, `needs_input` or `error`), it stands still at what it was at `state_since`, since the work that is left stays as much. The UI writes "~45 min", as for the checks of a pull request, and "<1 min" in the last minute.
 - **During a wait that nobody knows the end of,** named in `after`, it stands still in every state until the next report, since the work that it is of has not begun. The UI writes "∞ + 45 min" and names the wait beside it: "∞ + 45 min after !123 merges". An app that does not know the field counts down.
-- **No time left** shows when it has run out, when the report is out of date, at 100%, and once the session ended. An app or a collector that does not know the two fields leaves them out, and shows the rest.
+- **Once it has run out** while the session still works, or work goes on in the background, the UI writes "overdue". *Why:* the time went away before, just when I wanted to know whether the work ends or something went wrong.
+- **No time left** shows when it had run out before the session stopped, when the count of the report is full, when the report is out of date, at 100%, and once the session ended. An app or a collector that does not know the two fields leaves them out, and shows the rest.
 
 `Session::reportedLeft()`, `Session::isProgressOutdated()` and `Session::hasReportToShow()` in `src/protocol` are the rules.
 
-- **The least time left,** when the session reported none or its time has run out: that of the checks that still run on an open pull request of the session, the longest of them, less the time since `polled_at`. As work can follow the checks, the UI writes ">28 min", rounded down, and not "~28 min". It shows beside a list of tasks alone too, and goes down in every state, since the checks do not stop with the session. It does not show for less than a minute, for a list that may be out of date without a report, for a report that is out of date, at 100%, or once the session ended. A session can also work on something that does not wait for its checks: nothing tells the two apart. `Session::checksLeft()` is the rule.
+- **The least time left,** when the session reported none or its time has run out: that of the checks that still run on an open pull request of the session, the longest of them, less the time since `polled_at`. As work can follow the checks, the UI writes ">28 min", rounded down, and not "~28 min". It shows beside a list of tasks alone too, and goes down in every state, since the checks do not stop with the session. In the last minute it is "<1 min", and "overdue" once [a poll found that](collector.md#what-is-polled). Between the two it stays at "<1 min" until the next poll, and goes away when none came for two minutes, as nobody knows then whether they still run. It does not show for a list that may be out of date without a report, for a report that is out of date, at 100%, or once the session ended. A session can also work on something that does not wait for its checks: nothing tells the two apart. `Session::checksLeft()` is the rule.
 
 **What the line of a session shows** is its agent's own list of tasks, the report, or both together. Only the apps merge them: the watcher sends both apart, and the collector keeps both. `tests/cases/progress.json` has the cases for all apps:
 
@@ -565,7 +566,7 @@ A session has the last one as `progress`, with `progress_at`:
   | Part | From |
   |---|---|
   | the count, and the piece for each step | the list, which is exact. Another count in the report is only in the tooltip |
-  | the time left | the report, or else the checks of a pull request. The [gray bar](design.md#the-choices) of a session that stopped before its list was done has the latter too, and so has the column for one with neither, where there is room |
+  | the time left | the report, or else the checks of a pull request. The [gray bar](design.md#the-choices) of a session that stopped before its list was done has the latter too |
   | the percentage | the report, as it knows how long a step is. One of 100% is not true while a step goes on, so then it is counted |
   | what it works on | whichever changed last |
 
@@ -574,6 +575,15 @@ A session has the last one as `progress`, with `progress_at`:
 - **A bar has a piece for each step of the list,** when there are 12 at most. More would be too thin.
 - **A whole bar with the percentage** shows for a longer list, and for a report without a list. A report with only a count has the percentage of that.
 - **Both bars** show when the percentage is the agent's own figure (`guess`) and there is a list: the whole bar, with the pieces under it. The two can be far apart, as 70% with no step done. A percentage that was counted has only the pieces, which tell it, unless the list may be out of date.
+- **With neither,** a session that follows its checks has a bar of them, one piece for each job:
+  - **Which checks:** those that go on, of its open pull requests, of the tags that it pushed, and of a branch without a pull request. Not those of the default branch, which are everybody's. Those of one commit count once. A bar that nobody polled for 20 minutes goes away, as nobody knows then whether the jobs still run.
+  - **When:** the session has no list, its list is all done, or it works with no step of the list in progress. One that stopped before its list was done keeps its gray bar. An ended session has none.
+  - **How full a piece is:** a job that runs is as far as the time that it took the last time, or else as its steps, where the forge tells them. *Why not a piece for each step:* one step can take most of the time of a job, so that the bar would stand still.
+  - **The order** is passed, failed, running, queued. Skipped jobs have no piece.
+  - **More than 12 jobs** have a piece for each stage, which only GitLab has. A stage is as far as its jobs are done. Without stages, or with an older collector, it is one whole bar.
+  - **The numbers** are the jobs that are done of all ("4/7") and the least time left. The count of all can grow, as GitHub makes a job that waits for others only once they are done.
+
+  `Session::checksProgress()` is the rule.
 
 #### When the next report comes
 
@@ -597,7 +607,9 @@ A session's `forge` holds what [GitHub and GitLab say](collector.md#pull-request
 | `tags` | the tags that the session pushed in this repository: `name`, `url` (its release page on GitHub, the tag's page on GitLab), `sha` (its commit, once looked up), `checks`, `status` (`not_pushed` while the forge does not have it, `no_access`), `polled_at`. A tag of a repository that the session does not work in has an entry of its own, without `dir` |
 | `pushed` | the session's last push to the repository's default branch: `repo`, `branch`, `sha`, `pushed_at` |
 
-`checks` is `{"state", "total", "passed", "failed", "running", "queued", "skipped", "failing": [{"name", "url"}], "eta_seconds"}`. The time left is the one at `polled_at`, and is left out when it is not known.
+`checks` is `{"state", "total", "passed", "failed", "running", "queued", "skipped", "failing": [{"name", "url"}], "eta_seconds", "overdue", "jobs", "stages"}`. The time left is the one at `polled_at`, and is left out when it is not known. `overdue` is `true` in its place when all checks that run [take longer than the last time](collector.md#what-is-polled). An app that does not know it shows no time left.
+
+`jobs` is there while some of them go on, for 12 at most, without the skipped ones: `[{"name", "state", "started_at", "took_seconds", "steps_done", "steps", "step"}]`. All after `state` (`passed`, `failed`, `running`, `queued`) is only of one that runs, and only what is known: `took_seconds` is how long it took the last time, and `step` the step that goes on. With more jobs, `stages` has the same for each stage of GitLab, and its steps are its jobs.
 
 #### When it was merged
 
@@ -693,11 +705,13 @@ The watchers send how busy their computers are, and the [Computers panel](design
 **`GET /load`** is `{"load": […]}`, the [newest of each computer](collector.md#computer-load) in the order of their names:
 
 ```jsonc
-{ "machine": "laptop", "cpu": 12, "memory": 61, "taken_at": "2026-12-27T10:30:00.000Z" }
+{ "machine": "laptop", "cpu": 12, "memory": 61, "taken_at": "2026-12-27T10:30:00.000Z",
+  "history": [ { "cpu": 9, "memory": 60, "taken_at": "2026-12-27T10:29:30.000Z" }, … ] }
 ```
 
+- **`history`** has the readings of the last hour, the oldest first and the newest one at the end. A collector from before it leaves it out.
 - **The UI's and the owner's token may read it.** [A viewer's](#a-viewers-token) may not, as no app for phones shows it.
-- **The stream** says `load` with the same data at each reading that comes, to the same ones. A viewer never gets it, so that it wakes no phone.
+- **The stream** says `load` with the same data at each reading that comes, to the same ones, but without `history`. Who follows it adds each reading to the history by itself. A viewer never gets it, so that it wakes no phone.
 - **One older than two minutes** is old (`src/protocol/MachineLoad.h`): four readings are missing then.
 
 ### Settings

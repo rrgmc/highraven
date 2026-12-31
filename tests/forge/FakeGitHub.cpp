@@ -124,7 +124,8 @@ QJsonObject FakeGitHub::data(Call &call, QJsonArray &errors)
         QJsonObject json{{"id"_L1, "R_1"_L1}};
         if (const QJsonValue number = variable("p"_L1); !number.isUndefined()) {
             if (repository.pulls.contains(number.toInt())) {
-                json.insert("pullRequest"_L1, pullJson(path, number.toInt()));
+                json.insert("pullRequest"_L1,
+                            pullJson(path, number.toInt(), part.contains("...PullSteps"_L1)));
             } else {
                 json.insert("pullRequest"_L1, QJsonValue());
                 errors.append(QJsonObject{{"type"_L1, "NOT_FOUND"_L1},
@@ -157,7 +158,9 @@ QJsonObject FakeGitHub::data(Call &call, QJsonArray &errors)
             } else if (commit == repository.commits.end()) {
                 json.insert("object"_L1, QJsonValue());
             } else {
-                json.insert("object"_L1, QJsonObject{{"statusCheckRollup"_L1, rollup(*commit)}});
+                json.insert("object"_L1,
+                            QJsonObject{{"statusCheckRollup"_L1,
+                                         rollup(*commit, part.contains("...RollupSteps"_L1))}});
             }
         }
         if (const QJsonValue ref = variable("t"_L1); !ref.isUndefined()) {
@@ -183,12 +186,12 @@ QJsonObject FakeGitHub::data(Call &call, QJsonArray &errors)
     return data;
 }
 
-QJsonObject FakeGitHub::pullJson(const QString &path, int number) const
+QJsonObject FakeGitHub::pullJson(const QString &path, int number, bool withSteps) const
 {
     const Repository &repository = *repositories.find(path);
     const Pull &pull = *repository.pulls.find(number);
     const QJsonObject commit{
-        {"statusCheckRollup"_L1, rollup(repository.commits.value(pull.headSha))}};
+        {"statusCheckRollup"_L1, rollup(repository.commits.value(pull.headSha), withSteps)}};
     return {
         {"number"_L1, number},
         {"url"_L1, u"https://github.com/%1/pull/%2"_s.arg(path).arg(number)},
@@ -206,7 +209,7 @@ QJsonObject FakeGitHub::pullJson(const QString &path, int number) const
         {"commits"_L1, QJsonObject{{"nodes"_L1, QJsonArray{QJsonObject{{"commit"_L1, commit}}}}}}};
 }
 
-QJsonValue FakeGitHub::rollup(const QList<Check> &checks) const
+QJsonValue FakeGitHub::rollup(const QList<Check> &checks, bool withSteps) const
 {
     if (checks.isEmpty())
         return {};
@@ -232,8 +235,14 @@ QJsonValue FakeGitHub::rollup(const QList<Check> &checks) const
             branch = QJsonObject{{"prefix"_L1, check.ref.first(name)},
                                  {"name"_L1, check.ref.sliced(name)}};
         }
+        QJsonArray steps;
+        for (const auto &[name, status] : check.steps)
+            steps.append(QJsonObject{{"name"_L1, name}, {"status"_L1, status}});
         nodes.append(QJsonObject{
             {"__typename"_L1, "CheckRun"_L1},
+            {"steps"_L1, withSteps ? QJsonValue(QJsonObject{{"totalCount"_L1, steps.size()},
+                                                            {"nodes"_L1, steps}})
+                                   : QJsonValue(QJsonValue::Undefined)},
             {"name"_L1, check.name},
             {"status"_L1, check.status},
             {"conclusion"_L1, textOrNull(check.conclusion)},

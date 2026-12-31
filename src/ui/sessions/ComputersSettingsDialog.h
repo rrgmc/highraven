@@ -3,6 +3,8 @@
 #include "ui/data/PanelSettings.h"
 #include "ui/sessions/PlainSettingsDialog.h"
 
+class QComboBox;
+
 namespace highraven
 {
 
@@ -12,14 +14,15 @@ class ComputersSettingsDialog : public PlainSettingsDialog
     Q_OBJECT
 
 public:
-    ComputersSettingsDialog(const CollectorData &collector, const FilterSettings &settings,
+    ComputersSettingsDialog(const CollectorData &collector, const ComputersSettings &settings,
                             QWidget *parent, const std::optional<PanelLook> &look = {},
                             const FilterAround &around = {});
 
-    FilterSettings settings() const;
+    ComputersSettings settings() const;
 
 private:
-    const FilterSettings m_settings;
+    const ComputersSettings m_settings;
+    QComboBox *m_view = nullptr;
 };
 
 } // namespace highraven

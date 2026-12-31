@@ -8,6 +8,7 @@
 #include <QLinearGradient>
 #include <QPainter>
 #include <QPainterPath>
+#include <QPolygonF>
 #include <QTransform>
 
 #include <algorithm>
@@ -476,10 +477,44 @@ QColor trackColor(const RowStyle &style)
                        0.16);
 }
 
-// Every part of a bar shows, even one check of hundreds.
-void paintSegments(QPainter &painter, const QRectF &rect,
-                   const std::vector<std::pair<QColor, int>> &segments)
+void paintChart(QPainter &painter, const QRectF &rect, const RowPart &part, const RowStyle &style)
 {
+    QPainterPath shape;
+    shape.addRoundedRect(rect, 2, 2);
+    QColor ground = trackColor(style);
+    ground.setAlphaF(ground.alphaF() * 0.5F); // it is much larger than that of a meter
+    painter.fillPath(shape, ground);
+    painter.save();
+    painter.setClipPath(shape, Qt::IntersectClip);
+    const QRectF plot = rect.adjusted(1, 1, -1, -1); // room for the line at 0 and at 1
+    QColor under = part.color;
+    under.setAlphaF(0.3F);
+    painter.setPen(QPen(part.color, 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    for (const std::vector<QPointF> &run : part.runs) {
+        QPolygonF line;
+        for (const QPointF &point : run) {
+            line << QPointF(plot.left() + point.x() * plot.width(),
+                            plot.bottom() - point.y() * plot.height());
+        }
+        if (line.size() < 2) {
+            painter.drawPoints(line);
+            continue;
+        }
+        QPainterPath area;
+        area.addPolygon(line);
+        area.lineTo(line.last().x(), rect.bottom());
+        area.lineTo(line.first().x(), rect.bottom());
+        area.closeSubpath();
+        painter.fillPath(area, under);
+        painter.drawPolyline(line);
+    }
+    painter.restore();
+}
+
+// Every part of a bar shows, even one check of hundreds.
+void paintSegments(QPainter &painter, const QRectF &rect, const RowPart &part)
+{
+    const std::vector<std::pair<QColor, int>> &segments = part.segments;
     constexpr qreal gap = 1;
     constexpr qreal least = 2;
     qreal total = 0;
@@ -491,9 +526,12 @@ void paintSegments(QPainter &painter, const QRectF &rect,
         rect.width() - gap * qreal(segments.size() - 1) - least * qreal(segments.size());
     qreal x = rect.x();
     painter.setPen(Qt::NoPen);
-    for (const auto &[color, size] : segments) {
+    for (size_t i = 0; i < segments.size(); ++i) {
+        const auto &[color, size] = segments[i];
         const qreal width = least + std::max<qreal>(0, room) * size / total;
         painter.fillRect(QRectF(x, rect.y(), width, rect.height()), color);
+        if (i < part.fills.size() && part.fills[i] > 0)
+            painter.fillRect(QRectF(x, rect.y(), width * part.fills[i], rect.height()), part.fill);
         x += width + gap;
     }
 }
@@ -697,7 +735,7 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
             shape.addRoundedRect(steps, round, round);
             painter.save();
             painter.setClipPath(shape);
-            paintSegments(painter, steps, part.segments);
+            paintSegments(painter, steps, part);
             if (part.isBusy)
                 paintSweep(painter, rect, style);
             painter.restore();
@@ -742,8 +780,11 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
             painter.restore();
             break;
         }
+        case RowPart::Kind::Chart:
+            paintChart(painter, rect, part, style);
+            break;
         case RowPart::Kind::Segments:
-            paintSegments(painter, rect, part.segments);
+            paintSegments(painter, rect, part);
             if (part.isBusy) {
                 painter.save();
                 painter.setClipRect(rect, Qt::IntersectClip);

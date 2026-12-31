@@ -53,6 +53,7 @@ private slots:
     void readsTheStatesOfChecks_data();
     void readsTheStatesOfChecks();
     void readsTheCommitStatuses();
+    void readsTheStepsWhenAsked();
     void asksForManyAtOnce();
     void sendsTheNamesAsVariables();
     void findsThePullOfABranch();
@@ -195,6 +196,36 @@ void GitHubClientTest::readsTheStatesOfChecks()
     QTEST(result.pull->checks.first().state, "state");
     QCOMPARE(result.pull->checks.first().startedAt, kNoon);
     QCOMPARE(result.pull->checks.first().completedAt, kNoon + 1min);
+}
+
+void GitHubClientTest::readsTheStepsWhenAsked()
+{
+    FakeGitHub::Check build = FakeGitHub::running(u"build"_s, kNoon);
+    build.steps = {{u"Set up job"_s, u"COMPLETED"_s},
+                   {u"Build"_s, u"IN_PROGRESS"_s},
+                   {u"Test"_s, u"PENDING"_s}};
+    m_forge->repositories[u"example/shop"_s].commits[kSha] = {build};
+    ForgeItem pull = pullItem(u"example/shop"_s, 7);
+    ForgeItem commit = branchItem(u"example/shop"_s, u"cart"_s, kSha);
+    const auto stepsOf = [](const QList<ForgeCheck> &checks) {
+        const ForgeCheck check = checks.value(0);
+        return u"%1/%2 %3"_s.arg(check.stepsDone).arg(check.steps).arg(check.step);
+    };
+    // They cost more of the quota, so not without a wish for them.
+    QCOMPARE(stepsOf(askOne(pull).pull.value_or(ForgePull{}).checks), u"0/0 "_s);
+    QCOMPARE(m_forge->takeCalls().first().query.count("steps("_L1), 0);
+
+    pull.wantsSteps = commit.wantsSteps = true;
+    QCOMPARE(stepsOf(askOne(pull).pull.value_or(ForgePull{}).checks), u"1/3 Build"_s);
+    // GitHub refuses a query with a fragment that it does not use.
+    const QString alone = m_forge->takeCalls().first().query;
+    QCOMPARE(alone.count("fragment "_L1), 2);
+    QVERIFY(alone.contains("fragment PullSteps on"_L1));
+    // Of a branch, only its commit has them: its pull requests can be several.
+    const ForgeResult both = askOne(commit);
+    QCOMPARE(stepsOf(both.commit.value_or(ForgeCommit{}).checks), u"1/3 Build"_s);
+    QCOMPARE(stepsOf(both.pull.value_or(ForgePull{}).checks), u"0/0 "_s);
+    QCOMPARE(m_forge->takeCalls().first().query.count("fragment "_L1), 3);
 }
 
 void GitHubClientTest::readsTheCommitStatuses()

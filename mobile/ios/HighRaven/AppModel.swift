@@ -147,6 +147,12 @@ final class AppModel {
         board.setPaused(since: since)
     }
 
+    func setTextSize(_ size: TextSize?) {
+        if !parts.settings.change(textSize: size) {
+            message = "This could not be stored on this device. It lasts until the app ends."
+        }
+    }
+
     /// The system stops the app soon, but lets it end what it has begun.
     private func leave() {
         let now = Instant.now

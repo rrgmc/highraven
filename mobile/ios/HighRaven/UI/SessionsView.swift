@@ -52,8 +52,8 @@ struct SessionsView: View {
                         look: ListLook(
                             layouts.used(settings.layout).look, rows: layouts.rows, group: settings.group,
                             hasSeveralAccounts: state.data.accounts.areSeveral),
-                        order: settings.order, moment: moment, isLive: state.isLive, notices: state.notices,
-                        selected: selected, change: change, foldAll: { foldAll($0, now: moment.now) })
+                        order: settings.order, hasIcons: settings.groupIcons, moment: moment, isLive: state.isLive,
+                        notices: state.notices, selected: selected, change: change, foldAll: { foldAll($0, now: moment.now) })
                 }
             }
         }
@@ -111,6 +111,7 @@ private struct SessionRows: View, Equatable {
     let rows: [SessionList.Row]
     let look: ListLook
     let order: SessionOrder
+    let hasIcons: Bool
     let moment: Moment
     let isLive: Bool
     let notices: NoticeMarks
@@ -122,8 +123,8 @@ private struct SessionRows: View, Equatable {
     @State private var widest = WidestNumbers()
 
     nonisolated static func == (one: Self, other: Self) -> Bool {
-        one.rows == other.rows && one.look == other.look && one.order == other.order && one.moment == other.moment
-            && one.isLive == other.isLive && one.notices == other.notices && one.selected == other.selected
+        one.rows == other.rows && one.look == other.look && one.order == other.order && one.hasIcons == other.hasIcons
+            && one.moment == other.moment && one.isLive == other.isLive && one.notices == other.notices && one.selected == other.selected
     }
 
     var body: some View {
@@ -134,7 +135,7 @@ private struct SessionRows: View, Equatable {
             VStack(spacing: 0) {
                 switch row {
                 case .group(let group):
-                    GroupHeader(row: group) {
+                    GroupHeader(row: group, hasIcon: hasIcons) {
                         change { $0.setCollapsed(group.path, !group.isCollapsed) }
                     } pin: {
                         change { $0.setPinned(group.path, !group.isPinned) }
@@ -202,15 +203,21 @@ struct ArchivedMissing: View {
 /// A long press has what the desktop has in a group's menu.
 private struct GroupHeader: View {
     let row: SessionList.GroupRow
+    /// That of its pill. A level of attention always has its own.
+    let hasIcon: Bool
     let fold: () -> Void
     let pin: () -> Void
     let foldAll: (Bool) -> Void
     @Environment(\.dynamicTypeSize) private var size
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         FoldRow(isUnfolded: !row.isCollapsed, fold: fold) {
             if let color = RGB(text: row.color) { Dot(Color(color)) }
             if !row.icon.isEmpty { ChoiceIcon(row.icon, size: 16) }
+            if hasIcon, let field = PillField(row.level), !row.value.isEmpty {
+                FieldIcon(field, row.value, size: 16, ground: .screen(isDark: scheme == .dark))
+            }
             if row.isPinned {
                 Image(systemName: "pin.fill")
                     .font(.footnote)

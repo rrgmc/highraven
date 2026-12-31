@@ -3,6 +3,7 @@ package com.rangelreale.highraven.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -174,15 +175,22 @@ internal fun AttentionBadges(session: Session) {
  * of one at work, or "~60%".
  */
 @Composable
-internal fun CountBadge(session: Session, progress: SessionLook.Progress, now: Instant) {
+internal fun CountBadge(session: Session, look: SessionLook, now: Instant) {
+    val progress = look.progress
     if (progress == SessionLook.Progress.Hidden) return
     if (session.hasUnfinishedTasks(now)) {
+        // Its line has a bar with the same count.
+        if (session.hasRoomForProgress(now) && session.lineOfProgress(look, now)?.isStopped == true) return
         val done = session.tasks.completed
         return Badge("$done/${session.tasks.size}", Tone.Neutral, spoken = stringResource(R.string.tasks_title, done, session.tasks.size))
     }
     val shown = session.shownProgress(now)?.takeIf { progress == SessionLook.Progress.Count } ?: return
     val percent = shown.percent?.let { percentText(it, shown.isGuess) }
     val count = if (shown.total > 0) "${shown.done}/${shown.total}" else percent ?: return
+    if (shown.isOfChecks) {
+        val jobs = stringResource(R.string.checks_progress, shown.done, shown.total)
+        return Badge(count, Tone.Neutral, spoken = listOfNotNull(jobs, leftText(shown)).joinToString(", "))
+    }
     val known = listOfNotNull(
         percent,
         if (shown.total > 0) stringResource(R.string.progress_count, shown.done, shown.total) else null,
@@ -258,27 +266,39 @@ internal fun PartsBar(parts: List<Pair<Color, Long>>, modifier: Modifier = Modif
 }
 
 @Composable
-private fun RowScope.Part(color: Color, weight: Float) = Box(Modifier.weight(weight).fillMaxHeight().background(color))
+private fun RowScope.Part(color: Color, weight: Float, content: @Composable BoxScope.() -> Unit = {}) =
+    Box(Modifier.weight(weight).fillMaxHeight().background(color), content = content)
 
 /**
  * A piece for each step of a session: [done] for done, pale blue for the one that goes on, red for failed,
- * and gray for to do, or for all of what may not be so any more.
+ * and gray for to do, or for all of what may not be so any more. With [shares], of the jobs of checks, one that goes
+ * on is orange, as in [ChecksBar], and filled so many percent.
  */
 @Composable
-internal fun StepsBar(steps: List<TaskStatus>, isOld: Boolean, done: Tone, height: Dp, modifier: Modifier = Modifier) {
+internal fun StepsBar(
+    steps: List<TaskStatus>,
+    isOld: Boolean,
+    done: Tone,
+    height: Dp,
+    modifier: Modifier = Modifier,
+    shares: List<Int> = emptyList(),
+) {
     val completed = (if (isOld) Tone.Neutral else done).shades.mark
-    val busy = (if (isOld) Tone.Neutral else Tone.Busy).shades.mark
+    val busy = (if (isOld) Tone.Neutral else if (shares.isEmpty()) Tone.Busy else Tone.Attention).shades.mark
     val failed = (if (isOld) Tone.Neutral else Tone.Bad).shades.mark
     val track = MaterialTheme.colorScheme.surfaceVariant
     Row(modifier.height(height).clip(CircleShape), horizontalArrangement = Arrangement.spacedBy(1.5.dp)) {
-        steps.forEach {
-            val color = when (it) {
+        steps.forEachIndexed { index, step ->
+            val color = when (step) {
                 TaskStatus.Completed -> completed
                 TaskStatus.InProgress -> busy.copy(alpha = 0.45f)
                 TaskStatus.Failed -> failed
                 TaskStatus.Pending -> track
             }
-            Part(color, 1f)
+            val share = if (step == TaskStatus.InProgress) shares.getOrElse(index) { 0 } else 0
+            Part(color, 1f) {
+                if (share > 0) Box(Modifier.fillMaxWidth(share / 100f).fillMaxHeight().background(busy))
+            }
         }
     }
 }

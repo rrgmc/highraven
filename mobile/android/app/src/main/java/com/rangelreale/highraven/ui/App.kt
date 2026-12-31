@@ -43,6 +43,7 @@ import com.rangelreale.highraven.meaning.SessionLayouts
 import com.rangelreale.highraven.meaning.Views
 import com.rangelreale.highraven.meaning.readPairingLink
 import java.time.Instant
+import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.conflate
@@ -77,6 +78,7 @@ fun App(
     val layouts by app.layouts.state.collectAsStateWithLifecycle()
     val details by app.session.state.collectAsStateWithLifecycle()
     val updates by app.updates.state.collectAsStateWithLifecycle()
+    val textSize by app.textSize.percent.collectAsStateWithLifecycle()
 
     var over by rememberSaveable { mutableStateOf(Over.Nothing) }
     /** Where the page of the layouts leads back to: the form of a view opens it too. */
@@ -275,6 +277,10 @@ fun App(
             NoticesLine(app.notices) { over = Over.Notices }
             AgentNoticesLine(app.agentNotices) { over = Over.AgentNotices }
             MoreLine(stringResource(R.string.layouts), stringResource(R.string.layouts_about)) { openLayouts(Over.Collectors) }
+            // The app's own resources have the system's size, whatever the activity's have.
+            TextSizeRow(textSize, (app.resources.configuration.fontScale * 100).roundToInt()) { percent ->
+                scope.launch(Dispatchers.IO) { app.textSize.set(percent) }
+            }
             UpdatesLine(updates) { over = Over.Updates }
             MoreLine(stringResource(R.string.licenses), stringResource(R.string.licenses_about)) { over = Over.Licenses }
         }

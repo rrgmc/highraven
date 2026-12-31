@@ -234,11 +234,14 @@ private slots:
         QCOMPARE(data->machineLoadsState(), PartState::Loading);
         data->start();
         QTRY_COMPARE(data->machineLoadsState(), PartState::Loaded);
-        QCOMPARE(data->machineLoads(), server->board->loads().current());
+        QCOMPARE(data->machineLoads(), server->board->loads().withHistory());
+        QCOMPARE(data->machineLoads().first().history.size(), 1);
         QCOMPARE(data->machineLoads().first().cpu, std::optional(10));
 
         server->board->loads().take({.cpu = 20, .memory = 41}, 1, "laptop");
         QTRY_COMPARE(data->machineLoads().first().cpu, std::optional(20));
+        // The stream has no history, so the reading was added to the one that is here.
+        QCOMPARE(data->machineLoads(), server->board->loads().withHistory());
 
         // Another collector has its own.
         choice->known[0].id = "another";

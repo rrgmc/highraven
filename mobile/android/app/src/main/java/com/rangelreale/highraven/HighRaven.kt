@@ -17,6 +17,7 @@ import com.rangelreale.highraven.store.LastCopies
 import com.rangelreale.highraven.store.LastView
 import com.rangelreale.highraven.store.LayoutList
 import com.rangelreale.highraven.store.Pause
+import com.rangelreale.highraven.store.TextSize
 import com.rangelreale.highraven.store.TokenSeal
 import com.rangelreale.highraven.store.ViewList
 import com.rangelreale.highraven.system.AgentNotices
@@ -77,12 +78,16 @@ class HighRaven : Application() {
         private set
     lateinit var pause: Pause
         private set
+    lateinit var textSize: TextSize
+        private set
     private lateinit var copies: LastCopies
 
     override fun onCreate() {
         super.onCreate()
         // The system leaves this folder out of every backup, whatever the manifest says.
         val folder = noBackupFilesDir
+        // At once, as the activity needs it before it is made. It is one short line.
+        textSize = TextSize(folder.resolve("textsize.json")).apply { load() }
         localNetwork = LocalNetwork(this)
         collectors = CollectorList(folder.resolve("collectors.json"), TokenSeal(KeystoreKeys()))
         copies = LastCopies(folder.resolve("copies")) { collectors.state.value.mayKeep(it) }

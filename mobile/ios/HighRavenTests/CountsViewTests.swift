@@ -34,6 +34,16 @@ extension WindowTests {
             }
         }
 
+        /// The icons say nothing of their own, and take no name away.
+        @Test(arguments: CountsLook.allCases)
+        func theIconsLeaveTheNames(_ look: CountsLook) async throws {
+            var settings = SessionCountsSettings()
+            (settings.look, settings.group, settings.groupIcons) = (look, [.project, .agent], true)
+            let said = try await Spoken.text(of: view(parts(settings)))
+            #expect(said.contains("example/shop: 2 sessions, 1 needs input"), "\(said)")
+            #expect(said.contains("example/shop · Claude Code: "), "\(said)")
+        }
+
         @Test func withoutGroupsOneBoxHasAll() async throws {
             var settings = SessionCountsSettings()
             settings.group = []
