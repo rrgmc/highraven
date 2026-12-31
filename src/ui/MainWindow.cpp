@@ -29,6 +29,7 @@
 #include "ui/dashboard/LayoutEditor.h"
 #include "ui/dashboard/ListLayouts.h"
 #include "ui/dashboard/PageTabs.h"
+#include "ui/dashboard/SessionDashboardRules.h"
 #include "ui/dashboard/ToolRow.h"
 #include "ui/dashboard/UiState.h"
 #include "ui/data/CollectorData.h"
@@ -197,7 +198,7 @@ struct MainWindow::Private {
         : q(window),
           paths(p),
           registry(r),
-          store(p.dataFolder(App::Ui) + QStringLiteral("/dashboards")),
+          store(p.dataFolder(App::Ui) + QStringLiteral("/dashboards"), sessionDashboardRules()),
           state(p.dataFolder(App::Ui) + QStringLiteral("/state.json")),
           editor(store, r),
           services{store, r, editor, locks, data}

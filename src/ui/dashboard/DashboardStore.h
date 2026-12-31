@@ -24,8 +24,12 @@ class DashboardStore : public QObject
     Q_OBJECT
 
 public:
-    explicit DashboardStore(const QString &folder, QObject *parent = nullptr);
+    // The rules are for every dashboard that it reads or copies, and outlive it.
+    DashboardStore(const QString &folder, const DashboardRules &rules, QObject *parent = nullptr);
     ~DashboardStore() override; // writes what is left
+
+    // For an import, which so follows the same ones.
+    const DashboardRules &rules() const { return m_rules; }
 
     // Reads the folder. Call it once, before anything else.
     void load();
@@ -101,6 +105,7 @@ private:
     void stepOne(Dashboard &dashboard, bool back);
 
     QString m_folder;
+    const DashboardRules &m_rules;
     QStringList m_unreadable;
     std::vector<Dashboard> m_dashboards;
     std::map<QString, History> m_history;

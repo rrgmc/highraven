@@ -5,6 +5,7 @@
 #include "ui/dashboard/DashboardStore.h"
 #include "ui/dashboard/LayoutEditor.h"
 #include "ui/dashboard/PanelTypeList.h"
+#include "ui/dashboard/SessionDashboardRules.h"
 #include "ui/layout/CellFrame.h"
 #include "ui/layout/LayoutView.h"
 #include "ui/layout/LockState.h"
@@ -37,7 +38,7 @@ private slots:
         folder = std::make_unique<QTemporaryDir>();
         registry = std::make_unique<PanelRegistry>();
         addFakePanels(*registry);
-        store = std::make_unique<DashboardStore>(folder->path());
+        store = std::make_unique<DashboardStore>(folder->path(), sessionDashboardRules());
         editor = std::make_unique<LayoutEditor>(*store, *registry);
         locks = std::make_unique<LockState>();
     }
@@ -119,7 +120,7 @@ private slots:
         QCOMPARE(panel({1})->ofDashboard, filter);
 
         QVERIFY(store->flush());
-        DashboardStore next(folder->path());
+        DashboardStore next(folder->path(), sessionDashboardRules());
         next.load();
         QCOMPARE(next.find(id)->filter, filter);
         next.setFilter(id, {});
@@ -137,7 +138,7 @@ private slots:
 
         page.reset();
         QVERIFY(store->flush());
-        DashboardStore next(folder->path());
+        DashboardStore next(folder->path(), sessionDashboardRules());
         next.load();
         const Panel *loaded = layout::findPanel(*next.layout(id), "a");
         QVERIFY(loaded);

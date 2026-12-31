@@ -31,6 +31,7 @@ highraven_add_library(highraven_ui
     dashboard/DashboardDialog.cpp dashboard/DashboardDialog.h
     dashboard/DashboardFiles.cpp dashboard/DashboardFiles.h
     dashboard/DashboardFilterDialog.cpp dashboard/DashboardFilterDialog.h
+    dashboard/DashboardRules.h
     dashboard/DashboardStore.cpp dashboard/DashboardStore.h
     dashboard/DashboardPage.cpp dashboard/DashboardPage.h
     dashboard/DashboardTabBar.cpp dashboard/DashboardTabBar.h
@@ -42,6 +43,7 @@ highraven_add_library(highraven_ui
     dashboard/PageTabs.cpp dashboard/PageTabs.h
     dashboard/PanelCellFactory.cpp dashboard/PanelCellFactory.h
     dashboard/PanelTypeList.cpp dashboard/PanelTypeList.h
+    dashboard/SessionDashboardRules.cpp dashboard/SessionDashboardRules.h
     dashboard/ToolRow.cpp dashboard/ToolRow.h
     dashboard/UiState.cpp dashboard/UiState.h
     layout/CellFactory.h

@@ -2,7 +2,9 @@
 #include "FakePanels.h"
 #include "platform/core/PrivateFiles.h"
 #include "support/Wait.h"
+#include "ui/dashboard/DashboardFiles.h"
 #include "ui/dashboard/DashboardStore.h"
+#include "ui/dashboard/SessionDashboardRules.h"
 #include "ui/dashboard/UiState.h"
 
 #include <QFile>
@@ -69,7 +71,7 @@ private slots:
     {
         QString first;
         {
-            DashboardStore store(folder);
+            DashboardStore store(folder, sessionDashboardRules());
             store.load();
             QVERIFY(store.dashboards().empty());
             LayoutNode tree = splitOf({panelCell("a"), panelCell("b")});
@@ -81,7 +83,7 @@ private slots:
         } // written when it goes
         QVERIFY(isPrivate(folder));
 
-        DashboardStore store(folder);
+        DashboardStore store(folder, sessionDashboardRules());
         store.load();
         QCOMPARE(store.unreadable(), QStringList());
         QCOMPARE(names(store), (QStringList{"First", "Two"}));
@@ -96,7 +98,7 @@ private slots:
 
     void writesAMomentLater()
     {
-        DashboardStore store(folder);
+        DashboardStore store(folder, sessionDashboardRules());
         const QString id = store.add(dashboard("One"));
         const QString file = folder + '/' + id + ".json";
         QVERIFY(!QFile::exists(file));
@@ -109,7 +111,7 @@ private slots:
 
     void order()
     {
-        DashboardStore store(folder);
+        DashboardStore store(folder, sessionDashboardRules());
         QStringList ids;
         for (const char *name : {"A", "B", "C", "D"})
             ids << store.add(dashboard(name));
@@ -122,7 +124,7 @@ private slots:
         QCOMPARE(spy.count(), 1);
         store.flush();
 
-        DashboardStore again(folder);
+        DashboardStore again(folder, sessionDashboardRules());
         again.load();
         QCOMPARE(names(again), (QStringList{"D", "B", "A", "C"}));
     }
@@ -136,7 +138,7 @@ private slots:
             "\"layout\":{\"type\":\"cell\",\"zoom\":2,\"panel\":{\"id\":\"p\",\"type\":\"future\","
             "\"settings\":{\"deep\":[1,{\"a\":null}]},\"badge\":\"new\"}}}";
         write(folder + "/x.json", json);
-        DashboardStore store(folder);
+        DashboardStore store(folder, sessionDashboardRules());
         store.load();
         QCOMPARE(names(store), QStringList{"N"});
         store.setDetails("x", "M", {});
@@ -158,7 +160,7 @@ private slots:
         for (auto it = files.begin(); it != files.end(); ++it)
             write(folder + '/' + it.key(), it.value());
         {
-            DashboardStore store(folder);
+            DashboardStore store(folder, sessionDashboardRules());
             store.load();
             QVERIFY(store.dashboards().empty());
             QCOMPARE(store.unreadable().size(), files.size());
@@ -180,7 +182,7 @@ private slots:
             "{\"type\":\"cell\",\"panel\":{\"type\":\"alpha\"}}]}}";
         write(folder + "/one.json", json);
         write(folder + "/copy.json", json); // a copy made in the file manager
-        DashboardStore store(folder);
+        DashboardStore store(folder, sessionDashboardRules());
         store.load();
         QCOMPARE(store.dashboards().size(), std::size_t(2));
         QVERIFY(store.find("one") && store.find("copy"));
@@ -196,9 +198,9 @@ private slots:
         Dashboard original = dashboard("One", splitOf({panelCell("a"), panelCell("b")}));
         original.id = "original";
         const QByteArray json = QJsonDocument(dashboardToJson(original)).toJson();
-        const std::optional<Dashboard> read = dashboardFromJson(json);
+        const std::optional<Dashboard> read = dashboardFromJson(json, sessionDashboardRules());
         QVERIFY(read);
-        const Dashboard copy = withNewIds(*read);
+        const Dashboard copy = withNewIds(*read, sessionDashboardRules());
         QVERIFY(copy.id != original.id);
         QCOMPARE(copy.name, original.name);
         QCOMPARE(panelIds(copy.layout).size(), 2);
@@ -206,7 +208,7 @@ private slots:
             QVERIFY(id != "a" && id != "b");
 
         QString error;
-        QVERIFY(!dashboardFromJson("[]", &error));
+        QVERIFY(!dashboardFromJson("[]", sessionDashboardRules(), &error));
         QVERIFY(!error.isEmpty());
     }
 
@@ -219,8 +221,8 @@ private slots:
         original.filter = old;
         layout::forEachPanel(original.layout,
                              [&old](Panel &panel) { panel.settings.insert("filter", old); });
-        std::optional<Dashboard> read =
-            dashboardFromJson(QJsonDocument(dashboardToJson(original)).toJson());
+        std::optional<Dashboard> read = dashboardFromJson(
+            QJsonDocument(dashboardToJson(original)).toJson(), sessionDashboardRules());
         QVERIFY(read);
         QCOMPARE(read->filter, now);
         int panels = 0;
@@ -229,6 +231,30 @@ private slots:
             QCOMPARE(panel.settings.value("filter").toObject(), now);
         });
         QCOMPARE(panels, 2);
+    }
+
+    // The store and an import go by the rules too, so that no old filter stays as it was.
+    void convertsWhatItLoadsAndImports()
+    {
+        QVERIFY(ensurePrivateFolder(folder));
+        const QByteArray json =
+            "{\"version\":1,\"id\":\"old\",\"name\":\"N\","
+            "\"filter\":{\"state\":{\"include\":[\"error\"]}},"
+            "\"layout\":{\"type\":\"cell\",\"panel\":{\"id\":\"p\",\"type\":\"sessions\","
+            "\"settings\":{\"filter\":{\"state\":{\"include\":[\"error\"]}}}}}}";
+        write(folder + "/old.json", json);
+        const QJsonObject now{{"status", QJsonObject{{"include", QJsonArray{"failed"}}}}};
+        DashboardStore store(folder, sessionDashboardRules());
+        store.load();
+        QString error;
+        const QString imported = dashboardfiles::read(store, nullptr, folder + "/old.json", &error);
+        QVERIFY2(!imported.isEmpty(), qPrintable(error));
+        for (const QString &id : {QStringLiteral("old"), imported}) {
+            const Dashboard *found = store.find(id);
+            QVERIFY(found);
+            QCOMPARE(found->filter, now);
+            QCOMPARE(found->layout.panel->settings.value("filter").toObject(), now);
+        }
     }
 
     // A list that showed the details at its right has a panel there now, as wide as they were.
@@ -240,8 +266,9 @@ private slots:
             return node;
         };
         const auto read = [](const LayoutNode &layout) {
-            const std::optional<Dashboard> made = dashboardFromJson(
-                QJsonDocument(dashboardToJson(dashboard("One", layout))).toJson());
+            const std::optional<Dashboard> made =
+                dashboardFromJson(QJsonDocument(dashboardToJson(dashboard("One", layout))).toJson(),
+                                  sessionDashboardRules());
             return made ? made->layout : LayoutNode();
         };
         const QJsonObject beside{{"details_beside", true}, {"details_share", 40}, {"kept", 1}};
@@ -286,7 +313,7 @@ private slots:
     {
         QString copy;
         {
-            DashboardStore store(folder);
+            DashboardStore store(folder, sessionDashboardRules());
             store.load();
             Dashboard work = dashboard("Work", splitOf({panelCell("a"), panelCell("b")}));
             work.color = "#4a7bd0";
@@ -319,7 +346,7 @@ private slots:
             store.setFilter(copy, {});
             QCOMPARE(store.find(id)->filter, work.filter);
         }
-        DashboardStore again(folder);
+        DashboardStore again(folder, sessionDashboardRules());
         again.load();
         QCOMPARE(names(again),
                  (QStringList{"Work", "Work 2", "Work 3", "Other", "Last", "Last 2"}));
@@ -328,7 +355,7 @@ private slots:
 
     void undo()
     {
-        DashboardStore store(folder);
+        DashboardStore store(folder, sessionDashboardRules());
         const QString id = store.add(dashboard("One", splitOf({panelCell("a"), panelCell("b")})));
         QVERIFY(!store.canUndo(id));
         QSignalSpy spy(&store, &DashboardStore::layoutChanged);
@@ -364,7 +391,7 @@ private slots:
 
     void theCurrentTabIsNoStep()
     {
-        DashboardStore store(folder);
+        DashboardStore store(folder, sessionDashboardRules());
         LayoutNode tabs;
         tabs.kind = LayoutNode::Kind::Tabs;
         tabs.children = {panelCell("a"), panelCell("b")};
@@ -380,7 +407,7 @@ private slots:
     // A panel moved between dashboards is undone in both.
     void undoAcrossDashboards()
     {
-        DashboardStore store(folder);
+        DashboardStore store(folder, sessionDashboardRules());
         const QString from =
             store.add(dashboard("From", splitOf({panelCell("a"), panelCell("b")})));
         const QString to = store.add(dashboard("To", panelCell("c")));
@@ -398,7 +425,7 @@ private slots:
     {
         // A file where the folder should be.
         write(temporary->filePath("ui"), "in the way");
-        DashboardStore store(folder);
+        DashboardStore store(folder, sessionDashboardRules());
         QSignalSpy spy(&store, &DashboardStore::failed);
         store.add(dashboard("One"));
         QVERIFY(!store.flush());

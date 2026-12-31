@@ -29,8 +29,8 @@ bool isSafeId(const QString &id)
 
 } // namespace
 
-DashboardStore::DashboardStore(const QString &folder, QObject *parent)
-    : QObject(parent), m_folder(folder)
+DashboardStore::DashboardStore(const QString &folder, const DashboardRules &rules, QObject *parent)
+    : QObject(parent), m_folder(folder), m_rules(rules)
 {
     m_write.setSingleShot(true);
     m_write.setInterval(writeDelayMs);
@@ -60,7 +60,7 @@ void DashboardStore::load()
             continue;
         }
         QString error;
-        std::optional<Dashboard> dashboard = dashboardFromJson(file.readAll(), &error);
+        std::optional<Dashboard> dashboard = dashboardFromJson(file.readAll(), m_rules, &error);
         if (!dashboard) {
             refuse(error);
             continue;
@@ -128,7 +128,7 @@ QString DashboardStore::duplicate(const QString &id)
     const Dashboard *original = find(id);
     if (!original)
         return {};
-    Dashboard copy = withNewIds(*original);
+    Dashboard copy = withNewIds(*original, m_rules);
     copy.name = freeName(copy.name);
     QStringList after; // the copy, and those that were behind the original
     for (auto it = m_dashboards.rbegin(); it->id != original->id; ++it)

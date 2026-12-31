@@ -5,6 +5,7 @@
 #include "ui/dashboard/DashboardStore.h"
 #include "ui/dashboard/DashboardTabBar.h"
 #include "ui/dashboard/DashboardsDialog.h"
+#include "ui/dashboard/SessionDashboardRules.h"
 #include "ui/rows/PartsWidget.h"
 #include "ui/style/MessageView.h"
 
@@ -82,7 +83,7 @@ void PlainNamesTest::dashboardTab()
 void PlainNamesTest::questionToDelete()
 {
     const QTemporaryDir folder;
-    DashboardStore store(folder.path());
+    DashboardStore store(folder.path(), sessionDashboardRules());
     store.load();
     Dashboard dashboard;
     dashboard.name = kName;

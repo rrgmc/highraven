@@ -6,6 +6,7 @@
 #include "support/Wait.h"
 #include "ui/dashboard/DashboardStore.h"
 #include "ui/dashboard/LayoutEditor.h"
+#include "ui/dashboard/SessionDashboardRules.h"
 #include "ui/layout/CellFactory.h"
 #include "ui/layout/LayoutView.h"
 #include "ui/panels/PanelDialog.h"
@@ -100,7 +101,7 @@ private slots:
         folder = std::make_unique<QTemporaryDir>();
         registry = std::make_unique<PanelRegistry>();
         addFakePanels(*registry);
-        store = std::make_unique<DashboardStore>(folder->path());
+        store = std::make_unique<DashboardStore>(folder->path(), sessionDashboardRules());
         Dashboard dashboard;
         dashboard.name = "Work";
         dashboard.layout = sample();
