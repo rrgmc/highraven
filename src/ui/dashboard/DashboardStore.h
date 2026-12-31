@@ -24,8 +24,13 @@ class DashboardStore : public QObject
     Q_OBJECT
 
 public:
-    // The rules are for every dashboard that it reads or copies, and outlive it.
-    DashboardStore(const QString &folder, const DashboardRules &rules, QObject *parent = nullptr);
+    // Makes the folder when it is missing. On failure gives false and says why in `error`.
+    using FolderMaker = bool(const QString &folder, QString *error);
+
+    // The rules are for every dashboard that it reads or copies, and outlive it. `makeFolder` runs
+    // before each write, and decides who else can read the folder.
+    DashboardStore(const QString &folder, const DashboardRules &rules, FolderMaker &makeFolder,
+                   QObject *parent = nullptr);
     ~DashboardStore() override; // writes what is left
 
     // For an import, which so follows the same ones.
@@ -106,6 +111,7 @@ private:
 
     QString m_folder;
     const DashboardRules &m_rules;
+    FolderMaker &m_makeFolder;
     QStringList m_unreadable;
     std::vector<Dashboard> m_dashboards;
     std::map<QString, History> m_history;

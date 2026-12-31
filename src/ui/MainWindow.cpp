@@ -2,6 +2,7 @@
 
 #include "dialogs/TabList.h"
 #include "platform/core/Autostart.h"
+#include "platform/core/PrivateFiles.h"
 #include "platform/gui/Desktop.h"
 #include "platform/gui/GlobalHotkey.h"
 #include "platform/gui/WindowPlacement.h"
@@ -201,7 +202,8 @@ struct MainWindow::Private {
         : q(window),
           paths(p),
           registry(r),
-          store(p.dataFolder(App::Ui) + QStringLiteral("/dashboards"), sessionDashboardRules()),
+          store(p.dataFolder(App::Ui) + QStringLiteral("/dashboards"), sessionDashboardRules(),
+                ensurePrivateFolder),
           state(p.dataFolder(App::Ui) + QStringLiteral("/state.json")),
           editor(store, r),
           services{store, r, editor, locks, display},

@@ -3,6 +3,7 @@
 // Copyright (c) 2026 Rangel Reale, MIT license: licenses/mirante-core.txt
 #include "FakePanels.h"
 #include "dialogs/ColorChooser.h"
+#include "platform/core/PrivateFiles.h"
 #include "support/Wait.h"
 #include "ui/dashboard/DashboardStore.h"
 #include "ui/dashboard/LayoutEditor.h"
@@ -101,7 +102,8 @@ private slots:
         folder = std::make_unique<QTemporaryDir>();
         registry = std::make_unique<PanelRegistry>();
         addFakePanels(*registry);
-        store = std::make_unique<DashboardStore>(folder->path(), sessionDashboardRules());
+        store = std::make_unique<DashboardStore>(folder->path(), sessionDashboardRules(),
+                                                 ensurePrivateFolder);
         Dashboard dashboard;
         dashboard.name = "Work";
         dashboard.layout = sample();

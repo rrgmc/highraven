@@ -1,4 +1,5 @@
 // Names that look like HTML, in the widgets that would take them for it.
+#include "platform/core/PrivateFiles.h"
 #include "support/ShownText.h"
 #include "support/Wait.h"
 #include "ui/dashboard/Dashboard.h"
@@ -83,7 +84,7 @@ void PlainNamesTest::dashboardTab()
 void PlainNamesTest::questionToDelete()
 {
     const QTemporaryDir folder;
-    DashboardStore store(folder.path(), sessionDashboardRules());
+    DashboardStore store(folder.path(), sessionDashboardRules(), ensurePrivateFolder);
     store.load();
     Dashboard dashboard;
     dashboard.name = kName;

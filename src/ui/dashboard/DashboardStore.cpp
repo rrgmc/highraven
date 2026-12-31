@@ -1,7 +1,5 @@
 #include "ui/dashboard/DashboardStore.h"
 
-#include "platform/core/PrivateFiles.h"
-
 #include <QDir>
 #include <QFile>
 #include <QJsonDocument>
@@ -29,8 +27,9 @@ bool isSafeId(const QString &id)
 
 } // namespace
 
-DashboardStore::DashboardStore(const QString &folder, const DashboardRules &rules, QObject *parent)
-    : QObject(parent), m_folder(folder), m_rules(rules)
+DashboardStore::DashboardStore(const QString &folder, const DashboardRules &rules,
+                               FolderMaker &makeFolder, QObject *parent)
+    : QObject(parent), m_folder(folder), m_rules(rules), m_makeFolder(makeFolder)
 {
     m_write.setSingleShot(true);
     m_write.setInterval(writeDelayMs);
@@ -334,7 +333,7 @@ bool DashboardStore::flush()
     if (m_dirty.isEmpty())
         return true;
     QString error;
-    if (!ensurePrivateFolder(m_folder, &error)) {
+    if (!m_makeFolder(m_folder, &error)) {
         emit failed(tr("The dashboards could not be saved: %1").arg(error));
         return false;
     }

@@ -1,6 +1,7 @@
 #include "FakePanels.h"
 #include "RealPanels.h"
 #include "dialogs/TabList.h"
+#include "platform/core/PrivateFiles.h"
 #include "platform/gui/Desktop.h"
 #include "support/Wait.h"
 #include "ui/Banner.h"
@@ -85,6 +86,7 @@ private slots:
         start();
         QCOMPARE(window->openTabs(), ids);
         QCOMPARE(window->store().dashboards().size(), std::size_t(1));
+        QVERIFY(isPrivate(folder->filePath("ui/dashboards")));
     }
 
     void pagesComeAfterTheDashboards()

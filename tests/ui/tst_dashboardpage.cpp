@@ -1,5 +1,6 @@
 // One dashboard on screen: its panels live as long as they are shown, whatever is edited.
 #include "FakePanels.h"
+#include "platform/core/PrivateFiles.h"
 #include "support/Wait.h"
 #include "ui/dashboard/DashboardDisplay.h"
 #include "ui/dashboard/DashboardPage.h"
@@ -39,7 +40,8 @@ private slots:
         folder = std::make_unique<QTemporaryDir>();
         registry = std::make_unique<PanelRegistry>();
         addFakePanels(*registry);
-        store = std::make_unique<DashboardStore>(folder->path(), sessionDashboardRules());
+        store = std::make_unique<DashboardStore>(folder->path(), sessionDashboardRules(),
+                                                 ensurePrivateFolder);
         editor = std::make_unique<LayoutEditor>(*store, *registry);
         locks = std::make_unique<LockState>();
         display = std::make_unique<DashboardDisplay>();
@@ -123,7 +125,7 @@ private slots:
         QCOMPARE(panel({1})->ofDashboard, filter);
 
         QVERIFY(store->flush());
-        DashboardStore next(folder->path(), sessionDashboardRules());
+        DashboardStore next(folder->path(), sessionDashboardRules(), ensurePrivateFolder);
         next.load();
         QCOMPARE(next.find(id)->filter, filter);
         next.setFilter(id, {});
@@ -163,7 +165,7 @@ private slots:
 
         page.reset();
         QVERIFY(store->flush());
-        DashboardStore next(folder->path(), sessionDashboardRules());
+        DashboardStore next(folder->path(), sessionDashboardRules(), ensurePrivateFolder);
         next.load();
         const Panel *loaded = layout::findPanel(*next.layout(id), "a");
         QVERIFY(loaded);
