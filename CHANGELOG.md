@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.20.0] - 2027-01-01
+
+### Changed
+
+- On the phones, the star of a favorite and the icons of the other switches and levels are after the title of a session, and no longer take a line of their own.
+- Under a session's list of tasks, "Updated 2 h ago, confirmed 20 min ago" says when the agent last sent the same list again. So a long step no longer looks like a list that nobody keeps. The desktop and phone apps show it.
+
+### Removed
+
+- Dashboards that version 1.15 or earlier saved or exported are no longer converted. They open, but without their filters and groups by "Agent state" (up to version 1.14), so lists can show more sessions, and without the details beside a list (up to version 1.15). To keep these, open each such dashboard with version 1.19, change something in it, and export it again if you need the file.
+
+### Fixed
+
+- A list of tasks no longer stays marked "out of date?" after the agent sent the same list again since its context was compacted.
+
 ## [1.19.0] - 2026-12-31
 
 ### Added
