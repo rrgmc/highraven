@@ -499,6 +499,27 @@ class SessionRowTest {
         assertEquals(0, bars())
     }
 
+    /** The list changed after the report, so both count. The badge shows only what the line does not say. */
+    @Test
+    fun aCountThatItsLineHasIsNotInABadgeToo() {
+        fun reported(done: Int) = sample("claude:colors").copy(
+            tasksAt = SampleBoard.now,
+            progress = Progress(percent = 97, isGuess = true, done = done, total = 2),
+            progressAt = SampleBoard.now.minusSeconds(600),
+        )
+        for (progress in listOf(SessionLook.Progress.Line, SessionLook.Progress.Numbers)) {
+            val look = ListLook(SessionLook(progress = progress))
+            val same = said(reported(1), look)
+            has(same, "~97%", "1/2")
+            hasNot(same, "Tasks:")
+            has(said(reported(0), look), "0/2", "Tasks: 1 of 2 done")
+            // What it asks has the place of the line.
+            has(said(reported(1).copy(state = SessionState.NeedsInput, needs = Needs(message = "Which one?")), look), "Tasks: 1 of 2 done")
+        }
+        // There is no line.
+        has(said(reported(1), ListLook(SessionLook(progress = SessionLook.Progress.Count))), "Tasks: 1 of 2 done")
+    }
+
     @Test
     fun theSummaryTheContextAndTheAgeCanGo() {
         val parts = arrayOf("Seven apps use", "59%", "48 min")

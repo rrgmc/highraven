@@ -332,6 +332,28 @@ extension WindowTests {
             #expect(asks.contains("Which one?") && asks.contains("Tasks: 1 of 2 done"), "\(asks)")
         }
 
+        /// The list changed after the report, so both count. The badge shows only what the line does not say.
+        @Test func aCountThatItsLineHasIsNotInABadgeToo() async throws {
+            func reported(_ done: Int) throws -> Session {
+                var session = try session("claude:colors")
+                session.tasksAt = moment.now
+                session.progress = SessionProgress(
+                    json: ["percent": .integer(97), "guess": .bool(true), "done": .integer(done), "total": .integer(2)])
+                session.progressAt = moment.now.adding(seconds: -600)
+                return session
+            }
+            for progress in [SessionLook.Progress.line, .numbers] {
+                let look = listLook { $0.progress = progress }
+                let same = try await said(reported(1), look)
+                #expect(same.contains("97%") && !same.contains("Tasks:"), "\(same)")
+                let other = try await said(reported(0), look)
+                #expect(other.contains("97%") && other.contains("Tasks: 1 of 2 done"), "\(other)")
+            }
+            // There is no line.
+            let count = try await said(reported(1), listLook { $0.progress = .count })
+            #expect(count.contains("Tasks: 1 of 2 done"), "\(count)")
+        }
+
         @Test func theSummaryTheContextAndTheAgeCanGo() async throws {
             let full = try await said("claude:keys") { _ in }
             for part in ["Seven apps use", "118k", "48 min ago"] { #expect(full.contains(part), "\(full)") }

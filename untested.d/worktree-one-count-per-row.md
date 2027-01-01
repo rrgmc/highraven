@@ -1,0 +1,1 @@
+- windows: the changed Progress.h and SessionDelegate.cpp were never compiled with MSVC. Look at tst_sessionrows.

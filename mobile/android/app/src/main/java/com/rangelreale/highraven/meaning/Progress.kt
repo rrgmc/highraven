@@ -163,6 +163,9 @@ data class ShownProgress(
     val hasOwnShare: Boolean get() = steps.isNotEmpty() && percent != null && (isGuess || (isOld && source == Source.Both))
 }
 
+/** Whether its count is that of this list, so that a badge with "2/4" would only say it again. */
+fun ShownProgress.hasCountOf(tasks: List<Task>): Boolean = total > 0 && total == tasks.size && done == tasks.completed
+
 /**
  * Reports that come at an interval: when the next one does, unless the last one was sent, and when
  * they end by themselves, when they do.

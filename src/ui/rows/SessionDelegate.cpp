@@ -915,10 +915,14 @@ SessionDelegate::AfterTitle SessionDelegate::afterTitle(const RowLine &line, con
                               SessionParts::hasPulls(session, repos, now);
     if (auto work = SessionParts::workTag(session); work && !isSaidBeside)
         after.tags.push_back(*std::move(work));
-    // In a column of its own it is not here too.
+    // In a column of its own it is not here too, nor when its line has the same count, as from a
+    // report that is older than the list.
+    const auto onLine = sessionlines::progressOf(session, look, now);
+    const bool isSaidBelow =
+        form.hasProgressColumn || (onLine && onLine->hasCountOf(session.tasks));
     const auto count =
         look.hasProgressLine()
-            ? (form.hasProgressColumn ? std::nullopt : SessionParts::unfinishedTag(session, now))
+            ? (isSaidBelow ? std::nullopt : SessionParts::unfinishedTag(session, now))
         : look.progress == Progress::Count ? SessionParts::progressTag(session, now)
                                            : std::nullopt;
     if (count)
