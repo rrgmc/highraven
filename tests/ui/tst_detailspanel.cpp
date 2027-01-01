@@ -12,9 +12,11 @@
 
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDragEnterEvent>
 #include <QJsonArray>
 #include <QLabel>
 #include <QMenu>
+#include <QMimeData>
 #include <QScrollArea>
 #include <QTemporaryDir>
 #include <QToolButton>
@@ -367,6 +369,66 @@ private slots:
         QVERIFY(!button->isChecked() && !pinned->isPinned());
         QCOMPARE(pinned->session(), site->key());
         QTRY_COMPARE(pinOf(id, "d"), QString());
+    }
+
+    void saysThatItIsPinned()
+    {
+        add({cell("a"), cell("d", {}, "details")});
+        const auto *bar = details()->findChild<QWidget *>("pinnedBar");
+        click("Shop");
+        QVERIFY(!bar->isVisible());
+        details()->setPinned(true);
+        QVERIFY(bar->isVisible());
+        click("Site");
+        QVERIFY(bar->isVisible());
+        details()->findChild<QAbstractButton *>("unpinSession")->click();
+        QVERIFY(!bar->isVisible());
+        QVERIFY(!details()->isPinned());
+        QCOMPARE(details()->session(), site->key());
+    }
+
+    void aDropPinsTheSession()
+    {
+        const QString id = add({cell("a"), cell("d", {}, "details")});
+        QVERIFY(view()->dragEnabled());
+        const auto *mark = details()->findChild<QWidget *>("dropMark");
+        const auto enter = [this](const QMimeData *mime) {
+            QDragEnterEvent event(QPoint(20, 20), Qt::MoveAction, mime, Qt::LeftButton,
+                                  Qt::NoModifier);
+            event.ignore();
+            QApplication::sendEvent(details(), &event);
+            return event.isAccepted();
+        };
+        const auto dragged = [this](const QModelIndexList &rows) {
+            return std::unique_ptr<QMimeData>(view()->model()->mimeData(rows));
+        };
+        // Several have no place in it, and nor has what is no session.
+        const auto both = dragged({indexOf(view(), "Shop"), indexOf(view(), "Site")});
+        QVERIFY(!enter(both.get()));
+        const QMimeData other;
+        QVERIFY(!enter(&other));
+        QVERIFY(!mark->isVisible());
+
+        const auto one = dragged({indexOf(view(), "Site")});
+        QVERIFY(enter(one.get()));
+        QVERIFY(mark->isVisible());
+        QDragLeaveEvent leave;
+        QApplication::sendEvent(details(), &leave);
+        QVERIFY(!mark->isVisible());
+
+        click("Shop");
+        QVERIFY(enter(one.get()));
+        QDropEvent drop(QPointF(20, 20), Qt::MoveAction, one.get(), Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(details(), &drop);
+        QVERIFY(drop.isAccepted());
+        QVERIFY(!mark->isVisible());
+        QVERIFY(details()->isPinned());
+        QCOMPARE(details()->session(), site->key());
+        QTRY_COMPARE(pinOf(id, "d"), site->key());
+
+        // Without the panel a session can go nowhere.
+        window->store().setLayout(id, cell("a"));
+        QTRY_VERIFY(!view()->dragEnabled());
     }
 
     void pinsFromTheMenu()

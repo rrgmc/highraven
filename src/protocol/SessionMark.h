@@ -21,7 +21,7 @@ struct SessionMark {
     // The most entries of one POST /marks.
     static constexpr qsizetype kMostInRequest = 500;
 
-    enum class Kind { Archived, Category, Attention, Switch, Seen };
+    enum class Kind { Archived, Category, Attention, Switch, Seen, Title };
 
     QString session; // its ID, as Session::id
     Kind kind = Kind::Archived;
@@ -40,6 +40,8 @@ struct SessionMark {
     Time knownUntil{};
     // Of Kind::Seen: how far the session had come when I looked, by the clock of its computer.
     Time seenUntil{};
+    // Of Kind::Title: the title that I gave it, or empty for the agent's own again.
+    QString title{};
 
     // One entry of the list, with the one kind that it is of.
     QJsonObject toJson() const;

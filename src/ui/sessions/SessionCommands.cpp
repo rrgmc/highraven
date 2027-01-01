@@ -9,6 +9,7 @@
 #include "ui/sessions/AccountsDialog.h"
 #include "ui/sessions/AttentionNoteDialog.h"
 #include "ui/sessions/PillsDialog.h"
+#include "ui/sessions/TitleDialog.h"
 #include "ui/style/Icons.h"
 
 #include <QAction>
@@ -59,6 +60,32 @@ bool isRepository(const QString &repo)
 QString shortName(const QString &repo)
 {
     return repo.mid(repo.indexOf(u'/') + 1);
+}
+
+// A project is named by the last two parts of its remote (watcher/Projects.h).
+bool isOfProject(const SessionCommands::RepositoryPage &page, const QString &project)
+{
+    return project.contains(u'/') && page.repo.endsWith(u'/' + project);
+}
+
+// Any other host by its name, as nothing says what runs there.
+QString siteOf(const QString &repo)
+{
+    const QString host = repo.section(u'/', 0, 0);
+    return host == "github.com"_L1 ? u"GitHub"_s : host == "gitlab.com"_L1 ? u"GitLab"_s : host;
+}
+
+void addPages(QMenu *menu, const QList<SessionCommands::RepositoryPage> &pages)
+{
+    for (const SessionCommands::RepositoryPage &page : pages) {
+        QAction *action =
+            menu->addAction(asItem(SessionCommands::tr("Open %1 on %2", "a project, GitHub")
+                                       .arg(projectShortName(page.repo), siteOf(page.repo))),
+                            menu, [url = page.url] { QDesktopServices::openUrl(url); });
+        action->setObjectName(u"openProject"_s);
+        action->setToolTip(dialogs::plainToolTip(page.url.toString()));
+        menu->setToolTipsVisible(true);
+    }
 }
 
 } // namespace
@@ -239,6 +266,43 @@ void SessionCommands::addSwitches(QMenu *menu, CollectorData &data,
     }
 }
 
+void SessionCommands::addTitle(QMenu *menu, CollectorData &data,
+                               const QList<SessionPointer> &sessions)
+{
+    menu->setToolTipsVisible(true);
+    if (sessions.size() == 1) {
+        const QPointer<QWidget> parent = menu->parentWidget();
+        QAction *rename =
+            menu->addAction(tr("Rename..."), &data, [&data, known = sessions.first(), parent] {
+                TitleDialog::edit(data, known, parent ? parent->window() : nullptr);
+            });
+        rename->setObjectName(u"renameSession"_s);
+        rename->setMenuRole(QAction::NoRole);
+        rename->setToolTip(tr("Only High Raven shows the new title. Its agent keeps its own."));
+        rename->setEnabled(data.isLive());
+    }
+    QStringList renamed;
+    QString original; // of the last one
+    for (const SessionPointer &known : sessions) {
+        if (known->session.isRenamed) {
+            renamed << known->session.id;
+            original = known->session.originalTitle;
+        }
+    }
+    if (renamed.isEmpty())
+        return;
+    QAction *restore = menu->addAction(renamed.size() == 1 ? tr("Restore Original Title")
+                                                           : tr("Restore Original Titles"),
+                                       &data, [&data, renamed] {
+                                           for (const QString &id : renamed)
+                                               data.setTitle(id, {});
+                                       });
+    restore->setObjectName(u"restoreTitle"_s);
+    if (renamed.size() == 1 && !original.isEmpty())
+        restore->setToolTip(dialogs::plainToolTip(original));
+    restore->setEnabled(data.isLive());
+}
+
 void SessionCommands::addCategory(QMenu *menu, CollectorData &data,
                                   const QList<SessionPointer> &sessions)
 {
@@ -314,8 +378,10 @@ void SessionCommands::addProjectCategory(QMenu *menu, CollectorData &data, const
 
 void SessionCommands::addGroup(QMenu *menu, CollectorData &data, const SessionRow &group)
 {
-    if (group.level == GroupLevel::Project)
+    if (group.level == GroupLevel::Project) {
+        addProjectPages(menu, data, group.value);
         addProjectCategory(menu, data, group.value);
+    }
     if (!group.value.isEmpty() && isPillLevel(group.level))
         addLooks(menu, data, {{group.level, group.value}});
     addGroupColor(menu, data, group.level, group.value);
@@ -509,6 +575,40 @@ QList<SessionCommands::RepositoryPage> SessionCommands::repositoryPages(const Se
             pages << RepositoryPage{repo, url};
     }
     return pages;
+}
+
+QList<SessionCommands::RepositoryPage> SessionCommands::projectPages(const CollectorData &data,
+                                                                     const QString &project)
+{
+    QList<RepositoryPage> pages;
+    for (const SessionPointer &known : data.sessions()) {
+        if (known->session.project != project)
+            continue;
+        for (const RepositoryPage &page : repositoryPages(known->session)) {
+            const bool isKnown = std::ranges::any_of(
+                pages, [&page](const RepositoryPage &other) { return other.repo == page.repo; });
+            if (!isKnown && isOfProject(page, project))
+                pages << page;
+        }
+    }
+    std::ranges::sort(pages, {}, &RepositoryPage::repo); // the sessions are in no certain order
+    return pages;
+}
+
+void SessionCommands::addProjectPages(QMenu *menu, const CollectorData &data,
+                                      const Session &session)
+{
+    // Its own say which host it is. Another session can know it when this one does not yet.
+    QList<RepositoryPage> own = repositoryPages(session);
+    own.removeIf(
+        [&session](const RepositoryPage &page) { return !isOfProject(page, session.project); });
+    addPages(menu, own.isEmpty() ? projectPages(data, session.project) : own);
+}
+
+void SessionCommands::addProjectPages(QMenu *menu, const CollectorData &data,
+                                      const QString &project)
+{
+    addPages(menu, projectPages(data, project));
 }
 
 void SessionCommands::addLinks(QMenu *menu, const Session &session)

@@ -7,6 +7,7 @@
 #include "ui/data/PanelSettings.h"
 #include "ui/data/SessionListModel.h"
 #include "ui/rows/CountsBoard.h"
+#include "ui/rows/FilterIcons.h"
 #include "ui/rows/RowListView.h"
 #include "ui/sessions/CountsPreview.h"
 #include "ui/sessions/FilterForm.h"
@@ -169,6 +170,40 @@ private slots:
         // A change does not move the ones beside it.
         const QSize size = chip.sizeHint();
         chip.setChoice(Any);
+        QCOMPARE(chip.sizeHint(), size);
+    }
+
+    // docs/pills.md, "In filters".
+    void filterIcons()
+    {
+        ChosenLook chosen;
+        chosen.field = "project";
+        chosen.value = "example/shop";
+        chosen.look.icon = "rocket";
+        live->board().setLook(chosen);
+        QVERIFY(live->connect());
+        const FilterForm form(live->data(), {});
+        const auto iconOf = [&form](const QString &field, const QString &value) {
+            return chipOf(form, field, value)->pillIcon();
+        };
+        QCOMPARE(iconOf("filterProject", "example/shop").chosenIcon, QStringLiteral("rocket"));
+        QCOMPARE(iconOf("filterProject", "example/site").chosenIcon, QString());
+        QCOMPARE(iconOf("filterProject", "example/site").icon, icons::Icon::Project);
+        QCOMPARE(iconOf("filterMachine", "laptop").icon, icons::Icon::Machine);
+        QCOMPARE(iconOf("filterActive", "now").icon, icons::Icon::ActiveNow);
+        const AttentionChoice &first = live->data().attention().switches.first();
+        QCOMPARE(iconOf("filterSwitches", first.id).chosenIcon, first.icon);
+        // They have a color.
+        QVERIFY(!filtericons::hasIcon(iconOf("filterStatus", "ended")));
+        QVERIFY(!filtericons::hasIcon(iconOf("filterCategory", "")));
+
+        // It has room of its own, and a click moves nothing.
+        ValueChip chip("shop", "shop");
+        const int without = chip.sizeHint().width();
+        chip.setPillIcon(iconOf("filterProject", "example/shop"));
+        const QSize size = chip.sizeHint();
+        QVERIFY(size.width() > without);
+        chip.click();
         QCOMPARE(chip.sizeHint(), size);
     }
 

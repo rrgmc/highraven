@@ -12,6 +12,7 @@ class QVBoxLayout;
 namespace highraven
 {
 
+class PinnedBar;
 class SessionListPanel;
 class SessionView;
 
@@ -19,7 +20,8 @@ class SessionView;
 // all lists there, and shows the session that was selected last. The settings can name one list in
 // their place: {"list": "<the panel's ID>"}. With nothing selected, it is empty. They also say
 // whether and where the timeline shows (kTimelineKey). Pinned, it keeps the session that it shows
-// (kPinnedKey), until it is unpinned or the collector does not have the session any more.
+// (kPinnedKey), until it is unpinned or the collector does not have the session any more, and says
+// so in a bar at its top. A session that is dropped on it is pinned.
 class SessionDetailsPanel : public PanelWidget
 {
     Q_OBJECT
@@ -44,6 +46,10 @@ public:
 
 protected:
     void showEvent(QShowEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
+    void dragEnterEvent(QDragEnterEvent *event) override;
+    void dragLeaveEvent(QDragLeaveEvent *event) override;
+    void dropEvent(QDropEvent *event) override;
 
 private:
     struct List {
@@ -60,6 +66,7 @@ private:
     // Its session goes before those of the other lists.
     void putFirst(SessionListPanel *list);
     QString pinned() const;
+    void pinTo(const QString &session);
     void showSelected(); // or the one that is pinned
     void updateButtons();
     void showMessage();
@@ -71,6 +78,8 @@ private:
     // Those that it goes by. The one where a session was selected last is the first.
     QList<QPointer<SessionListPanel>> m_followed;
     QVBoxLayout *m_column = nullptr;
+    PinnedBar *m_pinnedBar = nullptr;
+    QWidget *m_dropMark = nullptr; // over all of it, while a session is dragged there
     QWidget *m_content = nullptr;  // m_view, or a text in its place
     SessionView *m_view = nullptr; // null while no session shows
     QString m_shownMessage;

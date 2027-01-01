@@ -116,6 +116,10 @@ public:
     void setArchived(const QString &id, bool archived);
     // Nothing clears it, so that the project's default counts again; 0 is Uncategorized.
     void setSessionCategory(const QString &id, std::optional<qint64> categoryId);
+    // A title of mine in place of the agent's, which goes on below it: restoreTitle() shows the one
+    // that it has by then. The agent is told nothing. Invalid for one that is empty or too long.
+    void setTitle(const QString &id, const QString &title);
+    void restoreTitle(const QString &id);
 
     // Sets the session aside: it no longer counts as one that needs me, for as long as it waits for
     // `wait` (Session::wait), and its notices are handled. A Conflict when it waits for something
@@ -353,6 +357,7 @@ private:
         QString asideWait;                           // what it needed me for when I set it aside
         Store::Seen seen;                            // how far it had come when I last looked
         AttentionRows attention;                     // what I said of it
+        Store::Title title;                          // mine, in place of the agent's
         bool stale = false;                          // as it was last told
         Time unseenSince{};                          // the same
         Time seenUntil{};                            // the same
@@ -376,7 +381,9 @@ private:
     void tellWhatIsDue(Time now);
     void tellStatuses(Time now);
     bool isDue(Member &member, const Session &session, Time now);
-    static Notice noticeOf(const Session &session, const QString &kind, Time now);
+    static Notice noticeOf(const Member &member, const QString &kind, Time now);
+    static QString titleOf(const Member &member); // mine, or else the agent's
+    void changeTitle(const QString &id, const QString &text);
     // What it waits for and nobody was told, whichever kinds are on. That its turn finished is one
     // too, for as long as it stays so.
     QList<Wait> openUntold(const Member &member, Time now) const;
@@ -458,6 +465,7 @@ private:
     static QList<SessionMark> marksOf(const QString &id, const Member &member, int kinds);
     static SessionMark markOf(const QString &id, const QString &name, const Store::Attention &said);
     static SessionMark markOf(const QString &id, const Store::Seen &seen);
+    static SessionMark markOf(const QString &id, const Store::Title &title);
     bool knowsCategory(qint64 id) const;
     void requireCategory(qint64 id) const;
     QString cleanCategoryName(const QString &name, qint64 ownId) const;

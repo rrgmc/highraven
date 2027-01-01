@@ -59,9 +59,10 @@ bool SessionSearch::hasText(const Session &session, const QString &text)
     const auto has = [&text](const QString &field) {
         return field.contains(text, Qt::CaseInsensitive);
     };
-    if (has(session.title) || has(session.project) || has(session.machine) ||
-        has(session.account) || has(session.agent) || has(session.category.name) ||
-        has(session.summary) || has(session.cwd) || has(texts::status(session)))
+    if (has(session.title) || has(session.originalTitle) || has(session.project) ||
+        has(session.machine) || has(session.account) || has(session.agent) ||
+        has(session.category.name) || has(session.summary) || has(session.cwd) ||
+        has(texts::status(session)))
         return true;
     if (session.attention && has(session.attention->note))
         return true;

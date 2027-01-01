@@ -1,0 +1,2 @@
+- linux: dragging a session onto a details panel (`SessionDetailsPanel`, `tst_detailspanel`), and the new context menu of the title in the details.
+- windows: the same two, and `tst_titles` and `tst_store` with the new columns of the database.

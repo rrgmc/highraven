@@ -1,10 +1,13 @@
 #pragma once
 
 #include "ui/data/Texts.h"
+#include "ui/rows/RowDrawing.h"
 
 #include <QList>
 #include <QObject>
 #include <QString>
+
+#include <functional>
 
 class QComboBox;
 class QLabel;
@@ -27,7 +30,8 @@ struct FilterAround {
     };
     QList<Source> sources;
     QString chosen; // the ID of one of them, or of one that is gone; empty for the panel's own
-    QList<texts::FilterPart> dashboard; // the dashboard's filter
+    QList<texts::FilterPart> dashboard;                             // the dashboard's filter
+    std::function<PillFace(const texts::FilterPart &)> faceOf = {}; // the icon of a value
 };
 
 // The part of a panel's settings about them: the choice of another panel's filter, which turns the

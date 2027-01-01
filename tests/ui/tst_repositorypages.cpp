@@ -1,4 +1,5 @@
 // Which links a session's menu offers, and that only known forms are opened.
+#include "InMemoryPanels.h"
 #include "protocol/Session.h"
 #include "ui/sessions/SessionCommands.h"
 
@@ -6,6 +7,7 @@
 #include <QTest>
 
 using namespace highraven;
+using namespace highraven::testing;
 using namespace Qt::StringLiterals;
 
 namespace
@@ -83,6 +85,38 @@ private slots:
         Session session;
         session.repos = {repo(name)};
         QVERIFY(urlsOf(session).isEmpty());
+    }
+
+    void thePagesOfAProject()
+    {
+        const auto session = [](const QString &id, const QString &project, const QString &name) {
+            Session made;
+            made.id = id;
+            made.project = project;
+            if (!name.isEmpty())
+                made.repos = {repo(name), repo(u"github.com/example/other"_s)};
+            return made;
+        };
+        InMemoryPanels live;
+        QVERIFY(live.connect());
+        const auto textsOf = [&](const Session &of) {
+            QMenu menu;
+            SessionCommands::addProjectPages(&menu, live.data(), of);
+            QStringList texts;
+            for (const QAction *action : menu.actions())
+                texts << action->text() + u' ' + action->toolTip();
+            return texts;
+        };
+        QCOMPARE(textsOf(session(u"a"_s, u"example/shop"_s, u"github.com/example/shop"_s)),
+                 QStringList{u"Open shop on GitHub https://github.com/example/shop"_s});
+        QCOMPARE(textsOf(session(u"a"_s, u"sub/app"_s, u"gitlab.com/group/sub/app"_s)),
+                 QStringList{u"Open app on GitLab https://gitlab.com/group/sub/app"_s});
+        QCOMPARE(textsOf(session(u"a"_s, u"team/app"_s, u"git.example.org/team/app"_s)),
+                 QStringList{u"Open app on git.example.org https://git.example.org/team/app"_s});
+        // A folder without a remote, and a project that no repository is of.
+        QCOMPARE(textsOf(session(u"a"_s, u"notes"_s, u"github.com/example/notes"_s)),
+                 QStringList());
+        QCOMPARE(textsOf(session(u"a"_s, u"example/shop"_s, {})), QStringList());
     }
 
     void linksAreInOneSubmenu()

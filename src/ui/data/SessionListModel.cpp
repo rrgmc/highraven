@@ -387,19 +387,6 @@ private:
     QHash<qint64, int> m_categoryRanks;
 };
 
-// The sessions that were dragged, when they are from this program.
-QStringList sessionsIn(const QMimeData *mime)
-{
-    const QJsonObject json = QJsonDocument::fromJson(mime->data(kMime)).object();
-    if (json.value("pid"_L1).toInteger() != QCoreApplication::applicationPid())
-        return {};
-    QStringList ids;
-    const QJsonArray sessions = json.value("sessions"_L1).toArray();
-    for (const auto &id : sessions)
-        ids << id.toString();
-    return ids;
-}
-
 SessionLook::Field choiceOf(const SessionLook &look, GroupLevel level)
 {
     switch (level) {
@@ -768,6 +755,8 @@ QVariant SessionRowModel::data(const QModelIndex &index, int role) const
                        : tr("%1, %2 sessions").arg(row->fullLabel(), QString::number(row->count));
         const Session &session = row->session->session;
         QStringList said{session.title, texts::status(session)};
+        if (session.isRenamed)
+            said << texts::renamed(session);
         if (session.isUnseen())
             said << texts::unseen(); // the badge "New"
         if (session.attention)
@@ -814,6 +803,23 @@ QMimeData *SessionListModel::mimeData(const QModelIndexList &indexes) const
     return mime;
 }
 
+QStringList SessionListModel::draggedSessions(const QMimeData *mime)
+{
+    const QJsonObject json = QJsonDocument::fromJson(mime->data(kMime)).object();
+    if (json.value("pid"_L1).toInteger() != QCoreApplication::applicationPid())
+        return {};
+    QStringList ids;
+    const QJsonArray sessions = json.value("sessions"_L1).toArray();
+    for (const auto &id : sessions)
+        ids << id.toString();
+    return ids;
+}
+
+bool SessionListModel::hasCategoryGroups() const
+{
+    return settings().group.contains(GroupLevel::Category);
+}
+
 std::optional<qint64> SessionListModel::categoryToDrop(int row, const QModelIndex &parent) const
 {
     // On a row, or between two of them: then the group is that of the one above.
@@ -827,7 +833,7 @@ bool SessionListModel::canDropMimeData(const QMimeData *mime, Qt::DropAction act
     if (action != Qt::MoveAction || !mime->hasFormat(kMime))
         return false;
     const auto category = categoryToDrop(row, parent);
-    return category && std::ranges::any_of(sessionsIn(mime), [&](const QString &id) {
+    return category && std::ranges::any_of(draggedSessions(mime), [&](const QString &id) {
                const SessionPointer known = m_data.find(id);
                return known && known->session.category.id != *category;
            });
@@ -839,7 +845,7 @@ bool SessionListModel::dropMimeData(const QMimeData *mime, Qt::DropAction action
     if (!canDropMimeData(mime, action, row, column, parent))
         return false;
     const qint64 category = *categoryToDrop(row, parent);
-    const QStringList ids = sessionsIn(mime);
+    const QStringList ids = draggedSessions(mime);
     for (const QString &id : ids) {
         const SessionPointer known = m_data.find(id);
         if (known && known->session.category.id != category)

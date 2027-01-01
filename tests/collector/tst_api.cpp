@@ -75,6 +75,7 @@ private slots:
     void filters();
     void givesHours();
     void archives();
+    void renamesSessions();
     void editsCategories();
     void namesAccounts();
     void keepsTheLooksOfPills();
@@ -603,6 +604,30 @@ void ApiTest::namesAccounts()
 
     QCOMPARE(server.send("PUT", path, {{"name"_L1, 5}}).status, 400);
     QCOMPARE(server.send("PUT", u"/accounts/none/name"_s, {{"name"_L1, "x"_L1}}).status, 404);
+}
+
+void ApiTest::renamesSessions()
+{
+    Script s(u"s1"_s);
+    Event event = s.turn(kNoon);
+    event.title = u"Fix the cart"_s;
+    event.titleSource = TitleSource::Custom;
+    TestServer server;
+    server.board->apply({event});
+    const QString path = u"/sessions/claude:s1/title"_s;
+    const auto read = [&] { return Session::fromJson(server.get(u"/sessions/claude:s1"_s).json); };
+    QCOMPARE(server.send("PUT", path, {{"title"_L1, "The cart"_L1}}).status, 204);
+    QCOMPARE(read().title, u"The cart"_s);
+    QVERIFY(read().isRenamed);
+    QCOMPARE(read().originalTitle, u"Fix the cart"_s);
+    QCOMPARE(server.send("PUT", path, {{"title"_L1, 5}}).status, 400);
+    QCOMPARE(server.send("PUT", path, {{"title"_L1, " "_L1}}).status, 400);
+    QCOMPARE(server.send("PUT", path, {}).status, 400);
+    QCOMPARE(server.send("PUT", u"/sessions/claude:x/title"_s, {{"title"_L1, "x"_L1}}).status, 404);
+    QCOMPARE(read().title, u"The cart"_s);
+    QCOMPARE(server.send("PUT", path, {{"title"_L1, QJsonValue::Null}}).status, 204);
+    QCOMPARE(read().title, u"Fix the cart"_s);
+    QVERIFY(!read().isRenamed);
 }
 
 void ApiTest::editsCategories()
@@ -1593,6 +1618,7 @@ const QMap<QString, int> &whoMayAsk()
         {u"PUT /sessions/{id}/archived"_s, Ui | Owner | Viewer},
         {u"PUT /sessions/{id}/aside"_s, Ui | Owner | Viewer},
         {u"PUT /sessions/{id}/category"_s, Ui | Owner | Viewer},
+        {u"PUT /sessions/{id}/title"_s, Ui | Owner | Viewer},
         {u"GET /sessions/{id}"_s, Ui | Owner | Viewer},
         {u"GET /categories"_s, Ui | Owner | Viewer},
         {u"POST /categories"_s, Ui | Owner},
@@ -1913,8 +1939,10 @@ void ApiTest::letsAViewerChangeOnlyMarks()
     };
     QCOMPARE(send("PUT", u"/sessions/claude:s1/archived"_s, {{"archived"_L1, true}}), 204);
     QCOMPARE(send("PUT", u"/sessions/claude:s1/category"_s, {{"category"_L1, work.id}}), 204);
+    QCOMPARE(send("PUT", u"/sessions/claude:s1/title"_s, {{"title"_L1, "Mine"_L1}}), 204);
     QVERIFY(server.board->session(s.key()).archived);
     QCOMPARE(server.board->session(s.key()).category.name, u"Work"_s);
+    QCOMPARE(server.board->session(s.key()).title, u"Mine"_s);
 
     Script other(u"s2"_s);
     QCOMPARE(send("POST", u"/events"_s, batch({other.turn(kNoon)})), 403);

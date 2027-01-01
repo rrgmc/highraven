@@ -3,7 +3,7 @@
 #include "look/Card.h"
 #include "look/Colors.h"
 #include "look/PlainText.h"
-#include "ui/rows/RowDrawing.h"
+#include "ui/rows/FilterIcons.h"
 
 #include <QPainter>
 
@@ -18,6 +18,7 @@ namespace
 constexpr int kPadding = 10;
 constexpr int kMark = 12; // the width of the tick and the cross
 constexpr int kWidest = 260;
+constexpr int kIconGap = 5;
 
 } // namespace
 
@@ -49,6 +50,18 @@ void ValueChip::setDot(const QColor &color, Symbol symbol)
     m_dot = color;
     m_symbol = symbol;
     update();
+}
+
+void ValueChip::setPillIcon(const PillFace &face)
+{
+    m_face = face;
+    updateGeometry();
+    update();
+}
+
+int ValueChip::iconRoom() const
+{
+    return filtericons::hasIcon(m_face) ? fontMetrics().ascent() + kIconGap : 0;
 }
 
 void ValueChip::setFullText(const QString &text)
@@ -83,7 +96,8 @@ void ValueChip::describe()
 // With room for the mark in every state, so that a click moves nothing.
 QSize ValueChip::sizeHint() const
 {
-    const int width = fontMetrics().horizontalAdvance(text()) + 2 * kPadding + kMark + 4;
+    const int width =
+        fontMetrics().horizontalAdvance(text()) + iconRoom() + 2 * kPadding + kMark + 4;
     return {std::min(width, kWidest), fontMetrics().height() + 10};
 }
 
@@ -135,14 +149,27 @@ void ValueChip::paintEvent(QPaintEvent * /*event*/)
         painter.drawLine(mark + QPointF(-3, 3), mark + QPointF(3, -3));
     }
     // In the middle while there is no mark.
-    const QRect room = hasMark ? rect().adjusted(kPadding + kMark + 3, 0, -kPadding + 2, 0)
-                               : rect().adjusted(kPadding - 2, 0, -kPadding + 2, 0);
+    QRect room = hasMark ? rect().adjusted(kPadding + kMark + 3, 0, -kPadding + 2, 0)
+                         : rect().adjusted(kPadding - 2, 0, -kPadding + 2, 0);
+    if (const int iconWidth = iconRoom(); iconWidth > 0) {
+        const int side = iconWidth - kIconGap;
+        const int whole = iconWidth + fontMetrics().horizontalAdvance(this->text());
+        if (!hasMark)
+            room.adjust(std::max(0, (room.width() - whole) / 2), 0, 0, 0);
+        const QColor own = m_face.color.isValid() && !accent.isValid() && !m_isGone
+                               ? style.inked(m_face.color)
+                               : text;
+        filtericons::paint(painter, QRectF(room.x(), (height() - side) / 2.0, side, side), m_face,
+                           own, style);
+        room.adjust(iconWidth, 0, 0, 0);
+    }
+    const bool isLeft = hasMark || iconRoom() > 0;
     QFont strike = font();
     strike.setStrikeOut(m_choice == Choice::Not);
     painter.setFont(strike);
     painter.setPen(text);
     painter.drawText(
-        room, Qt::AlignVCenter | Qt::TextSingleLine | (hasMark ? Qt::AlignLeft : Qt::AlignHCenter),
+        room, Qt::AlignVCenter | Qt::TextSingleLine | (isLeft ? Qt::AlignLeft : Qt::AlignHCenter),
         fontMetrics().elidedText(this->text(), Qt::ElideMiddle, room.width()));
 }
 

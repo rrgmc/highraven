@@ -166,7 +166,8 @@ public:
 
     Qt::ItemFlags flags(const QModelIndex &index) const override;
 
-    // Sessions are dragged to the group of another category.
+    // Sessions are dragged to the group of another category, and one of them to a panel with the
+    // details, which pins it.
     Qt::DropActions supportedDropActions() const override { return Qt::MoveAction; }
     QStringList mimeTypes() const override;
     QMimeData *mimeData(const QModelIndexList &indexes) const override;
@@ -174,6 +175,11 @@ public:
                          const QModelIndex &parent) const override;
     bool dropMimeData(const QMimeData *mime, Qt::DropAction action, int row, int column,
                       const QModelIndex &parent) override;
+
+    // The sessions that were dragged, when they are from this program.
+    static QStringList draggedSessions(const QMimeData *mime);
+    // Whether another group here can take one.
+    bool hasCategoryGroups() const;
 
 signals:
     void countsChanged();

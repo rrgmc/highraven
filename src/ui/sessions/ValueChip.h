@@ -26,6 +26,9 @@ public:
     // A symbol of it before the text, where the mark of a choice goes.
     void setDot(const QColor &color, Symbol symbol = Symbol::Circle);
     Symbol symbol() const { return m_symbol; }
+    // Its icon, which stays before the text whatever is chosen. The text of `face` is not used.
+    void setPillIcon(const PillFace &face);
+    const PillFace &pillIcon() const { return m_face; }
     // What the tooltip says in place of a text that is short.
     void setFullText(const QString &text);
     // Nothing has this value any more.
@@ -43,12 +46,14 @@ protected:
 
 private:
     void describe();
+    int iconRoom() const; // of the icon and the gap after it
 
     QString m_value;
     QString m_fullText;
     Choice m_choice = Choice::Any;
     QColor m_dot;
     Symbol m_symbol = Symbol::Circle;
+    PillFace m_face;
     bool m_isGone = false;
 };
 

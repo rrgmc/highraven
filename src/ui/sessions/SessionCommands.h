@@ -45,6 +45,9 @@ public:
     static void addSwitches(QMenu *menu, CollectorData &data,
                             const QList<SessionPointer> &sessions);
     static QString attentionText();
+    // "Rename...", for one session, and "Restore Original Title" for those that I renamed. Only
+    // High Raven shows such a title (docs/design.md, "Renaming a session").
+    static void addTitle(QMenu *menu, CollectorData &data, const QList<SessionPointer> &sessions);
     static void addCategory(QMenu *menu, CollectorData &data,
                             const QList<SessionPointer> &sessions);
     static void addProjectCategory(QMenu *menu, CollectorData &data, const QString &project);
@@ -54,8 +57,8 @@ public:
     // "Group Color", for the row of this group in every session list.
     static void addGroupColor(QMenu *menu, CollectorData &data, GroupLevel level,
                               const QString &value);
-    // What the heading of a group offers in every panel: the default category of a project, the
-    // look of its pill, and its color.
+    // What the heading of a group offers in every panel: the page and the default
+    // category of a project, the look of its pill, and its color.
     static void addGroup(QMenu *menu, CollectorData &data, const SessionRow &group);
     // "Open in Claude", where the session's question can be answered, once with the custom link and
     // once with the default one when the account has a template, its page here or in the
@@ -92,6 +95,12 @@ public:
     };
     // Those of the session's repositories whose page can be known, the most recently touched first.
     static QList<RepositoryPage> repositoryPages(const Session &session);
+    // The home page of a project, by what its sessions say of their repositories: none without a
+    // remote, and several when two hosts have one of that name.
+    static QList<RepositoryPage> projectPages(const CollectorData &data, const QString &project);
+    // "Open shop on GitHub", for each of those: of a session's project, or of a group's.
+    static void addProjectPages(QMenu *menu, const CollectorData &data, const Session &session);
+    static void addProjectPages(QMenu *menu, const CollectorData &data, const QString &project);
     // One menu for the links whose number varies: the pull requests, then the repositories. Nothing
     // when there are none.
     static void addLinks(QMenu *menu, const Session &session);

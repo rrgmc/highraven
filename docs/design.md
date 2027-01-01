@@ -279,7 +279,7 @@ Over the tabs, every window has a row for the whole program: **Pause Updates** (
 
 ### Quick filters
 
-- **A button for each of project, machine, account, category and status** (and agent, once there is more than one) opens the values of that field, as in [a panel's form](#panel-settings): a click goes from "any" to "only this" to "not this", and counts at once. The button then says what is chosen.
+- **A button for each of project, machine, account, category and status** (and agent, once there is more than one) opens the values of that field, as in [a panel's form](#panel-settings): a click goes from "any" to "only this" to "not this", and counts at once. The button then says what is chosen. A value has [the icon of its pill](pills.md#in-filters).
 - **Clear Quick Filters,** a funnel with a cross after the last of them, clears them all. It is always there, and disabled while nothing is chosen.
 - **"Active now"** is a button too, with a bolt, for the sessions [in which something happens now](protocol.md#active-now). It has one value, so it opens no list: a click goes from "any" to "only this" to "not this".
 - **"Marked as"** is a button too, with a star. It has [the switches](#setting-a-session-aside) of the collector's list, so **Favorite** is two clicks away. With a collector that has none it does not show.
@@ -297,7 +297,7 @@ Over the tabs, every window has a row for the whole program: **Pause Updates** (
 
 ### Searching
 
-- **The search narrows every session list,** in every window, to the sessions that have each of its words, in any case: in the title, project, machine, account, agent, category, status, summary, [my note](#setting-a-session-aside), question, folder, a repository or branch, or a pull request's address, title or branch. It is for the program, as there is one copy of the sessions: what is typed in one window shows in the others.
+- **The search narrows every session list,** in every window, to the sessions that have each of its words, in any case: in the title (mine and [the agent's](#renaming-a-session)), project, machine, account, agent, category, status, summary, [my note](#setting-a-session-aside), question, folder, a repository or branch, or a pull request's address, title or branch. It is for the program, as there is one copy of the sessions: what is typed in one window shows in the others.
 - **`#123` finds a pull or merge request by its number** (GitLab's `!123` too), and only that. A bare `123` finds the number or any text with it.
 - It applies after a panel's filter, and is never saved: it ends with the program. A list that it empties says so, with the words.
 - `Ctrl+F` (`Cmd+F`) puts the cursor in it, showing the row first when it is hidden. Escape empties it.
@@ -391,6 +391,15 @@ Set Aside puts off one question. A **level** is about the session, and lasts: **
 - **All of it is [the collector's list](protocol.md#attention):** the names, the explanations, the icons and the order. The app names no level and no switch itself, so one that a newer collector adds can be chosen, shows and counts with no new app. A plain flag stands for an icon that this version does not have.
 - **What is out of my way:** a session that is dimmed and does not count, as a muted one, goes [after the others](#a-sessions-line), and into a group of its own where the groups are by status. The app reads that from the session's `dimmed` and `counts`, not from the level.
 - **It leaves what counts or lists only what needs me** while its level leaves out what it waits for, in the same places as a session that is set aside.
+
+### Renaming a session
+
+**Rename…**, in the menu of a session and of the title in its details, gives it a title of my own. An agent's title is often its first prompt, and says little of what the session became.
+
+- **Only High Raven has it.** The agent is told nothing, and goes on with its own title, which can change meanwhile ([collector.md](collector.md#my-own-titles)). Every computer and phone shows mine, also in the notifications.
+- **A small pencil in the row** says that a title is mine, beside the icons of what I say of the session. Its tooltip has the agent's title. The details say it in words, and have **Original title** among the facts.
+- **Restore Original Title** is beside it in the same menu, for a session that I renamed, and for all of those that are selected. Its tooltip is the title that comes back. An empty title, or the agent's own, does the same.
+- **The search finds both titles.** The order by title goes by mine.
 
 ### Hiding a session
 
@@ -519,7 +528,9 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 | [**Computers**](#computers) | how busy each computer is: its processor and its memory | machine | none | by name |
 
 - The session list has a [session layout](#session-layouts), which says how its sessions look and which parts they have. It also has its own choice for [hidden sessions](#hiding-a-session), and remembers which groups are collapsed.
-- It changes things too: [hide](#hiding-a-session), [set aside](#setting-a-session-aside), set a category, drag a session to another category group, set a project's default category.
+- It changes things too: [hide](#hiding-a-session), [set aside](#setting-a-session-aside), set a category, [rename](#renaming-a-session), set a project's default category.
+- **A session is dragged** to the group of another category, or to [a panel with the details](#the-details-in-a-panel), which pins it. Where the dashboard has no such panel and the list no such groups, a row cannot be dragged, as nothing would take it.
+- **Open … on GitHub** (or GitLab, or the name of another host) opens the home page of the session's project. It is in the menu of a session, of a project's group, and of the pills in the details. The page is that of the repository with the project's name, of the session itself or else of another session of the project. A project without such a repository has none.
 - **A row's menu opens a session's links** in the browser. They are in one submenu, **Open Link in the Browser**, because their number varies: first its pull requests, at most five, then the home pages of the repositories it works in and of those of its pull requests. Only a host with plain names after it is opened (`OpenLinks.cpp` is as strict with the agents' links), over `https` unless the repository's pull requests are on plain `http`.
 - **Needs input first is a switch beside the order,** on at first. It parts the list, or each innermost group: those that need input, those that may, those that ask something while they work or are [set aside](#setting-a-session-aside), the others, and the ended ones last. The order and its direction hold within each part, so turning it round never puts what is mine to do last. Once it was an order of its own: a list saved with it has the switch on and goes by last activity, and one saved with another order has it off.
 - **Favorites first is a switch below it** (`favorites_first`), on in a new list. [Favorites](#setting-a-session-aside) go before the others, whatever the order and its direction, and also when they ended. With "needs input first", they go right after the sessions that it puts first. A favorite that needs input is among those, in the usual order. One that is out of my way stays after the others. The switch does not move groups.
@@ -871,6 +882,8 @@ A panel **Session details** shows [the details](#session-details) of the session
 - **Nothing selected, nothing shown:** when a list has no session selected any more, the panel goes back to the list where one was selected before that. When no list has one, it is empty. A selection ends with a click on the empty part of the list or on a group, and when the session leaves the list. While several are selected in a list, the one that was selected before them counts.
 - **The timeline:** **Edit Panel…** can leave it out with **Show the timeline**, and keep it under the other sections with **Timeline at the right when there is room**. Both are on at first, and hold for this panel alone: the details window always has the timeline.
 - **Pinned, it keeps its session,** whatever is selected in the lists. The pin is a button in its header, which stays pressed, and **Pin This Session** in the panel's menu. It holds also when the session leaves the list, and after a restart (`pinned` in the panel's settings). Unpinning shows the session that is selected then. It ends by itself only when the collector does not have the session any more. Each panel has a pin of its own, so a second one can follow the selection beside it. An exported dashboard leaves the pin out, as another collector does not know the session.
+- **A bar at the top of a pinned panel** says **Pinned to this session**, in the highlight color, with **Unpin** at its end. So it shows also where the title bar is hidden, and a panel that does not follow the selection does not look broken.
+- **A session dropped on the panel is pinned there,** in place of the one that was. While one is over it, the panel says so. Several at once are not taken.
 - **The other button in its header** opens the same details in a window.
 - **A session has been seen** ([collector.md](collector.md#seen-and-unseen)) once the panel showed it for a second after I selected it: the collector is told as when its window opens, and its notices are handled too (`SelectionSeen`). Sessions that the arrow keys pass by within the second are not. Neither is one that was selected before the panel was in sight, one that is selected because the rows changed, or one with news while it stays there, as an open panel does not say that somebody looks. A click on the session that is selected already counts.
 - **When the chosen list is removed,** the panel goes by all the others. Undo brings the choice back.

@@ -86,6 +86,13 @@ My own labels, such as "client work" or "side projects". Claude never sees them.
 - Names are unique whatever their case, of at most 64 characters. They have a color and an order.
 - **They are managed at the collector:** on the page **Categories** of its settings, in the menu of the app's icon on its computer, and with `highraven-collector categories` where there is no screen. The UI only gives them to sessions and projects, from any computer. On a secondary the page shows the primary's, and changes nothing.
 
+## My own titles
+
+I can [rename a session](design.md#renaming-a-session). The title is kept beside the session (`title` in the table `sessions`), not in its events.
+
+- **The agent's own title goes on below it,** and follows the events as before. Restoring shows the one that it has by then.
+- **Nothing ends it** but me: no event, and no archive. It goes with the session when that is deleted.
+
 ## Set aside
 
 A session that needs me can be [set aside](protocol.md#setting-a-session-aside), from a computer or a phone. It then no longer depends on me, until it asks something new.

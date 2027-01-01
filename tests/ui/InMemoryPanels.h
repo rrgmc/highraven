@@ -658,6 +658,14 @@ private:
             board.setSessionCategory(*id, category);
             return noContent();
         }
+        if (const auto id = between(path, kSessions, "/title"_L1); id && method == "PUT") {
+            const QJsonValue title = body.value("title"_L1);
+            if (title.isNull())
+                board.restoreTitle(*id);
+            else
+                board.setTitle(*id, title.toString());
+            return noContent();
+        }
         if (const auto id = between(path, kSessions, ""_L1); id && method == "GET")
             return {.status = 200, .json = board.session(*id).toJson(), .error = {}};
         return {.status = 404, .json = {}, .error = u"there is nothing at this path"_s};

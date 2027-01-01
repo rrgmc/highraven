@@ -33,7 +33,9 @@ highraven_add_test(tst_linktemplates SOURCES tst_linktemplates.cpp LIBRARIES hig
 
 highraven_add_test(tst_openplan SOURCES tst_openplan.cpp LIBRARIES highraven_ui)
 
-highraven_add_test(tst_repositorypages SOURCES tst_repositorypages.cpp LIBRARIES highraven_ui)
+highraven_add_test(tst_repositorypages
+    SOURCES tst_repositorypages.cpp InMemoryPanels.h
+    LIBRARIES highraven_ui highraven_collector_core highraven_test_samples)
 
 highraven_add_test(tst_commandbutton SOURCES tst_commandbutton.cpp LIBRARIES highraven_ui)
 

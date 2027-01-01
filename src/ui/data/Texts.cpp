@@ -47,12 +47,13 @@ QString oneDecimal(qint64 value, qint64 unit)
 }
 
 template <typename NameOf>
-void addField(QList<FilterPart> &parts, const SessionFilter::Field &field, NameOf nameOf)
+void addField(QList<FilterPart> &parts, const SessionFilter &filter,
+              SessionFilter::Field SessionFilter::*field, NameOf nameOf)
 {
-    for (const QString &value : field.include)
-        parts.append({nameOf(value), false});
-    for (const QString &value : field.exclude)
-        parts.append({nameOf(value), true});
+    for (const QString &value : (filter.*field).include)
+        parts.append({nameOf(value), false, field, value});
+    for (const QString &value : (filter.*field).exclude)
+        parts.append({nameOf(value), true, field, value});
 }
 
 // "on_hold" as "On hold": better than nothing for one that the list does not have.
@@ -456,6 +457,12 @@ QString newBadge()
     return tr("New");
 }
 
+QString renamed(const Session &session)
+{
+    return session.originalTitle.isEmpty() ? tr("Renamed, had no title")
+                                           : tr("Renamed, was \"%1\"").arg(session.originalTitle);
+}
+
 QString unseen()
 {
     return tr("New since you last looked");
@@ -511,22 +518,23 @@ QList<FilterPart> filterParts(const SessionFilter &filter, const AttentionChoice
 {
     const auto asIs = [](const QString &value) { return value.isEmpty() ? tr("none") : value; };
     QList<FilterPart> parts;
-    addField(parts, filter.status,
+    addField(parts, filter, &SessionFilter::status,
              [](const QString &value) { return statusValue(value).toLower(); });
-    addField(parts, filter.category, [](const QString &value) {
+    addField(parts, filter, &SessionFilter::category, [](const QString &value) {
         return value.isEmpty() ? uncategorized().toLower() : value;
     });
-    addField(parts, filter.project, [&](const QString &value) {
+    addField(parts, filter, &SessionFilter::project, [&](const QString &value) {
         return asIs(projects == ProjectNames::Full ? value : projectShortName(value));
     });
-    addField(parts, filter.machine, asIs);
-    addField(parts, filter.account, asIs);
-    addField(parts, filter.agent, [](const QString &value) { return agent(value); });
-    addField(parts, filter.attention,
+    addField(parts, filter, &SessionFilter::machine, asIs);
+    addField(parts, filter, &SessionFilter::account, asIs);
+    addField(parts, filter, &SessionFilter::agent,
+             [](const QString &value) { return agent(value); });
+    addField(parts, filter, &SessionFilter::attention,
              [&choices](const QString &value) { return level(choices, value); });
-    addField(parts, filter.switches,
+    addField(parts, filter, &SessionFilter::switches,
              [&choices](const QString &value) { return switchName(choices, value); });
-    addField(parts, filter.active, [](const QString &value) {
+    addField(parts, filter, &SessionFilter::active, [](const QString &value) {
         return value == QLatin1StringView(kActiveNow) ? activeNow().toLower() : value;
     });
     if (filter.maxAge.count() > 0)

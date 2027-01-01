@@ -413,6 +413,7 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 | `GET /sessions/{id}` | one session, for the details window |
 | `GET /sessions/{id}/history?before=…&limit=…&details=1` | its timeline, in pages, and how it spent each day. With `details=1` it has [its details](#the-details-of-a-timeline) too |
 | `PUT /sessions/{id}/archived`, `PUT /sessions/{id}/category` | `{"archived": true}`; `{"category": id}`, with `0` for Uncategorized and `null` for the project's default |
+| `PUT /sessions/{id}/title` | `{"title": "The cart"}` gives it [a title of mine](#my-own-titles), and `{"title": null}` restores the agent's |
 | `PUT /sessions/{id}/aside` | `{"wait": "<id>"}` [sets it aside](#setting-a-session-aside), and `{"wait": null}` takes it back |
 | `GET /attention` | [the levels and switches](#attention) that the collector has |
 | `PUT /sessions/{id}/attention`, `PUT /sessions/{id}/switches` | [the level](#attention) of a session, `{"level": "on_hold", "note": "…"}`, and its switches |
@@ -819,7 +820,7 @@ How it ends:
 
 ### Marks
 
-A session's archive, its category, [its level and its switches](#attention), given by hand, and [how far I have seen it](#seen-and-unseen), are its **marks** ([one-app.md](one-app.md#sessions-marks)). Each has the time when it was made, on whichever collector, and they go between a primary and the collector of [a secondary](#a-secondarys-token), with that one's token alone. Only for the sessions of its computer: those whose `machine` is the name that the computer was paired with. On a secondary, never a session that had an event with the token of another computer: two computers can have the same name, and the sessions of [the others](one-app.md#a-secondary-for-other-computers) stay there. A collector that is a secondary itself answers both 409 `read_only`.
+A session's archive, its category, [its title](#my-own-titles), [its level and its switches](#attention), given by hand, and [how far I have seen it](#seen-and-unseen), are its **marks** ([one-app.md](one-app.md#sessions-marks)). Each has the time when it was made, on whichever collector, and they go between a primary and the collector of [a secondary](#a-secondarys-token), with that one's token alone. Only for the sessions of its computer: those whose `machine` is the name that the computer was paired with. On a secondary, never a session that had an event with the token of another computer: two computers can have the same name, and the sessions of [the others](one-app.md#a-secondary-for-other-computers) stay there. A collector that is a secondary itself answers both 409 `read_only`.
 
 | Request | What |
 |---|---|
@@ -835,6 +836,7 @@ A mark is `{"session", "at"}` with one of these kinds. An entry may hold several
 | `attention` | the level: `{"level": "on_hold", "note": "The vendor", "since": "…", "wait": "…", "known_until": "…"}`. The default level is one too |
 | `switch` | one switch: `{"id": "ongoing", "on": true}` |
 | `seen` | that I looked at the session: `{"until": "…"}`, [below](#a-look-as-a-mark) |
+| `title` | [a title of mine](#my-own-titles), or `null` for the agent's own again |
 
 - **The latest one counts,** of each kind and of each switch for itself, by `at`. Of `seen` [the later `until`](#a-look-as-a-mark) does. **A tie goes to the primary's:** the primary keeps its own, and the secondary takes the primary's. `at` is the clock of the collector where the mark was made.
 - **A mark does what it did at its time.** An archive leaves a session that had an event after it as it is, as that event brought it back. Bringing one back starts the clocks of the archive at that time, so a session that they would have archived since is archived at the next tick.
@@ -842,6 +844,7 @@ A mark is `{"session", "at"}` with one of these kinds. An entry may hold several
 - **A mark that cannot count is skipped:** for a session of another computer, or for a category that is not there, deleted meanwhile. The rest of the request counts.
 - **A mark for a session that the primary does not know** is in `unknown`. The secondary keeps it and sends it again, until the session's events have arrived, and for 30 days at most after it was made. A level, a switch or a look that waited longer is sent once all the same. Sending a mark again changes nothing.
 - **A session that was deleted for its age** is one that the collector does not know ([collector.md](collector.md#old-sessions)). `GET /marks` has none of its marks, and a secondary passes over a mark for one that it does not have.
+- **A kind that a collector does not know** makes the entry malformed when it has no other. So after a title is changed, two collectors exchange no marks until both have a version with `title`. Nothing is lost meanwhile.
 - **A malformed entry** refuses the whole request with 400, and nothing changes. So do more than 500 entries, and a `session` or a `wait` over 400 characters.
 - **A switch that the collector does not know** is kept for a newer version, but a session has 32 switches and levels at most. A mark of one more is skipped.
 - **A mark that does not count, as the primary's is later or as late, and says something else,** makes the primary give its own again with the next `GET /marks`, so that both end the same: the secondary may have fetched that one already, before it sent its own.
@@ -874,6 +877,14 @@ A mark is `{"session", "at"}` with one of these kinds. An entry may hold several
 - **A round begins** once the settings were asked for at the start of each stream, so that the categories are the primary's first; 2 s after a mark made on the secondary, so that a few clicks go together; 10 s after a look, for all looks until then, unless another mark makes it sooner; and every 5 minutes while the stream is open, as the stream does not tell of the primary's marks. Never before the first copy from that primary: a category's ID would name another one there. At a `successors` on the stream a round takes the primary's marks and sends none, as it can be [the last chance](#stepping-down) to get them.
 - **Its sessions** are those whose `machine` is the computer's name as the primary has it, the one that it paired with: the watcher's `machine` in its `config.json`, beside the list of collectors, or else the system's name. The watcher names the sessions' machine so too. Never one that had an event with another computer's token, whatever its name.
 - **Every request has a limit of 30 s.** A round that fails leaves the marks as they were, for the next one: 401 makes it look whether the token was taken back, and 409 `read_only` is a primary that is a secondary itself. The collector's `status` has `marks`, with `synced_at`, when a round ended well last, and `error`, why the last one did not.
+
+### My own titles
+
+**`PUT /sessions/{id}/title`** takes `{"title": "The cart"}`, and answers 204. `null` restores the agent's own title. So does the agent's own title as the text. A text that is empty or has over 80 characters is answered 400, as is anything else.
+
+- **`title` of a session is then mine,** in every answer that has one: also in the activity and the notices. So an app from before this shows it too.
+- **`renamed`** is `true`, and **`original_title`** has the agent's own title as it is now, and is left out when it has none. `title_source` stays that of the agent's.
+- **It is [a mark](#marks).**
 
 ### Setting a session aside
 
@@ -988,7 +999,7 @@ A **viewer** is a phone or tablet ([mobile.md](mobile.md)): it shows the board a
 | `GET /notices` | the notices of the last hour that its stream has too, without those [held back](collector.md#phones-only-when-away). `newest` is the last one that is decided. For [the bell](mobile.md#a-sessions-row) of what came while the app was closed |
 | `PUT /following` | say that it [follows](#following) this collector |
 | `POST /notices/handled` | say that its user [acted on a notice](#handling-a-notice) |
-| `PUT /sessions/{id}/archived`, `PUT /sessions/{id}/aside`, `PUT /sessions/{id}/attention`, `PUT /sessions/{id}/switches`, `PUT /sessions/{id}/category`, `PUT /looks` | the six things that it may change |
+| `PUT /sessions/{id}/archived`, `PUT /sessions/{id}/aside`, `PUT /sessions/{id}/attention`, `PUT /sessions/{id}/switches`, `PUT /sessions/{id}/category`, `PUT /sessions/{id}/title`, `PUT /looks` | the seven things that it may change |
 | `DELETE /machines/this` | remove itself |
 
 **Every other request is answered 403 `forbidden`**, but `/healthz` and `/pair`, which need no token, and `POST /move`, for which its token is no proof. So it sends no events, claims no notice, sees and changes no settings, and neither sees, pairs nor removes other machines.

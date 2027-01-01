@@ -413,6 +413,8 @@ QJsonObject Session::toJson() const
     put(json, "cwd"_L1, cwd);
     put(json, "title"_L1, title);
     put(json, "title_source"_L1, toText(titleSource));
+    put(json, "renamed"_L1, isRenamed);
+    put(json, "original_title"_L1, originalTitle);
     put(json, "state"_L1, toText(state));
     put(json, "state_since"_L1, stateSince);
     put(json, "state_event"_L1, stateEvent);
@@ -510,6 +512,9 @@ Session Session::fromJson(const QJsonObject &json)
     session.cwd = json.value("cwd"_L1).toString();
     session.title = json.value("title"_L1).toString();
     session.titleSource = titleSourceFromText(json.value("title_source"_L1).toString());
+    session.isRenamed = json.value("renamed"_L1).toBool();
+    if (session.isRenamed)
+        session.originalTitle = json.value("original_title"_L1).toString();
     // A state that only a newer collector knows reads as Unknown.
     session.state =
         sessionStateFromText(json.value("state"_L1).toString()).value_or(SessionState::Unknown);

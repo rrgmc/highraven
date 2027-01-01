@@ -102,8 +102,12 @@ struct Session {
     QString accountPlace; // where it is signed in on that machine
     QString project;
     QString cwd;
-    QString title;
-    TitleSource titleSource = TitleSource::None;
+    QString title;                               // mine, when I renamed it
+    TitleSource titleSource = TitleSource::None; // of the agent's own title
+    // I renamed it in High Raven, and the agent knows nothing of that (docs/protocol.md, "My own
+    // titles"). `originalTitle` is then the agent's own title, which can be empty.
+    bool isRenamed = false;
+    QString originalTitle;
 
     SessionState state = SessionState::Unknown;
     Time stateSince{};
