@@ -1,6 +1,6 @@
 #include "ui/UsagePopup.h"
 
-#include "dashboard/panels/PanelRegistry.h"
+#include "mirante/dashboard/panels/PanelRegistry.h"
 #include "ui/panels/UsagePanel.h"
 
 #include <QLayout>
@@ -22,12 +22,12 @@ constexpr int kEmpty = 220; // for the text that says why there is nothing
 
 } // namespace
 
-bool UsagePopup::isPossible(const PanelRegistry &registry)
+bool UsagePopup::isPossible(const mirante::PanelRegistry &registry)
 {
     return registry.contains(kPanel);
 }
 
-UsagePopup::UsagePopup(const PanelRegistry &registry, QWidget *button)
+UsagePopup::UsagePopup(const mirante::PanelRegistry &registry, QWidget *button)
     : PanelPopup(registry.type(kPanel), button), m_usage(qobject_cast<UsagePanel *>(panel()))
 {
     setObjectName(u"usagePopup"_s);

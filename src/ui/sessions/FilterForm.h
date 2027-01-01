@@ -1,6 +1,6 @@
 #pragma once
 
-#include "look/Card.h"
+#include "mirante/look/Card.h"
 #include "protocol/Attention.h"
 #include "protocol/SessionFilter.h"
 #include "ui/rows/RowDrawing.h"
@@ -18,7 +18,7 @@ class CollectorData;
 // The filter of a panel (docs/design.md, "Panel settings"): for each field the values that there
 // are, each of which can be asked for or left out. A value that no session has any more stays, and
 // is marked.
-class FilterForm : public CardForm
+class FilterForm : public mirante::CardForm
 {
     Q_OBJECT
 

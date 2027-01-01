@@ -1,6 +1,6 @@
 #include "ui/sessions/FilterAround.h"
 
-#include "look/Card.h"
+#include "mirante/look/Card.h"
 #include "ui/sessions/FilterBand.h"
 
 #include <QComboBox>
@@ -25,7 +25,7 @@ FilterAroundParts::FilterAroundParts(FilterAround around, bool usesDashboard, QS
 {
 }
 
-void FilterAroundParts::addChoice(CardForm *form)
+void FilterAroundParts::addChoice(mirante::CardForm *form)
 {
     if (m_around.sources.isEmpty())
         return;

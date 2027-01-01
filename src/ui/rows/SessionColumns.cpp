@@ -1,7 +1,7 @@
 #include "ui/rows/SessionColumns.h"
 
-#include "look/Colors.h"
-#include "look/TabList.h"
+#include "mirante/look/Colors.h"
+#include "mirante/look/TabList.h"
 #include "ui/data/SessionColumnModel.h"
 #include "ui/data/SessionContext.h"
 #include "ui/rows/GroupTabBar.h"
@@ -112,7 +112,7 @@ protected:
         const QColor base = palette().color(QPalette::Base);
         painter.fillRect(rect(), base);
         painter.fillRect(QRect(0, 0, used, height()),
-                         colors::mix(base, palette().color(QPalette::Text), 0.18));
+                         mirante::colors::mix(base, palette().color(QPalette::Text), 0.18));
     }
 };
 
@@ -140,7 +140,7 @@ SessionColumns::SessionColumns(SessionListModel &whole, QItemSelectionModel &sel
       m_ground(new Ground),
       m_strip(new Strip(this)),
       m_tabs(new GroupTabBar(whole, context, m_strip)),
-      m_tabList(new TabList(m_tabs, m_strip))
+      m_tabList(new mirante::TabList(m_tabs, m_strip))
 {
     setFrameShape(QFrame::NoFrame);
     setFocusPolicy(Qt::NoFocus); // the columns have it
@@ -158,7 +158,7 @@ SessionColumns::SessionColumns(SessionListModel &whole, QItemSelectionModel &sel
             chooseTab(m_columns[size_t(tab)].view);
     });
     connect(m_tabs, &GroupTabBar::menuWanted, this, &SessionColumns::tabMenuWanted);
-    connect(m_tabList, &TabList::neededChanged, this, &SessionColumns::placeTabs);
+    connect(m_tabList, &mirante::TabList::neededChanged, this, &SessionColumns::placeTabs);
     connect(&whole, &RowModel::aboutToUpdate, this, [this] { m_isChanging = true; });
     // After every look at the sessions, also when only the settings are new.
     connect(&whole, &SessionListModel::countsChanged, this, &SessionColumns::takeRows);

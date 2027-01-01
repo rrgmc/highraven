@@ -12,12 +12,16 @@ class QKeySequenceEdit;
 class QLabel;
 class QSpinBox;
 
+namespace mirante
+{
+class ColorChooser;
+} // namespace mirante
+
 namespace highraven
 {
 
 class AppLinksPage;
 class CollectorData;
-class ColorChooser;
 class Notices;
 class SettingsCard;
 class SettingsPage;
@@ -83,7 +87,7 @@ private:
     QKeySequenceEdit *m_key = nullptr;
     QKeySequenceEdit *m_nextKey = nullptr;
     QCheckBox *m_confirmCloseTab = nullptr;
-    ColorChooser *m_windowColor = nullptr;
+    mirante::ColorChooser *m_windowColor = nullptr;
     QCheckBox *m_checkForUpdates = nullptr;
     QCheckBox *m_notify = nullptr;
     QCheckBox *m_onlyInUse = nullptr;

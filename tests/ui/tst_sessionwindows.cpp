@@ -2,10 +2,10 @@
 #include "../collector/FakeForges.h"
 #include "InMemoryPanels.h"
 #include "UrlSink.h"
-#include "dashboard/DashboardDisplay.h"
-#include "dashboard/layout/CellFrame.h"
-#include "dashboard/layout/LockState.h"
-#include "look/MessageView.h"
+#include "mirante/dashboard/DashboardDisplay.h"
+#include "mirante/dashboard/layout/CellFrame.h"
+#include "mirante/dashboard/layout/LockState.h"
+#include "mirante/look/MessageView.h"
 #include "platform/gui/Desktop.h"
 #include "samples/SampleSessions.h"
 #include "ui/AppToolBar.h"
@@ -69,7 +69,7 @@ class SessionWindowsTest : public QObject
     Q_OBJECT
 
 private slots:
-    void initTestCase() { QApplication::setStyle(new AppStyle); }
+    void initTestCase() { QApplication::setStyle(new mirante::AppStyle); }
 
     void init()
     {
@@ -1318,7 +1318,7 @@ private slots:
         button->click();
         QWidget *popup = windowNamed("usagePopup");
         QVERIFY(popup && button->isDown());
-        QVERIFY(popup->findChild<MessageView *>()->isVisible());
+        QVERIFY(popup->findChild<mirante::MessageView *>()->isVisible());
         for (const QToolButton *other : popup->findChildren<QToolButton *>())
             QVERIFY2(!other->isVisible(), qPrintable(other->objectName())); // no filter
 
@@ -1443,7 +1443,7 @@ private slots:
         QVERIFY(hide && !hide->isChecked());
         const auto barsInPlace = [&window] {
             int count = 0;
-            for (const CellFrame *frame : window.findChildren<CellFrame *>())
+            for (const mirante::CellFrame *frame : window.findChildren<mirante::CellFrame *>())
                 count += frame->isHeaderHidden() ? 0 : 1;
             return count;
         };
@@ -1489,7 +1489,7 @@ private slots:
         QTRY_COMPARE(sessions->counts(), QStringLiteral("1"));
         QTest::keyClicks(field, " nowhere");
         QTRY_COMPARE(sessions->counts(), QString());
-        auto *empty = sessions->findChild<MessageView *>();
+        auto *empty = sessions->findChild<mirante::MessageView *>();
         QVERIFY(empty && empty->isVisible());
 
         // A detached dashboard has the same search.
@@ -1709,7 +1709,7 @@ private:
     }
 
     std::unique_ptr<InMemoryPanels> live;
-    std::unique_ptr<PanelWidget> panel;
+    std::unique_ptr<mirante::PanelWidget> panel;
 };
 
 QTEST_MAIN(SessionWindowsTest)

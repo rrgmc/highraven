@@ -1,7 +1,7 @@
 #include "tray/AgentsDialog.h"
 
 #include "dialogs/DialogParts.h"
-#include "look/PlainText.h"
+#include "mirante/look/PlainText.h"
 #include "watcher/Agent.h"
 
 #include <QDialogButtonBox>
@@ -146,7 +146,7 @@ void AgentsDialog::refresh(const std::optional<AgentFolder> &choose)
             }
             const QString path = QDir::toNativeSeparators(folder.folder.path);
             auto *item = new QTreeWidgetItem(m_list, {agentOf(folder).title(), path, state});
-            item->setToolTip(1, dialogs::plainToolTip(path));
+            item->setToolTip(1, mirante::plainToolTip(path));
             // The first one that wants something, unless one is asked for.
             const bool isWanting = folder.hooks != AgentHooks::State::Installed;
             if (!choose ? !chosen && isWanting : folder.folder == *choose)

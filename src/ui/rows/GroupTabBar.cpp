@@ -1,7 +1,7 @@
 #include "ui/rows/GroupTabBar.h"
 
-#include "look/Colors.h"
-#include "look/PlainText.h"
+#include "mirante/look/Colors.h"
+#include "mirante/look/PlainText.h"
 #include "ui/data/Texts.h"
 
 #include <QContextMenuEvent>
@@ -70,7 +70,7 @@ void GroupTabBar::take(const std::vector<int> &headings, int front)
             setTabText(i, text);
         const QString name = headingAt(i).data(Qt::AccessibleTextRole).toString();
         setAccessibleTabName(i, name);
-        setTabToolTip(i, dialogs::plainToolTip(toolTipOf(*heading, name)));
+        setTabToolTip(i, mirante::plainToolTip(toolTipOf(*heading, name)));
         widths.push_back(tabSizeHint(i).width());
     }
     if (std::exchange(m_widths, widths) != widths)
@@ -96,10 +96,11 @@ void GroupTabBar::paintBand(QPainter &painter, const QRect &rect, const QPalette
 {
     const QColor base = palette.color(QPalette::Base);
     const QColor text = palette.color(QPalette::Text);
-    painter.fillRect(rect,
-                     colors::mix(base, text, rowcolors::headingShade(colors::isDark(palette))));
+    painter.fillRect(
+        rect, mirante::colors::mix(base, text,
+                                   rowcolors::headingShade(mirante::colors::isDark(palette))));
     painter.fillRect(QRect(rect.left(), rect.bottom() + 1 - kLine, rect.width(), kLine),
-                     colors::mix(base, text, 0.18));
+                     mirante::colors::mix(base, text, 0.18));
 }
 
 void GroupTabBar::paintEvent(QPaintEvent *event)
@@ -123,26 +124,28 @@ void GroupTabBar::paintTab(QPainter &painter, int tab) const
     const SessionDelegate::Tab arranged = m_delegate.arrangeTab(headingAt(tab), style);
     const QColor base = palette().color(QPalette::Base);
     const QColor text = palette().color(QPalette::Text);
-    const bool isDark = colors::isDark(palette());
+    const bool isDark = mirante::colors::isDark(palette());
     const bool isFront = tab == currentIndex();
     const QColor color = arranged.drawing.edge; // of the group
-    const QColor line = colors::mix(base, text, 0.18);
+    const QColor line = mirante::colors::mix(base, text, 0.18);
     const QRect all = tabRect(tab);
     const QRect inside = all.adjusted(0, 0, -kLine, isFront ? 0 : -kLine);
 
     // The one in front has the background of the list, which it is a part of, or its heading's.
-    QColor fill = isFront ? base : colors::mix(base, text, rowcolors::headingShade(isDark));
+    QColor fill =
+        isFront ? base : mirante::colors::mix(base, text, rowcolors::headingShade(isDark));
     if (color.isValid())
-        fill = colors::mix(base, color, isFront ? (isDark ? 0.36 : 0.28) : (isDark ? 0.16 : 0.1));
+        fill = mirante::colors::mix(base, color,
+                                    isFront ? (isDark ? 0.36 : 0.28) : (isDark ? 0.16 : 0.1));
     if (!isFront && underMouse() && all.contains(mapFromGlobal(QCursor::pos())))
-        fill = colors::mix(fill, text, 0.05);
+        fill = mirante::colors::mix(fill, text, 0.05);
     painter.fillRect(inside, fill);
     painter.fillRect(QRect(all.right(), all.top(), kLine, all.height()), line);
     const QRect edge(inside.left(), inside.top(), inside.width(), kEdge);
     if (isFront)
-        painter.fillRect(edge, color.isValid() ? color : colors::mix(base, text, 0.55));
+        painter.fillRect(edge, color.isValid() ? color : mirante::colors::mix(base, text, 0.55));
     else if (color.isValid())
-        painter.fillRect(edge, colors::mix(base, color, 0.45));
+        painter.fillRect(edge, mirante::colors::mix(base, color, 0.45));
     paintRow(painter, arranged.drawing, all.topLeft() + QPoint(0, kEdge), style);
 
     if (tab == m_dropTarget || (isFront && hasFocus())) {

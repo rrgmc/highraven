@@ -9,10 +9,13 @@
 
 class QStackedWidget;
 
+namespace mirante
+{
+class DashboardTabBar;
+} // namespace mirante
+
 namespace highraven
 {
-
-class DashboardTabBar;
 
 // The tabs of the main window that are no dashboards: behind a separator after those, as the
 // temporary tabs of Mirante Pages, and gone with the program. Each shows a widget of the caller's.
@@ -22,7 +25,7 @@ class PageTabs : public QObject
     Q_OBJECT
 
 public:
-    PageTabs(DashboardTabBar *tabs, QStackedWidget *stack, QObject *parent);
+    PageTabs(mirante::DashboardTabBar *tabs, QStackedWidget *stack, QObject *parent);
 
     // Adds a tab at the end, and shows it. It has the title and the icon of the widget's window,
     // and its menu has the widget's actions. The widget is deleted with it.
@@ -55,7 +58,7 @@ signals:
     void closed(const QString &id); // the widget goes soon after
 
 private:
-    DashboardTabBar *const m_tabs;
+    mirante::DashboardTabBar *const m_tabs;
     QStackedWidget *const m_stack;
     QHash<QString, QPointer<QWidget>> m_pages;
     PageLimits m_limits;

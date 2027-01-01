@@ -1,7 +1,7 @@
 #include "dialogs/CopyCategoriesDialog.h"
 
 #include "dialogs/DialogParts.h"
-#include "look/ColorDot.h"
+#include "mirante/look/ColorDot.h"
 
 #include <QComboBox>
 #include <QDialogButtonBox>
@@ -153,7 +153,7 @@ void CopyCategoriesDialog::showCategories(const QList<Category> &categories)
         const bool isHere = hasAlready(category);
         isAnyNew = isAnyNew || !isHere;
         auto *item = new QListWidgetItem(
-            icons::colorDot(QColor(category.color)),
+            mirante::icons::colorDot(QColor(category.color)),
             isHere ? tr("%1 (already here)").arg(category.name) : category.name, m_list);
         if (isHere)
             item->setFlags(Qt::NoItemFlags);

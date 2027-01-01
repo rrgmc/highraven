@@ -1,8 +1,8 @@
 #include "dialogs/SettingsPage.h"
 
 #include "dialogs/DialogParts.h"
-#include "look/Card.h"
-#include "look/SwitchBox.h"
+#include "mirante/look/Card.h"
+#include "mirante/look/SwitchBox.h"
 
 #include <QAbstractSpinBox>
 #include <QComboBox>
@@ -172,10 +172,10 @@ SettingsCard::SettingsCard(const QString &heading, const QString &about, QWidget
     all->setContentsMargins(0, 0, 0, 0);
     all->setSpacing(5);
     if (!heading.isEmpty())
-        all->addWidget(Card::makeHeading(heading, this));
+        all->addWidget(mirante::Card::makeHeading(heading, this));
     if (!about.isEmpty())
         all->addWidget(dimText(this, u"about"_s, about));
-    m_card = new Card(this);
+    m_card = new mirante::Card(this);
     m_card->setAccessibleName(heading);
     m_column = new QVBoxLayout(m_card);
     m_column->setContentsMargins(14, 6, 14, 6);
@@ -206,7 +206,7 @@ QLabel *SettingsCard::addRow(const QString &name, QWidget *field)
 void SettingsCard::addRow(QWidget *whole)
 {
     whole->setMinimumHeight(kRowHeight);
-    auto *line = new Hairline(m_card);
+    auto *line = new mirante::Hairline(m_card);
     m_column->addWidget(line);
     m_column->addWidget(whole);
     m_rows.append({whole, line});
@@ -225,7 +225,7 @@ void SettingsCard::addRow(QWidget *whole)
 
 QCheckBox *SettingsCard::addSwitch(const QString &name, const QString &text, bool isOn)
 {
-    auto *box = new SwitchBox(text, m_card);
+    auto *box = new mirante::SwitchBox(text, m_card);
     box->setObjectName(name);
     box->setChecked(isOn);
     // macOS lets a check box stand out of its place, and this one draws all of it itself.

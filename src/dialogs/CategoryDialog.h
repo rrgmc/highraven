@@ -9,10 +9,14 @@ class QLabel;
 class QLineEdit;
 class QPushButton;
 
+namespace mirante
+{
+class ColorChooser;
+} // namespace mirante
+
 namespace highraven
 {
 
-class ColorChooser;
 struct Category;
 
 // The name and the color of a category, new or not. The collector decides whether the name is
@@ -35,7 +39,7 @@ private:
     const QPointer<PinnedClient> m_client;
     const qint64 m_id;
     QLineEdit *m_name = nullptr;
-    ColorChooser *m_color = nullptr;
+    mirante::ColorChooser *m_color = nullptr;
     QLabel *m_problem = nullptr;
     QPushButton *m_ok = nullptr;
 };

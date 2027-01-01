@@ -1,7 +1,7 @@
-#include "../dashboard/FakePanels.h"
 #include "../platform_gui/FakeHotkey.h"
 #include "../tray/FakeTrayPlace.h"
-#include "dashboard/panels/PanelRegistry.h"
+#include "FakePanels.h"
+#include "mirante/dashboard/panels/PanelRegistry.h"
 #include "platform/core/Autostart.h"
 #include "support/Wait.h"
 #include "ui/MainWindow.h"
@@ -46,7 +46,7 @@ private slots:
     void init()
     {
         folder = std::make_unique<QTemporaryDir>();
-        registry = std::make_unique<PanelRegistry>();
+        registry = std::make_unique<mirante::PanelRegistry>();
         for (const char *type : {"sessions", "activity", "notifications", "hours"})
             registry->add(std::make_unique<FakePanelType>(type));
         place.isThere = true;
@@ -117,7 +117,7 @@ private:
     }
 
     std::unique_ptr<QTemporaryDir> folder;
-    std::unique_ptr<PanelRegistry> registry;
+    std::unique_ptr<mirante::PanelRegistry> registry;
     testing::FakeTrayPlace place;
     testing::FakeHotkeys keys;
     testing::FakeHotkeys nextKeys;

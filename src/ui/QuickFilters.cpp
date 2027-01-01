@@ -1,9 +1,9 @@
 #include "ui/QuickFilters.h"
 
-#include "look/AppStyle.h"
-#include "look/MacLook.h"
-#include "look/PlainText.h"
-#include "look/PopupFrame.h"
+#include "mirante/look/AppStyle.h"
+#include "mirante/look/MacLook.h"
+#include "mirante/look/PlainText.h"
+#include "mirante/look/PopupFrame.h"
 #include "ui/data/CollectorData.h"
 #include "ui/data/PanelSettings.h"
 #include "ui/data/Texts.h"
@@ -58,7 +58,7 @@ QuickField fieldOf(GroupLevel level, icons::Icon icon)
 }
 
 // The values of one field. Each click counts at once.
-class QuickFilterPopup : public PopupFrame
+class QuickFilterPopup : public mirante::PopupFrame
 {
 public:
     QuickFilterPopup(CollectorData &data, const QuickField &field, QToolButton *button)
@@ -103,13 +103,13 @@ protected:
     void showEvent(QShowEvent *event) override
     {
         m_button->setDown(true);
-        PopupFrame::showEvent(event);
+        mirante::PopupFrame::showEvent(event);
     }
 
     void hideEvent(QHideEvent *event) override
     {
         m_button->setDown(false);
-        PopupFrame::hideEvent(event);
+        mirante::PopupFrame::hideEvent(event);
     }
 
     // A click on the button closes it. Without this the same click would open it again.
@@ -117,7 +117,7 @@ protected:
     {
         const QPoint at = m_button->mapFromGlobal(event->globalPosition().toPoint());
         setAttribute(Qt::WA_NoMouseReplay, m_button->rect().contains(at));
-        PopupFrame::mousePressEvent(event);
+        mirante::PopupFrame::mousePressEvent(event);
     }
 
 private:
@@ -138,7 +138,7 @@ public:
         setIconSize(QSize(kIcon, kIcon));
         setAutoRaise(true);
         if (look == ToolBarLook::Names)
-            AppStyle::setRaised(this);
+            mirante::AppStyle::setRaised(this);
         setFocusPolicy(Qt::TabFocus);
         connect(this, &QToolButton::clicked, this, [this] {
             if (!m_field.onlyValue.isEmpty()) {
@@ -170,7 +170,7 @@ public:
         QString tip = isChosen() ? QuickFilters::tr("%1: %2").arg(name, whole) : name;
         if (!m_field.hint.isEmpty())
             tip += u'\n' + m_field.hint;
-        setToolTip(dialogs::plainToolTip(tip));
+        setToolTip(mirante::plainToolTip(tip));
         update();
     }
 
@@ -178,7 +178,7 @@ public:
     {
         QStyleOptionToolButton option;
         initStyleOption(&option);
-        return AppStyle::toolButtonWidth(*this, option, hasName);
+        return mirante::AppStyle::toolButtonWidth(*this, option, hasName);
     }
     void showName(bool isShown)
     {
@@ -231,7 +231,7 @@ private:
 
 ToolBarLook systemToolBarLook()
 {
-    return desktop::macLook() ? ToolBarLook::IconsOnly : ToolBarLook::Names;
+    return mirante::macLook() ? ToolBarLook::IconsOnly : ToolBarLook::Names;
 }
 
 QuickFilters::QuickFilters(CollectorData &data, ToolBarLook look, QWidget *parent)
@@ -265,7 +265,7 @@ QuickFilters::QuickFilters(CollectorData &data, ToolBarLook look, QWidget *paren
     m_clear->setIconSize(QSize(kIcon, kIcon));
     m_clear->setAutoRaise(true);
     if (look == ToolBarLook::Names)
-        AppStyle::setRaised(m_clear);
+        mirante::AppStyle::setRaised(m_clear);
     m_clear->setFocusPolicy(Qt::TabFocus);
     m_clear->setToolTip(tr("Clear Quick Filters"));
     m_clear->setAccessibleName(m_clear->toolTip());

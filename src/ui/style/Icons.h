@@ -1,6 +1,6 @@
 #pragma once
 
-#include "look/ColorDot.h"
+#include "mirante/look/ColorDot.h"
 
 #include <QColor>
 #include <QIcon>
@@ -8,7 +8,8 @@
 
 class QPainter;
 
-// The line icons of High Raven, drawn as those of look/LineIcons.h, some of which are among them.
+// The line icons of High Raven, drawn as those of mirante/look/LineIcons.h, some of which are among
+// them.
 namespace highraven::icons
 {
 

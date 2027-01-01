@@ -22,7 +22,7 @@ class SessionView;
 // whether and where the timeline shows (kTimelineKey). Pinned, it keeps the session that it shows
 // (kPinnedKey), until it is unpinned or the collector does not have the session any more, and says
 // so in a bar at its top. A session that is dropped on it is pinned.
-class SessionDetailsPanel : public PanelWidget
+class SessionDetailsPanel : public mirante::PanelWidget
 {
     Q_OBJECT
 
@@ -32,7 +32,7 @@ public:
 
     void setSettings(const QJsonObject &settings) override;
     QJsonObject settings() const override { return m_settings; }
-    void setDashboardPanels(const QList<DashboardPanel> &panels) override;
+    void setDashboardPanels(const QList<mirante::DashboardPanel> &panels) override;
     QWidget *headerWidget() override; // pins the session, and opens the details in a window
     void fillCellMenu(QMenu *menu) override;
     void edit() override;

@@ -109,7 +109,7 @@ highraven_add_library(highraven_ui
     style/NoteBar.cpp style/NoteBar.h
     style/PinnedBar.cpp style/PinnedBar.h)
 target_link_libraries(highraven_ui PUBLIC
-    highraven_dashboard highraven_dialogs highraven_look highraven_notices
+    Mirante::Dashboard Mirante::Look highraven_dialogs highraven_notices
     highraven_platform_channel highraven_platform_gui highraven_platform_terminal
     highraven_protocol highraven_tray highraven_ui_data highraven_version
     shared::update_check

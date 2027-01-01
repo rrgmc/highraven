@@ -12,12 +12,16 @@ class QFormLayout;
 class QLabel;
 class QLineEdit;
 
+namespace mirante
+{
+class SwitchBox;
+} // namespace mirante
+
 namespace highraven
 {
 
 class LayoutPreview;
 class PillLooks;
-class SwitchBox;
 struct SessionLayout;
 
 // Changes one layout, new or not: its name and every choice, on one page beside a preview that is
@@ -45,7 +49,8 @@ private:
     void addGroup(const QString &heading);
     QLabel *makeName(const QString &text); // of a choice, all as wide
     // A choice: a switch, or a box that names its values.
-    SwitchBox *addSwitch(const QString &text, const QString &name, bool SessionLook::*choice);
+    mirante::SwitchBox *addSwitch(const QString &text, const QString &name,
+                                  bool SessionLook::*choice);
     template <typename Choice>
     QComboBox *addBox(const QString &title, const QString &name, Choice SessionLook::*choice,
                       const std::vector<std::pair<QString, Choice>> &values);
@@ -58,8 +63,8 @@ private:
     QFormLayout *m_form = nullptr; // of the group that is being filled
     std::vector<QLabel *> m_names;
     // Only for a look with a bar.
-    SwitchBox *m_withoutText = nullptr;
-    SwitchBox *m_wideBars = nullptr;
+    mirante::SwitchBox *m_withoutText = nullptr;
+    mirante::SwitchBox *m_wideBars = nullptr;
     LayoutPreview *m_preview = nullptr;
 };
 

@@ -9,17 +9,6 @@
 #include "collector/Collector.h"
 #include "collector/Machines.h"
 #include "collector/PairingDesk.h"
-#include "dashboard/DashboardDialog.h"
-#include "dashboard/DashboardDisplay.h"
-#include "dashboard/DashboardPage.h"
-#include "dashboard/DashboardStore.h"
-#include "dashboard/PanelTypeList.h"
-#include "dashboard/layout/CellFrame.h"
-#include "dashboard/layout/DragMime.h"
-#include "dashboard/layout/LayoutView.h"
-#include "dashboard/layout/LockState.h"
-#include "dashboard/layout/Presets.h"
-#include "dashboard/panels/PanelRegistry.h"
 #include "dialogs/CategoriesDialog.h"
 #include "dialogs/CollectorsDialog.h"
 #include "dialogs/ConnectDialog.h"
@@ -28,8 +17,19 @@
 #include "dialogs/MachinesDialog.h"
 #include "dialogs/PairMachineDialog.h"
 #include "dialogs/SettingsPage.h"
-#include "look/AppStyle.h"
-#include "look/FrameColor.h"
+#include "mirante/dashboard/DashboardDialog.h"
+#include "mirante/dashboard/DashboardDisplay.h"
+#include "mirante/dashboard/DashboardPage.h"
+#include "mirante/dashboard/DashboardStore.h"
+#include "mirante/dashboard/PanelTypeList.h"
+#include "mirante/dashboard/layout/CellFrame.h"
+#include "mirante/dashboard/layout/DragMime.h"
+#include "mirante/dashboard/layout/LayoutView.h"
+#include "mirante/dashboard/layout/LockState.h"
+#include "mirante/dashboard/layout/Presets.h"
+#include "mirante/dashboard/panels/PanelRegistry.h"
+#include "mirante/look/AppStyle.h"
+#include "mirante/look/FrameColor.h"
 #include "notices/Notices.h"
 #include "paired/CollectorPairer.h"
 #include "paired/CollectorWatch.h"
@@ -288,7 +288,7 @@ void lookAtSome(Board &board)
 
 // macOS gives scroll bars a lane of their own while a mouse is connected. The pictures show them
 // over the content, as without a mouse, so that they look the same on every Mac.
-class PictureStyle : public AppStyle
+class PictureStyle : public mirante::AppStyle
 {
 public:
     int styleHint(StyleHint hint, const QStyleOption *option, const QWidget *widget,
@@ -298,7 +298,7 @@ public:
         if (hint == SH_ScrollBar_Transient)
             return 1;
 #endif
-        return AppStyle::styleHint(hint, option, widget, returnData);
+        return mirante::AppStyle::styleHint(hint, option, widget, returnData);
     }
 };
 
@@ -387,7 +387,7 @@ struct Pictures {
         testing::RealPanels panels;
         MainWindow window(AppPaths(data.path()), panels.registry, &panels.data);
         window.start();
-        DashboardStore &store = window.store();
+        mirante::DashboardStore &store = window.store();
         const QString first = window.current();
         take(window, "first-start");
         {
@@ -488,14 +488,14 @@ struct Pictures {
         take(window, "maximized");
         page(window)->toggleMaximized();
 
-        Dashboard many;
+        mirante::Dashboard many;
         many.name = "Future";
         many.color = "#ec4899";
-        many.layout = presets::build(3, *store.layout(first));
-        for (LayoutNode &row : many.layout.children)
+        many.layout = mirante::presets::build(3, *store.layout(first));
+        for (mirante::LayoutNode &row : many.layout.children)
             row.panel = {};
-        LayoutNode unknown;
-        unknown.panel = Panel{newId(), "graph", "Build times", {}, {}};
+        mirante::LayoutNode unknown;
+        unknown.panel = mirante::Panel{mirante::newId(), "graph", "Build times", {}, {}};
         many.layout = unknown;
         window.openDashboard(store.add(many));
         take(window, "unknown-panel");
@@ -510,7 +510,7 @@ struct Pictures {
         // More tabs than fit, with the button that lists them.
         QStringList more;
         for (int i = 1; i <= 8; ++i) {
-            Dashboard one;
+            mirante::Dashboard one;
             one.name = QStringLiteral("Dashboard %1").arg(i);
             more << store.add(one);
             window.openDashboard(more.last());
@@ -535,7 +535,7 @@ struct Pictures {
         dialog.show();
         take(dialog, "all-dashboards");
         dialog.hide();
-        DashboardDialog details("Work", "#3b82f6", &window);
+        mirante::DashboardDialog details("Work", "#3b82f6", &window);
         details.show();
         take(details, "details");
         details.hide();
@@ -578,15 +578,16 @@ struct Pictures {
     // Every panel in the window's color, then in a dark one of its own.
     void panelBackgrounds(MainWindow &window) const
     {
-        const LayoutNode before = *window.store().layout(window.current());
+        const mirante::LayoutNode before = *window.store().layout(window.current());
         const auto setAll = [&](const QString &background) {
-            LayoutNode layout = before;
-            layout::forEachPanel(layout, [&](Panel &panel) { panel.background = background; });
+            mirante::LayoutNode layout = before;
+            mirante::layout::forEachPanel(
+                layout, [&](mirante::Panel &panel) { panel.background = background; });
             window.store().setLayout(window.current(), layout);
         };
         WindowColor painter;
         painter.add(&window);
-        setAll(framecolor::kOfWindow);
+        setAll(mirante::framecolor::kOfWindow);
         take(window, "panel-background-window-uncolored");
         painter.setColor(QColor("#d0e2f7"));
         take(window, "panel-background-window");
@@ -621,8 +622,8 @@ struct Pictures {
         {
             // The activity feed beside the sessions, and no details panel: only without one does
             // the list show the details beside it.
-            LayoutNode layout = *window.store().layout(window.current());
-            LayoutNode &tabs = layout.children[1];
+            mirante::LayoutNode layout = *window.store().layout(window.current());
+            mirante::LayoutNode &tabs = layout.children[1];
             tabs.children.erase(tabs.children.begin());
             tabs.titles.erase(tabs.titles.begin());
             window.store().setLayout(window.current(), layout);
@@ -651,9 +652,9 @@ struct Pictures {
         take(window, "sessions");
         {
             // The sessions in a tab that shows how many there are, in front and behind another.
-            const LayoutNode before = *window.store().layout(window.current());
-            LayoutNode layout = before;
-            LayoutNode &tabs = layout.children[1];
+            const mirante::LayoutNode before = *window.store().layout(window.current());
+            mirante::LayoutNode layout = before;
+            mirante::LayoutNode &tabs = layout.children[1];
             tabs.children.insert(tabs.children.begin(), layout.children[0]);
             tabs.titles.insert(tabs.titles.begin(), "Favorites");
             tabs.counted.assign(tabs.children.size(), false);
@@ -661,7 +662,7 @@ struct Pictures {
             tabs.current = 0;
             window.store().setLayout(window.current(), tabs);
             take(window, "tab-count");
-            window.store().setLayout(window.current(), layout::setCurrentTab(tabs, {}, 1));
+            window.store().setLayout(window.current(), mirante::layout::setCurrentTab(tabs, {}, 1));
             take(window, "tab-count-behind");
             window.store().setLayout(window.current(), before);
         }
@@ -740,7 +741,7 @@ struct Pictures {
         testing::useRows(panels.data, {});
         quickFilters(window, panels);
         {
-            const std::unique_ptr<PanelWidget> told(
+            const std::unique_ptr<mirante::PanelWidget> told(
                 panels.registry.type("notifications").createWidget(nullptr));
             told->setSettings({});
             told->resize(900, 420);
@@ -846,7 +847,8 @@ struct Pictures {
         SessionListSettings settings;
         settings.filter.status.exclude = {"ended"};
         settings.filter.project.include = {"example/shop", "example/gone"};
-        PanelSettingsDialog form(panels.data, settings, &window, PanelLook{"Shop", "#ec4899"});
+        PanelSettingsDialog form(panels.data, settings, &window,
+                                 mirante::PanelLook{"Shop", "#ec4899"});
         form.show();
         take(form, "filter-form");
         auto *tabs = form.findChild<QTabWidget *>("pages");
@@ -914,10 +916,10 @@ struct Pictures {
         emit panels.choice.changed();
 
         // The other panels, with room.
-        DashboardStore &store = window.store();
-        LayoutNode layout = *store.layout(window.current());
-        LayoutNode hours = layout.children[1].children[1];
-        LayoutNode activity = layout.children[1].children[0];
+        mirante::DashboardStore &store = window.store();
+        mirante::LayoutNode layout = *store.layout(window.current());
+        mirante::LayoutNode hours = layout.children[1].children[1];
+        mirante::LayoutNode activity = layout.children[1].children[0];
         layout.children = {activity, hours};
         layout.sizes = {1, 1};
         store.setLayout(window.current(), layout);
@@ -989,12 +991,12 @@ struct Pictures {
                                        .pulls = SessionLook::Pulls::Hidden,
                                        .context = SessionLook::Context::Hidden,
                                        .summary = false});
-        DashboardStore &store = window.store();
+        mirante::DashboardStore &store = window.store();
         const QString main = window.current();
         store.setDetails(main, "Main", "#eab308");
         for (const auto &[name, color] :
              {std::pair{"By Project", "#3b82f6"}, std::pair{"Favorites", "#ec4899"}}) {
-            Dashboard other;
+            mirante::Dashboard other;
             other.name = QLatin1String(name);
             other.color = QLatin1String(color);
             window.openDashboard(store.add(other));
@@ -1003,19 +1005,19 @@ struct Pictures {
 
         const auto cell = [](const char *type, const QJsonObject &settings,
                              const QString &background = {}) {
-            LayoutNode node;
-            node.panel = Panel{.id = newId(),
-                               .type = QLatin1String(type),
-                               .title = {},
-                               .settings = settings,
-                               .hidesHeader = true,
-                               .background = background};
+            mirante::LayoutNode node;
+            node.panel = mirante::Panel{.id = mirante::newId(),
+                                        .type = QLatin1String(type),
+                                        .title = {},
+                                        .settings = settings,
+                                        .hidesHeader = true,
+                                        .background = background};
             return node;
         };
-        const auto split = [](Qt::Orientation dir, std::vector<LayoutNode> children,
+        const auto split = [](Qt::Orientation dir, std::vector<mirante::LayoutNode> children,
                               std::vector<double> sizes) {
-            LayoutNode node;
-            node.kind = LayoutNode::Kind::Split;
+            mirante::LayoutNode node;
+            node.kind = mirante::LayoutNode::Kind::Split;
             node.dir = dir;
             node.children = std::move(children);
             node.sizes = std::move(sizes);
@@ -1025,7 +1027,7 @@ struct Pictures {
             return cell(
                 "counts",
                 {{"group", QJsonArray{group}}, {"centered", true}, {"group_icons", hasIcons}},
-                framecolor::kOfWindow);
+                mirante::framecolor::kOfWindow);
         };
         store.setLayout(main,
                         split(Qt::Vertical,
@@ -1098,7 +1100,7 @@ struct Pictures {
         UsageReading key = reading("claude", "a3", "~/.claude-key");
         key.trouble = UsageReading::Trouble::NoPlan;
         panels.data.setUsage(CollectorData::PartState::Loaded, {work, home, codex, agy, key});
-        const std::unique_ptr<PanelWidget> panel(
+        const std::unique_ptr<mirante::PanelWidget> panel(
             panels.registry.type("usage").createWidget(nullptr));
         panel->setSettings({});
         if (QWidget *button = panel->headerWidget()) // it is the frame's, and there is none here
@@ -1125,7 +1127,8 @@ struct Pictures {
         }
         window.close();
 
-        UsageSettingsDialog dialog(panels.data, {}, nullptr, PanelLook{"Accounts", "#3b82f6"});
+        UsageSettingsDialog dialog(panels.data, {}, nullptr,
+                                   mirante::PanelLook{"Accounts", "#3b82f6"});
         dialog.show();
         take(dialog, "usage-settings");
         dialog.hide();
@@ -1164,7 +1167,7 @@ struct Pictures {
                                     {load("attic", 62, 71, 47min), load("build-server", 97, 83, 9s),
                                      load("desktop", 4, 38, 21s), load("laptop", 81, 96, 3s),
                                      load("nas", std::nullopt, 24, 12s)});
-        const std::unique_ptr<PanelWidget> panel(
+        const std::unique_ptr<mirante::PanelWidget> panel(
             panels.registry.type("computers").createWidget(nullptr));
         panel->setSettings({});
         if (QWidget *button = panel->headerWidget()) // it is the frame's, and there is none here
@@ -1182,7 +1185,8 @@ struct Pictures {
         take(*panel, "computers-bars");
         panel->hide();
 
-        ComputersSettingsDialog dialog(panels.data, {}, nullptr, PanelLook{"Computers", {}});
+        ComputersSettingsDialog dialog(panels.data, {}, nullptr,
+                                       mirante::PanelLook{"Computers", {}});
         dialog.show();
         take(dialog, "computers-settings");
         dialog.hide();
@@ -1204,7 +1208,7 @@ struct Pictures {
                                    testing::TestServer::identity().fingerprint());
         panels.data.start();
         wait([&] { return panels.data.isLive(); });
-        const std::unique_ptr<PanelWidget> panel(
+        const std::unique_ptr<mirante::PanelWidget> panel(
             panels.registry.type("counts").createWidget(nullptr));
         if (QWidget *button = panel->headerWidget()) // it is the frame's, and there is none here
             button->hide();
@@ -1244,13 +1248,13 @@ struct Pictures {
         panel->hide();
 
         // In their cells: with a name, without one, and with the title bar hidden and over it.
-        const PanelType &type = panels.registry.type("counts");
+        const mirante::PanelType &type = panels.registry.type("counts");
         QWidget cells;
         auto *column = new QVBoxLayout(&cells);
-        QList<CellFrame *> frames;
+        QList<mirante::CellFrame *> frames;
         for (const char *name : {"Projects", "", "Hidden", "Over the panel"}) {
-            auto *frame = new CellFrame(&cells);
-            PanelWidget *counts = type.createWidget(frame);
+            auto *frame = new mirante::CellFrame(&cells);
+            mirante::PanelWidget *counts = type.createWidget(frame);
             counts->setSettings({{"group", QJsonArray{"project"}}, {"centered", true}});
             frame->setType(type.name(), type.icon(), type.hue());
             frame->setTitle(QString::fromLatin1(name), true);
@@ -1268,7 +1272,7 @@ struct Pictures {
         QTest::mousePress(frames.last()->findChild<QWidget *>("headerEdge"), Qt::LeftButton);
         take(cells, "counts-title-bars");
         for (const char *background : {"#d0e2f7", "#2c3b57", ""}) {
-            for (CellFrame *frame : std::as_const(frames))
+            for (mirante::CellFrame *frame : std::as_const(frames))
                 frame->setBackground(QLatin1String(background));
             if (*background)
                 take(cells, QStringLiteral("counts-background-%1").arg(background + 1));
@@ -1276,7 +1280,7 @@ struct Pictures {
         cells.hide();
 
         // The rows that flash after a click on a box, at their strongest.
-        const std::unique_ptr<PanelWidget> list(
+        const std::unique_ptr<mirante::PanelWidget> list(
             panels.registry.type("sessions").createWidget(nullptr));
         if (QWidget *button = list->headerWidget())
             button->hide();
@@ -1310,7 +1314,8 @@ struct Pictures {
             return filtericons::faceOf(part.field, part.value, panels.data.looks(),
                                        panels.data.attention());
         };
-        PanelSettingsDialog dialog(panels.data, settings, nullptr, PanelLook{"Counts", {}}, around);
+        PanelSettingsDialog dialog(panels.data, settings, nullptr, mirante::PanelLook{"Counts", {}},
+                                   around);
         dialog.show();
         take(dialog, "counts-settings");
         dialog.findChild<QCheckBox *>("usesDashboardFilter")->click();
@@ -1367,17 +1372,17 @@ struct Pictures {
 
     // Two Hours panels of the same day: as they count today, and with the waits and without the
     // background (M19). Then the tooltips that say what a session's line and its hours count.
-    void twoHours(MainWindow &window, testing::RealPanels &panels, LayoutNode layout) const
+    void twoHours(MainWindow &window, testing::RealPanels &panels, mirante::LayoutNode layout) const
     {
-        DashboardStore &store = window.store();
-        LayoutNode waits = layout.children[1];
-        waits.panel->id = newId();
+        mirante::DashboardStore &store = window.store();
+        mirante::LayoutNode waits = layout.children[1];
+        waits.panel->id = mirante::newId();
         waits.panel->title = QStringLiteral("Hours, also waiting");
         HoursCount count;
         count.waiting = true;
         count.background = false;
         waits.panel->settings = {{"count", count.toJson()}};
-        const LayoutNode before = layout;
+        const mirante::LayoutNode before = layout;
         layout.children = {layout.children[1], waits};
         layout.sizes = {1, 1};
         store.setLayout(window.current(), layout);
@@ -1539,13 +1544,13 @@ struct Pictures {
     {
         const QString before = window.current();
         const auto cell = [](const QString &id, const QString &type) {
-            LayoutNode node;
-            node.panel = Panel{id, type, QString(), {}};
+            mirante::LayoutNode node;
+            node.panel = mirante::Panel{id, type, QString(), {}};
             return node;
         };
-        Dashboard dashboard;
+        mirante::Dashboard dashboard;
         dashboard.name = "Details";
-        dashboard.layout.kind = LayoutNode::Kind::Split;
+        dashboard.layout.kind = mirante::LayoutNode::Kind::Split;
         dashboard.layout.children = {cell("list", "sessions"), cell("details", "details")};
         dashboard.layout.sizes = {1, 1};
         const QString id = window.store().add(dashboard);
@@ -1574,8 +1579,9 @@ struct Pictures {
         take(window, "details-panel-pinned-renamed");
         panel->setPinned(false);
         panels.data.put(original);
-        LayoutNode dark = *window.store().layout(id);
-        layout::forEachPanel(dark, [](Panel &each) { each.background = "#2c3b57"; });
+        mirante::LayoutNode dark = *window.store().layout(id);
+        mirante::layout::forEachPanel(dark,
+                                      [](mirante::Panel &each) { each.background = "#2c3b57"; });
         window.store().setLayout(id, dark);
         take(window, "details-panel-background");
         testing::onDialogShown("panelDialog", [this](QWidget *dialog) {
@@ -1968,7 +1974,7 @@ struct Pictures {
         say("site", {}, {}, hours(0), {"favorite"});
         say("search", "later", "a level that the app does not know", hours(26));
 
-        const std::unique_ptr<PanelWidget> panel(
+        const std::unique_ptr<mirante::PanelWidget> panel(
             panels.registry.type("sessions").createWidget(nullptr));
         panel->show();
         for (QToolButton *button : panel->findChildren<QToolButton *>(Qt::FindDirectChildrenOnly))
@@ -2042,7 +2048,7 @@ struct Pictures {
         wait([&] { return panels.data.isLive() && !panels.data.sessions().isEmpty(); });
         for (const SessionPointer &known : panels.data.sessions().values())
             panels.data.put(samples::withForge(known->session, now));
-        const std::unique_ptr<PanelWidget> panel(
+        const std::unique_ptr<mirante::PanelWidget> panel(
             panels.registry.type("sessions").createWidget(nullptr));
         panel->show();
         // Its button for the filter belongs in the header of a cell.
@@ -2610,9 +2616,9 @@ struct Pictures {
         show("settings-app-secondary-removed");
     }
 
-    static DashboardPage *page(const MainWindow &window)
+    static mirante::DashboardPage *page(const MainWindow &window)
     {
-        for (DashboardPage *page : window.findChildren<DashboardPage *>()) {
+        for (mirante::DashboardPage *page : window.findChildren<mirante::DashboardPage *>()) {
             if (page->isVisible())
                 return page;
         }
@@ -2623,11 +2629,11 @@ struct Pictures {
     void drag(MainWindow &window, double x, double y, const QString &name,
               Qt::KeyboardModifiers modifiers = Qt::NoModifier) const
     {
-        LayoutView *view = page(window)->view();
+        mirante::LayoutView *view = page(window)->view();
         const QWidget *cell = view->cellAt({0});
         const QPoint at =
             cell->mapTo(view, QPoint(int(cell->width() * x), int(cell->height() * y)));
-        const std::unique_ptr<QMimeData> data = dragMimeData({"hours", std::nullopt});
+        const std::unique_ptr<QMimeData> data = mirante::dragMimeData({"hours", std::nullopt});
         QDragEnterEvent enter(at, Qt::CopyAction, data.get(), Qt::LeftButton, modifiers);
         QApplication::sendEvent(view, &enter);
         QDragMoveEvent move(at, Qt::CopyAction, data.get(), Qt::LeftButton, modifiers);

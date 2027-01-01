@@ -1,6 +1,6 @@
 #include "web/SessionPage.h"
 
-#include "look/MessageView.h"
+#include "mirante/look/MessageView.h"
 #include "ui/sessions/SessionCommands.h"
 #include "ui/style/Icons.h"
 #include "web/WebPage.h"
@@ -161,8 +161,8 @@ void SessionPage::showFailure(const QString &reason)
 {
     delete m_message;
     auto *message =
-        new MessageView(icons::icon(Icon::Unknown), tr("%1 could not be shown").arg(m_host->text()),
-                        reason, m_stack);
+        new mirante::MessageView(icons::icon(Icon::Unknown),
+                                 tr("%1 could not be shown").arg(m_host->text()), reason, m_stack);
     message->setObjectName(u"pageFailure"_s);
     auto *again = new QPushButton(tr("Reload"), message);
     connect(again, &QPushButton::clicked, this, &SessionPage::reload);

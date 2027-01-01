@@ -1,7 +1,7 @@
 #include "ui/AppLinksPage.h"
 
 #include "dialogs/DialogParts.h"
-#include "look/PlainText.h"
+#include "mirante/look/PlainText.h"
 #include "protocol/Json.h"
 #include "ui/data/CollectorData.h"
 #include "ui/data/Texts.h"
@@ -98,7 +98,7 @@ void AppLinksPage::showAccounts(const QList<Account> &accounts)
             auto *item =
                 new QTreeWidgetItem(m_list, {nameOf(account), texts::agent(account.agent),
                                              AccountsDialog::placesOf(account, u", "_s), text});
-            item->setToolTip(2, dialogs::plainToolTip(AccountsDialog::placesOf(account, u"\n"_s)));
+            item->setToolTip(2, mirante::plainToolTip(AccountsDialog::placesOf(account, u"\n"_s)));
             if (!toChoose || account.id == chosen)
                 toChoose = item;
         }

@@ -1,6 +1,6 @@
 #include "ui/sessions/SessionCommands.h"
 
-#include "look/PlainText.h"
+#include "mirante/look/PlainText.h"
 #include "platform/gui/Desktop.h"
 #include "protocol/NoticeText.h"
 #include "protocol/PullRequestUrl.h"
@@ -83,7 +83,7 @@ void addPages(QMenu *menu, const QList<SessionCommands::RepositoryPage> &pages)
                                        .arg(projectShortName(page.repo), siteOf(page.repo))),
                             menu, [url = page.url] { QDesktopServices::openUrl(url); });
         action->setObjectName(u"openProject"_s);
-        action->setToolTip(dialogs::plainToolTip(page.url.toString()));
+        action->setToolTip(mirante::plainToolTip(page.url.toString()));
         menu->setToolTipsVisible(true);
     }
 }
@@ -215,7 +215,7 @@ void SessionCommands::addLevels(QMenu *menu, CollectorData &data,
         QAction *action = addChoice(menu, group, texts::level(choices, id), others.isEmpty());
         action->setObjectName(u"level-"_s + level.id);
         action->setIcon(icons::chosenIcon(level.icon, icons::Icon::Level));
-        action->setToolTip(dialogs::plainToolTip(level.about));
+        action->setToolTip(mirante::plainToolTip(level.about));
         action->setEnabled(data.isLive());
         QObject::connect(action, &QAction::triggered, &data, [&data, others, id = level.id] {
             for (const QString &session : others)
@@ -256,7 +256,7 @@ void SessionCommands::addSwitches(QMenu *menu, CollectorData &data,
         action->setCheckable(true);
         action->setChecked(!turnsOn);
         action->setIcon(icons::chosenIcon(one.icon, icons::Icon::Level));
-        action->setToolTip(dialogs::plainToolTip(one.about));
+        action->setToolTip(mirante::plainToolTip(one.about));
         action->setEnabled(data.isLive());
         QObject::connect(action, &QAction::triggered, &data,
                          [&data, ids = turnsOn ? off : on, turnsOn, id = one.id] {
@@ -299,7 +299,7 @@ void SessionCommands::addTitle(QMenu *menu, CollectorData &data,
                                        });
     restore->setObjectName(u"restoreTitle"_s);
     if (renamed.size() == 1 && !original.isEmpty())
-        restore->setToolTip(dialogs::plainToolTip(original));
+        restore->setToolTip(mirante::plainToolTip(original));
     restore->setEnabled(data.isLive());
 }
 
@@ -329,7 +329,7 @@ void SessionCommands::addCategory(QMenu *menu, CollectorData &data,
     for (const Category &category : data.categories().categories) {
         QAction *action =
             addChoice(choices, group, category.name, isSame && isManual && first.id == category.id);
-        action->setIcon(icons::colorDot(QColor(category.color)));
+        action->setIcon(mirante::icons::colorDot(QColor(category.color)));
         QObject::connect(action, &QAction::triggered, &data, [set, id = category.id] { set(id); });
     }
     QAction *none =
@@ -348,7 +348,7 @@ void SessionCommands::addProjectCategory(QMenu *menu, CollectorData &data, const
     QMenu *choices =
         menu->addMenu(tr("Default Category of %1").arg(asItem(projectShortName(project))));
     menu->setToolTipsVisible(true);
-    choices->menuAction()->setToolTip(dialogs::plainToolTip(project));
+    choices->menuAction()->setToolTip(mirante::plainToolTip(project));
     choices->setObjectName(u"projectCategoryMenu"_s);
     choices->setEnabled(data.isLive());
     // A secondary shows the default that it copied, and where it is changed.
@@ -363,7 +363,7 @@ void SessionCommands::addProjectCategory(QMenu *menu, CollectorData &data, const
     const qint64 chosen = data.categories().projects.value(project, 0);
     for (const Category &category : data.categories().categories) {
         QAction *action = addChoice(choices, group, category.name, chosen == category.id);
-        action->setIcon(icons::colorDot(QColor(category.color)));
+        action->setIcon(mirante::icons::colorDot(QColor(category.color)));
         QObject::connect(action, &QAction::triggered, &data, [&data, project, id = category.id] {
             data.setProjectCategory(project, id);
         });
@@ -407,13 +407,13 @@ void SessionCommands::addGroupColor(QMenu *menu, CollectorData &data, GroupLevel
         const bool isChosen = color == chosen;
         isKnown = isKnown || isChosen;
         QAction *action = addChoice(choices, group, tr(name), isChosen);
-        action->setIcon(icons::colorDot(QColor(color)));
+        action->setIcon(mirante::icons::colorDot(QColor(color)));
         QObject::connect(action, &QAction::triggered, &data, [choose, color] { choose(color); });
     }
     choices->addSeparator();
     QAction *other = addChoice(choices, group, tr("Other..."), !isKnown);
     if (!isKnown)
-        other->setIcon(icons::colorDot(QColor(chosen)));
+        other->setIcon(mirante::icons::colorDot(QColor(chosen)));
     const QPointer<QWidget> parent = menu->parentWidget();
     QObject::connect(other, &QAction::triggered, &data, [choose, chosen, parent] {
         const QColor picked = QColorDialog::getColor(

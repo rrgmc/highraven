@@ -1,8 +1,8 @@
 #include "ui/sessions/SessionView.h"
 
-#include "look/Card.h"
-#include "look/MessageView.h"
-#include "look/PlainText.h"
+#include "mirante/look/Card.h"
+#include "mirante/look/MessageView.h"
+#include "mirante/look/PlainText.h"
 #include "protocol/NoticeText.h"
 #include "ui/data/Subagents.h"
 #include "ui/data/Texts.h"
@@ -72,8 +72,8 @@ protected:
     void paintEvent(QPaintEvent * /*event*/) override
     {
         QPainter painter(this);
-        painter.fillRect(rect(), Card::fillOf(palette()));
-        painter.fillRect(0, height() - 1, width(), 1, Card::lineOf(palette()));
+        painter.fillRect(rect(), mirante::Card::fillOf(palette()));
+        painter.fillRect(0, height() - 1, width(), 1, mirante::Card::lineOf(palette()));
     }
 };
 
@@ -231,7 +231,7 @@ RowDrawing arrangeSubagents(const std::vector<SubagentLine> &lines, bool isBusy,
     return drawing;
 }
 
-QVBoxLayout *inside(Card *card)
+QVBoxLayout *inside(mirante::Card *card)
 {
     auto *column = new QVBoxLayout(card);
     column->setContentsMargins(14, 12, 14, 12);
@@ -349,9 +349,9 @@ void SessionView::setTitle(const QString &title)
 }
 
 SessionView::Section SessionView::addSection(QVBoxLayout *column, const QString &heading,
-                                             Card *card)
+                                             mirante::Card *card)
 {
-    auto *label = Card::makeHeading(heading, card->parentWidget());
+    auto *label = mirante::Card::makeHeading(heading, card->parentWidget());
     // The space above is the label's own, so that it goes when the section is hidden.
     label->setContentsMargins(0, 10, 0, 0);
     column->addWidget(label);
@@ -516,13 +516,13 @@ QWidget *SessionView::makeInfo()
     column->setContentsMargins(kMargin, 4, kMargin / 2, kMargin);
     column->setSpacing(6);
 
-    auto *question = new Card(info);
+    auto *question = new mirante::Card(info);
     question->setTint(rowcolors::attention);
     m_question = textLabel(question, u"question"_s);
     inside(question)->addWidget(m_question);
     m_questionSection = addSection(column, tr("Waits for an answer"), question);
 
-    auto *progress = new Card(info);
+    auto *progress = new mirante::Card(info);
     // What I look for first, so they are large.
     m_progressPercent = number(progress, u"progressPercent"_s, 1.35);
     m_progressLeft = number(progress, u"progressLeft"_s, 1.35);
@@ -547,7 +547,7 @@ QWidget *SessionView::makeInfo()
     progressColumn->addWidget(m_progressNote);
     m_progressSection = addSection(column, tr("Progress"), progress);
 
-    auto *tasks = new Card(info);
+    auto *tasks = new mirante::Card(info);
     m_tasks = new PartsWidget(tasks);
     m_tasks->setObjectName(u"tasks"_s);
     m_tasksBar = new PartsWidget(tasks);
@@ -561,7 +561,7 @@ QWidget *SessionView::makeInfo()
     tasksColumn->addWidget(m_tasksNote);
     m_tasksSection = addSection(column, tr("Tasks"), tasks);
 
-    auto *subagents = new Card(info);
+    auto *subagents = new mirante::Card(info);
     m_subagents = new PartsWidget(subagents);
     m_subagents->setObjectName(u"subagents"_s);
     QVBoxLayout *subagentsColumn = inside(subagents);
@@ -572,7 +572,7 @@ QWidget *SessionView::makeInfo()
     subagentsColumn->addWidget(m_subagentsNote);
     m_subagentsSection = addSection(column, tr("Subagents"), subagents);
 
-    auto *summary = new Card(info);
+    auto *summary = new mirante::Card(info);
     m_summary = textLabel(summary, u"summary"_s);
     QVBoxLayout *summaryColumn = inside(summary);
     summaryColumn->addWidget(m_summary);
@@ -582,7 +582,7 @@ QWidget *SessionView::makeInfo()
     summaryColumn->addWidget(m_summaryNote);
     m_summarySection = addSection(column, tr("Summary"), summary);
 
-    auto *repos = new Card(info);
+    auto *repos = new mirante::Card(info);
     m_repos = new PartsWidget(repos);
     m_repos->setObjectName(u"repositories"_s);
     QVBoxLayout *reposColumn = inside(repos);
@@ -596,7 +596,7 @@ QWidget *SessionView::makeInfo()
     reposColumn->addWidget(m_olderPulls, 0, Qt::AlignLeft);
     m_reposSection = addSection(column, tr("Repositories"), repos);
 
-    auto *times = new Card(info);
+    auto *times = new mirante::Card(info);
     QVBoxLayout *timesColumn = inside(times);
     auto *numbers = new QGridLayout;
     numbers->setHorizontalSpacing(16);
@@ -626,7 +626,7 @@ QWidget *SessionView::makeInfo()
     timesColumn->addLayout(numbers);
     m_timesBar = new PartsWidget(times);
     timesColumn->addWidget(m_timesBar);
-    m_daysLine = new Hairline(times);
+    m_daysLine = new mirante::Hairline(times);
     timesColumn->addWidget(m_daysLine);
     m_days = new QGridLayout;
     m_days->setHorizontalSpacing(20);
@@ -635,7 +635,7 @@ QWidget *SessionView::makeInfo()
     timesColumn->addLayout(m_days);
     m_timesSection = addSection(column, tr("Working time"), times);
 
-    auto *tokens = new Card(info);
+    auto *tokens = new mirante::Card(info);
     QVBoxLayout *tokensColumn = inside(tokens);
     auto *context = new QHBoxLayout;
     m_context = number(tokens, u"context"_s, 1);
@@ -671,7 +671,7 @@ QWidget *SessionView::makeInfo()
     tokensColumn->addWidget(m_cacheNote);
     m_tokensSection = addSection(column, tr("Tokens"), tokens);
 
-    auto *facts = new Card(info);
+    auto *facts = new mirante::Card(info);
     m_facts = new QFormLayout(facts);
     m_facts->setContentsMargins(14, 12, 14, 12);
     m_facts->setHorizontalSpacing(20);
@@ -698,7 +698,7 @@ QWidget *SessionView::makeTimeline()
     auto *column = new QVBoxLayout(side);
     column->setContentsMargins(kMargin / 2, 4, kMargin, kMargin);
     column->setSpacing(6);
-    auto *card = new Card(side);
+    auto *card = new mirante::Card(side);
     addSection(column, tr("Timeline"), card);
     column->setStretchFactor(card, 1);
     auto *inCard = new QVBoxLayout(card);
@@ -791,7 +791,7 @@ void SessionView::ask()
 void SessionView::showMessage(const QString &title, const QString &text)
 {
     delete m_message;
-    auto *view = new MessageView(icons::icon(icons::Icon::Sessions), title, text);
+    auto *view = new mirante::MessageView(icons::icon(icons::Icon::Sessions), title, text);
     view->setObjectName(u"noSession"_s);
     m_message = view;
     m_pages->addWidget(view);
@@ -1215,7 +1215,7 @@ void SessionView::showTokens()
     m_context->setText(
         hasWindow ? tr("%1 of %2 tokens in the context").arg(context, texts::count(tokens.window))
                   : tr("%1 tokens in the context").arg(context));
-    m_context->setToolTip(dialogs::plainToolTip(toolTip));
+    m_context->setToolTip(mirante::plainToolTip(toolTip));
     m_context->setVisible(hasNumbers);
     m_contextShare->setText(hasWindow ? texts::percent(tokens.context, tokens.window) : QString());
     m_contextShare->setVisible(hasWindow);

@@ -1,8 +1,8 @@
 #include "ui/sessions/ValueChip.h"
 
-#include "look/Card.h"
-#include "look/Colors.h"
-#include "look/PlainText.h"
+#include "mirante/look/Card.h"
+#include "mirante/look/Colors.h"
+#include "mirante/look/PlainText.h"
 #include "ui/rows/FilterIcons.h"
 
 #include <QPainter>
@@ -87,7 +87,7 @@ void ValueChip::describe()
     if (m_isGone)
         description += QLatin1Char('\n') + tr("No session has it any more.");
     setToolTip(
-        dialogs::plainToolTip(description + QLatin1Char('\n') +
+        mirante::plainToolTip(description + QLatin1Char('\n') +
                               (m_choice == Choice::Any    ? tr("Click to show only these")
                                : m_choice == Choice::Only ? tr("Click to leave these out")
                                                           : tr("Click to filter by it no more"))));
@@ -109,7 +109,7 @@ QSize ValueChip::minimumSizeHint() const
 void ValueChip::paintEvent(QPaintEvent * /*event*/)
 {
     const RowStyle style(font(), palette());
-    const QColor surface = Card::fillOf(palette());
+    const QColor surface = mirante::Card::fillOf(palette());
     const QColor ink = palette().color(QPalette::Active, QPalette::WindowText);
     const QColor accent = m_choice == Choice::Only  ? rowcolors::busy
                           : m_choice == Choice::Not ? rowcolors::bad
@@ -119,20 +119,21 @@ void ValueChip::paintEvent(QPaintEvent * /*event*/)
     if (!isEnabled())
         painter.setOpacity(0.45);
 
-    QPen border(accent.isValid() ? colors::mix(surface, accent, 0.55)
-                                 : colors::mix(surface, ink, underMouse() ? 0.26 : 0.16));
+    QPen border(accent.isValid() ? mirante::colors::mix(surface, accent, 0.55)
+                                 : mirante::colors::mix(surface, ink, underMouse() ? 0.26 : 0.16));
     if (m_isGone)
         border.setStyle(Qt::DashLine);
     if (hasFocus() && window()->testAttribute(Qt::WA_KeyboardFocusChange))
         border = QPen(palette().color(QPalette::Active, QPalette::Accent), 2);
     painter.setPen(border);
     const qreal tint = (accent.isValid() ? 0.13 : 0.025) + (underMouse() ? 0.05 : 0);
-    painter.setBrush(colors::mix(surface, accent.isValid() ? accent : ink, tint));
+    painter.setBrush(mirante::colors::mix(surface, accent.isValid() ? accent : ink, tint));
     const QRectF edge = QRectF(rect()).adjusted(1, 1, -1, -1);
     painter.drawRoundedRect(edge, edge.height() / 2, edge.height() / 2);
 
-    const QColor text =
-        accent.isValid() ? style.inked(accent) : (m_isGone ? colors::mix(surface, ink, 0.6) : ink);
+    const QColor text = accent.isValid()
+                            ? style.inked(accent)
+                            : (m_isGone ? mirante::colors::mix(surface, ink, 0.6) : ink);
     const QPointF mark(kPadding + kMark / 2.0 - 1, height() / 2.0);
     const bool hasMark = m_choice != Choice::Any || m_dot.isValid();
     if (m_choice == Choice::Any && m_dot.isValid()) {

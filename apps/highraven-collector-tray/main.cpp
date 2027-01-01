@@ -1,4 +1,4 @@
-#include "look/AppStyle.h"
+#include "mirante/look/AppStyle.h"
 #include "platform/channel/SharedIcon.h"
 #include "platform/channel/TakeOver.h"
 #include "platform/core/Console.h"
@@ -32,7 +32,7 @@ int main(int argc, char *argv[])
     }
     const AppPaths paths(options.dataFolder);
     setUpGuiApplication(paths, App::Watcher);
-    QApplication::setStyle(new AppStyle); // as the UI has it
+    QApplication::setStyle(new mirante::AppStyle); // as the UI has it
     QApplication::setQuitOnLastWindowClosed(false);
     Watcher watcher(paths, Watcher::systemOptions(paths, true));
     const InstanceLock::Result started =

@@ -2,7 +2,7 @@
 // saved.
 #include "InMemorySessionPanelFixture.h"
 #include "dialogs/ChoiceBar.h"
-#include "look/ColorChooser.h"
+#include "mirante/look/ColorChooser.h"
 #include "ui/data/HoursModel.h"
 #include "ui/data/PanelSettings.h"
 #include "ui/data/SessionListModel.h"
@@ -70,7 +70,7 @@ private slots:
             dialog->findChild<QPushButton *>("clearFilter")->click();
             qobject_cast<QDialog *>(dialog)->accept();
         });
-        QSignalSpy saved(panel.get(), &PanelWidget::settingsChanged);
+        QSignalSpy saved(panel.get(), &mirante::PanelWidget::settingsChanged);
         panel->findChild<QToolButton *>("filterButton")->click();
         QTRY_COMPARE(saved.size(), 1);
         QVERIFY(list()->isVisible());
@@ -95,7 +95,7 @@ private slots:
             show();
             auto *button = qobject_cast<QToolButton *>(panel->headerWidget());
             QVERIFY(button);
-            QSignalSpy changed(panel.get(), &PanelWidget::settingsChanged);
+            QSignalSpy changed(panel.get(), &mirante::PanelWidget::settingsChanged);
             const auto project = [&] {
                 return SessionFilter::fromJson(panel->settings().value("filter").toObject())
                     .project.include;
@@ -128,7 +128,7 @@ private slots:
         for (const char *type : {"sessions", "counts", "activity", "notifications", "hours"}) {
             panel = live->make(type, {});
             show();
-            QSignalSpy changed(panel.get(), &PanelWidget::lookChanged);
+            QSignalSpy changed(panel.get(), &mirante::PanelWidget::lookChanged);
             bool hasTitle = true;
             inDialog("panelSettingsDialog", [&](QWidget *dialog) {
                 hasTitle = dialog->findChild<QLineEdit *>("panelTitle");
@@ -145,14 +145,15 @@ private slots:
                 before = title->text();
                 placeholder = title->placeholderText();
                 title->setText(" Yours ");
-                dialog->findChild<ColorChooser *>("panelColor")->setColor("#EC4899");
+                dialog->findChild<mirante::ColorChooser *>("panelColor")->setColor("#EC4899");
                 qobject_cast<QDialog *>(dialog)->accept();
             });
             panel->edit();
             QCOMPARE(before, QStringLiteral("Mine"));
             QCOMPARE(placeholder, QString());
             QCOMPARE(changed.size(), 1);
-            QCOMPARE(changed.first().first().value<PanelLook>(), (PanelLook{"Yours", "#ec4899"}));
+            QCOMPARE(changed.first().first().value<mirante::PanelLook>(),
+                     (mirante::PanelLook{"Yours", "#ec4899"}));
             panel.reset();
         }
     }
@@ -585,7 +586,7 @@ private slots:
         SessionLayoutSet set;
         const QString calm = set.add("Calm & quiet", {.summary = false});
         live->data().layouts().change(set);
-        const QSignalSpy changed(panel.get(), &PanelWidget::settingsChanged);
+        const QSignalSpy changed(panel.get(), &mirante::PanelWidget::settingsChanged);
         QMenu menu;
         panel->fillCellMenu(&menu);
         const auto *layouts = menu.findChild<QMenu *>("layouts");
@@ -624,7 +625,7 @@ private slots:
         live->data().layouts().change(set);
         const auto named = live->make("sessions", {{"layout", mine}});
         const auto other = live->make("sessions", {{"layout", "full"}});
-        const auto modelOf = [](const PanelWidget &sessionPanel) {
+        const auto modelOf = [](const mirante::PanelWidget &sessionPanel) {
             return sessionPanel.findChild<SessionListModel *>();
         };
         const auto change = [&](QDialogButtonBox::StandardButton answer) {

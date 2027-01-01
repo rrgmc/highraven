@@ -1,6 +1,6 @@
 #include "platform/gui/GuiApplication.h"
 
-#include "look/MacLook.h"
+#include "mirante/look/MacLook.h"
 #include "platform/gui/AppPicture.h"
 
 #include <highraven/Version.h>
@@ -38,7 +38,7 @@ void setUpGuiApplication(const AppPaths &paths, App app)
     QApplication::setApplicationVersion(QLatin1String(kVersion));
     // Wayland finds a window's icon only through it.
     QGuiApplication::setDesktopFileName(desktopFileName(app));
-    if (!desktop::macLook()) // the Dock shows the bundle's, and this one would be larger
+    if (!mirante::macLook()) // the Dock shows the bundle's, and this one would be larger
         QApplication::setWindowIcon(appIcon(app));
     QSettings::setDefaultFormat(QSettings::IniFormat);
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, paths.dataFolder(app));

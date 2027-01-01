@@ -72,7 +72,7 @@ SessionListPanel::SessionListPanel(const PanelServices &services, QWidget *paren
         takeSelection();
         m_areRowsChanging = false;
     });
-    connect(m_model, &SessionListModel::countsChanged, this, &PanelWidget::countsChanged);
+    connect(m_model, &SessionListModel::countsChanged, this, &mirante::PanelWidget::countsChanged);
     connect(m_model, &RowModel::updated, this, &SessionListPanel::updateState);
     // The ages go on in the rows that are in sight, and stand still without a collector.
     connect(&services.data, &CollectorData::clockTicked, m_view, &RowListView::showTimeAgain);
@@ -187,10 +187,10 @@ void SessionListPanel::setSettings(const QJsonObject &settings)
     updateDragging();
 }
 
-void SessionListPanel::setDashboardPanels(const QList<DashboardPanel> &panels)
+void SessionListPanel::setDashboardPanels(const QList<mirante::DashboardPanel> &panels)
 {
     DataPanel::setDashboardPanels(panels);
-    m_hasDetailsPanel = std::ranges::any_of(panels, [](const DashboardPanel &panel) {
+    m_hasDetailsPanel = std::ranges::any_of(panels, [](const mirante::DashboardPanel &panel) {
         return qobject_cast<SessionDetailsPanel *>(panel.widget) != nullptr;
     });
     updateDragging();

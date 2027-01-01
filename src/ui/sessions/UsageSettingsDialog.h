@@ -15,7 +15,7 @@ class UsageSettingsDialog : public PlainSettingsDialog
 
 public:
     UsageSettingsDialog(const CollectorData &collector, const UsageSettings &settings,
-                        QWidget *parent, const std::optional<PanelLook> &look = {},
+                        QWidget *parent, const std::optional<mirante::PanelLook> &look = {},
                         const FilterAround &around = {});
 
     UsageSettings settings() const;

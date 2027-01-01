@@ -1,9 +1,9 @@
 #include "ui/sessions/FilterBand.h"
 
-#include "look/Card.h"
-#include "look/Colors.h"
-#include "look/PlainText.h"
-#include "look/SwitchBox.h"
+#include "mirante/look/Card.h"
+#include "mirante/look/Colors.h"
+#include "mirante/look/PlainText.h"
+#include "mirante/look/SwitchBox.h"
 #include "ui/rows/FilterIcons.h"
 #include "ui/rows/RowDrawing.h"
 #include "ui/style/Icons.h"
@@ -50,7 +50,7 @@ void FilterBand::setFilter(const QString &name, const QList<texts::FilterPart> &
 
 void FilterBand::addSwitch(const QString &name, const QString &toolTip)
 {
-    m_switch = new SwitchBox(QString(), this);
+    m_switch = new mirante::SwitchBox(QString(), this);
     m_switch->setObjectName(name);
     m_switch->setAccessibleName(tr("Use the dashboard's filter"));
     m_switch->setToolTip(toolTip);
@@ -84,7 +84,7 @@ void FilterBand::describe()
     const QString all = tr("%1: %2").arg(m_name, texts::joined(m_parts));
     const QString text = m_isOn ? all : tr("%1 (not used here)").arg(all);
     setAccessibleName(text);
-    setToolTip(dialogs::plainToolTip(text));
+    setToolTip(mirante::plainToolTip(text));
 }
 
 QSize FilterBand::sizeHint() const
@@ -108,14 +108,15 @@ void FilterBand::resizeEvent(QResizeEvent *event)
 
 void FilterBand::paintEvent(QPaintEvent * /*event*/)
 {
-    const QColor surface = Card::fillOf(palette());
+    const QColor surface = mirante::Card::fillOf(palette());
     const QColor ink = palette().color(QPalette::Active, QPalette::WindowText);
     const QColor accent = palette().color(QPalette::Active, QPalette::Accent);
     const RowStyle style(font(), palette());
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing);
-    painter.setPen(m_isOn ? colors::mix(surface, accent, 0.5) : colors::mix(surface, ink, 0.14));
-    const QColor fill = m_isOn ? colors::mix(surface, accent, 0.14) : surface;
+    painter.setPen(m_isOn ? mirante::colors::mix(surface, accent, 0.5)
+                          : mirante::colors::mix(surface, ink, 0.14));
+    const QColor fill = m_isOn ? mirante::colors::mix(surface, accent, 0.14) : surface;
     painter.setBrush(fill);
     painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 7, 7);
 
@@ -130,7 +131,7 @@ void FilterBand::paintEvent(QPaintEvent * /*event*/)
     QFont bold = font();
     bold.setWeight(QFont::DemiBold);
     painter.setFont(bold);
-    painter.setPen(m_isOn ? ink : colors::mix(surface, ink, 0.55));
+    painter.setPen(m_isOn ? ink : mirante::colors::mix(surface, ink, 0.55));
     // At most half, so that the values have room beside the name of a panel.
     const QFontMetrics boldMetrics(bold);
     const QString name = boldMetrics.elidedText(m_name, Qt::ElideRight, (end - x) / 2);
@@ -157,7 +158,7 @@ void FilterBand::paintEvent(QPaintEvent * /*event*/)
         const int room = end - x - (after > 0 ? kGap + widthOf(more(after)) : 0);
         if (wide > room) {
             if (i > 0 || room < 40) {
-                painter.setPen(colors::mix(surface, ink, m_isOn ? 0.75 : 0.5));
+                painter.setPen(mirante::colors::mix(surface, ink, m_isOn ? 0.75 : 0.5));
                 painter.drawText(QRect(x, 0, end - x, height()),
                                  Qt::AlignVCenter | Qt::TextSingleLine, more(after + 1));
                 break;
@@ -167,13 +168,15 @@ void FilterBand::paintEvent(QPaintEvent * /*event*/)
         const QRectF chip =
             QRectF(x, (height() - high) / 2.0, wide, high).adjusted(0.5, 0, -0.5, 0);
         const QColor tone = part.isLeftOut ? rowcolors::bad : rowcolors::busy;
-        painter.setPen(m_isOn ? colors::mix(surface, tone, 0.55) : colors::mix(surface, ink, 0.2));
-        painter.setBrush(m_isOn ? colors::mix(surface, tone, 0.13) : QColor(Qt::transparent));
+        painter.setPen(m_isOn ? mirante::colors::mix(surface, tone, 0.55)
+                              : mirante::colors::mix(surface, ink, 0.2));
+        painter.setBrush(m_isOn ? mirante::colors::mix(surface, tone, 0.13)
+                                : QColor(Qt::transparent));
         painter.drawRoundedRect(chip, chip.height() / 2, chip.height() / 2);
         QFont text = font();
         text.setStrikeOut(part.isLeftOut);
         painter.setFont(text);
-        const QColor shade = m_isOn ? style.inked(tone) : colors::mix(surface, ink, 0.5);
+        const QColor shade = m_isOn ? style.inked(tone) : mirante::colors::mix(surface, ink, 0.5);
         if (iconRoom > 0) {
             painter.setOpacity(m_isOn ? 1 : 0.5);
             filtericons::paint(painter,

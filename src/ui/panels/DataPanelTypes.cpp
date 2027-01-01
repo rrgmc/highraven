@@ -1,6 +1,6 @@
 #include "ui/panels/DataPanelTypes.h"
 
-#include "dashboard/panels/PanelRegistry.h"
+#include "mirante/dashboard/panels/PanelRegistry.h"
 #include "ui/data/PanelSettings.h"
 #include "ui/panels/ActivityPanel.h"
 #include "ui/panels/ComputersPanel.h"
@@ -38,7 +38,7 @@ constexpr int kTeal = 185;
 
 // They differ in what they say of themselves and in their widget.
 template <typename Widget>
-class DataPanelType : public PanelType
+class DataPanelType : public mirante::PanelType
 {
 public:
     DataPanelType(const PanelServices &services, const QString &id, const QString &name,
@@ -58,9 +58,9 @@ public:
     QString name() const override { return m_name; }
     QString description() const override { return m_description; }
     QIcon icon() const override { return icons::icon(m_icon); }
-    int hue() const override { return m_hue ? *m_hue : PanelType::hue(); }
+    int hue() const override { return m_hue ? *m_hue : mirante::PanelType::hue(); }
     QJsonObject defaultSettings() const override { return m_settings; }
-    PanelWidget *createWidget(QWidget *parent) const override
+    mirante::PanelWidget *createWidget(QWidget *parent) const override
     {
         return new Widget(m_services, parent);
     }
@@ -77,7 +77,7 @@ private:
 
 } // namespace
 
-void addDataPanels(PanelRegistry &registry, const PanelServices &services)
+void addDataPanels(mirante::PanelRegistry &registry, const PanelServices &services)
 {
     registry.add(std::make_unique<DataPanelType<SessionListPanel>>(
         services, u"sessions"_s, tr("Sessions"), tr("The sessions of every computer, in groups"),

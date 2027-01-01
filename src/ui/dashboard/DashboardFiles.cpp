@@ -1,6 +1,6 @@
 #include "ui/dashboard/DashboardFiles.h"
 
-#include "dashboard/DashboardStore.h"
+#include "mirante/dashboard/DashboardStore.h"
 #include "ui/dashboard/ListLayouts.h"
 
 #include <QCoreApplication>
@@ -46,15 +46,15 @@ void warn(QWidget *parent, const QString &title, const QString &text)
 
 } // namespace
 
-bool write(const DashboardStore &store, const SessionLayouts *layouts, const QString &dashboard,
-           const QString &file, QString *error)
+bool write(const mirante::DashboardStore &store, const SessionLayouts *layouts,
+           const QString &dashboard, const QString &file, QString *error)
 {
-    const Dashboard *found = store.find(dashboard);
+    const mirante::Dashboard *found = store.find(dashboard);
     if (!found)
         return false;
     const QByteArray json =
-        QJsonDocument(
-            dashboardToJson(layouts ? listlayouts::toExport(*found, layouts->set()) : *found))
+        QJsonDocument(mirante::dashboardToJson(
+                          layouts ? listlayouts::toExport(*found, layouts->set()) : *found))
             .toJson();
     QSaveFile target(file);
     if (target.open(QIODevice::WriteOnly) && target.write(json) == json.size() && target.commit())
@@ -63,7 +63,8 @@ bool write(const DashboardStore &store, const SessionLayouts *layouts, const QSt
     return false;
 }
 
-QString read(DashboardStore &store, SessionLayouts *layouts, const QString &file, QString *error)
+QString read(mirante::DashboardStore &store, SessionLayouts *layouts, const QString &file,
+             QString *error)
 {
     QFile source(file);
     if (!source.open(QIODevice::ReadOnly)) {
@@ -76,7 +77,8 @@ QString read(DashboardStore &store, SessionLayouts *layouts, const QString &file
         *error = tr("It is too large to be a dashboard.");
         return {};
     }
-    std::optional<Dashboard> dashboard = dashboardFromJson(json, store.rules(), error);
+    std::optional<mirante::Dashboard> dashboard =
+        mirante::dashboardFromJson(json, store.rules(), error);
     if (!dashboard)
         return {};
     if (layouts) {
@@ -84,13 +86,13 @@ QString read(DashboardStore &store, SessionLayouts *layouts, const QString &file
         listlayouts::adopt(*dashboard, set);
         layouts->change(set);
     }
-    return store.add(withNewIds(*dashboard, store.rules()));
+    return store.add(mirante::withNewIds(*dashboard, store.rules()));
 }
 
-void exportTo(const DashboardStore &store, const SessionLayouts *layouts, const QString &dashboard,
-              QWidget *parent)
+void exportTo(const mirante::DashboardStore &store, const SessionLayouts *layouts,
+              const QString &dashboard, QWidget *parent)
 {
-    const Dashboard *found = store.find(dashboard);
+    const mirante::Dashboard *found = store.find(dashboard);
     if (!found)
         return;
     QString name = found->name;
@@ -105,7 +107,7 @@ void exportTo(const DashboardStore &store, const SessionLayouts *layouts, const 
              tr("The dashboard could not be exported: %1").arg(error));
 }
 
-QString importFrom(DashboardStore &store, SessionLayouts *layouts, QWidget *parent)
+QString importFrom(mirante::DashboardStore &store, SessionLayouts *layouts, QWidget *parent)
 {
     const QString file =
         QFileDialog::getOpenFileName(parent, tr("Import dashboard"), documents(), filter());

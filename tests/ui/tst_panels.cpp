@@ -48,7 +48,7 @@ private slots:
         const testing::RealPanels panels;
         QStringList ids;
         QMap<QString, int> hues; // of the colors in the headers, which users know them by
-        for (const PanelType *type : panels.registry.types()) {
+        for (const mirante::PanelType *type : panels.registry.types()) {
             hues[type->id()] = type->hue();
             ids << type->id();
             QVERIFY(!type->name().isEmpty());
@@ -68,7 +68,7 @@ private slots:
     // is in the collector's tst_board.
     void hoursCountAsTheySay()
     {
-        QApplication::setStyle(new AppStyle);
+        QApplication::setStyle(new mirante::AppStyle);
         testing::LivePanels live;
         // In an hour of its own, which is over, so that nothing goes on in it.
         const Time hour = Time(std::chrono::floor<std::chrono::hours>(live.now())) - 2h;
@@ -99,7 +99,7 @@ private slots:
             panel->show();
             return panel;
         };
-        const auto modelOf = [](const PanelWidget &panel) {
+        const auto modelOf = [](const mirante::PanelWidget &panel) {
             return qobject_cast<HoursModel *>(
                 panel.findChild<RowListView *>(u"hoursList"_s)->model());
         };
@@ -114,7 +114,7 @@ private slots:
                  (QStringList{u"hour 70"_s, u"summed 0"_s, u"leads 50"_s, u"asks 20"_s}));
         // 20 min of work and the 30 min that a wait counts at most; the subagent's alone is idle.
         QCOMPARE(hourOf(*counted, hour), (QStringList{u"hour 60"_s, u"asks 50"_s, u"leads 10"_s}));
-        const auto total = [](const PanelWidget &panel) {
+        const auto total = [](const mirante::PanelWidget &panel) {
             return panel.findChild<QLabel *>(u"dayWorked"_s);
         };
         QVERIFY(total(*first)->text().endsWith(" worked"_L1));
@@ -140,9 +140,9 @@ private slots:
         QCOMPARE(image.pixelColor(1, 1).alpha(), 0);
         QVERIFY(image.pixelColor(16, 16).alpha() > 0);
 
-        QVERIFY(icons::isColorDot(icons::colorDot(Qt::red)));
-        QVERIFY(!icons::isColorDot(icon));
-        QVERIFY(icons::colorDot({}).isNull());
+        QVERIFY(mirante::icons::isColorDot(mirante::icons::colorDot(Qt::red)));
+        QVERIFY(!mirante::icons::isColorDot(icon));
+        QVERIFY(mirante::icons::colorDot({}).isNull());
     }
 };
 

@@ -1,6 +1,6 @@
 #include "ui/sessions/FilterDialog.h"
 
-#include "look/Card.h"
+#include "mirante/look/Card.h"
 #include "ui/sessions/FilterForm.h"
 
 #include <QDialogButtonBox>
@@ -58,7 +58,7 @@ FilterDialog::FilterDialog(const CollectorData &collector, const SessionFilter &
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
     layout->addWidget(scroll, 1);
-    layout->addWidget(new Hairline(this));
+    layout->addWidget(new mirante::Hairline(this));
     auto *foot = new QHBoxLayout;
     foot->setContentsMargins(16, 12, 16, 12);
     foot->addWidget(buttons);

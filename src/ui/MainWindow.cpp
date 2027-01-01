@@ -1,15 +1,15 @@
 #include "ui/MainWindow.h"
 
-#include "dashboard/DashboardDialog.h"
-#include "dashboard/DashboardDisplay.h"
-#include "dashboard/DashboardStore.h"
-#include "dashboard/DashboardTabBar.h"
-#include "dashboard/LayoutEditor.h"
-#include "dashboard/layout/LockState.h"
-#include "dashboard/panels/PanelRegistry.h"
-#include "look/MacLook.h"
-#include "look/MessageView.h"
-#include "look/TabList.h"
+#include "mirante/dashboard/DashboardDialog.h"
+#include "mirante/dashboard/DashboardDisplay.h"
+#include "mirante/dashboard/DashboardStore.h"
+#include "mirante/dashboard/DashboardTabBar.h"
+#include "mirante/dashboard/LayoutEditor.h"
+#include "mirante/dashboard/layout/LockState.h"
+#include "mirante/dashboard/panels/PanelRegistry.h"
+#include "mirante/look/MacLook.h"
+#include "mirante/look/MessageView.h"
+#include "mirante/look/TabList.h"
 #include "platform/core/Autostart.h"
 #include "platform/core/PrivateFiles.h"
 #include "platform/gui/Desktop.h"
@@ -84,22 +84,24 @@ QString windowOf(const QString &dashboard)
 }
 
 // What the first start shows, and "New Standard Dashboard" makes (docs/design.md, "Dashboards").
-Dashboard standardDashboard(const PanelRegistry &registry, const LayoutEditor &editor)
+mirante::Dashboard standardDashboard(const mirante::PanelRegistry &registry,
+                                     const mirante::LayoutEditor &editor)
 {
     const auto cell = [&registry](const char *type) {
         const QString id = QLatin1String(type);
-        LayoutNode node;
-        node.panel = Panel{newId(), id, QString(), registry.type(id).defaultSettings(), {}};
+        mirante::LayoutNode node;
+        node.panel = mirante::Panel{
+            mirante::newId(), id, QString(), registry.type(id).defaultSettings(), {}};
         return node;
     };
-    LayoutNode tabs;
-    tabs.kind = LayoutNode::Kind::Tabs;
+    mirante::LayoutNode tabs;
+    tabs.kind = mirante::LayoutNode::Kind::Tabs;
     tabs.children = {cell("details"), cell("activity"), cell("hours")};
-    for (const LayoutNode &tab : tabs.children)
+    for (const mirante::LayoutNode &tab : tabs.children)
         tabs.titles.push_back(editor.tabTitle(*tab.panel));
-    Dashboard dashboard;
+    mirante::Dashboard dashboard;
     dashboard.name = MainWindow::tr("Sessions");
-    dashboard.layout.kind = LayoutNode::Kind::Split;
+    dashboard.layout.kind = mirante::LayoutNode::Kind::Split;
     dashboard.layout.dir = Qt::Horizontal;
     dashboard.layout.sizes = {2, 1};
     dashboard.layout.children = {cell("sessions"), tabs};
@@ -148,17 +150,17 @@ struct MainWindow::Private {
 
     MainWindow *q = nullptr;
     AppPaths paths;
-    const PanelRegistry &registry;
-    DashboardStore store;
+    const mirante::PanelRegistry &registry;
+    mirante::DashboardStore store;
     UiState state;
-    LockState locks;
+    mirante::LockState locks;
     QString shown; // the current dashboard, as showCurrent() last saw it
-    LayoutEditor editor;
-    DashboardDisplay display;
-    DashboardServices services;
+    mirante::LayoutEditor editor;
+    mirante::DashboardDisplay display;
+    mirante::DashboardServices services;
     CollectorData *data = nullptr; // null without a collector
 
-    std::map<QString, DashboardPage *> pages; // those of the tabs that were shown so far
+    std::map<QString, mirante::DashboardPage *> pages; // those of the tabs that were shown so far
     std::map<QString, Detached> windows;
 
     WindowKeeper *keeper = nullptr;
@@ -181,7 +183,7 @@ struct MainWindow::Private {
     bool ending = false;                 // closing a detached window does not put it back any more
 
     DashboardActions *actions = nullptr;
-    DashboardTabBar *tabs = nullptr;
+    mirante::DashboardTabBar *tabs = nullptr;
     QStackedWidget *stack = nullptr;
     PageTabs *pageTabs = nullptr;
     WindowColor *windowColor = nullptr;
@@ -199,7 +201,8 @@ struct MainWindow::Private {
     QAction *quitAction = nullptr;
     QAction *aboutAction = nullptr;
 
-    Private(MainWindow *window, const AppPaths &p, const PanelRegistry &r, CollectorData *collector)
+    Private(MainWindow *window, const AppPaths &p, const mirante::PanelRegistry &r,
+            CollectorData *collector)
         : q(window),
           paths(p),
           registry(r),
@@ -230,12 +233,12 @@ struct MainWindow::Private {
 
     int addTab(const QString &id);
     void showCurrent();
-    DashboardPage *pageOf(const QString &id); // made when it is first asked for
+    mirante::DashboardPage *pageOf(const QString &id); // made when it is first asked for
     void askToCloseTab(const QString &id);
     bool saveSettings();
     void dropPage(const QString &id);
     // The name, with a number when there is a dashboard of that name.
-    QString detachedTitle(const Dashboard &dashboard) const;
+    QString detachedTitle(const mirante::Dashboard &dashboard) const;
     void saveState();
     // The toolbar of every window.
     void showToolbar(bool visible);
@@ -280,7 +283,7 @@ void MainWindow::Private::load()
         state.open = {store.add(standardDashboard(registry, editor))};
         state.detached.clear();
     } else if (!known) {
-        for (const Dashboard &dashboard : store.dashboards())
+        for (const mirante::Dashboard &dashboard : store.dashboards())
             state.open << dashboard.id;
     }
     if (appBar) {
@@ -306,12 +309,12 @@ void MainWindow::Private::load()
             saveSoon.start();
         });
         display.setHidesTitleBars(state.hidesTitleBars);
-        connect(&display, &DashboardDisplay::hidesTitleBarsChanged, q, [this] {
+        connect(&display, &mirante::DashboardDisplay::hidesTitleBarsChanged, q, [this] {
             state.hidesTitleBars = display.hidesTitleBars();
             saveSoon.start();
         });
         display.setShowsHiddenTitleBars(state.showsHiddenTitleBars);
-        connect(&display, &DashboardDisplay::showsHiddenTitleBarsChanged, q, [this] {
+        connect(&display, &mirante::DashboardDisplay::showsHiddenTitleBarsChanged, q, [this] {
             state.showsHiddenTitleBars = display.showsHiddenTitleBars();
             saveSoon.start();
         });
@@ -337,9 +340,9 @@ void MainWindow::Private::buildWindow()
         connect(appBar, &AppToolBar::showRequested, q, [this] { showToolbar(true); });
     }
     auto *tools = new ToolRow(q);
-    tabs = new DashboardTabBar(tools);
+    tabs = new mirante::DashboardTabBar(tools);
     tools->row()->addWidget(tabs);
-    tools->row()->addWidget(new TabList(tabs, tools));
+    tools->row()->addWidget(new mirante::TabList(tabs, tools));
     const auto button = [tools](QAction *action, const QString &name, icons::Icon icon) {
         auto *result = new QToolButton(tools);
         result->setObjectName(name);
@@ -381,7 +384,7 @@ void MainWindow::Private::buildWindow()
     stack = new QStackedWidget(central);
     column->addWidget(stack, 1);
 
-    auto *nothing = new MessageView(
+    auto *nothing = new mirante::MessageView(
         icons::icon(icons::Icon::Dashboards), MainWindow::tr("No dashboard is open"),
         MainWindow::tr("Closing a tab keeps its dashboard: open it again from the "
                        "list, or make a new one."));
@@ -411,21 +414,23 @@ void MainWindow::Private::buildWindow()
         else
             askToCloseTab(tabs->dashboardAt(index));
     });
-    connect(tabs, &DashboardTabBar::newRequested, q, &MainWindow::newDashboard);
-    connect(tabs, &DashboardTabBar::newStandardRequested, q, &MainWindow::newStandardDashboard);
-    connect(tabs, &DashboardTabBar::listRequested, q, &MainWindow::showDashboards);
-    connect(tabs, &DashboardTabBar::detachRequested, q,
+    connect(tabs, &mirante::DashboardTabBar::newRequested, q, &MainWindow::newDashboard);
+    connect(tabs, &mirante::DashboardTabBar::newStandardRequested, q,
+            &MainWindow::newStandardDashboard);
+    connect(tabs, &mirante::DashboardTabBar::listRequested, q, &MainWindow::showDashboards);
+    connect(tabs, &mirante::DashboardTabBar::detachRequested, q,
             [this](int index) { q->detach(tabs->dashboardAt(index)); });
-    connect(tabs, &DashboardTabBar::duplicateRequested, q,
+    connect(tabs, &mirante::DashboardTabBar::duplicateRequested, q,
             [this](int index) { q->duplicateDashboard(tabs->dashboardAt(index)); });
-    connect(tabs, &DashboardTabBar::detailsRequested, q,
-            [this](int index) { DashboardDialog::edit(store, tabs->dashboardAt(index), q); });
+    connect(tabs, &mirante::DashboardTabBar::detailsRequested, q, [this](int index) {
+        mirante::DashboardDialog::edit(store, tabs->dashboardAt(index), q);
+    });
     if (data) {
-        connect(tabs, &DashboardTabBar::filterRequested, q, [this](int index) {
+        connect(tabs, &mirante::DashboardTabBar::filterRequested, q, [this](int index) {
             DashboardFilterDialog::edit(store, tabs->dashboardAt(index), *data, q);
         });
     }
-    connect(tabs, &DashboardTabBar::exportRequested, q, [this](int index) {
+    connect(tabs, &mirante::DashboardTabBar::exportRequested, q, [this](int index) {
         dashboardfiles::exportTo(store, layouts(), tabs->dashboardAt(index), q);
     });
 }
@@ -568,14 +573,14 @@ WindowKeeper *MainWindow::Private::keep(QWidget *window, const QString &name)
 // In the order of the dashboards.
 int MainWindow::Private::addTab(const QString &id)
 {
-    const Dashboard *dashboard = store.find(id);
+    const mirante::Dashboard *dashboard = store.find(id);
     if (!dashboard)
         return -1;
     if (const int index = tabs->indexOf(id); index >= 0)
         return index;
     int index = 0;
     while (index < tabs->count() && tabs->pageAt(index).isEmpty()) {
-        const Dashboard *other = store.find(tabs->dashboardAt(index));
+        const mirante::Dashboard *other = store.find(tabs->dashboardAt(index));
         if (other && other->order > dashboard->order)
             break;
         ++index;
@@ -650,7 +655,7 @@ void MainWindow::Private::showCurrent()
     // Editing ends with going to another dashboard. A new one comes already unlocked.
     if (std::exchange(shown, id) != id && !locks.isUnlocked(id))
         locks.lock();
-    DashboardPage *page = nullptr;
+    mirante::DashboardPage *page = nullptr;
     if (!id.isEmpty()) {
         page = pageOf(id);
     }
@@ -667,11 +672,11 @@ void MainWindow::Private::showCurrent()
         list->refresh();
 }
 
-DashboardPage *MainWindow::Private::pageOf(const QString &id)
+mirante::DashboardPage *MainWindow::Private::pageOf(const QString &id)
 {
-    DashboardPage *&slot = pages[id];
+    mirante::DashboardPage *&slot = pages[id];
     if (!slot) {
-        slot = new DashboardPage(services, id);
+        slot = new mirante::DashboardPage(services, id);
         windowColor->add(slot);
         stack->addWidget(slot);
     }
@@ -681,7 +686,7 @@ DashboardPage *MainWindow::Private::pageOf(const QString &id)
 // The button of a tab is easily hit by accident.
 void MainWindow::Private::askToCloseTab(const QString &id)
 {
-    const Dashboard *dashboard = store.find(id);
+    const mirante::Dashboard *dashboard = store.find(id);
     if (!dashboard || !settings.confirmCloseTab) {
         q->closeTab(id);
         return;
@@ -731,9 +736,9 @@ void MainWindow::Private::dropPage(const QString &id)
 }
 
 // Elsewhere Qt adds the program's name to it, which holds the folder of a test copy.
-QString MainWindow::Private::detachedTitle(const Dashboard &dashboard) const
+QString MainWindow::Private::detachedTitle(const mirante::Dashboard &dashboard) const
 {
-    return desktop::macLook() ? paths.titled(dashboard.name) : dashboard.name;
+    return mirante::macLook() ? paths.titled(dashboard.name) : dashboard.name;
 }
 
 void MainWindow::Private::saveState()
@@ -779,8 +784,8 @@ void MainWindow::Private::about()
             .arg(QLatin1String(kVersion), QLatin1String(qVersion())));
 }
 
-MainWindow::MainWindow(const AppPaths &paths, const PanelRegistry &registry, CollectorData *data,
-                       QWidget *parent)
+MainWindow::MainWindow(const AppPaths &paths, const mirante::PanelRegistry &registry,
+                       CollectorData *data, QWidget *parent)
     : QMainWindow(parent), d(std::make_unique<Private>(this, paths, registry, data))
 {
     setWindowTitle(paths.titled(QStringLiteral("High Raven")));
@@ -794,7 +799,7 @@ MainWindow::MainWindow(const AppPaths &paths, const PanelRegistry &registry, Col
     d->windowColor->add(this);
     d->keeper = d->keep(this, mainWindow);
 
-    connect(&d->store, &DashboardStore::failed, this,
+    connect(&d->store, &mirante::DashboardStore::failed, this,
             [this](const QString &message) { d->banner->say(message); });
     if (data) {
         connect(&data->layouts(), &SessionLayouts::failed, this,
@@ -809,14 +814,14 @@ MainWindow::MainWindow(const AppPaths &paths, const PanelRegistry &registry, Col
                     d->banner->say(message);
                 });
     }
-    connect(&d->store, &DashboardStore::detailsChanged, this, [this](const QString &id) {
-        const Dashboard *dashboard = d->store.find(id);
+    connect(&d->store, &mirante::DashboardStore::detailsChanged, this, [this](const QString &id) {
+        const mirante::Dashboard *dashboard = d->store.find(id);
         if (const int index = d->tabs->indexOf(id); index >= 0)
             d->tabs->showDetails(index, *dashboard);
         if (const auto found = d->windows.find(id); found != d->windows.end())
             found->second.window->setWindowTitle(d->detachedTitle(*dashboard));
     });
-    connect(&d->store, &DashboardStore::removed, this, [this](const QString &id) {
+    connect(&d->store, &mirante::DashboardStore::removed, this, [this](const QString &id) {
         closeTab(id);
         if (const auto found = d->windows.find(id); found != d->windows.end()) {
             DetachedWindow *window = found->second.window;
@@ -899,7 +904,7 @@ void MainWindow::useTray(TrayPlace place, std::unique_ptr<GlobalHotkey> key,
         d->data->setMiddleClickCustom(d->settings.middleClickCustom);
     }
     d->pageTabs->setLimits(d->settings.pages);
-    if (d->data && desktop::macLook()) {
+    if (d->data && mirante::macLook()) {
         d->dock = new DockCounter(*d->data, this);
         connect(d->dock, &DockCounter::changed, this, &desktop::setDockCounts);
         d->dock->setCounts(d->settings.dock);
@@ -1001,17 +1006,17 @@ void MainWindow::save()
     d->store.flush();
 }
 
-DashboardStore &MainWindow::store() const
+mirante::DashboardStore &MainWindow::store() const
 {
     return d->store;
 }
 
-LockState &MainWindow::locks() const
+mirante::LockState &MainWindow::locks() const
 {
     return d->locks;
 }
 
-DashboardDisplay &MainWindow::display() const
+mirante::DashboardDisplay &MainWindow::display() const
 {
     return d->display;
 }
@@ -1023,7 +1028,7 @@ QList<QAction *> MainWindow::appActions() const
 
 void MainWindow::newDashboard()
 {
-    Dashboard dashboard;
+    mirante::Dashboard dashboard;
     dashboard.name = d->store.freeName(tr("New dashboard"));
     const QString id = d->store.add(dashboard);
     d->locks.setUnlocked(id, true); // it is empty: the next thing to do is to fill it
@@ -1032,7 +1037,7 @@ void MainWindow::newDashboard()
 
 void MainWindow::newStandardDashboard()
 {
-    Dashboard dashboard = standardDashboard(d->registry, d->editor);
+    mirante::Dashboard dashboard = standardDashboard(d->registry, d->editor);
     dashboard.name = d->store.freeName(dashboard.name);
     openDashboard(d->store.add(dashboard));
 }
@@ -1070,7 +1075,7 @@ void MainWindow::closeTab(const QString &id)
 bool MainWindow::selectSession(const QString &session)
 {
     const auto selectInWindow = [&](DetachedWindow *window) {
-        DashboardPage *page = window->page();
+        mirante::DashboardPage *page = window->page();
         if (!page || !page->hasItem(session))
             return false;
         if (!window->isVisible())
@@ -1094,11 +1099,11 @@ bool MainWindow::selectSession(const QString &session)
 
 void MainWindow::detach(const QString &id)
 {
-    const Dashboard *dashboard = d->store.find(id);
+    const mirante::Dashboard *dashboard = d->store.find(id);
     if (!dashboard || d->windows.contains(id))
         return;
     // The page goes with its panels, if it was shown before.
-    DashboardPage *page = nullptr;
+    mirante::DashboardPage *page = nullptr;
     if (const auto found = d->pages.find(id); found != d->pages.end()) {
         page = found->second;
         d->pages.erase(found);
@@ -1106,7 +1111,7 @@ void MainWindow::detach(const QString &id)
             d->actions->setPage(nullptr);
         d->stack->removeWidget(page);
     } else {
-        page = new DashboardPage(d->services, id);
+        page = new mirante::DashboardPage(d->services, id);
     }
     auto *window = new DetachedWindow(d->services, d->data, page, d->quitAction, d->aboutAction);
     window->setWindowTitle(d->detachedTitle(*dashboard));
@@ -1142,7 +1147,7 @@ void MainWindow::putBack(const QString &id)
         return;
     const Private::Detached detached = found->second;
     detached.keeper->save(); // the place for the next time
-    DashboardPage *page = detached.window->takePage();
+    mirante::DashboardPage *page = detached.window->takePage();
     d->windows.erase(found);
     d->pages[id] = page;
     d->stack->addWidget(page);
@@ -1275,7 +1280,7 @@ void MainWindow::hideEvent(QHideEvent *event)
 void MainWindow::Private::renewWindow()
 {
     desktop::renew(q);
-    if (!desktop::macLook())
+    if (!mirante::macLook())
         return;
     // Qt tells the system that the toolbars are one area with the title bar when that changes, and
     // which part of it a toolbar has when it shows.

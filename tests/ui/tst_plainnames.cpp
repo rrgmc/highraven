@@ -1,8 +1,8 @@
 // Names that look like HTML, in the widgets that would take them for it.
-#include "dashboard/Dashboard.h"
-#include "dashboard/DashboardStore.h"
-#include "dashboard/DashboardTabBar.h"
-#include "look/MessageView.h"
+#include "mirante/dashboard/Dashboard.h"
+#include "mirante/dashboard/DashboardStore.h"
+#include "mirante/dashboard/DashboardTabBar.h"
+#include "mirante/look/MessageView.h"
 #include "platform/core/PrivateFiles.h"
 #include "support/ShownText.h"
 #include "support/Wait.h"
@@ -40,7 +40,7 @@ private slots:
 
 void PlainNamesTest::messageView()
 {
-    const MessageView view(QIcon(), kName, kName);
+    const mirante::MessageView view(QIcon(), kName, kName);
     const auto labels = view.findChildren<QLabel *>();
     QCOMPARE(labels.size(), 2);
     for (const QLabel *label : labels) {
@@ -73,8 +73,8 @@ void PlainNamesTest::part()
 
 void PlainNamesTest::dashboardTab()
 {
-    DashboardTabBar bar;
-    Dashboard dashboard;
+    mirante::DashboardTabBar bar;
+    mirante::Dashboard dashboard;
     dashboard.id = QStringLiteral("a");
     dashboard.name = kName;
     const int index = bar.insertDashboard(0, dashboard);
@@ -84,9 +84,9 @@ void PlainNamesTest::dashboardTab()
 void PlainNamesTest::questionToDelete()
 {
     const QTemporaryDir folder;
-    DashboardStore store(folder.path(), sessionDashboardRules(), ensurePrivateFolder);
+    mirante::DashboardStore store(folder.path(), sessionDashboardRules(), ensurePrivateFolder);
     store.load();
-    Dashboard dashboard;
+    mirante::Dashboard dashboard;
     dashboard.name = kName;
     store.add(dashboard);
     DashboardsDialog dialog(store, nullptr, [](const QString &) { return true; });

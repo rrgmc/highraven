@@ -1,7 +1,7 @@
 #include "ui/CollectorButton.h"
 
 #include "dialogs/DialogParts.h"
-#include "look/PlainText.h"
+#include "mirante/look/PlainText.h"
 #include "ui/CollectorCommands.h"
 #include "ui/data/CollectorChoice.h"
 #include "ui/data/CollectorData.h"
@@ -89,7 +89,7 @@ void CollectorButton::refresh()
     const QString shown =
         fontMetrics().elidedText(name, Qt::ElideRight, kWidestName).replace(u'&', u"&&"_s);
     setText(m_data.isPaused() ? tr("%1 (paused)").arg(shown) : shown);
-    setIcon(icons::colorDot(colorOf(m_data.client().state(), m_data.isLive())));
+    setIcon(mirante::icons::colorDot(colorOf(m_data.client().state(), m_data.isLive())));
 
     QStringList lines{current ? tr("Collector: %1").arg(name) : name, stateText()};
     if (current) {
@@ -108,7 +108,7 @@ void CollectorButton::refresh()
         for (const ForgeTrouble &trouble : m_data.forgeTroubles())
             lines << texts::forgeTrouble(trouble, currentTime());
     }
-    setToolTip(dialogs::plainToolTip(lines.join(u'\n')));
+    setToolTip(mirante::plainToolTip(lines.join(u'\n')));
     setAccessibleName(lines.first() + ", "_L1 + lines.at(1));
 }
 

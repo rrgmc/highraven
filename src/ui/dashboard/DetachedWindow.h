@@ -2,7 +2,7 @@
 // adapted. Copyright (c) 2026 Rangel Reale, MIT license: licenses/mirante-core.txt
 #pragma once
 
-#include "dashboard/DashboardPage.h"
+#include "mirante/dashboard/DashboardPage.h"
 
 #include <QMainWindow>
 
@@ -24,12 +24,12 @@ class DetachedWindow : public QMainWindow
 public:
     // Takes the page. `data` is null without a collector. `quit` and `about` are the main window's,
     // for the menu.
-    DetachedWindow(const DashboardServices &services, CollectorData *data, DashboardPage *page,
-                   QAction *quit, QAction *about);
+    DetachedWindow(const mirante::DashboardServices &services, CollectorData *data,
+                   mirante::DashboardPage *page, QAction *quit, QAction *about);
 
     QString dashboard() const { return m_dashboard; }
-    DashboardPage *page() const { return m_page; }
-    DashboardPage *takePage();                        // before the window goes
+    mirante::DashboardPage *page() const { return m_page; }
+    mirante::DashboardPage *takePage();               // before the window goes
     AppToolBar *toolBar() const { return m_toolBar; } // null without a collector
     // "Stay on Top" of this window, for its menu and its toolbar.
     void addStayOnTop(QAction *action);
@@ -48,7 +48,7 @@ private:
     AppToolBar *m_toolBar = nullptr;
     QAction *m_putBack = nullptr;
     QMenu *m_file = nullptr;
-    QPointer<DashboardPage> m_page;
+    QPointer<mirante::DashboardPage> m_page;
 };
 
 } // namespace highraven

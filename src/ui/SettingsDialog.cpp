@@ -2,10 +2,10 @@
 
 #include "dialogs/DialogParts.h"
 #include "dialogs/SettingsPage.h"
-#include "look/ColorChooser.h"
-#include "look/FrameColor.h"
-#include "look/MacLook.h"
-#include "look/PlainText.h"
+#include "mirante/look/ColorChooser.h"
+#include "mirante/look/FrameColor.h"
+#include "mirante/look/MacLook.h"
+#include "mirante/look/PlainText.h"
 #include "notices/Notices.h"
 #include "ui/AppLinksPage.h"
 #include "ui/data/CollectorData.h"
@@ -90,7 +90,7 @@ SettingsDialog::SettingsDialog(const UiSettings &settings, const Parts &parts, A
 
 void SettingsDialog::addGeneral(const UiSettings &settings, const Parts &parts)
 {
-    const bool isMac = desktop::macLook();
+    const bool isMac = mirante::macLook();
     SettingsPage *page = addPage(u"general"_s, tr("General"));
     SettingsCard *card = page->addCard();
     m_startAtSignIn = card->addSwitch(u"startAtSignIn"_s, tr("Start High Raven when I sign in"),
@@ -144,7 +144,8 @@ void SettingsDialog::addAppearance(const UiSettings &settings, const Parts &part
 {
     SettingsPage *page = addPage(u"appearance"_s, tr("Appearance"));
     SettingsCard *window = page->addCard();
-    m_windowColor = new ColorChooser(framecolor::presets(), tr("Window color"), window);
+    m_windowColor =
+        new mirante::ColorChooser(mirante::framecolor::presets(), tr("Window color"), window);
     m_windowColor->setObjectName(u"windowColor"_s);
     m_windowColor->setColor(settings.windowColor.isValid() ? settings.windowColor.name()
                                                            : QString());
@@ -223,7 +224,7 @@ void SettingsDialog::addDockCount(SettingsCard &card, DockCount DockCounts::*whi
             count.filter.isEmpty()
                 ? tr("Counts all sessions")
                 : tr("Counts: %1").arg(texts::filter(count.filter, m_data->attention())));
-        chosen->setToolTip(dialogs::plainToolTip(
+        chosen->setToolTip(mirante::plainToolTip(
             texts::filter(count.filter, m_data->attention(), texts::ProjectNames::Full)));
         card.setRowVisible(filter, count.isOn);
     };
