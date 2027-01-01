@@ -1,1 +1,0 @@
-- windows: StepTimes.cpp and the changed rows were never compiled with MSVC. Look at tst_steptimes, tst_sessionrows and tst_viewcases.
