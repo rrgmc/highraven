@@ -1,1 +1,0 @@
-- In the Android and iOS apps, a progress bar is as wide as the others also where its numbers go on the line below. It filled the row there, even with "Wide progress bars" off.

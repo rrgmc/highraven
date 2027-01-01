@@ -4,6 +4,19 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.22.0] - 2027-01-01
+
+### Changed
+
+- In the session lists of the desktop, the percentage, the count of steps and the time left each line up from row to row. A row that lacks one of them has an empty place there. Where a list has no room for that, the numbers follow each other as before.
+- In the lists of the Android and iOS apps, the time left is as short as on the desktop: "~34 min" in place of "~34 min left". It so fits beside the progress bar more often.
+- With the project as a picture at the left, the lines below the picture now begin under it, at the left edge, on the phones and in a narrow list of the desktop. They have more room there.
+
+### Fixed
+
+- A session whose list of tasks changed after its last progress report no longer shows the same count twice, such as "1/5" in a badge and again beside the bar, in the desktop, Android and iOS apps.
+- In the Android and iOS apps, a progress bar is as wide as the others also where its numbers go on the line below. It filled the row there, even with "Wide progress bars" off.
+
 ## [1.21.0] - 2027-01-01
 
 ### Added
