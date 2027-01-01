@@ -1,0 +1,4 @@
+- macos: nothing was configured, compiled or tested for this change, on any system. Run `task test` and `task gcc-check`.
+- windows: the same. Look also at the two library targets, which now take the precompiled header of ours (`cmake/HighRavenPrecompiled.cmake`) with fewer definitions than it was made with, and run `task clang-check`, whose script changed.
+- linux: the same. Look at `tests/links`, whose check of the headless collector has new names.
+- sanitizers: `mirante_look` and `mirante_dashboard` get them from `highraven_sanitize()` (`cmake/HighRavenTargets.cmake`), which is new.

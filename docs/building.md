@@ -15,19 +15,19 @@ ctest --preset macos
 
 With [go-task](https://taskfile.dev), `task test` does all of it, and `task run` starts a test copy that keeps its files in the build folder. `task linux` builds and tests in a Linux container for the computer's own processor, and `task linux-package` makes the Linux archives in one.
 
-The build for the tests also makes the example of an app over the [library of the dashboards](design.md#the-dashboards-as-a-library). It is in no installer. To start it, here on a Mac, with a folder for its files:
+The dashboards come from a [library with a repository of its own](design.md#the-dashboards-as-a-library). To build with a checkout of it in place of its release, such as to try a change in both, name the folder when you configure:
 
 ```sh
-build/macos/bin/Release/highraven_dashboard_example build/macos/scratch-example
+cmake --preset macos -DFETCHCONTENT_SOURCE_DIR_MIRANTE_DASHBOARD=<your checkout of mirante-dashboard>
 ```
 
-Without a folder it uses one of its own in the user's application data, never that of High Raven.
+To go back to the release, configure with `-UFETCHCONTENT_SOURCE_DIR_MIRANTE_DASHBOARD`.
 
 When Claude Code sessions build in several worktrees at once, they can take turns: `/personal-rules:build-queue on`, a command of the plugin [personal-rules](https://github.com/RangelReale/personal-ai-rules), turns that on for your computer. The commands that wait are listed in `.github/personal-rules.yml`. There, one worktree at a time also tests and merges, so that no session tests again after the merge of another one. The next in line can already test on top of the work that merges before it. `build-queue --report` says how long the commands waited and ran.
 
 On macOS, `brew install ccache` makes builds in a new worktree or build folder much faster: when it is there, it is used by itself.
 
-The first configure also downloads what `cmake/HighRavenEcAppLog.cmake` and `cmake/HighRavenShared.cmake` name, so it needs a network.
+The first configure also downloads what `cmake/HighRavenDashboard.cmake`, `cmake/HighRavenEcAppLog.cmake` and `cmake/HighRavenShared.cmake` name, so it needs a network.
 
 To try the [update check](design.md#updates) without a release, set `HIGHRAVEN_UPDATE_URL` to the address or the path of an `update.json` with a higher version, and choose **Help > Check for Updates…**. `HIGHRAVEN_CHANGELOG_URL` does the same for the changelog that the notice and **Help > Changelog…** show.
 
