@@ -56,6 +56,9 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
     /** What was said to be handled. */
     val handled = CopyOnWriteArrayList<String>()
 
+    /** One from before sessions could be renamed does not know the address of a title. */
+    @Volatile var knowsTitles = true
+
     @Volatile var notices = """{"notices": [], "newest": 0}"""
 
     /** The paths, as "/notices", for which it only has an error now. */
@@ -145,10 +148,14 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
                 json(200, now)
             }
             "/sessions/claude:1/archived", "/sessions/claude:1/category", "/sessions/claude:1/aside",
-            "/sessions/claude:1/attention", "/sessions/claude:1/switches" -> {
+            "/sessions/claude:1/attention", "/sessions/claude:1/switches", "/sessions/claude:1/title" -> {
                 check(request.method == "PUT") { asked.last() }
                 changes += "${path.substringAfterLast('/')} $body"
                 changed()
+            }
+            "/sessions/any/title" -> {
+                check(request.method == "GET") { asked.last() }
+                if (knowsTitles) refusal(405, "method_not_allowed") else refusal(404, "not_found")
             }
             "/sessions/claude:1" -> json(200, """{"id": "claude:1", "title": "One, asked for", "state": "working"}""")
             "/sessions/claude:1/history" -> {

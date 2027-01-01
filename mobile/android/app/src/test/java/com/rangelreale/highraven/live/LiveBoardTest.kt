@@ -289,6 +289,7 @@ class LiveBoardTest {
         for (wait in listOf("e1", null)) board.change(collector.fingerprint, "claude:1", SessionChange.SetAside(wait))
         val level = sampleAttention.levels[2]
         for (note in listOf(null, "The vendor", "")) board.change(collector.fingerprint, "claude:1", SessionChange.SetLevel(level, note))
+        for (title in listOf("The cart", null)) board.change(collector.fingerprint, "claude:1", SessionChange.SetTitle(title))
         for (isOn in listOf(true, false)) board.change(collector.fingerprint, "claude:1", SessionChange.SetSwitch(sampleAttention.switches[0], isOn))
         assertEquals(
             listOf(
@@ -302,6 +303,8 @@ class LiveBoardTest {
                 """attention {"level":"held"}""",
                 """attention {"level":"held","note":"The vendor"}""",
                 """attention {"level":"held","note":""}""",
+                """title {"title":"The cart"}""",
+                """title {"title":null}""",
                 """switches {"endless":true}""",
                 """switches {"endless":false}""",
             ),
@@ -376,6 +379,32 @@ class LiveBoardTest {
         stream.event("reset")
         board.titles("Again")
         assertEquals(sampleAttention, board.state.value.data.attention)
+    }
+
+    /** An old collector has no title to change, and nothing that it lists says so. */
+    @Test
+    fun itFindsOutWhetherSessionsCanBeRenamed() = test {
+        pair()
+        collector.sessions = """{"sessions": [${session(1, "One")}]}"""
+        val board = board()
+        board.setLookedAt(true)
+        val stream = connected(board)
+        assertTrue(board.state.value.data.canRename)
+        assertTrue("nothing was changed", collector.changes.isEmpty())
+        suspend fun again(title: String): Boolean {
+            collector.sessions = """{"sessions": [${session(1, title)}]}"""
+            stream.event("reset")
+            return board.titles(title).data.canRename
+        }
+        // It cannot say now: what it said before still stands.
+        collector.failing += "/sessions/any/title"
+        assertTrue(again("Two"))
+        collector.failing.clear()
+        // An older one was installed.
+        collector.knowsTitles = false
+        assertEquals(false, again("Three"))
+        collector.failing += "/sessions/any/title"
+        assertEquals(false, again("Four"))
     }
 
     /** A change that comes while the list is on its way counts after it. */

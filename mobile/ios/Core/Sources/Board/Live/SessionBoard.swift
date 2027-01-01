@@ -86,6 +86,8 @@ public enum SessionChange: Hashable, Sendable {
     case setLevel(String, note: String? = nil)
     /// One of the collector's switches, by its ID.
     case setSwitch(String, Bool)
+    /// Of mine, which only High Raven shows. Nil is its agent's own again.
+    case setTitle(String?)
 
     /// The last part of its path.
     var path: String {
@@ -95,6 +97,7 @@ public enum SessionChange: Hashable, Sendable {
         case .setAside: "aside"
         case .setLevel: "attention"
         case .setSwitch: "switches"
+        case .setTitle: "title"
         }
     }
 
@@ -106,6 +109,7 @@ public enum SessionChange: Hashable, Sendable {
         case .setLevel(let level, nil): ["level": .text(level)]
         case .setLevel(let level, let note?): ["level": .text(level), "note": .text(note)]
         case .setSwitch(let id, let isOn): [id: .bool(isOn)]
+        case .setTitle(let title): ["title": title.map(JSON.text) ?? .null]
         }
     }
 }

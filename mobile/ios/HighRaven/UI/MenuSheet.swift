@@ -23,6 +23,7 @@ struct MenuSheet: View {
                 switch page.kind {
                 case .categories: categories(state)
                 case .note: note(state)
+                case .title: title(state)
                 case .pills: PillsPage(owners: page.session.pillOwners, state: state)
                 }
             }
@@ -67,6 +68,21 @@ struct MenuSheet: View {
                 offer: MenuOffer(state), underWay: parts.marks.underWay(session.id)
             ) {
                 parts.marks.change(session, $0)
+                parts.menu.close(page)
+            }
+        } else {
+            Color.clear.onAppear { parts.menu.close(page) }
+        }
+    }
+
+    @ViewBuilder
+    private func title(_ state: BoardState) -> some View {
+        if let session = parts.menu.session(of: page) {
+            TitlePage(
+                session: session, before: page.session.title, offer: MenuOffer(state),
+                underWay: parts.marks.underWay(session.id)
+            ) {
+                parts.marks.change(session, .setTitle($0.text))
                 parts.menu.close(page)
             }
         } else {

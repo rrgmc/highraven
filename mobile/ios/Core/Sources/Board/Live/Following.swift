@@ -39,6 +39,7 @@ final class Following {
         var looks: PillLooks?
         var attention: AttentionChoices?
         var usage: [UsageReading]?
+        var canRename: Bool?
         var notices: NoticeList?
     }
 
@@ -254,24 +255,25 @@ final class Following {
         loads += 1
         loading = Task.detached { [client, token, timing, loads, hasArchived] in
             let result = await Self.load(with: hasArchived) { what, query in
-                await client.send("GET", place, [what], query: query, token: token, limit: timing.answer)
+                await client.send("GET", place, what, query: query, token: token, limit: timing.answer)
             }
             tell.yield(.loaded(loads, result))
         }
     }
 
     private nonisolated static func load(
-        with hasArchived: Bool, get: @escaping @Sendable (String, [String: String]) async -> Answer
+        with hasArchived: Bool, get: @escaping @Sendable ([String], [String: String]) async -> Answer
     ) async -> Result<Loaded, NotLoaded> {
-        async let categories = get("categories", [:])
-        async let accounts = get("accounts", [:])
-        async let troubles = get("forges", [:])
-        async let looks = get("looks", [:])
-        async let attention = get("attention", [:])
-        async let usage = get("usage", [:])
+        async let categories = get(["categories"], [:])
+        async let accounts = get(["accounts"], [:])
+        async let troubles = get(["forges"], [:])
+        async let looks = get(["looks"], [:])
+        async let attention = get(["attention"], [:])
+        async let usage = get(["usage"], [:])
+        async let title = get(["sessions", "any", "title"], [:])
         // Also those that came while the app was closed, which the stream leaves out.
-        async let notices = get("notices", [:])
-        let list = await get("sessions", hasArchived ? ["archived": "1"] : [:])
+        async let notices = get(["notices"], [:])
+        let list = await get(["sessions"], hasArchived ? ["archived": "1"] : [:])
         guard let sessions = list.json else { return .failure(NotLoaded(why: list)) }
         let mine = await categories
         guard let known = mine.json else { return .failure(NotLoaded(why: mine)) }
@@ -283,7 +285,19 @@ final class Following {
                 looks: await looks.json.map(PillLooks.init(json:)),
                 attention: await attention.json.map(AttentionChoices.init(json:)),
                 usage: await usage.json.map(UsageReading.list(from:)),
+                canRename: canRename(await title),
                 notices: await notices.json.map(NoticeList.init(json:))))
+    }
+
+    /// Whether the collector can rename a session: nothing in its other answers says so. It knows the address of a
+    /// title, for which there is only PUT. An older one looks for a session with that ID and finds none. Nil when it
+    /// does not say.
+    private nonisolated static func canRename(_ answer: Answer) -> Bool? {
+        switch answer {
+        case .refused(status: 405, _): true
+        case .refused(status: 404, _): false
+        default: nil
+        }
     }
 
     private func show(_ loaded: Loaded) async {
@@ -300,6 +314,7 @@ final class Following {
         if let looks = loaded.looks { next.data.looks = looks }
         if let attention = loaded.attention { next.data.attention = attention }
         if let usage = loaded.usage { next.data.usage = usage }
+        if let canRename = loaded.canRename { next.data.canRename = canRename }
         putSessions(into: &next.data)
         lastHeard = board.clock()
         next.link = .connected

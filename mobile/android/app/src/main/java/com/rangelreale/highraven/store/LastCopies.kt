@@ -9,6 +9,7 @@ import com.rangelreale.highraven.meaning.PillLooks
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.UsageReading
 import com.rangelreale.highraven.meaning.accountsFrom
+import com.rangelreale.highraven.meaning.flag
 import com.rangelreale.highraven.meaning.forgeTroublesFrom
 import com.rangelreale.highraven.meaning.jsonObjectOf
 import com.rangelreale.highraven.meaning.jsonTexts
@@ -43,6 +44,8 @@ data class BoardData(
     val attention: AttentionChoices = AttentionChoices(),
     /** How much of each account's plan is used. Null until it is loaded. */
     val usage: List<UsageReading>? = null,
+    /** Whether the collector takes another title for a session. One from before 2027 does not. */
+    val canRename: Boolean = false,
 ) {
     /** Also an archived one, while those are loaded. */
     fun find(sessionId: String): Session? =
@@ -77,6 +80,7 @@ class LastCopies(
             looks = PillLooks.fromJson(json),
             attention = AttentionChoices.fromJson(json.obj("attention")),
             usage = if ("usage" in json) usageFrom(json) else null,
+            canRename = json.flag("can_rename"),
         )
         return LastCopy(json.time("at") ?: return null, data)
     }
@@ -107,6 +111,7 @@ private fun jsonOf(copy: LastCopy): JsonObject = buildJsonObject {
     put("accounts", JsonArray(copy.data.accounts.map(::jsonOf)))
     put("troubles", JsonArray(copy.data.forgeTroubles.map(::jsonOf)))
     if (!copy.data.attention.isEmpty) put("attention", copy.data.attention.toJson())
+    say("can_rename", copy.data.canRename)
     copy.data.usage?.let { usage -> put("usage", JsonArray(usage.map { it.toJson() })) }
     copy.data.looks.toJson().forEach { (key, value) -> put(key, value) }
 }

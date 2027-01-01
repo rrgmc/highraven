@@ -868,6 +868,21 @@
       }
     },
     {
+      "name": "a title of mine, and the agent's own",
+      "input": {"session": {"id": "claude:s1", "title": "The cart", "title_source": "prompt", "renamed": true, "original_title": "Add a cart"}},
+      "expected": {"title": "The cart", "title_source": "prompt", "renamed": true, "original_title": "Add a cart"}
+    },
+    {
+      "name": "a title of mine for a session that had none",
+      "input": {"session": {"id": "claude:s1", "title": "The cart", "renamed": true}},
+      "expected": {"title": "The cart", "renamed": true, "original_title": null}
+    },
+    {
+      "name": "an original title without a title of mine says nothing",
+      "input": {"session": {"id": "claude:s1", "title": "Add a cart", "original_title": "The cart"}},
+      "expected": {"title": "Add a cart", "renamed": null, "original_title": null}
+    },
+    {
       "name": "a category put there by hand can be none",
       "input": {"session": {"id": "claude:s1", "category": {"id": 0, "source": "manual"}}},
       "expected": {"category": {"id": 0, "source": "manual"}}

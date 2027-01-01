@@ -17,6 +17,16 @@
       "expected": true
     },
     {
+      "name": "a word of the agent's own title, which I replaced",
+      "input": {"search": "search", "session": {"id": "claude:a", "title": "The shop", "renamed": true, "original_title": "Add a search field"}},
+      "expected": true
+    },
+    {
+      "name": "a word of my title",
+      "input": {"search": "shop", "session": {"id": "claude:a", "title": "The shop", "renamed": true, "original_title": "Add a search field"}},
+      "expected": true
+    },
+    {
       "name": "a part of a word",
       "input": {"search": "earc", "session": {"id": "claude:a", "title": "Add a search field"}},
       "expected": true

@@ -360,8 +360,14 @@ public struct Session: Hashable, Sendable, Identifiable {
     public var accountPlace = ""
     public var project = ""
     public var cwd = ""
+    /// Mine, when I renamed it.
     public var title = ""
+    /// Of its agent's own title.
     public var titleSource = TitleSource.notSaid
+    /// I gave it its title, and only High Raven knows that one (docs/protocol.md, "My own titles").
+    public var isRenamed = false
+    /// Of one that I renamed: what its agent calls it. Empty when that has no title for it.
+    public var originalTitle = ""
     public var state = SessionState.unknown
     public var stateSince: Instant?
     /// The agent's own name of the event that led to the state.
@@ -470,6 +476,8 @@ public struct Session: Hashable, Sendable, Identifiable {
         cwd = json.text("cwd")
         title = json.text("title")
         titleSource = json.named("title_source") ?? .notSaid
+        isRenamed = json.flag("renamed")
+        originalTitle = isRenamed ? json.text("original_title") : ""
         state = json.named("state") ?? .unknown
         stateSince = json.time("state_since")
         stateEvent = json.text("state_event")
@@ -548,6 +556,8 @@ public struct Session: Hashable, Sendable, Identifiable {
         json.say("cwd", cwd)
         json.say("title", title)
         json.say("title_source", titleSource.rawValue)
+        json.say("renamed", isRenamed)
+        json.say("original_title", originalTitle)
         json.say("state", state.rawValue)
         json.say("state_since", stateSince)
         json.say("state_event", stateEvent)

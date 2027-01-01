@@ -702,6 +702,7 @@ private struct About: View {
 
     var body: some View {
         Part("About") {
+            if session.isRenamed { fact("Original title", session.shownOriginalTitle) }
             fact("Project", session.project)
             fact("Machine", session.machine)
             fact("Account", session.account)

@@ -434,6 +434,7 @@ class LiveBoard(
             val looks = async { get("looks") }
             val attention = async { get("attention") }
             val usage = async { get("usage") }
+            val canRename = async { canRename() }
             // Also those that came while the app was closed, which the stream leaves out.
             val notices = async { get("notices") }
             val list = get("sessions", if (hasArchived) mapOf("archived" to "1") else emptyMap())
@@ -452,6 +453,7 @@ class LiveBoard(
                 looks = (looks.await() as? Answer.Ok)?.json?.let(PillLooks::fromJson) ?: before.looks,
                 attention = (attention.await() as? Answer.Ok)?.json?.let(AttentionChoices::fromJson) ?: before.attention,
                 usage = (usage.await() as? Answer.Ok)?.json?.let(::usageFrom) ?: before.usage,
+                canRename = canRename.await() ?: before.canRename,
             ).withSessions()
             lastHeard = clock()
             connection = place?.let { Connection(collector.fingerprint, client, it, token) }
@@ -461,6 +463,21 @@ class LiveBoard(
             meanwhile.toList().also { meanwhile.clear() }.forEach { change -> this@coroutineScope.apply(change) }
             mark { marks -> marks.lookedAt(sessions.filterValues { !it.isArchived }) }
             save()
+        }
+
+        /**
+         * Whether the collector can rename a session: nothing in its other answers says so. It knows the address of
+         * a title, for which there is only PUT. An older one looks for a session with that ID and finds none. Null
+         * when it does not say.
+         */
+        private suspend fun canRename(): Boolean? {
+            val address = place ?: return null
+            val answer = client.send("GET", address, listOf("sessions", "any", "title"), token = token, limit = timing.answer)
+            return when ((answer as? Answer.Refused)?.status) {
+                405 -> true
+                404 -> false
+                else -> null
+            }
         }
 
         private suspend fun get(what: String, query: Map<String, String> = emptyMap()): Answer {

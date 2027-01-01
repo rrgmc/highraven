@@ -58,7 +58,7 @@ import Testing
                     AttentionChoice(id: "usual", name: "Usual", isDefault: true),
                     AttentionChoice(id: "asleep", name: "Asleep", about: "Tells of nothing.", icon: "lucide:moon"),
                 ], switches: [AttentionChoice(id: "starred", name: "Starred")]),
-            usage: SampleBoard.someUsage)
+            usage: SampleBoard.someUsage, canRename: true)
         #expect(data.forgeTroubles.count == 1)
         await copies.write(LastCopy(at: at, data: data), of: fingerprint("1"))
         #expect(await copies.read(fingerprint("1")) == LastCopy(at: at, data: data))
