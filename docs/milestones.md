@@ -32,7 +32,7 @@ The order of work for the first version of [the design](design.md). Tick a miles
 | [x] | [M25 Attention and ongoing sessions](#m25-attention-and-ongoing-sessions) | M15, M19, M20; M12 (V3, V4) for the phones |
 | [x] | [M26 Seen and unseen](#m26-seen-and-unseen) | M15, M25; M12 (V3, V4) for the phones |
 | [ ] | [M27 A session list under an icon](#m27-a-session-list-under-an-icon) | M7, M23; only the probe, not decided |
-| [ ] | [M28 The dashboard as a library](#m28-the-dashboard-as-a-library) | M5, M6 |
+| [x] | [M28 The dashboard as a library](#m28-the-dashboard-as-a-library) | M5, M6 |
 
 No milestone is tested on a Linux desktop ([decision](design.md#decisions)): there, code only has to build. The headless collector is tested on Linux, in a container.
 
@@ -1062,6 +1062,7 @@ The namespace stays `highraven` until the code has a repository of its own.
 | `DashboardStore` calls `ensurePrivateFolder()` | the app gives the function that makes the folder |
 | `hasSession()` and `showSession()` of a panel and a page | `hasItem()` and `showItem()` |
 | "Show Session Count" in the menu of a tab | the app gives the text |
+| The menu of a dashboard's tab has commands that an app may not have: a standard dashboard, detaching, export and the list. Found in step 4 | it offers only those whose signal the app has connected, so `setFilterable()` is gone. High Raven connects all, and the filter only with a collector, as before |
 | `HeaderPill` knows the colors of four panel types | a `PanelType` can name its hue. By itself it has one that comes from its ID, as before |
 | "A newer version of High Raven made it." | the name that the app shows. In a test copy that has its folder too |
 | "This version of High Raven has no panel of the type…" in `UnknownPanel` | the same name |
@@ -1073,10 +1074,10 @@ The namespace stays `highraven` until the code has a repository of its own.
 
 Each step is a pull request with its tests, and changes nothing that a user sees, but for the old conversions in step 3.
 
-1. [x] **Cut the ties,** with every file in its place: one commit for each line of the table but the last two.
+1. [x] **Cut the ties,** with every file in its place: one commit for each line of the table but the last two, and the one found in step 4.
 2. [x] **`highraven_look`,** with the last two. Nearly all of it is moved files and changed includes: 101 files include one of these headers. The tests of `PlainText`, `TabList` and `TabWheel` went to `tests/look`. `tst_appstyle` stayed in `tests/ui` until step 3, as it needs the tabs of the dashboards.
 3. [x] **`highraven_dashboard`.** Moved files again: 98 files include one of its headers. It keeps the folders `layout` and `panels` of `src/ui`, with the rest beside them. The tests that need no more than the library went to `tests/dashboard`, also `tst_appstyle`. They have rules and a folder of their own. `tests/links` has two checks, each with a case that must fail: what the two libraries link (`links_*`), and what their files include (`includes_*`). The second is needed because all libraries have `src/` as their include folder, so a wrong include compiles. Before the move, this step removed the old conversions (below).
-4. [ ] **An example,** a small app that links only `highraven_dashboard`, with two panels: a note, and a list with a count. Its test adds a panel, saves, reads the file again and compares. It is not in the packages. `AGENTS.md`, the design and the comments of `PanelType.h` follow.
+4. [x] **An example,** a small app in `examples/dashboard` that links only `highraven_dashboard`, with two panels: a note, and a list with a count. Its test, `tst_dashboardexample`, adds a panel of each type, changes both, saves, reads the files with another store and compares. It also opens the window and sees the count on the tab of the list. `tests/CMakeLists.txt` adds the example, so it is built with the tests and never without them, and no install rule names it. `tests/links` checks what it links and includes. `AGENTS.md`, [the design](design.md#the-dashboards-as-a-library) and the comments of the library followed.
 
 Steps 2 and 3 touch many files, so they go in while no other work changes the UI.
 
@@ -1092,3 +1093,9 @@ Steps 2 and 3 touch many files, so they go in while no other work changes the UI
 - What the second app is, and what it needs that High Raven does not. The example of step 4 cannot tell that.
 
 Done when the example passes its test, both checks pass, and High Raven opens the dashboards of version 1.19.0 as before. Dashboards of versions before that were part of this line until the user's decision of 2026-12-31.
+
+**What shows it:**
+
+- **The example:** `tst_dashboardexample`.
+- **The checks:** `links_look`, `links_dashboard`, `includes_look` and `includes_dashboard`, and for the example `links_dashboard_example` and `includes_dashboard_example`.
+- **The dashboards of version 1.19.0:** what reads and writes a file, `Dashboard.cpp` and `LayoutTreeJson.cpp`, differs from that version only in the old conversions, the rules and the name of the app in one message. `tst_dashboardstore` covers the files, and `tst_mainwindow` the window over them.

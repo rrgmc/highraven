@@ -1061,6 +1061,21 @@ The tabs and the web folders follow [Mirante Pages](https://github.com/rrgmc/mir
 - **Archived sessions** are in the copy only while a panel shows them. The details window asks the collector for a session that the copy does not have.
 - **Which collector** comes through `CollectorChoice` (in `src/ui/data`): `PairedChoice` gives the paired ones. With none, the panels offer **Connect to a collector…**. The button in the window has the choice, the list with its order and addresses, the machines, the tokens for GitHub and GitLab, and on the collector's own computer **Pair a machine…**. The dialogs are in `src/dialogs`, which the tray menus use too.
 
+### The dashboards as a library
+
+The layout, its editor, the interface of a panel and the files know nothing of sessions, so another app could use them ([M28](milestones.md#m28-the-dashboard-as-a-library)).
+
+- **`highraven_look`** (`src/look`) has the style, the general widgets and the icons of a dashboard. It needs only Qt.
+- **`highraven_dashboard`** (`src/dashboard`) has the dashboards. It needs only Qt and the look. `tests/links` checks what both link and include.
+- **The app owns the rest:** its `main`, its windows, its data and its settings. It gives the library:
+  - its panel types, in a `PanelRegistry`;
+  - its `DashboardRules`, which convert what an earlier version saved, and change the IDs of other panels in a copy. High Raven's are `SessionDashboardRules`;
+  - the folder of the files, and the function that makes it. So the app decides who can read it;
+  - a `DashboardDisplay`, with the filter around all panels and the switches for title bars;
+  - the text of the command that shows a count on a tab, as only the app knows what its lists hold;
+  - the commands for a dashboard. The menu of a tab offers only those that the app has connected.
+- **`examples/dashboard`** is a small app that does all this, with two panels: a note, and a list with a count. Start there to learn how the library is used. It is built with the tests and is in no package.
+
 ### Storage
 
 Each dashboard is a JSON file in the app's own folder, `ui/dashboards/<id>.json`: ID, name, color, order, filter and layout. Open tabs, detached dashboards, window positions (one set per monitor setup) and the current dashboard are kept apart from it, in `ui/state.json`, so an exported dashboard is only the dashboard, and the [session layouts](#session-layouts) that its lists use. Importing gives it new IDs. Panel settings that are not saved are in neither file, nor in an export. Keys that a version does not know are written back, and a file that it cannot read is left alone and mentioned in the window.

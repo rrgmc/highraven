@@ -15,6 +15,14 @@ ctest --preset macos
 
 With [go-task](https://taskfile.dev), `task test` does all of it, and `task run` starts a test copy that keeps its files in the build folder. `task linux` builds and tests in a Linux container for the computer's own processor, and `task linux-package` makes the Linux archives in one.
 
+The build for the tests also makes the example of an app over the [library of the dashboards](design.md#the-dashboards-as-a-library). It is in no installer. To start it, here on a Mac, with a folder for its files:
+
+```sh
+build/macos/bin/Release/highraven_dashboard_example build/macos/scratch-example
+```
+
+Without a folder it uses one of its own in the user's application data, never that of High Raven.
+
 When Claude Code sessions build in several worktrees at once, they can take turns: `/personal-rules:build-queue on`, a command of the plugin [personal-rules](https://github.com/RangelReale/personal-ai-rules), turns that on for your computer. The commands that wait are listed in `.github/personal-rules.yml`. There, one worktree at a time also tests and merges, so that no session tests again after the merge of another one. The next in line can already test on top of the work that merges before it. `build-queue --report` says how long the commands waited and ran.
 
 On macOS, `brew install ccache` makes builds in a new worktree or build folder much faster: when it is there, it is used by itself.
