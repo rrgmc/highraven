@@ -2062,11 +2062,10 @@ std::optional<ShownProgress> SessionParts::unfinishedProgress(const Session &ses
 QString SessionParts::checksLeftToolTip(std::chrono::seconds left)
 {
     if (left <= std::chrono::seconds(0))
-        return tr("Overdue: the checks of a pull request take longer than the last time.");
+        return tr("Overdue: its checks take longer than the last time.");
     if (left < std::chrono::minutes(1))
-        return tr("Less than a minute left for the checks of a pull request that run now.");
-    return tr("At least %1 left: the checks of a pull request still run.")
-        .arg(texts::duration(left.count()));
+        return tr("Less than a minute left for its checks that run now.");
+    return tr("At least %1 left: its checks still run.").arg(texts::duration(left.count()));
 }
 
 QString SessionParts::goingChecksToolTip(const Session &session, const ShownProgress &shown,

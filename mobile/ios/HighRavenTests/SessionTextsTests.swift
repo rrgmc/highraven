@@ -211,7 +211,7 @@ import Testing
         #expect(progress.numbers(left: ShownProgress(secondsLeft: nil)).map(\.text) == ["~65%"])
         #expect(progress.numbers(left: left(1800)).map(\.text) == ["~65%", "~30 min left"])
         #expect(progress.numbers(left: left(59)).map(\.spoken) == ["about 65%", "less than a minute left"])
-        // The checks of a pull request say only the least.
+        // The checks say only the least.
         let least = ShownProgress(secondsLeft: 1680, isLeftAtLeast: true)
         #expect(progress.numbers(left: least).map(\.text) == ["~65%", ">28 min left"])
         #expect(progress.numbers(left: least).map(\.spoken) == ["about 65%", "at least 28 min left"])

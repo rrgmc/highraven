@@ -557,7 +557,7 @@ A session has the last one as `progress`, with `progress_at`:
 
 `Session::reportedLeft()`, `Session::isProgressOutdated()` and `Session::hasReportToShow()` in `src/protocol` are the rules.
 
-- **The least time left,** when the session reported none or its time has run out: that of the checks that still run on an open pull request of the session, the longest of them, less the time since `polled_at`. As work can follow the checks, the UI writes ">28 min", rounded down, and not "~28 min". It shows beside a list of tasks alone too, and goes down in every state, since the checks do not stop with the session. In the last minute it is "<1 min", and "overdue" once [a poll found that](collector.md#what-is-polled). Between the two it stays at "<1 min" until the next poll, and goes away when none came for two minutes, as nobody knows then whether they still run. It does not show for a list that may be out of date without a report, for a report that is out of date, at 100%, or once the session ended. A session can also work on something that does not wait for its checks: nothing tells the two apart. `Session::checksLeft()` is the rule.
+- **The least time left,** when the session reported none or its time has run out: that of the session's checks that still run, the longest of them, less the time since `polled_at`. They are those of its open pull requests, of the tags that it pushed, and of a branch without a pull request, [as for the bar of its checks](#progress): not those of the default branch, nor any that nobody polled for 20 minutes. As work can follow the checks, the UI writes ">28 min", rounded down, and not "~28 min". It shows beside a list of tasks alone too, and goes down in every state, since the checks do not stop with the session. In the last minute it is "<1 min", and "overdue" once [a poll found that](collector.md#what-is-polled). Between the two it stays at "<1 min" until the next poll, and goes away when none came for two minutes, as nobody knows then whether they still run. It does not show for a list that may be out of date without a report, for a report that is out of date, at 100%, or once the session ended. A session can also work on something that does not wait for its checks: nothing tells the two apart. `Session::checksLeft()` is the rule.
 
 **What the line of a session shows** is its agent's own list of tasks, the report, or both together. Only the apps merge them: the watcher sends both apart, and the collector keeps both. `tests/cases/progress.json` has the cases for all apps:
 
@@ -567,7 +567,7 @@ A session has the last one as `progress`, with `progress_at`:
   | Part | From |
   |---|---|
   | the count, and the piece for each step | the list, which is exact. Another count in the report is only in the tooltip |
-  | the time left | the report, or else the checks of a pull request. The [gray bar](design.md#the-choices) of a session that stopped before its list was done has the latter too |
+  | the time left | the report, or else the session's checks that run. The [gray bar](design.md#the-choices) of a session that stopped before its list was done has the latter too |
   | the percentage | the report, as it knows how long a step is. One of 100% is not true while a step goes on, so then it is counted |
   | what it works on | whichever changed last |
 

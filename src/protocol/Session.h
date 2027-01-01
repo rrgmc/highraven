@@ -252,7 +252,7 @@ struct Session {
     // time is over and it still works. Nothing when it did not say, or when the report says nothing
     // of now.
     std::optional<std::chrono::seconds> reportedLeft(Time now) const;
-    // How long the checks of its open pull requests still run, the longest of them. 0 when they
+    // How long its checks that go on, goingChecks(), still run, the longest of them. 0 when they
     // are overdue. Beside its list or its report.
     std::optional<std::chrono::seconds> checksLeft(Time now) const;
     // The checks that go on of its open pull requests, of its tags and of a branch without a pull

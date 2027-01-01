@@ -247,13 +247,10 @@ extension Session {
         return progressSchedule(now: now) != nil || (reportedLeft(now: now) ?? 0) > 0
     }
 
-    /// How many seconds the checks of its open pull requests still run, the longest of them. 0 when they are
-    /// overdue.
+    /// How many seconds its checks that go on, `goingChecks(now:)`, still run, the longest of them. 0 when they
+    /// are overdue.
     public func checksLeft(now: Instant) -> Int? {
-        let left = forge.flatMap(\.pulls).filter(\.isOpen).compactMap {
-            $0.checks?.secondsLeft(polledAt: $0.polledAt, now: now)
-        }
-        return left.max()
+        goingChecks(now: now).compactMap { $0.checks.secondsLeft(polledAt: $0.polledAt, now: now) }.max()
     }
 
     /// The checks that go on of its open pull requests, of its tags and of a branch without a pull request, with
@@ -282,7 +279,7 @@ extension Session {
         guard state != .ended, state == .working || tasks.completed == tasks.count, !going.isEmpty else { return nil }
         let done = going.map { $0.checks.passed + $0.checks.failed }.reduce(0, +)
         let total = going.map(\.checks.counted).reduce(0, +)
-        let left = going.compactMap { $0.checks.secondsLeft(polledAt: $0.polledAt, now: now) }.max()
+        let left = checksLeft(now: now)
         var shown = ShownProgress(source: .checks, percent: done * 100 / total, done: done, total: total)
         // Other jobs may follow those that run.
         (shown.secondsLeft, shown.isLeftAtLeast) = (left, left != nil)

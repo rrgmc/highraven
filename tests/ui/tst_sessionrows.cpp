@@ -1603,8 +1603,7 @@ private slots:
         repo.pulls = {pull};
         const auto least = find(">28 min");
         QVERIFY(least);
-        QVERIFY2(least->toolTip.endsWith(
-                     "At least 28 min left: the checks of a pull request still run."),
+        QVERIFY2(least->toolTip.endsWith("At least 28 min left: its checks still run."),
                  qPrintable(least->toolTip));
         // It stays in the last minute, and says when they take longer than the last time.
         Checks &shownChecks = *session.forge.first().pulls.first().checks;
@@ -1615,12 +1614,10 @@ private slots:
                 return part.text == text && part.toolTip.endsWith(why);
             });
         };
-        QVERIFY(says("<1 min",
-                     "Less than a minute left for the checks of a pull request that run now."));
+        QVERIFY(says("<1 min", "Less than a minute left for its checks that run now."));
         shownChecks.etaSeconds.reset();
         shownChecks.isOverdue = true;
-        const QString late =
-            "Overdue: the checks of a pull request take longer than the last time.";
+        const QString late = "Overdue: its checks take longer than the last time.";
         QVERIFY(says("overdue", late));
         useLook(live->data(), {.progress = SessionLook::Progress::Hidden});
         QVERIFY(!find("50%") && !find("~65%") && !says("overdue", late));
@@ -1937,8 +1934,8 @@ private slots:
         QCOMPARE(bar("First").rect, QRect());
     }
 
-    // The checks of a pull request go on whatever the session does, so the gray bar of one that
-    // stopped has their time where nothing better is known.
+    // The checks of a pull request or a tag go on whatever the session does, so the gray bar of one
+    // that stopped has their time where nothing better is known.
     void checksLeftInTheColumn()
     {
         using Status = Task::Status;
@@ -1979,7 +1976,7 @@ private slots:
             }
             return std::nullopt;
         };
-        const QString why = "At least 28 min left: the checks of a pull request still run.";
+        const QString why = "At least 28 min left: its checks still run.";
 
         // Only the bar and the count are gray, as they say where the session stopped.
         const auto beside = text(">28 min");
@@ -2017,6 +2014,18 @@ private slots:
         done.running = 0;
         done.passed = 1;
         QVERIFY(text("0/2") && !text(">28 min"));
+
+        // Those of a tag count as well, as in a release after its pull request was merged.
+        TagStatus tag;
+        tag.name = "v1.0.0";
+        tag.sha = QString(40, u'a');
+        tag.checks = pull.checks;
+        tag.polledAt = pull.polledAt;
+        session.forge.first().pulls.first().state = "merged";
+        session.forge.first().tags = {tag};
+        const auto ofTag = text(">28 min");
+        QVERIFY(ofTag);
+        QVERIFY2(ofTag->toolTip.endsWith(why), qPrintable(ofTag->toolTip));
     }
 
     // A session with neither a list nor a report has the jobs of its checks there, one piece each.

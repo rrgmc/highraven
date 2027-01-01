@@ -143,12 +143,8 @@ std::optional<std::chrono::seconds> Session::reportedLeft(Time now) const
 std::optional<std::chrono::seconds> Session::checksLeft(Time now) const
 {
     std::optional<std::chrono::seconds> longest;
-    for (const RepoStatus &repo : forge) {
-        for (const PullStatus &pull : repo.pulls) {
-            if (pull.isOpen() && pull.checks)
-                longest = std::max(longest, pull.checks->left(pull.polledAt, now));
-        }
-    }
+    for (const auto &[checks, polledAt] : goingChecks(now))
+        longest = std::max(longest, checks->left(polledAt, now));
     return longest;
 }
 

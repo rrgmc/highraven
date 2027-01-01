@@ -223,12 +223,9 @@ fun Session.isActiveNow(now: Instant): Boolean = when {
         (progressSchedule(now) != null || (reportedLeft(now) ?: 0) > 0)
 }
 
-/**
- * How many seconds the checks of its open pull requests still run, the longest of them. 0 when
- * they are overdue.
- */
+/** How many seconds its checks that go on, [goingChecks], still run, the longest of them. 0 when they are overdue. */
 fun Session.checksLeft(now: Instant): Long? =
-    forge.flatMap { it.pulls }.filter { it.isOpen }.mapNotNull { it.checks?.secondsLeft(it.polledAt, now) }.maxOrNull()
+    goingChecks(now).mapNotNull { (checks, polledAt) -> checks.secondsLeft(polledAt, now) }.maxOrNull()
 
 /** After longer than this without a poll nobody knows whether checks still go on. */
 private val CHECKS_KNOWN_FOR = Duration.ofMinutes(20)
@@ -259,7 +256,7 @@ private fun Session.checksProgress(now: Instant): ShownProgress? {
     val going = goingChecks(now).ifEmpty { return null }
     val done = going.sumOf { (checks, _) -> checks.passed.toLong() + checks.failed }
     val total = going.sumOf { (checks, _) -> checks.counted }
-    val left = going.mapNotNull { (checks, polledAt) -> checks.secondsLeft(polledAt, now) }.maxOrNull()
+    val left = checksLeft(now)
     val areAllKnown = going.none { (checks, _) -> checks.pieces.isEmpty() }
     // Those of several commits in one order: done, running, queued.
     val pieces = going.flatMap { (checks, _) -> checks.pieces }
