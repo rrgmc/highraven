@@ -167,6 +167,27 @@ import Testing
     }
 }
 
+@Suite struct RenameCases: CasesSuite {
+    static let file = "mobile/rename.json"
+
+    static func cases() throws -> [SharedCase] { try SharedCases.of(file, keys: ["session", "before", "typed"]) }
+
+    @Test(arguments: try cases())
+    func saysWhatIsAskedOfTheCollector(_ one: SharedCase) {
+        let session = Session(json: one.input.object("session"))
+        let new = session.newTitle(before: one.input.text("before"), typed: one.input.text("typed"))
+        one.expect(new.map { .object(["title": $0.text.map(JSON.text) ?? .null]) } ?? .null)
+    }
+
+    /// The field takes no more, and no emoji of several characters in two.
+    @Test func aFieldTakesWhatFits() {
+        let most = String(repeating: "a", count: 80)
+        #expect(NewTitle.fitting(most) == most)
+        #expect(NewTitle.fitting(most + "b") == most)
+        #expect(NewTitle.fitting(String(most.dropLast()) + "👩‍🚀") == String(most.dropLast()))
+    }
+}
+
 /// Only what the line is made from. The line itself is in the tests of the app (`UnseenTests`).
 @Suite struct UnseenCases: CasesSuite {
     static let file = "unseen.json"

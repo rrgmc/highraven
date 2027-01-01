@@ -11,12 +11,15 @@ public struct MenuOffer: Hashable, Sendable {
     public var hasLooks: Bool
     /// The levels and the switches. None until they are loaded.
     public var attention: AttentionChoices
+    /// Whether the collector takes another title for a session.
+    public var canRename: Bool
 
     public init(_ board: BoardState = BoardState()) {
         collector = board.collector
         isLive = board.isLive
         hasLooks = board.data.looks != nil
         attention = board.data.attention
+        canRename = board.data.canRename
     }
 
     /// Whether a session takes a change: only one at a time.
@@ -62,12 +65,13 @@ extension Session {
     }
 }
 
-/// What the menu of a session opened: its categories, its pills, or the note of its level.
+/// What the menu of a session opened: its categories, its pills, the note of its level, or its title.
 public struct MenuPage: Hashable, Sendable, Identifiable {
     public enum Kind: Hashable, Sendable {
         case categories
         case pills
         case note
+        case title
     }
 
     /// Another one each time.

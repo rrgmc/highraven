@@ -18,11 +18,14 @@ public struct BoardData: Hashable, Sendable {
     public var attention: AttentionChoices
     /// How much of each account's plan is used. Nil until it is loaded.
     public var usage: [UsageReading]?
+    /// Whether the collector takes another title for a session. One from before 2027 does not.
+    public var canRename: Bool
 
     public init(
         sessions: [Session] = [], categories: Categories = Categories(), accounts: [Account] = [],
         forgeTroubles: [ForgeTrouble] = [], archived: [Session]? = nil, looks: PillLooks? = nil,
-        attention: AttentionChoices = AttentionChoices(), usage: [UsageReading]? = nil
+        attention: AttentionChoices = AttentionChoices(), usage: [UsageReading]? = nil,
+        canRename: Bool = false
     ) {
         self.sessions = sessions
         self.categories = categories
@@ -32,6 +35,7 @@ public struct BoardData: Hashable, Sendable {
         self.looks = looks
         self.attention = attention
         self.usage = usage
+        self.canRename = canRename
     }
 
     /// Also an archived one, while those are loaded.
@@ -84,7 +88,8 @@ public actor LastCopies {
                 accounts: Account.list(from: json), forgeTroubles: ForgeTrouble.list(from: json),
                 looks: json["looks"] == nil ? nil : PillLooks(json: json),
                 attention: AttentionChoices(json: json.object("attention")),
-                usage: json["usage"] == nil ? nil : UsageReading.list(from: json)))
+                usage: json["usage"] == nil ? nil : UsageReading.list(from: json),
+                canRename: json.flag("can_rename")))
     }
 
     /// Leaves nothing of a collector whose copy may not stay.
@@ -122,6 +127,7 @@ extension LastCopy {
             "accounts": .list(data.accounts.map { .object($0.json) }),
             "troubles": .list(data.forgeTroubles.map { .object($0.json) }),
             "attention": .object(data.attention.json),
+            "can_rename": .bool(data.canRename),
         ]
         json["usage"] = data.usage.map { .list($0.map { .object($0.json) }) }
         if let looks = data.looks { json.merge(looks.json) { $1 } }

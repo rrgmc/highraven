@@ -670,6 +670,44 @@ extension WindowTests {
             }
         }
 
+        /// No layout hides the pencil, and it is the first of them.
+        @Test func aTitleOfMineHasAPencil() async throws {
+            var one = plain()
+            one.attention = SessionAttention(level: "asleep")
+            var renamed = one
+            (renamed.isRenamed, renamed.originalTitle) = (true, "Uno")
+            for change in [{ _ in }, hidingAll, hidingAllBeside] as [(inout SessionLook) -> Void] {
+                #expect(try height(renamed, change) == height(one, change), "it takes no line")
+                let text = try await saidWithLevels(renamed, change)
+                let places = try ["One", "Renamed, was “Uno”", "Attention: Asleep"].map {
+                    try #require(text.range(of: $0), "\(text)").lowerBound
+                }
+                #expect(places == places.sorted(), "\(text)")
+            }
+            #expect(!(try await saidWithLevels(one).contains("Renamed")))
+            // Its agent had given it none.
+            renamed.originalTitle = ""
+            #expect(try await saidWithLevels(renamed).contains("Renamed, had no title"))
+            let page = try await Spoken.text(
+                of: AttentionLines(session: renamed, moment: moment).environment(\.attention, levels))
+            #expect(page == "Renamed, had no title, Asleep", "\(page)")
+        }
+
+        @Test func voiceOverCanRename() async throws {
+            func actions(_ session: Session, _ change: (inout BoardState) -> Void = { _ in }) async throws -> [String] {
+                var state = SampleBoard.busy
+                change(&state)
+                return try await Spoken.actions(
+                    of: row(session, ListLook()).environment(\.parts, Sample.now.parts(SampleBoard(state)))
+                        .environment(\.menuOffer, MenuOffer(state)))
+            }
+            let plain = try await actions(try session("claude:keys"))
+            #expect(plain.contains("Rename…") && !plain.contains("Restore Original Title"), "\(plain)")
+            let renamed = try session("claude:links")
+            #expect(try await actions(renamed).contains("Restore Original Title"))
+            #expect(!(try await actions(renamed) { $0.data.canRename = false }.contains("Rename…")))
+        }
+
         /// With the collector's own list: said in the row and on the page, and off with one action.
         @Test func aFavoriteIsSaid() async throws {
             var session = try session("claude:keys")

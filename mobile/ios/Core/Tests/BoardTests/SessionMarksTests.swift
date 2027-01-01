@@ -126,6 +126,35 @@ import Testing
         #expect(asked.changes == [.setCategory(3), .setCategory(4), .setCategory(0), .setCategory(nil)])
     }
 
+    @Test func aTitleShowsWhenTheBoardHasItAndIsSaidAsItIsByThen() async throws {
+        func give(_ title: String, of original: String?) {
+            board.state.data.sessions = [
+                changed(session) {
+                    ($0.title, $0.isRenamed, $0.originalTitle) = (title, original != nil, original ?? "")
+                }
+            ]
+        }
+        answer { _ in .done }
+        let marks = marks()
+        give("Add a cart", of: nil)
+        let steps: [(SessionChange, String, () -> Void)] = [
+            (.setTitle("The cart"), "The cart", { give("The cart", of: "Add a cart") }),
+            (.setTitle(nil), "Add a cart", { give("Add a cart", of: nil) }),
+            (.setTitle("The basket"), "The basket", { give("The basket", of: "Add a cart") }),
+            // The agent's own title changed meanwhile.
+            (.setTitle(nil), "Add a cart", { give("Add a cart and more", of: nil) }),
+        ]
+        for (number, (change, title, happens)) in steps.enumerated() {
+            marks.change(try #require(board.state.data.sessions.first), change)
+            try await waitUntil("it is asked for") { asked.changes.count == number + 1 }
+            #expect(await staysFalse { marks.underWay(session.id) == nil })
+            happens()
+            let result = try await result(of: marks)
+            #expect(result.asked.title == title)
+            #expect(result.undo == nil, "the menu has the way back")
+        }
+    }
+
     @Test func settingAsideIsTakenBack() async throws {
         func give(_ kind: StatusKind) {
             board.state.data.sessions = [changed(session) { $0.status = SessionStatus(kind) }]

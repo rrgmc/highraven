@@ -178,6 +178,50 @@ extension WindowTests {
             #expect(offline.contains("Nothing can be changed while Home is not connected."), "\(offline)")
         }
 
+        // MARK: The title
+
+        private func renamed(_ original: String = "Add a search field") -> Session {
+            board { ($0.title, $0.isRenamed, $0.originalTitle) = ("The search", true, original) }
+        }
+
+        @Test func aSessionCanBeRenamedAndGetItsOwnTitleBack() async throws {
+            let plain = try await Spoken.text(of: Items(session: board { _ in }, parts: parts()))
+            #expect(plain.contains("Rename…") && !plain.contains("Restore Original Title"), "\(plain)")
+            for isInDetails in [false, true] {
+                let items = Items(session: renamed(), parts: parts(), isInDetails: isInDetails)
+                let text = try await Spoken.text(of: items)
+                for part in ["Rename…", "Restore Original Title", "Add a search field"] {
+                    #expect(text.contains(part), "\(text)")
+                }
+            }
+            // An old collector does not know the request.
+            board.state.data.canRename = false
+            let old = try await Spoken.text(of: Items(session: renamed(), parts: parts()))
+            #expect(!old.contains("Rename…") && !old.contains("Restore Original Title"), "\(old)")
+        }
+
+        @Test func saysHowARenamingEnded() async throws {
+            #expect(try await text(.setTitle("The search")) == "Renamed: The search")
+            #expect(try await text(.setTitle(nil)) == "Original title restored: (no title)")
+        }
+
+        @Test func theTitlePageStartsWithTheTitle() async throws {
+            func page(_ session: Session, _ state: BoardState? = nil) async throws -> String {
+                let offer = MenuOffer(state ?? board.state)
+                return try await Spoken.text(
+                    of: NavigationStack {
+                        TitlePage(session: session, before: session.title, offer: offer, underWay: nil) { _ in }
+                    })
+            }
+            let text = try await page(renamed())
+            for part in ["Rename the session", "The search", "10 of 80 characters", "Original title: Add a search field"] {
+                #expect(text.contains(part), "\(text)")
+            }
+            #expect(!(try await page(board { _ in }).contains("Original title:")))
+            let offline = try await page(renamed(), SampleBoard.with(.closed))
+            #expect(offline.contains("Nothing can be changed while Home is not connected."), "\(offline)")
+        }
+
         // MARK: Under an open menu
 
         private final class Menu: UIContextMenuInteraction {
