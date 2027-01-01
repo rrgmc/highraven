@@ -1,2 +1,0 @@
-- A session that works on a list of tasks now shows in its row how long the rest may take, such as "~20–60 min", when its agent reported no time. It goes by how long your earlier lists took, and needs about 15 finished ones. The desktop, Android and iOS apps show it.
-- Once a time left has run out, the row says by how much, such as "+5 min", in a color of its own. The tooltip and the details have it in words: "Overdue by 5 min".
