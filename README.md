@@ -1,6 +1,6 @@
 # High Raven
 
-See every AI coding session on all your computers in one window: which ones are waiting for you, which are working, which are done, and what each is about.
+See every AI coding session on all your computers in one window: which ones are waiting for you, which are working and about how long they still need, which are done, and what each is about.
 
 ![The High Raven window: five sessions in a short list, one of them marked as needing input, with the details of the selected session beside it](docs/images/dashboard.png)
 
@@ -8,13 +8,16 @@ If you run several sessions of Claude Code, OpenAI Codex or Google Antigravity a
 
 High Raven is not an agent orchestrator. It does not start your agents, give them work or make decisions for them. You keep using them as you do now, and High Raven shows how far each one is and which one needs you.
 
-It is also made against notification fatigue. It does not repeat the notifications of your agents, but [decides by rules of its own](#notifications-that-matter): fewer notifications that do not matter, and new ones for events that do, such as a pull request that is ready to merge.
+It also tells you [about how long each session still needs](#how-long-it-still-takes), so you can do something else meanwhile, without looking again and again.
+
+It is made against notification fatigue too. It does not repeat the notifications of your agents, but [decides by rules of its own](#notifications-that-matter): fewer notifications that do not matter, and new ones for events that do, such as a pull request that is ready to merge.
 
 The [website](https://rrgmc.github.io/highraven/) gives a short tour.
 
 ## What it does
 
 - **Shows what depends on you.** A session that asks a question, waits for an approval or failed stands out from the others.
+- **Says how long it still takes.** A session at work shows [an estimate of the time left](#how-long-it-still-takes), its CI included.
 - **Notifies you when it matters,** [by rules of its own](#notifications-that-matter): on the computer that you are using, or on your phone through its app or [ntfy](docs/collector.md#ntfy).
 - **Follows pull requests and checks.** With a read-only token for GitHub or GitLab, each session shows its pull requests, their reviews and their CI.
 - **Keeps the story of each session:** its summaries, its task list, its timeline, the tokens it used, and the hours it worked.
@@ -22,6 +25,27 @@ The [website](https://rrgmc.github.io/highraven/) gives a short tour.
 - **Fits the way you work.** Dashboards are made of panels that you arrange, with filters, groups and categories of your own.
 - **Is light, and native everywhere.** Every app is native code for its system, also on [Android and iOS](#light-and-native), and needs little memory and almost no processor time.
 - **Stays on your computers.** There is no account and no cloud service. Prompts, replies, transcripts and tool output never leave the computer where the session runs. [What does](docs/design.md#security-and-privacy) goes to your own collector: titles, states, short summaries, the questions that sessions ask, and the like.
+
+## How long it still takes
+
+Waiting is easier when you know for how long. High Raven shows the time left in the row of each session, wherever it has something to go by, and the way it is written says what kind of estimate it is:
+
+| In the row | What it means | Where it comes from |
+|---|---|---|
+| `~45 min` | The work takes about that long | The session itself, when you ask it with [`/highraven-progress`](docs/install.md#the-hooks) |
+| `~20–60 min` | The list of tasks may end within that range | How long your earlier lists took, once about 15 are finished |
+| `>28 min` | CI needs at least that long, and more work can follow | Earlier runs of the same repository, with the jobs that have not started yet |
+| `queue 2, ~8 min` | The pull request is second in the merge queue | GitHub's own estimate, or how long the last ones took on GitLab |
+| `∞ + 45 min` | The work that is left, after a wait that nobody knows the end of, such as a review | The session itself |
+| `+5 min` | It should have been done 5 minutes ago | Any time left of a session or its CI that has run out |
+
+- **The time of the work goes down while the session works,** and stands still while it waits for you, as the work that is left stays as much.
+- **The order "Finishes soonest"** puts the session that is done first at the top of a list.
+- **It is the same on your phone,** in the apps for Android and iOS.
+
+The ranges and the times of CI need no report from the session, so they cost no tokens. Those of CI and of a merge queue need [a token](docs/install.md#pull-requests-and-checks) for GitHub or GitLab. For what the reports of a session cost, see [Token use](#token-use).
+
+All of these are estimates, and some are wrong. Tried on 12 days of one user's lists, the real end was within the range half of the time. The documents say how [the ranges](docs/collector.md#when-a-list-of-tasks-may-end) and [the times of CI](docs/collector.md#the-time-left-of-a-run) are worked out.
 
 ## Notifications that matter
 
