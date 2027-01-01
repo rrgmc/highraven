@@ -9,16 +9,27 @@
 #include "collector/Collector.h"
 #include "collector/Machines.h"
 #include "collector/PairingDesk.h"
-#include "dialogs/AppStyle.h"
+#include "dashboard/DashboardDialog.h"
+#include "dashboard/DashboardDisplay.h"
+#include "dashboard/DashboardPage.h"
+#include "dashboard/DashboardStore.h"
+#include "dashboard/PanelTypeList.h"
+#include "dashboard/layout/CellFrame.h"
+#include "dashboard/layout/DragMime.h"
+#include "dashboard/layout/LayoutView.h"
+#include "dashboard/layout/LockState.h"
+#include "dashboard/layout/Presets.h"
+#include "dashboard/panels/PanelRegistry.h"
 #include "dialogs/CategoriesDialog.h"
 #include "dialogs/CollectorsDialog.h"
 #include "dialogs/ConnectDialog.h"
 #include "dialogs/ForgeTokenDialog.h"
 #include "dialogs/ForgeTokensDialog.h"
-#include "dialogs/FrameColor.h"
 #include "dialogs/MachinesDialog.h"
 #include "dialogs/PairMachineDialog.h"
 #include "dialogs/SettingsPage.h"
+#include "look/AppStyle.h"
+#include "look/FrameColor.h"
 #include "notices/Notices.h"
 #include "paired/CollectorPairer.h"
 #include "paired/CollectorWatch.h"
@@ -48,19 +59,9 @@
 #include "ui/SettingsDialog.h"
 #include "ui/UpdateNotifier.h"
 #include "ui/WindowColor.h"
-#include "ui/dashboard/DashboardDialog.h"
 #include "ui/dashboard/DashboardFilterDialog.h"
-#include "ui/dashboard/DashboardPage.h"
-#include "ui/dashboard/DashboardStore.h"
 #include "ui/dashboard/DashboardsDialog.h"
 #include "ui/dashboard/DetachedWindow.h"
-#include "ui/dashboard/PanelTypeList.h"
-#include "ui/layout/CellFrame.h"
-#include "ui/layout/DragMime.h"
-#include "ui/layout/LayoutView.h"
-#include "ui/layout/LockState.h"
-#include "ui/layout/Presets.h"
-#include "ui/panels/PanelRegistry.h"
 #include "ui/panels/SessionDetailsPanel.h"
 #include "ui/panels/SessionListPanel.h"
 #include "ui/rows/FieldPills.h"
@@ -473,12 +474,12 @@ struct Pictures {
             take(*popup, "add-panel");
             popup->close();
         }
-        panels.data.setHidesTitleBars(true);
+        window.display().setHidesTitleBars(true);
         take(window, "editing-title-bars");
-        panels.data.setShowsHiddenTitleBars(false);
+        window.display().setShowsHiddenTitleBars(false);
         take(window, "editing-title-bars-hidden");
-        panels.data.setShowsHiddenTitleBars(true);
-        panels.data.setHidesTitleBars(false);
+        window.display().setShowsHiddenTitleBars(true);
+        window.display().setHidesTitleBars(false);
         window.locks().setUnlocked(first, false);
 
         page(window)->toggleMaximized(page(window)->view()->cellAt({0}));
@@ -1045,7 +1046,7 @@ struct Pictures {
         wait([&] { return panels.data.sessions().size() == 5; });
         for (const SessionPointer &known : panels.data.sessions().values())
             panels.data.put(samples::withForge(known->session, now));
-        list->showSession("claude:few-taxes");
+        list->showItem("claude:few-taxes");
         auto *timeline = window.findChild<RowListView *>("timeline");
         wait([&] { return timeline && timeline->model()->rowCount() > 0; });
         // They show for a moment after a change of the size.
@@ -1249,7 +1250,7 @@ struct Pictures {
             auto *frame = new CellFrame(&cells);
             PanelWidget *counts = type.createWidget(frame);
             counts->setSettings({{"group", QJsonArray{"project"}}, {"centered", true}});
-            frame->setType(type.id(), type.name(), type.icon());
+            frame->setType(type.name(), type.icon(), type.hue());
             frame->setTitle(QString::fromLatin1(name), true);
             frame->setBody(counts);
             frame->setHeaderWidget(counts->headerWidget());
@@ -1445,7 +1446,7 @@ struct Pictures {
                             {"group_colouring", "one"},
                             {"group_colour", "#8b5cf6"}});
         testing::useLook(panels.data, {});
-        panel->showSession("claude:checkout");
+        panel->showItem("claude:checkout");
         take(window, "sessions-one-color");
         detailsPanel(window);
         testing::useLook(panels.data, {});
@@ -1467,7 +1468,7 @@ struct Pictures {
                             {"group_icons", true},
                             {"order", "title"},
                             {"pinned", QJsonArray{"project=example%2Fsite"}}});
-        panel->showSession("claude:checkout");
+        panel->showItem("claude:checkout");
         take(window, "sessions-columns");
         testing::useLook(panels.data, {});
         panel->setSettings({{"group", QJsonArray{"status"}},
@@ -1503,7 +1504,7 @@ struct Pictures {
                             {"group_icons", true},
                             {"order", "title"},
                             {"pinned", QJsonArray{"project=example%2Fsite"}}});
-        panel->showSession("claude:checkout");
+        panel->showItem("claude:checkout");
         take(window, "sessions-tabs");
         panel->setSettings({{"group", QJsonArray{"category", "project"}},
                             {"group_view", "tabs"},

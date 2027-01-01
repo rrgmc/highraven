@@ -1,8 +1,10 @@
+#include "../dashboard/FakePanels.h"
 #include "../notices/FakeNotifier.h"
 #include "../platform_gui/FakeHotkey.h"
 #include "../tray/FakeTrayPlace.h"
-#include "FakePanels.h"
 #include "RealPanels.h"
+#include "dashboard/DashboardStore.h"
+#include "dashboard/panels/PanelRegistry.h"
 #include "notices/Notices.h"
 #include "paired/CollectorWatch.h"
 #include "platform/channel/ProgramChannel.h"
@@ -14,9 +16,7 @@
 #include "ui/MainWindow.h"
 #include "ui/SettingsDialog.h"
 #include "ui/UiSettings.h"
-#include "ui/dashboard/DashboardStore.h"
 #include "ui/dashboard/DetachedWindow.h"
-#include "ui/panels/PanelRegistry.h"
 
 #include <QAction>
 #include <QCheckBox>

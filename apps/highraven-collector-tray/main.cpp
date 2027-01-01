@@ -1,4 +1,4 @@
-#include "dialogs/AppStyle.h"
+#include "look/AppStyle.h"
 #include "platform/channel/SharedIcon.h"
 #include "platform/channel/TakeOver.h"
 #include "platform/core/Console.h"

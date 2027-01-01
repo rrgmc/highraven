@@ -1,7 +1,7 @@
 #include "ui/Banner.h"
 
-#include "dialogs/Colors.h"
-#include "dialogs/PlainText.h"
+#include "look/Colors.h"
+#include "look/PlainText.h"
 #include "ui/style/Icons.h"
 
 #include <QHBoxLayout>

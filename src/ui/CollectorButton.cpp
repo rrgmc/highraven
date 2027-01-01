@@ -1,7 +1,7 @@
 #include "ui/CollectorButton.h"
 
 #include "dialogs/DialogParts.h"
-#include "dialogs/PlainText.h"
+#include "look/PlainText.h"
 #include "ui/CollectorCommands.h"
 #include "ui/data/CollectorChoice.h"
 #include "ui/data/CollectorData.h"

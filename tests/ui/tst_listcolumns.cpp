@@ -223,7 +223,7 @@ private slots:
         actionOf(menu, "Collapse All Groups")->trigger();
         QCOMPARE(shown(), (QList<QStringList>{{"shop"}, {"site"}}));
         // A notification opens the one that it needs.
-        sessions()->showSession(three->key());
+        sessions()->showItem(three->key());
         QCOMPARE(shown(), (QList<QStringList>{{"shop"}, {"site", "Third"}}));
         QCOMPARE(selected(), QStringList{"Third"});
     }
@@ -236,7 +236,7 @@ private slots:
         for (const SessionColumnView *view : columns()->columns())
             QCOMPARE(view->width(), SessionColumns::kLeastWidth);
         QVERIFY(!isInSight("Session 5"));
-        sessions()->showSession("claude:p5");
+        sessions()->showItem("claude:p5");
         QVERIFY(isInSight("Session 5"));
         QVERIFY(column("Session 5")->hasFocus());
         QCOMPARE(sessions()->selectedSession(), QStringLiteral("claude:p5"));
@@ -270,7 +270,7 @@ private slots:
         begin({{"order", "title"}, {"needs_input_first", false}});
         SessionColumnView *shop = column("First");
         const int heading = shop->headingHeight();
-        sessions()->showSession("claude:s29");
+        sessions()->showItem("claude:s29");
         QScrollBar *bar = shop->verticalScrollBar();
         QVERIFY(bar->value() > 0);
         QCOMPARE(column("Third")->verticalScrollBar()->value(), 0);

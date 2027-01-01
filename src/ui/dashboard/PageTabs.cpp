@@ -1,6 +1,6 @@
 #include "ui/dashboard/PageTabs.h"
 
-#include "ui/dashboard/DashboardTabBar.h"
+#include "dashboard/DashboardTabBar.h"
 
 #include <QMenu>
 #include <QStackedWidget>

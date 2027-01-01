@@ -1,5 +1,6 @@
 #include "ui/WindowMenu.h"
 
+#include "look/MacLook.h"
 #include "platform/gui/Desktop.h"
 
 #include <QAction>

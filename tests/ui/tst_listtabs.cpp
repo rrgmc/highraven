@@ -201,7 +201,7 @@ private slots:
     {
         begin();
         QSignalSpy saved(panel.get(), &PanelWidget::settingsChanged);
-        sessions()->showSession(three->key());
+        sessions()->showItem(three->key());
         QCOMPARE(shown(), QStringList{"Third"});
         QCOMPARE(selected(), QStringList{"Third"});
         QVERIFY(front()->hasFocus());
@@ -262,7 +262,7 @@ private slots:
         QCOMPARE(tabs().size(), 14);
         QTRY_VERIFY(all->isVisible());
         QTRY_COMPARE(bar()->width() + all->width(), columns()->width());
-        sessions()->showSession("claude:p9");
+        sessions()->showItem("claude:p9");
         const QRect tab = bar()->tabRect(bar()->currentIndex());
         QVERIFY(tab.left() >= 0 && tab.right() < bar()->width());
     }

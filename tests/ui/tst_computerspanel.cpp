@@ -1,11 +1,11 @@
 // The panel with the computers, over a board in memory.
 #include "InMemoryPanels.h"
+#include "look/MessageView.h"
 #include "support/VirtualTime.h"
 #include "ui/data/ComputersModel.h"
 #include "ui/panels/ComputersPanel.h"
 #include "ui/rows/ComputersDelegate.h"
 #include "ui/sessions/ValueChip.h"
-#include "ui/style/MessageView.h"
 
 #include <QAccessible>
 #include <QCheckBox>

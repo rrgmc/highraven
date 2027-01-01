@@ -14,6 +14,7 @@ namespace highraven
 
 class Autostart;
 class CollectorData;
+class DashboardDisplay;
 class DashboardStore;
 class GlobalHotkey;
 class LockState;
@@ -58,6 +59,7 @@ public:
 
     DashboardStore &store() const;
     LockState &locks() const;
+    DashboardDisplay &display() const;
     // The tabs after those of the dashboards.
     PageTabs &pageTabs() const;
     // Quit and About, for the menu bar that the other windows have on macOS.

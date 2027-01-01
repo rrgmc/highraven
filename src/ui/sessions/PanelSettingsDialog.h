@@ -1,7 +1,7 @@
 #pragma once
 
+#include "dashboard/panels/PanelLook.h"
 #include "ui/data/PanelSettings.h"
-#include "ui/panels/PanelLook.h"
 #include "ui/sessions/FilterAround.h"
 #include "ui/sessions/FilterForm.h"
 

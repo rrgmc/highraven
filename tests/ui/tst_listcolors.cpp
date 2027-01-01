@@ -1,6 +1,6 @@
 // The backgrounds of the rows of the session list, and the dots of what is at work.
 #include "InMemorySessionPanelFixture.h"
-#include "dialogs/Colors.h"
+#include "look/Colors.h"
 #include "support/VirtualTime.h"
 #include "ui/SettingsDialog.h"
 #include "ui/rows/BusyMotion.h"

@@ -1,14 +1,14 @@
 // A click on a notification: to the session's row in a list of the dashboards in sight, and to its
 // details window when none of them has it.
 #include "InMemoryPanels.h"
+#include "dashboard/DashboardPage.h"
+#include "dashboard/DashboardStore.h"
+#include "dashboard/layout/LayoutView.h"
 #include "samples/SampleSessions.h"
 #include "ui/MainWindow.h"
-#include "ui/dashboard/DashboardPage.h"
-#include "ui/dashboard/DashboardStore.h"
 #include "ui/dashboard/DetachedWindow.h"
 #include "ui/data/ActivityModel.h"
 #include "ui/data/SessionListModel.h"
-#include "ui/layout/LayoutView.h"
 #include "ui/sessions/SessionDetails.h"
 
 #include <QJsonArray>

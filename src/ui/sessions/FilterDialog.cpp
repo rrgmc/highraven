@@ -1,6 +1,6 @@
 #include "ui/sessions/FilterDialog.h"
 
-#include "dialogs/Card.h"
+#include "look/Card.h"
 #include "ui/sessions/FilterForm.h"
 
 #include <QDialogButtonBox>

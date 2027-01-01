@@ -1,7 +1,8 @@
 #include "ui/sessions/SessionView.h"
 
-#include "dialogs/Card.h"
-#include "dialogs/PlainText.h"
+#include "look/Card.h"
+#include "look/MessageView.h"
+#include "look/PlainText.h"
 #include "protocol/NoticeText.h"
 #include "ui/data/Subagents.h"
 #include "ui/data/Texts.h"
@@ -14,7 +15,6 @@
 #include "ui/sessions/SessionCommands.h"
 #include "ui/style/CommandButton.h"
 #include "ui/style/Icons.h"
-#include "ui/style/MessageView.h"
 #include "ui/style/NoteBar.h"
 
 #include <QAction>

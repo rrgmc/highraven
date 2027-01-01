@@ -15,6 +15,8 @@ add_subdirectory(platform/channel) # Core, Network
 add_subdirectory(platform/notify)  # Core, and DBus on Linux
 add_subdirectory(platform/terminal) # Core
 add_subdirectory(notices)       # Core, Network
+add_subdirectory(look)          # Widgets
+add_subdirectory(dashboard)     # Widgets
 add_subdirectory(platform/gui)  # Widgets
 add_subdirectory(dialogs)       # Widgets
 add_subdirectory(watcher)      # Core, Network

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ui/style/PopupFrame.h"
+#include "look/PopupFrame.h"
 
 #include <QSize>
 

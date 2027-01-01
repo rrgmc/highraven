@@ -1,6 +1,6 @@
 #include "ui/dashboard/DashboardFilterDialog.h"
 
-#include "ui/dashboard/DashboardStore.h"
+#include "dashboard/DashboardStore.h"
 #include "ui/data/PanelSettings.h"
 
 namespace highraven

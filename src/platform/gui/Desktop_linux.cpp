@@ -57,11 +57,6 @@ void whenReopened(std::function<void()> /*show*/) {}
 // The window manager draws it.
 void setTitleBarColor(QWidget * /*window*/, const QColor & /*color*/, const QColor & /*text*/) {}
 
-bool macLook()
-{
-    return false;
-}
-
 void zoom(QWidget * /*window*/) {}
 
 void bringAllToFront() {}

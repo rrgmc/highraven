@@ -244,7 +244,7 @@ Both may decide that the same session needs me.
 
 - The window is a **row of tabs**, one per dashboard, right over the current dashboard and under the [toolbar](#the-toolbar). There is no tree on the left.
 - The tab row works as Mirante's does: `+` makes an empty dashboard with editing on; tabs are dragged to reorder; a dashboard can have a color, shown as a dot on its tab. Closing a tab asks first, since its button is easily hit by accident. The question has a box **Do not ask again**, and **File > Settings…** turns it on again. Closing a tab does not delete the dashboard: the dashboard list at the end of the row opens it again, and is the only place that deletes one.
-- **Tabs that do not all fit** have arrows, and beside them a button that lists all of them, with the current one ticked. The mouse wheel and a touchpad scroll them, a tab for each notch, and never change the current one: left to itself Qt changes it, or on macOS does nothing. The tabs inside a dashboard and those of the settings windows do the same (`TabWheel` and `TabList` in `src/dialogs`).
+- **Tabs that do not all fit** have arrows, and beside them a button that lists all of them, with the current one ticked. The mouse wheel and a touchpad scroll them, a tab for each notch, and never change the current one: left to itself Qt changes it, or on macOS does nothing. The tabs inside a dashboard and those of the settings windows do the same (`TabWheel` and `TabList` in `src/look`).
 - "Detach into Window" moves a dashboard to a window of its own, and closing that window puts it back. Closing the main window ends the program, unless it [hides to the tray](#hiding-to-the-tray); the dashboards that were detached then are detached again at the next start.
 - **The bell,** at the end of the row beside the collector's button, opens the last notifications in a list under it: the [Notifications panel](#panel-types) with no filter, for a look without giving it a place. One click on a line goes to the session, [as a click on a notification does](#a-click-on-a-notification), and closes the list. It asks the collector for nothing while it is closed.
 - The first start makes one dashboard: sessions on the left, and [Session details](#the-details-in-a-panel), Activity and Hours as tabs on the right, with the details in front. Notifications are a click away under the bell, so it gives them no panel. "New Standard Dashboard", in the Dashboard menu and in the menu of the tab row, makes another one like it, locked as that one is.
@@ -275,7 +275,7 @@ Over the tabs, every window has a row for the whole program: **Pause Updates** (
 - **It paints** the title bar, the menu bar on Windows and Linux, the toolbar, the row of the dashboards' tabs, and the gaps between the panels with the tabs of their groups. The panels and the dialogs keep the system's colors, except a panel whose [background](#panel-settings) is **Window**.
 - **The title bar** takes it on macOS and Windows 11. On Windows 10 and Linux it stays as the system draws it.
 - **What is on the color** is black or white, whichever has more contrast. An icon with a color of its own keeps it while it can be told apart. The search field has a shade of the color.
-- **`WindowColor`** paints the windows, and `framecolor` in `src/dialogs` has the rules. A widget that is marked there, and what is in it, is drawn for the color by `AppStyle`.
+- **`WindowColor`** paints the windows, and `framecolor` in `src/look` has the rules. A widget that is marked there, and what is in it, is drawn for the color by `AppStyle`.
 
 ### Quick filters
 
@@ -503,7 +503,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - **A new session list leaves out ended sessions,** also that of the first dashboard. This is a choice of its filter, so its Status tab is marked, and **Clear Filter** brings them back (`SessionListSettings::ofNewList`).
 - **"Hidden" is among the statuses** of a session list, and left out at first. One click shows [hidden sessions](#hiding-a-session) with the others, the next only them and those with the other statuses that are asked for. The collector has no such status: a hidden session keeps the one it has, and the settings have it apart from the filter (`archived`, `archived_only`).
 - **Ended sessions have no switch:** "Ended" among the statuses, left out, hides them. A panel saved with the old switch off is read as one with that filter.
-- **The tabs are made of cards** (`src/dialogs/Card.h`), as the details window is.
+- **The tabs are made of cards** (`src/look/Card.h`), as the details window is.
 
 ### Panel types
 
@@ -655,7 +655,7 @@ This is the line with the [layout](#session-layouts) Full, which has every part.
 - **The pills are at the left,** after the status, and start at one place in all rows ([the choices](#the-choices)).
 - **In a layout with the pills at the right,** they are in columns before the numbers, one for each field that a session of the list has, as wide as its widest pill, so that a machine or an account is found by looking down the list. A field that a session has nothing for leaves its place empty. The status and the title keep room for about 40 letters before them. What says how the session is doing (the badges, the category, the pull requests) stays beside the title.
 - **I can give a pill another icon, and a short text or none** ([pills.md](pills.md)), with **Customize Pills…** in the toolbar, the **View** menu, and the menu of a session or of a group. It counts on every computer.
-- **The agent's pill** has its name, since an icon alone did not tell one agent from another, and its version in the tooltip. The icon is a small drawing of our own, never its maker's logo. An agent that we have no drawing for gets a robot. The icons are in `src/ui/style/Icons.cpp`.
+- **The agent's pill** has its name, since an icon alone did not tell one agent from another, and its version in the tooltip. The icon is a small drawing of our own, never its maker's logo. An agent that we have no drawing for gets a robot. The icons are in `src/ui/style/Icons.cpp`, and those that a dashboard needs in `src/look/LineIcons.cpp`.
 - **A guessed wait** ([protocol.md](protocol.md#guessed-waits)) reads "May need you", in a broken outline instead of a solid badge, with a paler edge and no amber background. Filters, groups, counts and the order treat it as one that needs input, except that "needs input first" puts it after the certain ones. The state's tooltip says what the guess is made from.
 - **What an agent cannot report** is a dash in its column, with the reason in the tooltip, such as "No context window from Antigravity". An empty place means that there is no number yet.
 - **Each line under the title starts with an icon** that says what it is about: a "?" in a circle for a question, a list with a tick for the step, a paragraph for the summary, a branch for a repository, and two lines that join into an arrow for [the summary of the pull requests](#the-choices). They are faint, but for the question's, and stand in one column. The line of a narrow panel with the pills and the numbers has none of its own.
@@ -1061,6 +1061,21 @@ The tabs and the web folders follow [Mirante Pages](https://github.com/rrgmc/mir
 - **Archived sessions** are in the copy only while a panel shows them. The details window asks the collector for a session that the copy does not have.
 - **Which collector** comes through `CollectorChoice` (in `src/ui/data`): `PairedChoice` gives the paired ones. With none, the panels offer **Connect to a collector…**. The button in the window has the choice, the list with its order and addresses, the machines, the tokens for GitHub and GitLab, and on the collector's own computer **Pair a machine…**. The dialogs are in `src/dialogs`, which the tray menus use too.
 
+### The dashboards as a library
+
+The layout, its editor, the interface of a panel and the files know nothing of sessions, so another app could use them ([M28](milestones.md#m28-the-dashboard-as-a-library)).
+
+- **`highraven_look`** (`src/look`) has the style, the general widgets and the icons of a dashboard. It needs only Qt.
+- **`highraven_dashboard`** (`src/dashboard`) has the dashboards. It needs only Qt and the look. `tests/links` checks what both link and include.
+- **The app owns the rest:** its `main`, its windows, its data and its settings. It gives the library:
+  - its panel types, in a `PanelRegistry`;
+  - its `DashboardRules`, which convert what an earlier version saved, and change the IDs of other panels in a copy. High Raven's are `SessionDashboardRules`;
+  - the folder of the files, and the function that makes it. So the app decides who can read it;
+  - a `DashboardDisplay`, with the filter around all panels and the switches for title bars;
+  - the text of the command that shows a count on a tab, as only the app knows what its lists hold;
+  - the commands for a dashboard. The menu of a tab offers only those that the app has connected.
+- **`examples/dashboard`** is a small app that does all this, with two panels: a note, and a list with a count. Start there to learn how the library is used. It is built with the tests and is in no package.
+
 ### Storage
 
 Each dashboard is a JSON file in the app's own folder, `ui/dashboards/<id>.json`: ID, name, color, order, filter and layout. Open tabs, detached dashboards, window positions (one set per monitor setup) and the current dashboard are kept apart from it, in `ui/state.json`, so an exported dashboard is only the dashboard, and the [session layouts](#session-layouts) that its lists use. Importing gives it new IDs. Panel settings that are not saved are in neither file, nor in an export. Keys that a version does not know are written back, and a file that it cannot read is left alone and mentioned in the window.
@@ -1099,9 +1114,11 @@ Each dashboard is a JSON file in the app's own folder, `ui/dashboards/<id>.json`
 
 ### Settings of earlier versions
 
-A file that an earlier version saved is read as what it meant then. It is converted as it is read, and written in the new form with the next change. This holds for the dashboards, also imported ones, for the numbers on the Dock icon, for the session layouts, and for the views and layouts of the phone apps.
+What an earlier version saved is read as what it meant then. It is converted as it is read, and written in the new form with the next change. This holds for the numbers on the Dock icon, for the session layouts, and for the views and layouts of the phone apps.
 
-**One status, after version 1.14.** Until then a filter had the agent's `state` beside the `status`, and a list could be grouped by either (`OldSettings` in each app, with the cases of `tests/cases/old_settings.json`).
+**Dashboards of version 1.15 or earlier are no longer converted,** also imported ones, since the version after 1.19.0. The user decided this on 2026-12-31, as nobody has old ones. The place for conversions stays: `SessionDashboardRules::convert()`, through which every dashboard goes that is loaded or imported, has nothing to do at present. A later change that saved dashboards do not fit converts them there, as the rule on migrations in `AGENTS.md` says. A dashboard with old keys opens, and the keys stay in its file, but they do nothing. So a filter or a group by the `state` (up to version 1.14) no longer applies, and a filter with nothing else lets every session in. The details beside a list (up to version 1.15) do not show. Versions 1.16 to 1.19 convert both, and save the new form with the next change of that dashboard.
+
+**One status, after version 1.14.** Until then a filter had the agent's `state` beside the `status`, and a list could be grouped by either (`OldSettings` in each app, with the cases of `tests/cases/old_settings.json`). The desktop converts only the filters of the numbers on the Dock icon and the session layouts.
 
 | `state` | `status` |
 |---|---|
@@ -1114,10 +1131,8 @@ A file that an earlier version saved is read as what it meant then. It is conver
 - **A status beside the state stays,** and the state goes. It may have been chosen with a version that no longer read the state.
 - **A status that is gone,** such as `pr_blocked`, has no new one. Where the status names only such ones, the state takes its place. Without a state it stays as it is, and the filter lets nothing in, rather than everything.
 - **The left number on the Dock icon** gets its new standard filter when it had the old one.
-- **Groups by the state** are by the status.
+- **Groups by the state** of a view are by the status, on the phones.
 - **A session layout** chose a symbol or a label for each of the two. On the desktop, two alike become that one, and two that differ become `symbol_and_label`. The phones do not offer that, so there it is a label unless both were symbols. The title could be on a line of its own with the state before it (`below_with_state`). It is now on a line of its own. Where the status is only a label or only a circle, and no pills are at the left, it is beside the status, as the line above it would be empty at the left.
-
-**The details beside a list, after version 1.15.** A session list could show the details at its right, inside of its panel (`details_beside`), with a share of its width (`details_share`). A dashboard with such a list now has a panel **Session details** at the right of it, as wide as they were, which goes by that list. It gets none where a panel of the dashboard shows what is selected in the list already.
 
 **The text of the progress, after version 1.14.** `numbers` had no text until `progress_without_text` came. A layout on the desktop with the first and without the second reads as without text, so it looks as before.
 
@@ -1131,7 +1146,7 @@ A file that an earlier version saved is read as what it meant then. It is conver
 
 ### What is copied from Mirante
 
-The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under the MIT license. Each copied file starts with a comment naming its source.
+The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under the MIT license. Each copied file starts with a comment naming its source. The layout, its editor and the tab row are here in `src/dashboard`.
 
 | Mirante | Here |
 |---|---|
@@ -1140,7 +1155,7 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 | `src/layout/LayoutEditor.*`, `DragMime.*` | adapted: they edit through Mirante's model and item types |
 | `src/layout/CellFrame.*`, `HeaderPill.*` | adapted: the header shows the panel type, or the panel's name in its place with the same icon and color, counts and the menu, and the panel's color tints the header and the border |
 | `src/layout/CellFactory.h` | copied; the app's factory makes panels from the registry |
-| `src/ui/AppStyle.*` (here in `src/dialogs`, as the collector app has it too), `RootTabBar.*`, `RootDashboardsDialog.*`, `DetachedWindow.*`, `ColourChooser.*` | adapted, for the same look and the same tab row |
+| `src/ui/AppStyle.*` (here in `src/look`, as the collector app has it too), `RootTabBar.*`, `RootDashboardsDialog.*`, `DetachedWindow.*`, `ColourChooser.*` | adapted, for the same look and the same tab row |
 | their tests in `tests/core/` and `tests/layout/` | copied with them, and passing before the first panel is written |
 | `TaskCell`, task dashboards, the preview slot, workspace sync, modules | left out |
 | web views | left out; [the pages of sessions](#the-page-in-a-tab) follow Mirante Pages |

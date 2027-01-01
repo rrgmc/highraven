@@ -1,6 +1,6 @@
 #include "ui/rows/SessionDelegate.h"
 
-#include "dialogs/Colors.h"
+#include "look/Colors.h"
 #include "ui/data/NoticeMarks.h"
 #include "ui/data/Texts.h"
 #include "ui/rows/BusyMotion.h"

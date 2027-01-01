@@ -1,7 +1,7 @@
 #include "dialogs/CategoryDialog.h"
 
-#include "dialogs/ColorChooser.h"
 #include "dialogs/DialogParts.h"
+#include "look/ColorChooser.h"
 #include "protocol/Category.h"
 
 #include <QDialogButtonBox>

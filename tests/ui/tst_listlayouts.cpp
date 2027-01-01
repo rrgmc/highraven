@@ -1,8 +1,10 @@
 // The layouts of the session lists in dashboards that are exported and imported.
+#include "dashboard/DashboardStore.h"
+#include "platform/core/PrivateFiles.h"
 #include "support/Wait.h"
 #include "ui/dashboard/DashboardFiles.h"
-#include "ui/dashboard/DashboardStore.h"
 #include "ui/dashboard/ListLayouts.h"
+#include "ui/dashboard/SessionDashboardRules.h"
 
 #include <QFile>
 #include <QJsonArray>
@@ -56,7 +58,8 @@ private slots:
     void init()
     {
         folder = std::make_unique<QTemporaryDir>();
-        store = std::make_unique<DashboardStore>(folder->filePath("dashboards"));
+        store = std::make_unique<DashboardStore>(folder->filePath("dashboards"),
+                                                 sessionDashboardRules(), ensurePrivateFolder);
         store->load();
         layouts = std::make_unique<SessionLayouts>();
         QVERIFY(layouts->load(folder->filePath("layouts.json")).isEmpty());

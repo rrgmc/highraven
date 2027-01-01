@@ -2,7 +2,7 @@
 // adapted. Copyright (c) 2026 Rangel Reale, MIT license: licenses/mirante-core.txt
 #pragma once
 
-#include "ui/dashboard/DashboardPage.h"
+#include "dashboard/DashboardPage.h"
 
 #include <QMainWindow>
 
@@ -12,6 +12,7 @@ namespace highraven
 {
 
 class AppToolBar;
+class CollectorData;
 class DashboardActions;
 
 // A dashboard in a window of its own. Closing it, or "Put Back", puts the dashboard back in the
@@ -21,9 +22,10 @@ class DetachedWindow : public QMainWindow
     Q_OBJECT
 
 public:
-    // Takes the page. `quit` and `about` are the main window's, for the menu.
-    DetachedWindow(const DashboardServices &services, DashboardPage *page, QAction *quit,
-                   QAction *about);
+    // Takes the page. `data` is null without a collector. `quit` and `about` are the main window's,
+    // for the menu.
+    DetachedWindow(const DashboardServices &services, CollectorData *data, DashboardPage *page,
+                   QAction *quit, QAction *about);
 
     QString dashboard() const { return m_dashboard; }
     DashboardPage *page() const { return m_page; }
