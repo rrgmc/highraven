@@ -16,6 +16,18 @@ using namespace Qt::StringLiterals;
 namespace
 {
 
+// How long the jobs of a commit took, once all of them passed.
+QString checkRuns()
+{
+    return u"CREATE TABLE check_runs ("
+           "    repo    TEXT NOT NULL,"
+           "    sha     TEXT NOT NULL,"
+           "    at      TEXT NOT NULL,"
+           "    payload TEXT NOT NULL,"
+           "    PRIMARY KEY (repo, sha)"
+           ")"_s;
+}
+
 // Times are texts of a fixed width in UTC (timeToText), so they compare as they are.
 const QStringList &statements()
 {
@@ -137,6 +149,7 @@ const QStringList &statements()
         "    at      TEXT NOT NULL,"
         "    PRIMARY KEY (repo, name)"
         ")"_s,
+        checkRuns(),
         u"CREATE TABLE forge_repos ("
         "    repo           TEXT PRIMARY KEY,"
         "    default_branch TEXT NOT NULL,"
@@ -265,6 +278,8 @@ QStringList stepsTo(int version)
                 u"ALTER TABLE sessions ADD COLUMN seen_changed INTEGER NOT NULL DEFAULT 0"_s,
                 u"ALTER TABLE sessions ADD COLUMN seen_unsent INTEGER NOT NULL DEFAULT 0"_s,
                 u"UPDATE sessions SET seen_until = NULL"_s};
+    case 22:
+        return {checkRuns()};
     default:
         return {};
     }

@@ -257,12 +257,15 @@ class SessionRowTest {
         val pull = PullStatus(state = "open", checks = Checks(running = 1, etaSeconds = 1700))
         val untimed = links.copy(progress = links.progress?.copy(etaSeconds = 0), forge = listOf(RepoStatus(pulls = listOf(pull))))
         has(said(untimed, withAccounts(SessionLook())), "13/20 · >28 min left · The pages about maps · 10 min")
-        // It stays until they end: in the last minute, and once they take longer than the last time.
+        // It stays until they end: in the last minute, and once they take longer than usual.
         fun with(checks: Checks) = untimed.copy(forge = listOf(RepoStatus(pulls = listOf(pull.copy(checks = checks)))))
         has(said(with(Checks(running = 1, etaSeconds = 30)), withAccounts(SessionLook())), "13/20 · <1 min left · The pages")
         val late = said(with(Checks(running = 1, isOverdue = true)), withAccounts(SessionLook()))
         has(late, "13/20 · overdue · The pages about maps · 10 min")
         hasNot(late, "overdue left")
+        // By how much, when the collector says it. TalkBack has it in full.
+        val later = said(with(Checks(running = 1, isOverdue = true, overdueSeconds = 240)), withAccounts(SessionLook()))
+        has(later, "13/20 · overdue by 4 min · The pages about maps · 10 min")
         for (id in listOf("claude:tests", "claude:colors", "claude:links")) {
             hasNot(said(id, SessionLook(progress = SessionLook.Progress.Hidden)), " done")
         }

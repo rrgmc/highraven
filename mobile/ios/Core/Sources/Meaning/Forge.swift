@@ -75,8 +75,10 @@ public struct Checks: Hashable, Sendable {
     public var failing: [Failing] = []
     /// From when they were polled. Nil when it is not known.
     public var etaSeconds: Int?
-    /// All that run took longer than the last time when they were polled.
+    /// They took longer than usual when they were polled.
     public var isOverdue = false
+    /// By how much then. 0 when it is not known.
+    public var overdueSeconds = 0
     /// Without the skipped ones, while some go on. None when they are too many for a bar.
     public var jobs: [Job] = []
     /// In place of `jobs` when they are too many: those of GitLab.
@@ -95,6 +97,7 @@ public struct Checks: Hashable, Sendable {
         failing = json.objects("failing").map { Failing(name: $0.text("name"), url: $0.text("url")) }
         etaSeconds = json.integerOrNil("eta_seconds") == nil ? nil : json.int("eta_seconds")
         isOverdue = json.flag("overdue")
+        overdueSeconds = json.count("overdue_seconds")
         jobs = json.objects("jobs").map(Job.init(json:))
         stages = json.objects("stages").map(Job.init(json:))
     }
@@ -125,6 +128,7 @@ public struct Checks: Hashable, Sendable {
             })
         if let etaSeconds { json["eta_seconds"] = .integer(etaSeconds) }
         json.say("overdue", isOverdue)
+        json.say("overdue_seconds", overdueSeconds)
         json.say("jobs", jobs.map(\.json))
         json.say("stages", stages.map(\.json))
         return json
@@ -147,6 +151,8 @@ public struct PullStatus: Hashable, Sendable {
     public var mergeable = ""
     /// Its place in the merge queue, or 0.
     public var mergeQueue = 0
+    /// Until it is merged, from `polledAt`. 0 when it is not known.
+    public var mergeQueueSeconds = 0
     /// The session has commits for it that the forge does not have, so all this is of an older one.
     public var isUnpushed = false
     /// "no_access"
@@ -172,6 +178,7 @@ public struct PullStatus: Hashable, Sendable {
         review = json.text("review")
         mergeable = json.text("mergeable")
         mergeQueue = json.count("merge_queue")
+        mergeQueueSeconds = json.count("merge_queue_seconds")
         isUnpushed = json.flag("unpushed")
         status = json.text("status")
         checks = json.checks()
@@ -194,6 +201,7 @@ public struct PullStatus: Hashable, Sendable {
         json.say("review", review)
         json.say("mergeable", mergeable)
         json.say("merge_queue", mergeQueue)
+        json.say("merge_queue_seconds", mergeQueueSeconds)
         json.say("unpushed", isUnpushed)
         json.say("status", status)
         json["checks"] = checks.map { .object($0.json) }

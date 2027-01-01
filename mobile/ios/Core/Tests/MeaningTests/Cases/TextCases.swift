@@ -30,6 +30,9 @@ import Testing
         "checks_left": Text("seconds") { Texts.checksLeft(seconds: $0.integer("seconds")) },
         "least_left": Text("seconds") { Texts.leastLeft(seconds: $0.integer("seconds")) },
         "wait_left": Text("seconds") { Texts.waitLeft(seconds: $0.integer("seconds")) },
+        "range_left": Text("least", "most") {
+            Texts.rangeLeft(least: $0.integer("least"), most: $0.integer("most"))
+        },
         "max_age": Text("seconds") { Texts.maxAge(.seconds($0.integer("seconds"))) },
         "clock": Text("time", "utc_offset") { Texts.clock($0.time("time"), in: zone($0.text("utc_offset"))) },
         "moment": Text("time", "now", "utc_offset") {

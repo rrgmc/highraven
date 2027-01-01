@@ -4,6 +4,24 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.21.0] - 2027-01-01
+
+### Added
+
+- A pull request in a merge queue shows how long it may still take: "queue 2, ~8 min". On GitHub it is GitHub's own estimate. For a merge train of GitLab it goes by how long the last ones took. "Finishes soonest" counts this time too.
+- A session that works on a list of tasks now shows in its row how long the rest may take, such as "~20–60 min", when its agent reported no time. It goes by how long your earlier lists took, and needs about 15 finished ones. The desktop, Android and iOS apps show it.
+- Once a time left has run out, the row says by how much, such as "+5 min", in a color of its own. The tooltip and the details have it in words: "Overdue by 5 min".
+
+### Changed
+
+- The time left of CI now counts the whole run, with the jobs that have not started yet. It goes by how long earlier runs of the same repository took, so a release no longer looks almost done while its later jobs still wait. The collector learns this from the next runs that pass.
+- A CI job that was never seen before no longer hides the time left of the others.
+- The order "Finishes soonest" now goes by the time left that the row shows, with overdue sessions first. Before, it only went by the pace of a list's finished steps, which was mostly far too short.
+
+### Fixed
+
+- A session with a list of tasks or a progress report now shows the time left of its CI also when that runs for a tag, such as a release, or for a branch without a pull request. Before, only open pull requests counted. The desktop, Android and iOS apps show it.
+
 ## [1.20.0] - 2027-01-01
 
 ### Changed

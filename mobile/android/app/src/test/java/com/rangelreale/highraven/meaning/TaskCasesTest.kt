@@ -2,6 +2,8 @@ package com.rangelreale.highraven.meaning
 
 import com.rangelreale.highraven.SharedCase
 import com.rangelreale.highraven.SharedCases
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import org.junit.Rule
@@ -23,7 +25,8 @@ class TaskCasesTest(private val case: SharedCase) {
                 put("completed", JsonPrimitive(session.tasks.completed))
                 put("current", JsonPrimitive(session.tasks.current?.text))
                 put("may_be_out_of_date", JsonPrimitive(session.tasksMayBeOutOfDate))
-                put("left_ms", JsonPrimitive(session.timeLeft(now)?.toMillis()))
+                val left = session.listLeft(now)
+                put("left", if (left == null) JsonNull else JsonArray(listOf(JsonPrimitive(left.least), JsonPrimitive(left.most))))
             },
         )
     }

@@ -284,7 +284,7 @@ data class TasksRest(
 ) {
     companion object {
         /** Longer than any rest, and short enough to reckon with in milliseconds. */
-        private const val MOST = 1_000_000_000L
+        internal const val MOST = 1_000_000_000L
 
         fun fromJson(json: JsonObject) = TasksRest(
             json.long("tasks_rest_seconds").coerceIn(0, MOST),
@@ -293,6 +293,29 @@ data class TasksRest(
         )
     }
 }
+
+/**
+ * How long a list of tasks may still take once the step in progress has taken [after], by the lists that are
+ * over: half of those took between [least] and [most] from then on. In seconds of work (docs/protocol.md,
+ * "When a list of tasks may end").
+ */
+data class TasksEstimate(val after: Long = 0, val least: Long = 0, val most: Long = 0) {
+    internal fun toJson() = buildJsonObject {
+        put("after", JsonPrimitive(after))
+        put("least", JsonPrimitive(least))
+        put("most", JsonPrimitive(most))
+    }
+
+    companion object {
+        fun fromJson(json: JsonObject) =
+            TasksEstimate(json.seconds("after"), json.seconds("least"), json.seconds("most"))
+
+        private fun JsonObject.seconds(key: String) = long(key).coerceIn(0, TasksRest.MOST)
+    }
+}
+
+/** How long a list of tasks may still take, in seconds. */
+data class ListLeft(val least: Long, val most: Long)
 
 /**
  * One session, as `GET /sessions` and the live stream give it. A text that is empty, a time that is
@@ -379,6 +402,8 @@ data class Session(
     val tasksSince: Instant? = null,
     /** What the pace of its steps leaves out. */
     val tasksRest: TasksRest = TasksRest(),
+    /** For the step in progress, the lowest [TasksEstimate.after] first. Empty while too few lists are over. */
+    val tasksEstimates: List<TasksEstimate> = emptyList(),
     /** When the context of its own agent was last compacted. */
     val compactedAt: Instant? = null,
     /** The oldest news of it that I have not seen. Null when there is none (docs/protocol.md, "Seen and unseen"). */
@@ -456,23 +481,18 @@ data class Session(
             compactedAt >= tasksConfirmedAt.orOldest()
 
     /**
-     * How long its list of tasks may still take, at the pace of the steps that it finished
-     * (docs/protocol.md, "When a list of tasks may end"). Null when it cannot tell.
+     * How long its list of tasks may still take, by the lists that are over (docs/protocol.md, "When a list of
+     * tasks may end"). Null while it rests, with too few lists to go by, or with a list that may be out of date.
      */
-    fun timeLeft(now: Instant): Duration? {
-        val done = tasks.completed
-        if (state == SessionState.Ended || tasksSince == null || done == 0 || tasks.areOver || tasksMayBeOutOfDate) {
-            return null
-        }
-        // Only the time that the session worked counts. The finished steps took it from the list's
-        // beginning to the start of the current one, or to the last change, when none goes on.
-        val current = tasks.current
-        val finished = current?.startedAt ?: tasksAt.orOldest()
-        val perStep = millisWorked(tasksSince, finished, tasksRest.done) / done
-        val toDo = tasks.count { it.status == TaskStatus.Pending } + if (current != null) 1 else 0
-        val until = tasksRest.since?.let { minOf(it, now) } ?: now
-        val sinceStart = current?.startedAt?.let { millisWorked(it, until, tasksRest.step) } ?: 0
-        return Duration.ofMillis((perStep * toDo - sinceStart).coerceAtLeast(0))
+    fun listLeft(now: Instant): ListLeft? {
+        val goesOn = state == SessionState.Working || state == SessionState.Background
+        if (!goesOn || tasksRest.since != null || tasks.areOver || tasksMayBeOutOfDate) return null
+        val begun = tasks.current?.startedAt ?: tasksAt.orOldest()
+        val worked = (Duration.between(begun, now).seconds - tasksRest.step).coerceAtLeast(0)
+        val latest = tasksEstimates.lastOrNull { it.after <= worked } ?: return null
+        val since = worked - latest.after
+        // Without any left, it takes longer than all that it could go by.
+        return ListLeft((latest.least - since).coerceAtLeast(0), latest.most - since).takeIf { it.most > 0 }
     }
 
     /**
@@ -552,6 +572,7 @@ data class Session(
         say("tasks_rest_seconds", tasksRest.done)
         say("step_rest_seconds", tasksRest.step)
         say("rest_since", tasksRest.since)
+        say("tasks_estimates", tasksEstimates.map { it.toJson() })
         say("compacted_at", compactedAt)
         say("unseen_since", unseenSince)
         say("seen_until", seenUntil)
@@ -626,6 +647,8 @@ data class Session(
                 tasksConfirmedAt = if (tasks.isEmpty()) null else json.time("tasks_confirmed_at"),
                 tasksSince = if (tasks.isEmpty()) null else json.time("tasks_since"),
                 tasksRest = if (tasks.isEmpty()) TasksRest() else TasksRest.fromJson(json),
+                tasksEstimates =
+                    if (tasks.isEmpty()) emptyList() else json.objects("tasks_estimates").map(TasksEstimate::fromJson),
                 compactedAt = json.time("compacted_at"),
                 unseenSince = json.time("unseen_since"),
                 seenUntil = json.time("seen_until"),
@@ -663,8 +686,3 @@ private const val MAX_WORD = 100
 private const val MAX_REASON = 40
 private const val MAX_REPO = 300
 private const val MAX_SHA = 64
-
-/** At least 0: another computer's clock can be ahead. */
-/** Between the two, without the seconds that it rested. */
-private fun millisWorked(from: Instant, to: Instant, rest: Long): Long =
-    (Duration.between(from, to).toMillis() - rest * 1000).coerceAtLeast(0)

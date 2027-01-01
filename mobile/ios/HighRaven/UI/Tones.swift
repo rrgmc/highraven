@@ -15,6 +15,8 @@ enum Tone: Hashable {
     case merged
     /// Waits for CI, and then goes on by itself.
     case waiting
+    /// A time left that is over. Not amber or red, as it neither waits for me nor failed.
+    case late
     case neutral
 
     /// Of a dot, a bar, an outline or an icon on the screen's own color.
@@ -43,6 +45,7 @@ enum Tone: Hashable {
     private static let busyShades = Shades((0x2563EB, 0x60A5FA), (0xDBEAFE, 0x1E3A8A), (0x1E40AF, 0xBFDBFE))
     private static let elsewhereShades = Shades((0x0F766E, 0x2DD4BF), (0xCCFBF1, 0x134E4A), (0x115E59, 0x99F6E4))
     private static let mergedShades = Shades((0x9333EA, 0xC084FC), (0xF3E8FF, 0x581C87), (0x6B21A8, 0xE9D5FF))
+    private static let lateShades = Shades((0xDB2777, 0xF472B6), (0xFCE7F3, 0x831843), (0x9D174D, 0xFBCFE8))
     private static let neutralShades = Shades((0x71717A, 0xA1A1AA), (0xE4E4E7, 0x3F3F46), (0x3F3F46, 0xE4E4E7))
 
     private var shades: Shades {
@@ -53,6 +56,7 @@ enum Tone: Hashable {
         case .busy: Self.busyShades
         case .elsewhere: Self.elsewhereShades
         case .merged, .waiting: Self.mergedShades
+        case .late: Self.lateShades
         case .neutral: Self.neutralShades
         }
     }

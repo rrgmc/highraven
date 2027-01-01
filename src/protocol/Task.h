@@ -37,6 +37,7 @@ QList<Task> tasksFromJson(const QJsonArray &json);
 // How many are done, and whether nothing is left to do: one that failed is not done, and is over.
 int completedTasks(const QList<Task> &tasks);
 bool isOver(const QList<Task> &tasks);
+int stepsLeft(const QList<Task> &tasks); // that are in progress, or wait for their turn
 // Whether a list that an agent sends begins anew, rather than going on with the one before: that
 // one was empty or over, or the new one has fewer steps done.
 bool beginsAnew(const QList<Task> &before, const QList<Task> &after);

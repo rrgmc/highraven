@@ -102,7 +102,8 @@ private:
     void noteTag(const ForgeWork &work, const ForgeResult &result, Time at,
                  ForgeTables &changed) const;
     void notePull(const QString &repo, const ForgePull &pull, Time at, ForgeTables &changed) const;
-    std::optional<Checks> summary(const QString &repo, const QList<ForgeCheck> &checks, Time at,
+    std::optional<Checks> summary(const QString &repo, const QString &sha,
+                                  const QList<ForgeCheck> &checks, Time at,
                                   ForgeTables &changed) const;
     void keep(const ForgeTables &changed);
     void tellSessions(const std::function<bool(const ForgeSession &)> &isConcerned);

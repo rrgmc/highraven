@@ -2446,9 +2446,10 @@
       },
       "expected": {"count": 3, "needs_input": 0, "list": ["b", "c", "a"]}
     },
+    {"name": "order: finishes soonest, with a merge queue", "why": "A pull request in a queue takes as long as the queue: 5, 10 (of its checks) and 20 minutes. Not one that is merged, nor of a session that ended.", "input": {"now": "2026-12-18T12:00:00.000Z", "settings": {"group": [], "order": "finish"}, "sessions": [{"id": "none", "state": "finished", "last_event_at": "2026-12-18T11:58:00.000Z"}, {"id": "later", "state": "finished", "last_event_at": "2026-12-18T11:57:00.000Z", "forge": [{"repo": "github.com/example/shop", "pulls": [{"url": "https://github.com/example/shop/pull/7", "number": 7, "state": "open", "merge_queue": 2, "merge_queue_seconds": 1260, "polled_at": "2026-12-18T11:59:00.000Z"}]}]}, {"id": "checks", "state": "finished", "last_event_at": "2026-12-18T11:56:00.000Z", "forge": [{"repo": "github.com/example/shop", "pulls": [{"url": "https://github.com/example/shop/pull/8", "number": 8, "state": "open", "checks": {"state": "running", "total": 2, "passed": 1, "running": 1, "eta_seconds": 660}, "polled_at": "2026-12-18T11:59:00.000Z"}]}]}, {"id": "soon", "state": "finished", "last_event_at": "2026-12-18T11:55:00.000Z", "forge": [{"repo": "github.com/example/shop", "pulls": [{"url": "https://github.com/example/shop/pull/7", "number": 7, "state": "open", "merge_queue": 2, "merge_queue_seconds": 360, "polled_at": "2026-12-18T11:59:00.000Z"}]}]}, {"id": "merged", "state": "finished", "last_event_at": "2026-12-18T11:54:00.000Z", "forge": [{"repo": "github.com/example/shop", "pulls": [{"url": "https://github.com/example/shop/pull/7", "number": 7, "state": "merged", "merge_queue": 2, "merge_queue_seconds": 120, "polled_at": "2026-12-18T11:59:00.000Z"}]}]}, {"id": "ended", "state": "ended", "last_event_at": "2026-12-18T11:53:00.000Z", "forge": [{"repo": "github.com/example/shop", "pulls": [{"url": "https://github.com/example/shop/pull/7", "number": 7, "state": "open", "merge_queue": 2, "merge_queue_seconds": 120, "polled_at": "2026-12-18T11:59:00.000Z"}]}]}]}, "expected": {"count": 6, "needs_input": 0, "list": ["soon", "checks", "later", "none", "merged", "ended"]}},
     {
       "name": "order: finishes soonest",
-      "why": "15, 20 and 60 minutes are left. Then those that it cannot tell of, by last activity. tasks.json has the rule.",
+      "why": "One is overdue. Then 15, 18, 20 and 60 minutes are left: what the rows show, and of a guess its middle. Then one that waits for what nobody knows the end of, and those without a time, by last activity. progress.json has the rule.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": [], "order": "finish"},
@@ -2465,6 +2466,7 @@
               {"text": "Test", "status": "pending"}
             ],
             "tasks_since": "2026-12-18T10:00:00.000Z",
+            "tasks_estimates": [{"after": 3600, "least": 3000, "most": 4200}],
             "tasks_at": "2026-12-18T11:00:00.000Z"
           },
           {
@@ -2479,6 +2481,7 @@
               {"text": "Test", "status": "pending"}
             ],
             "tasks_since": "2026-12-18T11:45:00.000Z",
+            "tasks_estimates": [{"after": 300, "least": 600, "most": 1200}],
             "tasks_at": "2026-12-18T11:55:00.000Z"
           },
           {
@@ -2493,6 +2496,7 @@
               {"text": "Test", "status": "pending"}
             ],
             "tasks_since": "2026-12-18T10:50:00.000Z",
+            "tasks_estimates": [{"after": 2400, "least": 600, "most": 1800}],
             "tasks_at": "2026-12-18T11:20:00.000Z"
           },
           {"id": "none", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:59:00.000Z"},
@@ -2509,12 +2513,16 @@
               {"text": "Test", "status": "pending"}
             ],
             "tasks_since": "2026-12-18T11:45:00.000Z",
+            "tasks_estimates": [{"after": 300, "least": 600, "most": 1200}],
             "tasks_at": "2026-12-18T11:55:00.000Z",
             "compacted_at": "2026-12-18T11:59:00.000Z"
-          }
+          },
+          {"id": "late", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:50:00.000Z", "progress": {"percent": 50, "eta_seconds": 300}, "progress_at": "2026-12-18T11:50:00.000Z"},
+          {"id": "waits", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:50:00.000Z", "progress": {"percent": 50, "eta_seconds": 60, "after": "!123 merges"}, "progress_at": "2026-12-18T11:50:00.000Z"},
+          {"id": "checks", "state": "finished", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:50:00.000Z", "forge": [{"repo": "github.com/example/shop", "pulls": [{"url": "https://github.com/example/shop/pull/4", "number": 4, "state": "open", "checks": {"state": "running", "running": 1, "eta_seconds": 1080}, "polled_at": "2026-12-18T12:00:00.000Z"}]}]}
         ]
       },
-      "expected": {"count": 6, "needs_input": 0, "list": ["fast", "halfway", "slow", "none", "older", "forgot"]}
+      "expected": {"count": 9, "needs_input": 0, "list": ["late", "fast", "checks", "halfway", "slow", "waits", "none", "older", "forgot"]}
     },
     {
       "name": "order: finishes soonest cannot be reversed",
@@ -2534,6 +2542,7 @@
               {"text": "Test", "status": "pending"}
             ],
             "tasks_since": "2026-12-18T10:00:00.000Z",
+            "tasks_estimates": [{"after": 3600, "least": 3000, "most": 4200}],
             "tasks_at": "2026-12-18T11:00:00.000Z"
           },
           {
@@ -2548,6 +2557,7 @@
               {"text": "Test", "status": "pending"}
             ],
             "tasks_since": "2026-12-18T11:45:00.000Z",
+            "tasks_estimates": [{"after": 300, "least": 600, "most": 1200}],
             "tasks_at": "2026-12-18T11:55:00.000Z"
           }
         ]
@@ -2990,6 +3000,7 @@
               {"text": "Test", "status": "pending"}
             ],
             "tasks_since": "2026-12-18T11:45:00.000Z",
+            "tasks_estimates": [{"after": 300, "least": 600, "most": 1200}],
             "tasks_at": "2026-12-18T11:55:00.000Z"
           },
           {

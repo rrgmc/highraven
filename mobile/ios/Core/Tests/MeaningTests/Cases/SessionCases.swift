@@ -49,13 +49,13 @@ import Testing
     @Test(arguments: try cases())
     func followsTheTasks(_ one: SharedCase) throws {
         let session = Session(json: one.input.object("session"))
-        let left = session.timeLeft(now: try #require(one.input.time("now")))
+        let left = session.listLeft(now: try #require(one.input.time("now")))
         one.expect(
             .object([
                 "completed": .integer(session.tasks.completed),
                 "current": session.tasks.current.map { .text($0.text) } ?? .null,
                 "may_be_out_of_date": .bool(session.tasksMayBeOutOfDate),
-                "left_ms": left.map { .integer(Int($0 / .milliseconds(1))) } ?? .null,
+                "left": left.map { .list([.integer($0.least), .integer($0.most)]) } ?? .null,
             ]))
     }
 }
@@ -85,6 +85,7 @@ import Testing
             "left_after": .text(shown.leftAfter),
             "steps": shown.steps.isEmpty ? .null : .list(shown.steps.map { .text($0.rawValue) }),
         ]
+        if let from = shown.secondsLeftFrom { json["left_from_s"] = .integer(from) }
         if !shown.shares.isEmpty { json["shares"] = .list(shown.shares.map(JSON.integer)) }
         one.expect(.object(json))
     }

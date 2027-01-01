@@ -302,7 +302,7 @@ public struct WorkTimes: Hashable, Sendable {
 /// (docs/protocol.md, "When a list of tasks may end").
 public struct TasksRest: Hashable, Sendable {
     /// Longer than any rest, and short enough to reckon with in milliseconds.
-    private static let most = 1_000_000_000
+    fileprivate static let most = 1_000_000_000
 
     /// Seconds, while it was at the steps that are finished.
     public var done = 0
@@ -318,6 +318,24 @@ public struct TasksRest: Hashable, Sendable {
         step = min(max(json.integer("step_rest_seconds"), 0), Self.most)
         since = json.time("rest_since")
     }
+}
+
+/// How long a list of tasks may still take once the step in progress has taken `after`, by the lists that are
+/// over: half of those took between `least` and `most` from then on. In seconds of work (docs/protocol.md, "When a
+/// list of tasks may end").
+public struct TasksEstimate: Hashable, Sendable {
+    public var after = 0
+    public var least = 0
+    public var most = 0
+
+    public init() {}
+
+    init(json: JSONObject) {
+        func seconds(_ key: String) -> Int { min(max(json.integer(key), 0), TasksRest.most) }
+        (after, least, most) = (seconds("after"), seconds("least"), seconds("most"))
+    }
+
+    var json: JSONObject { ["after": .integer(after), "least": .integer(least), "most": .integer(most)] }
 }
 
 /// One session, as `GET /sessions` and the live stream give it. A text that is empty, a time that is
@@ -408,6 +426,8 @@ public struct Session: Hashable, Sendable, Identifiable {
     public var tasksSince: Instant?
     /// What the pace of its steps leaves out.
     public var tasksRest = TasksRest()
+    /// For the step in progress, the lowest `after` first. Empty while too few lists are over.
+    public var tasksEstimates: [TasksEstimate] = []
     /// When the context of its own agent was last compacted.
     public var compactedAt: Instant?
     /// The oldest news of it that I have not seen. Nil when there is none (docs/protocol.md, "Seen and unseen").
@@ -489,6 +509,7 @@ public struct Session: Hashable, Sendable, Identifiable {
         tasksConfirmedAt = tasks.isEmpty ? nil : json.time("tasks_confirmed_at")
         tasksSince = tasks.isEmpty ? nil : json.time("tasks_since")
         tasksRest = tasks.isEmpty ? TasksRest() : TasksRest(json: json)
+        tasksEstimates = tasks.isEmpty ? [] : json.objects("tasks_estimates").map(TasksEstimate.init(json:))
         compactedAt = json.time("compacted_at")
         unseenSince = json.time("unseen_since")
         seenUntil = json.time("seen_until")
@@ -568,6 +589,7 @@ public struct Session: Hashable, Sendable, Identifiable {
         json.say("tasks_rest_seconds", tasksRest.done)
         json.say("step_rest_seconds", tasksRest.step)
         json.say("rest_since", tasksRest.since)
+        json.say("tasks_estimates", tasksEstimates.map(\.json))
         json.say("compacted_at", compactedAt)
         json.say("unseen_since", unseenSince)
         json.say("seen_until", seenUntil)
@@ -610,22 +632,18 @@ public struct Session: Hashable, Sendable, Identifiable {
         compactedAt.map { !tasks.areOver && $0 >= tasksAt.orOldest && $0 >= tasksConfirmedAt.orOldest } ?? false
     }
 
-    /// How long its list of tasks may still take, at the pace of the steps that it finished
-    /// (docs/protocol.md, "When a list of tasks may end"). Nil when it cannot tell.
-    public func timeLeft(now: Instant) -> Duration? { millisecondsLeft(now: now).map { .milliseconds($0) } }
-
-    func millisecondsLeft(now: Instant) -> Int? {
-        let done = tasks.completed
-        guard state != .ended, let tasksSince, done > 0, !tasks.areOver, !tasksMayBeOutOfDate else { return nil }
-        // Only the time that the session worked counts. The finished steps took it from the list's
-        // beginning to the start of the current one, or to the last change, when none goes on.
-        let current = tasks.current
-        let finished = current?.startedAt ?? tasksAt.orOldest
-        let perStep = millisecondsWorked(from: tasksSince, to: finished, rest: tasksRest.done) / done
-        let toDo = tasks.count { $0.status == .pending } + (current == nil ? 0 : 1)
-        let until = tasksRest.since.map { min($0, now) } ?? now
-        let sinceStart = current?.startedAt.map { millisecondsWorked(from: $0, to: until, rest: tasksRest.step) } ?? 0
-        return max(0, perStep * toDo - sinceStart)
+    /// How long its list of tasks may still take, in seconds, by the lists that are over (docs/protocol.md, "When a
+    /// list of tasks may end"). Nil while it rests, with too few lists to go by, or with a list that may be out of
+    /// date.
+    public func listLeft(now: Instant) -> (least: Int, most: Int)? {
+        guard state == .working || state == .background, tasksRest.since == nil, !tasks.areOver, !tasksMayBeOutOfDate
+        else { return nil }
+        let begun = tasks.current?.startedAt ?? tasksAt.orOldest
+        let worked = max(0, begun.seconds(to: now) - tasksRest.step)
+        guard let latest = tasksEstimates.last(where: { $0.after <= worked }) else { return nil }
+        let since = worked - latest.after
+        // Without any left, it takes longer than all that it could go by.
+        return latest.most > since ? (least: max(0, latest.least - since), most: latest.most - since) : nil
     }
 
     /// How it has spent its life until now: the collector counted up to when it told of it, at
@@ -650,10 +668,4 @@ public struct Session: Hashable, Sendable, Identifiable {
         }
         return times
     }
-}
-
-/// At least 0: another computer's clock can be ahead.
-/// Between the two, without the seconds that it rested.
-private func millisecondsWorked(from start: Instant, to end: Instant, rest: Int) -> Int {
-    max(0, end.milliseconds - start.milliseconds - rest * 1000)
 }

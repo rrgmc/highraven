@@ -11,7 +11,7 @@ public enum GroupLevel: String, CaseIterable, Sendable {
 
 public enum SessionOrder: String, CaseIterable, Sendable {
     case status
-    /// What may end soonest, by `Session.timeLeft`, and then those that it cannot tell of.
+    /// What may end soonest, by `Session.shownLeft(now:)`, and then those that show none.
     case finish
     case lastActivity = "last_activity"
     case start

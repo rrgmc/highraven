@@ -83,12 +83,14 @@ private slots:
         const Time now = timeFromText(caseInput().value("now"_L1).toString());
         QVERIFY(isSet(now));
         const Task *current = currentTask(session.tasks);
-        const auto left = session.timeLeft(now);
+        const auto left = session.listLeft(now);
         COMPARE_WITH_CASE(
             (QJsonObject{{"completed"_L1, completedTasks(session.tasks)},
                          {"current"_L1, current ? QJsonValue(current->text) : QJsonValue()},
                          {"may_be_out_of_date"_L1, session.tasksMayBeOutOfDate()},
-                         {"left_ms"_L1, left ? QJsonValue(qint64(left->count())) : QJsonValue()}}));
+                         {"left"_L1, left ? QJsonValue(QJsonArray{qint64(left->least.count()),
+                                                                 qint64(left->most.count())})
+                                    : QJsonValue()}}));
     }
 
     void saysWhenTheNextOneComes_data()
@@ -148,6 +150,9 @@ private slots:
                         {"steps"_L1, steps.isEmpty() ? QJsonValue() : QJsonValue(steps)},
                         {"old"_L1, shown->isOld},
                         {"at_least"_L1, shown->isLeftAtLeast},
+                        {"left_from_s"_L1, shown->leftFrom
+                                               ? QJsonValue(qint64(shown->leftFrom->count()))
+                                               : QJsonValue(QJsonValue::Undefined)},
                         {"left_after"_L1, shown->leftAfter},
                         {"left_s"_L1,
                          shown->left ? QJsonValue(qint64(shown->left->count())) : QJsonValue()}})

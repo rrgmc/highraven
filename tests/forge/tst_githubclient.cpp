@@ -95,7 +95,7 @@ void GitHubClientTest::init()
     m_entry.token = "SECRET";
     FakeGitHub::Repository shop;
     shop.pulls.insert(7, {u"Add a cart"_s, u"OPEN"_s, u"cart"_s, kSha, true, u"REVIEW_REQUIRED"_s,
-                          u"CONFLICTING"_s, 3, false, kNoon});
+                          u"CONFLICTING"_s, 3, 480, false, kNoon});
     shop.commits.insert(kSha, {FakeGitHub::passed(u"lint"_s), FakeGitHub::failed(u"test"_s)});
     m_forge->repositories.insert(u"example/shop"_s, shop);
 }
@@ -127,6 +127,7 @@ void GitHubClientTest::readsAPull()
     QCOMPARE(result.pull->review, u"review_required"_s);
     QCOMPARE(result.pull->mergeable, u"conflicting"_s);
     QCOMPARE(result.pull->mergeQueue, 3);
+    QCOMPARE(result.pull->mergeQueueSeconds, 480);
     QCOMPARE(result.pull->checks.size(), 2);
     QCOMPARE(result.pull->checks.at(1).name, u"test"_s);
     QCOMPARE(result.pull->checks.at(1).url, u"https://ci.example/test"_s);
@@ -286,7 +287,7 @@ void GitHubClientTest::findsThePullOfABranch()
 {
     auto &shop = m_forge->repositories[u"example/shop"_s];
     shop.pulls.insert(
-        5, {u"Older"_s, u"MERGED"_s, u"cart"_s, kOther, false, {}, {}, 0, false, kNoon - 1h});
+        5, {u"Older"_s, u"MERGED"_s, u"cart"_s, kOther, false, {}, {}, 0, 0, false, kNoon - 1h});
     const ForgeResult result = askOne(branchItem(u"example/shop"_s, u"cart"_s, kSha));
     QCOMPARE(result.kind, Kind::Answered);
     QCOMPARE(result.defaultBranch, u"main"_s);

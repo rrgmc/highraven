@@ -171,7 +171,7 @@ extension ShownProgress {
         for part in [share, leftText].compactMap({ $0 }) {
             guard let place = text.range(of: part) else { continue }
             text[place].font = .subheadline.weight(.semibold)
-            text[place].foregroundColor = .primary
+            text[place].foregroundColor = isOverdue && part == leftText ? Tone.late.mark : .primary
         }
         return text
     }
@@ -220,7 +220,9 @@ extension ShownProgress {
             let left =
                 !leftAfter.isEmpty
                 ? Texts.waitLeft(seconds: $0)
-                : isLeftAtLeast ? Texts.leastLeft(seconds: $0) : Texts.checksLeft(seconds: $0)
+                : secondsLeftFrom != nil
+                    ? Texts.rangeLeft(least: secondsLeftFrom ?? 0, most: $0)
+                    : isLeftAtLeast ? Texts.leastLeft(seconds: $0) : Texts.checksLeft(seconds: $0)
             return leftOf(seconds: $0, left)
         }
     }
@@ -234,8 +236,12 @@ extension ShownProgress {
     var spokenLeft: String? {
         guard let secondsLeft else { return nil }
         if isLeftAtLeast, secondsLeft >= 60 { return "at least \(Texts.duration(seconds: secondsLeft)) left" }
+        if secondsLeft <= 0 { return Texts.overdue(seconds: secondsLeft) }
+        if let secondsLeftFrom {
+            let range = Texts.rangeLeft(least: secondsLeftFrom, most: secondsLeft).replacing("–", with: " to ")
+            return (range.hasPrefix("<") ? "less than " : "about ") + "\(range.dropFirst()) left"
+        }
         let text = Texts.checksLeft(seconds: secondsLeft)
-        if secondsLeft <= 0 { return text }
         return text.hasPrefix("~") ? "about \(text.dropFirst()) left" : "less than a minute left"
     }
 }
@@ -248,12 +254,15 @@ extension SessionProgress {
     }
 
     /// "~65%" and "~30 min left", each only when it is known, and the same for VoiceOver.
-    func numbers(left known: ShownProgress) -> [(text: String, spoken: String)] {
-        var numbers: [(text: String, spoken: String)] = []
+    func numbers(left known: ShownProgress) -> [(text: String, spoken: String, isLate: Bool)] {
+        var numbers: [(text: String, spoken: String, isLate: Bool)] = []
         if let percent {
-            numbers.append((percentText(percent, isGuess: isGuess), spokenPercent(percent, isGuess: isGuess)))
+            numbers.append((percentText(percent, isGuess: isGuess), spokenPercent(percent, isGuess: isGuess), false))
         }
-        if let left = known.leftText, let spoken = known.spokenLeft { numbers.append((left, spoken)) }
+        if let left = known.leftText, let spoken = known.spokenLeft {
+            // There is room to say it in full.
+            numbers.append((known.isOverdue ? spoken : left, spoken, known.isOverdue))
+        }
         return numbers
     }
 
@@ -263,7 +272,7 @@ extension SessionProgress {
     }
 }
 
-/// "~30 min left" of these seconds in `text`, and only "overdue" when none are left.
+/// "~30 min left" of these seconds in `text`, and only "+5 min" or "overdue" when none are left.
 private func leftOf(seconds: Int, _ text: String? = nil) -> String {
     let text = text ?? Texts.checksLeft(seconds: seconds)
     return seconds <= 0 ? text : "\(text) left"
@@ -321,6 +330,11 @@ extension [PullStatus] {
     }
 }
 
+/// "queue 2, ~8 min"
+func queueText(_ place: Int, secondsLeft: Int?) -> String {
+    "queue \(place)" + (secondsLeft.map { ", " + Texts.checksLeft(seconds: $0) } ?? "")
+}
+
 extension PullWait {
     /// "2 in conflict", or "conflict" of a single one.
     var text: String {
@@ -330,7 +344,7 @@ extension PullWait {
             case .checksFailed: PullStatus.Problem.checksFailed.text
             case .changesRequested: PullStatus.Problem.changesRequested.text
             case .approved: "approved"
-            case .queue: "queue \(place)"
+            case .queue: queueText(place, secondsLeft: secondsLeft)
             }
         }
         return switch kind {
@@ -351,7 +365,9 @@ extension PullsSummary {
             parts.append("\(checks.percentDone)% of the checks are done")
             if checks.failed > 0 { parts.append("\(checks.failed) failed") }
         }
-        if let secondsLeft { parts.append(leftOf(seconds: secondsLeft)) }
+        if let secondsLeft {
+            parts.append(secondsLeft <= 0 ? Texts.overdue(seconds: secondsLeft) : leftOf(seconds: secondsLeft))
+        }
         parts += live.map(\.groupText) + waits.map(\.text) + tags.map(\.name) + over.map(\.groupText)
         return parts.joined(separator: ", ")
     }
@@ -363,8 +379,27 @@ extension Checks {
 
     /// What is wrong or goes on and the time left, else how many passed.
     func brief(polledAt: Instant?, now: Instant) -> String {
-        let news = texts(wrongOrGoingOn) + [leftText(polledAt: polledAt, now: now)].compactMap { $0 }
+        let left = leftText(polledAt: polledAt, now: now)
+        let news = texts(wrongOrGoingOn) + [left].compactMap { $0 }
         return (news.isEmpty ? texts([(passed, "passed")]) : news).joined(separator: ", ")
+    }
+
+    /// `brief`, in which a time left that is over stands out.
+    func markedBrief(polledAt: Instant?, now: Instant) -> AttributedString {
+        var text = AttributedString(brief(polledAt: polledAt, now: now))
+        if let left = secondsLeft(polledAt: polledAt, now: now), left <= 0,
+            let place = text.range(of: leftOf(seconds: left))
+        {
+            text[place].foregroundColor = Tone.late.mark
+        }
+        return text
+    }
+
+    /// `brief` for VoiceOver, which would read "+5 min" as it stands.
+    func spokenBrief(polledAt: Instant?, now: Instant) -> String {
+        let text = brief(polledAt: polledAt, now: now)
+        guard let left = secondsLeft(polledAt: polledAt, now: now), left <= 0 else { return text }
+        return text.replacing(leftOf(seconds: left), with: Texts.overdue(seconds: left))
     }
 
     func leftText(polledAt: Instant?, now: Instant) -> String? {

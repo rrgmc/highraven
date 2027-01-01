@@ -150,7 +150,7 @@ private:
     std::optional<ForgeCommit> tag(const QString &project, const QString &name);
     // `pipeline` is what GitLab says of it: its "id" and "status".
     QList<ForgeCheck> checks(const QString &project, const QJsonValue &pipeline);
-    int placeInTrain(const QString &project, const QString &target, int number);
+    void readTrain(ForgePull &pull, const QString &project, const QString &target);
 
     const ForgeEntry &m_entry;
     ForgeHttp &m_http;
@@ -293,7 +293,7 @@ std::optional<ForgePull> Call::pull(const QString &project, int number)
     const QString target = json.value("target_branch"_L1).toString();
     if (pull.state == "open"_L1 && json.value("merge_when_pipeline_succeeds"_L1).toBool() &&
         !target.isEmpty())
-        pull.mergeQueue = placeInTrain(project, target, number);
+        readTrain(pull, project, target);
     return pull;
 }
 
@@ -393,22 +393,41 @@ QList<ForgeCheck> Call::checks(const QString &project, const QJsonValue &pipelin
     return checks;
 }
 
-// From 1. 0 when it is in none, also on a server without merge trains, which are paid for.
-int Call::placeInTrain(const QString &project, const QString &target, int number)
+// Its place, from 1, and what tells how long it may take, which GitLab does not say. Nothing when
+// it is in none, also on a server without merge trains, which are paid for.
+void Call::readTrain(ForgePull &pull, const QString &project, const QString &target)
 {
+    const QString path =
+        project + "/merge_trains/"_L1 + QString::fromLatin1(QUrl::toPercentEncoding(target));
     try {
         const Page page = get(
-            project + "/merge_trains/"_L1 + QString::fromLatin1(QUrl::toPercentEncoding(target)),
-            {{u"scope"_s, u"active"_s}, {u"sort"_s, u"asc"_s}, {u"per_page"_s, u"100"_s}});
+            path, {{u"scope"_s, u"active"_s}, {u"sort"_s, u"asc"_s}, {u"per_page"_s, u"100"_s}});
         const QJsonArray cars = page.list();
-        for (qsizetype i = 0; i < cars.size(); ++i) {
-            if (cars.at(i)["merge_request"_L1]["iid"_L1].toInt() == number)
-                return static_cast<int>(i) + 1;
+        for (qsizetype i = 0; i < cars.size() && pull.mergeQueue == 0; ++i) {
+            if (cars.at(i)["merge_request"_L1]["iid"_L1].toInt() != pull.number)
+                continue;
+            pull.mergeQueue = static_cast<int>(i) + 1;
+            pull.queuedAt = timeFromText(cars.at(i)["created_at"_L1].toString());
         }
+        if (pull.mergeQueue == 0 || !isSet(pull.queuedAt))
+            return;
+        const Page over = get(path, {{u"scope"_s, u"complete"_s},
+                                     {u"sort"_s, u"desc"_s},
+                                     {u"per_page"_s, u"20"_s}});
+        QList<int> took;
+        const QJsonArray merged = over.list();
+        for (const QJsonValue car : merged) {
+            // One that was merged without its train took no time.
+            if (const int seconds = car["duration"_L1].toInt();
+                seconds > 0 && car["status"_L1].toString() == "merged"_L1)
+                took.append(seconds);
+        }
+        std::ranges::sort(took);
+        if (!took.isEmpty())
+            pull.usualQueueSeconds = took.at(took.size() / 2);
     } catch (const ItemFailed &) {
         // The rest of the merge request is known.
     }
-    return 0;
 }
 
 } // namespace

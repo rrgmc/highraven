@@ -205,7 +205,12 @@ QJsonObject FakeGitHub::pullJson(const QString &path, int number, bool withSteps
         {"reviewDecision"_L1, textOrNull(pull.review)},
         {"mergeable"_L1, pull.mergeable},
         {"mergeQueueEntry"_L1,
-         pull.queue > 0 ? QJsonValue(QJsonObject{{"position"_L1, pull.queue}}) : QJsonValue()},
+         pull.queue > 0
+             ? QJsonValue(QJsonObject{{"position"_L1, pull.queue},
+                                      {"estimatedTimeToMerge"_L1,
+                                       pull.queueSeconds > 0 ? QJsonValue(pull.queueSeconds)
+                                                             : QJsonValue()}})
+             : QJsonValue()},
         {"commits"_L1, QJsonObject{{"nodes"_L1, QJsonArray{QJsonObject{{"commit"_L1, commit}}}}}}};
 }
 

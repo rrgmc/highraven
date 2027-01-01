@@ -48,6 +48,9 @@ struct ForgeTables {
     QHash<TagKey, Tag> tags;
     QHash<QString, Repository> repositories;
     QHash<QString, CheckDurations> durations; // by repository
+    // The newest run of each commit, by repository and commit. In what changed, one without jobs is
+    // none any more: it goes on again.
+    QHash<QString, QHash<QString, PastRun>> runs;
 
     // Puts the rows of `newer` in place of these.
     void take(const ForgeTables &newer)
@@ -59,6 +62,14 @@ struct ForgeTables {
         repositories.insert(newer.repositories);
         for (auto it = newer.durations.begin(); it != newer.durations.end(); ++it)
             durations[it.key()].insert(it.value());
+        for (auto repo = newer.runs.begin(); repo != newer.runs.end(); ++repo) {
+            for (auto run = repo->begin(); run != repo->end(); ++run) {
+                if (run->jobs.isEmpty())
+                    runs[repo.key()].remove(run.key());
+                else
+                    runs[repo.key()].insert(run.key(), *run);
+            }
+        }
     }
 };
 

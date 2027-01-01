@@ -189,12 +189,12 @@ internal fun CountBadge(session: Session, look: SessionLook, now: Instant) {
     val count = if (shown.total > 0) "${shown.done}/${shown.total}" else percent ?: return
     if (shown.isOfChecks) {
         val jobs = stringResource(R.string.checks_progress, shown.done, shown.total)
-        return Badge(count, Tone.Neutral, spoken = listOfNotNull(jobs, leftText(shown)).joinToString(", "))
+        return Badge(count, Tone.Neutral, spoken = listOfNotNull(jobs, leftSpoken(shown)).joinToString(", "))
     }
     val known = listOfNotNull(
         percent,
         if (shown.total > 0) stringResource(R.string.progress_count, shown.done, shown.total) else null,
-        leftWithWait(shown),
+        leftWithWait(shown, leftSpoken(shown)),
     )
     Badge(count, Tone.Neutral, spoken = stringResource(R.string.progress_title, known.joinToString(", ")))
 }

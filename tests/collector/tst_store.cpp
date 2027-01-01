@@ -183,7 +183,8 @@ void StoreTest::refusesADatabaseOfAnotherVersion()
     }
 }
 
-// The migration to version 21 leaves open what I have seen of the sessions from before.
+// The migration to version 21 leaves open what I have seen of the sessions from before. The one to
+// 22 makes an empty table, without which no Store opens the forges.
 void StoreTest::upgradesTheVersionBefore()
 {
     const Store::Seen looked{kNoon, kNoon + 1h, 1, true};
@@ -194,6 +195,7 @@ void StoreTest::upgradesTheVersionBefore()
     }
     for (const QString &column : {u"until"_s, u"at"_s, u"changed"_s, u"unsent"_s})
         run(u"ALTER TABLE sessions DROP COLUMN seen_%1"_s.arg(column));
+    run(u"DROP TABLE check_runs"_s);
     run(u"PRAGMA user_version = 20"_s);
     {
         Store store(file());
@@ -324,11 +326,19 @@ void StoreTest::keepsWhatTheForgesSaid()
     tables.branches.insert({repo, u"fix-login"_s}, {sha, 12, kNoon});
     tables.repositories.insert(repo, {u"main"_s, kNoon, true, kNoon + 1s});
     tables.durations[repo].insert(u"test"_s, 90);
+    tables.runs[repo].insert(sha, {kNoon, {{u"test"_s, 0, 90}}, {u"deploy"_s}});
+    ForgeTables goesOnAgain;
+    goesOnAgain.runs[repo].insert(u"other"_s, {});
     {
         Store store(file());
         ForgeStore forges(store);
         forges.save(tables, kNoon);
         forges.save(tables, kNoon); // in place of itself
+        ForgeTables other;
+        other.runs[repo].insert(u"other"_s, {kNoon, {{u"test"_s, 0, 90}}, {}});
+        forges.save(other, kNoon);
+        QCOMPARE(forges.load().runs.value(repo).size(), 2);
+        forges.save(goesOnAgain, kNoon);
         QVERIFY(forges.remember(u"claude:s1"_s, u"pr_merged"_s, u"x#1"_s, kNoon));
     }
     Store store(file());
@@ -343,6 +353,7 @@ void StoreTest::keepsWhatTheForgesSaid()
     QCOMPARE(read.repositories.value(repo).defaultBranch, u"main"_s);
     QVERIFY(read.repositories.value(repo).hasNoAccess);
     QCOMPARE(read.durations, tables.durations);
+    QCOMPARE(read.runs, tables.runs);
     QVERIFY(!forges.remember(u"claude:s1"_s, u"pr_merged"_s, u"x#1"_s, kNoon));
     QVERIFY(forges.remember(u"claude:s1"_s, u"ci_failed"_s, u"x#1"_s, kNoon));
     QVERIFY(forges.remember(u"claude:s2"_s, u"pr_merged"_s, u"x#1"_s, kNoon));
@@ -352,7 +363,7 @@ void StoreTest::keepsWhatTheForgesSaid()
     forges.prune(kNoon + 1s);
     read = forges.load();
     QVERIFY(read.pulls.isEmpty() && read.commits.isEmpty() && read.branches.isEmpty() &&
-            read.durations.isEmpty());
+            read.durations.isEmpty() && read.runs.isEmpty());
     QCOMPARE(read.repositories.size(), 1);
     QVERIFY(forges.remember(u"claude:s1"_s, u"pr_merged"_s, u"x#1"_s, kNoon));
 }

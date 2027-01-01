@@ -442,8 +442,8 @@
     <string name="tasks_confirmed">Updated %1$s ago, confirmed %2$s ago.</string>
     <string name="tasks_confirmed_now">Updated %s ago, confirmed just now.</string>
     <string name="tasks_updated_now">Updated just now.</string>
-    <string name="tasks_soon">Its steps may end any moment.</string>
-    <string name="tasks_left">Its steps may end in about %s, at the pace so far.</string>
+    <string name="tasks_left">Its steps may end in about %s, going by earlier lists.</string>
+    <string name="tasks_left_within">Its steps may end in less than %s, going by earlier lists.</string>
     <string name="percent">%d%%</string>
     <string name="percent_guess">~%d%%</string>
     <string name="progress">Progress</string>
@@ -494,6 +494,7 @@
     <string name="pull_unpushed">unpushed commits</string>
     <string name="pull_checks_failing">checks failing</string>
     <string name="pull_queue">queue %d</string>
+    <string name="pull_queue_left">queue %1$d, %2$s</string>
     <!-- Of several pull requests -->
     <string name="pulls_open" tools:ignore="PluralsCandidate">%d open</string>
     <string name="pulls_draft" tools:ignore="PluralsCandidate">%d drafts</string>

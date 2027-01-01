@@ -332,6 +332,15 @@ private:
         bool isToTell = false;  // it was seen to happen, and nobody was told
         bool isSettled = false; // it was told, or counts as such for good
     };
+    // How long its list of tasks may still take. It is worked out once for each step, by the lists
+    // that were over when the step began: so the end of a list changes no other session.
+    struct StepEstimate {
+        Time listSince{};
+        Time stepSince{};
+        int left = 0;
+        QList<TasksEstimate> estimates;
+    };
+
     struct Member {
         SessionTimeline timeline;
         bool archived = false;
@@ -350,6 +359,7 @@ private:
         QHash<QString, Time> told;                   // by kind, when the last wait told of began
         std::vector<SessionTimeline::Entry> notices; // for the feed
         std::optional<Standing> standing;
+        StepEstimate estimate;
     };
     using Members = std::map<QString, Member>;
 
@@ -360,6 +370,7 @@ private:
     void load();
     SessionTimeline rebuilt(const QString &id) const;
     Event dated(Event event, Time now);
+    void estimateTasks(Member &member) const;
     void settle(Time now);
     void archiveWhatIsDue(Time now);
     void tellWhatIsDue(Time now);

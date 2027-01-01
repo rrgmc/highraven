@@ -90,6 +90,7 @@
                   "review": "approved",
                   "mergeable": "mergeable",
                   "merge_queue": 2,
+                  "merge_queue_seconds": 480,
                   "unpushed": true,
                   "checks": {
                     "state": "failed",
@@ -140,6 +141,7 @@
           "tasks_rest_seconds": 60,
           "step_rest_seconds": 30,
           "rest_since": "2026-12-18T10:30:00.000Z",
+          "tasks_estimates": [{"after": 0, "least": 600, "most": 3000}, {"after": 30, "least": 900, "most": 3600}],
           "compacted_at": "2026-12-18T10:26:00.000Z",
           "unseen_since": "2026-12-18T10:28:00.000Z",
           "seen_until": "2026-12-18T10:20:00.000Z",
@@ -237,6 +239,7 @@
                 "review": "approved",
                 "mergeable": "mergeable",
                 "merge_queue": 2,
+                "merge_queue_seconds": 480,
                 "unpushed": true,
                 "checks": {
                   "state": "failed",
@@ -287,6 +290,7 @@
         "tasks_rest_seconds": 60,
         "step_rest_seconds": 30,
         "rest_since": "2026-12-18T10:30:00.000Z",
+        "tasks_estimates": [{"after": 0, "least": 600, "most": 3000}, {"after": 30, "least": 900, "most": 3600}],
         "compacted_at": "2026-12-18T10:26:00.000Z",
         "unseen_since": "2026-12-18T10:28:00.000Z",
         "seen_until": "2026-12-18T10:20:00.000Z",
@@ -748,8 +752,8 @@
     },
     {
       "name": "the times of a list are nothing without it",
-      "input": {"session": {"id": "claude:s1", "tasks": [], "tasks_at": "2026-12-18T11:55:00.000Z", "tasks_confirmed_at": "2026-12-18T11:56:00.000Z", "tasks_since": "2026-12-18T11:51:00.000Z", "tasks_rest_seconds": 60, "step_rest_seconds": 30, "rest_since": "2026-12-18T11:54:00.000Z"}},
-      "expected": {"tasks": null, "tasks_at": null, "tasks_confirmed_at": null, "tasks_since": null, "tasks_rest_seconds": null, "step_rest_seconds": null, "rest_since": null}
+      "input": {"session": {"id": "claude:s1", "tasks": [], "tasks_at": "2026-12-18T11:55:00.000Z", "tasks_confirmed_at": "2026-12-18T11:56:00.000Z", "tasks_since": "2026-12-18T11:51:00.000Z", "tasks_rest_seconds": 60, "step_rest_seconds": 30, "rest_since": "2026-12-18T11:54:00.000Z", "tasks_estimates": [{"after": 0, "least": 600, "most": 3000}]}},
+      "expected": {"tasks": null, "tasks_at": null, "tasks_confirmed_at": null, "tasks_since": null, "tasks_rest_seconds": null, "step_rest_seconds": null, "rest_since": null, "tasks_estimates": null}
     },
     {
       "name": "a tag with an odd name is left out",
@@ -840,7 +844,7 @@
                   "state": "open",
                   "checks": {"state": "running", "running": 1, "eta_seconds": 0}
                 },
-                {"url": "https://github.com/example/shop/pull/5", "number": 5, "state": "open", "checks": {"state": "running", "running": 1, "overdue": true}}
+                {"url": "https://github.com/example/shop/pull/5", "number": 5, "state": "open", "checks": {"state": "running", "running": 1, "overdue": true, "overdue_seconds": 240}}
               ]
             }
           ]
@@ -857,7 +861,7 @@
                 "state": "open",
                 "checks": {"state": "running", "running": 1, "eta_seconds": 0}
               },
-              {"url": "https://github.com/example/shop/pull/5", "number": 5, "state": "open", "checks": {"state": "running", "running": 1, "overdue": true}}
+              {"url": "https://github.com/example/shop/pull/5", "number": 5, "state": "open", "checks": {"state": "running", "running": 1, "overdue": true, "overdue_seconds": 240}}
             ]
           }
         ]

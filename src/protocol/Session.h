@@ -33,6 +33,19 @@ struct TasksRest {
     bool operator==(const TasksRest &) const = default;
 };
 
+// How long a list of tasks may still take once the step in progress has taken `after`, by the lists
+// that are over: half of those took between `least` and `most` from then on. In seconds of work
+// (docs/protocol.md, "When a list of tasks may end").
+struct TasksEstimate {
+    qint64 after = 0;
+    qint64 least = 0;
+    qint64 most = 0;
+
+    QJsonObject toJson() const;
+    static TasksEstimate fromJson(const QJsonObject &json);
+    bool operator==(const TasksEstimate &) const = default;
+};
+
 // How a stretch of a session's life was spent, in seconds (docs/collector.md, "Working time").
 struct WorkTimes {
     qint64 worked = 0;
@@ -153,6 +166,8 @@ struct Session {
     Time tasksConfirmedAt{}; // when it last sent the same one again, since then
     Time tasksSince{};       // when this list began: what its steps took is counted from here
     TasksRest tasksRest;     // what the pace of its steps leaves out
+    // For the step in progress, the lowest `after` first. Empty while too few lists are over.
+    QList<TasksEstimate> tasksEstimates;
     Time compactedAt{};      // when the context of its own agent was last compacted
     QStringList unreadable;  // what Watcher cannot read of it, as in Event
     QList<RepoStatus> forge; // what the forges say about them
@@ -248,12 +263,12 @@ struct Session {
     // When its next progress report or summary comes, when they do at an interval.
     std::optional<ReportSchedule> progressSchedule(Time now) const;
     std::optional<ReportSchedule> summarySchedule(Time now) const;
-    // How long it may still need, by what it reported (docs/protocol.md, "Progress"). 0 when that
-    // time is over and it still works. Nothing when it did not say, or when the report says nothing
-    // of now.
+    // How long it may still need, by what it reported (docs/protocol.md, "Progress"). Below 0
+    // for how long that time is over while it still works. Nothing when it did not say, or when the
+    // report says nothing of now.
     std::optional<std::chrono::seconds> reportedLeft(Time now) const;
-    // How long the checks of its open pull requests still run, the longest of them. 0 when they
-    // are overdue. Beside its list or its report.
+    // How long its checks that go on, goingChecks(), still run, the longest of them. From 0
+    // down when they are overdue, as Checks::left() says. Beside its list or its report.
     std::optional<std::chrono::seconds> checksLeft(Time now) const;
     // The checks that go on of its open pull requests, of its tags and of a branch without a pull
     // request, but not those of the default branch, which are not its own. Those of one commit
@@ -271,17 +286,34 @@ struct Session {
     std::optional<ShownProgress> checksProgress(Time now) const;
     // Only how far its list of tasks is, whatever the session does.
     ShownProgress tasksProgress() const;
+    // The same of one that stopped before its list was done, in gray, with the time left of what
+    // still goes on. Nothing when it did not stop so, or when its report is newer than the list.
+    std::optional<ShownProgress> stoppedProgress(Time now) const;
+    // What a row shows as its time left: from one of those, or else of its pull request in a merge
+    // queue, the longest of them. Nothing when it shows none.
+    std::optional<ShownProgress> shownLeft(Time now) const;
 
     // Until when the pace of its list counts: the start of the step in progress, or the last change
     // of the list when none goes on.
     Time stepsDoneAt() const;
-    // How long its list of tasks may still take, at the pace of the steps that it finished
-    // (docs/protocol.md, "When a list of tasks may end"). Nothing without a list that goes on, a
-    // finished step to go by, or with a list that may be out of date.
-    std::optional<std::chrono::milliseconds> timeLeft(Time now) const;
+    // How long its list of tasks may still take, by the lists that are over (docs/protocol.md,
+    // "When a list of tasks may end"). Nothing while it rests, with too few lists to go by, or with
+    // a list that may be out of date.
+    struct ListLeft {
+        std::chrono::seconds least{0};
+        std::chrono::seconds most{0};
+    };
+    std::optional<ListLeft> listLeft(Time now) const;
+    // The same at the pace of the steps that it finished, for where the other lists are not known.
+    // As a rule that is too short. Nothing without a finished step to go by.
+    std::optional<std::chrono::milliseconds> leftAtPace(Time now) const;
 
     QJsonObject toJson() const;
     static Session fromJson(const QJsonObject &json);
+
+private:
+    // Its own list's or checks' time, when its report gives none or one that is over.
+    void addLeft(ShownProgress &shown, Time now) const;
 };
 
 } // namespace highraven

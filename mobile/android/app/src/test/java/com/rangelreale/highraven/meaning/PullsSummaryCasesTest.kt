@@ -46,7 +46,7 @@ class PullsSummaryCasesTest(private val case: SharedCase) {
         PullWait.Kind.ChecksFailed -> "${wait.count} failing"
         PullWait.Kind.ChangesRequested -> if (wait.count == null) "changes requested" else "${wait.count} with changes requested"
         PullWait.Kind.Approved -> if (wait.count == null) "approved" else "${wait.count} approved"
-        PullWait.Kind.Queue -> if (wait.count == null) "queue ${wait.place}" else "${wait.count} in the queue"
+        PullWait.Kind.Queue -> if (wait.count == null) "queue ${wait.place}" + wait.secondsLeft?.let { ", ${Texts.checksLeft(it)}" }.orEmpty() else "${wait.count} in the queue"
     }
 
     companion object {

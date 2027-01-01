@@ -1,5 +1,6 @@
 #pragma once
 
+#include "collector/StepTimes.h"
 #include "protocol/Activity.h"
 #include "protocol/Hours.h"
 #include "protocol/Rules.h"
@@ -132,6 +133,8 @@ public:
     // How long it rested since its list of tasks began, as of the last advance(). Nothing without a
     // list whose beginning is known. What the log forgot counts as work.
     TasksRest tasksRest() const;
+    // Those of its lists of tasks that are over, as far back as the log goes.
+    const std::vector<PastStep> &pastSteps() const { return m_pastSteps; }
     // Where the session can have spent time, up to `now`, oldest first: from the beginning of each
     // state to its end, but no longer than `quiet` after its last event.
     struct Span {
@@ -197,6 +200,7 @@ private:
     void listSubagents();
     void addDetails(const Event &event);
     void watch(const Event &event, const Rules &rules); // the silent tools
+    void noteSteps(bool isNewList, Time time); // once the list of tasks has changed
     void rememberTurn(const Event &event);
     void followTurn(const Event &event); // to its finish, once the state is that after the event
     struct PastFinish {
@@ -283,6 +287,15 @@ private:
     std::vector<Entry> m_entries;
     quint32 m_nextNumber = 0;
     std::vector<Stretch> m_stretches;
+    // Each step of the list that goes on, from the beginning of the list. Empty when the log forgot
+    // that, as half a list says nothing of a whole one.
+    struct StepStart {
+        int done;
+        int left;
+        qint64 before; // how long the session had worked on the list, in seconds
+    };
+    std::vector<StepStart> m_steps;
+    std::vector<PastStep> m_pastSteps;
 };
 
 } // namespace highraven

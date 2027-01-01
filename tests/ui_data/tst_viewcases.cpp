@@ -486,6 +486,7 @@ void ViewCasesTest::writesShortTexts_data()
                     {u"checks_left"_s, {u"seconds"_s}},
                     {u"least_left"_s, {u"seconds"_s}},
                     {u"wait_left"_s, {u"seconds"_s}},
+                    {u"range_left"_s, {u"least"_s, u"most"_s}},
                     {u"max_age"_s, {u"seconds"_s}},
                     {u"clock"_s, {u"time"_s, u"utc_offset"_s}},
                     {u"moment"_s, {u"time"_s, u"now"_s, u"utc_offset"_s}},
@@ -538,6 +539,8 @@ void ViewCasesTest::writesShortTexts()
         written = texts::leastLeft(int(number("seconds"_L1)));
     } else if (what == "wait_left"_L1) {
         written = texts::waitLeft(int(number("seconds"_L1)));
+    } else if (what == "range_left"_L1) {
+        written = texts::rangeLeft(int(number("least"_L1)), int(number("most"_L1)));
     } else if (what == "max_age"_L1) {
         written = texts::maxAge(std::chrono::seconds(number("seconds"_L1)));
     } else if (what == "clock"_L1) {
