@@ -680,7 +680,7 @@ extension WindowTests {
             #expect(text.contains("Marked as Favorite"), "\(text)")
             let page = try await Spoken.text(
                 of: AttentionLines(session: session, moment: moment).environment(\.attention, choices))
-            #expect(page.hasPrefix("Favorite, Stays on the board."), "\(page)")
+            #expect(page == "Favorite", "\(page)")
             let actions = try await Spoken.actions(
                 of: row(session, ListLook()).environment(\.parts, Sample.now.parts(SampleBoard(SampleBoard.busy)))
                     .environment(\.menuOffer, MenuOffer(SampleBoard.busy)))
@@ -777,13 +777,12 @@ extension WindowTests {
             #expect(!(try await actions(held, offline).contains("Attention: Usual")))
         }
 
-        @Test func thePageSaysInWordsWhatALevelDoes() async throws {
+        @Test func thePageSaysTheLevelAndTheSwitchesInWords() async throws {
             var session = try marked("claude:keys", note: "waits for the bank")
             session.switches = ["starred"]
             let lines = AttentionLines(session: session, moment: moment).environment(\.attention, levels)
             let text = try await Spoken.text(of: lines)
-            #expect(
-                text == "Asleep for 12 days: waits for the bank, Tells of nothing., Starred, I like it.", "\(text)")
+            #expect(text == "Asleep for 12 days: waits for the bank, Starred", "\(text)")
         }
 
         /// A flag, also until the icons are read. The ones of today are all there.

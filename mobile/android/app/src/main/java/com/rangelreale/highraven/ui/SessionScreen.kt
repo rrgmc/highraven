@@ -52,6 +52,7 @@ import com.rangelreale.highraven.live.BoardState
 import com.rangelreale.highraven.meaning.Checks
 import com.rangelreale.highraven.meaning.ForgeItem
 import com.rangelreale.highraven.meaning.LinkKind
+import com.rangelreale.highraven.meaning.PILL_LEVELS
 import com.rangelreale.highraven.meaning.Progress
 import com.rangelreale.highraven.meaning.PullStatus
 import com.rangelreale.highraven.meaning.RepoLine
@@ -81,6 +82,7 @@ import com.rangelreale.highraven.meaning.secondsLeft
 import com.rangelreale.highraven.meaning.shownProgress
 import com.rangelreale.highraven.meaning.tasksBar
 import com.rangelreale.highraven.meaning.summarySchedule
+import com.rangelreale.highraven.meaning.valueOf
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -175,7 +177,6 @@ private fun Details(state: BoardState, open: OpenSession, session: Session, acti
     val rows = remember(timeline, zone, open.look) { timeline?.rows(zone, open.look).orEmpty() }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item("header") { Header(session, now) }
-        item("attention") { AttentionOnPage(session, now) }
         item("ask") { Question(session, state.data.sessions, now) }
         session.reportToShow(now)?.let { progress -> item("progress") { Reported(session, progress, now) } }
         if (session.tasks.isNotEmpty()) item("tasks") { Tasks(session, now) }
@@ -199,22 +200,30 @@ private fun Details(state: BoardState, open: OpenSession, session: Session, acti
 private fun Header(session: Session, now: Instant) {
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SelectionContainer {
-            Text(titleOf(session), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
+            Text(
+                titleOf(session),
+                Modifier.semantics { heading() },
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.headlineSmall,
+            )
         }
+        val since = sinceText(session.stateSince, now)
+        val background = Texts.background(session.subagents, session.waitPr, session.background)
         BadgeLine {
             StatusBadge(session)
             // What its agent reported, for one that I set aside.
             if (session.isSetAside) Badge(Texts.state(session), if (session.isLeftOut) Tone.Neutral else toneOf(session.state))
+            if (since.isNotEmpty()) SmallText(since, maxLines = 3)
+            if (session.state == SessionState.Background && background.isNotEmpty()) SmallText(background, maxLines = 3)
             AttentionBadges(session)
             if (session.category.id != 0L) CategoryMark(session.category.name, session.category.color)
         }
+        AttentionOnPage(session, now)
+        // All of them, whatever the layout of the lists leaves out.
+        BadgeLine {
+            for (level in PILL_LEVELS) Field.of(level)?.let { FieldPill(it, valueOf(level, session)) }
+        }
         ChangeUnderWay(session)
-        val background = Texts.background(session.subagents, session.waitPr, session.background)
-        val lines = listOfNotNull(
-            sinceText(session.stateSince, now).takeIf { it.isNotEmpty() },
-            background.takeIf { session.state == SessionState.Background && it.isNotEmpty() },
-        )
-        if (lines.isNotEmpty()) SmallText(lines.joinToString(" · "), maxLines = 3)
         // How its work stands is no part of the status, so only what it left is said here.
         session.work?.takeIf { it.isLeft }?.let { troubleText(it) }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
         if (session.isStuck) {
@@ -696,6 +705,9 @@ private fun About(session: Session, news: Instant?, now: Instant) = Section(stri
         val names = session.unreadable.map { name -> unreadableName(name)?.let { stringResource(it) } ?: name }
         Fact(R.string.about_unreadable, stringResource(R.string.about_unreadable_text, names.joinToString(", "), Texts.agent(session.agent)))
     }
+    val choices = LocalAttention.current
+    session.attention?.let { Fact(Texts.level(choices, it.level), choices.levelOf(it)?.about.orEmpty()) }
+    for (id in session.switches) Fact(Texts.switchName(choices, id), choices.switchOf(id)?.about.orEmpty())
     Fact(R.string.about_started, momentText(session.startedAt, now))
     Fact(R.string.about_last_activity, momentText(session.lastEventAt, now))
     if (news != null) News(news, isOver = !session.isUnseen, now)
@@ -725,10 +737,13 @@ private fun unreadableName(name: String): Int? = when (name) {
 }
 
 @Composable
-private fun Fact(name: Int, value: String) {
+private fun Fact(name: Int, value: String) = Fact(stringResource(name), value)
+
+@Composable
+private fun Fact(name: String, value: String) {
     if (value.isEmpty()) return
     Column {
-        SmallText(stringResource(name))
+        SmallText(name)
         SelectionContainer { Text(value, style = MaterialTheme.typography.bodyMedium) }
     }
 }
