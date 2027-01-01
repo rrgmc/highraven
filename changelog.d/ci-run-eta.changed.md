@@ -1,2 +1,0 @@
-- The time left of CI now counts the whole run, with the jobs that have not started yet. It goes by how long earlier runs of the same repository took, so a release no longer looks almost done while its later jobs still wait. The collector learns this from the next runs that pass.
-- A CI job that was never seen before no longer hides the time left of the others.
