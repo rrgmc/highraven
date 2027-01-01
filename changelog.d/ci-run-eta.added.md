@@ -1,0 +1,1 @@
+- A pull request in a merge queue shows how long it may still take: "queue 2, ~8 min". On GitHub it is GitHub's own estimate. For a merge train of GitLab it goes by how long the last ones took. "Finishes soonest" counts this time too.

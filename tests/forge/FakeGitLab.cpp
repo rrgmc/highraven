@@ -165,8 +165,16 @@ FakeReply FakeGitLab::project(const QString &path, const QStringList &rest, cons
     }
     if (rest.size() == 2 && rest.first() == "merge_trains"_L1 && project.hasTrains) {
         QJsonArray all;
+        if (query.queryItemValue(u"scope"_s) == "complete"_L1) {
+            all.append(QJsonObject{{"status"_L1, "skip_merged"_L1}, {"duration"_L1, 1}});
+            for (const int seconds : project.trained)
+                all.append(QJsonObject{{"status"_L1, "merged"_L1}, {"duration"_L1, seconds}});
+            return page(all, query);
+        }
         for (const int number : project.train)
-            all.append(QJsonObject{{"merge_request"_L1, QJsonObject{{"iid"_L1, number}}}});
+            all.append(QJsonObject{{"merge_request"_L1, QJsonObject{{"iid"_L1, number}}},
+                                   {"created_at"_L1, timeToText(project.trainSince)},
+                                   {"duration"_L1, QJsonValue()}});
         return page(all, query);
     }
     return missing();

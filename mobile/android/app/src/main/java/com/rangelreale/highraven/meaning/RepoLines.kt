@@ -149,12 +149,22 @@ private const val NEXT_POLL_WITHIN = 120
  * came since they should have ended.
  */
 fun Checks.secondsLeft(polledAt: Instant?, now: Instant): Long? {
-    if (running == 0) return null
+    if (running + queued == 0) return null
     val since = if (polledAt == null) 0L else Duration.between(polledAt, now).seconds
     if (isOverdue) return if (overdueSeconds > 0) (-overdueSeconds - since).coerceAtMost(0) else 0
     if (etaSeconds == null) return null
     val left = etaSeconds - since
     return left.takeIf { it > -NEXT_POLL_WITHIN }?.coerceAtLeast(1)
+}
+
+/**
+ * How many seconds it still takes in the merge queue. Null when it is not known, or when no poll came since it
+ * should have been merged.
+ */
+fun PullStatus.queueLeft(now: Instant): Long? {
+    if (!isOpen || mergeQueue == 0 || mergeQueueSeconds == 0) return null
+    val since = if (polledAt == null) 0L else Duration.between(polledAt, now).seconds
+    return (mergeQueueSeconds - since).takeIf { it > -NEXT_POLL_WITHIN }?.coerceAtLeast(1)
 }
 
 /**

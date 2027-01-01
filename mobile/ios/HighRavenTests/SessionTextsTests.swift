@@ -215,7 +215,7 @@ import Testing
         let least = ShownProgress(secondsLeft: 1680, isLeftAtLeast: true)
         #expect(progress.numbers(left: least).map(\.text) == ["~65%", ">28 min left"])
         #expect(progress.numbers(left: least).map(\.spoken) == ["about 65%", "at least 28 min left"])
-        // It stays until they end: in the last minute, and once they take longer than the last time.
+        // It stays until they end: in the last minute, and once they take longer than usual.
         let last = ShownProgress(secondsLeft: 30, isLeftAtLeast: true)
         #expect(progress.numbers(left: last).map(\.text) == ["~65%", "<1 min left"])
         #expect(progress.numbers(left: last).map(\.spoken) == ["about 65%", "less than a minute left"])

@@ -27,6 +27,8 @@ data class PullWait(
     val count: Int?,
     /** Of that single one in the queue. */
     val place: Int = 0,
+    /** Likewise: until it is merged. */
+    val secondsLeft: Long? = null,
 ) {
     enum class Kind { Conflict, ChecksFailed, ChangesRequested, Approved, Queue }
 }
@@ -84,7 +86,7 @@ fun Session.pullsSummary(now: Instant): PullsSummary? {
         checks = checks.mapNotNull { it.first }.together(),
         secondsLeft = checks.mapNotNull { (one, polledAt) -> one?.secondsLeft(polledAt, now) }.maxOrNull(),
         live = groups.headMap(MERGED).values.toList(),
-        waits = open.singleOrNull()?.waits ?: open.waits,
+        waits = open.singleOrNull()?.waits(now) ?: open.waits,
         tags = tags,
         over = groups.tailMap(MERGED).values.toList(),
     )
@@ -115,10 +117,10 @@ private val PullStatus.place: Int
     }
 
 /** The bar says it of failed checks. */
-private val PullStatus.waits: List<PullWait>
-    get() = listOf(PullWait.Kind.Approved, PullWait.Kind.ChangesRequested, PullWait.Kind.Conflict, PullWait.Kind.Queue)
+private fun PullStatus.waits(now: Instant): List<PullWait> =
+    listOf(PullWait.Kind.Approved, PullWait.Kind.ChangesRequested, PullWait.Kind.Conflict, PullWait.Kind.Queue)
         .filter { waitsFor(it) }
-        .map { PullWait(it, count = null, place = mergeQueue) }
+        .map { PullWait(it, count = null, place = mergeQueue, secondsLeft = queueLeft(now)) }
 
 private val List<PullStatus>.waits: List<PullWait>
     get() = PullWait.Kind.entries.map { kind -> PullWait(kind, count { it.waitsFor(kind) }) }.filter { it.count != 0 }

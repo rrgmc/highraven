@@ -27,6 +27,8 @@ public struct PullWait: Hashable, Sendable {
     public var count: Int?
     /// Of that single one in the queue.
     public var place = 0
+    /// Likewise: until it is merged.
+    public var secondsLeft: Int?
 }
 
 /// A part of the line, the most important first. That is not the order in which they show.
@@ -94,8 +96,8 @@ extension Session {
         return PullsSummary(
             checks: Checks(together: checks.compactMap(\.0)),
             secondsLeft: checks.compactMap { $0.0?.secondsLeft(polledAt: $0.1, now: now) }.max(),
-            live: groups([.open, .draft, .unread]), waits: open.count == 1 ? open[0].waits : open.waits, tags: tags,
-            over: groups([.merged, .closed]))
+            live: groups([.open, .draft, .unread]),
+            waits: open.count == 1 ? open[0].waits(now: now) : open.waits, tags: tags, over: groups([.merged, .closed]))
     }
 }
 
@@ -110,9 +112,11 @@ extension PullStatus {
     }
 
     /// The bar says it of failed checks.
-    fileprivate var waits: [PullWait] {
+    fileprivate func waits(now: Instant) -> [PullWait] {
         let kinds: [PullWait.Kind] = [.approved, .changesRequested, .conflict, .queue]
-        return kinds.filter(waits(for:)).map { PullWait(kind: $0, count: nil, place: mergeQueue) }
+        return kinds.filter(waits(for:)).map {
+            PullWait(kind: $0, count: nil, place: mergeQueue, secondsLeft: queueLeft(now: now))
+        }
     }
 
     fileprivate func waits(for kind: PullWait.Kind) -> Bool {

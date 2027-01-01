@@ -465,7 +465,7 @@ void ForgePoller::noteResult(const ForgeWork &work, const ForgeResult &result, T
         else if (result.commit->status == ForgeCommit::Status::NotPushed)
             commit.status = u"not_pushed"_s;
         else
-            commit.checks = summary(work.repo, result.commit->checks, at, changed);
+            commit.checks = summary(work.repo, item.headSha, result.commit->checks, at, changed);
         changed.commits.insert({work.repo, item.headSha}, commit);
     }
 }
@@ -486,7 +486,7 @@ void ForgePoller::noteTag(const ForgeWork &work, const ForgeResult &result, Time
         CommitStatus commit;
         commit.sha = tag.sha;
         commit.polledAt = at;
-        commit.checks = summary(work.repo, found->checks, at, changed);
+        commit.checks = summary(work.repo, tag.sha, found->checks, at, changed);
         changed.commits.insert({work.repo, tag.sha}, commit);
     }
     changed.tags.insert({work.repo, work.item.tag}, tag);
@@ -512,15 +512,24 @@ void ForgePoller::notePull(const QString &repo, const ForgePull &pull, Time at,
     status.review = pull.review;
     status.mergeable = pull.mergeable;
     status.mergeQueue = pull.mergeQueue;
+    status.mergeQueueSeconds = pull.mergeQueueSeconds;
+    if (pull.usualQueueSeconds > 0 && isSet(pull.queuedAt)) {
+        const auto waited =
+            std::chrono::duration_cast<std::chrono::seconds>(at - pull.queuedAt).count();
+        // No more than usual when the clocks differ, and nothing once it takes longer.
+        status.mergeQueueSeconds =
+            int(std::max<qint64>(0, pull.usualQueueSeconds - std::max<qint64>(0, waited)));
+    }
     status.polledAt = at;
-    status.checks = summary(repo, pull.checks, at, changed);
+    status.checks = summary(repo, pull.headSha, pull.checks, at, changed);
     const bool isSettled = !status.isOpen() && !before.state.isEmpty() && !before.isOpen();
     changed.pulls.insert(key, {status, isSettled});
 }
 
-// Learns how long the passed ones took, then counts them all.
-std::optional<Checks> ForgePoller::summary(const QString &repo, const QList<ForgeCheck> &checks,
-                                           Time at, ForgeTables &changed) const
+// Learns how long the passed ones took, and the whole run once it is over, then counts them all.
+std::optional<Checks> ForgePoller::summary(const QString &repo, const QString &sha,
+                                           const QList<ForgeCheck> &checks, Time at,
+                                           ForgeTables &changed) const
 {
     CheckDurations known = m_tables.durations.value(repo);
     known.insert(changed.durations.value(repo));
@@ -530,7 +539,14 @@ std::optional<Checks> ForgePoller::summary(const QString &repo, const QList<Forg
             changed.durations[repo].insert(it.key(), it.value());
     }
     known.insert(taken);
-    return summaryOf(checks, known, at);
+
+    QHash<QString, PastRun> runs = m_tables.runs.value(repo);
+    runs.insert(changed.runs.value(repo));
+    // Between two jobs it can look over for a moment, so one that goes on again is forgotten.
+    const PastRun own = pastRunOf(checks).value_or(PastRun());
+    if (runs.take(sha) != own)
+        changed.runs[repo].insert(sha, own);
+    return summaryOf(checks, runs.values(), known, at);
 }
 
 // Stores it together with the notices that it sets off, so that neither is kept without the other.

@@ -324,9 +324,21 @@ fun Session.stoppedProgress(now: Instant): ShownProgress? {
     return withLeft(shownTasks(null).copy(isOld = true, isStopped = true), now)
 }
 
-/** What a row shows as its time left. Null when it shows none. */
+/**
+ * What a row shows as its time left: of its work or its checks, or else of its pull request in a merge queue, the
+ * longest of them. Null when it shows none.
+ */
 fun Session.shownLeft(now: Instant): ShownProgress? =
-    shownProgress(now)?.takeIf { it.secondsLeft != null } ?: stoppedProgress(now)?.takeIf { it.secondsLeft != null }
+    shownProgress(now)?.takeIf { it.secondsLeft != null } ?: stoppedProgress(now)?.takeIf { it.secondsLeft != null } ?: queueProgress(now)
+
+private fun Session.queueProgress(now: Instant): ShownProgress? {
+    if (state == SessionState.Ended) return null
+    val left = forge.flatMap { it.pulls }
+        .filter { it.polledAt == null || Duration.between(it.polledAt, now) < CHECKS_KNOWN_FOR }
+        .mapNotNull { it.queueLeft(now) }
+        .maxOrNull() ?: return null
+    return ShownProgress(ShownProgress.Source.Checks, secondsLeft = left)
+}
 
 /**
  * The bar over its list of tasks in its details: that of the lists while it works, and a gray one when it stopped

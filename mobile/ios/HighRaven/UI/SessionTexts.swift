@@ -330,6 +330,11 @@ extension [PullStatus] {
     }
 }
 
+/// "queue 2, ~8 min"
+func queueText(_ place: Int, secondsLeft: Int?) -> String {
+    "queue \(place)" + (secondsLeft.map { ", " + Texts.checksLeft(seconds: $0) } ?? "")
+}
+
 extension PullWait {
     /// "2 in conflict", or "conflict" of a single one.
     var text: String {
@@ -339,7 +344,7 @@ extension PullWait {
             case .checksFailed: PullStatus.Problem.checksFailed.text
             case .changesRequested: PullStatus.Problem.changesRequested.text
             case .approved: "approved"
-            case .queue: "queue \(place)"
+            case .queue: queueText(place, secondsLeft: secondsLeft)
             }
         }
         return switch kind {

@@ -1026,9 +1026,14 @@ private fun waitText(wait: PullWait): String {
         PullWait.Kind.ChecksFailed -> if (count == null) stringResource(R.string.pull_checks_failing) else stringResource(R.string.pulls_failing, count)
         PullWait.Kind.ChangesRequested -> if (count == null) stringResource(R.string.review_changes) else stringResource(R.string.pulls_changes, count)
         PullWait.Kind.Approved -> if (count == null) stringResource(R.string.review_approved) else stringResource(R.string.pulls_approved, count)
-        PullWait.Kind.Queue -> if (count == null) stringResource(R.string.pull_queue, wait.place) else stringResource(R.string.pulls_queue, count)
+        PullWait.Kind.Queue -> if (count == null) queueText(wait.place, wait.secondsLeft) else stringResource(R.string.pulls_queue, count)
     }
 }
+
+/** "queue 2, ~8 min" */
+@Composable
+internal fun queueText(place: Int, secondsLeft: Long?): String =
+    if (secondsLeft == null) stringResource(R.string.pull_queue, place) else stringResource(R.string.pull_queue_left, place, Texts.checksLeft(secondsLeft))
 
 @Composable
 private fun pullText(pull: PullStatus): String = "#${pull.number} ${pullStateText(pull)}"

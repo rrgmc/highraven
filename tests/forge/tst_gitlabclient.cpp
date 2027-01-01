@@ -350,6 +350,14 @@ void GitLabClientTest::readsThePlaceInTheMergeTrain()
     project.mergeRequests[7].autoMerge = true;
     QCOMPARE(askOne(pullItem(kPath, 7)).pull.value_or(ForgePull{}).mergeQueue, 2);
     QVERIFY(m_forge->takeRequests().last().path.endsWith("/merge_trains/release%2F1.0"));
+    // GitLab does not say how long it takes, but how long those before took.
+    project.trainSince = timeFromText(u"2026-12-18T12:00:00Z");
+    QCOMPARE(askOne(pullItem(kPath, 7)).pull.value_or(ForgePull{}).usualQueueSeconds, 0);
+    project.trained = {600, 3000, 900};
+    const ForgePull inTrain = askOne(pullItem(kPath, 7)).pull.value_or(ForgePull{});
+    QCOMPARE(inTrain.mergeQueue, 2);
+    QCOMPARE(inTrain.queuedAt, project.trainSince);
+    QCOMPARE(inTrain.usualQueueSeconds, 900); // the middle one
     project.hasTrains = false;
     const ForgeResult without = askOne(pullItem(kPath, 7));
     QCOMPARE(without.kind, Kind::Answered);

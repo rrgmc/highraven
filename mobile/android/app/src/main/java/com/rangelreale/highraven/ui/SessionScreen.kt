@@ -75,6 +75,7 @@ import com.rangelreale.highraven.meaning.items
 import com.rangelreale.highraven.meaning.mayOpen
 import com.rangelreale.highraven.meaning.progressSchedule
 import com.rangelreale.highraven.meaning.repoLines
+import com.rangelreale.highraven.meaning.queueLeft
 import com.rangelreale.highraven.meaning.reportedLeft
 import com.rangelreale.highraven.meaning.secondsLeft
 import com.rangelreale.highraven.meaning.shownProgress
@@ -557,7 +558,7 @@ private fun Pull(pull: PullStatus, now: Instant) {
                 }
                 if (pull.mergeable == "conflicting") Badge(stringResource(R.string.pull_conflict), Tone.Bad, form = BadgeForm.Outlined)
                 if (pull.mergeQueue > 0) {
-                    Badge(stringResource(R.string.pull_queue, pull.mergeQueue), Tone.Busy, form = BadgeForm.Outlined)
+                    Badge(queueText(pull.mergeQueue, pull.queueLeft(now)), Tone.Busy, form = BadgeForm.Outlined)
                 }
                 if (pull.isUnpushed) Badge(stringResource(R.string.pull_unpushed), Tone.Neutral, form = BadgeForm.Outlined)
             }

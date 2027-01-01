@@ -23,7 +23,7 @@ data class Checks(
     val failing: List<Failing> = emptyList(),
     /** From when they were polled. Null when it is not known. */
     val etaSeconds: Int? = null,
-    /** All that run took longer than the last time when they were polled. */
+    /** They took longer than usual when they were polled. */
     val isOverdue: Boolean = false,
     /** By how much then. 0 when it is not known. */
     val overdueSeconds: Int = 0,
@@ -147,6 +147,8 @@ data class PullStatus(
     val mergeable: String = "",
     /** Its place in the merge queue, or 0. */
     val mergeQueue: Int = 0,
+    /** Until it is merged, from [polledAt]. 0 when it is not known. */
+    val mergeQueueSeconds: Int = 0,
     /** The session has commits for it that the forge does not have, so all this is of an older one. */
     val isUnpushed: Boolean = false,
     /** "no_access" */
@@ -172,6 +174,7 @@ data class PullStatus(
         say("review", review)
         say("mergeable", mergeable)
         say("merge_queue", mergeQueue)
+        say("merge_queue_seconds", mergeQueueSeconds)
         say("unpushed", isUnpushed)
         say("status", status)
         if (checks != null) put("checks", checks.toJson())
@@ -190,6 +193,7 @@ data class PullStatus(
             review = json.text("review"),
             mergeable = json.text("mergeable"),
             mergeQueue = json.count("merge_queue"),
+            mergeQueueSeconds = json.count("merge_queue_seconds"),
             isUnpushed = json.flag("unpushed"),
             status = json.text("status"),
             checks = json.checks(),

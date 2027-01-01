@@ -580,6 +580,12 @@
       "expected": null
     },
     {
+      "name": "jobs that only wait, of a run with a known end",
+      "why": "The one that they waited for is over, and no computer has taken them yet.",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "forge": [{"repo": "github.com/owner/project", "pulls": [{"url": "https://github.com/owner/project/pull/7", "number": 7, "state": "open", "checks": {"state": "queued", "total": 2, "passed": 1, "queued": 1, "eta_seconds": 660, "jobs": [{"name": "lint", "state": "passed"}, {"name": "test", "state": "queued"}]}, "polled_at": "2026-12-18T11:59:00.000Z"}]}]}},
+      "expected": {"source": "checks", "percent": 50, "guess": false, "done": 1, "total": 2, "step": "", "step_from": "tasks", "old": false, "left_s": 600, "at_least": true, "left_after": "", "steps": ["completed", "pending"], "shares": [100, 0]}
+    },
+    {
       "name": "jobs that only wait",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "forge": [{"repo": "github.com/owner/project", "pulls": [{"url": "https://github.com/owner/project/pull/7", "number": 7, "state": "open", "checks": {"state": "queued", "total": 2, "passed": 1, "queued": 1, "jobs": [{"name": "lint", "state": "passed"}, {"name": "test", "state": "queued"}]}, "polled_at": "2026-12-18T11:59:00.000Z"}]}]}},
       "expected": {"source": "checks", "percent": 50, "guess": false, "done": 1, "total": 2, "step": "", "step_from": "tasks", "old": false, "left_s": null, "at_least": false, "left_after": "", "steps": ["completed", "pending"], "shares": [100, 0]}

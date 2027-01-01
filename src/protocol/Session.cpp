@@ -281,7 +281,18 @@ std::optional<ShownProgress> Session::shownLeft(Time now) const
     auto shown = shownProgress(now);
     if (!shown || !shown->left)
         shown = stoppedProgress(now);
-    return shown && shown->left ? shown : std::nullopt;
+    if (shown && shown->left)
+        return shown;
+    if (state == SessionState::Ended)
+        return std::nullopt;
+    ShownProgress queued{.source = ShownProgress::Source::Checks};
+    for (const RepoStatus &repo : forge) {
+        for (const PullStatus &pull : repo.pulls) {
+            if (!isSet(pull.polledAt) || now - pull.polledAt < kChecksKnownFor)
+                queued.left = std::max(queued.left, pull.queueLeft(now));
+        }
+    }
+    return queued.left ? std::optional(queued) : std::nullopt;
 }
 
 void Session::addLeft(ShownProgress &shown, Time now) const

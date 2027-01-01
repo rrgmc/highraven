@@ -289,7 +289,8 @@ struct Session {
     // The same of one that stopped before its list was done, in gray, with the time left of what
     // still goes on. Nothing when it did not stop so, or when its report is newer than the list.
     std::optional<ShownProgress> stoppedProgress(Time now) const;
-    // What a row shows as its time left, from one of those. Nothing when it shows none.
+    // What a row shows as its time left: from one of those, or else of its pull request in a merge
+    // queue, the longest of them. Nothing when it shows none.
     std::optional<ShownProgress> shownLeft(Time now) const;
 
     // Until when the pace of its list counts: the start of the step in progress, or the last change

@@ -18,7 +18,7 @@ SQLite, in the collector's data folder. Times are stored so that they sort as te
 | `notices` | what was notified; IDs never used again. Also whether [phones get it](#phones-only-when-away): yes, not decided yet, or held back |
 | `told_waits` | the waits of a session that were notified, or count as such, with the time each began |
 | `settings` | where the log starts, which kinds of notice were on at the last start, the number of the last change of marks, and on a secondary the `since` of its next `GET /marks`. Also the revision of the lists of successors and of machines, and on a secondary the revision and the primary of the list that it keeps |
-| `pulls`, `commit_checks`, `branch_pulls`, `check_durations`, `forge_repos`, `forge_notices` (M8) | what GitHub and GitLab said |
+| `pulls`, `commit_checks`, `branch_pulls`, `check_durations`, `check_runs` (version 22), `forge_repos`, `forge_notices` (M8) | what GitHub and GitLab said |
 
 **A session is worked out, not stored.** Its state, title, times, subagents, feed entries and working time are one function of its base, its events in the order of their time, and the clock. An event in order takes one step; a late one builds its session again from the log. So the board cannot depend on the order of arrival, and no row can disagree with the log.
 
@@ -265,6 +265,11 @@ The collector guesses [how long a list may still take](protocol.md#when-a-list-o
 - **It is worked out once for each step,** when it begins or when the collector starts. So a range does not jump because some other list ended.
 - **How good it is:** replayed over 12 days of one user's lists (2,254 of them), each by the earlier ones only, the real end was within the range half of the time. Its middle was within a factor of 2 in 40% of the minutes, against 17% for the pace of the list's own steps.
 
+### The time left in a merge queue
+
+- **GitHub** says in how many seconds it may merge the pull request (`estimatedTimeToMerge`). It goes by its own guess, and the collector passes it on.
+- **GitLab** says no such time for its merge trains. The collector goes by how long the last merged ones took (`duration`), up to 20 of the same target branch: the middle one, less the time since this one joined. That is one more request for each poll of a merge request in a train. Once it takes longer than that, there is no time.
+
 ## Hours and the digest
 
 - **Each hour** in which at least one session's summary changed has a digest: a line per changed session, grouped by machine and project, with its title, newest summary and state, and the number waiting on me, possibly stuck and ended. Quiet hours make none.
@@ -419,7 +424,19 @@ Each session's repositories show their pull request and its checks. Sessions rep
 - **A [secondary](one-app.md#when-it-works-and-when-it-is-quiet) asks only while somebody follows it** ([`PUT /following`](protocol.md#following)), or every token would be used twice at home. Quiet, it asks nothing, not even whether a token works, and shows what it knew. When the first one follows, it asks at once. A primary always asks.
 - The poller ticks every 15 s on its own, off the main tick, with at most one query per token. Each query runs on a thread of its own, for at most 60 s, and stopping the collector drops it.
 - With more to ask than fits in one query, the longest waiting comes first. What was asked in vain goes to the back.
-- **Time left:** how long each check took when it last passed, less how long it has run, and the longest of those. Shown only when every running check has one. A check that runs longer than it last took has 1 s for one more minute, since none takes exactly as long as the last time, and is late from then on. While others have time left, theirs counts. Once all that run are late, the checks are `overdue`, and `overdue_seconds` is how late the one is that is so by the least. That way a job that hangs does not look like one that is about to end.
+- **Time left:** until the whole run is over, [by earlier runs](#the-time-left-of-a-run).
+
+### The time left of a run
+
+GitHub shows a job that waits for others only once those are done. So the jobs that run say little of how long a run with several steps still takes, such as a release. The collector goes by earlier runs of the repository (`secondsToEnd()` in `src/forge/RunTimes.cpp`):
+
+- **A run** is all checks of a commit. Once all of them passed, or were skipped, the table `check_runs` keeps when each began and ended, for as long as the log goes back. One with a failure is not kept, nor one with a break of over 10 minutes, as something else set off the later jobs then. A commit whose checks go on again loses its run until they are over.
+- **The three that are most alike count:** those that have the most of the checks that this one shows so far, and skipped the same ones. Of those alike, the newest. One that lacks over half of them is not used.
+- **Each is replayed from where this run is now:** a job that is over counts with its real end, one that runs takes as long as it did then, and one to come begins as long after the job before it as then. That one is taken to be the last that ended before it began. The time left is the middle of the three.
+- **Without such a run,** it is the longest of the checks that go on, each by how long it took when it last passed.
+- **A check that was never seen before** is left out, so the time is then the least. With nothing else to go by there is none.
+- **Overdue:** once the whole run should have been over for a minute, by the times of then, the checks are `overdue`, and `overdue_seconds` is by how much. Until then a job that takes longer than it did moves the end. A job that only waits for a computer does not make the run late. That way a job that hangs does not look like one that is about to end, and no run is overdue for ending a few seconds later.
+- **How good it is:** replayed over the runs of this repository, 77% of the guesses for a release or the website were within a quarter of the real time, against 53% by the running jobs alone. For pull requests, whose jobs changed each time here, it was 28% against 24%.
 
 ### Tags
 
@@ -471,7 +488,7 @@ What was known before stays on the screen meanwhile. Token trouble is in [`GET /
 
 ### GitHub
 
-One GraphQL query per token per tick, with up to 20 items as aliases and the values as variables: per pull request `state`, `mergedAt`, `isDraft`, `title`, `headRefName`, `headRefOid`, `reviewDecision`, `mergeable`, `mergeQueueEntry { position }` and the head commit's `statusCheckRollup` with its `contexts`. Of more than 100 checks it reads the first 100, and counts and judges the rest by the `state` and `totalCount` that GitHub gives for all. A `NOT_FOUND` or `FORBIDDEN` on an alias is "no access" for that item alone. Enterprise servers answer at `https://<host>/api/graphql`.
+One GraphQL query per token per tick, with up to 20 items as aliases and the values as variables: per pull request `state`, `mergedAt`, `isDraft`, `title`, `headRefName`, `headRefOid`, `reviewDecision`, `mergeable`, `mergeQueueEntry { position estimatedTimeToMerge }` and the head commit's `statusCheckRollup` with its `contexts`. Of more than 100 checks it reads the first 100, and counts and judges the rest by the `state` and `totalCount` that GitHub gives for all. A `NOT_FOUND` or `FORBIDDEN` on an alias is "no access" for that item alone. Enterprise servers answer at `https://<host>/api/graphql`.
 
 **The steps of a job** (`CheckRun.steps`) are asked for only while the checks go on, from the second poll on, and not in the lookup by branch nor while the quota is low. *Why:* a query for 20 pull requests cost 1 point of the 5,000 per hour without them, and 20 with them. A job lists its steps once it starts, and one or two more can follow at its end.
 
@@ -513,7 +530,7 @@ Both forges give the same summary:
 
 ### Not checked yet
 
-Seen in daily use: checks on public GitHub repositories, merge requests and pipelines of up to 295 jobs on gitlab.com, and commits not pushed. Still to see with real tokens: checks of a private GitHub repository, "no access", a real merge queue's position, GitLab's rate-limit headers, paths with capitals, merge trains, and a fork's merge request.
+Seen in daily use: checks on public GitHub repositories, merge requests and pipelines of up to 295 jobs on gitlab.com, and commits not pushed. Still to see with real tokens: checks of a private GitHub repository, "no access", a real merge queue's position and time, GitLab's rate-limit headers, paths with capitals, merge trains, and a fork's merge request.
 
 ## Discovery
 

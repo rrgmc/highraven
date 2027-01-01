@@ -512,7 +512,10 @@ private struct Repositories: View {
                     default: EmptyView()
                     }
                     if pull.mergeable == "conflicting" { Badge("conflict", .bad, form: .outlined) }
-                    if pull.mergeQueue > 0 { Badge("queue \(pull.mergeQueue)", .busy, form: .outlined) }
+                    if pull.mergeQueue > 0 {
+                        Badge(
+                            queueText(pull.mergeQueue, secondsLeft: pull.queueLeft(now: now)), .busy, form: .outlined)
+                    }
                     if pull.isUnpushed { Badge("unpushed commits", .neutral, form: .outlined) }
                 }
             }

@@ -62,7 +62,7 @@ struct Checks {
     // In place of `jobs` when they are too many: those of GitLab, in the order of the pipeline.
     QList<Job> stages;
     std::optional<int> etaSeconds; // when they were polled; only when it is known
-    bool isOverdue = false;        // all that run took longer than usual when they were polled
+    bool isOverdue = false;        // they took longer than usual when they were polled
     int overdueSeconds = 0;        // by how much then; 0 when it is not known
 
     int done() const { return passed + failed; }
@@ -71,9 +71,9 @@ struct Checks {
     // What a bar of them is made of. Empty when nobody said, as an older collector does not.
     const QList<Job> &pieces() const { return jobs.isEmpty() ? stages : jobs; }
 
-    // How long the ones that run still take, by what was known at `polledAt`. From 0 down when
-    // they are overdue, by so much, or 0 when nobody knows by how much. Only a poll can tell that
-    // they are: until the next one they are in their last second.
+    // How long they still take, those to come too, by what was known at `polledAt`. From 0 down
+    // when they are overdue, by so much, or 0 when nobody knows by how much. Only a poll can tell
+    // that they are: until the next one they are in their last second.
     // Nothing when it is not known, or when no poll came since they should have ended.
     std::optional<std::chrono::seconds> left(Time polledAt, Time now) const;
 
@@ -96,7 +96,8 @@ struct PullStatus {
     Time headSince{};  // the first poll that found it at that commit
     QString review;    // "approved", "changes_requested" or "review_required"
     QString mergeable; // "mergeable", "conflicting" or "unknown"
-    int mergeQueue = 0;
+    int mergeQueue = 0;        // its place, from 1
+    int mergeQueueSeconds = 0; // until it is merged, when it was polled; 0 when it is not known
     // The session has commits for it that the forge does not have, so all this is of an older one.
     bool isUnpushed = false;
     QString status; // "no_access"
@@ -104,6 +105,9 @@ struct PullStatus {
     Time polledAt{};
 
     bool isOpen() const;
+    // How long it still takes in the merge queue. Nothing when it is not known, or when no poll
+    // came since it should have been merged.
+    std::optional<std::chrono::seconds> queueLeft(Time now) const;
     // Whether its commit was so new at the last poll that its checks may not have been there yet.
     bool mayGetChecks() const;
 
