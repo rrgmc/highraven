@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>High Raven</title>
-<meta name="description" content="See every AI coding session on all your computers in one window: which wait for you, which are working, and which are done.">
+<meta name="description" content="See every AI coding session on all your computers in one window: which wait for you, which are working and about how long they still need, and which are done.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="High Raven">
 <meta property="og:description" content="See every AI coding session on all your computers in one window.">
@@ -27,7 +27,7 @@
   <div class="wrap intro" id="top">
     <div class="words">
       <h1>See which coding session needs you</h1>
-      <p>High Raven shows every AI coding session on all your computers in one window: which wait for you, which are working, and which are done.</p>
+      <p>High Raven shows every AI coding session on all your computers in one window: which wait for you, which are working and about how long they still need, and which are done.</p>
       <p>It is not an agent orchestrator: it does not start your agents or give them work. You keep using them as you do now.</p>
       <p class="actions">
         <a class="button" href="https://github.com/rrgmc/highraven/releases/latest">Download</a>
@@ -60,9 +60,26 @@
   <dl class="states">
     <div><dt><span class="state input">Needs you</span></dt><dd>It asks a question or waits for an approval. You get a notification on the computer that you are using, or on your phone through ntfy.</dd></div>
     <div><dt><span class="state error">Failed</span></dt><dd>It failed, so it will not go on without you.</dd></div>
-    <div><dt><span class="state work">Working</span></dt><dd>It is busy. You see how far it is through its task list, and for how long it has worked.</dd></div>
+    <div><dt><span class="state work">Working</span></dt><dd>It is busy. You see how far it is, for how long it has worked, and about how long it still needs.</dd></div>
     <div><dt><span class="state done">Finished</span></dt><dd>Its turn ended, and it asked nothing. Beside it you see the reviews, the conflicts and the checks of its pull request.</dd></div>
   </dl>
+</section>
+
+<section class="tint" id="time-left">
+  <div class="wrap">
+    <h2>Know how long it still takes</h2>
+    <p class="lead">Waiting is easier when you know for how long. Each session at work shows an estimate of the time left, wherever there is something to go by, so you can do something else meanwhile.</p>
+    <table class="times">
+      <tbody>
+        <tr><th scope="row">~45 min</th><td>The session's own estimate, when you ask it with <code>/highraven-progress</code>.</td></tr>
+        <tr><th scope="row">~20–60 min</th><td>When its list of tasks may end, by how long your earlier lists took.</td></tr>
+        <tr><th scope="row">&gt;28 min</th><td>What its CI needs at least, by earlier runs of the same repository, with the jobs that have not started yet.</td></tr>
+        <tr><th scope="row">∞ + 45 min</th><td>The work that is left after a wait that nobody knows the end of, such as a review.</td></tr>
+        <tr><th scope="row">+5 min</th><td>It should have been done 5 minutes ago.</td></tr>
+      </tbody>
+    </table>
+    <p>A list can put the session that finishes soonest first, and the phone apps show the same times. They are estimates, and some are wrong. <a href="https://github.com/rrgmc/highraven#how-long-it-still-takes">Where each one comes from</a>.</p>
+  </div>
 </section>
 
 <section class="wrap">

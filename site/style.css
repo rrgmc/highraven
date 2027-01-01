@@ -91,6 +91,7 @@ table { width: 100%; border-collapse: collapse; margin-bottom: 28px; }
 th, td { text-align: left; vertical-align: top; padding: 14px 24px 14px 0; border-bottom: 1px solid var(--line); }
 tbody th { width: 40%; }
 thead th { color: var(--soft); font-weight: 500; font-size: 15px; }
+.times tbody th { width: 30%; font-size: 21px; font-weight: 700; line-height: 1.3; white-space: nowrap; font-variant-numeric: tabular-nums; }
 th span, td span { display: block; font-weight: 400; font-size: 15px; color: var(--soft); }
 
 ol { margin: 0; padding: 0; list-style: none; counter-reset: step; display: grid; grid-template-columns: 1fr 1fr; gap: 32px 56px; }
