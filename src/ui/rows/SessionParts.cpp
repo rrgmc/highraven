@@ -427,7 +427,7 @@ QString toolTipOf(const TagStatus &tag)
 // Checks that run are polled every minute, or every 5 with little quota left. After longer than
 // this, nobody knows whether they still do.
 constexpr auto kChecksGoOn = std::chrono::minutes(10);
-constexpr int kBarWidth = 56;
+constexpr int kBarWidth = SessionParts::kLeastBar;
 constexpr int kBarHeight = 5;
 constexpr int kStepsUnderHeight = 3; // so that both fit in a line of text
 constexpr int kBarsGap = 2;
@@ -1901,18 +1901,68 @@ QString SessionParts::leftStarts(const QString &after)
     return after.isEmpty() ? QString() : tr("The time left starts after %1.").arg(after);
 }
 
+namespace
+{
+
+// A number of the progress as it is drawn, with no text when it is not there.
+struct NumberText {
+    QString text;
+    Look look = Look::SmallStrong;
+};
+
+NumberText percentText(const ShownProgress &shown)
+{
+    if (!shown.percent || (!shown.steps.isEmpty() && !shown.hasOwnShare()))
+        return {};
+    return {SessionParts::percent(*shown.percent, shown.isGuess),
+            shown.isShareOld() ? Look::SmallFaint : Look::SmallStrong};
+}
+
+NumberText countText(const ShownProgress &shown)
+{
+    if (shown.total <= 0)
+        return {};
+    return {u"%1/%2"_s.arg(shown.done).arg(shown.total),
+            shown.isOld ? Look::SmallFaint : Look::SmallDim};
+}
+
+NumberText leftText(const ShownProgress &shown)
+{
+    return {SessionParts::timeLeft(shown),
+            shown.isLeftOld() ? Look::SmallFaint : Look::SmallStrong};
+}
+
+} // namespace
+
 bool SessionParts::hasProgressNumbers(const ShownProgress &shown)
 {
     return !shown.steps.isEmpty() || shown.percent || shown.total > 0 || shown.left;
 }
 
-int SessionParts::progressNumbersWidth(const RowStyle &style, const ShownProgress &shown)
+int SessionParts::ProgressNumbers::width() const
 {
-    constexpr int kAnyWidth = 100000;
-    RowDrawing drawing;
-    RowLine line(drawing, style, 0, kAnyWidth, 0, style.smallLineHeight());
-    addProgressNumbers(line, shown, false, {});
-    return std::max(0, kAnyWidth - line.room() - RowLine::kGap);
+    int total = 0;
+    for (const int one : {percent, count, left})
+        total += one > 0 ? one + RowLine::kGap : 0;
+    return std::max(0, total - RowLine::kGap);
+}
+
+void SessionParts::ProgressNumbers::widenTo(const ProgressNumbers &other)
+{
+    percent = std::max(percent, other.percent);
+    count = std::max(count, other.count);
+    left = std::max(left, other.left);
+}
+
+SessionParts::ProgressNumbers SessionParts::progressNumbers(const RowStyle &style,
+                                                            const ShownProgress &shown)
+{
+    const auto widthOf = [&style](const NumberText &number) {
+        return number.text.isEmpty() ? 0 : style.width(number.text, number.look);
+    };
+    return {.percent = widthOf(percentText(shown)),
+            .count = widthOf(countText(shown)),
+            .left = widthOf(leftText(shown))};
 }
 
 void SessionParts::addLeftAfter(RowLine &line, const ShownProgress &shown, const QString &toolTip)
@@ -1949,27 +1999,23 @@ void SessionParts::addStepText(RowLine &line, const Session &session, const Show
 }
 
 void SessionParts::addProgressNumbers(RowLine &line, const ShownProgress &shown, bool showsWait,
-                                      const QString &toolTip)
+                                      const QString &toolTip, const ProgressNumbers &places)
 {
-    const Look faint = Look::SmallFaint;
-    if (shown.percent && (shown.steps.isEmpty() || shown.hasOwnShare())) {
-        if (RowPart *text = line.text(percent(*shown.percent, shown.isGuess),
-                                      shown.isShareOld() ? faint : Look::SmallStrong))
+    // What follows starts after the place, however much of it this one takes.
+    const auto add = [&](const NumberText &number, int place) {
+        const int before = line.room();
+        if (RowPart *text = line.text(number.text, number.look))
             text->toolTip = toolTip;
-    }
-    if (shown.total > 0) {
-        if (RowPart *text = line.text(u"%1/%2"_s.arg(shown.done).arg(shown.total),
-                                      shown.isOld ? faint : Look::SmallDim))
-            text->toolTip = toolTip;
-    }
-    if (!shown.left)
-        return;
-    const QString left = timeLeft(shown);
+        if (place > 0)
+            line.skip(std::max(0, place + RowLine::kGap - (before - line.room())));
+    };
+    add(percentText(shown), places.percent);
+    add(countText(shown), places.count);
+    const NumberText left = leftText(shown);
     // Whole or not at all.
-    const Look leftLook = shown.isLeftOld() ? faint : Look::SmallStrong;
-    if (line.room() < line.textWidth(left, leftLook))
+    if (left.text.isEmpty() || line.room() < line.textWidth(left.text, left.look))
         return;
-    if (RowPart *text = line.text(left, leftLook)) {
+    if (RowPart *text = line.text(left.text, left.look)) {
         text->toolTip = toolTip;
         if (shown.isOverdue())
             text->color = rowcolors::late;
@@ -2031,7 +2077,7 @@ void SessionParts::addProgress(RowLine &line, const Session &session, const Show
     } else if (look.isColumn) {
         line.skip(barWidth + RowLine::kGap);
     }
-    addProgressNumbers(line, shown, look.showsStep, toolTip);
+    addProgressNumbers(line, shown, look.showsStep, toolTip, look.numbers);
     if (look.showsStep && !shown.isOfChecks())
         addStepText(line, session, shown, now, toolTip);
 }
