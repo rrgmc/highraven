@@ -210,8 +210,8 @@ extension WindowTests {
                 #expect(try barEnd(row(long, look)) == 96, "with the usual text")
                 let usual = try barEnd(large(short, look), from: 46)
                 #expect(usual < 110, "\(progress): \(usual)")
-                let wide = try barEnd(large(long, look), from: 46)
-                #expect(wide > 250, "\(progress): \(wide)")
+                let over = try barEnd(large(long, look), from: 46)
+                #expect(over == usual, "\(progress): as wide as the others, \(over)")
             }
             // The text beside the bar had two lines too.
             let heights = [try height(large(short, list(.line))), try height(large(long, list(.line)))]
