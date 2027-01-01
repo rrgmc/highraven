@@ -2259,6 +2259,97 @@ private slots:
         }
     }
 
+    // The percentage, the count and the time left are each at one place in all rows, also where a
+    // row lacks one of them, until a title needs the room.
+    void numbersOfTheProgressLineUp()
+    {
+        using Status = Task::Status;
+        start();
+        Session session = live->data().find(two->key())->session;
+        session.state = SessionState::Working;
+        session.lastPromptAt = live->now() - std::chrono::hours(1);
+        session.tasks = {{"Look", Status::Completed, {}}, {"Build", Status::InProgress, {}}};
+        session.tasksAt = live->now();
+        session.progress.emplace().percent = 97;
+        session.progress->isGuess = true;
+        session.progress->etaSeconds = 52 * 60;
+        session.progressAt = live->now();
+        Session other = live->data().find(one->key())->session;
+        other.state = SessionState::Working;
+        other.needs.reset();
+        other.lastPromptAt = session.lastPromptAt;
+        other.tasks = {{"Look", Status::InProgress, {}},
+                       {"Build", Status::Pending, {}},
+                       {"Try", Status::Pending, {}}};
+        other.tasksAt = live->now();
+        other.progress.emplace().etaSeconds = 25 * 60;
+        other.progressAt = live->now();
+        const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
+        const RowStyle &style = delegate->styleOf(*list());
+        int width = 1200;
+        const auto drawn = [&](const QString &title) {
+            live->data().put(session);
+            live->data().put(other);
+            QCoreApplication::processEvents();
+            return delegate->arrange(indexOf(list(), title), width, width, style);
+        };
+        const auto place = [&](const QString &title, const QString &text) {
+            for (const RowPart &part : drawn(title).parts) {
+                if (part.text == text)
+                    return part.rect;
+            }
+            return QRect();
+        };
+        const auto hasRing = [&](const QString &title) {
+            return std::ranges::any_of(drawn(title).parts, [](const RowPart &part) {
+                return part.kind == RowPart::Kind::Ring;
+            });
+        };
+        const auto areApart = [&] {
+            return place("First", "0/3").left() == place(session.title, "1/2").left() &&
+                   place("First", "~25 min").left() == place(session.title, "~52 min").left();
+        };
+        useLook(live->data(), {.title = SessionLook::Title::Beside,
+                               .progress = SessionLook::Progress::Numbers,
+                               .progressWithoutText = true,
+                               .branches = SessionLook::Branches::Hidden,
+                               .context = SessionLook::Context::Hidden,
+                               .summary = false});
+
+        QVERIFY(place("Second", "~97%").isValid() && place("First", "0/3").isValid());
+        QVERIFY(place("First", "~25 min").isValid());
+        QVERIFY(areApart());
+        QVERIFY(place("First", "0/3").left() > place("Second", "~97%").right());
+        const int height = drawn("First").height;
+
+        // They give up their places before a row has a ring for its bar or a cut title.
+        while (areApart()) {
+            QVERIFY(!hasRing(session.title));
+            QCOMPARE(place(session.title, session.title).width(),
+                     style.width(session.title, Look::Bold));
+            session.title += u'x';
+            QVERIFY(session.title.size() < 300);
+        }
+        QVERIFY(!hasRing(session.title));
+        QCOMPARE(drawn(session.title).height, height);
+        QCOMPARE(drawn("First").height, height);
+        QVERIFY(place("First", "0/3").isValid() && place("First", "~25 min").isValid());
+
+        // The same on a line of their own, until the list is too narrow.
+        session.title = "Second";
+        width = 500;
+        QVERIFY(place("First", "0/3").top() > style.lineHeight());
+        QVERIFY(areApart());
+        const int narrow = drawn("First").height;
+        while (areApart()) {
+            QVERIFY(place("Second", "~52 min").right() < width);
+            --width;
+            QVERIFY(width > 100);
+        }
+        QVERIFY(place("Second", "~52 min").isValid() && place("First", "~25 min").isValid());
+        QCOMPARE(drawn("First").height, narrow);
+    }
+
     // A list can leave out the repositories and branches, so that a session can be one line.
     void hidingRepositories()
     {

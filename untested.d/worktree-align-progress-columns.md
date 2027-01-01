@@ -1,0 +1,1 @@
+- windows: the changed SessionDelegate.cpp and SessionParts.cpp were never compiled with MSVC. Look at tst_sessionrows.
