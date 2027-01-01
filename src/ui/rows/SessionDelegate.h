@@ -84,7 +84,7 @@ private:
     // line, or as the first two where the title is on the second, so that no row is higher for it.
     // 0 when the look has none, or no session of the list has a project to show.
     int pictureSide(const RowStyle &style) const;
-    // Where the lines of a session start, after that.
+    // Where the lines of a session start, after that. In a narrow list only those that are beside it.
     int linesLeft(const SessionRow &row, const RowStyle &style) const;
     // Of the row of a session, with what the others ask for when all are to be as high.
     int sessionHeight(const SessionRow &row, const RowForm &form, const RowStyle &style) const;

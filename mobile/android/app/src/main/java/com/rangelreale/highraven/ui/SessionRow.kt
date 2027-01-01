@@ -150,62 +150,61 @@ internal fun SessionRow(
         BranchLines(session, look, now)
         ChangeUnderWay(session)
     }
-    WithPicture(session, list, whole) { itsModifier ->
-        if (look.isTitleBeside) {
-            Lines(itsModifier) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BesideFirstLine { StatusBadge(session, look) }
-                    title(Modifier.weight(1f))
-                    BesideFirstLine(age)
-                }
-                BadgeLine {
-                    marks()
-                    PlaceParts(session, list)
-                }
-                Doing(session, look, now, forNumbers)
-                rest()
+    val project = list.pictureOf(session)
+    if (look.isTitleBeside) {
+        Lines(whole) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Only here, so that the other lines have the whole width.
+                if (project != null) BesideFirstLine { PictureOf(session, project, list, 20.dp, atMost = firstLine()) }
+                BesideFirstLine { StatusBadge(session, look) }
+                title(Modifier.weight(1f))
+                BesideFirstLine(age)
             }
-        } else {
-            RowLines(
-                itsModifier,
-                badges = {
-                    BadgeLine {
-                        StatusBadge(session, look)
-                        marks()
-                    }
-                },
-                age = age,
-                text = {
-                    title(Modifier)
-                    Doing(session, look, now, forNumbers)
-                },
-                place = { Place(session, list) },
-                rest = rest,
-            )
+            BadgeLine {
+                marks()
+                PlaceParts(session, list)
+            }
+            Doing(session, look, now, forNumbers)
+            rest()
         }
+    } else {
+        RowLines(
+            whole,
+            picture = { if (project != null) PictureOf(session, project, list, 36.dp) },
+            badges = {
+                BadgeLine {
+                    StatusBadge(session, look)
+                    marks()
+                }
+            },
+            age = age,
+            title = { title(Modifier) },
+            text = { Doing(session, look, now, forNumbers) },
+            place = { Place(session, list) },
+            rest = rest,
+        )
     }
 }
 
-/** [lines], after the picture of the project where the list has them. It is as high as the first lines, and none is higher for it. */
+/** It grows with the text from this [side], but leaves room for it. */
 @Composable
-private fun WithPicture(session: Session, list: ListLook, modifier: Modifier, lines: @Composable (Modifier) -> Unit) {
-    val project = list.pictureOf(session) ?: return lines(modifier)
-    val density = LocalDensity.current
-    // It grows with the text, but leaves room for it.
-    val side = (if (list.look.isTitleBeside) 20.dp else 36.dp) * density.fontScale.coerceIn(1f, 1.5f)
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        // The pill says it too.
-        ProjectPicture(project, side, isSpoken = list.pillsOf(session).none { it.level == GroupLevel.Project })
-        lines(Modifier.weight(1f))
-    }
-}
+private fun PictureOf(session: Session, project: String, list: ListLook, side: Dp, atMost: Dp = Dp.Infinity) = ProjectPicture(
+    project,
+    (side * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)).coerceAtMost(atMost),
+    // The pill says it too.
+    isSpoken = list.pillsOf(session).none { it.level == GroupLevel.Project },
+)
 
 /** At the middle of the first line of the title beside it. */
 @Composable
 private fun BesideFirstLine(content: @Composable () -> Unit) = Box(
-    Modifier.heightIn(min = with(LocalDensity.current) { MaterialTheme.typography.titleSmall.lineHeight.toDp() }),
+    Modifier.heightIn(min = firstLine()),
     contentAlignment = Alignment.Center,
 ) { content() }
+
+/** How high the first line of the title is. */
+@Composable
+private fun firstLine(): Dp = with(LocalDensity.current) { MaterialTheme.typography.titleSmall.lineHeight.toDp() }
 
 /** Below each other. One that says nothing has no height, and leaves no gap. */
 @Composable
@@ -317,45 +316,57 @@ private val RowsLook.Spacing.padding: Dp
     }
 
 /**
- * The lines of a row. [place] is at the end of the first one, before the [age], where all of it fits
- * there beside the [badges], and else has a line of its own below the [text]. TalkBack reads them in the
- * same order either way.
+ * The lines of a row. The [picture] is before the first one and the [title], and as high as them, so that no row is
+ * higher for it. The others begin under it, and have the whole width. [place] is at the end of the first one, before the
+ * [age], where all of it fits there beside the [badges], and else has a line of its own below the [text]. TalkBack reads
+ * them in the same order either way.
  */
 @Composable
 private fun RowLines(
     modifier: Modifier,
+    picture: @Composable () -> Unit,
     badges: @Composable () -> Unit,
     age: @Composable () -> Unit,
+    title: @Composable () -> Unit,
     text: @Composable () -> Unit,
     place: @Composable () -> Unit,
     rest: @Composable () -> Unit,
 ) {
     @Composable
     fun Lines(content: @Composable () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { content() }
-    Layout(listOf(badges, age, { Lines(text) }, place, { Lines(rest) }), modifier) { (badgesPart, agePart, textPart, placePart, restPart), constraints ->
+    Layout(listOf(picture, badges, age, title, { Lines(text) }, place, { Lines(rest) }), modifier) { parts, constraints ->
+        val (picturePart, badgesPart, agePart, titlePart, textPart) = parts
+        val (placePart, restPart) = parts.drop(5)
         val width = constraints.maxWidth
         val loose = Constraints(maxWidth = width)
         val gap = 8.dp.roundToPx()
+        val pictureBox = picturePart.firstOrNull()?.measure(loose)
+        val inset = pictureBox?.let { it.width + 10.dp.roundToPx() } ?: 0
+        val head = (width - inset).coerceAtLeast(0)
         val ageBox = agePart.firstOrNull()?.measure(loose)
         val forAge = ageBox?.let { it.width + gap } ?: 0
         val badgesWanted = badgesPart.first().maxIntrinsicWidth(Constraints.Infinity)
         val placeWanted = placePart.firstOrNull()?.maxIntrinsicWidth(Constraints.Infinity) ?: 0
         val placeBox = placePart.firstOrNull()?.measure(loose)
-        val isBeside = placeBox != null && badgesWanted + gap + placeWanted + forAge <= width
+        val isBeside = placeBox != null && badgesWanted + gap + placeWanted + forAge <= head
         val forPlace = if (isBeside) placeWanted + gap else 0
-        val badgesBox = badgesPart.first().measure(Constraints(maxWidth = (width - forAge - forPlace).coerceAtLeast(0)))
+        val badgesBox = badgesPart.first().measure(Constraints(maxWidth = (head - forAge - forPlace).coerceAtLeast(0)))
         val first = listOfNotNull(badgesBox, ageBox, placeBox.takeIf { isBeside })
         val firstHeight = first.maxOf { it.height }
+        val titleBox = titlePart.first().measure(Constraints(maxWidth = head))
         // One that says nothing has no height, and leaves no gap.
         val below = listOfNotNull(textPart.first().measure(loose), placeBox.takeUnless { isBeside }, restPart.first().measure(loose))
             .filter { it.height > 0 }
         val between = 4.dp.roundToPx()
-        layout(width, firstHeight + below.sumOf { it.height + between }) {
+        val headHeight = maxOf(firstHeight + between + titleBox.height, pictureBox?.height ?: 0)
+        layout(width, headHeight + below.sumOf { it.height + between }) {
             fun Placeable.placeFirst(x: Int) = placeRelative(x, (firstHeight - height) / 2)
-            badgesBox.placeFirst(0)
+            pictureBox?.placeRelative(0, 0)
+            badgesBox.placeFirst(inset)
             ageBox?.let { it.placeFirst(width - it.width) }
             if (isBeside) placeBox?.let { it.placeFirst(width - forAge - it.width) }
-            var y = firstHeight + between
+            titleBox.placeRelative(inset, firstHeight + between)
+            var y = headHeight + between
             for (box in below) {
                 box.placeRelative(0, y)
                 y += box.height + between
@@ -528,8 +539,8 @@ private fun ProgressLine(progress: ShownProgress, look: SessionLook, now: Instan
         progress.isStopped -> stringResource(R.string.tasks_title, progress.done, progress.total)
         else -> null
     }?.let { listOfNotNull(it, leftSpoken(progress)).joinToString(", ") }
-        // "+5 min" alone does not say that it is late.
-        ?: leftSpoken(progress)?.takeIf { progress.isOverdue }?.let { text.text.replace(leftText(progress).orEmpty(), it) }
+        // "~30 min" alone does not say that it is left, nor "+5 min" that it is late.
+        ?: leftSpoken(progress)?.let { text.text.replaceFirst(leftText(progress).orEmpty(), it) }
 
     @Composable
     fun Share() {
@@ -626,7 +637,7 @@ private fun shareOf(progress: ShownProgress): AnnotatedString? {
     return if (progress.isShareOld) AnnotatedString(text) else AnnotatedString(text, marked)
 }
 
-/** "2/4 · ~30 min left", without what is not known. What the time left waits for is on the session's page. */
+/** "2/4 · ~30 min", without what is not known. What the time left waits for is on the session's page. */
 @Composable
 private fun countAndLeft(progress: ShownProgress): AnnotatedString {
     val count = if (progress.total > 0) "${progress.done}/${progress.total}" else ""
@@ -708,31 +719,33 @@ internal fun percentText(percent: Int, isGuess: Boolean): String =
 internal fun leftOf(seconds: Long, text: String = Texts.checksLeft(seconds)): String =
     if (seconds <= 0) text else stringResource(R.string.checks_left, text)
 
-/** "~30 min left", ">30 min left" when more may follow, or "∞ + 30 min left" after a wait without a known end. */
-@Composable
+/**
+ * "~30 min", ">30 min" when more may follow, or "∞ + 30 min" after a wait without a known end. As on the desktop
+ * without "left", so that it fits beside the bar.
+ */
 internal fun leftText(progress: ShownProgress): String? = progress.secondsLeft?.let {
-    val left = when {
+    when {
         progress.leftAfter.isNotEmpty() -> Texts.waitLeft(it)
         progress.secondsLeftFrom != null -> Texts.rangeLeft(progress.secondsLeftFrom, it)
         progress.isLeftAtLeast -> Texts.leastLeft(it)
         else -> Texts.checksLeft(it)
     }
-    leftOf(it, left)
 }
 
-/** The same where there is room, and for TalkBack: "overdue by 5 min". */
+/** The same where there is room, and for TalkBack: "~30 min left", or "overdue by 5 min". */
 @Composable
-internal fun leftSpoken(progress: ShownProgress): String? =
-    if (progress.secondsLeft != null && progress.isOverdue) Texts.overdue(progress.secondsLeft) else leftText(progress)
+internal fun leftSpoken(progress: ShownProgress): String? = progress.secondsLeft?.let {
+    if (progress.isOverdue) Texts.overdue(it) else leftOf(it, leftText(progress).orEmpty())
+}
 
-/** [leftText] with what the work waits for: "∞ + 30 min left after !123 merges". */
+/** [leftText] with what the work waits for: "∞ + 30 min after !123 merges". */
 @Composable
 internal fun leftWithWait(progress: ShownProgress, left: String? = leftText(progress)): String? = left?.let {
     if (progress.leftAfter.isEmpty()) it else stringResource(R.string.left_after, it, progress.leftAfter)
 }
 
 /**
- * "2/4 Share the database · 3 min", or "2/4 · ~30 min left · Share the database · 3 min", without what is not
+ * "2/4 Share the database · 3 min", or "2/4 · ~30 min · Share the database · 3 min", without what is not
  * known. The time left has the style [marked] unless it is old.
  */
 @Composable

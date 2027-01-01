@@ -598,14 +598,28 @@ private slots:
                 QCOMPARE(picture(parts(width, "First"))->rect, its->rect);
                 if (width == kWide)
                     QCOMPARE(pillsOf(second), pills);
-                // All the rest is after it, also in a row that has none.
+                // What is beside it is after it, also in a row that has none. In a narrow list the
+                // lines below it have the whole width, as without a picture.
                 QVERIFY(!picture(parts(width, "Third")));
+                const int bottom = width == kNarrow ? its->rect.bottom() : height;
                 for (const char *name : {"Second", "Third"}) {
                     for (const RowPart &part : parts(width, name)) {
-                        if (part.kind != RowPart::Kind::Project)
+                        if (part.kind != RowPart::Kind::Project && part.rect.center().y() <= bottom)
                             QVERIFY(part.rect.left() > its->rect.right());
                     }
                 }
+                const auto below = [&] {
+                    std::vector<QRect> rects;
+                    for (const RowPart &part : parts(width)) {
+                        if (part.rect.center().y() > bottom)
+                            rects.push_back(part.rect);
+                    }
+                    return rects;
+                };
+                const std::vector<QRect> under = below();
+                QCOMPARE(!under.empty(), width == kNarrow);
+                look(choice);
+                QCOMPARE(under, below());
                 other.project = Field::Hidden;
                 look(other);
                 QVERIFY(picture(parts(width)));

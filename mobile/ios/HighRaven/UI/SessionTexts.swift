@@ -146,14 +146,14 @@ extension ShownProgress {
     /// The bar has the steps, which tell a percentage that was counted, but not one of its own.
     private var toldPercent: Int? { steps.isEmpty || hasOwnShare ? percent : nil }
 
-    /// "~50% 2/4 · ~30 min left", without the step, and without what is not known.
+    /// "~50% 2/4 · ~30 min", without the step, and without what is not known.
     var numbers: String { joined(known, leftText) }
 
     private var known: String {
         joined(toldPercent.map { percentText($0, isGuess: isGuess) }, total > 0 ? "\(done)/\(total)" : nil, by: " ")
     }
 
-    /// "~50% 2/4 Share the database · 3 min", or "2/4 · ~30 min left · Share the database · 3 min" beside a bar
+    /// "~50% 2/4 Share the database · 3 min", or "2/4 · ~30 min · Share the database · 3 min" beside a bar
     /// that has the steps, without what is not known.
     func text(_ moment: Moment) -> String {
         let left = leftText.map(withWait)
@@ -214,20 +214,19 @@ extension ShownProgress {
         return "Progress: \(known)"
     }
 
-    /// "~30 min left", ">30 min left" when more may follow, or "∞ + 30 min left" after a wait without a known end.
+    /// "~30 min", ">30 min" when more may follow, or "∞ + 30 min" after a wait without a known end. As on the desktop
+    /// without "left", so that it fits beside the bar.
     var leftText: String? {
         secondsLeft.map {
-            let left =
-                !leftAfter.isEmpty
+            !leftAfter.isEmpty
                 ? Texts.waitLeft(seconds: $0)
                 : secondsLeftFrom != nil
                     ? Texts.rangeLeft(least: secondsLeftFrom ?? 0, most: $0)
                     : isLeftAtLeast ? Texts.leastLeft(seconds: $0) : Texts.checksLeft(seconds: $0)
-            return leftOf(seconds: $0, left)
         }
     }
 
-    /// "∞ + 30 min left after !123 merges", when the work waits for something.
+    /// "∞ + 30 min after !123 merges", when the work waits for something.
     private func withWait(_ left: String) -> String { leftAfter.isEmpty ? left : "\(left) after \(leftAfter)" }
 
     /// The same where the time left stands alone.
@@ -259,9 +258,9 @@ extension SessionProgress {
         if let percent {
             numbers.append((percentText(percent, isGuess: isGuess), spokenPercent(percent, isGuess: isGuess), false))
         }
-        if let left = known.leftText, let spoken = known.spokenLeft {
+        if let seconds = known.secondsLeft, let left = known.leftText, let spoken = known.spokenLeft {
             // There is room to say it in full.
-            numbers.append((known.isOverdue ? spoken : left, spoken, known.isOverdue))
+            numbers.append((known.isOverdue ? spoken : leftOf(seconds: seconds, left), spoken, known.isOverdue))
         }
         return numbers
     }
