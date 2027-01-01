@@ -2063,10 +2063,10 @@ std::optional<ShownProgress> SessionParts::unfinishedProgress(const Session &ses
 QString SessionParts::checksLeftToolTip(std::chrono::seconds left)
 {
     if (left <= std::chrono::seconds(0))
-        return tr("%1: its checks take longer than the last time.")
+        return tr("%1: its checks take longer than usual.")
             .arg(texts::overdue(int(left.count())));
     if (left < std::chrono::minutes(1))
-        return tr("Less than a minute left for its checks that run now.");
+        return tr("Less than a minute left for its checks.");
     return tr("At least %1 left: its checks still run.").arg(texts::duration(left.count()));
 }
 
@@ -2105,9 +2105,9 @@ QString SessionParts::goingChecksToolTip(const Session &session, const ShownProg
     if (shown.left)
         lines << QString()
               << (*shown.left <= std::chrono::seconds(0)
-                      ? tr("%1: the jobs take longer than the last time.")
+                      ? tr("%1: the jobs take longer than usual.")
                             .arg(texts::overdue(int(shown.left->count())))
-                      : tr("Time left for the jobs that run now: %1")
+                      : tr("Time left for all jobs: %1")
                             .arg(texts::timeLeft(int(shown.left->count()))));
     if (isSet(polledAt))
         lines << tr("Seen at %1").arg(texts::moment(polledAt, now));

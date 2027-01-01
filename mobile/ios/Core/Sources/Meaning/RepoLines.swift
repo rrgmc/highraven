@@ -166,7 +166,7 @@ extension Checks {
     /// one they are in their last second. Nil when they do not tell, or when
     /// no poll came since they should have ended.
     public func secondsLeft(polledAt: Instant?, now: Instant) -> Int? {
-        guard running > 0 else { return nil }
+        guard running + queued > 0 else { return nil }
         let since = polledAt?.seconds(to: now) ?? 0
         if isOverdue { return overdueSeconds > 0 ? min(0, -overdueSeconds - since) : 0 }
         guard let etaSeconds else { return nil }

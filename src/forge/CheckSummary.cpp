@@ -16,9 +16,6 @@ namespace
 {
 
 constexpr qsizetype kMaxFailing = 10;
-// A check never takes exactly as long as the last time, so it is late only from here on.
-constexpr auto kLateAfter = 1min;
-constexpr seconds kMostLate = days(365); // more is a clock that is wrong
 
 QString stateText(ForgeCheck::State state)
 {
@@ -35,19 +32,6 @@ QString stateText(ForgeCheck::State state)
         break;
     }
     return u"skipped"_s;
-}
-
-// Nothing when it is not known, and below 0 for one that is late.
-std::optional<int> secondsLeft(const ForgeCheck &check, const CheckDurations &durations, Time now)
-{
-    const auto known = durations.constFind(check.name);
-    if (known == durations.constEnd() || !isSet(check.startedAt))
-        return std::nullopt;
-    const auto left = seconds(*known) - duration_cast<seconds>(now - check.startedAt);
-    if (left <= -kLateAfter)
-        return static_cast<int>(std::max<qint64>(left.count(), -kMostLate.count()));
-    // No more than usual when the clocks differ.
-    return static_cast<int>(std::max<qint64>(1, std::min<qint64>(left.count(), *known)));
 }
 
 // Those that count, in the order of a bar: what is done, then what runs, the oldest first, then
@@ -122,15 +106,13 @@ QList<Checks::Job> stagesOf(const QList<ForgeCheck> &checks)
 
 } // namespace
 
-std::optional<Checks> summaryOf(const QList<ForgeCheck> &checks, const CheckDurations &durations,
-                                Time now)
+std::optional<Checks> summaryOf(const QList<ForgeCheck> &checks, const QList<PastRun> &runs,
+                                const CheckDurations &durations, Time now)
 {
     if (checks.isEmpty())
         return std::nullopt;
     Checks summary;
     summary.total = static_cast<int>(checks.size());
-    std::optional<int> left; // of the one that takes longest
-    bool isLeftKnown = true;
     for (const ForgeCheck &check : checks) {
         switch (check.state) {
         case ForgeCheck::State::Passed:
@@ -142,10 +124,6 @@ std::optional<Checks> summaryOf(const QList<ForgeCheck> &checks, const CheckDura
             break;
         case ForgeCheck::State::Running:
             ++summary.running;
-            if (const auto own = secondsLeft(check, durations, now))
-                left = std::max(left, own);
-            else
-                isLeftKnown = false;
             break;
         case ForgeCheck::State::Queued:
             ++summary.queued;
@@ -165,7 +143,7 @@ std::optional<Checks> summaryOf(const QList<ForgeCheck> &checks, const CheckDura
         summary.state = u"queued"_s;
     else
         summary.state = summary.failed > 0 ? u"failed"_s : u"passed"_s;
-    if (left && isLeftKnown) {
+    if (const auto left = secondsToEnd(checks, runs, durations, now)) {
         if (*left > 0) {
             summary.etaSeconds = left;
         } else {

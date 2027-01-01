@@ -69,6 +69,12 @@ ForgeTables ForgeStore::load() const
         tables.durations[query.value(0).toString()].insert(query.value(1).toString(),
                                                            query.value(2).toInt());
     }
+    query = m_store.run(u"SELECT repo, sha, at, payload FROM check_runs"_s);
+    while (query.next()) {
+        PastRun run = PastRun::fromJson(jsonAt(query, 3));
+        run.endedAt = timeOf(query, 2);
+        tables.runs[query.value(0).toString()].insert(query.value(1).toString(), run);
+    }
     return tables;
 }
 
@@ -112,6 +118,18 @@ void ForgeStore::save(const ForgeTables &changed, Time now)
                         {repo.key(), it.key(), it.value(), timeToText(now)});
         }
     }
+    for (auto repo = changed.runs.begin(); repo != changed.runs.end(); ++repo) {
+        for (auto run = repo->begin(); run != repo->end(); ++run) {
+            if (run->jobs.isEmpty()) {
+                m_store.run(u"DELETE FROM check_runs WHERE repo = ? AND sha = ?"_s,
+                            {repo.key(), run.key()});
+                continue;
+            }
+            m_store.run(u"INSERT OR REPLACE INTO check_runs (repo, sha, at, payload) "
+                        "VALUES (?, ?, ?, ?)"_s,
+                        {repo.key(), run.key(), timeToText(run->endedAt), toText(run->toJson())});
+        }
+    }
 }
 
 bool ForgeStore::remember(const QString &sessionId, const QString &kind, const QString &subject,
@@ -145,6 +163,7 @@ void ForgeStore::prune(Time before)
     m_store.run(u"DELETE FROM tag_commits WHERE looked_at < ?"_s, time);
     m_store.run(u"DELETE FROM forge_repos WHERE polled_at < ?"_s, time);
     m_store.run(u"DELETE FROM check_durations WHERE at < ?"_s, time);
+    m_store.run(u"DELETE FROM check_runs WHERE at < ?"_s, time);
     m_store.run(u"DELETE FROM forge_notices WHERE at < ?"_s, time);
     transaction.commit();
 }

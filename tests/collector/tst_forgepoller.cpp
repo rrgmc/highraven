@@ -43,6 +43,7 @@ private slots:
     void asksForHundredsInTurns();
     void aFailingQuestionKeepsNobodyWaiting();
     void knowsTheTimeLeft();
+    void countsTheJobsOfAnEarlierRun();
     void stopsAskingWithARefusedToken();
     void neverTriesAnotherToken();
     void waitsForTheQuota_data();
@@ -678,6 +679,42 @@ void ForgePollerTest::knowsTheTimeLeft()
     m_rig->reopen(); // it is stored
     m_rig->itemsAfter(5min);
     QCOMPARE(m_rig->forge(s).first().pulls.first().checks->etaSeconds, 7 * 60);
+}
+
+// GitHub shows a job only once those before it are done, so the run of the commit before tells.
+void ForgePollerTest::countsTheJobsOfAnEarlierRun()
+{
+    Script s(u"s1"_s);
+    FakeGitHub::Check test = FakeGitHub::passed(u"test"_s);
+    test.startedAt = kNoon - 1h;
+    test.completedAt = kNoon - 50min;
+    FakeGitHub::Check publish = FakeGitHub::passed(u"publish"_s);
+    publish.startedAt = test.completedAt + 10s;
+    publish.completedAt = publish.startedAt + 5min;
+    m_rig->shop().commits[kFixSha] = {test, publish};
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    m_rig->poll();
+
+    const auto push = [&](Time begun) {
+        m_rig->shop().pulls[12].headSha = kNextSha;
+        m_rig->shop().commits[kNextSha] = {FakeGitHub::running(u"test"_s, begun)};
+        m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kNextSha)});
+        m_rig->itemsAfter(0s);
+        return m_rig->forge(s).first().pulls.first().checks->etaSeconds;
+    };
+    m_rig->reopen(); // it is stored
+    m_rig->pass(5min);
+    QCOMPARE(push(kNoon + 2min), 7 * 60 + 10 + 5 * 60);
+
+    // Somebody starts a job of the commit before again, so its run is not over any more.
+    m_rig->shop().pulls[12].headSha = kFixSha;
+    m_rig->shop().commits[kFixSha] = {test, FakeGitHub::running(u"publish"_s, kNoon + 5min)};
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    m_rig->itemsAfter(1min);
+    QCOMPARE(m_rig->forge(s).first().pulls.first().headSha, kFixSha);
+    m_rig->reopen();
+    m_rig->pass(1min);
+    QCOMPARE(push(kNoon + 2min), 5 * 60); // "test" alone
 }
 
 void ForgePollerTest::stopsAskingWithARefusedToken()

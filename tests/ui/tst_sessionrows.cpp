@@ -1611,7 +1611,7 @@ private slots:
         QVERIFY(least);
         QVERIFY2(least->toolTip.endsWith("At least 28 min left: its checks still run."),
                  qPrintable(least->toolTip));
-        // It stays in the last minute, and says when they take longer than the last time.
+        // It stays in the last minute, and says when they take longer than usual.
         Checks &shownChecks = *session.forge.first().pulls.first().checks;
         shownChecks.etaSeconds = 2 * 60 + 30;
         // The pill of the pull request has the same words with another tooltip.
@@ -1620,14 +1620,14 @@ private slots:
                 return part.text == text && part.toolTip.endsWith(why);
             });
         };
-        QVERIFY(says("<1 min", "Less than a minute left for its checks that run now."));
+        QVERIFY(says("<1 min", "Less than a minute left for its checks."));
         shownChecks.etaSeconds.reset();
         shownChecks.isOverdue = true;
-        const QString late = "Overdue: its checks take longer than the last time.";
+        const QString late = "Overdue: its checks take longer than usual.";
         QVERIFY(says("overdue", late));
         // By how much, when the collector says it, and in a color of its own.
         shownChecks.overdueSeconds = 2 * 60 + 30;
-        QVERIFY(says("+5 min", "Overdue by 5 min: its checks take longer than the last time."));
+        QVERIFY(says("+5 min", "Overdue by 5 min: its checks take longer than usual."));
         QCOMPARE(find("+5 min")->color, rowcolors::late);
         shownChecks.overdueSeconds = 0;
         useLook(live->data(), {.progress = SessionLook::Progress::Hidden});

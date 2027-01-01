@@ -149,7 +149,7 @@ private const val NEXT_POLL_WITHIN = 120
  * came since they should have ended.
  */
 fun Checks.secondsLeft(polledAt: Instant?, now: Instant): Long? {
-    if (running == 0) return null
+    if (running + queued == 0) return null
     val since = if (polledAt == null) 0L else Duration.between(polledAt, now).seconds
     if (isOverdue) return if (overdueSeconds > 0) (-overdueSeconds - since).coerceAtMost(0) else 0
     if (etaSeconds == null) return null

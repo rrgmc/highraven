@@ -144,7 +144,7 @@ Checks Checks::fromJson(const QJsonObject &json)
 std::optional<std::chrono::seconds> Checks::left(Time polledAt, Time now) const
 {
     using std::chrono::seconds;
-    if (running == 0 || (!isOverdue && !etaSeconds))
+    if (!goOn() || (!isOverdue && !etaSeconds))
         return std::nullopt;
     const auto since =
         isSet(polledAt) ? std::chrono::duration_cast<seconds>(now - polledAt) : seconds(0);

@@ -62,7 +62,7 @@ struct Checks {
     // In place of `jobs` when they are too many: those of GitLab, in the order of the pipeline.
     QList<Job> stages;
     std::optional<int> etaSeconds; // when they were polled; only when it is known
-    bool isOverdue = false;        // all that run took longer than usual when they were polled
+    bool isOverdue = false;        // they took longer than usual when they were polled
     int overdueSeconds = 0;        // by how much then; 0 when it is not known
 
     int done() const { return passed + failed; }
@@ -71,9 +71,9 @@ struct Checks {
     // What a bar of them is made of. Empty when nobody said, as an older collector does not.
     const QList<Job> &pieces() const { return jobs.isEmpty() ? stages : jobs; }
 
-    // How long the ones that run still take, by what was known at `polledAt`. From 0 down when
-    // they are overdue, by so much, or 0 when nobody knows by how much. Only a poll can tell that
-    // they are: until the next one they are in their last second.
+    // How long they still take, those to come too, by what was known at `polledAt`. From 0 down
+    // when they are overdue, by so much, or 0 when nobody knows by how much. Only a poll can tell
+    // that they are: until the next one they are in their last second.
     // Nothing when it is not known, or when no poll came since they should have ended.
     std::optional<std::chrono::seconds> left(Time polledAt, Time now) const;
 

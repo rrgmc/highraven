@@ -75,7 +75,7 @@ public struct Checks: Hashable, Sendable {
     public var failing: [Failing] = []
     /// From when they were polled. Nil when it is not known.
     public var etaSeconds: Int?
-    /// All that run took longer than the last time when they were polled.
+    /// They took longer than usual when they were polled.
     public var isOverdue = false
     /// By how much then. 0 when it is not known.
     public var overdueSeconds = 0

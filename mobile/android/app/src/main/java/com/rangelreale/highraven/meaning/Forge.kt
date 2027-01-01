@@ -23,7 +23,7 @@ data class Checks(
     val failing: List<Failing> = emptyList(),
     /** From when they were polled. Null when it is not known. */
     val etaSeconds: Int? = null,
-    /** All that run took longer than the last time when they were polled. */
+    /** They took longer than usual when they were polled. */
     val isOverdue: Boolean = false,
     /** By how much then. 0 when it is not known. */
     val overdueSeconds: Int = 0,
