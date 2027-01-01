@@ -95,6 +95,7 @@ highraven_add_library(highraven_ui
     sessions/SessionView.cpp sessions/SessionView.h
     sessions/SessionWindows.cpp sessions/SessionWindows.h
     sessions/TerminalShower.cpp sessions/TerminalShower.h
+    sessions/TitleDialog.cpp sessions/TitleDialog.h
     sessions/UsageSettingsDialog.cpp sessions/UsageSettingsDialog.h
     sessions/ValueChip.cpp sessions/ValueChip.h
     style/AndroidIcon.cpp style/AndroidIcon.h
@@ -105,7 +106,8 @@ highraven_add_library(highraven_ui
     style/Icons.cpp style/Icons.h
     style/ImageFile.cpp style/ImageFile.h
     style/ImageIcon.cpp style/ImageIcon.h
-    style/NoteBar.cpp style/NoteBar.h)
+    style/NoteBar.cpp style/NoteBar.h
+    style/PinnedBar.cpp style/PinnedBar.h)
 target_link_libraries(highraven_ui PUBLIC
     highraven_dashboard highraven_dialogs highraven_look highraven_notices
     highraven_platform_channel highraven_platform_gui highraven_platform_terminal

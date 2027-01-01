@@ -1,0 +1,3 @@
+- A pinned details panel says so in a colored bar at its top, with a button to unpin it.
+- The values in all filters have the icons of their pills.
+- A session can be dragged only where something takes it: with a details panel in the dashboard, or groups by category.

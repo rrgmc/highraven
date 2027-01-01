@@ -5,15 +5,19 @@
 #include "look/MessageView.h"
 #include "look/SwitchBox.h"
 #include "ui/data/PanelSettings.h"
+#include "ui/data/SessionListModel.h"
 #include "ui/panels/SessionListPanel.h"
 #include "ui/sessions/SessionView.h"
 #include "ui/sessions/SessionWindows.h"
 #include "ui/style/Icons.h"
+#include "ui/style/PinnedBar.h"
 
 #include <QAction>
 #include <QComboBox>
+#include <QDragEnterEvent>
 #include <QHBoxLayout>
 #include <QMenu>
+#include <QPainter>
 #include <QToolButton>
 #include <QVBoxLayout>
 
@@ -34,6 +38,33 @@ SessionView::TimelineOptions timelineOptions(const QJsonObject &settings)
             .mayBeBeside = settings.value(kTimelineBesideKey).toBool(true)};
 }
 
+// Says what a drop does. The mouse goes through it to the panel.
+class DropMark : public QWidget
+{
+public:
+    explicit DropMark(QWidget *parent) : QWidget(parent)
+    {
+        setObjectName(u"dropMark"_s);
+        setAttribute(Qt::WA_TransparentForMouseEvents);
+        hide();
+    }
+
+protected:
+    void paintEvent(QPaintEvent * /*event*/) override
+    {
+        QPainter painter(this);
+        QColor fill = palette().color(QPalette::Base);
+        fill.setAlphaF(0.85F);
+        painter.fillRect(rect(), fill);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(QPen(palette().color(QPalette::Highlight), 2));
+        painter.drawRoundedRect(QRectF(rect()).adjusted(3, 3, -3, -3), 6, 6);
+        painter.setPen(palette().color(QPalette::Text));
+        painter.drawText(rect().adjusted(12, 12, -12, -12), Qt::AlignCenter | Qt::TextWordWrap,
+                         SessionDetailsPanel::tr("Drop to pin the session here"));
+    }
+};
+
 } // namespace
 
 SessionDetailsPanel::SessionDetailsPanel(const PanelServices &services, QWidget *parent)
@@ -44,6 +75,14 @@ SessionDetailsPanel::SessionDetailsPanel(const PanelServices &services, QWidget 
     m_column->setSpacing(0);
     // What the details need is not what the panel needs: see minimumSizeHint().
     m_column->setSizeConstraint(QLayout::SetNoConstraint);
+
+    m_pinnedBar =
+        new PinnedBar(tr("Pinned to this session"),
+                      tr("This panel keeps its session, whatever is selected in the lists."), this);
+    connect(m_pinnedBar, &PinnedBar::unpinned, this, [this] { setPinned(false); });
+    m_column->addWidget(m_pinnedBar);
+    m_dropMark = new DropMark(this);
+    setAcceptDrops(true);
 
     m_buttons = new QWidget(this);
     auto *row = new QHBoxLayout(m_buttons);
@@ -107,6 +146,52 @@ void SessionDetailsPanel::setPinned(bool isPinned)
         showSelected();
     }
     updateButtons();
+}
+
+void SessionDetailsPanel::pinTo(const QString &session)
+{
+    if (session == pinned())
+        return;
+    m_settings.insert(kPinnedKey, session);
+    emit settingsChanged();
+    showSelected();
+    if (session == this->session())
+        m_seen.begin(session); // who drops it here wants to read it
+}
+
+void SessionDetailsPanel::resizeEvent(QResizeEvent *event)
+{
+    PanelWidget::resizeEvent(event);
+    m_dropMark->setGeometry(rect());
+}
+
+void SessionDetailsPanel::dragEnterEvent(QDragEnterEvent *event)
+{
+    // One panel shows one session.
+    const QStringList sessions = SessionListModel::draggedSessions(event->mimeData());
+    if (sessions.size() != 1 || !m_services.data.find(sessions.first()))
+        return;
+    event->setDropAction(Qt::MoveAction);
+    event->accept();
+    m_dropMark->setGeometry(rect());
+    m_dropMark->raise();
+    m_dropMark->show();
+}
+
+void SessionDetailsPanel::dragLeaveEvent(QDragLeaveEvent * /*event*/)
+{
+    m_dropMark->hide();
+}
+
+void SessionDetailsPanel::dropEvent(QDropEvent *event)
+{
+    m_dropMark->hide();
+    const QStringList sessions = SessionListModel::draggedSessions(event->mimeData());
+    if (sessions.size() != 1 || !m_services.data.find(sessions.first()))
+        return;
+    event->setDropAction(Qt::MoveAction);
+    event->accept();
+    pinTo(sessions.first());
 }
 
 QString SessionDetailsPanel::session() const
@@ -226,6 +311,8 @@ void SessionDetailsPanel::showSelected()
 void SessionDetailsPanel::updateButtons()
 {
     m_windowButton->setEnabled(m_view);
+    // Also where the title bar with the pin is hidden.
+    m_pinnedBar->setVisible(isPinned());
     // One that is pinned can always be let go.
     m_pinButton->setEnabled(m_view || isPinned());
     m_pinButton->setChecked(isPinned());

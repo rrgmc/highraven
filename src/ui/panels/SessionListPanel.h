@@ -21,6 +21,7 @@ public:
     explicit SessionListPanel(const PanelServices &services, QWidget *parent = nullptr);
 
     void setSettings(const QJsonObject &settings) override;
+    void setDashboardPanels(const QList<DashboardPanel> &panels) override;
     QJsonObject settings() const override { return m_model->settings().toJson(); }
     QString counts() const override;
     std::optional<int> itemCount() const override { return m_model->sessionCount(); }
@@ -62,6 +63,9 @@ private:
     // What is done in a view of the sessions: the list, or one of the columns.
     void listenTo(RowListView *view);
     void repaintRows();
+    // A session can be dragged only while something takes it: the group of another category, or a
+    // panel with the details in the same dashboard. Else a drag would do nothing.
+    void updateDragging();
     // Those of these sessions that are in sight, or the collapsed groups that they are in.
     void flash(const QStringList &sessions, const QColor &color);
     // The groups one under the other, side by side or in tabs, as the settings have it.
@@ -82,6 +86,7 @@ private:
     QStackedWidget *m_lists = nullptr; // these two
     QString m_selectedSession;
     bool m_areRowsChanging = false;
+    bool m_hasDetailsPanel = false; // beside it
 };
 
 } // namespace highraven

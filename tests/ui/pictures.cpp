@@ -62,9 +62,11 @@
 #include "ui/dashboard/DashboardFilterDialog.h"
 #include "ui/dashboard/DashboardsDialog.h"
 #include "ui/dashboard/DetachedWindow.h"
+#include "ui/data/Texts.h"
 #include "ui/panels/SessionDetailsPanel.h"
 #include "ui/panels/SessionListPanel.h"
 #include "ui/rows/FieldPills.h"
+#include "ui/rows/FilterIcons.h"
 #include "ui/rows/NoticePicture.h"
 #include "ui/rows/RowDelegate.h"
 #include "ui/rows/RowListView.h"
@@ -1294,10 +1296,20 @@ struct Pictures {
         list->hide();
 
         const SessionCountsSettings settings;
-        const FilterAround around{
-            {{"a", "Mine", {{"example/site", false}}, true}},
-            {},
-            {{"working", false}, {"example/shop", false}, {"ended", true}, {"laptop", true}}};
+        SessionFilter mine;
+        mine.project.include = {"example/site"};
+        SessionFilter whole;
+        whole.status = {{"working"}, {"ended"}};
+        whole.project.include = {"example/shop"};
+        whole.machine.exclude = {"laptop"};
+        const AttentionChoices &choices = panels.data.attention();
+        FilterAround around{{{"a", "Mine", texts::filterParts(mine, choices), true}},
+                            {},
+                            texts::filterParts(whole, choices)};
+        around.faceOf = [&panels](const texts::FilterPart &part) {
+            return filtericons::faceOf(part.field, part.value, panels.data.looks(),
+                                       panels.data.attention());
+        };
         PanelSettingsDialog dialog(panels.data, settings, nullptr, PanelLook{"Counts", {}}, around);
         dialog.show();
         take(dialog, "counts-settings");
@@ -1448,7 +1460,7 @@ struct Pictures {
         testing::useLook(panels.data, {});
         panel->showItem("claude:checkout");
         take(window, "sessions-one-color");
-        detailsPanel(window);
+        detailsPanel(window, panels);
         testing::useLook(panels.data, {});
         panel->setSettings(original);
         window.resize(size);
@@ -1523,7 +1535,7 @@ struct Pictures {
     }
 
     // The details in a panel of their own, for one session and for none.
-    void detailsPanel(MainWindow &window) const
+    void detailsPanel(MainWindow &window, testing::RealPanels &panels) const
     {
         const QString before = window.current();
         const auto cell = [](const QString &id, const QString &type) {
@@ -1543,15 +1555,25 @@ struct Pictures {
         take(window, "details-panel");
         const QSize size = window.size();
         window.resize(2 * size.width(), size.height());
-        const auto panels = window.findChildren<SessionDetailsPanel *>();
+        const auto all = window.findChildren<SessionDetailsPanel *>();
         // Other dashboards can have one too.
-        auto *panel = *std::ranges::find_if(panels, &QWidget::isVisible);
+        auto *panel = *std::ranges::find_if(all, &QWidget::isVisible);
         take(window, "details-panel-wide");
         panel->setSettings({{"timeline_beside", false}});
         take(window, "details-panel-timeline-under");
         panel->setSettings({{"timeline", false}});
         take(window, "details-panel-no-timeline");
         panel->setSettings({});
+        // One with a title of mine, in a panel that is pinned to it.
+        const Session original = panels.data.find("claude:checkout")->session;
+        Session renamed = original;
+        renamed.isRenamed = true;
+        renamed.originalTitle = std::exchange(renamed.title, "My own title");
+        panels.data.put(renamed);
+        panel->setPinned(true);
+        take(window, "details-panel-pinned-renamed");
+        panel->setPinned(false);
+        panels.data.put(original);
         LayoutNode dark = *window.store().layout(id);
         layout::forEachPanel(dark, [](Panel &each) { each.background = "#2c3b57"; });
         window.store().setLayout(id, dark);

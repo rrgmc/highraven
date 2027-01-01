@@ -4,13 +4,17 @@
 #include "UrlSink.h"
 #include "platform/gui/Desktop.h"
 #include "ui/HiddenBanner.h"
+#include "ui/data/SessionSearch.h"
+#include "ui/data/Texts.h"
 #include "ui/rows/RowDelegate.h"
 #include "ui/sessions/SessionCommands.h"
 #include "ui/sessions/SessionDetails.h"
 
+#include <QDialog>
 #include <QDropEvent>
 #include <QJsonArray>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMimeData>
 #include <QPushButton>
 #include <QScrollBar>
@@ -298,6 +302,77 @@ private slots:
         QCOMPARE(session(*two).category.id, work.id);
         QCOMPARE(session(*one).category.source, SessionCategory::Source::Project);
         QCOMPARE(session(*three).category.id, qint64(0));
+    }
+
+    void renaming()
+    {
+        start();
+        {
+            const auto menu = menuOf("First");
+            QVERIFY(!menu->findChild<QAction *>("restoreTitle"));
+            onDialogShown("titleDialog", [](QWidget *dialog) {
+                auto *title = dialog->findChild<QLineEdit *>("title");
+                QCOMPARE(title->text(), QStringLiteral("First"));
+                QVERIFY(!dialog->findChild<QPushButton *>("restoreTitle"));
+                title->setText("The cart");
+                qobject_cast<QDialog *>(dialog)->accept();
+            });
+            menu->findChild<QAction *>("renameSession")->trigger();
+        }
+        QCOMPARE(titles(), (QStringList{"shop", "The cart", "Second", "site", "Third"}));
+        QCOMPARE(session(*one).originalTitle, QStringLiteral("First"));
+        QVERIFY(indexOf(list(), "The cart")
+                    .data(Qt::AccessibleTextRole)
+                    .toString()
+                    .contains(texts::renamed(session(*one))));
+        // The search finds it by both.
+        QVERIFY(SessionSearch("cart").matches(session(*one)));
+        QVERIFY(SessionSearch("first").matches(session(*one)));
+
+        // Unchanged, it stays as it is.
+        onDialogShown("titleDialog",
+                      [](QWidget *dialog) { qobject_cast<QDialog *>(dialog)->accept(); });
+        menuOf("Second")->findChild<QAction *>("renameSession")->trigger();
+        QVERIFY(!session(*two).isRenamed);
+
+        {
+            const auto menu = menuOf("The cart");
+            auto *restore = menu->findChild<QAction *>("restoreTitle");
+            QVERIFY(menu->toolTipsVisible());
+            QCOMPARE(restore->toolTip(), QStringLiteral("First"));
+            restore->trigger();
+        }
+        QCOMPARE(titles(), (QStringList{"shop", "First", "Second", "site", "Third"}));
+        QVERIFY(!session(*one).isRenamed);
+
+        // From the dialog, and several at once.
+        live->data().setTitle(one->key(), "One");
+        onDialogShown("titleDialog", [](QWidget *dialog) {
+            QCOMPARE(dialog->findChild<QLabel *>("originalTitle")->text(), QStringLiteral("First"));
+            dialog->findChild<QPushButton *>("restoreTitle")->click();
+        });
+        menuOf("One")->findChild<QAction *>("renameSession")->trigger();
+        QVERIFY(!session(*one).isRenamed);
+        live->data().setTitle(one->key(), "One");
+        live->data().setTitle(two->key(), "Two");
+        list()->selectionModel()->select(indexOf(list(), "One"), QItemSelectionModel::Select);
+        list()->selectionModel()->select(indexOf(list(), "Two"), QItemSelectionModel::Select);
+        QMenu menu;
+        sessions()->fillMenu(&menu, indexOf(list(), "One"));
+        QVERIFY(!menu.findChild<QAction *>("renameSession"));
+        menu.findChild<QAction *>("restoreTitle")->trigger();
+        QVERIFY(!session(*one).isRenamed && !session(*two).isRenamed);
+    }
+
+    // Only where something takes it: here the groups of the categories.
+    void dragsOnlyWhereSomethingTakesIt()
+    {
+        start();
+        QVERIFY(!list()->dragEnabled());
+        panel->setSettings({{"group", QJsonArray{"category"}}});
+        QVERIFY(list()->dragEnabled());
+        panel->setSettings({});
+        QVERIFY(!list()->dragEnabled());
     }
 
     void settingAside()

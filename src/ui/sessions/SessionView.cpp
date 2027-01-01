@@ -18,8 +18,10 @@
 #include "ui/style/NoteBar.h"
 
 #include <QAction>
+#include <QClipboard>
 #include <QFormLayout>
 #include <QGridLayout>
+#include <QGuiApplication>
 #include <QLabel>
 #include <QMenu>
 #include <QPainter>
@@ -372,6 +374,21 @@ QWidget *SessionView::makeHeader()
     font.setPointSizeF(font.pointSizeF() * 1.5);
     font.setWeight(QFont::DemiBold);
     m_title->setFont(font);
+    m_title->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(m_title, &QWidget::customContextMenuRequested, this, [this](const QPoint &position) {
+        if (!m_known)
+            return;
+        auto *menu = new QMenu(this); // not exec(), as below
+        menu->setAttribute(Qt::WA_DeleteOnClose);
+        // In place of the label's own menu, which has the same.
+        menu->addAction(tr("Copy"), m_title, [this] {
+            QGuiApplication::clipboard()->setText(
+                m_title->hasSelectedText() ? m_title->selectedText() : m_title->text());
+        });
+        menu->addSeparator();
+        SessionCommands::addTitle(menu, m_data, {m_known});
+        menu->popup(m_title->mapToGlobal(position));
+    });
     column->addWidget(m_title);
     m_tags = new PartsWidget(header);
     m_tags->setObjectName(u"sessionTags"_s);
@@ -388,6 +405,7 @@ QWidget *SessionView::makeHeader()
         // Not exec(): the view can go while the menu is open, when its session leaves the list.
         auto *menu = new QMenu(this);
         menu->setAttribute(Qt::WA_DeleteOnClose);
+        SessionCommands::addProjectPages(menu, m_data, m_known->session);
         SessionCommands::addLooks(menu, m_data, FieldPills::fieldsOf(m_known->session));
         if (menu->isEmpty())
             delete menu;
@@ -919,6 +937,9 @@ void SessionView::show(const SessionPointer &known)
         label->setText(value);
         m_facts->addRow(caption(name, m_facts->parentWidget()), label);
     };
+    if (session.isRenamed)
+        add(tr("Original title"),
+            session.originalTitle.isEmpty() ? tr("(no title)") : session.originalTitle);
     add(tr("Project"), session.project);
     add(tr("Machine"), session.machine);
     add(tr("Account"), session.account);
@@ -978,7 +999,7 @@ void SessionView::showAttention()
     const Session &session = m_known->session;
     const AttentionChoices &choices = m_data.attention();
     m_attentionButton->setVisible(!choices.isEmpty());
-    m_attention->setVisible(session.attention || !session.switches.isEmpty());
+    m_attention->setVisible(session.isRenamed || session.attention || !session.switches.isEmpty());
     m_attention->setArrange(
         [known = m_known, choices, now = m_data.asOf()](int width, const RowStyle &style) {
             const Session &of = known->session;

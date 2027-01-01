@@ -1,0 +1,3 @@
+- Sessions can be renamed, only inside High Raven: **Rename…** in the menu of a session. A small pencil marks such a title, and **Restore Original Title** brings the agent's own back. Two paired collectors both need this version, or they exchange no marks after a rename.
+- **Open … on GitHub** (or GitLab) in the menu of a session and of a project's group opens the home page of the project.
+- A session can be dropped on a details panel, which pins it there.
