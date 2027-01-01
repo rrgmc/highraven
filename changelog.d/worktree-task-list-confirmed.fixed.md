@@ -1,1 +1,0 @@
-- A list of tasks no longer stays marked "out of date?" after the agent sent the same list again since its context was compacted.

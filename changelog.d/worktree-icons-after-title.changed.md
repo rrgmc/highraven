@@ -1,1 +1,0 @@
-- On the phones, the star of a favorite and the icons of the other switches and levels are after the title of a session, and no longer take a line of their own.
