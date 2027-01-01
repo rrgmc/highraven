@@ -1,6 +1,7 @@
 #include "protocol/SessionMark.h"
 
 #include "protocol/Json.h"
+#include "protocol/Text.h"
 
 namespace highraven
 {
@@ -46,6 +47,9 @@ QJsonObject SessionMark::toJson() const
         break;
     case Kind::Seen:
         json.insert("seen"_L1, QJsonObject{{"until"_L1, timeToText(seenUntil)}});
+        break;
+    case Kind::Title:
+        json.insert("title"_L1, title.isEmpty() ? QJsonValue() : QJsonValue(title));
         break;
     }
     return json;
@@ -114,6 +118,14 @@ QList<SessionMark> SessionMark::fromJson(const QJsonObject &json, QString *error
         mark.seenUntil = timeAt(json.value("seen"_L1).toObject(), "until"_L1);
         if (!isSet(mark.seenUntil))
             return fail(u"\"seen\" has no \"until\""_s);
+        marks.append(mark);
+    }
+    if (json.contains("title"_L1)) {
+        const QJsonValue value = json.value("title"_L1);
+        SessionMark mark{session.toString(), Kind::Title, false, std::nullopt, at};
+        mark.title = cleanLine(value.toString(), kMaxTitle);
+        if (!value.isNull() && mark.title.isEmpty())
+            return fail(u"\"title\" is not a title or null"_s);
         marks.append(mark);
     }
     if (marks.isEmpty())

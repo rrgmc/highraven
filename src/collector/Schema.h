@@ -6,7 +6,7 @@ namespace highraven
 {
 
 // The version of the tables, which is in the file itself (user_version). Changing them raises it.
-inline constexpr int kSchemaVersion = 22;
+inline constexpr int kSchemaVersion = 23;
 // The oldest one that is still brought along.
 inline constexpr int kOldestSchemaVersion = 20;
 

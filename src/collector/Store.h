@@ -75,6 +75,17 @@ public:
         bool operator==(const Seen &) const = default;
     };
 
+    // The title that I gave a session in place of the agent's (docs/collector.md, "My own titles").
+    struct Title {
+        QString text; // empty for the agent's own
+        Time at{};    // when I gave it or took it back; kNoTime for never
+        // As a mark (docs/protocol.md, "Marks"), like those of Marks.
+        qint64 changed = 0;
+        bool isUnsent = false;
+
+        bool operator==(const Title &) const = default;
+    };
+
     // What is stored of a session besides its events.
     struct StoredSession {
         QString id;
@@ -91,6 +102,7 @@ public:
         QMap<QString, Attention> attention; // by its name
         // Nothing for a session from before that was kept.
         std::optional<Seen> seen;
+        Title title;
     };
 
     // Several changes that are made together or not at all. Without commit() they are undone.
@@ -124,6 +136,7 @@ public:
     // What the session needed me for when I set it aside (Session::wait); empty for nothing.
     void setAside(const QString &id, const QString &wait);
     void setSeen(const QString &id, const Seen &seen);
+    void setTitle(const QString &id, const Title &title);
     void setAttention(const QString &id, const QString &name, const Attention &attention);
     // The session had an event from another computer's token, not from the collector's own
     // computer. It stays so.

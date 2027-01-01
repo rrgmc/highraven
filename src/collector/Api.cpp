@@ -885,6 +885,19 @@ HttpResponse Api::sessionRoute(const HttpRequest &request)
                                        return nothing();
                                    }}});
     }
+    if (const auto id = between(request.path, kSessions, "/title"_L1)) {
+        return byMethod(request, {{"PUT", [&] {
+                                       // null is the agent's own title again.
+                                       const QJsonValue title = bodyOf(request).value("title"_L1);
+                                       if (!title.isNull() && !title.isString())
+                                           refuse(u"\"title\" is not a text or null"_s);
+                                       if (title.isNull())
+                                           m_board.restoreTitle(*id);
+                                       else
+                                           m_board.setTitle(*id, title.toString());
+                                       return nothing();
+                                   }}});
+    }
     if (const auto id = between(request.path, kSessions, ""_L1)) {
         return byMethod(request, {{"GET", [&] { return json(m_board.session(*id).toJson()); }}});
     }
