@@ -4,6 +4,7 @@
 #include "ui/data/CollectorData.h"
 #include "ui/data/OldProjects.h"
 #include "ui/data/Texts.h"
+#include "ui/rows/FilterIcons.h"
 #include "ui/rows/RowDrawing.h"
 #include "ui/sessions/ValueChip.h"
 #include "ui/style/FlowLayout.h"
@@ -54,7 +55,7 @@ FilterForm::FilterForm(const CollectorData &collector, const SessionFilter &filt
 
 FilterForm::FilterForm(const CollectorData &collector, const SessionFilter &filter,
                        SessionFilter::Field SessionFilter::*only, Part part, QWidget *parent)
-    : CardForm(parent), m_filter(filter), m_only(only), m_part(part)
+    : CardForm(parent), m_filter(filter), m_collector(collector), m_only(only), m_part(part)
 {
     QList<Value> statuses;
     using Kind = SessionStatus::Kind;
@@ -220,6 +221,8 @@ void FilterForm::addField(const QString &name, const QString &objectName, QList<
         };
         chip->setFullText(values[i].fullText);
         chip->setDot(values[i].dot, values[i].symbol);
+        chip->setPillIcon(filtericons::faceOf(member, values[i].value, m_collector.looks(),
+                                              m_collector.attention()));
         chip->setGone(i >= known);
         chip->setChoice(has(field.exclude)   ? ValueChip::Choice::Not
                         : has(field.include) ? ValueChip::Choice::Only

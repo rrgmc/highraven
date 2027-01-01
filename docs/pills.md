@@ -46,6 +46,15 @@ The agent, project, machine and account of a session are [pills](design.md#a-ses
 
 **On iOS** it is as on Android, in `UI/PillPage.swift`, with **Customize Pills…** in the menu of a session. It offers the agent's look too, as a layout can show that pill.
 
+## In filters
+
+**A value in a filter has the icon that it has in the rows** (`ui/rows/FilterIcons.h`): in the [quick filters](design.md#quick-filters), in the form of a panel and of a dashboard, and in the line that shows another filter there.
+
+- **Projects, accounts, agents and machines** have the one that I chose, or else the field's own. The text stays the name, as a filter goes by it.
+- **Levels, switches and "Active now"** have those of their menus and buttons.
+- **Statuses and categories** keep the dot in their color, and "No project" has nothing.
+- **The tick or the cross of a choice** goes before the icon, which stays.
+
 ## An icon from a file
 
 The icon of a pill can be an image of my own, such as a project's logo. **Customize Pills…** has two buttons for it, beside the one for the icon set:

@@ -54,7 +54,7 @@ void FilterAroundParts::addTexts(QVBoxLayout *column)
     };
     if (!m_around.dashboard.isEmpty()) {
         FilterBand *band = addBand(u"dashboardFilterBand"_s);
-        band->setFilter(tr("Dashboard's filter"), m_around.dashboard);
+        band->setFilter(tr("Dashboard's filter"), m_around.dashboard, m_around.faceOf);
         band->addSwitch(u"usesDashboardFilter"_s, m_about);
         connect(band, &FilterBand::toggled, this, [this](bool isOn) {
             m_usesDashboard = isOn;
@@ -114,7 +114,7 @@ void FilterAroundParts::show()
     }
     for (FilterBand *band : std::as_const(m_sourceBands)) {
         if (from)
-            band->setFilter(tr("Filter of \"%1\"").arg(from->name), from->filter);
+            band->setFilter(tr("Filter of \"%1\"").arg(from->name), from->filter, m_around.faceOf);
         band->setVisible(from && !from->filter.isEmpty());
     }
     for (QWidget *part : std::as_const(m_own))

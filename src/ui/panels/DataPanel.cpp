@@ -4,6 +4,7 @@
 #include "look/PlainText.h"
 #include "ui/CollectorCommands.h"
 #include "ui/data/Texts.h"
+#include "ui/rows/FilterIcons.h"
 #include "ui/sessions/FilterAround.h"
 #include "ui/sessions/PanelSettingsDialog.h"
 #include "ui/style/Icons.h"
@@ -180,6 +181,9 @@ void DataPanel::takeFilter()
 FilterAround DataPanel::filterAround() const
 {
     FilterAround around;
+    around.faceOf = [&data = collector()](const texts::FilterPart &part) {
+        return filtericons::faceOf(part.field, part.value, data.looks(), data.attention());
+    };
     around.chosen = filterFrom();
     around.dashboard = texts::filterParts(m_dashboardFilter, collector().attention());
     for (const Other &other : m_others) {

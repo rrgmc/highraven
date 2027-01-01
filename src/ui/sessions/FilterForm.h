@@ -75,7 +75,8 @@ private:
                   SessionFilter::Field SessionFilter::*member,
                   const std::function<QString(const QString &)> &nameOf = {});
 
-    SessionFilter m_filter;                            // as it was given
+    SessionFilter m_filter; // as it was given
+    const CollectorData &m_collector;
     SessionFilter::Field SessionFilter::*const m_only; // null for all of the part
     const Part m_part;
     QList<Field> m_fields;

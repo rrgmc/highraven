@@ -4,6 +4,7 @@
 #include "look/Colors.h"
 #include "look/PlainText.h"
 #include "look/SwitchBox.h"
+#include "ui/rows/FilterIcons.h"
 #include "ui/rows/RowDrawing.h"
 #include "ui/style/Icons.h"
 
@@ -25,6 +26,7 @@ constexpr int kIcon = 16;
 constexpr int kGap = 6;
 constexpr int kSwitch = 40;
 constexpr int kChipPadding = 7;
+constexpr int kIconGap = 4; // between the icon of a value and its text
 constexpr int kWidestChip = 180;
 
 } // namespace
@@ -34,10 +36,14 @@ FilterBand::FilterBand(QWidget *parent) : QWidget(parent)
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
 }
 
-void FilterBand::setFilter(const QString &name, const QList<texts::FilterPart> &parts)
+void FilterBand::setFilter(const QString &name, const QList<texts::FilterPart> &parts,
+                           const FaceOf &faceOf)
 {
     m_name = name;
     m_parts = parts;
+    m_faces.clear();
+    for (const texts::FilterPart &part : parts)
+        m_faces.append(faceOf ? faceOf(part) : PillFace{});
     describe();
     update();
 }
@@ -134,14 +140,19 @@ void FilterBand::paintEvent(QPaintEvent * /*event*/)
     painter.setFont(font());
     const QFontMetrics metrics = fontMetrics();
     const int high = metrics.height() + 4;
-    const auto widthOf = [&](const QString &text) {
-        return std::min(metrics.horizontalAdvance(text) + 2 * kChipPadding, kWidestChip);
+    const int side = metrics.ascent();
+    const auto iconRoomOf = [&](qsizetype i) {
+        return filtericons::hasIcon(m_faces.at(i)) ? side + kIconGap : 0;
+    };
+    const auto widthOf = [&](const QString &text, int iconRoom = 0) {
+        return std::min(metrics.horizontalAdvance(text) + iconRoom + 2 * kChipPadding, kWidestChip);
     };
     const auto more = [](qsizetype count) { return u"+%1"_s.arg(count); };
     for (qsizetype i = 0; i < m_parts.size(); ++i) {
         const texts::FilterPart &part = m_parts.at(i);
         const qsizetype after = m_parts.size() - i - 1;
-        int wide = widthOf(part.text);
+        const int iconRoom = iconRoomOf(i);
+        int wide = widthOf(part.text, iconRoom);
         // The number of those that have no room needs some itself.
         const int room = end - x - (after > 0 ? kGap + widthOf(more(after)) : 0);
         if (wide > room) {
@@ -162,11 +173,19 @@ void FilterBand::paintEvent(QPaintEvent * /*event*/)
         QFont text = font();
         text.setStrikeOut(part.isLeftOut);
         painter.setFont(text);
-        painter.setPen(m_isOn ? style.inked(tone) : colors::mix(surface, ink, 0.5));
+        const QColor shade = m_isOn ? style.inked(tone) : colors::mix(surface, ink, 0.5);
+        if (iconRoom > 0) {
+            painter.setOpacity(m_isOn ? 1 : 0.5);
+            filtericons::paint(painter,
+                               QRectF(x + kChipPadding, (height() - side) / 2.0, side, side),
+                               m_faces.at(i), shade, style);
+            painter.setOpacity(1);
+        }
+        painter.setPen(shade);
         painter.drawText(
-            chip.adjusted(kChipPadding, 0, -kChipPadding + 1, 0),
+            chip.adjusted(kChipPadding + iconRoom, 0, -kChipPadding + 1, 0),
             Qt::AlignVCenter | Qt::TextSingleLine,
-            metrics.elidedText(part.text, Qt::ElideMiddle, wide - 2 * kChipPadding + 1));
+            metrics.elidedText(part.text, Qt::ElideMiddle, wide - iconRoom - 2 * kChipPadding + 1));
         painter.setFont(font());
         x += wide + kGap;
     }
