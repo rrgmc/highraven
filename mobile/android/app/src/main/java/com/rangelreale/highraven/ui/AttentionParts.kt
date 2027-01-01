@@ -3,6 +3,7 @@ package com.rangelreale.highraven.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -107,12 +108,12 @@ internal fun AttentionMarks(session: Session, look: SessionLook, now: Instant) {
     }
 }
 
-/** On the page of a session: what its row has as icons, in words. The page's menu changes it. */
+/** On the page of a session: what its row has as icons, in words. What each does is under "About", and the page's menu changes it. */
 @Composable
 internal fun AttentionOnPage(session: Session, now: Instant) {
     val choices = LocalAttention.current
     if (!session.hasMarks) return
-    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         session.attention?.let { InWords(choices.levelOf(it), Texts.attention(choices, it, now)) }
         for (id in session.switches) InWords(choices.switchOf(id), Texts.switchName(choices, id))
     }
@@ -120,15 +121,12 @@ internal fun AttentionOnPage(session: Session, now: Instant) {
 
 @Composable
 private fun InWords(choice: AttentionChoice?, text: String) {
-    val style = MaterialTheme.typography.bodyMedium
-    Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val style = MaterialTheme.typography.bodySmall
+    Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Box(Modifier.height(with(LocalDensity.current) { style.lineHeight.toDp() }), contentAlignment = Alignment.Center) {
-            ChoiceIcon(choice, MaterialTheme.colorScheme.onSurfaceVariant, size = 16.sp)
+            ChoiceIcon(choice, MaterialTheme.colorScheme.onSurfaceVariant, size = 14.sp)
         }
-        Column {
-            Text(text, style = style)
-            if (!choice?.about.isNullOrEmpty()) SmallText(choice.about, maxLines = Int.MAX_VALUE)
-        }
+        SmallText(text, maxLines = Int.MAX_VALUE)
     }
 }
 

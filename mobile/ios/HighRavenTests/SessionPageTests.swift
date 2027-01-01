@@ -33,6 +33,27 @@ extension WindowTests {
             }
         }
 
+        /// As the desktop's: its state with since when, then whose it is. What a switch does is further down.
+        @Test func theTopHasTheStatusAndThePills() async throws {
+            let parts = Sample.now.parts(SampleBoard.busy)
+            let board = try #require(parts.board as? SampleBoard)
+            let at = try #require(board.state.data.sessions.firstIndex { $0.id == "claude:links" })
+            board.state.data.sessions[at].project = "example/shop"
+            board.state.data.sessions[at].machine = "laptop"
+            board.state.data.sessions[at].account = "work"
+            board.state.data.sessions[at].switches = ["favorite"]
+            parts.open(SessionTarget("claude:links", of: SampleBoard.home.fingerprint))
+            let said = try await Spoken.text(of: view(parts), height: 3000)
+            var rest = said[...]
+            for text in [
+                "since ", "Favorite", "Project: example/shop", "Account: work", "Agent: Claude Code", "Machine: laptop",
+                "Stays on the board. A filter can show only your favorites.",
+            ] {
+                let place = try #require(rest.range(of: text), "\(text) in \(said)")
+                rest = rest[place.upperBound...]
+            }
+        }
+
         @Test func theWarningOfATokenStaysAwayOnceItWasRead() async throws {
             let parts = Sample.now.parts(SampleBoard.connected)
             let board = try #require(parts.board as? SampleBoard)

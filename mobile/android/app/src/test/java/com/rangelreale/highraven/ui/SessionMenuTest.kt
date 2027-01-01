@@ -21,16 +21,19 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -446,14 +449,17 @@ class SessionMenuTest {
         obey()
         show(details = session)
         text("On Hold for 12 days: waits for the design team").assertIsDisplayed()
-        text("Waits for something outside.").assertIsDisplayed()
-        text("Ongoing").assertIsDisplayed()
-        text("Work without an end.").assertIsDisplayed()
-        text("Favorite").assertIsDisplayed()
-        text("Easy to find.").assertIsDisplayed()
+        // Each is under "About" too.
+        for (name in listOf("Ongoing", "Favorite")) {
+            compose.onAllNodesWithText(name, useUnmergedTree = true).onFirst().assertIsDisplayed()
+        }
         // One that is not in the list goes by its ID.
         text("Gone since").assertIsDisplayed()
         text("Its level leaves it out").performScrollTo().assertIsDisplayed()
+        // What each does is under "About".
+        for (about in listOf("Waits for something outside.", "Work without an end.", "Easy to find.")) {
+            compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(about))
+        }
         compose.onAllNodesWithText("Attention…").assertCountEquals(0)
         compose.onNodeWithContentDescription("Set the category and more…").performClick()
         inMenu("Attention…").performClick()

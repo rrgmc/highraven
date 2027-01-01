@@ -18,6 +18,14 @@ extension GroupLevel {
 }
 
 extension Session {
+    /// For its page: each with its name, whatever a list leaves out.
+    public var allPills: [RowPill] {
+        GroupLevel.pills.compactMap { level in
+            let value = level.value(of: self)
+            return value.isEmpty ? nil : RowPill(level: level, value: value, isIcon: false)
+        }
+    }
+
     /// Its pills in a list with these groups. What the groups name has none, and the account has one only with
     /// `hasSeveralAccounts`: whether the collector has them, whichever this list has.
     public func pills(_ look: SessionLook, group: [GroupLevel], hasSeveralAccounts: Bool) -> [RowPill] {

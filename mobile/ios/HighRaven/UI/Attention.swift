@@ -53,27 +53,28 @@ struct AttentionIcons: View {
     }
 }
 
-/// On the page of a session: the same in words, and what it does.
+/// On the page of a session: the same in words. What each does is under "About".
 struct AttentionLines: View {
     let session: Session
     let moment: Moment
     @Environment(\.attention) private var choices
 
     var body: some View {
-        if let attention = session.attention {
-            line(choices.level(attention.level), Texts.attention(choices, attention, now: moment.now))
+        if session.attention != nil || !session.switches.isEmpty {
+            Flow(spacing: 12) {
+                if let attention = session.attention {
+                    line(choices.level(attention.level), Texts.attention(choices, attention, now: moment.now))
+                }
+                ForEach(session.switches, id: \.self) { line(choices.theSwitch($0), Texts.switchName(choices, $0)) }
+            }
         }
-        ForEach(session.switches, id: \.self) { line(choices.theSwitch($0), Texts.switchName(choices, $0)) }
     }
 
     private func line(_ choice: AttentionChoice?, _ text: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            ChoiceIcon(choice?.icon ?? "", size: 16)
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            ChoiceIcon(choice?.icon ?? "", size: 14)
                 .alignmentGuide(.firstTextBaseline) { $0[.bottom] - $0.height * 0.14 }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(text).font(.subheadline).textSelection(.enabled)
-                if let about = choice?.about.nonEmpty { Text(about).quiet(lines: nil) }
-            }
+            Text(text).quiet(lines: nil).textSelection(.enabled)
         }
     }
 }
