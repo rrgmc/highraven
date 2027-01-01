@@ -211,7 +211,7 @@ import Testing
         #expect(progress.numbers(left: ShownProgress(secondsLeft: nil)).map(\.text) == ["~65%"])
         #expect(progress.numbers(left: left(1800)).map(\.text) == ["~65%", "~30 min left"])
         #expect(progress.numbers(left: left(59)).map(\.spoken) == ["about 65%", "less than a minute left"])
-        // The checks of a pull request say only the least.
+        // The checks say only the least.
         let least = ShownProgress(secondsLeft: 1680, isLeftAtLeast: true)
         #expect(progress.numbers(left: least).map(\.text) == ["~65%", ">28 min left"])
         #expect(progress.numbers(left: least).map(\.spoken) == ["about 65%", "at least 28 min left"])
@@ -223,6 +223,15 @@ import Testing
             #expect(progress.numbers(left: late).map(\.text) == ["~65%", "overdue"])
             #expect(progress.numbers(left: late).map(\.spoken) == ["about 65%", "overdue"])
         }
+        // There is room to say by how much in full.
+        #expect(left(-270).leftText == "+5 min")
+        #expect(progress.numbers(left: left(-270)).map(\.text) == ["~65%", "overdue by 5 min"])
+        #expect(progress.numbers(left: left(-270)).map(\.isLate) == [false, true])
+        // A guess by earlier lists.
+        var guess = left(3600)
+        guess.secondsLeftFrom = 1200
+        #expect(progress.numbers(left: guess).map(\.text) == ["~65%", "~20–60 min left"])
+        #expect(progress.numbers(left: guess).map(\.spoken) == ["about 65%", "about 20 to 60 min left"])
         // It is only of the work that follows a wait.
         var waiting = session
         waiting.progress?.etaSeconds = 1800
@@ -291,6 +300,11 @@ import Testing
         checks.etaSeconds = nil
         checks.isOverdue = true
         #expect(checks.brief(polledAt: SampleBoard.now, now: SampleBoard.now) == "1 failed, 2 running, overdue")
+        checks.overdueSeconds = 240
+        #expect(checks.brief(polledAt: SampleBoard.now, now: SampleBoard.now) == "1 failed, 2 running, +4 min")
+        #expect(
+            checks.spokenBrief(polledAt: SampleBoard.now, now: SampleBoard.now)
+                == "1 failed, 2 running, overdue by 4 min")
     }
 
     @Test func saysSinceWhen() {

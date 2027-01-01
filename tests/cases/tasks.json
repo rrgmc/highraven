@@ -1,9 +1,9 @@
 {
-  "about": "What a session's list of tasks says at `now`: how many are completed, the current one, whether the list may be out of date, and how long it may still take.",
+  "about": "What a session's list of tasks says at `now`: how many are completed, the current one, whether the list may be out of date, and how long it may still take, from the least to the most, in seconds. `tasks_estimates` is what the collector worked out from earlier lists.",
   "cases": [
     {
-      "name": "the pace of the finished steps",
-      "why": "One step took 10 minutes, two are to do, and the current one goes on for 5.",
+      "name": "half of the earlier lists took between the two",
+      "why": "The current step goes on for 5 minutes, so the estimate from 4 minutes on counts, less the minute since.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "session": {
@@ -15,14 +15,15 @@
             {"text": "Test", "status": "pending"}
           ],
           "tasks_at": "2026-12-18T11:55:00.000Z",
+          "tasks_estimates": [{"after": 0, "least": 600, "most": 3000}, {"after": 240, "least": 900, "most": 3600}],
           "tasks_since": "2026-12-18T11:45:00.000Z"
         }
       },
-      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left_ms": 900000}
+      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left": [840, 3540]}
     },
     {
       "name": "a night between two turns",
-      "why": "The first step took 13 h 55 min, and the session rested for all but 10 of them.",
+      "why": "Only the rest in the current step counts.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "session": {
@@ -34,11 +35,12 @@
             {"text": "Test", "status": "pending"}
           ],
           "tasks_at": "2026-12-18T11:55:00.000Z",
+          "tasks_estimates": [{"after": 0, "least": 600, "most": 3000}, {"after": 240, "least": 900, "most": 3600}],
           "tasks_since": "2026-12-17T22:00:00.000Z",
           "tasks_rest_seconds": 49500
         }
       },
-      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left_ms": 900000}
+      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left": [840, 3540]}
     },
     {
       "name": "a rest in the step that goes on",
@@ -54,15 +56,16 @@
             {"text": "Test", "status": "pending"}
           ],
           "tasks_at": "2026-12-18T11:00:00.000Z",
+          "tasks_estimates": [{"after": 0, "least": 600, "most": 3000}, {"after": 240, "least": 900, "most": 3600}],
           "tasks_since": "2026-12-18T10:50:00.000Z",
           "step_rest_seconds": 3300
         }
       },
-      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left_ms": 900000}
+      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left": [840, 3540]}
     },
     {
       "name": "the session rests now",
-      "why": "What is left stays as it was after 2 minutes of the step.",
+      "why": "Nobody knows when it goes on.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "session": {
@@ -74,15 +77,16 @@
             {"text": "Test", "status": "pending"}
           ],
           "tasks_at": "2026-12-18T11:55:00.000Z",
+          "tasks_estimates": [{"after": 0, "least": 600, "most": 3000}, {"after": 240, "least": 900, "most": 3600}],
           "tasks_since": "2026-12-18T11:45:00.000Z",
           "rest_since": "2026-12-18T11:57:00.000Z"
         }
       },
-      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left_ms": 1080000}
+      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left": null}
     },
     {
       "name": "a rest that is over, and one that goes on",
-      "why": "It worked for 10 of the 60 minutes before the last rest.",
+      "why": "The same.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "session": {
@@ -94,12 +98,13 @@
             {"text": "Test", "status": "pending"}
           ],
           "tasks_at": "2026-12-18T10:30:00.000Z",
+          "tasks_estimates": [{"after": 0, "least": 600, "most": 3000}, {"after": 240, "least": 900, "most": 3600}],
           "tasks_since": "2026-12-18T10:00:00.000Z",
           "step_rest_seconds": 3000,
           "rest_since": "2026-12-18T11:30:00.000Z"
         }
       },
-      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left_ms": 3000000}
+      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left": null}
     },
     {
       "name": "a rest that begins in the future",
@@ -115,15 +120,16 @@
             {"text": "Test", "status": "pending"}
           ],
           "tasks_at": "2026-12-18T11:55:00.000Z",
+          "tasks_estimates": [{"after": 0, "least": 600, "most": 3000}, {"after": 240, "least": 900, "most": 3600}],
           "tasks_since": "2026-12-18T11:45:00.000Z",
           "rest_since": "2026-12-18T12:01:00.000Z"
         }
       },
-      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left_ms": 900000}
+      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left": null}
     },
     {
       "name": "more rest than time",
-      "why": "Two clocks can say so. No step took less than nothing.",
+      "why": "Two clocks can say so. No step took less than nothing, so the first estimate counts.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "session": {
@@ -135,16 +141,17 @@
             {"text": "Test", "status": "pending"}
           ],
           "tasks_at": "2026-12-18T11:55:00.000Z",
+          "tasks_estimates": [{"after": 0, "least": 600, "most": 3000}, {"after": 240, "least": 900, "most": 3600}],
           "tasks_since": "2026-12-18T11:45:00.000Z",
           "tasks_rest_seconds": 3600,
           "step_rest_seconds": 3600
         }
       },
-      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left_ms": 0}
+      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left": [600, 3000]}
     },
     {
       "name": "between two steps",
-      "why": "Two steps took 10 minutes, up to the last change of the list.",
+      "why": "The next one counts from the last change of the list.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "session": {
@@ -152,13 +159,14 @@
           "state": "working",
           "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "completed"}, {"text": "Test", "status": "pending"}],
           "tasks_at": "2026-12-18T11:55:00.000Z",
+          "tasks_estimates": [{"after": 0, "least": 600, "most": 3000}, {"after": 240, "least": 900, "most": 3600}],
           "tasks_since": "2026-12-18T11:45:00.000Z"
         }
       },
-      "expected": {"completed": 2, "current": null, "may_be_out_of_date": false, "left_ms": 300000}
+      "expected": {"completed": 2, "current": null, "may_be_out_of_date": false, "left": [840, 3540]}
     },
     {
-      "name": "a step that takes longer than the others may end now",
+      "name": "a step that takes as long as the longest of them",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "session": {
@@ -166,14 +174,15 @@
           "state": "working",
           "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:00:00.000Z"}],
           "tasks_at": "2026-12-18T11:00:00.000Z",
+          "tasks_estimates": [{"after": 0, "least": 600, "most": 3000}, {"after": 240, "least": 900, "most": 3600}],
           "tasks_since": "2026-12-18T10:50:00.000Z"
         }
       },
-      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left_ms": 0}
+      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left": [0, 240]}
     },
     {
-      "name": "the pace is cut to milliseconds",
-      "why": "100 s for three steps are 33333 ms a step.",
+      "name": "a step that began now",
+      "why": "All of the first estimate is left.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "session": {
@@ -187,10 +196,11 @@
             {"text": "E", "status": "pending"}
           ],
           "tasks_at": "2026-12-18T12:00:00.000Z",
+          "tasks_estimates": [{"after": 0, "least": 600, "most": 3000}, {"after": 240, "least": 900, "most": 3600}],
           "tasks_since": "2026-12-18T11:58:20.000Z"
         }
       },
-      "expected": {"completed": 3, "current": null, "may_be_out_of_date": false, "left_ms": 66666}
+      "expected": {"completed": 3, "current": null, "may_be_out_of_date": false, "left": [600, 3000]}
     },
     {
       "name": "a current step without its start",
@@ -201,10 +211,11 @@
           "state": "working",
           "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress"}],
           "tasks_at": "2026-12-18T11:55:00.000Z",
+          "tasks_estimates": [{"after": 0, "least": 600, "most": 3000}, {"after": 240, "least": 900, "most": 3600}],
           "tasks_since": "2026-12-18T11:45:00.000Z"
         }
       },
-      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left_ms": 600000}
+      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left": [840, 3540]}
     },
     {
       "name": "a current step that starts in the future",
@@ -216,10 +227,11 @@
           "state": "working",
           "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T12:01:00.000Z"}],
           "tasks_at": "2026-12-18T12:00:00.000Z",
+          "tasks_estimates": [{"after": 0, "least": 600, "most": 3000}, {"after": 240, "least": 900, "most": 3600}],
           "tasks_since": "2026-12-18T11:50:00.000Z"
         }
       },
-      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left_ms": 660000}
+      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left": [600, 3000]}
     },
     {
       "name": "nothing done yet",
@@ -230,10 +242,11 @@
           "state": "working",
           "tasks": [{"text": "Look", "status": "in_progress", "started_at": "2026-12-18T11:55:00.000Z"}, {"text": "Build", "status": "pending"}],
           "tasks_at": "2026-12-18T11:55:00.000Z",
+          "tasks_estimates": [{"after": 0, "least": 600, "most": 3000}, {"after": 240, "least": 900, "most": 3600}],
           "tasks_since": "2026-12-18T11:55:00.000Z"
         }
       },
-      "expected": {"completed": 0, "current": "Look", "may_be_out_of_date": false, "left_ms": null}
+      "expected": {"completed": 0, "current": "Look", "may_be_out_of_date": false, "left": [840, 3540]}
     },
     {
       "name": "a failed step is over, but not done",
@@ -244,13 +257,14 @@
           "state": "working",
           "tasks": [{"text": "Look", "status": "failed"}, {"text": "Build", "status": "pending"}],
           "tasks_at": "2026-12-18T11:55:00.000Z",
+          "tasks_estimates": [{"after": 0, "least": 600, "most": 3000}, {"after": 240, "least": 900, "most": 3600}],
           "tasks_since": "2026-12-18T11:45:00.000Z"
         }
       },
-      "expected": {"completed": 0, "current": null, "may_be_out_of_date": false, "left_ms": null}
+      "expected": {"completed": 0, "current": null, "may_be_out_of_date": false, "left": [840, 3540]}
     },
     {
-      "name": "a failed step does not count for the pace",
+      "name": "a failed step is nothing left to do",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "session": {
@@ -258,10 +272,11 @@
           "state": "working",
           "tasks": [{"text": "Look", "status": "failed"}, {"text": "Build", "status": "completed"}, {"text": "Test", "status": "pending"}],
           "tasks_at": "2026-12-18T11:55:00.000Z",
+          "tasks_estimates": [{"after": 0, "least": 600, "most": 3000}, {"after": 240, "least": 900, "most": 3600}],
           "tasks_since": "2026-12-18T11:45:00.000Z"
         }
       },
-      "expected": {"completed": 1, "current": null, "may_be_out_of_date": false, "left_ms": 600000}
+      "expected": {"completed": 1, "current": null, "may_be_out_of_date": false, "left": [840, 3540]}
     },
     {
       "name": "a list that is over",
@@ -272,11 +287,12 @@
           "state": "working",
           "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "failed"}],
           "tasks_at": "2026-12-18T11:55:00.000Z",
+          "tasks_estimates": [{"after": 0, "least": 600, "most": 3000}, {"after": 240, "least": 900, "most": 3600}],
           "tasks_since": "2026-12-18T11:45:00.000Z",
           "compacted_at": "2026-12-18T11:59:00.000Z"
         }
       },
-      "expected": {"completed": 1, "current": null, "may_be_out_of_date": false, "left_ms": null}
+      "expected": {"completed": 1, "current": null, "may_be_out_of_date": false, "left": null}
     },
     {
       "name": "no list",
@@ -284,7 +300,7 @@
         "now": "2026-12-18T12:00:00.000Z",
         "session": {"id": "claude:s1", "state": "working", "tasks": [], "compacted_at": "2026-12-18T11:59:00.000Z"}
       },
-      "expected": {"completed": 0, "current": null, "may_be_out_of_date": false, "left_ms": null}
+      "expected": {"completed": 0, "current": null, "may_be_out_of_date": false, "left": null}
     },
     {
       "name": "a list whose beginning is not known",
@@ -298,10 +314,11 @@
             {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:55:00.000Z"},
             {"text": "Test", "status": "pending"}
           ],
-          "tasks_at": "2026-12-18T11:55:00.000Z"
+          "tasks_at": "2026-12-18T11:55:00.000Z",
+          "tasks_estimates": [{"after": 0, "least": 600, "most": 3000}, {"after": 240, "least": 900, "most": 3600}]
         }
       },
-      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left_ms": null}
+      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left": [840, 3540]}
     },
     {
       "name": "an ended session",
@@ -316,10 +333,11 @@
             {"text": "Test", "status": "pending"}
           ],
           "tasks_at": "2026-12-18T11:55:00.000Z",
+          "tasks_estimates": [{"after": 0, "least": 600, "most": 3000}, {"after": 240, "least": 900, "most": 3600}],
           "tasks_since": "2026-12-18T11:45:00.000Z"
         }
       },
-      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left_ms": null}
+      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left": null}
     },
     {
       "name": "the context was compacted after the last change",
@@ -334,11 +352,12 @@
             {"text": "Test", "status": "pending"}
           ],
           "tasks_at": "2026-12-18T11:55:00.000Z",
+          "tasks_estimates": [{"after": 0, "least": 600, "most": 3000}, {"after": 240, "least": 900, "most": 3600}],
           "tasks_since": "2026-12-18T11:45:00.000Z",
           "compacted_at": "2026-12-18T11:56:00.000Z"
         }
       },
-      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": true, "left_ms": null}
+      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": true, "left": null}
     },
     {
       "name": "compacted at the moment of the last change",
@@ -353,11 +372,12 @@
             {"text": "Test", "status": "pending"}
           ],
           "tasks_at": "2026-12-18T11:55:00.000Z",
+          "tasks_estimates": [{"after": 0, "least": 600, "most": 3000}, {"after": 240, "least": 900, "most": 3600}],
           "tasks_since": "2026-12-18T11:45:00.000Z",
           "compacted_at": "2026-12-18T11:55:00.000Z"
         }
       },
-      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": true, "left_ms": null}
+      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": true, "left": null}
     },
     {
       "name": "compacted before the last change",
@@ -372,11 +392,12 @@
             {"text": "Test", "status": "pending"}
           ],
           "tasks_at": "2026-12-18T11:55:00.000Z",
+          "tasks_estimates": [{"after": 0, "least": 600, "most": 3000}, {"after": 240, "least": 900, "most": 3600}],
           "tasks_since": "2026-12-18T11:45:00.000Z",
           "compacted_at": "2026-12-18T11:54:00.000Z"
         }
       },
-      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left_ms": 900000}
+      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left": [840, 3540]}
     },
     {
       "name": "an ended session keeps the mark",
@@ -391,11 +412,12 @@
             {"text": "Test", "status": "pending"}
           ],
           "tasks_at": "2026-12-18T11:55:00.000Z",
+          "tasks_estimates": [{"after": 0, "least": 600, "most": 3000}, {"after": 240, "least": 900, "most": 3600}],
           "tasks_since": "2026-12-18T11:45:00.000Z",
           "compacted_at": "2026-12-18T11:56:00.000Z"
         }
       },
-      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": true, "left_ms": null}
+      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": true, "left": null}
     },
     {
       "name": "compacted, and the last change is not known",
@@ -412,11 +434,11 @@
           "compacted_at": "2026-12-18T11:56:00.000Z"
         }
       },
-      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": true, "left_ms": null}
+      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": true, "left": null}
     },
     {
       "name": "a list confirmed after a compaction",
-      "why": "The agent sent the same list again, so it still knows it. The pace is that of its last change.",
+      "why": "The agent sent the same list again, so it still knows it.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "session": {
@@ -428,12 +450,13 @@
             {"text": "Test", "status": "pending"}
           ],
           "tasks_at": "2026-12-18T11:55:00.000Z",
+          "tasks_estimates": [{"after": 0, "least": 600, "most": 3000}, {"after": 240, "least": 900, "most": 3600}],
           "tasks_confirmed_at": "2026-12-18T11:58:00.000Z",
           "tasks_since": "2026-12-18T11:45:00.000Z",
           "compacted_at": "2026-12-18T11:56:00.000Z"
         }
       },
-      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left_ms": 900000}
+      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left": [840, 3540]}
     },
     {
       "name": "a compaction after a list was confirmed",
@@ -449,12 +472,13 @@
             {"text": "Test", "status": "pending"}
           ],
           "tasks_at": "2026-12-18T11:55:00.000Z",
+          "tasks_estimates": [{"after": 0, "least": 600, "most": 3000}, {"after": 240, "least": 900, "most": 3600}],
           "tasks_confirmed_at": "2026-12-18T11:56:00.000Z",
           "tasks_since": "2026-12-18T11:45:00.000Z",
           "compacted_at": "2026-12-18T11:58:00.000Z"
         }
       },
-      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": true, "left_ms": null}
+      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": true, "left": null}
     },
     {
       "name": "the first of two in progress is the current one",
@@ -468,10 +492,33 @@
             {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:58:00.000Z"},
             {"text": "Test", "status": "in_progress", "started_at": "2026-12-18T11:56:00.000Z"}
           ],
-          "tasks_at": "2026-12-18T11:58:00.000Z"
+          "tasks_at": "2026-12-18T11:58:00.000Z",
+          "tasks_estimates": [{"after": 0, "least": 600, "most": 3000}, {"after": 240, "least": 900, "most": 3600}]
         }
       },
-      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left_ms": null}
+      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left": [480, 2880]}
+    },
+    {
+      "name": "no earlier lists to go by",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:55:00.000Z"}], "tasks_at": "2026-12-18T11:55:00.000Z", "tasks_since": "2026-12-18T11:45:00.000Z"}},
+      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left": null}
+    },
+    {
+      "name": "work in the background",
+      "why": "It is no rest, so the list goes on.",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "background", "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:30:00.000Z"}], "tasks_at": "2026-12-18T11:30:00.000Z", "tasks_estimates": [{"after": 0, "least": 600, "most": 3000}, {"after": 240, "least": 900, "most": 3600}]}},
+      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left": [0, 2040]}
+    },
+    {
+      "name": "a first step that is longer than the first estimate says",
+      "why": "The least of it is over, and the most is not.",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "tasks": [{"text": "Look", "status": "in_progress", "started_at": "2026-12-18T11:40:00.000Z"}], "tasks_at": "2026-12-18T11:40:00.000Z", "tasks_estimates": [{"after": 0, "least": 600, "most": 3000}]}},
+      "expected": {"completed": 0, "current": "Look", "may_be_out_of_date": false, "left": [0, 1800]}
+    },
+    {
+      "name": "longer than all earlier lists",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "tasks": [{"text": "Look", "status": "in_progress", "started_at": "2026-12-18T10:00:00.000Z"}], "tasks_at": "2026-12-18T10:00:00.000Z", "tasks_estimates": [{"after": 0, "least": 600, "most": 3000}, {"after": 240, "least": 900, "most": 3600}]}},
+      "expected": {"completed": 0, "current": "Look", "may_be_out_of_date": false, "left": null}
     }
   ]
 }

@@ -1,0 +1,1 @@
+- A session with a list of tasks or a progress report now shows the time left of its CI also when that runs for a tag, such as a release, or for a branch without a pull request. Before, only open pull requests counted. The desktop, Android and iOS apps show it.

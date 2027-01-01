@@ -61,7 +61,7 @@ struct FilterSettings {
 // has no such status: an archived session keeps the one it has.
 inline const QString kHiddenStatus = QStringLiteral("hidden");
 
-// Finish: what may end soonest, by Session::timeLeft(), and then those that it cannot tell of.
+// Finish: what may end soonest, by Session::shownLeft(), and then those that show none.
 enum class SessionOrder { Status, Finish, LastActivity, Start, Title };
 inline constexpr SessionOrder kSessionOrders[] = {SessionOrder::Status, SessionOrder::Finish,
                                                   SessionOrder::LastActivity, SessionOrder::Start,

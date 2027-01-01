@@ -115,12 +115,20 @@ extension Session {
         let number =
             switch order {
             case .status: isArchived ? .max : statusNumber(finished)
-            case .finish: millisecondsLeft(now: now) ?? .max
+            case .finish: finishNumber(now: now)
             case .lastActivity: -lastEventAt.orOldest.milliseconds
             case .start: -startedAt.orOldest.milliseconds
             case .title: 0
             }
         return (number, Letters(ignoringCase: order == .title ? title : ""))
+    }
+
+    /// What ends, then what only begins after a wait that nobody knows the end of, then those that show no time left.
+    /// Each by that time, of a guess by its middle.
+    private func finishNumber(now: Instant) -> Int {
+        guard let shown = shownLeft(now: now), let left = shown.secondsLeft else { return .max }
+        let likely = shown.secondsLeftFrom.map { ($0 + left) / 2 } ?? left
+        return shown.leftAfter.isEmpty ? likely : 1_000_000_000_000 + likely
     }
 
     private func statusNumber(_ finished: FinishedPlace) -> Int {

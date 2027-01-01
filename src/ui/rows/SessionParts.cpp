@@ -481,11 +481,13 @@ void addChecks(RowLine &line, const std::optional<Checks> &checks, bool showsPas
     // Those that only wait in a queue do not move it.
     bar->isBusy = checks->running > 0 && now - polledAt < kChecksGoOn;
     // Whole or not at all.
-    const auto add = [&](const QString &what, Look look) {
+    const auto add = [&](const QString &what, Look look, const QColor &color = {}) {
         if (line.room() < line.textWidth(what, look))
             return;
-        if (RowPart *text = line.text(what, look))
+        if (RowPart *text = line.text(what, look)) {
             text->toolTip = toolTip;
+            text->color = color;
+        }
     };
     if (hasPercent) {
         const qint64 done = qint64(checks->passed) + checks->failed;
@@ -493,7 +495,8 @@ void addChecks(RowLine &line, const std::optional<Checks> &checks, bool showsPas
         add(SessionParts::percent(int(done * 100 / all), false), Look::SmallStrong);
     }
     if (const auto left = checks->left(polledAt, now))
-        add(texts::timeLeft(int(left->count())), Look::SmallDim);
+        add(texts::timeLeft(int(left->count())), Look::SmallDim,
+            *left <= std::chrono::seconds(0) ? rowcolors::late : QColor());
 }
 
 // The checks of several as if they were of one. It is as old as the oldest, and takes as long as
@@ -520,13 +523,15 @@ struct CombinedChecks {
         checks->failing += more->failing;
         checks->etaSeconds.reset();
         const auto longest = std::max(left, leftBefore);
-        checks->isOverdue = longest == std::chrono::seconds(0);
-        if (longest && !checks->isOverdue) {
-            const auto since =
-                isSet(polledAt) ? std::chrono::duration_cast<std::chrono::seconds>(now - polledAt)
-                                : std::chrono::seconds(0);
+        const auto since = isSet(polledAt)
+                               ? std::chrono::duration_cast<std::chrono::seconds>(now - polledAt)
+                               : std::chrono::seconds(0);
+        checks->isOverdue = longest && *longest <= std::chrono::seconds(0);
+        checks->overdueSeconds = 0;
+        if (longest && !checks->isOverdue)
             checks->etaSeconds = int((*longest + since).count());
-        }
+        else if (longest && *longest < std::chrono::seconds(0))
+            checks->overdueSeconds = std::max(1, int((-*longest - since).count()));
     }
 };
 
@@ -1714,7 +1719,8 @@ QString reportToolTip(const Session &session, Time now)
     if (const auto left = session.reportedLeft(now)) {
         const ShownProgress shown{.left = left, .leftAfter = progress.after};
         lines << (shown.isOverdue()
-                      ? SessionParts::tr("Overdue: the time that it said is over.")
+                      ? SessionParts::tr("%1: the time that it said is over.")
+                            .arg(texts::overdue(int(left->count())))
                       : SessionParts::tr("Time left: %1").arg(SessionParts::timeLeft(shown)));
         if (!shown.leftAfter.isEmpty())
             lines << SessionParts::leftStarts(shown.leftAfter);
@@ -1779,13 +1785,13 @@ QString SessionParts::tasksAge(const Session &session, Time now)
 
 QString SessionParts::tasksLeft(const Session &session, Time now)
 {
-    const auto left = session.timeLeft(now);
+    const auto left = session.listLeft(now);
     if (!left)
         return {};
-    if (*left < std::chrono::minutes(1))
-        return tr("Its steps may end any moment");
-    return tr("Its steps may end in about %1, at the pace so far")
-        .arg(texts::duration(std::chrono::duration_cast<std::chrono::seconds>(*left).count()));
+    const QString range = texts::rangeLeft(int(left->least.count()), int(left->most.count()));
+    return (range.startsWith(u'<') ? tr("Its steps may end in less than %1, going by earlier lists")
+                                   : tr("Its steps may end in about %1, going by earlier lists"))
+        .arg(range.sliced(1));
 }
 
 QString SessionParts::tasksOutOfDate(const Session &session, Time now)
@@ -1879,6 +1885,8 @@ QString SessionParts::timeLeft(const ShownProgress &shown)
     const int seconds = int(shown.left->count());
     if (!shown.leftAfter.isEmpty())
         return texts::waitLeft(seconds);
+    if (shown.leftFrom)
+        return texts::rangeLeft(int(shown.leftFrom->count()), seconds);
     return shown.isLeftAtLeast ? texts::leastLeft(seconds) : texts::timeLeft(seconds);
 }
 
@@ -1952,11 +1960,14 @@ void SessionParts::addProgressNumbers(RowLine &line, const ShownProgress &shown,
         return;
     const QString left = timeLeft(shown);
     // Whole or not at all.
-    const Look leftLook = shown.isShareOld() && !shown.isLeftAtLeast ? faint : Look::SmallStrong;
+    const Look leftLook = shown.isLeftOld() ? faint : Look::SmallStrong;
     if (line.room() < line.textWidth(left, leftLook))
         return;
-    if (RowPart *text = line.text(left, leftLook))
+    if (RowPart *text = line.text(left, leftLook)) {
         text->toolTip = toolTip;
+        if (shown.isOverdue())
+            text->color = rowcolors::late;
+    }
     if (showsWait)
         addLeftAfter(line, shown, toolTip);
 }
@@ -2032,41 +2043,31 @@ void SessionParts::addProgressStep(RowLine &line, const Session &session,
 
 std::optional<SessionParts::Tag> SessionParts::unfinishedTag(const Session &session, Time now)
 {
-    if (session.state == SessionState::Working || session.state == SessionState::Ended ||
-        completedTasks(session.tasks) == session.tasks.size())
-        return std::nullopt;
-    // What it reported since says more, on a line of its own.
-    if (session.progress && session.progressAt >= session.tasksAt && session.shownProgress(now))
+    const auto shown = session.stoppedProgress(now);
+    if (!shown)
         return std::nullopt;
     QString toolTip = (isOver(session.tasks) ? tr("Not all of its list worked out:")
                                              : tr("It stopped before its list was done:")) +
                       u'\n' + tasksToolTip(session, now);
-    if (const auto left = session.checksLeft(now))
-        toolTip += u"\n\n"_s + checksLeftToolTip(*left);
+    if (shown->isLeftAtLeast)
+        toolTip += u"\n\n"_s + checksLeftToolTip(*shown->left);
     return Tag{
         .text = progressOf(session), .color = rowcolors::neutral, .toolTip = std::move(toolTip)};
 }
 
 std::optional<ShownProgress> SessionParts::unfinishedProgress(const Session &session, Time now)
 {
-    if (!unfinishedTag(session, now))
-        return std::nullopt;
-    ShownProgress shown = session.tasksProgress();
-    shown.isOld = true;
-    // The checks go on whatever the session does.
-    shown.left = session.checksLeft(now);
-    shown.isLeftAtLeast = shown.left.has_value();
-    return shown;
+    return session.stoppedProgress(now);
 }
 
 QString SessionParts::checksLeftToolTip(std::chrono::seconds left)
 {
     if (left <= std::chrono::seconds(0))
-        return tr("Overdue: the checks of a pull request take longer than the last time.");
+        return tr("%1: its checks take longer than the last time.")
+            .arg(texts::overdue(int(left.count())));
     if (left < std::chrono::minutes(1))
-        return tr("Less than a minute left for the checks of a pull request that run now.");
-    return tr("At least %1 left: the checks of a pull request still run.")
-        .arg(texts::duration(left.count()));
+        return tr("Less than a minute left for its checks that run now.");
+    return tr("At least %1 left: its checks still run.").arg(texts::duration(left.count()));
 }
 
 QString SessionParts::goingChecksToolTip(const Session &session, const ShownProgress &shown,
@@ -2104,7 +2105,8 @@ QString SessionParts::goingChecksToolTip(const Session &session, const ShownProg
     if (shown.left)
         lines << QString()
               << (*shown.left <= std::chrono::seconds(0)
-                      ? tr("Overdue: the jobs take longer than the last time.")
+                      ? tr("%1: the jobs take longer than the last time.")
+                            .arg(texts::overdue(int(shown.left->count())))
                       : tr("Time left for the jobs that run now: %1")
                             .arg(texts::timeLeft(int(shown.left->count()))));
     if (isSet(polledAt))

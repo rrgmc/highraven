@@ -161,13 +161,16 @@ extension Checks {
     /// While checks run, a poll comes every minute (docs/collector.md, "What is polled").
     private static let nextPollWithin = 120
 
-    /// The seconds until the checks end, as far as they were known at `polledAt`. 0 when they are overdue, which
-    /// only a poll can tell: until the next one they are in their last second. Nil when they do not tell, or when
+    /// The seconds until the checks end, as far as they were known at `polledAt`. From 0 down when they
+    /// are overdue, by so much, or 0 when nobody knows by how much. Only a poll can tell that they are: until the next
+    /// one they are in their last second. Nil when they do not tell, or when
     /// no poll came since they should have ended.
     public func secondsLeft(polledAt: Instant?, now: Instant) -> Int? {
-        if running > 0, isOverdue { return 0 }
-        guard running > 0, let etaSeconds else { return nil }
-        let left = etaSeconds - (polledAt?.seconds(to: now) ?? 0)
+        guard running > 0 else { return nil }
+        let since = polledAt?.seconds(to: now) ?? 0
+        if isOverdue { return overdueSeconds > 0 ? min(0, -overdueSeconds - since) : 0 }
+        guard let etaSeconds else { return nil }
+        let left = etaSeconds - since
         return left > -Self.nextPollWithin ? max(1, left) : nil
     }
 }

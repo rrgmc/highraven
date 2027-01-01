@@ -351,10 +351,33 @@ public enum Texts {
         seconds < 2 * minute ? "\(seconds) s" : duration(seconds: seconds)
     }
 
-    /// Until the checks, or the work that a session reported, end: "<1 min", "~3 min", "~1 h 5 min", or "overdue"
-    /// from 0 down.
+    /// Until the checks, or the work that a session reported, end: "<1 min", "~3 min", "~1 h 5 min". Below 0 they
+    /// are overdue by so much: "+5 min". "overdue" for 0, when nobody knows by how much.
     public static func checksLeft(seconds: Int) -> String {
-        seconds <= 0 ? "overdue" : seconds < minute ? "<1 min" : "~" + duration(seconds: seconds + minute - 1)
+        if seconds < 0 { return "+" + duration(seconds: minute - 1 - seconds) }
+        return seconds == 0 ? "overdue" : seconds < minute ? "<1 min" : "~" + duration(seconds: seconds + minute - 1)
+    }
+
+    /// An overdue time in full: "overdue by 5 min", or "overdue".
+    public static func overdue(seconds: Int) -> String {
+        seconds < 0 ? "overdue by " + duration(seconds: minute - 1 - seconds) : "overdue"
+    }
+
+    /// Rough, for a guess: "~20–60 min", "~40 min–3 h", "~1–3 h", or "<60 min" from less than a minute.
+    public static func rangeLeft(least: Int, most: Int) -> String {
+        // The longer, the rounder: the least down, and the most up.
+        func step(_ minutes: Int) -> Int { minutes < 10 ? 1 : minutes < 60 ? 5 : 10 }
+        let hour = 60 * minute
+        var from = max(0, least) / minute
+        from -= from % step(from)
+        let isInHours = most > 2 * hour
+        var to = (most + minute - 1) / minute
+        to = isInHours ? (most + hour - 1) / hour : (to + step(to) - 1) / step(to) * step(to)
+        let until = isInHours ? "\(to) h" : "\(to) min"
+        if from == 0 { return "<\(until)" }
+        if !isInHours { return from >= to ? "~\(until)" : "~\(from)–\(until)" }
+        if from < 60 { return "~\(from) min–\(until)" }
+        return from / 60 >= to ? "~\(until)" : "~\(from / 60)–\(until)"
     }
 
     /// The least that it takes, as more may follow: ">3 min".

@@ -120,8 +120,13 @@ data class ShownProgress(
     val isOld: Boolean = false,
     /** When the step of the list began, or the report was made. */
     val since: Instant? = null,
-    /** [reportedLeft], or else [checksLeft]. 0 is overdue. */
+    /**
+     * [reportedLeft], or else the most of [Session.listLeft], or [checksLeft]. From 0 down it is overdue, by so
+     * much; 0 when nobody knows by how much.
+     */
     val secondsLeft: Long? = null,
+    /** The least of [Session.listLeft]: "~20–60 min". */
+    val secondsLeftFrom: Long? = null,
     /** Of the checks: more work may follow them. */
     val isLeftAtLeast: Boolean = false,
     /** [Progress.after], when the time left is of the report. */
@@ -147,6 +152,9 @@ data class ShownProgress(
     /** The report's percentage and time left are as old as the report, also beside an old list. */
     val isShareOld: Boolean get() = isOld && source != Source.Both
     val isLeftOld: Boolean get() = isShareOld && !isStopped
+
+    /** The time that it should have taken is over, and it still goes on. */
+    val isOverdue: Boolean get() = secondsLeft != null && secondsLeft <= 0
 
     /**
      * Its own figure says more than its steps do, so it has a bar over theirs. One that was counted
@@ -187,8 +195,9 @@ fun Session.hasUnfinishedTasks(now: Instant): Boolean =
         (progressAt.orOldest() < tasksAt.orOldest() || reportToShow(now) == null)
 
 /**
- * How many seconds it may still need, by what it reported (docs/protocol.md, "Progress"). 0 when
- * that time is over and it still works. Null when it did not say, or when the report says nothing of now.
+ * How many seconds it may still need, by what it reported (docs/protocol.md, "Progress"). Below 0
+ * for how long that time is over while it still works. Null when it did not say, or when the report says
+ * nothing of now.
  */
 fun Session.reportedLeft(now: Instant): Long? {
     val eta = progress?.etaSeconds ?: 0
@@ -203,7 +212,7 @@ fun Session.reportedLeft(now: Instant): Long? {
     if (progress?.after.orEmpty().isNotEmpty()) return eta.toLong()
     val left = eta - Duration.between(from, until).seconds.coerceAtLeast(0)
     // Overdue is only what goes on, and is not all done by its count either.
-    return if (left > 0) left else if (isStopped || progress?.share == 100) null else 0
+    return left.takeIf { it > 0 || !(isStopped || progress?.share == 100) }
 }
 
 /** How long a session that only has a task of its own counts as active after its last event. */
@@ -223,12 +232,9 @@ fun Session.isActiveNow(now: Instant): Boolean = when {
         (progressSchedule(now) != null || (reportedLeft(now) ?: 0) > 0)
 }
 
-/**
- * How many seconds the checks of its open pull requests still run, the longest of them. 0 when
- * they are overdue.
- */
+/** How many seconds its checks that go on, [goingChecks], still run, the longest of them. 0 when they are overdue. */
 fun Session.checksLeft(now: Instant): Long? =
-    forge.flatMap { it.pulls }.filter { it.isOpen }.mapNotNull { it.checks?.secondsLeft(it.polledAt, now) }.maxOrNull()
+    goingChecks(now).mapNotNull { (checks, polledAt) -> checks.secondsLeft(polledAt, now) }.maxOrNull()
 
 /** After longer than this without a poll nobody knows whether checks still go on. */
 private val CHECKS_KNOWN_FOR = Duration.ofMinutes(20)
@@ -259,7 +265,7 @@ private fun Session.checksProgress(now: Instant): ShownProgress? {
     val going = goingChecks(now).ifEmpty { return null }
     val done = going.sumOf { (checks, _) -> checks.passed.toLong() + checks.failed }
     val total = going.sumOf { (checks, _) -> checks.counted }
-    val left = going.mapNotNull { (checks, polledAt) -> checks.secondsLeft(polledAt, now) }.maxOrNull()
+    val left = checksLeft(now)
     val areAllKnown = going.none { (checks, _) -> checks.pieces.isEmpty() }
     // Those of several commits in one order: done, running, queued.
     val pieces = going.flatMap { (checks, _) -> checks.pieces }
@@ -292,20 +298,35 @@ private fun statusOf(job: Checks.Job): TaskStatus = when (job.state) {
 fun Session.shownProgress(now: Instant): ShownProgress? {
     val shown = listOrReport(now)?.let { if (it.secondsLeft == null) it else it.copy(leftAfter = progress?.after.orEmpty()) }
         ?: return checksProgress(now)
-    // They also say more than that its own time is over.
     val hasOwn = (shown.secondsLeft ?: 0) > 0
     if (hasOwn || shown.isShareOld || shown.percent == 100 || state == SessionState.Ended) return shown
-    // Work goes on after the checks as a rule, so theirs is the least that it takes.
-    val left = checksLeft(now) ?: return shown
-    return shown.copy(secondsLeft = left, isLeftAtLeast = true)
+    return withLeft(shown, now)
 }
 
-/** Where it stopped in its list, with the time left of its checks, which go on whatever it does. */
+/** With the time of its own list or of its checks, when [shown] has none or one that is over. */
+private fun Session.withLeft(shown: ShownProgress, now: Instant): ShownProgress {
+    // That its own time is over says more than a guess by other lists.
+    val list = if (shown.secondsLeft == null) listLeft(now) else null
+    // Work goes on after the checks as a rule, so theirs is the least that it takes.
+    val checks = checksLeft(now)
+    return when {
+        list != null && (checks == null || checks <= list.most) ->
+            shown.copy(secondsLeft = list.most, secondsLeftFrom = maxOf(list.least, checks ?: 0L))
+        checks != null && (shown.secondsLeft == null || checks > 0) ->
+            shown.copy(secondsLeft = checks, isLeftAtLeast = true)
+        else -> shown
+    }
+}
+
+/** Where it stopped in its list, with the time left of what still goes on. */
 fun Session.stoppedProgress(now: Instant): ShownProgress? {
     if (!hasUnfinishedTasks(now)) return null
-    val left = checksLeft(now)
-    return shownTasks(null).copy(isOld = true, isStopped = true, secondsLeft = left, isLeftAtLeast = left != null)
+    return withLeft(shownTasks(null).copy(isOld = true, isStopped = true), now)
 }
+
+/** What a row shows as its time left. Null when it shows none. */
+fun Session.shownLeft(now: Instant): ShownProgress? =
+    shownProgress(now)?.takeIf { it.secondsLeft != null } ?: stoppedProgress(now)?.takeIf { it.secondsLeft != null }
 
 /**
  * The bar over its list of tasks in its details: that of the lists while it works, and a gray one when it stopped

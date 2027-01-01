@@ -442,8 +442,8 @@
     <string name="tasks_confirmed">Updated %1$s ago, confirmed %2$s ago.</string>
     <string name="tasks_confirmed_now">Updated %s ago, confirmed just now.</string>
     <string name="tasks_updated_now">Updated just now.</string>
-    <string name="tasks_soon">Its steps may end any moment.</string>
-    <string name="tasks_left">Its steps may end in about %s, at the pace so far.</string>
+    <string name="tasks_left">Its steps may end in about %s, going by earlier lists.</string>
+    <string name="tasks_left_within">Its steps may end in less than %s, going by earlier lists.</string>
     <string name="percent">%d%%</string>
     <string name="percent_guess">~%d%%</string>
     <string name="progress">Progress</string>

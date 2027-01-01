@@ -40,6 +40,9 @@ internal enum class Tone(private val light: Shades, private val dark: Shades) {
     /** Waits for CI, and then goes on by itself. */
     Waiting(Shades(0xFF9333EA, 0xFFF3E8FF, 0xFF6B21A8), Shades(0xFFC084FC, 0xFF581C87, 0xFFE9D5FF)),
 
+    /** A time left that is over. Not amber or red, as it neither waits for me nor failed. */
+    Late(Shades(0xFFDB2777, 0xFFFCE7F3, 0xFF9D174D), Shades(0xFFF472B6, 0xFF831843, 0xFFFBCFE8)),
+
     Neutral(Shades(0xFF71717A, 0xFFE4E4E7, 0xFF3F3F46), Shades(0xFFA1A1AA, 0xFF3F3F46, 0xFFE4E4E7)),
     ;
 

@@ -313,15 +313,20 @@ private fun Reported(session: Session, progress: Progress, now: Instant) {
     // What I look for first, so they are large.
     val numbers = listOfNotNull(
         progress.percent?.let { percentText(it, progress.isGuess) },
-        leftText(known),
+        leftSpoken(known),
     )
     Section(if (hasCount) stringResource(R.string.progress_title, count) else stringResource(R.string.progress)) {
         if (numbers.isNotEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 numbers.forEach {
+                    val isLate = known.isOverdue && it === numbers.last()
                     Text(
                         it,
-                        color = if (isOld) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                        color = when {
+                            isLate -> Tone.Late.shades.mark
+                            isOld -> MaterialTheme.colorScheme.onSurfaceVariant
+                            else -> MaterialTheme.colorScheme.onSurface
+                        },
                         fontWeight = FontWeight.SemiBold,
                         style = MaterialTheme.typography.titleLarge,
                     )
@@ -365,8 +370,9 @@ private fun Tasks(session: Session, now: Instant) {
         val notes = listOfNotNull(
             if (session.tasksMayBeOutOfDate) stringResource(R.string.tasks_out_of_date, momentText(session.compactedAt, now)) else null,
             session.tasksAt?.let { tasksAgeText(it, session.tasksConfirmedAt, now) },
-            session.timeLeft(now)?.let {
-                if (it.seconds < 60) stringResource(R.string.tasks_soon) else stringResource(R.string.tasks_left, Texts.duration(it.seconds))
+            session.listLeft(now)?.let {
+                val range = Texts.rangeLeft(it.least, it.most)
+                stringResource(if (range.startsWith("<")) R.string.tasks_left_within else R.string.tasks_left, range.drop(1))
             },
         )
         if (notes.isNotEmpty()) SmallText(notes.joinToString(" "), maxLines = Int.MAX_VALUE)
@@ -586,7 +592,7 @@ private fun ChecksInFull(checks: Checks, polledAt: Instant?, now: Instant) {
         R.string.checks_skipped to checks.skipped,
     ).filter { it.second > 0 }.map { (text, count) -> stringResource(text, count) }
     if (counts.isEmpty()) return
-    val left = checks.secondsLeft(polledAt, now)?.let { leftOf(it) }
+    val left = checks.secondsLeft(polledAt, now)?.let { if (it <= 0) Texts.overdue(it) else leftOf(it) }
     ChecksBar(checks, Modifier.fillMaxWidth())
     SmallText((counts + listOfNotNull(left)).joinToString(", "), maxLines = 3)
     checks.failing.forEach { failing ->

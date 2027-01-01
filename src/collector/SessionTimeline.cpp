@@ -413,13 +413,16 @@ void SessionTimeline::act(const Event &event, const Rules &rules)
         if (!isOver(m_session.tasks))
             m_session.tasksConfirmedAt = event.time;
     } else if (event.tasks) {
+        const bool isNewList =
+            !event.tasks->isEmpty() && beginsAnew(m_session.tasks, *event.tasks);
         if (event.tasks->isEmpty())
             m_session.tasksSince = kNoTime;
-        else if (beginsAnew(m_session.tasks, *event.tasks))
+        else if (isNewList)
             m_session.tasksSince = event.time; // one begun before it was kept gets none
         m_session.tasks = *event.tasks;
         m_session.tasksAt = event.time;
         m_session.tasksConfirmedAt = kNoTime;
+        noteSteps(isNewList, event.time);
     }
     for (const ResumedReports &reports : event.resumes)
         resume(reports, event.time);
@@ -1206,6 +1209,10 @@ void SessionTimeline::trim(Time cut)
     m_stretches.erase(m_stretches.begin(), first);
     if (!m_stretches.empty())
         m_stretches.front().from = std::max(m_stretches.front().from, cut);
+    std::erase_if(m_pastSteps, [cut](const PastStep &step) { return step.listEndedAt < cut; });
+    // What the list took is known only from the cut on.
+    if (m_session.tasksSince < cut)
+        m_steps.clear();
 }
 
 WorkTimes SessionTimeline::timesIn(Time from, Time to) const
@@ -1280,6 +1287,30 @@ qint64 SessionTimeline::countedIn(Time from, Time to, const HoursCount &count) c
             counted += end - begin;
     }
     return toSeconds(counted);
+}
+
+void SessionTimeline::noteSteps(bool isNewList, Time time)
+{
+    if (isNewList || m_session.tasks.isEmpty())
+        m_steps.clear();
+    else if (m_steps.empty())
+        return;
+    const int left = stepsLeft(m_session.tasks);
+    const qint64 worked = timesIn(m_session.tasksSince, time).worked;
+    if (left == 0) {
+        for (size_t i = 0; i < m_steps.size(); ++i) {
+            const StepStart &step = m_steps.at(i);
+            const qint64 end = i + 1 < m_steps.size() ? m_steps.at(i + 1).before : worked;
+            m_pastSteps.push_back(
+                {time, step.left, step.before, end - step.before, worked - step.before});
+        }
+        m_steps.clear();
+        return;
+    }
+    // Another word for a step, or one more of them, begins none.
+    const int done = completedTasks(m_session.tasks);
+    if (m_steps.empty() || m_steps.back().done != done)
+        m_steps.push_back({done, left, worked});
 }
 
 TasksRest SessionTimeline::tasksRest() const

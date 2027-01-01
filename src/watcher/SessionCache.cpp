@@ -574,7 +574,7 @@ Session CachedSession::onlyTasks() const
 
 std::optional<std::chrono::milliseconds> CachedSession::tasksLeft(Time now) const
 {
-    return onlyTasks().timeLeft(now);
+    return onlyTasks().leftAtPace(now);
 }
 
 bool CachedSession::mayTasksBeOutOfDate() const

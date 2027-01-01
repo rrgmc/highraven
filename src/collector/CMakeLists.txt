@@ -51,6 +51,7 @@ highraven_add_library(highraven_collector_core
     StatusCommand.cpp StatusCommand.h
     StatusNews.cpp StatusNews.h
     StepDown.cpp StepDown.h
+    StepTimes.cpp StepTimes.h
     Store.cpp Store.h
     StoreError.h
     Waits.cpp Waits.h)

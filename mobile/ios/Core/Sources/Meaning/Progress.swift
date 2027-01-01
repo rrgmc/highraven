@@ -114,8 +114,11 @@ public struct ShownProgress: Hashable, Sendable {
     public var isOld = false
     /// When the step of the list began, or the report was made.
     public var since: Instant?
-    /// `Session.reportedLeft(now:)`, or else `Session.checksLeft(now:)`. 0 is overdue.
+    /// `Session.reportedLeft(now:)`, or else the most of `Session.listLeft(now:)`, or `Session.checksLeft(now:)`.
+    /// From 0 down it is overdue, by so much; 0 when nobody knows by how much.
     public var secondsLeft: Int?
+    /// The least of `Session.listLeft(now:)`: "~20–60 min".
+    public var secondsLeftFrom: Int?
     /// Of the checks: more work may follow them.
     public var isLeftAtLeast = false
     /// `SessionProgress.after`, when the time left is of the report.
@@ -135,6 +138,8 @@ public struct ShownProgress: Hashable, Sendable {
     /// The report's percentage and time left are as old as the report, also beside an old list.
     public var isShareOld: Bool { isOld && source != .both }
     public var isLeftOld: Bool { isShareOld && !isStopped }
+    /// The time that it should have taken is over, and it still goes on.
+    public var isOverdue: Bool { secondsLeft.map { $0 <= 0 } ?? false }
     /// Its own figure says more than its steps do, so it has a bar over theirs. One that was counted does not,
     /// unless the steps may be out of date.
     public var hasOwnShare: Bool { !steps.isEmpty && percent != nil && (isGuess || (isOld && source == .both)) }
@@ -200,8 +205,9 @@ extension Session {
         return progress.percent == 100 || now >= progressCountsFrom.orOldest.adding(seconds: shows) ? nil : progress
     }
 
-    /// How many seconds it may still need, by what it reported (docs/protocol.md, "Progress"). 0 when that
-    /// time is over and it still works. Nil when it did not say, or when the report says nothing of now.
+    /// How many seconds it may still need, by what it reported (docs/protocol.md, "Progress"). Below 0 for
+    /// how long that time is over while it still works. Nil when it did not say, or when the report says nothing
+    /// of now.
     public func reportedLeft(now: Instant) -> Int? {
         guard let progress, progress.etaSeconds > 0, progress.percent != 100, let from = progressCountsFrom,
             state != .ended, !isProgressOutdated(now: now)
@@ -214,7 +220,7 @@ extension Session {
         let left = progress.etaSeconds - max(0, from.seconds(to: until))
         if left > 0 { return left }
         // Overdue is only what goes on, and is not all done by its count either.
-        return isStopped || progress.share == 100 ? nil : 0
+        return isStopped || progress.share == 100 ? nil : left
     }
 
     /// When its next progress report or summary comes, when they do at an interval.
@@ -247,13 +253,10 @@ extension Session {
         return progressSchedule(now: now) != nil || (reportedLeft(now: now) ?? 0) > 0
     }
 
-    /// How many seconds the checks of its open pull requests still run, the longest of them. 0 when they are
-    /// overdue.
+    /// How many seconds its checks that go on, `goingChecks(now:)`, still run, the longest of them. 0 when they
+    /// are overdue.
     public func checksLeft(now: Instant) -> Int? {
-        let left = forge.flatMap(\.pulls).filter(\.isOpen).compactMap {
-            $0.checks?.secondsLeft(polledAt: $0.polledAt, now: now)
-        }
-        return left.max()
+        goingChecks(now: now).compactMap { $0.checks.secondsLeft(polledAt: $0.polledAt, now: now) }.max()
     }
 
     /// The checks that go on of its open pull requests, of its tags and of a branch without a pull request, with
@@ -282,7 +285,7 @@ extension Session {
         guard state != .ended, state == .working || tasks.completed == tasks.count, !going.isEmpty else { return nil }
         let done = going.map { $0.checks.passed + $0.checks.failed }.reduce(0, +)
         let total = going.map(\.checks.counted).reduce(0, +)
-        let left = going.compactMap { $0.checks.secondsLeft(polledAt: $0.polledAt, now: now) }.max()
+        let left = checksLeft(now: now)
         var shown = ShownProgress(source: .checks, percent: done * 100 / total, done: done, total: total)
         // Other jobs may follow those that run.
         (shown.secondsLeft, shown.isLeftAtLeast) = (left, left != nil)
@@ -310,22 +313,37 @@ extension Session {
     public func shownProgress(now: Instant) -> ShownProgress? {
         guard var shown = listOrReport(now: now) else { return checksProgress(now: now) }
         if shown.secondsLeft != nil { shown.leftAfter = progress?.after ?? "" }
-        // Work goes on after the checks as a rule, so theirs is the least that it takes. They also say more than
-        // that its own time is over.
-        if (shown.secondsLeft ?? 0) == 0, !shown.isShareOld, shown.percent != 100, state != .ended,
-            let left = checksLeft(now: now)
-        {
-            (shown.secondsLeft, shown.isLeftAtLeast) = (left, true)
+        if (shown.secondsLeft ?? 0) <= 0, !shown.isShareOld, shown.percent != 100, state != .ended {
+            addLeft(to: &shown, now: now)
         }
         return shown
     }
 
-    /// Where it stopped in its list, with the time left of its checks, which go on whatever it does.
+    /// The time of its own list or of its checks, when there is none yet or one that is over.
+    private func addLeft(to shown: inout ShownProgress, now: Instant) {
+        // That its own time is over says more than a guess by other lists.
+        let list = shown.secondsLeft == nil ? listLeft(now: now) : nil
+        // Work goes on after the checks as a rule, so theirs is the least that it takes.
+        let checks = checksLeft(now: now)
+        if let list, (checks ?? 0) <= list.most {
+            (shown.secondsLeft, shown.secondsLeftFrom) = (list.most, max(list.least, checks ?? 0))
+        } else if let checks, shown.secondsLeft == nil || checks > 0 {
+            (shown.secondsLeft, shown.isLeftAtLeast) = (checks, true)
+        }
+    }
+
+    /// What a row shows as its time left. Nil when it shows none.
+    public func shownLeft(now: Instant) -> ShownProgress? {
+        if let shown = shownProgress(now: now), shown.secondsLeft != nil { return shown }
+        return stoppedProgress(now: now).flatMap { $0.secondsLeft == nil ? nil : $0 }
+    }
+
+    /// Where it stopped in its list, with the time left of what still goes on.
     public func stoppedProgress(now: Instant) -> ShownProgress? {
         guard hasUnfinishedTasks(now: now) else { return nil }
         var shown = shownTasks(nil)
-        (shown.isOld, shown.isStopped, shown.secondsLeft) = (true, true, checksLeft(now: now))
-        shown.isLeftAtLeast = shown.secondsLeft != nil
+        (shown.isOld, shown.isStopped) = (true, true)
+        addLeft(to: &shown, now: now)
         return shown
     }
 

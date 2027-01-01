@@ -2,6 +2,7 @@
 
 #include "collector/ClockAhead.h"
 #include "collector/StateRules.h"
+#include "collector/StepTimes.h"
 #include "protocol/Text.h"
 #include "secure/ShownName.h"
 
@@ -216,6 +217,8 @@ void Board::load()
         member.timeline.trim(m_logStart);
         member.timeline.advance(time, m_settings.rules);
     }
+    for (auto &[id, member] : m_members)
+        estimateTasks(member);
     if (!fromBefore.isEmpty()) {
         Store::Transaction transaction(m_store);
         for (const QString &id : std::as_const(fromBefore)) {
@@ -393,6 +396,7 @@ QMap<qsizetype, QString> Board::apply(const QList<Event> &events, const EventSen
             member.timeline = rebuilt(id);
         }
         member.timeline.advance(time, m_settings.rules);
+        estimateTasks(member);
         noteClock(member, time);
         changed.insert(id);
     }
@@ -723,8 +727,29 @@ Session Board::described(const Member &member, Time now) const
     session.seenUntil = seenUntil(member);
     session.times = member.timeline.timesIn(kNoTime, now);
     session.tasksRest = member.timeline.tasksRest();
+    session.tasksEstimates = member.estimate.estimates;
     addStatus(session, member);
     return session;
+}
+
+void Board::estimateTasks(Member &member) const
+{
+    const Session &session = member.timeline.session();
+    const int left = stepsLeft(session.tasks);
+    if (left == 0 || !isSet(session.tasksSince) || session.state == SessionState::Ended) {
+        member.estimate = {};
+        return;
+    }
+    const Time since = session.stepsDoneAt();
+    StepEstimate &known = member.estimate;
+    if (known.listSince == session.tasksSince && known.stepSince == since && known.left == left)
+        return;
+    const auto before =
+        std::chrono::duration_cast<std::chrono::seconds>(since - session.tasksSince);
+    StepTimes times(left, before.count() - member.timeline.tasksRest().done);
+    for (const auto &[id, other] : m_members)
+        times.add(other.timeline.pastSteps());
+    known = {session.tasksSince, since, left, times.estimates()};
 }
 
 QString Board::waitOf(const Member &member, Time now) const

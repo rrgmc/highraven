@@ -139,10 +139,11 @@ import Testing
                 """
                 {"id": "a", "state": "working", "started_at": "0000-01-01T00:00:00Z", "worked_seconds": \(most),
                  "tokens": {"context": \(most), "window": \(most)}, "tasks_since": "0000-01-01T00:00:00Z",
-                 "tasks_at": "9999-12-31T00:00:00Z", "tasks": [{"text": "a", "status": "completed"}, {"text": "b"}]}
+                 "tasks_at": "9999-12-31T00:00:00Z", "tasks": [{"text": "a", "status": "completed"}, {"text": "b"}],
+                 "tasks_estimates": [{"after": 0, "least": \(most), "most": \(most)}]}
                 """))
         _ = session.times(until: time("9999-12-31T00:00:00Z"), receivedAt: time("0000-01-01T00:00:00Z"))
-        #expect(session.timeLeft(now: time("0000-01-01T00:00:00Z")) != nil)
+        #expect(session.listLeft(now: time("0000-01-01T00:00:00Z")) != nil)
         #expect(Texts.percent(most - 1, of: most) == "99%")
         #expect(Texts.percent(most, of: 1) == "100%")
         #expect(Texts.tokens(most) == "\(most / 1_000_000)M")

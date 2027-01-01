@@ -57,13 +57,46 @@ PullLink PullLink::fromJson(const QJsonObject &json)
             json.value("number"_L1).toInt(), timeAt(json, "linked_at"_L1)};
 }
 
+QJsonObject TasksEstimate::toJson() const
+{
+    return {{"after"_L1, after}, {"least"_L1, least}, {"most"_L1, most}};
+}
+
+TasksEstimate TasksEstimate::fromJson(const QJsonObject &json)
+{
+    return {restAt(json, "after"_L1), restAt(json, "least"_L1), restAt(json, "most"_L1)};
+}
+
 Time Session::stepsDoneAt() const
 {
     const Task *current = currentTask(tasks);
     return current && isSet(current->startedAt) ? current->startedAt : tasksAt;
 }
 
-std::optional<std::chrono::milliseconds> Session::timeLeft(Time now) const
+std::optional<Session::ListLeft> Session::listLeft(Time now) const
+{
+    using std::chrono::seconds;
+    const bool goesOn = state == SessionState::Working || state == SessionState::Background;
+    if (!goesOn || isSet(tasksRest.since) || isOver(tasks) || tasksMayBeOutOfDate())
+        return std::nullopt;
+    const seconds worked =
+        std::max(seconds(0), std::chrono::duration_cast<seconds>(now - stepsDoneAt()) -
+                                 seconds(tasksRest.step));
+    const TasksEstimate *latest = nullptr;
+    for (const TasksEstimate &estimate : tasksEstimates) {
+        if (seconds(estimate.after) <= worked)
+            latest = &estimate;
+    }
+    if (!latest)
+        return std::nullopt;
+    const seconds since = worked - seconds(latest->after);
+    const seconds most = seconds(latest->most) - since;
+    if (most <= seconds(0))
+        return std::nullopt; // it takes longer than all that it could go by
+    return ListLeft{std::max(seconds(0), seconds(latest->least) - since), most};
+}
+
+std::optional<std::chrono::milliseconds> Session::leftAtPace(Time now) const
 {
     using std::chrono::milliseconds;
     using std::chrono::seconds;
@@ -137,18 +170,14 @@ std::optional<std::chrono::seconds> Session::reportedLeft(Time now) const
     // Overdue is only what goes on, and is not all done by its count either.
     const bool isAllDone =
         !progress->percent && progress->total > 0 && progress->done == progress->total;
-    return isStopped || isAllDone ? std::nullopt : std::optional(std::chrono::seconds(0));
+    return isStopped || isAllDone ? std::nullopt : std::optional(left);
 }
 
 std::optional<std::chrono::seconds> Session::checksLeft(Time now) const
 {
     std::optional<std::chrono::seconds> longest;
-    for (const RepoStatus &repo : forge) {
-        for (const PullStatus &pull : repo.pulls) {
-            if (pull.isOpen() && pull.checks)
-                longest = std::max(longest, pull.checks->left(pull.polledAt, now));
-        }
-    }
+    for (const auto &[checks, polledAt] : goingChecks(now))
+        longest = std::max(longest, checks->left(polledAt, now));
     return longest;
 }
 
@@ -234,6 +263,43 @@ ShownProgress Session::tasksProgress() const
     return shown;
 }
 
+std::optional<ShownProgress> Session::stoppedProgress(Time now) const
+{
+    if (state == SessionState::Working || state == SessionState::Ended ||
+        completedTasks(tasks) == tasks.size())
+        return std::nullopt;
+    if (progressAt >= tasksAt && hasReportToShow(now))
+        return std::nullopt;
+    ShownProgress shown = tasksProgress();
+    shown.isOld = true;
+    addLeft(shown, now);
+    return shown;
+}
+
+std::optional<ShownProgress> Session::shownLeft(Time now) const
+{
+    auto shown = shownProgress(now);
+    if (!shown || !shown->left)
+        shown = stoppedProgress(now);
+    return shown && shown->left ? shown : std::nullopt;
+}
+
+void Session::addLeft(ShownProgress &shown, Time now) const
+{
+    using std::chrono::seconds;
+    // That its own time is over says more than a guess by other lists.
+    const auto list = shown.left ? std::nullopt : listLeft(now);
+    // Work goes on after the checks as a rule, so theirs is the least that it takes.
+    const auto checks = checksLeft(now);
+    if (list && (!checks || *checks <= list->most)) {
+        shown.left = list->most;
+        shown.leftFrom = std::max(list->least, checks.value_or(seconds(0)));
+    } else if (checks && (!shown.left || *checks > seconds(0))) {
+        shown.left = checks;
+        shown.isLeftAtLeast = true;
+    }
+}
+
 std::optional<ShownProgress> Session::shownProgress(Time now) const
 {
     using Source = ShownProgress::Source;
@@ -243,21 +309,14 @@ std::optional<ShownProgress> Session::shownProgress(Time now) const
     if (!hasReport && !step)
         return checksProgress(now);
 
-    // Work goes on after the checks as a rule, so theirs is the least that it takes.
     const auto withLeft = [this, now](ShownProgress shown) {
         if (shown.hasReport())
             shown.left = reportedLeft(now);
         if (shown.left)
             shown.leftAfter = progress->after;
-        // They also say more than that its own time is over.
         const bool hasOwn = shown.left && !shown.isOverdue();
-        if (!hasOwn && !shown.isShareOld() && shown.percent != 100 &&
-            state != SessionState::Ended) {
-            if (const auto checks = checksLeft(now)) {
-                shown.left = checks;
-                shown.isLeftAtLeast = true;
-            }
-        }
+        if (!hasOwn && !shown.isShareOld() && shown.percent != 100 && state != SessionState::Ended)
+            addLeft(shown, now);
         return shown;
     };
 
@@ -401,6 +460,8 @@ QJsonObject Session::toJson() const
         put(json, "tasks_rest_seconds"_L1, tasksRest.done);
         put(json, "step_rest_seconds"_L1, tasksRest.step);
         put(json, "rest_since"_L1, tasksRest.since);
+        if (!tasksEstimates.isEmpty())
+            json.insert("tasks_estimates"_L1, toJsonArray(tasksEstimates));
     }
     put(json, "compacted_at"_L1, compactedAt);
     put(json, "unreadable"_L1, unreadable);
@@ -498,6 +559,8 @@ Session Session::fromJson(const QJsonObject &json)
         session.tasksSince = timeAt(json, "tasks_since"_L1);
         session.tasksRest = {restAt(json, "tasks_rest_seconds"_L1),
                              restAt(json, "step_rest_seconds"_L1), timeAt(json, "rest_since"_L1)};
+        session.tasksEstimates =
+            fromJsonArray<TasksEstimate>(json.value("tasks_estimates"_L1).toArray());
     }
     session.compactedAt = timeAt(json, "compacted_at"_L1);
     session.unreadable = textsAt(json, "unreadable"_L1);

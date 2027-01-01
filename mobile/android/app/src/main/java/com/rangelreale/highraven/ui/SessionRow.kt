@@ -520,13 +520,15 @@ private fun ProgressLine(progress: ShownProgress, look: SessionLook, now: Instan
     val share = shareOf(progress)
     val count = countAndLeft(progress)
     val numbers = numbersOf(progress)
-    val text = if (look.progress == SessionLook.Progress.Numbers) count else progressText(progress, now, marked)
+    val text = if (look.progress == SessionLook.Progress.Numbers) count else progressText(progress, now, markedLeft(progress))
     // "2/4" alone does not say of what.
     val what = when {
         progress.isOfChecks -> stringResource(R.string.checks_progress, progress.done, progress.total)
         progress.isStopped -> stringResource(R.string.tasks_title, progress.done, progress.total)
         else -> null
-    }?.let { listOfNotNull(it, leftText(progress)).joinToString(", ") }
+    }?.let { listOfNotNull(it, leftSpoken(progress)).joinToString(", ") }
+        // "+5 min" alone does not say that it is late.
+        ?: leftSpoken(progress)?.takeIf { progress.isOverdue }?.let { text.text.replace(leftText(progress).orEmpty(), it) }
 
     @Composable
     fun Share() {
@@ -610,6 +612,11 @@ private val NUMBERS_GAP = 6.dp
 private val marked: SpanStyle
     @Composable get() = SpanStyle(MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
 
+/** The same of the time left, in a color of its own once it is over. */
+@Composable
+private fun markedLeft(progress: ShownProgress): SpanStyle =
+    if (progress.isOverdue) marked.copy(color = Tone.Late.shades.mark) else marked
+
 /** "50%", unless the steps say it. */
 @Composable
 private fun shareOf(progress: ShownProgress): AnnotatedString? {
@@ -625,7 +632,8 @@ private fun countAndLeft(progress: ShownProgress): AnnotatedString {
     val left = leftText(progress).orEmpty()
     val text = listOf(count, left).filter { it.isNotEmpty() }.joinToString(" · ")
     val isMarked = left.isNotEmpty() && !progress.isLeftOld
-    return AnnotatedString(text, if (isMarked) listOf(AnnotatedString.Range(marked, text.length - left.length, text.length)) else emptyList())
+    val mark = AnnotatedString.Range(markedLeft(progress), text.length - left.length, text.length)
+    return AnnotatedString(text, if (isMarked) listOf(mark) else emptyList())
 }
 
 /** "50%" and [countAndLeft]. */
@@ -694,7 +702,7 @@ internal fun ProgressBar(percent: Int, isOld: Boolean, look: BarsLook, modifier:
 internal fun percentText(percent: Int, isGuess: Boolean): String =
     stringResource(if (isGuess) R.string.percent_guess else R.string.percent, percent)
 
-/** "~30 min left" of these [seconds] in [text], and only "overdue" when none are left. */
+/** "~30 min left" of these [seconds] in [text], and only "+5 min" or "overdue" when none are left. */
 @Composable
 internal fun leftOf(seconds: Long, text: String = Texts.checksLeft(seconds)): String =
     if (seconds <= 0) text else stringResource(R.string.checks_left, text)
@@ -704,15 +712,21 @@ internal fun leftOf(seconds: Long, text: String = Texts.checksLeft(seconds)): St
 internal fun leftText(progress: ShownProgress): String? = progress.secondsLeft?.let {
     val left = when {
         progress.leftAfter.isNotEmpty() -> Texts.waitLeft(it)
+        progress.secondsLeftFrom != null -> Texts.rangeLeft(progress.secondsLeftFrom, it)
         progress.isLeftAtLeast -> Texts.leastLeft(it)
         else -> Texts.checksLeft(it)
     }
     leftOf(it, left)
 }
 
-/** The same with what the work waits for: "∞ + 30 min left after !123 merges". */
+/** The same where there is room, and for TalkBack: "overdue by 5 min". */
 @Composable
-internal fun leftWithWait(progress: ShownProgress): String? = leftText(progress)?.let {
+internal fun leftSpoken(progress: ShownProgress): String? =
+    if (progress.secondsLeft != null && progress.isOverdue) Texts.overdue(progress.secondsLeft) else leftText(progress)
+
+/** [leftText] with what the work waits for: "∞ + 30 min left after !123 merges". */
+@Composable
+internal fun leftWithWait(progress: ShownProgress, left: String? = leftText(progress)): String? = left?.let {
     if (progress.leftAfter.isEmpty()) it else stringResource(R.string.left_after, it, progress.leftAfter)
 }
 
@@ -756,6 +770,11 @@ private fun SessionLook.shows(tokens: Tokens): Boolean = when (context) {
     SessionLook.Context.From80 -> toneOf(tokens) != Tone.Neutral
     SessionLook.Context.Hidden -> false
 }
+
+/** Of a time left in small text: one that is over stands out. */
+@Composable
+private fun leftColor(seconds: Long?): Color =
+    if (seconds != null && seconds <= 0) Tone.Late.shades.mark else MaterialTheme.colorScheme.onSurfaceVariant
 
 @Composable
 internal fun SmallText(
@@ -933,7 +952,7 @@ private fun PullsSummaryLine(summary: PullsSummary) {
     val spoken = listOfNotNull(
         checks?.let { stringResource(R.string.checks_done_spoken, it.percentDone) },
         checks?.failed?.takeIf { it > 0 }?.let { stringResource(R.string.checks_failed, it) },
-        summary.secondsLeft?.let { leftOf(it) },
+        summary.secondsLeft?.let { if (it <= 0) Texts.overdue(it) else leftOf(it) },
     ) + (live + waits + tags + over).map { it.first }
     IconLine(R.drawable.ic_pulls, MaterialTheme.colorScheme.onSurfaceVariant, badgeHeight()) {
         SummaryParts(Modifier.weight(1f).heightIn(min = badgeHeight()).clearAndSetSemantics { contentDescription = spoken.joinToString(", ") }) {
@@ -947,7 +966,7 @@ private fun PullsSummaryLine(summary: PullsSummary) {
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
-            if (left != null) SmallText(left, Modifier.layoutId(SummaryPart.TimeLeft))
+            if (left != null) SmallText(left, Modifier.layoutId(SummaryPart.TimeLeft), color = leftColor(summary.secondsLeft))
             summary.live.zip(live) { group, (text, tone) ->
                 val isOpen = group.first().let { it.isOpen && !it.isDraft }
                 Badge(text, tone, Modifier.layoutId(if (isOpen) SummaryPart.Open else SummaryPart.OtherLive))
@@ -1031,15 +1050,21 @@ internal fun pullStateText(pull: PullStatus): String = stringResource(
 /** The bar, what is wrong or goes on, and the time left. */
 @Composable
 internal fun ChecksBrief(checks: Checks, polledAt: Instant?, now: Instant) {
+    val left = checks.secondsLeft(polledAt, now)
     val text = listOfNotNull(
         checks.failed.takeIf { it > 0 }?.let { stringResource(R.string.checks_failed, it) },
         checks.running.takeIf { it > 0 }?.let { stringResource(R.string.checks_running, it) },
         checks.queued.takeIf { it > 0 }?.let { stringResource(R.string.checks_queued, it) },
-        checks.secondsLeft(polledAt, now)?.let { leftOf(it) },
+        left?.takeIf { it > 0 }?.let { leftOf(it) },
     ).ifEmpty { listOfNotNull(checks.passed.takeIf { it > 0 }?.let { stringResource(R.string.checks_passed, it) }) }
     if (text.isEmpty()) return
+    val late = left?.takeIf { it <= 0 }
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         ChecksBar(checks, Modifier.width(48.dp))
         SmallText(text.joinToString(", "))
+        if (late != null) {
+            val spoken = Modifier.semantics { contentDescription = Texts.overdue(late) }
+            SmallText(Texts.checksLeft(late), spoken, color = leftColor(late))
+        }
     }
 }

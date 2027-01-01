@@ -25,7 +25,7 @@ enum class SessionOrder(
 ) : Named {
     Status("status"),
 
-    /** What may end soonest, by [Session.timeLeft], and then those that it cannot tell of. */
+    /** What may end soonest, by [shownLeft], and then those that show none. */
     Finish("finish"),
     LastActivity("last_activity", canReverse = true),
     Start("start", canReverse = true),

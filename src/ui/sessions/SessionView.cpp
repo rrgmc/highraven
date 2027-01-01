@@ -1013,6 +1013,7 @@ void SessionView::showProgress()
         if (shown.left)
             shown.leftAfter = progress.after;
     }
+    const bool isLate = shown.isOverdue();
     // Another count than that of the tasks, which stand below, is only in the note. That of a list
     // which may be out of date is only over the tasks.
     const bool isListTrue = shown.hasTasks() && !shown.isOld;
@@ -1021,15 +1022,20 @@ void SessionView::showProgress()
     m_progressSection.heading->setText(hasCount ? tr("Progress: %1").arg(count) : tr("Progress"));
     const QString percent =
         shown.percent ? SessionParts::percent(*shown.percent, shown.isGuess) : QString();
-    const QString left = SessionParts::timeLeft(shown);
+    const QString left =
+        isLate ? texts::overdue(int(shown.left->count())) : SessionParts::timeLeft(shown);
     const auto showNumber = [isOld](QLabel *label, const QString &text) {
         label->setText(text);
         label->setVisible(!text.isEmpty());
         label->setForegroundRole(isOld ? QPalette::PlaceholderText : QPalette::WindowText);
     };
     showNumber(m_progressPercent, percent);
-    showNumber(m_progressLeft,
-               left.isEmpty() || shown.isOverdue() ? left : tr("%1 left").arg(left));
+    showNumber(m_progressLeft, left.isEmpty() || isLate ? left : tr("%1 left").arg(left));
+    QPalette itsColors; // all of the window's, but for what stands out
+    if (isLate)
+        itsColors.setColor(QPalette::WindowText,
+                           RowStyle(font(), palette()).inked(rowcolors::late));
+    m_progressLeft->setPalette(itsColors);
     const bool hasBar = shown.percent || !shown.steps.isEmpty();
     m_progressBar->setVisible(hasBar);
     if (hasBar) {

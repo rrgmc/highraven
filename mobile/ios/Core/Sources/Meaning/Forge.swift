@@ -77,6 +77,8 @@ public struct Checks: Hashable, Sendable {
     public var etaSeconds: Int?
     /// All that run took longer than the last time when they were polled.
     public var isOverdue = false
+    /// By how much then. 0 when it is not known.
+    public var overdueSeconds = 0
     /// Without the skipped ones, while some go on. None when they are too many for a bar.
     public var jobs: [Job] = []
     /// In place of `jobs` when they are too many: those of GitLab.
@@ -95,6 +97,7 @@ public struct Checks: Hashable, Sendable {
         failing = json.objects("failing").map { Failing(name: $0.text("name"), url: $0.text("url")) }
         etaSeconds = json.integerOrNil("eta_seconds") == nil ? nil : json.int("eta_seconds")
         isOverdue = json.flag("overdue")
+        overdueSeconds = json.count("overdue_seconds")
         jobs = json.objects("jobs").map(Job.init(json:))
         stages = json.objects("stages").map(Job.init(json:))
     }
@@ -125,6 +128,7 @@ public struct Checks: Hashable, Sendable {
             })
         if let etaSeconds { json["eta_seconds"] = .integer(etaSeconds) }
         json.say("overdue", isOverdue)
+        json.say("overdue_seconds", overdueSeconds)
         json.say("jobs", jobs.map(\.json))
         json.say("stages", stages.map(\.json))
         return json

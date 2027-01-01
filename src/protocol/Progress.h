@@ -105,19 +105,24 @@ struct ShownProgress {
     // The list may be out of date, or I asked something else since the report. With both it is only
     // the list, as a report that is out of date gives way to it.
     bool isOld = false;
-    std::optional<std::chrono::seconds> left = {}; // Session::reportedLeft(), or else checksLeft()
-    bool isLeftAtLeast = false;                    // of the checks: more work may follow them
-    QString leftAfter = {};                        // Progress::after, when `left` is of the report
+    // Session::reportedLeft(), or else the most of its listLeft(), or its checksLeft(). From 0 down
+    // it is overdue, by so much; 0 when nobody knows by how much.
+    std::optional<std::chrono::seconds> left = {};
+    std::optional<std::chrono::seconds> leftFrom = {}; // the least of listLeft(): "~20–60 min"
+    bool isLeftAtLeast = false; // of the checks: more work may follow them
+    QString leftAfter = {};     // Progress::after, when `left` is of the report
     QList<Task::Status> steps = {}; // one for each step of the list, when they are few enough
     QList<int> shares = {};         // of checks: how much of each step is done, in percent
 
     // The time that it should have taken is over, and it still goes on.
-    bool isOverdue() const { return left == std::chrono::seconds(0); }
+    bool isOverdue() const { return left && *left <= std::chrono::seconds(0); }
     bool hasReport() const { return source == Source::Report || source == Source::Both; }
     bool hasTasks() const { return source == Source::Tasks || source == Source::Both; }
     bool isOfChecks() const { return source == Source::Checks; }
     // The report's percentage and time left are as old as the report, also beside an old list.
     bool isShareOld() const { return isOld && source != Source::Both; }
+    // Else it is of work that goes on, whatever the bar beside it says.
+    bool isLeftOld() const { return isShareOld() && !isLeftAtLeast && !leftFrom; }
     bool isStepOld() const { return isOld && !(source == Source::Both && isStepReported); }
     // Its own figure says more than its steps do, so it has a bar over theirs. One that was
     // counted does not, unless the steps may be out of date.

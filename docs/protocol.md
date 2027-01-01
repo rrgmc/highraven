@@ -511,7 +511,7 @@ An agent can stop keeping its list of tasks, most often after its context was co
 
 ### When a list of tasks may end
 
-A session also says when its list began, so that a UI can tell at what pace its steps go:
+A session also says when its list began, and how long the rest of it may take by earlier lists:
 
 | Field | What |
 |---|---|
@@ -519,15 +519,17 @@ A session also says when its list began, so that a UI can tell at what pace its 
 | `tasks_rest_seconds` | how long the session rested from `tasks_since` until the step in progress began, or until `tasks_at` between two steps |
 | `step_rest_seconds` | how long it rested since then, without the rest that goes on now |
 | `rest_since` | when the rest that goes on now began. Left out while the session works |
+| `tasks_estimates` | `[{"after", "least", "most"}]`, in seconds of work, with the lowest `after` first: once the step in progress has taken `after`, half of the [earlier lists](collector.md#when-a-list-of-tasks-may-end) took between `least` and `most` from then on. Left out without enough of them |
 
 - **A list begins anew** when the one before was empty or over (every step done or failed), or when it has fewer steps done than the one before: the agent started on other work. Steps added or reworded on the way keep the beginning. A list that began before the collector kept `tasks_since` has none until the next one begins.
 - **A rest** is all that is no [working time](collector.md#working-time): the time between two turns, a wait for my answer, a turn that waits only on CI, and a session that is possibly stuck. So a night between two turns does not make the steps look slow.
-- **The time left** is the time that the finished steps took, from `tasks_since` to the start of the step in progress (or to `tasks_at` between two steps) without `tasks_rest_seconds`, divided by how many are done, times the steps still to do, the one in progress included, less how long the session has worked on that one. Never below nothing: a step that takes longer than the others may end any moment.
-- **There is none** without a step done to go by, for a list that is over or [may be out of date](#how-old-a-list-of-tasks-is), and for a session that ended.
-- **While the session rests** it stands still, as the time left of a [report](#progress) does.
+- **The time left** is a range, as it is a guess. The estimate that counts is the last one whose `after` is not more than the work on the step in progress: since it began, or since `tasks_at` between two steps, less `step_rest_seconds`. Both its ends go down by the work since that `after`, and the lower one stops at 0.
+- **The UI writes it roughly:** "~20–60 min", "~40 min–3 h", or "<60 min" once the least has run out. The least is rounded down and the most up, to 5 minutes from 10 on, to 10 minutes from an hour on, and to whole hours when the most is over two. Once the most has run out there is none, as the list takes longer than all that it could go by.
+- **There is none** without an estimate, as from an older collector, while the session rests, for a list that is over or [may be out of date](#how-old-a-list-of-tasks-is), and for a session that is neither `working` nor in the `background`.
+- **The pace of the list itself** is only for [the question of an automatic report](watcher.md#how-far-it-is-automatically): the time that the finished steps took, from `tasks_since` to the start of the step in progress (or to `tasks_at` between two steps) without `tasks_rest_seconds`, divided by how many are done, times the steps still to do, the one in progress included, less how long the session has worked on that one. Never below nothing. There is none without a step done, for a list that is over or may be out of date, and for a session that ended, and it stands still while the session rests. *Why the apps do not show it:* it is far too short. In 12 days of one user's lists it was typically 0.4 times the real time.
 - `tasks_since` comes from events that the collector has already, and is kept in a session's base. The rests are worked out with the working time, so they cover only what the log keeps. What it no longer has counts as work.
 
-`Session::timeLeft()` in `src/protocol` is the rule, for every app.
+`Session::listLeft()` in `src/protocol` is the rule, for every app, with its cases in `tests/cases/tasks.json`. `Session::leftAtPace()` is the one of the pace.
 
 ### Progress
 
@@ -552,12 +554,13 @@ A session has the last one as `progress`, with `progress_at`:
 - **It is dropped** once I asked something else and it is old: three intervals after it, or an hour after it when it names no interval. One of 100% is dropped as soon as I asked, also at an interval, as it says nothing of that. No app shows a dropped report, in the line of the session or in its details. While I asked nothing else, a report stays, however old it is. The collector keeps sending it, as this is a rule of the apps.
 - **The time left** is `eta_seconds`, less the time since the report. It goes down while the session works, or while work goes on in the background. While the session is stopped (`finished`, `idle`, `needs_input` or `error`), it stands still at what it was at `state_since`, since the work that is left stays as much. The UI writes "~45 min", as for the checks of a pull request, and "<1 min" in the last minute.
 - **During a wait that nobody knows the end of,** named in `after`, it stands still in every state until the next report, since the work that it is of has not begun. The UI writes "∞ + 45 min" and names the wait beside it: "∞ + 45 min after !123 merges". An app that does not know the field counts down.
-- **Once it has run out** while the session still works, or work goes on in the background, the UI writes "overdue". *Why:* the time went away before, just when I wanted to know whether the work ends or something went wrong.
+- **Once it has run out** while the session still works, or work goes on in the background, the UI writes by how much, rounded up: "+5 min", in [a color of its own](design.md#a-sessions-line). Where there is room it is "Overdue by 5 min". It is only "overdue" in the second in which it runs out. *Why:* the time went away before, just when I wanted to know whether the work ends or something went wrong.
 - **No time left** shows when it had run out before the session stopped, when the count of the report is full, when the report is out of date, at 100%, and once the session ended. An app or a collector that does not know the two fields leaves them out, and shows the rest.
 
 `Session::reportedLeft()`, `Session::isProgressOutdated()` and `Session::hasReportToShow()` in `src/protocol` are the rules.
 
-- **The least time left,** when the session reported none or its time has run out: that of the checks that still run on an open pull request of the session, the longest of them, less the time since `polled_at`. As work can follow the checks, the UI writes ">28 min", rounded down, and not "~28 min". It shows beside a list of tasks alone too, and goes down in every state, since the checks do not stop with the session. In the last minute it is "<1 min", and "overdue" once [a poll found that](collector.md#what-is-polled). Between the two it stays at "<1 min" until the next poll, and goes away when none came for two minutes, as nobody knows then whether they still run. It does not show for a list that may be out of date without a report, for a report that is out of date, at 100%, or once the session ended. A session can also work on something that does not wait for its checks: nothing tells the two apart. `Session::checksLeft()` is the rule.
+- **By earlier lists,** when the session reported no time and works on [a list of its own](#when-a-list-of-tasks-may-end): the range of that. Checks that need more than its least raise the least, and checks that need more than its most take its place. A reported time that has run out stays overdue beside it, as that says more than a guess. `Session::shownLeft()` is what a row shows, and what [the order "Finishes soonest"](design.md#panel-types) goes by.
+- **The least time left,** when the session reported none or its time has run out: that of the session's checks that still run, the longest of them, less the time since `polled_at`. They are those of its open pull requests, of the tags that it pushed, and of a branch without a pull request, [as for the bar of its checks](#progress): not those of the default branch, nor any that nobody polled for 20 minutes. As work can follow the checks, the UI writes ">28 min", rounded down, and not "~28 min". It shows beside a list of tasks alone too, and goes down in every state, since the checks do not stop with the session. In the last minute it is "<1 min", and "+5 min" once [a poll found that they are late](collector.md#what-is-polled), which goes on from that poll. From an older collector it is "overdue", without by how much. Between the two it stays at "<1 min" until the next poll, and goes away when none came for two minutes, as nobody knows then whether they still run. It does not show for a list that may be out of date without a report, for a report that is out of date, at 100%, or once the session ended. A session can also work on something that does not wait for its checks: nothing tells the two apart. `Session::checksLeft()` is the rule.
 
 **What the line of a session shows** is its agent's own list of tasks, the report, or both together. Only the apps merge them: the watcher sends both apart, and the collector keeps both. `tests/cases/progress.json` has the cases for all apps:
 
@@ -567,7 +570,7 @@ A session has the last one as `progress`, with `progress_at`:
   | Part | From |
   |---|---|
   | the count, and the piece for each step | the list, which is exact. Another count in the report is only in the tooltip |
-  | the time left | the report, or else the checks of a pull request. The [gray bar](design.md#the-choices) of a session that stopped before its list was done has the latter too |
+  | the time left | the report, or else earlier lists, or the session's checks that run. The [gray bar](design.md#the-choices) of a session that stopped before its list was done has the latter too |
   | the percentage | the report, as it knows how long a step is. One of 100% is not true while a step goes on, so then it is counted |
   | what it works on | whichever changed last |
 
@@ -608,7 +611,7 @@ A session's `forge` holds what [GitHub and GitLab say](collector.md#pull-request
 | `tags` | the tags that the session pushed in this repository: `name`, `url` (its release page on GitHub, the tag's page on GitLab), `sha` (its commit, once looked up), `checks`, `status` (`not_pushed` while the forge does not have it, `no_access`), `polled_at`. A tag of a repository that the session does not work in has an entry of its own, without `dir` |
 | `pushed` | the session's last push to the repository's default branch: `repo`, `branch`, `sha`, `pushed_at` |
 
-`checks` is `{"state", "total", "passed", "failed", "running", "queued", "skipped", "failing": [{"name", "url"}], "eta_seconds", "overdue", "jobs", "stages"}`. The time left is the one at `polled_at`, and is left out when it is not known. `overdue` is `true` in its place when all checks that run [take longer than the last time](collector.md#what-is-polled). An app that does not know it shows no time left.
+`checks` is `{"state", "total", "passed", "failed", "running", "queued", "skipped", "failing": [{"name", "url"}], "eta_seconds", "overdue", "overdue_seconds", "jobs", "stages"}`. The time left is the one at `polled_at`, and is left out when it is not known. `overdue` is `true` in its place when all checks that run [take longer than the last time](collector.md#what-is-polled). `overdue_seconds` is by how much then. An app that does not know `overdue` shows no time left.
 
 `jobs` is there while some of them go on, for 12 at most, without the skipped ones: `[{"name", "state", "started_at", "took_seconds", "steps_done", "steps", "step"}]`. All after `state` (`passed`, `failed`, `running`, `queued`) is only of one that runs, and only what is known: `took_seconds` is how long it took the last time, and `step` the step that goes on. With more jobs, `stages` has the same for each stage of GitLab, and its steps are its jobs.
 
