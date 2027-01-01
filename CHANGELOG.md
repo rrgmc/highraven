@@ -4,6 +4,24 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.23.0] - 2027-01-01
+
+### Added
+
+- android, ios: sessions can be renamed in the phone apps too: **Rename…** and **Restore original title** in the menu of a session, and a small pencil beside such a title. The collector needs the same version.
+- Sessions can be renamed, only inside High Raven: **Rename…** in the menu of a session. A small pencil marks such a title, and **Restore Original Title** brings the agent's own back. Two paired collectors both need this version, or they exchange no marks after a rename.
+- **Open … on GitHub** (or GitLab) in the menu of a session and of a project's group opens the home page of the project.
+- A session can be dropped on a details panel, which pins it there.
+
+### Changed
+
+- The page of a session in the Android and iOS apps begins as on the desktop: the title in bold, the
+  state with since when and what it waits for in one line, and the pills of the project, the account,
+  the agent and the machine. What a level or a switch such as Favorite does is now under "About".
+- A pinned details panel says so in a colored bar at its top, with a button to unpin it.
+- The values in all filters have the icons of their pills.
+- A session can be dragged only where something takes it: with a details panel in the dashboard, or groups by category.
+
 ## [1.22.0] - 2027-01-01
 
 ### Changed
