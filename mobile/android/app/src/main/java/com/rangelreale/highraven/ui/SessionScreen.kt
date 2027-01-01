@@ -694,6 +694,7 @@ private fun TokenUse(tokens: Tokens, cache: String) = Section(stringResource(R.s
 
 @Composable
 private fun About(session: Session, news: Instant?, now: Instant) = Section(stringResource(R.string.about)) {
+    if (session.isRenamed) Fact(R.string.about_original_title, originalTitleOf(session))
     Fact(R.string.about_project, session.project)
     Fact(R.string.about_machine, session.machine)
     Fact(R.string.about_account, session.account)

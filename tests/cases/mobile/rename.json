@@ -1,0 +1,87 @@
+{
+  "about": "What is asked of the collector for what was typed as the title of a session: another title, or null for the agent's own. Null for nothing.",
+  "cases": [
+    {
+      "name": "another title",
+      "input": {"session": {"id": "claude:s1", "title": "Add a cart"}, "before": "Add a cart", "typed": "The cart"},
+      "expected": {"title": "The cart"}
+    },
+    {
+      "name": "the same title",
+      "input": {"session": {"id": "claude:s1", "title": "Add a cart"}, "before": "Add a cart", "typed": "Add a cart"},
+      "expected": null
+    },
+    {
+      "name": "the same title with more spaces",
+      "input": {"session": {"id": "claude:s1", "title": "Add a cart"}, "before": "Add a cart", "typed": "  Add  a cart "},
+      "expected": null
+    },
+    {
+      "name": "the same title, which the agent has changed meanwhile",
+      "why": "Nothing was typed, so it is no title of mine.",
+      "input": {"session": {"id": "claude:s1", "title": "Add a cart and a checkout"}, "before": "Add a cart", "typed": "Add a cart"},
+      "expected": null
+    },
+    {
+      "name": "what the session is called by now",
+      "input": {"session": {"id": "claude:s1", "title": "The cart"}, "before": "Add a cart", "typed": "The cart"},
+      "expected": null
+    },
+    {
+      "name": "an empty one for a session that is not renamed",
+      "input": {"session": {"id": "claude:s1", "title": "Add a cart"}, "before": "Add a cart", "typed": " "},
+      "expected": null
+    },
+    {
+      "name": "a title for a session without one",
+      "input": {"session": {"id": "claude:s1"}, "before": "", "typed": "The cart"},
+      "expected": {"title": "The cart"}
+    },
+    {
+      "name": "another title of mine",
+      "input": {"session": {"id": "claude:s1", "title": "The cart", "renamed": true, "original_title": "Add a cart"}, "before": "The cart", "typed": "The basket"},
+      "expected": {"title": "The basket"}
+    },
+    {
+      "name": "my title again",
+      "input": {"session": {"id": "claude:s1", "title": "The cart", "renamed": true, "original_title": "Add a cart"}, "before": "The cart", "typed": "The cart"},
+      "expected": null
+    },
+    {
+      "name": "an empty one restores the agent's own",
+      "input": {"session": {"id": "claude:s1", "title": "The cart", "renamed": true, "original_title": "Add a cart"}, "before": "The cart", "typed": ""},
+      "expected": {"title": null}
+    },
+    {
+      "name": "the agent's own title restores it",
+      "input": {"session": {"id": "claude:s1", "title": "The cart", "renamed": true, "original_title": "Add a cart"}, "before": "The cart", "typed": "Add a cart "},
+      "expected": {"title": null}
+    },
+    {
+      "name": "an empty one for a session whose agent gave it none",
+      "input": {"session": {"id": "claude:s1", "title": "The cart", "renamed": true}, "before": "The cart", "typed": ""},
+      "expected": {"title": null}
+    },
+    {
+      "name": "one line without hidden characters",
+      "input": {"session": {"id": "claude:s1", "title": "Add a cart"}, "before": "Add a cart", "typed": "The\n\tcart\u202e \u0007now"},
+      "expected": {"title": "The cart now"}
+    },
+    {
+      "name": "80 characters are whole",
+      "input": {"session": {"id": "claude:s1", "title": "Add a cart"}, "before": "Add a cart", "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+      "expected": {"title": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+    },
+    {
+      "name": "more are cut",
+      "why": "The field takes no more than 80, so this is only for what comes another way.",
+      "input": {"session": {"id": "claude:s1", "title": "Add a cart"}, "before": "Add a cart", "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+      "expected": {"title": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…"}
+    },
+    {
+      "name": "an emoji counts as one character",
+      "input": {"session": {"id": "claude:s1", "title": "Add a cart"}, "before": "Add a cart", "typed": "🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉"},
+      "expected": {"title": "🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉"}
+    }
+  ]
+}

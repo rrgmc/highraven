@@ -22,6 +22,12 @@ sealed interface SessionChange {
         override val body get() = JsonObject(mapOf("category" to (category?.let(::JsonPrimitive) ?: JsonNull)))
     }
 
+    /** Of mine, which only High Raven shows. Null is its agent's own again. */
+    data class SetTitle(val title: String?) : SessionChange {
+        override val path get() = "title"
+        override val body get() = JsonObject(mapOf("title" to (title?.let(::JsonPrimitive) ?: JsonNull)))
+    }
+
     /** For later: it no longer counts as one that needs me. [wait] is what it waits for, and null takes it back. */
     data class SetAside(val wait: String?) : SessionChange {
         override val path get() = "aside"

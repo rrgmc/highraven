@@ -18,6 +18,7 @@ val SampleBoard.Companion.busy: BoardState by lazy {
             sessions = sessionsFrom(read(BUSY_SESSIONS)),
             categories = Categories.fromJson(read(BUSY_CATEGORIES)),
             looks = PillLooks.fromJson(read(BUSY_LOOKS)),
+            canRename = true,
         ),
         notices = NoticeMarks().with(NoticeList.fromJson(read(BUSY_NOTICES)), SampleBoard.now),
     )
@@ -137,7 +138,7 @@ private const val BUSY_SESSIONS = """
        "repos": [{"dir": ".", "repo": "github.com/example/docs", "branch": "install-steps",
                   "touched_at": "2026-12-01T09:10:00Z"}]},
       {"id": "claude:links", "agent": "claude", "machine": "laptop", "project": "example/docs",
-       "title": "Find the links that lead nowhere", "state": "background",
+       "title": "Find the links that lead nowhere", "renamed": true, "original_title": "Check the docs", "state": "background",
        "state_since": "2026-12-01T11:44:00Z", "status": {"kind": "background"}, "subagents": 3,
        "subagent_runs": [
          {"id": "s1", "type": "Explore", "task": "Try the links of the first pages", "effort": "medium",

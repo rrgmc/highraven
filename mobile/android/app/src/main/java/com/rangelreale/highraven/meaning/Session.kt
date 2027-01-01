@@ -336,8 +336,14 @@ data class Session(
     val accountPlace: String = "",
     val project: String = "",
     val cwd: String = "",
+    /** Mine, when I renamed it. */
     val title: String = "",
+    /** Of its agent's own title. */
     val titleSource: TitleSource = TitleSource.None,
+    /** I gave it its title, and only High Raven knows that one (docs/protocol.md, "My own titles"). */
+    val isRenamed: Boolean = false,
+    /** Of one that I renamed: what its agent calls it. Empty when that has no title for it. */
+    val originalTitle: String = "",
     val state: SessionState = SessionState.Unknown,
     val stateSince: Instant? = null,
     /** The agent's own name of the event that led to the state. */
@@ -531,6 +537,8 @@ data class Session(
         say("cwd", cwd)
         say("title", title)
         say("title_source", titleSource.wire)
+        say("renamed", isRenamed)
+        say("original_title", originalTitle)
         say("state", state.wire)
         say("state_since", stateSince)
         say("state_event", stateEvent)
@@ -608,6 +616,8 @@ data class Session(
                 cwd = json.text("cwd"),
                 title = json.text("title"),
                 titleSource = named<TitleSource>(json.text("title_source")) ?: TitleSource.None,
+                isRenamed = json.flag("renamed"),
+                originalTitle = if (json.flag("renamed")) json.text("original_title") else "",
                 state = named<SessionState>(json.text("state")) ?: SessionState.Unknown,
                 stateSince = json.time("state_since"),
                 stateEvent = json.text("state_event"),

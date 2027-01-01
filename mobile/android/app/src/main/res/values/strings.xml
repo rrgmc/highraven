@@ -105,13 +105,24 @@
     <string name="attention_note_text">One line on why, which shows in the session\'s row.</string>
     <string name="attention_note_title">Note</string>
     <string name="attention_note_hint">Such as: waits for the design team</string>
-    <string name="attention_note_length" tools:ignore="PluralsCandidate">%1$d of %2$d characters</string>
+    <string name="characters_of" tools:ignore="PluralsCandidate">%1$d of %2$d characters</string>
     <string name="attention_note_clear">Clear the note</string>
     <string name="attention_note_save">Save</string>
     <string name="attention_no_level">Its level has ended, and only a level has a note.</string>
     <string name="attention_spoken">Attention: %s</string>
     <string name="attention_note_spoken">Note: %s</string>
     <string name="marked_spoken">Marked as %s</string>
+    <string name="rename">Rename…</string>
+    <string name="rename_text">Only High Raven shows the new title.</string>
+    <string name="rename_title">Rename the session</string>
+    <string name="rename_field">Title</string>
+    <string name="rename_original">Original title: %s</string>
+    <string name="rename_scope">Only High Raven shows this title. Its agent keeps its own, which comes back when you leave this empty.</string>
+    <string name="rename_clear">Clear the title</string>
+    <string name="rename_save">Save</string>
+    <string name="restore_title">Restore original title</string>
+    <string name="renamed_was">Renamed, was “%s”</string>
+    <string name="renamed_without">Renamed, had no title</string>
     <string name="category_choose">Category…</string>
     <string name="category_title">Category of this session</string>
     <string name="category_scope">For this session alone. A project\'s default is chosen on a computer.</string>
@@ -121,6 +132,8 @@
     <string name="unarchiving">Unhiding…</string>
     <string name="setting_aside">Setting aside…</string>
     <string name="taking_back">Taking back…</string>
+    <string name="renaming">Renaming…</string>
+    <string name="restoring_title">Restoring the title…</string>
     <string name="setting_category">Setting the category…</string>
     <string name="setting_level">Setting the level…</string>
     <string name="setting_note">Changing the note…</string>
@@ -135,6 +148,8 @@
     <string name="note_removed_done">Note removed: %s</string>
     <string name="switch_on_done">Marked as %1$s: %2$s</string>
     <string name="switch_off_done">No longer marked as %1$s: %2$s</string>
+    <string name="renamed_done">Renamed: %s</string>
+    <string name="title_restored_done">Original title restored: %s</string>
     <string name="category_done">Category %1$s: %2$s</string>
     <string name="category_none_done">No category: %s</string>
     <string name="category_default_done">The project\'s category: %s</string>
@@ -535,6 +550,7 @@
     <string name="tokens_cache_reads">Cache reads</string>
     <string name="tokens_output">Output</string>
     <string name="about">About</string>
+    <string name="about_original_title">Original title</string>
     <string name="about_project">Project</string>
     <string name="about_machine">Machine</string>
     <string name="about_account">Account</string>
