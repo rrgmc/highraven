@@ -8,3 +8,4 @@
 #include "ui/MainWindow.h"
 #include <highraven/Version.h>
 #include <protocol/Session.h>
+#include "NotInThisFolder.h"

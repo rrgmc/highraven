@@ -21,6 +21,10 @@ foreach(file IN LISTS files)
         if(header MATCHES "^(${ALLOWED})/" AND NOT header MATCHES "(^|/)\\.\\.(/|$)")
             continue()
         endif()
+        # A file of the same folder, as the example has them.
+        if(mark STREQUAL "\"" AND NOT header MATCHES "/" AND EXISTS "${FOLDER}/${header}")
+            continue()
+        endif()
         # In angle brackets are those of Qt and the system too. The generated ones are in highraven/.
         if(mark STREQUAL "\"" OR header MATCHES "^highraven/" OR EXISTS "${SOURCE}/${header}")
             list(APPEND found "${file} includes ${header}")
