@@ -766,7 +766,13 @@ private struct PullsSummaryLine: View {
                     ChecksBar(checks: checks).frame(width: 48).part(.bar)
                     Text("\(checks.percentDone)%").font(.footnote.weight(.semibold)).lineLimit(1).part(.percent)
                 }
-                if let left = summary.secondsLeft { Text(Texts.checksLeft(seconds: left)).quiet().part(.timeLeft) }
+                if let left = summary.secondsLeft {
+                    Text(Texts.checksLeft(seconds: left))
+                        .font(.footnote)
+                        .foregroundStyle(left <= 0 ? Tone.late.mark : Color.secondary)
+                        .atMost(1)
+                        .part(.timeLeft)
+                }
                 ForEach(summary.live, id: \.self) { group in
                     badge(group).part(group[0].isOpen && !group[0].isDraft ? .open : .otherLive)
                 }
@@ -806,11 +812,11 @@ private struct ChecksBrief: View {
     let now: Instant
 
     var body: some View {
-        let text = checks.brief(polledAt: polledAt, now: now)
-        if !text.isEmpty {
+        let text = checks.markedBrief(polledAt: polledAt, now: now)
+        if !text.characters.isEmpty {
             HStack(spacing: 6) {
                 ChecksBar(checks: checks).frame(width: 48)
-                Text(text).quiet()
+                Text(text).quiet().accessibilityLabel(checks.spokenBrief(polledAt: polledAt, now: now))
             }
         }
     }

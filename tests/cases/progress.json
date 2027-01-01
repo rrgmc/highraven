@@ -1,5 +1,5 @@
 {
-  "about": "What the line of progress of a session shows: its agent's own list of tasks, what it reported, or both together, or null for nothing. A report says the time left in `eta_seconds`, what the work waits for in `after`, which holds that time, and how often it comes in `every_seconds`. Without it, its checks that go on (of an open pull request, a tag, or a branch without a pull request) say how long the work takes `at_least`. A time of 0 is overdue. `steps` are those that a bar draws one by one. With neither a list nor a report, the `source` is `checks`: the steps are the jobs that go on, and `shares` says how much of each is done, in percent. It is there only for them.",
+  "about": "What the line of progress of a session shows: its agent's own list of tasks, what it reported, or both together, or null for nothing. A report says the time left in `eta_seconds`, what the work waits for in `after`, which holds that time, and how often it comes in `every_seconds`. Without it, its checks that go on (of an open pull request, a tag, or a branch without a pull request) say how long the work takes `at_least`. A time of 0 is overdue, and one below 0 by so much. By earlier lists (`tasks_estimates`) it is a guess from `left_from_s` to `left_s`; the first is there only then. `steps` are those that a bar draws one by one. With neither a list nor a report, the `source` is `checks`: the steps are the jobs that go on, and `shares` says how much of each is done, in percent. It is there only for them.",
   "cases": [
     {
       "name": "neither a list nor a report",
@@ -605,6 +605,67 @@
       "why": "Its list does not show then.",
       "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "tasks": [{"text": "Look", "status": "completed"}, {"text": "Tag", "status": "pending"}], "tasks_at": "2026-12-18T11:30:00.000Z", "forge": [{"repo": "github.com/owner/project", "pulls": [{"url": "https://github.com/owner/project/pull/7", "number": 7, "state": "open", "checks": {"state": "running", "total": 2, "passed": 1, "running": 1, "jobs": [{"name": "lint", "state": "passed"}, {"name": "test", "state": "running"}]}, "polled_at": "2026-12-18T11:59:00.000Z"}]}]}},
       "expected": {"source": "checks", "percent": 50, "guess": false, "done": 1, "total": 2, "step": "", "step_from": "tasks", "old": false, "left_s": null, "at_least": false, "left_after": "", "steps": ["completed", "in_progress"], "shares": [100, 0]}
+    },
+    {
+      "name": "a guess by earlier lists",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "my_prompt_at": "2026-12-18T11:00:00.000Z", "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:55:00.000Z"}, {"text": "Test", "status": "pending"}], "tasks_at": "2026-12-18T11:55:00.000Z", "tasks_estimates": [{"after": 0, "least": 600, "most": 3000}, {"after": 240, "least": 900, "most": 3600}]}},
+      "expected": {"source": "tasks", "percent": 33, "guess": false, "done": 1, "total": 3, "step": "Build", "step_from": "tasks", "old": false, "left_s": 3540, "left_from_s": 840, "at_least": false, "left_after": "", "steps": ["completed", "in_progress", "pending"]}
+    },
+    {
+      "name": "a guess by earlier lists, and checks that take less than its most",
+      "why": "They are the least that it takes.",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "my_prompt_at": "2026-12-18T11:00:00.000Z", "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:55:00.000Z"}, {"text": "Test", "status": "pending"}], "tasks_at": "2026-12-18T11:55:00.000Z", "tasks_estimates": [{"after": 0, "least": 600, "most": 3000}, {"after": 240, "least": 900, "most": 3600}], "forge": [{"repo": "github.com/owner/project", "pulls": [{"url": "https://github.com/owner/project/pull/7", "number": 7, "state": "open", "checks": {"state": "running", "total": 10, "passed": 6, "running": 4, "eta_seconds": 1200}, "polled_at": "2026-12-18T12:00:00.000Z"}]}]}},
+      "expected": {"source": "tasks", "percent": 33, "guess": false, "done": 1, "total": 3, "step": "Build", "step_from": "tasks", "old": false, "left_s": 3540, "left_from_s": 1200, "at_least": false, "left_after": "", "steps": ["completed", "in_progress", "pending"]}
+    },
+    {
+      "name": "checks that take longer than the guess",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "my_prompt_at": "2026-12-18T11:00:00.000Z", "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:55:00.000Z"}, {"text": "Test", "status": "pending"}], "tasks_at": "2026-12-18T11:55:00.000Z", "tasks_estimates": [{"after": 0, "least": 600, "most": 3000}, {"after": 240, "least": 900, "most": 3600}], "forge": [{"repo": "github.com/owner/project", "pulls": [{"url": "https://github.com/owner/project/pull/7", "number": 7, "state": "open", "checks": {"state": "running", "total": 10, "passed": 6, "running": 4, "eta_seconds": 7200}, "polled_at": "2026-12-18T12:00:00.000Z"}]}]}},
+      "expected": {"source": "tasks", "percent": 33, "guess": false, "done": 1, "total": 3, "step": "Build", "step_from": "tasks", "old": false, "left_s": 7200, "at_least": true, "left_after": "", "steps": ["completed", "in_progress", "pending"]}
+    },
+    {
+      "name": "overdue checks beside a guess",
+      "why": "That more may follow them is no news.",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "my_prompt_at": "2026-12-18T11:00:00.000Z", "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:55:00.000Z"}, {"text": "Test", "status": "pending"}], "tasks_at": "2026-12-18T11:55:00.000Z", "tasks_estimates": [{"after": 0, "least": 600, "most": 3000}, {"after": 240, "least": 900, "most": 3600}], "forge": [{"repo": "github.com/owner/project", "pulls": [{"url": "https://github.com/owner/project/pull/7", "number": 7, "state": "open", "checks": {"state": "running", "total": 10, "passed": 6, "running": 4, "overdue": true, "overdue_seconds": 240}, "polled_at": "2026-12-18T11:59:00.000Z"}]}]}},
+      "expected": {"source": "tasks", "percent": 33, "guess": false, "done": 1, "total": 3, "step": "Build", "step_from": "tasks", "old": false, "left_s": 3540, "left_from_s": 840, "at_least": false, "left_after": "", "steps": ["completed", "in_progress", "pending"]}
+    },
+    {
+      "name": "what it reported goes before a guess",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "my_prompt_at": "2026-12-18T11:00:00.000Z", "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:55:00.000Z"}, {"text": "Test", "status": "pending"}], "tasks_at": "2026-12-18T11:55:00.000Z", "tasks_estimates": [{"after": 0, "least": 600, "most": 3000}, {"after": 240, "least": 900, "most": 3600}], "progress": {"percent": 50, "eta_seconds": 1920}, "progress_at": "2026-12-18T11:58:00.000Z"}},
+      "expected": {"source": "both", "percent": 50, "guess": false, "done": 1, "total": 3, "step": "Build", "step_from": "tasks", "old": false, "left_s": 1800, "at_least": false, "left_after": "", "steps": ["completed", "in_progress", "pending"]}
+    },
+    {
+      "name": "a guess beside a report without a time",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "my_prompt_at": "2026-12-18T11:00:00.000Z", "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:55:00.000Z"}, {"text": "Test", "status": "pending"}], "tasks_at": "2026-12-18T11:55:00.000Z", "tasks_estimates": [{"after": 0, "least": 600, "most": 3000}, {"after": 240, "least": 900, "most": 3600}], "progress": {"percent": 50}, "progress_at": "2026-12-18T11:58:00.000Z"}},
+      "expected": {"source": "both", "percent": 50, "guess": false, "done": 1, "total": 3, "step": "Build", "step_from": "tasks", "old": false, "left_s": 3540, "left_from_s": 840, "at_least": false, "left_after": "", "steps": ["completed", "in_progress", "pending"]}
+    },
+    {
+      "name": "a report whose time is over stays overdue beside a guess",
+      "why": "The agent was wrong, and that says more.",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "my_prompt_at": "2026-12-18T11:00:00.000Z", "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:55:00.000Z"}, {"text": "Test", "status": "pending"}], "tasks_at": "2026-12-18T11:55:00.000Z", "tasks_estimates": [{"after": 0, "least": 600, "most": 3000}, {"after": 240, "least": 900, "most": 3600}], "progress": {"percent": 50, "eta_seconds": 300}, "progress_at": "2026-12-18T11:50:00.000Z"}},
+      "expected": {"source": "both", "percent": 50, "guess": false, "done": 1, "total": 3, "step": "Build", "step_from": "tasks", "old": false, "left_s": -300, "at_least": false, "left_after": "", "steps": ["completed", "in_progress", "pending"]}
+    },
+    {
+      "name": "no guess while the session rests",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "working", "my_prompt_at": "2026-12-18T11:00:00.000Z", "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:55:00.000Z"}, {"text": "Test", "status": "pending"}], "tasks_at": "2026-12-18T11:55:00.000Z", "tasks_estimates": [{"after": 0, "least": 600, "most": 3000}, {"after": 240, "least": 900, "most": 3600}], "rest_since": "2026-12-18T11:58:00.000Z"}},
+      "expected": {"source": "tasks", "percent": 33, "guess": false, "done": 1, "total": 3, "step": "Build", "step_from": "tasks", "old": false, "left_s": null, "at_least": false, "left_after": "", "steps": ["completed", "in_progress", "pending"]}
+    },
+    {
+      "name": "overdue by 5 minutes",
+      "why": "It said 20 minutes, 25 minutes ago.",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "background", "my_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 60, "eta_seconds": 1200}, "progress_at": "2026-12-18T11:35:00.000Z"}},
+      "expected": {"source": "report", "percent": 60, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": -300, "at_least": false, "left_after": "", "steps": null}
+    },
+    {
+      "name": "checks that were overdue when they were polled",
+      "why": "By 4 minutes then, and a minute went by since.",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "background", "my_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 50}, "progress_at": "2026-12-18T11:40:00.000Z", "forge": [{"repo": "github.com/owner/project", "pulls": [{"url": "https://github.com/owner/project/pull/7", "number": 7, "state": "open", "checks": {"state": "running", "total": 10, "passed": 6, "running": 4, "overdue": true, "overdue_seconds": 240}, "polled_at": "2026-12-18T11:59:00.000Z"}]}]}},
+      "expected": {"source": "report", "percent": 50, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": -300, "at_least": true, "left_after": "", "steps": null}
+    },
+    {
+      "name": "a report and checks that are both overdue",
+      "why": "Its own time counts.",
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "background", "my_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 50, "eta_seconds": 600}, "progress_at": "2026-12-18T11:40:00.000Z", "forge": [{"repo": "github.com/owner/project", "pulls": [{"url": "https://github.com/owner/project/pull/7", "number": 7, "state": "open", "checks": {"state": "running", "total": 10, "passed": 6, "running": 4, "overdue": true, "overdue_seconds": 240}, "polled_at": "2026-12-18T11:59:00.000Z"}]}]}},
+      "expected": {"source": "report", "percent": 50, "guess": false, "done": 0, "total": 0, "step": "", "step_from": "report", "old": false, "left_s": -600, "at_least": false, "left_after": "", "steps": null}
     }
   ]
 }

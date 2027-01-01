@@ -32,6 +32,7 @@ class ProgressCasesTest(private val case: SharedCase) {
                 if (shown.shares.isNotEmpty()) put("shares", JsonArray(shown.shares.map { JsonPrimitive(it) }))
                 put("old", JsonPrimitive(shown.isOld))
                 put("left_s", JsonPrimitive(shown.secondsLeft))
+                shown.secondsLeftFrom?.let { put("left_from_s", JsonPrimitive(it)) }
                 put("at_least", JsonPrimitive(shown.isLeftAtLeast))
                 put("left_after", JsonPrimitive(shown.leftAfter))
             },

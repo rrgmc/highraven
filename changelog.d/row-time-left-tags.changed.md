@@ -1,0 +1,1 @@
+- The order "Finishes soonest" now goes by the time left that the row shows, with overdue sessions first. Before, it only went by the pace of a list's finished steps, which was mostly far too short.

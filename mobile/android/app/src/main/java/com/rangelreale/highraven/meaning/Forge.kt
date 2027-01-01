@@ -25,6 +25,8 @@ data class Checks(
     val etaSeconds: Int? = null,
     /** All that run took longer than the last time when they were polled. */
     val isOverdue: Boolean = false,
+    /** By how much then. 0 when it is not known. */
+    val overdueSeconds: Int = 0,
     /** Without the skipped ones, while some go on. None when they are too many for a bar. */
     val jobs: List<Job> = emptyList(),
     /** In place of [jobs] when they are too many: those of GitLab. */
@@ -105,6 +107,7 @@ data class Checks(
         )
         if (etaSeconds != null) put("eta_seconds", JsonPrimitive(etaSeconds))
         say("overdue", isOverdue)
+        say("overdue_seconds", overdueSeconds)
         say("jobs", jobs.map { it.toJson() })
         say("stages", stages.map { it.toJson() })
     }
@@ -121,6 +124,7 @@ data class Checks(
             failing = json.objects("failing").map { Failing(it.text("name"), it.text("url")) },
             etaSeconds = if (json.longOrNull("eta_seconds") != null) json.int("eta_seconds") else null,
             isOverdue = json.flag("overdue"),
+            overdueSeconds = json.count("overdue_seconds"),
             jobs = json.objects("jobs").map(Job::fromJson),
             stages = json.objects("stages").map(Job::fromJson),
         )

@@ -73,6 +73,13 @@ bool isOver(const QList<Task> &tasks)
     });
 }
 
+int stepsLeft(const QList<Task> &tasks)
+{
+    return static_cast<int>(std::ranges::count_if(tasks, [](const Task &task) {
+        return task.status == Task::Status::Pending || task.status == Task::Status::InProgress;
+    }));
+}
+
 bool beginsAnew(const QList<Task> &before, const QList<Task> &after)
 {
     return isOver(before) || completedTasks(after) < completedTasks(before);

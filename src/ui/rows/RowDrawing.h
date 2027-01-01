@@ -174,6 +174,8 @@ inline const QColor waiting{0x93, 0x33, 0xea};  // on CI
 inline const QColor unlanded{0xa1, 0x62, 0x07}; // work without a pull request
 inline const QColor notified{0xea, 0xb3, 0x08}; // yellow, so that it is not the amber of a wait
 inline const QColor news{0x25, 0x63, 0xeb};     // I have not seen it: only in a solid badge
+// A time left that is over. Not amber or red, as it neither waits on me nor failed.
+inline const QColor late{0xdb, 0x27, 0x77};
 inline const QColor neutral{0x78, 0x78, 0x80};
 // Of what a session belongs to: only in outlines and pale tints, since the
 // states have colors like these.

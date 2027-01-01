@@ -117,6 +117,7 @@ QJsonObject Checks::toJson() const
     if (etaSeconds)
         json.insert("eta_seconds"_L1, *etaSeconds);
     put(json, "overdue"_L1, isOverdue);
+    put(json, "overdue_seconds"_L1, qint64(overdueSeconds));
     return json;
 }
 
@@ -136,18 +137,20 @@ Checks Checks::fromJson(const QJsonObject &json)
     if (const QJsonValue eta = json.value("eta_seconds"_L1); eta.isDouble())
         checks.etaSeconds = eta.toInt();
     checks.isOverdue = json.value("overdue"_L1).toBool();
+    checks.overdueSeconds = countAt(json, "overdue_seconds"_L1);
     return checks;
 }
 
 std::optional<std::chrono::seconds> Checks::left(Time polledAt, Time now) const
 {
     using std::chrono::seconds;
-    if (running > 0 && isOverdue)
-        return seconds(0);
-    if (running == 0 || !etaSeconds)
+    if (running == 0 || (!isOverdue && !etaSeconds))
         return std::nullopt;
     const auto since =
         isSet(polledAt) ? std::chrono::duration_cast<seconds>(now - polledAt) : seconds(0);
+    if (isOverdue)
+        return overdueSeconds > 0 ? std::min(seconds(0), -seconds(overdueSeconds) - since)
+                                  : seconds(0);
     const seconds rest = seconds(*etaSeconds) - since; // `left` would hide this function
     if (rest <= -kNextPollWithin)
         return std::nullopt;

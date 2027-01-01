@@ -13,6 +13,8 @@ using namespace std::chrono_literals;
 namespace
 {
 
+const Time kNow = timeFromText(u"2026-12-18T12:00:00Z");
+
 QJsonObject parse(const QByteArray &text)
 {
     return QJsonDocument::fromJson(text).object();
@@ -48,6 +50,8 @@ private slots:
     void noticesGoBothWays();
     void knowsAnOutdatedSummary();
     void knowsWhenAListBeginsAnew();
+    void countsAtThePaceOfTheSteps_data();
+    void countsAtThePaceOfTheSteps();
     void filters_data();
     void filters();
     void filtersByAge();
@@ -221,6 +225,77 @@ void SessionTest::knowsWhenAListBeginsAnew()
     QList<Task> refined = other;
     refined << Task{u"Read"_s, Task::Status::Pending, {}};
     QVERIFY(!beginsAnew(other, refined)); // nothing done in either: still the same
+}
+
+// Only for the prompt that asks for a report: the apps go by earlier lists (tasks.json).
+void SessionTest::countsAtThePaceOfTheSteps_data()
+{
+    using State = SessionState;
+    using Status = Task::Status;
+    QTest::addColumn<Session>("session");
+    QTest::addColumn<std::optional<std::chrono::milliseconds>>("left");
+    const auto add = [](const char *name, State state, const QList<Task> &tasks, Time since,
+                        Time changed, const TasksRest &rest,
+                        std::optional<std::chrono::milliseconds> left) {
+        Session session;
+        session.state = state;
+        session.tasks = tasks;
+        session.tasksSince = since;
+        session.tasksAt = changed;
+        session.tasksRest = rest;
+        QTest::newRow(name) << session << left;
+    };
+    const Task kDone{{}, Status::Completed, {}};
+    const Task kFailed{{}, Status::Failed, {}};
+    const Task kNext{{}, Status::Pending, {}};
+    const auto goingOn = [](Time since) { return Task{{}, Status::InProgress, since}; };
+    add("the pace of the finished steps", State::Working, {kDone, goingOn(kNow - 5min), kNext},
+        kNow - 15min, kNow - 5min, {}, 900000ms);
+    add("a night between two turns", State::Working, {kDone, goingOn(kNow - 5min), kNext},
+        kNow - 840min, kNow - 5min, {.done = 49500}, 900000ms);
+    add("a rest in the step that goes on", State::Working, {kDone, goingOn(kNow - 60min), kNext},
+        kNow - 70min, kNow - 60min, {.step = 3300}, 900000ms);
+    add("the session rests now", State::Finished, {kDone, goingOn(kNow - 5min), kNext},
+        kNow - 15min, kNow - 5min, {.since = kNow - 3min}, 1080000ms);
+    add("a rest that is over, and one that goes on", State::NeedsInput,
+        {kDone, goingOn(kNow - 90min), kNext}, kNow - 120min, kNow - 90min,
+        {.step = 3000, .since = kNow - 30min}, 3000000ms);
+    add("a rest that begins in the future", State::Finished, {kDone, goingOn(kNow - 5min), kNext},
+        kNow - 15min, kNow - 5min, {.since = kNow + 1min}, 900000ms);
+    add("more rest than time", State::Working, {kDone, goingOn(kNow - 5min), kNext}, kNow - 15min,
+        kNow - 5min, {.done = 3600, .step = 3600}, 0ms);
+    add("between two steps", State::Working, {kDone, kDone, kNext}, kNow - 15min, kNow - 5min, {},
+        300000ms);
+    add("a step that takes longer than the others may end now", State::Working,
+        {kDone, goingOn(kNow - 60min)}, kNow - 70min, kNow - 60min, {}, 0ms);
+    add("the pace is cut to milliseconds", State::Working, {kDone, kDone, kDone, kNext, kNext},
+        kNow - 100s, kNow, {}, 66666ms);
+    add("a current step without its start", State::Working, {kDone, goingOn(kNoTime)},
+        kNow - 15min, kNow - 5min, {}, 600000ms);
+    add("a current step that starts in the future", State::Working, {kDone, goingOn(kNow + 1min)},
+        kNow - 10min, kNow, {}, 660000ms);
+    add("nothing done yet", State::Working, {goingOn(kNow - 5min), kNext}, kNow - 5min,
+        kNow - 5min, {}, std::nullopt);
+    add("a failed step is over, but not done", State::Working, {kFailed, kNext}, kNow - 15min,
+        kNow - 5min, {}, std::nullopt);
+    add("a failed step does not count for the pace", State::Working, {kFailed, kDone, kNext},
+        kNow - 15min, kNow - 5min, {}, 600000ms);
+    add("a list that is over", State::Working, {kDone, kFailed}, kNow - 15min, kNow - 5min, {},
+        std::nullopt);
+    add("a list whose beginning is not known", State::Working,
+        {kDone, goingOn(kNow - 5min), kNext}, kNoTime, kNow - 5min, {}, std::nullopt);
+    add("an ended session", State::Ended, {kDone, goingOn(kNow - 5min), kNext}, kNow - 15min,
+        kNow - 5min, {}, std::nullopt);
+    add("the first of two in progress is the current one", State::Working,
+        {kDone, goingOn(kNow - 2min), goingOn(kNow - 4min)}, kNoTime, kNow - 2min, {},
+        std::nullopt);
+}
+
+void SessionTest::countsAtThePaceOfTheSteps()
+{
+    QFETCH(const Session, session);
+    QFETCH(const std::optional<std::chrono::milliseconds>, left);
+    QCOMPARE(session.leftAtPace(kNow), left);
 }
 
 void SessionTest::filters_data()

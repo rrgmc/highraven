@@ -344,11 +344,38 @@ object Texts {
     /** The same, with short ones in seconds: "20 s". */
     fun silence(seconds: Long): String = if (seconds < 2 * MINUTE) "$seconds s" else duration(seconds)
 
-    /** Until the checks, or the work that a session reported, end: "<1 min", "~3 min", "~1 h 5 min", or "overdue" from 0 down. */
+    /**
+     * Until the checks, or the work that a session reported, end: "<1 min", "~3 min", "~1 h 5 min". Below 0 they are
+     * overdue by so much: "+5 min". "overdue" for 0, when nobody knows by how much.
+     */
     fun checksLeft(seconds: Long): String = when {
-        seconds <= 0 -> "overdue"
+        seconds < 0 -> "+${duration(MINUTE - 1 - seconds)}"
+        seconds == 0L -> "overdue"
         seconds < MINUTE -> "<1 min"
         else -> "~${duration(seconds + MINUTE - 1)}"
+    }
+
+    /** An overdue time in full: "overdue by 5 min", or "overdue". */
+    fun overdue(seconds: Long): String = if (seconds < 0) "overdue by ${duration(MINUTE - 1 - seconds)}" else "overdue"
+
+    /** Rough, for a guess: "~20–60 min", "~40 min–3 h", "~1–3 h", or "<60 min" from less than a minute. */
+    fun rangeLeft(least: Long, most: Long): String {
+        // The longer, the rounder: the least down, and the most up.
+        fun stepOf(minutes: Long) = if (minutes < 10) 1 else if (minutes < 60) 5 else 10
+        val from = (least.coerceAtLeast(0) / MINUTE).let { it - it % stepOf(it) }
+        val isInHours = most > 2 * HOUR
+        val to = if (isInHours) {
+            (most + HOUR - 1) / HOUR
+        } else {
+            ((most + MINUTE - 1) / MINUTE).let { (it + stepOf(it) - 1) / stepOf(it) * stepOf(it) }
+        }
+        val until = if (isInHours) "$to h" else "$to min"
+        return when {
+            from == 0L -> "<$until"
+            !isInHours -> if (from >= to) "~$until" else "~$from–$until"
+            from < 60 -> "~$from min–$until"
+            else -> if (from / 60 >= to) "~$until" else "~${from / 60}–$until"
+        }
     }
 
     /** The least that it takes, as more may follow: ">3 min". */

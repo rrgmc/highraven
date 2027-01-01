@@ -44,7 +44,12 @@ QString age(Time then, Time now); // "now", "3 min", "2 h", "5 d"
 QString noticeTime(Time then, Time now);
 QString duration(qint64 seconds); // "0 min", "45 min", "1 h 5 min"
 QString silence(qint64 seconds);  // "20 s", "2 min"
-QString timeLeft(int seconds);    // "overdue" from 0 down, "<1 min", "~3 min", "~1 h 5 min"
+// "<1 min", "~3 min", "~1 h 5 min". Below 0 it is overdue by so much: "+5 min". "overdue" for 0,
+// when nobody knows by how much.
+QString timeLeft(int seconds);
+QString overdue(int seconds); // the same in full: "Overdue by 5 min", or "Overdue"
+// Rough, for a guess: "~20–60 min", "~40 min–3 h", "~1–3 h", or "<60 min" from less than a minute.
+QString rangeLeft(int least, int most);
 QString leastLeft(int seconds);   // the same with ">3 min", ">1 h 5 min": more may follow
 QString waitLeft(int seconds);    // "∞ + 3 min": it begins after a wait without a known end
 

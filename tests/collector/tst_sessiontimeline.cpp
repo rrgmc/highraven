@@ -94,6 +94,7 @@ private slots:
     void aCompactionMayLeaveTheTasksOutOfDate();
     void knowsWhenAListOfTasksBegan();
     void leavesRestsOutOfThePace();
+    void remembersTheStepsOfListsThatAreOver();
     void collectsPullRequests();
     void asksOnlyForWhatIsOpen();
     void remembersWhichEventSetTheState();
@@ -1081,7 +1082,7 @@ void SessionTimelineTest::knowsWhenAListOfTasksBegan()
                                       {u"Test"_s, Task::Status::InProgress, kNoon + 10min}});
     SessionTimeline timeline = after(events);
     QCOMPARE(timeline.session().tasksSince, kNoon);
-    QCOMPARE(timeline.session().timeLeft(kNoon + 12min), std::chrono::milliseconds(8min));
+    QCOMPARE(timeline.session().leftAtPace(kNoon + 12min), std::chrono::milliseconds(8min));
     QCOMPARE(SessionTimeline::fromBase(timeline.toBase()).session().tasksSince, kNoon);
     // Once it is over, the next list begins anew.
     events << listing(kNoon + 20min, {{u"Build"_s, Task::Status::Completed, {}},
@@ -1091,6 +1092,57 @@ void SessionTimelineTest::knowsWhenAListOfTasksBegan()
     // No list, no beginning.
     events << listing(kNoon + 40min, {});
     QVERIFY(!isSet(after(events).session().tasksSince));
+}
+
+void SessionTimelineTest::remembersTheStepsOfListsThatAreOver()
+{
+    using Status = Task::Status;
+    Script s(u"s1"_s);
+    const auto listing = [&](Time time, const QList<Status> &steps) {
+        Event event = s.tool(time);
+        event.tasks.emplace();
+        for (const Status step : steps)
+            event.tasks->append({u"Step %1"_s.arg(event.tasks->size()), step, {}});
+        return event;
+    };
+    const Status done = Status::Completed;
+    const Status now = Status::InProgress;
+    const Status next = Status::Pending;
+    // The first step takes 4 minutes, and the second one 6, with an hour of rest in it.
+    QList<Event> events{s.turn(kNoon), listing(kNoon, {now, next}),
+                        listing(kNoon + 4min, {done, now})};
+    QVERIFY(after(events).pastSteps().empty()); // it goes on
+    events << s.turnEnd(kNoon + 5min) << s.turn(kNoon + 65min);
+    // Another word for the same step begins none, and a step more is one left.
+    events << listing(kNoon + 66min, {done, now, next})
+           << listing(kNoon + 70min, {done, done, done});
+    SessionTimeline timeline = after(events);
+    QCOMPARE(timeline.pastSteps().size(), size_t(2));
+    const PastStep &first = timeline.pastSteps().at(0);
+    QCOMPARE(first.listEndedAt, kNoon + 70min);
+    QCOMPARE(first.left, 2);
+    QCOMPARE(first.before, 0);
+    QCOMPARE(first.lasted, 4 * 60);
+    QCOMPARE(first.toEnd, 10 * 60);
+    const PastStep &second = timeline.pastSteps().at(1);
+    QCOMPARE(second.left, 1);
+    QCOMPARE(second.before, 4 * 60);
+    QCOMPARE(second.lasted, 6 * 60);
+    QCOMPARE(second.toEnd, 6 * 60);
+
+    // The same list again is no other one.
+    events << listing(kNoon + 71min, {done, done, done});
+    QCOMPARE(after(events).pastSteps().size(), size_t(2));
+    // Those that the log forgot are gone.
+    timeline.trim(kNoon + 70min);
+    QCOMPARE(timeline.pastSteps().size(), size_t(2));
+    timeline.trim(kNoon + 71min);
+    QVERIFY(timeline.pastSteps().empty());
+    // Half a list says nothing of a whole one.
+    timeline = after({s.turn(kNoon), listing(kNoon, {now, next})});
+    timeline.trim(kNoon + 1min);
+    timeline.apply(listing(kNoon + 5min, {done, done}), {});
+    QVERIFY(timeline.pastSteps().empty());
 }
 
 void SessionTimelineTest::leavesRestsOutOfThePace()
@@ -1125,7 +1177,7 @@ void SessionTimelineTest::leavesRestsOutOfThePace()
         const SessionTimeline timeline = after(events);
         Session session = timeline.session();
         session.tasksRest = timeline.tasksRest();
-        return session.timeLeft(now);
+        return session.leftAtPace(now);
     };
     QCOMPARE(left(second + 2min), std::chrono::milliseconds(18min));
 

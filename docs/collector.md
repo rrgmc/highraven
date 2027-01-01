@@ -254,6 +254,17 @@ From a session's first event to its end, or now, each stretch is one of three:
 
 It comes from the same replay as the feed, so late events correct it, and nothing new is stored. It covers only what the log keeps. Show it per session, per day for a session that spans several, and per hour below.
 
+## When a list of tasks may end
+
+The collector guesses [how long a list may still take](protocol.md#when-a-list-of-tasks-may-end) by the lists that are over, of all sessions in the log (`StepTimes`):
+
+- **Each step of a list that is over** is kept with how many steps were left when it began, how long the steps before it took, how long it lasted itself, and how long it was to the end of its list. All of it is working time, from the same replay, so nothing new is stored. A list that began before the log does is left out.
+- **It goes by steps that are alike:** as many steps left (six or more count as one), after about as much work. With fewer than 15 of them it takes those with as many steps left after any work, and with fewer than 15 of those it says nothing.
+- **The middle half of them** is the range: a quarter of the lists ended sooner, and a quarter later.
+- **One estimate for each of up to 19 moments of a step,** by only the steps that lasted longer than that. *Why:* the longer a step goes on, the longer it is likely to go on, so a time worked out at its beginning runs out long before the step does.
+- **It is worked out once for each step,** when it begins or when the collector starts. So a range does not jump because some other list ended.
+- **How good it is:** replayed over 12 days of one user's lists (2,254 of them), each by the earlier ones only, the real end was within the range half of the time. Its middle was within a factor of 2 in 40% of the minutes, against 17% for the pace of the list's own steps.
+
 ## Hours and the digest
 
 - **Each hour** in which at least one session's summary changed has a digest: a line per changed session, grouped by machine and project, with its title, newest summary and state, and the number waiting on me, possibly stuck and ended. Quiet hours make none.
@@ -408,7 +419,7 @@ Each session's repositories show their pull request and its checks. Sessions rep
 - **A [secondary](one-app.md#when-it-works-and-when-it-is-quiet) asks only while somebody follows it** ([`PUT /following`](protocol.md#following)), or every token would be used twice at home. Quiet, it asks nothing, not even whether a token works, and shows what it knew. When the first one follows, it asks at once. A primary always asks.
 - The poller ticks every 15 s on its own, off the main tick, with at most one query per token. Each query runs on a thread of its own, for at most 60 s, and stopping the collector drops it.
 - With more to ask than fits in one query, the longest waiting comes first. What was asked in vain goes to the back.
-- **Time left:** how long each check took when it last passed, less how long it has run, and the longest of those. Shown only when every running check has one. A check that runs longer than it last took has 1 s for one more minute, since none takes exactly as long as the last time, and 0 s from then on. While others have time left, theirs counts. Once all that run are at 0 s, the checks are `overdue`, so that a job that hangs does not look like one that is about to end.
+- **Time left:** how long each check took when it last passed, less how long it has run, and the longest of those. Shown only when every running check has one. A check that runs longer than it last took has 1 s for one more minute, since none takes exactly as long as the last time, and is late from then on. While others have time left, theirs counts. Once all that run are late, the checks are `overdue`, and `overdue_seconds` is how late the one is that is so by the least. That way a job that hangs does not look like one that is about to end.
 
 ### Tags
 

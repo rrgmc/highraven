@@ -77,10 +77,14 @@ void CheckSummaryTest::saysWhenTheyAreOverdue()
     const QList<ForgeCheck> one{kChecks.at(2)};
     const auto late = summaryOf(one, {{u"test (linux)"_s, 60}}, kNow);
     QVERIFY(late->isOverdue && !late->etaSeconds);
+    QCOMPARE(late->overdueSeconds, 60);
     // Not for a little more than the last time.
     const auto almost = summaryOf(one, {{u"test (linux)"_s, 61}}, kNow);
-    QVERIFY(!almost->isOverdue);
+    QVERIFY(!almost->isOverdue && almost->overdueSeconds == 0);
     QCOMPARE(almost->etaSeconds, 1);
+    // Of several, the one that is late by the least is likely to end last.
+    const auto both = summaryOf(kChecks, {{u"test (linux)"_s, 60}, {u"build"_s, 60}}, kNow + 2min);
+    QCOMPARE(both->overdueSeconds, 120);
     // While another one has time left, that is how long they take.
     const auto other = summaryOf(kChecks, {{u"test (linux)"_s, 60}, {u"build"_s, 120}}, kNow);
     QVERIFY(!other->isOverdue);

@@ -229,11 +229,44 @@ QString silence(qint64 seconds)
 
 QString timeLeft(int seconds)
 {
-    if (seconds <= 0)
+    if (seconds < 0)
+        return u'+' + duration(qint64(kMinute) - 1 - seconds);
+    if (seconds == 0)
         return tr("overdue");
     if (seconds < kMinute)
         return tr("<1 min");
     return u'~' + duration(seconds + kMinute - 1);
+}
+
+QString overdue(int seconds)
+{
+    return seconds < 0 ? tr("Overdue by %1").arg(duration(qint64(kMinute) - 1 - seconds))
+                       : tr("Overdue");
+}
+
+QString rangeLeft(int least, int most)
+{
+    // The longer, the rounder: the least down, and the most up.
+    const auto stepOf = [](int minutes) { return minutes < 10 ? 1 : minutes < 60 ? 5 : 10; };
+    int from = std::max(0, least) / int(kMinute);
+    from -= from % stepOf(from);
+    const bool isInHours = most > 2 * kHour;
+    int to = 0;
+    if (isInHours) {
+        to = int((most + kHour - 1) / kHour);
+    } else {
+        to = int((most + kMinute - 1) / kMinute);
+        const int step = stepOf(to);
+        to = (to + step - 1) / step * step;
+    }
+    const QString until = isInHours ? tr("%1 h").arg(to) : tr("%1 min").arg(to);
+    if (from == 0)
+        return u'<' + until;
+    if (!isInHours)
+        return from >= to ? u'~' + until : u"~%1–%2"_s.arg(from).arg(until);
+    if (from < 60)
+        return u"~%1–%2"_s.arg(tr("%1 min").arg(from), until);
+    return from / 60 >= to ? u'~' + until : u"~%1–%2"_s.arg(from / 60).arg(until);
 }
 
 QString leastLeft(int seconds)

@@ -263,6 +263,9 @@ class SessionRowTest {
         val late = said(with(Checks(running = 1, isOverdue = true)), withAccounts(SessionLook()))
         has(late, "13/20 · overdue · The pages about maps · 10 min")
         hasNot(late, "overdue left")
+        // By how much, when the collector says it. TalkBack has it in full.
+        val later = said(with(Checks(running = 1, isOverdue = true, overdueSeconds = 240)), withAccounts(SessionLook()))
+        has(later, "13/20 · overdue by 4 min · The pages about maps · 10 min")
         for (id in listOf("claude:tests", "claude:colors", "claude:links")) {
             hasNot(said(id, SessionLook(progress = SessionLook.Progress.Hidden)), " done")
         }

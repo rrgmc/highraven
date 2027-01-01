@@ -133,13 +133,20 @@ private:
 
     int compareTimeLeft(const Session &a, const Session &b) const
     {
-        const auto leftOfA = a.timeLeft(m_now);
-        const auto leftOfB = b.timeLeft(m_now);
-        if (leftOfA.has_value() != leftOfB.has_value())
-            return leftOfA ? -1 : 1; // then those that it cannot tell of
-        if (leftOfA && *leftOfA != *leftOfB)
-            return *leftOfA < *leftOfB ? -1 : 1;
-        return 0;
+        const auto leftOfA = finishOf(a);
+        const auto leftOfB = finishOf(b);
+        return leftOfA == leftOfB ? 0 : leftOfA < leftOfB ? -1 : 1;
+    }
+
+    // What ends, then what only begins after a wait that nobody knows the end of, then those that
+    // show no time left. Each by that time, of a guess by its middle.
+    std::pair<int, std::chrono::seconds> finishOf(const Session &session) const
+    {
+        const auto shown = session.shownLeft(m_now);
+        if (!shown)
+            return {2, {}};
+        return {shown->leftAfter.isEmpty() ? 0 : 1,
+                shown->leftFrom ? (*shown->leftFrom + *shown->left) / 2 : *shown->left};
     }
 
     static int compareEitherWay(SessionOrder order, bool reversed, const Session &a,

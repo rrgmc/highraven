@@ -1586,6 +1586,12 @@ private slots:
         session.tasksAt = live->now();
         QVERIFY(find("1/2") && find("Build") && !find("50%") && !find("~65%"));
 
+        // Earlier lists say how long the rest may take. A bit more and less, as the clock goes on.
+        session.tasksEstimates = {{0, 20 * 60 + 30, 60 * 60 - 30}};
+        QCOMPARE(find("~20–60 min")->look, Look::SmallStrong);
+        QVERIFY(!find("~20–60 min")->color.isValid());
+        session.tasksEstimates.clear();
+
         // Without a time of its own, the checks that run say the least that it takes.
         PullStatus pull;
         pull.url = "https://github.com/owner/project/pull/7";
@@ -1619,6 +1625,11 @@ private slots:
         shownChecks.isOverdue = true;
         const QString late = "Overdue: its checks take longer than the last time.";
         QVERIFY(says("overdue", late));
+        // By how much, when the collector says it, and in a color of its own.
+        shownChecks.overdueSeconds = 2 * 60 + 30;
+        QVERIFY(says("+5 min", "Overdue by 5 min: its checks take longer than the last time."));
+        QCOMPARE(find("+5 min")->color, rowcolors::late);
+        shownChecks.overdueSeconds = 0;
         useLook(live->data(), {.progress = SessionLook::Progress::Hidden});
         QVERIFY(!find("50%") && !find("~65%") && !says("overdue", late));
     }

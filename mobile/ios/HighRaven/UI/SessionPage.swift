@@ -293,7 +293,7 @@ private struct Reported: View {
                     ForEach(numbers, id: \.text) {
                         Text($0.text)
                             .font(.title3.weight(.semibold))
-                            .foregroundStyle(isOld ? .secondary : .primary)
+                            .foregroundStyle($0.isLate ? Tone.late.mark : isOld ? Color.secondary : Color.primary)
                             .accessibilityLabel($0.spoken)
                     }
                 }
@@ -340,11 +340,10 @@ private struct Tasks: View {
     }
 
     private var left: String? {
-        session.timeLeft(now: moment.now).map {
-            let seconds = Int($0.components.seconds)
-            return seconds < 60
-                ? "Its steps may end any moment."
-                : "Its steps may end in about \(Texts.duration(seconds: seconds)), at the pace so far."
+        session.listLeft(now: moment.now).map {
+            let range = Texts.rangeLeft(least: $0.least, most: $0.most)
+            let about = range.hasPrefix("<") ? "less than" : "about"
+            return "Its steps may end in \(about) \(range.dropFirst()), going by earlier lists."
         }
     }
 }
@@ -585,7 +584,9 @@ private struct ChecksInFull: View {
         let counts = checks.counts
         if !counts.isEmpty {
             ChecksBar(checks: checks)
-            let left = [checks.leftText(polledAt: polledAt, now: now)].compactMap { $0 }
+            let seconds = checks.secondsLeft(polledAt: polledAt, now: now)
+            let late = seconds.flatMap { $0 <= 0 ? Texts.overdue(seconds: $0) : nil }
+            let left = [late ?? checks.leftText(polledAt: polledAt, now: now)].compactMap { $0 }
             Text((counts + left).joined(separator: ", ")).quiet(lines: 3)
             ForEach(checks.failing.indices, id: \.self) { index in
                 let failing = checks.failing[index]

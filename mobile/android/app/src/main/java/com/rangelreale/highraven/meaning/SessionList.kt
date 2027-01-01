@@ -1,6 +1,5 @@
 package com.rangelreale.highraven.meaning
 
-import java.time.Duration
 import java.time.Instant
 
 /** A view of the sessions, line by line. What is in a collapsed group has no line. */
@@ -114,6 +113,15 @@ internal fun SessionListSettings.letsIn(session: Session, now: Instant): Boolean
 // In lower case by the code of each letter, so the same in every language of the system.
 private val ByLetters: Comparator<String> = String.CASE_INSENSITIVE_ORDER
 
+/** What ends, then what only begins after a wait that nobody knows the end of, then those that show no time left. */
+private fun finishRank(shown: ShownProgress?): Int = if (shown == null) 2 else if (shown.leftAfter.isEmpty()) 0 else 1
+
+/** The middle of a guess. */
+private fun likelyLeft(shown: ShownProgress?): Long {
+    val left = shown?.secondsLeft ?: return 0
+    return shown.secondsLeftFrom?.let { (it + left) / 2 } ?: left
+}
+
 private fun orderOf(settings: SessionListSettings, now: Instant): Comparator<Session> {
     val part: Comparator<Session> = compareBy { partOf(it, settings) }
     val then = eitherWay(settings.thenBy, settings.thenReversed)
@@ -125,7 +133,8 @@ private fun orderOf(settings: SessionListSettings, now: Instant): Comparator<Ses
             { it.status.kind },
             { it.mayNeedInput },
         ).then(then)
-        SessionOrder.Finish -> compareBy<Session, Duration?>(nullsLast<Duration>()) { it.timeLeft(now) }.then(then)
+        SessionOrder.Finish -> compareBy<Session> { finishRank(it.shownLeft(now)) }
+            .thenBy { likelyLeft(it.shownLeft(now)) }.then(then)
         SessionOrder.LastActivity, SessionOrder.Start, SessionOrder.Title -> eitherWay(settings.order, settings.reversed)
     }
     // Those that are out of my way are after the others in any order.

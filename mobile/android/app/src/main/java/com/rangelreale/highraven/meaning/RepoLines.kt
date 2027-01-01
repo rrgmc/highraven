@@ -143,14 +143,17 @@ fun Session.repoBrief(repositories: Boolean, pulls: Boolean, now: Instant): Repo
 private const val NEXT_POLL_WITHIN = 120
 
 /**
- * The seconds until the checks end, as far as they were known at [polledAt]. 0 when they are overdue, which only
- * a poll can tell: until the next one they are in their last second. Null when they do not tell, or when no poll
+ * The seconds until the checks end, as far as they were known at [polledAt]. From 0 down when they are
+ * overdue, by so much, or 0 when nobody knows by how much. Only a poll can tell that they are: until the next one
+ * they are in their last second. Null when they do not tell, or when no poll
  * came since they should have ended.
  */
 fun Checks.secondsLeft(polledAt: Instant?, now: Instant): Long? {
-    if (running > 0 && isOverdue) return 0
-    if (running == 0 || etaSeconds == null) return null
-    val left = etaSeconds - if (polledAt == null) 0 else Duration.between(polledAt, now).seconds
+    if (running == 0) return null
+    val since = if (polledAt == null) 0L else Duration.between(polledAt, now).seconds
+    if (isOverdue) return if (overdueSeconds > 0) (-overdueSeconds - since).coerceAtMost(0) else 0
+    if (etaSeconds == null) return null
+    val left = etaSeconds - since
     return left.takeIf { it > -NEXT_POLL_WITHIN }?.coerceAtLeast(1)
 }
 

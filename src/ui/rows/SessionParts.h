@@ -218,8 +218,7 @@ public:
     static QString aboutReport(const Session &session, Time now);
     // Of one that stopped before its list was done: how far it came.
     static std::optional<Tag> unfinishedTag(const Session &session, Time now);
-    // The same as a bar and a count, in gray, as nothing goes on. The checks of its pull requests
-    // do, so it has the least time left by them.
+    // The same as a bar and a count, in gray: Session::stoppedProgress().
     static std::optional<ShownProgress> unfinishedProgress(const Session &session, Time now);
     static QString checksLeftToolTip(std::chrono::seconds left);
     // "CI: 4 of 7 jobs done", with a line for each job: how far the ones that run are, and at which
@@ -230,7 +229,7 @@ public:
     // "Updated 3 h ago, confirmed 20 min ago": when the agent last changed its list, and last sent
     // it again as it was. Empty when the first is not known.
     static QString tasksAge(const Session &session, Time now);
-    // "Its steps may end in about 20 min": Session::timeLeft(). Empty when it cannot tell.
+    // "Its steps may end in about 20–60 min": Session::listLeft(). Empty when it cannot tell.
     static QString tasksLeft(const Session &session, Time now);
     // Why the list may be out of date, or empty when it is not (docs/protocol.md, "How old a list
     // of tasks is").
