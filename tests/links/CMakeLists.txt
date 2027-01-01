@@ -88,7 +88,8 @@ function(collect_named_links target result)
         endif()
         foreach(library IN LISTS libraries)
             string(REGEX REPLACE "^\\$<LINK_ONLY:(.+)>$" "\\1" library "${library}")
-            if(library IN_LIST seen)
+            # Qt gives each program its plugins for permissions, each behind a condition.
+            if(library IN_LIST seen OR library MATCHES "^\\$<.*:Qt6::[A-Za-z_]+>$")
                 continue()
             endif()
             list(APPEND seen "${library}")
@@ -120,6 +121,9 @@ endfunction()
 
 check_library(links_look highraven_look "Qt6::[A-Za-z]+")
 check_library(links_dashboard highraven_dashboard "Qt6::[A-Za-z]+|highraven_look")
+# The example takes only the library, which brings the look and Qt (examples/dashboard).
+check_library(links_dashboard_example highraven_dashboard_example
+    "Qt6::[A-Za-z]+|highraven_(look|dashboard|dashboard_example_parts)")
 check_library(links_check_finds_library highraven_ui "Qt6::[A-Za-z]+|highraven_look"
     FAILS_ON highraven_protocol)
 
@@ -138,9 +142,11 @@ endfunction()
 
 check_includes(includes_look ${PROJECT_SOURCE_DIR}/src/look "look")
 check_includes(includes_dashboard ${PROJECT_SOURCE_DIR}/src/dashboard "dashboard|look")
+check_includes(includes_dashboard_example ${PROJECT_SOURCE_DIR}/examples/dashboard "dashboard|look")
 # It has to find all of these in Wrong.h, and nothing before them.
 set(wrong "Forbidden:[^A-Za-z]*")
-foreach(header dashboard/../ui/UiSettings.h ui/MainWindow.h highraven/Version.h protocol/Session.h)
+foreach(header dashboard/../ui/UiSettings.h ui/MainWindow.h highraven/Version.h protocol/Session.h
+        NotInThisFolder.h)
     string(REPLACE "." "\\." header "${header}")
     string(APPEND wrong "Wrong\\.h includes ${header}[^A-Za-z]*")
 endforeach()

@@ -17,18 +17,18 @@ namespace highraven
 {
 
 // What every panel is made of: a PanelType, one for each kind, and a PanelWidget, one for each cell
-// that shows one. To add a kind, write the two classes and add the type to the PanelRegistry in
-// apps/highraven/main.cpp. No layout code changes.
+// that shows one. To add a kind, write the two classes and add the type to the PanelRegistry that
+// the app fills at its start. No layout code changes. A small app with two kinds is in
+// examples/dashboard.
 //
-//   class NotesType : public PanelType {
-//       QString id() const override { return QStringLiteral("notes"); }
+//   class NoteType : public PanelType {
+//       QString id() const override { return QStringLiteral("note"); }
 //       ...
-//       PanelWidget *createWidget(QWidget *parent) const override { return new NotesPanel(parent);
-//       }
+//       PanelWidget *createWidget(QWidget *parent) const override { return new NotePanel(parent); }
 //   };
 //
-// A type that needs something shared, such as the copy of the sessions, takes it in its constructor
-// and hands it to its widgets. Every panel of every window is made by the same type object.
+// A type that needs something shared, such as the data of the app, takes it in its constructor and
+// hands it to its widgets. Every panel of every window is made by the same type object.
 //
 // The settings of a panel are one JSON object, kept in the dashboard's file. Only the type and its
 // widget know what is in it. Keep the keys that you do not know: a later version put them there.
@@ -44,7 +44,7 @@ struct DashboardPanel {
 };
 
 // The names of panels, so that those with the same one are told apart by their place in the layout:
-// "Sessions (1)" and "Sessions (2)".
+// "Note (1)" and "Note (2)".
 QStringList toldApart(const QStringList &names);
 
 // The content of a cell. The header above it, with the type, the title, the counts and the menu, is
@@ -69,9 +69,9 @@ public:
     virtual QJsonObject settings() const = 0;
 
     // The filters around the panel, in the format of a filter in the settings: the dashboard's, and
-    // the quick filters of the toolbar. They narrow what it shows and are no part of settings().
-    // Called before the first show, and when one of them changes. Not for a panel that is on no
-    // dashboard.
+    // the quick filter of the DashboardDisplay. They narrow what it shows and are no part of
+    // settings(). Called before the first show, and when one of them changes. Not for a panel that
+    // is on no dashboard.
     virtual void setOuterFilters(const QJsonObject & /*dashboard*/, const QJsonObject & /*quick*/)
     {
     }
@@ -80,7 +80,7 @@ public:
     // made, and when one came, went or has another name. Keep a widget only in a QPointer.
     virtual void setDashboardPanels(const QList<DashboardPanel> & /*panels*/) {}
 
-    // A few words for the header, such as "3 running". Empty for none.
+    // A few words for the header, such as "3 entries". Empty for none.
     virtual QString counts() const { return {}; }
 
     // How many items its list has, for the tab that the panel is in. None for a panel whose items
@@ -97,9 +97,9 @@ public:
     void setLook(const PanelLook &look) { m_look = look; }
     const std::optional<PanelLook> &look() const { return m_look; }
 
-    // Whether the panel has a row for the item with this ID, such as a session, also one in a
-    // closed group or while the panel is hidden. For a click on a notification, which goes to that
-    // row.
+    // Whether the panel has a row for the item with this ID, also one in a closed group or while
+    // the panel is hidden. The app decides what an item is. For a command that goes to an item,
+    // wherever it is shown.
     virtual bool hasItem(const QString & /*item*/) const { return false; }
     // Goes to that row, once the panel is in sight.
     virtual void showItem(const QString & /*item*/) {}
@@ -134,7 +134,7 @@ public:
 
     // In the saved files, so it never changes.
     virtual QString id() const = 0;
-    // Translated, short: "Sessions". Also the title of a tab made for such a panel.
+    // Translated, short: "Note". Also the title of a tab made for such a panel.
     virtual QString name() const = 0;
     // One line for the list of panel types.
     virtual QString description() const = 0;

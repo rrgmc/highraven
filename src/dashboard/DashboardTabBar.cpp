@@ -13,6 +13,7 @@
 #include <QContextMenuEvent>
 #include <QHoverEvent>
 #include <QMenu>
+#include <QMetaMethod>
 #include <QMimeData>
 #include <QMouseEvent>
 #include <QPainter>
@@ -287,6 +288,8 @@ void DashboardTabBar::contextMenuEvent(QContextMenuEvent *event)
     // Queued: a command may take the tab away, or open a dialog.
     // A default capture: clang warns about a named `index` that one of the branches does not use.
     const auto add = [&](const QString &text, auto signal) {
+        if (!isSignalConnected(QMetaMethod::fromSignal(signal)))
+            return;
         connect(
             menu->addAction(text), &QAction::triggered, this,
             [=, this] {
@@ -306,8 +309,7 @@ void DashboardTabBar::contextMenuEvent(QContextMenuEvent *event)
     } else if (index >= 0) {
         menu->addSeparator();
         add(tr("Edit Dashboard..."), &DashboardTabBar::detailsRequested);
-        if (m_isFilterable)
-            add(tr("Dashboard Filter..."), &DashboardTabBar::filterRequested);
+        add(tr("Dashboard Filter..."), &DashboardTabBar::filterRequested);
         add(tr("Duplicate Dashboard"), &DashboardTabBar::duplicateRequested);
         add(tr("Detach into Window"), &DashboardTabBar::detachRequested);
         add(tr("Export..."), &DashboardTabBar::exportRequested);
@@ -315,7 +317,10 @@ void DashboardTabBar::contextMenuEvent(QContextMenuEvent *event)
     }
     menu->addSeparator();
     add(tr("All Dashboards..."), &DashboardTabBar::listRequested);
-    menu->popup(event->globalPos());
+    if (menu->isEmpty())
+        delete menu;
+    else
+        menu->popup(event->globalPos());
 }
 
 void DashboardTabBar::dragEnterEvent(QDragEnterEvent *event)

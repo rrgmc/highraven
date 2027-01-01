@@ -15,3 +15,8 @@ endforeach()
 
 # The style of the apps, with the tabs of the dashboards.
 highraven_add_test(tst_appstyle SOURCES tst_appstyle.cpp LIBRARIES highraven_dashboard)
+
+# The app in examples/dashboard, which uses the library as another app would.
+highraven_add_test(tst_dashboardexample
+    SOURCES tst_dashboardexample.cpp
+    LIBRARIES highraven_dashboard_example_parts)

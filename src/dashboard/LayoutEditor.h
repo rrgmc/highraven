@@ -26,7 +26,7 @@ class LayoutEditor : public QObject
     Q_OBJECT
 
 public:
-    // `countText` is the command in the menu of a tab that shows its number, such as "Show Session
+    // `countText` is the command in the menu of a tab that shows its number, such as "Show Entry
     // Count": only the app knows what its lists hold.
     LayoutEditor(DashboardStore &store, const PanelRegistry &registry, const QString &countText,
                  QObject *parent = nullptr);

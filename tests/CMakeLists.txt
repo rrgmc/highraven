@@ -11,6 +11,9 @@ add_subdirectory(platform_channel)
 add_subdirectory(platform_notify)
 add_subdirectory(platform_terminal)
 add_subdirectory(look)
+# The example has a test in the next folder. Added only here, so it is built with the tests and never
+# without them.
+add_subdirectory(${PROJECT_SOURCE_DIR}/examples/dashboard ${PROJECT_BINARY_DIR}/examples/dashboard)
 add_subdirectory(dashboard)
 add_subdirectory(platform_gui)
 add_subdirectory(watcher)

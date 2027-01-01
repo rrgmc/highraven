@@ -12,9 +12,10 @@ namespace highraven
 
 struct Dashboard;
 
-// The row of dashboards, and of the pages that are open (PageTabs), which come after them behind a
-// line. Fainter lines part the tabs that nothing else does. Its owner does what it asks, and keeps
-// its tabs.
+// The row of dashboards, and of the pages that the app shows beside them, which come after them
+// behind a line. Fainter lines part the tabs that nothing else does. Its owner does what it asks,
+// and keeps its tabs. The menu offers only the commands whose signal the owner has connected, so an
+// app leaves out what it does not have.
 class DashboardTabBar : public QTabBar
 {
     Q_OBJECT
@@ -22,6 +23,7 @@ class DashboardTabBar : public QTabBar
 public:
     explicit DashboardTabBar(QWidget *parent = nullptr);
 
+    // Sends no currentChanged(), also for the first tab, which becomes the current one.
     int insertDashboard(int index, const Dashboard &dashboard);
     void showDetails(int index, const Dashboard &dashboard); // the name and the color
     QString dashboardAt(int index) const;                    // empty for no tab, or a page's
@@ -33,9 +35,6 @@ public:
     QString pageAt(int index) const; // empty for no tab, or a dashboard's
     int indexOfPage(const QString &id) const;
     QStringList pages() const;
-
-    // Whether their menu offers the filter of a dashboard. Off at first.
-    void setFilterable(bool isFilterable) { m_isFilterable = isFilterable; }
 
     QSize minimumSizeHint() const override;
 
@@ -76,7 +75,6 @@ private:
     int m_held = -1;        // the tab under the drag
     int m_hovered = -1;     // the tab under the mouse, where the style marks it
     int m_separatorAt = -1; // the tab right of the line, as last laid out
-    bool m_isFilterable = false;
 };
 
 } // namespace highraven

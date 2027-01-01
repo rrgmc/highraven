@@ -31,7 +31,7 @@ public:
     // user gave the panel is named: it stands in the pill, in place of that of the type.
     void setTitle(const QString &text, bool named = false);
     QString title() const;
-    // A gray pill after the title, such as "3 running". Empty hides it.
+    // A gray pill after the title, such as "3 entries". Empty hides it.
     void setCounts(const QString &text);
     QString counts() const;
 

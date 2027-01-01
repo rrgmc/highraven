@@ -13,7 +13,7 @@ namespace highraven
 class DashboardRules;
 
 // One dashboard, as its file holds it (docs/design.md, "Storage"). Whether its tab is open, and
-// where its window is, are not part of it: see UiState.
+// where its window is, are not part of it: an app that wants to keep them does so itself.
 struct Dashboard {
     QString id;
     QString name;

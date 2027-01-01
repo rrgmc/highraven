@@ -1,0 +1,1 @@
+- windows: examples/dashboard and tst_dashboardexample were never compiled there. Look also at links_dashboard_example, which leaves out what Qt itself links to a program.
