@@ -33,7 +33,7 @@ private slots:
         start();
         QCOMPARE(titles(), (QStringList{"shop", "First", "Second", "site", "Third"}));
         QCOMPARE(panel->counts(), QStringLiteral("3 · 1 needs input"));
-        QSignalSpy counts(panel.get(), &PanelWidget::countsChanged);
+        QSignalSpy counts(panel.get(), &mirante::PanelWidget::countsChanged);
         live->board().apply({two->ask(live->now(), "May I?")});
         QCOMPARE(panel->counts(), QStringLiteral("3 · 2 need input"));
         QVERIFY(!counts.isEmpty());
@@ -43,7 +43,7 @@ private slots:
     void collapsing()
     {
         start();
-        QSignalSpy saved(panel.get(), &PanelWidget::settingsChanged);
+        QSignalSpy saved(panel.get(), &mirante::PanelWidget::settingsChanged);
         click("shop");
         QCOMPARE(titles(), (QStringList{"shop", "site", "Third"}));
         QCOMPARE(saved.size(), 1);
@@ -529,7 +529,7 @@ private slots:
             Script script(id);
             live->board().apply({script.start(live->now())});
         };
-        QSignalSpy counted(panel.get(), &PanelWidget::countsChanged);
+        QSignalSpy counted(panel.get(), &mirante::PanelWidget::countsChanged);
         add("four");
         QCOMPARE(panel->itemCount().value_or(-1), 3); // nobody asks
         QCOMPARE(counted.size(), 0);

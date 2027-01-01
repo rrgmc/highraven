@@ -9,6 +9,11 @@
 #include <memory>
 #include <vector>
 
+namespace mirante
+{
+class TabList;
+} // namespace mirante
+
 namespace highraven
 {
 
@@ -16,7 +21,6 @@ class GroupTabBar;
 class SessionColumnModel;
 class SessionColumnView;
 class SessionContext;
-class TabList;
 
 // The groups of the first level of a session list side by side, each in a list of its own that
 // scrolls down by itself. The model of the whole list makes the rows, and there is one selection
@@ -108,7 +112,7 @@ private:
     Ground *m_ground = nullptr;
     Strip *m_strip = nullptr; // above the columns, with the next two; hidden without tabs
     GroupTabBar *m_tabs = nullptr;
-    TabList *m_tabList = nullptr;
+    mirante::TabList *m_tabList = nullptr;
     std::vector<Column> m_columns;
     // Those whose group is gone. A view can be in the middle of a drag or a menu then, so none is
     // deleted.

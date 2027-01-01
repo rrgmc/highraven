@@ -1,9 +1,9 @@
 // The filters around the panels: the dashboard's, and the quick filters of the toolbar.
 #include "InMemoryPanels.h"
-#include "dashboard/DashboardDisplay.h"
-#include "dashboard/DashboardStore.h"
-#include "dashboard/DashboardTabBar.h"
-#include "look/MessageView.h"
+#include "mirante/dashboard/DashboardDisplay.h"
+#include "mirante/dashboard/DashboardStore.h"
+#include "mirante/dashboard/DashboardTabBar.h"
+#include "mirante/look/MessageView.h"
 #include "platform/core/AppPaths.h"
 #include "support/Wait.h"
 #include "ui/AppToolBar.h"
@@ -91,7 +91,7 @@ public:
     }
 
 private:
-    DashboardDisplay m_display;
+    mirante::DashboardDisplay m_display;
     std::unique_ptr<QMainWindow> m_window;
     AppToolBar *m_bar = nullptr;
 };
@@ -101,7 +101,7 @@ class OuterFiltersTest : public QObject
     Q_OBJECT
 
 private slots:
-    void initTestCase() { QApplication::setStyle(new AppStyle); }
+    void initTestCase() { QApplication::setStyle(new mirante::AppStyle); }
 
     void init()
     {
@@ -183,7 +183,7 @@ private slots:
         sessions()->setSettings(only("project", "example/shop"));
         QCOMPARE(titles(), QStringList());
         const auto says = [this] { // what is there in place of the list
-            const auto *message = sessions()->findChild<MessageView *>("emptyPanel");
+            const auto *message = sessions()->findChild<mirante::MessageView *>("emptyPanel");
             return message && message->isVisible();
         };
         QVERIFY(!says()); // a filter is often empty
@@ -279,7 +279,7 @@ private slots:
                  QStringLiteral("elsewhere"));
         QCOMPARE(window->findChild<QToolButton *>("quickFilter-machine")->text(),
                  QStringLiteral("elsewhere"));
-        const std::unique_ptr<PanelWidget> alone = live->make("sessions");
+        const std::unique_ptr<mirante::PanelWidget> alone = live->make("sessions");
         alone->show();
         QCOMPARE(alone->counts(), QStringLiteral("3"));
         window->putBack(dashboard);
@@ -489,7 +489,7 @@ private slots:
         QVERIFY(!button->toolTip().contains("example/site"));
 
         // Its own filter opens from the menu of its tab too, and that tab stays behind.
-        auto *tabs = window->findChild<DashboardTabBar *>();
+        auto *tabs = window->findChild<mirante::DashboardTabBar *>();
         const QPoint at = tabs->tabRect(tabs->indexOf(id)).center();
         QContextMenuEvent event(QContextMenuEvent::Mouse, at, tabs->mapToGlobal(at));
         QApplication::sendEvent(tabs, &event);

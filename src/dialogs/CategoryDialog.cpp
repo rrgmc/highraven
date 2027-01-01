@@ -1,7 +1,7 @@
 #include "dialogs/CategoryDialog.h"
 
 #include "dialogs/DialogParts.h"
-#include "look/ColorChooser.h"
+#include "mirante/look/ColorChooser.h"
 #include "protocol/Category.h"
 
 #include <QDialogButtonBox>
@@ -24,7 +24,7 @@ CategoryDialog::CategoryDialog(PinnedClient *client, const Category &category, Q
     m_name = new QLineEdit(category.name, this);
     m_name->setMinimumWidth(260);
     m_name->selectAll();
-    m_color = new ColorChooser(this);
+    m_color = new mirante::ColorChooser(this);
     m_color->setColor(m_id == 0 ? u"#3b82f6"_s : category.color);
     m_problem = dialogs::makeText(this, u"problem"_s);
     m_problem->hide();

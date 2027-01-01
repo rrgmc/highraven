@@ -10,10 +10,14 @@
 class QListWidget;
 class QPushButton;
 
+namespace mirante
+{
+class DashboardStore;
+} // namespace mirante
+
 namespace highraven
 {
 
-class DashboardStore;
 class SessionLayouts;
 
 // Every dashboard, also those whose tab is closed: the way to open one again, and the only place
@@ -23,7 +27,7 @@ class DashboardsDialog : public QDialog
     Q_OBJECT
 
 public:
-    DashboardsDialog(DashboardStore &store, SessionLayouts *layouts,
+    DashboardsDialog(mirante::DashboardStore &store, SessionLayouts *layouts,
                      std::function<bool(const QString &)> isOpen, QWidget *parent = nullptr);
 
     void refresh(); // when a tab opened or closed
@@ -38,7 +42,7 @@ private:
     QString selected() const;
     void deleteSelected();
 
-    DashboardStore &m_store;
+    mirante::DashboardStore &m_store;
     SessionLayouts *m_layouts; // for those that are exported and imported
     std::function<bool(const QString &)> m_isOpen;
     std::function<bool(const QString &)> m_confirm;

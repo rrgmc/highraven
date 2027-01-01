@@ -1,6 +1,6 @@
 #include "ui/style/PinnedBar.h"
 
-#include "look/Colors.h"
+#include "mirante/look/Colors.h"
 #include "ui/style/Icons.h"
 
 #include <QHBoxLayout>
@@ -50,7 +50,7 @@ void PinnedBar::paintEvent(QPaintEvent * /*event*/)
 {
     QPainter painter(this);
     const QColor accent = palette().color(QPalette::Highlight);
-    painter.fillRect(rect(), colors::mix(palette().color(QPalette::Base), accent, 0.22));
+    painter.fillRect(rect(), mirante::colors::mix(palette().color(QPalette::Base), accent, 0.22));
     painter.fillRect(QRect(0, 0, kEdge, height()), accent);
     icons::paint(painter, QRectF(kEdge + 7, (height() - kIcon) / 2.0, kIcon, kIcon),
                  icons::Icon::Pin, palette().color(QPalette::Text));

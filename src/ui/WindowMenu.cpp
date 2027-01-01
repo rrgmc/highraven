@@ -1,6 +1,6 @@
 #include "ui/WindowMenu.h"
 
-#include "look/MacLook.h"
+#include "mirante/look/MacLook.h"
 #include "platform/gui/Desktop.h"
 
 #include <QAction>
@@ -24,7 +24,7 @@ QString tr(const char *text)
 
 void addMacWindowMenu(QMainWindow *window)
 {
-    if (!desktop::macLook())
+    if (!mirante::macLook())
         return;
     QMenu *menu = window->menuBar()->addMenu(tr("&Window"));
     menu->setObjectName(QStringLiteral("windowMenu"));
@@ -37,7 +37,7 @@ void addMacWindowMenu(QMainWindow *window)
 
 void addMacMenus(QMainWindow *window, QAction *close, const QList<QAction *> &appActions)
 {
-    if (!desktop::macLook())
+    if (!mirante::macLook())
         return;
     QMenu *file = window->menuBar()->addMenu(tr("&File"));
     file->addAction(close);

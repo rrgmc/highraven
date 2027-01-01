@@ -1,9 +1,9 @@
 #pragma once
 
-#include "dashboard/Dashboard.h"
-#include "dashboard/DashboardRules.h"
-#include "dashboard/layout/LayoutTree.h"
-#include "dashboard/panels/PanelRegistry.h"
+#include "mirante/dashboard/Dashboard.h"
+#include "mirante/dashboard/DashboardRules.h"
+#include "mirante/dashboard/layout/LayoutTree.h"
+#include "mirante/dashboard/panels/PanelRegistry.h"
 
 #include <QDir>
 
@@ -11,7 +11,7 @@ namespace highraven
 {
 
 // A panel with one setting, "filter", for the tests of what is around panels.
-class FakePanel : public PanelWidget
+class FakePanel : public mirante::PanelWidget
 {
 public:
     explicit FakePanel(QWidget *parent = nullptr) : PanelWidget(parent) { ++made; }
@@ -52,7 +52,7 @@ private:
     QString m_counts;
 };
 
-class FakePanelType : public PanelType
+class FakePanelType : public mirante::PanelType
 {
 public:
     explicit FakePanelType(const QString &id) : m_id(id) {}
@@ -62,14 +62,17 @@ public:
     QString description() const override { return QStringLiteral("A test panel"); }
     QIcon icon() const override { return {}; }
     QJsonObject defaultSettings() const override { return {{QStringLiteral("new"), true}}; }
-    PanelWidget *createWidget(QWidget *parent) const override { return new FakePanel(parent); }
+    mirante::PanelWidget *createWidget(QWidget *parent) const override
+    {
+        return new FakePanel(parent);
+    }
 
 private:
     QString m_id;
 };
 
 // "alpha" and "beta".
-inline void addFakePanels(PanelRegistry &registry)
+inline void addFakePanels(mirante::PanelRegistry &registry)
 {
     registry.add(std::make_unique<FakePanelType>(QStringLiteral("alpha")));
     registry.add(std::make_unique<FakePanelType>(QStringLiteral("beta")));
@@ -77,15 +80,16 @@ inline void addFakePanels(PanelRegistry &registry)
 
 // Rules that do something. An earlier version had "was" for "is", in the filter of a dashboard and
 // in the settings of a panel. The setting "follows" has the ID of another panel.
-class FakeRules : public DashboardRules
+class FakeRules : public mirante::DashboardRules
 {
 public:
-    void convert(Dashboard &dashboard) const override
+    void convert(mirante::Dashboard &dashboard) const override
     {
         rename(dashboard.filter);
-        layout::forEachPanel(dashboard.layout, [](Panel &panel) { rename(panel.settings); });
+        mirante::layout::forEachPanel(dashboard.layout,
+                                      [](mirante::Panel &panel) { rename(panel.settings); });
     }
-    void changeIds(Panel &panel, const QHash<QString, QString> &given) const override
+    void changeIds(mirante::Panel &panel, const QHash<QString, QString> &given) const override
     {
         const QString key = QStringLiteral("follows");
         const auto id = given.constFind(panel.settings.value(key).toString());
@@ -101,7 +105,7 @@ private:
     }
 };
 
-inline const DashboardRules &fakeRules()
+inline const mirante::DashboardRules &fakeRules()
 {
     static const FakeRules rules;
     return rules;
@@ -113,17 +117,19 @@ inline bool makeFakeFolder(const QString &folder, QString *)
     return QDir().mkpath(folder);
 }
 
-inline LayoutNode panelCell(const QString &id, const QString &type = QStringLiteral("alpha"))
+inline mirante::LayoutNode panelCell(const QString &id,
+                                     const QString &type = QStringLiteral("alpha"))
 {
-    LayoutNode node;
-    node.panel = Panel{id, type, QString(), {}, {}};
+    mirante::LayoutNode node;
+    node.panel = mirante::Panel{id, type, QString(), {}, {}};
     return node;
 }
 
-inline LayoutNode splitOf(std::vector<LayoutNode> children, Qt::Orientation dir = Qt::Horizontal)
+inline mirante::LayoutNode splitOf(std::vector<mirante::LayoutNode> children,
+                                   Qt::Orientation dir = Qt::Horizontal)
 {
-    LayoutNode node;
-    node.kind = LayoutNode::Kind::Split;
+    mirante::LayoutNode node;
+    node.kind = mirante::LayoutNode::Kind::Split;
     node.dir = dir;
     node.sizes.assign(children.size(), 1.0);
     node.children = std::move(children);

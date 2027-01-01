@@ -56,7 +56,7 @@ private slots:
     {
         begin({{"order", "title"}, {"reversed", true}, {"needs_input_first", false}});
         QCOMPARE(shown().first(), (QStringList{"shop", "Second", "First"}));
-        QSignalSpy saved(panel.get(), &PanelWidget::settingsChanged);
+        QSignalSpy saved(panel.get(), &mirante::PanelWidget::settingsChanged);
         QMenu menu;
         sessions()->fillMenu(&menu, indexOf(list(), "site"));
         actionOf(menu, "Pin to the Left")->trigger();
@@ -203,7 +203,7 @@ private slots:
     {
         begin();
         const int width = column("First")->width();
-        QSignalSpy saved(panel.get(), &PanelWidget::settingsChanged);
+        QSignalSpy saved(panel.get(), &mirante::PanelWidget::settingsChanged);
         clickRow("shop");
         QCOMPARE(saved.size(), 1);
         QCOMPARE(shown(), (QList<QStringList>{{"shop"}, {"site", "Third"}}));

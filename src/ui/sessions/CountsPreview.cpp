@@ -1,6 +1,6 @@
 #include "ui/sessions/CountsPreview.h"
 
-#include "look/Card.h"
+#include "mirante/look/Card.h"
 #include "ui/rows/CountsBoard.h"
 #include "ui/sessions/PreviewSessions.h"
 
@@ -38,7 +38,7 @@ CountsPreview::CountsPreview(const CollectorData &collector, QWidget *parent)
 
     auto *column = new QVBoxLayout(this);
     column->setContentsMargins(0, 0, 0, 0);
-    column->addWidget(Card::makeHeading(tr("Preview"), this));
+    column->addWidget(mirante::Card::makeHeading(tr("Preview"), this));
     column->addWidget(m_board, 1);
 }
 

@@ -186,7 +186,7 @@ Done when a laptop with its own collector is taken off the network, keeps a live
 
 **As built** (checked on Windows 11, on macOS 27.3 and in a Debian 13 container):
 
-- A new panel kind is a `PanelType` and a `PanelWidget` (`src/dashboard/panels/PanelType.h` describes both), added to the `PanelRegistry` in `apps/highraven/main.cpp`. The Sessions, Activity and Hours panels are placeholders under the IDs they will have, so M6 replaces them without touching a dashboard's file.
+- A new panel kind is a `PanelType` and a `PanelWidget` (`mirante/dashboard/panels/PanelType.h` of [the library](design.md#the-dashboards-as-a-library) describes both), added to the `PanelRegistry` in `apps/highraven/main.cpp`. The Sessions, Activity and Hours panels are placeholders under the IDs they will have, so M6 replaces them without touching a dashboard's file.
 - Dashboards are changed only through `DashboardStore`, which saves them and keeps the undo steps; the windows follow its signals. A panel's widget lives as long as it is shown: a filter, an edit of the layout, maximizing and detaching never make it again.
 - [The channel to the running UI](design.md#one-ui) is in `src/platform/channel`, with no Gui, so the watcher can use it for a clicked notification (M7).
 - Closing the main window ends the program, with its detached windows, which come back at the next start.
@@ -1040,6 +1040,8 @@ On 2026-12-31 the user decided to build all four steps. The plan comes from a re
 The dashboards of High Raven could serve other apps: the layout, its editor, the interface of a panel and the files. Another app would bring its own panels and data. Mirante was meant to be that, with modules that filled places in one app. Here it is the other way round: each app owns its `main`, its data, its settings and its windows, and calls the library.
 
 This milestone only separates the code inside this repository. A repository of its own waits until a second app needs it, as High Raven is the only one that has dashboards now, and this code still changes often. The separation is useful without that too: the layout can then not come to depend on sessions.
+
+**Since then:** on 2027-01-01 the two libraries, their tests and the example moved to a repository of their own, [mirante-dashboard](https://github.com/rrgmc/mirante-dashboard), and High Raven uses its release 1.1.1 ([the design](design.md#the-dashboards-as-a-library)). They are now `Mirante::Look` and `Mirante::Dashboard`, in the namespace `mirante`. `src/look`, `src/dashboard`, `tests/look`, `tests/dashboard`, `examples/dashboard` and the checks `links_*` and `includes_*` for them, which the rest of this milestone names, are gone from here.
 
 Users see no difference, but for dashboards of version 1.15 or earlier: they are no longer converted (below, "What needs care").
 

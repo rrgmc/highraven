@@ -18,5 +18,5 @@ highraven_add_library(highraven_dialogs
     QrCodeLabel.cpp QrCodeLabel.h
     SettingsPage.cpp SettingsPage.h)
 target_link_libraries(highraven_dialogs PUBLIC
-    highraven_look highraven_paired highraven_platform_gui highraven_protocol highraven_qrcode
+    Mirante::Look highraven_paired highraven_platform_gui highraven_protocol highraven_qrcode
     highraven_secure Qt6::Widgets)

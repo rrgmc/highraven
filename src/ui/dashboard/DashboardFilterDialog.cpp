@@ -1,6 +1,6 @@
 #include "ui/dashboard/DashboardFilterDialog.h"
 
-#include "dashboard/DashboardStore.h"
+#include "mirante/dashboard/DashboardStore.h"
 #include "ui/data/PanelSettings.h"
 
 namespace highraven
@@ -19,10 +19,10 @@ DashboardFilterDialog::DashboardFilterDialog(const CollectorData &collector,
     setWindowTitle(tr("Dashboard filter"));
 }
 
-void DashboardFilterDialog::edit(DashboardStore &store, const QString &dashboard,
+void DashboardFilterDialog::edit(mirante::DashboardStore &store, const QString &dashboard,
                                  const CollectorData &collector, QWidget *parent)
 {
-    const Dashboard *found = store.find(dashboard);
+    const mirante::Dashboard *found = store.find(dashboard);
     if (!found)
         return;
     const QJsonObject stored = found->filter; // the dashboard can go meanwhile

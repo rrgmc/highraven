@@ -1,6 +1,6 @@
 #include "ui/rows/RowDrawing.h"
 
-#include "look/Colors.h"
+#include "mirante/look/Colors.h"
 #include "ui/rows/BusyMotion.h"
 #include "ui/rows/NoticePicture.h"
 #include "ui/style/IconLibrary.h"
@@ -116,9 +116,9 @@ QColor RowStyle::color(Look look) const
     switch (look) {
     case Look::Dim:
     case Look::SmallDim:
-        return colors::mix(base, text, 0.68);
+        return mirante::colors::mix(base, text, 0.68);
     case Look::SmallFaint:
-        return colors::mix(base, text, 0.5);
+        return mirante::colors::mix(base, text, 0.5);
     case Look::Plain:
     case Look::Strong:
     case Look::Bold:
@@ -136,20 +136,20 @@ int RowStyle::width(const QString &text, Look look) const
 
 QColor RowStyle::inked(const QColor &color) const
 {
-    return colors::mix(color, m_palette.color(QPalette::Active, QPalette::Text),
-                       colors::isDark(m_palette) ? 0.45 : 0.25);
+    return mirante::colors::mix(color, m_palette.color(QPalette::Active, QPalette::Text),
+                                mirante::colors::isDark(m_palette) ? 0.45 : 0.25);
 }
 
 QColor RowStyle::fill(const QColor &color) const
 {
-    return colors::mix(m_palette.color(QPalette::Active, QPalette::Base), color,
-                       colors::isDark(m_palette) ? 0.32 : 0.16);
+    return mirante::colors::mix(m_palette.color(QPalette::Active, QPalette::Base), color,
+                                mirante::colors::isDark(m_palette) ? 0.32 : 0.16);
 }
 
 QColor RowStyle::tint(const QColor &color) const
 {
     QColor tint = color;
-    tint.setAlphaF(colors::isDark(m_palette) ? 0.16f : 0.08f);
+    tint.setAlphaF(mirante::colors::isDark(m_palette) ? 0.16f : 0.08f);
     return tint;
 }
 
@@ -449,7 +449,7 @@ void paintSweep(QPainter &painter, const QRectF &rect, const RowStyle &style)
     };
     QLinearGradient gradient(band.topLeft(), band.topRight());
     gradient.setColorAt(0, light(0));
-    gradient.setColorAt(0.5, light(colors::isDark(style.palette()) ? 0.4F : 0.65F));
+    gradient.setColorAt(0.5, light(mirante::colors::isDark(style.palette()) ? 0.4F : 0.65F));
     gradient.setColorAt(1, light(0));
     painter.fillRect(band, gradient);
 }
@@ -473,8 +473,8 @@ void paintArrow(QPainter &painter, const QRectF &rect, qreal share, const QColor
 // What is not filled of a meter or a pie.
 QColor trackColor(const RowStyle &style)
 {
-    return colors::mix(style.palette().color(QPalette::Base), style.palette().color(QPalette::Text),
-                       0.16);
+    return mirante::colors::mix(style.palette().color(QPalette::Base),
+                                style.palette().color(QPalette::Text), 0.16);
 }
 
 void paintChart(QPainter &painter, const QRectF &rect, const RowPart &part, const RowStyle &style)
@@ -587,7 +587,7 @@ void paintUnderRow(QPainter &painter, const RowDrawing &drawing, const QRect &re
         painter.fillRect(QRect(rect.topLeft(), QSize(kEdge, rect.height())), drawing.edge);
     if (drawing.hasLine) {
         painter.fillRect(QRect(rect.left(), rect.bottom(), rect.width(), 1),
-                         colors::mix(base, style.palette().color(QPalette::Text), 0.09));
+                         mirante::colors::mix(base, style.palette().color(QPalette::Text), 0.09));
     }
 }
 

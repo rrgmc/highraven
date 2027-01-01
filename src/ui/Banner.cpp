@@ -1,7 +1,7 @@
 #include "ui/Banner.h"
 
-#include "look/Colors.h"
-#include "look/PlainText.h"
+#include "mirante/look/Colors.h"
+#include "mirante/look/PlainText.h"
 #include "ui/style/Icons.h"
 
 #include <QHBoxLayout>
@@ -38,7 +38,7 @@ Banner::Banner(QWidget *parent) : QFrame(parent), m_text(new QLabel(this))
 void Banner::say(const QString &text, const QString &details)
 {
     m_text->setText(text);
-    m_text->setToolTip(dialogs::plainToolTip(details));
+    m_text->setToolTip(mirante::plainToolTip(details));
     show();
 }
 
@@ -58,8 +58,8 @@ void Banner::paintEvent(QPaintEvent * /*event*/)
 {
     // Amber, over the window's own color, so the text stays readable in both themes.
     QPainter painter(this);
-    painter.fillRect(
-        rect(), colors::mix(palette().color(QPalette::Window), QColor(0xf5, 0x9e, 0x0b), 0.25));
+    painter.fillRect(rect(), mirante::colors::mix(palette().color(QPalette::Window),
+                                                  QColor(0xf5, 0x9e, 0x0b), 0.25));
 }
 
 } // namespace highraven

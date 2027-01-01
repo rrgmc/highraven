@@ -15,7 +15,7 @@ class ComputersSettingsDialog : public PlainSettingsDialog
 
 public:
     ComputersSettingsDialog(const CollectorData &collector, const ComputersSettings &settings,
-                            QWidget *parent, const std::optional<PanelLook> &look = {},
+                            QWidget *parent, const std::optional<mirante::PanelLook> &look = {},
                             const FilterAround &around = {});
 
     ComputersSettings settings() const;

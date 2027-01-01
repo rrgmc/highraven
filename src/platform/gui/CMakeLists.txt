@@ -7,7 +7,7 @@ highraven_add_library(highraven_platform_gui
     GuiApplication.cpp GuiApplication.h
     TrayIcon.h
     WindowPlacement.cpp WindowPlacement.h)
-target_link_libraries(highraven_platform_gui PUBLIC highraven_look highraven_platform_core Qt6::Widgets)
+target_link_libraries(highraven_platform_gui PUBLIC Mirante::Look highraven_platform_core Qt6::Widgets)
 
 if(WIN32)
     target_sources(highraven_platform_gui PRIVATE Desktop_windows.cpp GlobalHotkey_windows.cpp TrayIcon.cpp)

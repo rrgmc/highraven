@@ -48,7 +48,7 @@ class ManySessionsTest : public QObject
 private slots:
     void initTestCase()
     {
-        QApplication::setStyle(new AppStyle);
+        QApplication::setStyle(new mirante::AppStyle);
         SessionLayoutSet layouts;
         const QString quiet = layouts.add("Quiet", {.summary = false});
         live.data().layouts().change(layouts);
@@ -166,7 +166,7 @@ private:
     static void settle() { QCoreApplication::processEvents(); }
 
     InMemoryPanels live; // its collector is never asked
-    std::vector<std::unique_ptr<PanelWidget>> panels;
+    std::vector<std::unique_ptr<mirante::PanelWidget>> panels;
     QList<Session> sessions;
 };
 

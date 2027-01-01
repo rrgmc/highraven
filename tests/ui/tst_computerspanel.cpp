@@ -1,6 +1,6 @@
 // The panel with the computers, over a board in memory.
 #include "InMemoryPanels.h"
-#include "look/MessageView.h"
+#include "mirante/look/MessageView.h"
 #include "support/VirtualTime.h"
 #include "ui/data/ComputersModel.h"
 #include "ui/panels/ComputersPanel.h"
@@ -33,7 +33,7 @@ public:
     static void initMain() { VirtualTime::installForGui(); }
 
 private slots:
-    void initTestCase() { QApplication::setStyle(new AppStyle); }
+    void initTestCase() { QApplication::setStyle(new mirante::AppStyle); }
 
     void init()
     {
@@ -282,7 +282,7 @@ private slots:
         ofDashboard.machine.include = {u"laptop"_s};
         panel->setOuterFilters(ofDashboard.toJson(), {});
         panel->setSettings({{"later"_L1, 1}});
-        const QSignalSpy told(panel.get(), &PanelWidget::settingsChanged);
+        const QSignalSpy told(panel.get(), &mirante::PanelWidget::settingsChanged);
         inDialog(u"computersSettingsDialog"_s, [](QWidget *dialog) {
             const auto chips = dialog->findChildren<ValueChip *>();
             QCOMPARE(chips.size(), 2);
@@ -373,7 +373,7 @@ private:
     // What stands in place of the list.
     QString says() const
     {
-        const auto *message = panel->findChild<MessageView *>(u"emptyPanel"_s);
+        const auto *message = panel->findChild<mirante::MessageView *>(u"emptyPanel"_s);
         if (!message || !message->isVisible())
             return {};
         QStringList all;
@@ -383,7 +383,7 @@ private:
     }
 
     std::unique_ptr<InMemoryPanels> live;
-    std::unique_ptr<PanelWidget> panel;
+    std::unique_ptr<mirante::PanelWidget> panel;
 };
 
 QTEST_MAIN(ComputersPanelTest)

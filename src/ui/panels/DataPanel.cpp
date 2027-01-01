@@ -1,7 +1,7 @@
 #include "ui/panels/DataPanel.h"
 
-#include "look/MessageView.h"
-#include "look/PlainText.h"
+#include "mirante/look/MessageView.h"
+#include "mirante/look/PlainText.h"
 #include "ui/CollectorCommands.h"
 #include "ui/data/Texts.h"
 #include "ui/rows/FilterIcons.h"
@@ -92,17 +92,17 @@ void DataPanel::setOuterFilters(const QJsonObject &dashboard, const QJsonObject 
     updateState();
 }
 
-void DataPanel::setDashboardPanels(const QList<DashboardPanel> &panels)
+void DataPanel::setDashboardPanels(const QList<mirante::DashboardPanel> &panels)
 {
     m_others.clear();
     QStringList names;
-    for (const DashboardPanel &panel : panels) {
+    for (const mirante::DashboardPanel &panel : panels) {
         if (auto *other = qobject_cast<DataPanel *>(panel.widget)) {
             m_others.append({panel.id, panel.name, other});
             names << panel.name;
         }
     }
-    names = toldApart(names);
+    names = mirante::toldApart(names);
     for (qsizetype i = 0; i < m_others.size(); ++i)
         m_others[i].name = names.at(i);
     m_others.removeIf([this](const Other &other) { return other.panel == this; });
@@ -295,7 +295,7 @@ void DataPanel::updateState()
 {
     const bool isFiltered = this->isFiltered();
     m_filterButton->setIcon(icons::icon(isFiltered ? icons::Icon::FilterOn : icons::Icon::Filter));
-    m_filterButton->setToolTip(dialogs::plainToolTip(filterToolTip()));
+    m_filterButton->setToolTip(mirante::plainToolTip(filterToolTip()));
     const QString text = note();
     m_note->setText(text);
     m_note->setVisible(!text.isEmpty());
@@ -329,7 +329,7 @@ void DataPanel::updateState()
     const QString shown = message.title + u'\n' + message.text;
     if (!m_message || m_shownMessage != shown) {
         delete m_message;
-        auto *view = new MessageView({}, message.title, message.text);
+        auto *view = new mirante::MessageView({}, message.title, message.text);
         view->setObjectName(u"emptyPanel"_s);
         if (message.isFiltered) {
             auto *change = new QPushButton(tr("Change Filter..."));
@@ -368,13 +368,13 @@ void DataPanel::showEvent(QShowEvent *event)
 {
     setActive(true);
     updateState();
-    PanelWidget::showEvent(event);
+    mirante::PanelWidget::showEvent(event);
 }
 
 void DataPanel::hideEvent(QHideEvent *event)
 {
     setActive(false);
-    PanelWidget::hideEvent(event);
+    mirante::PanelWidget::hideEvent(event);
 }
 
 } // namespace highraven

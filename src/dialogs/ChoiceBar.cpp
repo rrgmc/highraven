@@ -1,7 +1,7 @@
 #include "dialogs/ChoiceBar.h"
 
-#include "look/Card.h"
-#include "look/Colors.h"
+#include "mirante/look/Card.h"
+#include "mirante/look/Colors.h"
 
 #include <QButtonGroup>
 #include <QHBoxLayout>
@@ -22,8 +22,8 @@ constexpr qreal kRadius = 6;
 // The color of what is behind the field. Not from its own palette, as in SwitchBox.
 QColor surfaceOf(const QWidget *widget)
 {
-    return Card::fillOf(widget->parentWidget() ? widget->parentWidget()->palette()
-                                               : widget->palette());
+    return mirante::Card::fillOf(widget->parentWidget() ? widget->parentWidget()->palette()
+                                                        : widget->palette());
 }
 
 // One of the choices: the chosen one is filled.
@@ -49,19 +49,19 @@ protected:
         const QColor ink = palette().color(group, QPalette::WindowText);
         // As in SwitchBox: the macOS style has the same accent for what is disabled.
         const QColor accent = isEnabled() ? palette().color(group, QPalette::Accent)
-                                          : colors::mix(surface, ink, 0.25);
+                                          : mirante::colors::mix(surface, ink, 0.25);
         const bool isOver = isEnabled() && underMouse();
         const QRectF edge = QRectF(rect());
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing);
         painter.setPen(Qt::NoPen);
         if (isChecked())
-            painter.setBrush(isOver ? colors::mix(accent, surface, 0.12) : accent);
+            painter.setBrush(isOver ? mirante::colors::mix(accent, surface, 0.12) : accent);
         else if (isOver)
-            painter.setBrush(colors::mix(surface, ink, 0.13));
+            painter.setBrush(mirante::colors::mix(surface, ink, 0.13));
         painter.drawRoundedRect(edge, kRadius - kEdge, kRadius - kEdge);
 
-        painter.setPen(!isChecked() ? ink : isEnabled() ? colors::inkOn(accent) : surface);
+        painter.setPen(!isChecked() ? ink : isEnabled() ? mirante::colors::inkOn(accent) : surface);
         const QRect room = rect().adjusted(kLeastPadding, 0, -kLeastPadding, 0);
         painter.drawText(room, Qt::AlignCenter | Qt::TextSingleLine,
                          fontMetrics().elidedText(text(), Qt::ElideRight, room.width()));
@@ -126,7 +126,7 @@ void ChoiceBar::paintEvent(QPaintEvent * /*event*/)
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing);
     painter.setPen(Qt::NoPen);
-    painter.setBrush(colors::mix(surface, ink, 0.08));
+    painter.setBrush(mirante::colors::mix(surface, ink, 0.08));
     painter.drawRoundedRect(QRectF(parts.adjusted(-kEdge, -kEdge, kEdge, kEdge)), kRadius, kRadius);
 }
 

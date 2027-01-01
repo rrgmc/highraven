@@ -1,6 +1,6 @@
 #include "ui/PanelPopup.h"
 
-#include "dashboard/panels/PanelType.h"
+#include "mirante/dashboard/panels/PanelType.h"
 
 #include <QAbstractButton>
 #include <QLabel>
@@ -12,7 +12,7 @@
 namespace highraven
 {
 
-PanelPopup::PanelPopup(const PanelType &type, QWidget *button)
+PanelPopup::PanelPopup(const mirante::PanelType &type, QWidget *button)
     : PopupFrame(button), m_button(button)
 {
     setWindowTitle(type.name());
@@ -58,13 +58,13 @@ void PanelPopup::setDown(bool isDown)
 void PanelPopup::showEvent(QShowEvent *event)
 {
     setDown(true);
-    PopupFrame::showEvent(event);
+    mirante::PopupFrame::showEvent(event);
 }
 
 void PanelPopup::hideEvent(QHideEvent *event)
 {
     setDown(false);
-    PopupFrame::hideEvent(event);
+    mirante::PopupFrame::hideEvent(event);
 }
 
 // A click on the button closes the list. Without this the same click would open it again.
@@ -72,7 +72,7 @@ void PanelPopup::mousePressEvent(QMouseEvent *event)
 {
     const QPoint at = m_button->mapFromGlobal(event->globalPosition().toPoint());
     setAttribute(Qt::WA_NoMouseReplay, m_button->isVisible() && m_button->rect().contains(at));
-    PopupFrame::mousePressEvent(event);
+    mirante::PopupFrame::mousePressEvent(event);
 }
 
 } // namespace highraven

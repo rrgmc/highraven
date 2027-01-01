@@ -1,9 +1,9 @@
 #include "ui/panels/SessionDetailsPanel.h"
 
-#include "dashboard/panels/PanelDialog.h"
-#include "dashboard/panels/PanelLookForm.h"
-#include "look/MessageView.h"
-#include "look/SwitchBox.h"
+#include "mirante/dashboard/panels/PanelDialog.h"
+#include "mirante/dashboard/panels/PanelLookForm.h"
+#include "mirante/look/MessageView.h"
+#include "mirante/look/SwitchBox.h"
 #include "ui/data/PanelSettings.h"
 #include "ui/data/SessionListModel.h"
 #include "ui/panels/SessionListPanel.h"
@@ -161,7 +161,7 @@ void SessionDetailsPanel::pinTo(const QString &session)
 
 void SessionDetailsPanel::resizeEvent(QResizeEvent *event)
 {
-    PanelWidget::resizeEvent(event);
+    mirante::PanelWidget::resizeEvent(event);
     m_dropMark->setGeometry(rect());
 }
 
@@ -207,17 +207,17 @@ void SessionDetailsPanel::setSettings(const QJsonObject &settings)
     follow();
 }
 
-void SessionDetailsPanel::setDashboardPanels(const QList<DashboardPanel> &panels)
+void SessionDetailsPanel::setDashboardPanels(const QList<mirante::DashboardPanel> &panels)
 {
     m_lists.clear();
-    for (const DashboardPanel &panel : panels) {
+    for (const mirante::DashboardPanel &panel : panels) {
         if (auto *list = qobject_cast<SessionListPanel *>(panel.widget))
             m_lists.append({panel.id, panel.name, list});
     }
     QStringList names;
     for (const List &list : std::as_const(m_lists))
         names << list.name;
-    names = toldApart(names);
+    names = mirante::toldApart(names);
     for (qsizetype i = 0; i < m_lists.size(); ++i)
         m_lists[i].name = names.at(i);
     follow();
@@ -279,7 +279,7 @@ void SessionDetailsPanel::putFirst(SessionListPanel *list)
 void SessionDetailsPanel::showEvent(QShowEvent *event)
 {
     showSelected();
-    PanelWidget::showEvent(event);
+    mirante::PanelWidget::showEvent(event);
 }
 
 void SessionDetailsPanel::showSelected()
@@ -337,7 +337,7 @@ void SessionDetailsPanel::showMessage()
     const QString shown = title + u'\n' + text;
     if (shown == m_shownMessage)
         return;
-    auto *message = new MessageView({}, title, text, this);
+    auto *message = new mirante::MessageView({}, title, text, this);
     message->setObjectName(u"emptyPanel"_s);
     setContent(message);
     m_view = nullptr;
@@ -358,7 +358,7 @@ void SessionDetailsPanel::setContent(QWidget *content)
 
 void SessionDetailsPanel::edit()
 {
-    PanelDialog dialog(look().value_or(PanelLook()), window());
+    mirante::PanelDialog dialog(look().value_or(mirante::PanelLook()), window());
     auto *choice = new QComboBox;
     choice->setObjectName(u"sessionList"_s);
     choice->addItem(tr("All session lists"), QString());
@@ -371,7 +371,7 @@ void SessionDetailsPanel::edit()
                           "lists, the session that was selected last shows."));
     dialog.form()->addRow(tr("Session list"), choice);
     const auto addSwitch = [&dialog](const QString &text, const QString &name, bool isOn) {
-        auto *box = new SwitchBox(text, dialog.form());
+        auto *box = new mirante::SwitchBox(text, dialog.form());
         box->setObjectName(name);
         box->setChecked(isOn);
         dialog.form()->addRow(box);

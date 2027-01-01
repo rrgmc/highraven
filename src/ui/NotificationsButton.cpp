@@ -1,6 +1,6 @@
 #include "ui/NotificationsButton.h"
 
-#include "dashboard/panels/PanelRegistry.h"
+#include "mirante/dashboard/panels/PanelRegistry.h"
 #include "ui/PanelPopup.h"
 #include "ui/panels/ActivityPanel.h"
 #include "ui/style/Icons.h"
@@ -18,12 +18,12 @@ constexpr QSize kSize{460, 480};
 
 } // namespace
 
-bool NotificationsButton::isPossible(const PanelRegistry &registry)
+bool NotificationsButton::isPossible(const mirante::PanelRegistry &registry)
 {
     return registry.contains(kPanel);
 }
 
-NotificationsButton::NotificationsButton(const PanelRegistry &registry, QWidget *parent)
+NotificationsButton::NotificationsButton(const mirante::PanelRegistry &registry, QWidget *parent)
     : QToolButton(parent), m_registry(registry)
 {
     setObjectName(u"notificationsButton"_s);

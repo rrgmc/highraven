@@ -1,6 +1,6 @@
 #include "ui/rows/SessionColumnView.h"
 
-#include "look/PlainText.h"
+#include "mirante/look/PlainText.h"
 #include "ui/data/SessionColumnModel.h"
 #include "ui/rows/RowDelegate.h"
 
@@ -185,7 +185,7 @@ bool SessionColumnView::viewportEvent(QEvent *event)
     if (event->type() == QEvent::ToolTip && isStrip()) {
         const QString text = m_column->index(0).data(Qt::AccessibleTextRole).toString();
         QToolTip::showText(static_cast<QHelpEvent *>(event)->globalPos(),
-                           dialogs::plainToolTip(text), viewport());
+                           mirante::plainToolTip(text), viewport());
         return true;
     }
     return RowListView::viewportEvent(event);

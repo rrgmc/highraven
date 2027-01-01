@@ -1,12 +1,12 @@
 #include "ui/sessions/PanelSettingsDialog.h"
 
-#include "dashboard/panels/PanelLookForm.h"
 #include "dialogs/ChoiceBar.h"
-#include "look/AppStyle.h"
-#include "look/Card.h"
-#include "look/ColorChooser.h"
-#include "look/SwitchBox.h"
-#include "look/TabList.h"
+#include "mirante/dashboard/panels/PanelLookForm.h"
+#include "mirante/look/AppStyle.h"
+#include "mirante/look/Card.h"
+#include "mirante/look/ColorChooser.h"
+#include "mirante/look/SwitchBox.h"
+#include "mirante/look/TabList.h"
 #include "ui/data/CollectorData.h"
 #include "ui/sessions/CountsPreview.h"
 #include "ui/sessions/GroupEditor.h"
@@ -98,7 +98,7 @@ protected:
 PanelSettingsDialog::PanelSettingsDialog(const CollectorData &collector,
                                          const FilterSettings &settings,
                                          const QList<GroupLevel> &columns, QWidget *parent,
-                                         const std::optional<PanelLook> &look,
+                                         const std::optional<mirante::PanelLook> &look,
                                          const FilterAround &around)
     : QDialog(parent),
       m_collector(collector),
@@ -115,7 +115,7 @@ PanelSettingsDialog::PanelSettingsDialog(const CollectorData &collector,
 
 PanelSettingsDialog::PanelSettingsDialog(CollectorData &collector,
                                          const SessionListSettings &settings, QWidget *parent,
-                                         const std::optional<PanelLook> &look,
+                                         const std::optional<mirante::PanelLook> &look,
                                          const FilterAround &around)
     : QDialog(parent),
       m_collector(collector),
@@ -133,7 +133,7 @@ PanelSettingsDialog::PanelSettingsDialog(CollectorData &collector,
 
 PanelSettingsDialog::PanelSettingsDialog(const CollectorData &collector,
                                          const SessionCountsSettings &settings, QWidget *parent,
-                                         const std::optional<PanelLook> &look,
+                                         const std::optional<mirante::PanelLook> &look,
                                          const FilterAround &around)
     : QDialog(parent),
       m_collector(collector),
@@ -148,10 +148,10 @@ PanelSettingsDialog::PanelSettingsDialog(const CollectorData &collector,
     fit();
 }
 
-QCheckBox *PanelSettingsDialog::addSwitch(CardForm *form, const QString &text, const QString &name,
-                                          bool isOn)
+QCheckBox *PanelSettingsDialog::addSwitch(mirante::CardForm *form, const QString &text,
+                                          const QString &name, bool isOn)
 {
-    auto *box = new SwitchBox(text, form);
+    auto *box = new mirante::SwitchBox(text, form);
     box->setObjectName(name);
     box->setChecked(isOn);
     form->addRow(box);
@@ -159,7 +159,7 @@ QCheckBox *PanelSettingsDialog::addSwitch(CardForm *form, const QString &text, c
 }
 
 // How the sessions look: one of the layouts, which are the same for every list.
-void PanelSettingsDialog::addLayout(CardForm *form, QWidget *page)
+void PanelSettingsDialog::addLayout(mirante::CardForm *form, QWidget *page)
 {
     auto *choice = new QWidget(form);
     m_layout = new QComboBox(choice);
@@ -259,7 +259,7 @@ void PanelSettingsDialog::addPages()
 
 // The order, and what it needs beside it: its direction, or what decides between those that are
 // alike in an order of one way, and for the status where the finished ones go.
-void PanelSettingsDialog::addSorting(CardForm *form)
+void PanelSettingsDialog::addSorting(mirante::CardForm *form)
 {
     auto *sorting = new QWidget(form);
     auto *flow = new FlowLayout(sorting, 6); // as the groups above it
@@ -322,7 +322,7 @@ void PanelSettingsDialog::addSorting(CardForm *form)
 }
 
 // The groups of a session list and its order.
-void PanelSettingsDialog::addListView(CardForm *form)
+void PanelSettingsDialog::addListView(mirante::CardForm *form)
 {
     QWidget *content = form->parentWidget();
     m_group = new GroupEditor(m_settings.group, content);
@@ -359,7 +359,7 @@ void PanelSettingsDialog::addListView(CardForm *form)
                               "goes back to its usual place when it asks something new."));
 }
 
-void PanelSettingsDialog::addCountsView(CardForm *form, QWidget *page)
+void PanelSettingsDialog::addCountsView(mirante::CardForm *form, QWidget *page)
 {
     m_group = new GroupEditor(m_countsSettings.group, form->parentWidget());
     m_group->setToolTip(tr("The last one becomes the boxes, and the others their headings."));
@@ -413,7 +413,7 @@ void PanelSettingsDialog::addView()
         return;
     }
     QVBoxLayout *column = addPage(u"viewPage"_s, tr("View"));
-    auto *form = new CardForm(column->parentWidget());
+    auto *form = new mirante::CardForm(column->parentWidget());
     m_columns.clear();
     for (const GroupLevel level : m_offered) {
         m_columns.append({level, addSwitch(form,
@@ -432,7 +432,7 @@ void PanelSettingsDialog::addViewWithPreview()
     auto *page = new QWidget(m_pages);
     page->setObjectName(u"viewPage"_s);
     auto *content = new QWidget;
-    auto *form = new CardForm(content);
+    auto *form = new mirante::CardForm(content);
     auto *choices = new QVBoxLayout(content);
     choices->setContentsMargins(16, 14, 16, 4);
     choices->addWidget(form);
@@ -443,7 +443,7 @@ void PanelSettingsDialog::addViewWithPreview()
     if (m_kind == Kind::List) {
         addListView(form);
         // The only choice that the preview goes by.
-        auto *layoutForm = new CardForm(m_viewFoot);
+        auto *layoutForm = new mirante::CardForm(m_viewFoot);
         addLayout(layoutForm, m_viewFoot);
         foot->addWidget(layoutForm);
     } else {
@@ -467,7 +467,7 @@ void PanelSettingsDialog::addViewWithPreview()
     column->setSpacing(0);
     column->addWidget(m_viewChoices);
     // Where the choices go on under the edge.
-    auto *edge = new Hairline(page);
+    auto *edge = new mirante::Hairline(page);
     QSizePolicy keepsPlace = edge->sizePolicy();
     keepsPlace.setRetainSizeWhenHidden(true);
     edge->setSizePolicy(keepsPlace);
@@ -484,7 +484,7 @@ void PanelSettingsDialog::addColors()
 {
     QVBoxLayout *column = addPage(u"colorsPage"_s, tr("Colors"));
     QWidget *content = column->parentWidget();
-    auto *form = new CardForm(content);
+    auto *form = new mirante::CardForm(content);
     m_groupColoring = new QComboBox(content);
     m_groupColoring->setObjectName(u"groupColoring"_s);
     m_groupColoring->setAttribute(Qt::WA_LayoutUsesWidgetRect);
@@ -495,7 +495,7 @@ void PanelSettingsDialog::addColors()
     m_groupColoring->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     m_groupColoring->setToolTip(tr("A group can also have a color of its own, from its menu. "
                                    "That one goes before what is chosen here."));
-    m_groupColor = new ColorChooser(content);
+    m_groupColor = new mirante::ColorChooser(content);
     m_groupColor->setObjectName(u"groupColor"_s);
     m_groupColor->setColor(m_settings.groupColor);
     auto *coloring = new QWidget(content);
@@ -535,7 +535,7 @@ void PanelSettingsDialog::addTime(const HoursCount &count)
     using namespace std::chrono;
     QVBoxLayout *column = addPage(u"timePage"_s, tr("Time"));
     QWidget *content = column->parentWidget();
-    auto *form = new CardForm(content);
+    auto *form = new mirante::CardForm(content);
     const auto addChoice = [&](const QString &name, const QStringList &texts, int at) {
         auto *box = new QComboBox(content);
         box->setObjectName(name);
@@ -582,15 +582,15 @@ void PanelSettingsDialog::addTime(const HoursCount &count)
     column->addStretch(1);
 }
 
-void PanelSettingsDialog::build(const std::optional<PanelLook> &look)
+void PanelSettingsDialog::build(const std::optional<mirante::PanelLook> &look)
 {
     setObjectName(u"panelSettingsDialog"_s);
     setWindowTitle(tr("Edit panel"));
 
     m_pages = new QTabWidget(this);
     m_pages->setObjectName(u"pages"_s);
-    AppStyle::setFormTabs(m_pages, 16); // in line with the cards
-    TabList::addTo(m_pages);
+    mirante::AppStyle::setFormTabs(m_pages, 16); // in line with the cards
+    mirante::TabList::addTo(m_pages);
 
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
     m_clear = buttons->addButton(tr("Clear Filter"), QDialogButtonBox::ResetRole);
@@ -604,7 +604,7 @@ void PanelSettingsDialog::build(const std::optional<PanelLook> &look)
     layout->setSpacing(0);
     // Above the tabs, as it is no part of any one of them.
     if (look) {
-        m_lookForm = new PanelLookForm(*look, this);
+        m_lookForm = new mirante::PanelLookForm(*look, this);
         m_around->addChoice(m_lookForm);
         auto *top = new QVBoxLayout;
         top->setContentsMargins(16, 14, 16, 10);
@@ -614,7 +614,7 @@ void PanelSettingsDialog::build(const std::optional<PanelLook> &look)
         layout->addSpacing(14);
     }
     layout->addWidget(m_pages, 1);
-    layout->addWidget(new Hairline(this));
+    layout->addWidget(new mirante::Hairline(this));
     auto *foot = new QHBoxLayout;
     foot->setContentsMargins(16, 12, 16, 12);
     foot->addWidget(buttons);
@@ -671,7 +671,7 @@ void PanelSettingsDialog::markFilters()
                                                                          ValueChip::Choice::Only));
 }
 
-std::optional<PanelLook> PanelSettingsDialog::look() const
+std::optional<mirante::PanelLook> PanelSettingsDialog::look() const
 {
     return m_lookForm ? std::optional(m_lookForm->look()) : std::nullopt;
 }

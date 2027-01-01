@@ -3,7 +3,7 @@
 // Copyright (c) 2026 Rangel Reale, MIT license: licenses/mirante-core.txt
 #include "ui/dashboard/DetachedWindow.h"
 
-#include "look/MacLook.h"
+#include "mirante/look/MacLook.h"
 #include "ui/AppToolBar.h"
 #include "ui/WindowMenu.h"
 #include "ui/dashboard/DashboardActions.h"
@@ -20,8 +20,8 @@
 namespace highraven
 {
 
-DetachedWindow::DetachedWindow(const DashboardServices &services, CollectorData *data,
-                               DashboardPage *page, QAction *quit, QAction *about)
+DetachedWindow::DetachedWindow(const mirante::DashboardServices &services, CollectorData *data,
+                               mirante::DashboardPage *page, QAction *quit, QAction *about)
     : m_dashboard(page->dashboard()),
       m_actions(new DashboardActions(services, data, this)),
       m_page(page)
@@ -43,7 +43,7 @@ DetachedWindow::DetachedWindow(const DashboardServices &services, CollectorData 
     file->addAction(putBack);
     file->addAction(quit);
     // It shows in the app's menu, which macOS makes from the menu bar of the window in front.
-    if (desktop::macLook())
+    if (mirante::macLook())
         file->addAction(about);
     m_actions->fillEditMenu(menuBar()->addMenu(tr("&Edit")));
     QMenu *dashboard = menuBar()->addMenu(tr("&Dashboard"));
@@ -89,9 +89,9 @@ void DetachedWindow::addStayOnTop(QAction *action)
         m_toolBar->addSwitch(action);
 }
 
-DashboardPage *DetachedWindow::takePage()
+mirante::DashboardPage *DetachedWindow::takePage()
 {
-    DashboardPage *page = m_page;
+    mirante::DashboardPage *page = m_page;
     if (!page)
         return nullptr;
     m_page.clear();

@@ -1,8 +1,8 @@
 #include "ui/sessions/PlainSettingsDialog.h"
 
-#include "dashboard/panels/PanelLookForm.h"
-#include "look/Card.h"
-#include "look/SwitchBox.h"
+#include "mirante/dashboard/panels/PanelLookForm.h"
+#include "mirante/look/Card.h"
+#include "mirante/look/SwitchBox.h"
 #include "ui/sessions/FilterForm.h"
 #include "ui/sessions/ValueChip.h"
 
@@ -22,7 +22,8 @@ using namespace Qt::StringLiterals;
 
 PlainSettingsDialog::PlainSettingsDialog(const CollectorData &collector,
                                          const SessionFilter &filter, bool usesDashboardFilter,
-                                         QWidget *parent, const std::optional<PanelLook> &look,
+                                         QWidget *parent,
+                                         const std::optional<mirante::PanelLook> &look,
                                          const FilterAround &around, const QString &hint,
                                          const QString &aboutDashboard)
     : QDialog(parent),
@@ -36,17 +37,17 @@ PlainSettingsDialog::PlainSettingsDialog(const CollectorData &collector,
     m_column->setContentsMargins(16, 14, 16, 16);
     m_column->setSpacing(8);
     if (look) {
-        m_look = new PanelLookForm(*look, m_content);
+        m_look = new mirante::PanelLookForm(*look, m_content);
         m_around->addChoice(m_look);
         m_column->addWidget(m_look);
     }
-    m_form = new CardForm(m_content);
+    m_form = new mirante::CardForm(m_content);
     m_column->addWidget(m_form);
 }
 
 QCheckBox *PlainSettingsDialog::addSwitch(const QString &text, const QString &name, bool isOn)
 {
-    auto *box = new SwitchBox(text, m_form);
+    auto *box = new mirante::SwitchBox(text, m_form);
     box->setObjectName(name);
     box->setChecked(isOn);
     m_form->addRow(box);
@@ -61,7 +62,7 @@ void PlainSettingsDialog::addHint()
 void PlainSettingsDialog::addFilter(const QString &heading,
                                     SessionFilter::Field SessionFilter::*field)
 {
-    auto *title = Card::makeHeading(heading, m_content);
+    auto *title = mirante::Card::makeHeading(heading, m_content);
     auto *filter = new FilterForm(m_collector, m_filter, field, m_content);
     m_column->addWidget(title);
     m_column->addWidget(filter);
@@ -104,7 +105,7 @@ void PlainSettingsDialog::finish()
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
     layout->addWidget(scroll, 1);
-    layout->addWidget(new Hairline(this));
+    layout->addWidget(new mirante::Hairline(this));
     auto *foot = new QHBoxLayout;
     foot->setContentsMargins(16, 12, 16, 12);
     foot->addWidget(buttons);
@@ -123,7 +124,7 @@ void PlainSettingsDialog::writeTo(SessionFilter &filter) const
         form->writeTo(filter);
 }
 
-std::optional<PanelLook> PlainSettingsDialog::look() const
+std::optional<mirante::PanelLook> PlainSettingsDialog::look() const
 {
     return m_look ? std::optional(m_look->look()) : std::nullopt;
 }

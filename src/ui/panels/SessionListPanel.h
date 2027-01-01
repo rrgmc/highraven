@@ -21,7 +21,7 @@ public:
     explicit SessionListPanel(const PanelServices &services, QWidget *parent = nullptr);
 
     void setSettings(const QJsonObject &settings) override;
-    void setDashboardPanels(const QList<DashboardPanel> &panels) override;
+    void setDashboardPanels(const QList<mirante::DashboardPanel> &panels) override;
     QJsonObject settings() const override { return m_model->settings().toJson(); }
     QString counts() const override;
     std::optional<int> itemCount() const override { return m_model->sessionCount(); }

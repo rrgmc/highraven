@@ -1,5 +1,5 @@
-#include "dashboard/panels/PanelRegistry.h"
-#include "look/AppStyle.h"
+#include "mirante/dashboard/panels/PanelRegistry.h"
+#include "mirante/look/AppStyle.h"
 #include "notices/Notices.h"
 #include "platform/channel/AutostartCommand.h"
 #include "platform/channel/SessionLink.h"
@@ -150,7 +150,7 @@ int main(int argc, char *argv[])
     const QApplication application(argc, argv);
     const AppPaths paths(options.dataFolder);
     setUpGuiApplication(paths, App::Ui);
-    QApplication::setStyle(new AppStyle);
+    QApplication::setStyle(new mirante::AppStyle);
     desktop::install();
 
     if (!useSystemTls())
@@ -195,7 +195,7 @@ int main(int argc, char *argv[])
     });
     const SettledNotices settled(data, notices);
     SessionWindows sessions(data);
-    PanelRegistry registry;
+    mirante::PanelRegistry registry;
     addDataPanels(registry, {data, sessions});
     MainWindow window(paths, registry, &data);
     sessions.setAppActions(window.appActions());

@@ -1,7 +1,7 @@
 #include "ui/sessions/SessionLayoutDialog.h"
 
-#include "look/Card.h"
-#include "look/SwitchBox.h"
+#include "mirante/look/Card.h"
+#include "mirante/look/SwitchBox.h"
 #include "ui/data/SessionLayouts.h"
 #include "ui/rows/SessionLines.h"
 #include "ui/sessions/LayoutPreview.h"
@@ -216,8 +216,8 @@ void SessionLayoutDialog::addGroup(const QString &heading)
 {
     auto *column = new QVBoxLayout;
     column->setSpacing(4);
-    column->addWidget(Card::makeHeading(heading, m_page));
-    auto *card = new Card(m_page);
+    column->addWidget(mirante::Card::makeHeading(heading, m_page));
+    auto *card = new mirante::Card(m_page);
     card->setAccessibleName(heading);
     m_form = new QFormLayout(card);
     m_form->setContentsMargins(12, 8, 12, 8);
@@ -239,10 +239,10 @@ QLabel *SessionLayoutDialog::makeName(const QString &text)
     return name;
 }
 
-SwitchBox *SessionLayoutDialog::addSwitch(const QString &text, const QString &name,
-                                          bool SessionLook::*choice)
+mirante::SwitchBox *SessionLayoutDialog::addSwitch(const QString &text, const QString &name,
+                                                   bool SessionLook::*choice)
 {
-    auto *box = new SwitchBox(text, m_page);
+    auto *box = new mirante::SwitchBox(text, m_page);
     box->setObjectName(name);
     box->setAttribute(Qt::WA_LayoutUsesWidgetRect); // in line with the names
     box->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
@@ -361,7 +361,7 @@ bool SessionLayoutDialog::eventFilter(QObject *watched, QEvent *event)
 void SessionLayoutDialog::showLook()
 {
     m_preview->setLook(m_look);
-    for (SwitchBox *box : {m_withoutText, m_wideBars})
+    for (mirante::SwitchBox *box : {m_withoutText, m_wideBars})
         box->setEnabled(m_look.hasProgressLine());
 }
 

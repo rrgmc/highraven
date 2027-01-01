@@ -1,14 +1,14 @@
 #include "../platform_gui/FakeHotkey.h"
 #include "../tray/FakeTrayPlace.h"
 #include "RealPanels.h"
-#include "dashboard/DashboardPage.h"
-#include "dashboard/DashboardStore.h"
-#include "dashboard/layout/CellFrame.h"
-#include "dashboard/layout/LayoutView.h"
-#include "dashboard/panels/PanelType.h"
-#include "look/ColorChooser.h"
-#include "look/ColorDot.h"
-#include "look/FrameColor.h"
+#include "mirante/dashboard/DashboardPage.h"
+#include "mirante/dashboard/DashboardStore.h"
+#include "mirante/dashboard/layout/CellFrame.h"
+#include "mirante/dashboard/layout/LayoutView.h"
+#include "mirante/dashboard/panels/PanelType.h"
+#include "mirante/look/ColorChooser.h"
+#include "mirante/look/ColorDot.h"
+#include "mirante/look/FrameColor.h"
 #include "platform/core/Autostart.h"
 #include "support/Wait.h"
 #include "ui/AppToolBar.h"
@@ -69,21 +69,22 @@ private slots:
     // frame takes the text's color.
     void textReads()
     {
-        for (const QString &name : framecolor::presets()) {
+        for (const QString &name : mirante::framecolor::presets()) {
             const QColor color(name);
-            QVERIFY2(framecolor::contrast(color, framecolor::textOn(color)) >= 7, qPrintable(name));
-            QVERIFY(framecolor::fieldColor(color) != color);
+            QVERIFY2(mirante::framecolor::contrast(color, mirante::framecolor::textOn(color)) >= 7,
+                     qPrintable(name));
+            QVERIFY(mirante::framecolor::fieldColor(color) != color);
         }
         QPalette app;
         app.setColor(QPalette::Highlight, QColor("#0a60ff"));
         app.setColor(QPalette::HighlightedText, Qt::white);
-        QCOMPARE(framecolor::palette(app, QColor()), app);
-        const QPalette onYellow = framecolor::palette(app, yellow);
+        QCOMPARE(mirante::framecolor::palette(app, QColor()), app);
+        const QPalette onYellow = mirante::framecolor::palette(app, yellow);
         QCOMPARE(onYellow.color(QPalette::Window), yellow);
         QCOMPARE(onYellow.color(QPalette::WindowText), QColor(Qt::black));
         QCOMPARE(onYellow.color(QPalette::Highlight), app.color(QPalette::Highlight));
         const QColor blue("#0b5cf0");
-        const QPalette onBlue = framecolor::palette(app, blue);
+        const QPalette onBlue = mirante::framecolor::palette(app, blue);
         QCOMPARE(onBlue.color(QPalette::ButtonText), QColor(Qt::white));
         QCOMPARE(onBlue.color(QPalette::Highlight), QColor(Qt::white));
         QCOMPARE(onBlue.color(QPalette::HighlightedText), blue);
@@ -96,17 +97,20 @@ private slots:
         const QSize size(16, 16);
         const QIcon line = icons::icon(icons::Icon::Settings);
         const QColor ink = QGuiApplication::palette().color(QPalette::Active, QPalette::WindowText);
-        const bool isInkDark = framecolor::textOn(ink) == QColor(Qt::white);
-        const QPalette near = framecolor::palette({}, isInkDark ? navy : yellow);
-        const QPalette far = framecolor::palette({}, isInkDark ? yellow : navy);
-        QCOMPARE(framecolor::readableIcon(line, size, 1, far).cacheKey(), line.cacheKey());
-        const QIcon turned = framecolor::readableIcon(line, size, 1, near);
+        const bool isInkDark = mirante::framecolor::textOn(ink) == QColor(Qt::white);
+        const QPalette near = mirante::framecolor::palette({}, isInkDark ? navy : yellow);
+        const QPalette far = mirante::framecolor::palette({}, isInkDark ? yellow : navy);
+        QCOMPARE(mirante::framecolor::readableIcon(line, size, 1, far).cacheKey(), line.cacheKey());
+        const QIcon turned = mirante::framecolor::readableIcon(line, size, 1, near);
         QVERIFY(turned.cacheKey() != line.cacheKey());
         // Read again on the same frame, it is as it should be.
-        QCOMPARE(framecolor::readableIcon(turned, size, 1, near).cacheKey(), turned.cacheKey());
-        const QIcon dot = icons::colorDot(navy);
-        QCOMPARE(framecolor::readableIcon(dot, size, 1, framecolor::palette({}, navy)).cacheKey(),
-                 dot.cacheKey());
+        QCOMPARE(mirante::framecolor::readableIcon(turned, size, 1, near).cacheKey(),
+                 turned.cacheKey());
+        const QIcon dot = mirante::icons::colorDot(navy);
+        QCOMPARE(
+            mirante::framecolor::readableIcon(dot, size, 1, mirante::framecolor::palette({}, navy))
+                .cacheKey(),
+            dot.cacheKey());
     }
 
     // From the start, in every window, and in nothing else.
@@ -123,7 +127,7 @@ private slots:
             checkFrame(each, navy);
             QCOMPARE(windowOf(each->centralWidget()), app.color(QPalette::Window));
             const QImage picture = each->grab().toImage();
-            const auto *page = each->findChild<DashboardPage *>();
+            const auto *page = each->findChild<mirante::DashboardPage *>();
             QCOMPARE(at(picture, *page, {2, page->height() / 2}), navy); // beside the panels
         }
         QCOMPARE(QApplication::palette(), app);
@@ -140,9 +144,9 @@ private slots:
     {
         start(navy);
         const QString id = window->current();
-        DashboardStore &store = window->store();
-        store.setLayout(id, layout::addTab(*store.layout(id), {0}, {}, "Later").tree);
-        auto *page = window->findChild<DashboardPage *>();
+        mirante::DashboardStore &store = window->store();
+        store.setLayout(id, mirante::layout::addTab(*store.layout(id), {0}, {}, "Later").tree);
+        auto *page = window->findChild<mirante::DashboardPage *>();
         auto *tabs = qobject_cast<QTabWidget *>(page->view()->widgetAt({0}));
         QVERIFY(tabs);
         const QColor plain = QApplication::palette().color(QPalette::Window);
@@ -151,14 +155,14 @@ private slots:
             const auto *add = tabs->findChild<QToolButton *>("addTabButton");
             QCOMPARE(textOf(add), text);
             QCOMPARE(windowOf(page->view()->cellAt({0, 0})), plain);
-            QVERIFY(!framecolor::isFramed(page->view()->cellAt({0, 0})));
+            QVERIFY(!mirante::framecolor::isFramed(page->view()->cellAt({0, 0})));
         };
         check(navy, Qt::white);
         choose(yellow.name());
         check(yellow, Qt::black);
         choose({});
         check(windowOf(tabs), textOf(tabs));
-        QVERIFY(!framecolor::isFramed(tabs->tabBar()));
+        QVERIFY(!mirante::framecolor::isFramed(tabs->tabBar()));
     }
 
     // A panel can have the window's color as its background, and then follows it. Its header, and
@@ -167,19 +171,19 @@ private slots:
     {
         start(navy);
         const QString id = window->current();
-        DashboardStore &store = window->store();
+        mirante::DashboardStore &store = window->store();
         QString chosen;
-        layout::forEachPanel(*store.layout(id), [&](const Panel &panel) {
+        mirante::layout::forEachPanel(*store.layout(id), [&](const mirante::Panel &panel) {
             if (chosen.isEmpty())
                 chosen = panel.id;
         });
-        Panel panel = *layout::findPanel(*store.layout(id), chosen);
-        panel.background = framecolor::kOfWindow;
+        mirante::Panel panel = *mirante::layout::findPanel(*store.layout(id), chosen);
+        panel.background = mirante::framecolor::kOfWindow;
         store.setPanel(id, panel);
-        CellFrame *cell = nullptr;
+        mirante::CellFrame *cell = nullptr;
         const QColor plain = QApplication::palette().color(QPalette::Base);
-        for (CellFrame *each : window->findChildren<CellFrame *>()) {
-            const auto *widget = qobject_cast<PanelWidget *>(each->body());
+        for (mirante::CellFrame *each : window->findChildren<mirante::CellFrame *>()) {
+            const auto *widget = qobject_cast<mirante::PanelWidget *>(each->body());
             if (widget && widget->look() && !widget->look()->background.isEmpty())
                 cell = each;
             else
@@ -189,7 +193,7 @@ private slots:
         const auto check = [&](const QColor &color) {
             QCOMPARE(baseOf(cell->body()), color);
             QCOMPARE(windowOf(cell->body()), color);
-            QCOMPARE(textOf(cell->body()), framecolor::textOn(color));
+            QCOMPARE(textOf(cell->body()), mirante::framecolor::textOn(color));
             QCOMPARE(windowOf(cell), QApplication::palette().color(QPalette::Window));
         };
         check(navy);
@@ -210,7 +214,7 @@ private slots:
         panel.background.clear();
         store.setPanel(id, panel);
         QCOMPARE(baseOf(cell->body()), plain);
-        QVERIFY(!framecolor::isFramed(cell->body()));
+        QVERIFY(!mirante::framecolor::isFramed(cell->body()));
     }
 
     void okChangesEveryWindow()
@@ -236,7 +240,7 @@ private slots:
             QCOMPARE(windowOf(row), plain);
             QCOMPARE(row->searchField()->palette().color(QPalette::Base), plainField);
             QCOMPARE(row->autoFillBackground(), wasFilled);
-            QVERIFY(!framecolor::isFramed(row->searchField()));
+            QVERIFY(!mirante::framecolor::isFramed(row->searchField()));
         }
     }
 
@@ -263,23 +267,23 @@ private slots:
                                   applied = settings;
                                   return QString();
                               });
-        auto *chooser = dialog.findChild<ColorChooser *>("windowColor");
+        auto *chooser = dialog.findChild<mirante::ColorChooser *>("windowColor");
         QCOMPARE(chooser->color(), "#123456"); // one of the user's own
         QStringList offered;
         for (const QToolButton *button : chooser->findChildren<QToolButton *>()) {
             if (const QString color = button->property("color").toString(); !color.isEmpty())
                 offered << color;
         }
-        QCOMPARE(offered, framecolor::presets() + QStringList{"#123456"});
-        chooser->setColor(framecolor::presets().at(3));
+        QCOMPARE(offered, mirante::framecolor::presets() + QStringList{"#123456"});
+        chooser->setColor(mirante::framecolor::presets().at(3));
         dialog.findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->click();
-        QCOMPARE(applied.windowColor, QColor(framecolor::presets().at(3)));
+        QCOMPARE(applied.windowColor, QColor(mirante::framecolor::presets().at(3)));
     }
 
     // A screen reader toggles the button, which is no click.
     void aScreenReaderCanChoose()
     {
-        ColorChooser chooser;
+        mirante::ColorChooser chooser;
         chooser.setColor("#123456");
         auto *none = chooser.findChild<QToolButton *>("noColor");
         QAccessibleInterface *read = QAccessible::queryAccessibleInterface(none);
@@ -307,7 +311,7 @@ private:
         QTimer::singleShot(0, this, [this, color] {
             auto *dialog = window->findChild<SettingsDialog *>();
             QVERIFY(windowOf(dialog) == QApplication::palette().color(QPalette::Window));
-            dialog->findChild<ColorChooser *>("windowColor")->setColor(color);
+            dialog->findChild<mirante::ColorChooser *>("windowColor")->setColor(color);
             dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->click();
         });
         window->showSettings();
@@ -315,7 +319,7 @@ private:
 
     static void checkFrame(const QMainWindow *of, const QColor &color)
     {
-        const QColor text = framecolor::textOn(color);
+        const QColor text = mirante::framecolor::textOn(color);
         const auto bars = of->findChildren<QToolBar *>(Qt::FindDirectChildrenOnly);
         QCOMPARE(bars.size(), 2);
         for (const QToolBar *bar : bars) {
@@ -326,11 +330,11 @@ private:
             for (const QToolButton *button : buttons) {
                 if (button->isEnabledTo(of) && !qobject_cast<QLineEdit *>(button->parent()))
                     QCOMPARE(textOf(button), text);
-                QVERIFY(framecolor::isFramed(button));
+                QVERIFY(mirante::framecolor::isFramed(button));
             }
         }
         const QPalette field = of->findChild<AppToolBar *>()->searchField()->palette();
-        QCOMPARE(field.color(QPalette::Base), framecolor::fieldColor(color));
+        QCOMPARE(field.color(QPalette::Base), mirante::framecolor::fieldColor(color));
         QCOMPARE(field.color(QPalette::Text), text);
         const auto *menu = qobject_cast<const QMenuBar *>(of->menuWidget());
         QVERIFY(menu);

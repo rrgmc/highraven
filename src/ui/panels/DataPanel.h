@@ -1,6 +1,6 @@
 #pragma once
 
-#include "dashboard/panels/PanelType.h"
+#include "mirante/dashboard/panels/PanelType.h"
 #include "protocol/SessionFilter.h"
 #include "ui/data/CollectorData.h"
 #include "ui/data/PanelSettings.h"
@@ -37,7 +37,7 @@ struct PanelServices {
 // The filter is the panel's own, or that of another one on the same dashboard (kFilterFromKey),
 // which it then follows. That one can use the filter of a third. A panel whose filter comes from
 // one that is gone, or at last from itself, goes by its own.
-class DataPanel : public PanelWidget
+class DataPanel : public mirante::PanelWidget
 {
     Q_OBJECT
 
@@ -47,7 +47,7 @@ public:
 
     QWidget *headerWidget() override;
     void setOuterFilters(const QJsonObject &dashboard, const QJsonObject &quick) override;
-    void setDashboardPanels(const QList<DashboardPanel> &panels) override;
+    void setDashboardPanels(const QList<mirante::DashboardPanel> &panels) override;
 
     // What the panel lets in, whosever filter it is.
     PanelFilter panelFilter() const;

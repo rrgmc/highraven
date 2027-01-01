@@ -1,7 +1,7 @@
 // A panel that uses the filter of another panel of its dashboard.
 #include "InMemoryPanels.h"
-#include "dashboard/Dashboard.h"
-#include "dashboard/DashboardStore.h"
+#include "mirante/dashboard/Dashboard.h"
+#include "mirante/dashboard/DashboardStore.h"
 #include "platform/core/AppPaths.h"
 #include "ui/MainWindow.h"
 #include "ui/dashboard/SessionDashboardRules.h"
@@ -31,7 +31,7 @@ class FilterFromTest : public QObject
     Q_OBJECT
 
 private slots:
-    void initTestCase() { QApplication::setStyle(new AppStyle); }
+    void initTestCase() { QApplication::setStyle(new mirante::AppStyle); }
 
     // Two sessions of "example/shop", and one of "example/site".
     void init()
@@ -256,10 +256,10 @@ private slots:
     // The copy of a dashboard has other IDs.
     void aCopyFollowsItsOwnPanel()
     {
-        Dashboard original;
+        mirante::Dashboard original;
         original.layout = split({cell("a", "sessions", {}), cell("b", "counts", from("a")),
                                  cell("c", "activity", from("gone"))});
-        const Dashboard copy = withNewIds(original, sessionDashboardRules());
+        const mirante::Dashboard copy = mirante::withNewIds(original, sessionDashboardRules());
         const auto at = [&copy](std::size_t place) { return *copy.layout.children[place].panel; };
         QVERIFY(at(0).id != QStringLiteral("a"));
         QCOMPARE(at(1).settings.value("filter_from").toString(), at(0).id);
@@ -279,23 +279,24 @@ private:
         settings.insert("filter_from", panel);
         return settings;
     }
-    static LayoutNode cell(const QString &id, const QString &type, const QJsonObject &settings)
+    static mirante::LayoutNode cell(const QString &id, const QString &type,
+                                    const QJsonObject &settings)
     {
-        LayoutNode node;
-        node.panel = Panel{id, type, QString(), settings};
+        mirante::LayoutNode node;
+        node.panel = mirante::Panel{id, type, QString(), settings};
         return node;
     }
-    static LayoutNode split(const std::vector<LayoutNode> &cells)
+    static mirante::LayoutNode split(const std::vector<mirante::LayoutNode> &cells)
     {
-        LayoutNode node;
-        node.kind = LayoutNode::Kind::Split;
+        mirante::LayoutNode node;
+        node.kind = mirante::LayoutNode::Kind::Split;
         node.children = cells;
         node.sizes.assign(cells.size(), 1.0);
         return node;
     }
-    QString add(const std::vector<LayoutNode> &cells, const QJsonObject &filter = {})
+    QString add(const std::vector<mirante::LayoutNode> &cells, const QJsonObject &filter = {})
     {
-        Dashboard dashboard;
+        mirante::Dashboard dashboard;
         dashboard.name = "Work";
         dashboard.filter = filter;
         dashboard.layout = split(cells);
@@ -306,7 +307,7 @@ private:
     void set(const QString &dashboard, const QString &id, const QString &type,
              const QJsonObject &settings) const
     {
-        window->store().setPanel(dashboard, Panel{id, type, QString(), settings});
+        window->store().setPanel(dashboard, mirante::Panel{id, type, QString(), settings});
     }
     template <typename Widget>
     Widget *panel() const
@@ -319,7 +320,7 @@ private:
     }
     SessionCountsPanel *counts() const { return panel<SessionCountsPanel>(); }
     SessionListPanel *list() const { return panel<SessionListPanel>(); }
-    static QString toolTip(PanelWidget *panel)
+    static QString toolTip(mirante::PanelWidget *panel)
     {
         return qobject_cast<QToolButton *>(panel->headerWidget())->toolTip();
     }

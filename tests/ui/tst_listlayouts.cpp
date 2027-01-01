@@ -1,5 +1,5 @@
 // The layouts of the session lists in dashboards that are exported and imported.
-#include "dashboard/DashboardStore.h"
+#include "mirante/dashboard/DashboardStore.h"
 #include "platform/core/PrivateFiles.h"
 #include "support/Wait.h"
 #include "ui/dashboard/DashboardFiles.h"
@@ -19,23 +19,23 @@ using namespace highraven;
 namespace
 {
 
-Panel listOf(const QString &title, const QJsonObject &settings)
+mirante::Panel listOf(const QString &title, const QJsonObject &settings)
 {
-    Panel panel;
-    panel.id = newId();
+    mirante::Panel panel;
+    panel.id = mirante::newId();
     panel.type = "sessions";
     panel.title = title;
     panel.settings = settings;
     return panel;
 }
 
-Dashboard dashboardOf(const QString &name, const std::vector<Panel> &panels)
+mirante::Dashboard dashboardOf(const QString &name, const std::vector<mirante::Panel> &panels)
 {
-    Dashboard dashboard;
+    mirante::Dashboard dashboard;
     dashboard.name = name;
-    dashboard.layout.kind = LayoutNode::Kind::Split;
-    for (const Panel &panel : panels) {
-        LayoutNode cell;
+    dashboard.layout.kind = mirante::LayoutNode::Kind::Split;
+    for (const mirante::Panel &panel : panels) {
+        mirante::LayoutNode cell;
         cell.panel = panel;
         dashboard.layout.children.push_back(cell);
         dashboard.layout.sizes.push_back(1);
@@ -58,8 +58,8 @@ private slots:
     void init()
     {
         folder = std::make_unique<QTemporaryDir>();
-        store = std::make_unique<DashboardStore>(folder->filePath("dashboards"),
-                                                 sessionDashboardRules(), ensurePrivateFolder);
+        store = std::make_unique<mirante::DashboardStore>(
+            folder->filePath("dashboards"), sessionDashboardRules(), ensurePrivateFolder);
         store->load();
         layouts = std::make_unique<SessionLayouts>();
         QVERIFY(layouts->load(folder->filePath("layouts.json")).isEmpty());
@@ -105,10 +105,10 @@ private slots:
     // Another collector does not know the session that a panel is pinned to.
     void withoutThePins()
     {
-        Panel details = listOf({}, {{"pinned", "claude:1"}, {"timeline", false}});
+        mirante::Panel details = listOf({}, {{"pinned", "claude:1"}, {"timeline", false}});
         details.type = "details";
-        const Dashboard dashboard = dashboardOf("Main", {listOf({}, {}), details});
-        const Dashboard exported = listlayouts::toExport(dashboard, layouts->set());
+        const mirante::Dashboard dashboard = dashboardOf("Main", {listOf({}, {}), details});
+        const mirante::Dashboard exported = listlayouts::toExport(dashboard, layouts->set());
         QCOMPARE(exported.layout.children[1].panel->settings, (QJsonObject{{"timeline", false}}));
         QCOMPARE(dashboard.layout.children[1].panel->settings, details.settings);
     }
@@ -118,7 +118,7 @@ private slots:
     {
         QVERIFY(listlayouts::chosenIn(*store).isEmpty());
         store->add(dashboardOf("Main", {listOf({}, {{"layout", "calm"}}), listOf({}, {})}));
-        Panel other = listOf({}, {{"layout", "calm"}});
+        mirante::Panel other = listOf({}, {{"layout", "calm"}});
         other.type = "activity";
         store->add(dashboardOf("Other", {other, listOf({}, {{"layout", "gone"}})}));
         QStringList chosen = listlayouts::chosenIn(*store);
@@ -149,8 +149,8 @@ private slots:
         const QString file = folder->filePath("plain.json");
         QFile target(file);
         QVERIFY(target.open(QIODevice::WriteOnly));
-        target.write(
-            QJsonDocument(dashboardToJson(dashboardOf("Plain", {listOf({}, {})}))).toJson());
+        target.write(QJsonDocument(mirante::dashboardToJson(dashboardOf("Plain", {listOf({}, {})})))
+                         .toJson());
         target.close();
         QString error;
         const QString id = dashboardfiles::read(*store, layouts.get(), file, &error);
@@ -160,18 +160,19 @@ private slots:
     }
 
 private:
-    std::vector<Panel> listsOf(const QString &dashboard) const
+    std::vector<mirante::Panel> listsOf(const QString &dashboard) const
     {
-        std::vector<Panel> panels;
-        layout::forEachPanel(store->find(dashboard)->layout,
-                             [&panels](const Panel &panel) { panels.push_back(panel); });
+        std::vector<mirante::Panel> panels;
+        mirante::layout::forEachPanel(
+            store->find(dashboard)->layout,
+            [&panels](const mirante::Panel &panel) { panels.push_back(panel); });
         return panels;
     }
     // Of the layouts that its lists have.
     QStringList namesOf(const QString &dashboard) const
     {
         QStringList names;
-        for (const Panel &panel : listsOf(dashboard)) {
+        for (const mirante::Panel &panel : listsOf(dashboard)) {
             const SessionLayout *layout =
                 layouts->set().find(panel.settings.value("layout").toString());
             names << (layout ? layout->name : QString());
@@ -180,7 +181,7 @@ private:
     }
 
     std::unique_ptr<QTemporaryDir> folder;
-    std::unique_ptr<DashboardStore> store;
+    std::unique_ptr<mirante::DashboardStore> store;
     std::unique_ptr<SessionLayouts> layouts;
 };
 

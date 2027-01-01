@@ -1,7 +1,7 @@
 // The window "Session Layouts" with its commands, the dialog that changes one layout, and the
 // preview of both. Nothing here has a collector.
 #include "PanelTestHelpers.h"
-#include "look/AppStyle.h"
+#include "mirante/look/AppStyle.h"
 #include "support/Wait.h"
 #include "ui/data/SessionLayouts.h"
 #include "ui/data/SessionListModel.h"
@@ -34,7 +34,7 @@ class SessionLayoutsDialogTest : public QObject
     Q_OBJECT
 
 private slots:
-    void initTestCase() { QApplication::setStyle(new AppStyle); }
+    void initTestCase() { QApplication::setStyle(new mirante::AppStyle); }
     void cleanup()
     {
         dialog.reset();

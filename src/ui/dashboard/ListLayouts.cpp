@@ -1,6 +1,6 @@
 #include "ui/dashboard/ListLayouts.h"
 
-#include "dashboard/DashboardStore.h"
+#include "mirante/dashboard/DashboardStore.h"
 #include "ui/data/PanelSettings.h"
 
 #include <QHash>
@@ -13,18 +13,18 @@ namespace highraven::listlayouts
 namespace
 {
 
-QString layoutOf(const Panel &panel)
+QString layoutOf(const mirante::Panel &panel)
 {
     return panel.type == kSessionListType ? panel.settings.value(kLayoutKey).toString() : QString();
 }
 
 } // namespace
 
-Dashboard toExport(Dashboard dashboard, const SessionLayoutSet &layouts)
+mirante::Dashboard toExport(mirante::Dashboard dashboard, const SessionLayoutSet &layouts)
 {
     QJsonArray used;
     QSet<QString> seen;
-    layout::forEachPanel(dashboard.layout, [&](Panel &panel) {
+    mirante::layout::forEachPanel(dashboard.layout, [&](mirante::Panel &panel) {
         if (panel.type == kSessionDetailsType)
             panel.settings.remove(kPinnedKey);
         if (panel.type != kSessionListType)
@@ -40,7 +40,7 @@ Dashboard toExport(Dashboard dashboard, const SessionLayoutSet &layouts)
     return dashboard;
 }
 
-void adopt(Dashboard &dashboard, SessionLayoutSet &layouts)
+void adopt(mirante::Dashboard &dashboard, SessionLayoutSet &layouts)
 {
     QHash<QString, QString> here; // by the ID that they came with
     const QJsonArray all = dashboard.extra.take(kExportKey).toArray();
@@ -49,17 +49,17 @@ void adopt(Dashboard &dashboard, SessionLayoutSet &layouts)
         if (!here.contains(id))
             here.insert(id, layouts.take(one.toObject()));
     }
-    layout::forEachPanel(dashboard.layout, [&here](Panel &panel) {
+    mirante::layout::forEachPanel(dashboard.layout, [&here](mirante::Panel &panel) {
         if (const QString id = here.value(layoutOf(panel)); !id.isEmpty())
             panel.settings.insert(kLayoutKey, id);
     });
 }
 
-QStringList chosenIn(const DashboardStore &store)
+QStringList chosenIn(const mirante::DashboardStore &store)
 {
     QStringList chosen;
-    for (const Dashboard &dashboard : store.dashboards()) {
-        layout::forEachPanel(dashboard.layout, [&chosen](const Panel &panel) {
+    for (const mirante::Dashboard &dashboard : store.dashboards()) {
+        mirante::layout::forEachPanel(dashboard.layout, [&chosen](const mirante::Panel &panel) {
             if (panel.type == kSessionListType)
                 chosen << layoutOf(panel);
         });

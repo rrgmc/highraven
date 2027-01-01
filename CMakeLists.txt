@@ -31,6 +31,7 @@ include(HighRavenQt)
 include(HighRavenEcAppLog)
 include(HighRavenShared)
 include(HighRavenTargets)
+include(HighRavenDashboard) # with the options of HighRavenTargets
 include(HighRavenPrecompiled)
 
 enable_testing()

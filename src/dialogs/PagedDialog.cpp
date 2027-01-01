@@ -2,8 +2,8 @@
 
 #include "dialogs/DialogParts.h"
 #include "dialogs/SettingsPage.h"
-#include "look/Card.h"
-#include "look/Colors.h"
+#include "mirante/look/Card.h"
+#include "mirante/look/Colors.h"
 
 #include <QDialogButtonBox>
 #include <QHBoxLayout>
@@ -60,7 +60,7 @@ public:
         painter->save();
         painter->setRenderHint(QPainter::Antialiasing);
         if (isHeading(index)) {
-            ink = colors::mix(palette.color(QPalette::Active, QPalette::Window), ink, 0.6);
+            ink = mirante::colors::mix(palette.color(QPalette::Active, QPalette::Window), ink, 0.6);
         } else if (option.state.testFlag(QStyle::State_Selected)) {
             painter->setPen(Qt::NoPen);
             painter->setBrush(palette.color(QPalette::Active, QPalette::Highlight));
@@ -69,7 +69,7 @@ public:
         } else if (option.state.testFlag(QStyle::State_MouseOver)) {
             painter->setPen(Qt::NoPen);
             painter->setBrush(
-                colors::mix(palette.color(QPalette::Active, QPalette::Window), ink, 0.08));
+                mirante::colors::mix(palette.color(QPalette::Active, QPalette::Window), ink, 0.08));
             painter->drawRoundedRect(fill, 6, 6);
         }
         painter->setFont(fontOf(option, index));
@@ -148,7 +148,7 @@ PagedDialog::PagedDialog(QWidget *parent) : QDialog(parent)
     layout->setContentsMargins(0, 8, 0, 0);
     layout->setSpacing(0);
     layout->addLayout(both, 1);
-    layout->addWidget(new Hairline(this));
+    layout->addWidget(new mirante::Hairline(this));
     layout->addLayout(foot);
 }
 

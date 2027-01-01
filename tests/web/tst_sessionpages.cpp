@@ -2,7 +2,7 @@
 // web server in this process.
 #include "../ui/RealPanels.h"
 #include "../ui/UrlSink.h"
-#include "dashboard/DashboardTabBar.h"
+#include "mirante/dashboard/DashboardTabBar.h"
 #include "platform/core/PrivateFiles.h"
 #include "support/Wait.h"
 #include "ui/MainWindow.h"
@@ -151,7 +151,7 @@ private slots:
         QCOMPARE(window->current(), QString());
         auto *page = qobject_cast<SessionPage *>(tabs.page(u"claude:1"_s));
         QVERIFY(page && page->isVisible());
-        const auto *bar = window->findChild<DashboardTabBar *>();
+        const auto *bar = window->findChild<mirante::DashboardTabBar *>();
         QCOMPARE(bar->tabText(1), u"Checkout"_s); // until the page has one
         QTRY_COMPARE(bar->tabText(1), u"hello stranger"_s);
         QCOMPARE(page->findChild<QLabel *>(u"pageHost"_s)->text(), u"127.0.0.1"_s);

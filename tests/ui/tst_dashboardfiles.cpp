@@ -1,7 +1,7 @@
 // The import of a dashboard. What it does with the layouts of the session lists is in
 // tst_listlayouts.
-#include "../dashboard/FakePanels.h"
-#include "dashboard/DashboardStore.h"
+#include "FakePanels.h"
+#include "mirante/dashboard/DashboardStore.h"
 #include "platform/core/PrivateFiles.h"
 #include "ui/dashboard/DashboardFiles.h"
 
@@ -29,15 +29,16 @@ private slots:
                    "{\"type\":\"cell\",\"panel\":{\"id\":\"b\",\"type\":\"alpha\","
                    "\"settings\":{\"follows\":\"a\"}}}]}}");
         file.close();
-        DashboardStore store(folder.filePath("dashboards"), fakeRules(), ensurePrivateFolder);
+        mirante::DashboardStore store(folder.filePath("dashboards"), fakeRules(),
+                                      ensurePrivateFolder);
         QString error;
         const QString id = dashboardfiles::read(store, nullptr, file.fileName(), &error);
         QVERIFY2(!id.isEmpty(), qPrintable(error));
-        const Dashboard *found = store.find(id);
+        const mirante::Dashboard *found = store.find(id);
         QVERIFY(found);
         QCOMPARE(found->filter, (QJsonObject{{"is", 1}}));
-        const Panel &first = *found->layout.children[0].panel;
-        const Panel &second = *found->layout.children[1].panel;
+        const mirante::Panel &first = *found->layout.children[0].panel;
+        const mirante::Panel &second = *found->layout.children[1].panel;
         QCOMPARE(first.settings, (QJsonObject{{"is", 2}}));
         QVERIFY(first.id != QStringLiteral("a"));
         QCOMPARE(second.settings, (QJsonObject{{"follows", first.id}}));
