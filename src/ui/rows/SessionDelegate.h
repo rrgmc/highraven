@@ -84,7 +84,7 @@ private:
     // line, or as the first two where the title is on the second, so that no row is higher for it.
     // 0 when the look has none, or no session of the list has a project to show.
     int pictureSide(const RowStyle &style) const;
-    // Where the lines of a session start, after that.
+    // Where the lines of a session start, after that. In a narrow list only those that are beside it.
     int linesLeft(const SessionRow &row, const RowStyle &style) const;
     // Of the row of a session, with what the others ask for when all are to be as high.
     int sessionHeight(const SessionRow &row, const RowForm &form, const RowStyle &style) const;
@@ -125,18 +125,24 @@ private:
     // What is in columns at the right of a wide list's first line.
     struct HeadColumns;
     // By the line and the whole list, never by a row, so that every row has the same ones. The bar
-    // is as wide as the look has it, before the titles are looked at.
-    HeadColumns headColumns(const RowLine &line, bool hasProgress, const RowStyle &style) const;
+    // is as wide as the look has it, before the titles are looked at. `progressNumbers` is the room
+    // for those after it, 0 without a column of the progress.
+    HeadColumns headColumns(const RowLine &line, int progressNumbers, const RowStyle &style) const;
 
     // The column of the progress. Its bars are all as wide as each other. They get shorter before
     // a title is cut, and a row whose title has no room beside the shortest one has a ring in its
     // place, before its numbers. A title that is longer still is cut, so that no title changes how
     // high its row is.
+    //
+    // Each number has a place of its own in all rows, as long as no other part of a row loses
+    // anything for that but the length of its bar. Else the numbers of a row follow each other.
     struct ProgressColumn {
         QFont font;
         int viewWidth = 0;
-        int bar = 0;         // 0 without such a column
-        QSet<QString> rings; // the keys of the rows with a ring
+        int bar = 0;                               // 0 without such a column
+        QSet<QString> rings;                       // the keys of the rows with a ring
+        int numbers = 0;                           // the room for them
+        SessionParts::ProgressNumbers places = {}; // empty when they follow each other
     };
     const ProgressColumn &progressColumn(int viewWidth, const RowStyle &style) const;
     int statusWidth(const RowLine &line, const Session &session) const;
@@ -146,10 +152,16 @@ private:
     // How wide the bars of the progress are in all rows with a line for it, when the look has wide
     // ones: half of the line, or without the step all that the widest numbers leave, up to a limit.
     // As pillsStart(), it only gets narrower while the list keeps its layout. 0 for the usual bars.
-    int progressBarWidth(int room, const RowStyle &style) const;
-    // What the widest numbers of the progress need, of all rows. In the column 0 when no row has
-    // any, as there is no column then.
-    int widestNumbers(bool isInColumn, const RowStyle &style) const;
+    int progressBarWidth(int room, int numbers) const;
+    // What the numbers of the progress need, of all rows. In the column 0 when no row has any, as
+    // there is no column then.
+    struct WidestNumbers {
+        QFont font;
+        int together = 0;                          // of the row that needs most
+        SessionParts::ProgressNumbers places = {}; // with the widest of each
+        bool isMeasured = false;                   // since the rows changed
+    };
+    const WidestNumbers &widestNumbers(bool isInColumn, const RowStyle &style) const;
 
     const SessionRowModel &m_model;
     const SessionContext &m_context;
@@ -162,7 +174,7 @@ private:
         bool isMeasured = false; // since the rows changed
     };
     mutable PillsStart m_pillsStart[2]; // wide and narrow, until the look changes
-    mutable PillsStart m_numbers[2];    // of the progress, on its line and in its column, as long
+    mutable WidestNumbers m_numbers[2]; // on the line of the progress and in its column, as long
     mutable std::optional<ProgressColumn> m_progressColumn; // as long as m_equalHeight
 
     // Of a session, so that its repositories are not put in order for each drawing.

@@ -241,8 +241,8 @@ class SessionRowTest {
                 .flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }
                 .flatMap { text -> text.spanStyles.map { text.text.substring(it.start, it.end) } }
         }
-        assertEquals(listOf("~65%", "~30 min left"), marked(sample("claude:links")))
-        assertEquals(listOf("~65%", "∞ + 30 min left"), marked(waits))
+        assertEquals(listOf("~65%", "~30 min"), marked(sample("claude:links")))
+        assertEquals(listOf("~65%", "∞ + 30 min"), marked(waits))
         assertEquals(emptyList<String>(), marked(sample("claude:tests").copy(compactedAt = SampleBoard.now)))
         // Its own figure beside its list, but not one that was counted.
         val both = sample("claude:tests").copy(progress = Progress(percent = 70, isGuess = true), progressAt = sample("claude:links").progressAt)
@@ -251,7 +251,7 @@ class SessionRowTest {
         // After a compaction the pieces tell no percentage, and the rest is the report's.
         val lost = both.copy(progress = Progress(percent = 70, etaSeconds = 2400, now = "The indexes"), compactedAt = SampleBoard.now)
         has(said(lost, withAccounts(SessionLook())), "70%", "1/3 · ~30 min left · The indexes · 10 min")
-        assertEquals(listOf("70%", "~30 min left"), marked(lost))
+        assertEquals(listOf("70%", "~30 min"), marked(lost))
         // Without a time of its own, the checks that run say the least that it takes.
         val links = sample("claude:links")
         val pull = PullStatus(state = "open", checks = Checks(running = 1, etaSeconds = 1700))
@@ -378,7 +378,7 @@ class SessionRowTest {
             assertEquals("$progress", bar.left, words.left, 0f)
             assertTrue("$progress: one line", words.height < 1.5f * bar.height)
             assertTrue("$progress: the percentage is beside the bar", boundsOf("10%").let { it.left > bar.right && it.top < bar.bottom })
-            assertTrue("$progress: $bar", bar.width > 2 * usual.width)
+            assertEquals("$progress: as wide as the others", usual.width, bar.width, 0f)
             // The text beside the bar had two lines too.
             if (progress == SessionLook.Progress.Line) assertEquals(short, long, 1f)
         }
@@ -389,6 +389,33 @@ class SessionRowTest {
     fun withTheUsualTextTheNumbersAreBesideTheBar() {
         show(promotion(etaSeconds = 11 * 3600 + 58 * 60), ListLook())
         assertTrue(boundsOf("2/7").left > barBounds().right)
+    }
+
+    /** The picture of the project is only in the line of the title. Only TalkBack says "left". */
+    @Test
+    @Config(qualifiers = "w360dp-h780dp")
+    fun theNumbersOfACompactRowFitBesideTheBar() {
+        val look = SessionLook(
+            status = Mark.Symbol,
+            title = SessionLook.Title.Beside,
+            projectPlace = SessionLook.ProjectPlace.Picture,
+            progress = SessionLook.Progress.Numbers,
+        )
+        val session = sample("claude:links").copy(
+            progress = Progress(percent = 97, isGuess = true, done = 1, total = 5, etaSeconds = 46 * 60),
+            progressAt = SampleBoard.now,
+        )
+        show(session, ListLook(look.copy(projectPlace = SessionLook.ProjectPlace.Pills)))
+        val (bar, title) = barBounds() to title(session).fetchSemanticsNode().boundsInRoot
+        show(session, ListLook(look.copy(title = SessionLook.Title.Below)))
+        assertEquals(bar.left, barBounds().left)
+        show(session, ListLook(look))
+        assertEquals(bar, barBounds())
+        assertTrue(title(session).fetchSemanticsNode().boundsInRoot.left > title.left)
+        val words = boundsOf("1/5 · ~46 min")
+        assertTrue("$words ${barBounds()}", words.left > barBounds().right && words.top < barBounds().bottom)
+        compose.onNode(hasText("min left", substring = true), useUnmergedTree = true).assertDoesNotExist()
+        has(said(session, ListLook(look)), "1/5 · ~46 min left")
     }
 
     /** With the largest text the time left can be wider than the row, and is still all there. */
@@ -497,6 +524,27 @@ class SessionRowTest {
         val asks = stopped.copy(state = SessionState.NeedsInput, needs = Needs(message = "Which one?"))
         has(said(asks, numbers), "Which one?", "Tasks: 1 of 2 done")
         assertEquals(0, bars())
+    }
+
+    /** The list changed after the report, so both count. The badge shows only what the line does not say. */
+    @Test
+    fun aCountThatItsLineHasIsNotInABadgeToo() {
+        fun reported(done: Int) = sample("claude:colors").copy(
+            tasksAt = SampleBoard.now,
+            progress = Progress(percent = 97, isGuess = true, done = done, total = 2),
+            progressAt = SampleBoard.now.minusSeconds(600),
+        )
+        for (progress in listOf(SessionLook.Progress.Line, SessionLook.Progress.Numbers)) {
+            val look = ListLook(SessionLook(progress = progress))
+            val same = said(reported(1), look)
+            has(same, "~97%", "1/2")
+            hasNot(same, "Tasks:")
+            has(said(reported(0), look), "0/2", "Tasks: 1 of 2 done")
+            // What it asks has the place of the line.
+            has(said(reported(1).copy(state = SessionState.NeedsInput, needs = Needs(message = "Which one?")), look), "Tasks: 1 of 2 done")
+        }
+        // There is no line.
+        has(said(reported(1), ListLook(SessionLook(progress = SessionLook.Progress.Count))), "Tasks: 1 of 2 done")
     }
 
     @Test
@@ -616,7 +664,7 @@ class SessionRowTest {
         fun left(of: Session, look: SessionLook): Float = show(of, withAccounts(look)).let { title(of).fetchSemanticsNode().boundsInRoot.left }
         for (look in listOf(SessionLook(), hidesAll, besideTitle)) {
             val with = look.copy(projectPlace = picture)
-            assertTrue(left(plain, with) >= left(plain, look) + 30)
+            assertTrue(left(plain, with) >= left(plain, look) + 28)
             assertEquals(left(plain, with), left(plain.copy(project = ""), with))
             assertEquals(height(plain, look), height(plain, with))
             val text = said(plain, withAccounts(with))

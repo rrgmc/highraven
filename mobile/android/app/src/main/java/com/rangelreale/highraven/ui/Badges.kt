@@ -47,6 +47,7 @@ import com.rangelreale.highraven.meaning.Texts
 import com.rangelreale.highraven.meaning.WorkKind
 import com.rangelreale.highraven.meaning.WorkReason
 import com.rangelreale.highraven.meaning.completed
+import com.rangelreale.highraven.meaning.hasCountOf
 import com.rangelreale.highraven.meaning.hasFailingChecks
 import com.rangelreale.highraven.meaning.hasUnfinishedTasks
 import com.rangelreale.highraven.meaning.isLeftOut
@@ -179,8 +180,8 @@ internal fun CountBadge(session: Session, look: SessionLook, now: Instant) {
     val progress = look.progress
     if (progress == SessionLook.Progress.Hidden) return
     if (session.hasUnfinishedTasks(now)) {
-        // Its line has a bar with the same count.
-        if (session.hasRoomForProgress(now) && session.lineOfProgress(look, now)?.isStopped == true) return
+        // Its line has the same count, in a gray bar or from a report that is older than the list.
+        if (session.hasRoomForProgress(now) && session.lineOfProgress(look, now)?.hasCountOf(session.tasks) == true) return
         val done = session.tasks.completed
         return Badge("$done/${session.tasks.size}", Tone.Neutral, spoken = stringResource(R.string.tasks_title, done, session.tasks.size))
     }

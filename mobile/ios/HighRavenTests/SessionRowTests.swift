@@ -142,7 +142,7 @@ extension WindowTests {
             var links = try session("claude:links")
             links.progress?.after = "!123 merges"
             let shown = try #require(links.shownProgress(now: moment.now))
-            #expect(shown.numbers == "~65% 13/20 · ∞ + 40 min left", "\(shown.numbers)")
+            #expect(shown.numbers == "~65% 13/20 · ∞ + 40 min", "\(shown.numbers)")
             #expect(!shown.spoken(moment, hasStep: false).contains("!123") && shown.spoken(moment).contains("!123"))
             // One that has only a text has no line.
             links.progress = SessionProgress(json: ["now": .text("The pages about maps")])
@@ -210,8 +210,8 @@ extension WindowTests {
                 #expect(try barEnd(row(long, look)) == 96, "with the usual text")
                 let usual = try barEnd(large(short, look), from: 46)
                 #expect(usual < 110, "\(progress): \(usual)")
-                let wide = try barEnd(large(long, look), from: 46)
-                #expect(wide > 250, "\(progress): \(wide)")
+                let over = try barEnd(large(long, look), from: 46)
+                #expect(over == usual, "\(progress): as wide as the others, \(over)")
             }
             // The text beside the bar had two lines too.
             let heights = [try height(large(short, list(.line))), try height(large(long, list(.line)))]
@@ -330,6 +330,28 @@ extension WindowTests {
             stopped.needs = Needs(json: ["message": .text("Which one?")])
             let asks = try await said(stopped, listLook { $0.progress = .numbers })
             #expect(asks.contains("Which one?") && asks.contains("Tasks: 1 of 2 done"), "\(asks)")
+        }
+
+        /// The list changed after the report, so both count. The badge shows only what the line does not say.
+        @Test func aCountThatItsLineHasIsNotInABadgeToo() async throws {
+            func reported(_ done: Int) throws -> Session {
+                var session = try session("claude:colors")
+                session.tasksAt = moment.now
+                session.progress = SessionProgress(
+                    json: ["percent": .integer(97), "guess": .bool(true), "done": .integer(done), "total": .integer(2)])
+                session.progressAt = moment.now.adding(seconds: -600)
+                return session
+            }
+            for progress in [SessionLook.Progress.line, .numbers] {
+                let look = listLook { $0.progress = progress }
+                let same = try await said(reported(1), look)
+                #expect(same.contains("97%") && !same.contains("Tasks:"), "\(same)")
+                let other = try await said(reported(0), look)
+                #expect(other.contains("97%") && other.contains("Tasks: 1 of 2 done"), "\(other)")
+            }
+            // There is no line.
+            let count = try await said(reported(1), listLook { $0.progress = .count })
+            #expect(count.contains("Tasks: 1 of 2 done"), "\(count)")
         }
 
         @Test func theSummaryTheContextAndTheAgeCanGo() async throws {
@@ -491,6 +513,20 @@ extension WindowTests {
                 grouped.group = [.project]
                 #expect(try picture(plain(), with) == picture(plain(), grouped))
             }
+        }
+
+        /// The picture is only beside the status and the title, and the others have the whole width.
+        @Test func theLinesBelowTheTitleBeginUnderThePicture() throws {
+            let links = try session("claude:links")
+            func end(_ isBeside: Bool, _ place: SessionLook.ProjectPlace) throws -> Double {
+                let list = listLook {
+                    hidingAll(&$0)
+                    ($0.progress, $0.projectPlace) = (.numbers, place)
+                    if isBeside { ($0.status, $0.title) = (.symbol, .beside) }
+                }
+                return try barEnd(row(links, list))
+            }
+            for isBeside in [true, false] { #expect(try end(isBeside, .picture) == end(isBeside, .pills)) }
         }
 
         /// Between the title and its badge. The row is no higher once it is seen.

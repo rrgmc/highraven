@@ -143,6 +143,11 @@ public struct ShownProgress: Hashable, Sendable {
     /// Its own figure says more than its steps do, so it has a bar over theirs. One that was counted does not,
     /// unless the steps may be out of date.
     public var hasOwnShare: Bool { !steps.isEmpty && percent != nil && (isGuess || (isOld && source == .both)) }
+
+    /// Whether its count is that of this list, so that a badge with "2/4" would only say it again.
+    public func hasCount(of tasks: [SessionTask]) -> Bool {
+        total > 0 && total == tasks.count && done == tasks.completed
+    }
 }
 
 extension ShownProgress {

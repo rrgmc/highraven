@@ -98,7 +98,7 @@ import Testing
         #expect(own.text(moment) == "~70% 1/3 Share the database · 5 min")
         #expect(own.spoken(moment) == "Progress: about 70%, 1 of 3 done, Share the database, for 5 min")
         let report = try #require(try session("claude:links").shownProgress(now: moment.now))
-        #expect(report.text(moment) == "~65% 13/20 · ~30 min left · The pages about maps · 10 min")
+        #expect(report.text(moment) == "~65% 13/20 · ~30 min · The pages about maps · 10 min")
         #expect(
             report.spoken(moment)
                 == "Progress: about 65%, 13 of 20 done, about 30 min left, The pages about maps, reported 10 min ago")
@@ -117,10 +117,10 @@ import Testing
             return [parts.share.map { String($0.characters) }, String(parts.rest.characters)]
         }
         var report = try #require(try session("claude:links").shownProgress(now: moment.now))
-        #expect(parts(report) == ["~65%", "13/20 · ~30 min left · The pages about maps · 10 min"])
-        #expect(parts(report, hasStep: false) == ["~65%", "13/20 · ~30 min left"])
+        #expect(parts(report) == ["~65%", "13/20 · ~30 min · The pages about maps · 10 min"])
+        #expect(parts(report, hasStep: false) == ["~65%", "13/20 · ~30 min"])
         report.total = 0
-        #expect(parts(report, hasStep: false) == ["~65%", "~30 min left"])
+        #expect(parts(report, hasStep: false) == ["~65%", "~30 min"])
         let list = try #require(try session("claude:tests").shownProgress(now: moment.now))
         #expect(parts(list) == [nil, "1/3 Share the database · 5 min"])
     }
@@ -133,7 +133,7 @@ import Testing
             return text.runs.filter { $0.font != nil }.map { String(text[$0.range].characters) }
         }
         var report = try #require(try session("claude:links").shownProgress(now: moment.now))
-        #expect(marked(report) == ["~65%", "~30 min left"])
+        #expect(marked(report) == ["~65%", "~30 min"])
         report.isOld = true
         #expect(marked(report) == [])
         #expect(marked(try #require(try session("claude:tests").shownProgress(now: moment.now))) == [])
@@ -237,7 +237,7 @@ import Testing
         waiting.progress?.etaSeconds = 1800
         waiting.progress?.after = "!123 merges"
         let waits = try #require(waiting.shownProgress(now: moment.now))
-        #expect(waits.text(moment).contains("∞ + 30 min left after !123 merges · "))
+        #expect(waits.text(moment).contains("∞ + 30 min after !123 merges · "))
         #expect(waits.spoken(moment).contains("about 30 min left after !123 merges, "))
         #expect(waits.waitText == "The time left starts after !123 merges.")
         #expect(progress.numbers(left: waits).map(\.text) == ["~65%", "∞ + 30 min left"])

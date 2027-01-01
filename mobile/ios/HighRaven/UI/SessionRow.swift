@@ -120,25 +120,16 @@ struct SessionRow: View {
 
     var body: some View {
         let _ = drawn("row")
-        Group {
-            if let project = list.picture(of: session) {
-                HStack(alignment: .top, spacing: 10) {
-                    ProjectPicture(
-                        project: project, side: list.look.isTitleBeside ? min(small, 30) : min(large, 54),
-                        // The pill says it too.
-                        isSpoken: !list.pills(of: session).contains { $0.level == .project }
-                    )
-                    // Text of some sizes is a little lower than the picture, which must not make the row higher.
-                    .frame(height: 0, alignment: .top)
-                    lines
-                }
-            } else {
-                lines
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, list.rows.spacing.padding)
-        .overlay(alignment: .leading) { edge?.frame(width: 4) }
+        lines
+            .padding(.horizontal, 16)
+            .padding(.vertical, list.rows.spacing.padding)
+            .overlay(alignment: .leading) { edge?.frame(width: 4) }
+    }
+
+    private func picture(of project: String, side: Double) -> some View {
+        // The pill says it too.
+        ProjectPicture(
+            project: project, side: side, isSpoken: !list.pills(of: session).contains { $0.level == .project })
     }
 
     private var lines: some View {
@@ -146,6 +137,14 @@ struct SessionRow: View {
         return RowLines {
             if look.isTitleBeside {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    // Only here, so that the other lines have the whole width.
+                    if let project = list.picture(of: session) {
+                        let side = min(small, 30)
+                        picture(of: project, side: side)
+                            .frame(height: 0)
+                            // At the middle of the small letters, and no row is higher for it.
+                            .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + side * 5 / 18 }
+                    }
                     StatusBadge(session: session, look: look)
                         // At the middle of the small letters.
                         .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
@@ -161,17 +160,18 @@ struct SessionRow: View {
                 VStack(alignment: .leading, spacing: 4) { Doing(session: session, list: list, moment: moment) }
                     .layoutValue(key: RowLines.Part.self, value: .text)
             } else {
+                if let project = list.picture(of: session) {
+                    picture(of: project, side: min(large, 54)).layoutValue(key: RowLines.Part.self, value: .picture)
+                }
                 Flow {
                     StatusBadge(session: session, look: look)
                     marks
                 }
                 .layoutValue(key: RowLines.Part.self, value: .badges)
                 age.layoutValue(key: RowLines.Part.self, value: .age)
-                VStack(alignment: .leading, spacing: 4) {
-                    title
-                    Doing(session: session, list: list, moment: moment)
-                }
-                .layoutValue(key: RowLines.Part.self, value: .text)
+                title.layoutValue(key: RowLines.Part.self, value: .title)
+                VStack(alignment: .leading, spacing: 4) { Doing(session: session, list: list, moment: moment) }
+                    .layoutValue(key: RowLines.Part.self, value: .text)
                 Flow { PlaceParts(session: session, list: list) }
                     .layoutValue(key: RowLines.Part.self, value: .place)
             }
@@ -473,13 +473,14 @@ private struct ProgressLine: View {
         }
     }
 
-    /// One line of text, so that the row is no higher than with two beside the bar.
+    /// One line of text, so that the row is no higher than with two beside the bar, which is as wide as in the other
+    /// rows.
     private var below: some View {
         let parts = progress.markedParts(moment, hasStep: hasStep)
         let isWide = list.look.wideBars
         return VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: parts.share == nil && !isWide ? 0 : Self.gap) {
-                bar.frame(minWidth: Self.usual, maxWidth: .infinity)
+            HStack(alignment: .firstTextBaseline, spacing: Self.gap) {
+                bar.frame(minWidth: Self.usual, maxWidth: isWide ? .infinity : Self.usual)
                 // Without a percentage it only makes the line as high as the others.
                 Text(parts.share ?? AttributedString("\u{200B}"))
                     .font(.subheadline)
@@ -487,7 +488,6 @@ private struct ProgressLine: View {
                     .lineLimit(1)
                     // All wide bars of a list have half of the line.
                     .frame(maxWidth: isWide ? .infinity : nil, alignment: .leading)
-                    .layoutPriority(isWide ? 0 : 1)
                     .accessibilityHidden(true)
             }
             words(parts.rest, lines: 1)

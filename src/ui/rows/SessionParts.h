@@ -164,6 +164,17 @@ public:
     // is a guess. A bar with a piece for each step is under a whole one for such a guess, and
     // has no percentage that was counted: the pieces tell it.
     static constexpr int kRing = 12;
+    static constexpr int kLeastBar = 56; // and the usual one
+    // How wide the percentage, the count and the time left are, 0 for one that is not there. Of
+    // several rows each is that of the widest, so that they line up.
+    struct ProgressNumbers {
+        int percent = 0;
+        int count = 0;
+        int left = 0;
+
+        int width() const; // of all, with the gaps between them
+        void widenTo(const ProgressNumbers &other);
+    };
     struct ProgressLook {
         bool isBusy = false;   // a light band glides along the bar
         bool showsStep = true; // else only the bar and the numbers, and the tooltip has the rest
@@ -173,11 +184,14 @@ public:
         bool isColumn = false;
         bool isRing = false;  // in the column: a ring of kRing in place of the bar
         QString toolTip = {}; // in place of its own
+        // The place of each number, also of one that this row does not have. Without them the
+        // numbers follow each other.
+        ProgressNumbers numbers = {};
     };
     // Whether the line has more than a step to say.
     static bool hasProgressNumbers(const ShownProgress &shown);
     // What the numbers take, without the step.
-    static int progressNumbersWidth(const RowStyle &style, const ShownProgress &shown);
+    static ProgressNumbers progressNumbers(const RowStyle &style, const ShownProgress &shown);
     // "~45 min", ">28 min" when more work may follow, or "∞ + 45 min" when it begins after a wait
     // that nobody knows the end of. Empty when it is not known.
     static QString timeLeft(const ShownProgress &shown);
@@ -189,9 +203,10 @@ public:
     // long.
     static void addProgressStep(RowLine &line, const Session &session, const ShownProgress &shown,
                                 Time now);
-    // The percentage, the count and the time left, each only when it is known.
+    // The percentage, the count and the time left, each only when it is known. With `places` each
+    // starts where it does in the other rows.
     static void addProgressNumbers(RowLine &line, const ShownProgress &shown, bool showsWait,
-                                   const QString &toolTip);
+                                   const QString &toolTip, const ProgressNumbers &places);
     // "after !123 merges", when the time left waits for that.
     static void addLeftAfter(RowLine &line, const ShownProgress &shown, const QString &toolTip);
     // The step, and for how long it goes on or how old its report is.

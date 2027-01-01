@@ -125,9 +125,10 @@ struct CountBadge: View {
     let moment: Moment
 
     private var progress: SessionLook.Progress { look.progress }
-    /// Its line then has a bar with the same count.
+    /// Its line then has the same count, in a gray bar or from a report that is older than the list.
     private var isOnItsLine: Bool {
-        session.hasRoomForProgress(moment) && look.progressLine(of: session, now: moment.now)?.isStopped == true
+        session.hasRoomForProgress(moment)
+            && look.progressLine(of: session, now: moment.now)?.hasCount(of: session.tasks) == true
     }
 
     var body: some View {

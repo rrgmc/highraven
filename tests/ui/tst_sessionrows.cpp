@@ -1392,6 +1392,25 @@ private slots:
         shown = texts(); // it stopped on the way
         QVERIFY(shown.contains("1/3") && !shown.contains("Build"));
         QVERIFY(shown.contains("Something was done."));
+
+        // A list that changed after the report counts too, but one count shows only once.
+        const Time tasksAt = std::exchange(session.tasksAt, live->now());
+        session.progress = Progress{.percent = 97, .isGuess = true, .done = 1, .total = 3};
+        session.progressAt = live->now() - std::chrono::minutes(10);
+        for (const auto shownAs : {SessionLook::Progress::Line, SessionLook::Progress::Numbers}) {
+            useLook(live->data(), {.progress = shownAs});
+            session.progress->done = 1;
+            shown = texts();
+            QVERIFY2(shown.contains("~97%") && shown.count("1/3") == 1,
+                     qPrintable(shown.join(" | ")));
+        }
+        useLook(live->data(), {});
+        session.progress->done = 2;
+        shown = texts();
+        QVERIFY2(shown.count("1/3") == 1 && shown.count("2/3") == 1, qPrintable(shown.join(" | ")));
+        session.progress.reset();
+        session.tasksAt = tasksAt;
+
         for (Task &task : session.tasks)
             task.status = Status::Completed;
         QVERIFY(!texts().contains("3/3"));
@@ -2238,6 +2257,99 @@ private slots:
             QVERIFY(widthOf(session.title) > cutTo);
             session.tasks = tasks;
         }
+    }
+
+    // The percentage, the count and the time left are each at one place in all rows, also where a
+    // row lacks one of them, until a title needs the room.
+    void numbersOfTheProgressLineUp()
+    {
+        using Status = Task::Status;
+        start();
+        Session session = live->data().find(two->key())->session;
+        session.state = SessionState::Working;
+        session.lastPromptAt = live->now() - std::chrono::hours(1);
+        session.tasks = {{"Look", Status::Completed, {}}, {"Build", Status::InProgress, {}}};
+        session.tasksAt = live->now();
+        session.progress.emplace().percent = 97;
+        session.progress->isGuess = true;
+        session.progress->etaSeconds = 52 * 60;
+        session.progressAt = live->now();
+        Session other = live->data().find(one->key())->session;
+        other.state = SessionState::Working;
+        other.needs.reset();
+        other.lastPromptAt = session.lastPromptAt;
+        other.tasks = {{"Look", Status::InProgress, {}},
+                       {"Build", Status::Pending, {}},
+                       {"Try", Status::Pending, {}}};
+        other.tasksAt = live->now();
+        // Longer than that of the other row, so that the places need more room than the numbers of
+        // either row, also with a font whose digits are all as wide.
+        other.progress.emplace().etaSeconds = 85 * 60;
+        other.progressAt = live->now();
+        const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
+        const RowStyle &style = delegate->styleOf(*list());
+        int width = 1200;
+        const auto drawn = [&](const QString &title) {
+            live->data().put(session);
+            live->data().put(other);
+            QCoreApplication::processEvents();
+            return delegate->arrange(indexOf(list(), title), width, width, style);
+        };
+        const auto place = [&](const QString &title, const QString &text) {
+            for (const RowPart &part : drawn(title).parts) {
+                if (part.text == text)
+                    return part.rect;
+            }
+            return QRect();
+        };
+        const auto hasRing = [&](const QString &title) {
+            return std::ranges::any_of(drawn(title).parts, [](const RowPart &part) {
+                return part.kind == RowPart::Kind::Ring;
+            });
+        };
+        const auto areApart = [&] {
+            return place("First", "0/3").left() == place(session.title, "1/2").left() &&
+                   place("First", "~1 h 25 min").left() == place(session.title, "~52 min").left();
+        };
+        useLook(live->data(), {.title = SessionLook::Title::Beside,
+                               .progress = SessionLook::Progress::Numbers,
+                               .progressWithoutText = true,
+                               .branches = SessionLook::Branches::Hidden,
+                               .context = SessionLook::Context::Hidden,
+                               .summary = false});
+
+        QVERIFY(place("Second", "~97%").isValid() && place("First", "0/3").isValid());
+        QVERIFY(place("First", "~1 h 25 min").isValid());
+        QVERIFY(areApart());
+        QVERIFY(place("First", "0/3").left() > place("Second", "~97%").right());
+        const int height = drawn("First").height;
+
+        // They give up their places before a row has a ring for its bar or a cut title.
+        while (areApart()) {
+            QVERIFY(!hasRing(session.title));
+            QCOMPARE(place(session.title, session.title).width(),
+                     style.width(session.title, Look::Bold));
+            session.title += u'x';
+            QVERIFY(session.title.size() < 300);
+        }
+        QVERIFY(!hasRing(session.title));
+        QCOMPARE(drawn(session.title).height, height);
+        QCOMPARE(drawn("First").height, height);
+        QVERIFY(place("First", "0/3").isValid() && place("First", "~1 h 25 min").isValid());
+
+        // The same on a line of their own, until the list is too narrow.
+        session.title = "Second";
+        width = 500;
+        QVERIFY(place("First", "0/3").top() > style.lineHeight());
+        QVERIFY(areApart());
+        const int narrow = drawn("First").height;
+        while (areApart()) {
+            QVERIFY(place("Second", "~52 min").right() < width);
+            --width;
+            QVERIFY(width > 100);
+        }
+        QVERIFY(place("Second", "~52 min").isValid() && place("First", "~1 h 25 min").isValid());
+        QCOMPARE(drawn("First").height, narrow);
     }
 
     // A list can leave out the repositories and branches, so that a session can be one line.
