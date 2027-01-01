@@ -1,0 +1,2 @@
+- In the lists of the Android and iOS apps, the time left is as short as on the desktop: "~34 min" in place of "~34 min left". It so fits beside the progress bar more often.
+- With the project as a picture at the left, the lines below the picture now begin under it, at the left edge, on the phones and in a narrow list of the desktop. They have more room there.

@@ -654,20 +654,25 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
         RowLine picture(drawing, style, rowLeft(row), rowLeft(row) + side, top, side);
         FieldPills::addPicture(picture, *row.projectAtTitle, m_context.looks(), side);
     }
-    const auto next = [&](const SessionLine &line) {
-        const int height = sessionlines::heightOf(line, style);
-        RowLine place(drawing, style, left, width - kRight, top, height);
+    // A narrow list has no room to spare: there the lines below the picture start under it.
+    const size_t besidePicture = !form.isNarrow                    ? lines.size()
+                                 : m_model.look().isTitleBelow() ? 2
+                                                                 : 1;
+    const auto next = [&](size_t i) {
+        const int height = sessionlines::heightOf(lines[i], style);
+        RowLine place(drawing, style, i < besidePicture ? left : rowLeft(row), width - kRight, top,
+                      height);
         top += height;
         return place;
     };
     // The first two can share what they show, so they are arranged together.
     const bool hasSecond = lines.size() > 1 && (lines[1].kind == SessionLine::Kind::Title ||
                                                 lines[1].kind == SessionLine::Kind::Details);
-    const RowLine first = next(lines[0]);
-    arrangeHead(first, hasSecond ? std::optional(next(lines[1])) : std::nullopt, lines[0].kind, row,
+    const RowLine first = next(0);
+    arrangeHead(first, hasSecond ? std::optional(next(1)) : std::nullopt, lines[0].kind, row,
                 width, viewWidth, form, style);
     for (size_t i = hasSecond ? 2 : 1; i < lines.size(); ++i)
-        arrangeLine(next(lines[i]), lines[i], row, style);
+        arrangeLine(next(i), lines[i], row, style);
     if (!m_context.isLive())
         SessionParts::stopChecks(drawing);
 }

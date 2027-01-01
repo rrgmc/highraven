@@ -88,8 +88,11 @@ struct SummaryLine: Layout {
 struct RowLines: Layout {
     enum Part: LayoutValueKey {
         case whole
+        /// Before the badges and the title, and as high as them: no row is higher for it.
+        case picture
         case badges
         case age
+        case title
         case text
         case place
         case rest
@@ -130,13 +133,15 @@ struct RowLines: Layout {
             if let view = view(part) { parts.append(Placed(view: view, at: CGPoint(x: x, y: y), size: size)) }
         }
         /// One that says nothing has no height, and leaves no gap.
-        func putBelow(_ first: Double, _ lines: [Part]) -> (parts: [Placed], height: Double) {
+        func putBelow(
+            _ first: Double, _ lines: [Part], under picture: Double = 0
+        ) -> (parts: [Placed], height: Double) {
             var y = first
             for part in lines {
                 let size = size(view(part), in: width)
-                let gap = size.height > 0 ? Self.between : 0
-                put(part, x: 0, y: y + gap, size)
-                y += gap + size.height
+                if size.height > 0 { y = max(y, picture) + Self.between }
+                put(part, x: 0, y: y, size)
+                y += size.height
             }
             return (parts, y)
         }
@@ -146,18 +151,27 @@ struct RowLines: Layout {
             return putBelow(first.height, [.badges, .text, .rest])
         }
 
+        let picture = size(view(.picture), in: nil)
+        let inset = picture.width > 0 ? picture.width + 10 : 0
+        let head = max(0, width - inset)
+        put(.picture, x: 0, y: 0, picture)
         let age = size(view(.age), in: nil)
         let forAge = age.width > 0 ? age.width + Self.gap : 0
         let place = size(view(.place), in: nil)
         let wanted = size(view(.badges), in: nil).width
-        let isBeside = place.width > 0 && wanted + Self.gap + place.width + forAge <= width
-        let badges = size(view(.badges), in: max(0, width - forAge - (isBeside ? place.width + Self.gap : 0)))
+        let isBeside = place.width > 0 && wanted + Self.gap + place.width + forAge <= head
+        let badges = size(view(.badges), in: max(0, head - forAge - (isBeside ? place.width + Self.gap : 0)))
         let first = max(badges.height, age.height, isBeside ? place.height : 0)
 
         func putFirst(_ part: Part, x: Double, _ size: CGSize) { put(part, x: x, y: (first - size.height) / 2, size) }
-        putFirst(.badges, x: 0, badges)
+        putFirst(.badges, x: inset, badges)
         putFirst(.age, x: width - age.width, age)
         if isBeside { putFirst(.place, x: width - forAge - place.width, place) }
-        return putBelow(first, isBeside ? [.text, .rest] : [.text, .place, .rest])
+        let title = size(view(.title), in: head)
+        put(.title, x: inset, y: first + Self.between, title)
+        // The others begin under the picture, and have the whole width.
+        return putBelow(
+            first + Self.between + title.height, isBeside ? [.text, .rest] : [.text, .place, .rest],
+            under: picture.height)
     }
 }

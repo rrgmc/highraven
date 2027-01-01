@@ -142,7 +142,7 @@ extension WindowTests {
             var links = try session("claude:links")
             links.progress?.after = "!123 merges"
             let shown = try #require(links.shownProgress(now: moment.now))
-            #expect(shown.numbers == "~65% 13/20 · ∞ + 40 min left", "\(shown.numbers)")
+            #expect(shown.numbers == "~65% 13/20 · ∞ + 40 min", "\(shown.numbers)")
             #expect(!shown.spoken(moment, hasStep: false).contains("!123") && shown.spoken(moment).contains("!123"))
             // One that has only a text has no line.
             links.progress = SessionProgress(json: ["now": .text("The pages about maps")])
@@ -513,6 +513,20 @@ extension WindowTests {
                 grouped.group = [.project]
                 #expect(try picture(plain(), with) == picture(plain(), grouped))
             }
+        }
+
+        /// The picture is only beside the status and the title, and the others have the whole width.
+        @Test func theLinesBelowTheTitleBeginUnderThePicture() throws {
+            let links = try session("claude:links")
+            func end(_ isBeside: Bool, _ place: SessionLook.ProjectPlace) throws -> Double {
+                let list = listLook {
+                    hidingAll(&$0)
+                    ($0.progress, $0.projectPlace) = (.numbers, place)
+                    if isBeside { ($0.status, $0.title) = (.symbol, .beside) }
+                }
+                return try barEnd(row(links, list))
+            }
+            for isBeside in [true, false] { #expect(try end(isBeside, .picture) == end(isBeside, .pills)) }
         }
 
         /// Between the title and its badge. The row is no higher once it is seen.
