@@ -90,6 +90,7 @@
                   "review": "approved",
                   "mergeable": "mergeable",
                   "merge_queue": 2,
+                  "merge_queue_seconds": 480,
                   "unpushed": true,
                   "checks": {
                     "state": "failed",
@@ -238,6 +239,7 @@
                 "review": "approved",
                 "mergeable": "mergeable",
                 "merge_queue": 2,
+                "merge_queue_seconds": 480,
                 "unpushed": true,
                 "checks": {
                   "state": "failed",

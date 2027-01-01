@@ -104,7 +104,7 @@ import Testing
             case .checksFailed: "failing"
             case .changesRequested: "changes requested"
             case .approved: "approved"
-            case .queue: "queue \(wait.place)"
+            case .queue: "queue \(wait.place)" + (wait.secondsLeft.map { ", " + Texts.checksLeft(seconds: $0) } ?? "")
             }
         }
         return switch wait.kind {

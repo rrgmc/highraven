@@ -58,6 +58,10 @@ struct ForgePull {
     QString review;    // as PullStatus::review
     QString mergeable; // as PullStatus::mergeable
     int mergeQueue = 0;
+    int mergeQueueSeconds = 0; // until it is merged, as the forge says; 0 when it does not
+    // Of a forge that does not say so: since when it is in there, and how long others took.
+    Time queuedAt{};
+    int usualQueueSeconds = 0;
     QList<ForgeCheck> checks;
 };
 

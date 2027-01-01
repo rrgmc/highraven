@@ -158,6 +158,16 @@ fun Checks.secondsLeft(polledAt: Instant?, now: Instant): Long? {
 }
 
 /**
+ * How many seconds it still takes in the merge queue. Null when it is not known, or when no poll came since it
+ * should have been merged.
+ */
+fun PullStatus.queueLeft(now: Instant): Long? {
+    if (!isOpen || mergeQueue == 0 || mergeQueueSeconds == 0) return null
+    val since = if (polledAt == null) 0L else Duration.between(polledAt, now).seconds
+    return (mergeQueueSeconds - since).takeIf { it > -NEXT_POLL_WITHIN }?.coerceAtLeast(1)
+}
+
+/**
  * The main checkout, while the session works in a worktree of the same repository: it is only where
  * the work starts from.
  */

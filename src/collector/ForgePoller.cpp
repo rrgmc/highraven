@@ -512,6 +512,14 @@ void ForgePoller::notePull(const QString &repo, const ForgePull &pull, Time at,
     status.review = pull.review;
     status.mergeable = pull.mergeable;
     status.mergeQueue = pull.mergeQueue;
+    status.mergeQueueSeconds = pull.mergeQueueSeconds;
+    if (pull.usualQueueSeconds > 0 && isSet(pull.queuedAt)) {
+        const auto waited =
+            std::chrono::duration_cast<std::chrono::seconds>(at - pull.queuedAt).count();
+        // No more than usual when the clocks differ, and nothing once it takes longer.
+        status.mergeQueueSeconds =
+            int(std::max<qint64>(0, pull.usualQueueSeconds - std::max<qint64>(0, waited)));
+    }
     status.polledAt = at;
     status.checks = summary(repo, pull.headSha, pull.checks, at, changed);
     const bool isSettled = !status.isOpen() && !before.state.isEmpty() && !before.isOpen();

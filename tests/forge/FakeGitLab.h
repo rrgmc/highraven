@@ -50,6 +50,8 @@ public:
         QMap<QString, QString> tags; // the commit of each
         bool hasTrains = false;      // without, it is a server that has none
         QList<int> train;            // of every branch
+        Time trainSince{};           // when each of them joined it
+        QList<int> trained;          // how long the merged ones took, the newest first
         bool isForbidden = false;
     };
     struct Request {

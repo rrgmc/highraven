@@ -20,7 +20,8 @@ using State = ForgeCheck::State;
 // %1 is "Steps" for those with the steps of each check, or nothing.
 constexpr auto kPullFragment =
     " fragment Pull%1 on PullRequest { number url title state mergedAt isDraft headRefName "
-    "headRefOid isCrossRepository reviewDecision mergeable mergeQueueEntry { position } "
+    "headRefOid isCrossRepository reviewDecision mergeable mergeQueueEntry { position "
+    "estimatedTimeToMerge } "
     "commits(last: 1) { nodes { commit { statusCheckRollup { ...Rollup%1 } } } } }"_L1;
 
 constexpr auto kRollupFragment =
@@ -266,7 +267,9 @@ ForgePull pullOf(const QJsonObject &json)
     pull.headSha = text("headRefOid"_L1).toLower();
     pull.review = text("reviewDecision"_L1).toLower();
     pull.mergeable = text("mergeable"_L1).toLower();
-    pull.mergeQueue = json.value("mergeQueueEntry"_L1)["position"_L1].toInt();
+    const QJsonValue entry = json.value("mergeQueueEntry"_L1);
+    pull.mergeQueue = entry["position"_L1].toInt();
+    pull.mergeQueueSeconds = std::max(0, entry["estimatedTimeToMerge"_L1].toInt());
     const QJsonArray commits = json.value("commits"_L1)["nodes"_L1].toArray();
     if (!commits.isEmpty())
         pull.checks = checksOf(commits.last()["commit"_L1]["statusCheckRollup"_L1].toObject());

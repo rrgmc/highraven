@@ -96,7 +96,8 @@ struct PullStatus {
     Time headSince{};  // the first poll that found it at that commit
     QString review;    // "approved", "changes_requested" or "review_required"
     QString mergeable; // "mergeable", "conflicting" or "unknown"
-    int mergeQueue = 0;
+    int mergeQueue = 0;        // its place, from 1
+    int mergeQueueSeconds = 0; // until it is merged, when it was polled; 0 when it is not known
     // The session has commits for it that the forge does not have, so all this is of an older one.
     bool isUnpushed = false;
     QString status; // "no_access"
@@ -104,6 +105,9 @@ struct PullStatus {
     Time polledAt{};
 
     bool isOpen() const;
+    // How long it still takes in the merge queue. Nothing when it is not known, or when no poll
+    // came since it should have been merged.
+    std::optional<std::chrono::seconds> queueLeft(Time now) const;
     // Whether its commit was so new at the last poll that its checks may not have been there yet.
     bool mayGetChecks() const;
 

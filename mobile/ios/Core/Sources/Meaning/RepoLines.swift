@@ -157,10 +157,20 @@ extension Session {
     }
 }
 
-extension Checks {
-    /// While checks run, a poll comes every minute (docs/collector.md, "What is polled").
-    private static let nextPollWithin = 120
+/// While checks run or a merge queue does, a poll comes every minute (docs/collector.md, "What is polled").
+private let nextPollWithin = 120
 
+extension PullStatus {
+    /// How many seconds it still takes in the merge queue. Nil when it is not known, or when no poll came since it
+    /// should have been merged.
+    public func queueLeft(now: Instant) -> Int? {
+        guard isOpen, mergeQueue > 0, mergeQueueSeconds > 0 else { return nil }
+        let left = mergeQueueSeconds - (polledAt?.seconds(to: now) ?? 0)
+        return left > -nextPollWithin ? max(1, left) : nil
+    }
+}
+
+extension Checks {
     /// The seconds until the checks end, as far as they were known at `polledAt`. From 0 down when they
     /// are overdue, by so much, or 0 when nobody knows by how much. Only a poll can tell that they are: until the next
     /// one they are in their last second. Nil when they do not tell, or when
@@ -171,6 +181,6 @@ extension Checks {
         if isOverdue { return overdueSeconds > 0 ? min(0, -overdueSeconds - since) : 0 }
         guard let etaSeconds else { return nil }
         let left = etaSeconds - since
-        return left > -Self.nextPollWithin ? max(1, left) : nil
+        return left > -nextPollWithin ? max(1, left) : nil
     }
 }

@@ -265,6 +265,11 @@ The collector guesses [how long a list may still take](protocol.md#when-a-list-o
 - **It is worked out once for each step,** when it begins or when the collector starts. So a range does not jump because some other list ended.
 - **How good it is:** replayed over 12 days of one user's lists (2,254 of them), each by the earlier ones only, the real end was within the range half of the time. Its middle was within a factor of 2 in 40% of the minutes, against 17% for the pace of the list's own steps.
 
+### The time left in a merge queue
+
+- **GitHub** says in how many seconds it may merge the pull request (`estimatedTimeToMerge`). It goes by its own guess, and the collector passes it on.
+- **GitLab** says no such time for its merge trains. The collector goes by how long the last merged ones took (`duration`), up to 20 of the same target branch: the middle one, less the time since this one joined. That is one more request for each poll of a merge request in a train. Once it takes longer than that, there is no time.
+
 ## Hours and the digest
 
 - **Each hour** in which at least one session's summary changed has a digest: a line per changed session, grouped by machine and project, with its title, newest summary and state, and the number waiting on me, possibly stuck and ended. Quiet hours make none.
@@ -483,7 +488,7 @@ What was known before stays on the screen meanwhile. Token trouble is in [`GET /
 
 ### GitHub
 
-One GraphQL query per token per tick, with up to 20 items as aliases and the values as variables: per pull request `state`, `mergedAt`, `isDraft`, `title`, `headRefName`, `headRefOid`, `reviewDecision`, `mergeable`, `mergeQueueEntry { position }` and the head commit's `statusCheckRollup` with its `contexts`. Of more than 100 checks it reads the first 100, and counts and judges the rest by the `state` and `totalCount` that GitHub gives for all. A `NOT_FOUND` or `FORBIDDEN` on an alias is "no access" for that item alone. Enterprise servers answer at `https://<host>/api/graphql`.
+One GraphQL query per token per tick, with up to 20 items as aliases and the values as variables: per pull request `state`, `mergedAt`, `isDraft`, `title`, `headRefName`, `headRefOid`, `reviewDecision`, `mergeable`, `mergeQueueEntry { position estimatedTimeToMerge }` and the head commit's `statusCheckRollup` with its `contexts`. Of more than 100 checks it reads the first 100, and counts and judges the rest by the `state` and `totalCount` that GitHub gives for all. A `NOT_FOUND` or `FORBIDDEN` on an alias is "no access" for that item alone. Enterprise servers answer at `https://<host>/api/graphql`.
 
 **The steps of a job** (`CheckRun.steps`) are asked for only while the checks go on, from the second poll on, and not in the lookup by branch nor while the quota is low. *Why:* a query for 20 pull requests cost 1 point of the 5,000 per hour without them, and 20 with them. A job lists its steps once it starts, and one or two more can follow at its end.
 
@@ -525,7 +530,7 @@ Both forges give the same summary:
 
 ### Not checked yet
 
-Seen in daily use: checks on public GitHub repositories, merge requests and pipelines of up to 295 jobs on gitlab.com, and commits not pushed. Still to see with real tokens: checks of a private GitHub repository, "no access", a real merge queue's position, GitLab's rate-limit headers, paths with capitals, merge trains, and a fork's merge request.
+Seen in daily use: checks on public GitHub repositories, merge requests and pipelines of up to 295 jobs on gitlab.com, and commits not pushed. Still to see with real tokens: checks of a private GitHub repository, "no access", a real merge queue's position and time, GitLab's rate-limit headers, paths with capitals, merge trains, and a fork's merge request.
 
 ## Discovery
 

@@ -332,10 +332,16 @@ extension Session {
         }
     }
 
-    /// What a row shows as its time left. Nil when it shows none.
+    /// What a row shows as its time left: of its work or its checks, or else of its pull request in a merge queue, the
+    /// longest of them. Nil when it shows none.
     public func shownLeft(now: Instant) -> ShownProgress? {
         if let shown = shownProgress(now: now), shown.secondsLeft != nil { return shown }
-        return stoppedProgress(now: now).flatMap { $0.secondsLeft == nil ? nil : $0 }
+        if let shown = stoppedProgress(now: now), shown.secondsLeft != nil { return shown }
+        if state == .ended { return nil }
+        let queued = forge.flatMap(\.pulls)
+            .filter { ($0.polledAt?.seconds(to: now) ?? 0) < checksKnownFor }
+            .compactMap { $0.queueLeft(now: now) }.max()
+        return queued.map { ShownProgress(source: .checks, secondsLeft: $0) }
     }
 
     /// Where it stopped in its list, with the time left of what still goes on.

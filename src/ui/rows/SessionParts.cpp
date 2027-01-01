@@ -325,7 +325,7 @@ QColor colorOf(const PullStatus &pull)
 }
 
 // What stands beside an open one.
-QList<Chip> notesOf(const PullStatus &pull)
+QList<Chip> notesOf(const PullStatus &pull, Time now)
 {
     QList<Chip> notes;
     if (!pull.isOpen())
@@ -336,8 +336,14 @@ QList<Chip> notesOf(const PullStatus &pull)
         notes.append({SessionParts::tr("changes requested"), rowcolors::attention});
     if (pull.mergeable == "conflicting"_L1)
         notes.append({SessionParts::tr("conflict"), rowcolors::bad});
-    if (pull.mergeQueue > 0)
-        notes.append({SessionParts::tr("queue %1").arg(pull.mergeQueue), rowcolors::busy});
+    if (pull.mergeQueue > 0) {
+        const auto left = pull.queueLeft(now);
+        notes.append({left ? SessionParts::tr("queue %1, %2")
+                                 .arg(QString::number(pull.mergeQueue),
+                                      texts::timeLeft(int(left->count())))
+                           : SessionParts::tr("queue %1").arg(pull.mergeQueue),
+                      rowcolors::busy});
+    }
     return notes;
 }
 
@@ -356,14 +362,14 @@ QString stateOf(const PullStatus &pull)
     return pull.state == "closed"_L1 ? SessionParts::tr("closed") : QString();
 }
 
-QString toolTipOf(const PullStatus &pull)
+QString toolTipOf(const PullStatus &pull, Time now)
 {
     QStringList parts{u"#%1 %2"_s.arg(pull.number).arg(pull.title).trimmed()};
     if (const QString state = stateOf(pull); !state.isEmpty())
         parts << state;
     if (pull.isOpen() && pull.review == "review_required"_L1)
         parts << SessionParts::tr("review required");
-    const QList<Chip> notes = notesOf(pull);
+    const QList<Chip> notes = notesOf(pull, now);
     for (const Chip &note : notes)
         parts << note.text;
     if (hasUnpushed(pull))
@@ -562,7 +568,7 @@ constexpr qsizetype kLeastInGroup = 3;
 // a problem, whose checks run, or with a word beside its number says something of its own.
 bool isPlain(const PullStatus &pull)
 {
-    return !isProblem(pull) && !isRunning(pull) && notesOf(pull).isEmpty();
+    return !isProblem(pull) && !isRunning(pull) && notesOf(pull, {}).isEmpty();
 }
 
 bool saysTheSame(const PullStatus &one, const PullStatus &other)
@@ -609,11 +615,11 @@ QString groupText(const PullGroup &group)
     return text.arg(QString::number(group.size()));
 }
 
-QString toolTipOf(const PullGroup &group)
+QString toolTipOf(const PullGroup &group, Time now)
 {
     QStringList lines;
     for (const PullStatus *pull : group)
-        lines << toolTipOf(*pull);
+        lines << toolTipOf(*pull, now);
     return lines.join(u'\n');
 }
 
@@ -644,7 +650,7 @@ std::vector<LineItem> itemsOf(const QList<PullStatus> &pulls, const QList<const 
 void addPullState(RowLine &line, const PullStatus &pull, const SessionParts::RepoLook &look,
                   Time now)
 {
-    const QList<Chip> notes = notesOf(pull);
+    const QList<Chip> notes = notesOf(pull, now);
     for (const Chip &note : notes) {
         if (RowPart *text = line.text(note.text, Look::Small))
             text->color = note.color;
@@ -657,7 +663,7 @@ void addPullChip(RowLine &line, const PullStatus &pull, const SessionParts::Repo
                  Time now)
 {
     if (RowPart *chip = line.badge("#"_L1 + QString::number(pull.number), colorOf(pull))) {
-        chip->toolTip = toolTipOf(pull);
+        chip->toolTip = toolTipOf(pull, now);
         chip->link = linkTo(pull.url);
     }
     addPullState(line, pull, look, now);
@@ -672,7 +678,7 @@ void addGroupChip(RowLine &line, const PullGroup &group, const SessionParts::Rep
         return;
     }
     if (RowPart *chip = line.badge(groupText(group), colorOf(*group.constFirst())))
-        chip->toolTip = toolTipOf(group);
+        chip->toolTip = toolTipOf(group, now);
     if (!group.constFirst()->isOpen())
         return;
     CombinedChecks all;
@@ -722,7 +728,7 @@ void addItems(RowLine &line, const std::vector<LineItem> &items, qsizetype most,
                                      : "#"_L1 + QString::number(group.constFirst()->number);
             if (most <= 0 || line.room() < line.badgeWidth(text) + forRest) {
                 if (RowPart *more = line.text(u"+%1"_s.arg(pulls.size()), Look::SmallDim)) {
-                    more->toolTip = toolTipOf(pulls);
+                    more->toolTip = toolTipOf(pulls, now);
                     if (look.pulls == SessionParts::RepoLook::Pulls::Problems)
                         more->color = rowcolors::bad;
                 }
@@ -860,7 +866,7 @@ int placeOf(const PullStatus &pull)
 }
 
 // A number that can be opened says as much as "1 open". Whole or not at all.
-void addCount(RowLine &line, const PullGroup &group)
+void addCount(RowLine &line, const PullGroup &group, Time now)
 {
     const PullStatus &first = *group.constFirst();
     const bool isOne = group.size() == 1;
@@ -868,7 +874,7 @@ void addCount(RowLine &line, const PullGroup &group)
     if (line.room() < line.badgeWidth(text))
         return;
     if (RowPart *chip = line.badge(text, colorOf(first))) {
-        chip->toolTip = toolTipOf(group);
+        chip->toolTip = toolTipOf(group, now);
         if (isOne)
             chip->link = linkTo(first.url);
     }
@@ -876,7 +882,7 @@ void addCount(RowLine &line, const PullGroup &group)
 
 // What the open ones wait for, and how many of them do: "2 in conflict". Problems come first, and
 // after one that has no room there is nothing more, or "1 approved" would hide it.
-void addOpenNotes(RowLine &line, const PullGroup &open)
+void addOpenNotes(RowLine &line, const PullGroup &open, Time now)
 {
     bool isFull = false;
     const auto add = [&](const PullGroup &which, const QString &text, const QColor &color) {
@@ -887,11 +893,11 @@ void addOpenNotes(RowLine &line, const PullGroup &open)
             return;
         if (RowPart *part = line.text(text, Look::Small)) {
             part->color = color;
-            part->toolTip = toolTipOf(which);
+            part->toolTip = toolTipOf(which, now);
         }
     };
     if (open.size() == 1) {
-        const QList<Chip> notes = notesOf(*open.constFirst());
+        const QList<Chip> notes = notesOf(*open.constFirst(), now);
         for (const Chip &note : notes)
             add(open, note.text, note.color);
         return;
@@ -998,7 +1004,7 @@ void addItemInFull(RowLine &line, const LineItem &item, int chipWidth, int state
     const PullStatus &pull = *std::get<PullGroup>(item).constFirst();
     const QString number = "#"_L1 + QString::number(pull.number);
     const QUrl link = linkTo(pull.url);
-    const QString toolTip = toolTipOf(pull);
+    const QString toolTip = toolTipOf(pull, now);
     if (RowPart *chip = line.badge(number, colorOf(pull))) {
         chip->toolTip = toolTip;
         chip->link = link;
@@ -1274,9 +1280,9 @@ void SessionParts::addPullsSummary(RowLine &line, const Session &session, Time n
     const auto isLive = [](const PullGroup &group) { return !isOver(*group.constFirst()); };
     for (const PullGroup &group : groups) {
         if (isLive(group))
-            addCount(line, group);
+            addCount(line, group, now);
     }
-    addOpenNotes(line, open);
+    addOpenNotes(line, open, now);
     for (const TagStatus *tag : std::as_const(all.tags)) {
         if (line.room() < line.badgeWidth(tag->name))
             continue;
@@ -1287,7 +1293,7 @@ void SessionParts::addPullsSummary(RowLine &line, const Session &session, Time n
     }
     for (const PullGroup &group : groups) {
         if (!isLive(group))
-            addCount(line, group);
+            addCount(line, group, now);
     }
 }
 

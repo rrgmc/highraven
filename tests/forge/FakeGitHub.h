@@ -50,6 +50,7 @@ public:
         QString review;
         QString mergeable = QStringLiteral("MERGEABLE");
         int queue = 0;
+        int queueSeconds = 0; // 0 for an estimate of null
         bool isFork = false;
         Time updatedAt{};
         Time mergedAt{};

@@ -494,6 +494,7 @@
     <string name="pull_unpushed">unpushed commits</string>
     <string name="pull_checks_failing">checks failing</string>
     <string name="pull_queue">queue %d</string>
+    <string name="pull_queue_left">queue %1$d, %2$s</string>
     <!-- Of several pull requests -->
     <string name="pulls_open" tools:ignore="PluralsCandidate">%d open</string>
     <string name="pulls_draft" tools:ignore="PluralsCandidate">%d drafts</string>
