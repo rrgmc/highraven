@@ -1,1 +1,0 @@
-- In the session lists of the desktop, the percentage, the count of steps and the time left each line up from row to row. A row that lacks one of them has an empty place there. Where a list has no room for that, the numbers follow each other as before.
