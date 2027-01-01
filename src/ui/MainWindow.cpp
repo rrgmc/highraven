@@ -420,10 +420,11 @@ void MainWindow::Private::buildWindow()
             [this](int index) { q->duplicateDashboard(tabs->dashboardAt(index)); });
     connect(tabs, &DashboardTabBar::detailsRequested, q,
             [this](int index) { DashboardDialog::edit(store, tabs->dashboardAt(index), q); });
-    tabs->setFilterable(data);
-    connect(tabs, &DashboardTabBar::filterRequested, q, [this](int index) {
-        DashboardFilterDialog::edit(store, tabs->dashboardAt(index), *data, q);
-    });
+    if (data) {
+        connect(tabs, &DashboardTabBar::filterRequested, q, [this](int index) {
+            DashboardFilterDialog::edit(store, tabs->dashboardAt(index), *data, q);
+        });
+    }
     connect(tabs, &DashboardTabBar::exportRequested, q, [this](int index) {
         dashboardfiles::exportTo(store, layouts(), tabs->dashboardAt(index), q);
     });
