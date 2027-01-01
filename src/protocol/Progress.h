@@ -130,6 +130,11 @@ struct ShownProgress {
     {
         return !steps.isEmpty() && percent && (isGuess || (isOld && source == Source::Both));
     }
+    // Whether its count is that of this list, so that a badge with "2/4" would only say it again.
+    bool hasCountOf(const QList<Task> &tasks) const
+    {
+        return total > 0 && total == tasks.size() && done == completedTasks(tasks);
+    }
 
     bool operator==(const ShownProgress &) const = default;
 };

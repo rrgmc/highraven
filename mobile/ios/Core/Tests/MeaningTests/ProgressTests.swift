@@ -112,6 +112,23 @@ import Testing
                 .hasUnfinishedTasks(now: time("2026-12-18T12:40:00Z")), "a report that was dropped")
     }
 
+    /// A badge with the count of the list would then only say it again.
+    @Test func knowsWhetherItHasTheCountOfAList() {
+        func has(_ progress: String) -> Bool? {
+            let one = session(
+                """
+                {"id": "claude:1", "state": "idle", "tasks_at": "2026-12-18T11:30:00Z",
+                 "tasks": [{"text": "Build", "status": "completed"}, {"text": "Test"}],
+                 "progress": \(progress), "progress_at": "2026-12-18T11:20:00Z"}
+                """)
+            return one.shownProgress(now: now)?.hasCount(of: one.tasks)
+        }
+        #expect(has(#"{"percent": 97, "done": 1, "total": 2}"#) == true)
+        #expect(has(#"{"done": 0, "total": 2}"#) == false)
+        #expect(has(#"{"done": 1, "total": 3}"#) == false)
+        #expect(has(#"{"percent": 50}"#) == false)
+    }
+
     /// Its details drop it with its line: at once when it was all done, else after its three intervals or an hour.
     @Test func dropsAReportThatHasBeenOutOfDate() {
         func asked(_ progress: String) -> Session {

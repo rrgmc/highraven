@@ -1392,6 +1392,25 @@ private slots:
         shown = texts(); // it stopped on the way
         QVERIFY(shown.contains("1/3") && !shown.contains("Build"));
         QVERIFY(shown.contains("Something was done."));
+
+        // A list that changed after the report counts too, but one count shows only once.
+        const Time tasksAt = std::exchange(session.tasksAt, live->now());
+        session.progress = Progress{.percent = 97, .isGuess = true, .done = 1, .total = 3};
+        session.progressAt = live->now() - std::chrono::minutes(10);
+        for (const auto progress : {SessionLook::Progress::Line, SessionLook::Progress::Numbers}) {
+            useLook(live->data(), {.progress = progress});
+            session.progress->done = 1;
+            shown = texts();
+            QVERIFY2(shown.contains("~97%") && shown.count("1/3") == 1,
+                     qPrintable(shown.join(" | ")));
+        }
+        useLook(live->data(), {});
+        session.progress->done = 2;
+        shown = texts();
+        QVERIFY2(shown.count("1/3") == 1 && shown.count("2/3") == 1, qPrintable(shown.join(" | ")));
+        session.progress.reset();
+        session.tasksAt = tasksAt;
+
         for (Task &task : session.tasks)
             task.status = Status::Completed;
         QVERIFY(!texts().contains("3/3"));

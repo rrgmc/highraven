@@ -1,0 +1,1 @@
+- A session whose list of tasks changed after its last progress report no longer shows the same count twice, such as "1/5" in a badge and again beside the bar, in the desktop, Android and iOS apps.
