@@ -139,10 +139,10 @@ private:
     struct ProgressColumn {
         QFont font;
         int viewWidth = 0;
-        int bar = 0;                          // 0 without such a column
-        QSet<QString> rings;                  // the keys of the rows with a ring
-        int numbers = 0;                      // the room for them
-        SessionParts::ProgressNumbers places; // empty when they follow each other
+        int bar = 0;                               // 0 without such a column
+        QSet<QString> rings;                       // the keys of the rows with a ring
+        int numbers = 0;                           // the room for them
+        SessionParts::ProgressNumbers places = {}; // empty when they follow each other
     };
     const ProgressColumn &progressColumn(int viewWidth, const RowStyle &style) const;
     int statusWidth(const RowLine &line, const Session &session) const;
@@ -157,9 +157,9 @@ private:
     // there is no column then.
     struct WidestNumbers {
         QFont font;
-        int together = 0;                     // of the row that needs most
-        SessionParts::ProgressNumbers places; // with the widest of each
-        bool isMeasured = false;              // since the rows changed
+        int together = 0;                          // of the row that needs most
+        SessionParts::ProgressNumbers places = {}; // with the widest of each
+        bool isMeasured = false;                   // since the rows changed
     };
     const WidestNumbers &widestNumbers(bool isInColumn, const RowStyle &style) const;
 
