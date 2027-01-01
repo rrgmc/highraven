@@ -606,6 +606,34 @@ extension WindowTests {
             #expect(unknown.contains("Later on for 12 days"), "\(unknown)")
         }
 
+        /// The star of a favorite once had a line to itself. VoiceOver reads them from the left to the right.
+        @Test func theIconsAreAfterTheTitle() async throws {
+            for change in [{ _ in }, hidingAll, hidingAllBeside] as [(inout SessionLook) -> Void] {
+                let look: (inout SessionLook) -> Void = {
+                    change(&$0)
+                    ($0.projectPlace, $0.project) = (.afterTitle, .icon)
+                }
+                var one = plain()
+                let without = try height(one, look)
+                one.attention = SessionAttention(
+                    level: "asleep", note: "", since: SampleBoard.now, counts: false, isDimmed: false)
+                one.switches = ["starred"]
+                #expect(try height(one, look) == without, "they take no line")
+                let text = try await saidWithLevels(one, look)
+                let parts = ["One", "Project: example/shop", "Attention: Asleep", "Marked as Starred"]
+                let places = try parts.map { try #require(text.range(of: $0), "\(text)").lowerBound }
+                #expect(places == places.sorted(), "\(text)")
+                // A long title leaves room for them, and is no higher once the session is seen.
+                for length in stride(from: 10, through: 160, by: 6) {
+                    var seen = one
+                    seen.title = String(String(repeating: "Move words ", count: 20).prefix(length))
+                    var news = seen
+                    news.unseenSince = SampleBoard.now
+                    #expect(try height(seen, look) == height(news, look), "\(length) letters")
+                }
+            }
+        }
+
         /// With the collector's own list: said in the row and on the page, and off with one action.
         @Test func aFavoriteIsSaid() async throws {
             var session = try session("claude:keys")

@@ -1,7 +1,7 @@
 #include "ui/rows/CountsBoard.h"
 
-#include "dialogs/Colors.h"
-#include "dialogs/PlainText.h"
+#include "look/Colors.h"
+#include "look/PlainText.h"
 #include "ui/data/SessionCounts.h"
 #include "ui/data/Texts.h"
 #include "ui/rows/SessionDelegate.h"

@@ -131,7 +131,6 @@ internal fun SessionRow(
         .padding(horizontal = 16.dp, vertical = list.rows.spacing.padding)
     val marks = @Composable {
         AttentionBadges(session)
-        AttentionMarks(session, look, now)
         CountBadge(session, look, now)
     }
     val age = @Composable { if (look.lastActivity) Age(session.lastEventAt, now) }
@@ -140,6 +139,7 @@ internal fun SessionRow(
             Title(
                 session,
                 list.projectAtTitle(session),
+                if (session.hasMarks) ({ AttentionMarks(session, look, now) }) else null,
                 if (isFaded) quiet else MaterialTheme.colorScheme.onSurface,
                 Modifier.weight(1f, fill = false),
             )
@@ -224,14 +224,15 @@ private fun Lines(modifier: Modifier, content: @Composable () -> Unit) = Layout(
 /**
  * Bold, so that it is found at a glance. While the session has news that I have not seen, the badge "New" is
  * after it. The collector alone decides that (docs/design.md, "A session's line"). TalkBack says it with
- * the title. The [project] stands between them, where its layout has it there.
+ * the title. Between them stand the [project], where its layout has it there, and the [marks]: they take no line
+ * of their own, and stay where they are once the session is seen.
  */
 @Composable
-private fun Title(session: Session, project: RowPill?, color: Color, modifier: Modifier) {
+private fun Title(session: Session, project: RowPill?, marks: (@Composable () -> Unit)?, color: Color, modifier: Modifier) {
     val text = titleOf(session)
     val style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
     val isUnseen = session.isUnseen
-    if (!isUnseen && project == null) return Text(text, modifier, color, style = style, maxLines = TITLE_LINES, overflow = TextOverflow.Ellipsis)
+    if (!isUnseen && project == null && marks == null) return Text(text, modifier, color, style = style, maxLines = TITLE_LINES, overflow = TextOverflow.Ellipsis)
     val measurer = rememberTextMeasurer()
     Layout(
         {
@@ -244,6 +245,7 @@ private fun Title(session: Session, project: RowPill?, color: Color, modifier: M
                 overflow = TextOverflow.Ellipsis,
             )
             if (project != null) FieldPill(Field.Project, project.value, isIcon = project.isIcon, isPlain = true)
+            if (marks != null) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { marks() }
             if (isUnseen) NewBadge()
         },
         modifier,
@@ -253,19 +255,22 @@ private fun Title(session: Session, project: RowPill?, color: Color, modifier: M
         // A long name leaves most of the room to the title.
         val most = if (constraints.hasBoundedWidth) (constraints.maxWidth * MOST_FOR_PROJECT).roundToInt() else Constraints.Infinity
         val named = if (project == null) null else parts[1].measure(Constraints(maxWidth = most))
+        val marked = if (marks == null) null else parts[if (project == null) 1 else 2].measure(Constraints())
         val badge = if (isUnseen) parts.last().measure(Constraints()) else null
         val forProject = named?.let { it.width + gap } ?: 0
-        val beside = forProject + (badge?.let { it.width + gap } ?: 0)
+        val lasting = forProject + (marked?.let { it.width + gap } ?: 0)
+        val beside = lasting + (badge?.let { it.width + gap } ?: 0)
         // As high as without the badge, or all rows below would move once the session is seen. A title that has no
         // room beside the badge is cut.
-        val alone = measurer.measure(text, style, TextOverflow.Ellipsis, maxLines = TITLE_LINES, constraints = Constraints(maxWidth = less(forProject)))
+        val alone = measurer.measure(text, style, TextOverflow.Ellipsis, maxLines = TITLE_LINES, constraints = Constraints(maxWidth = less(lasting)))
         val title = parts[0].measure(Constraints(maxWidth = less(beside), maxHeight = minOf(alone.size.height, constraints.maxHeight)))
         layout(minOf(title.width + beside, constraints.maxWidth), title.height) {
             title.placeRelative(0, 0)
             // In the middle of the first line. A little of them can be above and below.
             fun Placeable.placeAt(x: Int) = placeRelative(x, ((alone.getLineBottom(0) - height) / 2).roundToInt())
             named?.placeAt(title.width + gap)
-            badge?.placeAt(title.width + forProject + gap)
+            marked?.placeAt(title.width + forProject + gap)
+            badge?.placeAt(title.width + lasting + gap)
         }
     }
 }

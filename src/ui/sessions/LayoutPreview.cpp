@@ -1,6 +1,6 @@
 #include "ui/sessions/LayoutPreview.h"
 
-#include "dialogs/Card.h"
+#include "look/Card.h"
 #include "protocol/Account.h"
 #include "ui/data/SessionContext.h"
 #include "ui/data/SessionListModel.h"

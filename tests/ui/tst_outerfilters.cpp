@@ -1,18 +1,19 @@
 // The filters around the panels: the dashboard's, and the quick filters of the toolbar.
 #include "InMemoryPanels.h"
+#include "dashboard/DashboardDisplay.h"
+#include "dashboard/DashboardStore.h"
+#include "dashboard/DashboardTabBar.h"
+#include "look/MessageView.h"
 #include "platform/core/AppPaths.h"
 #include "support/Wait.h"
 #include "ui/AppToolBar.h"
 #include "ui/MainWindow.h"
-#include "ui/dashboard/DashboardStore.h"
-#include "ui/dashboard/DashboardTabBar.h"
 #include "ui/data/PanelSettings.h"
 #include "ui/panels/ActivityPanel.h"
 #include "ui/panels/SessionListPanel.h"
 #include "ui/sessions/PanelSettingsDialog.h"
 #include "ui/sessions/ValueChip.h"
 #include "ui/style/Icons.h"
-#include "ui/style/MessageView.h"
 
 #include <QAccessible>
 #include <QCheckBox>
@@ -45,7 +46,7 @@ public:
         QFont font = m_window->font();
         font.setPointSizeF(QFontInfo(font).pointSizeF() * percent / 100);
         m_window->setFont(font);
-        m_bar = new AppToolBar(live.data(), live.registry, m_window.get(), look);
+        m_bar = new AppToolBar(live.data(), live.registry, m_display, m_window.get(), look);
         m_bar->addCommand(
             new QAction(icons::icon(icons::Icon::Settings), QStringLiteral("Settings..."), m_bar));
         m_window->addToolBar(m_bar);
@@ -90,6 +91,7 @@ public:
     }
 
 private:
+    DashboardDisplay m_display;
     std::unique_ptr<QMainWindow> m_window;
     AppToolBar *m_bar = nullptr;
 };

@@ -1205,6 +1205,13 @@ void SessionQueuesTest::followsTheTasks()
     QVERIFY(tool(plan, {{"advance"_L1, true}}));
     QCOMPARE(events.size(), 3);
     QCOMPARE(told(), u"Look completed, Test in_progress"_s);
+    // The same again goes out too, and confirms the list. A step that it has not does not.
+    QVERIFY(tool(plan, {{"start"_L1, 2}}));
+    QCOMPARE(events.size(), 4);
+    QCOMPARE(told(), u"Look completed, Test in_progress"_s);
+    QCOMPARE(*events.last().tasks, *events[2].tasks);
+    QVERIFY(tool(plan, {{"start"_L1, 7}}));
+    QCOMPARE(events.size(), 4);
 
     m_fixture->sink.isFull = true;
     QVERIFY(tool(u"mcp__ccd_turn__wrap_up"_s, {{"recap"_L1, "Done."_L1}}));

@@ -1,6 +1,6 @@
 #include "ui/sessions/UsageSettingsDialog.h"
 
-#include "dialogs/Card.h"
+#include "look/Card.h"
 
 #include <QCheckBox>
 #include <QComboBox>

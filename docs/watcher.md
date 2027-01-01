@@ -264,7 +264,7 @@ An agent that is killed or crashes says nothing, and some never do. So the watch
 `PostToolUse` comes with every tool call, or `PostToolUseFailure` when it failed. Send at most one per session every 30 s (a setting), except:
 
 - the first after any state but `working`, so that approving a permission clears the wait at once;
-- one that carries a pull request link, or a changed list of repositories, branches or tasks;
+- one that carries a pull request link, a changed list of repositories or branches, or a list of tasks that is changed or [confirmed](protocol.md#how-old-a-list-of-tasks-is);
 - one with a new title from the agent's own file;
 - one with which [paused reports](#on-demand) go on;
 - a subagent's first after its own question, which the tools of the others do not use up;

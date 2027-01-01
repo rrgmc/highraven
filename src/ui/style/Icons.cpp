@@ -1,14 +1,11 @@
 #include "ui/style/Icons.h"
 
-#include "dialogs/PaintedIconEngine.h"
+#include "look/LineIcons.h"
 #include "ui/style/IconLibrary.h"
 
-#include <QGuiApplication>
 #include <QHash>
 #include <QPainterPath>
-#include <QPalette>
 
-#include <algorithm>
 #include <cmath>
 #include <numbers>
 #include <utility>
@@ -18,23 +15,6 @@ namespace highraven::icons
 
 namespace
 {
-
-// Every icon is drawn on a 16 by 16 grid.
-constexpr qreal grid = 16;
-
-QPolygonF line(std::initializer_list<QPointF> points)
-{
-    return QPolygonF(QList<QPointF>(points));
-}
-
-void dot(QPainter *p, QPointF center, qreal radius)
-{
-    p->save();
-    p->setBrush(p->pen().color());
-    p->setPen(Qt::NoPen);
-    p->drawEllipse(center, radius, radius);
-    p->restore();
-}
 
 // A pencil that points down to the left, with the line where its tip is cut.
 void pencil(QPainter *p)
@@ -138,26 +118,16 @@ void draw(QPainter *p, Icon which)
         p->drawLine(QPointF(8.4, 2.2), QPointF(8.4, 9.8));
         break;
     case Icon::AddPanel:
-        p->drawPolyline(line({{8, 13.4}, {2.4, 13.4}, {2.4, 2.8}, {13.6, 2.8}, {13.6, 7.6}}));
-        p->drawLine(QPointF(2.4, 5.8), QPointF(13.6, 5.8));
-        p->drawLine(QPointF(12, 10), QPointF(12, 15));
-        p->drawLine(QPointF(9.5, 12.5), QPointF(14.5, 12.5));
+        icons::draw(p, LineIcon::AddPanel);
         break;
     case Icon::Maximize:
-        p->drawPolyline(line({{9.8, 2.5}, {13.5, 2.5}, {13.5, 6.2}}));
-        p->drawLine(QPointF(13.5, 2.5), QPointF(9.2, 6.8));
-        p->drawPolyline(line({{6.2, 13.5}, {2.5, 13.5}, {2.5, 9.8}}));
-        p->drawLine(QPointF(2.5, 13.5), QPointF(6.8, 9.2));
+        icons::draw(p, LineIcon::Maximize);
         break;
     case Icon::Restore:
-        p->drawPolyline(line({{9.2, 3.1}, {9.2, 6.8}, {12.9, 6.8}}));
-        p->drawLine(QPointF(13.5, 2.5), QPointF(9.2, 6.8));
-        p->drawPolyline(line({{6.8, 12.9}, {6.8, 9.2}, {3.1, 9.2}}));
-        p->drawLine(QPointF(2.5, 13.5), QPointF(6.8, 9.2));
+        icons::draw(p, LineIcon::Restore);
         break;
     case Icon::More:
-        for (const qreal y : {3.4, 8.0, 12.6})
-            dot(p, QPointF(8, y), 1.15);
+        icons::draw(p, LineIcon::Menu);
         break;
     case Icon::Detach:
         window(p, false);
@@ -323,15 +293,9 @@ void draw(QPainter *p, Icon which)
             dot(p, QPointF(13.8, y), 0.8);
         }
         break;
-    case Icon::Unknown: {
-        QPainterPath mark;
-        mark.moveTo(5.4, 5.8);
-        mark.cubicTo(5.4, 1.8, 11, 2.2, 10.6, 6);
-        mark.cubicTo(10.4, 7.8, 8, 7.8, 8, 10);
-        p->drawPath(mark);
-        dot(p, QPointF(8, 12.9), 0.9);
+    case Icon::Unknown:
+        icons::draw(p, LineIcon::Unknown);
         break;
-    }
     case Icon::Project:
         p->drawPolygon(
             line({{2.2, 13}, {2.2, 3.4}, {6.4, 3.4}, {8, 5.4}, {13.8, 5.4}, {13.8, 13}}));
@@ -394,30 +358,22 @@ void draw(QPainter *p, Icon which)
     }
 }
 
-class LineIcon : public PaintedIconEngine
+class OwnIcon : public LineIconEngine
 {
 public:
-    explicit LineIcon(Icon which, QString chosen = {}) : m_which(which), m_chosen(std::move(chosen))
+    explicit OwnIcon(Icon which, QString chosen = {}) : m_which(which), m_chosen(std::move(chosen))
     {
     }
 
-    void paint(QPainter *painter, const QRect &rect, QIcon::Mode mode,
-               QIcon::State /*state*/) override
+    QIconEngine *clone() const override { return new OwnIcon(*this); }
+
+protected:
+    void paintIn(QPainter &painter, const QRect &rect, const QColor &color,
+                 const QColor &background) override
     {
-        const auto group = mode == QIcon::Disabled ? QPalette::Disabled : QPalette::Active;
-        const auto role =
-            mode == QIcon::Selected ? QPalette::HighlightedText : QPalette::WindowText;
-        QColor color = QGuiApplication::palette().color(group, role);
-        // A little softer than text, which is thinner.
-        if (mode != QIcon::Selected)
-            color.setAlphaF(color.alphaF() * 0.85f);
-
-        if (!iconlibrary::paint(*painter, rect, m_chosen, color,
-                                QGuiApplication::palette().color(group, QPalette::Window)))
-            icons::paint(*painter, rect, m_which, color);
+        if (!iconlibrary::paint(painter, rect, m_chosen, color, background))
+            icons::paint(painter, rect, m_which, color);
     }
-
-    QIconEngine *clone() const override { return new LineIcon(*this); }
 
 private:
     Icon m_which;
@@ -441,25 +397,17 @@ Icon forAgent(const QString &agent)
 
 QIcon icon(Icon which)
 {
-    return QIcon(new LineIcon(which));
+    return QIcon(new OwnIcon(which));
 }
 
 QIcon chosenIcon(const QString &id, Icon plain)
 {
-    return QIcon(new LineIcon(plain, id));
+    return QIcon(new OwnIcon(plain, id));
 }
 
 void paint(QPainter &painter, const QRectF &rect, Icon which, const QColor &color)
 {
-    const qreal side = std::min(rect.width(), rect.height());
-    painter.save();
-    painter.setRenderHint(QPainter::Antialiasing);
-    painter.translate(rect.x() + (rect.width() - side) / 2, rect.y() + (rect.height() - side) / 2);
-    painter.scale(side / grid, side / grid);
-    painter.setPen(QPen(color, 1.25, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-    painter.setBrush(Qt::NoBrush);
-    draw(&painter, which);
-    painter.restore();
+    paintLines(painter, rect, color, [which](QPainter *p) { draw(p, which); });
 }
 
 } // namespace highraven::icons

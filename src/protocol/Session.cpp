@@ -396,6 +396,7 @@ QJsonObject Session::toJson() const
     if (!tasks.isEmpty()) {
         json.insert("tasks"_L1, toJsonArray(tasks));
         put(json, "tasks_at"_L1, tasksAt);
+        put(json, "tasks_confirmed_at"_L1, tasksConfirmedAt);
         put(json, "tasks_since"_L1, tasksSince);
         put(json, "tasks_rest_seconds"_L1, tasksRest.done);
         put(json, "step_rest_seconds"_L1, tasksRest.step);
@@ -493,6 +494,7 @@ Session Session::fromJson(const QJsonObject &json)
     session.tasks = tasksFromJson(json.value("tasks"_L1).toArray());
     if (!session.tasks.isEmpty()) {
         session.tasksAt = timeAt(json, "tasks_at"_L1);
+        session.tasksConfirmedAt = timeAt(json, "tasks_confirmed_at"_L1);
         session.tasksSince = timeAt(json, "tasks_since"_L1);
         session.tasksRest = {restAt(json, "tasks_rest_seconds"_L1),
                              restAt(json, "step_rest_seconds"_L1), timeAt(json, "rest_since"_L1)};

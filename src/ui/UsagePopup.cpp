@@ -1,6 +1,6 @@
 #include "ui/UsagePopup.h"
 
-#include "ui/panels/PanelRegistry.h"
+#include "dashboard/panels/PanelRegistry.h"
 #include "ui/panels/UsagePanel.h"
 
 #include <QLayout>

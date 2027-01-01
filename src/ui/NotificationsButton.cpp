@@ -1,8 +1,8 @@
 #include "ui/NotificationsButton.h"
 
+#include "dashboard/panels/PanelRegistry.h"
 #include "ui/PanelPopup.h"
 #include "ui/panels/ActivityPanel.h"
-#include "ui/panels/PanelRegistry.h"
 #include "ui/style/Icons.h"
 
 namespace highraven

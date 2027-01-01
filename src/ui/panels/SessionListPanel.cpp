@@ -272,7 +272,7 @@ void SessionListPanel::toggle(const QModelIndex &index)
     collapse(path, !row->isCollapsed);
 }
 
-void SessionListPanel::showSession(const QString &session)
+void SessionListPanel::showItem(const QString &session)
 {
     const QString tab = m_model->settings().groupTab;
     if (m_model->expandTo(session))

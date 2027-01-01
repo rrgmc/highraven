@@ -3,7 +3,7 @@
 #include "../collector/TestServer.h"
 #include "PanelTestHelpers.h"
 #include "RealPanels.h"
-#include "dialogs/AppStyle.h"
+#include "look/AppStyle.h"
 #include "support/Wait.h"
 #include "ui/data/RowModel.h"
 #include "ui/rows/RowListView.h"

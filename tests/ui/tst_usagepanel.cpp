@@ -1,12 +1,12 @@
 // The panel with the usage of the accounts, over a board in memory.
 #include "InMemoryPanels.h"
+#include "look/MessageView.h"
 #include "support/VirtualTime.h"
 #include "ui/data/Texts.h"
 #include "ui/data/UsageModel.h"
 #include "ui/panels/UsagePanel.h"
 #include "ui/rows/UsageDelegate.h"
 #include "ui/sessions/UsageSettingsDialog.h"
-#include "ui/style/MessageView.h"
 
 #include <QAccessible>
 #include <QCheckBox>

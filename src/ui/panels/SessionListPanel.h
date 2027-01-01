@@ -27,8 +27,8 @@ public:
     void setItemCountWanted(bool isWanted) override { m_model->setCounting(isWanted); }
     void edit() override;
     void fillCellMenu(QMenu *menu) override; // the layouts
-    bool hasSession(const QString &session) const override { return m_model->letsIn(session); }
-    void showSession(const QString &session) override;
+    bool hasItem(const QString &session) const override { return m_model->letsIn(session); }
+    void showItem(const QString &session) override;
 
     // The session that is selected, or empty for none. While several are, the one from before.
     const QString &selectedSession() const { return m_selectedSession; }

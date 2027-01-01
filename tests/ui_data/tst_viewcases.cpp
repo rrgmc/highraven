@@ -150,8 +150,8 @@ private slots:
     void searchesNotes() { searches(); }
     void countsOn_data();
     void countsOn();
-    void readsOldSettings_data();
-    void readsOldSettings();
+    void readsOldFilters_data();
+    void readsOldFilters();
     void asksForHours_data();
     void asksForHours();
     void listsHours_data();
@@ -337,14 +337,18 @@ void ViewCasesTest::countsOn()
                                    {"background"_L1, times.background}}));
 }
 
-void ViewCasesTest::readsOldSettings_data()
+void ViewCasesTest::readsOldFilters_data()
 {
     addSharedCases(u"old_settings.json"_s, {u"settings"_s});
 }
 
-void ViewCasesTest::readsOldSettings()
+void ViewCasesTest::readsOldFilters()
 {
-    COMPARE_WITH_CASE(panelWithOneStatus(caseInput().value("settings"_L1).toObject()));
+    const auto filterOf = [](const QJsonValue &settings) {
+        return settings.toObject().value("filter"_L1).toObject();
+    };
+    // The groups are for the phone apps alone.
+    QCOMPARE(withOneStatus(filterOf(caseInput().value("settings"_L1))), filterOf(caseExpected()));
 }
 
 void ViewCasesTest::asksForHours_data()

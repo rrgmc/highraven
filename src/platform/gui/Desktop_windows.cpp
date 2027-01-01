@@ -280,11 +280,6 @@ void whenAppHides(QObject * /*context*/, std::function<void(bool isHidden)> /*ch
 
 void whenReopened(std::function<void()> /*show*/) {}
 
-bool macLook()
-{
-    return false;
-}
-
 void zoom(QWidget * /*window*/) {}
 
 void bringAllToFront() {}

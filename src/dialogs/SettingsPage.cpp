@@ -1,8 +1,8 @@
 #include "dialogs/SettingsPage.h"
 
-#include "dialogs/Card.h"
 #include "dialogs/DialogParts.h"
-#include "dialogs/SwitchBox.h"
+#include "look/Card.h"
+#include "look/SwitchBox.h"
 
 #include <QAbstractSpinBox>
 #include <QComboBox>

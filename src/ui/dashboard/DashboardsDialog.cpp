@@ -3,9 +3,9 @@
 // Copyright (c) 2026 Rangel Reale, MIT license: licenses/mirante-core.txt
 #include "ui/dashboard/DashboardsDialog.h"
 
-#include "ui/dashboard/DashboardDialog.h"
+#include "dashboard/DashboardDialog.h"
+#include "dashboard/DashboardStore.h"
 #include "ui/dashboard/DashboardFiles.h"
-#include "ui/dashboard/DashboardStore.h"
 #include "ui/style/Icons.h"
 
 #include <QDialogButtonBox>

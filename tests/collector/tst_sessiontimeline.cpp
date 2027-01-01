@@ -1022,6 +1022,17 @@ void SessionTimelineTest::aCompactionMayLeaveTheTasksOutOfDate()
     events << s.turn(kNoon + 5min);
     QVERIFY(after(events).session().tasksMayBeOutOfDate());
 
+    // The same list again says that the agent still has it, but not that it changed.
+    Event same = s.tool(kNoon + 5min + 30s);
+    same.tasks = listed.tasks;
+    events << same;
+    timeline = after(events);
+    QCOMPARE(timeline.session().tasksAt, kNoon);
+    QCOMPARE(timeline.session().tasksSince, kNoon);
+    QCOMPARE(timeline.session().tasksConfirmedAt, same.time);
+    QVERIFY(!timeline.session().tasksMayBeOutOfDate());
+    QCOMPARE(SessionTimeline::fromBase(timeline.toBase()).session().tasksConfirmedAt, same.time);
+
     // The agent goes on with its list.
     Event next = s.tool(kNoon + 6min);
     next.tasks = QList<Task>{{u"Build"_s, Task::Status::Completed, {}},
@@ -1030,6 +1041,7 @@ void SessionTimelineTest::aCompactionMayLeaveTheTasksOutOfDate()
     events << next;
     timeline = after(events);
     QCOMPARE(timeline.session().tasksAt, kNoon + 6min);
+    QVERIFY(!isSet(timeline.session().tasksConfirmedAt));
     QVERIFY(!timeline.session().tasksMayBeOutOfDate());
 
     // A compaction after it marks it again, and stays for a session that ended.
@@ -1044,6 +1056,12 @@ void SessionTimelineTest::aCompactionMayLeaveTheTasksOutOfDate()
                              {u"Test"_s, Task::Status::Failed, {}}};
     events[nextAt] = over;
     QVERIFY(!after(events).session().tasksMayBeOutOfDate());
+    // Nor is there anything to confirm.
+    Event again = s.tool(kNoon + 6min + 30s);
+    again.tasks = over.tasks;
+    events.insert(nextAt + 1, again);
+    QCOMPARE(after(events).session().tasksAt, kNoon + 6min);
+    QVERIFY(!isSet(after(events).session().tasksConfirmedAt));
 }
 
 void SessionTimelineTest::knowsWhenAListOfTasksBegan()

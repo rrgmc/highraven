@@ -1,7 +1,7 @@
 #include "tray/AgentsDialog.h"
 
 #include "dialogs/DialogParts.h"
-#include "dialogs/PlainText.h"
+#include "look/PlainText.h"
 #include "watcher/Agent.h"
 
 #include <QDialogButtonBox>

@@ -2,7 +2,7 @@
 
 #include "dialogs/DialogParts.h"
 #include "dialogs/ForgeTokenDialog.h"
-#include "dialogs/PlainText.h"
+#include "look/PlainText.h"
 #include "protocol/Json.h"
 
 #include <QDateTime>

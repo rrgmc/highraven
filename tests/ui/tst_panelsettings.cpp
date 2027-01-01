@@ -2,7 +2,7 @@
 // saved.
 #include "InMemorySessionPanelFixture.h"
 #include "dialogs/ChoiceBar.h"
-#include "dialogs/ColorChooser.h"
+#include "look/ColorChooser.h"
 #include "ui/data/HoursModel.h"
 #include "ui/data/PanelSettings.h"
 #include "ui/data/SessionListModel.h"

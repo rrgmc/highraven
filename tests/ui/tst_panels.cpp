@@ -1,6 +1,4 @@
-// The registry of panel types, the panels that stand in for missing ones, and what an Hours panel
-// counts.
-#include "FakePanels.h"
+// The panels of High Raven, what an Hours panel counts, and the icons.
 #include "LivePanels.h"
 #include "RealPanels.h"
 #include "ui/data/HoursModel.h"
@@ -8,6 +6,7 @@
 
 #include <QDateTime>
 #include <QLabel>
+#include <QMap>
 #include <QTest>
 #include <QTimeZone>
 
@@ -43,51 +42,26 @@ class PanelsTest : public QObject
     Q_OBJECT
 
 private slots:
-    void registry()
-    {
-        PanelRegistry registry;
-        addFakePanels(registry);
-        QCOMPARE(registry.types().size(), std::size_t(2));
-        QCOMPARE(registry.types()[0]->id(), QStringLiteral("alpha"));
-        QVERIFY(registry.contains("beta"));
-        QVERIFY(!registry.contains("gamma"));
-        QCOMPARE(registry.type("beta").name(), QStringLiteral("Beta"));
-
-        // A second one with the same ID takes the place of the first.
-        registry.add(std::make_unique<FakePanelType>(QStringLiteral("alpha")));
-        QCOMPARE(registry.types().size(), std::size_t(2));
-        QCOMPARE(registry.types()[0]->id(), QStringLiteral("alpha"));
-    }
-
-    void unknownKeepsItsSettings()
-    {
-        const PanelRegistry registry;
-        const PanelType &type = registry.type("gamma");
-        QCOMPARE(&type, &registry.type("gamma"));
-        QCOMPARE(type.id(), QStringLiteral("gamma"));
-        QVERIFY(registry.types().empty()); // not offered
-
-        const std::unique_ptr<PanelWidget> widget(type.createWidget(nullptr));
-        const QJsonObject settings{{"anything", QJsonObject{{"at", "all"}}}};
-        widget->setSettings(settings);
-        QCOMPARE(widget->settings(), settings);
-        auto *text = widget->findChild<QLabel *>("messageText");
-        QVERIFY(text);
-        QVERIFY(text->text().contains("gamma"));
-    }
-
     // The IDs are in the saved dashboards, so they never change.
     void realPanels()
     {
         const testing::RealPanels panels;
         QStringList ids;
+        QMap<QString, int> hues; // of the colors in the headers, which users know them by
         for (const PanelType *type : panels.registry.types()) {
+            hues[type->id()] = type->hue();
             ids << type->id();
             QVERIFY(!type->name().isEmpty());
             QVERIFY(!type->icon().isNull());
         }
         QCOMPARE(ids, (QStringList{"sessions", "counts", "details", "activity", "notifications",
                                    "hours", "usage", "computers"}));
+        QCOMPARE(hues["sessions"], 215);
+        QCOMPARE(hues["activity"], 270);
+        QCOMPARE(hues["notifications"], 35);
+        QCOMPARE(hues["hours"], 185);
+        for (const char *other : {"counts", "details", "usage", "computers"})
+            QCOMPARE(hues[other], int(qHash(QString(other), 0) % 12) * 30);
     }
 
     // Two Hours panels side by side count the same day, each as it says. What each setting counts

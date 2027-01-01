@@ -1,8 +1,8 @@
 #include "ui/ChangelogDialog.h"
 
+#include "look/MessageView.h"
 #include "ui/ReleaseNotesView.h"
 #include "ui/style/Icons.h"
-#include "ui/style/MessageView.h"
 
 #include <highraven/Version.h>
 

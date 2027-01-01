@@ -187,6 +187,22 @@ import Testing
         #expect(!session.reportsAnotherCount)
     }
 
+    /// A long step does not look like a list that nobody keeps.
+    @Test func saysWhenTheListWasConfirmed() {
+        func text(updated: Int?, confirmed: Int? = nil) -> String? {
+            var session = Session(id: "claude:1")
+            session.tasksAt = updated.map { SampleBoard.now.adding(seconds: -$0 * 60) }
+            session.tasksConfirmedAt = confirmed.map { SampleBoard.now.adding(seconds: -$0 * 60) }
+            return session.tasksAgeText(moment)
+        }
+        #expect(text(updated: nil) == nil)
+        #expect(text(updated: 0, confirmed: 0) == "Updated just now.")
+        #expect(text(updated: 125) == "Updated 2 h ago.")
+        #expect(text(updated: 125, confirmed: 121) == "Updated 2 h ago.")
+        #expect(text(updated: 125, confirmed: 53) == "Updated 2 h ago, confirmed 53 min ago.")
+        #expect(text(updated: 125, confirmed: 0) == "Updated 2 h ago, confirmed just now.")
+    }
+
     @Test func theDetailsHaveAllThatWasReported() throws {
         let session = try session("claude:links")
         let progress = try #require(session.progress)

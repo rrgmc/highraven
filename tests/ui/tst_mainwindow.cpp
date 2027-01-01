@@ -1,22 +1,23 @@
-#include "FakePanels.h"
+#include "../dashboard/FakePanels.h"
 #include "RealPanels.h"
-#include "dialogs/TabList.h"
+#include "dashboard/DashboardPage.h"
+#include "dashboard/DashboardStore.h"
+#include "dashboard/DashboardTabBar.h"
+#include "dashboard/layout/CellFrame.h"
+#include "dashboard/layout/DragMime.h"
+#include "dashboard/layout/LayoutView.h"
+#include "dashboard/layout/LockState.h"
+#include "look/TabList.h"
+#include "platform/core/PrivateFiles.h"
 #include "platform/gui/Desktop.h"
 #include "support/Wait.h"
 #include "ui/Banner.h"
 #include "ui/MainWindow.h"
 #include "ui/UiSettings.h"
 #include "ui/dashboard/DashboardFiles.h"
-#include "ui/dashboard/DashboardPage.h"
-#include "ui/dashboard/DashboardStore.h"
-#include "ui/dashboard/DashboardTabBar.h"
 #include "ui/dashboard/DashboardsDialog.h"
 #include "ui/dashboard/DetachedWindow.h"
 #include "ui/dashboard/PageTabs.h"
-#include "ui/layout/CellFrame.h"
-#include "ui/layout/DragMime.h"
-#include "ui/layout/LayoutView.h"
-#include "ui/layout/LockState.h"
 
 #include <QAction>
 #include <QCheckBox>
@@ -24,6 +25,8 @@
 #include <QDialog>
 #include <QDir>
 #include <QDragEnterEvent>
+#include <QJsonArray>
+#include <QJsonObject>
 #include <QLabel>
 #include <QListWidget>
 #include <QMenu>
@@ -83,6 +86,7 @@ private slots:
         start();
         QCOMPARE(window->openTabs(), ids);
         QCOMPARE(window->store().dashboards().size(), std::size_t(1));
+        QVERIFY(isPrivate(folder->filePath("ui/dashboards")));
     }
 
     void pagesComeAfterTheDashboards()
@@ -613,6 +617,39 @@ private slots:
             dashboardfiles::read(window->store(), &panels->data.layouts(), large.fileName(), &error)
                 .isEmpty());
         QVERIFY2(error.contains("too large"), qPrintable(error));
+    }
+
+    void aTabOffersTheNumberOfItsSessions()
+    {
+        start();
+        LayoutView *view = page()->view();
+        emit view->tabMenuRequested({1}, 0, QPoint());
+        auto *menu = page()->findChild<QMenu *>("layoutMenu");
+        QVERIFY(menu);
+        QCOMPARE(menu->actions().size(), 1);
+        QCOMPARE(menu->actions().front()->text(), QStringLiteral("Show Session Count"));
+        menu->close();
+    }
+
+    // Its old keys do nothing, and stay (docs/design.md, "Settings of earlier versions").
+    void opensADashboardOfAnEarlierVersion()
+    {
+        QVERIFY(QDir(folder->path()).mkpath("ui/dashboards"));
+        QFile old(folder->filePath("ui/dashboards/old.json"));
+        QVERIFY(old.open(QIODevice::WriteOnly));
+        old.write("{\"version\":1,\"id\":\"old\",\"name\":\"Old\","
+                  "\"filter\":{\"state\":{\"include\":[\"error\"]}},"
+                  "\"layout\":{\"type\":\"cell\",\"panel\":{\"id\":\"p\",\"type\":\"sessions\","
+                  "\"settings\":{\"details_beside\":true}}}}");
+        old.close();
+        start();
+        QCOMPARE(window->openTabs(), QStringList{"old"});
+        const Dashboard *found = window->store().find("old");
+        QVERIFY(found);
+        QCOMPARE(found->filter,
+                 (QJsonObject{{"state", QJsonObject{{"include", QJsonArray{"error"}}}}}));
+        QCOMPARE(found->layout.kind, LayoutNode::Kind::Cell);
+        QCOMPARE(found->layout.panel->settings, (QJsonObject{{"details_beside", true}}));
     }
 
     // The way to another dashboard for a panel that is dragged.

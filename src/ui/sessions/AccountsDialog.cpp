@@ -1,7 +1,7 @@
 #include "ui/sessions/AccountsDialog.h"
 
 #include "dialogs/DialogParts.h"
-#include "dialogs/PlainText.h"
+#include "look/PlainText.h"
 #include "protocol/Json.h"
 #include "ui/data/Texts.h"
 

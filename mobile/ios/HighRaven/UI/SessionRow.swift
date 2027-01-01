@@ -183,7 +183,7 @@ struct SessionRow: View {
     private var title: some View {
         let isFaded = session.isStale || session.state == .ended || session.attention?.isDimmed == true
         return HStack(alignment: .firstTextBaseline, spacing: 6) {
-            RowTitle(session: session, project: list.projectAtTitle(of: session))
+            RowTitle(session: session, project: list.projectAtTitle(of: session), moment: moment)
                 .foregroundStyle(isFaded ? .secondary : .primary)
             if let notice { NoticeBell(notice: notice, moment: moment) }
         }
@@ -193,7 +193,6 @@ struct SessionRow: View {
     private var marks: some View {
         AttentionBadges(session: session)
         CountBadge(session: session, look: list.look, moment: moment)
-        AttentionIcons(session: session, moment: moment)
     }
 
     @ViewBuilder
@@ -223,22 +222,31 @@ struct SessionRow: View {
 }
 
 /// Bold, so that it is found at a glance. While the session has news that I have not seen, which `unseen_since`
-/// alone says, the badge "New" is after it (docs/design.md, "A session's line"). The project stands between them,
-/// where its layout has it there.
+/// alone says, the badge "New" is after it (docs/design.md, "A session's line"). Between them stand the project,
+/// where its layout has it there, and the icons of its level and its switches: they take no line of their own, and
+/// stay where they are once the session is seen.
 private struct RowTitle: View {
     let session: Session
     let project: RowPill?
+    let moment: Moment
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         let title = Text(session.shownTitle).font(.subheadline.bold()).atMost(2)
-        if session.isUnseen || project != nil {
+        let hasIcons = session.attention != nil || !session.switches.isEmpty
+        if session.isUnseen || project != nil || hasIcons {
             BesideTitle(mayGrow: size.isAccessibilitySize) {
                 title.accessibilityLabel(
                     session.isUnseen ? "\(session.shownTitle), \(Texts.unseen)" : session.shownTitle)
                 if let project {
                     FieldPill(.project, project.value, isIcon: project.isIcon, isPlain: true)
                         .layoutValue(key: BesideTitle.IsLasting.self, value: true)
+                }
+                if hasIcons {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        AttentionIcons(session: session, moment: moment)
+                    }
+                    .layoutValue(key: BesideTitle.IsLasting.self, value: true)
                 }
                 if session.isUnseen { NewBadge().accessibilityHidden(true) }
             }
@@ -262,7 +270,7 @@ private struct NewBadge: View {
     }
 }
 
-/// A title, and after it what is beside its first line: its project, the badge "New", or both. The badge makes no
+/// A title, and after it what is beside its first line: its project, its icons and the badge "New". The badge makes no
 /// row higher, or all rows below would move once the session is seen: a title that has no room beside it is cut.
 /// With the largest text sizes that would leave little of it, so there it `mayGrow`.
 private struct BesideTitle: Layout {
@@ -273,7 +281,7 @@ private struct BesideTitle: Layout {
 
     let mayGrow: Bool
     private static let gap = 6.0
-    /// Of the line of the title, for the project.
+    /// Of the line of the title, for the project. The icons do not get smaller.
     private static let most = 0.35
 
     private func sizes(_ width: CGFloat?, _ subviews: Subviews) -> (title: CGSize, after: [CGSize], whole: CGSize) {

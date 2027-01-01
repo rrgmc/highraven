@@ -1,10 +1,10 @@
 #pragma once
 
+#include "dashboard/panels/PanelType.h"
 #include "protocol/SessionFilter.h"
 #include "ui/data/CollectorData.h"
 #include "ui/data/PanelSettings.h"
 #include "ui/data/Texts.h"
-#include "ui/panels/PanelType.h"
 
 #include <QList>
 #include <QPointer>

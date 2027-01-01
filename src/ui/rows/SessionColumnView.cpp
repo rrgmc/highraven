@@ -1,6 +1,6 @@
 #include "ui/rows/SessionColumnView.h"
 
-#include "dialogs/PlainText.h"
+#include "look/PlainText.h"
 #include "ui/data/SessionColumnModel.h"
 #include "ui/rows/RowDelegate.h"
 

@@ -150,6 +150,7 @@ struct Session {
     OpenLinks open;
     QList<Task> tasks;       // the list that the agent keeps of its work
     Time tasksAt{};          // when the agent last changed it
+    Time tasksConfirmedAt{}; // when it last sent the same one again, since then
     Time tasksSince{};       // when this list began: what its steps took is counted from here
     TasksRest tasksRest;     // what the pace of its steps leaves out
     Time compactedAt{};      // when the context of its own agent was last compacted
@@ -219,11 +220,12 @@ struct Session {
     // The session was asked something after its summary was written.
     bool isSummaryOutdated() const { return !summary.isEmpty() && summaryAt < lastPromptAt; }
     // The agent may have lost its list of tasks with its context: a step goes on in it, and the
-    // list did not change after the last compaction (docs/protocol.md, "How old a list of tasks
+    // agent did not send it after the last compaction (docs/protocol.md, "How old a list of tasks
     // is").
     bool tasksMayBeOutOfDate() const
     {
-        return isSet(compactedAt) && !isOver(tasks) && !(compactedAt < tasksAt);
+        return isSet(compactedAt) && !isOver(tasks) && compactedAt >= tasksAt &&
+               compactedAt >= tasksConfirmedAt;
     }
 
     // I asked it something after it reported its progress. A prompt of its own goes on with the

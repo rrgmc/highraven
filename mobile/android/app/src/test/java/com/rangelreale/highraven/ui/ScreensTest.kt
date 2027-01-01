@@ -338,6 +338,17 @@ class ScreensTest {
         text("Progress: 5 of 5 done").assertDoesNotExist()
     }
 
+    /** A long step does not look like a list that nobody keeps. */
+    @Test
+    fun theDetailsSayWhenTheListWasConfirmed() {
+        val shown = session(
+            """{"id": "claude:1", "title": "One", "state": "working", "tasks_at": "2026-12-01T10:00:00Z",
+                "tasks_confirmed_at": "2026-12-01T11:07:00Z", "tasks": [{"text": "Build", "status": "in_progress"}]}""",
+        )
+        show { SessionScreen(board, OpenSession(SessionTarget("claude:1"), Found.Here, shown, SampleBoard.now, null), "Office", SessionActions()) }
+        scrollTo("Updated 2 h ago, confirmed 53 min ago.")
+    }
+
     @Test
     fun theTimelineSaysWhereILastLooked() {
         val shown = session("""{"id": "claude:1", "title": "One", "state": "working"}""")

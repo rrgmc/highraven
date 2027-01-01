@@ -2,6 +2,10 @@
 #include "../collector/FakeForges.h"
 #include "InMemoryPanels.h"
 #include "UrlSink.h"
+#include "dashboard/DashboardDisplay.h"
+#include "dashboard/layout/CellFrame.h"
+#include "dashboard/layout/LockState.h"
+#include "look/MessageView.h"
 #include "platform/gui/Desktop.h"
 #include "samples/SampleSessions.h"
 #include "ui/AppToolBar.h"
@@ -12,15 +16,12 @@
 #include "ui/data/ActivityModel.h"
 #include "ui/data/HoursModel.h"
 #include "ui/data/Texts.h"
-#include "ui/layout/CellFrame.h"
-#include "ui/layout/LockState.h"
 #include "ui/panels/SessionListPanel.h"
 #include "ui/rows/NoticePicture.h"
 #include "ui/rows/PartsWidget.h"
 #include "ui/rows/RowDelegate.h"
 #include "ui/rows/TimelineDelegate.h"
 #include "ui/sessions/SessionDetails.h"
-#include "ui/style/MessageView.h"
 
 #include <QCalendarWidget>
 #include <QHash>
@@ -1453,7 +1454,7 @@ private slots:
         window.locks().setUnlocked(window.current(), true);
         QVERIFY(show->isVisible() && !show->isEnabled()); // none is hidden
         hide->trigger();
-        QVERIFY(live->data().hidesTitleBars() && hide->isChecked());
+        QVERIFY(window.display().hidesTitleBars() && hide->isChecked());
         QCOMPARE(barsInPlace(), 0);
 
         // While the layout is edited they are back, unless that is turned off.
@@ -1467,16 +1468,16 @@ private slots:
         QVERIFY(inSight > 0);
         QVERIFY(show->isEnabled());
         show->click();
-        QVERIFY(!live->data().showsHiddenTitleBars() && !show->isChecked());
+        QVERIFY(!window.display().showsHiddenTitleBars() && !show->isChecked());
         QCOMPARE(barsInSight(), 0);
         show->click();
-        QVERIFY(live->data().showsHiddenTitleBars() && show->isChecked());
+        QVERIFY(window.display().showsHiddenTitleBars() && show->isChecked());
         QCOMPARE(barsInSight(), inSight);
         window.locks().setUnlocked(window.current(), false);
         QVERIFY(!show->isEnabled());
         QCOMPARE(barsInSight(), 0);
         hide->trigger();
-        QVERIFY(!live->data().hidesTitleBars() && !hide->isChecked());
+        QVERIFY(!window.display().hidesTitleBars() && !hide->isChecked());
         QCOMPARE(barsInPlace(), all);
         auto *sessions = window.findChild<SessionListPanel *>();
         auto *list = window.findChild<RowListView *>("sessionList");

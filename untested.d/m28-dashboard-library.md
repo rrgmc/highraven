@@ -1,0 +1,1 @@
+- windows: `task clang-check` did not run there since its script covers examples/ (`scripts/clang-check.cmake`).

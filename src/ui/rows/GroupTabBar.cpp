@@ -1,7 +1,7 @@
 #include "ui/rows/GroupTabBar.h"
 
-#include "dialogs/Colors.h"
-#include "dialogs/PlainText.h"
+#include "look/Colors.h"
+#include "look/PlainText.h"
 #include "ui/data/Texts.h"
 
 #include <QContextMenuEvent>

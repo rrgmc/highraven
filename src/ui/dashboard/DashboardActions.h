@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ui/dashboard/DashboardPage.h"
+#include "dashboard/DashboardPage.h"
 
 #include <QObject>
 #include <QPointer>
@@ -12,6 +12,7 @@ class QToolButton;
 namespace highraven
 {
 
+class CollectorData;
 class EditBar;
 
 // The commands on the dashboard that a window shows, for its menus and for its row of buttons. The
@@ -21,7 +22,9 @@ class DashboardActions : public QObject
     Q_OBJECT
 
 public:
-    DashboardActions(const DashboardServices &services, QWidget *window);
+    // `data` is for the buttons of the collector and the notifications, and for the filter. A
+    // window without it, null, has none of them.
+    DashboardActions(const DashboardServices &services, CollectorData *data, QWidget *window);
 
     // Null while the window shows no dashboard.
     void setPage(DashboardPage *page);
@@ -65,6 +68,7 @@ private:
     void exportToFile();
 
     DashboardServices m_services;
+    CollectorData *m_data = nullptr;
     QWidget *m_window = nullptr;
     QPointer<DashboardPage> m_page;
 
