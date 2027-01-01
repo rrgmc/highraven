@@ -252,7 +252,7 @@ From the top: the title in bold, the state with since when and what the session 
   - **The session's ID finds the notification,** which has [a hash of it](claude-code.md#remote-control). When there is none, the link opens as before.
   - iOS lets no app see the notifications of another.
 
-The menu has **Set Aside** for a session that needs me, [**Attention** and the switches](#attention), **Category** and **Customize Pills**, the [changes a viewer may make](#what-a-viewer-may-do). A long press on a row has them too, and so has the list of actions of TalkBack and VoiceOver. Only there is **Hide** ([the archive](design.md#hiding-a-session)), as it would hide the page's own session. As on the desktop, the row changes when the collector says so, not before.
+The menu has **Set Aside** for a session that needs me, [**Attention** and the switches](#attention), [**Rename…**](#renaming-a-session), **Category** and **Customize Pills**, the [changes a viewer may make](#what-a-viewer-may-do). A long press on a row has them too, and so has the list of actions of TalkBack and VoiceOver. Only there is **Hide** ([the archive](design.md#hiding-a-session)), as it would hide the page's own session. As on the desktop, the row changes when the collector says so, not before.
 
 - **On its way,** the row and the details say "Hiding…", and the session takes no second change until that one ends.
 - **Set Aside** takes the session [out of what needs me](design.md#setting-a-session-aside) until it asks something new. **Take Back** then takes its place. If the session waits for something else by now, nothing is changed and a message says so.
@@ -261,6 +261,16 @@ The menu has **Set Aside** for a session that needs me, [**Attention** and the s
 - **While the data is old** they are off, and the menu says why.
 - **The category is of this session alone,** and the choice says so. A project's default is only named, as what the session has without a category of its own: a viewer [may not change it](#what-a-viewer-may-do).
 - **The details of a hidden session** have **Unhide**, at the top and in the menu.
+
+#### Renaming a session
+
+A title of my own works [as on the desktop](design.md#renaming-a-session): only High Raven has it, and every device shows it. What a typed title asks for is a shared rule, with its cases in `tests/cases/mobile/rename.json`.
+
+- **Rename…** opens a page or a dialog with the current title, a count up to 80 characters and a button that clears it. An empty title, or the agent's own, restores the original one. The same title again changes nothing, also when the agent has changed its own meanwhile. A character of Unicode counts as one, as at the collector, and what is too long is cut as one types or pastes.
+- **Restore original title** is below it for a session that I renamed, and has the title that comes back as its second line. Neither offers Undo, as the menu has the way back.
+- **A small pencil** is the first of the icons after the title of a row, in every layout. The details say "Renamed, was “…”" below the title, and have **Original title** under **About**. TalkBack and VoiceOver say it for a row too, and VoiceOver has both commands as actions of the row.
+- **The search finds both titles.**
+- **An older collector** does not have the request, and then neither command shows. The apps [find out](protocol.md#my-own-titles) each time they load the board, and the last copy on the device keeps the answer.
 
 #### Attention
 
@@ -329,7 +339,7 @@ Built. Decided by its token in `AccessList`, as for the others, with [each reque
 | read sessions, histories, categories, the names of accounts, [the looks of pills](pills.md), the activity, the hours, the usage of the accounts and the forges' troubles | send events |
 | follow the live stream, with its notices, or the notices alone | claim notices, so it never counts as [the computer in use](collector.md#the-computer-in-use) |
 | say that it [follows](protocol.md#following) this collector | read or change the settings |
-| archive a session, set it aside, set its [level and switches](protocol.md#attention), set its category, [rename it](protocol.md#my-own-titles) (the apps only show such a title for now), change [the look of a pill](pills.md) | change the categories themselves, or a project's default |
+| archive a session, set it aside, set its [level and switches](protocol.md#attention), set its category, [rename it](protocol.md#my-own-titles), change [the look of a pill](pills.md) | change the categories themselves, or a project's default |
 | remove itself | get, add, change or remove a token for GitHub or GitLab |
 | | see, pair or remove other machines |
 
