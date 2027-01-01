@@ -1,1 +1,0 @@
-- windows: the changed `SessionDelegate.cpp` was never compiled with MSVC. Look at `tst_sessionchoices` and `tst_sessionrows`.

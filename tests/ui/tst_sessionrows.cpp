@@ -1397,8 +1397,8 @@ private slots:
         const Time tasksAt = std::exchange(session.tasksAt, live->now());
         session.progress = Progress{.percent = 97, .isGuess = true, .done = 1, .total = 3};
         session.progressAt = live->now() - std::chrono::minutes(10);
-        for (const auto progress : {SessionLook::Progress::Line, SessionLook::Progress::Numbers}) {
-            useLook(live->data(), {.progress = progress});
+        for (const auto shownAs : {SessionLook::Progress::Line, SessionLook::Progress::Numbers}) {
+            useLook(live->data(), {.progress = shownAs});
             session.progress->done = 1;
             shown = texts();
             QVERIFY2(shown.contains("~97%") && shown.count("1/3") == 1,
@@ -2282,7 +2282,9 @@ private slots:
                        {"Build", Status::Pending, {}},
                        {"Try", Status::Pending, {}}};
         other.tasksAt = live->now();
-        other.progress.emplace().etaSeconds = 25 * 60;
+        // Longer than that of the other row, so that the places need more room than the numbers of
+        // either row, also with a font whose digits are all as wide.
+        other.progress.emplace().etaSeconds = 85 * 60;
         other.progressAt = live->now();
         const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
         const RowStyle &style = delegate->styleOf(*list());
@@ -2307,7 +2309,7 @@ private slots:
         };
         const auto areApart = [&] {
             return place("First", "0/3").left() == place(session.title, "1/2").left() &&
-                   place("First", "~25 min").left() == place(session.title, "~52 min").left();
+                   place("First", "~1 h 25 min").left() == place(session.title, "~52 min").left();
         };
         useLook(live->data(), {.title = SessionLook::Title::Beside,
                                .progress = SessionLook::Progress::Numbers,
@@ -2317,7 +2319,7 @@ private slots:
                                .summary = false});
 
         QVERIFY(place("Second", "~97%").isValid() && place("First", "0/3").isValid());
-        QVERIFY(place("First", "~25 min").isValid());
+        QVERIFY(place("First", "~1 h 25 min").isValid());
         QVERIFY(areApart());
         QVERIFY(place("First", "0/3").left() > place("Second", "~97%").right());
         const int height = drawn("First").height;
@@ -2333,7 +2335,7 @@ private slots:
         QVERIFY(!hasRing(session.title));
         QCOMPARE(drawn(session.title).height, height);
         QCOMPARE(drawn("First").height, height);
-        QVERIFY(place("First", "0/3").isValid() && place("First", "~25 min").isValid());
+        QVERIFY(place("First", "0/3").isValid() && place("First", "~1 h 25 min").isValid());
 
         // The same on a line of their own, until the list is too narrow.
         session.title = "Second";
@@ -2346,7 +2348,7 @@ private slots:
             --width;
             QVERIFY(width > 100);
         }
-        QVERIFY(place("Second", "~52 min").isValid() && place("First", "~25 min").isValid());
+        QVERIFY(place("Second", "~52 min").isValid() && place("First", "~1 h 25 min").isValid());
         QCOMPARE(drawn("First").height, narrow);
     }
 
