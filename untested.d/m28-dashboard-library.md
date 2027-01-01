@@ -1,2 +1,1 @@
-- windows: src/look, src/dashboard and examples/dashboard were never compiled there, also not with the precompiled headers. The same goes for Desktop_windows.cpp, which lost `macLook()`, MacLook.cpp, and tst_minimizing_windows.cpp, whose include changed. Look at tst_dashboardexample, the tests in tests/look and tests/dashboard, and `links_*` and `includes_*`, which are CMake scripts. `links_dashboard_example` leaves out what Qt itself links to a program. Run `task clang-check` too: its script now covers examples/.
-- linux: Desktop_linux.cpp and MacLook.cpp were not built there. Look for a forgotten include in the moved files and in examples/dashboard.
+- windows: `task clang-check` did not run there since its script covers examples/ (`scripts/clang-check.cmake`).
