@@ -507,7 +507,8 @@ internal fun Session.lineOfProgress(look: SessionLook, now: Instant): ShownProgr
 /**
  * [ProgressBars], with "50%" beside them unless the steps say it, and [progressText] or only its numbers. The
  * percentage and the time left are what I look for, so they stand out unless they are old. Where the numbers do not
- * fit beside the bar, as with large text, all but the percentage goes below it.
+ * fit beside the bar, as with large text, all but the percentage goes below it, and the bar is as wide as in the
+ * other rows.
  *
  * A wide bar has half of the line, or without the text of the progress all that [forNumbers] leaves, so that all wide
  * bars of a list are as wide as each other. None is smaller than a usual one.
@@ -581,7 +582,7 @@ private fun ProgressLine(progress: ShownProgress, look: SessionLook, now: Instan
                 val isCut = remember(count, style, density, measurer) { measurer.widthOf(listOf(count), style, density) } > whole
                 Column {
                     Row(horizontalArrangement = Arrangement.spacedBy(BAR_GAP)) {
-                        Bar(if (look.wideBars) barWidth else Modifier.weight(1f))
+                        Bar(barWidth)
                         Share()
                     }
                     Words(if (isCut) 2 else 1)

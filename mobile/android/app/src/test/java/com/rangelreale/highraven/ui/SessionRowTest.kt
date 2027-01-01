@@ -378,7 +378,7 @@ class SessionRowTest {
             assertEquals("$progress", bar.left, words.left, 0f)
             assertTrue("$progress: one line", words.height < 1.5f * bar.height)
             assertTrue("$progress: the percentage is beside the bar", boundsOf("10%").let { it.left > bar.right && it.top < bar.bottom })
-            assertTrue("$progress: $bar", bar.width > 2 * usual.width)
+            assertEquals("$progress: as wide as the others", usual.width, bar.width, 0f)
             // The text beside the bar had two lines too.
             if (progress == SessionLook.Progress.Line) assertEquals(short, long, 1f)
         }

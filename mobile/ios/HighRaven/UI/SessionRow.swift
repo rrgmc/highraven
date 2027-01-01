@@ -473,13 +473,14 @@ private struct ProgressLine: View {
         }
     }
 
-    /// One line of text, so that the row is no higher than with two beside the bar.
+    /// One line of text, so that the row is no higher than with two beside the bar, which is as wide as in the other
+    /// rows.
     private var below: some View {
         let parts = progress.markedParts(moment, hasStep: hasStep)
         let isWide = list.look.wideBars
         return VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: parts.share == nil && !isWide ? 0 : Self.gap) {
-                bar.frame(minWidth: Self.usual, maxWidth: .infinity)
+            HStack(alignment: .firstTextBaseline, spacing: Self.gap) {
+                bar.frame(minWidth: Self.usual, maxWidth: isWide ? .infinity : Self.usual)
                 // Without a percentage it only makes the line as high as the others.
                 Text(parts.share ?? AttributedString("\u{200B}"))
                     .font(.subheadline)
@@ -487,7 +488,6 @@ private struct ProgressLine: View {
                     .lineLimit(1)
                     // All wide bars of a list have half of the line.
                     .frame(maxWidth: isWide ? .infinity : nil, alignment: .leading)
-                    .layoutPriority(isWide ? 0 : 1)
                     .accessibilityHidden(true)
             }
             words(parts.rest, lines: 1)
