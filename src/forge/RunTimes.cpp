@@ -100,11 +100,11 @@ std::optional<End> endLike(const PastRun &run, const ByName &checks,
         if (isSet(check->startedAt))
             begun = std::min(begun, std::max(fromNow(check->startedAt), -kMostSeconds));
     }
-    std::optional<End> last;
-    const auto goesOnUntil = [&last](const End &end) {
-        last = last ? End{std::max(last->planned, end.planned),
-                          std::max(last->expected, end.expected)}
-                    : end;
+    std::optional<End> furthest;
+    const auto goesOnUntil = [&furthest](const End &end) {
+        furthest = furthest ? End{std::max(furthest->planned, end.planned),
+                                  std::max(furthest->expected, end.expected)}
+                            : end;
     };
     const auto endOfRunning = [&](const ForgeCheck &check, qint64 took) {
         // No more than usual when the clocks differ.
@@ -160,7 +160,7 @@ std::optional<End> endLike(const PastRun &run, const ByName &checks,
         else if (isSet(check->startedAt))
             goesOnUntil(endOfRunning(*check, *took));
     }
-    return last;
+    return furthest;
 }
 
 qint64 middleOf(std::vector<qint64> numbers)

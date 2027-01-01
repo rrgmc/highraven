@@ -1,1 +1,0 @@
-- windows: RunTimes.cpp was never compiled with MSVC. Look at tst_runtimes, tst_checksummary, tst_githubclient, tst_gitlabclient, tst_forgepoller and tst_store.
