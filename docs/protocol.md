@@ -885,6 +885,7 @@ A mark is `{"session", "at"}` with one of these kinds. An entry may hold several
 - **`title` of a session is then mine,** in every answer that has one: also in the activity and the notices. So an app from before this shows it too.
 - **`renamed`** is `true`, and **`original_title`** has the agent's own title as it is now, and is left out when it has none. `title_source` stays that of the agent's.
 - **It is [a mark](#marks).**
+- **Whether a collector has this request** is told by `GET /sessions/any/title`, which changes nothing. One that has it answers 405, as the address has only `PUT`. An older one looks for a session with the ID `any/title` and answers 404. The phone apps ask it whenever they load the board, and leave out the commands at 404. Any other answer says nothing, so they keep what they knew. The version in `/healthz` does not tell it, as a build between two releases has the version of the last one.
 
 ### Setting a session aside
 

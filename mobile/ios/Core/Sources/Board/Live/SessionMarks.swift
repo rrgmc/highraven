@@ -66,8 +66,8 @@ public struct MarksState: Hashable, Sendable {
     }
 }
 
-/// Archives sessions, sets them aside, and sets their categories, levels and switches. It changes nothing by itself: the board
-/// does when the collector says so. Nothing is tried again or kept for later.
+/// Archives sessions, sets them aside, and sets their categories, levels, switches and titles. It changes nothing by itself:
+/// the board does when the collector says so. Nothing is tried again or kept for later.
 @MainActor
 @Observable
 public final class SessionMarks {
@@ -100,10 +100,13 @@ public final class SessionMarks {
     public func change(_ session: Session, _ change: SessionChange) {
         let state = board.state
         guard let collector = state.collector else { return }
+        // What it is called once that is made, so that the message has the title that one sees.
+        var title = session.title
+        if case .setTitle(let new) = change { title = new ?? session.originalTitle }
         start(
             AskedChange(
                 collector: collector.fingerprint, collectorName: collector.name, sessionId: session.id,
-                title: session.title, change: change, undo: change.undo(of: session, state.data.attention)))
+                title: title, change: change, undo: change.undo(of: session, state.data.attention)))
     }
 
     public func undo(_ result: ChangeResult) {
@@ -160,6 +163,9 @@ extension AskedChange {
                 : session.level == level && (note == nil || session.attention?.note == note)
         case .setSwitch(let id, let isOn):
             return state.data.session(sessionId).map { $0.switches.contains(id) == isOn } ?? true
+        case .setTitle(let title):
+            guard let session = state.data.session(sessionId) else { return true }
+            return title.map { $0 == session.title } ?? !session.isRenamed
         }
     }
 }

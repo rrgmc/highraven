@@ -232,6 +232,7 @@ import os
             .archive(false), .setCategory(3), .setCategory(0), .setCategory(nil), .setAside("e1"), .setAside(nil),
             .setLevel("asleep"), .setLevel("asleep", note: "The vendor"), .setLevel("asleep", note: ""),
             .setSwitch("starred", true), .setSwitch("starred", false),
+            .setTitle("The cart"), .setTitle(nil),
         ]
         for change in others {
             #expect(await board.change("claude:1", of: collector.fingerprint, change) == .done)
@@ -245,6 +246,7 @@ import os
                 #"attention {"level":"asleep"}"#, #"attention {"level":"asleep","note":"The vendor"}"#,
                 #"attention {"level":"asleep","note":""}"#,
                 #"switches {"starred":true}"#, #"switches {"starred":false}"#,
+                #"title {"title":"The cart"}"#, #"title {"title":null}"#,
             ])
         await end(board)
     }
@@ -322,6 +324,30 @@ import os
         stream.event("reset")
         try await shows(board, "Three")
         #expect(board.state.data.attention.levels.map(\.name) == ["New"])
+        await end(board)
+    }
+
+    /// An old collector has no title to change, and nothing that it lists says so.
+    @Test func findsOutWhetherSessionsCanBeRenamed() async throws {
+        try pair()
+        collector.sessions = list(session(1, "One"))
+        let board = board()
+        board.setLookedAt(true)
+        let stream = try await connected(board)
+        #expect(board.state.data.canRename && MenuOffer(board.state).canRename)
+        #expect(collector.changes.isEmpty, "nothing was changed")
+        // In order: it cannot say now, and what it said before still stands. An older one was installed.
+        let answers: [(String, Reply, Bool)] = [
+            ("Two", refusal(500, "store"), true), ("Three", refusal(404, "not_found"), false),
+            ("Four", refusal(500, "store"), false), ("Five", refusal(405, "method_not_allowed"), true),
+        ]
+        for (title, answer, expected) in answers {
+            collector.title = answer
+            collector.sessions = list(session(1, title))
+            stream.event("reset")
+            try await shows(board, title)
+            #expect(board.state.data.canRename == expected, "\(title)")
+        }
         await end(board)
     }
 

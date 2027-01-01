@@ -26,7 +26,12 @@ struct ChoiceIcon: View {
     }
 }
 
-/// In a row, after its title: the level, unless it is the default one, and what is turned on. VoiceOver says
+extension Session {
+    /// Whether it has something to show beside its title.
+    var hasMarks: Bool { isRenamed || attention != nil || !switches.isEmpty }
+}
+
+/// In a row, after its title: a pencil when the title is mine, the level, unless it is the default one, and what is turned on. VoiceOver says
 /// them in words, with the note.
 struct AttentionIcons: View {
     let session: Session
@@ -34,18 +39,19 @@ struct AttentionIcons: View {
     @Environment(\.attention) private var choices
 
     var body: some View {
+        if let renamed = session.renamedText { icon(RenamedIcon(), renamed) }
         if let attention = session.attention {
             icon(
-                choices.level(attention.level),
+                ChoiceIcon(choices.level(attention.level)?.icon ?? ""),
                 "Attention: \(Texts.attention(choices, attention, now: moment.now))")
         }
         ForEach(session.switches, id: \.self) {
-            icon(choices.theSwitch($0), "Marked as \(Texts.switchName(choices, $0))")
+            icon(ChoiceIcon(choices.theSwitch($0)?.icon ?? ""), "Marked as \(Texts.switchName(choices, $0))")
         }
     }
 
-    private func icon(_ choice: AttentionChoice?, _ spoken: String) -> some View {
-        ChoiceIcon(choice?.icon ?? "")
+    private func icon(_ icon: some View, _ spoken: String) -> some View {
+        icon
             // At the middle of the letters of the title.
             .alignmentGuide(.firstTextBaseline) { $0[.bottom] - $0.height * 0.14 }
             .accessibilityElement()
@@ -60,19 +66,22 @@ struct AttentionLines: View {
     @Environment(\.attention) private var choices
 
     var body: some View {
-        if session.attention != nil || !session.switches.isEmpty {
+        if session.hasMarks {
             Flow(spacing: 12) {
+                if let renamed = session.renamedText { line(RenamedIcon(), renamed) }
                 if let attention = session.attention {
-                    line(choices.level(attention.level), Texts.attention(choices, attention, now: moment.now))
+                    line(ChoiceIcon(choices.level(attention.level)?.icon ?? ""), Texts.attention(choices, attention, now: moment.now))
                 }
-                ForEach(session.switches, id: \.self) { line(choices.theSwitch($0), Texts.switchName(choices, $0)) }
+                ForEach(session.switches, id: \.self) {
+                    line(ChoiceIcon(choices.theSwitch($0)?.icon ?? ""), Texts.switchName(choices, $0))
+                }
             }
         }
     }
 
-    private func line(_ choice: AttentionChoice?, _ text: String) -> some View {
+    private func line(_ icon: some View, _ text: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
-            ChoiceIcon(choice?.icon ?? "", size: 14)
+            icon
                 .alignmentGuide(.firstTextBaseline) { $0[.bottom] - $0.height * 0.14 }
             Text(text).quiet(lines: nil).textSelection(.enabled)
         }

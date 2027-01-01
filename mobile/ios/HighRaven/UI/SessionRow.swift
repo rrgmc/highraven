@@ -233,7 +233,7 @@ private struct RowTitle: View {
 
     var body: some View {
         let title = Text(session.shownTitle).font(.subheadline.bold()).atMost(2)
-        let hasIcons = session.attention != nil || !session.switches.isEmpty
+        let hasIcons = session.hasMarks
         if session.isUnseen || project != nil || hasIcons {
             BesideTitle(mayGrow: size.isAccessibilitySize) {
                 title.accessibilityLabel(

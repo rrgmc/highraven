@@ -1846,6 +1846,10 @@ void ApiTest::letsEachTokenDoItsPart()
     // Nothing of it was changed by a viewer, but that one of them left.
     QCOMPARE(server.machines.list().size(), 3);
     QCOMPARE(ask(server, "GET", u"/sessions"_s, "hrv_tablet", {}).error, u"removed"_s);
+    // How the phone apps find out whether a collector can rename a session (docs/protocol.md, "My own
+    // titles"). One from before that answers as for an address that no session has.
+    QCOMPARE(ask(server, "GET", u"/sessions/any/title"_s, kViewerToken, {}).status, 405);
+    QCOMPARE(ask(server, "GET", u"/sessions/any/nothing"_s, kViewerToken, {}).status, 404);
 }
 
 // From "start" to "collect" (docs/protocol.md, "The messages"): a phone gets one token, of its own

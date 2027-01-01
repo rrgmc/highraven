@@ -1,0 +1,1 @@
+- android, ios: sessions can be renamed in the phone apps too: **Rename…** and **Restore original title** in the menu of a session, and a small pencil beside such a title. The collector needs the same version.

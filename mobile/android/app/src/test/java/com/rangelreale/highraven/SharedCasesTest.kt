@@ -17,6 +17,7 @@ import com.rangelreale.highraven.meaning.PairingLinkCasesTest
 import com.rangelreale.highraven.meaning.PillCasesTest
 import com.rangelreale.highraven.meaning.ProgressCasesTest
 import com.rangelreale.highraven.meaning.PullsSummaryCasesTest
+import com.rangelreale.highraven.meaning.RenameCasesTest
 import com.rangelreale.highraven.meaning.RowsCasesTest
 import com.rangelreale.highraven.meaning.ScheduleCasesTest
 import com.rangelreale.highraven.meaning.SearchCasesTest
@@ -60,6 +61,7 @@ class SharedCasesTest {
             "mobile/check_link.json" to CheckLinkCasesTest.cases(),
             "mobile/failure.json" to FailureCasesTest.cases(),
             "mobile/layouts.json" to LayoutCasesTest.cases(),
+            "mobile/rename.json" to RenameCasesTest.cases(),
             "notice.json" to NoticeCasesTest.cases(),
             "old_projects.json" to OldProjectsCasesTest.cases(),
             "old_settings.json" to OldSettingsCasesTest.cases(),

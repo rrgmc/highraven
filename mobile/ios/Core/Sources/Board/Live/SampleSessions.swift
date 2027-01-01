@@ -11,7 +11,8 @@ extension SampleBoard {
                 sessions: Session.list(from: read(busySessions)).map(withTotals),
                 categories: Categories(json: read(busyCategories)),
                 looks: PillLooks(json: read(busyLooks)),
-                attention: AttentionChoices(json: read(busyAttention)), usage: someUsage),
+                attention: AttentionChoices(json: read(busyAttention)), usage: someUsage,
+                canRename: true),
             dataAt: now, isLoaded: true)
         state.notices.take(NoticeList(json: read(busyNotices)), now: now)
         return state
@@ -182,7 +183,8 @@ extension SampleBoard {
            "repos": [{"dir": ".", "repo": "github.com/example/docs", "branch": "install-steps",
                       "touched_at": "2026-12-01T09:10:00Z"}]},
           {"id": "claude:links", "agent": "claude", "machine": "laptop", "project": "example/docs",
-           "title": "Find the links that lead nowhere", "state": "background",
+           "title": "Find the links that lead nowhere", "renamed": true,
+           "original_title": "Check the docs", "state": "background",
            "state_since": "2026-12-01T11:44:00Z", "status": {"kind": "background"}, "subagents": 3,
            "subagent_runs": [
              {"id": "s1", "type": "Explore", "task": "Try the links of the first pages", "effort": "medium",

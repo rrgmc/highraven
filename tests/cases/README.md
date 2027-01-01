@@ -71,6 +71,7 @@ The files of the folder `mobile` are for the phone apps alone, so no C++ test ru
 | `mobile/check_link.json` | `link`, the page of a check | whether it may be opened. The desktop opens none |
 | `mobile/failure.json` | `session`, `now`, `utc_offset` of the place | why its last turn failed, or an empty text. The words are the desktop's, whose own tests have them too |
 | `mobile/layouts.json` | `rule`, which one of the session layouts; the rest depends on it | depends on it |
+| `mobile/rename.json` | `session`, as it is now; `before`, the title that the field began with; `typed` | the `title` that the collector is asked for, null for [the agent's own](../../docs/protocol.md#my-own-titles), or null for no request |
 
 ### session.json
 

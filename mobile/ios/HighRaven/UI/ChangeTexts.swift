@@ -24,6 +24,8 @@ extension SessionChange {
         case .setLevel(_, .some): "Changing the note…"
         case .setSwitch(_, true): "Marking the session…"
         case .setSwitch(_, false): "Removing the mark…"
+        case .setTitle(.some): "Renaming…"
+        case .setTitle(nil): "Restoring the title…"
         }
     }
 }
@@ -49,6 +51,7 @@ extension ChangeResult {
         case (.done, .setLevel): return "Note saved: \(title)"
         case (.done, .setSwitch(let id, let isOn)):
             return "\(isOn ? "Marked" : "No longer marked") as \(Texts.switchName(data.attention, id)): \(title)"
+        case (.done, .setTitle(let new)): return "\(new == nil ? "Original title restored" : "Renamed"): \(title)"
         }
     }
 
