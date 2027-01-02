@@ -1,3 +1,2 @@
-- windows: nothing was compiled there. Look at the two library targets, `mirante_look` and `mirante_dashboard`, which take our precompiled header (`cmake/HighRavenPrecompiled.cmake`) with fewer definitions than it was made with. Also run `task clang-check`, whose script changed.
-- linux: nothing was compiled there, only read with GCC on a Mac. Look at `links_*`, and at the hardening options that the library now gets from `cmake/HighRavenDashboard.cmake`.
+- windows: `task clang-check`, whose script changed.
 - sanitizers: `mirante_look` and `mirante_dashboard` get them from `highraven_sanitize()` (`cmake/HighRavenTargets.cmake`), which is new.
