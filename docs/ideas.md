@@ -115,20 +115,6 @@ Coral has [notes, tags and a search](https://github.com/subgentic/coral/blob/mai
 - **To decide:** how it stands beside the note of a level: one note for both, or two. As a [mark](protocol.md#marks), which a secondary trades with its primary, it would be a kind of its own, as the title is.
 - **To keep in mind:** the collector can search only what it has. Prompts, replies and transcripts stay on their machine, so Coral's search in the text of the conversations is not possible here.
 
-## Muting a whole project
-
-A level for all sessions of a project, also those that start later: "Mute this project". It would suit a folder of experiments, whose sessions never need me at once.
-
-Seen in [OpenBar](https://github.com/wrr-studio/OpenBar), which [mutes or hides a folder](https://github.com/wrr-studio/OpenBar/blob/main/docs/session-quiet.md) with its subfolders and worktrees, until I take the rule back.
-
-- **What is there already:** the [levels](collector.md#attention) of a session, and a [default category](collector.md#categories) for each project. A default level could work as that category does: the session's own level wins. Nothing new would leave the machine.
-- **The project is the same** in every worktree and on every computer, as its name comes from [the git remote](watcher.md#project). So one rule covers them all, and no folder has to be compared.
-- **To decide:** when it ends. On Hold and Muted end at my next prompt, which is wrong for a rule that is meant to last.
-- **To decide:** which levels a project can have. Muted and On Hold are the useful ones.
-- **To decide:** how one session of a muted project gets back to Normal. Normal is now the absence of a level, so it would have to be a choice of its own.
-- **To keep in mind:** a rule from months ago is easily forgotten, and then a question goes unseen. The session's details should say where its level comes from, and the settings should list all such rules.
-- **To keep in mind:** a secondary copies its primary's settings, so the rule has to go with the projects' defaults.
-
 ## Local checks that passed, and changes since
 
 A session could say that its tests passed, and take it back once the code changed: "Tests passed", then "Changed since the tests". It would help most where a pull request runs no CI, as in our own branch `next`.
