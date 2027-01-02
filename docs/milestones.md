@@ -33,6 +33,7 @@ The order of work for the first version of [the design](design.md). Tick a miles
 | [x] | [M26 Seen and unseen](#m26-seen-and-unseen) | M15, M25; M12 (V3, V4) for the phones |
 | [ ] | [M27 A session list under an icon](#m27-a-session-list-under-an-icon) | M7, M23; only the probe, not decided |
 | [x] | [M28 The dashboard as a library](#m28-the-dashboard-as-a-library) | M5, M6 |
+| [ ] | [M29 Muting a project](#m29-muting-a-project) | M15, M25; M12 (V3, V4) for the phones |
 
 No milestone is tested on a Linux desktop ([decision](design.md#decisions)): there, code only has to build. The headless collector is tested on Linux, in a container.
 
@@ -1101,3 +1102,84 @@ Done when the example passes its test, both checks pass, and High Raven opens th
 - **The example:** `tst_dashboardexample`.
 - **The checks:** `links_look`, `links_dashboard`, `includes_look` and `includes_dashboard`, and for the example `links_dashboard_example` and `includes_dashboard_example`.
 - **The dashboards of version 1.19.0:** what reads and writes a file, `Dashboard.cpp` and `LayoutTreeJson.cpp`, differs from that version only in the old conversions, the rules and the name of the app in one message. `tst_dashboardstore` covers the files, and `tst_mainwindow` the window over them.
+
+## M29 Muting a project
+
+"Mute Project" mutes all sessions of a project, also those that start later, until I take it back. It suits a folder of experiments, whose sessions never need me at once. Decided on 2027-01-02. Seen in [OpenBar](https://github.com/wrr-studio/OpenBar), which [mutes or hides a folder](https://github.com/wrr-studio/OpenBar/blob/main/docs/session-quiet.md).
+
+**A project is the same everywhere:** its name comes from [the git remote](watcher.md#project), so one rule covers its worktrees and its clones on every computer. Nothing new leaves a machine.
+
+### What was decided
+
+| Question | Decision |
+|---|---|
+| Which levels a project can have | only Muted. The requests name the level, so that another one can come later |
+| My prompt in one of its sessions | the session stays muted. The rule ends only when I take it back |
+| The board | the sessions are archived as usual. One that I muted by hand stays on the board |
+| Where I can set it | on the computers and on the phones |
+
+### Which level counts
+
+For each session, the first of these that is there:
+
+1. **A level of its own that has not ended:** Priority, On Hold or Muted.
+2. **Normal, chosen by hand after the project was muted.** It lasts, so this is how I hear from one session of a muted project.
+3. **Muted, from its project.**
+4. **Normal.**
+
+- **When a level of its own ends,** the session goes back to its project's. So one with Priority tells once that its turn finished, and is muted again.
+- **Normal from before the rule does not count.** The collector stores it today when I take a level back, so without this an old choice would keep a session out of the rule. Muting the project again also starts anew. No stored data has to change.
+- **Back to the project's level:** choosing Muted for such a session. That is a level of its own until my next prompt, and then the project's counts.
+- **A session with no project** has no rule to follow.
+
+### What it does
+
+- **All that [Muted](collector.md#attention) does,** but for two things: my prompt does not end it, and it does not keep a session on the board. Ongoing and Favorite still do.
+- **Muting** takes away the open notifications of all these sessions, on every device, as for one session.
+- **Taking it back** tells nothing from before. A question that is still open counts again at once.
+- **The agents, the activity feed and the hours** do not know of it.
+
+### On the wire
+
+- **`PUT /projects/{project}/attention`** takes `{"level": "muted"}`, and `{"level": null}` takes it back. It answers 204, and 400 for a level that a project cannot have. The same level again changes nothing. [A viewer](protocol.md#a-viewers-token) may send it, which is a new right of its token.
+- **`GET /attention`** also has `"projects": {"example/shop": {"level": "muted", "since": "…"}}`, and `"for_projects": true` on each level that a project can have. With an older collector no level has it, so the apps leave the commands out.
+- **The stream** has a new event `attention`, with the same data as `GET /attention`, when a rule changes. The sessions come as `session`, as after any change.
+- **A session's `attention`** has `"source": "project"` when its level comes from the project, and `since` is then the time of the rule. An older app ignores `source`: it shows the session as muted, and can still set it to Normal.
+- **A secondary copies the rules** with [the other settings](one-app.md#what-is-copied), and answers 409 `read_only` to a change, as for a project's default category. `GET /settings` gets them under a key of its own, `project_levels`, which an older secondary does not use: there the sessions are not muted until it is updated.
+
+### In the collector
+
+- **A table of its own,** `project_levels`, with the project, the level and when I set it. A database from before gets it empty.
+- **The table of levels** says which ones a project can have, so that no other code asks for Muted by its name.
+- **Each session of the project changes as if I had changed its level:** what is told, what counts as told, and the open notifications, all in one transaction. Archived sessions follow the rule too.
+
+### In the apps
+
+- **On the desktop, Mute Project** is under the levels in the submenu **Attention** of a session, and in the menu of a group by project. It becomes **Unmute Project** for a muted one. With several sessions selected it is there only when all are of one project.
+- **On a phone** it is in the session's menu, under the levels.
+- **Nobody should forget a rule,** as a question could go unseen for months. So:
+  - The tooltip and the details of a session say where its level comes from: "Muted with its project for 12 days".
+  - The details of a session that I set to Normal say that its project is muted.
+  - A group by project has the icon of Muted beside its name.
+  - **Muted projects** lists them all, each with its age and **Unmute**: on the page **Notifications** of File > Settings…, and in the settings of the phone apps. It is the only way to a muted project that has no session on the board.
+- **Filters, groups and counts** take such a session as any muted one, by `attention`. They need no change.
+- **On a secondary** the commands are off and say why, as those for the default category do.
+
+### Steps
+
+Each step is a pull request with its tests, and brings the documents that it changes up to date.
+
+1. [ ] **The collector:** the table, the request, the event, which level counts, and what changes when a rule is set or taken back. Tests: each line of "Which level counts" and each change from one to another, my prompt, a session that starts later, one that learns its project late, a session with an open question and an open notification at both ends of a rule, the clocks of the archive, a restart, a viewer, and a database from before.
+2. [ ] **Between a primary and its secondary.** Tests: a rule that is copied and one that goes, a session set to Normal on the secondary, a primary and a secondary from before, and a change that is refused.
+3. [ ] **The desktop.** Tests: cases in `tests/cases/attention` for the texts of all apps, the menus of a session, of several and of a group, an older collector, a secondary, the list in the settings, and pictures in both themes.
+4. [ ] **Android,** from the same cases. Tests: the menu, the page, the list, and what TalkBack is given to say.
+5. [ ] **iOS,** the same, with VoiceOver.
+
+### What needs care
+
+- **Two clocks:** a session set to Normal on a secondary is compared with a rule from the primary. When the secondary's clock is behind, a choice made right after the rule can seem older, and then does not count.
+- **Two repositories with one name:** a project is known by the last two parts of its remote, so two such repositories on different forges share a rule, as they share a default category.
+
+**Left out:** On Hold and Priority for a project, an end at a date, a note on the rule, and folders, since a project covers its worktrees already.
+
+Done when a session that starts in a muted project and asks something notifies no device and is in no count, also after my prompt; when one session of it that I set to Normal notifies; when an ended one leaves the board as usual; and when I can take the rule back on a phone.
