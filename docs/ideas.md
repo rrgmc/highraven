@@ -153,8 +153,45 @@ Seen in [agent-supervisor](https://github.com/mkh01/agent-supervisor), a local w
 - **To keep in mind:** `changed_at` also counts a push and a merge. Sessions with worktrees of their own do both in the main checkout, so it would be named all the time. Either only worktrees count, or the watcher has to tell an edit and a commit from the rest.
 - **To keep in mind:** files that a shell command changed are not seen before the commit, so a warning often comes late, and comparing the files says little. Nor is it known whether a session that has ended left changes that are not committed.
 - **To decide:** how recent a change has to be. Two hours is a good start.
-- **To keep in mind:** sessions that each have a worktree are the usual case here, and must never show it.
+- **To keep in mind:** sessions that each have a worktree are the usual case here, and must never show it. Their conflicts are [an idea of their own](#a-merge-conflict-before-the-merge).
 - **Why it waits:** it is rare, and much of it would be missed. On one Mac, the transcripts of Claude Code from 12 to 26 December 2026 had 13 pairs of sessions that changed the same worktree within 2 hours. In 9 of them one session followed the other, and in 4 they took turns. The main checkouts had 307 such pairs, all of them from pushes and merges. From 18 December on there were about 50 edits with the agent's own tool, beside some 2,700 git commands that change something.
+
+## A merge conflict before the merge
+
+Two sessions in worktrees of their own can change the same lines, and nobody knows before the second one merges. A session could say so while it still works: "Conflicts with `next`", or "Conflicts with: Fix the login page".
+
+Seen in [kith](https://github.com/connorhriley/kith), a local tool that lists coding agents and keeps them off each other's files. [Its forecast](https://github.com/connorhriley/kith/blob/1fbfb7733463d25b593af5f638a7b3cf0ea8c371/internal/merge/forecast.go) was read on 2027-01-02 and not run.
+
+**How kith does it:** it tries each merge with `git merge-tree --write-tree`, which needs Git 2.38 and touches no checkout, branch or index.
+
+- **Uncommitted work counts:** it makes a commit of it from a copy of the index. New files count too, up to 200 of at most 1 MB each.
+- **Nothing is left in the repository:** the objects go to a temporary folder (`GIT_OBJECT_DIRECTORY`), with the repository's own as alternates.
+- **Each is tried against the target branch,** and against each other worktree that changed one of the same files. The same two commits are tried only once. It looks at 12 worktrees at most, and leaves out one where a merge or a rebase is under way.
+
+**What it could be worth here:** the merges behind `next` from 19 December 2026 to 2 January 2027 were tried again, without those of the pull requests. Of 677, 127 had a conflict, and in 85 of these at least one file was not Markdown. That does not say how many an early warning would have prevented. A trial took 14 ms (median) and 75 ms at most, on one Mac, for two commits that were there already.
+
+- **What is there already:** each session's [repositories](watcher.md#repositories), with the branch and whether it is a worktree. For a pull request, the forge says whether it conflicts with its target.
+- **A first version** could look only at commits, and only at worktrees of sessions on the board.
+- **To decide:** whether the watcher may run git. It reads the branch and the commit without it now. A trial would need a limit, a turn of its own in the background, and a rule for when to look, such as at a turn's end.
+- **To decide:** what leaves the machine. That there is a conflict, and with which session, may be enough. The names of the files would be a new entry in [Security and privacy](design.md#security-and-privacy).
+- **To decide:** what the target is: the default branch, or one such as `next`. kith takes the branch of the main checkout, which is `master` here and would be wrong.
+- **To keep in mind:** the target is only as new as the last `git fetch`. The watcher should not fetch by itself.
+- **To keep in mind:** only worktrees on one computer can be compared with each other.
+- **To keep in mind:** a merge without a conflict can still break the code.
+- **To keep in mind:** a conflict in a list that every branch adds to is common and quickly solved. So it should be shown, and not notify.
+
+## Open in Codex
+
+[Open in Claude](design.md#opening-a-session-in-its-own-app) goes to a session in Claude's desktop app. Codex has no such link here. Its threads in the ChatGPT app could have one: `codex://threads/<thread's id>`.
+
+Seen in [kith](https://github.com/connorhriley/kith), which [opens it](https://github.com/connorhriley/kith/blob/1fbfb7733463d25b593af5f638a7b3cf0ea8c371/internal/fleet/jump.go) on macOS with the app `com.openai.codex`. Read on 2027-01-02. The link was not tried.
+
+- **What is there already:** the field for a link that works [only on the session's own computer](protocol.md#links), and the button, which names the agent. `OpenLinks.cpp` lists the forms that may be opened, and would get this one.
+- **Only for threads of the app:** kith goes by `originator` in the first line of the transcript, which is `Codex Desktop` or `codex_work_desktop` there.
+- **To check:** that the link goes to the thread and does nothing else, also when the thread is archived or the app is closed, and whether it works on Windows.
+- **To check:** that the `session_id` of our hooks is the thread's ID. kith takes them for the same.
+- **To check:** what the link does for a session in a terminal. Claude's `resume` link takes such a session over, so until this is known they get none.
+- **Why it waits:** only for the trial. It is small.
 
 ## What a session left running
 

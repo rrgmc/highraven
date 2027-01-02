@@ -230,6 +230,11 @@ Read in December 2026 in the code of [Tokometer](https://github.com/sidharth-ven
 - **Other terminals** only come to the front. A session in tmux or over SSH has no app above it, and there is only a beep.
 - **What it does not tell:** the script's answer is thrown away. When no tab has the device, or the permission was refused, the app comes to the front with the tab it has, and nobody hears why.
 
+[kith](https://github.com/connorhriley/kith) (MIT) finds the tab by its terminal device too. Its [`jump.go`](https://github.com/connorhriley/kith/blob/1fbfb7733463d25b593af5f638a7b3cf0ea8c371/internal/fleet/jump.go) was read on 2027-01-02 and not run. It does two things that Tokometer does not:
+
+- **tmux:** `tmux list-panes -a -F '#{pane_tty} #{pane_id}'` gives the pane with the agent's device. `select-window` and `select-pane` show it, and `list-clients` names the device of the terminal that shows tmux, whose tab is then found as above. When none shows that session, `switch-client` brings the terminal used last to it. An app started at logon does not have Homebrew's folders in its `PATH`, so kith also looks for `tmux` there.
+- **A refused permission is told:** `osascript` then fails with the error -1743. kith brings the app to the front and says what to allow in System Settings.
+
 What differs here, by our code:
 
 - **Our hook does not see the terminal.** It asks with `proc_pidinfo`, which gives nothing of a process of root's, and [its list ends there](claude-code.md#processes). `sysctl` does: tried on macOS 27.3, it gave the parents up to `launchd`. So the watcher would look for itself, while the agent runs.

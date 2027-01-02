@@ -48,6 +48,7 @@ Every hook gets JSON on stdin with `session_id`, `transcript_path`, `cwd`, `hook
 - **No hook tells of an archive.** Archiving a session in the Desktop app gives a `SessionEnd` when the session still runs, as [seen on Windows](#how-hooks-are-killed), and nothing says that it was archived.
 - `SessionEnd` gets `--spool-first` as well, for its [short time](#how-hooks-are-killed).
 - **`async` keeps the session from waiting** for the hook. It cannot return decisions, which are never needed here.
+- **`asyncRewake`** runs a hook in the background too, and wakes the session when it ends with exit code 2, also an idle one. Claude gets its stderr, or its stdout when that is empty. Its `timeout` counts, unlike that of an `async` hook that runs already. From the [documentation](https://code.claude.com/docs/en/hooks), read on 2027-01-02, and not tried. High Raven does not use it; [kith does](running-sessions.md#with-a-hook-as-kith-does-it).
 - **Exec form** (`command` with `args`, an absolute path) starts the program with no shell, the same on every system. A hook written as one string runs in Git Bash if it is there, else PowerShell, and a shell profile that prints something breaks it.
 - **Anything printed on stdout** at exit 0 enters Claude's context for `SessionStart` and `UserPromptSubmit`. Exit code 2 blocks. So the hook prints nothing and exits 0, always.
 - Hooks for one event run in parallel, and hooks of one session overlap.
